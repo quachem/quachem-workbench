@@ -1,6 +1,18 @@
-# qchem-workbench
+<div align="center">
 
-qchem-workbench (working name) is an open quantum-chemistry workbench for GPUs, built on PySCF and GPU4PySCF. The project is in development; see docs/spec.md for the approved specification.
+<img src="docs/branding/quacken-placeholder.svg" alt="Quacken, the Quachem Workbench logo: a teal duck-kraken with a coral beak" width="180">
+
+<h1>Quachem Workbench</h1>
+
+<p>Quantum chemistry on your GPU.<br>Draw or paste a molecule, choose a method, and read energies, IR spectra and a methods paragraph you can cite.</p>
+
+<p><a href="https://quachem.org">Website</a> · <a href="https://quachem.org/guides/">Guides</a> · <a href="docs/spec.md">Specification</a> · <a href="docs/decisions.md">Decisions</a></p>
+
+<p><a href="https://github.com/esot321c/quachem-workbench/actions/workflows/host-tests.yml"><img src="https://github.com/esot321c/quachem-workbench/actions/workflows/host-tests.yml/badge.svg?branch=main" alt="Host tests"></a> <a href="https://github.com/esot321c/quachem-workbench/actions/workflows/slurm-cluster.yml"><img src="https://github.com/esot321c/quachem-workbench/actions/workflows/slurm-cluster.yml/badge.svg?branch=main" alt="Slurm cluster tests"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/licence-Apache--2.0-0C7781" alt="Licence: Apache-2.0"></a> <img src="https://img.shields.io/badge/status-pre--release-F97760" alt="Status: pre-release"></p>
+
+</div>
+
+Quachem Workbench is an open quantum-chemistry workbench for GPUs, built on PySCF and GPU4PySCF, with the command line `qcw`. The project is in development and installs from source until version 0.1.0; see docs/spec.md for the approved specification.
 
 ## Development setup
 
