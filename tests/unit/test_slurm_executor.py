@@ -543,3 +543,20 @@ def test_the_engine_image_digest_is_the_sha256_of_the_file(hub, cluster):
     login(hub, "hpc")
     assert engine_image(hub, "hpc").digest == (
         "sha256:" + hashlib.sha256(b"not really an image").hexdigest())
+
+
+def test_an_executor_with_nothing_to_poll_never_holds_off_the_image_build_watcher(
+        slurm, cluster, remote_clock):
+    executor, bundles = slurm
+    start = remote_clock.now
+    assert executor.gate.begin_if_due("image-build") is True  # the watcher checks at 0 s
+    executor.gate.finished(changed=True)
+    remote_clock.advance(seconds=60)
+    submission = _submit(executor, bundles)  # sbatch confirms it as pending until 180 s
+    remote_clock.advance(seconds=30)
+    assert executor.status(submission) == ExecutionState.QUEUED  # 90 s: not due
+    remote_clock.advance(seconds=30)
+    assert executor.status(submission) == ExecutionState.QUEUED  # 120 s: due, nothing to poll
+    assert executor.gate.begin_if_due("image-build") is True
+    assert executor.gate.last - start == timedelta(seconds=120)
+    assert not any(c.startswith("squeue") for c in cluster.commands())

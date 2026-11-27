@@ -4,6 +4,7 @@ import time
 
 import pytest
 from conftest import IMAGE_ID
+from helpers import plain_text
 from remote_fakes import DUO_PROMPT, PASSCODE, PASSWORD
 from typer.testing import CliRunner
 
@@ -103,17 +104,14 @@ def test_add_slurm_refuses_a_handover_choice_it_does_not_know(cli_remote):
 def test_the_add_slurm_help_states_the_caveat_of_each_handover_choice():
     from qchem_workbench.jobs.targets import DELAYED_HANDOVER_CAVEATS
 
-    result = runner.invoke(cli.app, ["targets", "add-slurm", "--help"],
-                           env={"COLUMNS": "400"})
-    text = " ".join(result.stdout.replace("│", " ").split())
+    text = plain_text(runner.invoke(cli.app, ["targets", "add-slurm", "--help"]).stdout)
     for caveat in DELAYED_HANDOVER_CAVEATS.values():
-        assert " ".join(caveat.split()) in text
+        assert plain_text(caveat) in text
 
 
 def test_the_actor_help_says_an_actor_label_keeps_the_job_off_automation_hosts():
-    result = runner.invoke(cli.app, ["submit", "--help"], env={"COLUMNS": "400"})
-    assert "never uses a cluster's automation host" in " ".join(
-        result.stdout.replace("│", " ").split())
+    result = runner.invoke(cli.app, ["submit", "--help"])
+    assert "never uses a cluster's automation host" in plain_text(result.stdout)
 
 
 def test_add_ssh_creates_a_docker_workstation_target(cli_remote, workstation):

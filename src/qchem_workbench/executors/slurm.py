@@ -315,7 +315,7 @@ class SlurmExecutor(RemoteJobFolders, ExecutorDefaults):
             # A job whose state is final never changes again, so it is not polled again.
             tracked = {j: t for j, t in self._tracked.items()
                        if not self._final(self._records.get(j))}
-        if not tracked or not self.gate.due():
+        if not tracked:
             return
         interactive = self.hub.interactive_open(self.name)
         pollable = {j: t for j, t in tracked.items() if interactive or not t.agent}
@@ -334,7 +334,11 @@ class SlurmExecutor(RemoteJobFolders, ExecutorDefaults):
         if not stale:
             return  # only new jobs, or only agent jobs while only the automation host is open
         if not self.gate.begin_if_due():
-            return  # another thread started this poll
+            # Not due, another thread started this poll, or it is the image-build watcher's
+            # turn (remote/polling.py). The gate is asked only once there are jobs to poll: an
+            # executor with nothing to poll never holds off the watcher, and one with jobs to
+            # poll is owed its turn when it asks while the watcher's check holds the gate.
+            return
         try:
             found, covered = self._poll(pollable)
         except (NotConnected, NeedsInteractiveLogin, EngineUnavailable) as exc:
@@ -344,7 +348,7 @@ class SlurmExecutor(RemoteJobFolders, ExecutorDefaults):
             # A failed poll learned nothing, so the next one is due after the minimum interval
             # (it still counts as a poll); a target that is not connected costs no command.
             self.gate.finished(changed=True)
-            self.hub.record_check(self.name, now, self.gate.next_at)
+            self.hub.record_check(self.name, now, self.gate.next_at_for())
             return
         with self._lock:
             changed = any(self._records.get(j) is None or self._records[j].state != r.state
@@ -356,7 +360,7 @@ class SlurmExecutor(RemoteJobFolders, ExecutorDefaults):
             self._polled = set(covered)
             self._poll_error = None
         self.gate.finished(changed)
-        self.hub.record_check(self.name, now, self.gate.next_at)
+        self.hub.record_check(self.name, now, self.gate.next_at_for())
 
     def _poll(self, pollable: dict[str, _Tracked]
               ) -> tuple[dict[str, SlurmRecord], set[str]]:

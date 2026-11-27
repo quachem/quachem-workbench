@@ -211,7 +211,7 @@ class SshWorkstationExecutor(RemoteJobFolders, ExecutorDefaults):
                 self._poll_error = str(exc)
             # A failed poll learned nothing: the next one is due after the minimum interval.
             self.gate.finished(changed=True)
-            self.hub.record_check(self.name, now, self.gate.next_at)
+            self.hub.record_check(self.name, now, self.gate.next_at_for())
             return
         with self._lock:
             changed = any(self._seen.get(j) != s for j, s in seen.items())
@@ -220,7 +220,7 @@ class SshWorkstationExecutor(RemoteJobFolders, ExecutorDefaults):
                 self._confirmed[job_id] = now
             self._poll_error = None
         self.gate.finished(changed)
-        self.hub.record_check(self.name, now, self.gate.next_at)
+        self.hub.record_check(self.name, now, self.gate.next_at_for())
 
     def status(self, submission: Submission) -> ExecutionState:
         self._agent(submission.job_id)

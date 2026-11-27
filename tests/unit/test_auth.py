@@ -23,9 +23,10 @@ from qchem_workbench.service.auth import (
     Credentials,
     TooManyCodes,
     UnsafeTokenFile,
-    check_windows_sddl,
+    check_windows_security,
     write_private_file,
 )
+from qchem_workbench.storage.private import AccessEntry, WindowsSecurity
 
 
 class Clock:
@@ -392,25 +393,76 @@ def test_a_short_token_file_is_replaced_by_a_new_token(tmp_path):
     assert (tmp_path / "token").read_text().strip() == creds.token
 
 
-SID = "S-1-5-21-1-2-3-1001"
-OWN = f"O:{SID}D:P(A;;FA;;;{SID})"
+USER = "S-1-5-21-1-2-3-1001"
+ADMINISTRATORS = "S-1-5-32-544"
+SYSTEM = "S-1-5-18"
+ONLY_USER = (AccessEntry("allow", USER),)
 
 
-def test_a_descriptor_that_grants_only_the_owner_is_accepted():
-    check_windows_sddl(OWN, SID, "token")
+def _check(owner, entries, *, default_owner=USER):
+    check_windows_security(WindowsSecurity(owner, entries), user_sid=USER,
+                           default_owner_sid=default_owner, path="token")
 
 
-@pytest.mark.parametrize("sddl", [
-    f"O:{SID}D:NO_ACCESS_CONTROL",
-    f"O:{SID}D:P(A;;FA;;;{SID})(A;;FA;;;SY)",
-    f"O:{SID}D:P(D;;FA;;;{SID})",
-    f"O:{SID}D:P",
-    f"O:{SID}",
-    f"O:BAD:P(A;;FA;;;{SID})",
-], ids=["null-dacl", "second-trustee", "deny-entry", "empty-dacl", "no-dacl", "other-owner"])
-def test_a_descriptor_that_is_null_empty_or_wider_than_the_owner_is_refused(sddl):
-    with pytest.raises(UnsafeTokenFile):
-        check_windows_sddl(sddl, SID, "token")
+def test_a_file_owned_by_the_user_that_grants_only_the_user_is_accepted():
+    _check(USER, ONLY_USER)
+
+
+def test_a_file_owned_by_administrators_is_accepted_when_the_process_gives_new_files_that_owner():
+    _check(ADMINISTRATORS, ONLY_USER, default_owner=ADMINISTRATORS)
+
+
+def test_a_file_owned_by_the_user_is_accepted_in_an_elevated_process():
+    _check(USER, ONLY_USER, default_owner=ADMINISTRATORS)
+
+
+@pytest.mark.parametrize("owner, entries, default_owner, reason", [
+    (ADMINISTRATORS, ONLY_USER, USER, "not owned by the current user"),
+    ("S-1-5-21-1-2-3-1002", ONLY_USER, ADMINISTRATORS, "not owned by the current user"),
+    (USER, None, USER, "no access list"),
+    (USER, (), USER, "empty access list"),
+    (USER, ONLY_USER + (AccessEntry("allow", SYSTEM),), USER, "more than the current user"),
+    (USER, ONLY_USER + (AccessEntry("allow", ADMINISTRATORS),), ADMINISTRATORS,
+     "more than the current user"),
+    (USER, (AccessEntry("deny", USER),), USER, "more than the current user"),
+    (USER, ONLY_USER + (AccessEntry("other", ""),), USER, "more than the current user"),
+    (USER, (AccessEntry("allow", "S-1-1-0"),), USER, "more than the current user"),
+], ids=["administrators-owner-on-a-normal-account", "other-users-owner-when-elevated",
+        "null-dacl", "empty-dacl", "system-entry", "administrators-entry", "deny-entry",
+        "object-entry", "everyone-entry"])
+def test_a_file_with_another_owner_or_a_null_empty_or_wider_access_list_is_refused(
+        owner, entries, default_owner, reason):
+    with pytest.raises(UnsafeTokenFile, match=reason):
+        _check(owner, entries, default_owner=default_owner)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows security descriptors")
+def test_sddl_aliases_of_a_descriptor_are_read_back_as_numeric_sids():
+    from qchem_workbench.storage.private import _sddl_security
+
+    security = _sddl_security("O:BAD:P(A;;FA;;;SY)(D;;FA;;;S-1-5-21-1-2-3-1001)")
+    assert security == WindowsSecurity("S-1-5-32-544", (
+        AccessEntry("allow", "S-1-5-18"), AccessEntry("deny", "S-1-5-21-1-2-3-1001")))
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows security descriptors")
+def test_the_built_in_administrator_account_is_read_back_by_its_sid_not_its_alias():
+    from qchem_workbench.storage.private import _current_sid, _sddl_security
+
+    machine = _current_sid().rsplit("-", 1)[0]
+    if not machine.startswith("S-1-5-21-"):
+        pytest.skip("the current account is not a local or domain account")
+    if _sddl_security(f"O:{machine}-500").owner != f"{machine}-500":
+        pytest.skip("this account's domain is not the machine's, so LA names another SID")
+    security = _sddl_security("O:LAD:P(A;;FA;;;LA)")
+    assert security == WindowsSecurity(f"{machine}-500", (AccessEntry("allow", f"{machine}-500"),))
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows security descriptors")
+def test_a_null_access_list_is_read_back_as_none():
+    from qchem_workbench.storage.private import _sddl_security
+
+    assert _sddl_security("O:SYD:NO_ACCESS_CONTROL") == WindowsSecurity("S-1-5-18", None)
 
 
 def test_the_token_is_read_from_the_handle_that_was_checked(tmp_path, monkeypatch):

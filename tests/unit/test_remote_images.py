@@ -388,25 +388,34 @@ def test_a_build_that_no_thread_follows_is_cancelled_at_once(hub, cluster):
     assert _build_job(cluster).state == "CANCELLED"
 
 
-def test_a_cancel_that_cannot_reach_the_cluster_leaves_the_build_running(hub, cluster):
+def test_a_cancel_that_cannot_reach_the_cluster_leaves_the_build_running(hub, cluster,
+                                                                         stepped_wait):
     from qchem_workbench.remote.hub import NotConnected
 
     _cluster(hub, cluster)
     provisioner = ImageProvisioner(hub, **_docker(b"archive"), check_seconds=0,
-                                   wait=_later(cluster, lambda s: time.sleep(0.01)))
+                                   wait=stepped_wait)
     provisioner.start("hpc", "qcw-engine:0.1.0")
-    _until(lambda: build_state(hub, "hpc").build_job, "the build job")
+    stepped_wait.paused()
+    assert build_state(hub, "hpc").build_job == "4242"
     hub.disconnect("hpc")
     with pytest.raises(NotConnected):
         provisioner.cancel("hpc")
     assert build_state(hub, "hpc").state == "building"
     assert _build_job(cluster).state == "PENDING"
-    _until(lambda: "when you connect" in build_state(hub, "hpc").message, "the wait message")
+    cluster.clock.advance(seconds=600)  # the next check is due on the target's poll gate
+    stepped_wait.step()
+    assert build_state(hub, "hpc").message == (
+        f"Building {SIF} on 127.0.0.1; the workbench checks the build again when you connect.")
     login(hub, "hpc")
-    _until(lambda: build_state(hub, "hpc").message == (
-        f"Building {SIF} on 127.0.0.1 in Slurm job 4242."), "the building message again")
+    cluster.clock.advance(seconds=600)
+    stepped_wait.step()
+    assert (build_state(hub, "hpc").state, build_state(hub, "hpc").message) == (
+        "building", f"Building {SIF} on 127.0.0.1 in Slurm job 4242.")
     provisioner.cancel("hpc")
-    _until(lambda: build_state(hub, "hpc").state == "cancelled", "the cancel")
+    stepped_wait.step()
+    assert (build_state(hub, "hpc").state, _build_job(cluster).state) == (
+        "cancelled", "CANCELLED")
 
 
 # Review fixes, round 2: references, remote disk, partial files, rebuilds, docker save ---------

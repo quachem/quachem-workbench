@@ -1206,47 +1206,59 @@ def test_the_researchers_own_cancel_still_uses_the_automation_host(
 
 
 def test_polling_never_runs_more_often_than_every_two_minutes_while_an_image_builds(
-        manager_env, remote_world):
+        manager_env, remote_world, stepped_wait):
     """Plan 3 review, round 2 (I4): the image-build watcher's checks go through the target's
     own PollGate, so with a job polled and an image built at the same time, no two checks of
-    the target (an squeue poll, or a check of the build job) are less than two minutes apart,
-    and the watcher sends only sacct for the build job, and its exit file once it ended."""
-    import time as _time
+    the target (an squeue poll, or a check of the build job) are less than two minutes apart;
+    the watcher and the job poll take turns, so both go on; and the watcher sends only sacct
+    for the build job, and its exit file once it ended.
 
+    The test drives both sides on the test clock as the service does in real time: a pass of
+    the job manager every 30 s and a check of the watcher every 120 s (its check_seconds), with
+    the manager's pass first whenever both fall at the same moment. A first build makes the
+    image that the job needs; the job runs while a second build is followed."""
     from conftest import IMAGE_ID, local_docker
 
+    from qchem_workbench.jobs.model import JobState
     from qchem_workbench.remote.images import ImageProvisioner, build_state
 
+    sif = "/home/clg_test/qcw/images/qcw-engine-cccccccccccc.sif"
     cluster, hub, manager = _slurm_manager(manager_env, remote_world)
-    first = manager.submit(manager_env.request(target="hpc"))[0].spec.job_id
+    job = manager.submit(manager_env.request(target="hpc"))[0].spec.job_id
     docker = local_docker(b"docker archive bytes")
-    provisioner = ImageProvisioner(hub, run=docker, popen=docker.popen, check_seconds=0,
-                                   clock=manager_env.clock, wait=lambda s: _time.sleep(0.005))
+    provisioner = ImageProvisioner(hub, run=docker, popen=docker.popen, check_seconds=120,
+                                   clock=manager_env.clock, wait=stepped_wait)
     provisioner.start("hpc", "qcw-engine:0.1.0")
-    build_id = None
-    for step in range(240):  # two hours in 30-second passes
+    stepped_wait.paused()
+    cluster.complete_image_build(sif, IMAGE_ID)
+    manager_env.clock.advance(seconds=120)
+    stepped_wait.step()
+    assert build_state(hub, "hpc").state == "ready"
+    for _ in range(8):
         manager_env.tick(manager, seconds=30)
-        _time.sleep(0.01)  # the watcher's thread checks meanwhile, when the gate allows
-        if build_id is None:
-            build_id = next((j.slurm_id for j in cluster.jobs.values()
-                             if j.name.startswith("qcw-image-")), None)
-        if step == 20:
-            cluster.start_job(cluster.slurm_id_of(first))
+    cluster.start_job(cluster.slurm_id_of(job))
+
+    provisioner.start("hpc", "qcw-engine:0.1.0")  # the second build, beside the running job
+    stepped_wait.paused()
+    build_id = build_state(hub, "hpc").build_job
+    since = len(cluster.calls)
+    for step in range(1, 241):  # two hours in 30-second passes
+        manager_env.tick(manager, seconds=30)
+        if step % 4 == 0:
+            stepped_wait.step()
         if step == 100:
-            cluster.complete_image_build(
-                "/home/clg_test/qcw/images/qcw-engine-cccccccccccc.sif", IMAGE_ID)
-    deadline = _time.monotonic() + 10
-    while build_state(hub, "hpc").state != "ready" and _time.monotonic() < deadline:
-        manager_env.tick(manager, seconds=30)
-        _time.sleep(0.02)
-    assert build_state(hub, "hpc").state == "ready" and build_id is not None
-    build_checks = [c for c in cluster.calls if c.command.startswith(
+            cluster.complete_image_build(sif, IMAGE_ID)
+    calls = cluster.calls[since:]
+    assert (build_state(hub, "hpc").state, manager.view(job).status.state) == (
+        "ready", JobState.RUNNING)
+    build_checks = [c for c in calls if c.command.startswith(
         (f"sacct -j {build_id} ", f"scontrol -o show job {build_id}"))]
-    checks = sorted({c.at for c in cluster.calls if c.command.startswith("squeue")}
-                    | {c.at for c in build_checks})
+    job_polls = [c for c in calls if c.command.startswith("squeue")]
+    building = [c for c in job_polls if c.at < build_checks[-1].at]
+    checks = sorted({c.at for c in job_polls} | {c.at for c in build_checks})
     gaps = [(b - a).total_seconds() for a, b in pairwise(checks)]
-    assert len(build_checks) >= 2 and min(gaps) >= 120
-    exit_reads = [c for c in cluster.calls if c.command.startswith("cat ")
+    assert len(build_checks) >= 2 and len(building) >= 2 and min(gaps) >= 120
+    exit_reads = [c for c in calls if c.command.startswith("cat ")
                   and "/images/build-" in c.command]
     assert len(exit_reads) == 1  # only once Slurm reported the build job ended
 

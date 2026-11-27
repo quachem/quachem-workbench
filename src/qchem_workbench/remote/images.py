@@ -27,9 +27,11 @@ plain message otherwise. While a cluster build runs, the provisioner reads the b
 state from sacct (or scontrol when accounting is off), so a build job that was cancelled or
 failed outside the workbench ends the wait. Each check of a running build asks the target's
 PollGate (ConnectionHub.poll_gate) first, the same gate as the target's job polling, so the
-checks share its budget of no more than one every two minutes. A check sends one sacct for the
-build job (an scontrol when accounting is off), and reads the build's exit file only once Slurm
-reports the job as ended; on a workstation it reads the exit file.
+checks share its budget of no more than one every two minutes; the watcher and the job poll
+take turns at it (remote/polling.py), so jobs running on the target never hold off the build's
+checks. A check sends one sacct for the build job (an scontrol when accounting is off), and
+reads the build's exit file only once Slurm reports the job as ended; on a workstation it reads
+the exit file.
 
 A rebuild leaves the verified image in use: image-ready.json records the last SIF that a build
 recorded and checked, and jobs keep using it while a new build runs and after one fails, until
@@ -90,6 +92,8 @@ DISK_MARGIN_BYTES = 1 << 30
 # Provisional: the longest docker save the workbench waits for before it stops it.
 SAVE_TIMEOUT_SECONDS = 3600.0
 READY_STATE = "image-ready.json"
+# The watcher's name at the target's PollGate, where it takes turns with the job poll.
+GATE_PARTY = "image-build"
 # scancel's answers for a job that has already ended (executors/slurm.py).
 _ALREADY_ENDED = ("Invalid job id", "already completing or completed")
 
@@ -811,6 +815,16 @@ class ImageProvisioner:
 
     def _await_build(self, name, host, images, token, sif, image_id,
                      build_job=None) -> ImageState:
+        try:
+            return self._check_until_ended(name, host, images, token, sif, image_id, build_job)
+        finally:
+            try:
+                self.hub.poll_gate(name).withdraw(GATE_PARTY)
+            except KeyError:
+                pass  # the target was removed meanwhile, and its gate with it
+
+    def _check_until_ended(self, name, host, images, token, sif, image_id,
+                           build_job) -> ImageState:
         from .hub import NotConnected
 
         kept = {"reference": sif, "digest": image_id, "build_job": build_job,
@@ -824,8 +838,9 @@ class ImageProvisioner:
                     ImageState("building", sif, image_id, "", None, build_job=build_job), host),
                     **kept)
             gate = self.hub.poll_gate(name)
-            if not gate.begin_if_due():
-                continue  # the target was checked less than its interval ago
+            if not gate.begin_if_due(GATE_PARTY):
+                continue  # the target was checked less than its interval ago, or the job
+                # poll is owed this turn (remote/polling.py)
             try:
                 ended = code = None
                 if build_job is None:  # a workstation: the detached build's exit file
