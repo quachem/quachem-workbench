@@ -1,8 +1,9 @@
 import { LoginPrompts } from "../live/LoginPrompts";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useNavigate } from "@tanstack/react-router";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { ConnectionBar, useConnectionViews, worstTone } from "../ui/ConnectionBar";
+import { Dialog } from "../ui/Dialog";
 import { SHORTCUTS, shortcutHandler, TABLE_KEYS } from "../ui/shortcuts";
 import { useLink } from "../live/LiveProvider";
 import { useApi } from "./api-context";
@@ -53,28 +54,6 @@ function ThemeButton() {
       onClick={() => setAppearance({ ...appearance, theme: next })}>
       {resolved === "dark" ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
     </Button>
-  );
-}
-
-function ShortcutHelp({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    if (open && !ref.current?.open) ref.current?.showModal();
-    if (!open && ref.current?.open) ref.current.close();
-  }, [open]);
-  return (
-    <dialog ref={ref} onClose={onClose} aria-labelledby="shortcut-title"
-      className="m-auto w-[min(92vw,520px)] rounded-lg border border-input bg-surface p-5 text-foreground shadow-xl backdrop:bg-[rgb(0_0_0/0.45)]">
-      <h2 id="shortcut-title" className="mb-3">Keyboard shortcuts</h2>
-      <table className="rows">
-        <tbody>
-          {[...SHORTCUTS, ...TABLE_KEYS].map((s) => (
-            <tr key={s.keys}><td><Kbd>{s.keys}</Kbd></td><td>{s.description}</td></tr>
-          ))}
-        </tbody>
-      </table>
-      <form method="dialog" className="mt-4 flex justify-end"><Button autoFocus variant="outline">Close</Button></form>
-    </dialog>
   );
 }
 
@@ -150,7 +129,17 @@ export function Layout() {
           {link === "signed-out" ? <SignedOut /> : <Outlet />}
         </main>
       </div>
-      <ShortcutHelp open={help} onClose={() => setHelp(false)} />
+      {help && (
+        <Dialog title="Keyboard shortcuts" size="sm" onClose={() => setHelp(false)}>
+          <table className="rows">
+            <tbody>
+              {[...SHORTCUTS, ...TABLE_KEYS].map((s) => (
+                <tr key={s.keys}><td><Kbd>{s.keys}</Kbd></td><td>{s.description}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </Dialog>
+      )}
     </div>
   );
 }
