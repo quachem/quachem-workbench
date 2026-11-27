@@ -16,7 +16,8 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 from fastapi.security import APIKeyQuery
 from pydantic import BaseModel, ConfigDict, Field
 
-from ..chem.prepare import MAX_SMILES_CHARS, prepare_molecule
+from ..chem.depict import depiction_svg, molblock_2d, rdkit_molecule
+from ..chem.prepare import MAX_ATOMS, MAX_SMILES_CHARS, prepare_molecule
 from ..chem.pubchem import (
     MAX_NAME_CHARS,
     LookupNotFound,
@@ -24,7 +25,9 @@ from ..chem.pubchem import (
     LookupUnavailable,
     NameLookup,
 )
+from ..chem.smiles_help import explain_smiles, looks_like_name
 from ..core.defaults import DEFAULTS
+from ..core.errors import InputError
 from ..core.methods import BASIS_DISPLAY, METHODS
 from ..core.molecule import Molecule
 from ..storage.archive import (
@@ -160,6 +163,100 @@ def prepare(body: PrepareIn, ctx: Ctx, who: Who) -> PreparedOut:
     finally:
         _PREPARING.release()
     return prepared_out(prepared)
+
+
+class CheckIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    text: str = Field(min_length=1, max_length=MAX_SMILES_CHARS, description=(
+        "The SMILES string to check, as typed."))
+
+
+class SmilesProblemOut(BaseModel):
+    message: str = Field(description="What is wrong, in plain words.")
+    fix: str | None = Field(description="What to type instead, when there is a likely fix.")
+    position: int | None = Field(description="The 0-based index of the character at fault.")
+
+
+class CheckOut(BaseModel):
+    ok: bool = Field(description="True when RDKit reads the string, several molecules included.")
+    formula: str | None = Field(description="The formula with hydrogens, all molecules together.")
+    atoms: int | None = Field(description="The atom count with hydrogens.")
+    fragments: int = Field(description="How many separate molecules the string holds; 0 when it "
+                                       "cannot be read.")
+    problems: list[SmilesProblemOut]
+    looks_like_name: bool = Field(description="True when the text reads as a molecule name.")
+
+
+class DepictIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    format: Literal["smiles", "xyz", "mol"]
+    text: str = Field(min_length=1, max_length=MAX_STRUCTURE_CHARS)
+    theme: Literal["light", "dark"] = "light"
+
+
+class DepictOut(BaseModel):
+    molblock: str = Field(description="The structure as a MOL block with 2D coordinates, for "
+                                      "the sketcher.")
+
+
+@router.post("/molecules/check", response_model=CheckOut, responses=errors(403))
+def check_smiles(body: CheckIn, ctx: Ctx, who: Who) -> CheckOut:
+    """Check a SMILES string without preparing it: no 3D coordinates are made, so the answer
+    takes milliseconds and the form can ask as the researcher types. A string with a dot is
+    several molecules and is `ok`; `problems` holds plain-language explanations otherwise."""
+    from rdkit import Chem
+    from rdkit.Chem import rdMolDescriptors
+
+    text = body.text.strip()
+    name = looks_like_name(text)
+    if not _PREPARING.acquire(timeout=WAIT_FOR_TURN_S):
+        raise Busy("the service is checking other structures; try again in a moment")
+    try:
+        mol = None if any(c.isspace() for c in text) else Chem.MolFromSmiles(text)
+        if mol is None:
+            return CheckOut(ok=False, formula=None, atoms=None, fragments=0, looks_like_name=name,
+                            problems=[SmilesProblemOut(message=p.message, fix=p.fix,
+                                                       position=p.position)
+                                      for p in explain_smiles(text)])
+        with_hydrogens = Chem.AddHs(mol)
+        return CheckOut(ok=True, formula=rdMolDescriptors.CalcMolFormula(with_hydrogens),
+                        atoms=with_hydrogens.GetNumAtoms(),
+                        fragments=len(Chem.GetMolFrags(mol)), problems=[], looks_like_name=name)
+    finally:
+        _PREPARING.release()
+
+
+@router.post("/molecules/depict", response_model=DepictOut, responses={
+    **errors(403),
+    200: {"description": "The 2D drawing as image/svg+xml, or with ?molblock=1 a JSON document "
+                         "with the MOL block.",
+          "content": {"image/svg+xml": {"schema": {"type": "string"}},
+                      "application/json": {"schema": {"$ref": "#/components/schemas/DepictOut"}}}}})
+def depict(body: DepictIn, ctx: Ctx, who: Who,
+           molblock: Annotated[bool, Query(description="Answer with the MOL block as JSON "
+                                                         "instead of the image.")] = False):
+    """Draw a structure in 2D with RDKit, from a SMILES string, an XYZ file (bonds are found
+    from the distances) or a MOL block. A structure of more than 300 atoms is refused with 422.
+    The image has no script and is meant for an <img> element."""
+    if not _PREPARING.acquire(timeout=WAIT_FOR_TURN_S):
+        raise Busy("the service is drawing other structures; try again in a moment")
+    try:
+        try:
+            mol = rdkit_molecule(body.format, body.text)
+        except ValueError as exc:
+            raise InputError(str(exc)) from exc
+        if mol.GetNumAtoms() > MAX_ATOMS:
+            raise InputError(f"this structure has {mol.GetNumAtoms()} atoms; the service draws "
+                             f"at most {MAX_ATOMS}")
+        if molblock:
+            return DepictOut(molblock=molblock_2d(mol))
+        svg = depiction_svg(mol, dark=body.theme == "dark")
+    finally:
+        _PREPARING.release()
+    return Response(svg, media_type="image/svg+xml", headers={
+        "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
 
 
 @router.get("/lookup/name", response_model=NameLookupOut, responses=errors(404, 409))

@@ -94,6 +94,9 @@ describe("the mock API answers as the contract says", () => {
     methods: () => api.methods(),
     prepareMolecule: () => api.prepareMolecule({ format: "smiles", text: "CC=O", name: "acetaldehyde" }),
     lookupName: () => api.lookupName("acetaldehyde"),
+    checkSmiles: () => api.checkSmiles("CCO"),
+    depict: () => api.depict({ format: "smiles", text: "CCO", theme: "light" }),
+    depictMolblock: () => api.depictMolblock({ format: "smiles", text: "CCO", theme: "light" }),
     startMode: () => api.startMode(),
     setStartMode: () => api.setStartMode("login"),
     projectArchive: () => api.projectArchive("prj-thesis"),
@@ -184,6 +187,11 @@ describe("the mock API answers as the contract says", () => {
   for (const op of Object.keys(OPERATIONS) as Operation[]) {
     it(`${op} returns a ${OPERATIONS[op].method.toUpperCase()} ${OPERATIONS[op].path} response`, async () => {
       const answer = await calls[op]();
+      if (op === "depict") {
+        // The image answer is not JSON: the contract declares it as image/svg+xml.
+        expect((answer as Blob).type).toBe("image/svg+xml");
+        return;
+      }
       expectValid(responseSchema(op), answer, op);
     });
   }

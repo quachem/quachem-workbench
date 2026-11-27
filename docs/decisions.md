@@ -1346,3 +1346,7 @@ Recorded 2026-11-27 from a university Slurm cluster's output (`docs/evidence/202
 ## Origin of the placeholder logo
 
 Recorded 2026-11-27. The project lead made the placeholder Quacken logo (`docs/branding/quacken-placeholder.png`) on 27 November 2026 with ChatGPT's image generator, an OpenAI service. OpenAI's [Terms of Use](https://openai.com/policies/terms-of-use/) (effective 1 January 2026, read 2026-11-27) say: "As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output. We hereby assign to you all our right, title, and interest, if any, in and to Output." The same terms add that the assignment "does not extend to other users' output or any Third Party Output." The project therefore treats the image as the project lead's own work, which the project may use under its licence. `docs/branding/quacken-placeholder.svg` is a vector trace of that image (see `docs/branding/README.md`).
+
+## The interface shows 2D depictions through blob: images
+
+The interface shows the service's 2D depictions (RDKit SVG, `POST /api/v1/molecules/depict`) through blob: URLs in `<img>` elements, so the interface page's `img-src` allows `blob:` (`INTERFACE_CSP` in `api/webapp.py`). An SVG shown as an image runs no script and loads nothing, and the service answers it with `X-Content-Type-Options: nosniff` and `Cache-Control: no-store`. Decided 2026-11-27 for the UX pass (Task 4).

@@ -382,3 +382,57 @@ def test_preparing_two_separate_molecules_returns_each_with_its_own_xyz(api_env)
     assert body["fragments"][0]["xyz"].startswith("3\n")
     assert (body["formula"], body["together_geometry"], body["molecule"], body["xyz"]) == (
         "CH6O", False, None, None)
+
+
+def test_checking_a_smiles_string_returns_its_formula_without_preparing_it(api_env):
+    body = api_env.client.post("/api/v1/molecules/check", headers=api_env.auth(),
+                               json={"text": "CCO"}).json()
+    assert (body["ok"], body["formula"], body["atoms"], body["problems"]) == (True, "C2H6O", 9, [])
+
+
+def test_checking_the_digit_zero_returns_the_plain_explanation(api_env):
+    body = api_env.client.post("/api/v1/molecules/check", headers=api_env.auth(),
+                               json={"text": "0"}).json()
+    assert body["ok"] is False
+    assert body["problems"][0]["fix"] == "For oxygen, type the capital letter O; water is O."
+
+
+def test_checking_a_string_with_a_dot_reports_two_molecules_and_no_problem(api_env):
+    body = api_env.client.post("/api/v1/molecules/check", headers=api_env.auth(),
+                               json={"text": "CCO.O"}).json()
+    assert (body["ok"], body["fragments"], body["formula"], body["problems"]) == (
+        True, 2, "C2H8O2", [])
+
+
+def test_checking_a_word_says_it_reads_as_a_name(api_env):
+    body = api_env.client.post("/api/v1/molecules/check", headers=api_env.auth(),
+                               json={"text": "water"}).json()
+    assert (body["ok"], body["looks_like_name"]) == (False, True)
+
+
+def test_a_depiction_is_an_svg_image_without_scripts(api_env):
+    r = api_env.client.post("/api/v1/molecules/depict", headers=api_env.auth(),
+                            json={"format": "smiles", "text": "CC=O", "theme": "light"})
+    assert r.status_code == 200 and r.headers["content-type"].startswith("image/svg+xml")
+    assert r.text.lstrip().startswith("<?xml") and "<script" not in r.text
+
+
+def test_a_depiction_from_an_xyz_file_finds_the_bond_from_the_distance(api_env):
+    pair = "2\nC-O\nC 0.000 0.000 0.000\nO 1.430 0.000 0.000\n"
+    r = api_env.client.post("/api/v1/molecules/depict", headers=api_env.auth(),
+                            params={"molblock": 1}, json={"format": "xyz", "text": pair,
+                                                          "theme": "light"})
+    assert r.status_code == 200 and r.json()["molblock"].splitlines()[3].split()[:2] == ["2", "1"]
+
+
+def test_a_depiction_of_text_rdkit_cannot_read_is_refused_with_422(api_env):
+    r = api_env.client.post("/api/v1/molecules/depict", headers=api_env.auth(),
+                            json={"format": "smiles", "text": "O2", "theme": "light"})
+    assert r.status_code == 422
+
+
+def test_the_molblock_of_ethanol_has_three_heavy_atoms_and_two_bonds(api_env):
+    r = api_env.client.post("/api/v1/molecules/depict", headers=api_env.auth(),
+                            params={"molblock": 1}, json={"format": "smiles", "text": "CCO",
+                                                          "theme": "light"})
+    assert r.json()["molblock"].splitlines()[3].split()[:2] == ["3", "2"]

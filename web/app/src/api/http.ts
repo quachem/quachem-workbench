@@ -11,7 +11,7 @@ import type { JobQuery, LinkState, SetQuery, LiveEvent, WorkbenchApi } from "./p
 import type { paths } from "./schema";
 import { readSse } from "./sse";
 import type {
-  ApprovalLimits, ArchiveLinkOut, ErrorOut, HealthOut, JobOut, JobPage, MethodsOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, ProjectIn,
+  ApprovalLimits, ArchiveLinkOut, ErrorOut, HealthOut, JobOut, JobPage, MethodsOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, CheckOut, DepictIn, DepictOut, ProjectIn,
   ProjectOut, RebuildOut, RegisterIn, ResultOut, StartMode, StartModeOut, ServiceOut, SetOut, SetPage, Settings, SettingsPatch, SubmissionIn, SubmissionOut, TargetOut,
   ProgressOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn, TargetConfig,
 } from "./types";
@@ -230,6 +230,15 @@ export class HttpWorkbench implements WorkbenchApi {
   methods(): Promise<MethodsOut> { return this.call(() => this.client.GET("/api/v1/methods")); }
   prepareMolecule(body: PrepareIn): Promise<PreparedOut> {
     return this.call(() => this.client.POST("/api/v1/molecules/prepare", { body }));
+  }
+  checkSmiles(text: string): Promise<CheckOut> {
+    return this.call(() => this.client.POST("/api/v1/molecules/check", { body: { text } }));
+  }
+  depict(body: DepictIn): Promise<Blob> {
+    return this.call(() => this.client.POST("/api/v1/molecules/depict", { body, parseAs: "blob" }));
+  }
+  depictMolblock(body: DepictIn): Promise<DepictOut> {
+    return this.call(() => this.client.POST("/api/v1/molecules/depict", { body, params: { query: { molblock: true } } }));
   }
   lookupName(q: string): Promise<NameLookupOut> {
     return this.call(() => this.client.GET("/api/v1/lookup/name", { params: { query: { q } } }));

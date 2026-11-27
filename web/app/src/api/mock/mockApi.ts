@@ -6,13 +6,14 @@
 import { ApiError, JOB_PAGE_SIZE, REASON_MESSAGE, ServiceUnreachable, SET_PAGE_SIZE } from "../port";
 import type { JobQuery, LinkState, LiveEvent, SetQuery, WorkbenchApi } from "../port";
 import type {
-  ApprovalLimits, HealthOut, HoldOut, JobOut, JobPage, JobState, ArchiveLinkOut, MethodsOut, NameLookupOut, PrepareIn, PreparedOut, SetPage,
+  ApprovalLimits, HealthOut, HoldOut, JobOut, JobPage, JobState, ArchiveLinkOut, MethodsOut, NameLookupOut, PrepareIn, PreparedOut, CheckOut, DepictIn, DepictOut, SetPage,
   MoveIn, ProjectIn, ProjectOut, RebuildOut, RegisterIn, ResultOut, StartMode, StartModeOut, ServiceOut, SetOut, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetConfig, TargetOut, TargetPatch, Task, AuthAnswerIn, AuthPromptOut, AutomationKeyIn,
   AutomationSetupOut, ConnectionOut, ImageBuildIn, ImageStateOut, RemoteConfig, SlurmConfig,
 } from "../types";
 import { nextOpening, parseWindow, windowOpen } from "../../schedule/windows";
 import methodsJson from "./methods.json";
+import depictionSvg from "./depiction.svg?raw";
 import preparedJson from "./prepared.json";
 import { zipFiles } from "./zip";
 import resultsJson from "./results.json";
@@ -22,6 +23,23 @@ const RESULTS = resultsJson as unknown as Record<string, ResultOut>;
 const METHODS = methodsJson as unknown as MethodsOut;
 /** The structures the service prepared for these SMILES strings (scripts/make_mock_molecules.py). */
 const PREPARED = preparedJson as unknown as Record<string, PreparedOut>;
+
+/** What the service answers for the SMILES mistakes it explains (chem/smiles_help.py); the browser has no RDKit. */
+const NO_FORMULA = { ok: false, formula: null, atoms: null, fragments: 0, looks_like_name: false } as const;
+const MOCK_CHECKS: Record<string, CheckOut> = {
+  "0": { ...NO_FORMULA, problems: [{ message: "0 is the digit zero, which SMILES reads as a ring number.",
+    fix: "For oxygen, type the capital letter O; water is O.", position: 0 }] },
+  o: { ...NO_FORMULA, problems: [{ message: "Lowercase o is an oxygen in an aromatic ring, and it has no ring here.",
+    fix: "For water, type the capital letter O.", position: 0 }] },
+  O2: { ...NO_FORMULA, problems: [{ message: "The 2 after O opens a ring that never closes.",
+    fix: "Remove the 2, or add a second 2 where the ring closes, as in C1CCCCC1.", position: 1 }] },
+  CCO: { ok: true, formula: "C2H6O", atoms: 9, fragments: 1, problems: [], looks_like_name: false },
+  O: { ok: true, formula: "H2O", atoms: 3, fragments: 1, problems: [], looks_like_name: false },
+  water: { ...NO_FORMULA, looks_like_name: true, problems: [{
+    message: "water reads as a name, and a SMILES string is a line of element symbols.",
+    fix: "Look the name up, or type the SMILES string; water is O.", position: 0 }] },
+};
+
 const VERSION = "0.1.0.dev0";
 /** The service's own wording for each start mode, as it gives it on Linux (api/admin.py). */
 const START_MODE_HELP: Record<string, string> = {
@@ -835,6 +853,36 @@ export class MockWorkbench implements WorkbenchApi {
       prepared.xyz = prepared.xyz.split("\n").map((line, i) => (i === 1 ? body.name : line)).join("\n");
     }
     return prepared;
+  }
+
+  /**
+   * The browser has no RDKit, so the mock explains only the mistakes the service's explanations
+   * were written for (chem/smiles_help.py) and reads the strings in prepared.json.
+   */
+  async checkSmiles(text: string): Promise<CheckOut> {
+    this.ready();
+    const t = text.trim();
+    const explained = MOCK_CHECKS[t];
+    if (explained !== undefined) return structuredClone(explained);
+    const known = PREPARED[t];
+    const fragments = t.split(".").length;
+    return { ok: true, formula: known?.formula ?? null, atoms: known?.molecule?.elements.length ?? null,
+      fragments, problems: [], looks_like_name: false };
+  }
+
+  /** The mock draws one fixed picture; the service draws the structure it is given. */
+  async depict(body: DepictIn): Promise<Blob> {
+    this.ready();
+    if (body.text.trim() === "") throw new ApiError(422, "RDKit could not read this structure");
+    return new Blob([depictionSvg], { type: "image/svg+xml" });
+  }
+
+  async depictMolblock(body: DepictIn): Promise<DepictOut> {
+    this.ready();
+    if (body.text.trim() === "") throw new ApiError(422, "RDKit could not read this structure");
+    return { molblock: ["", "     Mock          2D", "", "  2  1  0  0  0  0  0  0  0  0999 V2000",
+      "    0.0000    0.0000    0.0000 C   0  0", "    1.2500    0.0000    0.0000 O   0  0",
+      "  1  2  1  0", "M  END", ""].join("\n") };
   }
 
   /**

@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from qchem_workbench.api.webapp import INTERFACE_CSP, SKETCHER_CSP, router
 
 STRICT_POLICY = ("default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; "
-                 "connect-src 'self'; img-src 'self'; frame-src 'self'; base-uri 'none'; "
+                 "connect-src 'self'; img-src 'self' blob:; frame-src 'self'; base-uri 'none'; "
                  "form-action 'none'; frame-ancestors 'none'")
 
 

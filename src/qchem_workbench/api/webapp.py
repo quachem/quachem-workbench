@@ -27,7 +27,7 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Resp
 # Mono, docs/decisions.md); without it default-src 'none' refuses them. Fonts from any other origin
 # stay blocked. This header is the page's only policy: the bundle check refuses a policy meta tag.
 INTERFACE_CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; "
-                 "connect-src 'self'; img-src 'self'; frame-src 'self'; base-uri 'none'; "
+                 "connect-src 'self'; img-src 'self' blob:; frame-src 'self'; base-uri 'none'; "
                  "form-action 'none'; frame-ancestors 'none'")
 # The sandbox directive makes the page's origin opaque even when someone opens it as a top-level
 # page, so the server enforces what the interface's sandboxed frame already does: code in the

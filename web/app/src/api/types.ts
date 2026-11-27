@@ -45,6 +45,10 @@ export type ArchiveLinkOut = Schemas["ArchiveLinkOut"];
 export type MethodOut = Schemas["MethodOut"];
 export type MethodsOut = Schemas["MethodsOut"];
 export type PrepareIn = Schemas["PrepareIn"];
+export type CheckOut = Schemas["CheckOut"];
+export type SmilesProblemOut = Schemas["SmilesProblemOut"];
+export type DepictIn = Schemas["DepictIn"];
+export type DepictOut = Schemas["DepictOut"];
 export type PreparedOut = Schemas["PreparedOut"];
 export type FragmentOut = Schemas["FragmentOut"];
 export type ConnectionOut = Schemas["ConnectionOut"];
@@ -63,7 +67,7 @@ export const REQUIRED_SCHEMAS = [
   "SubmissionOut", "SetOut", "ResultOut", "ResultSummary", "Result", "Molecule", "Provenance",
   "ResolvedSetting", "MoveIn", "TargetOut", "TargetConfig", "TargetPatch", "Settings",
   "SettingsPatch", "ApprovalLimits", "NotificationSettings", "ServiceOut", "HealthOut",
-  "RebuildOut", "JobPage", "SetPage", "ErrorOut", "MethodsOut", "PrepareIn", "PreparedOut", "FragmentOut", "NameLookupOut", "StartModeOut", "ArchiveLinkOut",
+  "RebuildOut", "JobPage", "SetPage", "ErrorOut", "MethodsOut", "PrepareIn", "PreparedOut", "CheckOut", "DepictIn", "DepictOut", "FragmentOut", "NameLookupOut", "StartModeOut", "ArchiveLinkOut",
   "ConnectionOut", "AuthPromptOut", "AuthAnswerIn", "AutomationKeyIn", "AutomationSetupOut", "ImageBuildIn",
   "ImageStateOut", "RemoteConfig", "SlurmConfig", "TargetMessage",
 ] as const;

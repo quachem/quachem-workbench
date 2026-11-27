@@ -103,7 +103,7 @@ test("opened on its own, the sketcher page is sandboxed by the server, not only 
   expect(seen).toEqual({ origin: "null", cookie: "SecurityError" });
   const main = await request.get(`${serviceUrl()}/`);
   expect(main.headers()["content-security-policy"]).toBe("default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; " +
-    "connect-src 'self'; img-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+    "connect-src 'self'; img-src 'self' blob:; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
 });
 
 test("the interface page and the sketcher raise no policy violations", async ({ page }) => {

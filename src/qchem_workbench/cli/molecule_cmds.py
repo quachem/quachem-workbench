@@ -114,5 +114,85 @@ def lookup(name: Annotated[str, typer.Argument(help="The molecule name")],
     emit(document("qcw.lookup.v1", **found), as_json, text)
 
 
+@molecule_app.command("check", help="Check a SMILES string without preparing it: print its "
+                      "formula and atom count, or say in plain words what is wrong with it and "
+                      "what to type instead. A string with a dot is several molecules and is "
+                      "accepted. Exit code 0 when RDKit reads the string and 2 when it does not. "
+                      "Example: qcw molecule check CCO --json")
+def check(text: Annotated[str, typer.Argument(help="The SMILES string")],
+          as_json: JsonOption = False) -> None:
+    client = common.service(None, as_json)
+    found = api(as_json, lambda: client.post("/molecules/check", {"text": text}))
+
+    def text_out() -> None:
+        if found["ok"]:
+            line = f"{found['formula']}, {found['atoms']} atoms"
+            if found["fragments"] > 1:
+                line += f", {found['fragments']} separate molecules"
+            typer.echo(line)
+            return
+        for problem in found["problems"]:
+            typer.echo(problem["message"])
+            if problem["fix"]:
+                typer.echo(f"  {problem['fix']}")
+
+    emit(document("qcw.check.v1", text=text, **found), as_json, text_out)
+    if not found["ok"]:
+        raise typer.Exit(common.EXIT_INPUT)
+
+
+@molecule_app.command("draw", help="Draw a structure in 2D with RDKit and write it to --out as an "
+                      "SVG image, or with --molblock as a MOL block with 2D coordinates. The "
+                      "structure comes from a SMILES string (--smiles) or a MOL or XYZ file "
+                      "(--file); at most 300 atoms. Example: qcw molecule draw --smiles CC=O "
+                      "--out acetaldehyde.svg")
+def draw(
+    smiles: Annotated[str | None, typer.Option(help="A SMILES string")] = None,
+    file: Annotated[Path | None, typer.Option(help="A .mol or .xyz file")] = None,
+    out: Annotated[Path | None, typer.Option(help="Write the drawing to this file")] = None,
+    molblock: Annotated[bool, typer.Option("--molblock", help="Write a MOL block instead of "
+                                                              "an SVG image")] = False,
+    dark: Annotated[bool, typer.Option("--dark", help="Draw in light ink for a dark "
+                                                      "background")] = False,
+    force: Annotated[bool, typer.Option("--force", help="Replace --out if it exists")] = False,
+    as_json: JsonOption = False,
+) -> None:
+    if (smiles is None) == (file is None):
+        common.fail("give exactly one of --smiles and --file", common.EXIT_INPUT, as_json)
+    if out is None:
+        common.fail("give --out, the file to write the drawing to", common.EXIT_INPUT, as_json)
+    if out.exists() and not force:
+        common.fail(f"{out} exists; give --force to replace it", common.EXIT_INPUT, as_json)
+    if file is not None:
+        fmt = {".mol": "mol", ".xyz": "xyz"}.get(file.suffix.lower())
+        if fmt is None:
+            common.fail(f"{file.name}: the format is taken from the extension, which must be "
+                        "one of .mol or .xyz", common.EXIT_INPUT, as_json)
+        try:
+            if file.stat().st_size > MAX_FILE_BYTES:
+                common.fail(f"{file} is larger than {MAX_FILE_BYTES} bytes, more than a "
+                            "structure file needs", common.EXIT_INPUT, as_json)
+            source = file.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            common.fail(f"could not read {file}: {getattr(exc, 'strerror', None) or exc}",
+                        common.EXIT_INPUT, as_json)
+    else:
+        fmt, source = "smiles", smiles
+    client = common.service(None, as_json)
+    body = {"format": fmt, "text": source, "theme": "dark" if dark else "light"}
+    if molblock:
+        content = api(as_json, lambda: client.request(
+            "POST", "/molecules/depict", json=body, params={"molblock": "true"}))["molblock"]
+    else:
+        content = api(as_json, lambda: client.request(
+            "POST", "/molecules/depict", json=body, raw=True)).text
+    try:
+        out.write_text(content, encoding="utf-8", newline="\n")
+    except OSError as exc:
+        common.fail(f"could not write {out}: {exc.strerror or exc}", common.EXIT_INPUT, as_json)
+    emit(document("qcw.draw.v1", out=str(out), kind="molblock" if molblock else "svg"), as_json,
+         lambda: typer.echo(f"wrote {out}"))
+
+
 def register(app: typer.Typer) -> None:
     app.add_typer(molecule_app, name="molecule")

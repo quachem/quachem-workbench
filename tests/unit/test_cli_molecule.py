@@ -140,3 +140,35 @@ def test_molecule_prepare_writes_one_file_per_molecule_without_a_shared_3d_frame
     assert (tmp_path / "pair-1.xyz").read_text(encoding="utf-8").startswith("3\n")
     assert (tmp_path / "pair-2.xyz").read_text(encoding="utf-8").startswith("5\n")
     assert not out.exists()
+
+
+def test_molecule_check_prints_the_formula_of_a_readable_string(cli_client):
+    code, body = _invoke("molecule", "check", "CCO")
+    assert (code, body["ok"], body["formula"], body["atoms"], body["problems"]) == (
+        0, True, "C2H6O", 9, [])
+    assert runner.invoke(cli.app, ["molecule", "check", "CCO.O"]).stdout.strip() == (
+        "C2H8O2, 12 atoms, 2 separate molecules")
+
+
+def test_molecule_check_explains_the_digit_zero_and_exits_2(cli_client):
+    code, body = _invoke("molecule", "check", "0")
+    assert (code, body["ok"]) == (2, False)
+    text = runner.invoke(cli.app, ["molecule", "check", "0"]).stdout
+    assert "0 is the digit zero" in text and "type the capital letter O" in text
+
+
+def test_molecule_draw_writes_an_svg_image_and_a_mol_block(cli_client, tmp_path):
+    svg = tmp_path / "ethanol.svg"
+    code, body = _invoke("molecule", "draw", "--smiles", "CCO", "--out", str(svg))
+    assert (code, body["kind"]) == (0, "svg")
+    assert svg.read_text(encoding="utf-8").lstrip().startswith("<?xml")
+    mol = tmp_path / "ethanol.mol"
+    assert _invoke("molecule", "draw", "--smiles", "CCO", "--molblock", "--out", str(mol))[0] == 0
+    assert mol.read_text(encoding="utf-8").splitlines()[3].split()[:2] == ["3", "2"]
+
+
+def test_molecule_draw_refuses_to_replace_a_file_without_force(cli_client, tmp_path):
+    out = tmp_path / "x.svg"
+    out.write_text("old")
+    code, body = _invoke("molecule", "draw", "--smiles", "CCO", "--out", str(out))
+    assert code == 2 and "--force" in body["error"] and out.read_text() == "old"

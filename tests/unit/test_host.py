@@ -711,3 +711,14 @@ def test_a_ctrl_c_that_the_interrupt_hook_leaves_stops_the_service():
     left = _Server(uvicorn.Config(lambda scope, receive, send: None), on_interrupt=lambda: False)
     left.handle_exit(signal.SIGINT, None)
     assert left.should_exit is True
+
+
+def test_rdkit_parse_messages_go_to_the_service_log_and_not_the_terminal(capfd, caplog):
+    from qchem_workbench.service.host import route_rdkit_log
+    route_rdkit_log()
+    from rdkit import Chem
+    with caplog.at_level("INFO"):
+        assert Chem.MolFromSmiles("O2") is None
+    out, err = capfd.readouterr()
+    assert "SMILES Parse Error" not in out + err
+    assert any("SMILES Parse Error" in r.getMessage() for r in caplog.records)

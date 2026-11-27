@@ -126,6 +126,8 @@ ROUTES = {
     "POST /api/v1/targets/{name}/image/cancel": NO_INPUT_CHANGE | {404, 409, 507},
     "GET /api/v1/methods": NO_INPUT,
     "POST /api/v1/molecules/prepare": WITH_BODY,
+    "POST /api/v1/molecules/check": WITH_BODY,
+    "POST /api/v1/molecules/depict": WITH_BODY,
     "GET /api/v1/lookup/name": BASE | {404, 409},
     "GET /api/v1/service/start-mode": NO_INPUT,
     "PUT /api/v1/service/start-mode": WITH_BODY | {409, 507},

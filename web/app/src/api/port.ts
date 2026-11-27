@@ -1,7 +1,7 @@
 // The one interface every screen uses to reach the workbench. Two adapters implement it:
 // http.ts talks to the service, and mock/mockApi.ts simulates it for development and tests.
 import type {
-  ApprovalLimits, ErrorOut, HealthOut, JobOut, JobPage, ArchiveLinkOut, JobState, MethodsOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut,
+  ApprovalLimits, ErrorOut, HealthOut, JobOut, JobPage, ArchiveLinkOut, JobState, MethodsOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, CheckOut, DepictIn, DepictOut,
   ProjectIn, ProjectOut, RebuildOut, RegisterIn, ResultOut, StartMode, StartModeOut, ServiceOut, SetOut, SetPage, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn,
   TargetConfig,
@@ -135,6 +135,12 @@ export interface WorkbenchApi {
   methods(): Promise<MethodsOut>;
   /** Build the 3D structure of a SMILES string, a sketch or a structure file, on the researcher's computer. */
   prepareMolecule(body: PrepareIn): Promise<PreparedOut>;
+  /** Check a SMILES string as the researcher types: its formula, or a plain-language explanation of what is wrong. Nothing is prepared. */
+  checkSmiles(text: string): Promise<CheckOut>;
+  /** A 2D drawing of a structure as an SVG image, to show in an img element. */
+  depict(body: DepictIn): Promise<Blob>;
+  /** The same structure as a MOL block with 2D coordinates, to reopen it in the sketcher. */
+  depictMolblock(body: DepictIn): Promise<DepictOut>;
   /**
    * Look a molecule name up in PubChem. The service sends the name, and only the name, to PubChem
    * (NCBI) over HTTPS; it answers 409 without sending anything while the researcher has turned
@@ -210,6 +216,9 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
   rebuildIndex: { method: "post", path: "/api/v1/index/rebuild", status: 200 },
   methods: { method: "get", path: "/api/v1/methods", status: 200 },
   prepareMolecule: { method: "post", path: "/api/v1/molecules/prepare", status: 200 },
+  checkSmiles: { method: "post", path: "/api/v1/molecules/check", status: 200 },
+  depict: { method: "post", path: "/api/v1/molecules/depict", status: 200 },
+  depictMolblock: { method: "post", path: "/api/v1/molecules/depict", status: 200 },
   lookupName: { method: "get", path: "/api/v1/lookup/name", status: 200 },
   startMode: { method: "get", path: "/api/v1/service/start-mode", status: 200 },
   setStartMode: { method: "put", path: "/api/v1/service/start-mode", status: 200 },

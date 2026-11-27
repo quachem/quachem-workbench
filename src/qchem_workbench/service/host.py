@@ -113,6 +113,16 @@ def _free_port() -> int:
         return s.getsockname()[1]
 
 
+def route_rdkit_log() -> None:
+    """Send RDKit's messages (parse errors, sanitisation warnings) to Python's logging, where
+    they reach the service log with the request that caused them, and never the terminal of
+    qcw start. The interface shows the researcher the plain explanation (chem/smiles_help.py)."""
+    from rdkit import RDLogger, rdBase
+
+    rdBase.LogToPythonLogger()
+    RDLogger.logger().setLevel(RDLogger.INFO)
+
+
 def _configure_logging(home: Home) -> logging.Handler:
     handler = logging.handlers.RotatingFileHandler(home.logs / "service.log",
                                                    maxBytes=5 * 2**20, backupCount=3,
@@ -124,6 +134,9 @@ def _configure_logging(home: Home) -> logging.Handler:
     # uvicorn's own warnings and errors go to the same file. Without a handler, Python prints
     # them, with any traceback, on the terminal that runs the service (qcw start).
     logging.getLogger("uvicorn").addHandler(handler)
+    # RDKit's messages, once routed to logging, go to the same file and not to the terminal.
+    logging.getLogger("rdkit").addHandler(handler)
+    route_rdkit_log()
     return handler
 
 
