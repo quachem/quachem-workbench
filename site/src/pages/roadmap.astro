@@ -1,0 +1,118 @@
+---
+import Landing from "../layouts/Landing.astro";
+import Button from "../components/Button.astro";
+import Mesh from "../components/Mesh.astro";
+import SiteNav from "../components/SiteNav.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import { GH, blob, BUG_REPORT, CHEMISTRY_ISSUE } from "../links";
+---
+<Landing
+  title="Roadmap: Quachem Workbench"
+  description="What Quachem Workbench 0.1.0 can do, how it is tested, what the developers are working on now and what is planned before version 1.0.0."
+>
+  <a class="skip" href="#main">Skip to the content</a>
+  <SiteNav />
+
+  <main id="main">
+    <section class="dark page-hero" aria-labelledby="roadmap-title" data-nav-until>
+      <Mesh class="hero-mesh" yShift={-0.6} yScale={1.1} />
+      <div class="page-hero-inner">
+        <p class="pill pill-dark"><span class="dot" aria-hidden="true"></span>Roadmap</p>
+        <h1 id="roadmap-title" class="display">From the first preview to <span class="chip">1.0</span></h1>
+        <p class="lede">This page lists what version 0.1.0 can do and how the project has tested it, what the developers are working on now, and what is planned after that. It gives no dates, because the order of the later work depends on what chemists report.</p>
+      </div>
+    </section>
+
+    <div class="paper">
+      <!-- Where we are -->
+      <section class="band" id="now" aria-labelledby="now-title">
+        <div class="col">
+          <p class="pill">Where we are</p>
+          <h2 id="now-title" class="headline">Version <span class="chip">0.1.0</span></h2>
+          <p class="sub">Version 0.1.0 is an early preview, released so that chemists can try the workbench and tell the project what to change. You install it from source, and every chemistry default in it is provisional until a chemist has reviewed it.</p>
+
+          <h3 class="subhead">What works today</h3>
+          <ul class="rows">
+            <li><h4>Molecule input</h4><div><p>You can type a SMILES string, read an XYZ, MOL, SDF or PDB file, look a name up in PubChem, or draw the molecule in the 2D sketcher. RDKit builds the 3D structure on your computer.</p></div></li>
+            <li><h4>Methods, with their caveats</h4><div><p>The workbench has six methods. r2SCAN-3c is the provisional default, and the others are B3LYP-D3(BJ), PBE0-D3(BJ), ωB97X-3c, ωB97X-V and Hartree-Fock. The New job form shows a plain-language description of each method and its limits. For example, r2SCAN-3c runs only on the CPU in this release, and ωB97X-V needs a GPU for optimisations and frequencies.</p></div></li>
+            <li><h4>Jobs on your own computer</h4><div><p>If your computer has an NVIDIA GPU, GPU4PySCF runs the calculation on it inside the engine container, on Linux or on Windows with Docker Desktop. Otherwise PySCF runs it on the CPU.</p></div></li>
+            <li><h4>Workstations and Slurm clusters</h4><div><p>Quachem runs jobs on a Linux workstation that you reach over SSH, in Docker or Apptainer containers, and on clusters that use the Slurm scheduler. For a cluster it writes and submits the batch script, shows the sign-in prompts in its own window, checks the queue and copies the results back.</p></div></li>
+            <li><h4>IR spectra</h4><div><p>An optimisation-then-frequencies job gives a predicted IR spectrum. You can type your measured peaks or load a JCAMP-DX file to compare them with it, set a scale factor and line width, and download the spectrum as CSV or JCAMP-DX.</p></div></li>
+            <li><h4>Isomer ranking</h4><div><p>Molecules submitted together form a job set, and the set's page lists their electronic and Gibbs energies relative to the lowest-energy structure, in kJ/mol, kcal/mol or eV.</p></div></li>
+            <li><h4>A methods paragraph</h4><div><p>For every finished job, Quachem writes a methods paragraph that names the program versions, method, basis set, grid, convergence thresholds, optimiser and device, followed by numbered references.</p></div></li>
+            <li><h4>Exports</h4><div><p>You can download the structure as XYZ, a text summary with references, the full result as JSON with its provenance, and the frequencies as CSV or JCAMP-DX. A whole project exports as one ZIP archive with a METHODS.md file.</p></div></li>
+            <li><h4>The command line and agents</h4><div><p>The <code>qcw</code> command line runs and submits jobs and prints JSON for scripts and AI agents, and <code>qcw guide</code> prints a guide written for them. A job above your approval limits waits until you approve it in the browser.</p></div></li>
+          </ul>
+
+          <h3 class="subhead">What is tested, and how</h3>
+          <p class="sub">The evidence for each line below is in the repository, in <a href={blob("docs/decisions.md")}>the decision record</a> and <a href={`${GH}/tree/main/docs/evidence`}>docs/evidence</a>.</p>
+          <ul class="rows">
+            <li><h4>Continuous integration</h4><div><p>Every push to the main branch runs the host unit tests, the invariant tests and the lint check on Linux (Ubuntu 24.04), Windows (Windows Server 2025) and macOS 15. The same push builds the interface and the 3D editor and runs their unit tests on Linux (<a href={blob(".github/workflows/host-tests.yml")}>host-tests.yml</a>).</p></div></li>
+            <li><h4>A containerised Slurm cluster</h4><div><p>CI starts a Slurm 23.11 cluster in containers on every push and runs the tests of the Slurm and SSH workstation executors against it (<a href={blob(".github/workflows/slurm-cluster.yml")}>slurm-cluster.yml</a>). The parsing tests also use scheduler output recorded on a university Slurm cluster on 27 November 2026.</p></div></li>
+            <li><h4>The engine on two GPUs</h4><div><p>The engine tests run inside the engine container. On an NVIDIA GeForce RTX 3070 under WSL2, 203 tests passed on 26 November 2026 (<a href={blob("docs/evidence/2026-11-26-libxc-engine-patch/README.md")}>evidence</a>). On an NVIDIA A100 (40 GB) in a rented cloud machine, 210 of 210 passed on 27 November 2026 (<a href={blob("docs/evidence/2026-11-26-libxc-a100/README.md")}>evidence</a>).</p><p>On both GPUs, the GPU energies of water with def2-SVP matched the CPU energies to 7.4e-12 hartree or better for LDA, PBE, B3LYP, PBE0 and r2SCAN, and to 6.1e-9 hartree for ωB97X-V.</p></div></li>
+            <li><h4>Walkthroughs of the app</h4><div><p>Thirteen recorded walkthroughs follow a researcher's tasks through the running app on Windows 11 and note every place where the app differs from the specification (<a href={blob("docs/walkthroughs/README.md")}>walkthroughs</a>). Most of their jobs ran on the demo target, and two ran real r2SCAN-3c calculations on the CPU.</p></div></li>
+            <li><h4>Validation against published data</h4><div><p>The validation suite is built, and its smoke profile has run end to end. The project has not yet made a full run, so this site gives no accuracy figures.</p></div></li>
+          </ul>
+
+          <h3 class="subhead">What 0.1.0 asks of you</h3>
+          <ul class="rows">
+            <li><h4>Check the chemistry defaults</h4><div><p>The <a href="/docs/chemistry-review/">chemistry review checklist</a> lists every default the workbench uses, with its value and the source the project recorded. If you know a value is wrong, or right, for the molecules you work with, please say so in a <a href={CHEMISTRY_ISSUE}>chemistry review issue</a>.</p></div></li>
+            <li><h4>Report problems</h4><div><p>If something fails, or a screen or message is unclear, please open a <a href={BUG_REPORT}>bug report</a> with the steps, your operating system and your GPU.</p></div></li>
+            <li><h4>Keep demo results out of your work</h4><div><p>Jobs on the demo target finish in seconds with placeholder values and run no calculation. The app labels each of their results as stand-in data.</p></div></li>
+          </ul>
+          <div class="actions">
+            <Button href="/docs/chemistry-review/">Check the chemistry</Button>
+            <Button href="/docs/getting-started/" variant="secondary">Get started</Button>
+          </div>
+        </div>
+      </section>
+
+      <!-- In progress -->
+      <section class="band" id="in-progress" aria-labelledby="wip-title">
+        <div class="col">
+          <p class="pill">In progress</p>
+          <h2 id="wip-title" class="headline">Being <span class="chip">built</span> now</h2>
+          <ul class="rows">
+            <li><h3>A usability pass</h3><div><p>The project lead used the app by hand on 27 November 2026 and found problems in how a researcher gets a molecule in, runs jobs and reads the results, and the developers are fixing them. The planned changes include opening any table row with a single click, checking a SMILES string as you type with a plain explanation of any error and a live 2D drawing, and adding a cluster from the New job form without losing the job you started.</p><p>The pass also plans to show each job set as one group in the Jobs list, with an isomer ranking and overlaid IR spectra on the set's page, and to open the 3D editor inside the app so that you can edit a structure and use it in a job. The full list is in the <a href={blob("docs/superpowers/plans/2026-11-27-ux-pass.md")}>usability pass plan</a>.</p></div></li>
+            <li><h3>The first full validation run</h3><div><p>The suite will compare the workbench's energies with GMTKN55 (Goerigk et al., 2017) and its frequencies with the gas-phase fundamentals in the NIST Shimanouchi tables (NSRDS-NBS 39). The project plans to publish the results on this site, with the engine image digest of the run. The <a href="/docs/developers/validation/">validation page</a> describes the method.</p></div></li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- Next -->
+      <section class="band" id="next" aria-labelledby="next-title">
+        <div class="col">
+          <p class="pill">Next</p>
+          <h2 id="next-title" class="headline">Planned before <span class="chip">1.0</span></h2>
+          <ul class="rows">
+            <li><h3>An installer</h3><div><p>Packaged releases with an installer are planned, so that you can install the workbench without Git, Node.js or a source checkout.</p></div></li>
+            <li><h3>A smaller engine image</h3><div><p>The engine image holds CUDA, the GPU libraries and a Libxc build for five GPU architectures, and its first build takes about half an hour. A smaller image is planned.</p></div></li>
+            <li><h3>A chemist's review of every default</h3><div><p>The project plans for a chemist collaborator to review each default on the checklist. It records the reviewer's answer and source next to each value it keeps, and removes the provisional mark from a default only after that review.</p></div></li>
+            <li><h3>Version 1.0.0</h3><div><p>Version 1.0.0 is planned for when the validation results are published and the chemistry defaults have been reviewed.</p></div></li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- Later -->
+      <section class="band" id="later" aria-labelledby="later-title">
+        <div class="col">
+          <p class="pill">Later</p>
+          <h2 id="later-title" class="headline">Under <span class="chip">consideration</span></h2>
+          <p class="sub">The project is considering these directions after version 1.0.0. None of them is planned yet, and the project will use chemists' feedback to choose which come first.</p>
+          <ul class="rows">
+            <li><h3>NMR shifts</h3><div><p>The workbench could predict NMR chemical shifts, so that you can compare them with a measured spectrum in the way the IR tab compares peaks today.</p></div></li>
+            <li><h3>UV-Vis spectra</h3><div><p>Excited-state calculations could give a predicted UV-Vis spectrum for comparison with a measured one.</p></div></li>
+            <li><h3>Transition-state searches</h3><div><p>A search for transition states would let you estimate reaction barriers as well as compare the energies of minima.</p></div></li>
+            <li><h3>Larger molecules</h3><div><p>The workbench is designed today for molecules of up to a few dozen atoms, and the project is looking at what larger molecules would need.</p></div></li>
+          </ul>
+          <div class="actions">
+            <Button href="/docs/getting-started/">Get started</Button>
+            <Button href={GH} variant="secondary" external>View on GitHub</Button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <SiteFooter />
+</Landing>

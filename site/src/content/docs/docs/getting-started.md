@@ -1,9 +1,11 @@
 ---
 title: Getting started from source
-description: Install Quachem Workbench from its source code and open it in your browser.
+description: Install Quachem Workbench 0.1.0 from its source code and open it in your browser.
 ---
 
-The project has verified these steps on Windows 11 with Git Bash, Docker Desktop (WSL2 backend) and an NVIDIA GPU. The commands are the same on Linux, but the project has not yet verified them there.
+Version 0.1.0 is an early preview, and you install it from its source code. An installer is [planned](/roadmap/#next).
+
+The project has verified these steps on Windows 11 with Git Bash, Docker Desktop (WSL2 backend) and an NVIDIA GPU. On Linux and macOS the commands are the same. There, continuous integration installs the app and runs its unit tests on Ubuntu 24.04 and macOS 15, and builds the browser interface on Ubuntu 24.04, but nobody has yet followed these steps by hand. The engine image uses NVIDIA's CUDA libraries, and the project has built and run it only on 64-bit Intel and AMD machines with Linux, under WSL2 and on a rented cloud machine. It has not been tried on macOS.
 
 ## What you need
 
@@ -17,12 +19,14 @@ You do not need a C compiler, because the engine and its compiled libraries are 
 
 ## Install
 
-1. Download the source and open its folder:
+1. Download version 0.1.0 of the source and open its folder:
 
    ```sh
-   git clone https://github.com/esot321c/quachem-workbench.git
+   git clone --branch v0.1.0 https://github.com/esot321c/quachem-workbench.git
    cd quachem-workbench
    ```
+
+   On Windows, run this command and the later ones in Git Bash.
 
 2. Install the app and its Python packages:
 
@@ -36,10 +40,12 @@ You do not need a C compiler, because the engine and its compiled libraries are 
 
    ```sh
    cd web
-   npm install
+   npm ci
    npm run build
    cd ..
    ```
+
+   `npm ci` installs the exact package versions that the project has checked, and `npm run build` checks their licences before it builds the interface.
 
 4. Build the engine image:
 
@@ -47,7 +53,7 @@ You do not need a C compiler, because the engine and its compiled libraries are 
    uv run qcw engine build
    ```
 
-   The first build compiles the engine's libraries and takes about half an hour. Later builds reuse the cached steps.
+   The command builds the image `qcw-engine:0.1.0`. The first build compiles the engine's libraries and takes about half an hour. Later builds reuse the cached steps.
 
 5. Check which GPU the engine can use:
 
@@ -81,10 +87,14 @@ You can explore the interface before the engine image is built:
 uv run qcw start --demo
 ```
 
-A target is a place where jobs run, and the demo adds one named `stub` that runs no calculation. Jobs sent to it finish in a few seconds with placeholder values, and each of their results carries the banner "Stand-in data: no calculation was run". Use the demo to learn the screens, and never report its numbers.
+A target is a place where jobs run, and the demo adds one named `stub` that runs no calculation. Jobs sent to it finish in a few seconds with placeholder values, and each of their results carries the banner "Stand-in data: no calculation was run". Use the demo to learn the screens, and never report its numbers, because they are placeholders.
 
 ## Keep your data apart while you try things
 
 The workbench saves its settings and job index in a data folder. To try it without touching your normal data, set the `QCW_HOME` environment variable to another folder before you start it, for example `export QCW_HOME=~/qcw-tryout` in Git Bash.
+
+## If something goes wrong
+
+Please open a [bug report](https://github.com/esot321c/quachem-workbench/issues/new?template=bug-report.yml) with the steps you followed, your operating system and your GPU.
 
 Next: [your first calculation](/docs/first-calculation/).

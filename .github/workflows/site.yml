@@ -5,9 +5,9 @@ name: site
 on:
   push:
     branches: [main]
-    paths: ["site/**", ".github/workflows/site.yml"]
+    paths: ["site/**", "docs/chemist-review.md", ".github/workflows/site.yml"]
   pull_request:
-    paths: ["site/**", ".github/workflows/site.yml"]
+    paths: ["site/**", "docs/chemist-review.md", ".github/workflows/site.yml"]
 
 permissions:
   contents: read
@@ -26,5 +26,8 @@ jobs:
           cache: npm
           cache-dependency-path: site/package-lock.json
       - run: npm ci
+      # The build writes the chemistry review page from docs/chemist-review.md; the committed page
+      # must match it.
       - run: npm run build
+      - run: git diff --exit-code -- src/content/docs/docs/chemistry-review.md
       - run: npm run check-links

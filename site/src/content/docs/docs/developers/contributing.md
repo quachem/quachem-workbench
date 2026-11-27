@@ -3,7 +3,7 @@ title: Contributing
 description: Set up the repository, run the tests, and send a change.
 ---
 
-Bug reports, chemistry reviews, documentation and code are all welcome. For anything larger than a small fix, open an [issue](https://github.com/esot321c/quachem-workbench/issues) first, so that the change can be discussed before you write it.
+Bug reports, chemistry reviews, documentation and code are all welcome. Report a problem with the [bug report form](https://github.com/esot321c/quachem-workbench/issues/new?template=bug-report.yml), and send a review of a chemistry default with the [chemistry review form](https://github.com/esot321c/quachem-workbench/issues/new?template=chemistry-review.yml), which the [chemistry review page](/docs/chemistry-review/) explains. For anything larger than a small fix, open an [issue](https://github.com/esot321c/quachem-workbench/issues) first, so that the change can be discussed before you write it.
 
 ## How the project works
 

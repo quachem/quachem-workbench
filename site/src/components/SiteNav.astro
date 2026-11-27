@@ -1,0 +1,51 @@
+---
+// The fixed navigation bar of the landing page and the roadmap page. On the landing page the
+// section links are fragments; on other pages they point back to the landing page's sections.
+import { Image } from "astro:assets";
+import Button from "./Button.astro";
+import quacken from "../assets/quacken.svg";
+import { GH } from "../links";
+
+interface Props { home?: boolean }
+const { home = false } = Astro.props;
+const to = (id: string) => (home ? `#${id}` : `/#${id}`);
+const here = Astro.url.pathname.replace(/\/$/, "");
+---
+<header class="nav" data-nav>
+  <div class="nav-inner">
+    <a class="brand" href="/" aria-label="Quachem Workbench, home">
+      <Image src={quacken} alt="" width={34} height={29} loading="eager" />
+      <span>Quachem Workbench</span>
+    </a>
+    <nav aria-label="Main">
+      <ul class="nav-links">
+        <li><a href={to("easy")}>Easy to use</a></li>
+        <li><a href={to("anywhere")}>Clusters</a></li>
+        <li><a href={to("yours")}>Your data</a></li>
+        <li><a href={to("defend")}>Results</a></li>
+        <li><a href="/docs/">Docs</a></li>
+        <li><a href="/roadmap/" aria-current={here === "/roadmap" ? "page" : undefined}>Roadmap</a></li>
+        <li><a href={to("open-source")}>Open source</a></li>
+      </ul>
+    </nav>
+    <div class="nav-end">
+      <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch between light and dark theme">
+        <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 3a7 7 0 1 0 0 14V3Z" fill="currentColor" /><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
+      </button>
+      <Button href={GH} variant="secondary" external>View on GitHub</Button>
+    </div>
+  </div>
+</header>
+<script>
+  const toggle = document.querySelector<HTMLButtonElement>("[data-theme-toggle]");
+  toggle?.addEventListener("click", () => {
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem("starlight-theme", next); } catch {}
+  });
+  const nav = document.querySelector("[data-nav]");
+  const top = document.querySelector("[data-nav-until]");
+  if (nav && top) {
+    new IntersectionObserver(([e]) => nav.classList.toggle("nav-solid", !e.isIntersecting), { rootMargin: "-64px 0px 0px 0px" }).observe(top);
+  }
+</script>

@@ -31,6 +31,7 @@ export default defineConfig({
             { label: "Writing up results", link: "/docs/writing-up-results/" },
             { label: "Remote workstations and clusters", link: "/docs/remote-targets/" },
             { label: "The command line and AI agents", link: "/docs/command-line-and-agents/" },
+            { label: "Check the chemistry", link: "/docs/chemistry-review/" },
           ],
         },
         {

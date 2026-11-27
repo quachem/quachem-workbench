@@ -1,0 +1,26 @@
+---
+// The footer of the landing page and the roadmap page.
+import { Image } from "astro:assets";
+import quacken from "../assets/quacken.svg";
+import { GH, blob, BUG_REPORT } from "../links";
+
+interface Props { home?: boolean }
+const { home = false } = Astro.props;
+const to = (id: string) => (home ? `#${id}` : `/#${id}`);
+---
+<footer class="footer dark">
+  <div class="footer-inner">
+    <div class="footer-brand">
+      <Image src={quacken} alt="Quacken, the Quachem Workbench mascot" width={120} height={102} />
+      <p class="footer-name">Quachem Workbench</p>
+      <p>An open-source project <a href={GH}>on GitHub</a>.<br />Built by <a href="https://grahammorley.dev">Graham Morley</a>.</p>
+    </div>
+    <nav class="footer-cols" aria-label="Footer">
+      <div><h2>Product</h2><ul><li><a href={to("easy")}>Easy to use</a></li><li><a href={to("how")}>How it works</a></li><li><a href={to("anywhere")}>Clusters and GPUs</a></li><li><a href={to("validation")}>Validation</a></li><li><a href="/roadmap/">Roadmap</a></li></ul></div>
+      <div><h2>Docs</h2><ul><li><a href="/docs/getting-started/">Getting started</a></li><li><a href="/docs/first-calculation/">First calculation</a></li><li><a href="/docs/check-a-structure-by-ir/">Checking by IR</a></li><li><a href="/docs/rank-isomers/">Ranking isomers</a></li><li><a href="/docs/">All docs</a></li></ul></div>
+      <div><h2>Project</h2><ul><li><a href="/docs/developers/architecture/">Architecture</a></li><li><a href="/docs/developers/validation/">Validation method</a></li><li><a href={blob("docs/spec.md")}>Specification</a></li><li><a href={blob("docs/decisions.md")}>Decision record</a></li></ul></div>
+      <div><h2>Community</h2><ul><li><a href="/docs/chemistry-review/">Check the chemistry</a></li><li><a href={BUG_REPORT}>Report a problem</a></li><li><a href="/docs/developers/contributing/">Contributing</a></li><li><a href={GH}>GitHub</a></li><li><a href={blob("LICENSE")}>Apache-2.0 licence</a></li></ul></div>
+    </nav>
+  </div>
+  <p class="footer-legal">Inter and JetBrains Mono are used under the <a href="/fonts/inter-4.1-OFL.txt">SIL Open Font License</a>.</p>
+</footer>

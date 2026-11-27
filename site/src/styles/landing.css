@@ -56,7 +56,7 @@ a:hover { text-decoration-thickness: 2px; }
 :focus-visible { outline: 2px solid var(--coral); outline-offset: 3px; border-radius: 4px; }
 code, pre { font-family: var(--mono); }
 code { font-size: 0.86em; background: color-mix(in srgb, var(--teal) 12%, transparent); padding: 0.1em 0.35em; border-radius: 5px; }
-h1, h2, h3 { margin: 0; }
+h1, h2, h3, h4 { margin: 0; }
 .mono { font-family: var(--mono); }
 
 .skip { position: absolute; left: 16px; top: -60px; z-index: 100; background: var(--coral); color: var(--ink); padding: 10px 16px; border-radius: 999px; font-weight: 600; }
@@ -287,3 +287,28 @@ h1, h2, h3 { margin: 0; }
   .nav .btn { padding: 0 4px; gap: 0; }
 }
 .vsub { margin-top: 72px; padding-top: 72px; border-top: 1px dashed var(--rule); }
+
+/* The early-preview badge links to the roadmap; the note under the hero buttons */
+.pill-link { text-decoration: none; transition: background-color 0.2s, border-color 0.2s; }
+.pill-link:hover { background: rgba(255, 255, 255, 0.1); border-color: rgba(220, 240, 240, 0.32); color: var(--on-dark); }
+.hero-note { margin: 22px 0 0; font-size: 0.98rem; color: var(--on-dark-2); }
+
+/* The roadmap page */
+.page-hero { overflow: hidden; padding: 168px 24px 112px; background: radial-gradient(1000px 420px at 50% 115%, rgba(12, 119, 129, 0.4), transparent 70%), var(--ink); }
+.page-hero-inner { position: relative; z-index: 2; max-width: 1080px; margin: 0 auto; text-align: center; }
+.page-hero .display { font-size: clamp(2.6rem, 6.4vw, 5.4rem); }
+.stage { display: inline-block; margin-left: 10px; padding: 3px 10px; border-radius: 999px; font-family: var(--mono); font-size: 12px; letter-spacing: 0.04em; vertical-align: middle; border: 1px solid var(--rule); color: var(--text-2); }
+.stage-now { border-color: color-mix(in srgb, var(--teal) 55%, transparent); color: var(--teal-text); }
+.stage-wip { border-color: color-mix(in srgb, var(--coral) 55%, transparent); color: var(--coral-text); }
+.rows { list-style: none; margin: 48px 0 0; padding: 0; border-top: 1px dashed var(--rule); }
+.rows > li { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 32px; padding: 26px 0; border-bottom: 1px dashed var(--rule); }
+.rows h3, .rows h4 { margin: 0; font-size: 1.2rem; font-weight: 620; letter-spacing: -0.02em; line-height: 1.3; }
+.rows p { margin: 0; color: var(--text-2); }
+.rows p + p { margin-top: 10px; }
+.subhead { margin: 72px 0 0; font-size: clamp(1.5rem, 2.4vw, 1.9rem); font-weight: 640; letter-spacing: -0.03em; }
+.subhead + .sub { margin-top: 14px; }
+@media (max-width: 760px) {
+  .page-hero { padding: 132px 16px 80px; }
+  .rows > li { grid-template-columns: 1fr; gap: 8px; padding: 22px 0; }
+  .subhead { margin-top: 56px; }
+}
