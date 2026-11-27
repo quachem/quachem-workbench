@@ -122,3 +122,9 @@ def test_project_export_interrupted_with_ctrl_c_leaves_no_part_file(
     result = runner.invoke(cli.app, ["project", "export", "Test", "--out", str(out)])
     assert result.exit_code != 0
     assert not out.exists() and not (tmp_path / "x.zip.part").exists()
+
+
+def test_molecule_prepare_names_each_separate_molecule_of_a_dotted_smiles_string(cli_client):
+    result = runner.invoke(cli.app, ["molecule", "prepare", "--smiles", "O.C"])
+    assert result.exit_code == 0
+    assert "2 separate molecules: H2O, CH4; give each its own [[molecule]] entry" in result.stdout

@@ -92,11 +92,22 @@ class PrepareIn(BaseModel):
         "The charge the researcher expects; refused when it contradicts the structure."))
 
 
-class PreparedOut(BaseModel):
+class FragmentOut(BaseModel):
+    formula: str
+    smiles: str
+    xyz: str = Field(description="This molecule alone as XYZ text.")
     molecule: Molecule
+
+
+class PreparedOut(BaseModel):
+    molecule: Molecule = Field(description="The whole structure, all molecules together.")
     formula: str
     xyz: str = Field(description="The structure as XYZ text, which the job input then carries.")
     warnings: list[str]
+    fragments: list[FragmentOut] = Field(default_factory=list, description=(
+        "Empty for one molecule. For a structure of two or more separate molecules (a sketch "
+        "of several, a SMILES string with a dot, an SDF file with several records), every "
+        "molecule, largest first, so the researcher can add each as its own molecule."))
 
 
 class NameLookupOut(NameLookup):
@@ -117,6 +128,14 @@ def list_methods(ctx: Ctx, who: Who) -> MethodsOut:
         default_method_provisional=default.provisional)
 
 
+def prepared_out(prepared) -> PreparedOut:
+    return PreparedOut(
+        molecule=prepared.molecule, formula=prepared.formula, xyz=prepared.molecule.to_xyz(),
+        warnings=prepared.warnings,
+        fragments=[FragmentOut(formula=f.formula, smiles=f.smiles, xyz=f.molecule.to_xyz(),
+                               molecule=f.molecule) for f in prepared.fragments])
+
+
 @router.post("/molecules/prepare", response_model=PreparedOut, responses=errors(403))
 def prepare(body: PrepareIn, ctx: Ctx, who: Who) -> PreparedOut:
     """Build the 3D structure a job would run from SMILES, a sketch's MOL block or a structure
@@ -129,8 +148,7 @@ def prepare(body: PrepareIn, ctx: Ctx, who: Who) -> PreparedOut:
         prepared = prepare_molecule(body.format, body.text, name=body.name, charge=body.charge)
     finally:
         _PREPARING.release()
-    return PreparedOut(molecule=prepared.molecule, formula=prepared.formula,
-                       xyz=prepared.molecule.to_xyz(), warnings=prepared.warnings)
+    return prepared_out(prepared)
 
 
 @router.get("/lookup/name", response_model=NameLookupOut, responses=errors(404, 409))

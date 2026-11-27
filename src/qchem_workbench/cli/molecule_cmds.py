@@ -60,6 +60,10 @@ def prepare(
 
     def text_out() -> None:
         typer.echo(f"{prepared['formula']}, {len(prepared['molecule']['elements'])} atoms")
+        if prepared["fragments"]:
+            names = ", ".join(f["formula"] for f in prepared["fragments"])
+            typer.echo(f"{len(prepared['fragments'])} separate molecules: {names}; give each its "
+                       "own [[molecule]] entry to run them as separate jobs")
         for warning in prepared["warnings"]:
             typer.echo(f"note: {warning}")
         typer.echo(f"wrote {out}" if out is not None else prepared["xyz"], nl=out is not None)

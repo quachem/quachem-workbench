@@ -373,3 +373,11 @@ def test_an_archive_response_nobody_iterates_starts_no_writer_and_frees_its_slot
     del response
     gc.collect()
     assert molecules._ARCHIVING_PROJECTS == set()
+
+
+def test_preparing_two_separate_molecules_returns_each_with_its_own_xyz(api_env):
+    body = api_env.client.post("/api/v1/molecules/prepare", headers=api_env.auth(),
+                               json={"format": "smiles", "text": "O.C"}).json()
+    assert [f["formula"] for f in body["fragments"]] == ["H2O", "CH4"]
+    assert body["fragments"][0]["xyz"].startswith("3\n")
+    assert body["formula"] == "CH6O"

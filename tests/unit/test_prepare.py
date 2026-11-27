@@ -141,3 +141,52 @@ def test_the_timeout_message_appears_only_when_the_embedding_timed_out(monkeypat
     monkeypatch.setattr(prepare, "_monotonic", lambda: next(slow))
     with pytest.raises(InputError, match="within 10 seconds"):
         prepare_molecule("smiles", "CC=O")
+
+
+WATER_AND_METHANE_MOL = """
+  Ketcher 11272612002D 1   1.00000     0.00000     0
+
+  2  0  0  0  0  0  0  0  0  0999 V2000
+    1.0000   -1.0000    0.0000 O   0  0  0  0  0  0  0  0  0  0  0  0
+    4.0000   -1.0000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+M  END
+"""
+
+
+def test_a_drawing_of_two_separate_molecules_is_prepared_as_two_fragments():
+    p = prepare_molecule("mol", WATER_AND_METHANE_MOL)
+    assert [f.formula for f in p.fragments] == ["H2O", "CH4"]
+    assert p.formula == "CH6O"  # the whole structure is still there for a complex
+
+
+def test_a_smiles_string_with_a_dot_is_prepared_as_two_fragments():
+    p = prepare_molecule("smiles", "O.C")
+    assert [(f.formula, f.smiles) for f in p.fragments] == [("H2O", "O"), ("CH4", "C")]
+
+
+def test_the_larger_molecule_of_a_structure_comes_first():
+    p = prepare_molecule("smiles", "O.CCO")
+    assert [f.formula for f in p.fragments] == ["C2H6O", "H2O"]
+
+
+def test_one_molecule_has_no_fragment_list():
+    assert prepare_molecule("smiles", "CCO").fragments == ()
+
+
+def test_each_record_of_an_sdf_file_becomes_a_fragment():
+    one = (WATER_AND_METHANE_MOL.replace("  2  0", "  1  0").split("    4.0000")[0]
+           + "M  END\n$$$$\n")
+    sdf = one + one.replace(" O ", " N ")
+    p = prepare_molecule("sdf", sdf)
+    assert [f.formula for f in p.fragments] == ["H2O", "H3N"]
+    assert "only the first is used" not in " ".join(p.warnings)
+    assert p.formula == "H5NO"
+
+
+def test_the_whole_structure_of_an_sdf_file_keeps_its_records_apart_in_space():
+    one = (WATER_AND_METHANE_MOL.replace("  2  0", "  1  0").split("    4.0000")[0]
+           + "M  END\n$$$$\n")
+    p = prepare_molecule("sdf", one + one.replace(" O ", " N "))
+    xs = [c[0] for c in p.molecule.coordinates_angstrom]
+    first, second = xs[:3], xs[3:]
+    assert max(first) + 3.999 <= min(second)

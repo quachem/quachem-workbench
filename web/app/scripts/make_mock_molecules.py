@@ -13,14 +13,14 @@ because the browser has no RDKit.
 import json
 from pathlib import Path
 
-from qchem_workbench.api.molecules import BasisOut, MethodOut, MethodsOut, PreparedOut
+from qchem_workbench.api.molecules import BasisOut, MethodOut, MethodsOut, prepared_out
 from qchem_workbench.chem.prepare import prepare_molecule
 from qchem_workbench.core.defaults import DEFAULTS
 from qchem_workbench.core.methods import BASIS_DISPLAY, METHODS
 
 FOLDER = Path(__file__).resolve().parents[1] / "src" / "api" / "mock"
 SMILES = {"O": "water", "CC=O": "acetaldehyde", "C=CO": "vinyl alcohol", "C1CO1": "oxirane",
-          "C=C": "ethene", "CO": "methanol"}
+          "C=C": "ethene", "CO": "methanol", "O.C": "water and methane"}
 
 
 def main() -> None:
@@ -36,8 +36,7 @@ def main() -> None:
     prepared = {}
     for smiles, name in SMILES.items():
         p = prepare_molecule("smiles", smiles, name=name)
-        prepared[smiles] = PreparedOut(molecule=p.molecule, formula=p.formula,
-                                       xyz=p.molecule.to_xyz(), warnings=p.warnings)
+        prepared[smiles] = prepared_out(p)
     (FOLDER / "methods.json").write_text(
         json.dumps(methods.model_dump(mode="json"), indent=2, ensure_ascii=False) + "\n",
         encoding="utf-8", newline="\n")

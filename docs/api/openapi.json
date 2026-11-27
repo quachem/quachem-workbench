@@ -1262,6 +1262,34 @@
         "title": "FeedbackOut",
         "type": "object"
       },
+      "FragmentOut": {
+        "properties": {
+          "formula": {
+            "title": "Formula",
+            "type": "string"
+          },
+          "molecule": {
+            "$ref": "#/components/schemas/Molecule"
+          },
+          "smiles": {
+            "title": "Smiles",
+            "type": "string"
+          },
+          "xyz": {
+            "description": "This molecule alone as XYZ text.",
+            "title": "Xyz",
+            "type": "string"
+          }
+        },
+        "required": [
+          "formula",
+          "smiles",
+          "xyz",
+          "molecule"
+        ],
+        "title": "FragmentOut",
+        "type": "object"
+      },
       "GpuInfo": {
         "properties": {
           "compute_capability": {
@@ -2586,8 +2614,17 @@
             "title": "Formula",
             "type": "string"
           },
+          "fragments": {
+            "description": "Empty for one molecule. For a structure of two or more separate molecules (a sketch of several, a SMILES string with a dot, an SDF file with several records), every molecule, largest first, so the researcher can add each as its own molecule.",
+            "items": {
+              "$ref": "#/components/schemas/FragmentOut"
+            },
+            "title": "Fragments",
+            "type": "array"
+          },
           "molecule": {
-            "$ref": "#/components/schemas/Molecule"
+            "$ref": "#/components/schemas/Molecule",
+            "description": "The whole structure, all molecules together."
           },
           "warnings": {
             "items": {

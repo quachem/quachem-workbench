@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, create_model
 
 from ..api.editor_models import CommandInfo, StructureOut
 from ..api.models import AutomationSetupOut, JobOut, ProjectOut, ServiceOut, SetOut, TargetOut
+from ..api.molecules import FragmentOut
 from ..core.bundle import JobBundle
 from ..core.molecule import Molecule
 from ..core.result import Result
@@ -106,7 +107,8 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
     _document("qcw.index-rebuild.v1", projects=(int, ...), jobs=(int, ...), sets=(int, ...),
               problems=(list[str], ...)),
     _document("qcw.molecule.v1", molecule=(Molecule, ...), formula=(str, ...), xyz=(str, ...),
-              warnings=(list[str], ...), out=(str | None, ...)),
+              warnings=(list[str], ...), fragments=(list[FragmentOut], ...),
+              out=(str | None, ...)),
     _document("qcw.lookup.v1", query=(str, ...), cid=(int, ...), title=(str, ...),
               smiles=(str, ...), formula=(str, ...), charge=(int, ...), url=(str, ...),
               attribution=(str, ...)),

@@ -1,5 +1,33 @@
 {
   "$defs": {
+    "FragmentOut": {
+      "properties": {
+        "formula": {
+          "title": "Formula",
+          "type": "string"
+        },
+        "molecule": {
+          "$ref": "#/$defs/Molecule"
+        },
+        "smiles": {
+          "title": "Smiles",
+          "type": "string"
+        },
+        "xyz": {
+          "description": "This molecule alone as XYZ text.",
+          "title": "Xyz",
+          "type": "string"
+        }
+      },
+      "required": [
+        "formula",
+        "smiles",
+        "xyz",
+        "molecule"
+      ],
+      "title": "FragmentOut",
+      "type": "object"
+    },
     "Molecule": {
       "additionalProperties": false,
       "description": "An immutable molecular structure. Editing produces a new Molecule with parent_hash set.",
@@ -114,6 +142,13 @@
       "title": "Formula",
       "type": "string"
     },
+    "fragments": {
+      "items": {
+        "$ref": "#/$defs/FragmentOut"
+      },
+      "title": "Fragments",
+      "type": "array"
+    },
     "molecule": {
       "$ref": "#/$defs/Molecule"
     },
@@ -151,6 +186,7 @@
     "formula",
     "xyz",
     "warnings",
+    "fragments",
     "out"
   ],
   "title": "MoleculeDocument",

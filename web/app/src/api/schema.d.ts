@@ -1705,6 +1705,19 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** FragmentOut */
+        FragmentOut: {
+            /** Formula */
+            formula: string;
+            molecule: components["schemas"]["Molecule"];
+            /** Smiles */
+            smiles: string;
+            /**
+             * Xyz
+             * @description This molecule alone as XYZ text.
+             */
+            xyz: string;
+        };
         /** GpuInfo */
         GpuInfo: {
             /** Compute Capability */
@@ -2212,6 +2225,12 @@ export interface components {
         PreparedOut: {
             /** Formula */
             formula: string;
+            /**
+             * Fragments
+             * @description Empty for one molecule. For a structure of two or more separate molecules (a sketch of several, a SMILES string with a dot, an SDF file with several records), every molecule, largest first, so the researcher can add each as its own molecule.
+             */
+            fragments?: components["schemas"]["FragmentOut"][];
+            /** @description The whole structure, all molecules together. */
             molecule: components["schemas"]["Molecule"];
             /** Warnings */
             warnings: string[];
