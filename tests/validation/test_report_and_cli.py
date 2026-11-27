@@ -24,7 +24,7 @@ RESULTS = {
     "started_at": "2026-11-25T01:00:00+00:00", "finished_at": "2026-11-25T02:00:00+00:00",
     "datasets": {"psi4": {"key": "psi4", "citation": "Psi4 citation", "terms": "LGPL-3.0",
                           "terms_source": "https://example.org/licence"}},
-    "environment": {"workbench_version": "0.1.0.dev0", "engine_versions": {"pyscf": "2.15.1"},
+    "environment": {"workbench_version": "0.1.0", "engine_versions": {"pyscf": "2.15.1"},
                     "target": "local",
                     "gpu": {"name": "NVIDIA GeForce RTX 3070", "compute_capability": "8.6"},
                     "gpu_mode": "synchronous"},
@@ -104,7 +104,7 @@ def test_the_report_shows_each_measured_value_beside_its_reference(line):
 def test_the_scale_factor_document_names_the_report_and_the_image(tmp_path):
     document = scale_factor_document(RESULTS, "docs/evidence/x/report.md")
     assert document["image_digest"] == "sha256:" + "a" * 64
-    assert document["workbench_version"] == "0.1.0.dev0" and document["profile"] == "smoke"
+    assert document["workbench_version"] == "0.1.0" and document["profile"] == "smoke"
     assert document["factors"] == [{"method": "b3lyp-d3bj", "basis": "def2-tzvp",
                                     "factor": 0.955087346194744,
                                     "relative_factor": 0.9581914813377725,
@@ -455,7 +455,7 @@ def test_the_check_returns_the_factor_with_its_provisional_flag_when_image_and_m
                                 _factor_file(tmp_path))
     assert factor.factor == 0.955087346194744 and factor.provisional is True
     assert factor.image_digest == "sha256:" + "a" * 64 and factor.profile == "smoke"
-    assert factor.workbench_version == "0.1.0.dev0"
+    assert factor.workbench_version == "0.1.0"
 
 
 def test_the_check_refuses_a_factor_fitted_on_another_image(tmp_path):

@@ -22,7 +22,7 @@ const RESULTS = resultsJson as unknown as Record<string, ResultOut>;
 const METHODS = methodsJson as unknown as MethodsOut;
 /** The structures the service prepared for these SMILES strings (scripts/make_mock_molecules.py). */
 const PREPARED = preparedJson as unknown as Record<string, PreparedOut>;
-const VERSION = "0.1.0.dev0";
+const VERSION = "0.1.0";
 /** The service's own wording for each start mode, as it gives it on Linux (api/admin.py). */
 const START_MODE_HELP: Record<string, string> = {
   none: "The service starts when a command or the workbench window needs it, and stops when the computer restarts.",

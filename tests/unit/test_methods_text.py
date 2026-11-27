@@ -42,7 +42,7 @@ def paragraph(prov, outcome="not_minimum") -> str:
 
 R2SCAN_OPT_FREQ_CPU = (
     "All calculations are gas-phase calculations performed with PySCF 2.15.1 "
-    "(Sun et al., 2020), run through qchem-workbench 0.1.0.dev0. The electronic structure "
+    "(Sun et al., 2020), run through qchem-workbench 0.1.0. The electronic structure "
     "method was r2SCAN-3c (Grimme et al., 2021), which combines the r2SCAN functional "
     "(Furness et al., 2020) with the D4 dispersion correction (Caldeweyher et al., 2019) and "
     "the geometrical counterpoise correction gCP (Kruse and Grimme, 2012) in the def2-mTZVPP "

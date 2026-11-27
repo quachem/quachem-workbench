@@ -20,7 +20,7 @@ This walkthrough uses the real water result from walkthrough 4 (r2SCAN-3c on the
 
 3. Click the Export tab.
 
-   The tab starts with "All results are gas-phase values." and the methods paragraph. It begins "All calculations are gas-phase calculations performed with PySCF 2.15.1 (Sun et al., 2020), run through qchem-workbench 0.1.0.dev0. The electronic structure method was r2SCAN-3c (Grimme et al., 2021)...", and goes on to state the basis set, density fitting, the SCF convergence and integration grid level 5, the geomeTRIC optimisation thresholds, that frequencies are unscaled, the thermochemistry conditions and symmetry-number tolerance, and "Calculations ran on the CPU." A "Copy the methods paragraph" button follows, then six numbered references (PySCF, r2SCAN-3c, r2SCAN, D4, gCP and geomeTRIC).
+   The tab starts with "All results are gas-phase values." and the methods paragraph. It begins "All calculations are gas-phase calculations performed with PySCF 2.15.1 (Sun et al., 2020), run through qchem-workbench 0.1.0. The electronic structure method was r2SCAN-3c (Grimme et al., 2021)...", and goes on to state the basis set, density fitting, the SCF convergence and integration grid level 5, the geomeTRIC optimisation thresholds, that frequencies are unscaled, the thermochemistry conditions and symmetry-number tolerance, and "Calculations ran on the CPU." A "Copy the methods paragraph" button follows, then six numbered references (PySCF, r2SCAN-3c, r2SCAN, D4, gCP and geomeTRIC).
 
    ![The Export tab with the methods paragraph and its references](images/06-methods-paragraph.png)
 

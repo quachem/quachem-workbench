@@ -1,7 +1,7 @@
 {
   "name": "@qcw/app",
   "private": true,
-  "version": "0.1.0-dev.0",
+  "version": "0.1.0",
   "type": "module",
   "scripts": {
     "gen:api": "openapi-typescript ../../docs/api/openapi.json -o src/api/schema.d.ts",

@@ -1776,7 +1776,8 @@ export interface components {
          * ImageStateOut
          * @description The engine image on a remote target (remote/images.py). A build that is uploading or
          *     building can be cancelled with POST /api/v1/targets/{name}/image/cancel, and one that
-         *     failed or was cancelled is started again with POST /api/v1/targets/{name}/image.
+         *     failed or was cancelled is started again with POST /api/v1/targets/{name}/image. A target
+         *     with the stub engine reports "stand_in": its jobs run no image.
          */
         ImageStateOut: {
             /**
@@ -1794,7 +1795,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "unknown" | "missing" | "uploading" | "building" | "ready" | "failed" | "cancelled";
+            state: "unknown" | "missing" | "uploading" | "building" | "ready" | "failed" | "cancelled" | "stand_in";
             /** Updated At */
             updated_at: string | null;
         };
@@ -2810,7 +2811,7 @@ export interface components {
             approval: components["schemas"]["ApprovalLimits"];
             /**
              * Engine Image
-             * @default qcw-engine:0.1.0.dev0
+             * @default qcw-engine:0.1.0
              */
             engine_image: string;
             /**

@@ -158,7 +158,7 @@ describe("the mock API answers as the contract says", () => {
     },
     cancelImageBuild: () => api.cancelImageBuild("cluster-real"),
     settings: () => api.settings(),
-    patchSettings: () => api.patchSettings({ engine_image: "qcw-engine:0.1.0.dev0" }),
+    patchSettings: () => api.patchSettings({ engine_image: "qcw-engine:0.1.0" }),
     setApprovalLimits: () => api.setApprovalLimits({ max_jobs_per_submission: 10, max_atoms: 80,
       targets_requiring_approval: [] }),
     approvals: () => api.approvals(),

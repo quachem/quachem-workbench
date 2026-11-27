@@ -213,7 +213,7 @@
         "started_at": "2026-11-24T02:00:00Z",
         "target": "stub",
         "task": "opt-freq",
-        "workbench_version": "0.1.0.dev0"
+        "workbench_version": "0.1.0"
       },
       "result_id": "r-job-acetaldehyde",
       "scf_converged": true,
@@ -498,7 +498,7 @@
         "started_at": "2026-11-24T02:00:00Z",
         "target": "stub",
         "task": "freq",
-        "workbench_version": "0.1.0.dev0"
+        "workbench_version": "0.1.0"
       },
       "result_id": "r-job-not-minimum",
       "scf_converged": true,
@@ -781,7 +781,7 @@
         "started_at": "2026-11-24T02:00:00Z",
         "target": "stub",
         "task": "opt-freq",
-        "workbench_version": "0.1.0.dev0"
+        "workbench_version": "0.1.0"
       },
       "result_id": "r-job-oxirane",
       "scf_converged": true,
@@ -1038,7 +1038,7 @@
         "started_at": "2026-11-24T02:00:00Z",
         "target": "stub",
         "task": "single-point",
-        "workbench_version": "0.1.0.dev0"
+        "workbench_version": "0.1.0"
       },
       "result_id": "r-job-scf-failed",
       "scf_converged": null,
@@ -1285,7 +1285,7 @@
         "started_at": "2026-11-24T02:00:00Z",
         "target": "stub",
         "task": "opt-freq",
-        "workbench_version": "0.1.0.dev0"
+        "workbench_version": "0.1.0"
       },
       "result_id": "r-job-vinyl-alcohol",
       "scf_converged": true,
@@ -1570,7 +1570,7 @@
         "started_at": "2026-11-24T02:00:00Z",
         "target": "stub",
         "task": "opt-freq",
-        "workbench_version": "0.1.0.dev0"
+        "workbench_version": "0.1.0"
       },
       "result_id": "r-job-water",
       "scf_converged": true,

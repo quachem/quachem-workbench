@@ -86,8 +86,8 @@ def make_provenance(molecule, task=Task.OPT_FREQ, device="cpu", gpu=None, gpu_mo
                     **request):
     calc = resolve(CalculationRequest(task=task, **request))
     return Provenance(
-        workbench_version="0.1.0.dev0", engine_versions=ENGINE_VERSIONS,
-        image=EngineImage(reference="qcw-engine:0.1.0.dev0", digest="sha256:" + "a" * 64),
+        workbench_version="0.1.0", engine_versions=ENGINE_VERSIONS,
+        image=EngineImage(reference="qcw-engine:0.1.0", digest="sha256:" + "a" * 64),
         task=task, settings=calc.settings, device=device, gpu=gpu, gpu_mode=gpu_mode,
         molecule_hash=molecule.content_hash, target="local", route="cli", actor=None,
         started_at=FIXED_TIME, finished_at=FIXED_TIME,
