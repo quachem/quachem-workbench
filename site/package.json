@@ -1,0 +1,18 @@
+{
+  "name": "quachem-site",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "The website of Quachem Workbench (quachem.org), built with Astro and Starlight.",
+  "engines": { "node": ">=22.23.4" },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check-links": "node scripts/check-links.mjs dist"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "0.42.11",
+    "astro": "7.4.11"
+  }
+}

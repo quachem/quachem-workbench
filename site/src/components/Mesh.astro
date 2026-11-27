@@ -1,0 +1,10 @@
+---
+// The infrared-spectrum particle mesh (src/scripts/mesh.ts). It is decoration, so screen readers
+// skip it. yShift and yScale place the surface in the canvas, in clip-space units.
+interface Props { class?: string; yShift?: number; yScale?: number }
+const { class: cls = "", yShift = 0, yScale = 1 } = Astro.props;
+---
+<canvas class={`mesh ${cls}`} data-mesh data-y-shift={yShift} data-y-scale={yScale} aria-hidden="true"></canvas>
+<script>
+  import "../scripts/mesh.ts";
+</script>

@@ -36,6 +36,8 @@ The setup below is verified on Windows 11 with Git Bash, Docker Desktop (WSL2 ba
 - Run the browser tests with npm run e2e in web/app: npm run e2e:mock runs the demonstration path against the mock API, and npm run e2e:service runs it, and the 2D sketcher tests, against a real service started with `qcw service start --demo` on a temporary data folder (build the bundle first). The service and its folders are removed after the run, also when a test fails.
 - Run the interface against a running service with VITE_QCW_API=real npm run dev in web/app, after node scripts/dev-sign-in.mjs prints the sign-in link.
 
+The website, quachem.org, is built from `site/` with Astro and Starlight; site/README.md gives its commands and its Cloudflare Pages settings.
+
 The recorded test runs and the engine image IDs are in docs/evidence/plan-1-test-run.md, docs/evidence/plan-2a-test-run.md and docs/evidence/plan-2b-test-run.md.
 
 ## The 3D molecule editor
