@@ -1,7 +1,7 @@
 ---
-// A pill link with a small dark box holding an arrow.
-interface Props { href: string; variant?: "solid" | "ghost" | "dark"; external?: boolean }
-const { href, variant = "solid", external = false } = Astro.props;
+// A pill link with a round box holding an arrow. Primary and secondary are the only two styles.
+interface Props { href: string; variant?: "primary" | "secondary"; external?: boolean }
+const { href, variant = "primary", external = false } = Astro.props;
 ---
 <a class={`btn btn-${variant}`} href={href} rel={external ? "noopener" : undefined}>
   <span><slot /></span>

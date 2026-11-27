@@ -39,7 +39,7 @@ const blob = (p: string) => `${GH}/blob/main/${p}`;
         <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch between light and dark theme">
           <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 3a7 7 0 1 0 0 14V3Z" fill="currentColor" /><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
         </button>
-        <Button href={GH} variant="ghost" external>View on GitHub</Button>
+        <Button href={GH} variant="secondary" external>View on GitHub</Button>
       </div>
     </div>
   </header>
@@ -54,7 +54,7 @@ const blob = (p: string) => `${GH}/blob/main/${p}`;
         <p class="lede">Draw or paste a molecule, choose a method, and run it on your own computer or your university's supercomputer. Quachem handles Slurm, logins and file transfers, explains each result in plain language, and keeps your research in folders on your own computer.</p>
         <div class="actions">
           <Button href="/guides/getting-started/">Get started</Button>
-          <Button href={GH} variant="ghost" external>View on GitHub</Button>
+          <Button href={GH} variant="secondary" external>View on GitHub</Button>
         </div>
         <p class="status"><span class="mono">Pre-release</span> Until version 0.1.0 ships, you install the workbench from source. An installer comes with the first release.</p>
       </div>
@@ -125,6 +125,10 @@ const blob = (p: string) => `${GH}/blob/main/${p}`;
               <p>Follow the optimisation step by step, then read the summary, spectrum and methods paragraph.</p>
             </li>
           </ol>
+          <div class="actions">
+            <Button href="/guides/getting-started/">Get started</Button>
+            <Button href="/guides/first-calculation/" variant="secondary">Your first calculation</Button>
+          </div>
         </div>
       </section>
 
@@ -242,7 +246,11 @@ const blob = (p: string) => `${GH}/blob/main/${p}`;
 <span class="p">$</span> qcw guide</code></pre>
           </div>
           <p class="sub">The command line prints JSON for scripts and agents.</p>
-          <p class="sub small">Jobs from the command line above your approval limits wait until you approve them in the browser, and the command line cannot approve them. <a href="/guides/remote-targets/">Remote workstations and clusters</a></p>
+          <p class="sub small">Jobs from the command line above your approval limits wait until you approve them in the browser, and the command line cannot approve them.</p>
+          <div class="actions">
+            <Button href="/guides/getting-started/">Get started</Button>
+            <Button href="/guides/remote-targets/" variant="secondary">Remote workstations and clusters</Button>
+          </div>
         </div>
       </section>
 
@@ -301,7 +309,10 @@ const blob = (p: string) => `${GH}/blob/main/${p}`;
             <p class="counter">//_upstream</p>
             <p>While building the GPU engine, the project found that Libxc 7.1.2's GPU build keeps functional data in CUDA managed memory, which crashes GPU DFT on GPUs without concurrent managed access, such as under WSL2, or forces it to run at about half speed. The engine carries a patch that keeps that data in host memory, and the project reported the cause and the fix to <a href="https://gitlab.com/libxc/libxc/-/issues/647">Libxc</a> and <a href="https://github.com/pyscf/gpu4pyscf/issues/1067">GPU4PySCF</a>.</p>
           </div>
-          <p class="sub small"><a href="/guides/developers/validation/">How the validation works</a></p>
+          <div class="actions">
+            <Button href="/guides/getting-started/">Get started</Button>
+            <Button href="/guides/developers/validation/" variant="secondary">How the validation works</Button>
+          </div>
           </div>
         </div>
       </section>
@@ -322,7 +333,7 @@ const blob = (p: string) => `${GH}/blob/main/${p}`;
           <p class="sub">The repository records the licence of every dependency and the reason for every decision. Bug reports, chemistry reviews and code are all welcome.</p>
           <div class="actions">
             <Button href="/guides/developers/contributing/">How to contribute</Button>
-            <Button href={blob("docs/decisions.md")} variant="dark" external>Read the decision record</Button>
+            <Button href={blob("docs/decisions.md")} variant="secondary" external>Read the decision record</Button>
           </div>
         </div>
       </section>
@@ -336,7 +347,7 @@ const blob = (p: string) => `${GH}/blob/main/${p}`;
         <p class="lede">Install from source today, and try the interface with the demo service before you build the engine. Quachem Workbench is open source and free.</p>
         <div class="actions center">
           <Button href="/guides/getting-started/">Get started</Button>
-          <Button href={GH} variant="ghost" external>View on GitHub</Button>
+          <Button href={GH} variant="secondary" external>View on GitHub</Button>
         </div>
       </div>
     </section>
