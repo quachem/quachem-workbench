@@ -590,6 +590,17 @@ def answer_prompts(broker, answers, stop):
 
 
 @pytest.fixture
+def stepped_wait():
+    """An image-build watcher's pause that the test drives (helpers.SteppedWait); the watcher's
+    thread ends with the test."""
+    from helpers import SteppedWait
+
+    wait = SteppedWait()
+    yield wait
+    wait.close()
+
+
+@pytest.fixture
 def hub(tmp_path, remote_clock):
     from qchem_workbench.remote.hub import ConnectionHub
 

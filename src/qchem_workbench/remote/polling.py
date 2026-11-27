@@ -7,6 +7,16 @@ before any command is sent, so a failed or cut-off poll also counts. The interva
 a poll that found no change, up to max_seconds, and returns to min_seconds after a change, a
 submission or a cancel; it is never shorter than min_seconds after the last poll. The last
 poll time is saved, so a restart of the service does not poll early.
+
+Several parties share a target's gate: the target's executor polls its jobs ("jobs"), and the
+image-build watcher checks a running build ("image-build", remote/images.py). They take turns.
+A party that asks while another party's poll holds the gate is owed the next due poll, and the
+party that polled last is refused that poll for up to min_seconds after it falls due, so that
+the owed party can claim it. The executor asks on every pass of the job manager (every 5 s) and
+the watcher only every check_seconds (120 s), so without turns the executor took nearly every
+due poll and a build that ended while jobs ran on the target went unnoticed for hours. A party
+that stops asking (a watcher whose build ended) withdraws, and an owed poll that nobody claims
+within min_seconds goes to whoever asks next.
 """
 
 import json
@@ -29,6 +39,8 @@ class PollGate:
         # Executors are called from the manager's thread and the API's threads; the lock keeps
         # two of them from both starting a poll (begin_if_due).
         self._lock = threading.RLock()
+        self._last_party: str | None = None  # the party whose poll started last
+        self._owed: set[str] = set()  # parties that asked since that poll started
         self._load()
 
     def _load(self) -> None:
@@ -67,14 +79,34 @@ class PollGate:
             self.last = self._clock()
             self._save()
 
-    def begin_if_due(self) -> bool:
-        """Start a poll when one is due, as one step: of several threads that ask at once,
-        only one gets True."""
+    def ready_for(self, party: str = "jobs") -> bool:
+        """Whether a poll by `party` may start now: it is due and it is that party's turn (see
+        the module's description). Asking counts: a party refused while another party's poll
+        holds the gate is owed the next due poll."""
         with self._lock:
             if not self.due():
+                if self.last is not None and party != self._last_party:
+                    self._owed.add(party)
+                return False
+            others = self._owed - {party}
+            return not (others and party == self._last_party
+                        and self._clock() <= self.next_at + timedelta(seconds=self.min_seconds))
+
+    def begin_if_due(self, party: str = "jobs") -> bool:
+        """Start a poll for `party` when ready_for(party), as one step: of several threads that
+        ask at once, only one gets True."""
+        with self._lock:
+            if not self.ready_for(party):
                 return False
             self.started()
+            self._last_party = party
+            self._owed.clear()
             return True
+
+    def withdraw(self, party: str) -> None:
+        """`party` asks no more (its build ended), so it is owed no poll."""
+        with self._lock:
+            self._owed.discard(party)
 
     def finished(self, changed: bool) -> None:
         with self._lock:

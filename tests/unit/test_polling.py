@@ -86,3 +86,65 @@ def test_of_many_threads_that_ask_at_once_only_one_starts_the_poll():
     for thread in threads:
         thread.join()
     assert started.count(True) == 1 and gate.last == T0
+
+
+def _polled_by_jobs_at_t0(clock):
+    gate = PollGate(120, 600, clock)
+    assert gate.begin_if_due("jobs") is True
+    gate.finished(changed=True)
+    return gate
+
+
+def test_a_party_that_asked_during_another_partys_interval_gets_the_next_due_poll():
+    clock = Clock()
+    gate = _polled_by_jobs_at_t0(clock)
+    clock.now = T0 + timedelta(seconds=60)
+    assert gate.begin_if_due("image-build") is False  # not due yet; now owed the next poll
+    clock.now = T0 + timedelta(seconds=120)
+    assert gate.begin_if_due("jobs") is False
+    clock.now = T0 + timedelta(seconds=180)
+    assert gate.begin_if_due("image-build") is True
+    assert gate.last == T0 + timedelta(seconds=180)
+
+
+def test_the_party_that_polled_last_polls_again_when_no_other_party_asked():
+    clock = Clock()
+    gate = _polled_by_jobs_at_t0(clock)
+    clock.now = T0 + timedelta(seconds=120)
+    assert gate.begin_if_due("jobs") is True
+
+
+def test_an_owed_poll_that_is_not_claimed_within_the_minimum_interval_goes_to_the_next_asker():
+    clock = Clock()
+    gate = _polled_by_jobs_at_t0(clock)
+    clock.now = T0 + timedelta(seconds=60)
+    assert gate.begin_if_due("image-build") is False
+    clock.now = T0 + timedelta(seconds=240)  # due at 120 s, held for the watcher until 240 s
+    assert gate.begin_if_due("jobs") is False
+    clock.now = T0 + timedelta(seconds=241)
+    assert gate.begin_if_due("jobs") is True
+
+
+def test_a_party_that_withdrew_is_owed_no_poll():
+    clock = Clock()
+    gate = _polled_by_jobs_at_t0(clock)
+    clock.now = T0 + timedelta(seconds=60)
+    assert gate.begin_if_due("image-build") is False
+    gate.withdraw("image-build")
+    clock.now = T0 + timedelta(seconds=120)
+    assert gate.begin_if_due("jobs") is True
+
+
+def test_two_parties_that_keep_asking_take_turns_at_the_due_polls():
+    clock = Clock()
+    gate = PollGate(120, 600, clock)
+    winners = []
+    for second in range(0, 1200, 5):  # the job poll asks every 5 s, the watcher every 120 s
+        clock.now = T0 + timedelta(seconds=second)
+        for party in ("jobs", "image-build") if second % 120 == 0 else ("jobs",):
+            if gate.begin_if_due(party):
+                gate.finished(changed=True)
+                winners.append((second, party))
+    assert winners == [(0, "jobs"), (120, "image-build"), (240, "jobs"), (360, "image-build"),
+                       (480, "jobs"), (600, "image-build"), (720, "jobs"), (840, "image-build"),
+                       (960, "jobs"), (1080, "image-build")]

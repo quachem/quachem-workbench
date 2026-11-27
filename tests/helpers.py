@@ -3,6 +3,8 @@ modules import them as `from helpers import ...`; tests/ is on the import path b
 pytest puts the folder of the root conftest.py there."""
 
 import re
+import threading
+import time
 from pathlib import Path
 
 from typer.testing import CliRunner
@@ -119,3 +121,72 @@ def interrupt_a_real_qcw_run(tmp_path, send_signal) -> tuple[int, list[str]]:
     finally:
         subprocess.run([*qcw, "service", "stop", "--json"], env=env, capture_output=True,
                        timeout=120)
+
+
+class WatcherStopped(BaseException):
+    """Ends an image-build watcher's thread at the end of a test, the way a stopping service
+    does: a BaseException, so the provisioner leaves its record as it is."""
+
+
+class SteppedWait:
+    """An image-build watcher's pause (ImageProvisioner's `wait`) that the test drives. The
+    watcher's thread stops in each pause until the test calls step(), which lets it make one
+    check and returns once it pauses again or its thread ends. Nothing then runs beside the
+    test: the test moves the clock itself, between checks, and the order of the watcher's
+    checks and the job manager's passes is the order the test writes, on a fast or a slow
+    machine. LIMIT_SECONDS only turns a watcher that never pauses into a failure."""
+
+    LIMIT_SECONDS = 60.0
+
+    def __init__(self):
+        self._cond = threading.Condition()
+        self._pauses = 0  # pauses the watcher has entered
+        self._released = 0  # pauses the test has ended
+        self._closed = False
+        self._thread: threading.Thread | None = None
+
+    def __call__(self, seconds: float) -> None:
+        with self._cond:
+            self._thread = threading.current_thread()
+            self._pauses += 1
+            pause = self._pauses
+            self._cond.notify_all()
+            self._cond.wait_for(lambda: self._released >= pause or self._closed)
+            if self._closed:
+                raise WatcherStopped()
+
+    def _ended(self) -> bool:
+        return self._thread is not None and not self._thread.is_alive()
+
+    def _wait_until(self, condition, what: str, *, or_ended: bool) -> None:
+        deadline = time.monotonic() + self.LIMIT_SECONDS
+        with self._cond:
+            while not condition() and not (or_ended and self._ended()):
+                if time.monotonic() >= deadline:
+                    raise AssertionError(f"the image-build watcher {what} within "
+                                         f"{self.LIMIT_SECONDS:g} s")
+                self._cond.wait(0.05)  # wakes at once on a pause; the timeout sees a thread end
+
+    def _pending(self) -> bool:
+        return self._pauses > self._released
+
+    def paused(self) -> None:
+        """Wait until a watcher is in a pause: after start(), its first one, which follows the
+        upload and the submission of the build."""
+        self._wait_until(self._pending, "did not pause", or_ended=False)
+
+    def step(self) -> None:
+        """Let the watcher make one check, and return once it pauses again or its thread ended
+        (at once when it has already ended)."""
+        self._wait_until(self._pending, "did not pause", or_ended=True)
+        with self._cond:
+            if not self._pending():
+                return  # the thread ended
+            self._released = after = self._pauses
+            self._cond.notify_all()
+        self._wait_until(lambda: self._pauses > after, "did not pause again", or_ended=True)
+
+    def close(self) -> None:
+        with self._cond:
+            self._closed = True
+            self._cond.notify_all()

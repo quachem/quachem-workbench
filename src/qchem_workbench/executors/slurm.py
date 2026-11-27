@@ -315,8 +315,8 @@ class SlurmExecutor(RemoteJobFolders, ExecutorDefaults):
             # A job whose state is final never changes again, so it is not polled again.
             tracked = {j: t for j, t in self._tracked.items()
                        if not self._final(self._records.get(j))}
-        if not tracked or not self.gate.due():
-            return
+        if not tracked or not self.gate.ready_for():
+            return  # not due, or the image-build watcher's turn (remote/polling.py)
         interactive = self.hub.interactive_open(self.name)
         pollable = {j: t for j, t in tracked.items() if interactive or not t.agent}
         now = self._clock()
