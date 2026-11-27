@@ -8,11 +8,11 @@
 
 <p><a href="https://quachem.org">Website</a> · <a href="https://quachem.org/docs/">Docs</a> · <a href="docs/spec.md">Specification</a> · <a href="docs/decisions.md">Decisions</a></p>
 
-<p><a href="https://github.com/esot321c/quachem-workbench/actions/workflows/host-tests.yml"><img src="https://github.com/esot321c/quachem-workbench/actions/workflows/host-tests.yml/badge.svg?branch=main" alt="Host tests"></a> <a href="https://github.com/esot321c/quachem-workbench/actions/workflows/slurm-cluster.yml"><img src="https://github.com/esot321c/quachem-workbench/actions/workflows/slurm-cluster.yml/badge.svg?branch=main" alt="Slurm cluster tests"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/licence-Apache--2.0-0C7781" alt="Licence: Apache-2.0"></a> <img src="https://img.shields.io/badge/status-pre--release-F97760" alt="Status: pre-release"></p>
+<p><a href="https://github.com/esot321c/quachem-workbench/actions/workflows/host-tests.yml"><img src="https://github.com/esot321c/quachem-workbench/actions/workflows/host-tests.yml/badge.svg?branch=main" alt="Host tests"></a> <a href="https://github.com/esot321c/quachem-workbench/actions/workflows/slurm-cluster.yml"><img src="https://github.com/esot321c/quachem-workbench/actions/workflows/slurm-cluster.yml/badge.svg?branch=main" alt="Slurm cluster tests"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/licence-Apache--2.0-0C7781" alt="Licence: Apache-2.0"></a> <a href="https://quachem.org/roadmap/"><img src="https://img.shields.io/badge/status-0.1.0%20early%20preview-F97760" alt="Status: 0.1.0 early preview"></a></p>
 
 </div>
 
-Quachem Workbench is an open quantum-chemistry workbench for GPUs. It is built on PySCF and GPU4PySCF, and its command-line tool is `qcw`. The project is in development, and until version 0.1.0 you install it from source. The approved specification is in docs/spec.md.
+Quachem Workbench is an open quantum-chemistry workbench for GPUs. It is built on PySCF and GPU4PySCF, and its command-line tool is `qcw`. Version 0.1.0 is an early preview for chemists to try and check, and in this release you install it from source, as [Getting started](https://quachem.org/docs/getting-started/) describes. The [roadmap](https://quachem.org/roadmap/) lists what works today and what is planned, chemists can check the defaults on the [chemistry review page](https://quachem.org/docs/chemistry-review/), and the approved specification is in docs/spec.md.
 
 ## Development setup
 
