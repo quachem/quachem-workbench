@@ -3,15 +3,15 @@ title: Checking a structure by IR
 description: Compare a predicted IR spectrum with the peaks you measured.
 ---
 
-You have a measured IR spectrum and a candidate structure. This guide predicts the structure's spectrum and puts your peaks beside it.
+You have a measured IR spectrum and a candidate structure. In this guide, you predict the structure's spectrum and compare your peaks with it.
 
 ## Run the calculation
 
 1. Open a project and click **New job in this project**.
 2. Enter the candidate structure: type a SMILES string, read a structure file (XYZ, MOL, SDF or PDB), or click **Draw it** to sketch it.
-3. Keep the task **Optimisation then frequencies**. Frequencies mean something only at a minimum, so the job optimises first.
+3. Keep the task **Optimisation then frequencies**. Frequencies are meaningful only at an energy minimum, so the job optimises the structure first.
 4. Choose a target and click **Submit**, then wait for the green **Finished** badge.
-5. On the **Summary** tab, check that the stationary point reads **A minimum**.
+5. On the **Summary** tab, check that **Stationary point** reads **A minimum**.
 
 ## Compare with your spectrum
 
@@ -29,15 +29,15 @@ You have a measured IR spectrum and a candidate structure. This guide predicts t
 
    Or load your spectrum with **Measured spectrum file** (JCAMP-DX or a two-column text file).
 
-3. Read the plot. Your peaks appear as dashed lines over the predicted spectrum, and a table pairs each with the nearest predicted mode. The pairing by nearest wavenumber is a reading aid, and it does not assign the bands.
+3. Read the plot. Your peaks appear as dashed lines over the predicted spectrum, and a table pairs each peak with the predicted mode nearest to it in wavenumber. The pairing helps you read the plot, and you still assign the bands yourself.
 
    ![The IR spectrum tab with three measured peaks typed in and drawn as dashed lines over the predicted spectrum](../../../assets/screens/app-ir-spectrum.png)
 
 ## Scale the frequencies
 
-Computed harmonic frequencies usually sit above measured fundamentals. The **Frequency scale factor** starts at 1, which shows unscaled values. You can type a published factor for your method. The workbench's own fitted factors come from its validation suite and will appear once that run is published.
+Computed harmonic frequencies are usually higher than measured fundamental frequencies, so they are often multiplied by a scale factor below 1. The **Frequency scale factor** is 1 by default, so the tab shows unscaled values until you type a published factor for your method. The validation suite fits the workbench's own scale factors, and they will appear here after the project publishes that run.
 
 ## Save what you need
 
 - **Download the frequencies (CSV)** and **Download the frequencies (JCAMP-DX)** save the predicted spectrum.
-- Measured peaks are not yet saved with the result, so keep your own copy of the list.
+- The workbench does not yet save measured peaks with the result, so keep your own copy of the list.

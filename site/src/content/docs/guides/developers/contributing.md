@@ -3,13 +3,13 @@ title: Contributing
 description: Set up the repository, run the tests, and send a change.
 ---
 
-Bug reports, chemistry reviews, documentation and code are all welcome. Open an [issue](https://github.com/esot321c/quachem-workbench/issues) first for anything larger than a small fix, so the change can be discussed.
+Bug reports, chemistry reviews, documentation and code are all welcome. For anything larger than a small fix, open an [issue](https://github.com/esot321c/quachem-workbench/issues) first, so that the change can be discussed before you write it.
 
 ## How the project works
 
 - The [specification](https://github.com/esot321c/quachem-workbench/blob/main/docs/spec.md) describes what the workbench does and why.
-- The [decision record](https://github.com/esot321c/quachem-workbench/blob/main/docs/decisions.md) records each significant decision with its reasons and sources, including the licence of every dependency. A change that adds a dependency records its licence there.
-- A capability is stated only after a test or a benchmark shows it, and the statement names which one. The evidence is kept in `docs/evidence`.
+- The [decision record](https://github.com/esot321c/quachem-workbench/blob/main/docs/decisions.md) records each significant decision with its reasons and sources, including the licence of every dependency. If your change adds a dependency, record its licence there.
+- The project states a capability only after a test or a benchmark shows it, and names that test or benchmark. The evidence is kept in `docs/evidence`.
 - Chemistry defaults (method, basis set, convergence settings) stay marked as provisional until a chemist collaborator reviews them, and each records its source.
 
 ## Set up
@@ -34,7 +34,7 @@ uv run ruff check .
 | Slurm and SSH executors | `bash scripts/slurm-test-cluster.sh up`, then `uv run pytest tests/slurm_cluster -m slurm_cluster` |
 | Validation suite | `uv sync --extra validation`, then `uv run pytest tests/validation` |
 
-Tests cover what looking cannot: numerical results, data handling, job state and security. Each test is named for one behaviour and its outcome, and the invariants suite states each guarantee in plain English. Page layout and wording are checked by eye.
+Tests cover what you cannot check by looking, which means numerical results, data handling, job state and security. Name each test for one behaviour and its outcome. The invariants suite states each guarantee in plain English. Check page layout and wording by eye.
 
 ## This website
 

@@ -10,7 +10,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: "Quachem Workbench",
-      description: "Simple, powerful computational chemistry, open source and free: draw or paste a molecule, choose a method, and run it on your computer or a university cluster.",
+      description: "Quachem Workbench is a simple, powerful computational chemistry application that is open source and free. You can draw or paste a molecule, choose a method, and run the calculation on your computer or a university cluster.",
       logo: { src: "./src/assets/quacken.svg", alt: "Quacken, the Quachem Workbench mascot" },
       favicon: "/favicon.svg",
       social: [{ icon: "github", label: "Quachem Workbench on GitHub", href: "https://github.com/esot321c/quachem-workbench" }],
@@ -30,7 +30,7 @@ export default defineConfig({
             { label: "Ranking isomers by energy", link: "/guides/rank-isomers/" },
             { label: "Writing up results", link: "/guides/writing-up-results/" },
             { label: "Remote workstations and clusters", link: "/guides/remote-targets/" },
-            { label: "The command line and agents", link: "/guides/command-line-and-agents/" },
+            { label: "The command line and AI agents", link: "/guides/command-line-and-agents/" },
           ],
         },
         {

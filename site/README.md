@@ -1,6 +1,6 @@
 # Website
 
-This folder holds the website of Quachem Workbench, quachem.org: the landing page (`src/pages/index.astro`) and the guides (`src/content/docs/guides`), built with Astro 7.4.11 and Starlight 0.42.11.
+This folder contains the source of the Quachem Workbench website, quachem.org, which consists of the landing page (`src/pages/index.astro`) and the guides (`src/content/docs/guides`). The site is built with Astro 7.4.11 and Starlight 0.42.11.
 
 ## Work on it
 
@@ -16,15 +16,15 @@ This folder holds the website of Quachem Workbench, quachem.org: the landing pag
 - Root directory: `site`
 - Build command: `npm ci && npm run build`
 - Build output directory: `dist`
-- Production branch: `main`; every pull request gets a preview address.
+- Production branch: `main`. Cloudflare Pages builds a preview address for every pull request.
 - Node version: the build reads `.node-version` (24). If the build image ignores it, set the environment variable `NODE_VERSION` to `24`.
 - Cloudflare Web Analytics counts visits without cookies, so the site needs no cookie banner. The site collects no personal data.
 
 ## Content
 
-- The landing page's sections follow the website design in `docs/superpowers/specs/2026-11-27-website-design.md`.
+- The landing page's sections are laid out as described in the website design, `docs/superpowers/specs/2026-11-27-website-design.md`.
 - The guides are written from the app's current behaviour and the recorded walkthroughs in `docs/walkthroughs`.
-- The screenshots in `src/assets/screens` were taken on 27 November 2026 from the demo service (`qcw start --demo`) with the stub target, in the dark theme at 1440 pixels wide, below the app's header, which still shows the working name. `methods-paragraph-recorded.png` is cropped from walkthrough 6's screenshot of a real r2SCAN-3c run of water on the CPU. Retake them after the UX pass lands.
+- The screenshots in `src/assets/screens` were taken on 27 November 2026 from the demo service (`qcw start --demo`) with the `stub` target, which returns placeholder results without running a calculation. They were taken in the dark theme at 1440 pixels wide and cropped below the app's header, which still shows the working name. `methods-paragraph-recorded.png` is cropped from walkthrough 6's screenshot of a real r2SCAN-3c run of water on the CPU. Retake them after the UX pass is merged.
 - Every timing on the page names its source in `docs/walkthroughs` or `docs/evidence`.
-- The particle mesh (`src/scripts/mesh.ts`) draws with WebGL, or a 2D canvas without WebGL; it draws one still frame when the visitor asks for reduced motion, and it stops while it is off-screen or the tab is hidden.
+- The script `src/scripts/mesh.ts` draws the particle mesh with WebGL, or on a 2D canvas when WebGL is unavailable. If the visitor's system asks for reduced motion, the script draws one still frame, and it stops animating while the mesh is off-screen or the tab is hidden.
 - The fonts in `public/fonts` are the app's unmodified Inter 4.1 and JetBrains Mono 2.304 files, with their licences.

@@ -35,4 +35,4 @@ The engine image pins every Python package by hash and runs as an unprivileged u
 
 ## Security on one machine
 
-The service listens on the local machine only. The browser signs in with a one-time link that `qcw open` writes, and the API checks the Host and Origin headers. SSH passwords and Duo codes are answered in the workbench window and never on the command line.
+The service listens on the local machine only. The browser signs in with a one-time link that `qcw open` writes, and the API checks the Host and Origin headers. You answer SSH password and Duo prompts in the workbench window, never on the command line.

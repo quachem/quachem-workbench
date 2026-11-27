@@ -1,9 +1,9 @@
 ---
-title: The command line and agents
-description: Run batches with qcw, read results as JSON, and let an agent submit jobs that you approve.
+title: The command line and AI agents
+description: Run batches with qcw, read results as JSON, and let an AI agent submit jobs that you approve.
 ---
 
-Everything the interface does is also available from the `qcw` command line, which talks to the same workbench service. Scripts and agents use it with `--json`.
+You can do everything the interface does from the `qcw` command line, which connects to the same workbench service. Scripts and AI agents use it with `--json`, which makes each command print JSON.
 
 ## Run one job and wait
 
@@ -30,7 +30,7 @@ name = "formaldehyde"
 smiles = "C=O"
 ```
 
-A file that names no method uses the default, r2SCAN-3c (provisional). `uv run qcw methods` lists the methods and their defaults with sources.
+If a file names no method, its jobs use the default method, r2SCAN-3c, which stays provisional until a chemist collaborator reviews it. `uv run qcw methods` lists the methods and their defaults, with the source of each.
 
 ## Submit a batch and follow it
 
@@ -44,18 +44,35 @@ A file that names no method uses the default, r2SCAN-3c (provisional). `uv run q
 
 2. List the jobs: `uv run qcw jobs list --project "First steps"`.
 3. Wait for them: `uv run qcw jobs wait <job id> <job id>`.
-4. Read a result: `uv run qcw jobs result <job id>`, or with `--json`.
+4. Read a result: `uv run qcw jobs result <job id>`, adding `--json` for JSON.
 5. Show the set: `uv run qcw sets show <set id>`.
 
 ## Exit codes
 
-Scripts can act on the exit code: 0 success, 1 internal error, 2 input or usage error, 3 a job failed, 4 engine unavailable, 5 service unavailable, 6 timed out, 7 disk full, 8 settings file or keyring, 130 interrupted. With `--json`, an error prints a `qcw.error.v1` document. `uv run qcw schemas` lists every published schema.
+Scripts can act on the exit code.
 
-## Agents
+| Code | Meaning |
+|---|---|
+| 0 | Success |
+| 1 | Internal error |
+| 2 | Input or usage error |
+| 3 | A job failed |
+| 4 | Engine unavailable |
+| 5 | Service unavailable |
+| 6 | Timed out |
+| 7 | Disk full |
+| 8 | Settings file or keyring error |
+| 130 | Interrupted |
+
+With `--json`, an error prints a `qcw.error.v1` document. `uv run qcw schemas` lists every published schema.
+
+## AI agents
+
+An AI agent is a program, driven by a language model, that runs `qcw` commands for you.
 
 1. Have the agent read the guide written for it: `uv run qcw guide`.
-2. Give its jobs an actor label with `QCW_ACTOR=my-agent` or `--actor`. The label is saved with every job it submits.
-3. Set approval limits on the **Approvals** page, such as the most atoms in one molecule. Jobs above a limit wait there until you approve them in the browser. The command line cannot approve jobs or change the limits.
+2. Give its jobs an actor label with `QCW_ACTOR=my-agent` or `--actor`. The workbench saves the label with every job the agent submits.
+3. Set approval limits on the **Approvals** page, for example the largest number of atoms allowed in one molecule. Jobs above a limit wait there until you approve them in the browser. The command line cannot approve jobs or change the limits.
 
 A cloud-hosted agent sends the molecules and results it reads to its model provider. For unpublished or restricted work, use an agent that runs a local model.
 

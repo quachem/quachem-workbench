@@ -4,7 +4,7 @@
 
 <h1>Quachem Workbench</h1>
 
-<p>Simple, powerful computational chemistry. Open source and free.<br>Draw or paste a molecule, choose a method, and run it on your own computer or your university's supercomputer without writing a Slurm script.</p>
+<p>Quachem Workbench is a simple, powerful computational chemistry application that is open source and free.<br>You can draw or paste a molecule, choose a method, and run the calculation on your own computer or your university's supercomputer without writing a Slurm script.</p>
 
 <p><a href="https://quachem.org">Website</a> · <a href="https://quachem.org/guides/">Guides</a> · <a href="docs/spec.md">Specification</a> · <a href="docs/decisions.md">Decisions</a></p>
 
@@ -12,7 +12,7 @@
 
 </div>
 
-Quachem Workbench is an open quantum-chemistry workbench for GPUs, built on PySCF and GPU4PySCF, with the command line `qcw`. The project is in development and installs from source until version 0.1.0; see docs/spec.md for the approved specification.
+Quachem Workbench is an open quantum-chemistry workbench for GPUs. It is built on PySCF and GPU4PySCF, and its command-line tool is `qcw`. The project is in development, and until version 0.1.0 you install it from source. The approved specification is in docs/spec.md.
 
 ## Development setup
 

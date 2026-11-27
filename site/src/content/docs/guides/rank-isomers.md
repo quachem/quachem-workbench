@@ -3,7 +3,7 @@ title: Ranking isomers by energy
 description: Submit several molecules as one job set and compare their energies in one table.
 ---
 
-This guide compares three C₂H₄O isomers. The same steps work for conformers, tautomers or any molecules computed with the same method.
+In this guide, you compare three C₂H₄O isomers. The same steps work for conformers, tautomers or any molecules computed with the same method.
 
 ## Submit the set
 
@@ -25,15 +25,15 @@ This guide compares three C₂H₄O isomers. The same steps work for conformers,
 
 The job set's page opens with one row per molecule. As each job finishes, its row fills in with the formula, the energy E, the Gibbs energy G, and ΔE and ΔG.
 
-- ΔE and ΔG are measured from the lowest structure in each column, which shows 0.00.
+- ΔE and ΔG are relative to the lowest-energy structure in each column, whose row shows 0.00.
 - Choose kJ/mol, kcal/mol or eV in **Units**.
-- The heading names the method and basis set, because energies compare only within one method and basis set.
+- The heading names the method and basis set, because energies are comparable only when they come from the same method and basis set.
 - All values are for the gas phase. Relative energies of tautomers can change in solution.
 
-![The job set's table for three C2H4O isomers, with E, ΔE, G and ΔG in kJ/mol, from the demo's stand-in values](../../../assets/screens/app-isomer-table.png)
+![The job set's table for three C2H4O isomers, with E, ΔE, G and ΔG in kJ/mol, filled with the demo's placeholder values](../../../assets/screens/app-isomer-table.png)
 
 Click a molecule's name to open its job. **Download the table (CSV)** saves the table.
 
 ## From the command line
 
-`qcw sets show <set id>` prints the same set. A TOML file with several `[[molecule]]` blocks submits a set in one command ([The command line and agents](/guides/command-line-and-agents/)).
+`qcw sets show <set id>` prints the same job set in the terminal. To submit a set in one command, write a TOML input file with one `[[molecule]]` block per molecule ([The command line and AI agents](/guides/command-line-and-agents/)).
