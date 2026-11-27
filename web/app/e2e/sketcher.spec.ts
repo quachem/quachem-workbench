@@ -55,6 +55,7 @@ test("a drawing of two molecules becomes two molecules in the form", async ({ pa
   await page.mouse.click(x0 + 120, y0); // a carbon atom, separate from the oxygen
   await page.getByRole("button", { name: "Use this structure" }).click();
   await page.getByRole("button", { name: "Add each as its own molecule" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0); // the choice and the sketcher have closed
   await expect(page.getByRole("group", { name: "Molecule 1" }).getByLabel("Name", { exact: true })).toHaveValue("H2O");
   await expect(page.getByRole("group", { name: "Molecule 2" }).getByLabel("Name", { exact: true })).toHaveValue("CH4");
 });

@@ -92,7 +92,8 @@ def test_an_open_shell_structure_is_refused_with_the_reason():
 
 def test_every_preparation_default_is_provisional_and_has_a_source():
     assert set(PREPARATION_DEFAULTS) == {"embedding", "force_field_cleanup", "conformer",
-                                         "atom_limit", "embedding_time_limit_seconds"}
+                                         "atom_limit", "embedding_time_limit_seconds",
+                                         "non_bonded_minimum_distance_angstrom"}
     for default in PREPARATION_DEFAULTS.values():
         assert default.provisional is True and len(default.source) > 20
 
@@ -156,7 +157,7 @@ M  END
 def test_a_drawing_of_two_separate_molecules_is_prepared_as_two_fragments():
     p = prepare_molecule("mol", WATER_AND_METHANE_MOL)
     assert [f.formula for f in p.fragments] == ["H2O", "CH4"]
-    assert p.formula == "CH6O"  # the whole structure is still there for a complex
+    assert (p.together_geometry, p.formula) == (False, "H2O")  # a flat drawing has no shared frame
 
 
 def test_a_smiles_string_with_a_dot_is_prepared_as_two_fragments():
@@ -180,13 +181,54 @@ def test_each_record_of_an_sdf_file_becomes_a_fragment():
     p = prepare_molecule("sdf", sdf)
     assert [f.formula for f in p.fragments] == ["H2O", "H3N"]
     assert "only the first is used" not in " ".join(p.warnings)
-    assert p.formula == "H5NO"
+    assert (p.together_geometry, p.formula) == (False, "H2O")
 
 
-def test_the_whole_structure_of_an_sdf_file_keeps_its_records_apart_in_space():
-    one = (WATER_AND_METHANE_MOL.replace("  2  0", "  1  0").split("    4.0000")[0]
-           + "M  END\n$$$$\n")
-    p = prepare_molecule("sdf", one + one.replace(" O ", " N "))
-    xs = [c[0] for c in p.molecule.coordinates_angstrom]
-    first, second = xs[:3], xs[3:]
-    assert max(first) + 3.999 <= min(second)
+def test_a_smiles_string_with_a_dot_has_no_shared_3d_frame():
+    assert prepare_molecule("smiles", "O.C").together_geometry is False
+
+
+TWO_MOLECULES_3D_MOL = """two molecules in one frame
+  hand
+
+  7  5  0  0  0  0  0  0  0  0999 V2000
+    0.0000    0.0000    0.1173 O   0  0  0  0  0  0  0  0  0  0  0  0
+    0.0000    0.7572   -0.4692 H   0  0  0  0  0  0  0  0  0  0  0  0
+    0.0000   -0.7572   -0.4692 H   0  0  0  0  0  0  0  0  0  0  0  0
+    5.0000    0.0000    0.0000 N   0  0  0  0  0  0  0  0  0  0  0  0
+    5.0000    0.9400   -0.3300 H   0  0  0  0  0  0  0  0  0  0  0  0
+    5.8100   -0.4700   -0.3300 H   0  0  0  0  0  0  0  0  0  0  0  0
+    4.1900   -0.4700   -0.3300 H   0  0  0  0  0  0  0  0  0  0  0  0
+  1  2  1  0
+  1  3  1  0
+  4  5  1  0
+  4  6  1  0
+  4  7  1  0
+M  END
+"""
+ONE_WATER_RECORD = (WATER_AND_METHANE_MOL.replace("  2  0", "  1  0").split("    4.0000")[0]
+                    + "M  END" + '\n' + "$$$$" + '\n')
+
+
+def test_a_3d_structure_file_of_two_molecules_keeps_its_own_frame_for_keeping_them_together():
+    p = prepare_molecule("sdf", TWO_MOLECULES_3D_MOL + "$$$$" + '\n')
+    assert (p.together_geometry, [f.formula for f in p.fragments]) == (True, ["H2O", "H3N"])
+    assert p.molecule.coordinates_angstrom[3] == (5.0, 0.0, 0.0)
+
+
+def test_a_structure_of_several_sdf_records_has_no_whole_structure_geometry():
+    p = prepare_molecule("sdf", ONE_WATER_RECORD + ONE_WATER_RECORD.replace(" O ", " N "))
+    assert p.together_geometry is False
+
+
+def test_an_unreadable_sdf_record_is_named_by_its_number():
+    with pytest.raises(InputError, match="record 2 of this SDF file"):
+        counts = "  9  9  0  0  0  0  0  0  0  0999 V2000"
+        prepare_molecule("sdf", ONE_WATER_RECORD + "bad" + '\n\n' + counts
+                         + '\n' + "M  END" + '\n' + "$$$$" + '\n')
+
+
+def test_a_structure_with_atoms_on_top_of_each_other_is_refused_naming_both():
+    xyz = "2" + '\n' + "overlap" + '\n' + "O 0 0 0" + '\n' + "C 0.4 0 0" + '\n'
+    with pytest.raises(InputError, match=r"atom 1 \(O\) and atom 2 \(C\) are 0.40 angstrom apart"):
+        prepare_molecule("xyz", xyz)

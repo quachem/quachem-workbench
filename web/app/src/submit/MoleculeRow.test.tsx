@@ -27,7 +27,7 @@ async function setup() {
   vi.spyOn(api, "lookupName").mockResolvedValue(ACETALDEHYDE);
   function Row() {
     const [m, setM] = useState<DraftMolecule>(emptyMolecule());
-    return <MoleculeRow m={m} index={0} onChange={setM} />;
+    return <MoleculeRow m={m} index={0} onChange={setM} onReplace={() => {}} />;
   }
   render(<ApiProvider api={api}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <Row /></QueryClientProvider></ApiProvider>);

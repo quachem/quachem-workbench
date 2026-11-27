@@ -22,6 +22,7 @@ from pydantic import ValidationError
 from ..core.defaults import Default
 from ..core.errors import InputError
 from ..core.molecule import Molecule
+from ..core.spacing import MIN_NON_BONDED_DISTANCE_ANGSTROM, check_atom_spacing
 from .fragments import split_fragments
 from .smiles import EMBED_SEED
 
@@ -50,6 +51,11 @@ PREPARATION_DEFAULTS: dict[str, Default] = {
         "one conformer, the first that embeds, with no conformer search",
         _WORKBENCH_CHOICE + "A flexible molecule has many conformers, and this one is only a "
         "starting geometry; the energy ranking of conformers needs a conformer search."),
+    "non_bonded_minimum_distance_angstrom": Default(
+        MIN_NON_BONDED_DISTANCE_ANGSTROM, _WORKBENCH_CHOICE + "Atoms that are not bonded and "
+        "closer "
+        "than this are overlapping, and the structure is refused (core/spacing.py). No literature "
+        "source: H-H in H2 is 0.74 angstrom, so 0.5 angstrom leaves a wide margin."),
     "atom_limit": Default(
         MAX_ATOMS, _WORKBENCH_CHOICE + "A bound on the request's work, not a chemical limit: "
         "RDKit's embedding time grows faster than the atom count (see this module's header)."),
@@ -71,11 +77,15 @@ class PreparedFragment:
 class Prepared:
     """A prepared structure. `fragments` is empty for one molecule and holds every separate
     molecule, largest first, when the structure has two or more; `molecule` is always the whole
-    structure, so a complex can still be kept together."""
+    structure, so a complex can still be kept together, but only when `together_geometry` is true:
+    the molecules then share a real 3D frame (a MOL or SDF record with 3D coordinates, a PDB
+    file). A SMILES string, a flat sketch and an SDF file of several records have no such frame,
+    so `molecule` is then the first fragment alone and the molecules can only be run apart."""
     molecule: Molecule
     formula: str
     warnings: list[str] = field(default_factory=list)
     fragments: tuple[PreparedFragment, ...] = ()
+    together_geometry: bool = False
 
 
 def _too_many_atoms(count: int) -> InputError:
@@ -153,38 +163,30 @@ def _from_rdkit(mol, name: str | None, charge: int | None, warnings: list[str], 
         raise InputError(exc.errors()[0]["msg"]) from exc
 
 
-def _fragments_of(mol, what: str) -> tuple[PreparedFragment, ...]:
-    """Each separate molecule of `mol`, prepared on its own; empty when there is only one."""
+def _pieces(mol, name: str | None, charge: int | None, warnings: list[str], *,
+            what: str) -> tuple[Molecule, tuple[PreparedFragment, ...], bool]:
+    """Prepare an RDKit structure that may hold several separate molecules. Returns the whole
+    molecule, the fragments (empty for one molecule) and whether the fragments share a real 3D
+    frame. RDKit embeds the separate molecules of a flat structure without keeping them apart,
+    so for those the returned molecule is the first fragment alone and the molecules cannot be
+    kept together as a complex."""
     from rdkit import Chem
 
     pieces = split_fragments(mol)
     if len(pieces) < 2:
-        return ()
-    out = []
-    for piece in pieces:
-        molecule = _from_rdkit(piece, None, None, [], what=what)
-        out.append(PreparedFragment(molecule=molecule, formula=molecule.formula,
-                                    smiles=Chem.MolToSmiles(Chem.RemoveHs(piece))))
-    return tuple(out)
-
-
-def _joined(parts: list[Molecule], name: str | None) -> Molecule:
-    """The molecules side by side in one structure: each later one is shifted along x so that
-    its atoms start 4 angstrom beyond the atoms before it."""
-    elements: list[str] = []
-    coordinates: list[tuple[float, float, float]] = []
-    bonds: list[tuple[int, int, float]] = []
-    right = None
-    for part in parts:
-        xs = [c[0] for c in part.coordinates_angstrom]
-        shift = 0.0 if right is None else right + 4.0 - min(xs)
-        bonds += [(a + len(elements), b + len(elements), order) for a, b, order in part.bonds]
-        elements += part.elements
-        coordinates += [(x + shift, y, z) for x, y, z in part.coordinates_angstrom]
-        right = max(x + shift for x in xs)
-    return Molecule(name=name, elements=tuple(elements), coordinates_angstrom=tuple(coordinates),
-                    charge=sum(p.charge for p in parts),
-                    multiplicity=sum(p.multiplicity - 1 for p in parts) + 1, bonds=tuple(bonds))
+        return _from_rdkit(mol, name, charge, warnings, what=what), (), False
+    flat = _is_flat(mol)
+    own: list[str] = []
+    fragments = tuple(
+        PreparedFragment(molecule=m, formula=m.formula, smiles=Chem.MolToSmiles(Chem.RemoveHs(p)))
+        for p, m in ((p, _from_rdkit(p, None, None, own, what=what)) for p in pieces))
+    if not flat:
+        return _from_rdkit(mol, name, charge, warnings, what=what), fragments, True
+    warnings.extend(dict.fromkeys(own))
+    total = sum(f.molecule.charge for f in fragments)
+    if charge is not None and charge != total:
+        raise InputError(f"charge {charge} contradicts the {what}'s formal charge {total}")
+    return fragments[0].molecule.model_copy(update={"name": name}), fragments, False
 
 
 def prepare_molecule(fmt: str, text: str, *, name: str | None = None,
@@ -207,6 +209,7 @@ def _prepare(fmt: str, text: str, *, name: str | None, charge: int | None) -> Pr
 
     warnings: list[str] = []
     fragments: tuple[PreparedFragment, ...] = ()
+    together = False
     if fmt == "smiles":
         smiles = text.strip()
         if len(smiles) > MAX_SMILES_CHARS:
@@ -217,8 +220,7 @@ def _prepare(fmt: str, text: str, *, name: str | None, charge: int | None) -> Pr
         mol = Chem.MolFromSmiles(smiles)
         if mol is None:
             raise InputError(f"RDKit could not parse the SMILES string {smiles!r}")
-        molecule = _from_rdkit(mol, name, charge, warnings, what="SMILES string")
-        fragments = _fragments_of(mol, "SMILES string")
+        molecule, fragments, together = _pieces(mol, name, charge, warnings, what="SMILES string")
     elif fmt == "xyz":
         lines = [line for line in text.splitlines() if line.strip()]
         listed = len(lines) - (2 if lines and lines[0].strip().isdigit() else 0)
@@ -234,38 +236,43 @@ def _prepare(fmt: str, text: str, *, name: str | None, charge: int | None) -> Pr
         supplier = Chem.SDMolSupplier()
         supplier.SetData(text, removeHs=False)
         records = list(supplier)
-        if not records or any(r is None for r in records):
+        if not records:
             raise InputError("RDKit could not read the structure in this MOL or SDF file")
+        for number, record in enumerate(records, start=1):
+            if record is None:
+                raise InputError(f"RDKit could not read record {number} of this SDF file")
         if len(records) == 1:
-            molecule = _from_rdkit(records[0], name, charge, warnings, what="structure")
-            fragments = _fragments_of(records[0], "structure")
+            molecule, fragments, together = _pieces(records[0], name, charge, warnings,
+                                                    what="structure")
         else:
             if sum(r.GetNumAtoms() for r in records) > MAX_ATOMS:
                 raise _too_many_atoms(sum(r.GetNumAtoms() for r in records))
+            # The records are separate structures with no shared frame, so there is no whole
+            # structure to build: `molecule` is the first fragment alone.
             parts = [_from_rdkit(r, None, None, warnings, what="structure") for r in records]
-            molecule = _joined(parts, name)
-            if charge is not None and charge != molecule.charge:
-                raise InputError(f"charge {charge} contradicts the structure's formal charge "
-                                 f"{molecule.charge}")
             fragments = tuple(
                 PreparedFragment(molecule=part, formula=part.formula,
                                  smiles=Chem.MolToSmiles(Chem.RemoveHs(record)))
                 for part, record in sorted(
                     zip(parts, records, strict=True),
                     key=lambda pr: -sum(e != "H" for e in pr[0].elements)))
+            molecule = fragments[0].molecule.model_copy(update={"name": name})
+            if charge is not None and charge != molecule.charge:
+                raise InputError(f"charge {charge} contradicts the structure's formal charge "
+                                 f"{molecule.charge}")
     elif fmt == "mol":
         mol = Chem.MolFromMolBlock(text.split("$$$$")[0], removeHs=False)
         if mol is None:
             raise InputError("RDKit could not read the structure in this MOL or SDF file")
-        molecule = _from_rdkit(mol, name, charge, warnings, what="structure")
-        fragments = _fragments_of(mol, "structure")
+        molecule, fragments, together = _pieces(mol, name, charge, warnings, what="structure")
     elif fmt == "pdb":
         mol = Chem.MolFromPDBBlock(text, removeHs=False)
         if mol is None:
             raise InputError("RDKit could not read the structure in this PDB file")
-        molecule = _from_rdkit(mol, name, charge, warnings, what="structure")
-        fragments = _fragments_of(mol, "structure")
+        molecule, fragments, together = _pieces(mol, name, charge, warnings, what="structure")
     else:
         raise InputError(f"unknown structure format {fmt!r}; expected one of {', '.join(FORMATS)}")
+    for checked in (molecule, *(f.molecule for f in fragments)):
+        check_atom_spacing(checked)
     return Prepared(molecule=molecule, formula=molecule.formula, warnings=warnings,
-                    fragments=fragments)
+                    fragments=fragments, together_geometry=together)

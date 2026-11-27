@@ -2230,8 +2230,14 @@ export interface components {
              * @description Empty for one molecule. For a structure of two or more separate molecules (a sketch of several, a SMILES string with a dot, an SDF file with several records), every molecule, largest first, so the researcher can add each as its own molecule.
              */
             fragments?: components["schemas"]["FragmentOut"][];
-            /** @description The whole structure, all molecules together. */
+            /** @description The whole structure; see together_geometry for when that is more than the first molecule. */
             molecule: components["schemas"]["Molecule"];
+            /**
+             * Together Geometry
+             * @description Meaningful when `fragments` is not empty. True when the molecules share a real 3D frame (a MOL or SDF record with 3D coordinates, a PDB file), so `molecule` is the whole structure and can be kept as a complex. False for a SMILES string, a flat sketch and an SDF file of several records: `molecule` is then the first fragment alone and the molecules can only be added one by one.
+             * @default false
+             */
+            together_geometry: boolean;
             /** Warnings */
             warnings: string[];
             /**

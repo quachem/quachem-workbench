@@ -86,3 +86,10 @@ describe("separate molecules", () => {
     expect(rows.map((r) => r.charge)).toEqual(["1", "0"]);
   });
 });
+
+describe("a SMILES row with a dot", () => {
+  it("is refused until the researcher has chosen what to do with its molecules", () => {
+    expect(draftProblems(draft({ molecules: [{ name: "water and methane", kind: "smiles", text: "O.C", charge: "" }] }))).toEqual([
+      "Molecule 1: the dot in this SMILES string separates molecules. Choose Use these molecules, then choose what to do with each."]);
+  });
+});

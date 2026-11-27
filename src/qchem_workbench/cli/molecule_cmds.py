@@ -18,7 +18,10 @@ MAX_FILE_BYTES = 1_000_000
                       "(--smiles) or a MOL, SDF, PDB or XYZ file (--file), on this computer. A "
                       "structure may have at most 300 atoms with its hydrogens. --out writes it "
                       "as an XYZ file that a job input's xyz_file entry can name. Example: qcw "
-                      "molecule prepare --smiles CC=O --out acetaldehyde.xyz")
+                      "molecule prepare --smiles CC=O --out acetaldehyde.xyz. Separate molecules "
+                      "without a shared 3D frame (a SMILES string with a dot, a flat sketch, an "
+                      "SDF file of several records) are written one per file: --out x.xyz gives "
+                      "x-1.xyz, x-2.xyz and so on")
 def prepare(
     smiles: Annotated[str | None, typer.Option(help="A SMILES string")] = None,
     file: Annotated[Path | None, typer.Option(help="A .xyz, .mol, .sdf or .pdb file")] = None,
@@ -46,17 +49,29 @@ def prepare(
                         common.EXIT_INPUT, as_json)
     else:
         fmt, text = "smiles", smiles
-    if out is not None and out.exists() and not force:
-        common.fail(f"{out} exists; give --force to replace it", common.EXIT_INPUT, as_json)
     client = common.service(None, as_json)
     body = {"format": fmt, "text": text, "name": name, "charge": charge}
     prepared = api(as_json, lambda: client.post("/molecules/prepare", body))
+    # Separate molecules with no shared 3D frame (a SMILES string with a dot, a flat sketch, an
+    # SDF file of several records) have no whole structure to write, so --out names a family of
+    # files: x.xyz becomes x-1.xyz, x-2.xyz and so on, one per molecule, largest first.
+    split = bool(prepared["fragments"]) and not prepared["together_geometry"]
+    files: list[str] = []
     if out is not None:
-        try:
-            out.write_text(prepared["xyz"], encoding="utf-8", newline="\n")
-        except OSError as exc:
-            common.fail(f"could not write {out}: {exc.strerror or exc}", common.EXIT_INPUT,
-                        as_json)
+        targets = ([(out.with_name(f"{out.stem}-{i}{out.suffix}"), f["xyz"])
+                    for i, f in enumerate(prepared["fragments"], start=1)]
+                   if split else [(out, prepared["xyz"])])
+        for path, _ in targets:
+            if path.exists() and not force:
+                common.fail(f"{path} exists; give --force to replace it", common.EXIT_INPUT,
+                            as_json)
+        for path, xyz in targets:
+            try:
+                path.write_text(xyz, encoding="utf-8", newline="\n")
+            except OSError as exc:
+                common.fail(f"could not write {path}: {exc.strerror or exc}", common.EXIT_INPUT,
+                            as_json)
+        files = [str(path) for path, _ in targets]
 
     def text_out() -> None:
         typer.echo(f"{prepared['formula']}, {len(prepared['molecule']['elements'])} atoms")
@@ -66,9 +81,18 @@ def prepare(
                        "own [[molecule]] entry to run them as separate jobs")
         for warning in prepared["warnings"]:
             typer.echo(f"note: {warning}")
-        typer.echo(f"wrote {out}" if out is not None else prepared["xyz"], nl=out is not None)
+        if split and out is not None:
+            for path, f in zip(files, prepared["fragments"], strict=True):
+                typer.echo(f"wrote {path} ({f['formula']})")
+        elif split:
+            typer.echo("these molecules have no shared 3D frame, so there is no single structure "
+                       "to print; give --out to write one XYZ file per molecule")
+        else:
+            typer.echo(f"wrote {out}" if out is not None else prepared["xyz"],
+                       nl=out is not None)
 
-    emit(document("qcw.molecule.v1", out=str(out) if out else None, **prepared), as_json,
+    emit(document("qcw.molecule.v1", out=str(out) if out and not split else None,
+                  files=files, **prepared), as_json,
          text_out)
 
 

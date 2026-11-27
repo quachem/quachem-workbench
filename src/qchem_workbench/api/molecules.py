@@ -100,10 +100,18 @@ class FragmentOut(BaseModel):
 
 
 class PreparedOut(BaseModel):
-    molecule: Molecule = Field(description="The whole structure, all molecules together.")
+    molecule: Molecule = Field(description=(
+        "The whole structure; see together_geometry for when that is more than the first "
+        "molecule."))
     formula: str
     xyz: str = Field(description="The structure as XYZ text, which the job input then carries.")
     warnings: list[str]
+    together_geometry: bool = Field(default=False, description=(
+        "Meaningful when `fragments` is not empty. True when the molecules share a real 3D "
+        "frame (a MOL or SDF record with 3D coordinates, a PDB file), so `molecule` is the whole "
+        "structure and can be kept as a complex. False for a SMILES string, a flat sketch and "
+        "an SDF file of several records: `molecule` is then the first fragment alone and the "
+        "molecules can only be added one by one."))
     fragments: list[FragmentOut] = Field(default_factory=list, description=(
         "Empty for one molecule. For a structure of two or more separate molecules (a sketch "
         "of several, a SMILES string with a dot, an SDF file with several records), every "
@@ -131,7 +139,7 @@ def list_methods(ctx: Ctx, who: Who) -> MethodsOut:
 def prepared_out(prepared) -> PreparedOut:
     return PreparedOut(
         molecule=prepared.molecule, formula=prepared.formula, xyz=prepared.molecule.to_xyz(),
-        warnings=prepared.warnings,
+        warnings=prepared.warnings, together_geometry=prepared.together_geometry,
         fragments=[FragmentOut(formula=f.formula, smiles=f.smiles, xyz=f.molecule.to_xyz(),
                                molecule=f.molecule) for f in prepared.fragments])
 

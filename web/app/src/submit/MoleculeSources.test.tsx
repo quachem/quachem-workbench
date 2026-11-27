@@ -17,14 +17,15 @@ function setup(options: { lookupOn?: boolean } = {}) {
   const api = new MockWorkbench({ clock: { now: () => Date.parse("2026-11-24T09:00:00Z") } });
   if (options.lookupOn === false) void api.patchSettings({ name_lookup: false });
   const changes: DraftMolecule[] = [];
+  const replaced: DraftMolecule[][] = [];
   const submitted = vi.fn((e: Event) => e.preventDefault());
   const view = () => (
     <ApiProvider api={api}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <form onSubmit={(e) => submitted(e.nativeEvent)}>
-        <MoleculeSources m={emptyMolecule()} onChange={(m) => changes.push(m)} />
+        <MoleculeSources m={emptyMolecule()} onChange={(m) => changes.push(m)} onReplace={(ms) => replaced.push(ms)} />
       </form></QueryClientProvider></ApiProvider>);
   render(view());
-  return { api, changes, submitted };
+  return { api, changes, submitted, replaced };
 }
 
 /** The lookup field once the settings have said that lookup is on. */
@@ -164,5 +165,19 @@ describe("structure files", () => {
     await user.upload(input, file("big.sdf", "x".repeat(1_000_001)));
     expect((await screen.findByRole("alert")).textContent).toBe("big.sdf is larger than 1 MB, more than a structure file needs.");
     expect(spy).not.toHaveBeenCalled();
+  });
+});
+
+describe("a name whose structure has several molecules", () => {
+  it("opens the choice by itself when PubChem's SMILES string has a dot", async () => {
+    const { api, replaced } = setup();
+    vi.spyOn(api, "lookupName").mockResolvedValue({ ...ACETALDEHYDE, query: "water methane", title: "water methane", smiles: "O.C" });
+    const user = userEvent.setup();
+    await user.type(await enabled(), "water methane");
+    await user.click(screen.getByRole("button", { name: "Look up in PubChem" }));
+    expect((await screen.findByRole("dialog")).textContent).toContain("The structure holds 2 separate molecules: H2O and CH4.");
+    expect(screen.queryByRole("button", { name: "Keep them together as one structure" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Add each as its own molecule" }));
+    expect(replaced[0]!.map((r) => r.name)).toEqual(["H2O", "CH4"]);
   });
 });

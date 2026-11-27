@@ -108,7 +108,7 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
               problems=(list[str], ...)),
     _document("qcw.molecule.v1", molecule=(Molecule, ...), formula=(str, ...), xyz=(str, ...),
               warnings=(list[str], ...), fragments=(list[FragmentOut], ...),
-              out=(str | None, ...)),
+              together_geometry=(bool, ...), out=(str | None, ...), files=(list[str], ...)),
     _document("qcw.lookup.v1", query=(str, ...), cid=(int, ...), title=(str, ...),
               smiles=(str, ...), formula=(str, ...), charge=(int, ...), url=(str, ...),
               attribution=(str, ...)),

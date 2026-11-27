@@ -128,3 +128,14 @@ def test_molecule_prepare_names_each_separate_molecule_of_a_dotted_smiles_string
     result = runner.invoke(cli.app, ["molecule", "prepare", "--smiles", "O.C"])
     assert result.exit_code == 0
     assert "2 separate molecules: H2O, CH4; give each its own [[molecule]] entry" in result.stdout
+
+
+def test_molecule_prepare_writes_one_file_per_molecule_without_a_shared_3d_frame(
+        cli_client, tmp_path):
+    out = tmp_path / "pair.xyz"
+    code, body = _invoke("molecule", "prepare", "--smiles", "O.C", "--out", str(out))
+    assert (code, body["out"], body["files"]) == (
+        0, None, [str(tmp_path / "pair-1.xyz"), str(tmp_path / "pair-2.xyz")])
+    assert (tmp_path / "pair-1.xyz").read_text(encoding="utf-8").startswith("3\n")
+    assert (tmp_path / "pair-2.xyz").read_text(encoding="utf-8").startswith("5\n")
+    assert not out.exists()

@@ -59,7 +59,9 @@ export function withArrivingName(m: DraftMolecule, name: string, from: string): 
 }
 
 /** One row per separate molecule, each named by its formula until the researcher names it. Each
- *  row carries its own formal charge, because an XYZ row has no other way to know it. */
+ *  row carries its own formal charge, because an XYZ row has no other way to know it. The row
+ *  being replaced is not copied: a name the researcher typed for it is replaced by the formulas,
+ *  because one name cannot describe several molecules. */
 export function fromFragments(_base: DraftMolecule, fragments: readonly FragmentOut[], from: string): DraftMolecule[] {
   return fragments.map((f, i) => ({
     ...emptyMolecule(), charge: String(f.molecule.charge ?? 0),
@@ -85,6 +87,9 @@ export function draftProblems(d: Draft): string[] {
     else if (names.has(m.name.trim())) problems.push(`${which}: the name ${m.name.trim()} is used twice.`);
     names.add(m.name.trim());
     if (m.text.trim() === "") problems.push(`${which} needs a ${m.kind === "smiles" ? "SMILES string" : "structure"}.`);
+    else if (m.kind === "smiles" && m.text.includes(".")) {
+      problems.push(`${which}: the dot in this SMILES string separates molecules. Choose Use these molecules, then choose what to do with each.`);
+    }
     else if (m.kind === "xyz" && xyzAtomCount(m.text) === 0) {
       problems.push(`${which}: no line reads as an element and three coordinates in ångström.`);
     }

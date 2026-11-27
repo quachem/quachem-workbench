@@ -3,6 +3,7 @@ from pydantic import ValidationError
 from ..core.errors import InputError
 from ..core.inputfile import JobInput, MoleculeSpec
 from ..core.molecule import Molecule
+from ..core.spacing import check_atom_spacing
 
 
 def _build(spec: MoleculeSpec, job: JobInput) -> Molecule:
@@ -49,7 +50,9 @@ def build_molecules(job: JobInput) -> list[Molecule]:
     for spec in job.molecules:
         prefix = f"{job.source_path}: molecule {spec.name!r}: "
         try:
-            molecules.append(_build(spec, job))
+            molecule = _build(spec, job)
+            check_atom_spacing(molecule)
+            molecules.append(molecule)
         except InputError:
             raise
         except ValidationError as exc:

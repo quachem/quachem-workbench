@@ -1595,3 +1595,21 @@ def test_the_engine_skips_launch_blocking_only_when_the_libxc_host_memory_patch_
         for patches in ((), other, patched):
             expected = "normal" if concurrent or patches == patched else "synchronous"
             assert launch_mode(gpu, patches) == expected, (concurrent, patches)
+
+
+def test_a_structure_with_overlapping_atoms_is_never_prepared_or_run():
+    from qchem_workbench.chem.prepare import prepare_molecule
+    from qchem_workbench.core.errors import InputError
+
+    overlapping = "2\nsquashed\nO 0 0 0\nC 0.4 0 0\n"
+    with pytest.raises(InputError, match="atom 1 .O. and atom 2 .C. are 0.40 angstrom apart"):
+        prepare_molecule("xyz", overlapping)
+
+
+def test_separate_molecules_without_a_shared_3d_frame_are_never_reported_as_one_structure():
+    from qchem_workbench.chem.prepare import prepare_molecule
+
+    for fmt, text in (("smiles", "O.C"), ("smiles", "[Na+].[Cl-]"), ("smiles", "CCO.CCO")):
+        prepared = prepare_molecule(fmt, text)
+        assert prepared.together_geometry is False, text
+        assert len(prepared.fragments) == 2, text

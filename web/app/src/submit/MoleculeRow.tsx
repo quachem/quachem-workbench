@@ -9,7 +9,7 @@ import { withTypedName, type DraftMolecule } from "./draft";
 import { MoleculeSources } from "./MoleculeSources";
 
 export function MoleculeRow({ m, index, onChange, onRemove, onReplace }: { m: DraftMolecule; index: number;
-  onChange: (m: DraftMolecule) => void; onRemove?: () => void; onReplace?: (molecules: DraftMolecule[]) => void }) {
+  onChange: (m: DraftMolecule) => void; onRemove?: () => void; onReplace: (molecules: DraftMolecule[]) => void }) {
   const noteId = useId();
   return (
     <Fieldset legend={`Molecule ${index + 1}`} className="bg-background/40">

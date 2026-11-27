@@ -66,11 +66,11 @@ export function LookupOrigin({ found }: { found: NameLookupOut }) {
 }
 
 /** A prepared structure of several separate molecules, waiting for the researcher's choice. */
-interface PendingChoice { prepared: PreparedOut; fragments: FragmentOut[]; name: string | null; from: string; where: string; reopenSketch: boolean }
+interface PendingChoice { prepared: PreparedOut; fragments: FragmentOut[]; canKeepTogether: boolean; name: string | null; from: string; where: string; reopenSketch: boolean }
 
 export function MoleculeSources({ m, onChange, onReplace }: { m: DraftMolecule; onChange: (m: DraftMolecule) => void;
-  /** Replaces this molecule by several rows; without it, a structure of several molecules is kept together. */
-  onReplace?: (molecules: DraftMolecule[]) => void }) {
+  /** Replaces this molecule by several rows, one for each separate molecule of a structure. */
+  onReplace: (molecules: DraftMolecule[]) => void }) {
   const api = useApi();
   const ids = { name: useId(), file: useId() };
   const [query, setQuery] = useState("");
@@ -88,10 +88,11 @@ export function MoleculeSources({ m, onChange, onReplace }: { m: DraftMolecule; 
   const prepare = useMutation({
     mutationFn: ({ body }: { body: PrepareIn; source: string; name: string | null; from: string; where: string }) => api.prepareMolecule(body),
     onSuccess: (p, { name, from, where, source }) => {
-      setFound(null);
+      if (source !== "PubChem") setFound(null);
       const fragments = p.fragments ?? [];
-      if (onReplace && fragments.length > 1) {
-        setChoice({ prepared: p, fragments, name, from, where, reopenSketch: source === "The drawing" });
+      if (fragments.length > 1) {
+        setChoice({ prepared: p, fragments, canKeepTogether: p.together_geometry === true, name, from, where,
+          reopenSketch: source === "The drawing" });
         return;
       }
       keepTogether(p, name, from);
@@ -105,6 +106,12 @@ export function MoleculeSources({ m, onChange, onReplace }: { m: DraftMolecule; 
     onSuccess: (r) => {
       setFound(r);
       onChange({ ...withArrivingName(m, r.title, "PubChem"), kind: "smiles", text: r.smiles, charge: "", origin: undefined });
+      // A compound with a dot in its SMILES string (a salt, a hydrate) is several molecules: the
+      // service finds them and the researcher chooses, as for a drawing.
+      if (r.smiles.includes(".")) {
+        prepare.mutate({ source: "PubChem", name: r.title, from: "PubChem", where: `PubChem's answer for ${r.title}`,
+          body: { format: "smiles", text: r.smiles, name: r.title } });
+      }
     } });
   // The name the service writes into a prepared structure: the one the job will use.
   const keptName = (incoming: string | null) => (m.nameTyped && m.name.trim() !== "" ? m.name.trim() : incoming);
@@ -170,8 +177,8 @@ export function MoleculeSources({ m, onChange, onReplace }: { m: DraftMolecule; 
       {fileProblem && <Marking as="p" tone="error" role="alert">{fileProblem}</Marking>}
       <ErrorNote error={prepareProblem} />
       {lookup.error && <Marking as="p" tone="error" role="alert">{lookupProblem(lookup.error, query)}</Marking>}
-      {choice && onReplace && (
-        <FragmentChoice fragments={choice.fragments}
+      {choice && (
+        <FragmentChoice fragments={choice.fragments} canKeepTogether={choice.canKeepTogether}
           onSeparate={() => { onReplace(fromFragments(m, choice.fragments, choice.where)); setChoice(null); }}
           onTogether={() => { keepTogether(choice.prepared, choice.name, choice.from); setChoice(null); }}
           onBack={() => { if (choice.reopenSketch) setSketching(true); setChoice(null); }} />

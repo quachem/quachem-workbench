@@ -46,6 +46,7 @@
     "warnings": [
       "RDKit generated the 3D structure from the SMILES string; the calculation refines the geometry."
     ],
+    "together_geometry": false,
     "fragments": []
   },
   "CC=O": {
@@ -139,6 +140,7 @@
     "warnings": [
       "RDKit generated the 3D structure from the SMILES string; the calculation refines the geometry."
     ],
+    "together_geometry": false,
     "fragments": []
   },
   "C=CO": {
@@ -232,6 +234,7 @@
     "warnings": [
       "RDKit generated the 3D structure from the SMILES string; the calculation refines the geometry."
     ],
+    "together_geometry": false,
     "fragments": []
   },
   "C1CO1": {
@@ -330,6 +333,7 @@
     "warnings": [
       "RDKit generated the 3D structure from the SMILES string; the calculation refines the geometry."
     ],
+    "together_geometry": false,
     "fragments": []
   },
   "C=C": {
@@ -412,6 +416,7 @@
     "warnings": [
       "RDKit generated the 3D structure from the SMILES string; the calculation refines the geometry."
     ],
+    "together_geometry": false,
     "fragments": []
   },
   "CO": {
@@ -494,6 +499,7 @@
     "warnings": [
       "RDKit generated the 3D structure from the SMILES string; the calculation refines the geometry."
     ],
+    "together_geometry": false,
     "fragments": []
   },
   "O.C": {
@@ -502,54 +508,24 @@
       "name": "water and methane",
       "elements": [
         "O",
-        "C",
-        "H",
-        "H",
-        "H",
-        "H",
         "H",
         "H"
       ],
       "coordinates_angstrom": [
         [
-          0.01792483576446572,
-          0.39741101011153307,
+          0.00255221377127008,
+          0.39780685386628883,
           0.0
         ],
         [
-          -7.578191289391435e-09,
-          -4.453449742949785e-09,
-          -9.149736860411457e-09
-        ],
-        [
-          -0.7716548640553222,
-          -0.16430499153656064,
+          -0.7647282779016858,
+          -0.19400540801244828,
           0.0
         ],
         [
-          0.7537300282908537,
-          -0.23310601857497126,
+          0.7621760641304156,
+          -0.20380144585384163,
           0.0
-        ],
-        [
-          0.8474450417520403,
-          -0.6883666742344623,
-          0.029794495623798527
-        ],
-        [
-          0.31913083977007806,
-          0.9519155753217726,
-          -0.430013642869583
-        ],
-        [
-          -0.3710669928972038,
-          0.16471476638194296,
-          1.0139417200283118
-        ],
-        [
-          -0.7955088810467253,
-          -0.4282636630158019,
-          -0.6137225636327952
         ]
       ],
       "charge": 0,
@@ -557,42 +533,23 @@
       "bonds": [
         [
           0,
-          2,
+          1,
           1.0
         ],
         [
           0,
-          3,
-          1.0
-        ],
-        [
-          1,
-          4,
-          1.0
-        ],
-        [
-          1,
-          5,
-          1.0
-        ],
-        [
-          1,
-          6,
-          1.0
-        ],
-        [
-          1,
-          7,
+          2,
           1.0
         ]
       ],
       "parent_hash": null
     },
-    "formula": "CH6O",
-    "xyz": "8\nwater and methane\nO 0.0179248358 0.3974110101 0.0000000000\nC -0.0000000076 -0.0000000045 -0.0000000091\nH -0.7716548641 -0.1643049915 0.0000000000\nH 0.7537300283 -0.2331060186 0.0000000000\nH 0.8474450418 -0.6883666742 0.0297944956\nH 0.3191308398 0.9519155753 -0.4300136429\nH -0.3710669929 0.1647147664 1.0139417200\nH -0.7955088810 -0.4282636630 -0.6137225636\n",
+    "formula": "H2O",
+    "xyz": "3\nwater and methane\nO 0.0025522138 0.3978068539 0.0000000000\nH -0.7647282779 -0.1940054080 0.0000000000\nH 0.7621760641 -0.2038014459 0.0000000000\n",
     "warnings": [
       "RDKit generated the 3D structure from the SMILES string; the calculation refines the geometry."
     ],
+    "together_geometry": false,
     "fragments": [
       {
         "formula": "H2O",

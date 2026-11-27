@@ -2624,7 +2624,13 @@
           },
           "molecule": {
             "$ref": "#/components/schemas/Molecule",
-            "description": "The whole structure, all molecules together."
+            "description": "The whole structure; see together_geometry for when that is more than the first molecule."
+          },
+          "together_geometry": {
+            "default": false,
+            "description": "Meaningful when `fragments` is not empty. True when the molecules share a real 3D frame (a MOL or SDF record with 3D coordinates, a PDB file), so `molecule` is the whole structure and can be kept as a complex. False for a SMILES string, a flat sketch and an SDF file of several records: `molecule` is then the first fragment alone and the molecules can only be added one by one.",
+            "title": "Together Geometry",
+            "type": "boolean"
           },
           "warnings": {
             "items": {

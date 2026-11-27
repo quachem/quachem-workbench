@@ -131,3 +131,11 @@ def test_input_sent_as_text_without_its_xyz_file_never_reads_the_disk(tmp_path, 
     job = parse_job_input(text, Path("submitted input"))
     with pytest.raises(InputError, match="the XYZ file h2.xyz was not sent with the input"):
         build_molecules(job)
+
+
+def test_a_job_whose_molecule_has_overlapping_atoms_is_refused_naming_both_atoms(tmp_path):
+    job = load_job_input(write(tmp_path, '[calculation]\ntask = "single-point"\n'
+                               '[[molecule]]\nname = "squashed"\nxyz = "O 0 0 0\\nC 0.4 0 0"\n'))
+    with pytest.raises(InputError,
+                       match=r"squashed: atom 1 \(O\) and atom 2 \(C\) are 0.40 angstrom"):
+        build_molecules(job)

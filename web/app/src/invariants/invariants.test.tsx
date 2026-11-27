@@ -201,7 +201,7 @@ describe("invariants", () => {
     await api.patchSettings({ name_lookup: false });
     const spy = vi.spyOn(api, "lookupName");
     render(<QueryClientProvider client={new QueryClient()}><ApiProvider api={api}>
-      <MoleculeSources m={emptyMolecule()} onChange={() => {}} /></ApiProvider></QueryClientProvider>);
+      <MoleculeSources m={emptyMolecule()} onChange={() => {}} onReplace={() => {}} /></ApiProvider></QueryClientProvider>);
     const input = (await screen.findByLabelText("Look up a name")) as HTMLInputElement;
     expect(input.disabled).toBe(true); // disabled before the settings answer, and after they say off
     await screen.findByText(/Turn name lookup on in Settings/);
@@ -296,5 +296,22 @@ describe("invariants: molecules", () => {
     const toml = submit.mock.calls[0]![0].input_toml;
     expect([(toml.match(/\[\[molecule\]\]/g) ?? []).length, toml.includes('name = "H2O"'), toml.includes('name = "CH4"')])
       .toEqual([2, true, true]);
+  });
+  it("a SMILES string with a dot is never submitted as one molecule", async () => {
+    const api = new MockWorkbench({ clock: clock() });
+    const submit = vi.spyOn(api, "submit");
+    const root = createRootRoute({ component: Outlet });
+    const page = createRoute({ getParentRoute: () => root, path: "/submit", component: () => <SubmitScreen /> });
+    const router = createRouter({ routeTree: root.addChildren([page]),
+      history: createMemoryHistory({ initialEntries: ["/submit"] }) });
+    render(<ApiProvider api={api}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <LiveProvider api={{ subscribe: () => () => {} } as unknown as WorkbenchApi} store={new LinkStore()}>
+        <RouterProvider router={router} /></LiveProvider></QueryClientProvider></ApiProvider>);
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole("textbox", { name: "SMILES" }), "O.C");
+    await user.type(screen.getByLabelText(/^Name$/), "water and methane");
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("the dot in this SMILES string separates molecules");
+    expect(submit).not.toHaveBeenCalled();
   });
 });

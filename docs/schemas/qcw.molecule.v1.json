@@ -138,6 +138,13 @@
   },
   "additionalProperties": false,
   "properties": {
+    "files": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Files",
+      "type": "array"
+    },
     "formula": {
       "title": "Formula",
       "type": "string"
@@ -168,6 +175,10 @@
       "title": "Schema",
       "type": "string"
     },
+    "together_geometry": {
+      "title": "Together Geometry",
+      "type": "boolean"
+    },
     "warnings": {
       "items": {
         "type": "string"
@@ -187,7 +198,9 @@
     "xyz",
     "warnings",
     "fragments",
-    "out"
+    "together_geometry",
+    "out",
+    "files"
   ],
   "title": "MoleculeDocument",
   "type": "object"
