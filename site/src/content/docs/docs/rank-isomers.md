@@ -36,4 +36,4 @@ Click a molecule's name to open its job. **Download the table (CSV)** saves the 
 
 ## From the command line
 
-`qcw sets show <set id>` prints the same job set in the terminal. To submit a set in one command, write a TOML input file with one `[[molecule]]` block per molecule ([The command line and AI agents](/guides/command-line-and-agents/)).
+`qcw sets show <set id>` prints the same job set in the terminal. To submit a set in one command, write a TOML input file with one `[[molecule]]` block per molecule ([The command line and AI agents](/docs/command-line-and-agents/)).

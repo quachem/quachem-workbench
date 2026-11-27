@@ -87,4 +87,4 @@ A target is a place where jobs run, and the demo adds one named `stub` that runs
 
 The workbench saves its settings and job index in a data folder. To try it without touching your normal data, set the `QCW_HOME` environment variable to another folder before you start it, for example `export QCW_HOME=~/qcw-tryout` in Git Bash.
 
-Next: [your first calculation](/guides/first-calculation/).
+Next: [your first calculation](/docs/first-calculation/).

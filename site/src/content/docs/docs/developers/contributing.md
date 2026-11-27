@@ -14,7 +14,7 @@ Bug reports, chemistry reviews, documentation and code are all welcome. For anyt
 
 ## Set up
 
-Follow [Getting started from source](/guides/getting-started/), then install the development tools and run the host tests:
+Follow [Getting started from source](/docs/getting-started/), then install the development tools and run the host tests:
 
 ```sh
 uv sync --extra app

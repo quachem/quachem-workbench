@@ -31,7 +31,7 @@ const blob = (p: string) => `${GH}/blob/main/${p}`;
           <li><a href="#anywhere">Clusters</a></li>
           <li><a href="#yours">Your data</a></li>
           <li><a href="#defend">Results</a></li>
-          <li><a href="/guides/">Guides</a></li>
+          <li><a href="/docs/">Docs</a></li>
           <li><a href="#open-source">Open source</a></li>
         </ul>
       </nav>
@@ -53,7 +53,7 @@ const blob = (p: string) => `${GH}/blob/main/${p}`;
         <h1 id="hero-title" class="display">Computational chemistry, <span class="chip">simple</span> and powerful</h1>
         <p class="lede">Draw or paste a molecule, choose a method, and run the calculation on your own computer or your university's supercomputer. On a cluster, Quachem writes and submits the job script for the Slurm scheduler, shows the login prompts in its own window and copies the files back and forth. It explains each result in plain language and saves your research in folders on your own computer.</p>
         <div class="actions">
-          <Button href="/guides/getting-started/">Get started</Button>
+          <Button href="/docs/getting-started/">Get started</Button>
           <Button href={GH} variant="secondary" external>View on GitHub</Button>
         </div>
       </div>
@@ -84,19 +84,19 @@ const blob = (p: string) => `${GH}/blob/main/${p}`;
               <p class="counter">//_01</p>
               <h3>Bench chemists</h3>
               <p>You can check a structure you made against the IR spectrum you measured, and compare isomers, without learning an engine's input syntax.</p>
-              <a class="more" href="/guides/check-a-structure-by-ir/">Checking a structure by IR</a>
+              <a class="more" href="/docs/check-a-structure-by-ir/">Checking a structure by IR</a>
             </article>
             <article class="cell">
               <p class="counter">//_02</p>
               <h3>Students and teachers</h3>
               <p>The app explains each method in plain language, marks every default setting and names the source of each one, so a class can see why a setting has the value it has.</p>
-              <a class="more" href="/guides/first-calculation/">Your first calculation</a>
+              <a class="more" href="/docs/first-calculation/">Your first calculation</a>
             </article>
             <article class="cell">
               <p class="counter">//_03</p>
               <h3>Computational researchers</h3>
               <p>You can run batches of jobs on a cluster, script them from the command line with <code>qcw --json</code>, or let an AI agent submit jobs that wait in the browser until you approve them.</p>
-              <a class="more" href="/guides/command-line-and-agents/">The command line and agents</a>
+              <a class="more" href="/docs/command-line-and-agents/">The command line and agents</a>
             </article>
           </div>
         </div>
@@ -125,8 +125,8 @@ const blob = (p: string) => `${GH}/blob/main/${p}`;
             </li>
           </ol>
           <div class="actions">
-            <Button href="/guides/getting-started/">Get started</Button>
-            <Button href="/guides/first-calculation/" variant="secondary">Your first calculation</Button>
+            <Button href="/docs/getting-started/">Get started</Button>
+            <Button href="/docs/first-calculation/" variant="secondary">Your first calculation</Button>
           </div>
         </div>
       </section>
@@ -247,8 +247,8 @@ const blob = (p: string) => `${GH}/blob/main/${p}`;
           <p class="sub">The command line prints JSON for scripts and AI agents to read.</p>
           <p class="sub small">If a job submitted from the command line exceeds your approval limits, it waits until you approve it in the browser. The command line cannot approve jobs.</p>
           <div class="actions">
-            <Button href="/guides/getting-started/">Get started</Button>
-            <Button href="/guides/remote-targets/" variant="secondary">Remote workstations and clusters</Button>
+            <Button href="/docs/getting-started/">Get started</Button>
+            <Button href="/docs/remote-targets/" variant="secondary">Remote workstations and clusters</Button>
           </div>
         </div>
       </section>
@@ -309,8 +309,8 @@ const blob = (p: string) => `${GH}/blob/main/${p}`;
             <p>While building the GPU engine, the project's developers found that the GPU build of Libxc 7.1.2 keeps functional data in CUDA managed memory. On GPUs without concurrent managed access, which includes GPUs under WSL2, GPU DFT calculations then crash or run at about half speed. The engine includes a patch that keeps that data in host memory, and the developers reported the cause and the fix to <a href="https://gitlab.com/libxc/libxc/-/issues/647">Libxc</a> and <a href="https://github.com/pyscf/gpu4pyscf/issues/1067">GPU4PySCF</a>.</p>
           </div>
           <div class="actions">
-            <Button href="/guides/getting-started/">Get started</Button>
-            <Button href="/guides/developers/validation/" variant="secondary">How the validation works</Button>
+            <Button href="/docs/getting-started/">Get started</Button>
+            <Button href="/docs/developers/validation/" variant="secondary">How the validation works</Button>
           </div>
           </div>
         </div>
@@ -331,7 +331,7 @@ const blob = (p: string) => `${GH}/blob/main/${p}`;
           </ul>
           <p class="sub">The repository records the licence of every dependency and the reason for every decision. Bug reports, chemistry reviews and code are all welcome.</p>
           <div class="actions">
-            <Button href="/guides/developers/contributing/">How to contribute</Button>
+            <Button href="/docs/developers/contributing/">How to contribute</Button>
             <Button href={blob("docs/decisions.md")} variant="secondary" external>Read the decision record</Button>
           </div>
         </div>
@@ -345,7 +345,7 @@ const blob = (p: string) => `${GH}/blob/main/${p}`;
         <h2 id="closing-title" class="display">Bring your own <span class="chip">molecule</span></h2>
         <p class="lede">Install the workbench, and try the interface with the demo service before you build the engine. Quachem Workbench is open source and free.</p>
         <div class="actions center">
-          <Button href="/guides/getting-started/">Get started</Button>
+          <Button href="/docs/getting-started/">Get started</Button>
           <Button href={GH} variant="secondary" external>View on GitHub</Button>
         </div>
       </div>
@@ -361,9 +361,9 @@ const blob = (p: string) => `${GH}/blob/main/${p}`;
       </div>
       <nav class="footer-cols" aria-label="Footer">
         <div><h2>Product</h2><ul><li><a href="#easy">Easy to use</a></li><li><a href="#how">How it works</a></li><li><a href="#anywhere">Clusters and GPUs</a></li><li><a href="#validation">Validation</a></li></ul></div>
-        <div><h2>Guides</h2><ul><li><a href="/guides/getting-started/">Getting started</a></li><li><a href="/guides/first-calculation/">First calculation</a></li><li><a href="/guides/check-a-structure-by-ir/">Checking by IR</a></li><li><a href="/guides/rank-isomers/">Ranking isomers</a></li><li><a href="/guides/">All guides</a></li></ul></div>
-        <div><h2>Project</h2><ul><li><a href="/guides/developers/architecture/">Architecture</a></li><li><a href="/guides/developers/validation/">Validation method</a></li><li><a href={blob("docs/spec.md")}>Specification</a></li><li><a href={blob("docs/decisions.md")}>Decision record</a></li></ul></div>
-        <div><h2>Community</h2><ul><li><a href={GH}>GitHub</a></li><li><a href={`${GH}/issues`}>Issues</a></li><li><a href="/guides/developers/contributing/">Contributing</a></li><li><a href={blob("LICENSE")}>Apache-2.0 licence</a></li></ul></div>
+        <div><h2>Docs</h2><ul><li><a href="/docs/getting-started/">Getting started</a></li><li><a href="/docs/first-calculation/">First calculation</a></li><li><a href="/docs/check-a-structure-by-ir/">Checking by IR</a></li><li><a href="/docs/rank-isomers/">Ranking isomers</a></li><li><a href="/docs/">All docs</a></li></ul></div>
+        <div><h2>Project</h2><ul><li><a href="/docs/developers/architecture/">Architecture</a></li><li><a href="/docs/developers/validation/">Validation method</a></li><li><a href={blob("docs/spec.md")}>Specification</a></li><li><a href={blob("docs/decisions.md")}>Decision record</a></li></ul></div>
+        <div><h2>Community</h2><ul><li><a href={GH}>GitHub</a></li><li><a href={`${GH}/issues`}>Issues</a></li><li><a href="/docs/developers/contributing/">Contributing</a></li><li><a href={blob("LICENSE")}>Apache-2.0 licence</a></li></ul></div>
       </nav>
     </div>
     <p class="footer-legal">Inter and JetBrains Mono are used under the <a href="/fonts/inter-4.1-OFL.txt">SIL Open Font License</a>.</p>

@@ -1,5 +1,5 @@
 // The website of Quachem Workbench (quachem.org). Astro builds the landing page in
-// src/pages/index.astro and Starlight builds the guides in src/content/docs/guides.
+// src/pages/index.astro and Starlight builds the docs in src/content/docs/docs.
 import { defineConfig } from "astro/config";
 import starlight from "@astrojs/starlight";
 
@@ -23,22 +23,22 @@ export default defineConfig({
         {
           label: "For researchers",
           items: [
-            { label: "All guides", link: "/guides/" },
-            { label: "Getting started from source", link: "/guides/getting-started/" },
-            { label: "Your first calculation", link: "/guides/first-calculation/" },
-            { label: "Checking a structure by IR", link: "/guides/check-a-structure-by-ir/" },
-            { label: "Ranking isomers by energy", link: "/guides/rank-isomers/" },
-            { label: "Writing up results", link: "/guides/writing-up-results/" },
-            { label: "Remote workstations and clusters", link: "/guides/remote-targets/" },
-            { label: "The command line and AI agents", link: "/guides/command-line-and-agents/" },
+            { label: "All docs", link: "/docs/" },
+            { label: "Getting started from source", link: "/docs/getting-started/" },
+            { label: "Your first calculation", link: "/docs/first-calculation/" },
+            { label: "Checking a structure by IR", link: "/docs/check-a-structure-by-ir/" },
+            { label: "Ranking isomers by energy", link: "/docs/rank-isomers/" },
+            { label: "Writing up results", link: "/docs/writing-up-results/" },
+            { label: "Remote workstations and clusters", link: "/docs/remote-targets/" },
+            { label: "The command line and AI agents", link: "/docs/command-line-and-agents/" },
           ],
         },
         {
           label: "For developers",
           items: [
-            { label: "Architecture", link: "/guides/developers/architecture/" },
-            { label: "Validation", link: "/guides/developers/validation/" },
-            { label: "Contributing", link: "/guides/developers/contributing/" },
+            { label: "Architecture", link: "/docs/developers/architecture/" },
+            { label: "Validation", link: "/docs/developers/validation/" },
+            { label: "Contributing", link: "/docs/developers/contributing/" },
           ],
         },
       ],

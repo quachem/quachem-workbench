@@ -6,7 +6,7 @@
 
 <p>Quachem Workbench is a simple, powerful computational chemistry application that is open source and free.<br>You can draw or paste a molecule, choose a method, and run the calculation on your own computer or your university's supercomputer without writing a Slurm script.</p>
 
-<p><a href="https://quachem.org">Website</a> · <a href="https://quachem.org/guides/">Guides</a> · <a href="docs/spec.md">Specification</a> · <a href="docs/decisions.md">Decisions</a></p>
+<p><a href="https://quachem.org">Website</a> · <a href="https://quachem.org/docs/">Docs</a> · <a href="docs/spec.md">Specification</a> · <a href="docs/decisions.md">Decisions</a></p>
 
 <p><a href="https://github.com/esot321c/quachem-workbench/actions/workflows/host-tests.yml"><img src="https://github.com/esot321c/quachem-workbench/actions/workflows/host-tests.yml/badge.svg?branch=main" alt="Host tests"></a> <a href="https://github.com/esot321c/quachem-workbench/actions/workflows/slurm-cluster.yml"><img src="https://github.com/esot321c/quachem-workbench/actions/workflows/slurm-cluster.yml/badge.svg?branch=main" alt="Slurm cluster tests"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/licence-Apache--2.0-0C7781" alt="Licence: Apache-2.0"></a> <img src="https://img.shields.io/badge/status-pre--release-F97760" alt="Status: pre-release"></p>
 

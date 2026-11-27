@@ -1,6 +1,6 @@
 # Website
 
-This folder contains the source of the Quachem Workbench website, quachem.org, which consists of the landing page (`src/pages/index.astro`) and the guides (`src/content/docs/guides`). The site is built with Astro 7.4.11 and Starlight 0.42.11.
+This folder contains the source of the Quachem Workbench website, quachem.org, which consists of the landing page (`src/pages/index.astro`) and the docs (`src/content/docs/docs`), which hold the guides for researchers and the pages for developers. The site is built with Astro 7.4.11 and Starlight 0.42.11.
 
 ## Work on it
 

@@ -1,5 +1,5 @@
 ---
-// The landing page's document: head, theme and fonts. The guides use Starlight's own layout.
+// The landing page's document: head, theme and fonts. The docs use Starlight's own layout.
 import "../styles/fonts.css";
 import "../styles/landing.css";
 
@@ -23,7 +23,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta property="og:url" content={canonical} />
     <meta name="color-scheme" content="light dark" />
     <script is:inline>
-      // Uses the theme chosen in the guides (Starlight saves it as starlight-theme), else the system's.
+      // Uses the theme chosen in the docs (Starlight saves it as starlight-theme), else the system's.
       (() => {
         let saved = "";
         try { saved = localStorage.getItem("starlight-theme") || ""; } catch {}

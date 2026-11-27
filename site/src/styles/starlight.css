@@ -1,4 +1,4 @@
-/* The guides' theme: Starlight's variables set to the Quacken colours and the app's fonts. */
+/* The docs' theme: Starlight's variables set to the Quacken colours and the app's fonts. */
 :root {
   --sl-font: "Inter", ui-sans-serif, system-ui, sans-serif;
   --sl-font-mono: "JetBrains Mono", ui-monospace, monospace;

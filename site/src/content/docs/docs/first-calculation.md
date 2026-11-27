@@ -3,7 +3,7 @@ title: Your first calculation
 description: Optimise water and compute its frequencies, then read the result.
 ---
 
-In this guide, you optimise the structure of a water molecule and compute its vibrational frequencies. Before you start, open the workbench in your browser ([Getting started](/guides/getting-started/)).
+In this guide, you optimise the structure of a water molecule and compute its vibrational frequencies. Before you start, open the workbench in your browser ([Getting started](/docs/getting-started/)).
 
 ## Make a project
 
@@ -41,8 +41,8 @@ When the job finishes, the badge turns green and five tabs appear.
 
 - **Summary** gives the energy, whether the structure is a minimum, the dipole moment, the HOMO and LUMO energies, and the thermochemistry. All values are for the gas phase.
 - **Structure** shows the optimised geometry, which you can turn with the mouse or the arrow keys, and its coordinates.
-- **IR spectrum** shows the predicted spectrum and its modes ([Checking a structure by IR](/guides/check-a-structure-by-ir/)).
-- **Export** holds the methods paragraph and the downloads ([Writing up results](/guides/writing-up-results/)).
+- **IR spectrum** shows the predicted spectrum and its modes ([Checking a structure by IR](/docs/check-a-structure-by-ir/)).
+- **Export** holds the methods paragraph and the downloads ([Writing up results](/docs/writing-up-results/)).
 - **Provenance** lists the engine versions, the container image, the device, and every setting the job used with its source.
 
 ![The Structure tab of a finished water job, with the ball-and-stick drawing and the coordinates table; the banner that marks the demo's placeholder data is above the tabs](../../../assets/screens/app-structure.png)

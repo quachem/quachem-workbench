@@ -1,0 +1,3 @@
+# Cloudflare Pages redirects: the documentation moved from /guides/ to /docs/.
+/guides /docs/ 301
+/guides/* /docs/:splat 301
