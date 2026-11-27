@@ -3,7 +3,7 @@ title: Validation
 description: How the validation suite checks the workbench against published reference data.
 ---
 
-The validation suite ranks equal to the application. It runs every job through a workbench service of its own, so it tests the same path a researcher uses, and it publishes a report that shows each reference value beside the workbench's value with its citation.
+The project treats the validation suite as seriously as the application itself. The suite runs every job through a workbench service of its own, so it tests the same path a researcher uses, and it publishes a report that shows each reference value beside the workbench's value with its citation.
 
 The first full run has not been published yet, so this site states no accuracy figures. The tolerances below are provisional until a pilot run and a chemist's review. The design is in the [specification](https://github.com/esot321c/quachem-workbench/blob/main/docs/spec.md), section 6.
 
