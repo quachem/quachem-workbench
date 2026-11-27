@@ -2,6 +2,7 @@
 modules import them as `from helpers import ...`; tests/ is on the import path because
 pytest puts the folder of the root conftest.py there."""
 
+import re
 from pathlib import Path
 
 from typer.testing import CliRunner
@@ -13,6 +14,17 @@ from qchem_workbench.executors.base import ExecutionState, SubmissionFailed
 
 EXAMPLE = Path(__file__).parents[1] / "examples" / "water-opt-freq.toml"
 runner = CliRunner()
+
+_ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+_BOX_DRAWING = re.compile(r"[\u2500-\u257f]")
+
+
+def plain_text(output: str) -> str:
+    """Command-line output as plain words separated by single spaces. Typer renders help through
+    Rich, which wraps lines at the terminal's width, draws panels with box-drawing characters and,
+    where it detects CI (GITHUB_ACTIONS, FORCE_COLOR), adds ANSI styles inside words such as
+    option names; this removes all three so a test can look for a sentence on any terminal."""
+    return " ".join(_BOX_DRAWING.sub(" ", _ANSI_ESCAPE.sub("", output)).split())
 
 
 class CannedExecutor:
