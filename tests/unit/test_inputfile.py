@@ -139,3 +139,12 @@ def test_a_job_whose_molecule_has_overlapping_atoms_is_refused_naming_both_atoms
     with pytest.raises(InputError,
                        match=r"squashed: atom 1 \(O\) and atom 2 \(C\) are 0.40 angstrom"):
         build_molecules(job)
+
+
+@pytest.mark.parametrize("smiles", ["O.C", "c1ccccc1.O", "CC(=O)[O-].[NH4+]"])
+def test_a_smiles_string_with_a_dot_is_refused_with_the_way_to_run_its_molecules(tmp_path, smiles):
+    toml = CALC + '[[molecule]]\nname = "pair"\nsmiles = "' + smiles + '"\n'
+    job = load_job_input(write(tmp_path, toml))
+    with pytest.raises(InputError, match=r"molecule 'pair': a SMILES string with a dot.*"
+                       r"give each its own \[\[molecule\]\] entry, or an XYZ file"):
+        build_molecules(job)

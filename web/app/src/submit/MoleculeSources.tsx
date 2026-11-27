@@ -98,6 +98,7 @@ export function MoleculeSources({ m, onChange, onReplace }: { m: DraftMolecule; 
       keepTogether(p, name, from);
     } });
   const keepTogether = (p: PreparedOut, name: string | null, from: string) => {
+    if (p.xyz === null || p.molecule === null) return; // no shared 3D frame: the choice never offers this
     const named = withArrivingName(m, name ?? p.formula, from);
     onChange({ ...named, kind: "xyz", text: p.xyz, charge: String(p.molecule.charge ?? 0),
       origin: `${p.formula}. ${p.warnings.join(" ")}`.trim() });

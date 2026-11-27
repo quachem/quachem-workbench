@@ -100,18 +100,19 @@ class FragmentOut(BaseModel):
 
 
 class PreparedOut(BaseModel):
-    molecule: Molecule = Field(description=(
-        "The whole structure; see together_geometry for when that is more than the first "
-        "molecule."))
-    formula: str
-    xyz: str = Field(description="The structure as XYZ text, which the job input then carries.")
+    molecule: Molecule | None = Field(description=(
+        "The whole structure, or null when `fragments` share no 3D frame "
+        "(`together_geometry` false): read `fragments` then."))
+    formula: str = Field(description="The formula of the whole structure, all molecules together.")
+    xyz: str | None = Field(description=(
+        "The structure as XYZ text, which the job input then carries; null when `molecule` is."))
     warnings: list[str]
     together_geometry: bool = Field(default=False, description=(
         "Meaningful when `fragments` is not empty. True when the molecules share a real 3D "
         "frame (a MOL or SDF record with 3D coordinates, a PDB file), so `molecule` is the whole "
         "structure and can be kept as a complex. False for a SMILES string, a flat sketch and "
-        "an SDF file of several records: `molecule` is then the first fragment alone and the "
-        "molecules can only be added one by one."))
+        "an SDF file of several records: `molecule` and `xyz` are then null and the molecules "
+        "can only be added one by one."))
     fragments: list[FragmentOut] = Field(default_factory=list, description=(
         "Empty for one molecule. For a structure of two or more separate molecules (a sketch "
         "of several, a SMILES string with a dot, an SDF file with several records), every "
@@ -137,8 +138,10 @@ def list_methods(ctx: Ctx, who: Who) -> MethodsOut:
 
 
 def prepared_out(prepared) -> PreparedOut:
+    apart = bool(prepared.fragments) and not prepared.together_geometry
     return PreparedOut(
-        molecule=prepared.molecule, formula=prepared.formula, xyz=prepared.molecule.to_xyz(),
+        molecule=None if apart else prepared.molecule, formula=prepared.formula,
+        xyz=None if apart else prepared.molecule.to_xyz(),
         warnings=prepared.warnings, together_geometry=prepared.together_geometry,
         fragments=[FragmentOut(formula=f.formula, smiles=f.smiles, xyz=f.molecule.to_xyz(),
                                molecule=f.molecule) for f in prepared.fragments])

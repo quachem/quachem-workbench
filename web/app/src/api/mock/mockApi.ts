@@ -827,10 +827,10 @@ export class MockWorkbench implements WorkbenchApi {
         `${Object.keys(PREPARED).join(", ")}; the real service prepares any structure`);
     }
     const prepared = structuredClone(known);
-    if (body.charge !== undefined && body.charge !== null && body.charge !== prepared.molecule.charge) {
-      throw new ApiError(422, `charge ${body.charge} contradicts the SMILES formal charge ${prepared.molecule.charge}`);
+    if (body.charge !== undefined && body.charge !== null && prepared.molecule !== null && body.charge !== prepared.molecule.charge) {
+      throw new ApiError(422, `charge ${body.charge} contradicts the SMILES formal charge ${prepared.molecule?.charge}`);
     }
-    if (body.name) {
+    if (body.name && prepared.molecule !== null && prepared.xyz !== null) {
       prepared.molecule.name = body.name;
       prepared.xyz = prepared.xyz.split("\n").map((line, i) => (i === 1 ? body.name : line)).join("\n");
     }

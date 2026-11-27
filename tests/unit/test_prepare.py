@@ -93,7 +93,7 @@ def test_an_open_shell_structure_is_refused_with_the_reason():
 def test_every_preparation_default_is_provisional_and_has_a_source():
     assert set(PREPARATION_DEFAULTS) == {"embedding", "force_field_cleanup", "conformer",
                                          "atom_limit", "embedding_time_limit_seconds",
-                                         "non_bonded_minimum_distance_angstrom"}
+                                         "minimum_atom_distance_angstrom"}
     for default in PREPARATION_DEFAULTS.values():
         assert default.provisional is True and len(default.source) > 20
 
@@ -157,7 +157,7 @@ M  END
 def test_a_drawing_of_two_separate_molecules_is_prepared_as_two_fragments():
     p = prepare_molecule("mol", WATER_AND_METHANE_MOL)
     assert [f.formula for f in p.fragments] == ["H2O", "CH4"]
-    assert (p.together_geometry, p.formula) == (False, "H2O")  # a flat drawing has no shared frame
+    assert (p.together_geometry, p.formula) == (False, "CH6O")  # a flat drawing has no shared frame
 
 
 def test_a_smiles_string_with_a_dot_is_prepared_as_two_fragments():
@@ -181,7 +181,7 @@ def test_each_record_of_an_sdf_file_becomes_a_fragment():
     p = prepare_molecule("sdf", sdf)
     assert [f.formula for f in p.fragments] == ["H2O", "H3N"]
     assert "only the first is used" not in " ".join(p.warnings)
-    assert (p.together_geometry, p.formula) == (False, "H2O")
+    assert (p.together_geometry, p.formula) == (False, "H5NO")
 
 
 def test_a_smiles_string_with_a_dot_has_no_shared_3d_frame():
@@ -232,3 +232,19 @@ def test_a_structure_with_atoms_on_top_of_each_other_is_refused_naming_both():
     xyz = "2" + '\n' + "overlap" + '\n' + "O 0 0 0" + '\n' + "C 0.4 0 0" + '\n'
     with pytest.raises(InputError, match=r"atom 1 \(O\) and atom 2 \(C\) are 0.40 angstrom apart"):
         prepare_molecule("xyz", xyz)
+
+
+def test_a_charge_cannot_be_given_for_an_sdf_file_of_several_records():
+    with pytest.raises(InputError, match="a charge belongs to one molecule"):
+        prepare_molecule("sdf", ONE_WATER_RECORD + ONE_WATER_RECORD, charge=0)
+
+
+def test_a_bonded_pair_of_atoms_closer_than_half_an_angstrom_is_refused_and_h2_is_accepted():
+    from qchem_workbench.core.spacing import check_atom_spacing
+
+    h2 = prepare_molecule("xyz", "2" + "\n" + "h2" + "\n" + "H 0 0 0" + "\n" + "H 0 0 0.741" + "\n")
+    check_atom_spacing(h2.molecule)
+    squashed = h2.molecule.model_copy(update={
+        "coordinates_angstrom": ((0.0, 0.0, 0.0), (0.0, 0.0, 0.4)), "bonds": ((0, 1, 1.0),)})
+    with pytest.raises(InputError, match="atom 1 .H. and atom 2 .H. are 0.40 angstrom apart"):
+        check_atom_spacing(squashed)

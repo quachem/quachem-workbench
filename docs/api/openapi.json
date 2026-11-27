@@ -2611,6 +2611,7 @@
       "PreparedOut": {
         "properties": {
           "formula": {
+            "description": "The formula of the whole structure, all molecules together.",
             "title": "Formula",
             "type": "string"
           },
@@ -2623,12 +2624,19 @@
             "type": "array"
           },
           "molecule": {
-            "$ref": "#/components/schemas/Molecule",
-            "description": "The whole structure; see together_geometry for when that is more than the first molecule."
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Molecule"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The whole structure, or null when `fragments` share no 3D frame (`together_geometry` false): read `fragments` then."
           },
           "together_geometry": {
             "default": false,
-            "description": "Meaningful when `fragments` is not empty. True when the molecules share a real 3D frame (a MOL or SDF record with 3D coordinates, a PDB file), so `molecule` is the whole structure and can be kept as a complex. False for a SMILES string, a flat sketch and an SDF file of several records: `molecule` is then the first fragment alone and the molecules can only be added one by one.",
+            "description": "Meaningful when `fragments` is not empty. True when the molecules share a real 3D frame (a MOL or SDF record with 3D coordinates, a PDB file), so `molecule` is the whole structure and can be kept as a complex. False for a SMILES string, a flat sketch and an SDF file of several records: `molecule` and `xyz` are then null and the molecules can only be added one by one.",
             "title": "Together Geometry",
             "type": "boolean"
           },
@@ -2640,9 +2648,16 @@
             "type": "array"
           },
           "xyz": {
-            "description": "The structure as XYZ text, which the job input then carries.",
-            "title": "Xyz",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The structure as XYZ text, which the job input then carries; null when `molecule` is.",
+            "title": "Xyz"
           }
         },
         "required": [

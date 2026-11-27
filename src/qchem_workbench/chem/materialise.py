@@ -11,6 +11,11 @@ def _build(spec: MoleculeSpec, job: JobInput) -> Molecule:
     charge = spec.charge if spec.charge is not None else 0
     multiplicity = spec.multiplicity if spec.multiplicity is not None else 1
     if spec.smiles is not None:
+        if "." in spec.smiles:
+            raise InputError(
+                prefix + "a SMILES string with a dot holds several molecules, and the workbench "
+                "cannot place them relative to each other; give each its own [[molecule]] "
+                "entry, or an XYZ file with 3D coordinates for a complex")
         if spec.multiplicity is not None:
             raise InputError(
                 prefix + "multiplicity is taken from the SMILES string; "

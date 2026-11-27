@@ -279,7 +279,7 @@ describe("the demonstration's molecule services", () => {
   it("prepares a known SMILES string under the name it is given", async () => {
     const { api } = setup();
     const prepared = await api.prepareMolecule({ format: "smiles", text: "CC=O", name: "my aldehyde" });
-    expect([prepared.formula, prepared.molecule.name, prepared.xyz.split("\n")[1]]).toEqual(
+    expect([prepared.formula, prepared.molecule?.name, prepared.xyz?.split("\n")[1]]).toEqual(
       ["C2H4O", "my aldehyde", "my aldehyde"]);
   });
 

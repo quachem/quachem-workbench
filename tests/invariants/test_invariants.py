@@ -1613,3 +1613,16 @@ def test_separate_molecules_without_a_shared_3d_frame_are_never_reported_as_one_
         prepared = prepare_molecule(fmt, text)
         assert prepared.together_geometry is False, text
         assert len(prepared.fragments) == 2, text
+
+
+def test_a_job_input_never_runs_a_smiles_string_of_several_molecules(tmp_path):
+    from qchem_workbench.chem.materialise import build_molecules
+    from qchem_workbench.core.errors import InputError
+    from qchem_workbench.core.inputfile import load_job_input
+
+    for smiles in ("O.C", "c1ccccc1.O", "CC(=O)[O-].[NH4+]"):
+        path = tmp_path / "job.toml"
+        path.write_text('[calculation]\ntask = "opt"\n[[molecule]]\nname = "x"\n'
+                        f'smiles = "{smiles}"\n', encoding="utf-8")
+        with pytest.raises(InputError, match="several molecules"):
+            build_molecules(load_job_input(path))

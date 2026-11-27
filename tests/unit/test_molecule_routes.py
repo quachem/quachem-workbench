@@ -380,4 +380,5 @@ def test_preparing_two_separate_molecules_returns_each_with_its_own_xyz(api_env)
                                json={"format": "smiles", "text": "O.C"}).json()
     assert [f["formula"] for f in body["fragments"]] == ["H2O", "CH4"]
     assert body["fragments"][0]["xyz"].startswith("3\n")
-    assert (body["formula"], body["together_geometry"]) == ("H2O", False)
+    assert (body["formula"], body["together_geometry"], body["molecule"], body["xyz"]) == (
+        "CH6O", False, None, None)

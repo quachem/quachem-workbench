@@ -503,49 +503,9 @@
     "fragments": []
   },
   "O.C": {
-    "molecule": {
-      "schema_version": 1,
-      "name": "water and methane",
-      "elements": [
-        "O",
-        "H",
-        "H"
-      ],
-      "coordinates_angstrom": [
-        [
-          0.00255221377127008,
-          0.39780685386628883,
-          0.0
-        ],
-        [
-          -0.7647282779016858,
-          -0.19400540801244828,
-          0.0
-        ],
-        [
-          0.7621760641304156,
-          -0.20380144585384163,
-          0.0
-        ]
-      ],
-      "charge": 0,
-      "multiplicity": 1,
-      "bonds": [
-        [
-          0,
-          1,
-          1.0
-        ],
-        [
-          0,
-          2,
-          1.0
-        ]
-      ],
-      "parent_hash": null
-    },
-    "formula": "H2O",
-    "xyz": "3\nwater and methane\nO 0.0025522138 0.3978068539 0.0000000000\nH -0.7647282779 -0.1940054080 0.0000000000\nH 0.7621760641 -0.2038014459 0.0000000000\n",
+    "molecule": null,
+    "formula": "CH6O",
+    "xyz": null,
     "warnings": [
       "RDKit generated the 3D structure from the SMILES string; the calculation refines the geometry."
     ],

@@ -134,6 +134,7 @@ def test_molecule_prepare_writes_one_file_per_molecule_without_a_shared_3d_frame
         cli_client, tmp_path):
     out = tmp_path / "pair.xyz"
     code, body = _invoke("molecule", "prepare", "--smiles", "O.C", "--out", str(out))
+    assert (body["formula"], body["xyz"], body["molecule"]) == ("CH6O", None, None)
     assert (code, body["out"], body["files"]) == (
         0, None, [str(tmp_path / "pair-1.xyz"), str(tmp_path / "pair-2.xyz")])
     assert (tmp_path / "pair-1.xyz").read_text(encoding="utf-8").startswith("3\n")

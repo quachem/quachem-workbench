@@ -82,6 +82,19 @@ def format_xyz(name: str | None, elements: Sequence[str],
     return "\n".join(lines) + "\n"
 
 
+def hill_formula(elements: Iterable[str]) -> str:
+    """The molecular formula of these atoms in Hill order (see Molecule.formula)."""
+    counts: dict[str, int] = {}
+    for symbol in elements:
+        counts[symbol] = counts.get(symbol, 0) + 1
+    if "C" in counts:
+        order = ["C", *(["H"] if "H" in counts else []),
+                 *sorted(e for e in counts if e not in ("C", "H"))]
+    else:
+        order = sorted(counts)
+    return "".join(f"{e}{counts[e] if counts[e] > 1 else ''}" for e in order)
+
+
 class Molecule(BaseModel):
     """An immutable molecular structure. Editing produces a new Molecule with parent_hash set."""
 
@@ -114,15 +127,7 @@ class Molecule(BaseModel):
         """The molecular formula in Hill order: C, then H, then the other elements
         alphabetically; without carbon, every element alphabetically. Counts of 1 are left
         out, as in CH4O or H2O."""
-        counts: dict[str, int] = {}
-        for symbol in self.elements:
-            counts[symbol] = counts.get(symbol, 0) + 1
-        if "C" in counts:
-            order = ["C", *(["H"] if "H" in counts else []),
-                     *sorted(e for e in counts if e not in ("C", "H"))]
-        else:
-            order = sorted(counts)
-        return "".join(f"{e}{counts[e] if counts[e] > 1 else ''}" for e in order)
+        return hill_formula(self.elements)
 
     @property
     def content_hash(self) -> str:

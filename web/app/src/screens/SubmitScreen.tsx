@@ -3,7 +3,7 @@
 // builds 3D structures with RDKit. The method list and its caveat notes come from the service.
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Field, Fieldset, Hint, PanelForm } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,6 +35,13 @@ export function SubmitScreen({ project }: { project?: string }) {
     method: null, basis: null, target: "", device: "auto", startAt: null, priority: "0", after: [], setName: "" });
   const [startText, setStartText] = useState("");
   const [tried, setTried] = useState(false);
+  // After one row is replaced by several, the focus moves to the first new row's Name field.
+  const [focusRow, setFocusRow] = useState<number | null>(null);
+  useEffect(() => {
+    if (focusRow === null) return;
+    document.querySelector<HTMLInputElement>(`[data-molecule-name="${focusRow}"]`)?.focus();
+    setFocusRow(null);
+  }, [focusRow]);
   const chosen = d.project || projects.data?.[0]?.project_id || "";
   // The stub target writes stand-in results within seconds, so a demonstration starts there.
   const target = d.target || (targets.data?.find((t) => t.config.kind === "stub") ?? targets.data?.[0])?.name || "local";
@@ -66,7 +73,7 @@ export function SubmitScreen({ project }: { project?: string }) {
             </NativeSelect></Field>
           {d.molecules.map((m, i) => (
             <MoleculeRow key={i} m={m} index={i} onChange={(x) => setMolecule(i, x)}
-              onReplace={(ms) => setD({ ...d, molecules: [...d.molecules.slice(0, i), ...ms, ...d.molecules.slice(i + 1)] })}
+              onReplace={(ms) => { setD({ ...d, molecules: [...d.molecules.slice(0, i), ...ms, ...d.molecules.slice(i + 1)] }); setFocusRow(i); }}
               onRemove={d.molecules.length > 1 ? () => setD({ ...d, molecules: d.molecules.filter((_, j) => j !== i) }) : undefined} />
           ))}
           <Button type="button" variant="outline" onClick={() => setD({ ...d, molecules: [...d.molecules, emptyMolecule()] })}>Add another molecule</Button>

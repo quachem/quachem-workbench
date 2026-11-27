@@ -15,6 +15,7 @@ export function MoleculeRow({ m, index, onChange, onRemove, onReplace }: { m: Dr
     <Fieldset legend={`Molecule ${index + 1}`} className="bg-background/40">
       <Field label="Name">
         <Input value={m.name} onChange={(e) => onChange(withTypedName(m, e.target.value))} maxLength={200}
+          data-molecule-name={index}
           aria-describedby={m.nameNote ? noteId : undefined} /></Field>
       {m.nameNote && <Hint id={noteId} role="status" className="-mt-1">{m.nameNote}</Hint>}
       <div className="my-2 inline-flex rounded-md border border-input p-0.5" role="radiogroup" aria-label={`Molecule ${index + 1} input`}>

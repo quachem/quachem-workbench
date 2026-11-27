@@ -157,7 +157,14 @@
       "type": "array"
     },
     "molecule": {
-      "$ref": "#/$defs/Molecule"
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Molecule"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "out": {
       "anyOf": [
@@ -187,8 +194,15 @@
       "type": "array"
     },
     "xyz": {
-      "title": "Xyz",
-      "type": "string"
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Xyz"
     }
   },
   "required": [

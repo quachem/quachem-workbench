@@ -21,8 +21,8 @@ from pydantic import ValidationError
 
 from ..core.defaults import Default
 from ..core.errors import InputError
-from ..core.molecule import Molecule
-from ..core.spacing import MIN_NON_BONDED_DISTANCE_ANGSTROM, check_atom_spacing
+from ..core.molecule import Molecule, hill_formula
+from ..core.spacing import MIN_ATOM_DISTANCE_ANGSTROM, check_atom_spacing
 from .fragments import split_fragments
 from .smiles import EMBED_SEED
 
@@ -51,8 +51,8 @@ PREPARATION_DEFAULTS: dict[str, Default] = {
         "one conformer, the first that embeds, with no conformer search",
         _WORKBENCH_CHOICE + "A flexible molecule has many conformers, and this one is only a "
         "starting geometry; the energy ranking of conformers needs a conformer search."),
-    "non_bonded_minimum_distance_angstrom": Default(
-        MIN_NON_BONDED_DISTANCE_ANGSTROM, _WORKBENCH_CHOICE + "Atoms that are not bonded and "
+    "minimum_atom_distance_angstrom": Default(
+        MIN_ATOM_DISTANCE_ANGSTROM, _WORKBENCH_CHOICE + "Any two atoms "
         "closer "
         "than this are overlapping, and the structure is refused (core/spacing.py). No literature "
         "source: H-H in H2 is 0.74 angstrom, so 0.5 angstrom leaves a wide margin."),
@@ -86,6 +86,8 @@ class Prepared:
     warnings: list[str] = field(default_factory=list)
     fragments: tuple[PreparedFragment, ...] = ()
     together_geometry: bool = False
+    # When the fragments share no 3D frame, `molecule` is the first fragment alone and `formula`
+    # is the whole structure's; the API and the CLI document then leave molecule and xyz empty.
 
 
 def _too_many_atoms(count: int) -> InputError:
@@ -249,6 +251,10 @@ def _prepare(fmt: str, text: str, *, name: str | None, charge: int | None) -> Pr
                 raise _too_many_atoms(sum(r.GetNumAtoms() for r in records))
             # The records are separate structures with no shared frame, so there is no whole
             # structure to build: `molecule` is the first fragment alone.
+            if charge is not None:
+                raise InputError("a charge belongs to one molecule, so it cannot be given for "
+                                 "an SDF file of several records; each record keeps its own "
+                                 "formal charge")
             parts = [_from_rdkit(r, None, None, warnings, what="structure") for r in records]
             fragments = tuple(
                 PreparedFragment(molecule=part, formula=part.formula,
@@ -257,9 +263,6 @@ def _prepare(fmt: str, text: str, *, name: str | None, charge: int | None) -> Pr
                     zip(parts, records, strict=True),
                     key=lambda pr: -sum(e != "H" for e in pr[0].elements)))
             molecule = fragments[0].molecule.model_copy(update={"name": name})
-            if charge is not None and charge != molecule.charge:
-                raise InputError(f"charge {charge} contradicts the structure's formal charge "
-                                 f"{molecule.charge}")
     elif fmt == "mol":
         mol = Chem.MolFromMolBlock(text.split("$$$$")[0], removeHs=False)
         if mol is None:
@@ -274,5 +277,9 @@ def _prepare(fmt: str, text: str, *, name: str | None, charge: int | None) -> Pr
         raise InputError(f"unknown structure format {fmt!r}; expected one of {', '.join(FORMATS)}")
     for checked in (molecule, *(f.molecule for f in fragments)):
         check_atom_spacing(checked)
-    return Prepared(molecule=molecule, formula=molecule.formula, warnings=warnings,
+    # Without a shared 3D frame `molecule` is the first fragment only, but the formula is the
+    # whole structure's.
+    formula = (hill_formula(e for f in fragments for e in f.molecule.elements)
+               if fragments and not together else molecule.formula)
+    return Prepared(molecule=molecule, formula=formula, warnings=warnings,
                     fragments=fragments, together_geometry=together)

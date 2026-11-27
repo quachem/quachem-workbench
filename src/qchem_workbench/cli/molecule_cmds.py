@@ -74,7 +74,9 @@ def prepare(
         files = [str(path) for path, _ in targets]
 
     def text_out() -> None:
-        typer.echo(f"{prepared['formula']}, {len(prepared['molecule']['elements'])} atoms")
+        atoms = (sum(len(f["molecule"]["elements"]) for f in prepared["fragments"]) if split
+                 else len(prepared["molecule"]["elements"]))
+        typer.echo(f"{prepared['formula']}, {atoms} atoms")
         if prepared["fragments"]:
             names = ", ".join(f["formula"] for f in prepared["fragments"])
             typer.echo(f"{len(prepared['fragments'])} separate molecules: {names}; give each its "

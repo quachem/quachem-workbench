@@ -2223,18 +2223,21 @@ export interface components {
         };
         /** PreparedOut */
         PreparedOut: {
-            /** Formula */
+            /**
+             * Formula
+             * @description The formula of the whole structure, all molecules together.
+             */
             formula: string;
             /**
              * Fragments
              * @description Empty for one molecule. For a structure of two or more separate molecules (a sketch of several, a SMILES string with a dot, an SDF file with several records), every molecule, largest first, so the researcher can add each as its own molecule.
              */
             fragments?: components["schemas"]["FragmentOut"][];
-            /** @description The whole structure; see together_geometry for when that is more than the first molecule. */
-            molecule: components["schemas"]["Molecule"];
+            /** @description The whole structure, or null when `fragments` share no 3D frame (`together_geometry` false): read `fragments` then. */
+            molecule: components["schemas"]["Molecule"] | null;
             /**
              * Together Geometry
-             * @description Meaningful when `fragments` is not empty. True when the molecules share a real 3D frame (a MOL or SDF record with 3D coordinates, a PDB file), so `molecule` is the whole structure and can be kept as a complex. False for a SMILES string, a flat sketch and an SDF file of several records: `molecule` is then the first fragment alone and the molecules can only be added one by one.
+             * @description Meaningful when `fragments` is not empty. True when the molecules share a real 3D frame (a MOL or SDF record with 3D coordinates, a PDB file), so `molecule` is the whole structure and can be kept as a complex. False for a SMILES string, a flat sketch and an SDF file of several records: `molecule` and `xyz` are then null and the molecules can only be added one by one.
              * @default false
              */
             together_geometry: boolean;
@@ -2242,9 +2245,9 @@ export interface components {
             warnings: string[];
             /**
              * Xyz
-             * @description The structure as XYZ text, which the job input then carries.
+             * @description The structure as XYZ text, which the job input then carries; null when `molecule` is.
              */
-            xyz: string;
+            xyz: string | null;
         };
         /**
          * PreviewOut
