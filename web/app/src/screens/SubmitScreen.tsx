@@ -12,7 +12,7 @@ import { JOB_PAGE_SIZE } from "../api/port";
 import { useApi } from "../app/api-context";
 import { TASK_LABEL } from "../format/labels";
 import { fromLocalInput } from "../format/time";
-import { draftProblems, emptyMolecule, toSubmission, type Draft, type DraftMolecule } from "../submit/draft";
+import { draftProblems, emptyMolecule, moleculeProblem, toSubmission, type Draft, type DraftMolecule } from "../submit/draft";
 import type { Task } from "../submit/jobInput";
 import { ErrorNote, Marking } from "../ui/Badges";
 import { Pager } from "../ui/Pager";
@@ -56,12 +56,14 @@ export function SubmitScreen({ project }: { project?: string }) {
       ? { to: "/sets/$setId", params: { setId: out.set_id } }
       : { to: "/jobs/$jobId", params: { jobId: out.jobs[0]!.job_id } }) });
   const problems = draftProblems(draft);
+  // A refusal that names a molecule is shown under that molecule.
+  const refused = submit.error ? moleculeProblem(d, (submit.error as Error).message) : null;
   const send = (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
     if (problems.length === 0) submit.mutate();
   };
-  const setMolecule = (i: number, m: DraftMolecule) => setD({ ...d, molecules: d.molecules.map((x, j) => j === i ? m : x) });
+  const setMolecule = (i: number, m: DraftMolecule) => { if (submit.error) submit.reset(); setD({ ...d, molecules: d.molecules.map((x, j) => j === i ? m : x) }); };
   return (
     <PanelForm onSubmit={send} aria-labelledby="submit-title" noValidate>
       <h1 id="submit-title" className="mb-3">New job</h1>
@@ -73,6 +75,7 @@ export function SubmitScreen({ project }: { project?: string }) {
             </NativeSelect></Field>
           {d.molecules.map((m, i) => (
             <MoleculeRow key={i} m={m} index={i} onChange={(x) => setMolecule(i, x)}
+              problem={refused?.index === i ? refused.reason : undefined}
               onReplace={(ms) => { setD({ ...d, molecules: [...d.molecules.slice(0, i), ...ms, ...d.molecules.slice(i + 1)] }); setFocusRow(i); }}
               onRemove={d.molecules.length > 1 ? () => setD({ ...d, molecules: d.molecules.filter((_, j) => j !== i) }) : undefined} />
           ))}
@@ -123,7 +126,8 @@ export function SubmitScreen({ project }: { project?: string }) {
       {tried && problems.length > 0 && (
         <Marking as="ul" tone="error" role="alert" className="list-disc pl-8">{problems.map((p) => <li key={p}>{p}</li>)}</Marking>
       )}
-      <ErrorNote error={submit.error} />
+      {refused ? <Marking as="p" tone="error" role="alert">{`Molecule ${refused.index + 1} has a problem; see its SMILES field.`}</Marking>
+        : <ErrorNote error={submit.error} />}
       <div className="mt-4 flex items-center gap-3 border-t border-border pt-4"><Button disabled={submit.isPending}>Submit</Button></div>
     </PanelForm>
   );

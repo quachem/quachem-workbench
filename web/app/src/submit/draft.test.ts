@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { draftProblems, emptyMolecule, fromFragments, toSubmission, withArrivingName, withTypedName, xyzAtomCount, type Draft } from "./draft";
+import { draftProblems, emptyMolecule, fromFragments, moleculeProblem, toSubmission, withArrivingName, withTypedName, xyzAtomCount, type Draft } from "./draft";
 
 const draft = (fields: Partial<Draft> = {}): Draft => ({ project: "prj-thesis", task: "opt-freq", method: null, basis: null,
   target: "local", device: "auto", startAt: null, priority: "0", after: [], setName: "",
@@ -91,5 +91,21 @@ describe("a SMILES row with a dot", () => {
   it("is refused until the researcher has chosen what to do with its molecules", () => {
     expect(draftProblems(draft({ molecules: [{ name: "water and methane", kind: "smiles", text: "O.C", charge: "" }] }))).toEqual([
       "Molecule 1: the dot in this SMILES string separates molecules. Choose Use these molecules, then choose what to do with each."]);
+  });
+});
+
+describe("a refusal that names a molecule", () => {
+  const two = draft({ molecules: [
+    { name: "water", kind: "smiles", text: "O", charge: "" },
+    { name: "oops", kind: "smiles", text: "O2", charge: "" }] });
+
+  it("is matched to the second molecule with the service's reason", () => {
+    expect(moleculeProblem(two, "input.toml: molecule 'oops': RDKit could not parse the SMILES string 'O2'")).toEqual({
+      index: 1, reason: "RDKit could not parse the SMILES string 'O2'" });
+  });
+
+  it("is not matched when the refusal names no molecule of the form", () => {
+    expect(moleculeProblem(two, "input.toml: molecule 'gone': too many atoms")).toBeNull();
+    expect(moleculeProblem(two, "the target is not available")).toBeNull();
   });
 });

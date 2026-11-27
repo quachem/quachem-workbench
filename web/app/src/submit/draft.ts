@@ -117,3 +117,17 @@ export function toSubmission(d: Draft): SubmissionIn {
     set_name: d.setName.trim() === "" ? null : d.setName.trim(),
   };
 }
+
+/**
+ * The molecule a refused submission names. The service words its refusals as
+ * `<file>: molecule 'name': reason` (chem/materialise.py), so the form can show the reason
+ * under that molecule. Returns null for any other refusal.
+ */
+export function moleculeProblem(d: Draft, message: string): { index: number; reason: string } | null {
+  // Python writes the name with repr(), in single quotes unless the name holds one.
+  const found = /molecule ('[^']*'|"[^"]*"): ([^]*)$/.exec(message);
+  if (!found) return null;
+  const name = found[1]!.slice(1, -1);
+  const index = d.molecules.findIndex((m) => m.name.trim() === name);
+  return index < 0 ? null : { index, reason: found[2]!.trim() };
+}

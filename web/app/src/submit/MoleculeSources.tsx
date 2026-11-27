@@ -4,7 +4,7 @@
 // says so beside the name field. A structure file is never trusted here: the service parses it
 // and answers with the structure or the reason it refuses (422).
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useId, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Hint } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -68,9 +68,12 @@ export function LookupOrigin({ found }: { found: NameLookupOut }) {
 /** A prepared structure of several separate molecules, waiting for the researcher's choice. */
 interface PendingChoice { prepared: PreparedOut; fragments: FragmentOut[]; canKeepTogether: boolean; name: string | null; from: string; where: string; reopenSketch: boolean }
 
-export function MoleculeSources({ m, onChange, onReplace }: { m: DraftMolecule; onChange: (m: DraftMolecule) => void;
+/** A name the SMILES field asks to have looked up; `n` counts the requests, so the same name can be asked again. */
+export interface LookupRequest { name: string; n: number }
+
+export function MoleculeSources({ m, onChange, onReplace, lookupRequest = null }: { m: DraftMolecule; onChange: (m: DraftMolecule) => void;
   /** Replaces this molecule by several rows, one for each separate molecule of a structure. */
-  onReplace: (molecules: DraftMolecule[]) => void }) {
+  onReplace: (molecules: DraftMolecule[]) => void; lookupRequest?: LookupRequest | null }) {
   const api = useApi();
   const ids = { name: useId(), file: useId() };
   const [query, setQuery] = useState("");
@@ -114,6 +117,14 @@ export function MoleculeSources({ m, onChange, onReplace }: { m: DraftMolecule; 
           body: { format: "smiles", text: r.smiles, name: r.title } });
       }
     } });
+  // The SMILES field offers a lookup when its text reads as a name; each request runs once.
+  const handled = useRef(0);
+  useEffect(() => {
+    if (lookupRequest === null || lookupRequest.n === handled.current || !lookupOn) return;
+    handled.current = lookupRequest.n;
+    setQuery(lookupRequest.name);
+    lookup.mutate(lookupRequest.name);
+  }, [lookupRequest, lookupOn, lookup]);
   // The name the service writes into a prepared structure: the one the job will use.
   const keptName = (incoming: string | null) => (m.nameTyped && m.name.trim() !== "" ? m.name.trim() : incoming);
   const readFile = async (file: File) => {
