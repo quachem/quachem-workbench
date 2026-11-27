@@ -187,6 +187,14 @@ class SteppedWait:
         self._wait_until(lambda: self._pauses > after, "did not pause again", or_ended=True)
 
     def close(self) -> None:
+        """End the watcher's thread: a pause raises WatcherStopped, and the thread is joined, so
+        no watcher outlives its test, even one that failed in the middle of a build."""
         with self._cond:
             self._closed = True
             self._cond.notify_all()
+            thread = self._thread
+        if thread is not None and thread is not threading.current_thread():
+            thread.join(self.LIMIT_SECONDS)
+            if thread.is_alive():
+                raise AssertionError(f"the image-build watcher did not stop within "
+                                     f"{self.LIMIT_SECONDS:g} s")

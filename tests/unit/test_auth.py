@@ -452,9 +452,9 @@ def test_the_built_in_administrator_account_is_read_back_by_its_sid_not_its_alia
     machine = _current_sid().rsplit("-", 1)[0]
     if not machine.startswith("S-1-5-21-"):
         pytest.skip("the current account is not a local or domain account")
-    security = _sddl_security(f"O:{machine}-500D:P(A;;FA;;;{machine}-500)")
-    if security.owner != f"{machine}-500":
+    if _sddl_security(f"O:{machine}-500").owner != f"{machine}-500":
         pytest.skip("this account's domain is not the machine's, so LA names another SID")
+    security = _sddl_security("O:LAD:P(A;;FA;;;LA)")
     assert security == WindowsSecurity(f"{machine}-500", (AccessEntry("allow", f"{machine}-500"),))
 
 

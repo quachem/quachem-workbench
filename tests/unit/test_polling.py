@@ -148,3 +148,15 @@ def test_two_parties_that_keep_asking_take_turns_at_the_due_polls():
     assert winners == [(0, "jobs"), (120, "image-build"), (240, "jobs"), (360, "image-build"),
                        (480, "jobs"), (600, "image-build"), (720, "jobs"), (840, "image-build"),
                        (960, "jobs"), (1080, "image-build")]
+
+
+def test_the_next_poll_of_the_party_that_polled_last_is_reported_after_the_hold_for_another():
+    clock = Clock()
+    gate = _polled_by_jobs_at_t0(clock)
+    assert gate.next_at_for("jobs") == T0 + timedelta(seconds=120)
+    clock.now = T0 + timedelta(seconds=60)
+    gate.begin_if_due("image-build")  # the watcher takes part from now on
+    assert gate.next_at_for("jobs") == T0 + timedelta(seconds=240)
+    assert gate.next_at_for("image-build") == T0 + timedelta(seconds=120)
+    gate.withdraw("image-build")
+    assert gate.next_at_for("jobs") == T0 + timedelta(seconds=120)

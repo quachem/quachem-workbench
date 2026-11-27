@@ -41,6 +41,7 @@ class PollGate:
         self._lock = threading.RLock()
         self._last_party: str | None = None  # the party whose poll started last
         self._owed: set[str] = set()  # parties that asked since that poll started
+        self._active: set[str] = set()  # parties that asked and have not withdrawn
         self._load()
 
     def _load(self) -> None:
@@ -84,6 +85,7 @@ class PollGate:
         the module's description). Asking counts: a party refused while another party's poll
         holds the gate is owed the next due poll."""
         with self._lock:
+            self._active.add(party)
             if not self.due():
                 if self.last is not None and party != self._last_party:
                     self._owed.add(party)
@@ -107,6 +109,19 @@ class PollGate:
         """`party` asks no more (its build ended), so it is owed no poll."""
         with self._lock:
             self._owed.discard(party)
+            self._active.discard(party)
+
+    def next_at_for(self, party: str = "jobs") -> datetime | None:
+        """When `party` polls next at the latest. Without another party that is the time the
+        next poll falls due. When `party` polled last and another party takes part (it asked and
+        has not withdrawn), the next due poll is held for that party for up to min_seconds, so
+        `party` polls no later than that much after it falls due."""
+        with self._lock:
+            if self.next_at is None:
+                return None
+            if party == self._last_party and self._active - {party}:
+                return self.next_at + timedelta(seconds=self.min_seconds)
+            return self.next_at
 
     def finished(self, changed: bool) -> None:
         with self._lock:
