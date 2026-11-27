@@ -1340,9 +1340,9 @@ Recorded 2026-11-27 from a university Slurm cluster's output (`docs/evidence/202
 - The cluster's GPUs are compute capability 6.1 (below the 7.0 of the GPU4PySCF wheels), so real jobs there would use the CPU in any case.
 - Whether to add a Pyxis and enroot launch path is open and is the project lead's decision.
 
-## Origin of the placeholder logo
+## Origin of the logo
 
-Recorded 2026-11-27. The project lead made the placeholder Quacken logo (`docs/branding/quacken-placeholder.png`) on 27 November 2026 with ChatGPT's image generator, an OpenAI service. OpenAI's [Terms of Use](https://openai.com/policies/terms-of-use/) (effective 1 January 2026, read 2026-11-27) say: "As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output. We hereby assign to you all our right, title, and interest, if any, in and to Output." The same terms add that the assignment "does not extend to other users' output or any Third Party Output." The project therefore treats the image as the project lead's own work, which the project may use under its licence. `docs/branding/quacken-placeholder.svg` is a vector trace of that image (see `docs/branding/README.md`).
+Recorded 2026-11-27. The project lead made the Quacken logo (`docs/branding/quacken.png`) on 27 November 2026 with ChatGPT's image generator, an OpenAI service. OpenAI's [Terms of Use](https://openai.com/policies/terms-of-use/) (effective 1 January 2026, read 2026-11-27) say: "As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output. We hereby assign to you all our right, title, and interest, if any, in and to Output." The same terms add that the assignment "does not extend to other users' output or any Third Party Output." The project therefore treats the image as the project lead's own work, which the project may use under its licence. `docs/branding/quacken.svg` is a vector trace of that image (see `docs/branding/README.md`).
 
 ## Website dependencies
 

@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/branding/quacken-placeholder.svg" alt="Quacken, the Quachem Workbench logo: a teal duck-kraken with a coral beak" width="180">
+<img src="docs/branding/quacken.svg" alt="Quacken, the Quachem Workbench logo: a teal duck-kraken with a coral beak" width="180">
 
 <h1>Quachem Workbench</h1>
 
