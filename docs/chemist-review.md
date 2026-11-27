@@ -1,14 +1,14 @@
 # Chemist review packet
 
-qchem-workbench (a working name) is an open-source application for running quantum-chemistry calculations on GPUs or CPUs, built on PySCF and GPU4PySCF. A researcher draws or imports a closed-shell organic molecule, optimises it, computes harmonic frequencies and an IR spectrum, ranks isomers by energy, and exports the results with a generated methods paragraph. Version 1 computes gas-phase values only. The project rule is that every chemistry default stays provisional until a chemist reviews it, and each default records its source. This packet collects every item that needs a chemist's judgement, in one place, so that you can review them without reading the code.
+Quachem Workbench is an open-source application for running quantum-chemistry calculations on GPUs or CPUs, built on PySCF and GPU4PySCF. A researcher draws or imports a closed-shell organic molecule, optimises it, computes harmonic frequencies and an IR spectrum, ranks isomers by energy, and exports the results with a generated methods paragraph. Version 1 computes gas-phase values only. The project rule is that every chemistry default stays provisional until a chemist reviews it, and each default records its source. This packet collects every item that needs a chemist's judgement, in one place, so that you can review them without reading the code.
 
 Please return your answers inline. Each item ends with an `Answer:` line directly under its question. Type your answer after it, in this file or in a copy, and say "agree" where the current value is fine and "change to ..." where it is not. A short reason helps, because the project records the reviewer's source next to each value it keeps.
 
-Each item gives the same five facts. "Now" is what the workbench does today, with the exact value. "Set in" is the file and line that sets it. "Source recorded" is what the project cites, or "no source recorded" when it cites none; a citation that the project took from memory or could not read is marked as such. "Why it matters" says how the value changes a result. "Question" is what the project needs from you. Line numbers refer to the repository on the `main` branch when this packet was written.
+Each item gives the same five facts. "Now" is what the workbench does today, with the exact value. "Set in" is the file and line that sets it. "Source recorded" is what the project cites, or "no source recorded" when it cites none; a citation that the project took from memory or could not read is marked as such. "Why it matters" says how the value changes a result. "Question" is what the project needs from you. Line numbers refer to the repository on the `main` branch when this packet was written, so a line may have moved since.
 
 The items are grouped by area. Within each group, the items most likely to change a computed result come first. The groups are A (methods and basis sets), B (numerical settings), C (structure building in the 3D editor and structure preparation), D (spectra and thermochemistry) and E (reference data and validation settings).
 
-Two scope notes apply throughout. The validation suite described in `docs/superpowers/plans/2026-11-24-plan-6-validation-suite.md` is specified but not yet built, so the items in group E describe planned data and settings, and the quoted reference values exist only in that plan. Interface display colours, remote-job polling intervals, PubChem request throttling and archive size limits are also marked provisional in the code. They are technical choices without chemical content, and this packet leaves them out.
+Two scope notes apply throughout. The validation suite is built (`src/qchem_workbench/validation`), and its smoke profile has run end to end (`docs/evidence/2026-11-24-validation-smoke`), but the project has not yet made a full run, so the items in group E describe the suite's data and settings without results. Interface display colours, remote-job polling intervals, PubChem request throttling and archive size limits are also marked provisional in the code. They are technical choices without chemical content, and this packet leaves them out.
 
 ## A. Methods and basis sets
 
@@ -375,21 +375,21 @@ Two scope notes apply throughout. The validation suite described in `docs/superp
 
 ## E. Reference data and validation settings
 
-These items describe the validation suite that Plan 6 specifies. The suite has not been written yet, so each value below is a plan, and the transcribed data exists only in the plan file.
+These items describe the validation suite in `src/qchem_workbench/validation`, which Plan 6 specified. The suite's reference extracts are in `src/qchem_workbench/validation/data`. The project has run the smoke profile but not yet a full run, so no item here quotes a validation result.
 
 ### E1. Shimanouchi gas-phase fundamentals (the transcribed values)
 
-- Now: the plan lists a transcription of selected gas-phase vibrational fundamentals for 22 small molecules, from water to cyclopropane (198 fundamentals, of which 158 enter the scale-factor fit). Examples from the plan: water 3657, 1595 and 3756 cm⁻¹; ammonia 3337, 950, 3444 (doubly degenerate) and 1627 (doubly degenerate) cm⁻¹; carbon dioxide 1333, 667 (doubly degenerate) and 2349 cm⁻¹.
-- Set in: `docs/superpowers/plans/2026-11-24-plan-6-validation-suite.md:2081-2501` (the planned `shimanouchi_fundamentals.toml`).
-- Source recorded: T. Shimanouchi, Tables of Molecular Vibrational Frequencies, Consolidated Volume I, NSRDS-NBS 39 (National Bureau of Standards, 1972). The plan states that the values were transcribed by eye on 2026-11-24 and that every value was found in the text layer of its PDF page by a script. The check by eye against the page images is still to be done (plan Task 15). The data therefore has not yet been verified against the page images.
+- Now: the suite holds a transcription of selected gas-phase vibrational fundamentals for 22 small molecules, from water to cyclopropane (198 fundamentals, of which 158 enter the scale-factor fit). Examples: water 3657, 1595 and 3756 cm⁻¹; ammonia 3337, 950, 3444 (doubly degenerate) and 1627 (doubly degenerate) cm⁻¹; carbon dioxide 1333, 667 (doubly degenerate) and 2349 cm⁻¹.
+- Set in: `src/qchem_workbench/validation/data/shimanouchi_fundamentals.toml`.
+- Source recorded: T. Shimanouchi, Tables of Molecular Vibrational Frequencies, Consolidated Volume I, NSRDS-NBS 39 (National Bureau of Standards, 1972). The values were transcribed by eye on 2026-11-24. On the same date the project checked every row against the rendered page images and found no differences, and a script (`check-shimanouchi`) found every value in the text layer of its PDF page (`docs/decisions.md`, validation data sources). No chemist has checked the transcription.
 - Why it matters: these values are the experimental reference for the fitted scale factors and the tier C error statistics.
 - Question: Please spot-check the transcribed values for the molecules you know best against the printed tables, and tell us if any value or degeneracy is wrong.
 - Answer:
 
 ### E2. Which fundamentals enter the fit, and how modes are paired
 
-- Now: the fit uses only fundamentals with accuracy grades A to C (an uncertainty of 6 cm⁻¹ or less), a gas-phase value, and no comment code OC, CF or SF (estimated from an overtone or combination, calculated, or from the solid or another state). Computed and experimental modes are paired by frequency order, counting degeneracy, and the report lists every pair. A pair whose scaled harmonic frequency differs from its fundamental by more than 100 cm⁻¹ goes on a list for the chemist, because it may be a wrongly ordered pair.
-- Set in: `docs/superpowers/plans/2026-11-24-plan-6-validation-suite.md:48-49` and `:2509-2519`; the grade bands (A: 0-1, B: 1-3, C: 3-6, D: 6-15, E: 15-30 cm⁻¹) are recorded in the planned data file header at `:2084-2097`.
+- Now: the fit uses only fundamentals with accuracy grades A to C (an uncertainty of 6 cm⁻¹ or less), a gas-phase value, and no comment code OC, CF or SF (estimated from an overtone or combination, calculated, or from the solid or another state). Computed and experimental modes are paired by frequency order, counting degeneracy, and the report lists every pair in its per-mode tables, so a reader can find a pair that may be wrongly ordered.
+- Set in: `src/qchem_workbench/validation/shimanouchi.py:19-20` (the included grades and excluded comment codes) and `:165` (pairing by order); the grade bands (A: 0-1, B: 1-3, C: 3-6, D: 6-15, E: 15-30 cm⁻¹) are recorded in the header of `src/qchem_workbench/validation/data/shimanouchi_fundamentals.toml`.
 - Source recorded: "Shimanouchi section 3.6 defines the grades; the comments mark values that were not observed directly". The inclusion rule is recorded as "a workbench choice, provisional until the chemist collaborator reviews it". The result has no mode symmetry labels, so pairing by order is a documented limit.
 - Why it matters: a wrongly paired or poorly measured mode distorts the fitted factor.
 - Question: Is the grade A to C cut-off sound, and should modes with Fermi resonance (FR) or overlapped bands (OV) be excluded or kept? Is pairing by frequency order acceptable for these small molecules, or do you want symmetry-labelled pairing?
@@ -397,26 +397,26 @@ These items describe the validation suite that Plan 6 specifies. The suite has n
 
 ### E3. Published frequency scale factors shown beside the workbench's own
 
-- Now: the planned report shows these published factors, with the method labelled as the source labels it: r2SCAN-3c 0.9688 (relative 0.982); B3LYP with D3(BJ) in def2-TZVP 0.9671 (relative 0.979); PBE0 with D3(BJ) in def2-TZVP 0.9591 (relative 0.967); and B3LYP/def2-TZVP without dispersion 0.959. The project found no published factor for ωB97X-3c, ωB97X-V/def2-TZVP or HF/def2-TZVP, and the report says so.
-- Set in: `docs/superpowers/plans/2026-11-24-plan-6-validation-suite.md:4297-4340` (the planned `published_scale_factors.toml`).
-- Source recorded: D. S. Tikhonov et al., ChemPhysChem 2024, 25, e202400547, Table 1 (fundamentals, fitted against CCCBDB experimental values), and the Truhlar group's Database of Frequency Scale Factors, Version 5 (Kanchanakungwankul et al., 2021). The plan says both were read on 2026-11-24, and that values extracted from the PDF "need checking by eye" (`docs/decisions.md:135`). No chemist has checked the numbers.
+- Now: the validation report shows these published factors, with the method labelled as the source labels it: r2SCAN-3c 0.9688 (relative 0.982); B3LYP with D3(BJ) in def2-TZVP 0.9671 (relative 0.979); PBE0 with D3(BJ) in def2-TZVP 0.9591 (relative 0.967); and B3LYP/def2-TZVP without dispersion 0.959. The project found no published factor for ωB97X-3c, ωB97X-V/def2-TZVP or HF/def2-TZVP, and the report says so.
+- Set in: `src/qchem_workbench/validation/data/published_scale_factors.toml`.
+- Source recorded: D. S. Tikhonov et al., ChemPhysChem 2024, 25, e202400547, Table 1 (fundamentals, fitted against CCCBDB experimental values), and the Truhlar group's Database of Frequency Scale Factors, Version 5 (Kanchanakungwankul et al., 2021). Both were read on 2026-11-24, and the decision record notes that values extracted from the PDF "need checking by eye" (`docs/decisions.md`). No chemist has checked the numbers.
 - Why it matters: researchers will multiply computed frequencies by these factors to compare with experiment.
 - Question: Please check each factor against its source table and confirm that the method and basis label matches what the workbench computes (for example whether a factor for "D3BJ" refers to the same dispersion model as the workbench's). Are any of these factors unsuitable to recommend?
 - Answer:
 
 ### E4. How the workbench fits its own scale factor
 
-- Now: the planned fit uses a least-squares factor s = Σων / Σω² over the fundamentals from E2, and a relative factor that minimises the squared relative error (Tikhonov et al. 2024, equation 5). Each distinct fundamental counts once, and only minima enter the fit. The start geometries are CCCBDB's experimental Cartesian coordinates, or the SMILES embedding for methylamine and acetaldehyde, which have none.
-- Set in: `docs/superpowers/plans/2026-11-24-plan-6-validation-suite.md:50-51` and `:2772`.
-- Source recorded: Scott and Radom, J. Phys. Chem. 1996, 100, 16502 and Tikhonov et al., ChemPhysChem 2024, 25, e202400547. The plan marks every fitted factor provisional until the chemist reviews it.
+- Now: the fit uses a least-squares factor s = Σων / Σω² over the fundamentals from E2, and a relative factor that minimises the squared relative error (Tikhonov et al. 2024, equation 5). Each distinct fundamental counts once, and only minima enter the fit. The start geometries are CCCBDB's experimental Cartesian coordinates, or the SMILES embedding for methylamine and acetaldehyde, which have none.
+- Set in: `src/qchem_workbench/validation/stats.py:55` (`fit_scale_factor`) and `src/qchem_workbench/validation/tier_c.py:90` (the start geometries).
+- Source recorded: Scott and Radom, J. Phys. Chem. 1996, 100, 16502 and Tikhonov et al., ChemPhysChem 2024, 25, e202400547. The report marks every fitted factor provisional until the chemist reviews it.
 - Why it matters: the fitted factor becomes the workbench's recommended factor for each method.
 - Question: Is this the right way to derive a scale factor (including the choice to fit fundamentals only and to start from experimental geometries), and is a fit over 22 small molecules enough to publish a factor for each method?
 - Answer:
 
 ### E5. CCCBDB structure and dipole conventions
 
-- Now: a CCCBDB geometry whose comment says `re` or `equilibrium` counts as an equilibrium structure; `r0`, `rz`, `rg` and `ra` count as vibrationally averaged; `rs` and `rm` are listed separately; any other comment counts as not stated. For dipole moments the plan uses the first configuration of the ground state and lists nonpolar molecules but leaves them out of the statistics, because a zero by symmetry says nothing about method error.
-- Set in: `docs/superpowers/plans/2026-11-24-plan-6-validation-suite.md:52-53`.
+- Now: a CCCBDB geometry whose comment says `re` or `equilibrium` counts as an equilibrium structure; `r0`, `rz`, `rg` and `ra` count as vibrationally averaged; `rs` and `rm` are listed separately; any other comment counts as not stated. For dipole moments the suite uses the first configuration of the ground state and lists nonpolar molecules but leaves them out of the statistics, because a zero by symmetry says nothing about method error.
+- Set in: `src/qchem_workbench/validation/cccbdb.py:113-144` (`parse_properties_page` and `structure_type`) and `src/qchem_workbench/validation/tier_c.py:173` (the nonpolar molecules).
 - Source recorded: the spec asks for the equilibrium-versus-averaged distinction (`docs/spec.md:255`), and CCCBDB states it in a comment column. The mapping of comment codes to categories is a workbench choice with no further source.
 - Why it matters: comparing a computed equilibrium geometry with a vibrationally averaged experimental one inflates the apparent error.
 - Question: Is this classification of CCCBDB structure types right, and is the "first configuration of the ground state" the correct experimental dipole to compare with?
@@ -425,7 +425,7 @@ These items describe the validation suite that Plan 6 specifies. The suite has n
 ### E6. Validation tolerances
 
 - Now: tier A0 requires CPU and GPU to agree to 1e-6 hartree in energy, 1e-5 hartree/bohr in gradient and 0.5 cm⁻¹ in frequency; Hartree-Fock energies to match Psi4 reference values to 1e-6 hartree after the nuclear repulsion matches to 1e-8 hartree; DFT energies to match Psi4 to 5e-5 hartree. Tier A1 requires per-reaction agreement with published GMTKN55 results to 0.10 kcal/mol and each subset's mean absolute deviation to within 0.02 kcal/mol. Tier B has no pass or fail threshold. The engine tests that decide whether a method runs on the GPU use their own bounds (0.5 cm⁻¹ and 0.5 km/mol, and 1e-6 hartree/bohr in the residual gradient).
-- Set in: `docs/spec.md:252-255`; `docs/superpowers/plans/2026-11-24-plan-6-validation-suite.md:3591-3614` (the planned `TOLERANCES`); `docs/decisions.md:304`.
+- Set in: `docs/spec.md:252-255`; `src/qchem_workbench/validation/tier_a0.py:25-32` (`TOLERANCES`) and `src/qchem_workbench/validation/tier_gmtkn.py:41-42`; `docs/decisions.md`.
 - Source recorded: the DFT tolerance is "based on GPU4PySCF's own published comparison with Psi4" (differences of 1e-7 to 2.2e-5 hartree). The spec marks all of them "provisional until a pilot run and a chemist's review".
 - Why it matters: the tolerances decide what counts as agreement with a reference, and so what the project may claim about its results.
 - Question: Are these tolerances appropriate for judging cross-engine agreement and for reproducing published DFT relative energies, and are the A1 limits too tight or too loose?
@@ -433,8 +433,8 @@ These items describe the validation suite that Plan 6 specifies. The suite has n
 
 ### E7. Choice of reference sets and functionals for tiers A1 and B
 
-- Now: tier A1 uses r2SCAN-3c on six GMTKN55 subsets (ISO34, TAUT15, ACONF, SCONF, BUT14DIOL and Amino20x4) and PBE0-D3(BJ)/def2-QZVP on ACONF, compared with the published results pages, using each results page's own reference value. Tier B reports every offered method's deviation on those subsets (about 225 reactions) with the def2-TZVP default for the non-composite methods. The A0 set is ten small molecules and the Psi4 HF and DFT cases scf1, castup1, sad1, scf4, dft-b3lyp and dft-custom-hybrid.
-- Set in: `docs/superpowers/plans/2026-11-24-plan-6-validation-suite.md:39-46` and `docs/spec.md:253-254`.
+- Now: tier A1 uses r2SCAN-3c on six GMTKN55 subsets (ISO34, TAUT15, ACONF, SCONF, BUT14DIOL and Amino20x4) and PBE0-D3(BJ)/def2-QZVP on ACONF, compared with the published results pages, using each results page's own reference value. Tier B reports every offered method's deviation on those subsets (about 225 reactions) with the def2-TZVP default for the non-composite methods. The workstation profile leaves Amino20x4 out for the four def2-TZVP methods and runs PBE0-D3(BJ)/def2-QZVP on ACONF only, and the full profile runs both on every subset. The A0 set is ten small molecules and the Psi4 HF and DFT test cases listed in `data/a0.toml`.
+- Set in: `src/qchem_workbench/validation/profiles.py:13-90`, `src/qchem_workbench/validation/data/a0.toml` and `docs/spec.md:253-254`.
 - Source recorded: GMTKN55 (Goerigk et al., Phys. Chem. Chem. Phys. 2017, 19, 32184) and the Psi4 test suite; the plan notes that the ACONF r2SCAN-3c results page lists references up to 0.205 kcal/mol from ACONF's own `.res` file. The selection is a workbench choice, provisional until the chemist reviews it.
 - Why it matters: the subsets decide what the project can say about relative-energy accuracy for isomers, tautomers and conformers.
 - Question: Are these subsets the right ones for the workbench's isomer-ranking job, and is anything important missing (for example barrier-free reaction energies, noncovalent interactions or halogen-containing molecules)?
@@ -442,10 +442,9 @@ These items describe the validation suite that Plan 6 specifies. The suite has n
 
 ### E8. Energy unit conversions (CODATA edition)
 
-- Now: the interface converts hartree to kJ/mol with 2625.499639479 and to eV with 27.211386245981, which are CODATA 2022 values, and to kcal/mol with the exact thermochemical calorie of 4.184 J. The Plan 6 validation suite plans to convert with 627.5094740630558 kcal/mol per hartree, which is the CODATA 2018 value. The two editions differ in the last digits of the hartree energy.
-- Set in: `web/app/src/chem/units.ts:4-10`; `docs/superpowers/plans/2026-11-24-plan-6-validation-suite.md:56`.
-- Source recorded: CODATA 2022 (NIST) for the interface, and CODATA 2018 for the validation plan. The two sources disagree about the edition, and the difference is far below any chemical significance.
+- Now: the interface converts hartree to kJ/mol with 2625.499639479 and to eV with 27.211386245981, which are CODATA 2022 values, and to kcal/mol with the exact thermochemical calorie of 4.184 J. The validation suite uses the same CODATA 2022 values, from `core/units.py`, and a test compares that file with `units.ts`. Plan 6 had proposed the CODATA 2018 value, 627.5094740630558 kcal/mol per hartree.
+- Set in: `web/app/src/chem/units.ts:4-10`; `src/qchem_workbench/core/units.py:13-14`.
+- Source recorded: CODATA 2022 (NIST) for both the interface and the validation suite. The difference from CODATA 2018 is far below any chemical significance.
 - Why it matters: the difference does not change a chemical conclusion. It matters only so that the app and the validation report use one stated edition.
 - Question: Which CODATA edition and which calorie (thermochemical 4.184 J) should the project standardise on?
-- Update 2026-11-25: the validation code now uses the same CODATA 2022 values as the interface (`core/units.py`, with a test that compares it with units.ts). The question of the edition remains for the chemist.
 - Answer:
