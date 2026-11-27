@@ -1,0 +1,346 @@
+---
+import { Image } from "astro:assets";
+import Landing from "../layouts/Landing.astro";
+import Button from "../components/Button.astro";
+import Mesh from "../components/Mesh.astro";
+import quacken from "../assets/quacken.svg";
+import shotIr from "../assets/screens/app-ir-spectrum.png";
+import shotNewJob from "../assets/screens/app-new-job.png";
+import shotIsomers from "../assets/screens/app-isomer-table.png";
+import shotMethods from "../assets/screens/methods-paragraph-recorded.png";
+
+const GH = "https://github.com/esot321c/quachem-workbench";
+const tree = (p: string) => `${GH}/tree/main/${p}`;
+const blob = (p: string) => `${GH}/blob/main/${p}`;
+---
+<Landing
+  title="Quachem Workbench: quantum chemistry on your GPU"
+  description="An open-source workbench for quantum chemistry on your own GPU, CPU, workstation or Slurm cluster, built on PySCF and GPU4PySCF."
+>
+  <a class="skip" href="#main">Skip to the content</a>
+
+  <header class="nav" data-nav>
+    <div class="nav-inner">
+      <a class="brand" href="/" aria-label="Quachem Workbench, home">
+        <Image src={quacken} alt="" width={34} height={29} loading="eager" />
+        <span>Quachem Workbench</span>
+      </a>
+      <nav aria-label="Main">
+        <ul class="nav-links">
+          <li><a href="#features">Features</a></li>
+          <li><a href="#how">How it works</a></li>
+          <li><a href="#validation">Validation</a></li>
+          <li><a href="/guides/">Guides</a></li>
+          <li><a href="#open-source">Open source</a></li>
+        </ul>
+      </nav>
+      <div class="nav-end">
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch between light and dark theme">
+          <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 3a7 7 0 1 0 0 14V3Z" fill="currentColor" /><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
+        </button>
+        <Button href={GH} variant="ghost" external>View on GitHub</Button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Hero -->
+    <section class="dark hero" aria-labelledby="hero-title">
+      <Mesh class="hero-mesh" yShift={-0.5} yScale={1.15} />
+      <div class="hero-inner">
+        <p class="pill pill-dark"><span class="dot" aria-hidden="true"></span>Open source · Apache-2.0</p>
+        <h1 id="hero-title" class="display">Quantum chemistry on <span class="chip">your</span> GPU</h1>
+        <p class="lede">Quachem Workbench runs DFT and Hartree-Fock calculations with PySCF and GPU4PySCF on your own computer, a workstation or a cluster. You draw or paste a molecule, choose a method whose caveats are written in plain language, and read the energies, the IR spectrum and a methods paragraph you can cite.</p>
+        <div class="actions">
+          <Button href="/guides/getting-started/">Get started</Button>
+          <Button href={GH} variant="ghost" external>View on GitHub</Button>
+        </div>
+        <p class="status"><span class="mono">Pre-release</span> Until version 0.1.0 ships, you install the workbench from source. An installer comes with the first release.</p>
+      </div>
+    </section>
+
+    <div class="paper">
+      <!-- The app -->
+      <section class="band" aria-labelledby="app-title">
+        <div class="col">
+          <p class="pill">The app</p>
+          <h2 id="app-title" class="headline">A finished job, <span class="chip">ready</span> to read</h2>
+          <p class="sub">Each result opens with its summary, structure, IR spectrum, export and provenance on tabs. Here, three measured water bands sit as dashed lines over the predicted spectrum.</p>
+          <figure class="frame frame-lg">
+            <div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i></div>
+            <Image src={shotIr} alt="The IR spectrum tab of a finished water job: the scale factor, line width and range controls, three measured peaks typed in, and the predicted spectrum with the measured peaks drawn as dashed lines." widths={[720, 1440]} sizes="(max-width: 1240px) 100vw, 1160px" loading="eager" />
+          </figure>
+          <p class="caption">Captured from the workbench's demo service, whose stand-in values the app labels on every result. The demo runs no calculation.</p>
+        </div>
+      </section>
+
+      <!-- Who it is for -->
+      <section class="band" aria-labelledby="who-title">
+        <div class="col">
+          <p class="pill">Who it is for</p>
+          <h2 id="who-title" class="headline">From the <span class="chip">bench</span> to the cluster</h2>
+          <div class="cols3">
+            <article class="cell">
+              <p class="counter">//_01</p>
+              <h3>Experimental chemists</h3>
+              <p>You can check a structure you made against the IR spectrum you measured, without learning an engine's input syntax.</p>
+              <a class="more" href="/guides/check-a-structure-by-ir/">Checking a structure by IR</a>
+            </article>
+            <article class="cell">
+              <p class="counter">//_02</p>
+              <h3>Students and teachers</h3>
+              <p>The app explains each method in plain language, marks every default it chose, and names the source of each one, so a class can see why a setting is what it is.</p>
+              <a class="more" href="/guides/first-calculation/">Your first calculation</a>
+            </article>
+            <article class="cell">
+              <p class="counter">//_03</p>
+              <h3>Computational researchers</h3>
+              <p>You can run batches from the command line with <code>qcw --json</code>, or let an agent submit jobs that wait for your approval in the browser.</p>
+              <a class="more" href="/guides/command-line-and-agents/">The command line and agents</a>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- What it does -->
+      <section class="band" id="features" aria-labelledby="features-title">
+        <div class="col">
+          <p class="pill">What it does</p>
+          <h2 id="features-title" class="headline">From a molecule to a <span class="chip">paper</span></h2>
+
+          <div class="feature">
+            <div class="feature-text">
+              <p class="counter">//_01</p>
+              <h3>Getting a molecule in</h3>
+              <p>Type a SMILES string, read an XYZ, MOL, SDF or PDB file, look a name up in PubChem, or draw the molecule in the 2D sketcher. RDKit builds the 3D structure on your computer, and only a PubChem lookup sends anything off it, with a notice on the form and a setting to turn lookup off.</p>
+              <p>A 3D editor built on three.js sets bond lengths, angles and dihedrals to exact values, attaches fragments, finds point groups and symmetrises structures, and every edit is also a typed command.</p>
+            </div>
+            <figure class="frame">
+              <div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i></div>
+              <Image src={shotNewJob} alt="The New job form: the molecule panel with name, SMILES, structure file, Draw it and PubChem lookup, and the calculation panel with the four tasks, the default method and its provisional note, and the target." widths={[640, 1280]} sizes="(max-width: 900px) 100vw, 640px" />
+            </figure>
+          </div>
+
+          <div class="feature reverse">
+            <div class="feature-text">
+              <p class="counter">//_02</p>
+              <h3>Methods with their caveats</h3>
+              <p>The form describes each method in a sentence a non-specialist can follow, and it marks the default method, basis set and convergence settings as provisional until a chemist collaborator has reviewed them. The Provenance tab lists every setting a job used and where each value came from.</p>
+            </div>
+            <div class="card methods">
+              <p class="card-label">Methods offered</p>
+              <ul>
+                <li><span>r2SCAN-3c</span><em>default, provisional</em></li>
+                <li><span>B3LYP-D3(BJ)</span><em>widely used hybrid</em></li>
+                <li><span>PBE0-D3(BJ)</span><em>hybrid</em></li>
+                <li><span>ωB97X-3c</span><em>range-separated composite</em></li>
+                <li><span>ωB97X-V</span><em>GPU for optimisations and frequencies</em></li>
+                <li><span>Hartree-Fock</span><em>for teaching and checks</em></li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="feature">
+            <div class="feature-text">
+              <p class="counter">//_03</p>
+              <h3>IR spectra against your measured peaks</h3>
+              <p>An optimisation-then-frequencies job checks that the structure is a minimum before it reports frequencies, and it marks a saddle point as NOT A MINIMUM. On the IR spectrum tab you type your measured peaks or load a JCAMP-DX file, set a scale factor and line width, and download the spectrum as CSV or JCAMP-DX.</p>
+            </div>
+            <div class="card mono-card">
+              <p class="card-label">Measured peaks, one per line</p>
+<pre><code>3756  asym. O-H stretch
+3657  sym. O-H stretch
+1595  H-O-H bend</code></pre>
+              <p class="card-note">The tab pairs each peak with the nearest predicted mode as a reading aid.</p>
+            </div>
+          </div>
+
+          <div class="feature reverse">
+            <div class="feature-text">
+              <p class="counter">//_04</p>
+              <h3>Ranking isomers by energy</h3>
+              <p>Several molecules submitted together form a job set, and the set's page compares their electronic and Gibbs energies in kJ/mol, kcal/mol or eV, measured from the lowest structure. The table names its method and basis set, because energies compare only within one.</p>
+            </div>
+            <figure class="frame">
+              <div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i></div>
+              <Image src={shotIsomers} alt="The C2H4O isomers job set: a relative-energy table for acetaldehyde, vinyl alcohol and ethylene oxide with E, ΔE, G and ΔG in kJ/mol, under the demo's stand-in data banner." widths={[640, 1280]} sizes="(max-width: 900px) 100vw, 640px" />
+            </figure>
+          </div>
+
+          <div class="feature">
+            <div class="feature-text">
+              <p class="counter">//_05</p>
+              <h3>A methods paragraph for your paper</h3>
+              <p>Every finished job writes a methods paragraph that names the program versions, method, basis set, grid, convergence thresholds, optimiser and device, followed by numbered references. You copy it with one button.</p>
+            </div>
+            <figure class="frame">
+              <div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i></div>
+              <Image src={shotMethods} alt="The Export tab of a water job computed with r2SCAN-3c on the CPU: the methods paragraph, the Copy the methods paragraph button and the first references." widths={[640, 1016]} sizes="(max-width: 900px) 100vw, 640px" />
+              <figcaption>From a recorded r2SCAN-3c run of water on the CPU (walkthrough 6).</figcaption>
+            </figure>
+          </div>
+
+          <div class="feature reverse">
+            <div class="feature-text">
+              <p class="counter">//_06</p>
+              <h3>Exports</h3>
+              <p>Each project is a folder of readable files, with inputs, results, provenance and raw engine output. A project exports as one ZIP archive, which a colleague can add to their own workbench.</p>
+            </div>
+            <div class="card methods">
+              <p class="card-label">Files you can download</p>
+              <ul>
+                <li><span>Structure</span><em>XYZ</em></li>
+                <li><span>Summary</span><em>text, with references</em></li>
+                <li><span>Full result</span><em>JSON, with provenance</em></li>
+                <li><span>Frequencies</span><em>CSV or JCAMP-DX</em></li>
+                <li><span>Project</span><em>ZIP, with METHODS.md</em></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- How easy it is -->
+      <section class="band" id="how" aria-labelledby="how-title">
+        <div class="col">
+          <p class="pill">How it works</p>
+          <h2 id="how-title" class="headline">Three <span class="chip">steps</span></h2>
+          <ol class="cols3 steps">
+            <li class="cell">
+              <p class="counter">//_01</p>
+              <h3>Draw or paste a molecule</h3>
+              <p>Use a SMILES string, a structure file, a PubChem name or the sketcher.</p>
+            </li>
+            <li class="cell">
+              <p class="counter">//_02</p>
+              <h3>Choose a method</h3>
+              <p>Keep the default or pick another, and choose where the job runs.</p>
+            </li>
+            <li class="cell">
+              <p class="counter">//_03</p>
+              <h3>Read the result</h3>
+              <p>Follow the optimisation step by step, then read the summary, spectrum and methods paragraph.</p>
+            </li>
+          </ol>
+          <div class="timings">
+            <p class="card-label">Recorded timings, optimisation then frequencies</p>
+            <dl>
+              <div><dt>3 min 22 s</dt><dd>Water, r2SCAN-3c, on the CPU. <a href={blob("docs/walkthroughs/README.md")}>Recorded walkthroughs</a>, 25 November 2026.</dd></div>
+              <div><dt>46 s</dt><dd>Ethanol, B3LYP-D3(BJ)/def2-SVP, on an NVIDIA GeForce RTX 3070 under WSL2; median of three runs. <a href={blob("docs/evidence/2026-11-26-libxc-engine-patch/README.md")}>Engine evidence</a>, 26 November 2026.</dd></div>
+              <div><dt>35 s</dt><dd>The same ethanol job on an NVIDIA A100 (40 GB) on a rented cloud machine; median of three runs. <a href={blob("docs/evidence/2026-11-26-libxc-a100/README.md")}>Engine evidence</a>, 27 November 2026.</dd></div>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <!-- Run it anywhere -->
+      <section class="band" id="anywhere" aria-labelledby="anywhere-title">
+        <div class="col">
+          <p class="pill">Run it anywhere</p>
+          <h2 id="anywhere-title" class="headline">Your machine, or <span class="chip">theirs</span></h2>
+          <div class="cols4">
+            <div class="cell"><p class="counter">//_GPU</p><h3>Your GPU</h3><p>GPU4PySCF runs on an NVIDIA GPU inside the engine container, on Linux or on Windows with Docker Desktop.</p></div>
+            <div class="cell"><p class="counter">//_CPU</p><h3>Your CPU</h3><p>PySCF runs jobs on the CPU when there is no GPU. The default method, r2SCAN-3c, runs on the CPU for now.</p></div>
+            <div class="cell"><p class="counter">//_SSH</p><h3>A workstation</h3><p>A Linux machine reached over SSH runs jobs with Docker or Apptainer.</p></div>
+            <div class="cell"><p class="counter">//_HPC</p><h3>A Slurm cluster</h3><p>Password, Duo and device-code sign-in prompts appear in the workbench window, and jobs keep running if the connection drops.</p></div>
+          </div>
+          <div class="terminal" role="group" aria-label="Command-line example">
+            <div class="terminal-bar" aria-hidden="true"><i></i><i></i><i></i><span>qcw</span></div>
+<pre><code><span class="c"># one job, waited for, printed as JSON</span>
+<span class="p">$</span> qcw run water-opt-freq.toml --json
+<span class="c"># a batch overnight, labelled as an agent's work</span>
+<span class="p">$</span> QCW_ACTOR=my-agent qcw submit isomers.toml --start-at 2026-12-01T20:00
+<span class="c"># the guide written for agents and scripts</span>
+<span class="p">$</span> qcw guide</code></pre>
+          </div>
+          <p class="sub small">Jobs from the command line above your approval limits wait until you approve them in the browser, and the command line cannot approve them. <a href="/guides/remote-targets/">Remote workstations and clusters</a></p>
+        </div>
+      </section>
+
+      <!-- Validation -->
+      <section class="band" id="validation" aria-labelledby="validation-title">
+        <div class="col">
+          <p class="pill">Validation</p>
+          <h2 id="validation-title" class="headline">Checked against <span class="chip">published</span> data</h2>
+          <p class="sub">The validation suite ranks equal to the app. It runs every job through the workbench itself, downloads each reference file from its original source with a checksum, and cites every value it compares against. The first full run's results will be published here with the engine image digest of every run. Until then, this site states no accuracy figures.</p>
+          <div class="cols2 tiers">
+            <div class="cell"><p class="counter">//_A0</p><h3>Pipeline correctness</h3><p>Checks that the CPU and GPU engines agree on the same molecules, and that Hartree-Fock and DFT energies match reference values from the Psi4 test suite.</p></div>
+            <div class="cell"><p class="counter">//_A1</p><h3>Published DFT results</h3><p>Checks that the workbench reproduces published per-reaction results from <a href="https://www.chemie.uni-bonn.de/grimme/de/software/gmtkn/gmtkn55">GMTKN55</a> (Goerigk et al., 2017) for the same functional, basis and geometry.</p></div>
+            <div class="cell"><p class="counter">//_B</p><h3>Method error</h3><p>Six GMTKN55 isomer and conformer subsets show how far each method's energy rankings sit from high-level reference values.</p></div>
+            <div class="cell"><p class="counter">//_C</p><h3>Experiment</h3><p>Compares scaled frequencies with the gas-phase fundamentals of the <a href="https://nvlpubs.nist.gov/nistpubs/Legacy/NSRDS/nbsnsrds39.pdf">NIST Shimanouchi tables</a> (NSRDS-NBS 39), and geometries and dipole moments with <a href="https://cccbdb.nist.gov/">NIST CCCBDB</a>.</p></div>
+          </div>
+          <div class="note">
+            <p class="counter">//_upstream</p>
+            <p>While building the GPU engine, the project found that Libxc 7.1.2's GPU build keeps functional data in CUDA managed memory, which crashes GPU DFT on GPUs without concurrent managed access, such as under WSL2, or forces it to run at about half speed. The engine carries a patch that keeps that data in host memory, and the project reported the cause and the fix to <a href="https://gitlab.com/libxc/libxc/-/issues/647">Libxc</a> and <a href="https://github.com/pyscf/gpu4pyscf/issues/1067">GPU4PySCF</a>.</p>
+          </div>
+          <p class="sub small"><a href="/guides/developers/validation/">How the validation works</a></p>
+        </div>
+      </section>
+
+      <!-- Open source -->
+      <section class="band" id="open-source" aria-labelledby="os-title">
+        <div class="col">
+          <p class="pill">Open source</p>
+          <h2 id="os-title" class="headline">Apache-2.0, built on <span class="chip">open</span> science</h2>
+          <p class="sub">The workbench is released under the Apache License 2.0, and it builds on these open-source projects:</p>
+          <ul class="stack">
+            <li><a href="https://pyscf.org/">PySCF</a><span>electronic structure on the CPU</span></li>
+            <li><a href="https://github.com/pyscf/gpu4pyscf">GPU4PySCF</a><span>the same methods on NVIDIA GPUs</span></li>
+            <li><a href="https://libxc.gitlab.io/">Libxc</a><span>exchange-correlation functionals</span></li>
+            <li><a href="https://www.rdkit.org/">RDKit</a><span>structures, force fields and chemistry checks</span></li>
+            <li><a href="https://github.com/epam/ketcher">Ketcher</a><span>the 2D sketcher</span></li>
+          </ul>
+          <p class="sub">The repository records the licence of every dependency and the reason for every decision. Bug reports, chemistry reviews and code are all welcome.</p>
+          <div class="actions">
+            <Button href="/guides/developers/contributing/">How to contribute</Button>
+            <Button href={blob("docs/decisions.md")} variant="dark" external>Read the decision record</Button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Closing -->
+    <section class="dark closing" aria-labelledby="closing-title">
+      <Mesh class="closing-mesh" yShift={-0.3} />
+      <div class="closing-inner">
+        <h2 id="closing-title" class="display">Bring your own <span class="chip">molecule</span></h2>
+        <p class="lede">Install from source today, and try the interface with the demo service before you build the engine.</p>
+        <div class="actions center">
+          <Button href="/guides/getting-started/">Get started</Button>
+          <Button href={GH} variant="ghost" external>View on GitHub</Button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer dark">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <Image src={quacken} alt="Quacken, the Quachem Workbench mascot" width={120} height={102} />
+        <p class="footer-name">Quachem Workbench</p>
+        <p>An open-source project, <a href={GH}>on GitHub</a>.<br />Built by <a href="https://grahammorley.dev">Graham Morley</a>.</p>
+      </div>
+      <nav class="footer-cols" aria-label="Footer">
+        <div><h2>Product</h2><ul><li><a href="#features">Features</a></li><li><a href="#how">How it works</a></li><li><a href="#anywhere">Run it anywhere</a></li><li><a href="#validation">Validation</a></li></ul></div>
+        <div><h2>Guides</h2><ul><li><a href="/guides/getting-started/">Getting started</a></li><li><a href="/guides/first-calculation/">First calculation</a></li><li><a href="/guides/check-a-structure-by-ir/">Checking by IR</a></li><li><a href="/guides/rank-isomers/">Ranking isomers</a></li><li><a href="/guides/">All guides</a></li></ul></div>
+        <div><h2>Project</h2><ul><li><a href="/guides/developers/architecture/">Architecture</a></li><li><a href="/guides/developers/validation/">Validation method</a></li><li><a href={blob("docs/spec.md")}>Specification</a></li><li><a href={blob("docs/decisions.md")}>Decision record</a></li></ul></div>
+        <div><h2>Community</h2><ul><li><a href={GH}>GitHub</a></li><li><a href={`${GH}/issues`}>Issues</a></li><li><a href="/guides/developers/contributing/">Contributing</a></li><li><a href={blob("LICENSE")}>Apache-2.0 licence</a></li></ul></div>
+      </nav>
+    </div>
+    <p class="footer-legal">Inter and JetBrains Mono are used under the <a href="/fonts/inter-4.1-OFL.txt">SIL Open Font License</a>. Quacken is a placeholder logo.</p>
+  </footer>
+
+  <script>
+    const toggle = document.querySelector<HTMLButtonElement>("[data-theme-toggle]");
+    toggle?.addEventListener("click", () => {
+      const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+      document.documentElement.dataset.theme = next;
+      try { localStorage.setItem("starlight-theme", next); } catch {}
+    });
+    const nav = document.querySelector("[data-nav]");
+    const hero = document.querySelector(".hero");
+    if (nav && hero) {
+      new IntersectionObserver(([e]) => nav.classList.toggle("nav-solid", !e.isIntersecting), { rootMargin: "-64px 0px 0px 0px" }).observe(hero);
+    }
+  </script>
+</Landing>

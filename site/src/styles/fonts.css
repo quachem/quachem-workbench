@@ -1,0 +1,5 @@
+/* Inter 4.1 and JetBrains Mono 2.304, the same unmodified OFL files the app ships
+   (web/vendored.json). Their licences are in public/fonts. */
+@font-face { font-family: "Inter"; src: url("/fonts/InterVariable.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("/fonts/JetBrainsMono-Regular.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("/fonts/JetBrainsMono-Medium.woff2") format("woff2"); font-weight: 500 700; font-style: normal; font-display: swap; }
