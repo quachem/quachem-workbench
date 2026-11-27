@@ -23,9 +23,9 @@ from pathlib import Path
 from typing import NamedTuple
 
 from ..storage import private as _private
-from ..storage.private import UnsafePrivateFile, check_windows_sddl, write_private_file
+from ..storage.private import UnsafePrivateFile, check_windows_security, write_private_file
 
-__all__ = ["UnsafeTokenFile", "check_windows_sddl", "write_private_file", "read_private_file",
+__all__ = ["UnsafeTokenFile", "check_windows_security", "write_private_file", "read_private_file",
            "check_private_file", "TOKEN_ADVICE"]
 
 CODE_SECONDS = 60
