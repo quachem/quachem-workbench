@@ -1,6 +1,8 @@
 // The interface's guarantees, one test each, named in plain English (spec section 7).
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { createMemoryHistory, createRoute, createRootRoute, createRouter, Outlet, RouterProvider } from "@tanstack/react-router";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -24,6 +26,7 @@ import { ExportPanel, ResultSummaryPanel } from "../results/ResultPanels";
 import { ApiProvider } from "../app/api-context";
 import { emptyMolecule } from "../submit/draft";
 import { MoleculeSources } from "../submit/MoleculeSources";
+import { SubmitScreen } from "../screens/SubmitScreen";
 
 const RESULTS = results as unknown as Record<string, ResultOut>;
 const job = (id: string) => ({ job_id: id, name: id, task: "opt-freq", method: "r2scan-3c",
@@ -267,5 +270,31 @@ describe("invariants", () => {
     const sketcher = files.filter((f) => name(f).startsWith("app/src/sketcher/"));
     expect(files.filter((f) => !sketcher.includes(f) && readFileSync(f, "utf8").includes("localStorage"))).toEqual([]);
     expect(sketcher.filter((f) => readFileSync(f, "utf8").includes("qcwSessionKey"))).toEqual([]);
+  });
+});
+
+describe("invariants: molecules", () => {
+  it("a structure of several separate molecules never reaches the job with only one of them", async () => {
+    const api = new MockWorkbench({ clock: clock() });
+    const submit = vi.spyOn(api, "submit");
+    const root = createRootRoute({ component: Outlet });
+    const page = createRoute({ getParentRoute: () => root, path: "/submit", component: () => <SubmitScreen /> });
+    const after = [createRoute({ getParentRoute: () => root, path: "/jobs/$jobId", component: () => null }),
+      createRoute({ getParentRoute: () => root, path: "/sets/$setId", component: () => null })];
+    const router = createRouter({ routeTree: root.addChildren([page, ...after]),
+      history: createMemoryHistory({ initialEntries: ["/submit"] }) });
+    render(<ApiProvider api={api}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <LiveProvider api={{ subscribe: () => () => {} } as unknown as WorkbenchApi} store={new LinkStore()}>
+        <RouterProvider router={router} /></LiveProvider></QueryClientProvider></ApiProvider>);
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole("textbox", { name: "SMILES" }), "O.C");
+    await user.click(await screen.findByRole("button", { name: "Use these molecules" }));
+    await user.click(await screen.findByRole("button", { name: "Add each as its own molecule" }));
+    await user.type(screen.getByLabelText(/^Job set name/), "water and methane");
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    const toml = submit.mock.calls[0]![0].input_toml;
+    expect([(toml.match(/\[\[molecule\]\]/g) ?? []).length, toml.includes('name = "H2O"'), toml.includes('name = "CH4"')])
+      .toEqual([2, true, true]);
   });
 });

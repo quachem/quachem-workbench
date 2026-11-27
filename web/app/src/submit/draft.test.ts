@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { draftProblems, emptyMolecule, toSubmission, withArrivingName, withTypedName, xyzAtomCount, type Draft } from "./draft";
+import { draftProblems, emptyMolecule, fromFragments, toSubmission, withArrivingName, withTypedName, xyzAtomCount, type Draft } from "./draft";
 
 const draft = (fields: Partial<Draft> = {}): Draft => ({ project: "prj-thesis", task: "opt-freq", method: null, basis: null,
   target: "local", device: "auto", startAt: null, priority: "0", after: [], setName: "",
   molecules: [{ name: "acetaldehyde", kind: "smiles", text: "CC=O", charge: "" }], ...fields });
+
+const molecule = (elements: string[], coordinates: [number, number, number][]) =>
+  ({ schema_version: 1 as const, elements, coordinates_angstrom: coordinates, charge: 0, multiplicity: 1 });
+const WATER = molecule(["O", "H", "H"], [[0, 0, 0], [0, 0.76, -0.47], [0, -0.76, -0.47]]);
+const METHANE = molecule(["C", "H", "H", "H", "H"], [[0, 0, 0], [1, 1, 1], [-1, -1, 1], [-1, 1, -1], [1, -1, -1]]);
 
 describe("the new-job form", () => {
   it("sends the interface's job input with the schedule and leaves the method to the defaults", () => {
@@ -61,5 +66,23 @@ describe("the molecule's name when a new structure arrives", () => {
     const cleared = withTypedName(withTypedName(emptyMolecule(), "x"), "  ");
     expect(cleared.nameTyped).toBe(false);
     expect(withArrivingName(cleared, "methanol", "the file methanol.xyz").name).toBe("methanol");
+  });
+});
+
+describe("separate molecules", () => {
+  it("turns two separate molecules into two named rows, each with its own structure", () => {
+    const rows = fromFragments(emptyMolecule(), [
+      { formula: "H2O", smiles: "O", xyz: "3\n\nO 0 0 0\nH 0 0.76 -0.47\nH 0 -0.76 -0.47\n", molecule: WATER },
+      { formula: "CH4", smiles: "C", xyz: "5\n\nC 0 0 0\nH 1 1 1\nH -1 -1 1\nH -1 1 -1\nH 1 -1 -1\n", molecule: METHANE },
+    ], "the drawing");
+    expect(rows.map((r) => [r.name, r.kind, r.text.split("\n")[0]])).toEqual([["H2O", "xyz", "3"], ["CH4", "xyz", "5"]]);
+    expect(rows[0]!.origin).toBe("H2O, molecule 1 of 2 from the drawing.");
+  });
+
+  it("gives each row the formal charge of its own molecule", () => {
+    const ion = { ...molecule(["Na"], [[0, 0, 0]]), charge: 1 };
+    const rows = fromFragments(emptyMolecule(), [{ formula: "Na", smiles: "[Na+]", xyz: "1\n\nNa 0 0 0\n", molecule: ion },
+      { formula: "H2O", smiles: "O", xyz: "3\n\n", molecule: WATER }], "the file salt.sdf");
+    expect(rows.map((r) => r.charge)).toEqual(["1", "0"]);
   });
 });

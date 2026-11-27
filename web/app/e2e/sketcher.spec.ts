@@ -44,6 +44,21 @@ test("draw ethanol, insert it, and see the structure the service prepared", asyn
   expect(((await xyz.inputValue()).match(/^ *(C|O|H) /gm) ?? []).length).toBe(9);
 });
 
+test("a drawing of two molecules becomes two molecules in the form", async ({ page }) => {
+  const frame = await openSketcher(page);
+  const box = (await page.locator("iframe[title='2D sketcher']").boundingBox())!;
+  const x0 = box.x + box.width / 2;
+  const y0 = box.y + box.height / 2;
+  await frame.getByRole("button", { name: "O", exact: true }).click();
+  await page.mouse.click(x0 - 120, y0); // an oxygen atom on its own
+  await frame.getByRole("button", { name: "C", exact: true }).click();
+  await page.mouse.click(x0 + 120, y0); // a carbon atom, separate from the oxygen
+  await page.getByRole("button", { name: "Use this structure" }).click();
+  await page.getByRole("button", { name: "Add each as its own molecule" }).click();
+  await expect(page.getByRole("group", { name: "Molecule 1" }).getByLabel("Name", { exact: true })).toHaveValue("H2O");
+  await expect(page.getByRole("group", { name: "Molecule 2" }).getByLabel("Name", { exact: true })).toHaveValue("CH4");
+});
+
 test("an empty drawing is refused in the dialog and nothing is prepared", async ({ page }) => {
   await openSketcher(page);
   await page.getByRole("button", { name: "Use this structure" }).click();

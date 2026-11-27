@@ -1,6 +1,6 @@
 // The new-job form's state, checked before it is sent. The service checks everything again;
 // these checks give the researcher feedback before a round trip.
-import type { SubmissionIn } from "../api/types";
+import type { FragmentOut, SubmissionIn } from "../api/types";
 import { buildJobInput, type MoleculeEntry, type Task } from "./jobInput";
 
 export interface DraftMolecule {
@@ -56,6 +56,16 @@ export function withArrivingName(m: DraftMolecule, name: string, from: string): 
     return { ...m, nameNote: note };
   }
   return { ...m, name, nameTyped: false, nameNote: `Name taken from ${from}. Type a name to use your own.` };
+}
+
+/** One row per separate molecule, each named by its formula until the researcher names it. Each
+ *  row carries its own formal charge, because an XYZ row has no other way to know it. */
+export function fromFragments(_base: DraftMolecule, fragments: readonly FragmentOut[], from: string): DraftMolecule[] {
+  return fragments.map((f, i) => ({
+    ...emptyMolecule(), charge: String(f.molecule.charge ?? 0),
+    name: f.formula, nameTyped: false, nameNote: "Name taken from the formula. Type a name to use your own.",
+    kind: "xyz" as const, text: f.xyz, origin: `${f.formula}, molecule ${i + 1} of ${fragments.length} from ${from}.`,
+  }));
 }
 
 export function xyzAtomCount(text: string): number {

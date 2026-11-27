@@ -66,6 +66,7 @@ export function SubmitScreen({ project }: { project?: string }) {
             </NativeSelect></Field>
           {d.molecules.map((m, i) => (
             <MoleculeRow key={i} m={m} index={i} onChange={(x) => setMolecule(i, x)}
+              onReplace={(ms) => setD({ ...d, molecules: [...d.molecules.slice(0, i), ...ms, ...d.molecules.slice(i + 1)] })}
               onRemove={d.molecules.length > 1 ? () => setD({ ...d, molecules: d.molecules.filter((_, j) => j !== i) }) : undefined} />
           ))}
           <Button type="button" variant="outline" onClick={() => setD({ ...d, molecules: [...d.molecules, emptyMolecule()] })}>Add another molecule</Button>

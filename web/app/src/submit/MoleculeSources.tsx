@@ -9,10 +9,11 @@ import { Hint } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ApiError } from "../api/port";
-import type { NameLookupOut, PrepareIn } from "../api/types";
+import type { NameLookupOut, FragmentOut, PrepareIn, PreparedOut } from "../api/types";
 import { useApi } from "../app/api-context";
 import { ErrorNote, Marking } from "../ui/Badges";
-import { withArrivingName, type DraftMolecule } from "./draft";
+import { fromFragments, withArrivingName, type DraftMolecule } from "./draft";
+import { FragmentChoice } from "./FragmentChoice";
 import { SketchDialog } from "./SketchDialog";
 
 export const FILE_FORMATS: Record<string, PrepareIn["format"]> = {
@@ -64,12 +65,18 @@ export function LookupOrigin({ found }: { found: NameLookupOut }) {
   );
 }
 
-export function MoleculeSources({ m, onChange }: { m: DraftMolecule; onChange: (m: DraftMolecule) => void }) {
+/** A prepared structure of several separate molecules, waiting for the researcher's choice. */
+interface PendingChoice { prepared: PreparedOut; fragments: FragmentOut[]; name: string | null; from: string; where: string; reopenSketch: boolean }
+
+export function MoleculeSources({ m, onChange, onReplace }: { m: DraftMolecule; onChange: (m: DraftMolecule) => void;
+  /** Replaces this molecule by several rows; without it, a structure of several molecules is kept together. */
+  onReplace?: (molecules: DraftMolecule[]) => void }) {
   const api = useApi();
   const ids = { name: useId(), file: useId() };
   const [query, setQuery] = useState("");
   const [sketching, setSketching] = useState(false);
   const [found, setFound] = useState<NameLookupOut | null>(null);
+  const [choice, setChoice] = useState<PendingChoice | null>(null);
   const [fileProblem, setFileProblem] = useState<string | null>(null);
   const settings = useQuery({ queryKey: ["settings"], queryFn: () => api.settings() });
   // Lookup is offered only once the settings say it is on, so no name can be sent on a guess.
@@ -79,13 +86,21 @@ export function MoleculeSources({ m, onChange }: { m: DraftMolecule; onChange: (
   // drawing, which is named by its formula; `from` says where the name came from (draft.ts,
   // withArrivingName, has the rule).
   const prepare = useMutation({
-    mutationFn: ({ body }: { body: PrepareIn; source: string; name: string | null; from: string }) => api.prepareMolecule(body),
-    onSuccess: (p, { name, from }) => {
+    mutationFn: ({ body }: { body: PrepareIn; source: string; name: string | null; from: string; where: string }) => api.prepareMolecule(body),
+    onSuccess: (p, { name, from, where, source }) => {
       setFound(null);
-      const named = withArrivingName(m, name ?? p.formula, from);
-      onChange({ ...named, kind: "xyz", text: p.xyz, charge: String(p.molecule.charge ?? 0),
-        origin: `${p.formula}. ${p.warnings.join(" ")}`.trim() });
+      const fragments = p.fragments ?? [];
+      if (onReplace && fragments.length > 1) {
+        setChoice({ prepared: p, fragments, name, from, where, reopenSketch: source === "The drawing" });
+        return;
+      }
+      keepTogether(p, name, from);
     } });
+  const keepTogether = (p: PreparedOut, name: string | null, from: string) => {
+    const named = withArrivingName(m, name ?? p.formula, from);
+    onChange({ ...named, kind: "xyz", text: p.xyz, charge: String(p.molecule.charge ?? 0),
+      origin: `${p.formula}. ${p.warnings.join(" ")}`.trim() });
+  };
   const lookup = useMutation({ mutationFn: (q: string) => api.lookupName(q),
     onSuccess: (r) => {
       setFound(r);
@@ -106,7 +121,7 @@ export function MoleculeSources({ m, onChange }: { m: DraftMolecule; onChange: (
       return;
     }
     const stem = file.name.replace(/\.[^.]+$/, "");
-    prepare.mutate({ source: file.name, name: stem, from: `the file ${file.name}`,
+    prepare.mutate({ source: file.name, name: stem, from: `the file ${file.name}`, where: `the file ${file.name}`,
       body: { format, text: await file.text(), name: keptName(stem) } });
   };
   // A click or an Enter while a lookup is running does nothing, so one name is sent once.
@@ -114,6 +129,10 @@ export function MoleculeSources({ m, onChange }: { m: DraftMolecule; onChange: (
     if (!lookupOn || lookup.isPending || query.trim() === "") return;
     lookup.mutate(query);
   };
+  // A typed SMILES string with a dot is text until it is prepared, so the researcher asks for it.
+  const smilesWithDot = m.kind === "smiles" && m.text.includes(".") && m.text.trim() !== "";
+  const useTyped = () => prepare.mutate({ source: "The SMILES string", name: keptName(null), from: "the SMILES string's formula",
+    where: "the SMILES string", body: { format: "smiles", text: m.text.trim(), name: keptName(null) } });
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== "Enter") return;
     e.preventDefault(); // Enter must not send the whole new-job form
@@ -123,6 +142,12 @@ export function MoleculeSources({ m, onChange }: { m: DraftMolecule; onChange: (
     ? new Error(`${prepare.variables?.source ?? "The structure"}: ${prepare.error.detail}`) : prepare.error;
   return (
     <div className="my-2">
+      {smilesWithDot && (
+        <div className="my-2 flex flex-wrap items-center gap-2">
+          <Button type="button" variant="outline" disabled={prepare.isPending} onClick={useTyped}>Use these molecules</Button>
+          <Hint>The dot in this SMILES string separates molecules. The workbench finds them and asks what to do with each.</Hint>
+        </div>
+      )}
       <div className="my-2 flex flex-wrap items-center gap-2">
         <label htmlFor={ids.file} className="font-medium">Read a structure file (XYZ, MOL, SDF or PDB)</label>
         <input id={ids.file} type="file" accept=".xyz,.mol,.sdf,.sd,.pdb,.ent" className="max-w-full text-[13px] text-text2 file:mr-3 file:h-8 file:cursor-pointer file:rounded-md file:border file:border-input file:bg-surface file:px-3 file:font-medium file:text-foreground hover:file:bg-head"
@@ -145,10 +170,16 @@ export function MoleculeSources({ m, onChange }: { m: DraftMolecule; onChange: (
       {fileProblem && <Marking as="p" tone="error" role="alert">{fileProblem}</Marking>}
       <ErrorNote error={prepareProblem} />
       {lookup.error && <Marking as="p" tone="error" role="alert">{lookupProblem(lookup.error, query)}</Marking>}
+      {choice && onReplace && (
+        <FragmentChoice fragments={choice.fragments}
+          onSeparate={() => { onReplace(fromFragments(m, choice.fragments, choice.where)); setChoice(null); }}
+          onTogether={() => { keepTogether(choice.prepared, choice.name, choice.from); setChoice(null); }}
+          onBack={() => { if (choice.reopenSketch) setSketching(true); setChoice(null); }} />
+      )}
       {sketching && (
         <SketchDialog onClose={() => setSketching(false)}
           onUse={(molfile) => { setSketching(false);
-            prepare.mutate({ source: "The drawing", name: null, from: "the drawing's formula",
+            prepare.mutate({ source: "The drawing", name: null, from: "the drawing's formula", where: "the drawing",
               body: { format: "mol", text: molfile, name: keptName(null) } }); }} />
       )}
     </div>
