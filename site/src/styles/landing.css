@@ -113,6 +113,7 @@ h1, h2, h3 { margin: 0; }
 /* Headlines and the gradient chip */
 .display, .headline { font-weight: 640; letter-spacing: -0.048em; line-height: 0.96; text-wrap: balance; }
 .display { font-size: clamp(2.9rem, 7.8vw, 6.6rem); }
+.hero-display { font-size: clamp(2.2rem, 5vw, 4.4rem); line-height: 1.04; max-width: 21ch; margin-inline: auto; }
 .headline { font-size: clamp(2.3rem, 5.6vw, 4.6rem); max-width: 15ch; }
 .chip { display: inline-block; padding: 0.02em 0.2em 0.09em; margin: 0 0.02em; border-radius: 0.18em; background: var(--chip); color: #fff; line-height: 0.95; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 10px 30px -12px rgba(207, 86, 64, 0.55); }
 .lede { font-size: clamp(1.05rem, 1.6vw, 1.25rem); line-height: 1.55; color: var(--on-dark-2); max-width: 46rem; margin: 28px auto 0; }
