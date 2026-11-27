@@ -1,0 +1,508 @@
+{
+  "schema": "qcw.validation.v1",
+  "profile": "smoke",
+  "image_digest": "sha256:71be68e2cf2ac0bede142dae75aff376a2f16fa9b36070bd512211a00998500f",
+  "started_at": "2026-11-24T22:58:00.895476+00:00",
+  "datasets": {
+    "gmtkn55": {
+      "key": "gmtkn55",
+      "citation": "L. Goerigk, A. Hansen, C. Bauer, S. Ehrlich, A. Najibi and S. Grimme, Phys. Chem. Chem. Phys. 2017, 19, 32184-32215, https://doi.org/10.1039/C7CP04913G",
+      "terms": "No licence or terms of use stated on the GMTKN55 pages (checked 2026-11-24). Downloaded at run time and cited; not redistributed.",
+      "terms_source": "https://www.chemie.uni-bonn.de/grimme/de/software/gmtkn/gmtkn55"
+    },
+    "psi4": {
+      "key": "psi4",
+      "citation": "D. G. A. Smith et al., Psi4 1.4: Open-source software for high-throughput quantum chemistry, J. Chem. Phys. 2020, 152, 184108, https://doi.org/10.1063/5.0006002; test files from psi4/psi4 at tag v1.10 (commit f2492db10de56b30b188239bdc6b4cfbc4a23bd5)",
+      "terms": "LGPL-3.0 (COPYING.LESSER at the pinned commit). Downloaded at run time; not redistributed.",
+      "terms_source": "https://github.com/psi4/psi4/blob/f2492db10de56b30b188239bdc6b4cfbc4a23bd5/COPYING.LESSER"
+    },
+    "shimanouchi": {
+      "key": "shimanouchi",
+      "citation": "T. Shimanouchi, Tables of Molecular Vibrational Frequencies, Consolidated Volume I, NSRDS-NBS 39 (National Bureau of Standards, Washington, 1972), https://nvlpubs.nist.gov/nistpubs/Legacy/NSRDS/nbsnsrds39.pdf",
+      "terms": "The PDF's title page states: copyright 1972 by the Secretary of Commerce on behalf of the United States Government. The suite downloads the PDF at run time to check its committed, cited transcription.",
+      "terms_source": "https://www.nist.gov/open/copyright-fair-use-and-licensing-statements-srd-data-software-and-technical-series-publications"
+    },
+    "cccbdb": {
+      "key": "cccbdb",
+      "citation": "NIST Computational Chemistry Comparison and Benchmark Database, NIST Standard Reference Database Number 101, Release 22, May 2022, R. D. Johnson III (ed.), https://doi.org/10.18434/T47C7Z",
+      "terms": "The site offers no bulk download. The suite reads two pages per molecule at run time, at most one request every 15 seconds, and keeps the pages only in its local cache.",
+      "terms_source": "https://www.nist.gov/open/copyright-fair-use-and-licensing-statements-srd-data-software-and-technical-series-publications"
+    }
+  },
+  "tiers": {
+    "a0": {
+      "tolerances": {
+        "energy_hartree": 1e-06,
+        "gradient_hartree_per_bohr": 1e-05,
+        "frequency_cm1": 0.5,
+        "psi4_nuclear_repulsion_hartree": 1e-08,
+        "psi4_hf_energy_hartree": 1e-06,
+        "psi4_dft_energy_hartree": 5e-05
+      },
+      "tolerance_source": "Spec section 6, tier A0 (provisional until a pilot run and a chemist's review)",
+      "devices": [
+        {
+          "molecule": "water",
+          "method": "b3lyp-d3bj",
+          "task": "freq",
+          "energy_difference_hartree": 3.836930773104541e-13,
+          "gradient_difference_hartree_per_bohr": 1.4877127352264097e-07,
+          "frequency_difference_cm1": 0.0032903404890021193,
+          "intensity_difference_km_mol": 0.0024078935744853425,
+          "passed": true
+        },
+        {
+          "molecule": "water",
+          "method": "hf",
+          "task": "freq",
+          "energy_difference_hartree": 2.1032064978498966e-12,
+          "gradient_difference_hartree_per_bohr": 1.4896039113310167e-07,
+          "frequency_difference_cm1": 0.000648373266812996,
+          "intensity_difference_km_mol": 0.0009819574753464622,
+          "passed": true
+        }
+      ],
+      "skipped_methods": [],
+      "psi4": [
+        {
+          "case": "scf1",
+          "kind": "hf",
+          "method": "hf",
+          "basis": "cc-pvqz",
+          "reference_source": "https://raw.githubusercontent.com/psi4/psi4/f2492db10de56b30b188239bdc6b4cfbc4a23bd5/tests/scf1/input.dat",
+          "nuclear_repulsion_reference": 2.6458860533,
+          "nuclear_repulsion_computed": 2.6458860532770574,
+          "nuclear_repulsion_difference": 2.2942536759273935e-11,
+          "energy_reference": -25.10354689562797,
+          "energy_computed": -25.103546895784046,
+          "energy_difference": 1.560742646233848e-10,
+          "energy_tolerance": 1e-06,
+          "dispersion_removed_hartree": 0.0,
+          "passed": true
+        },
+        {
+          "case": "dft-custom-hybrid-pbe0",
+          "kind": "dft",
+          "method": "pbe0-d3bj",
+          "basis": "cc-pvdz",
+          "reference_source": "https://raw.githubusercontent.com/psi4/psi4/f2492db10de56b30b188239bdc6b4cfbc4a23bd5/tests/dft-custom-hybrid/output.ref",
+          "nuclear_repulsion_reference": 0.0,
+          "nuclear_repulsion_computed": 0.0,
+          "nuclear_repulsion_difference": 0.0,
+          "energy_reference": -128.80509668248584,
+          "energy_computed": -128.8050966758457,
+          "energy_difference": 6.640135552515858e-09,
+          "energy_tolerance": 5e-05,
+          "dispersion_removed_hartree": 0.0,
+          "passed": true
+        }
+      ]
+    },
+    "gmtkn": {
+      "a1_reaction_tolerance_kcal": 0.1,
+      "a1_mad_tolerance_kcal": 0.02,
+      "tolerance_source": "Spec section 6, tier A1 (provisional until a pilot run and a chemist's review)",
+      "plans": [
+        {
+          "method": "r2scan-3c",
+          "basis": null,
+          "subsets": [
+            {
+              "name": "ACONF",
+              "reactions": [
+                {
+                  "index": 1,
+                  "systems": [
+                    "B_T",
+                    "B_G"
+                  ],
+                  "reference": 0.598,
+                  "computed": 0.5918721167907095,
+                  "deviation": -0.0061278832092904745,
+                  "published": 0.5599999999999999,
+                  "published_reference": 0.58,
+                  "difference_from_published": 0.03187211679070956,
+                  "within_a1_tolerance": true,
+                  "passed": true
+                }
+              ],
+              "failed_systems": [],
+              "complete": false,
+              "sliced": true,
+              "incomplete_because": [
+                "sliced"
+              ],
+              "reactions_total": 15,
+              "reactions_computed": 1,
+              "b_stats": {
+                "n": 1,
+                "md": -0.0061278832092904745,
+                "mad": 0.0061278832092904745,
+                "rmsd": 0.0061278832092904745,
+                "max_abs": 0.0061278832092904745
+              },
+              "devices": {
+                "cpu": 2
+              },
+              "system_devices": {
+                "B_G": "cpu",
+                "B_T": "cpu"
+              },
+              "note": "Incomplete (sliced): the deviation statistics cover only the 1 computed reactions of 15.",
+              "a1": {
+                "reactions_compared": 1,
+                "reactions_total": 15,
+                "reactions_within_tolerance": 1,
+                "published_mad": 0.07,
+                "largest_page_reference_difference": 0.018000000000000016,
+                "passed": false,
+                "note": "The subset is incomplete, so its MAD is not compared."
+              }
+            }
+          ],
+          "published_page": "r2SCAN-3c",
+          "published_column": "r2SCAN-3c",
+          "pooled_b_stats": {
+            "n": 1,
+            "md": -0.0061278832092904745,
+            "mad": 0.0061278832092904745,
+            "rmsd": 0.0061278832092904745,
+            "max_abs": 0.0061278832092904745
+          },
+          "pooled_note": "The pooled statistics cover only the computed reactions of the subsets that loaded."
+        }
+      ]
+    },
+    "c": {
+      "methods": [
+        {
+          "method": "b3lyp-d3bj",
+          "basis": "def2-tzvp",
+          "molecules": [
+            {
+              "molecule": "water",
+              "status": "completed",
+              "started_from": "CCCBDB coordinates",
+              "device": "gpu",
+              "is_minimum": true,
+              "modes": [
+                {
+                  "n": 1,
+                  "fundamental": 3657.0,
+                  "grade": "A",
+                  "deg": 1,
+                  "harmonic": 3785.3711670795306,
+                  "included": true,
+                  "exclusion_reason": null,
+                  "flag": null
+                },
+                {
+                  "n": 2,
+                  "fundamental": 1595.0,
+                  "grade": "A",
+                  "deg": 1,
+                  "harmonic": 1616.7635734366131,
+                  "included": true,
+                  "exclusion_reason": null,
+                  "flag": null
+                },
+                {
+                  "n": 3,
+                  "fundamental": 3756.0,
+                  "grade": "A",
+                  "deg": 1,
+                  "harmonic": 3890.5615729126243,
+                  "included": true,
+                  "exclusion_reason": null,
+                  "flag": null
+                }
+              ],
+              "dipole": {
+                "reference": 1.857,
+                "computed": 2.0635474547937664,
+                "deviation": 0.20654745479376646,
+                "reference_source": "1991Sho/Ebe:5875-5882",
+                "comment": "MW μe μ0 = 1.85498 μν1ν2ν3 = -1.8570 - 0.051(ν1+0.5) + 0.0317(ν2+0.5) - 0.0225(ν3+0.5)"
+              },
+              "geometry": [
+                {
+                  "label": "rOH",
+                  "kind": "distance",
+                  "atoms": [
+                    1,
+                    2
+                  ],
+                  "reference": 0.958,
+                  "computed": 0.9627067682795416,
+                  "structure_type": "equilibrium",
+                  "reference_source": "1979Hoy/Bun:1",
+                  "deviation": 0.00470676827954164
+                },
+                {
+                  "label": "aHOH",
+                  "kind": "angle",
+                  "atoms": [
+                    2,
+                    1,
+                    3
+                  ],
+                  "reference": 104.4776,
+                  "computed": 105.244634126172,
+                  "structure_type": "equilibrium",
+                  "reference_source": "1979Hoy/Bun:1",
+                  "deviation": 0.7670341261720068
+                }
+              ]
+            }
+          ],
+          "failed": [],
+          "count_mismatch": [],
+          "not_minimum": [],
+          "published_factors": [
+            {
+              "method": "b3lyp-d3bj",
+              "basis": "def2-tzvp",
+              "label": "B3LYP, D3BJ, def2-TZVP",
+              "factor": 0.9671,
+              "relative_factor": 0.979,
+              "source": "D. S. Tikhonov et al., ChemPhysChem 2024, 25, e202400547, Table 1 (s_abs and s_rel), https://doi.org/10.1002/cphc.202400547 (CC BY 4.0); fitted against CCCBDB experimental fundamentals"
+            },
+            {
+              "method": "b3lyp-d3bj",
+              "basis": "def2-tzvp",
+              "label": "B3LYP/def2-TZVP (no dispersion correction)",
+              "factor": 0.959,
+              "source": "S. Kanchanakungwankul et al., Database of Frequency Scale Factors for Electronic Model Chemistries, Version 5 (2021), fundamentals (F) column, https://comp.chem.umn.edu/freqscale/210722_Database_of_Freq_Scale_Factors_v5.pdf; obtained there by the reduced scale factor optimisation model (method R)"
+            }
+          ],
+          "fit": {
+            "n": 3,
+            "factor": 0.9674358554645274,
+            "relative_factor": 0.9724843827841554,
+            "rms_residual_cm1": 18.63550585423093,
+            "ratio_spread": 0.005698866728502348,
+            "standard_error": 0.004029707308802406
+          },
+          "unscaled_stats_cm1": {
+            "n": 3,
+            "md": 94.89877114292267,
+            "mad": 94.89877114292267,
+            "rmsd": 108.10431161739282,
+            "max_abs": 134.56157291262434
+          },
+          "scaled_stats_cm1": {
+            "n": 3,
+            "md": -5.970797481993411,
+            "mad": 14.619168683649226,
+            "rmsd": 18.63550585423093,
+            "max_abs": 30.884949248463954
+          },
+          "dipole_stats_debye": {
+            "n": 1,
+            "md": 0.20654745479376646,
+            "mad": 0.20654745479376646,
+            "rmsd": 0.20654745479376646,
+            "max_abs": 0.20654745479376646
+          },
+          "nonpolar_dipoles_debye": {},
+          "geometry_stats": {
+            "distance_all_angstrom": {
+              "n": 1,
+              "md": 0.00470676827954164,
+              "mad": 0.00470676827954164,
+              "rmsd": 0.00470676827954164,
+              "max_abs": 0.00470676827954164
+            },
+            "distance_equilibrium_angstrom": {
+              "n": 1,
+              "md": 0.00470676827954164,
+              "mad": 0.00470676827954164,
+              "rmsd": 0.00470676827954164,
+              "max_abs": 0.00470676827954164
+            },
+            "angle_all_degree": {
+              "n": 1,
+              "md": 0.7670341261720068,
+              "mad": 0.7670341261720068,
+              "rmsd": 0.7670341261720068,
+              "max_abs": 0.7670341261720068
+            },
+            "angle_equilibrium_degree": {
+              "n": 1,
+              "md": 0.7670341261720068,
+              "mad": 0.7670341261720068,
+              "rmsd": 0.7670341261720068,
+              "max_abs": 0.7670341261720068
+            }
+          }
+        }
+      ],
+      "cccbdb_release": [
+        "Release 22 (May 2022)"
+      ]
+    }
+  },
+  "finished_at": "2026-11-24T22:58:01.145229+00:00",
+  "environment": {
+    "workbench_version": "0.1.0.dev0",
+    "engine_versions": {
+      "pyscf": "2.15.1",
+      "gpu4pyscf-cuda12x": "1.9.2",
+      "gpu4pyscf-libxc-cuda12x": "0.9.0",
+      "cupy-cuda12x": "13.4.1",
+      "cutensor-cu12": "2.2.0",
+      "pyscf-dispersion": "1.7.0",
+      "basis-set-exchange": "0.12",
+      "geometric": "1.1.1",
+      "pyscf-properties": "0.1.0",
+      "numpy": "2.2.6",
+      "scipy": "1.18.1"
+    },
+    "image": {
+      "reference": "qcw-engine:plan-6",
+      "digest": "sha256:71be68e2cf2ac0bede142dae75aff376a2f16fa9b36070bd512211a00998500f"
+    },
+    "provisional_settings": [
+      {
+        "setting": "basis",
+        "value": "def2-tzvp",
+        "source": "Spec section 4, chemistry defaults table (higher-level options use def2-TZVP)",
+        "methods": [
+          "b3lyp-d3bj",
+          "hf"
+        ]
+      },
+      {
+        "setting": "density_fitting",
+        "value": false,
+        "source": "Workbench choice: exact Coulomb and exchange for non-composite methods; provisional",
+        "methods": [
+          "b3lyp-d3bj",
+          "pbe0-d3bj"
+        ]
+      },
+      {
+        "setting": "grid_level",
+        "value": 3,
+        "source": "PySCF 2.15.1 default (dft.gen_grid.Grids.level); a method can set a finer grid for frequency tasks (MethodSpec.hessian_grid_level)",
+        "methods": [
+          "b3lyp-d3bj",
+          "hf",
+          "pbe0-d3bj",
+          "r2scan-3c"
+        ]
+      },
+      {
+        "setting": "opt_convergence",
+        "value": {
+          "convergence_energy": 1e-06,
+          "convergence_grms": 0.0003,
+          "convergence_gmax": 0.00045,
+          "convergence_drms": 0.0012,
+          "convergence_dmax": 0.0018
+        },
+        "source": "PySCF 2.15.1 default (geomopt.geometric_solver.kernel docstring; geomeTRIC defaults)",
+        "methods": [
+          "b3lyp-d3bj",
+          "hf",
+          "pbe0-d3bj",
+          "r2scan-3c"
+        ]
+      },
+      {
+        "setting": "opt_max_steps",
+        "value": 100,
+        "source": "PySCF 2.15.1 default (geomopt.geometric_solver.kernel maxsteps)",
+        "methods": [
+          "b3lyp-d3bj",
+          "hf",
+          "pbe0-d3bj",
+          "r2scan-3c"
+        ]
+      },
+      {
+        "setting": "optimizer",
+        "value": "geometric",
+        "source": "geomeTRIC 1.1.1, a required dependency of GPU4PySCF 1.9.2; geomeTRIC against pyberny is an open question for the chemist collaborator",
+        "methods": [
+          "b3lyp-d3bj",
+          "hf",
+          "pbe0-d3bj",
+          "r2scan-3c"
+        ]
+      },
+      {
+        "setting": "pressure_pa",
+        "value": 101325.0,
+        "source": "PySCF 2.15.1 default (hessian.thermo.thermo pressure, 1 atm)",
+        "methods": [
+          "b3lyp-d3bj",
+          "hf",
+          "pbe0-d3bj",
+          "r2scan-3c"
+        ]
+      },
+      {
+        "setting": "scf_conv_tol",
+        "value": 1e-09,
+        "source": "PySCF 2.15.1 default (scf.hf.SCF.conv_tol)",
+        "methods": [
+          "b3lyp-d3bj",
+          "hf",
+          "pbe0-d3bj",
+          "r2scan-3c"
+        ]
+      },
+      {
+        "setting": "scf_max_cycle",
+        "value": 100,
+        "source": "PySCF 2.15.1 allows 50 cycles; the workbench allows 100 before reporting non-convergence",
+        "methods": [
+          "b3lyp-d3bj",
+          "hf",
+          "pbe0-d3bj",
+          "r2scan-3c"
+        ]
+      },
+      {
+        "setting": "symmetry_tolerance_bohr",
+        "value": 0.01,
+        "source": "NWChem's default atom-equivalence threshold for automatic symmetry detection (geometry directive keyword autosym, default 1d-2; threquiv = 1d-2 in src/geom/geom_input.F, applied to coordinates stored in atomic units); used for the point group and rotational symmetry number of RRHO thermochemistry",
+        "methods": [
+          "b3lyp-d3bj",
+          "hf",
+          "pbe0-d3bj",
+          "r2scan-3c"
+        ]
+      },
+      {
+        "setting": "temperature_k",
+        "value": 298.15,
+        "source": "IUPAC standard ambient temperature",
+        "methods": [
+          "b3lyp-d3bj",
+          "hf",
+          "pbe0-d3bj",
+          "r2scan-3c"
+        ]
+      },
+      {
+        "setting": "density_fitting",
+        "value": false,
+        "source": "Workbench choice: exact Coulomb and exchange; provisional",
+        "methods": [
+          "hf"
+        ]
+      }
+    ],
+    "gpu": {
+      "name": "NVIDIA GeForce RTX 3070",
+      "compute_capability": "8.6",
+      "total_memory_bytes": 8589410304,
+      "concurrent_managed_access": false,
+      "driver_version": 13030,
+      "runtime_version": 12080
+    },
+    "gpu_mode": "synchronous"
+  }
+}

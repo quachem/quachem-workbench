@@ -1,0 +1,878 @@
+{
+  "$defs": {
+    "AutomationConfig": {
+      "additionalProperties": false,
+      "description": "An unattended host with a restricted key (spec section 3), such as an Alliance\nautomation node. Jobs with an actor label never use it.",
+      "properties": {
+        "address_family": {
+          "default": "any",
+          "enum": [
+            "any",
+            "ipv4",
+            "ipv6"
+          ],
+          "title": "Address Family",
+          "type": "string"
+        },
+        "host": {
+          "pattern": "^(?:[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?|[0-9A-Fa-f:]{2,39})$",
+          "title": "Host",
+          "type": "string"
+        },
+        "identity_file": {
+          "maxLength": 4096,
+          "minLength": 1,
+          "title": "Identity File",
+          "type": "string"
+        },
+        "port": {
+          "default": 22,
+          "maximum": 65535,
+          "minimum": 1,
+          "title": "Port",
+          "type": "integer"
+        },
+        "source_addresses": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 8,
+          "minItems": 1,
+          "title": "Source Addresses",
+          "type": "array"
+        },
+        "username": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z_][A-Za-z0-9_.-]{0,63}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Username"
+        }
+      },
+      "required": [
+        "host",
+        "identity_file",
+        "source_addresses"
+      ],
+      "title": "AutomationConfig",
+      "type": "object"
+    },
+    "AutomationGuardOut": {
+      "description": "The automation host's qcw-remote-guard, when it refused a command this workbench's guard\nallows (docs/decisions.md, \"Live progress of running jobs\").",
+      "properties": {
+        "installed_version": {
+          "description": "The version of the guard on the host; 1 for a copy that states none.",
+          "title": "Installed Version",
+          "type": "integer"
+        },
+        "message": {
+          "description": "What to do, naming the host and the command that reinstalls the guard.",
+          "title": "Message",
+          "type": "string"
+        },
+        "outdated": {
+          "title": "Outdated",
+          "type": "boolean"
+        },
+        "required_version": {
+          "description": "The version this workbench's commands need.",
+          "title": "Required Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "installed_version",
+        "required_version",
+        "outdated",
+        "message"
+      ],
+      "title": "AutomationGuardOut",
+      "type": "object"
+    },
+    "ConnectionOut": {
+      "description": "The connection state of a remote target (spec section 3, interface requirements). The\ninterface shows summary with a colour, an icon and a label, and message as the tooltip\nthat says what happens next.",
+      "properties": {
+        "automation": {
+          "enum": [
+            "not_configured",
+            "idle",
+            "open",
+            "failed"
+          ],
+          "title": "Automation",
+          "type": "string"
+        },
+        "automation_error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Automation Error"
+        },
+        "connected_since": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Connected Since"
+        },
+        "facts": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RemoteFactsOut"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "host_key_fingerprints": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Host Key Fingerprints",
+          "type": "array"
+        },
+        "interactive": {
+          "enum": [
+            "closed",
+            "connecting",
+            "waiting_for_answer",
+            "open"
+          ],
+          "title": "Interactive",
+          "type": "string"
+        },
+        "last_checked_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "When the workbench last polled the target's jobs",
+          "title": "Last Checked At"
+        },
+        "last_error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Last Error"
+        },
+        "login_pod": {
+          "anyOf": [
+            {
+              "enum": [
+                "waiting",
+                "unavailable"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A login pod that the cluster's Slurm starts after the sign-in: waiting while it waits for room (summary waiting_for_capacity), or unavailable when the last login ended because there was none. That is a busy cluster, not a refused password or code, so connecting again later can succeed.",
+          "title": "Login Pod"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "next_check_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Next Check At"
+        },
+        "summary": {
+          "enum": [
+            "connected",
+            "automation_only",
+            "connecting",
+            "waiting_for_you",
+            "waiting_for_capacity",
+            "disconnected"
+          ],
+          "title": "Summary",
+          "type": "string"
+        },
+        "waiting_prompts": {
+          "description": "Login prompts waiting in the browser; their text is read with GET /api/v1/auth/prompts",
+          "title": "Waiting Prompts",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "interactive",
+        "automation",
+        "summary",
+        "message",
+        "connected_since",
+        "last_error",
+        "automation_error",
+        "last_checked_at",
+        "next_check_at",
+        "waiting_prompts",
+        "facts",
+        "host_key_fingerprints"
+      ],
+      "title": "ConnectionOut",
+      "type": "object"
+    },
+    "ImageStateOut": {
+      "description": "The engine image on a remote target (remote/images.py). A build that is uploading or\nbuilding can be cancelled with POST /api/v1/targets/{name}/image/cancel, and one that\nfailed or was cancelled is started again with POST /api/v1/targets/{name}/image. A target\nwith the stub engine reports \"stand_in\": its jobs run no image.",
+      "properties": {
+        "build_job": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The Slurm job ID of a build on a cluster, from its submission on; None on a workstation",
+          "title": "Build Job"
+        },
+        "digest": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Digest"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "reference": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reference"
+        },
+        "state": {
+          "enum": [
+            "unknown",
+            "missing",
+            "uploading",
+            "building",
+            "ready",
+            "failed",
+            "cancelled",
+            "stand_in"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "updated_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Updated At"
+        }
+      },
+      "required": [
+        "state",
+        "reference",
+        "digest",
+        "message",
+        "updated_at",
+        "build_job"
+      ],
+      "title": "ImageStateOut",
+      "type": "object"
+    },
+    "MailConfig": {
+      "additionalProperties": false,
+      "description": "Slurm's own email notices (sbatch --mail-type and --mail-user), offered for researchers\nwho want them (spec section 3). Slurm sends these emails; the workbench does not.",
+      "properties": {
+        "types": {
+          "default": [
+            "END",
+            "FAIL"
+          ],
+          "items": {
+            "enum": [
+              "BEGIN",
+              "END",
+              "FAIL",
+              "REQUEUE",
+              "ALL"
+            ],
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Types",
+          "type": "array"
+        },
+        "user": {
+          "pattern": "^[A-Za-z0-9_.+-]{1,64}(?:@[A-Za-z0-9.-]{1,253})?$",
+          "title": "User",
+          "type": "string"
+        }
+      },
+      "required": [
+        "user"
+      ],
+      "title": "MailConfig",
+      "type": "object"
+    },
+    "RemoteConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "auto_reconnect": {
+          "default": false,
+          "title": "Auto Reconnect",
+          "type": "boolean"
+        },
+        "automation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AutomationConfig"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "command_timeout_seconds": {
+          "default": 60.0,
+          "maximum": 600,
+          "minimum": 5,
+          "title": "Command Timeout Seconds",
+          "type": "number"
+        },
+        "host": {
+          "pattern": "^(?:[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?|[0-9A-Fa-f:]{2,39})$",
+          "title": "Host",
+          "type": "string"
+        },
+        "identity_file": {
+          "anyOf": [
+            {
+              "maxLength": 4096,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Identity File"
+        },
+        "image": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9_@%+=:,./-]{1,1024}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Image"
+        },
+        "isolate_network": {
+          "default": true,
+          "title": "Isolate Network",
+          "type": "boolean"
+        },
+        "max_output_mb": {
+          "default": 512,
+          "maximum": 1000000,
+          "minimum": 1,
+          "title": "Max Output Mb",
+          "type": "integer"
+        },
+        "max_poll_seconds": {
+          "default": 600.0,
+          "maximum": 7200,
+          "minimum": 120.0,
+          "title": "Max Poll Seconds",
+          "type": "number"
+        },
+        "modules": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 10,
+          "title": "Modules",
+          "type": "array"
+        },
+        "poll_seconds": {
+          "default": 120.0,
+          "maximum": 3600,
+          "minimum": 120.0,
+          "title": "Poll Seconds",
+          "type": "number"
+        },
+        "port": {
+          "default": 22,
+          "maximum": 65535,
+          "minimum": 1,
+          "title": "Port",
+          "type": "integer"
+        },
+        "remote_root": {
+          "maxLength": 1024,
+          "pattern": "^/(?:[A-Za-z0-9_.+-]+/)*[A-Za-z0-9_.+-]+$",
+          "title": "Remote Root",
+          "type": "string"
+        },
+        "runtime": {
+          "default": "apptainer",
+          "enum": [
+            "apptainer",
+            "docker"
+          ],
+          "title": "Runtime",
+          "type": "string"
+        },
+        "slurm": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SlurmConfig"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "use_agent": {
+          "default": true,
+          "title": "Use Agent",
+          "type": "boolean"
+        },
+        "use_ssh_config": {
+          "default": true,
+          "title": "Use Ssh Config",
+          "type": "boolean"
+        },
+        "username": {
+          "pattern": "^[A-Za-z_][A-Za-z0-9_.-]{0,63}$",
+          "title": "Username",
+          "type": "string"
+        }
+      },
+      "required": [
+        "host",
+        "username",
+        "remote_root"
+      ],
+      "title": "RemoteConfig",
+      "type": "object"
+    },
+    "RemoteFactsOut": {
+      "properties": {
+        "cpus": {
+          "title": "Cpus",
+          "type": "integer"
+        },
+        "gpus": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Gpus",
+          "type": "array"
+        },
+        "tools": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Tools",
+          "type": "array"
+        },
+        "user": {
+          "title": "User",
+          "type": "string"
+        }
+      },
+      "required": [
+        "user",
+        "cpus",
+        "tools",
+        "gpus"
+      ],
+      "title": "RemoteFactsOut",
+      "type": "object"
+    },
+    "SlurmConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9_.+-]{1,64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Account"
+        },
+        "delayed_handover": {
+          "default": "early",
+          "description": "early: Slurm gets the job at once with its start time, so the job starts even if this computer is off or asleep then. It counts against this target's limit of jobs at once from now until it ends, so jobs submitted later may wait behind it. at_start: The workbench keeps the job and hands it to Slurm at its start time, so it takes no place in the limit of jobs at once before then. This computer must be on, awake and running the workbench at that time, or the job starts late.",
+          "enum": [
+            "early",
+            "at_start"
+          ],
+          "title": "Delayed Handover",
+          "type": "string"
+        },
+        "extra_directives": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 20,
+          "title": "Extra Directives",
+          "type": "array"
+        },
+        "gpu_type": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9_.+-]{1,64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Gpu Type"
+        },
+        "gpus_per_job": {
+          "default": 0,
+          "maximum": 8,
+          "minimum": 0,
+          "title": "Gpus Per Job",
+          "type": "integer"
+        },
+        "mail": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MailConfig"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "mem_per_job": {
+          "anyOf": [
+            {
+              "pattern": "^\\d{1,7}[KMGT]?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mem Per Job"
+        },
+        "partition": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9_.+-]{1,64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Partition"
+        },
+        "time_limit": {
+          "default": "24:00:00",
+          "pattern": "^(?:\\d{1,3}-\\d{1,2}(?::\\d{2}){0,2}|\\d{1,5}(?::\\d{2}){0,2})$",
+          "title": "Time Limit",
+          "type": "string"
+        }
+      },
+      "title": "SlurmConfig",
+      "type": "object"
+    },
+    "TargetConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "cpus_per_job": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cpus Per Job"
+        },
+        "engine": {
+          "default": "real",
+          "enum": [
+            "real",
+            "stub"
+          ],
+          "title": "Engine",
+          "type": "string"
+        },
+        "gpu_devices": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Gpu Devices"
+        },
+        "kind": {
+          "default": "local-docker",
+          "enum": [
+            "local-docker",
+            "stub",
+            "ssh",
+            "slurm"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "max_concurrent": {
+          "default": 1,
+          "maximum": 64,
+          "minimum": 1,
+          "title": "Max Concurrent",
+          "type": "integer"
+        },
+        "min_free_disk_mb": {
+          "default": 1024,
+          "minimum": 0,
+          "title": "Min Free Disk Mb",
+          "type": "integer"
+        },
+        "name": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[a-z0-9][a-z0-9_-]*$",
+          "title": "Name",
+          "type": "string"
+        },
+        "remote": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RemoteConfig"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "run_windows": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Run Windows",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "TargetConfig",
+      "type": "object"
+    },
+    "TargetOut": {
+      "description": "A target as the service last learned it. The service never waits on the target to\nanswer: available and unavailable_reason are the last known state, checked_at says when\nthe target was last asked about its engine and GPUs, and checking is true while that answer\nis older than 30 seconds (or there is none yet) and a new check is due. checked_at null\nmeans the service has not asked the target since it started; available is then null\n(unknown), or false when a call to the target, such as a poll of a running job, has already\nfailed. A \"target\" event follows when the check ends or the state changes, and whenever a\nremote target's connection, login prompts, polling or engine image changes.",
+      "properties": {
+        "automation_guard": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AutomationGuardOut"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Set while the automation host's guard is outdated: it refused the progress read. Null otherwise, including for a target without an automation host."
+        },
+        "available": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Available"
+        },
+        "checked_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Checked At"
+        },
+        "checking": {
+          "title": "Checking",
+          "type": "boolean"
+        },
+        "config": {
+          "$ref": "#/$defs/TargetConfig"
+        },
+        "connection": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConnectionOut"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "None for a local target"
+        },
+        "image": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ImageStateOut"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "None for a local target"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "queued": {
+          "title": "Queued",
+          "type": "integer"
+        },
+        "running": {
+          "title": "Running",
+          "type": "integer"
+        },
+        "unavailable_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Unavailable Reason"
+        }
+      },
+      "required": [
+        "name",
+        "config",
+        "available",
+        "unavailable_reason",
+        "checked_at",
+        "checking",
+        "running",
+        "queued",
+        "connection",
+        "image",
+        "automation_guard"
+      ],
+      "title": "TargetOut",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "qcw.targets.v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "targets": {
+      "items": {
+        "$ref": "#/$defs/TargetOut"
+      },
+      "title": "Targets",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "targets"
+  ],
+  "title": "TargetsDocument",
+  "type": "object"
+}

@@ -1,0 +1,1579 @@
+"""The workbench's local HTTP API (spec section 4, component api).
+
+The interface and the command line both use these routes, so every operation the interface
+offers has a command (spec section 4, "Use by local agents"). Every route except /health needs
+a credential (api/security.py), and every change records the caller's route and actor.
+
+This module declares the contract: every route with its path, method, request and response
+models, status codes, error responses and credentials. The published OpenAPI document,
+docs/api/openapi.json, is built from it (api/openapi.py). An app created without a context
+(create_app(None)) serves only to build that document, and answers every route except /health
+with 503.
+"""
+
+import errno
+import logging
+import os
+import queue
+import re
+import threading
+from collections.abc import Iterator, Sequence
+from datetime import datetime
+from pathlib import Path
+from typing import Annotated, Any, Literal
+
+from fastapi import (
+    APIRouter,
+    Depends,
+    FastAPI,
+    Header,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    Security,
+)
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.routing import APIRoute
+from fastapi.security import APIKeyCookie, HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import ValidationError
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from .. import __version__
+from ..chem.materialise import build_molecules
+from ..core.basis import check_basis_covers, check_method_basis_covers
+from ..core.bundle import OUTPUT_DIR, RESULT_FILE
+from ..core.calculation import ResolvedCalculation, resolve
+from ..core.errors import InputError, SettingError
+from ..core.ids import ID_PATTERN, is_plain_id
+from ..core.inputfile import parse_job_input
+from ..core.methods import METHODS
+from ..core.molecule import Molecule
+from ..core.result import read_result
+from ..editor.errors import EditorError
+from ..editor.sessions import SessionNotFound, SessionsFull
+from ..executors.base import EngineUnavailable
+from ..executors.local import LocalDockerExecutor
+from ..jobs.approval import ApprovalLimits, approval_reasons
+from ..jobs.manager import InvalidOperation, NewJob, SubmissionRequest
+from ..jobs.model import ACTIVE_STATES
+from ..jobs.statemachine import CorruptJobHistory
+from ..jobs.targets import (
+    AutomationConfig,
+    TargetConfig,
+    TargetsFileError,
+    build_executor,
+    load_targets,
+    save_targets,
+)
+from ..remote.automation import (
+    KEY_NAME,
+    authorized_keys_line,
+    fingerprint,
+    generate_automation_key,
+    guard_outdated_message,
+    guard_path,
+    public_key_line,
+)
+from ..remote.commands import GUARD_VERSION
+from ..remote.images import BuildNotRunning, BuildRunning, build_state
+from ..remote.loginflow import device_login_url
+from ..service.audit import record_change
+from ..service.auth import TooManyCodes, UnsafeTokenFile, health_proof
+from ..service.home import default_projects_root
+from ..service.notify import KeyringUnavailable
+from ..service.settings import Settings, SettingsError
+from ..storage.base import CorruptRecord, NotFound, ProjectExists, StorageFull
+from ..storage.records import JobSetRecord
+from .context import ApiContext
+from .events import stream
+from .models import (
+    MAX_ACTOR_CHARS,
+    MAX_BODY_BYTES,
+    MAX_ID_CHARS,
+    MAX_JOB_ID_FILTER,
+    MAX_NAME_CHARS,
+    MAX_TARGET_NAME_CHARS,
+    AuthAnswerIn,
+    AuthPromptOut,
+    AutomationGuardOut,
+    AutomationKeyIn,
+    AutomationSetupOut,
+    BrowserCodeOut,
+    ConnectionOut,
+    ErrorOut,
+    EventMessage,
+    HealthOut,
+    HostKeyOut,
+    Id,
+    ImageBuildIn,
+    ImageStateOut,
+    JobOut,
+    JobPage,
+    JobState,
+    MoveIn,
+    PasswordIn,
+    PriorityIn,
+    ProgressData,
+    ProjectIn,
+    ProjectOut,
+    PromptFieldOut,
+    RebuildOut,
+    RegisterIn,
+    RemoteFactsOut,
+    RerunIn,
+    RescheduleIn,
+    ResultOut,
+    ServiceOut,
+    SetOut,
+    SetPage,
+    SettingsPatch,
+    StopOut,
+    SubmissionIn,
+    SubmissionOut,
+    TargetOut,
+    TargetPatch,
+    job_out,
+    job_outs,
+    progress_out,
+    project_out,
+)
+from .pages import router as pages_router
+from .security import (
+    ACTOR_HEADER,
+    ACTOR_PATTERN,
+    SESSION_COOKIE,
+    SESSION_KEY_HEADER,
+    Caller,
+    LocalOnlyMiddleware,
+    browser_caller,
+    caller,
+)
+from .summary import result_summary
+from .webapp import router as webapp_router
+
+log = logging.getLogger("qchem_workbench.api")
+
+DESCRIPTION = f"""\
+The local API of the workbench service. It listens on 127.0.0.1 only and accepts only the \
+Host values `127.0.0.1:<port>` and `localhost:<port>`.
+
+Every route except `GET /api/v1/health` needs a credential: the command line sends the \
+service's token as `Authorization: Bearer <token>`, and the browser sends the `{SESSION_COOKIE}` \
+session cookie together with the `{SESSION_KEY_HEADER}` header, which it gets by redeeming a \
+one-time code from `qcw open`. The credential \
+decides the route recorded with every change: the token gives `cli` and a browser session gives \
+`interface`. The optional `{ACTOR_HEADER}` header names the caller, such as an agent, and is \
+recorded with every change. A browser request that changes something must carry an Origin \
+header of this service's own address.
+
+Request bodies are limited to {MAX_BODY_BYTES} bytes; a larger body is refused with 413 before \
+any field is read. Each request model also declares the limits of its fields.
+
+Every error response is a JSON document `{{"detail": "<message>"}}` (the ErrorOut schema).
+"""
+
+_ERRORS = {
+    400: "The Host header is not this service's own address, or the actor header is not "
+         "printable text of at most 100 characters.",
+    401: "The request carries no valid credential.",
+    403: "The request is refused: a browser change without this service's Origin, or an "
+         "operation the credential may not perform.",
+    404: "A project, job, job set, target or editor session named in the request does not "
+         "exist.",
+    409: "The operation is not possible in the current state, or the project already exists.",
+    413: f"The request body is larger than {MAX_BODY_BYTES} bytes.",
+    422: "The request, its job input, a structure or a setting is not valid.",
+    500: "The service failed: a record or settings file it wrote cannot be read back, or an "
+         "unexpected error occurred. The message names the file when a stored file is at "
+         "fault; the service log has the details.",
+    503: "The service is not ready, its settings file cannot be used, the engine is "
+         "unavailable, or every editor session slot is in use.",
+    507: "The storage holding the project is full.",
+}
+
+
+BROWSER_ONLY_REFUSAL = (
+    "Only a browser session can perform this operation: the command line's token is refused, "
+    "and so is a browser change without this service's Origin. Spec section 4: jobs above the "
+    "approval limits wait for the researcher's approval in the workbench window.")
+
+
+def errors(*codes: int, validates: bool = True) -> dict[int | str, dict[str, Any]]:
+    """The declared error responses of a route. Every route with a credential returns 400, 401,
+    413, 500 and 503: 413 because the service refuses a large body before it routes the
+    request, whatever the route. A route with a query parameter, a body, or a handler that can
+    refuse its input also returns 422; a route without (validates=False) never does. A route
+    that changes something adds 403."""
+    base = {400, 401, 413, 500, 503} | ({422} if validates else set())
+    return {code: {"model": ErrorOut, "description": _ERRORS[code]}
+            for code in sorted(base | set(codes))}
+
+
+class ServiceNotReady(Exception):
+    """The service has no job manager or storage yet, or is rebuilding its search index."""
+
+    def __init__(self, message: str = "service not ready"):
+        super().__init__(message)
+
+
+# Routes that answer while the search index is rebuilt: they read no index.
+_DURING_REBUILD = {"/api/v1/service", "/api/v1/service/stop"}
+
+
+def _ctx(request: Request) -> ApiContext:
+    """The ApiContext, or 503 when the app has none or is rebuilding its index."""
+    ctx = request.app.state.ctx
+    if ctx is None:
+        raise ServiceNotReady()
+    if ctx.rebuilding_index and request.url.path not in _DURING_REBUILD:
+        raise ServiceNotReady("the workbench service is rebuilding the job index after an "
+                              "unclean stop; it answers when the rebuild ends")
+    return ctx
+
+
+SESSION_KEY_DESCRIPTION = (
+    "The session key that goes with the session cookie; a browser session needs both, and a "
+    "cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.")
+TOKEN = HTTPBearer(auto_error=False, scheme_name="token", description=(
+    "The service's token, read from the workbench's data folder. The command line uses it, and "
+    "its route is cli."))
+SESSION = APIKeyCookie(name=SESSION_COOKIE, auto_error=False, scheme_name="browserSession",
+                       description=("A browser session, from redeeming a one-time code at "
+                                    "/auth/browser. The request must also carry the "
+                                    f"{SESSION_KEY_HEADER} header with the session key that "
+                                    "the sign-in page received; a cookie alone is refused. Its "
+                                    "route is interface."))
+
+
+def _caller(request: Request, ctx: Annotated[ApiContext, Depends(_ctx)],
+            token: Annotated[HTTPAuthorizationCredentials | None, Security(TOKEN)],
+            session: Annotated[str | None, Security(SESSION)],
+            key: Annotated[str | None, Header(
+                alias=SESSION_KEY_HEADER, description=SESSION_KEY_DESCRIPTION)] = None,
+            actor: Annotated[str | None, Header(
+                alias=ACTOR_HEADER, json_schema_extra={"maxLength": MAX_ACTOR_CHARS,
+                                                       "pattern": ACTOR_PATTERN},
+                description="The caller's actor label, recorded with every change: 1 to 100 "
+                            "printable ASCII characters, or 400.")] = None) -> Caller:
+    """The request's Caller (api/security.py). The parameters declare the credentials and the
+    actor header in the contract; security.caller reads them from the request."""
+    return caller(request)
+
+
+def _browser_caller(request: Request, ctx: Annotated[ApiContext, Depends(_ctx)],
+                    session: Annotated[str | None, Security(SESSION)],
+                    key: Annotated[str | None, Header(
+                        alias=SESSION_KEY_HEADER, description=SESSION_KEY_DESCRIPTION)] = None,
+                    actor: Annotated[str | None, Header(
+                        alias=ACTOR_HEADER, json_schema_extra={"maxLength": MAX_ACTOR_CHARS,
+                                                       "pattern": ACTOR_PATTERN},
+                        description="The caller's actor label, recorded with every change: "
+                                    "1 to 100 printable ASCII characters, or 400.")] = None,
+                    ) -> Any:
+    """The request's Caller when it carries a browser session (api/security.py), and 403 for the
+    token. The parameters declare in the contract that only the browser session is accepted."""
+    return browser_caller(caller(request))
+
+
+def browser_errors(*codes: int, validates: bool = True) -> dict[int | str, dict[str, Any]]:
+    """The declared error responses of a route that only a browser session may call."""
+    responses = errors(403, *codes, validates=validates)
+    responses[403] = {"model": ErrorOut, "description": BROWSER_ONLY_REFUSAL}
+    return responses
+
+
+Ctx = Annotated[ApiContext, Depends(_ctx)]
+Who = Annotated[Caller, Depends(_caller)]
+Browser = Annotated[Caller, Depends(_browser_caller)]  # a Caller with scope "browser"
+
+router = APIRouter(prefix="/api/v1")
+
+
+class EventStreamResponse(StreamingResponse):
+    media_type = "text/event-stream"
+
+
+# Helpers ------------------------------------------------------------------------------------
+
+def _checked_id(value: str, what: str) -> str:
+    """A job or job-set ID from a path. IDs follow one rule in paths and bodies (core/ids.py);
+    a path ID of another form names no job or set, so it is 404."""
+    if not is_plain_id(value):
+        raise NotFound(f"no {what} has the identifier {value!r}")
+    return value
+
+
+def _invalid(exc: ValidationError) -> InputError:
+    """A model built from request values refused them: the request's error, 422."""
+    return InputError(_validation_text(exc.errors()))
+
+
+def _aware(when: datetime | None) -> datetime | None:
+    if when is not None and when.utcoffset() is None:
+        raise InputError(f"the start time {when.isoformat()} has no time zone; give one, such "
+                         "as 2026-11-25T20:00:00-07:00 or 2026-11-26T03:00:00Z")
+    return when
+
+
+def _slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-") or "project"
+
+
+def _absolute(text: str, what: str) -> Path:
+    path = Path(text).expanduser()
+    if not path.is_absolute():
+        raise InputError(f"the {what} {text!r} is not an absolute path; the service does not "
+                         "share the caller's working folder, so give the full path")
+    return path
+
+
+def _job(ctx: ApiContext, job_id: str) -> JobOut:
+    return job_out(ctx.manager.view(_checked_id(job_id, "job")), ctx.storage)
+
+
+def _set_out(ctx: ApiContext, record: JobSetRecord,
+             project_paths: dict[str, Path] | None = None) -> SetOut:
+    """A set with its jobs in the order the submission listed them."""
+    views = {v.spec.job_id: v for v in ctx.manager.views(set_id=record.set_id)}
+    paths = project_paths if project_paths is not None else ctx.storage.project_paths()
+    return SetOut(set_id=record.set_id, project_id=record.project_id, name=record.name,
+                  created_at=record.created_at, route=record.route, actor=record.actor,
+                  jobs=[job_out(views[j], ctx.storage, paths) for j in record.job_ids
+                        if j in views])
+
+
+def _set(ctx: ApiContext, set_id: str) -> SetOut:
+    return _set_out(ctx, ctx.storage.job_set(_checked_id(set_id, "job set")))
+
+
+def _target_config(ctx: ApiContext, name: str) -> TargetConfig:
+    config = ctx.manager.targets.get(name)
+    if config is None:
+        raise NotFound(f"there is no compute target named {name!r}; the configured targets "
+                       f"are {', '.join(sorted(ctx.manager.targets))}")
+    return config
+
+
+def _connection_out(ctx: ApiContext, config: TargetConfig) -> ConnectionOut | None:
+    """A remote target's connection state, without any prompt's text: the command line reads
+    this too, and only GET /auth/prompts, which a browser session alone may call, shows the
+    prompts (spec section 4)."""
+    if config.remote is None or ctx.remote is None:
+        return None
+    hub = ctx.remote.hub
+    snap = hub.snapshot(config.name)
+    facts = snap.facts
+    return ConnectionOut(
+        interactive=snap.interactive, automation=snap.automation, summary=snap.summary,
+        message=snap.message, connected_since=snap.connected_since, last_error=snap.last_error,
+        automation_error=snap.automation_error, last_checked_at=snap.last_checked_at,
+        next_check_at=snap.next_check_at, waiting_prompts=snap.waiting_prompts,
+        login_pod=snap.login_pod,
+        facts=None if facts is None else RemoteFactsOut(user=facts.user, cpus=facts.cpus,
+                                                        tools=sorted(facts.tools),
+                                                        gpus=list(facts.gpus)),
+        host_key_fingerprints=hub.hostkeys.fingerprints(config.remote.host,
+                                                        config.remote.port))
+
+
+# What a remote target with the stub engine reports as its engine image: its jobs run no image,
+# whatever its image setting says.
+STAND_IN_IMAGE_MESSAGE = ("This target runs the stand-in engine, so it needs no engine image. "
+                          "Its jobs get labelled stand-in results; no calculation is run.")
+
+
+def _image_out(ctx: ApiContext, config: TargetConfig) -> ImageStateOut | None:
+    if config.remote is None or ctx.remote is None:
+        return None
+    if config.engine == "stub":
+        return ImageStateOut(state="stand_in", reference=None, digest=None,
+                             message=STAND_IN_IMAGE_MESSAGE, updated_at=None, build_job=None)
+    state = build_state(ctx.remote.hub, config.name)
+    return ImageStateOut(state=state.state, reference=state.reference, digest=state.digest,
+                         message=state.message, updated_at=state.updated_at,
+                         build_job=state.build_job)
+
+
+def _target_out(ctx: ApiContext, name: str) -> TargetOut:
+    config = _target_config(ctx, name)
+    state = ctx.manager.target_status(name)
+    rows = ctx.storage.jobs(target=name, states=[JobState.QUEUED, *ACTIVE_STATES])
+    return TargetOut(name=name, config=config, available=state.available,
+                     unavailable_reason=state.unavailable_reason, checked_at=state.checked_at,
+                     checking=state.checking,
+                     running=sum(1 for _, st in rows if st.state in ACTIVE_STATES),
+                     queued=sum(1 for _, st in rows if st.state == JobState.QUEUED),
+                     connection=_connection_out(ctx, config), image=_image_out(ctx, config),
+                     automation_guard=_guard_out(ctx, config))
+
+
+def _guard_out(ctx: ApiContext, config: TargetConfig) -> AutomationGuardOut | None:
+    remote = config.remote
+    if remote is None or ctx.remote is None or not ctx.remote.hub.guard_outdated(config.name):
+        return None
+    host = remote.automation.host if remote.automation is not None else remote.host
+    return AutomationGuardOut(installed_version=1, required_version=GUARD_VERSION,
+                              outdated=True, message=guard_outdated_message(config.name, host))
+
+
+def _remote_target(ctx: ApiContext, name: str):
+    """The settings and the hub of a remote target: 404 for an unknown name, 409 for a local
+    target, and 503 when the service has no remote services."""
+    config = _target_config(ctx, name)
+    if config.remote is None:
+        raise InvalidOperation(f"target {name} runs on this computer; it has no connection")
+    if ctx.remote is None:
+        raise EngineUnavailable("remote targets are not available in this service")
+    return config, ctx.remote.hub
+
+
+def job_locating_changes(old: TargetConfig, new: TargetConfig) -> list[str]:
+    """The changed settings that decide where a target's jobs and their files are: the host
+    and login that reach them, the folder that holds them, the runtime that runs them, the
+    engine whose output the workbench collects, and the automation host's user, whose squeue
+    must list them. A change of any of them while jobs are open loses those jobs' results."""
+    changed = []
+    if old.engine != new.engine:
+        changed.append("engine")
+    if old.remote is None or new.remote is None:
+        return changed
+    for field in ("host", "port", "username", "remote_root", "runtime"):
+        if getattr(old.remote, field) != getattr(new.remote, field):
+            changed.append(f"remote.{field}")
+    auto = new.remote.automation
+    old_auto = old.remote.automation
+    if auto is not None and (auto.username or new.remote.username) != (
+            (old_auto.username if old_auto else None) or old.remote.username):
+        changed.append("remote.automation.username")
+    return changed
+
+
+def _store_target(ctx: ApiContext, config: TargetConfig) -> bool:
+    """Use config as the target's settings in the manager and the hub, and save it to
+    targets.json when the file lists the target. A target added for this run only, such as
+    the demonstration target, is changed for this run only. Returns whether it was saved.
+    A change of the settings that locate the target's jobs is refused with 409 while it has
+    open jobs (job_locating_changes). The caller holds ctx.targets_lock, so two changes never
+    lose one of them."""
+    current = _target_config(ctx, config.name)
+    saved = load_targets(ctx.home.targets)
+    ctx.manager.set_target(config, moving=job_locating_changes(current, config))
+    if config.name in saved:
+        try:
+            save_targets(ctx.home.targets, {**saved, config.name: config})
+        except BaseException:
+            ctx.manager.set_target(current)  # the running settings match the file
+            raise
+    if config.remote is not None and ctx.remote is not None:
+        ctx.remote.hub.set_config(config)
+    return config.name in saved
+
+
+def _remove_target_data(ctx: ApiContext, name: str, *, strict: bool = False) -> None:
+    """Delete a removed target's folder in the data folder (ConnectionHub.remove_data). After a
+    removal a failure is logged and the next target of that name clears the folder; before a
+    creation (strict) it refuses the creation. The log names the folder and the error, never
+    a file's content, so the automation key never reaches it."""
+    try:
+        ctx.remote.hub.remove_data(name)
+    except OSError as exc:
+        where = ctx.remote.hub.targets_dir / name
+        if strict:
+            raise InvalidOperation(f"the folder {where} of an earlier target named {name} could "
+                                   f"not be deleted ({exc.strerror or type(exc).__name__}); "
+                                   "delete it, then add the target again") from None
+        log.warning("the folder %s of removed target %s could not be deleted (%s); it is "
+                    "deleted when a target of that name is added again", where, name,
+                    exc.strerror or type(exc).__name__)
+
+
+def _prompt_out(prompt) -> AuthPromptOut:
+    host_key = prompt.host_key
+    return AuthPromptOut(
+        prompt_id=prompt.prompt_id, target=prompt.target, kind=prompt.kind, name=prompt.name,
+        instructions=prompt.instructions,
+        fields=[PromptFieldOut(text=f.text, echo=f.echo) for f in prompt.fields],
+        host_key=None if host_key is None else HostKeyOut(
+            host=host_key.host, port=host_key.port, algorithm=host_key.algorithm,
+            fingerprint=host_key.fingerprint),
+        device_url=device_login_url("\n".join([prompt.name, prompt.instructions,
+                                                *(f.text for f in prompt.fields)])),
+        requested_by=prompt.requested_by, created_at=prompt.created_at,
+        expires_at=prompt.expires_at)
+
+
+def _automation_out(ctx: ApiContext, name: str, *, guard_installed: bool) -> AutomationSetupOut:
+    remote = _target_config(ctx, name).remote
+    auto = remote.automation
+    key = Path(auto.identity_file)
+    public = public_key_line(key)
+    return AutomationSetupOut(
+        key_path=str(key), public_key=public, fingerprint=fingerprint(key),
+        authorized_keys_line=authorized_keys_line(public, root=remote.remote_root,
+                                                  user=auto.username or remote.username,
+                                                  source_addresses=auto.source_addresses),
+        guard_path=guard_path(remote.remote_root), guard_installed=guard_installed)
+
+
+def _submit(ctx: ApiContext, who: Caller, *, project_id: str,
+            calculation: ResolvedCalculation, molecules: Sequence[Molecule], target: str,
+            not_before: datetime | None = None, after: Sequence[str] = (), priority: int = 0,
+            set_name: str | None = None, rerun_of: str | None = None) -> SubmissionOut:
+    _target_config(ctx, target)
+    limits = ctx.settings.load().approval
+    reasons = approval_reasons(who.route, molecules, target, limits)
+    try:
+        views = ctx.manager.submit(SubmissionRequest(
+            project_id=project_id, calculation=calculation,
+            molecules=tuple(NewJob(name=m.name or f"molecule-{i + 1}", molecule=m)
+                            for i, m in enumerate(molecules)),
+            route=who.route, target=target, actor=who.actor, set_name=set_name,
+            not_before=_aware(not_before), priority=priority, after=tuple(after),
+            approval_reasons=reasons, rerun_of=rerun_of))
+    except ValidationError as exc:  # a job record built from the request's values
+        raise _invalid(exc) from exc
+    return SubmissionOut(jobs=job_outs(views, ctx.storage),
+                         set_id=views[0].spec.set_id, approval_required=bool(reasons),
+                         approval_reasons=list(reasons))
+
+
+# Service ------------------------------------------------------------------------------------
+
+NONCE_PATTERN = r"^[0-9a-f]{32,128}$"
+
+
+@router.get("/health", response_model=HealthOut,
+            responses={400: {"model": ErrorOut,
+                             "description": "The Host header is not this service's own address."},
+                       413: {"model": ErrorOut, "description": _ERRORS[413]},
+                       422: {"model": ErrorOut, "description": "The nonce is not 32 to 128 "
+                                                               "hexadecimal digits."}})
+def health(request: Request,
+           nonce: Annotated[str | None, Query(pattern=NONCE_PATTERN, description=(
+               "A fresh random value from the caller, 32 to 128 hexadecimal digits; the "
+               "answer then carries proof."))] = None) -> HealthOut:
+    """Answers without a credential. With a nonce, the answer proves that this service holds
+    the data folder's token, without revealing it (service/auth.py, health_proof)."""
+    ctx = request.app.state.ctx
+    if ctx is None:
+        return HealthOut(status="ok", version=__version__, instance="")
+    proof = (health_proof(ctx.credentials.token, nonce, ctx.info.instance, ctx.info.port)
+             if nonce is not None else None)
+    return HealthOut(status="ok", version=__version__, instance=ctx.info.instance, proof=proof)
+
+
+@router.get("/service", response_model=ServiceOut, responses=errors(validates=False))
+def service_status(ctx: Ctx, who: Who) -> ServiceOut:
+    info = ctx.info
+    return ServiceOut(version=info.version, pid=info.pid, port=info.port, url=info.url,
+                      started_at=info.started_at, reconciled=ctx.manager.reconciled,
+                      sleep=ctx.inhibitor.status(), notifications=ctx.notifier.status(),
+                      storage_problem=ctx.manager.storage_problem,
+                      rebuilding_index=ctx.rebuilding_index,
+                      unavailable_targets=ctx.manager.unavailable_targets())
+
+
+@router.post("/service/stop", response_model=StopOut, status_code=202,
+             responses=errors(403, validates=False))
+def service_stop(ctx: Ctx, who: Who) -> StopOut:
+    ctx.shutdown()
+    return StopOut(stopping=True)
+
+
+@router.post("/auth/browser-code", response_model=BrowserCodeOut,
+             responses=errors(403, 409, 507))
+def browser_code(ctx: Ctx, who: Who,
+                 next_path: Annotated[str, Query(alias="next", max_length=2048,
+                                                 pattern=r"^/([^/\\].*)?$")] = "/",
+                 ) -> BrowserCodeOut:
+    try:
+        code = ctx.credentials.issue_code()
+    except TooManyCodes as error:
+        raise HTTPException(409, str(error)) from None
+    try:
+        return BrowserCodeOut(path=str(ctx.sign_in_files.write(code, next_path)))
+    except UnsafeTokenFile as error:  # the sign-in folder is loose or not the user's own
+        raise HTTPException(409, str(error)) from None
+
+
+# Projects -----------------------------------------------------------------------------------
+
+@router.get("/projects", response_model=list[ProjectOut], responses=errors(validates=False))
+def list_projects(ctx: Ctx, who: Who) -> list[ProjectOut]:
+    return [project_out(p) for p in ctx.storage.projects()]
+
+
+@router.post("/projects", response_model=ProjectOut, status_code=201,
+             responses=errors(403, 409, 413, 507))
+def create_project(body: ProjectIn, ctx: Ctx, who: Who) -> ProjectOut:
+    if body.path is not None:
+        path = _absolute(body.path, "project folder")
+    else:
+        root = ctx.settings.load().projects_root
+        base = _absolute(root, "projects root") if root else default_projects_root()
+        path = base / _slug(body.name)
+    try:
+        info = ctx.storage.create_project(body.name, path, route=who.route, actor=who.actor)
+    except OSError as exc:
+        if exc.errno == errno.ENOSPC:
+            raise StorageFull(f"the disk that holds {path} is full ({exc.strerror}); free some "
+                              "space and create the project again") from exc
+        raise InputError(f"the project folder {path} cannot be created: "
+                         f"{exc.strerror or exc}") from exc
+    return project_out(info)
+
+
+@router.post("/projects/register", response_model=ProjectOut,
+             responses=errors(403, 404, 409, 413, 507))
+def register_project(body: RegisterIn, ctx: Ctx, who: Who) -> ProjectOut:
+    path = _absolute(body.path, "project folder")
+    try:
+        info = ctx.storage.register_project(path)
+    except OSError as exc:
+        if exc.errno == errno.ENOSPC:
+            raise StorageFull(f"the disk that holds the workbench's data folder is full "
+                              f"({exc.strerror}); free some space and register again") from exc
+        raise InputError(f"the project folder {path} cannot be read: "
+                         f"{exc.strerror or exc}") from exc
+    except ValidationError as exc:
+        raise InputError(f"{path} holds a project.json that is not a valid project record "
+                         f"({exc.error_count()} errors)") from exc
+    record_change(ctx.home.changes, route=who.route, actor=who.actor, kind="project-register",
+                  data={"project_id": info.record.project_id, "path": str(info.path)})
+    return project_out(info)
+
+
+@router.get("/projects/{project}", response_model=ProjectOut,
+            responses=errors(404, validates=False))
+def show_project(project: str, ctx: Ctx, who: Who) -> ProjectOut:
+    return project_out(ctx.storage.find_project(project))
+
+
+# Jobs ---------------------------------------------------------------------------------------
+
+@router.post("/submissions", response_model=SubmissionOut, status_code=201,
+             responses=errors(403, 404, 409, 413, 507))
+def submit(body: SubmissionIn, ctx: Ctx, who: Who) -> SubmissionOut:
+    project = ctx.storage.find_project(body.project)
+    # Without a base folder, the input's xyz_file entries are matched only against the files
+    # sent with it: the service never opens a file that a caller names.
+    job = parse_job_input(body.input_toml, Path("submitted input"), files=body.files)
+    request = job.calculation
+    if body.device is not None:
+        request = request.model_copy(update={"device": body.device})
+    calculation = resolve(request)
+    molecules = build_molecules(job)
+    method = calculation.value("method")
+    problems = []
+    for molecule in molecules:
+        try:
+            if METHODS[method].basis_fixed:
+                check_method_basis_covers(method, molecule.elements)
+            else:
+                check_basis_covers(calculation.value("basis"), molecule.elements)
+        except SettingError as exc:
+            problems.append(f"molecule {molecule.name!r}: {exc}")
+    if problems:
+        raise SettingError("; ".join(problems))
+    return _submit(ctx, who, project_id=project.record.project_id, calculation=calculation,
+                   molecules=molecules, target=body.target, not_before=body.not_before,
+                   after=body.after, priority=body.priority, set_name=body.set_name)
+
+
+@router.get("/jobs", response_model=JobPage, responses=errors(404))
+def list_jobs(ctx: Ctx, who: Who,
+              project: Annotated[str | None, Query(max_length=MAX_NAME_CHARS)] = None,
+              state: Annotated[list[JobState] | None, Query()] = None,
+              set_id: Annotated[str | None, Query(max_length=MAX_ID_CHARS,
+                                                  pattern=ID_PATTERN)] = None,
+              target: Annotated[str | None, Query(max_length=MAX_TARGET_NAME_CHARS)] = None,
+              limit: Annotated[int, Query(ge=1, le=1000)] = 200,
+              offset: Annotated[int, Query(ge=0)] = 0,
+              order: Annotated[Literal["newest", "queue"], Query(description=(
+                  "newest (the default): by created_at, latest first; jobs submitted together "
+                  "(the same created_at) in the order the submission listed them; then by "
+                  "job_id. queue: the order in which the scheduler takes queued jobs: higher "
+                  "priority first, then lower position, then earlier created_at, then "
+                  "job_id."))] = "newest",
+              q: Annotated[str | None, Query(min_length=1, max_length=MAX_NAME_CHARS,
+                                             description=(
+                  "Only jobs whose name, molecule name, molecular formula or job ID contains "
+                  "this text, ignoring case. % and _ match themselves."))] = None,
+              job_id: Annotated[list[Id] | None, Query(max_length=MAX_JOB_ID_FILTER,
+                                                       description=(
+                  "Only these jobs; repeat the parameter for each, at most 100. A command that "
+                  "waits on many jobs reads them this way, a batch at a time."))] = None,
+              ) -> JobPage:
+    """One page of the jobs that match the filters, in the order that order names. total
+    counts every matching job, across all pages."""
+    project_id = ctx.storage.find_project(project).record.project_id if project else None
+    filters = {"project_id": project_id, "states": state, "set_id": set_id, "target": target,
+               "q": q, "job_ids": job_id}
+    if order == "queue":
+        views = ctx.manager.queue_views(**filters, limit=limit, offset=offset)
+    else:
+        views = ctx.manager.views(**filters, limit=limit, offset=offset, newest_first=True)
+    return JobPage(items=job_outs(views, ctx.storage), total=ctx.storage.job_count(**filters),
+                   limit=limit, offset=offset)
+
+
+@router.get("/jobs/{job_id}", response_model=JobOut, responses=errors(404, validates=False))
+def show_job(job_id: str, ctx: Ctx, who: Who) -> JobOut:
+    return _job(ctx, job_id)
+
+
+@router.get("/jobs/{job_id}/result", response_model=ResultOut,
+            responses=errors(404, 409, validates=False))
+def job_result(job_id: str, ctx: Ctx, who: Who) -> ResultOut:
+    status = ctx.storage.status(_checked_id(job_id, "job"))
+    if status.state != JobState.FINISHED:
+        raise InvalidOperation(f"job {job_id} has no result (it is {status.state})")
+    path = ctx.storage.bundle_dir(job_id) / OUTPUT_DIR / RESULT_FILE
+    try:
+        result = read_result(path)
+    except (OSError, ValueError) as exc:  # removed or edited after the job settled
+        raise InvalidOperation(f"the result file of job {job_id} cannot be read ({path}: "
+                               f"{type(exc).__name__}: {exc})") from exc
+    return ResultOut(job_id=job_id, summary=result_summary(result), result=result)
+
+
+@router.post("/jobs/{job_id}/cancel", response_model=JobOut,
+             responses=errors(403, 404, 409, 507, validates=False))
+def cancel_job(job_id: str, ctx: Ctx, who: Who) -> JobOut:
+    view = ctx.manager.cancel(_checked_id(job_id, "job"), route=who.route, actor=who.actor)
+    return job_out(view, ctx.storage)
+
+
+@router.post("/jobs/{job_id}/priority", response_model=JobOut,
+             responses=errors(403, 404, 409, 413, 507))
+def set_priority(job_id: str, body: PriorityIn, ctx: Ctx, who: Who) -> JobOut:
+    view = ctx.manager.set_priority(_checked_id(job_id, "job"), body.priority,
+                                    route=who.route, actor=who.actor)
+    return job_out(view, ctx.storage)
+
+
+@router.post("/jobs/{job_id}/move", response_model=JobOut,
+             responses=errors(403, 404, 409, 413, 507))
+def move_job(job_id: str, body: MoveIn, ctx: Ctx, who: Who) -> JobOut:
+    if sum(x is not None for x in (body.before, body.after, body.to)) != 1:
+        raise InputError("give exactly one of before, after or to")
+    view = ctx.manager.move(_checked_id(job_id, "job"), before=body.before, after=body.after,
+                            to=body.to, route=who.route, actor=who.actor)
+    return job_out(view, ctx.storage)
+
+
+@router.post("/jobs/{job_id}/reschedule", response_model=JobOut,
+             responses=errors(403, 404, 409, 413, 507))
+def reschedule_job(job_id: str, body: RescheduleIn, ctx: Ctx, who: Who) -> JobOut:
+    view = ctx.manager.reschedule(_checked_id(job_id, "job"), _aware(body.not_before),
+                                  route=who.route, actor=who.actor)
+    return job_out(view, ctx.storage)
+
+
+@router.post("/jobs/{job_id}/rerun", response_model=SubmissionOut, status_code=201,
+             responses=errors(403, 404, 409, 413, 507))
+def rerun_job(job_id: str, body: RerunIn, ctx: Ctx, who: Who) -> SubmissionOut:
+    spec = ctx.storage.spec(_checked_id(job_id, "job"))
+    molecule = spec.molecule.model_copy(update={"name": spec.name})
+    return _submit(ctx, who, project_id=spec.project_id, calculation=spec.calculation,
+                   molecules=[molecule], target=body.target or spec.target, rerun_of=job_id)
+
+
+# Job sets -----------------------------------------------------------------------------------
+
+@router.get("/sets", response_model=SetPage, responses=errors(404))
+def list_sets(ctx: Ctx, who: Who,
+              project: Annotated[str, Query(min_length=1, max_length=MAX_NAME_CHARS)],
+              limit: Annotated[int, Query(ge=1, le=200)] = 50,
+              offset: Annotated[int, Query(ge=0)] = 0) -> SetPage:
+    """One page of the project's job sets, newest first: by created_at, latest first, then by
+    set_id in descending order. Each set lists its jobs in the order of their submission.
+    total counts every set of the project."""
+    project_id = ctx.storage.find_project(project).record.project_id
+    records = ctx.storage.sets(project_id, newest_first=True, limit=limit, offset=offset)
+    paths = ctx.storage.project_paths()
+    return SetPage(items=[_set_out(ctx, r, paths) for r in records],
+                   total=ctx.storage.set_count(project_id), limit=limit, offset=offset)
+
+
+@router.get("/sets/{set_id}", response_model=SetOut, responses=errors(404, validates=False))
+def show_set(set_id: str, ctx: Ctx, who: Who) -> SetOut:
+    """A job set with its jobs in the order of their submission."""
+    return _set(ctx, set_id)
+
+
+@router.post("/sets/{set_id}/cancel", response_model=SetOut,
+             responses=errors(403, 404, 409, 507, validates=False))
+def cancel_set(set_id: str, ctx: Ctx, who: Who) -> SetOut:
+    ctx.manager.cancel_set(_checked_id(set_id, "job set"), route=who.route, actor=who.actor)
+    return _set(ctx, set_id)
+
+
+@router.post("/sets/{set_id}/reschedule", response_model=SetOut,
+             responses=errors(403, 404, 409, 413, 507))
+def reschedule_set(set_id: str, body: RescheduleIn, ctx: Ctx, who: Who) -> SetOut:
+    ctx.manager.reschedule_set(_checked_id(set_id, "job set"), _aware(body.not_before),
+                               route=who.route, actor=who.actor)
+    return _set(ctx, set_id)
+
+
+# Targets and settings -----------------------------------------------------------------------
+
+@router.get("/targets", response_model=list[TargetOut], responses=errors(validates=False))
+def list_targets(ctx: Ctx, who: Who) -> list[TargetOut]:
+    """Every target as last known, answered at once. A target whose last check is older than
+    30 seconds is checked again on the scheduler's next pass (checking is true until then), and
+    a "target" event on GET /events carries the new state."""
+    ctx.manager.request_probe()
+    return [_target_out(ctx, name) for name in sorted(ctx.manager.targets)]
+
+
+@router.patch("/targets/{name}", response_model=TargetOut,
+              responses=errors(403, 404, 413, 507))
+def patch_target(name: str, body: TargetPatch, ctx: Ctx, who: Who) -> TargetOut:
+    """Change a target's settings. For an SSH or Slurm target, engine and remote (its whole
+    remote settings) can change too; the kind cannot. A change of the host, user, key or
+    automation host closes the target's connections, and jobs keep running there."""
+    if "remote" in body.model_fields_set:
+        _refuse_actor(who, "change a target's remote settings")
+    changes = body.model_dump(exclude_unset=True, exclude={"clear"})
+    # One change at a time: targets.json is read, changed and saved under the lock, so two
+    # concurrent changes never lose one of them.
+    with ctx.targets_lock:
+        current = _target_config(ctx, name)
+        try:
+            config = TargetConfig.model_validate(
+                {**current.model_dump(), **changes, **dict.fromkeys(body.clear)})
+        except ValidationError as exc:
+            raise _invalid(exc) from exc
+        if config.remote is not None and ctx.remote is None:
+            raise EngineUnavailable("remote targets are not available in this service")
+        saved = _store_target(ctx, config)
+    record_change(ctx.home.changes, route=who.route, actor=who.actor, kind="target",
+                  data={"name": name,
+                        **body.model_dump(mode="json", exclude_unset=True, exclude={"clear"}),
+                        "clear": list(body.clear), "saved": saved})
+    return _target_out(ctx, name)
+
+
+@router.post("/targets", response_model=TargetOut, status_code=201,
+             responses=errors(403, 409, 413, 507))
+def create_target(body: TargetConfig, ctx: Ctx, who: Who) -> TargetOut:
+    """Add a compute target and save it to targets.json. A new Slurm target is also added to
+    the approval limits' targets_requiring_approval: spec section 4 names cluster jobs as a
+    reason for approval, and adding a target only tightens the limits, so any credential may
+    do it. 503 when the service has no remote services for an SSH or Slurm target."""
+    if body.kind in ("ssh", "slurm") and ctx.remote is None:
+        raise EngineUnavailable("remote targets are not available in this service")
+    with ctx.targets_lock:
+        if body.name in ctx.manager.targets:
+            raise InvalidOperation(f"a target named {body.name!r} already exists")
+        if body.remote is not None:
+            # A folder left by an earlier target of this name (its removal could not delete
+            # it) holds that target's key and image records; the new target starts clean.
+            _remove_target_data(ctx, body.name, strict=True)
+        executor = build_executor(body, ctx.settings.load().engine_image,
+                                  hub=ctx.remote.hub if ctx.remote else None,
+                                  bundle_dir_of=ctx.storage.bundle_dir)
+        # The target, its line in targets.json and, for a Slurm target, its place in the
+        # approval limits are added together: a failure of any step undoes the others.
+        existed = ctx.home.targets.exists()
+        previous = load_targets(ctx.home.targets)
+        added = False
+        try:
+            save_targets(ctx.home.targets, {**previous, body.name: body})
+            ctx.manager.add_target(body, executor)
+            added = True
+            if body.kind == "slurm":
+                limits = ctx.settings.load().approval
+                if body.name not in limits.targets_requiring_approval:
+                    ctx.settings.update(approval=limits.model_copy(update={
+                        "targets_requiring_approval": (*limits.targets_requiring_approval,
+                                                       body.name)}))
+        except BaseException:
+            if added:
+                ctx.manager.remove_target(body.name)
+            try:
+                if existed:
+                    save_targets(ctx.home.targets, previous)
+                else:
+                    ctx.home.targets.unlink(missing_ok=True)
+            except OSError:
+                log.exception("targets.json could not be put back after a failed creation")
+            if ctx.remote is not None and body.remote is not None:
+                ctx.remote.hub.remove(body.name)
+            raise
+    record_change(ctx.home.changes, route=who.route, actor=who.actor, kind="target",
+                  data={"name": body.name, "created": body.model_dump(mode="json")})
+    return _target_out(ctx, body.name)
+
+
+@router.delete("/targets/{name}", status_code=204,
+               responses=errors(403, 404, 409, 507, validates=False))
+def delete_target(name: str, ctx: Ctx, who: Who) -> Response:
+    """Remove a target. Refused (409) for the local target, for a target with queued or
+    running jobs, and while its engine image is uploading or building. Its SSH sessions close,
+    and its folder in the data folder (automation key, image records) is deleted, so a target
+    created later with the same name starts clean."""
+    with ctx.targets_lock:
+        config = _target_config(ctx, name)
+        if name == "local":
+            raise InvalidOperation("the local target cannot be removed")
+        if config.remote is not None and ctx.remote is not None:
+            state = build_state(ctx.remote.hub, name).state
+            if state in ("uploading", "building"):
+                raise InvalidOperation(f"the engine image of target {name} is {state}; cancel "
+                                       f"the build first with: qcw targets image cancel {name}")
+        ctx.manager.remove_target(name)
+        saved = load_targets(ctx.home.targets)
+        if name in saved:
+            save_targets(ctx.home.targets, {n: c for n, c in saved.items() if n != name})
+        if ctx.remote is not None:
+            ctx.remote.hub.remove(name)
+            _remove_target_data(ctx, name)
+    record_change(ctx.home.changes, route=who.route, actor=who.actor, kind="target",
+                  data={"name": name, "removed": True})
+    return Response(status_code=204)
+
+
+def _refuse_actor(who: Caller, what: str) -> None:
+    """Refuse a request with an actor label for an operation that sets up or uses the
+    researcher's remote access (Plan 3 review, round 2): an agent may run jobs, but it never
+    changes how the workbench reaches a cluster."""
+    if who.actor is not None:
+        raise HTTPException(403, f"A request with an actor label cannot {what}. Do this from "
+                                 "the workbench window or the command line without an actor "
+                                 "label.")
+
+
+CONNECT_WITH_ACTOR = ("A request with an actor label cannot start a login, because a login may "
+                      "put a password or Duo prompt in front of the researcher. Connect from the "
+                      "workbench window or the command line without an actor label.")
+CHECK_WITH_ACTOR = ("A request with an actor label cannot check the automation host, because "
+                    "the check may ask the researcher in the workbench window to trust the "
+                    "host's key. Check it from the workbench window or the command line "
+                    "without an actor label.")
+
+
+@router.post("/targets/{name}/connect", response_model=TargetOut, status_code=202,
+             responses=errors(403, 404, 409, validates=False))
+def connect_target(name: str, ctx: Ctx, who: Who) -> TargetOut:
+    """Open the target's interactive login in the background. Its prompts wait in the
+    workbench window (GET /auth/prompts) and as a desktop notification. Refused with 403 for
+    a request with an actor label, so an agent never puts a login prompt in front of the
+    researcher (controller decision, 2026-11-25)."""
+    if who.actor is not None:
+        raise HTTPException(403, CONNECT_WITH_ACTOR)
+    _, hub = _remote_target(ctx, name)
+    hub.connect(name, requested_by=who.route)
+    return _target_out(ctx, name)
+
+
+@router.post("/targets/{name}/disconnect", response_model=TargetOut,
+             responses=errors(403, 404, 409, validates=False))
+def disconnect_target(name: str, ctx: Ctx, who: Who) -> TargetOut:
+    """Close the target's sessions and cancel its waiting prompts. Jobs keep running there."""
+    _, hub = _remote_target(ctx, name)
+    hub.disconnect(name)
+    return _target_out(ctx, name)
+
+
+@router.get("/auth/prompts", response_model=list[AuthPromptOut],
+            responses=browser_errors(validates=False))
+def list_prompts(ctx: Ctx, who: Browser) -> list[AuthPromptOut]:
+    """The login prompts that wait for the researcher's answer, oldest first. Browser session
+    only (spec section 4: login prompts appear only in the workbench window)."""
+    if ctx.remote is None:
+        return []
+    return [_prompt_out(p) for p in ctx.remote.hub.broker.pending()]
+
+
+PROMPT_GONE = "this login prompt was answered, cancelled or has expired"
+
+
+@router.post("/auth/prompts/{prompt_id}/answer", status_code=204,
+             responses=browser_errors(404, 413))
+def answer_prompt(prompt_id: str, body: AuthAnswerIn, ctx: Ctx, who: Browser) -> Response:
+    """Answer one login prompt. The answers go straight to the waiting login; they are never
+    stored, logged, recorded in the change log or sent back. 422 for the wrong number of
+    answers, or a host-key prompt without accept_host_key. Browser session only."""
+    broker = ctx.remote.hub.broker if ctx.remote is not None else None
+    if broker is None or not is_plain_id(prompt_id):
+        raise NotFound(PROMPT_GONE)
+    try:
+        prompt = broker.get(prompt_id)
+        if prompt.kind == "host_key":
+            if body.accept_host_key is None or body.responses:
+                raise InputError("a host-key prompt is answered with accept_host_key alone")
+            broker.answer_host_key(prompt_id, body.accept_host_key)
+        else:
+            if body.accept_host_key is not None:
+                raise InputError("only a host-key prompt takes accept_host_key")
+            broker.respond(prompt_id, [r.get_secret_value() for r in body.responses])
+    except KeyError:
+        raise NotFound(PROMPT_GONE) from None
+    except ValueError as exc:  # the broker's message names counts and kinds, never an answer
+        raise InputError(str(exc)) from None
+    return Response(status_code=204)
+
+
+@router.post("/auth/prompts/{prompt_id}/cancel", status_code=204,
+             responses=browser_errors(404, validates=False))
+def cancel_prompt(prompt_id: str, ctx: Ctx, who: Browser) -> Response:
+    """Cancel one login prompt, which ends that login. Browser session only."""
+    if ctx.remote is None or not is_plain_id(prompt_id):
+        raise NotFound(PROMPT_GONE)
+    try:
+        ctx.remote.hub.broker.cancel(prompt_id, "you cancelled the login in the workbench "
+                                                "window")
+    except KeyError:
+        raise NotFound(PROMPT_GONE) from None
+    return Response(status_code=204)
+
+
+@router.delete("/targets/{name}/host-key", response_model=TargetOut,
+               responses=browser_errors(404, 409, 507, validates=False))
+def forget_host_key(name: str, ctx: Ctx, who: Browser) -> TargetOut:
+    """Remove the trusted host keys of the target's login host and automation host from the
+    workbench's known_hosts, so the next login asks again. Browser session only: trusting or
+    removing a host key is the researcher's decision."""
+    config, hub = _remote_target(ctx, name)
+    hub.hostkeys.forget(config.remote.host, config.remote.port)
+    if config.remote.automation is not None:
+        auto = config.remote.automation
+        hub.hostkeys.forget(auto.host, auto.port)
+    record_change(ctx.home.changes, route=who.route, actor=who.actor, kind="host_key",
+                  data={"name": name, "forgotten": True})
+    return _target_out(ctx, name)
+
+
+@router.post("/targets/{name}/automation/key", response_model=AutomationSetupOut,
+             responses=errors(403, 404, 409, 413, 507))
+def automation_key(name: str, body: AutomationKeyIn, ctx: Ctx, who: Who) -> AutomationSetupOut:
+    """Generate the restricted automation key (or keep the one there is, unless regenerate),
+    set the target's automation host, and give the authorized_keys line to install on the
+    cluster. 409 for a target that is not a Slurm target, and 403 for a request with an actor
+    label. The new settings are checked before any key changes, and a regenerated key replaces
+    the old one only once it is written, so a refused request never leaves the target without
+    its key."""
+    _refuse_actor(who, "create or replace the automation key")
+    with ctx.targets_lock:
+        config, hub = _remote_target(ctx, name)
+        if config.kind != "slurm":
+            raise InvalidOperation("only a Slurm target can have an automation host")
+        key = hub.target_dir(name) / KEY_NAME
+        try:
+            automation = AutomationConfig(
+                host=body.host, port=body.port, username=body.username,
+                identity_file=str(key), source_addresses=tuple(body.source_addresses),
+                address_family=body.address_family)
+            updated = TargetConfig.model_validate({
+                **config.model_dump(),
+                "remote": {**config.remote.model_dump(), "automation": automation.model_dump()}})
+        except ValidationError as exc:
+            raise _invalid(exc) from exc
+        if body.regenerate or not key.exists():
+            fresh = key.with_name(KEY_NAME + ".new")
+            fresh.unlink(missing_ok=True)
+            generate_automation_key(fresh)
+            os.replace(fresh, key)
+        _store_target(ctx, updated)
+    record_change(ctx.home.changes, route=who.route, actor=who.actor, kind="target",
+                  data={"name": name, "automation": automation.model_dump(mode="json"),
+                        "regenerated": body.regenerate})
+    return _automation_out(ctx, name, guard_installed=False)
+
+
+@router.post("/targets/{name}/automation/guard", response_model=AutomationSetupOut,
+             responses=errors(403, 404, 409, 507, validates=False))
+def automation_guard(name: str, ctx: Ctx, who: Who) -> AutomationSetupOut:
+    """Install qcw-remote-guard in <remote_root>/bin over the interactive login. 409 without
+    an automation host, and 503 while the interactive login is closed."""
+    config, hub = _remote_target(ctx, name)
+    if config.remote.automation is None:
+        raise InvalidOperation(f"target {name} has no automation host; create its key first")
+    hub.install_guard(name)
+    record_change(ctx.home.changes, route=who.route, actor=who.actor, kind="target",
+                  data={"name": name, "guard_installed": True})
+    return _automation_out(ctx, name, guard_installed=True)
+
+
+@router.post("/targets/{name}/automation/check", response_model=TargetOut, status_code=202,
+             responses=errors(403, 404, 409, validates=False))
+def automation_check(name: str, ctx: Ctx, who: Who) -> TargetOut:
+    """Check the automation host in the background: trust its key in the workbench window if
+    it is new, then log in with the restricted key and run one squeue. Refused with 403 for a
+    request with an actor label, because the check may put a host-key prompt in front of the
+    researcher."""
+    if who.actor is not None:
+        raise HTTPException(403, CHECK_WITH_ACTOR)
+    config, hub = _remote_target(ctx, name)
+    if config.remote.automation is None:
+        raise InvalidOperation(f"target {name} has no automation host; create its key first")
+    hub.check_automation(name, requested_by=who.route)
+    return _target_out(ctx, name)
+
+
+@router.post("/targets/{name}/image", response_model=TargetOut, status_code=202,
+             responses=errors(403, 404, 409, 413, 507))
+def build_image(name: str, body: ImageBuildIn, ctx: Ctx, who: Who) -> TargetOut:
+    """Put the local engine image on the target in the background, over the interactive login
+    only: image.state follows the upload and the build. 409 for a local target, a target that
+    runs the stub engine, or while a build of its image is uploading or building. Starting
+    again after a failed or cancelled build is how a build is retried. 403 for a request with
+    an actor label. It holds the targets lock while it starts, as DELETE does, so a build never
+    starts on a target that is being removed."""
+    _refuse_actor(who, "put an engine image on a target")
+    with ctx.targets_lock:
+        config, _ = _remote_target(ctx, name)
+        if config.engine == "stub":
+            raise InvalidOperation(f"target {name} runs the stub engine, which needs no image")
+        image = body.image or ctx.settings.load().engine_image
+        try:
+            ctx.remote.images.start(name, image)
+        except BuildRunning as exc:
+            raise InvalidOperation(str(exc)) from None
+        except ValueError as exc:  # the engine_image setting is not a plain reference
+            raise InputError(str(exc)) from None
+    record_change(ctx.home.changes, route=who.route, actor=who.actor, kind="target",
+                  data={"name": name, "image_build": image})
+    return _target_out(ctx, name)
+
+
+@router.post("/targets/{name}/image/cancel", response_model=TargetOut, status_code=202,
+             responses=errors(403, 404, 409, 507, validates=False))
+def cancel_image_build(name: str, ctx: Ctx, who: Who) -> TargetOut:
+    """Cancel the build of the target's engine image: during the upload the upload stops; on
+    a cluster the build's Slurm job is cancelled over the interactive login (503 while that
+    login is closed); on a workstation, where the build runs detached, the workbench stops
+    waiting for it. 409 when no build is uploading or building."""
+    _remote_target(ctx, name)
+    try:
+        ctx.remote.images.cancel(name)
+    except BuildNotRunning as exc:
+        raise InvalidOperation(str(exc)) from None
+    record_change(ctx.home.changes, route=who.route, actor=who.actor, kind="target",
+                  data={"name": name, "image_build_cancelled": True})
+    return _target_out(ctx, name)
+
+
+@router.get("/settings", response_model=Settings, responses=errors(validates=False))
+def show_settings(ctx: Ctx, who: Who) -> Settings:
+    return ctx.settings.load()
+
+
+@router.patch("/settings", response_model=Settings, responses=errors(403, 413, 507))
+def patch_settings(body: SettingsPatch, ctx: Ctx, who: Who) -> Settings:
+    changes = {key: getattr(body, key) for key in body.model_fields_set}
+    if changes.get("projects_root") is not None:
+        _absolute(changes["projects_root"], "projects root")
+    try:
+        settings = ctx.settings.update(**changes)
+    except ValidationError as exc:
+        raise _invalid(exc) from exc
+    if "engine_image" in changes:  # the next job started on a Docker target uses the new image
+        for executor in ctx.manager.executors.values():
+            if isinstance(executor, LocalDockerExecutor):
+                executor.image = settings.engine_image
+    record_change(ctx.home.changes, route=who.route, actor=who.actor, kind="settings",
+                  data=body.model_dump(mode="json", exclude_unset=True))
+    return settings
+
+
+@router.put("/settings/email-password", status_code=204,
+            responses=errors(403, 409, 413, 507))
+def set_email_password(body: PasswordIn, ctx: Ctx, who: Who) -> Response:
+    """Store the SMTP password in the operating system's keyring. It is never written to the
+    settings file, the logs or the change log. 409 when email notifications are not set up, 503
+    when the system keyring cannot store it, and 507 when the change log cannot be written, in
+    which case the keyring keeps the password it held before."""
+    email = ctx.settings.load().notifications.email
+    if email is None:
+        raise InvalidOperation("email notifications are not set up; set them up with "
+                               "qcw settings email first")
+    # The change is logged after the keyring accepts the password; when the log cannot be
+    # written (a full disk is 507), the keyring entry is put back as it was.
+    ctx.notifier.store_password(
+        email.username, body.password,
+        then=lambda: record_change(ctx.home.changes, route=who.route, actor=who.actor,
+                                   kind="email-password", data={"username": email.username}))
+    return Response(status_code=204)
+
+
+# Approvals (Plan 2b Task 7) ----------------------------------------------------------------
+
+@router.get("/approvals", response_model=list[JobOut], responses=errors(validates=False))
+def list_approvals(ctx: Ctx, who: Who) -> list[JobOut]:
+    """The queued jobs that wait for the researcher's approval, newest first: by created_at,
+    latest first; jobs submitted together in the order the submission listed them; then by
+    job_id. Any credential may list them."""
+    views = ctx.manager.views(states=[JobState.QUEUED], newest_first=True)
+    return job_outs([v for v in views if v.status.approval == "pending"], ctx.storage)
+
+
+@router.post("/approvals/{job_id}/approve", response_model=JobOut,
+             responses=browser_errors(404, 409, 507, validates=False))
+def approve_job(job_id: str, ctx: Ctx, who: Browser) -> JobOut:
+    """Approve a job that waits for approval. Browser session only."""
+    view = ctx.manager.approve(_checked_id(job_id, "job"), route=who.route, actor=who.actor)
+    return job_out(view, ctx.storage)
+
+
+@router.post("/approvals/{job_id}/reject", response_model=JobOut,
+             responses=browser_errors(404, 409, 507, validates=False))
+def reject_job(job_id: str, ctx: Ctx, who: Browser) -> JobOut:
+    """Reject a job that waits for approval, which cancels it. Browser session only."""
+    view = ctx.manager.reject(_checked_id(job_id, "job"), route=who.route, actor=who.actor)
+    return job_out(view, ctx.storage)
+
+
+@router.put("/settings/approval", response_model=Settings,
+             responses=browser_errors(413, 507))
+def set_approval_limits(body: ApprovalLimits, ctx: Ctx, who: Browser) -> Settings:
+    """Replace the approval limits for command-line submissions. Browser session only."""
+    try:
+        settings = ctx.settings.update(approval=body)
+    except ValidationError as exc:
+        raise _invalid(exc) from exc
+    record_change(ctx.home.changes, route=who.route, actor=who.actor, kind="approval-limits",
+                  data=body.model_dump(mode="json"))
+    return settings
+
+
+# Index and live updates ---------------------------------------------------------------------
+
+@router.post("/index/rebuild", response_model=RebuildOut,
+             responses=errors(403, 507, validates=False))
+def rebuild_index(ctx: Ctx, who: Who) -> RebuildOut:
+    report = ctx.storage.rebuild_index()
+    return RebuildOut(projects=report.projects, jobs=report.jobs, sets=report.sets,
+                      problems=list(report.problems))
+
+
+@router.get("/events", response_class=EventStreamResponse, responses={
+    200: {"model": EventMessage,
+          "description": "Job and target changes as Server-Sent Events. Each message is "
+                         "described by the EventMessage schema."},
+    **errors()})
+async def events(request: Request, ctx: Ctx, who: Who,
+                 last_event_id: Annotated[str | None, Header(max_length=100)] = None,
+                 max_events: Annotated[int | None, Query(ge=1)] = None) -> StreamingResponse:
+    """Job and target changes as Server-Sent Events: each job event's data is a JobOut, and
+    each target event's data is a TargetOut, sent when a target's availability, connection,
+    login prompts, polling or engine image changes. A target event carries the number of
+    waiting prompts, never their text."""
+    return EventStreamResponse(
+        stream(ctx.bus, last_event_id, is_disconnected=request.is_disconnected,
+               max_events=max_events),
+        headers={"Cache-Control": "no-store"})
+
+
+# The application ----------------------------------------------------------------------------
+
+def _validation_text(errors: Sequence[Any]) -> str:
+    return "; ".join(f"{'.'.join(str(p) for p in e['loc']) or 'value'}: {e['msg']}"
+                     for e in errors)
+
+
+class BodyLimitMiddleware:
+    """Refuse a request body larger than max_bytes with 413, by its Content-Length when it has
+    one and by counting the bytes received otherwise. A body found too large while it streams
+    is answered with 413 at once; the application then sees a disconnect, and anything it sends
+    afterwards is dropped."""
+
+    def __init__(self, app: ASGIApp, max_bytes: int = MAX_BODY_BYTES):
+        self.app = app
+        self.max_bytes = max_bytes
+
+    def _refusal(self) -> JSONResponse:
+        return JSONResponse({"detail": f"the request body is larger than {self.max_bytes} "
+                                       "bytes"}, status_code=413)
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        length = dict(scope.get("headers", [])).get(b"content-length")
+        if length is not None and (not length.isdigit() or int(length) > self.max_bytes):
+            await self._refusal()(scope, receive, send)
+            return
+        received = 0
+        started = refused = False
+
+        async def counting_receive() -> Message:
+            nonlocal received, refused
+            if refused:
+                return {"type": "http.disconnect"}
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > self.max_bytes and not started:
+                    refused = True
+                    await self._refusal()(scope, receive, send)
+                    return {"type": "http.disconnect"}
+            return message
+
+        async def guarded_send(message: Message) -> None:
+            nonlocal started
+            if refused:
+                return
+            started = started or message["type"] == "http.response.start"
+            await send(message)
+
+        try:
+            await self.app(scope, counting_receive, guarded_send)
+        except Exception:
+            if not refused:
+                raise
+
+
+# Each error that the service's layers raise, with its HTTP status (the contract's errors) and,
+# for a 503 or 507, the reason that tells its causes apart (ErrorOut.reason).
+_STATUS: tuple[tuple[type[Exception], int, str | None], ...] = (
+    (NotFound, 404, None), (InvalidOperation, 409, None), (ProjectExists, 409, None),
+    (InputError, 422, None), (SettingError, 422, None), (SessionNotFound, 404, None),
+    (EditorError, 422, None), (CorruptRecord, 500, None),
+    (CorruptJobHistory, 500, None), (TargetsFileError, 500, None),
+    (SettingsError, 503, "settings_unusable"), (KeyringUnavailable, 503, "keyring_unavailable"),
+    (EngineUnavailable, 503, "engine_unavailable"), (StorageFull, 507, "storage_full"),
+    (SessionsFull, 503, "editor_sessions_full"))
+
+
+def _error(detail: str, status: int, reason: str | None = None) -> JSONResponse:
+    body = {"detail": detail} if reason is None else {"detail": detail, "reason": reason}
+    return JSONResponse(body, status_code=status)
+
+
+def _add_error_handlers(app: FastAPI) -> None:
+    async def not_ready(request, exc):
+        return _error(str(exc), 503, "not_ready")
+    app.add_exception_handler(ServiceNotReady, not_ready)
+
+    async def invalid_request(request, exc: RequestValidationError):
+        return JSONResponse({"detail": _validation_text(exc.errors())}, status_code=422)
+    app.add_exception_handler(RequestValidationError, invalid_request)
+
+    for exc_type, status, reason in _STATUS:
+        async def handle(request, exc, status=status, reason=reason):
+            if status >= 500:
+                log.error("%s %s: %s", request.method, request.url.path, exc)
+            return _error(str(exc), status, reason)
+        app.add_exception_handler(exc_type, handle)
+
+    # A file the service reads or writes failed: a full disk is 507, anything else is the
+    # service's own failure (500), with the file named. Handlers catch the OSErrors that a
+    # caller's request causes, such as a project folder that cannot be created, and answer
+    # them as the request's error first.
+    async def file_failed(request, exc: OSError):
+        where = f" {exc.filename}" if exc.filename else ""
+        if exc.errno == errno.ENOSPC:
+            return _error(f"the disk that holds{where} is full ({exc.strerror}); free some "
+                          "space and try again", 507, "storage_full")
+        log.exception("%s %s failed", request.method, request.url.path)
+        return JSONResponse({"detail": f"the service could not read or write{where}: "
+                                       f"{exc.strerror or exc}"}, status_code=500)
+    app.add_exception_handler(OSError, file_failed)
+
+    # Any other failure, including a model the service could not build from what it stored,
+    # is the service's own (500), never the caller's.
+    async def failed(request, exc: Exception):
+        log.error("%s %s failed", request.method, request.url.path, exc_info=exc)
+        return JSONResponse({"detail": f"the service failed while handling this request "
+                                       f"({type(exc).__name__}: {exc}); see the service log"},
+                            status_code=500)
+    app.add_exception_handler(Exception, failed)
+
+
+def publish_jobs(ctx: ApiContext) -> None:
+    """Send every job and target change, and each new progress reading, to the event bus. The
+    job manager calls its listeners after it releases its lock, from the thread that made the
+    change."""
+    ctx.manager.job_listeners.append(
+        lambda view: ctx.bus.publish("job", job_out(view, ctx.storage).model_dump(mode="json")))
+    def publish_target(name: str) -> None:
+        if name in ctx.manager.targets:  # a removed target has nothing to show
+            ctx.bus.publish("target", _target_out(ctx, name).model_dump(mode="json"))
+    ctx.manager.target_listeners.append(publish_target)
+    ctx.manager.progress_listeners.append(
+        lambda job_id, record: ctx.bus.publish("progress", ProgressData(
+            job_id=job_id, progress=progress_out(record)).model_dump(mode="json")))
+
+
+class TargetEvents:
+    """Publishes an "event: target" message whenever a remote target's connection, prompts,
+    polling or engine image changes, and sends a desktop notification when a new login prompt
+    appears.
+
+    The hub and the prompt broker call notify() from the SSH loop thread, often while a session
+    holds its state, and the image provisioner calls it from its build thread. notify() only
+    puts the target's name on a queue and returns: building the TargetOut reads the job manager,
+    whose lock a scheduler pass may hold while it waits on that same loop thread, so the work
+    runs on this class's own thread (review of Plan 3 Tasks 7 to 9, 2026-11-25). The thread
+    starts with the first notification."""
+
+    def __init__(self, ctx: ApiContext):
+        self.ctx = ctx
+        self._queue: queue.SimpleQueue[str | None] = queue.SimpleQueue()
+        self._alerted: set[str] = set()
+        self._thread = threading.Thread(target=self._run, daemon=True, name="qcw-targets")
+        self._start_lock = threading.Lock()
+        self._stopped = False
+
+    def notify(self, name: str) -> None:
+        if self._stopped:
+            return
+        self._queue.put(name)
+        if self._thread.ident is None:
+            with self._start_lock:
+                if self._thread.ident is None and not self._stopped:
+                    self._thread.start()
+
+    def stop(self, timeout: float = 5.0) -> None:
+        with self._start_lock:
+            self._stopped = True
+            started = self._thread.ident is not None
+        if started:
+            self._queue.put(None)
+            self._thread.join(timeout)
+
+    def _run(self) -> None:
+        while (name := self._queue.get()) is not None:
+            pending = {name}
+            while True:  # one message per target for a burst of notifications
+                try:
+                    more = self._queue.get_nowait()
+                except queue.Empty:
+                    break
+                if more is None:
+                    self._publish(pending)
+                    return
+                pending.add(more)
+            self._publish(pending)
+
+    def _publish(self, names: set[str]) -> None:
+        for name in sorted(names):
+            try:
+                if name not in self.ctx.manager.targets:
+                    continue
+                self.ctx.bus.publish("target", _target_out(self.ctx, name).model_dump(
+                    mode="json"))
+                self._alert(name)
+            except Exception:
+                log.exception("the change of target %s could not be published", name)
+
+    def _alert(self, name: str) -> None:
+        remote = self.ctx.remote
+        if remote is None:
+            return
+        prompts = remote.hub.broker.pending(name)
+        new = [p for p in prompts if p.prompt_id not in self._alerted]
+        # Forget prompts that no longer wait, so the set stays small.
+        waiting = {p.prompt_id for p in remote.hub.broker.pending()}
+        self._alerted &= waiting
+        alert = getattr(self.ctx.notifier, "alert", None)
+        if not new or alert is None:
+            return
+        self._alerted.update(p.prompt_id for p in new)
+        host = self.ctx.manager.targets[name].remote.host
+        # The notification names the target and its host, never the prompt's text.
+        alert(f"Login needed for {name}",
+              f"The workbench window asks for your answer to log in to {host}.")
+
+
+def start_target_events(ctx: ApiContext) -> TargetEvents:
+    """Publish the target events of ctx's remote services (see TargetEvents)."""
+    events = TargetEvents(ctx)
+    if ctx.remote is not None:
+        ctx.remote.hub.listeners.append(events.notify)
+        ctx.remote.images.listeners.append(events.notify)
+    ctx.target_events = events
+    return events
+
+
+def _event_stream_contract(document: dict[str, Any]) -> None:
+    """FastAPI lists every response of a streaming route under the stream's media type. The
+    event stream's 200 is text/event-stream described by EventMessage; its errors are JSON."""
+    responses = document["paths"]["/api/v1/events"]["get"]["responses"]
+    for code, response in responses.items():
+        schema = response["content"].pop(EventStreamResponse.media_type)["schema"]
+        if code == "200":
+            response["content"][EventStreamResponse.media_type] = {
+                "schema": {"$ref": schema["$ref"]}}
+        else:
+            response["content"]["application/json"] = {"schema": schema}
+
+
+def _api_routes(routes) -> Iterator[APIRoute]:
+    """Every APIRoute, including those of included routers."""
+    for route in routes:
+        if isinstance(route, APIRoute):
+            yield route
+        included = getattr(route, "original_router", None)
+        if included is not None:
+            yield from _api_routes(included.routes)
+
+
+def _drop_unreachable_validation(app: FastAPI, document: dict[str, Any]) -> None:
+    """FastAPI declares 422 for every route with a parameter, including the optional actor
+    and session headers, which never fail validation. A route declared with
+    errors(validates=False) has no input that can be refused, so its 422 is removed."""
+    for route in _api_routes(app.routes):
+        if 422 not in route.responses:
+            for method in route.methods:
+                operation = document["paths"].get(route.path, {}).get(method.lower())
+                if operation is not None:
+                    operation["responses"].pop("422", None)
+    # Their schemas go too once no route refers to them: every declared 422 is ErrorOut.
+    if '"#/components/schemas/HTTPValidationError"' not in str(document["paths"]).replace(
+            "'", '"'):
+        for name in ("HTTPValidationError", "ValidationError"):
+            document.get("components", {}).get("schemas", {}).pop(name, None)
+
+
+def _published_openapi(app: FastAPI) -> None:
+    build = app.openapi
+
+    def openapi() -> dict[str, Any]:
+        if app.openapi_schema is None:
+            document = build()
+            _event_stream_contract(document)
+            _drop_unreachable_validation(app, document)
+        return app.openapi_schema
+
+    app.openapi = openapi
+
+
+def create_app(ctx: ApiContext | None) -> FastAPI:
+    """The API application. With ctx=None it serves only to build the OpenAPI document, and
+    every route except /health answers 503."""
+    app = FastAPI(title="qchem-workbench local API (working name)", version=__version__,
+                  description=DESCRIPTION, openapi_url="/api/v1/openapi.json", docs_url=None,
+                  redoc_url=None,
+                  # Each operation's ID is its handler's name, which generated clients use.
+                  generate_unique_id_function=lambda route: route.name)
+    app.state.ctx = ctx
+    app.add_middleware(BodyLimitMiddleware, max_bytes=MAX_BODY_BYTES)
+    if ctx is not None:
+        # Added last, so it runs first: a request with another Host or Origin is refused
+        # before its body is read.
+        app.add_middleware(LocalOnlyMiddleware, port=ctx.info.port)
+    _add_error_handlers(app)
+    from .editor import router as editor_router  # imported here: api/editor.py imports this
+
+    app.include_router(router)
+    app.include_router(editor_router)
+    app.include_router(pages_router)
+    from .admin import add_handlers as add_admin_handlers
+    from .admin import router as admin_router
+    from .molecules import add_handlers as add_molecule_handlers
+    from .molecules import router as molecules_router
+
+    add_molecule_handlers(app)
+    add_admin_handlers(app)
+    app.include_router(molecules_router)
+    app.include_router(admin_router)
+    app.include_router(webapp_router)
+    _published_openapi(app)
+    return app

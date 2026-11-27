@@ -1,0 +1,440 @@
+"""The qcw command line.
+
+Every command accepts --json and then prints exactly one JSON document on stdout; `qcw schemas`
+lists the schema of each (qcw.<thing>.v1), and docs/schemas/ publishes them. Exit codes are the
+same for every command:
+  0    success; every job completed
+  1    internal error, please report
+  2    input or usage error
+  3    a job failed
+  4    the engine is unavailable
+  5    the workbench service is unavailable
+  6    a wait timed out
+  7    a disk is full (the service answered 507)
+  8    the settings file or the system keyring needs attention
+  130  interrupted (SIGINT, SIGTERM, or SIGBREAK on Windows)
+An error is printed as qcw.error.v1 {"schema", "error", "code"}, where "code" equals the exit
+code; an unexpected exception also carries "reason": "internal_error". The same applies to usage
+errors such as a missing argument or an unknown option. No command waits for terminal input.
+"""
+
+import json
+import re
+import signal
+import subprocess
+import sys
+import time
+import traceback
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import asdict
+from pathlib import Path
+from typing import Annotated
+
+import typer
+from typer.core import TyperGroup
+from typer.exceptions import Abort
+
+from .. import __version__
+from ..core.calculation import DEVICES
+from ..core.defaults import DEFAULTS
+from ..core.gpu import cuda_version_text, gpu_is_usable, launch_mode, no_gpu_reason
+from ..core.methods import METHODS
+from ..executors.base import EngineUnavailable
+from ..executors.local import LocalDockerExecutor
+from . import (
+    admin_cmds,
+    common,
+    edit_cmds,
+    job_cmds,
+    molecule_cmds,
+    project_cmds,
+    service_cmds,
+    start_cmd,
+)
+from .client import ApiError, ServiceUnavailable
+from .common import (
+    EXIT_ENGINE,
+    EXIT_FAILED,
+    EXIT_HELP,
+    EXIT_INPUT,
+    EXIT_INTERNAL,
+    EXIT_INTERRUPTED,
+    EXIT_OK,
+    EXIT_TIMEOUT,
+    ActorOption,
+    DeviceChoice,
+)
+from .common import error_document as _error_document
+from .common import fail as _fail
+from .documents import document
+
+DEFAULT_IMAGE = f"qcw-engine:{__version__}"
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
+
+def use_utf8_output(streams=None) -> None:
+    """Write stdout and stderr as UTF-8, replacing what cannot be encoded. On Windows, Python
+    writes a pipe or a redirected file in the ANSI code page (cp1252), so a UTF-8 terminal
+    such as Git Bash or Windows Terminal shows Å and ° as replacement characters, and a
+    character outside cp1252 stops the command with UnicodeEncodeError. A console that Python
+    writes directly (PEP 528) is already UTF-8 and is left as it is. This is the behaviour of
+    Python's UTF-8 mode, which PEP 686 makes the default from Python 3.15 (docs/decisions.md,
+    "The command line writes UTF-8")."""
+    for stream in streams if streams is not None else (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        encoding = (getattr(stream, "encoding", None) or "").lower().replace("-", "")
+        if reconfigure is not None and encoding != "utf8":
+            reconfigure(encoding="utf-8", errors="replace")
+
+
+class QcwGroup(TyperGroup):
+    """Turns usage errors and unexpected exceptions into qcw.error.v1 under --json."""
+
+    def main(self, args=None, prog_name=None, complete_var=None, standalone_mode=True,
+             **extra):
+        use_utf8_output()
+        argv = list(sys.argv[1:] if args is None else args)
+        as_json = "--json" in argv
+        try:
+            if not as_json:
+                return super().main(args=args, prog_name=prog_name, complete_var=complete_var,
+                                    standalone_mode=standalone_mode, **extra)
+            rv = super().main(args=args, prog_name=prog_name, complete_var=complete_var,
+                              standalone_mode=False, **extra)
+            if not standalone_mode:
+                return rv
+            sys.exit(rv if isinstance(rv, int) else EXIT_OK)
+        except typer.TyperException as exc:  # usage errors, only reached with --json
+            code = getattr(exc, "exit_code", EXIT_INPUT)
+            message = exc.format_message() if hasattr(exc, "format_message") else str(exc)
+            typer.echo(json.dumps(_error_document(message, code)))
+            sys.exit(code)
+        except Abort:
+            if as_json:
+                typer.echo(json.dumps(_error_document("Interrupted.", EXIT_INTERRUPTED)))
+            sys.exit(EXIT_INTERRUPTED)
+        except Exception as exc:
+            traceback.print_exc()
+            if as_json:
+                typer.echo(json.dumps(_error_document(
+                    f"Unexpected internal error ({type(exc).__name__}: {exc}). "
+                    "Please report it with the traceback printed on stderr.",
+                    EXIT_INTERNAL, reason="internal_error")))
+            else:
+                typer.echo(f"error: unexpected internal error ({type(exc).__name__}: {exc}). "
+                           "Please report it with the traceback above.", err=True)
+            sys.exit(EXIT_INTERNAL)
+
+
+app = typer.Typer(cls=QcwGroup, no_args_is_help=True, add_completion=False,
+                  help="qchem-workbench: run quantum-chemistry jobs (working name). "
+                  + EXIT_HELP)
+engine_app = typer.Typer(no_args_is_help=True, help="Build and inspect the engine image.")
+app.add_typer(engine_app, name="engine")
+start_cmd.register(app)
+service_cmds.register(app)
+project_cmds.register(app)
+molecule_cmds.register(app)
+job_cmds.register(app)
+admin_cmds.register(app)
+edit_cmds.register(app)
+
+
+def make_executor(image: str):
+    return LocalDockerExecutor(image)
+
+
+def _interrupt_signals() -> list[int]:
+    """SIGTERM everywhere, and SIGBREAK on Windows, where CTRL_BREAK_EVENT is the signal a
+    parent can send to a child in its own process group."""
+    signals = [signal.SIGTERM]
+    if hasattr(signal, "SIGBREAK"):
+        signals.append(signal.SIGBREAK)
+    return signals
+
+
+@contextmanager
+def _signals_as_interrupt() -> Iterator[None]:
+    """Let SIGTERM (and SIGBREAK on Windows) stop a run the same way Ctrl-C does, so its
+    unfinished jobs are cancelled. The previous handlers are restored when the block ends."""
+    def handler(signum, frame):
+        raise KeyboardInterrupt
+
+    previous: dict[int, object] = {}
+    try:
+        for signum in _interrupt_signals():
+            previous[signum] = signal.signal(signum, handler)
+    except ValueError:  # not the main thread
+        pass
+    try:
+        yield
+    finally:
+        for signum, old in previous.items():
+            signal.signal(signum, old)
+
+
+def _cancel_submission(client, sub: dict, ids: list[str]) -> None:
+    """Cancel a submission's jobs. A set is cancelled with one request; a submission of one
+    molecule has no set."""
+    cancels = ([f"/sets/{sub['set_id']}/cancel"] if sub["set_id"] is not None
+               else [f"/jobs/{job_id}/cancel" for job_id in ids])
+    for path in cancels:
+        try:
+            client.post(path)
+        except (ApiError, ServiceUnavailable):
+            pass  # the job ended meanwhile, or the service went away; its state is read next
+
+
+@app.command(help=(
+    "Submit every molecule in INPUT_FILE through the workbench service, wait for the jobs and "
+    "print their results. Jobs go to the project in --out (created and registered when new) or "
+    "to --project. Each job gets a new folder, so an earlier result is never overwritten. "
+    "Jobs above the approval limits wait for the researcher's approval in the workbench window; "
+    "with --no-approval-wait they are cancelled instead and the command exits 2. "
+    "With --target stub, on a service started with qcw service start --demo, the jobs get "
+    "labelled stand-in results and no calculation is run. "
+    + EXIT_HELP + " Example: qcw run examples/water-opt-freq.toml --out results --json"))
+def run(
+    input_file: Annotated[Path, typer.Argument(help="TOML job input, for example "
+                                               "examples/water-opt-freq.toml")],
+    out: Annotated[Path, typer.Option(help="Project folder for the jobs")] = Path("results"),
+    project: Annotated[str | None, typer.Option(help="Project name or ID, instead of "
+                                                     "--out")] = None,
+    device: Annotated[DeviceChoice | None, typer.Option(help="Where to run: " + ", ".join(DEVICES))
+                      ] = None,
+    target: Annotated[str, typer.Option(help="Compute target, for example local, or stub when "
+                                             "the service runs with --demo")] = "local",
+    timeout: Annotated[float | None, typer.Option(help="Stop waiting after this many seconds; "
+                                                       "the jobs stay queued")] = None,
+    no_approval_wait: Annotated[bool, typer.Option(
+        "--no-approval-wait", help="When the jobs need the researcher's approval, cancel them "
+        "and exit 2 instead of waiting, for unattended runs")] = False,
+    actor: ActorOption = None,
+    as_json: Annotated[bool, typer.Option("--json", help="Print JSON (schema qcw.run.v1)")] = False,
+) -> None:
+    text, files = job_cmds.read_input(input_file, as_json, device.value if device else None)
+    client = common.service(actor, as_json)
+    if timeout is not None:  # also bounds a wait for a service that is not ready
+        client.deadline = time.monotonic() + timeout
+    project_ref = project or common.api(as_json,
+                                        lambda: job_cmds.project_for_folder(client, out))
+    body = {"project": project_ref, "input_toml": text, "files": files, "target": target,
+            "device": device.value if device else None}
+    sub = common.api(as_json, lambda: client.post("/submissions", body))
+    ids = [job["job_id"] for job in sub["jobs"]]
+    if not as_json:
+        typer.echo(f"qcw: submitted {len(ids)} job(s) to target {target}; waiting for them to "
+                   "finish", err=True)
+    if sub["approval_required"] and no_approval_wait:
+        _cancel_submission(client, sub, ids)
+        _fail(f"the jobs need the researcher's approval ({'; '.join(sub['approval_reasons'])}) "
+              "and were cancelled because of --no-approval-wait", EXIT_INPUT, as_json)
+    if sub["approval_required"]:
+        typer.echo("qcw: these jobs wait for the researcher's approval in the workbench window "
+                   f"(open it with qcw open): {'; '.join(sub['approval_reasons'])}", err=True)
+    error: tuple[str, int] | None = None
+    with _signals_as_interrupt():
+        try:
+            jobs, outcome = common.api(as_json, lambda: job_cmds.wait_for(
+                client, ids, timeout=timeout, stop_when_unavailable=True))
+        except KeyboardInterrupt:
+            outcome, jobs = "interrupted", []
+    unavailable = sorted({h["message"] for job in jobs for h in job["holds"]
+                          if h["code"] == "target_unavailable"})
+    if outcome in ("interrupted", "engine_unavailable"):
+        _cancel_submission(client, sub, ids)
+        found = common.api(as_json, lambda: job_cmds.fetch_jobs(client, ids))
+        jobs = [found[j] for j in ids]
+    entries = [job_cmds.run_entry(client, job) for job in jobs]
+    if outcome == "interrupted":
+        error = ("Interrupted; the unfinished jobs were cancelled.", EXIT_INTERRUPTED)
+    elif outcome == "engine_unavailable":
+        error = (f"The engine is unavailable ({'; '.join(unavailable)}); the jobs were "
+                 "cancelled.", EXIT_ENGINE)
+    elif outcome == "timeout":
+        error = (f"Stopped waiting after {timeout:g} s; the unfinished jobs stay queued.",
+                 EXIT_TIMEOUT)
+    if outcome == "engine_unavailable" and not any(e["status"] in ("completed", "failed")
+                                                   for e in entries):
+        _fail(error[0], error[1], as_json)
+    if as_json:
+        doc: dict = {"jobs": entries}
+        if error is not None:
+            doc["error"] = _error_document(*error)
+        typer.echo(json.dumps(document("qcw.run.v1", **doc), indent=2))
+    else:
+        for entry in entries:
+            typer.echo(f"{entry['molecule']} in {entry['directory']}")
+            _print_job(entry)
+        if error is not None:
+            typer.echo(f"error: {error[0]}", err=True)
+        if entries:
+            typer.echo("All results are gas-phase values. Provisional defaults (pending expert "
+                       f"review): {', '.join(entries[0]['provisional_defaults'])}.")
+    if error is not None:
+        raise typer.Exit(error[1])
+    raise typer.Exit(EXIT_FAILED if any(e["status"] != "completed" for e in entries)
+                     else EXIT_OK)
+
+
+def _print_job(entry: dict) -> None:
+    if entry["status"] == "completed":
+        line = f"  completed: E = {entry['energy_hartree']:.10f} hartree"
+        if entry["is_minimum"] is False:
+            line += "  NOT A MINIMUM"
+            if entry["imaginary_count"]:
+                line += ": imaginary frequencies present"
+        typer.echo(line)
+        if entry.get("stand_in"):
+            typer.echo("  STAND-IN VALUES from the stub engine: no calculation was run, so they "
+                       "must not be reported as results")
+        thermo = entry.get("thermochemistry")
+        if thermo:
+            typer.echo(
+                f"  thermochemistry at {thermo['temperature_k']:.10g} K and "
+                f"{thermo['pressure_pa']:.10g} Pa (point group {thermo['point_group']}, symmetry "
+                f"number {thermo['symmetry_number']}):")
+            rows = (("zero-point energy (a correction to E)", thermo["zpe_hartree"]),
+                    ("enthalpy H (absolute, includes E)", thermo["enthalpy_hartree"]),
+                    ("Gibbs energy G (absolute, includes E)", thermo["gibbs_hartree"]))
+            for label, value in rows:
+                typer.echo(f"    {label:<38} {value:.10f} hartree")
+        for warning in entry["warnings"]:
+            typer.echo(f"  warning: {warning}")
+        return
+    # Result forbids a failed result without a failure (core/result.py, Result._consistent),
+    # but an entry built from other paths can lack one, so the detail is optional here.
+    failure = entry.get("failure") or {"reason": entry["status"],
+                                       "message": "no failure detail was recorded"}
+    typer.echo(f"  {entry['status']} ({failure['reason']}): {failure['message']}")
+    for suggestion in failure.get("suggestions", []):
+        typer.echo(f"    - {suggestion}")
+
+
+@app.command(help="List the offered methods and the chemistry defaults with their sources. "
+            + EXIT_HELP)
+def methods(as_json: Annotated[bool, typer.Option("--json", help="Print JSON (schema "
+                                                  "qcw.methods.v1)")] = False) -> None:
+    data = {
+        "schema": "qcw.methods.v1",
+        "methods": [{"name": m.name, "display": m.display, "default_basis": m.default_basis,
+                     "gpu_enabled": m.gpu_enabled, "cpu_gradients": m.cpu_gradients,
+                     "notes": m.notes, "source": m.source}
+                    for m in METHODS.values()],
+        "defaults": {k: asdict(d) for k, d in DEFAULTS.items()},
+    }
+    if as_json:
+        typer.echo(json.dumps(data, indent=2))
+        return
+    for m in data["methods"]:
+        if not m["gpu_enabled"]:
+            devices = "CPU only"
+        elif not m["cpu_gradients"]:
+            devices = "GPU (CPU single points only)"
+        else:
+            devices = "GPU and CPU"
+        typer.echo(f"{m['name']:<12} {m['display']:<14} {devices}")
+        typer.echo(f"    {m['notes']}")
+
+
+@engine_app.command("build", help="Build the engine image from this source checkout. "
+                    "Docker's build output goes to stderr. " + EXIT_HELP)
+def engine_build(
+    tag: Annotated[str, typer.Option()] = DEFAULT_IMAGE,
+    as_json: Annotated[bool, typer.Option("--json", help="Print JSON (schema "
+                                          "qcw.engine-build.v1)")] = False,
+) -> None:
+    dockerfile = REPO_ROOT / "container" / "engine" / "Dockerfile"
+    if not dockerfile.is_file():
+        _fail("engine build needs a source checkout of qchem-workbench", EXIT_ENGINE, as_json)
+    command = ["docker", "build", "-f", str(dockerfile), "--target", "engine", "-t", tag,
+               str(REPO_ROOT)]
+    step = "starting the build"
+    try:
+        proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                text=True, encoding="utf-8", errors="replace")
+    except FileNotFoundError:
+        _fail("Docker was not found. Install Docker Desktop and retry.", EXIT_ENGINE, as_json)
+    try:
+        for line in proc.stdout:
+            typer.echo(line.rstrip("\n"), err=True)
+            if re.match(r"#\d+ \[", line):
+                step = line.strip()
+        code = proc.wait()
+    except KeyboardInterrupt:
+        proc.terminate()
+        _fail("The engine build was interrupted.", EXIT_INTERRUPTED, as_json)
+    if code != 0:
+        _fail(f"docker build failed with exit code {code} at step: {step}", EXIT_ENGINE, as_json)
+    try:
+        ref = make_executor(tag).image_reference()
+    except EngineUnavailable as exc:
+        _fail(str(exc), EXIT_ENGINE, as_json)
+    if as_json:
+        typer.echo(json.dumps({"schema": "qcw.engine-build.v1", "image": ref.reference,
+                               "digest": ref.digest}))
+    else:
+        typer.echo(f"built {ref.reference} {ref.digest}")
+
+
+@engine_app.command("info", help="Show the engine image this version uses, whether it is built, "
+                    "and the GPU that the engine container sees, with the launch mode the "
+                    "runner would use. The GPU probe runs inside the engine container with no "
+                    "network. " + EXIT_HELP)
+def engine_info(
+    image: Annotated[str, typer.Option()] = DEFAULT_IMAGE,
+    as_json: Annotated[bool, typer.Option("--json", help="Print JSON (schema "
+                                          "qcw.engine-info.v1)")] = False,
+) -> None:
+    executor = make_executor(image)
+    try:
+        ref = executor.image_reference()
+        probe = executor.probe_gpu()
+    except EngineUnavailable as exc:
+        _fail(str(exc), EXIT_ENGINE, as_json)
+    gpu = probe.gpu
+    usable = gpu_is_usable(gpu)
+    info = {
+        "found": gpu is not None,
+        **({k: getattr(gpu, k) for k in ("name", "compute_capability", "total_memory_bytes",
+                                         "driver_version", "runtime_version",
+                                         "concurrent_managed_access")}
+           if gpu else dict.fromkeys(("name", "compute_capability", "total_memory_bytes",
+                                      "driver_version", "runtime_version",
+                                      "concurrent_managed_access"))),
+        "usable": usable,
+        "reason": None if usable else no_gpu_reason(gpu, probe.reason),
+        "launch_mode": launch_mode(gpu, probe.patches) if usable else None,
+        "engine_patches": [p.name for p in probe.patches],
+        "engine_patch_error": probe.patch_error,
+    }
+    if as_json:
+        typer.echo(json.dumps({"schema": "qcw.engine-info.v1", "image": ref.reference,
+                               "digest": ref.digest, "gpu": info}))
+        return
+    typer.echo(f"{ref.reference} {ref.digest}")
+    if gpu is None:
+        typer.echo(f"GPU: not usable: {info['reason']}")
+        return
+    typer.echo(f"GPU: {gpu.name}, compute capability {gpu.compute_capability}, "
+               f"{gpu.total_memory_bytes / 2**30:.1f} GiB, CUDA driver "
+               f"{cuda_version_text(gpu.driver_version)}, CUDA runtime "
+               f"{cuda_version_text(gpu.runtime_version)}")
+    if probe.patch_error:
+        typer.echo(f"Engine patch record: not usable: {probe.patch_error}")
+    if usable:
+        if info["launch_mode"] == "synchronous":
+            mode = "synchronous kernel launches, because the GPU lacks concurrent managed access"
+        elif not gpu.concurrent_managed_access:
+            mode = ("normal kernel launches, because the engine's Libxc keeps its data in host "
+                    "memory (patch libxc-host-memory)")
+        else:
+            mode = "normal kernel launches"
+        typer.echo(f"GPU usable: yes; GPU jobs use {mode}")
+    else:
+        typer.echo(f"GPU usable: no: {info['reason']}")
+
+
+if __name__ == "__main__":
+    sys.exit(app())

@@ -1,0 +1,53 @@
+name: host tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  host:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      # The guard-script and job-script tests run the scripts under a POSIX sh, which Git for
+      # Windows provides; without it on PATH they fall back to the Python grammar or skip.
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: echo "C:\Program Files\Git\usr\bin" >> $env:GITHUB_PATH
+      - run: python -m pip install uv==0.13.9
+      - run: python -m uv sync --extra app --locked
+      - run: python -m uv run --extra app pytest tests/unit tests/invariants -v
+      - run: python -m uv run ruff check .
+
+  web:
+    # The interface and the 3D editor: licences, the bundles with their bundle checks, and the unit
+    # tests of both packages. The browser tests (npm run e2e in web/app) need Chromium and a service,
+    # and run where those are installed.
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run check-licences
+      # The build runs the licence check, writes the licence manifest, builds the interface and
+      # runs the bundle check (every WebAssembly module reviewed, the InChI notice present).
+      - run: npm run build
+      - run: npm run build --workspace @qcw/editor
+      - run: npm run typecheck --workspace @qcw/app
+      - run: npm run typecheck --workspace @qcw/editor
+      - run: npm test --workspace @qcw/app
+      - run: npm test --workspace @qcw/editor

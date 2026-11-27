@@ -1,0 +1,31 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "digest": {
+      "title": "Digest",
+      "type": "string"
+    },
+    "gpu": {
+      "additionalProperties": true,
+      "title": "Gpu",
+      "type": "object"
+    },
+    "image": {
+      "title": "Image",
+      "type": "string"
+    },
+    "schema": {
+      "const": "qcw.engine-info.v1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "image",
+    "digest",
+    "gpu"
+  ],
+  "title": "EngineInfoDocument",
+  "type": "object"
+}

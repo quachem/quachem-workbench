@@ -1,0 +1,48 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "action": {
+      "enum": [
+        "install",
+        "uninstall"
+      ],
+      "title": "Action",
+      "type": "string"
+    },
+    "description": {
+      "title": "Description",
+      "type": "string"
+    },
+    "installed": {
+      "title": "Installed",
+      "type": "boolean"
+    },
+    "mode": {
+      "enum": [
+        "login",
+        "boot"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "platform": {
+      "title": "Platform",
+      "type": "string"
+    },
+    "schema": {
+      "const": "qcw.autostart.v1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "platform",
+    "action",
+    "mode",
+    "installed",
+    "description"
+  ],
+  "title": "AutostartDocument",
+  "type": "object"
+}

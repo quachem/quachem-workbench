@@ -1,0 +1,594 @@
+// The embeddable editor: the 3D view, the status line, the command output and the docked command
+// line. The browser draws, picks atoms, previews drags and captures keys; every committed edit,
+// typed line and hotkey goes to the workbench service as a command line (api/client.ts), and the
+// service's answer carries the new state.
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { EditorApiError, structureRecord, type EditorClient } from "../api/client";
+import type { ActionOut, CommandOut, EditorSessionIn, EditorStateOut, FeedbackOut, InputOut, PreviewOut, Source, StructureOut } from "../api/types";
+import { drawingFrom, MoleculeViewer, type DisplayStyle, type Drawing, type Pick, type Vec3 } from "../view/viewer";
+import { DrawKeys } from "./drawkeys";
+import { chordOf, Keymap } from "./keymap";
+import { previewMove, previewValue, valueFromDrag } from "./preview";
+import "./editor.css";
+
+export interface MoleculeEditorProps {
+  /** The client for the service's editor routes, built on the host's authenticated fetch. */
+  readonly client: EditorClient;
+  /** What the editor opens. A new value opens a new editing session. */
+  readonly open: EditorSessionIn;
+  /** Hotkey changes from the defaults, as Keymap.overrides() returns them. */
+  readonly keymapOverrides?: Readonly<Record<string, string | null>>;
+  /** Called after every answer from the service with the session's state. */
+  readonly onChange?: (state: EditorStateOut) => void;
+}
+
+type Tool = "select" | "draw";
+/** What show and hide turn on and off. */
+type Shown = "labels" | "hydrogens" | "scene";
+
+interface Prompting {
+  readonly prompt: string;
+  readonly expects: InputOut["expects"];
+  readonly command: string | null;
+  readonly preview: PreviewOut | null;
+}
+
+const IDLE: Prompting = { prompt: "Command", expects: null, command: null, preview: null };
+const DRAG_THRESHOLD_PX = 4;
+
+interface DragStart {
+  readonly x: number;
+  readonly y: number;
+  readonly pick: Pick;
+  readonly button: number;
+  readonly shift: boolean;
+  readonly ctrl: boolean;
+  moved: boolean;
+  /** For an atom drag: the atoms that move, the selection that names them in the move
+   * command (`sele` or one index, so the line stays short for any selection), and where the
+   * drag started on the view plane. */
+  atoms?: number[];
+  spec?: string;
+  /** For a press on an atom in the Draw tool: the atom a drag bonds from. */
+  drawFrom?: number;
+  from?: Vec3;
+  /** For a value drag: the motion the service sent and the value the drag has reached. */
+  motion?: PreviewOut;
+  value?: string;
+}
+
+const round4 = (v: number) => Number(v.toFixed(4));
+
+export function MoleculeEditor({ client, open, keymapOverrides, onChange }: MoleculeEditorProps) {
+  const [drawing, setDrawing] = useState<Drawing | null>(null);
+  const [elements, setElements] = useState<ReadonlySet<string>>(new Set());
+  const [state, setState] = useState<EditorStateOut | null>(null);
+  const [lost, setLost] = useState<string | null>(null);
+  const [prompting, setPrompting] = useState<Prompting>(IDLE);
+  const [output, setOutput] = useState<FeedbackOut[]>([]);
+  const [input, setInput] = useState("");
+  const [tool, setTool] = useState<Tool>("select");
+  const [focusAtom, setFocusAtom] = useState<number | null>(null);
+  const [showKeys, setShowKeys] = useState(false);
+  const [preview, setPreview] = useState<Vec3[] | null>(null);
+  const [, setDrawTick] = useState(0);
+  // Counts display changes (style, colours, shown parts), so the view draws again for them.
+  const [displayTick, setDisplayTick] = useState(0);
+  // The colours set by the color command for each structure of the scene, by its position; they
+  // are by atom index, so deleting atoms shifts them (a documented limit).
+  const colours = useRef(new Map<number, Map<number, string>>());
+  const shownActive = useRef<number | null>(null);
+  const followedUp = useRef<string | null>(null);
+  const latest = useRef<EditorStateOut | null>(null);
+  const history = useRef<string[]>([]);
+  const historyIndex = useRef<number | null>(null);
+  const viewerHost = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const outputRef = useRef<HTMLDivElement>(null);
+  const viewerRef = useRef<MoleculeViewer | null>(null);
+  const drag = useRef<DragStart | null>(null);
+  const closeReopened = useRef<(() => void) | null>(null);
+  const keymap = useMemo(() => new Keymap(keymapOverrides), [keymapOverrides]);
+  const drawKeys = useMemo(() => new DrawKeys(elements), [elements]);
+
+  const report = useCallback((feedback: readonly FeedbackOut[]) => setOutput((previous) => [...previous, ...feedback].slice(-200)), []);
+
+  // The host's callback is read through a ref, so a new function on each render of the host does
+  // not open a new session.
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const accept = useCallback((next: EditorStateOut) => {
+    latest.current = next;
+    setState(next);
+    onChangeRef.current?.(next);
+  }, []);
+
+  const failed = useCallback((error: unknown) => {
+    if (error instanceof EditorApiError && error.status === 404) setLost(error.message);
+    else report([{ kind: "error", text: error instanceof Error ? error.message : String(error) }]);
+  }, [report]);
+
+  useEffect(() => {
+    client.vocabulary().then((v) => {
+      setDrawing(drawingFrom(v));
+      setElements(new Set(v.elements.map((e) => e.symbol)));
+    }, failed);
+  }, [client, failed]);
+
+  // Each value of `open` starts a session on the service, which ends when the editor closes.
+  const openSession = useCallback((body: EditorSessionIn) => {
+    let session: string | null = null;
+    let current = true;
+    client.open(body).then((s) => {
+      session = s.session_id;
+      if (current) {
+        setLost(null);
+        setPrompting(IDLE);
+        accept(s);
+      } else void client.close(s.session_id).catch(() => undefined);
+    }, failed);
+    return () => {
+      current = false;
+      if (session) void client.close(session).catch(() => undefined);
+    };
+  }, [client, accept, failed]);
+
+  useEffect(() => openSession(open), [open, openSession]);
+  useEffect(() => () => closeReopened.current?.(), []);
+
+  useEffect(() => {
+    if (!drawing || !viewerHost.current) return;
+    const viewer = new MoleculeViewer(viewerHost.current, drawing);
+    viewerRef.current = viewer;
+    return () => viewer.dispose();
+  }, [drawing]);
+
+  const active: StructureOut | null = state ? state.structures[state.active] : null;
+  // The focused atom, or null when it no longer exists, for example after a delete.
+  const focused = focusAtom !== null && active && focusAtom < active.elements.length ? focusAtom : null;
+  useEffect(() => {
+    if (focusAtom !== null && focused === null) setFocusAtom(null);
+  }, [focusAtom, focused]);
+
+  // The newest lines of the output stay in sight, as in a terminal.
+  useEffect(() => {
+    const panel = outputRef.current;
+    if (panel) panel.scrollTop = panel.scrollHeight;
+  }, [output]);
+
+  // The view is redrawn only when what it shows changes.
+  useEffect(() => {
+    if (state && viewerRef.current) {
+      // Each structure of the scene keeps its own colours; a scene that lost structures forgets
+      // them, because the positions have shifted.
+      if (state.structures.length < colours.current.size) colours.current.clear();
+      let own = colours.current.get(state.active);
+      if (!own) colours.current.set(state.active, (own = new Map()));
+      viewerRef.current.display.colours = own;
+      shownActive.current = state.active;
+      viewerRef.current.show({ structures: state.structures, active: state.active, selection: state.selection }, { focus: focused, preview });
+    }
+  }, [state, focused, preview, drawing, displayTick]);
+
+  // While structures are pending a chemistry check, ask once for a follow-up answer, which the
+  // service uses to check more of them (api/editor.py, CHECK_BUDGET_ATOMS). The request is made
+  // again only when the pending count changed, so a structure the service will not check until
+  // it is active does not cause requests without end.
+  const pendingCount = state ? state.structures.filter((s) => !s.chemistry_checked).length : 0;
+  useEffect(() => {
+    if (!state || pendingCount === 0) return;
+    const key = `${state.session_id}:${state.revision}:${pendingCount}`;
+    if (followedUp.current === key) return;
+    followedUp.current = key;
+    client.state(state.session_id).then((next) => {
+      if (latest.current && latest.current.session_id === next.session_id && latest.current.revision === next.revision) accept(next);
+    }, failed);
+  }, [client, state, pendingCount, accept, failed]);
+
+  /** Carries out what the service asks the window to do for a window command. */
+  const perform = (action: ActionOut | null | undefined) => {
+    if (!action) return;
+    const args = action.args as Record<string, unknown>;
+    const viewer = viewerRef.current;
+    switch (action.name) {
+      case "tool":
+        setTool(args.tool as Tool);
+        break;
+      case "bind":
+        keymap.bind(args.chord as string, args.line as string | null);
+        break;
+      case "keys":
+        setShowKeys(true);
+        break;
+      case "fit":
+        viewer?.fit(args.atoms as number[] | null);
+        break;
+      case "center":
+        viewer?.center(args.atoms as number[]);
+        break;
+      case "turn":
+        viewer?.turn(args.axis as "x" | "y" | "z", args.degrees as number);
+        break;
+      case "style":
+        if (viewer) viewer.display.style = args.style as DisplayStyle;
+        setDisplayTick((n) => n + 1);
+        break;
+      case "colour":
+        for (const atom of args.atoms as number[]) {
+          if (args.colour === null) viewer?.display.colours.delete(atom);
+          else viewer?.display.colours.set(atom, args.colour as string);
+        }
+        setDisplayTick((n) => n + 1);
+        break;
+      case "shown":
+        if (viewer) viewer.display[args.what as Shown] = args.shown as boolean;
+        setDisplayTick((n) => n + 1);
+        break;
+    }
+  };
+
+  const finished = (out: CommandOut) => {
+    accept(out.state);
+    const feedback: FeedbackOut[] = [{ kind: "echo", text: out.line }];
+    if (!out.ok) feedback.push({ kind: "error", text: out.error ?? "" });
+    else if (out.message) feedback.push({ kind: "message", text: out.message });
+    report(feedback);
+    perform(out.action);
+  };
+
+  const answered = (out: InputOut) => {
+    accept(out.state);
+    setPrompting({ prompt: out.prompt, expects: out.expects, command: out.command, preview: out.preview });
+    report(out.feedback);
+    perform(out.action);
+  };
+
+  /** Sends a whole command line, as a hotkey or the mouse does. */
+  const run = async (line: string, source: Source) => {
+    if (!state) return;
+    try {
+      finished(await client.command(state.session_id, line, source));
+    } catch (error) {
+      failed(error);
+    }
+  };
+
+  /** Enters a line on the command line: a new command or the answer to the prompt. */
+  const enter = async (text: string, source: Source = "typed") => {
+    if (!state) return;
+    try {
+      answered(await client.input(state.session_id, text, source));
+    } catch (error) {
+      failed(error);
+    }
+  };
+
+  const cancel = async () => {
+    if (!state) return;
+    try {
+      answered(await client.cancel(state.session_id));
+    } catch (error) {
+      failed(error);
+    }
+  };
+
+  /** Answers the current prompt with an atom, as a click or Enter on the focused atom does. */
+  const answerWithAtom = async (atom: number, source: Source): Promise<boolean> => {
+    const kind = prompting.expects?.kind;
+    if (kind !== "atom" && kind !== "atoms" && kind !== "anchor") return false;
+    setInput("");
+    await enter(`${atom + 1}`, source); // a bare index works wherever a command expects atoms
+    return true;
+  };
+
+  const selectAtom = (atom: number, mode: "replace" | "add" | "toggle", source: Source) => {
+    const selected = state?.selection.includes(atom) ?? false;
+    const line =
+      mode === "replace" ? `select index ${atom + 1}`
+      : mode === "toggle" && selected ? `select sele and not index ${atom + 1}`
+      : `select sele or index ${atom + 1}`;
+    return run(line, source);
+  };
+
+  const windowAction = async (line: string) => {
+    if (line === ":cancel") {
+      // Escape cancels the command being collected; with none, it leaves the Draw tool.
+      if (!prompting.command && tool === "draw") setTool("select");
+      setPreview(null);
+      setShowKeys(false);
+      setInput("");
+      // The service cancels the command being collected, or says nothing when there is none.
+      // The request is always sent, because a command typed just before may not have been
+      // answered yet; requests reach the service in the order they are made.
+      await cancel();
+    } else if (line === ":keys") {
+      setShowKeys((shown) => !shown);
+    } else if (line === ":focus-command-line") {
+      inputRef.current?.focus();
+    } else {
+      await run(line, "hotkey");
+    }
+  };
+
+  /** Hotkeys that apply anywhere in the editor. Returns true when the key was used. */
+  const hotkey = (event: KeyboardEvent): boolean => {
+    const chord = chordOf(event);
+    const inLine = event.target === inputRef.current;
+    // While the command line holds text, standard editing keys act on that text.
+    if (inLine && input !== "" && ["ctrl+z", "ctrl+y", "ctrl+shift+z", "ctrl+a", "delete"].includes(chord)) return false;
+    if (inLine && (chord === "?" || chord === "/")) return false;
+    const line = keymap.lookup(chord);
+    if (line === undefined) return false;
+    event.preventDefault();
+    void windowAction(line);
+    return true;
+  };
+
+  const onInputKey = async (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      const text = input;
+      setInput("");
+      setPreview(null);
+      if (text.trim() !== "" && !prompting.command) history.current.push(text);
+      historyIndex.current = null;
+      await enter(text);
+    } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+      // Up and Down browse the lines typed in this editor, newest first.
+      event.preventDefault();
+      const lines = history.current;
+      if (lines.length === 0) return;
+      let i = historyIndex.current;
+      if (event.key === "ArrowUp") i = i === null ? lines.length - 1 : Math.max(0, i - 1);
+      else i = i === null || i + 1 >= lines.length ? null : i + 1;
+      historyIndex.current = i;
+      setInput(i === null ? "" : lines[i]);
+    } else if (event.key === "Tab" && input.trim() !== "" && state) {
+      event.preventDefault();
+      const { completions } = await client.complete(state.session_id, input).catch(() => ({ completions: [] as string[] }));
+      if (completions.length > 0) {
+        setInput(completions[0] + (completions.length === 1 ? " " : ""));
+        if (completions.length > 1) report([{ kind: "message", text: completions.map((c) => c.split(" ").pop()).join("  ") }]);
+      }
+    } else {
+      hotkey(event);
+    }
+  };
+
+  const onViewerKey = async (event: KeyboardEvent<HTMLDivElement>) => {
+    const viewer = viewerRef.current;
+    const count = active?.elements.length ?? 0;
+    if (hotkey(event)) return;
+    const plain = !event.ctrlKey && !event.metaKey && !event.altKey;
+    switch (event.key) {
+      case "ArrowLeft":
+      case "ArrowRight":
+      case "ArrowUp":
+      case "ArrowDown": {
+        event.preventDefault();
+        if (event.shiftKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+          viewer?.zoom(event.key === "ArrowUp" ? 0.85 : 1 / 0.85);
+        } else {
+          const step = 15;
+          viewer?.orbit(event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0, event.key === "ArrowUp" ? step : event.key === "ArrowDown" ? -step : 0);
+        }
+        return;
+      }
+      case "]":
+      case "[":
+        if (count > 0) {
+          event.preventDefault();
+          const delta = event.key === "]" ? 1 : -1;
+          setFocusAtom(focused === null ? (delta > 0 ? 0 : count - 1) : (focused + delta + count) % count);
+        }
+        return;
+      case " ":
+        if (focused !== null) {
+          event.preventDefault();
+          await selectAtom(focused, "toggle", "hotkey");
+        }
+        return;
+      case "Enter":
+        if (focused !== null) {
+          event.preventDefault();
+          if (!(await answerWithAtom(focused, "hotkey"))) await selectAtom(focused, "replace", "hotkey");
+        }
+        return;
+    }
+    if (tool === "draw" && plain && drawKeys.key(event.key)) {
+      event.preventDefault();
+      setDrawTick((n) => n + 1);
+      return;
+    }
+    // In the Select tool, typing goes to the command line.
+    if (plain && event.key.length === 1) {
+      event.preventDefault();
+      setInput((text) => text + event.key);
+      inputRef.current?.focus();
+    }
+  };
+
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    const viewer = viewerRef.current;
+    if (!viewer || !active || !state) return;
+    const pick = viewer.pick(event.clientX, event.clientY);
+    const start: DragStart = { x: event.clientX, y: event.clientY, pick, button: event.button, shift: event.shiftKey, ctrl: event.ctrlKey || event.metaKey, moved: false };
+    if (pick.kind === "atom" && tool === "select" && event.button === 0 && !prompting.command) {
+      const inSelection = state.selection.includes(pick.atom);
+      start.atoms = inSelection ? [...state.selection] : [pick.atom];
+      start.spec = inSelection ? "sele" : `index ${pick.atom + 1}`;
+      start.from = viewer.pointOnViewPlane(event.clientX, event.clientY, active.coordinates_angstrom[pick.atom]);
+      viewer.rotationEnabled = false;
+    }
+    // In the Draw tool a press on an atom starts a bond or an edit of that atom, so the view
+    // does not turn while the pointer moves.
+    if (pick.kind === "atom" && tool === "draw") {
+      start.drawFrom = pick.atom;
+      viewer.rotationEnabled = false;
+    }
+    // While the prompt asks for a distance, angle or dihedral, a drag in empty space sets it.
+    if (pick.kind === "empty" && prompting.preview && prompting.expects?.kind === "number") {
+      start.motion = prompting.preview;
+      viewer.rotationEnabled = false;
+    }
+    drag.current = start;
+  };
+
+  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const start = drag.current;
+    if (!start || !active) return;
+    if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > DRAG_THRESHOLD_PX) start.moved = true;
+    if (!start.moved) return;
+    if (start.motion) {
+      start.value = valueFromDrag(start.motion, event.clientY - start.y);
+      setInput(start.value);
+      setPreview(previewValue(active.coordinates_angstrom, start.motion, Number(start.value)));
+    } else if (start.atoms && start.from) {
+      const to = viewerRef.current!.pointOnViewPlane(event.clientX, event.clientY, start.from);
+      setPreview(previewMove(active.coordinates_angstrom, start.atoms, [to[0] - start.from[0], to[1] - start.from[1], to[2] - start.from[2]]));
+    }
+  };
+
+  const onPointerUp = async (event: PointerEvent<HTMLDivElement>) => {
+    const viewer = viewerRef.current;
+    const start = drag.current;
+    drag.current = null;
+    if (!viewer || !start || !active) return;
+    viewer.rotationEnabled = true;
+    if (start.moved && start.motion && start.value !== undefined) {
+      // The drag ends: the service sets the value and answers with the new structure.
+      setInput("");
+      await enter(start.value, "mouse");
+      setPreview(null);
+      return;
+    }
+    if (start.moved && start.spec && start.from) {
+      const to = viewer.pointOnViewPlane(event.clientX, event.clientY, start.from);
+      const by = [to[0] - start.from[0], to[1] - start.from[1], to[2] - start.from[2]].map(round4);
+      await run(`move ${start.spec}, ${by.join(" ")}`, "mouse");
+      setPreview(null);
+      return;
+    }
+    if (start.moved && start.drawFrom !== undefined) {
+      // A drag in the Draw tool from one atom to another bonds them; a drag that ends anywhere
+      // else changes nothing.
+      const end = viewer.pick(event.clientX, event.clientY);
+      if (start.button === 0 && end.kind === "atom" && end.atom !== start.drawFrom) {
+        await run(`bond ${start.drawFrom + 1}, ${end.atom + 1}, ${drawKeys.current.bondOrder}`, "mouse");
+      }
+      return;
+    }
+    if (start.moved) return; // the view was rotated
+    const pick = start.pick;
+    const { element, bondOrder } = drawKeys.current;
+    if (tool === "draw") {
+      if (start.button === 2) {
+        if (pick.kind === "atom") await run(`delete index ${pick.atom + 1}`, "mouse");
+        else if (pick.kind === "bond") await run(`unbond ${pick.a + 1}, ${pick.b + 1}`, "mouse");
+      } else if (pick.kind === "empty") {
+        await run(`add ${element}, ${pick.point.map(round4).join(" ")}`, "mouse");
+      } else if (pick.kind === "atom") {
+        if (active.elements[pick.atom] !== element) await run(`element ${element}, index ${pick.atom + 1}`, "mouse");
+        else await run(`add ${element}, ${pick.atom + 1}, ${bondOrder}`, "mouse");
+      } else if (pick.kind === "bond") {
+        const current = active.bonds.find(([a, b]) => a === pick.a && b === pick.b)?.[2] ?? 1;
+        await run(`bond ${pick.a + 1}, ${pick.b + 1}, ${current >= 3 ? 1 : Math.floor(current) + 1}`, "mouse");
+      }
+      return;
+    }
+    if (pick.kind === "atom") {
+      if (!(await answerWithAtom(pick.atom, "mouse"))) await selectAtom(pick.atom, start.ctrl ? "toggle" : start.shift ? "add" : "replace", "mouse");
+    } else if (pick.kind === "empty" && state && state.selection.length > 0 && !prompting.command) {
+      await run("select none", "mouse");
+    }
+  };
+
+  const reopen = () => {
+    if (!state) return;
+    // The service lost the session (it restarted, or the session expired): open a new one on the
+    // structures this editor last showed. Undo history does not survive.
+    closeReopened.current?.();
+    closeReopened.current = openSession({ structures: state.structures.map(structureRecord) });
+  };
+
+  // Structures of a scene whose chemistry check the service has not done yet (it checks a few
+  // structures in each answer), by 0-based position.
+  const unchecked = state ? state.structures.flatMap((s, i) => (s.chemistry_checked ? [] : [i])) : [];
+  const drawingMode = tool === "draw";
+
+  return (
+    <div className="qcw-editor">
+      <div
+        className="qcw-viewer"
+        ref={viewerHost}
+        tabIndex={0}
+        role="region"
+        aria-label="3D view. Arrow keys rotate, Shift with Up or Down zooms, ] and [ move between atoms, Space selects the atom, Enter picks it."
+        data-testid="viewer"
+        onKeyDown={onViewerKey}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onContextMenu={(e) => e.preventDefault()}
+      />
+      <div className="qcw-status" data-testid="status">
+        {lost && (
+          <span className="qcw-issue" role="alert">
+            {lost} <button onClick={reopen}>Reopen the structure</button>
+          </span>
+        )}
+        {state && state.structures.length > 1 && <span>structure {state.active + 1} of {state.structures.length}</span>}
+        {active && <span>{active.elements.length} atoms</span>}
+        {active && <span>charge {active.charge}</span>}
+        {active && <span>{active.electrons} electrons</span>}
+        {state && <span>{state.selection.length} selected</span>}
+        {focused !== null && active && <span data-testid="focused-atom">atom {focused + 1}: {active.elements[focused]}</span>}
+        {active && active.chemistry_problems.length > 0 && (
+          <span className="qcw-problems" data-testid="problems">chemistry check: {active.chemistry_problems.map((p) => p.message).join("; ")}</span>
+        )}
+        {unchecked.length > 0 && (
+          <span data-testid="unchecked">
+            {unchecked.length > 3 ? `chemistry check pending for ${unchecked.length} structures` : `chemistry check pending for structure ${unchecked.map((i) => i + 1).join(", ")}`}
+          </span>
+        )}
+        {active && active.v1_issues.length > 0 && <span className="qcw-issue">{active.v1_issues.join("; ")}</span>}
+      </div>
+      <div className="qcw-output" ref={outputRef} role="log" aria-live="polite" data-testid="output">
+        {output.map((f, i) => (
+          <div key={i} className={`qcw-${f.kind}`}>{f.kind === "echo" ? `> ${f.text}` : f.text}</div>
+        ))}
+      </div>
+      <div className="qcw-commandline">
+        <label htmlFor="qcw-command" className="qcw-prompt" data-testid="prompt">{prompting.prompt}:</label>
+        <input
+          id="qcw-command"
+          ref={inputRef}
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={onInputKey}
+          autoComplete="off"
+          spellCheck={false}
+          data-testid="command-input"
+        />
+        <span className={drawingMode ? "qcw-mode qcw-mode-draw" : "qcw-mode"} data-testid="mode">
+          {drawingMode ? `Draw: keys set the element (${drawKeys.current.element}) and bond order (${drawKeys.current.bondOrder})` : "Keys type commands"}
+        </span>
+      </div>
+      {showKeys && (
+        <div className="qcw-keys" role="dialog" aria-label="Hotkeys" data-testid="keys">
+          <h2>Hotkeys</h2>
+          <table>
+            <tbody>
+              {keymap.entries().map(([chord, line]) => (
+                <tr key={chord}><td><kbd>{chord}</kbd></td><td>{line}</td></tr>
+              ))}
+            </tbody>
+          </table>
+          <p>In the 3D view: arrows rotate, Shift+Up and Shift+Down zoom, ] and [ move between atoms, Space selects, Enter picks the atom for a prompt.</p>
+          <p>In the Draw tool: type an element symbol, or 1, 2 or 3 for the bond order. Press / to type a command.</p>
+          <p>Change a hotkey with <code>bind ctrl+k, dihedral</code>, or remove one with <code>bind ctrl+k, none</code>. Press Escape to close.</p>
+        </div>
+      )}
+    </div>
+  );
+}

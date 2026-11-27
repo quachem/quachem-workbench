@@ -1,0 +1,251 @@
+"""A stand-in engine for building and demonstrating the app without running calculations.
+
+The stub engine accepts any job bundle, waits a few seconds so the app can show a running
+job, and writes a complete, schema-valid result. The values are plausible for the molecule
+but are made up: no quantum chemistry runs. Every stub result names the stub engine in its
+provenance (`STUB_ENGINE_KEY` in `engine_versions`, and the image reference `STUB_IMAGE`), so
+the interface, the command line and the methods paragraph can label it as stand-in data. The
+values are derived from the molecule's content hash, so the same molecule always gives the
+same result.
+
+The project lead decided on 2026-11-24 to build the interface, service and command line against stub
+results while the engine's science is tested separately.
+"""
+
+import hashlib
+import math
+import random
+import threading
+import time
+from datetime import UTC, datetime
+from pathlib import Path
+
+from ..core.bundle import OUTPUT_DIR, RESULT_FILE, EngineImage, JobBundle
+from ..core.calculation import Task
+from ..core.ids import new_id
+from ..core.methods import METHODS
+from ..core.progress import PROGRESS_FILE, ProgressRecord, ProgressWriter
+from ..core.result import (
+    STUB_ENGINE_KEY,
+    STUB_NOTICE,
+    Orbitals,
+    Provenance,
+    ResidualGradient,
+    Result,
+    Thermochemistry,
+    Vibrations,
+    is_stub,
+    write_result,
+)
+from .base import (
+    Allocation,
+    Capacity,
+    ExecutionState,
+    ExecutorDefaults,
+    ProgressRead,
+    Submission,
+    read_bundle_progress,
+)
+
+__all__ = ["STUB_IMAGE", "StubExecutor", "is_stub", "stub_result"]
+
+STUB_IMAGE = "qcw-stub-engine"
+_DIGEST = "sha256:" + hashlib.sha256(b"qcw stub engine 1").hexdigest()
+# Rough free-atom energies in hartree, so totals have a familiar size. Other elements use -10 Z.
+_ATOM_ENERGY = {"H": -0.50, "C": -37.84, "N": -54.58, "O": -75.06, "F": -99.73,
+                "Si": -289.36, "P": -341.26, "S": -398.11, "Cl": -460.15, "Br": -2574.0,
+                "I": -297.0}
+_Z = {"H": 1, "He": 2, "Li": 3, "Be": 4, "B": 5, "C": 6, "N": 7, "O": 8, "F": 9, "Ne": 10}
+_CM1_TO_HARTREE = 4.556335e-6
+
+
+def _linear(coords: tuple[tuple[float, float, float], ...]) -> bool:
+    if len(coords) < 3:
+        return True
+    ax, ay, az = coords[0]
+    bx, by, bz = coords[1]
+    u = (bx - ax, by - ay, bz - az)
+    for cx, cy, cz in coords[2:]:
+        v = (cx - ax, cy - ay, cz - az)
+        cross = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+        if math.sqrt(sum(c * c for c in cross)) > 1e-3:
+            return False
+    return True
+
+
+def stub_progress(bundle: JobBundle) -> list[ProgressRecord]:
+    """The stages a real job of this task passes through, with three optimisation steps. They
+    carry no energies or gradients, because stand-in values are never reported as results."""
+    task, now = bundle.calculation.task, datetime.now(UTC)
+    records = []
+    if task in (Task.OPT, Task.OPT_FREQ):
+        records += [ProgressRecord(at=now, stage="optimisation")]
+        records += [ProgressRecord(at=now, stage="optimisation", step=n) for n in (1, 2, 3)]
+        records += [ProgressRecord(at=now, stage="final_scf")]
+    else:
+        records += [ProgressRecord(at=now, stage="scf")]
+    if task in (Task.FREQ, Task.OPT_FREQ):
+        records += [ProgressRecord(at=now, stage="hessian"),
+                    ProgressRecord(at=now, stage="ir_intensities")]
+    return records
+
+
+def stub_result(bundle: JobBundle, started_at: datetime) -> Result:
+    """Build the stand-in result for a bundle."""
+    molecule = bundle.molecule
+    calc = bundle.calculation
+    rng = random.Random(molecule.content_hash + calc.task)
+    n = len(molecule.elements)
+    energy = sum(_ATOM_ENERGY.get(e, -10.0 * _Z.get(e, 20)) for e in molecule.elements)
+    energy -= 0.035 * max(n - 1, 0) + rng.uniform(0.0, 0.01)
+    method = calc.value("method")
+    grid = None if METHODS[method].kind == "hf" else calc.value("grid_level")
+
+    vibrations = thermo = None
+    if calc.task in (Task.FREQ, Task.OPT_FREQ) and n > 1:
+        modes = 3 * n - (5 if _linear(molecule.coordinates_angstrom) else 6)
+        freqs = tuple(sorted(round(rng.uniform(350.0, 3800.0), 2) for _ in range(modes)))
+        intensities = tuple(round(rng.uniform(0.5, 150.0), 2) for _ in range(modes))
+        gradient = tuple((rng.uniform(-1e-5, 1e-5), rng.uniform(-1e-5, 1e-5),
+                          rng.uniform(-1e-5, 1e-5)) for _ in range(n))
+        vibrations = Vibrations(
+            frequencies_cm1=freqs, ir_intensities_km_mol=intensities,
+            residual_gradient=ResidualGradient(
+                gradient_hartree_per_bohr=gradient, rms_threshold_hartree_per_bohr=3e-4,
+                max_threshold_hartree_per_bohr=4.5e-4, grid_level=grid))
+        zpe = 0.5 * sum(freqs) * _CM1_TO_HARTREE
+        enthalpy = energy + zpe + 0.0038
+        entropy = 2.4e-4 + 1e-5 * n
+        thermo = Thermochemistry(
+            temperature_k=calc.value("temperature_k"), pressure_pa=calc.value("pressure_pa"),
+            zpe_hartree=zpe, enthalpy_hartree=enthalpy,
+            gibbs_hartree=enthalpy - calc.value("temperature_k") * entropy,
+            entropy_hartree_per_k=entropy, point_group="C1", symmetry_number=1)
+
+    optimised = calc.task in (Task.OPT, Task.OPT_FREQ)
+    provenance = Provenance(
+        workbench_version=_version(), engine_versions={STUB_ENGINE_KEY: STUB_NOTICE},
+        image=bundle.image, task=calc.task, settings=calc.settings, device="cpu", gpu=None,
+        gpu_mode=None, molecule_hash=molecule.content_hash, target=bundle.target,
+        route=bundle.route, actor=bundle.actor, started_at=started_at,
+        finished_at=datetime.now(UTC))
+    return Result(
+        result_id=new_id(), job_id=bundle.job_id, status="completed", energy_hartree=energy,
+        final_molecule=molecule,
+        dipole_debye=(round(rng.uniform(-2, 2), 3), round(rng.uniform(-2, 2), 3),
+                      round(rng.uniform(-2, 2), 3)),
+        dipole_origin="centre_of_mass",
+        orbitals=Orbitals(homo_hartree=round(-0.25 - rng.uniform(0, 0.15), 4),
+                          lumo_hartree=round(0.01 + rng.uniform(0, 0.1), 4)),
+        vibrations=vibrations, thermochemistry=thermo, scf_converged=True,
+        optimisation_converged=True if optimised else None, provenance=provenance)
+
+
+def _version() -> str:
+    from .. import __version__
+    return __version__
+
+
+class StubExecutor(ExecutorDefaults):
+    """An executor whose jobs finish after `run_seconds` with a stub result. With
+    run_seconds=0 a job's result is written during submit(), so the job has finished when
+    submit() returns; tests use this to drive a stub job step by step."""
+
+    name = "stub"
+    owns_delayed_start = False
+    min_poll_seconds = 0.2
+
+    def __init__(self, run_seconds: float = 3.0):
+        self.run_seconds = run_seconds
+        self.last_error: str | None = None
+        # job id -> (the thread writing its result, or None once written; its cancel flag)
+        self._jobs: dict[str, tuple[threading.Thread | None, threading.Event]] = {}
+
+    def image_reference(self) -> EngineImage:
+        return EngineImage(reference=STUB_IMAGE, digest=_DIGEST)
+
+    def capacity(self) -> Capacity:
+        return Capacity(cpus=1, gpu_devices=())
+
+    def stage_in(self, bundle_dir: Path) -> None:
+        pass
+
+    def stage_out(self, submission: Submission, bundle_dir: Path) -> None:
+        pass
+
+    def submit(self, bundle_dir: Path, allocation: Allocation | None = None,
+               begin_at: datetime | None = None) -> Submission:
+        if begin_at is not None:
+            raise ValueError("the stub executor does not own delayed starts; the scheduler "
+                             "starts the job at its start time")
+        bundle_dir = Path(bundle_dir)
+        bundle = JobBundle.read(bundle_dir)
+        cancelled = threading.Event()
+        started = datetime.now(UTC)
+
+        out = bundle_dir / OUTPUT_DIR
+        progress = ProgressWriter(out / PROGRESS_FILE)
+        stages = stub_progress(bundle)
+
+        def report(record: ProgressRecord) -> None:
+            out.mkdir(parents=True, exist_ok=True)
+            progress.record(record.model_copy(update={"at": datetime.now(UTC)}))
+
+        def write() -> None:
+            out.mkdir(parents=True, exist_ok=True)
+            write_result(out / RESULT_FILE, stub_result(bundle, started))
+
+        def work() -> None:
+            # The stages are spread over the run, so the interface shows each in turn.
+            pause = self.run_seconds / (len(stages) + 1)
+            for record in stages:
+                if cancelled.wait(pause):
+                    return
+                report(record)
+            if not cancelled.wait(pause):
+                write()
+
+        submission = Submission(job_id=bundle.job_id, handle=f"stub-{bundle.job_id}")
+        if self.run_seconds <= 0:
+            for record in stages:
+                report(record)
+            write()
+            self._jobs[bundle.job_id] = (None, cancelled)
+            return submission
+        thread = threading.Thread(target=work, name=f"stub-{bundle.job_id}", daemon=True)
+        self._jobs[bundle.job_id] = (thread, cancelled)
+        thread.start()
+        return submission
+
+    def status(self, submission: Submission) -> ExecutionState:
+        entry = self._jobs.get(submission.job_id)
+        if entry is None:
+            return ExecutionState.GONE  # this executor instance did not start the job
+        thread, cancelled = entry
+        if cancelled.is_set():
+            return ExecutionState.CANCELLED
+        if thread is not None and thread.is_alive():
+            return ExecutionState.RUNNING
+        return ExecutionState.COMPLETED
+
+    def find_submission(self, job_id: str) -> Submission | None:
+        return Submission(job_id=job_id, handle=f"stub-{job_id}") if job_id in self._jobs else None
+
+    def cancel(self, submission: Submission, actor: str | None = None) -> None:
+        entry = self._jobs.get(submission.job_id)
+        if entry is not None:
+            entry[1].set()
+
+    def read_progress(self, submission: Submission, bundle_dir: Path,
+                      offset: int) -> ProgressRead:
+        return read_bundle_progress(bundle_dir, offset)
+
+    def run_to_completion(self, bundle_dir: Path, poll_seconds: float = 0.2) -> ExecutionState:
+        submission = self.submit(bundle_dir)
+        try:
+            while (state := self.status(submission)) == ExecutionState.RUNNING:
+                time.sleep(poll_seconds)
+            return state
+        except BaseException:
+            self.cancel(submission)
+            raise

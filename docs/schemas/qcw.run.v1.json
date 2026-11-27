@@ -1,0 +1,242 @@
+{
+  "$defs": {
+    "ErrorDocument": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "integer"
+        },
+        "error": {
+          "title": "Error",
+          "type": "string"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        },
+        "schema": {
+          "const": "qcw.error.v1",
+          "title": "Schema",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema",
+        "error",
+        "code"
+      ],
+      "title": "ErrorDocument",
+      "type": "object"
+    },
+    "RunEntry": {
+      "additionalProperties": false,
+      "description": "One job of `qcw run`. \"waiting\" marks a job still queued or running when the command\nstopped (a timeout).",
+      "properties": {
+        "citations": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Citations",
+          "type": "array"
+        },
+        "device": {
+          "anyOf": [
+            {
+              "enum": [
+                "cpu",
+                "gpu"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Device"
+        },
+        "directory": {
+          "title": "Directory",
+          "type": "string"
+        },
+        "energy_hartree": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Energy Hartree"
+        },
+        "failure": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Failure"
+        },
+        "imaginary_count": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Imaginary Count"
+        },
+        "is_minimum": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Is Minimum"
+        },
+        "job_id": {
+          "title": "Job Id",
+          "type": "string"
+        },
+        "methods_paragraph": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Methods Paragraph"
+        },
+        "molecule": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Molecule"
+        },
+        "phase": {
+          "const": "gas",
+          "title": "Phase",
+          "type": "string"
+        },
+        "provisional_defaults": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Provisional Defaults",
+          "type": "array"
+        },
+        "stand_in": {
+          "title": "Stand In",
+          "type": "boolean"
+        },
+        "status": {
+          "enum": [
+            "completed",
+            "failed",
+            "cancelled",
+            "waiting"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "thermochemistry": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Thermochemistry"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "job_id",
+        "molecule",
+        "directory",
+        "phase",
+        "provisional_defaults",
+        "status",
+        "energy_hartree",
+        "is_minimum",
+        "imaginary_count",
+        "warnings",
+        "device",
+        "thermochemistry",
+        "failure",
+        "methods_paragraph",
+        "citations",
+        "stand_in"
+      ],
+      "title": "RunEntry",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "error": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ErrorDocument"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "jobs": {
+      "items": {
+        "$ref": "#/$defs/RunEntry"
+      },
+      "title": "Jobs",
+      "type": "array"
+    },
+    "schema": {
+      "const": "qcw.run.v1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "jobs"
+  ],
+  "title": "RunDocument",
+  "type": "object"
+}

@@ -1,0 +1,104 @@
+// The new-job form's state, checked before it is sent. The service checks everything again;
+// these checks give the researcher feedback before a round trip.
+import type { SubmissionIn } from "../api/types";
+import { buildJobInput, type MoleculeEntry, type Task } from "./jobInput";
+
+export interface DraftMolecule {
+  name: string;
+  /** True once the researcher has typed a name; see withArrivingName for the rule. */
+  nameTyped?: boolean;
+  /** Where the name in the field came from, shown under it, so the researcher sees which name is used. */
+  nameNote?: string;
+  kind: "smiles" | "xyz";
+  text: string;
+  charge: string; // "" leaves the charge to the SMILES or to 0
+  /** Where the structure came from, shown under it: a file, a sketch or a PubChem lookup. */
+  origin?: string;
+}
+
+export interface Draft {
+  project: string;
+  molecules: DraftMolecule[];
+  task: Task;
+  /** null leaves the method or basis set to the service's provisional defaults. */
+  method: string | null;
+  basis: string | null;
+  target: string;
+  device: "auto" | "cpu" | "gpu";
+  startAt: string | null; // ISO, or null to start as soon as possible
+  priority: string;
+  after: string[];
+  setName: string;
+}
+
+export function emptyMolecule(): DraftMolecule {
+  return { name: "", kind: "smiles", text: "", charge: "" };
+}
+
+/** The researcher typed in the Name field. A field left empty counts as not typed, so the next
+ *  structure that arrives fills it again. */
+export function withTypedName(m: DraftMolecule, name: string): DraftMolecule {
+  return { ...m, name, nameTyped: name.trim() !== "", nameNote: undefined };
+}
+
+/**
+ * The name rule for a structure that arrives from a file, a PubChem lookup or the sketcher:
+ * while the researcher has not typed a name (the field is empty or still holds a name an
+ * earlier structure brought), the new structure's name replaces it, so a job is never filed
+ * under the previous molecule's name. A name the researcher typed is kept. Either way the note
+ * under the field says which name the job will use and where it came from. `from` names the
+ * source in words, for example "the file methanol.xyz", "PubChem" or "the drawing's formula".
+ */
+export function withArrivingName(m: DraftMolecule, name: string, from: string): DraftMolecule {
+  if (m.nameTyped && m.name.trim() !== "") {
+    const note = m.name.trim() === name.trim() ? undefined
+      : `The job keeps the name you typed, ${m.name.trim()}. ${from[0]!.toUpperCase()}${from.slice(1)} names this structure ${name}.`;
+    return { ...m, nameNote: note };
+  }
+  return { ...m, name, nameTyped: false, nameNote: `Name taken from ${from}. Type a name to use your own.` };
+}
+
+export function xyzAtomCount(text: string): number {
+  return text.split(/\r?\n/).map((l) => l.trim().split(/\s+/))
+    .filter((p) => p.length >= 4 && /^[A-Za-z]{1,3}$/.test(p[0]!) && p.slice(1, 4).every((v) => Number.isFinite(Number(v))))
+    .length;
+}
+
+export function draftProblems(d: Draft): string[] {
+  const problems: string[] = [];
+  if (d.project === "") problems.push("Choose a project.");
+  if (d.molecules.length === 0) problems.push("Add at least one molecule.");
+  const names = new Set<string>();
+  d.molecules.forEach((m, i) => {
+    const which = `Molecule ${i + 1}`;
+    if (m.name.trim() === "") problems.push(`${which} needs a name.`);
+    else if (names.has(m.name.trim())) problems.push(`${which}: the name ${m.name.trim()} is used twice.`);
+    names.add(m.name.trim());
+    if (m.text.trim() === "") problems.push(`${which} needs a ${m.kind === "smiles" ? "SMILES string" : "structure"}.`);
+    else if (m.kind === "xyz" && xyzAtomCount(m.text) === 0) {
+      problems.push(`${which}: no line reads as an element and three coordinates in ångström.`);
+    }
+    if (m.charge.trim() !== "" && !/^[+-]?\d+$/.test(m.charge.trim())) {
+      problems.push(`${which}: the charge must be a whole number.`);
+    }
+  });
+  if (!/^[+-]?\d+$/.test(d.priority.trim())) problems.push("The priority must be a whole number.");
+  return problems;
+}
+
+export function toSubmission(d: Draft): SubmissionIn {
+  const molecules: MoleculeEntry[] = d.molecules.map((m) => ({ name: m.name.trim(),
+    source: m.kind === "smiles" ? { kind: "smiles", smiles: m.text } : { kind: "xyz", xyz: m.text },
+    charge: m.charge.trim() === "" ? null : Number(m.charge) }));
+  return {
+    project: d.project,
+    input_toml: buildJobInput({ task: d.task, method: d.method, basis: d.basis }, molecules),
+    files: {},
+    target: d.target,
+    device: d.device === "auto" ? null : d.device,
+    not_before: d.startAt,
+    after: d.after,
+    priority: Number(d.priority),
+    set_name: d.setName.trim() === "" ? null : d.setName.trim(),
+  };
+}

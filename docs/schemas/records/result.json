@@ -1,0 +1,866 @@
+{
+  "$defs": {
+    "EngineImage": {
+      "properties": {
+        "digest": {
+          "title": "Digest",
+          "type": "string"
+        },
+        "reference": {
+          "title": "Reference",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reference",
+        "digest"
+      ],
+      "title": "EngineImage",
+      "type": "object"
+    },
+    "EnginePatch": {
+      "description": "A patch that the engine image applied to one of its dependencies, as the image's record\n(/opt/qcw/engine-patches.json) states it.",
+      "properties": {
+        "libxc_commit": {
+          "description": "The Libxc commit whose sources the patch applies to.",
+          "title": "Libxc Commit",
+          "type": "string"
+        },
+        "name": {
+          "description": "The patch's name, for example libxc-host-memory.",
+          "title": "Name",
+          "type": "string"
+        },
+        "sha256": {
+          "description": "SHA-256 of the patch file.",
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "source_commit": {
+          "description": "The gpu4pyscf commit whose sources the patch applies to.",
+          "title": "Source Commit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "sha256",
+        "source_commit",
+        "libxc_commit"
+      ],
+      "title": "EnginePatch",
+      "type": "object"
+    },
+    "Failure": {
+      "properties": {
+        "last_energy_hartree": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Energy Hartree"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "reason": {
+          "enum": [
+            "scf_not_converged",
+            "optimisation_not_converged",
+            "gpu_out_of_memory",
+            "device_unavailable",
+            "engine_error",
+            "engine_crashed",
+            "engine_patch_record_invalid"
+          ],
+          "title": "Reason",
+          "type": "string"
+        },
+        "suggestions": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Suggestions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "reason",
+        "message"
+      ],
+      "title": "Failure",
+      "type": "object"
+    },
+    "GpuInfo": {
+      "properties": {
+        "compute_capability": {
+          "title": "Compute Capability",
+          "type": "string"
+        },
+        "concurrent_managed_access": {
+          "title": "Concurrent Managed Access",
+          "type": "boolean"
+        },
+        "driver_version": {
+          "title": "Driver Version",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "runtime_version": {
+          "title": "Runtime Version",
+          "type": "integer"
+        },
+        "total_memory_bytes": {
+          "title": "Total Memory Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "compute_capability",
+        "total_memory_bytes",
+        "concurrent_managed_access",
+        "driver_version",
+        "runtime_version"
+      ],
+      "title": "GpuInfo",
+      "type": "object"
+    },
+    "Molecule": {
+      "additionalProperties": false,
+      "description": "An immutable molecular structure. Editing produces a new Molecule with parent_hash set.",
+      "properties": {
+        "bonds": {
+          "anyOf": [
+            {
+              "items": {
+                "maxItems": 3,
+                "minItems": 3,
+                "prefixItems": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bonds"
+        },
+        "charge": {
+          "default": 0,
+          "title": "Charge",
+          "type": "integer"
+        },
+        "coordinates_angstrom": {
+          "items": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Coordinates Angstrom",
+          "type": "array"
+        },
+        "elements": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Elements",
+          "type": "array"
+        },
+        "multiplicity": {
+          "default": 1,
+          "title": "Multiplicity",
+          "type": "integer"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "parent_hash": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parent Hash"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "elements",
+        "coordinates_angstrom"
+      ],
+      "title": "Molecule",
+      "type": "object"
+    },
+    "OptimisationStep": {
+      "additionalProperties": false,
+      "description": "One step of a geometry optimisation: PySCF's optimisation cycle, which counts each energy\nand gradient evaluation geomeTRIC asks for from 1 for the starting structure, with that\nstructure's SCF energy and the largest and RMS per-atom gradient norms as geomeTRIC's\nconvergence test takes them (geomeTRIC 1.1.1, geometric/optimize.py,\nOptObject.calcGradNorm). A step whose SCF did not converge is not listed.",
+      "properties": {
+        "energy_hartree": {
+          "title": "Energy Hartree",
+          "type": "number"
+        },
+        "max_gradient_hartree_per_bohr": {
+          "title": "Max Gradient Hartree Per Bohr",
+          "type": "number"
+        },
+        "rms_gradient_hartree_per_bohr": {
+          "title": "Rms Gradient Hartree Per Bohr",
+          "type": "number"
+        },
+        "step": {
+          "minimum": 1,
+          "title": "Step",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "step",
+        "energy_hartree",
+        "max_gradient_hartree_per_bohr",
+        "rms_gradient_hartree_per_bohr"
+      ],
+      "title": "OptimisationStep",
+      "type": "object"
+    },
+    "Orbitals": {
+      "properties": {
+        "homo_hartree": {
+          "title": "Homo Hartree",
+          "type": "number"
+        },
+        "lumo_hartree": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Lumo Hartree"
+        }
+      },
+      "required": [
+        "homo_hartree",
+        "lumo_hartree"
+      ],
+      "title": "Orbitals",
+      "type": "object"
+    },
+    "Provenance": {
+      "properties": {
+        "actor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Actor"
+        },
+        "device": {
+          "anyOf": [
+            {
+              "enum": [
+                "cpu",
+                "gpu"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Device"
+        },
+        "ecp": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ecp"
+        },
+        "engine_patches": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/EnginePatch"
+          },
+          "title": "Engine Patches",
+          "type": "array"
+        },
+        "engine_versions": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Engine Versions",
+          "type": "object"
+        },
+        "finished_at": {
+          "format": "date-time",
+          "title": "Finished At",
+          "type": "string"
+        },
+        "gpu": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GpuInfo"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "gpu_mode": {
+          "anyOf": [
+            {
+              "enum": [
+                "normal",
+                "synchronous"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Gpu Mode"
+        },
+        "image": {
+          "$ref": "#/$defs/EngineImage"
+        },
+        "molecule_hash": {
+          "title": "Molecule Hash",
+          "type": "string"
+        },
+        "route": {
+          "enum": [
+            "cli",
+            "interface"
+          ],
+          "title": "Route",
+          "type": "string"
+        },
+        "settings": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ResolvedSetting"
+          },
+          "title": "Settings",
+          "type": "object"
+        },
+        "started_at": {
+          "format": "date-time",
+          "title": "Started At",
+          "type": "string"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        },
+        "task": {
+          "$ref": "#/$defs/Task"
+        },
+        "workbench_version": {
+          "title": "Workbench Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workbench_version",
+        "engine_versions",
+        "image",
+        "task",
+        "settings",
+        "device",
+        "gpu",
+        "gpu_mode",
+        "molecule_hash",
+        "target",
+        "route",
+        "actor",
+        "started_at",
+        "finished_at"
+      ],
+      "title": "Provenance",
+      "type": "object"
+    },
+    "ResidualGradient": {
+      "description": "The nuclear gradient at the geometry of a frequency calculation, in hartree/bohr.\n\nThe runner computes it from the converged SCF that the Hessian uses, so it is the gradient\non the Hessian's potential-energy surface: the same method, basis, density fitting,\ndispersion and gCP terms, and integration grid. Harmonic frequencies are meaningful only\nat a stationary point of that surface.\n\nThe RMS and maximum follow geomeTRIC's convergence test (geomeTRIC 1.1.1,\ngeometric/optimize.py, OptObject.calcGradNorm): both are taken over the per-atom gradient\nnorms, so they compare directly with the optimiser's convergence_grms and convergence_gmax,\nwhich the thresholds record.",
+      "properties": {
+        "gradient_hartree_per_bohr": {
+          "items": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "minItems": 1,
+          "title": "Gradient Hartree Per Bohr",
+          "type": "array"
+        },
+        "grid_level": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Grid Level"
+        },
+        "max_threshold_hartree_per_bohr": {
+          "exclusiveMinimum": 0,
+          "title": "Max Threshold Hartree Per Bohr",
+          "type": "number"
+        },
+        "rms_threshold_hartree_per_bohr": {
+          "exclusiveMinimum": 0,
+          "title": "Rms Threshold Hartree Per Bohr",
+          "type": "number"
+        }
+      },
+      "required": [
+        "gradient_hartree_per_bohr",
+        "rms_threshold_hartree_per_bohr",
+        "max_threshold_hartree_per_bohr",
+        "grid_level"
+      ],
+      "title": "ResidualGradient",
+      "type": "object"
+    },
+    "ResolvedSetting": {
+      "properties": {
+        "origin": {
+          "enum": [
+            "user",
+            "default",
+            "method"
+          ],
+          "title": "Origin",
+          "type": "string"
+        },
+        "provisional": {
+          "title": "Provisional",
+          "type": "boolean"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value"
+        }
+      },
+      "required": [
+        "value",
+        "origin",
+        "source",
+        "provisional"
+      ],
+      "title": "ResolvedSetting",
+      "type": "object"
+    },
+    "Task": {
+      "enum": [
+        "single-point",
+        "opt",
+        "freq",
+        "opt-freq"
+      ],
+      "title": "Task",
+      "type": "string"
+    },
+    "Thermochemistry": {
+      "description": "Rigid-rotor harmonic-oscillator thermochemistry at temperature_k and pressure_pa.\n\nThe enthalpy and Gibbs energy are absolute totals that include the electronic energy E0\n(Result.energy_hartree); the zero-point energy is a correction on its own.",
+      "properties": {
+        "enthalpy_hartree": {
+          "description": "Absolute enthalpy H = E0 + ZPE + thermal energy + RT, including the electronic energy E0.",
+          "title": "Enthalpy Hartree",
+          "type": "number"
+        },
+        "entropy_hartree_per_k": {
+          "title": "Entropy Hartree Per K",
+          "type": "number"
+        },
+        "gibbs_hartree": {
+          "description": "Absolute Gibbs energy G = H - TS, including the electronic energy E0.",
+          "title": "Gibbs Hartree",
+          "type": "number"
+        },
+        "point_group": {
+          "description": "Point group used for the rotational entropy, found within the resolved symmetry_tolerance_bohr setting (Schoenflies symbol in PySCF's spelling, for example Td, C2v or Dooh).",
+          "title": "Point Group",
+          "type": "string"
+        },
+        "pressure_pa": {
+          "title": "Pressure Pa",
+          "type": "number"
+        },
+        "symmetry_number": {
+          "description": "Rotational symmetry number of point_group that the rotational entropy uses.",
+          "minimum": 1,
+          "title": "Symmetry Number",
+          "type": "integer"
+        },
+        "temperature_k": {
+          "title": "Temperature K",
+          "type": "number"
+        },
+        "zpe_hartree": {
+          "description": "Zero-point vibrational energy (a correction, not including E0).",
+          "title": "Zpe Hartree",
+          "type": "number"
+        }
+      },
+      "required": [
+        "temperature_k",
+        "pressure_pa",
+        "zpe_hartree",
+        "enthalpy_hartree",
+        "gibbs_hartree",
+        "entropy_hartree_per_k",
+        "point_group",
+        "symmetry_number"
+      ],
+      "title": "Thermochemistry",
+      "type": "object"
+    },
+    "Vibrations": {
+      "description": "Harmonic frequencies in cm^-1; an imaginary frequency is stored as a negative number.\n\nA structure is a minimum only when it is a stationary point (``residual_gradient``) and\nhas no imaginary frequency.",
+      "properties": {
+        "frequencies_cm1": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Frequencies Cm1",
+          "type": "array"
+        },
+        "ir_intensities_km_mol": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Ir Intensities Km Mol",
+          "type": "array"
+        },
+        "residual_gradient": {
+          "$ref": "#/$defs/ResidualGradient"
+        }
+      },
+      "required": [
+        "frequencies_cm1",
+        "ir_intensities_km_mol",
+        "residual_gradient"
+      ],
+      "title": "Vibrations",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "dipole_debye": {
+      "anyOf": [
+        {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Dipole Debye"
+    },
+    "dipole_origin": {
+      "anyOf": [
+        {
+          "const": "centre_of_mass",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Dipole Origin"
+    },
+    "dispersion_hartree": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Dispersion Hartree"
+    },
+    "energy_hartree": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Energy Hartree"
+    },
+    "failure": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Failure"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "final_molecule": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Molecule"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "job_id": {
+      "title": "Job Id",
+      "type": "string"
+    },
+    "nuclear_repulsion_hartree": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Nuclear Repulsion Hartree"
+    },
+    "optimisation_converged": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Optimisation Converged"
+    },
+    "optimisation_steps": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Optimisation Steps"
+    },
+    "optimisation_trajectory": {
+      "anyOf": [
+        {
+          "items": {
+            "$ref": "#/$defs/OptimisationStep"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Optimisation Trajectory"
+    },
+    "orbitals": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Orbitals"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "phase": {
+      "const": "gas",
+      "default": "gas",
+      "title": "Phase",
+      "type": "string"
+    },
+    "provenance": {
+      "$ref": "#/$defs/Provenance"
+    },
+    "result_id": {
+      "title": "Result Id",
+      "type": "string"
+    },
+    "scf_converged": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Scf Converged"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "status": {
+      "enum": [
+        "completed",
+        "failed"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "thermochemistry": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Thermochemistry"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "thermochemistry_warning": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Thermochemistry Warning"
+    },
+    "vibrations": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Vibrations"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "result_id",
+    "job_id",
+    "status",
+    "provenance"
+  ],
+  "title": "Result",
+  "type": "object"
+}

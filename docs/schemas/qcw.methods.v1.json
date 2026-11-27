@@ -1,0 +1,30 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "defaults": {
+      "additionalProperties": true,
+      "title": "Defaults",
+      "type": "object"
+    },
+    "methods": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Methods",
+      "type": "array"
+    },
+    "schema": {
+      "const": "qcw.methods.v1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "methods",
+    "defaults"
+  ],
+  "title": "MethodsDocument",
+  "type": "object"
+}

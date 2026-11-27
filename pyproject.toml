@@ -1,0 +1,81 @@
+[build-system]
+requires = ["hatchling>=1.33"]
+build-backend = "hatchling.build"
+
+[project]
+name = "qchem-workbench"
+dynamic = ["version"]
+description = "An open quantum-chemistry workbench for GPUs, built on PySCF and GPU4PySCF."
+readme = "README.md"
+license = "Apache-2.0 AND LicenseRef-IUPAC-InChI-Trust-1.0"
+license-files = ["LICENSE", "NOTICE", "web/licences/inchi-1.06-LICENCE.txt"]
+requires-python = ">=3.12"
+dependencies = ["pydantic>=2.14,<3"]
+
+[project.optional-dependencies]
+app = ["typer>=0.29,<1", "rdkit>=2026.9", "fastapi>=0.165,<1", "uvicorn>=0.54,<1",
+       "httpx>=0.28,<1", "platformdirs>=4.14,<5", "desktop-notifier>=6.2,<7",
+       "keyring>=25.7,<26", "numpy>=2.5.5,<3", "asyncssh[bcrypt]>=2.24,<3"]
+# The validation suite reads the text layer of the Shimanouchi PDF (pypdf, BSD-3-Clause).
+validation = ["pypdf>=6.13,<7"]
+
+[project.scripts]
+qcw = "qchem_workbench.cli.main:app"
+
+[dependency-groups]
+dev = ["pytest>=9.2", "ruff>=0.17", "tzdata>=2026.6", "jsonschema>=4.26"]
+
+[tool.hatch.version]
+path = "src/qchem_workbench/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/qchem_workbench"]
+artifacts = ["src/qchem_workbench/core/basis_coverage.json", "src/qchem_workbench/cli/guide.md",
+             "src/qchem_workbench/api/static/signin.js",
+             "src/qchem_workbench/api/static/signin.css"]
+
+# hatch_build.py adds the interface bundle (web/app/dist, from `npm run build` in web/) as
+# qchem_workbench/web, and stops a wheel or source archive built without it.
+[tool.hatch.build.hooks.custom]
+path = "hatch_build.py"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+  "engine: needs PySCF; runs inside the engine-test container",
+  "gpu: needs a usable NVIDIA GPU inside the engine-test container",
+  "docker: needs Docker and the built engine image on the host (set QCW_DOCKER_TESTS=1)",
+  "slurm_cluster: needs the containerised Slurm test cluster (scripts/slurm-test-cluster.sh up)",
+]
+# Known upstream warnings only, each matched by message, category and the module that raises it,
+# so warnings from qchem_workbench and any new upstream warning still appear.
+filterwarnings = [
+  # pyscf-properties at commit 4eee5a43: importing any pyscf.prop module imports the whole
+  # package (pyscf/prop/__init__.py), and its EFG, ZFS, g-tensor, HFC, magnetizability and
+  # polarizability modules warn "Module X is under testing" at import, while
+  # pyscf/prop/infrared/__init__.py warns "Module infrared is not fully tested". The runner no
+  # longer imports pyscf.prop; only the Hartree-Fock reference test in
+  # tests/engine/test_engine_frequencies.py does.
+  'ignore:Module .+ is under testing:UserWarning:pyscf\.prop\.',
+  'ignore:Module infrared is not fully tested:UserWarning:pyscf\.prop\.infrared',
+  # GPU4PySCF 1.9.2, gpu4pyscf/dft/gen_grid.py line 370, calls scipy.spatial.distance_matrix,
+  # which SciPy 1.18.0 deprecated together with minkowski_distance and minkowski_distance_p
+  # (SciPy 1.18.0 release notes; removal planned for SciPy 1.20). Every GPU DFT grid build
+  # raises all three.
+  'ignore:`(distance_matrix|minkowski_distance|minkowski_distance_p)` is deprecated:DeprecationWarning:gpu4pyscf\.dft\.gen_grid',
+  # Starlette 1.10.0, starlette/testclient.py: importing the test client with httpx installed
+  # warns that httpx is deprecated there in favour of httpx2. The workbench uses httpx (Plan 2b
+  # Task 1); only the API tests import the test client, through fastapi.testclient.
+  'ignore:Using `httpx` with `starlette.testclient` is deprecated:starlette.exceptions.StarletteDeprecationWarning:fastapi\.testclient',
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+# docs/evidence holds measurement scripts exactly as they were run; .claude holds local agent
+# worktrees, which are copies of the repository.
+extend-exclude = ["docs/evidence", ".claude"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

@@ -1,0 +1,276 @@
+import { describe, expect, it, vi } from "vitest";
+import { HttpWorkbench, pageBaseUrl, readSessionKey } from "./http";
+import { ApiError, OPERATIONS, ServiceUnreachable, type LiveEvent, type Operation, type WorkbenchApi } from "./port";
+
+const KEY = "k".repeat(43);
+
+function answering(status: number, body: unknown, key: string | null = KEY) {
+  const seen: Request[] = [];
+  const fetchImpl = vi.fn(async (input: Request) => {
+    seen.push(input);
+    return new Response(status === 204 ? null : JSON.stringify(body), { status,
+      headers: { "Content-Type": "application/json" } });
+  });
+  return { seen, api: new HttpWorkbench({ baseUrl: "http://127.0.0.1:8765",
+    fetch: fetchImpl as unknown as typeof fetch, sessionKey: () => key }) };
+}
+
+/** One call of every operation, with arguments of the right shape. */
+const CALLS: Record<Operation, (api: WorkbenchApi) => Promise<unknown>> = {
+  health: (a) => a.health(), service: (a) => a.service(), projects: (a) => a.projects(),
+  createProject: (a) => a.createProject({ name: "p" }), registerProject: (a) => a.registerProject({ path: "/p" }),
+  project: (a) => a.project("p"), submit: (a) => a.submit({ project: "p", input_toml: "x", target: "local", priority: 0 }),
+  jobs: (a) => a.jobs(), job: (a) => a.job("j"), result: (a) => a.result("j"), cancel: (a) => a.cancel("j"),
+  setPriority: (a) => a.setPriority("j", 1), move: (a) => a.move("j", { to: "top" }),
+  reschedule: (a) => a.reschedule("j", null), rerun: (a) => a.rerun("j"), sets: (a) => a.sets("p"),
+  set: (a) => a.set("s"), cancelSet: (a) => a.cancelSet("s"), rescheduleSet: (a) => a.rescheduleSet("s", null),
+  targets: (a) => a.targets(), patchTarget: (a) => a.patchTarget("local", {}), settings: (a) => a.settings(),
+  patchSettings: (a) => a.patchSettings({}), setApprovalLimits: (a) => a.setApprovalLimits({ max_atoms: 50, max_jobs_per_submission: 20, targets_requiring_approval: [] }),
+  approvals: (a) => a.approvals(), approve: (a) => a.approve("j"), reject: (a) => a.reject("j"),
+  rebuildIndex: (a) => a.rebuildIndex(), setEmailPassword: (a) => a.setEmailPassword("pw"),
+  methods: (a) => a.methods(), prepareMolecule: (a) => a.prepareMolecule({ format: "smiles", text: "O" }),
+  startMode: (a) => a.startMode(), setStartMode: (a) => a.setStartMode("login"),
+  lookupName: (a) => a.lookupName("water"), projectArchive: (a) => a.projectArchive("p"),
+  createTarget: (a) => a.createTarget({ name: "ws", kind: "ssh", engine: "stub", max_concurrent: 1, cpus_per_job: null,
+    gpu_devices: null, run_windows: [], min_free_disk_mb: 1024, remote: null }),
+  deleteTarget: (a) => a.deleteTarget("ws"), connectTarget: (a) => a.connectTarget("ws"),
+  disconnectTarget: (a) => a.disconnectTarget("ws"), authPrompts: (a) => a.authPrompts(),
+  answerPrompt: (a) => a.answerPrompt("p1", { responses: [] }), cancelPrompt: (a) => a.cancelPrompt("p1"),
+  forgetHostKey: (a) => a.forgetHostKey("ws"),
+  automationKey: (a) => a.automationKey("ws", { host: "robot.example.org", port: 22,
+    source_addresses: ["203.0.113.*"], address_family: "any", regenerate: false }),
+  installGuard: (a) => a.installGuard("ws"), checkAutomation: (a) => a.checkAutomation("ws"),
+  buildImage: (a) => a.buildImage("ws", { image: null }), cancelImageBuild: (a) => a.cancelImageBuild("ws"),
+};
+
+function streaming(text: string, status = 200) {
+  return new Response(new ReadableStream<Uint8Array>({ start(c) {
+    c.enqueue(new TextEncoder().encode(text));
+    c.close();
+  } }), { status, headers: { "Content-Type": "text/event-stream" } });
+}
+
+describe("the service adapter", () => {
+  it("serves the API from the folder the page was loaded from", () => {
+    expect(pageBaseUrl("http://127.0.0.1:8765/#/jobs")).toBe("http://127.0.0.1:8765");
+    expect(pageBaseUrl("https://ood.example/rnode/n1/8765/index.html#/jobs")).toBe("https://ood.example/rnode/n1/8765");
+  });
+
+  it("reads the session key the sign-in page stored, and nothing else", () => {
+    expect(readSessionKey({ getItem: (k) => (k === "qcwSessionKey" ? KEY : null) })).toBe(KEY);
+    expect(readSessionKey({ getItem: () => { throw new Error("blocked"); } })).toBeNull();
+  });
+
+  it("sends the session key in a header on every operation, and never in the URL", async () => {
+    for (const [op, call] of Object.entries(CALLS) as [Operation, (a: WorkbenchApi) => Promise<unknown>][]) {
+      const { api, seen } = answering(OPERATIONS[op].status, {});
+      await call(api);
+      expect(seen[0]!.headers.get("X-QCW-Session-Key"), op).toBe(KEY);
+      expect(seen[0]!.url, op).not.toContain(KEY);
+    }
+  });
+
+  it("asks for a single-use archive link with the session key, and returns it as an absolute address", async () => {
+    const { api, seen } = answering(200, { url: "/api/v1/downloads/archive?token=abc", filename: "p.zip",
+      expires_in_seconds: 60, files: 3, skipped: 0 });
+    const link = await api.projectArchive("Thesis chapter 3");
+    expect(seen[0]!.method).toBe("POST");
+    expect(seen[0]!.url).toBe("http://127.0.0.1:8765/api/v1/projects/Thesis%20chapter%203/archive-link");
+    expect(seen[0]!.headers.get("X-QCW-Session-Key")).toBe(KEY);
+    expect(link).toEqual({ url: "http://127.0.0.1:8765/api/v1/downloads/archive?token=abc", filename: "p.zip",
+      expires_in_seconds: 60, files: 3, skipped: 0 });
+  });
+
+  it("sends only the typed name to the lookup route, as the q parameter", async () => {
+    const { api, seen } = answering(200, {});
+    await api.lookupName("vinyl alcohol");
+    expect(seen[0]!.url).toBe("http://127.0.0.1:8765/api/v1/lookup/name?q=vinyl%20alcohol");
+  });
+
+  it("sends no session key when this tab has none", async () => {
+    const { api, seen } = answering(401, { detail: "no credential" }, null);
+    await expect(api.projects()).rejects.toMatchObject({ status: 401 });
+    expect(seen[0]!.headers.has("X-QCW-Session-Key")).toBe(false);
+  });
+
+  it("sends each job state filter as its own query parameter", async () => {
+    const { api, seen } = answering(200, { items: [], total: 0, limit: 200, offset: 0 });
+    await api.jobs({ project: "Thesis chapter 3", state: ["queued", "running"] });
+    expect(seen[0]!.url).toBe("http://127.0.0.1:8765/api/v1/jobs?project=Thesis%20chapter%203&state=queued&state=running");
+  });
+
+  it("turns an error document into an ApiError with the service's own words", async () => {
+    const { api } = answering(409, { detail: "job job-1 has no result (it is queued)" });
+    await expect(api.result("job-1")).rejects.toEqual(new ApiError(409, "job job-1 has no result (it is queued)"));
+  });
+
+  it("asks for a page of jobs and a page of sets with limit and offset", async () => {
+    const jobs = answering(200, { items: [], total: 0, limit: 200, offset: 200 });
+    await jobs.api.jobs({ limit: 200, offset: 200 });
+    expect(jobs.seen[0]!.url).toBe("http://127.0.0.1:8765/api/v1/jobs?limit=200&offset=200");
+    const sets = answering(200, { items: [], total: 0, limit: 50, offset: 50 });
+    await sets.api.sets("p", { limit: 50, offset: 50 });
+    expect(sets.seen[0]!.url).toBe("http://127.0.0.1:8765/api/v1/sets?project=p&limit=50&offset=50");
+  });
+
+  it("says in plain words that the disk is full when the service answers 507", async () => {
+    const { api } = answering(507, { detail: "No space left on device: /home/r/.qcw/jobs.db" });
+    await expect(api.patchSettings({})).rejects.toMatchObject({ status: 507,
+      detail: "The disk is full, so the service could not save this. Free some space and try again." });
+  });
+
+  it.each([
+    ["not_ready", "The service is not ready yet: it is starting, or it is rebuilding its job index after an " +
+      "unclean stop. Wait a moment and try again; a large number of jobs can take a minute or more."],
+    ["settings_unusable", "The service cannot use its settings file (settings.json). Correct or remove the " +
+      "file, then try again."],
+    ["keyring_unavailable", "The system keyring cannot store or read the email password. Unlock or set up " +
+      "the keyring, then try again."],
+    ["engine_unavailable", "The engine for this target cannot be reached. Check that Docker is running and " +
+      "the engine image is built, then try again."],
+    ["editor_sessions_full", "The service already holds 32 editor sessions that were used in the last 30 " +
+      "minutes. Close an editor window, or try again later."],
+  ])("says in plain words what a 503 with reason %s means", async (reason, message) => {
+    const { api } = answering(503, { detail: "the service said something technical", reason });
+    await expect(api.projects()).rejects.toMatchObject({ status: 503, reason, detail: message });
+  });
+
+  it("says that the disk is full for a 507 with reason storage_full", async () => {
+    const { api } = answering(507, { detail: "No space left on device", reason: "storage_full" });
+    await expect(api.patchSettings({})).rejects.toMatchObject({ status: 507, reason: "storage_full",
+      detail: "The disk is full, so the service could not save this. Free some space and try again." });
+  });
+
+  it("keeps the service's own message for a 503 without a reason", async () => {
+    const { api } = answering(503, { detail: "service not ready" });
+    await expect(api.projects()).rejects.toMatchObject({ status: 503, reason: null, detail: "service not ready" });
+  });
+
+  it("passes on the service's own message when it answers 500", async () => {
+    const { api } = answering(500, { detail: "the index file jobs.db is damaged" });
+    await expect(api.jobs()).rejects.toEqual(new ApiError(500, "the index file jobs.db is damaged"));
+  });
+
+  it("joins FastAPI's request validation errors into one sentence", async () => {
+    const { api } = answering(422, { detail: [{ loc: ["body", "priority"], msg: "Input should be a valid integer" }] });
+    await expect(api.setPriority("job-1", 1)).rejects.toMatchObject({ status: 422,
+      detail: "priority: Input should be a valid integer" });
+  });
+
+  it("reports a service that does not answer as unreachable", async () => {
+    const api = new HttpWorkbench({ baseUrl: "http://127.0.0.1:8765", sessionKey: () => KEY,
+      fetch: (async () => { throw new TypeError("Failed to fetch"); }) as unknown as typeof fetch });
+    await expect(api.health()).rejects.toBeInstanceOf(ServiceUnreachable);
+  });
+});
+
+describe("the live event stream", () => {
+  it("reads job and resync messages with the session key, then reopens with the last event ID", async () => {
+    const requests: { url: string; headers: Record<string, string> }[] = [];
+    const fetchImpl = vi.fn(async (url: string, init: RequestInit) => {
+      requests.push({ url, headers: init.headers as Record<string, string> });
+      return requests.length === 1
+        ? streaming('id: e1:4\nevent: job\ndata: {"job_id":"job-1"}\n\n: keep-alive\n\nevent: resync\ndata: {}\n\n')
+        : new Promise<Response>(() => {}); // the second stream stays open
+    });
+    const api = new HttpWorkbench({ baseUrl: "http://127.0.0.1:8765", sessionKey: () => KEY, retryMs: 1,
+      fetch: fetchImpl as unknown as typeof fetch });
+    const events: LiveEvent[] = [];
+    const stop = api.subscribe((e) => events.push(e));
+    await vi.waitFor(() => expect(requests).toHaveLength(2));
+    stop();
+    expect(events).toEqual([{ kind: "link", state: "open" }, { kind: "heard" },
+      { kind: "job", id: "e1:4", job: { job_id: "job-1" } },
+      { kind: "resync" }, { kind: "link", state: "retrying" }]);
+    expect(requests[0]).toEqual({ url: "http://127.0.0.1:8765/api/v1/events",
+      headers: { Accept: "text/event-stream", "X-QCW-Session-Key": KEY } });
+    expect(requests[1]!.headers["Last-Event-ID"]).toBe("e1:4");
+  });
+
+  it("reads a target message as a target event and resumes from its event ID", async () => {
+    const requests: Record<string, string>[] = [];
+    const fetchImpl = vi.fn(async (_url: string, init: RequestInit) => {
+      requests.push(init.headers as Record<string, string>);
+      return requests.length === 1
+        ? streaming('id: e1:7\nevent: target\ndata: {"name":"stub","checking":false}\n\n')
+        : new Promise<Response>(() => {});
+    });
+    const api = new HttpWorkbench({ baseUrl: "http://127.0.0.1:8765", sessionKey: () => KEY, retryMs: 1,
+      fetch: fetchImpl as unknown as typeof fetch });
+    const events: LiveEvent[] = [];
+    const stop = api.subscribe((e) => events.push(e));
+    await vi.waitFor(() => expect(requests).toHaveLength(2));
+    stop();
+    expect(events.filter((e) => e.kind === "target")).toEqual([
+      { kind: "target", id: "e1:7", target: { name: "stub", checking: false } }]);
+    expect(requests[1]!["Last-Event-ID"]).toBe("e1:7");
+  });
+
+  it("reads a progress message as a progress event for its job and resumes from its event ID", async () => {
+    const requests: Record<string, string>[] = [];
+    const fetchImpl = vi.fn(async (_url: string, init: RequestInit) => {
+      requests.push(init.headers as Record<string, string>);
+      return requests.length === 1
+        ? streaming('id: e1:9\nevent: progress\ndata: {"job_id":"job-1","progress":{"stage":"hessian"}}\n\n')
+        : new Promise<Response>(() => {});
+    });
+    const api = new HttpWorkbench({ baseUrl: "http://127.0.0.1:8765", sessionKey: () => KEY, retryMs: 1,
+      fetch: fetchImpl as unknown as typeof fetch });
+    const events: LiveEvent[] = [];
+    const stop = api.subscribe((e) => events.push(e));
+    await vi.waitFor(() => expect(requests).toHaveLength(2));
+    stop();
+    expect(events.filter((e) => e.kind === "progress")).toEqual([
+      { kind: "progress", id: "e1:9", jobId: "job-1", progress: { stage: "hessian" } }]);
+    expect(requests[1]!["Last-Event-ID"]).toBe("e1:9");
+  });
+
+  it("counts a keep-alive comment as hearing from the service", async () => {
+    const api = new HttpWorkbench({ baseUrl: "http://127.0.0.1:8765", sessionKey: () => KEY, retryMs: 60_000,
+      fetch: (async () => streaming(": keep-alive\n\n")) as unknown as typeof fetch });
+    const events: LiveEvent[] = [];
+    const stop = api.subscribe((e) => events.push(e));
+    await vi.waitFor(() => expect(events).toContainEqual({ kind: "heard" }));
+    stop();
+    expect(events.filter((e) => e.kind === "job")).toEqual([]);
+  });
+
+  it("reopens a stream that stays silent past the idle limit, with the last event ID", async () => {
+    const requests: Record<string, string>[] = [];
+    const fetchImpl = vi.fn(async (_url: string, init: RequestInit) => {
+      requests.push(init.headers as Record<string, string>);
+      const first = requests.length === 1;
+      const body = new ReadableStream<Uint8Array>({ start(c) {
+        if (first) c.enqueue(new TextEncoder().encode('id: e1:7\nevent: job\ndata: {"job_id":"j"}\n\n'));
+        init.signal!.addEventListener("abort", () => c.error(new DOMException("aborted", "AbortError")));
+      } });
+      return new Response(body, { status: 200 });
+    });
+    const api = new HttpWorkbench({ baseUrl: "http://127.0.0.1:8765", sessionKey: () => KEY, retryMs: 1,
+      idleMs: 30, fetch: fetchImpl as unknown as typeof fetch });
+    const stop = api.subscribe(() => {});
+    await vi.waitFor(() => expect(requests.length).toBeGreaterThanOrEqual(2));
+    stop();
+    expect(requests[1]!["Last-Event-ID"]).toBe("e1:7");
+  });
+
+  it("reports a signed-out tab without a request when it has no session key", async () => {
+    const fetchImpl = vi.fn();
+    const api = new HttpWorkbench({ baseUrl: "http://127.0.0.1:8765", sessionKey: () => null, retryMs: 60_000,
+      fetch: fetchImpl as unknown as typeof fetch });
+    const events: LiveEvent[] = [];
+    const stop = api.subscribe((e) => events.push(e));
+    await vi.waitFor(() => expect(events).toEqual([{ kind: "link", state: "signed-out" }]));
+    stop();
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("reports a signed-out tab when the service refuses the stream with 401", async () => {
+    const api = new HttpWorkbench({ baseUrl: "http://127.0.0.1:8765", sessionKey: () => KEY, retryMs: 60_000,
+      fetch: (async () => new Response('{"detail":"no"}', { status: 401 })) as unknown as typeof fetch });
+    const events: LiveEvent[] = [];
+    const stop = api.subscribe((e) => events.push(e));
+    await vi.waitFor(() => expect(events).toEqual([{ kind: "link", state: "signed-out" }]));
+    stop();
+  });
+});

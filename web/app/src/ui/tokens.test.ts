@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vitest";
+import { COLOURS, labelClass, OTHER_ELEMENT } from "../structure/StructureSlot";
+import { ACCENT_NAMES, ACCENTS, contrast, DARK, LIGHT, type Accent, type Theme } from "./tokens";
+
+// WCAG 2.2: 4.5:1 for text (1.4.3); 3:1 for borders of controls, focus indicators and the
+// graphics that carry a state (1.4.11). Every pair is checked in both themes with every accent.
+type Palette = Theme & Accent;
+type Key = keyof Palette;
+
+const SURFACES: Key[] = ["background", "surface", "head", "accentTint"];
+const TONES: [Key, Key][] = [["ok", "okBg"], ["busy", "busyBg"], ["idle", "idleBg"], ["warning", "warningBg"],
+  ["error", "errorBg"], ["review", "reviewBg"], ["standin", "standinBg"]];
+
+function failures(p: Palette): string[] {
+  const text: [Key, Key][] = [
+    ...(["text", "text2", "muted"] as Key[]).flatMap((fg) => SURFACES.map((bg) => [fg, bg] as [Key, Key])),
+    ["headText", "head"], ["accent", "background"], ["accent", "surface"], ["accent", "accentTint"],
+    ["accentOn", "accentSolid"],
+    // A tone's text on its own fill (badges, markings), on the surface (notes) and on the
+    // selected row's tint (a badge in the selected row).
+    ...TONES.flatMap(([fg, bg]) => [[fg, bg], [fg, "surface"], [fg, "background"], [fg, "accentTint"]] as [Key, Key][]),
+    // A marking's paragraphs, and the links in them, are in the foreground colour on the tone's fill.
+    ...TONES.map(([, bg]) => ["text", bg] as [Key, Key]),
+  ];
+  const graphics: [Key, Key][] = [
+    ...SURFACES.map((bg) => ["control", bg] as [Key, Key]),
+    ...SURFACES.map((bg) => ["accent", bg] as [Key, Key]), // focus rings and the selected row's bar
+    ["accentSolid", "surface"], // the edge of a primary button
+    ...(["dotOk", "dotBusy", "dotWarning", "dotError"] as Key[]).map((d) => [d, "surface"] as [Key, Key]),
+  ];
+  const weak = (pairs: [Key, Key][], min: number) => pairs.filter(([a, b]) => contrast(p[a], p[b]) < min)
+    .map(([a, b]) => `${a} on ${b}: ${contrast(p[a], p[b]).toFixed(2)}`);
+  return [...weak(text, 4.5), ...weak(graphics, 3)];
+}
+
+const COMBINATIONS = (["light", "dark"] as const).flatMap((mode) => ACCENT_NAMES.map((accent) => ({
+  mode, accent, palette: { ...(mode === "light" ? LIGHT : DARK), ...ACCENTS[accent][mode] } as Palette,
+})));
+
+describe("readable contrast", () => {
+  it("computes the WCAG ratio of black on white as 21", () => {
+    expect(contrast("#000000", "#ffffff")).toBeCloseTo(21, 5);
+  });
+
+  it("offers exactly the four accents teal, blue, violet and graphite", () => {
+    expect(ACCENT_NAMES).toEqual(["teal", "blue", "violet", "graphite"]);
+  });
+
+  it.each(COMBINATIONS)("gives every text pair 4.5:1 and every control and focus pair 3:1 in the $mode theme with the $accent accent",
+    ({ palette }) => {
+      expect(failures(palette)).toEqual([]);
+    });
+
+  it.each(COMBINATIONS)("draws measured IR data at 3:1 on the surface and apart from the predicted curve by lightness in the $mode theme with the $accent accent",
+    ({ palette }) => {
+      // The predicted curve is the accent; measured peaks and traces are dashed in the measured
+      // colour, which also differs in lightness, so the two never differ by hue alone.
+      expect(contrast(palette.measured, palette.surface)).toBeGreaterThanOrEqual(3);
+      expect(contrast(palette.measured, palette.accent)).toBeGreaterThanOrEqual(1.5);
+    });
+
+  it("gives the symbol on every atom of the structure view at least 4.5:1, with the label colours of both themes", () => {
+    for (const theme of [LIGHT, DARK]) {
+      for (const [element, fill] of [...Object.entries(COLOURS), ["other", OTHER_ELEMENT]] as [string, string][]) {
+        const label = labelClass(fill) === "atom-label dark" ? theme.atomLabelDark : theme.atomLabel;
+        expect(contrast(label, fill), `${element} ${fill}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  it("uses the dark label on light atoms and the light label on dark ones", () => {
+    expect(["H", "F", "S", "P", "C", "N", "O"].map((e) => labelClass(COLOURS[e]!))).toEqual([
+      "atom-label dark", "atom-label dark", "atom-label dark", "atom-label dark", "atom-label", "atom-label", "atom-label"]);
+  });
+});

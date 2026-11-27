@@ -1,0 +1,116 @@
+#!/bin/sh
+# qcw-remote-guard: the command= script of a qchem-workbench automation key.
+#
+# The key's line in ~/.ssh/authorized_keys (one line; the workbench prints it for you):
+#   restrict,from="203.0.113.*",command="/home/u/qcw/bin/qcw-remote-guard /home/u/qcw u" ssh-ed25519 AAAA...
+#
+# sshd runs this script instead of the command the client sent, and puts that command in
+# SSH_ORIGINAL_COMMAND (sshd(8), AUTHORIZED_KEYS FILE FORMAT, command="command"). The script
+# runs it only when it is exactly one of the commands qchem-workbench sends to an automation
+# host, checked word by word, and refuses everything else with exit status 126. The first
+# argument is the workbench's folder on this cluster, and the second is the cluster user.
+set -f
+# The version this script is (remote/commands.py, GUARD_VERSION). Version 2 added the progress
+# read; a copy without this line is version 1.
+GUARD_VERSION=2
+ROOT=$1
+USER_NAME=$2
+refuse() {
+  echo "qcw-remote-guard: refused: $1" >&2
+  exit 126
+}
+[ -n "$ROOT" ] && [ -n "$USER_NAME" ] || refuse "the key's command= must name the folder and user"
+CMD=${SSH_ORIGINAL_COMMAND:-}
+[ -n "$CMD" ] || refuse "no command"
+case $CMD in
+  *[!A-Za-z0-9_@%+=:,./\ -]*) refuse "a character outside the allowed set" ;;
+esac
+# Words are joined by single spaces (remote/commands.py), so an empty word is refused, as the
+# Python grammar refuses it.
+case $CMD in
+  " "*|*" "|*"  "*) refuse "an empty word" ;;
+esac
+H='[0-9a-f]'
+is_uuid() {
+  case $1 in
+    $H$H$H$H$H$H$H$H-$H$H$H$H-$H$H$H$H-$H$H$H$H-$H$H$H$H$H$H$H$H$H$H$H$H) return 0 ;;
+  esac
+  return 1
+}
+is_job_dir() {
+  case $1 in
+    "$ROOT"/jobs/*) is_uuid "${1#"$ROOT"/jobs/}" ;;
+    *) return 1 ;;
+  esac
+}
+is_number() {
+  case $1 in
+    ''|*[!0-9]*) return 1 ;;
+  esac
+  [ ${#1} -le 12 ]
+}
+# A comma-separated list of at most 1000 job IDs of at most 12 digits (SLURM_IDS).
+is_numbers() {
+  case $1 in
+    ''|*[!0-9,]*|,*|*,|*,,*) return 1 ;;
+  esac
+  old_ifs=$IFS
+  IFS=,
+  # shellcheck disable=SC2086
+  set -- $1
+  IFS=$old_ifs
+  [ $# -le 1000 ] || return 1
+  for n in "$@"; do
+    [ ${#n} -le 12 ] || return 1
+  done
+  return 0
+}
+# Split on spaces. set -f keeps any * or ? literal, although the check above already refused them.
+set -- $CMD
+case "$#:$1" in
+  3:mkdir)
+    [ "$2" = -p ] && is_job_dir "$3" && exec mkdir -p "$3" ;;
+  5:tar)
+    [ "$2" = -xf ] && [ "$3" = - ] && [ "$4" = -C ] && is_job_dir "$5" \
+      && exec tar -xf - -C "$5" ;;
+  7:tar)
+    [ "$2" = -cf ] && [ "$3" = - ] && [ "$4" = -C ] && is_job_dir "$5" \
+      && [ "$6" = output ] && [ "$7" = qcw-state ] && exec tar -cf - -C "$5" output qcw-state ;;
+  4:tail)
+    # Live progress: the progress records from a byte offset (docs/decisions.md, "Live
+    # progress of running jobs").
+    [ "$2" = -c ] && [ "$3" = "+${3#+}" ] && is_number "${3#+}" \
+      && [ "$4" = "${4%/output/progress.jsonl}/output/progress.jsonl" ] \
+      && is_job_dir "${4%/output/progress.jsonl}" && exec tail -c "$3" "$4" ;;
+  3:sbatch)
+    [ "$2" = --parsable ] && [ "$3" = "${3%/job.sh}/job.sh" ] && is_job_dir "${3%/job.sh}" \
+      && exec sbatch --parsable "$3" ;;
+  4:sbatch)
+    # Review fix round: a delayed start's relative begin time, computed just before sbatch.
+    [ "$2" = --parsable ] && [ "$3" = "--begin=now+${3#--begin=now+}" ] \
+      && is_number "${3#--begin=now+}" && [ ${#3} -le 21 ] \
+      && [ "$4" = "${4%/job.sh}/job.sh" ] && is_job_dir "${4%/job.sh}" \
+      && exec sbatch --parsable "$3" "$4" ;;
+  6:squeue)
+    [ "$2" = -u ] && [ "$3" = "$USER_NAME" ] && [ "$4" = -h ] && [ "$5" = -o ] \
+      && [ "$6" = %i:%j:%T:%r ] && exec squeue -u "$3" -h -o %i:%j:%T:%r ;;
+  8:sacct)
+    [ "$2" = -j ] && is_numbers "$3" && [ "$4" = -X ] && [ "$5" = -n ] && [ "$6" = -P ] \
+      && [ "$7" = -o ] && [ "$8" = JobID,JobName,State,ExitCode,Reason ] \
+      && exec sacct -j "$3" -X -n -P -o JobID,JobName,State,ExitCode,Reason ;;
+  2:scancel)
+    is_number "$2" && exec scancel "$2" ;;
+  5:scontrol)
+    [ "$2" = -o ] && [ "$3" = show ] && [ "$4" = job ] && is_number "$5" \
+      && exec scontrol -o show job "$5" ;;
+  4:scontrol)
+    # Task 9: move a pending job's begin time (relative) or set its Nice value (0 to 10000).
+    [ "$2" = update ] && [ "$3" = "JobId=${3#JobId=}" ] && is_number "${3#JobId=}" \
+      && case $4 in
+           StartTime=now) true ;;
+           StartTime=now+*) is_number "${4#StartTime=now+}" && [ ${#4} -le 23 ] ;;
+           Nice=*) is_number "${4#Nice=}" && [ ${#4} -le 10 ] && [ "${4#Nice=}" -le 10000 ] ;;
+           *) false ;;
+         esac && exec scontrol update "$3" "$4" ;;
+esac
+refuse "not an allowed command"

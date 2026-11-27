@@ -1,0 +1,103 @@
+{
+ "pyscf_b3lyp_alias": "n/a",
+ "b3lyp-d3bj": {
+  "cpu": {
+   "e": -76.35871570664847,
+   "disp": "-0.0005738756569867488",
+   "disp_attr": null
+  },
+  "gpu": {
+   "e": -76.35871570664128,
+   "disp": "-0.0005738756569867488",
+   "disp_attr": null
+  },
+  "libxc_parse": "((0, 0, 0), ((402, 1),))"
+ },
+ "pbe0-d3bj": {
+  "cpu": {
+   "e": -76.27654123077768,
+   "disp": "-0.00027686550812196334",
+   "disp_attr": null
+  },
+  "gpu": {
+   "e": -76.27654123077036,
+   "disp": "-0.00027686550812196334",
+   "disp_attr": null
+  },
+  "libxc_parse": "((0, 0, 0), ((406, 1),))"
+ },
+ "wb97x-d3": {
+  "cpu": {
+   "error": "NotImplementedError: wb97x-d3 is not supported yet."
+  },
+  "gpu": {
+   "error": "NotImplementedError: wb97x-d3 is not supported yet."
+  },
+  "libxc_parse": "((0, 0, 0), ((np.int32(464), 1),))"
+ },
+ "wb97x-d3zero": {
+  "cpu": {
+   "e": -76.33768803215646,
+   "disp": "-1.2588247964994113e-06",
+   "disp_attr": null
+  },
+  "gpu": {
+   "e": -76.33768803215949,
+   "disp": "-1.2588247964994113e-06",
+   "disp_attr": null
+  },
+  "libxc_parse": "((0, 0, 0), ((np.int32(464), 1),))"
+ },
+ "wb97x-d3bj": {
+  "cpu": {
+   "e": -76.37221204740644,
+   "disp": "-0.0005697848986623705",
+   "disp_attr": null
+  },
+  "gpu": {
+   "e": -76.37221204739856,
+   "disp": "-0.0005697848986623705",
+   "disp_attr": null
+  },
+  "libxc_parse": "((0, 0, 0), ((np.int32(464), 1),))"
+ },
+ "b3lyp": {
+  "cpu": {
+   "e": -76.35814183099154,
+   "disp": null,
+   "disp_attr": null
+  },
+  "gpu": {
+   "e": -76.35814183098418,
+   "disp": null,
+   "disp_attr": null
+  },
+  "libxc_parse": "((0, 0, 0), ((402, 1),))"
+ },
+ "b3lyp5": {
+  "cpu": {
+   "e": -76.32099273638798,
+   "disp": null,
+   "disp_attr": null
+  },
+  "gpu": {
+   "e": -76.32099273638075,
+   "disp": null,
+   "disp_attr": null
+  },
+  "libxc_parse": "((0.2, 0.2, 0), ((1, 0.08), (106, 0.72), (np.int32(131), 0.81), (np.int32(7), 0.19)))"
+ },
+ "b3lypg": {
+  "cpu": {
+   "e": -76.35814183099154,
+   "disp": null,
+   "disp_attr": null
+  },
+  "gpu": {
+   "e": -76.35814183098424,
+   "disp": null,
+   "disp_attr": null
+  },
+  "libxc_parse": "((0, 0, 0), ((402, 1),))"
+ }
+}

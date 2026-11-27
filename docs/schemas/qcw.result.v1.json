@@ -1,0 +1,32 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "job_id": {
+      "title": "Job Id",
+      "type": "string"
+    },
+    "result": {
+      "additionalProperties": true,
+      "title": "Result",
+      "type": "object"
+    },
+    "schema": {
+      "const": "qcw.result.v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "summary": {
+      "additionalProperties": true,
+      "title": "Summary",
+      "type": "object"
+    }
+  },
+  "required": [
+    "schema",
+    "job_id",
+    "summary",
+    "result"
+  ],
+  "title": "ResultDocument",
+  "type": "object"
+}

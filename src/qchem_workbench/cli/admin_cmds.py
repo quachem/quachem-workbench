@@ -1,0 +1,796 @@
+"""qcw targets, settings, approvals, index, open, guide and schemas."""
+
+import json
+import os
+import time
+import webbrowser
+from importlib import resources
+from pathlib import Path
+from typing import Annotated
+from urllib.parse import quote
+
+import typer
+
+from ..jobs.targets import DELAYED_HANDOVER_CAVEATS
+from ..service.settings import ALL_NOTICES
+from . import common
+from .common import (
+    EXIT_ENGINE,
+    EXIT_HELP,
+    EXIT_INPUT,
+    EXIT_SERVICE,
+    EXIT_SETUP,
+    EXIT_TIMEOUT,
+    ActorOption,
+    JsonOption,
+    api,
+    emit,
+    fail,
+)
+from .documents import document, json_schemas, write_schemas
+
+targets_app = typer.Typer(no_args_is_help=True, help="Show and change compute targets. "
+                          + EXIT_HELP)
+settings_app = typer.Typer(no_args_is_help=True, help="Show and change settings. Approval limits "
+                           "change only in the workbench window (qcw open). " + EXIT_HELP)
+approvals_app = typer.Typer(no_args_is_help=True, help="List jobs that wait for approval; only "
+                            "the workbench window approves them. " + EXIT_HELP)
+index_app = typer.Typer(no_args_is_help=True, help="The search index. " + EXIT_HELP)
+
+
+# The words `qcw targets show` prints for an image state whose API value is not a plain word.
+IMAGE_STATE_WORDS = {"stand_in": "stand-in"}
+
+def target_state(t: dict) -> str:
+    """Whether a target can be reached, as the service last learned it. The service answers at
+    once from its last check, so the state can be unknown (never checked yet) and a new check
+    can be under way."""
+    if t["available"] is None:
+        state = "not checked yet"
+    elif t["available"]:
+        state = "reachable"
+    else:
+        state = f"cannot be reached: {t['unavailable_reason']}"
+    if t["checked_at"]:
+        state += f" (checked {t['checked_at']})"
+    if t["checking"]:
+        state += "; checking now"
+    return state
+
+
+def _print_target(t: dict) -> None:
+    c = t["config"]
+    windows = ", ".join(c["run_windows"]) or "any time"
+    cpus = f"{c['cpus_per_job']} CPU threads per job" if c["cpus_per_job"] else "CPUs shared"
+    gpus = ", ".join(c["gpu_devices"]) if c["gpu_devices"] is not None else "every GPU"
+    typer.echo(f"{t['name']} ({c['kind']}): {target_state(t)}")
+    typer.echo(f"  {t['running']} running, {t['queued']} queued; at most {c['max_concurrent']} "
+               f"at once; {cpus}; GPUs: {gpus}; starts {windows}; holds new jobs below "
+               f"{c['min_free_disk_mb']} MB free")
+    connection = t.get("connection")
+    if connection:
+        # The prompts themselves appear only in the workbench window (spec section 4); the
+        # command line shows how many wait.
+        typer.echo(f"  {connection['summary'].replace('_', ' ')}: {connection['message']}")
+        waiting = connection["waiting_prompts"]
+        if waiting:
+            noun = "1 login prompt waits" if waiting == 1 else f"{waiting} login prompts wait"
+            typer.echo(f"  {noun} for your answer in the workbench window (qcw open)")
+        if connection["last_checked_at"]:
+            typer.echo(f"  jobs last checked {connection['last_checked_at']}")
+        if connection["last_error"]:
+            typer.echo(f"  last error: {connection['last_error']}")
+    if t.get("image"):
+        state = IMAGE_STATE_WORDS.get(t["image"]["state"], t["image"]["state"])
+        typer.echo(f"  engine image {state}: {t['image']['message']}")
+    guard = t.get("automation_guard")
+    if guard:
+        typer.echo(f"  automation guard version {guard['installed_version']} is outdated "
+                   f"(version {guard['required_version']} needed): {guard['message']}")
+
+
+@targets_app.command("list", help="List compute targets with their last known state. The list "
+                     "comes back at once: a target not checked yet is shown as such, and one "
+                     "being checked says so. Example: qcw targets list --json")
+def list_targets(as_json: JsonOption = False) -> None:
+    client = common.service(None, as_json)
+    targets = api(as_json, lambda: client.get("/targets"))
+    emit(document("qcw.targets.v1", targets=targets), as_json,
+         lambda: [_print_target(t) for t in targets])
+
+
+@targets_app.command("show", help="Show one compute target. Example: qcw targets show local")
+def show_target(name: Annotated[str, typer.Argument(help="Target name")],
+                as_json: JsonOption = False) -> None:
+    client = common.service(None, as_json)
+    targets = api(as_json, lambda: client.get("/targets"))
+    target = next((t for t in targets if t["name"] == name), None)
+    if target is None:
+        names = ", ".join(t["name"] for t in targets)
+        fail(f"there is no compute target named {name!r}; the targets are {names}",
+             EXIT_INPUT, as_json)
+    emit(document("qcw.target.v1", target=target), as_json, lambda: _print_target(target))
+
+
+@targets_app.command("set", help="Change a compute target. Example: qcw targets set local "
+                     "--max-concurrent 2 --window \"mon-fri 20:00-07:00\"")
+def set_target(
+    name: Annotated[str, typer.Argument(help="Target name")],
+    max_concurrent: Annotated[int | None, typer.Option(help="Jobs at once")] = None,
+    cpus_per_job: Annotated[int | None, typer.Option(help="CPU threads per job")] = None,
+    all_cpus: Annotated[bool, typer.Option("--all-cpus", help="Share every CPU among the jobs "
+                                                              "(the default)")] = False,
+    gpu_devices: Annotated[str | None, typer.Option(help="GPU indices to use, for example "
+                                                         "0,1")] = None,
+    all_gpus: Annotated[bool, typer.Option("--all-gpus", help="Use every GPU (the default)")
+                        ] = False,
+    window: Annotated[list[str] | None, typer.Option("--window", help="A run window such as "
+                      "'mon-fri 20:00-07:00'; repeat for several")] = None,
+    no_windows: Annotated[bool, typer.Option("--no-windows", help="Allow starts at any time")
+                          ] = False,
+    min_free_disk_mb: Annotated[int | None, typer.Option(help="Hold new jobs below this much "
+                                                              "free disk")] = None,
+    engine: Annotated[str | None, typer.Option(help="For a remote target: real, or stub for "
+                                                    "the stand-in engine")] = None,
+    remote_file: Annotated[Path | None, typer.Option(
+        "--remote-file", help="A JSON file with the whole remote settings of an SSH or Slurm "
+                              "target, as qcw targets show --json prints them under "
+                              "config.remote")] = None,
+    actor: ActorOption = None, as_json: JsonOption = False,
+) -> None:
+    if cpus_per_job is not None and all_cpus:
+        fail("give --cpus-per-job or --all-cpus, not both", EXIT_INPUT, as_json)
+    if gpu_devices is not None and all_gpus:
+        fail("give --gpu-devices or --all-gpus, not both", EXIT_INPUT, as_json)
+    if window and no_windows:
+        fail("give --window or --no-windows, not both", EXIT_INPUT, as_json)
+    body: dict = {"clear": []}
+    if max_concurrent is not None:
+        body["max_concurrent"] = max_concurrent
+    if cpus_per_job is not None:
+        body["cpus_per_job"] = cpus_per_job
+    if all_cpus:
+        body["clear"].append("cpus_per_job")
+    if gpu_devices is not None:
+        body["gpu_devices"] = [d.strip() for d in gpu_devices.split(",") if d.strip()]
+    if all_gpus:
+        body["clear"].append("gpu_devices")
+    if window:
+        body["run_windows"] = window
+    if no_windows:
+        body["run_windows"] = []
+    if min_free_disk_mb is not None:
+        body["min_free_disk_mb"] = min_free_disk_mb
+    if engine is not None:
+        if engine not in ("real", "stub"):
+            fail("--engine is real or stub", EXIT_INPUT, as_json)
+        body["engine"] = engine
+    if remote_file is not None:
+        try:
+            body["remote"] = json.loads(remote_file.read_text(encoding="utf-8"))
+        except OSError as exc:
+            fail(f"the remote settings file {remote_file} cannot be read: "
+                 f"{exc.strerror or exc}", EXIT_INPUT, as_json)
+        except ValueError as exc:
+            fail(f"the remote settings file {remote_file} is not a JSON document ({exc})",
+                 EXIT_INPUT, as_json)
+    if body == {"clear": []}:
+        fail("give at least one setting to change; qcw targets set --help lists them",
+             EXIT_INPUT, as_json)
+    client = common.service(actor, as_json)
+    target = api(as_json, lambda: client.patch(f"/targets/{quote(name, safe='')}", body))
+    emit(document("qcw.target.v1", target=target), as_json, lambda: _print_target(target))
+
+
+def _print_settings(s: dict) -> None:
+    n = s["notifications"]
+    typer.echo(f"engine image: {s['engine_image']}")
+    typer.echo(f"projects root: {s['projects_root'] or 'the default (~/qchem-workbench)'}")
+    typer.echo(f"service port: {s['port'] or 'chosen at the first start'}")
+    typer.echo(f"starts automatically: {s['start_mode']}")
+    typer.echo("molecule name lookup (sends the typed name to PubChem): "
+               f"{'on' if s['name_lookup'] else 'off'}")
+    typer.echo(f"desktop notifications: {'on' if n['desktop'] else 'off'}")
+    email = n["email"]
+    typer.echo("email notifications: " + (
+        f"to {email['to_address']} through {email['smtp_host']}:{email['smtp_port']}"
+        if email else "off"))
+    typer.echo(f"notified events: {', '.join(n['kinds']) or 'none'}")
+    limits = ", ".join(f"{k} {', '.join(v) if isinstance(v, list) else v}"
+                       for k, v in s["approval"].items() if v not in (None, []))
+    typer.echo(f"approval limits for command-line submissions: {limits or 'none'} "
+               "(changed in the workbench window)")
+
+
+@settings_app.command("show", help="Show the settings. Example: qcw settings show --json")
+def show_settings(as_json: JsonOption = False) -> None:
+    client = common.service(None, as_json)
+    settings = api(as_json, lambda: client.get("/settings"))
+    emit(document("qcw.settings.v1", settings=settings), as_json,
+         lambda: _print_settings(settings))
+
+
+@settings_app.command("set", help="Change settings. Example: qcw settings set --engine-image "
+                      "qcw-engine:0.1.0.dev0")
+def set_settings(
+    engine_image: Annotated[str | None, typer.Option(help="Engine image tag")] = None,
+    projects_root: Annotated[Path | None, typer.Option(help="Folder for new projects")] = None,
+    port: Annotated[int | None, typer.Option(help="Service port, used from the next "
+                                                  "start")] = None,
+    desktop: Annotated[str | None, typer.Option("--desktop",
+                                                help="Desktop notifications: on or off")] = None,
+    notify: Annotated[list[str] | None, typer.Option("--notify", help="An event to be notified "
+                      "of: " + ", ".join(ALL_NOTICES) + "; repeat for several. The list "
+                      "replaces the current one")] = None,
+    notify_none: Annotated[bool, typer.Option("--notify-none", help="Be notified of no "
+                                                                    "event")] = False,
+    name_lookup: Annotated[str | None, typer.Option(
+        "--name-lookup", help="Molecule name lookup: on or off. On sends the name typed in the "
+        "interface (or given to qcw molecule lookup) to PubChem (NCBI) over HTTPS; off keeps "
+        "every name on this computer")] = None,
+    actor: ActorOption = None, as_json: JsonOption = False,
+) -> None:
+    if desktop is not None and desktop not in ("on", "off"):
+        fail("--desktop must be on or off", EXIT_INPUT, as_json)
+    if name_lookup is not None and name_lookup not in ("on", "off"):
+        fail("--name-lookup must be on or off", EXIT_INPUT, as_json)
+    if notify and notify_none:
+        fail("give --notify or --notify-none, not both", EXIT_INPUT, as_json)
+    unknown = [k for k in notify or [] if k not in ALL_NOTICES]
+    if unknown:
+        fail(f"--notify must be one of {', '.join(ALL_NOTICES)}, not {', '.join(unknown)}",
+             EXIT_INPUT, as_json)
+    # This command never starts the service: with none running it writes the settings file
+    # itself, and the next start reads it.
+    client = common.service(actor, as_json, autostart=False, none_if_stopped=True)
+    body: dict = {}
+    if engine_image is not None:
+        body["engine_image"] = engine_image
+    if projects_root is not None:
+        body["projects_root"] = str(projects_root.resolve())
+    if port is not None:
+        body["port"] = port
+    if name_lookup is not None:
+        body["name_lookup"] = name_lookup == "on"
+    if desktop is not None or notify or notify_none:
+        if client is None:
+            current = _stored_settings(as_json).notifications.model_dump(mode="json")
+        else:
+            current = api(as_json, lambda: client.get("/settings"))["notifications"]
+        changed = dict(current)
+        if desktop is not None:
+            changed["desktop"] = desktop == "on"
+        if notify or notify_none:
+            changed["kinds"] = list(dict.fromkeys(notify or []))
+        body["notifications"] = changed
+    if not body:
+        fail("give at least one setting to change; qcw settings set --help lists them",
+             EXIT_INPUT, as_json)
+    if client is None:
+        settings = _write_settings(body, actor, as_json)
+    else:
+        settings = api(as_json, lambda: client.patch("/settings", body))
+    emit(document("qcw.settings.v1", settings=settings), as_json,
+         lambda: _print_settings(settings))
+
+
+def _stored_settings(as_json: bool):
+    from ..service.home import resolve_home
+    from ..service.settings import SettingsError, SettingsStore
+
+    try:
+        return SettingsStore(resolve_home().settings).load()
+    except SettingsError as exc:
+        fail(str(exc), EXIT_SETUP, as_json)
+
+
+def _write_settings(body: dict, actor: str | None, as_json: bool) -> dict:
+    """Save the changes to the settings file when no service runs, with the validation and the
+    change-log entry the service's PATCH /settings would give them."""
+    from pydantic import ValidationError
+
+    from ..api.models import SettingsPatch
+    from ..service.audit import record_change
+    from ..service.home import resolve_home
+    from ..service.lock import InstanceLock
+    from ..service.settings import SettingsError, SettingsStore
+
+    home = resolve_home()
+    try:
+        patch = SettingsPatch.model_validate(body)
+    except ValidationError as exc:
+        fail("; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in exc.errors()),
+             EXIT_INPUT, as_json)
+    home.ensure()
+    # The service lock is held for the write, so a service that starts now waits for it and
+    # then reads the new settings; a service that started since the check holds it already.
+    lock = InstanceLock(home.lock)
+    if not lock.acquire():
+        fail("the workbench service started while the setting was being saved; run the "
+             "command again", EXIT_SERVICE, as_json)
+    try:
+        settings = SettingsStore(home.settings).update(**body)
+        record_change(home.changes, route="cli", actor=actor, kind="settings",
+                      data=patch.model_dump(mode="json", exclude_unset=True))
+    except SettingsError as exc:
+        fail(str(exc), EXIT_SETUP, as_json)
+    finally:
+        lock.release()
+    return settings.model_dump(mode="json")
+
+
+@settings_app.command("email", help="Send notifications by email as well. Store the password "
+                      "with qcw settings email-password. Example: qcw settings email --smtp-host "
+                      "smtp.example.org --username me@example.org --from-address me@example.org "
+                      "--to-address me@example.org")
+def set_email(
+    smtp_host: Annotated[str, typer.Option(help="SMTP server")],
+    username: Annotated[str, typer.Option(help="SMTP user name")],
+    from_address: Annotated[str, typer.Option(help="Sender address")],
+    to_address: Annotated[str, typer.Option(help="Recipient address")],
+    smtp_port: Annotated[int, typer.Option(help="SMTP port")] = 587,
+    security: Annotated[str, typer.Option(help="starttls or ssl")] = "starttls",
+    include_names: Annotated[bool, typer.Option("--include-names/--no-include-names",
+                             help="Name molecules and job sets in emails. Off by default: "
+                                  "some institutions restrict sending unpublished compound "
+                                  "names by email, so check your institution's rules first")
+                             ] = False,
+    actor: ActorOption = None, as_json: JsonOption = False,
+) -> None:
+    if security not in ("starttls", "ssl"):
+        fail("--security must be starttls or ssl", EXIT_INPUT, as_json)
+    client = common.service(actor, as_json)
+    current = api(as_json, lambda: client.get("/settings"))["notifications"]
+    email = {"smtp_host": smtp_host, "smtp_port": smtp_port, "security": security,
+             "username": username, "from_address": from_address, "to_address": to_address,
+             "include_names": include_names}
+    settings = api(as_json, lambda: client.patch("/settings",
+                                                 {"notifications": {**current, "email": email}}))
+    emit(document("qcw.settings.v1", settings=settings), as_json,
+         lambda: _print_settings(settings))
+
+
+@settings_app.command("email-off", help="Stop sending email. Example: qcw settings email-off")
+def email_off(actor: ActorOption = None, as_json: JsonOption = False) -> None:
+    client = common.service(actor, as_json)
+    current = api(as_json, lambda: client.get("/settings"))["notifications"]
+    settings = api(as_json, lambda: client.patch("/settings",
+                                                 {"notifications": {**current, "email": None}}))
+    emit(document("qcw.settings.v1", settings=settings), as_json,
+         lambda: _print_settings(settings))
+
+
+@settings_app.command("email-password", help="Store the SMTP password in the operating system's "
+                      "keyring, read from an environment variable so that it never appears on "
+                      "the command line. Example: qcw settings email-password --from-env "
+                      "QCW_SMTP_PASSWORD")
+def email_password(from_env: Annotated[str, typer.Option("--from-env", help="Name of the "
+                   "environment variable that holds the password")],
+                   actor: ActorOption = None, as_json: JsonOption = False) -> None:
+    password = os.environ.get(from_env)
+    if not password:
+        fail(f"the environment variable {from_env} is not set", EXIT_INPUT, as_json)
+    client = common.service(actor, as_json)
+    api(as_json, lambda: client.put("/settings/email-password", {"password": password}))
+    settings = api(as_json, lambda: client.get("/settings"))
+    emit(document("qcw.settings.v1", settings=settings), as_json,
+         lambda: typer.echo("the SMTP password is stored in the keyring"))
+
+
+@approvals_app.command("list", help="List jobs that wait for the researcher's approval. Only the "
+                       "workbench window can approve or reject them. Example: qcw approvals list "
+                       "--json")
+def list_approvals(as_json: JsonOption = False) -> None:
+    from .job_cmds import job_line
+
+    client = common.service(None, as_json)
+    jobs = api(as_json, lambda: client.get("/approvals"))
+    url = api(as_json, lambda: client.get("/service"))["url"]
+    where = f"the workbench window: run qcw open, or open {url}/approvals"
+
+    def text() -> None:
+        for job in jobs:
+            typer.echo(job_line(job))
+        typer.echo(f"{len(jobs)} job(s) wait for approval in {where}")
+    emit(document("qcw.approvals.v1", jobs=jobs, approve_in=where), as_json, text)
+
+
+@index_app.command("rebuild", help="Rebuild the search index from the project folders. No data "
+                   "is lost; the folders hold every record. Example: qcw index rebuild")
+def rebuild(actor: ActorOption = None, as_json: JsonOption = False) -> None:
+    client = common.service(actor, as_json)
+    body = api(as_json, lambda: client.post("/index/rebuild"))
+
+    def text() -> None:
+        typer.echo(f"{body['projects']} projects, {body['jobs']} jobs, {body['sets']} sets; "
+                   f"{len(body['problems'])} problems")
+        for problem in body["problems"]:
+            typer.echo(f"  {problem}")
+    emit(document("qcw.index-rebuild.v1", **body), as_json, text)
+
+
+def signed_in_url(client, next_page: str = "/") -> str:
+    """The file URL of a one-time sign-in page for the browser. The service writes the page,
+    which only the researcher can read, with the one-time code inside it. The browser's command
+    line and this command's output carry only the page's file URL, never the code. Raises the
+    client's errors."""
+    path = client.post(f"/auth/browser-code?next={quote(next_page)}")["path"]
+    return Path(path).as_uri()
+
+
+def open_in_browser(url: str) -> bool:
+    """Open url in the researcher's default browser. False when no browser could be opened."""
+    return bool(webbrowser.open(url))
+
+
+NO_BROWSER = ("no browser could be opened; run qcw open --print-url and open the printed file "
+              "in a browser on this computer")
+
+
+def open_window(
+    next_page: Annotated[str, typer.Option("--page", help="The page to open after signing in, "
+                                                          "for example /#/approvals")
+                         ] = "/",
+    print_url: Annotated[bool, typer.Option("--print-url", help="Print the sign-in page's file "
+                         "URL instead of opening a browser, for a browser started another way")
+                         ] = False,
+    as_json: JsonOption = False,
+) -> None:
+    # A service that is not running is started in the background through the same path as
+    # qcw service start (client.connect). Nothing here reads the terminal, so a shortcut can
+    # run this command.
+    client = common.service(None, as_json)
+    started = bool(getattr(client, "started", False))
+    if started and not as_json:
+        where = api(as_json, lambda: client.get("/service"))["url"]
+        typer.echo(f"started the workbench service in the background at {where}")
+    url = api(as_json, lambda: signed_in_url(client, next_page))
+    opened = False if print_url else open_in_browser(url)
+    if not print_url and not opened:
+        fail(NO_BROWSER, EXIT_INPUT, as_json)
+    emit(document("qcw.open.v1", opened=opened, url=url if print_url else None,
+                  started_service=started), as_json,
+         lambda: typer.echo(url if print_url else "opened the workbench window"))
+
+
+def guide(as_json: JsonOption = False) -> None:
+    text = resources.files(__package__).joinpath("guide.md").read_text(encoding="utf-8")
+    emit(document("qcw.guide.v1", text=text), as_json, lambda: typer.echo(text))
+
+
+def schemas(name: Annotated[str | None, typer.Argument(help="One schema, for example "
+                                                            "qcw.run.v1")] = None,
+            write: Annotated[Path | None, typer.Option(help="Write every schema to this "
+                                                            "folder")] = None,
+            as_json: JsonOption = False) -> None:
+    every = json_schemas()
+    if name is not None and name not in every:
+        fail(f"no schema is named {name}; qcw schemas lists them", EXIT_INPUT, as_json)
+    if write is not None:
+        write_schemas(write)
+    if name is not None:
+        every = {name: every[name]}
+    emit(document("qcw.schemas.v1", schemas=every), as_json,
+         lambda: [typer.echo(n) for n in every])
+
+
+# Remote targets (Plan 3, Task 14) ------------------------------------------------------------
+
+automation_app = typer.Typer(no_args_is_help=True, help="Set up a Slurm target's automation "
+                             "host, for jobs without an actor label while your own login is "
+                             "closed. " + EXIT_HELP)
+image_app = typer.Typer(no_args_is_help=True, help="Put the engine image on a remote target "
+                        "over your login. " + EXIT_HELP)
+
+# How often `qcw targets connect --wait` asks the service about the login; the service answers
+# from its own state and never asks the host.
+CONNECT_POLL_SECONDS = 0.5
+CONNECT_WITH_ACTOR = ("qcw targets connect does not run with an actor label: a login may put a "
+                      "password or Duo prompt in front of the researcher. Run it without "
+                      "QCW_ACTOR or --actor.")
+CHECK_WITH_ACTOR = ("qcw targets automation check does not run with an actor label: the check "
+                    "may ask the researcher in the workbench window to trust the automation "
+                    "host's key. Run it without QCW_ACTOR or --actor.")
+
+HostOption = Annotated[str, typer.Option("--host", help="Host name or address")]
+UserOption = Annotated[str, typer.Option("--user", help="Your user name on the host")]
+RootOption = Annotated[str, typer.Option("--root", help="The workbench's folder on the host, "
+                                                        "an absolute path such as "
+                                                        "/home/you/scratch/qcw")]
+PortOption = Annotated[int, typer.Option(help="SSH port")]
+KeyOption = Annotated[str | None, typer.Option("--key", help="Private key file for the login")]
+NoAgentOption = Annotated[bool, typer.Option("--no-agent", help="Do not use the SSH agent")]
+NoSshConfigOption = Annotated[bool, typer.Option("--no-ssh-config",
+                                                 help="Do not read ~/.ssh/config")]
+StubOption = Annotated[bool, typer.Option("--stub", help="Run the stand-in engine, which needs "
+                                                         "no image (demonstrations)")]
+AutoReconnectOption = Annotated[bool, typer.Option(
+    "--auto-reconnect", help="Reconnect by itself after a drop. Only for hosts that allow a "
+                             "login with the key alone: an automatic attempt never answers a "
+                             "password or Duo prompt")]
+
+
+def _refuse_actor(actor: str | None, message: str, as_json: bool) -> None:
+    """An agent must never put a login or host-key prompt in front of the researcher
+    (controller decision, 2026-11-25); the service refuses such a request too."""
+    if actor:
+        fail(message, EXIT_INPUT, as_json)
+
+
+def _remote(host, port, user, root, key, no_agent, no_ssh_config, modules, image,
+            auto_reconnect, poll_seconds=None, runtime="apptainer", slurm=None) -> dict:
+    remote = {"host": host, "port": port, "username": user, "remote_root": root,
+              "identity_file": key, "use_agent": not no_agent,
+              "use_ssh_config": not no_ssh_config, "modules": modules or [], "image": image,
+              "auto_reconnect": auto_reconnect, "runtime": runtime, "slurm": slurm}
+    if poll_seconds is not None:
+        remote["poll_seconds"] = poll_seconds
+        remote["max_poll_seconds"] = max(poll_seconds, 600.0)
+    return remote
+
+
+def _created(actor: str | None, as_json: bool, body: dict) -> None:
+    client = common.service(actor, as_json)
+    target = api(as_json, lambda: client.post("/targets", body))
+    emit(document("qcw.target.v1", target=target), as_json, lambda: _print_target(target))
+
+
+@targets_app.command("add-slurm", help="Add a Slurm cluster reached over SSH, whose jobs run the "
+                     "engine with Apptainer. Jobs from the command line on it wait for your "
+                     "approval in the workbench window. Example: qcw targets add-slurm hpc "
+                     "--host hpc.example.org --user clg_x --root /home/clg_x/scratch/qcw "
+                     "--partition compute --module apptainer/1.4.5")
+def add_slurm(
+    name: Annotated[str, typer.Argument(help="Target name: lower-case letters, digits, - and _")],
+    host: HostOption, user: UserOption, root: RootOption,
+    port: PortOption = 22, key: KeyOption = None, no_agent: NoAgentOption = False,
+    no_ssh_config: NoSshConfigOption = False,
+    cpus_per_job: Annotated[int, typer.Option(help="CPUs each job asks Slurm for")] = 8,
+    max_concurrent: Annotated[int, typer.Option(help="Jobs at once")] = 4,
+    partition: Annotated[str | None, typer.Option(help="Slurm partition")] = None,
+    account: Annotated[str | None, typer.Option(help="Slurm account")] = None,
+    time_limit: Annotated[str, typer.Option(help="sbatch --time, for example 24:00:00 or "
+                                                 "2-00:00:00 (provisional default)")
+                          ] = "24:00:00",
+    mem: Annotated[str | None, typer.Option("--mem", help="sbatch --mem, for example 16G")
+                   ] = None,
+    gpus: Annotated[int, typer.Option("--gpus", help="GPUs each GPU job asks for")] = 0,
+    gpu_type: Annotated[str | None, typer.Option(help="GPU type for --gres, for example "
+                                                      "a100")] = None,
+    module: Annotated[list[str] | None, typer.Option("--module", help="A module to load before "
+                                                     "Apptainer; repeat for several")] = None,
+    mail: Annotated[str | None, typer.Option("--mail", help="Send Slurm's own email notices to "
+                                                            "this address")] = None,
+    mail_type: Annotated[list[str] | None, typer.Option(
+        "--mail-type", help="BEGIN, END, FAIL, REQUEUE or ALL; repeat for several (default END "
+                            "and FAIL)")] = None,
+    directive: Annotated[list[str] | None, typer.Option(
+        "--directive", help="An extra #SBATCH option such as --qos=normal; repeat for "
+                            "several")] = None,
+    image: Annotated[str | None, typer.Option(help="An absolute SIF path on the cluster; "
+                                                   "default: the one qcw targets image build "
+                                                   "makes")] = None,
+    stub: StubOption = False, auto_reconnect: AutoReconnectOption = False,
+    poll_seconds: Annotated[float | None, typer.Option(help="Seconds between checks of the "
+                                                            "jobs, at least 120")] = None,
+    delayed_handover: Annotated[str, typer.Option(
+        "--delayed-handover", help="How a job with a later start time reaches Slurm. early (the "
+        "default): " + DELAYED_HANDOVER_CAVEATS["early"] + " at-start: "
+        + DELAYED_HANDOVER_CAVEATS["at_start"])] = "early",
+    as_json: JsonOption = False, actor: ActorOption = None,
+) -> None:
+    if delayed_handover not in ("early", "at-start"):
+        fail("--delayed-handover is early or at-start", EXIT_INPUT, as_json)
+    slurm = {"partition": partition, "account": account, "time_limit": time_limit,
+             "mem_per_job": mem, "gpus_per_job": gpus, "gpu_type": gpu_type,
+             "extra_directives": directive or [],
+             "delayed_handover": delayed_handover.replace("-", "_"),
+             "mail": {"user": mail, "types": mail_type or ["END", "FAIL"]} if mail else None}
+    body = {"name": name, "kind": "slurm", "engine": "stub" if stub else "real",
+            "cpus_per_job": cpus_per_job, "max_concurrent": max_concurrent,
+            "remote": _remote(host, port, user, root, key, no_agent, no_ssh_config, module,
+                              image, auto_reconnect, poll_seconds, slurm=slurm)}
+    _created(actor, as_json, body)
+
+
+@targets_app.command("add-ssh", help="Add a Linux workstation reached over SSH, whose jobs run "
+                     "the engine with Docker or Apptainer. Example: qcw targets add-ssh ws "
+                     "--host ws.example.org --user alex --root /home/alex/qcw --runtime docker "
+                     "--image qcw-engine:0.1.0")
+def add_ssh(
+    name: Annotated[str, typer.Argument(help="Target name: lower-case letters, digits, - and _")],
+    host: HostOption, user: UserOption, root: RootOption,
+    runtime: Annotated[str, typer.Option(help="docker or apptainer")] = "docker",
+    image: Annotated[str | None, typer.Option(help="The image on the workstation: a Docker "
+                                                   "reference or an absolute SIF path")] = None,
+    port: PortOption = 22, key: KeyOption = None, no_agent: NoAgentOption = False,
+    no_ssh_config: NoSshConfigOption = False,
+    module: Annotated[list[str] | None, typer.Option("--module", help="A module to load; repeat "
+                                                     "for several")] = None,
+    max_concurrent: Annotated[int, typer.Option(help="Jobs at once")] = 1,
+    stub: StubOption = False, auto_reconnect: AutoReconnectOption = False,
+    as_json: JsonOption = False, actor: ActorOption = None,
+) -> None:
+    if runtime not in ("docker", "apptainer"):
+        fail("--runtime is docker or apptainer", EXIT_INPUT, as_json)
+    body = {"name": name, "kind": "ssh", "engine": "stub" if stub else "real",
+            "max_concurrent": max_concurrent,
+            "remote": _remote(host, port, user, root, key, no_agent, no_ssh_config, module,
+                              image, auto_reconnect, runtime=runtime)}
+    _created(actor, as_json, body)
+
+
+@targets_app.command("remove", help="Remove a target that has no queued or running jobs, with "
+                     "its automation key and image records. Jobs it ran keep their results. "
+                     "Example: qcw targets remove hpc")
+def remove_target(name: Annotated[str, typer.Argument(help="Target name")],
+                  as_json: JsonOption = False, actor: ActorOption = None) -> None:
+    client = common.service(actor, as_json)
+    api(as_json, lambda: client.delete(f"/targets/{quote(name, safe='')}"))
+    emit(document("qcw.target-removed.v1", name=name), as_json,
+         lambda: typer.echo(f"Removed target {name}."))
+
+
+def _find(client, name: str, as_json: bool) -> dict:
+    targets = api(as_json, lambda: client.get("/targets"))
+    target = next((t for t in targets if t["name"] == name), None)
+    if target is None:
+        fail(f"there is no compute target named {name!r}", EXIT_INPUT, as_json)
+    return target
+
+
+@targets_app.command("connect", help="Log in to a remote target. Any password, Duo or host-key "
+                     "prompt appears in the workbench window and as a desktop notification, "
+                     "never here; this command shows only how many prompts wait. Does not run "
+                     "with an actor label. Example: qcw targets connect hpc --wait 300")
+def connect_target(name: Annotated[str, typer.Argument(help="Target name")],
+                   wait: Annotated[float, typer.Option(min=0, help="Seconds to wait for the "
+                                                       "login to end; 0 returns at once")] = 0,
+                   as_json: JsonOption = False, actor: ActorOption = None) -> None:
+    _refuse_actor(actor, CONNECT_WITH_ACTOR, as_json)
+    client = common.service(None, as_json)
+    path = f"/targets/{quote(name, safe='')}"
+    target = api(as_json, lambda: client.post(f"{path}/connect"))
+    deadline = time.monotonic() + wait
+    told = 0
+    while wait and target["connection"]["summary"] in ("connecting", "waiting_for_you",
+                                                        "waiting_for_capacity"):
+        waiting = target["connection"]["waiting_prompts"]
+        if waiting > told and not as_json:
+            typer.echo(_prompts_line(waiting, name), err=True)
+        told = max(told, waiting)
+        if time.monotonic() >= deadline:
+            what = (_prompts_line(waiting, name) if waiting
+                    else f"the login to {name} has not finished")
+            fail(f"{what}; stopped waiting after {wait:g} s. The login goes on; run qcw "
+                 f"targets show {name} to follow it", EXIT_TIMEOUT, as_json)
+        time.sleep(CONNECT_POLL_SECONDS)
+        target = _find(client, name, as_json)
+    connection = target["connection"]
+    if wait and connection["summary"] == "disconnected":
+        reason = connection["last_error"] or connection["message"]
+        fail(f"the login to {name} did not succeed: {reason}", EXIT_ENGINE, as_json)
+    emit(document("qcw.target.v1", target=target), as_json, lambda: _print_target(target))
+
+
+def _prompts_line(count: int, name: str) -> str:
+    if count == 1:
+        return f"1 login prompt for {name} waits for your answer in the workbench window"
+    return f"{count} login prompts for {name} wait for your answer in the workbench window"
+
+
+@targets_app.command("disconnect", help="Close the login to a remote target and cancel its "
+                     "waiting prompts. Jobs keep running there. Example: qcw targets disconnect "
+                     "hpc")
+def disconnect_target(name: Annotated[str, typer.Argument(help="Target name")],
+                      as_json: JsonOption = False, actor: ActorOption = None) -> None:
+    client = common.service(actor, as_json)
+    target = api(as_json, lambda: client.post(f"/targets/{quote(name, safe='')}/disconnect"))
+    emit(document("qcw.target.v1", target=target), as_json, lambda: _print_target(target))
+
+
+def _print_automation(a: dict) -> None:
+    typer.echo(f"Key: {a['key_path']} ({a['fingerprint']})")
+    typer.echo("Add this line to ~/.ssh/authorized_keys on the cluster, as your site's "
+               "automation page describes:")
+    typer.echo(a["authorized_keys_line"])
+    if a["guard_installed"]:
+        typer.echo(f"The command whitelist is installed at {a['guard_path']}.")
+    else:
+        typer.echo(f"Then install the command whitelist with: qcw targets automation guard "
+                   f"<target> (it goes to {a['guard_path']}).")
+
+
+@automation_app.command("key", help="Create the automation key (or keep the one there is) and "
+                        "print its restricted authorized_keys line. Example: qcw targets "
+                        "automation key hpc --host robot.hpc.example.org --source "
+                        "203.0.113.*")
+def automation_key(
+    name: Annotated[str, typer.Argument(help="Target name")],
+    host: Annotated[str, typer.Option("--host", help="The automation host")],
+    source: Annotated[list[str], typer.Option("--source", help="Your fixed public address or "
+                                              "range for from=; repeat for several")],
+    port: PortOption = 22,
+    user: Annotated[str | None, typer.Option("--user", help="User name there, if it differs "
+                                                            "from the login's")] = None,
+    ipv4: Annotated[bool, typer.Option("--ipv4", help="Connect over IPv4 only")] = False,
+    ipv6: Annotated[bool, typer.Option("--ipv6", help="Connect over IPv6 only")] = False,
+    regenerate: Annotated[bool, typer.Option("--regenerate", help="Replace the key with a new "
+                                                                  "one")] = False,
+    as_json: JsonOption = False, actor: ActorOption = None,
+) -> None:
+    if ipv4 and ipv6:
+        fail("choose --ipv4 or --ipv6, not both", EXIT_INPUT, as_json)
+    client = common.service(actor, as_json)
+    body = {"host": host, "port": port, "username": user, "source_addresses": source,
+            "address_family": "ipv4" if ipv4 else "ipv6" if ipv6 else "any",
+            "regenerate": regenerate}
+    out = api(as_json, lambda: client.post(f"/targets/{quote(name, safe='')}/automation/key",
+                                           body))
+    emit(document("qcw.automation.v1", automation=out), as_json, lambda: _print_automation(out))
+
+
+@automation_app.command("guard", help="Install the command whitelist qcw-remote-guard on the "
+                        "cluster over your interactive login. Example: qcw targets automation "
+                        "guard hpc")
+def automation_guard(name: Annotated[str, typer.Argument(help="Target name")],
+                     as_json: JsonOption = False, actor: ActorOption = None) -> None:
+    client = common.service(actor, as_json)
+    out = api(as_json, lambda: client.post(f"/targets/{quote(name, safe='')}/automation/guard"))
+    emit(document("qcw.automation.v1", automation=out), as_json, lambda: _print_automation(out))
+
+
+@automation_app.command("check", help="Check the automation host: trust its key in the "
+                        "workbench window if it is new, then log in with the restricted key. "
+                        "Does not run with an actor label. Example: qcw targets automation "
+                        "check hpc")
+def automation_check(name: Annotated[str, typer.Argument(help="Target name")],
+                     as_json: JsonOption = False, actor: ActorOption = None) -> None:
+    _refuse_actor(actor, CHECK_WITH_ACTOR, as_json)
+    client = common.service(None, as_json)
+    target = api(as_json, lambda: client.post(f"/targets/{quote(name, safe='')}/automation/"
+                                              "check"))
+    emit(document("qcw.target.v1", target=target), as_json, lambda: _print_target(target))
+
+
+@image_app.command("build", help="Put the local engine image on a remote target over your "
+                   "login, in the background; qcw targets show follows it. On a cluster the "
+                   "Apptainer build runs as a Slurm job. Example: qcw targets image build hpc")
+def image_build(name: Annotated[str, typer.Argument(help="Target name")],
+                image: Annotated[str | None, typer.Option(help="Local engine image; default: "
+                                                               "the engine_image setting")] = None,
+                as_json: JsonOption = False, actor: ActorOption = None) -> None:
+    client = common.service(actor, as_json)
+    target = api(as_json, lambda: client.post(f"/targets/{quote(name, safe='')}/image",
+                                              {"image": image}))
+    emit(document("qcw.target.v1", target=target), as_json,
+         lambda: typer.echo(target["image"]["message"]))
+
+
+@image_app.command("cancel", help="Cancel the engine image build of a remote target: the "
+                   "upload stops, or the cluster's build job is cancelled. Build again with "
+                   "qcw targets image build. Example: qcw targets image cancel hpc")
+def image_cancel(name: Annotated[str, typer.Argument(help="Target name")],
+                 as_json: JsonOption = False, actor: ActorOption = None) -> None:
+    client = common.service(actor, as_json)
+    target = api(as_json, lambda: client.post(f"/targets/{quote(name, safe='')}/image/cancel"))
+    emit(document("qcw.target.v1", target=target), as_json,
+         lambda: typer.echo(target["image"]["message"]))
+
+
+targets_app.add_typer(automation_app, name="automation")
+targets_app.add_typer(image_app, name="image")
+
+
+def register(app: typer.Typer) -> None:
+    app.add_typer(targets_app, name="targets")
+    app.add_typer(settings_app, name="settings")
+    app.add_typer(approvals_app, name="approvals")
+    app.add_typer(index_app, name="index")
+    app.command("open", help="Open the workbench window in the browser, signed in, and start "
+                "the service in the background first when it is not running. Approvals and "
+                "approval limits are changed there. Example: qcw open")(open_window)
+    app.command("guide", help="Print the guide for agents and scripts: workflows, --json, exit "
+                "codes, approvals and data handling. Example: qcw guide")(guide)
+    app.command("schemas", help="List or print the published JSON Schemas of every --json "
+                "document and stored record. Example: qcw schemas qcw.run.v1 --json")(schemas)

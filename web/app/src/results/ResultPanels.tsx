@@ -1,0 +1,136 @@
+// The result of one job: its summary with the chemistry markings, the export for a paper
+// (spec section 2, job 3) and its provenance (spec section 4).
+import type { JobOut, ResultOut } from "../api/types";
+import { Facts } from "@/components/app/layout";
+import { Button } from "@/components/ui/button";
+import { moleculeXyz, resultSummaryText } from "../chem/export";
+import { downloadText } from "../ui/download";
+import { dipoleMagnitude, formatHartree, fromHartree } from "../chem/units";
+import { formatDuration, formatLocal } from "../format/time";
+import { GasPhaseNote, Marking, NotMinimum, ProvisionalNote } from "../ui/Badges";
+import { isStub } from "../chem/stub";
+import { StructureSlot } from "../structure/StructureSlot";
+
+export function ResultSummaryPanel({ job, out }: { job: JobOut; out: ResultOut }) {
+  const s = out.summary;
+  const r = out.result;
+  if (s.status === "failed" && s.failure) {
+    return (
+      <Marking tone="error" role="alert">
+        <strong>The calculation failed: {s.failure.message}</strong>
+        {s.failure.last_energy_hartree != null && <p>Last energy: {formatHartree(s.failure.last_energy_hartree)}</p>}
+        {s.failure.suggestions && s.failure.suggestions.length > 0 && (
+          <ul className="mt-1 list-disc pl-5 text-foreground">{s.failure.suggestions.map((x) => <li key={x}>{x}</li>)}</ul>
+        )}
+      </Marking>
+    );
+  }
+  return (
+    <>
+      <GasPhaseNote />
+      {s.is_minimum === false && <NotMinimum count={s.imaginary_count} />}
+      {s.warnings.map((w) => <Marking as="p" key={w} tone="warning" role="note">{w}</Marking>)}
+      <dl className="my-3 grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-x-4 gap-y-3">
+        {s.energy_hartree !== null && <div><dt className="text-[11px] text-muted-foreground">Electronic energy</dt><dd className="m-0 font-mono text-[15px] font-medium text-foreground">{formatHartree(s.energy_hartree)}</dd></div>}
+        {s.is_minimum === true && <div><dt className="text-[11px] text-muted-foreground">Stationary point</dt><dd className="m-0">A minimum: no imaginary frequencies, residual gradient below the thresholds</dd></div>}
+        {r.dipole_debye && <div><dt className="text-[11px] text-muted-foreground">Dipole moment</dt><dd className="m-0">{dipoleMagnitude(r.dipole_debye).toFixed(4)} D about the centre of mass</dd></div>}
+        {r.orbitals && <div><dt className="text-[11px] text-muted-foreground">HOMO</dt><dd className="m-0">{r.orbitals.homo_hartree.toFixed(6)} hartree ({fromHartree(r.orbitals.homo_hartree, "eV").toFixed(3)} eV)</dd></div>}
+        {r.orbitals?.lumo_hartree != null && <div><dt className="text-[11px] text-muted-foreground">LUMO</dt><dd className="m-0">{r.orbitals.lumo_hartree.toFixed(6)} hartree ({fromHartree(r.orbitals.lumo_hartree, "eV").toFixed(3)} eV)</dd></div>}
+        {s.thermochemistry && out.result.vibrations?.is_minimum === true && (
+          <>
+            <div><dt className="text-[11px] text-muted-foreground">Conditions</dt><dd className="m-0">{s.thermochemistry.temperature_k} K, {s.thermochemistry.pressure_pa} Pa; point group {s.thermochemistry.point_group}, symmetry number {s.thermochemistry.symmetry_number}</dd></div>
+            <div><dt className="text-[11px] text-muted-foreground">Zero-point energy</dt><dd className="m-0 font-mono text-[15px] font-medium text-foreground">{formatHartree(s.thermochemistry.zpe_hartree)}<span className="block font-sans text-xs font-normal text-muted-foreground"> (a correction to E)</span></dd></div>
+            <div><dt className="text-[11px] text-muted-foreground">Enthalpy H</dt><dd className="m-0 font-mono text-[15px] font-medium text-foreground">{formatHartree(s.thermochemistry.enthalpy_hartree)}<span className="block font-sans text-xs font-normal text-muted-foreground"> (absolute, includes E)</span></dd></div>
+            <div><dt className="text-[11px] text-muted-foreground">Gibbs energy G</dt><dd className="m-0 font-mono text-[15px] font-medium text-foreground">{formatHartree(s.thermochemistry.gibbs_hartree)}<span className="block font-sans text-xs font-normal text-muted-foreground"> (absolute, includes E)</span></dd></div>
+          </>
+        )}
+        <div><dt className="text-[11px] text-muted-foreground">Device</dt><dd className="m-0">{s.device === "gpu" ? "GPU" : s.device === "cpu" ? "CPU" : "none"}</dd></div>
+      </dl>
+      <ProvisionalNote keys={job.provisional_defaults} />
+    </>
+  );
+}
+
+export function ExportPanel({ job, out }: { job: JobOut; out: ResultOut }) {
+  const s = out.summary;
+  const molecule = out.result.final_molecule;
+  const text = resultSummaryText(job, out);
+  const copy = (value: string) => void navigator.clipboard.writeText(value);
+  return (
+    <>
+      <GasPhaseNote />
+      {s.methods_paragraph && (
+        <>
+          <h2>Methods paragraph</h2>
+          <p className="methods rounded-md bg-head px-3 py-2 leading-relaxed" data-testid="methods-paragraph">{s.methods_paragraph}</p>
+          <Button type="button" variant="outline" className="mt-2" onClick={() => copy(s.methods_paragraph!)}>Copy the methods paragraph</Button>
+          {!isStub(out) && s.citations.length > 0 && (
+            <>
+              <h2>References</h2>
+              <ol className="list-decimal pl-5">{s.citations.map((c) => <li key={c.key}>{c.full}</li>)}</ol>
+            </>
+          )}
+        </>
+      )}
+      <h2>Files</h2>
+      <div className="flex flex-wrap gap-2">
+        {molecule && <Button type="button" variant="outline" onClick={() => downloadText(`${job.name}.xyz`,
+          moleculeXyz(molecule, `${job.name} ${job.method}/${job.basis} job ${job.job_id} (gas phase)`, isStub(out)))}>
+          Download the structure (XYZ)</Button>}
+        <Button type="button" variant="outline" onClick={() => downloadText(`${job.name}-summary.txt`, text)}>Download the summary (text)</Button>
+        <Button type="button" variant="outline" onClick={() => downloadText(`${job.name}-result.json`,
+          JSON.stringify(out, null, 2) + "\n", "application/json")}>Download the full result (JSON)</Button>
+      </div>
+      <h2>Summary</h2>
+      <pre className="mono overflow-auto rounded-md bg-head p-3 whitespace-pre-wrap">{text}</pre>
+    </>
+  );
+}
+
+export function StructurePanel({ job, out }: { job: JobOut; out: ResultOut }) {
+  const m = out.result.final_molecule;
+  if (!m) return <p className="text-muted-foreground">This result has no structure.</p>;
+  return (
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(340px,1fr))] gap-4">
+      <StructureSlot molecule={m} label={`${job.task === "opt" || job.task === "opt-freq" ? "Optimised" : "Final"} structure of ${job.name}`} />
+      <table className="rows self-start" aria-label="Coordinates in ångström">
+        <thead><tr><th className="num">Atom</th><th>Element</th><th className="num">x (Å)</th><th className="num">y (Å)</th><th className="num">z (Å)</th></tr></thead>
+        <tbody>
+          {m.elements.map((e, i) => (
+            <tr key={i}><td className="num">{i + 1}</td><td>{e}</td>
+              {m.coordinates_angstrom[i]!.map((c, k) => <td key={k} className="num mono">{c.toFixed(5)}</td>)}</tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function ProvenancePanel({ job, out }: { job: JobOut; out: ResultOut }) {
+  const p = out.result.provenance;
+  return (
+    <>
+      <Facts>
+        <dt>Workbench</dt><dd>{p.workbench_version}</dd>
+        <dt>Engine</dt><dd>{Object.entries(p.engine_versions).map(([k, v]) => `${k} ${v}`).join(", ")}</dd>
+        <dt>Container image</dt><dd className="mono">{p.image.reference} ({p.image.digest})</dd>
+        <dt>Device</dt><dd>{p.device ?? "none"}{p.gpu ? `: ${p.gpu.name}, driver ${p.gpu.driver_version}` : ""}{p.gpu_mode === "synchronous" ? ", synchronous kernel launches" : ""}</dd>
+        <dt>Target</dt><dd>{p.target}</dd>
+        <dt>Route</dt><dd>{p.route === "cli" ? "command line" : "interface"}{p.actor ? `, actor ${p.actor}` : ""}</dd>
+        <dt>Input molecule</dt><dd className="mono">{p.molecule_hash}</dd>
+        <dt>Ran</dt><dd>{formatLocal(p.started_at)} to {formatLocal(p.finished_at)} ({formatDuration(p.started_at, p.finished_at)})</dd>
+        <dt>Job</dt><dd className="mono">{job.job_id}; result {out.result.result_id}</dd>
+      </Facts>
+      <h2>Resolved settings</h2>
+      <table className="rows">
+        <thead><tr><th>Setting</th><th>Value</th><th>Origin</th><th>Source</th></tr></thead>
+        <tbody>
+          {Object.entries(p.settings).sort(([a], [b]) => a.localeCompare(b)).map(([key, s]) => (
+            <tr key={key}><td className="mono">{key}</td><td className="mono break-all">{JSON.stringify(s.value)}</td>
+              <td>{s.origin === "user" ? "set in the input" : s.origin}{s.provisional ? ", provisional" : ""}</td><td>{s.source}</td></tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  );
+}

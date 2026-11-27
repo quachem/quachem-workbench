@@ -1,0 +1,20 @@
+{
+  "python": "3.13.3",
+  "platform": "win32",
+  "runs": [
+    {
+      "jobs": 1000,
+      "indexed": 1000,
+      "problems": 0,
+      "seconds_to_create_the_jobs": 60.4,
+      "rebuild_seconds": 16.0
+    },
+    {
+      "jobs": 5000,
+      "indexed": 5000,
+      "problems": 0,
+      "seconds_to_create_the_jobs": 460.6,
+      "rebuild_seconds": 75.03
+    }
+  ]
+}

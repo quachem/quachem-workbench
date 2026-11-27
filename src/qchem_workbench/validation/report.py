@@ -1,0 +1,536 @@
+"""The published validation report, generated from a results document.
+
+The report states each measured value beside its reference and the reference's source, and it
+labels every tolerance and chemistry choice as provisional where the spec does.
+"""
+
+import json
+from pathlib import Path
+
+from .gmtkn55 import KCAL_TO_KJ
+from .tier_c import CHEMIST_FLAGS
+
+SCALE_FACTORS_SCHEMA = "qcw.frequency-scale-factors.v1"
+RESULTS_SCHEMA = "qcw.validation.v1"
+# Only a run of the full reference sets fits factors the app may use.
+SCALE_FACTOR_PROFILES = ("workstation", "full")
+
+
+class ResultsError(Exception):
+    """The results file is missing, unreadable or not a validation results document."""
+
+
+def read_results(path: Path) -> dict:
+    try:
+        results = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ResultsError(f"{path}: cannot read the results ({exc})") from exc
+    if not isinstance(results, dict) or results.get("schema") != RESULTS_SCHEMA:
+        raise ResultsError(f"{path}: expected schema {RESULTS_SCHEMA}")
+    return results
+
+PROVISIONAL_CHOICES = (
+    "Tier A0, A1 and C tolerances are those of spec section 6, provisional until a pilot run "
+    "and a chemist's review.",
+    "Tier C uses fundamentals of grades A to C, observed in the gas phase, and not marked as "
+    "estimated or calculated (OC, CF, SF).",
+    "Tier C pairs computed harmonic frequencies with fundamentals by frequency order, counting "
+    "degeneracy; the per-mode tables below let a reader check each pair.",
+    "Tier C counts each distinct fundamental once in the scale-factor fit.",
+    "Each fitted scale factor, relative factor and tolerance is provisional until the chemist "
+    "collaborator reviews it.",
+    "CCCBDB geometry comments are classified as equilibrium, vibrationally averaged, "
+    "substitution, mass-dependent or not stated; only comments that say re or equilibrium "
+    "count as equilibrium structures.",
+)
+
+
+def _f(value, spec: str) -> str:
+    return "n/a" if value is None else format(value, spec)
+
+
+def _verdict(passed) -> str:
+    return "pass" if passed else "FAIL"
+
+
+def _label(plan: dict) -> str:
+    return f"{plan['method']}/{plan['basis'] or 'own basis'}"
+
+
+def _failure_reason(failure) -> str:
+    if not failure:
+        return ""
+    if isinstance(failure, dict):
+        return str(failure.get("reason") or failure.get("message") or failure)
+    return str(failure)
+
+
+def _flag_status(record: dict, n: int) -> str:
+    if "modes" in record:
+        for mode in record["modes"]:
+            if mode["n"] == n:
+                if mode["included"]:
+                    return "compared and in the fit"
+                return f"compared and left out of the fit ({mode['exclusion_reason']})"
+        return "not among the compared modes"
+    if "problems" in record:
+        return f"not compared because the job failed: {'; '.join(record['problems'])}"
+    if record.get("is_minimum") is False:
+        return "not compared because the structure is not a minimum"
+    if "frequency_problem" in record:
+        return ("not compared because the mode count differs from Shimanouchi's: "
+                f"{record['frequency_problem']}")
+    return f"not compared (job status {record['status']})"
+
+
+def _flags(results: dict) -> list[str]:
+    """Every chemist-flagged mode whose molecule is in the run, with what happened to it."""
+    section = results["tiers"].get("c") or {}
+    lines = []
+    for m in section.get("methods", []):
+        if m.get("run_failed"):
+            continue
+        for record in m["molecules"]:
+            for (molecule, n), flag in sorted(CHEMIST_FLAGS.items()):
+                if molecule == record["molecule"]:
+                    lines.append(f"- {molecule} mode {n} ({m['method']}): "
+                                 f"{_flag_status(record, n)}. {flag}")
+    if not lines:
+        return []
+    return ["## Flags for the chemist", ""] + lines + [""]
+
+
+def _provisional_settings(results: dict) -> list[str]:
+    found = results.get("environment", {}).get("provisional_settings", [])
+    if not found:
+        return []
+    lines = ["Provisional settings the jobs resolved, with their sources:", ""]
+    lines += [f"- {p['setting']} = {p['value']} ({', '.join(p['methods'])}): {p['source']}"
+              for p in found]
+    return lines + [""]
+
+
+def report_problems(results: dict) -> tuple[list[str], list[str]]:
+    """Return (errors, findings) from a results document.
+
+    An error is a tier, section, job or row that could not produce its result: a failed tier,
+    ``devices_error``, ``psi4_error``, ``run_failed``, ``load_error``, a failed system, a
+    molecule whose job failed, or a row with a ``problem``. The validation command exits 3 when
+    there is any. A finding is a result that exists and needs review: a structure that is not a
+    minimum, a mode count that differs from Shimanouchi's, an incomplete subset, or a value
+    outside its tolerance. Findings leave the exit code at 0.
+    """
+    errors: list[str] = []
+    findings: list[str] = []
+    target = results.get("environment", {}).get("target")
+    if target and target != "local":
+        errors.append(f"Run: the jobs ran on the compute target {target}, not local; the "
+                      "report's claims assume the workbench service's local executor")
+    names = {"a0": "Tier A0", "gmtkn": "Tier A1/B", "c": "Tier C"}
+    for key, section in results["tiers"].items():
+        tier = names.get(key, f"Tier {key}")
+        if section.get("failed"):
+            errors.append(f"{tier}: {section.get('error')}")
+            continue
+        if key == "a0":
+            if "devices_error" in section:
+                errors.append(f"{tier} CPU against GPU: {section['devices_error']}")
+            if "psi4_error" in section:
+                errors.append(f"{tier} Psi4: {section['psi4_error']}")
+            for r in section.get("devices", []):
+                where = f"{tier} CPU against GPU {r['molecule']} {r['method']} {r['task']}"
+                if "problem" in r:
+                    errors.append(f"{where}: {r['problem']}")
+                elif not r.get("passed"):
+                    findings.append(f"{where}: outside the tolerance")
+            for r in section.get("psi4", []):
+                if "problem" in r:
+                    errors.append(f"{tier} Psi4 {r['case']}: {r['problem']}")
+                elif not r.get("passed"):
+                    findings.append(f"{tier} Psi4 {r['case']}: outside the tolerance")
+        elif key == "gmtkn":
+            for plan in section.get("plans", []):
+                where = f"{tier} {_label(plan)}"
+                if plan.get("run_failed"):
+                    errors.append(f"{where}: {plan.get('error')}")
+                for s in plan.get("subsets", []):
+                    if s.get("load_error"):
+                        errors.append(f"{where}, {s['name']}: could not be loaded: "
+                                      f"{s['load_error']}")
+                    for f in s.get("failed_systems", []):
+                        errors.append(f"{where}, {s['name']}/{f['system']}: {f['failure']}")
+                    a1 = s.get("a1")
+                    if s.get("incomplete_because"):
+                        note = (a1 or {}).get("note") or s.get("note")
+                        findings.append(f"{where}, {s['name']}: incomplete "
+                                        f"({' and '.join(s['incomplete_because'])}): {note}")
+                    if a1 and not a1.get("passed") and "note" not in a1:
+                        findings.append(f"{where}, {s['name']}: outside the A1 tolerance")
+        elif key == "c":
+            for m in section.get("methods", []):
+                where = f"{tier} {m['method']}"
+                if m.get("run_failed"):
+                    errors.append(f"{where}: {m.get('error')}")
+                covered = set()
+                for r in m.get("molecules", []):
+                    if "problems" in r:
+                        covered.add(r["molecule"])
+                        detail = _failure_reason(r.get("failure"))
+                        errors.append(f"{where}, {r['molecule']}: {'; '.join(r['problems'])}"
+                                      + (f" ({detail})" if detail else ""))
+                uncovered = [x for x in m.get("failed", []) if x not in covered]
+                if uncovered:
+                    errors.append(f"{where}, jobs that failed for: {', '.join(uncovered)}")
+                if m.get("not_minimum"):
+                    findings.append(f"{where}, not a minimum: {', '.join(m['not_minimum'])}")
+                if m.get("count_mismatch"):
+                    findings.append(f"{where}, mode count differs from Shimanouchi: "
+                                    f"{', '.join(m['count_mismatch'])}")
+    return errors, findings
+
+
+def _summary(results: dict) -> list[str]:
+    errors, findings = report_problems(results)
+    lines = ["## Failed sections and findings", ""]
+    if errors:
+        lines += [f"**{len(errors)} section(s) failed with an error.** The results for these "
+                  "are missing or incomplete:", ""]
+        lines += [f"- {e}" for e in errors] + [""]
+    else:
+        lines += ["No section failed with an error.", ""]
+    if findings:
+        lines += ["Findings for review; they leave the exit code at 0:", ""]
+        lines += [f"- {f}" for f in findings] + [""]
+    return lines
+
+
+def _table(header: list[str], rows: list[list[str]]) -> list[str]:
+    lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
+    lines += ["| " + " | ".join(row) + " |" for row in rows]
+    return lines + [""]
+
+
+def _stats_row(label: list[str], stats: dict | None, spec: str) -> list[str]:
+    if stats is None:
+        return label + ["0"] + ["n/a"] * 4
+    return label + [str(stats["n"])] + [format(stats[k], spec)
+                                        for k in ("md", "mad", "rmsd", "max_abs")]
+
+
+def _environment(results: dict) -> list[str]:
+    env = results.get("environment", {})
+    lines = ["## Run", ""]
+    lines.append(f"- Profile: {results['profile']}.")
+    compute = results.get("compute")
+    if compute:
+        lines.append(f"- Compute window, from the jobs' own times: {compute['started_at']} to "
+                     f"{compute['finished_at']}.")
+        lines.append(f"- Total job time: {compute['job_seconds']:.0f} s across "
+                     f"{compute['jobs']} jobs.")
+    else:
+        lines.append("- Compute window and job time: not recorded in these results.")
+    sessions = results.get("sessions")
+    if sessions:
+        lines.append("- Sessions of the suite that wrote these results:")
+        lines += [f"  - {s['started_at']} to {s['finished_at']}: {s['jobs_run']} jobs run, "
+                  f"{s['jobs_reused']} reused." for s in sessions]
+    else:
+        lines.append(f"- Started {results['started_at']}, finished "
+                     f"{results.get('finished_at', 'n/a')}.")
+    lines.append(f"- Engine image digest: `{results['image_digest']}`.")
+    if env.get("workbench_version"):
+        lines.append(f"- Workbench version: {env['workbench_version']}.")
+    if env.get("engine_versions"):
+        versions = ", ".join(f"{k} {v}" for k, v in sorted(env["engine_versions"].items()))
+        lines.append(f"- Engine packages: {versions}.")
+    lines.append(f"- Compute target: {env['target']}." if env.get("target")
+                 else "- Compute target: not recorded in these results.")
+    gpus = env.get("gpus") or ([{**env["gpu"], "mode": env.get("gpu_mode")}]
+                               if env.get("gpu") else [])
+    for gpu in gpus:
+        lines.append(f"- GPU: {gpu['name']} (compute capability {gpu['compute_capability']}), "
+                     f"launch mode {gpu.get('mode')}.")
+    return lines + [""]
+
+
+def _sources(results: dict) -> list[str]:
+    lines = ["## Reference data", ""]
+    for key, d in sorted(results["datasets"].items()):
+        lines.append(f"- {key}: {d['citation']}. Terms: {d['terms']} ({d['terms_source']})")
+    return lines + [""]
+
+
+def _a0(section: dict) -> list[str]:
+    tol = section["tolerances"]
+    lines = ["## Tier A0: pipeline correctness", "",
+             f"Tolerances ({section['tolerance_source']}): energy {tol['energy_hartree']:g} "
+             f"hartree, gradient {tol['gradient_hartree_per_bohr']:g} hartree/bohr, "
+             f"frequencies {tol['frequency_cm1']:g} cm-1 between the CPU and the GPU; "
+             f"nuclear repulsion {tol['psi4_nuclear_repulsion_hartree']:g} hartree, "
+             f"Hartree-Fock energy {tol['psi4_hf_energy_hartree']:g} hartree and DFT energy "
+             f"{tol['psi4_dft_energy_hartree']:g} hartree against Psi4.", "",
+             "### CPU against GPU", ""]
+    rows = []
+    for r in section["devices"]:
+        if "problem" in r:
+            rows.append([r["molecule"], r["method"], r["task"], "n/a", "n/a", "n/a",
+                         f"FAIL ({r['problem']})"])
+            continue
+        rows.append([r["molecule"], r["method"], r["task"],
+                     _f(r["energy_difference_hartree"], ".1e"),
+                     _f(r.get("gradient_difference_hartree_per_bohr"), ".1e"),
+                     _f(r.get("frequency_difference_cm1"), ".3f"), _verdict(r["passed"])])
+    lines += _table(["Molecule", "Method", "Task", "Energy (hartree)",
+                     "Gradient (hartree/bohr)", "Frequency (cm-1)", "Result"], rows)
+    for s in section["skipped_methods"]:
+        lines.append(f"{s['method']} is not compared. The workbench records that it does not "
+                     f"run on the GPU in this engine version: {s['reason']}.")
+        lines.append("")
+    lines += ["### Against Psi4", ""]
+    rows = []
+    for r in section["psi4"]:
+        nuc = (_f(r.get("nuclear_repulsion_difference"), ".1e")
+               if "nuclear_repulsion_reference" in r else "not given")
+        rows.append([r["case"], f"{r['method']}/{r['basis']}", _f(r.get("energy_reference"),
+                     ".10f"), _f(r.get("energy_computed"), ".10f"), nuc,
+                     _f(r.get("energy_difference"), ".1e"),
+                     _verdict(r["passed"]) if "problem" not in r else f"FAIL ({r['problem']})"])
+    lines += _table(["Psi4 test", "Method/basis", "Reference (hartree)",
+                     "Workbench (hartree)", "Nuclear repulsion difference",
+                     "Energy difference", "Result"], rows)
+    lines += ["For DFT cases the workbench energy is shown without its dispersion term, which "
+              "Psi4's reference does not include.", ""]
+    return lines
+
+
+def _gmtkn(section: dict) -> list[str]:
+    lines = ["## Tier A1: reproduction of published GMTKN55 results", "",
+             f"Tolerances ({section['tolerance_source']}): "
+             f"{section['a1_reaction_tolerance_kcal']:g} kcal/mol per reaction, and each "
+             f"subset's MAD within {section['a1_mad_tolerance_kcal']:g} kcal/mol of the "
+             "published MAD.", ""]
+    rows = []
+    for plan in section["plans"]:
+        for s in plan["subsets"]:
+            a1 = s.get("a1")
+            if a1 is None:
+                continue
+            compared = a1.get("reactions_compared")
+            rows.append([_label(plan), s["name"],
+                         "n/a" if compared is None
+                         else f"{a1['reactions_within_tolerance']} of {compared}",
+                         _f(a1.get("published_mad"), ".2f"), _f(a1.get("computed_mad"), ".2f"),
+                         _f(a1.get("largest_page_reference_difference"), ".3f"),
+                         "incomplete" if "note" in a1 else _verdict(a1["passed"])])
+    lines += _table(["Method/basis", "Subset", "Reactions within tolerance",
+                     "Published MAD (kcal/mol)", "Workbench MAD (kcal/mol)",
+                     "Largest page-reference difference (kcal/mol)", "Result"], rows)
+    lines += ["The published values are GMTKN55's own reference plus its published deviation, "
+              "both from the results page; the last numeric column shows where that page's "
+              "reference values differ from the subset's reference file.", "",
+              "## Tier B: method error against GMTKN55 reference values", "",
+              "Deviations are the workbench's reaction energy minus the reference, in kcal/mol "
+              f"(1 kcal/mol = {KCAL_TO_KJ} kJ/mol). Tier B has no pass or fail threshold.", ""]
+    for plan in section["plans"]:
+        if plan.get("run_failed"):
+            continue
+        rows = [_stats_row([s["name"]], s["b_stats"], ".2f") for s in plan["subsets"]]
+        rows.append(_stats_row(["all"], plan["pooled_b_stats"], ".2f"))
+        lines += [f"### {_label(plan)}", ""]
+        lines += _table(["Subset", "n", "MD", "MAD", "RMSD", "Max"], rows)
+        mad = plan["pooled_b_stats"]["mad"] if plan["pooled_b_stats"] else None
+        lines += [f"Pooled MAD: {_f(mad and mad * KCAL_TO_KJ, '.2f')} kJ/mol.", ""]
+        failed = [f"{s['name']}/{f['system']}" for s in plan["subsets"]
+                  for f in s["failed_systems"]]
+        unloaded = [s["name"] for s in plan["subsets"] if s.get("load_error")]
+        if unloaded:
+            lines += [f"Subsets that could not be loaded: {', '.join(unloaded)}.", ""]
+        if failed:
+            lines += [f"Systems without a result: {', '.join(failed)}.", ""]
+    return lines
+
+
+def _c(section: dict) -> list[str]:
+    section = dict(section, methods=[m for m in section.get("methods", [])
+                                     if not m.get("run_failed")])
+    lines = ["## Tier C: comparison with experiment", "",
+             "Harmonic frequencies are compared with Shimanouchi's gas-phase fundamentals "
+             "(NSRDS-NBS 39); geometries and dipole moments with CCCBDB "
+             f"({', '.join(section['cccbdb_release'])}).", "",
+             "### Frequency scale factors", ""]
+    rows = []
+    for m in section["methods"]:
+        fit = m.get("fit")
+        published = "; ".join(f"{p['factor']:g} ({p['label']}; {p['source'].split(',')[0]})"
+                              for p in m["published_factors"]) or "none found"
+        rows.append([m["method"], m["basis"], _f(fit and fit["factor"], ".4f"),
+                     _f(fit and fit["relative_factor"], ".4f"), str(fit["n"]) if fit else "0",
+                     _f(fit and fit["rms_residual_cm1"], ".1f"), published])
+    lines += _table(["Method", "Basis", "Fitted factor", "Relative factor", "Fundamentals",
+                     "RMS after scaling (cm-1)", "Published factors"], rows)
+    lines += ["The fitted factor minimises the squared error of the scaled harmonic "
+              "frequencies (Scott and Radom, J. Phys. Chem. 1996, 100, 16502); the relative "
+              "factor minimises the squared relative error (Tikhonov et al., ChemPhysChem "
+              "2024, 25, e202400547, equation 5). Both are provisional until the chemist "
+              "collaborator reviews them.", "", "### Frequency errors", ""]
+    rows = []
+    for m in section["methods"]:
+        rows.append(_stats_row([m["method"], "unscaled"], m.get("unscaled_stats_cm1"), ".1f"))
+        rows.append(_stats_row([m["method"], "scaled"], m.get("scaled_stats_cm1"), ".1f"))
+    lines += _table(["Method", "Frequencies", "n", "MD", "MAD", "RMSD", "Max"], rows)
+    lines += ["### Dipole moments (debye)", ""]
+    lines += _table(["Method", "n", "MD", "MAD", "RMSD", "Max"],
+                    [_stats_row([m["method"]], m["dipole_stats_debye"], ".3f")
+                     for m in section["methods"]])
+    lines += ["### Geometries", ""]
+    rows = []
+    for m in section["methods"]:
+        g = m["geometry_stats"]
+        for key, label, spec in (("distance_all_angstrom", "bond lengths, all (Å)", ".4f"),
+                                 ("distance_equilibrium_angstrom",
+                                  "bond lengths, equilibrium only (Å)", ".4f"),
+                                 ("angle_all_degree", "angles, all (degrees)", ".2f"),
+                                 ("angle_equilibrium_degree",
+                                  "angles, equilibrium only (degrees)", ".2f")):
+            rows.append(_stats_row([m["method"], label], g[key], spec))
+    lines += _table(["Method", "Quantity", "n", "MD", "MAD", "RMSD", "Max"], rows)
+    for m in section["methods"]:
+        if m["not_minimum"]:
+            lines += [f"{m['method']}: not a minimum, so left out of the fit: "
+                      f"{', '.join(m['not_minimum'])}.", ""]
+    return lines
+
+
+def _c_references(method: dict) -> list[str]:
+    """Each molecule's dipole moment and geometry values beside their CCCBDB references."""
+    lines = []
+    dipoles = [[r["molecule"], f"{r['dipole']['reference']:.3f}",
+                f"{r['dipole']['computed']:.3f}", f"{r['dipole']['deviation']:.3f}",
+                r["dipole"]["reference_source"]]
+               for r in method["molecules"] if "dipole" in r]
+    if dipoles:
+        lines += [f"### Dipole moments by molecule, {method['method']} (debye)", ""]
+        lines += _table(["Molecule", "Reference", "Workbench", "Deviation", "Source"], dipoles)
+    geometry = [[r["molecule"], f"{c['label']} ({c['kind']})", c["structure_type"],
+                 f"{c['reference']:.4f}", f"{c['computed']:.4f}", f"{c['deviation']:.4f}",
+                 c["reference_source"]]
+                for r in method["molecules"] for c in r.get("geometry", [])]
+    if geometry:
+        lines += [f"### Geometry by molecule, {method['method']} (Å or degrees)", ""]
+        lines += _table(["Molecule", "Coordinate", "Structure type", "Reference", "Workbench",
+                         "Deviation", "Source"], geometry)
+    return lines
+
+
+def _appendix(tiers: dict) -> list[str]:
+    lines = ["## Appendix: every compared value", ""]
+    gmtkn = tiers.get("gmtkn")
+    if gmtkn:
+        for plan in gmtkn.get("plans", []):
+            if plan.get("run_failed"):
+                continue
+            for s in plan["subsets"]:
+                rows = [[str(r["index"]), " ".join(r["systems"]), f"{r['reference']:.3f}",
+                         _f(r.get("computed"), ".3f"), _f(r.get("deviation"), ".3f"),
+                         _f(r.get("published"), ".2f")] for r in s["reactions"]]
+                lines += [f"### {s['name']}, {_label(plan)}", ""]
+                lines += _table(["#", "Systems", "Reference", "Workbench", "Deviation",
+                                 "Published"], rows)
+    c = tiers.get("c")
+    if c:
+        for m in c.get("methods", []):
+            if m.get("run_failed"):
+                continue
+            lines += _c_references(m)
+            for r in m["molecules"]:
+                if "modes" not in r:
+                    reason = (r.get("frequency_problem") or r.get("not_minimum_reason")
+                              or "; ".join(filter(None, ["; ".join(r.get("problems", [])),
+                                                         _failure_reason(r.get("failure"))]))
+                              or r["status"])
+                    lines += [f"### {r['molecule']}, {m['method']}: no frequencies compared "
+                              f"({reason})", ""]
+                    continue
+                rows = [[str(x["n"]), f"{x['fundamental']:g}", x["grade"] or "-",
+                         f"{x['harmonic']:.1f}",
+                         "yes" if x["included"] else f"no ({x['exclusion_reason']})"]
+                        for x in r["modes"]]
+                lines += [f"### {r['molecule']}, {m['method']}", ""]
+                lines += _table(["Mode", "Fundamental (cm-1)", "Grade", "Harmonic (cm-1)",
+                                 "In fit"], rows)
+    return lines
+
+
+def _provenance_sentence(results: dict) -> str:
+    """How the values were computed, from the compute target the jobs' provenance recorded."""
+    target = results.get("environment", {}).get("target")
+    if target == "local":
+        return ("Every workbench value below was computed through the workbench service and "
+                "its local executor in the pinned engine image, as each job's provenance "
+                "records.")
+    if target:
+        return (f"The jobs behind the values below ran on the compute target {target}, not on "
+                "the local executor, so this report does not support its usual claim for the "
+                "workbench service and its local executor.")
+    return ("The results do not record the compute target of their jobs, so this report does "
+            "not state how the values were computed.")
+
+
+def render_report(results: dict) -> str:
+    lines = [f"# Validation report ({results['profile']} profile)", ""]
+    lines += _summary(results) + _flags(results)
+    lines += [_provenance_sentence(results) + " Reference values come from the sources cited "
+              "under Reference data.", "",
+              "Provisional choices, for the chemist collaborator's review:", ""]
+    lines += [f"- {c}" for c in PROVISIONAL_CHOICES]
+    lines += [""] + _provisional_settings(results)
+    lines += _environment(results) + _sources(results)
+    tiers = {k: v for k, v in results["tiers"].items() if not v.get("failed")}
+    if "a0" in tiers:
+        lines += _a0(tiers["a0"])
+    if "gmtkn" in tiers:
+        lines += _gmtkn(tiers["gmtkn"])
+    if "c" in tiers:
+        lines += _c(tiers["c"])
+    lines += _appendix(tiers)
+    return "\n".join(lines).rstrip("\n") + "\n"
+
+
+def scale_factor_blockers(results: dict) -> list[str]:
+    """The reasons the results must not become the app's scale factors; empty when they may."""
+    reasons = []
+    if results["profile"] not in SCALE_FACTOR_PROFILES:
+        reasons.append(f"the {results['profile']} profile is a check of the suite; scale "
+                       "factors come only from a workstation or full run")
+    errors, _ = report_problems(results)
+    if errors:
+        reasons.append(f"{len(errors)} section(s) failed with an error")
+    tier_c = results["tiers"].get("c")
+    if not tier_c or tier_c.get("failed"):
+        reasons.append("the results have no tier C section")
+    return reasons
+
+
+def scale_factor_document(results: dict, report_path: str) -> dict:
+    tier_c = results["tiers"].get("c")
+    if not tier_c or tier_c.get("failed"):
+        raise ValueError("the results have no tier C section to take scale factors from")
+    factors = [{"method": m["method"], "basis": m["basis"], "factor": m["fit"]["factor"],
+                "relative_factor": m["fit"]["relative_factor"],
+                "n_fundamentals": m["fit"]["n"],
+                "rms_residual_cm1": m["fit"]["rms_residual_cm1"]}
+               for m in tier_c["methods"] if m.get("fit")]
+    return {"schema": SCALE_FACTORS_SCHEMA, "report": report_path,
+            "image_digest": results["image_digest"],
+            "workbench_version": results.get("environment", {}).get("workbench_version"),
+            "profile": results["profile"], "provisional": True, "factors": factors}
+
+
+def write_report(results: dict, evidence_root: Path) -> Path:
+    """Write report.md and results.json into docs/evidence/<date>-validation-<profile>/."""
+    folder = Path(evidence_root) / f"{results['started_at'][:10]}-validation-{results['profile']}"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "report.md").write_text(render_report(results), encoding="utf-8")
+    (folder / "results.json").write_text(json.dumps(results, indent=2, ensure_ascii=False),
+                                         encoding="utf-8")
+    return folder

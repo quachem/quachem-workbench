@@ -1,0 +1,107 @@
+{
+  "$defs": {
+    "ServiceOut": {
+      "properties": {
+        "notifications": {
+          "title": "Notifications",
+          "type": "string"
+        },
+        "pid": {
+          "title": "Pid",
+          "type": "integer"
+        },
+        "port": {
+          "title": "Port",
+          "type": "integer"
+        },
+        "rebuilding_index": {
+          "title": "Rebuilding Index",
+          "type": "boolean"
+        },
+        "reconciled": {
+          "title": "Reconciled",
+          "type": "boolean"
+        },
+        "sleep": {
+          "title": "Sleep",
+          "type": "string"
+        },
+        "started_at": {
+          "format": "date-time",
+          "title": "Started At",
+          "type": "string"
+        },
+        "storage_problem": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Storage Problem"
+        },
+        "unavailable_targets": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Unavailable Targets",
+          "type": "object"
+        },
+        "url": {
+          "title": "Url",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "pid",
+        "port",
+        "url",
+        "started_at",
+        "reconciled",
+        "sleep",
+        "notifications",
+        "storage_problem",
+        "rebuilding_index",
+        "unavailable_targets"
+      ],
+      "title": "ServiceOut",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "running": {
+      "title": "Running",
+      "type": "boolean"
+    },
+    "schema": {
+      "const": "qcw.service.v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "service": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ServiceOut"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "schema",
+    "running"
+  ],
+  "title": "ServiceDocument",
+  "type": "object"
+}

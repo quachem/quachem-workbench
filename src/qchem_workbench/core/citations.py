@@ -1,0 +1,143 @@
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Citation:
+    key: str
+    short: str
+    full: str
+
+
+# Each entry is checked against the publisher's page (DOI or arXiv) in Step 5 of Task 13,
+# before any methods paragraph is shown to a researcher.
+_ALL = [
+    Citation("pyscf", "Sun et al., 2020",
+             "Q. Sun et al., Recent developments in the PySCF program package, "
+             "J. Chem. Phys. 153, 024109 (2020)."),
+    Citation("gpu4pyscf-2024a", "Wu et al., 2024",
+             "X. Wu et al., Enhancing GPU-acceleration in the Python-based Simulations of "
+             "Chemistry Framework, arXiv:2404.09452 (2024)."),
+    Citation("gpu4pyscf-2024b", "Li et al., 2024",
+             "R. Li, Q. Sun, X. Zhang, G. K.-L. Chan, Introducing GPU-acceleration into the "
+             "Python-based Simulations of Chemistry Framework, arXiv:2407.09700 (2024)."),
+    Citation("libxc", "Lehtola et al., 2018",
+             "S. Lehtola, C. Steigemann, M. J. T. Oliveira, M. A. L. Marques, Recent "
+             "developments in libxc – A comprehensive library of functionals for density "
+             "functional theory, SoftwareX 7, 1 (2018)."),
+    Citation("geometric", "Wang and Song, 2016",
+             "L.-P. Wang, C. Song, Geometry optimization made simple with translation and "
+             "rotation coordinates, J. Chem. Phys. 144, 214108 (2016)."),
+    Citation("r2scan3c", "Grimme et al., 2021",
+             "S. Grimme, A. Hansen, S. Ehlert, J.-M. Mewes, r2SCAN-3c: A \"Swiss army knife\" "
+             "composite electronic-structure method, J. Chem. Phys. 154, 064103 (2021)."),
+    Citation("r2scan", "Furness et al., 2020",
+             "J. W. Furness, A. D. Kaplan, J. Ning, J. P. Perdew, J. Sun, Accurate and "
+             "numerically efficient r2SCAN meta-generalized gradient approximation, "
+             "J. Phys. Chem. Lett. 11, 8208 (2020)."),
+    Citation("d4", "Caldeweyher et al., 2019",
+             "E. Caldeweyher et al., A generally applicable atomic-charge dependent London "
+             "dispersion correction, J. Chem. Phys. 150, 154122 (2019)."),
+    Citation("gcp", "Kruse and Grimme, 2012",
+             "H. Kruse, S. Grimme, A geometrical correction for the inter- and intra-molecular "
+             "basis set superposition error in Hartree-Fock and density functional theory "
+             "calculations for large systems, J. Chem. Phys. 136, 154101 (2012)."),
+    Citation("d3", "Grimme et al., 2010",
+             "S. Grimme, J. Antony, S. Ehrlich, H. Krieg, A consistent and accurate ab initio "
+             "parametrization of density functional dispersion correction (DFT-D) for the 94 "
+             "elements H-Pu, J. Chem. Phys. 132, 154104 (2010)."),
+    Citation("bj", "Grimme et al., 2011",
+             "S. Grimme, S. Ehrlich, L. Goerigk, Effect of the damping function in dispersion "
+             "corrected density functional theory, J. Comput. Chem. 32, 1456 (2011)."),
+    Citation("b3lyp", "Becke, 1993",
+             "A. D. Becke, Density-functional thermochemistry. III. The role of exact exchange, "
+             "J. Chem. Phys. 98, 5648 (1993)."),
+    Citation("lyp", "Lee et al., 1988",
+             "C. Lee, W. Yang, R. G. Parr, Development of the Colle-Salvetti correlation-energy "
+             "formula into a functional of the electron density, Phys. Rev. B 37, 785 (1988)."),
+    Citation("pbe0", "Adamo and Barone, 1999",
+             "C. Adamo, V. Barone, Toward reliable density functional methods without "
+             "adjustable parameters: The PBE0 model, J. Chem. Phys. 110, 6158 (1999)."),
+    Citation("wb97x3c", "Müller et al., 2023",
+             "M. Müller, A. Hansen, S. Grimme, ωB97X-3c: A composite range-separated hybrid "
+             "DFT method with a molecule-optimized polarized valence double-ζ basis set, "
+             "J. Chem. Phys. 158, 014103 (2023)."),
+    Citation("wb97xv", "Mardirossian and Head-Gordon, 2014",
+             "N. Mardirossian, M. Head-Gordon, ωB97X-V: A 10-parameter, range-separated hybrid, "
+             "generalized gradient approximation density functional with nonlocal correlation, "
+             "designed by a survival-of-the-fittest strategy, Phys. Chem. Chem. Phys. 16, 9904 "
+             "(2014)."),
+    Citation("vv10", "Vydrov and Van Voorhis, 2010",
+             "O. A. Vydrov, T. Van Voorhis, Nonlocal van der Waals density functional: The "
+             "simpler the better, J. Chem. Phys. 133, 244103 (2010)."),
+    Citation("def2", "Weigend and Ahlrichs, 2005",
+             "F. Weigend, R. Ahlrichs, Balanced basis sets of split valence, triple zeta "
+             "valence and quadruple zeta valence quality for H to Rn: Design and assessment of "
+             "accuracy, Phys. Chem. Chem. Phys. 7, 3297 (2005)."),
+    # The def2 effective core potentials. The works and the elements they define are those that
+    # basis-set-exchange 0.12 lists as "ECP basis set for Ahlrichs def2" for def2-SVP, def2-TZVP
+    # and def2-QZVP (basis_set_exchange.api.get_references); titles and pages are as it gives them.
+    Citation("leininger1996a", "Leininger et al., 1996",
+             "T. Leininger, A. Nicklass, W. Küchle, H. Stoll, M. Dolg, A. Bergner, The accuracy "
+             "of the pseudopotential approximation: non-frozen-core effects for spectroscopic "
+             "constants of alkali fluorides XF (X = K, Rb, Cs), Chem. Phys. Lett. 255, 274 "
+             "(1996)."),
+    Citation("kaupp1991a", "Kaupp et al., 1991",
+             "M. Kaupp, P. v. R. Schleyer, H. Stoll, H. Preuss, Pseudopotential approaches to "
+             "Ca, Sr, and Ba hydrides. Why are some alkaline earth MX2 compounds bent?, "
+             "J. Chem. Phys. 94, 1360 (1991)."),
+    Citation("metz2000a", "Metz et al., 2000a",
+             "B. Metz, H. Stoll, M. Dolg, Small-core multiconfiguration-Dirac-Hartree-Fock-"
+             "adjusted pseudopotentials for post-d main group elements: Application to PbH and "
+             "PbO, J. Chem. Phys. 113, 2563 (2000)."),
+    Citation("peterson2003b", "Peterson et al., 2003",
+             "K. A. Peterson, D. Figgen, E. Goll, H. Stoll, M. Dolg, Systematically convergent "
+             "basis sets with relativistic pseudopotentials. II. Small-core pseudopotentials "
+             "and correlation consistent basis sets for the post-d group 16-18 elements, "
+             "J. Chem. Phys. 119, 11113 (2003)."),
+    Citation("metz2000b", "Metz et al., 2000b",
+             "B. Metz, M. Schweizer, H. Stoll, M. Dolg, W. Liu, A small-core multiconfiguration "
+             "Dirac-Hartree-Fock-adjusted pseudopotential for Tl - application to TlX (X = F, "
+             "Cl, Br, I), Theor. Chem. Acc. 104, 22 (2000)."),
+    # The dhf-* basis sets' ECPs, as basis-set-exchange 0.12 lists them for dhf-SVP, dhf-TZVP and
+    # dhf-QZVP ("dhf-ECP"); the other works are those of the def2 ECPs above.
+    Citation("lim2005a", "Lim et al., 2005",
+             "I. S. Lim, P. Schwerdtfeger, B. Metz, H. Stoll, All-electron and relativistic "
+             "pseudopotential studies for the group 1 element polarizabilities from K to "
+             "element 119, J. Chem. Phys. 122, 104103 (2005)."),
+    Citation("lim2006a", "Lim et al., 2006",
+             "I. S. Lim, H. Stoll, P. Schwerdtfeger, Relativistic small-core energy-consistent "
+             "pseudopotentials for the alkaline-earth elements from Ca to Ra, J. Chem. Phys. "
+             "124, 034107 (2006)."),
+    Citation("peterson2006a", "Peterson et al., 2006",
+             "K. A. Peterson, B. C. Shepler, D. Figgen, H. Stoll, On the spectroscopic and "
+             "thermochemical properties of ClO, BrO, IO, and their anions, J. Phys. Chem. A "
+             "110, 13877 (2006)."),
+    # Backs the caveat note on the omegaB97X-V method; no method lists it in `citations`.
+    Citation("najibi-goerigk-2018", "Najibi and Goerigk, 2018",
+             "A. Najibi, L. Goerigk, The nonlocal kernel in van der Waals density functionals "
+             "as an additive correction: An extensive analysis with special emphasis on the "
+             "B97M-V and ωB97M-V approaches, J. Chem. Theory Comput. 14, 5725 (2018)."),
+]
+
+# Element -> the citation key of the def2 effective core potential that defines it.
+DEF2_ECP_CITATION: dict[str, str] = {
+    **dict.fromkeys(("Rb", "Cs"), "leininger1996a"),
+    **dict.fromkeys(("Sr", "Ba"), "kaupp1991a"),
+    **dict.fromkeys(("In", "Sn", "Sb", "Pb", "Bi"), "metz2000a"),
+    **dict.fromkeys(("Te", "I", "Xe", "Po", "At", "Rn"), "peterson2003b"),
+    "Tl": "metz2000b",
+}
+
+DHF_ECP_CITATION: dict[str, str] = {
+    **dict.fromkeys(("Rb", "Cs"), "lim2005a"),
+    **dict.fromkeys(("Sr", "Ba"), "lim2006a"),
+    **dict.fromkeys(("In", "Sn", "Sb", "Pb", "Bi"), "metz2000a"),
+    **dict.fromkeys(("Te", "Xe", "Po", "At", "Rn"), "peterson2003b"),
+    "I": "peterson2006a",
+    "Tl": "metz2000b",
+}
+
+# Basis-set family (the start of PySCF's spelling of the name) -> element -> citation key.
+ECP_CITATIONS: dict[str, dict[str, str]] = {"def2": DEF2_ECP_CITATION, "dhf": DHF_ECP_CITATION}
+
+CITATIONS: dict[str, Citation] = {c.key: c for c in _ALL}

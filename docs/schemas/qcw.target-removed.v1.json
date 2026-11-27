@@ -1,0 +1,20 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "schema": {
+      "const": "qcw.target-removed.v1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "name"
+  ],
+  "title": "TargetRemovedDocument",
+  "type": "object"
+}

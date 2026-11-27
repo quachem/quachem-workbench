@@ -1,0 +1,54 @@
+{
+  "max_undo_atom_steps": 2000000,
+  "max_replay_atom_lines": 10000000,
+  "history": [
+    {
+      "atoms": 2000,
+      "edit": "move all, 0.1 0 0",
+      "edits": 1000,
+      "undo_steps_kept": 1000,
+      "memory_mb": 288.7,
+      "ms_per_edit_with_tracemalloc": 50.7
+    },
+    {
+      "atoms": 2000,
+      "edit": "element N, 1",
+      "edits": 1000,
+      "undo_steps_kept": 1000,
+      "memory_mb": 16.9,
+      "ms_per_edit_with_tracemalloc": 37.4
+    },
+    {
+      "atoms": 20000,
+      "edit": "move all, 0.1 0 0",
+      "edits": 150,
+      "undo_steps_kept": 100,
+      "memory_mb": 291.1,
+      "ms_per_edit_with_tracemalloc": 522.5
+    },
+    {
+      "atoms": 20000,
+      "edit": "element N, 1",
+      "edits": 150,
+      "undo_steps_kept": 100,
+      "memory_mb": 16.3,
+      "ms_per_edit_with_tracemalloc": 379.2
+    }
+  ],
+  "replay_at_the_limit": [
+    {
+      "atoms": 20000,
+      "lines": 500,
+      "atom_lines": 10000000,
+      "seconds": 38.7
+    },
+    {
+      "atoms": 2000,
+      "lines": 5000,
+      "atom_lines": 10000000,
+      "seconds": 33.5
+    }
+  ],
+  "platform": "win32",
+  "python": "3.12.13"
+}

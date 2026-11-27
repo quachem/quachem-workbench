@@ -1,0 +1,391 @@
+"""FolderStorage: the one storage interface (spec section 4, Storage).
+
+Every other part of the workbench reads and writes projects, job sets and jobs through this
+class, so a shared or synchronised store can replace it later. The folders hold the data; the
+index caches it for queries. projects.json, beside the index in the workbench's own data folder,
+lists the registered project folders, so a lost index is rebuilt from that list.
+"""
+
+import json
+import logging
+import os
+import shutil
+import sqlite3
+import threading
+from collections.abc import Callable, Sequence
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from pydantic import ValidationError
+
+from ..core.ids import is_plain_id, new_id
+from ..jobs.model import EventRoute, JobEvent, JobSpec, JobStatus, Route
+from ..jobs.statemachine import CorruptJobHistory, IllegalTransition, apply_event, fold
+from .base import CorruptRecord, NotFound, ProjectExists, RebuildReport, StorageFull
+from .eventlog import append_event, read_events
+from .files import replace_text, write_new_text
+from .index import Index
+from .layout import (
+    BUNDLE_DIR,
+    EVENTS_FILE,
+    JOB_FILE,
+    JOBS_DIR,
+    PROJECT_FILE,
+    SETS_DIR,
+    TMP_PREFIX,
+    job_dir,
+    set_file,
+)
+from .records import JobSetRecord, ProjectInfo, ProjectRecord
+
+log = logging.getLogger("qchem_workbench.storage")
+
+
+def utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _remove(path: Path) -> None:
+    """Remove a temporary file or folder; a failure leaves a TMP_PREFIX name that every reader
+    skips."""
+    try:
+        if path.is_dir():
+            shutil.rmtree(path)
+        else:
+            path.unlink(missing_ok=True)
+    except OSError as exc:
+        log.warning("the temporary %s could not be removed: %s", path, exc)
+
+
+class FolderStorage:
+    def __init__(self, index_path: Path, registry_path: Path, *,
+                 clock: Callable[[], datetime] = utc_now):
+        self._lock = threading.RLock()
+        self._clock = clock
+        self.registry_path = Path(registry_path)
+        self.registry_path.parent.mkdir(parents=True, exist_ok=True)
+        self.index = Index(index_path)
+        self.index_stale = self.index.recreated
+
+    # The registry of project folders ------------------------------------------------------
+
+    def _registry(self) -> list[dict[str, str]]:
+        try:
+            data = json.loads(self.registry_path.read_text(encoding="utf-8"))
+            return [{"project_id": str(e["project_id"]), "path": str(e["path"])}
+                    for e in data["projects"]]
+        except FileNotFoundError:
+            return []
+        except (ValueError, KeyError, TypeError) as exc:
+            raise CorruptRecord(f"the list of registered projects, {self.registry_path}, cannot "
+                                f"be read ({type(exc).__name__}: {exc}); restore it from a "
+                                "backup, or move it aside and register each project folder "
+                                "again") from exc
+
+    def _save_registry(self, entries: list[dict[str, str]]) -> None:
+        replace_text(self.registry_path, json.dumps({"schema_version": 1, "projects": entries},
+                                                    indent=2))
+
+    def _register(self, record: ProjectRecord, path: Path) -> None:
+        entries = [e for e in self._registry() if e["project_id"] != record.project_id]
+        entries.append({"project_id": record.project_id, "path": str(path)})
+        self._save_registry(entries)
+        self._index_write(self.index.upsert_project, record, path)
+
+    # Projects -------------------------------------------------------------------------------
+
+    def create_project(self, name: str, path: Path, *, route: Route,
+                       actor: str | None = None) -> ProjectInfo:
+        with self._lock:
+            path = Path(path).resolve()
+            if path.exists() and any(path.iterdir()):
+                raise ProjectExists(f"{path} already exists and is not empty; choose a new "
+                                    "folder, or register an existing project folder")
+            for info in self.projects():
+                if info.record.name.lower() == name.lower():
+                    raise ProjectExists(f"a project named {info.record.name!r} already exists "
+                                        f"({info.record.project_id})")
+            record = ProjectRecord(project_id=new_id(), name=name, created_at=self._clock(),
+                                   route=route, actor=actor)
+            path.mkdir(parents=True, exist_ok=True)
+            (path / JOBS_DIR).mkdir()
+            (path / SETS_DIR).mkdir()
+            write_new_text(path / PROJECT_FILE, record.model_dump_json(indent=2))
+            self._register(record, path)
+            return ProjectInfo(record=record, path=path, available=True)
+
+    def register_project(self, path: Path) -> ProjectInfo:
+        """Register an existing project folder, for example one that was moved or copied in."""
+        with self._lock:
+            path = Path(path).resolve()
+            try:
+                record = ProjectRecord.model_validate_json(
+                    (path / PROJECT_FILE).read_text(encoding="utf-8"))
+            except FileNotFoundError:
+                raise NotFound(f"{path} holds no {PROJECT_FILE}, so it is not a project "
+                               "folder") from None
+            self._register(record, path)
+            self._index_project(record, path, [])
+            return ProjectInfo(record=record, path=path, available=True)
+
+    def registered_projects(self) -> int:
+        """How many project folders the registry lists, read without the index."""
+        with self._lock:
+            return len(self._registry())
+
+    def projects(self) -> list[ProjectInfo]:
+        with self._lock:
+            records = {r.project_id: r for r, _ in self.index.project_rows()}
+            out = []
+            for entry in self._registry():
+                path = Path(entry["path"])
+                record = records.get(entry["project_id"])
+                if record is None:
+                    try:
+                        record = ProjectRecord.model_validate_json(
+                            (path / PROJECT_FILE).read_text(encoding="utf-8"))
+                    except (OSError, ValidationError):
+                        continue
+                out.append(ProjectInfo(record=record, path=path,
+                                       available=(path / PROJECT_FILE).is_file()))
+            return sorted(out, key=lambda p: (p.record.created_at, p.record.project_id))
+
+    def project(self, project_id: str) -> ProjectInfo:
+        for info in self.projects():
+            if info.record.project_id == project_id:
+                return info
+        raise NotFound(f"no project has the identifier {project_id}")
+
+    def find_project(self, name_or_id: str) -> ProjectInfo:
+        for info in self.projects():
+            if name_or_id in (info.record.project_id, info.record.name) or (
+                    info.record.name.lower() == name_or_id.lower()):
+                return info
+        raise NotFound(f"no project is named {name_or_id!r} or has that identifier")
+
+    def project_path(self, project_id: str) -> Path:
+        return self.project(project_id).path
+
+    def project_paths(self) -> dict[str, Path]:
+        """Every registered project's folder by project ID, read once."""
+        return {info.record.project_id: info.path for info in self.projects()}
+
+    # Jobs and sets --------------------------------------------------------------------------
+
+    def create_jobs(self, specs: Sequence[JobSpec],
+                    job_set: JobSetRecord | None = None) -> list[JobStatus]:
+        with self._lock:
+            if not specs:
+                return []
+            project_ids = {s.project_id for s in specs}
+            if len(project_ids) != 1:
+                raise ValueError("the jobs of one submission belong to one project")
+            root = self.project_path(project_ids.pop())
+            # Everything that needs disk space is written under temporary names first: each
+            # job folder, then the set file. Only then is each renamed into place, which needs
+            # no space, so a full disk leaves none of the submission behind.
+            staged: list[tuple[Path, Path]] = []  # (temporary, final)
+            statuses = []
+            try:
+                for spec in specs:
+                    final = job_dir(root, spec.job_id)
+                    tmp = final.with_name(TMP_PREFIX + spec.job_id)
+                    tmp.mkdir(parents=True)
+                    staged.append((tmp, final))
+                    write_new_text(tmp / JOB_FILE, spec.model_dump_json(indent=2))
+                    created = JobEvent(seq=0, at=spec.created_at, kind="created",
+                                       route=spec.route, actor=spec.actor)
+                    append_event(tmp / EVENTS_FILE, created)
+                    statuses.append(fold(spec, [created]))
+                if job_set is not None:
+                    final = set_file(root, job_set.set_id)
+                    final.parent.mkdir(parents=True, exist_ok=True)
+                    # The temporary name does not end in .json, so a rebuild never reads it.
+                    tmp = final.with_name(f"{TMP_PREFIX}{job_set.set_id}.json.part")
+                    staged.append((tmp, final))
+                    write_new_text(tmp, job_set.model_dump_json(indent=2))
+            except BaseException:
+                for tmp, _ in staged:
+                    _remove(tmp)
+                raise
+            done: list[tuple[Path, Path]] = []
+            try:
+                for tmp, final in staged:
+                    if final.exists():
+                        raise FileExistsError(final)
+                    os.rename(tmp, final)
+                    done.append((tmp, final))
+            except BaseException:
+                for tmp, final in reversed(done):
+                    try:
+                        os.rename(final, tmp)
+                    except OSError as exc:  # must not replace the error being raised
+                        log.error("%s could not be withdrawn after a failed submission: %s",
+                                  final, exc)
+                for tmp, _ in staged:
+                    _remove(tmp)
+                raise
+            for spec, status in zip(specs, statuses, strict=True):
+                self._index_write(self.index.upsert_job, spec, status)
+            if job_set is not None:
+                self._index_write(self.index.upsert_set, job_set)
+            return statuses
+
+    def append(self, job_id: str, kind: str, *, route: EventRoute, actor: str | None = None,
+               data: dict[str, Any] | None = None, at: datetime | None = None) -> JobStatus:
+        """Record one event. The event is checked against the current status before anything is
+        written, so an illegal transition leaves the job unchanged."""
+        with self._lock:
+            spec, current = self._load(job_id)
+            event = JobEvent(seq=current.last_seq + 1, at=at or self._clock(), kind=kind,
+                             route=route, actor=actor, data=data or {})
+            new = apply_event(current, event)
+            append_event(self.job_path(job_id) / EVENTS_FILE, event)
+            self._index_write(self.index.upsert_job, spec, new)
+            return new
+
+    def spec(self, job_id: str) -> JobSpec:
+        return self._load(job_id)[0]
+
+    def status(self, job_id: str) -> JobStatus:
+        return self._load(job_id)[1]
+
+    def jobs(self, **filters) -> list[tuple[JobSpec, JobStatus]]:
+        with self._lock:
+            self._refresh()
+            return self.index.jobs(**filters)
+
+    def job_count(self, **filters) -> int:
+        with self._lock:
+            self._refresh()
+            return self.index.job_count(**filters)
+
+    def job_set(self, set_id: str) -> JobSetRecord:
+        with self._lock:
+            self._refresh()
+            record = self.index.job_set(set_id)
+            if record is None:
+                raise NotFound(f"no job set has the identifier {set_id}")
+            return record
+
+    def sets(self, project_id: str, **options) -> list[JobSetRecord]:
+        with self._lock:
+            self._refresh()
+            return self.index.sets(project_id, **options)
+
+    def set_count(self, project_id: str) -> int:
+        with self._lock:
+            self._refresh()
+            return self.index.set_count(project_id)
+
+    def job_path(self, job_id: str) -> Path:
+        if not is_plain_id(job_id):  # a job ID never names a folder outside jobs/
+            raise NotFound(f"no job has the identifier {job_id!r}")
+        with self._lock:
+            row = None if self.index_stale else self.index.job(job_id)
+            if row is not None:
+                return job_dir(self.project_path(row[0].project_id), job_id)
+            for info in self.projects():
+                candidate = job_dir(info.path, job_id)
+                if (candidate / JOB_FILE).is_file():
+                    return candidate
+            raise NotFound(f"no job has the identifier {job_id}")
+
+    def bundle_dir(self, job_id: str) -> Path:
+        return self.job_path(job_id) / BUNDLE_DIR
+
+    # The index ------------------------------------------------------------------------------
+
+    def _load(self, job_id: str) -> tuple[JobSpec, JobStatus]:
+        with self._lock:
+            if not self.index_stale:
+                row = self.index.job(job_id)
+                if row is not None:
+                    return row
+            folder = self.job_path(job_id)
+            try:
+                spec = JobSpec.model_validate_json(
+                    (folder / JOB_FILE).read_text(encoding="utf-8"))
+            except ValueError as exc:  # ValidationError is a ValueError
+                raise CorruptRecord(f"the job record {folder / JOB_FILE} cannot be read "
+                                    f"({type(exc).__name__}: {exc})") from exc
+            # A history that cannot be read raises CorruptJobHistory, which names the file.
+            return spec, fold(spec, read_events(folder / EVENTS_FILE))
+
+    def _index_write(self, method, *args) -> None:
+        """Write to the index. A failure leaves the folders correct, so it only marks the index
+        stale; the next query rebuilds it."""
+        try:
+            method(*args)
+        except sqlite3.Error as exc:
+            self.index_stale = True
+            log.warning("the search index could not be updated (%s); it will be rebuilt", exc)
+
+    def _refresh(self) -> None:
+        if self.index_stale:
+            self.rebuild_index()
+
+    def _index_project(self, record: ProjectRecord, path: Path, problems: list[str]) -> int:
+        self.index.upsert_project(record, path)
+        jobs = 0
+        for folder in sorted((path / JOBS_DIR).iterdir()) if (path / JOBS_DIR).is_dir() else []:
+            if not folder.is_dir() or folder.name.startswith(TMP_PREFIX):
+                continue
+            try:
+                spec = JobSpec.model_validate_json(
+                    (folder / JOB_FILE).read_text(encoding="utf-8"))
+                status = fold(spec, read_events(folder / EVENTS_FILE))
+            except (OSError, ValidationError, CorruptJobHistory, IllegalTransition,
+                    KeyError) as exc:
+                problems.append(f"{folder}: {exc}")
+                continue
+            self.index.upsert_job(spec, status)
+            jobs += 1
+        for path_ in sorted((path / SETS_DIR).glob("*.json")):
+            try:
+                self.index.upsert_set(
+                    JobSetRecord.model_validate_json(path_.read_text(encoding="utf-8")))
+            except (OSError, ValidationError) as exc:
+                problems.append(f"{path_}: {exc}")
+        return jobs
+
+    def rebuild_index(self) -> RebuildReport:
+        with self._lock:
+            try:
+                self.index.reset()
+                problems: list[str] = []
+                projects = jobs = 0
+                with self.index.transaction():
+                    for entry in self._registry():
+                        path = Path(entry["path"])
+                        try:
+                            record = ProjectRecord.model_validate_json(
+                                (path / PROJECT_FILE).read_text(encoding="utf-8"))
+                        except FileNotFoundError:
+                            problems.append(f"project folder {path} is missing (registered as "
+                                            f"{entry['project_id']})")
+                            continue
+                        except (OSError, ValidationError) as exc:
+                            problems.append(f"{path / PROJECT_FILE}: {exc}")
+                            continue
+                        projects += 1
+                        jobs += self._index_project(record, path, problems)
+                sets = self.index.set_count()
+            except sqlite3.OperationalError as exc:
+                self.index_stale = True
+                raise StorageFull(f"the search index could not be rebuilt ({exc})") from exc
+            self.index_stale = False
+            for problem in problems:
+                log.warning("index rebuild: %s", problem)
+            return RebuildReport(projects=projects, jobs=jobs, sets=sets,
+                                 problems=tuple(problems))
+
+    def index_clean(self) -> bool:
+        return not self.index_stale and self.index.is_clean()
+
+    def mark_clean(self, clean: bool) -> None:
+        self._index_write(self.index.set_clean, clean)
+
+    def close(self) -> None:
+        self.index.close()

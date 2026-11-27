@@ -1,0 +1,375 @@
+import io
+import zipfile
+
+import pytest
+
+from qchem_workbench.api.downloads import DownloadTokens
+from qchem_workbench.chem.prepare import MAX_SMILES_CHARS
+from qchem_workbench.storage.archive import ArchiveChanged
+
+
+def test_the_method_list_carries_each_methods_caveat_notes(api_env):
+    body = api_env.client.get("/api/v1/methods", headers=api_env.auth()).json()
+    r2 = next(m for m in body["methods"] if m["name"] == "r2scan-3c")
+    assert (r2["display"], r2["basis_fixed"], r2["gpu_enabled"]) == ("r2SCAN-3c", True, False)
+    assert r2["notes"] and r2["source"]
+    assert body["default_method"] == "r2scan-3c" and body["default_method_provisional"] is True
+    assert {"name": "def2-svp", "display": "def2-SVP"} in body["bases"]
+
+
+def test_the_method_list_needs_a_credential(api_env):
+    assert api_env.client.get("/api/v1/methods").status_code == 401
+
+
+def test_a_browser_session_can_read_the_method_list_and_prepare_a_structure(api_env):
+    browser = api_env.browser()
+    assert browser.get("/api/v1/methods").status_code == 200
+    assert browser.post("/api/v1/molecules/prepare",
+                        json={"format": "smiles", "text": "O"}).status_code == 200
+
+
+def test_preparing_smiles_returns_the_3d_structure_and_its_xyz(api_env):
+    body = api_env.client.post("/api/v1/molecules/prepare", headers=api_env.auth(),
+                               json={"format": "smiles", "text": "CC=O",
+                                     "name": "acetaldehyde"}).json()
+    assert body["formula"] == "C2H4O" and body["xyz"].startswith("7\nacetaldehyde\n")
+    assert len(body["molecule"]["elements"]) == 7
+
+
+def test_a_structure_rdkit_cannot_read_is_refused_with_422(api_env):
+    r = api_env.client.post("/api/v1/molecules/prepare", headers=api_env.auth(),
+                            json={"format": "mol", "text": "nonsense"})
+    assert r.status_code == 422 and "could not read the structure" in r.json()["detail"]
+
+
+def test_a_smiles_string_over_the_limit_is_refused_with_422_naming_the_limit(api_env):
+    r = api_env.client.post("/api/v1/molecules/prepare", headers=api_env.auth(),
+                            json={"format": "smiles", "text": "C" * (MAX_SMILES_CHARS + 1)})
+    assert r.status_code == 422 and str(MAX_SMILES_CHARS) in r.json()["detail"]
+
+
+def test_an_unknown_format_or_extra_field_is_refused_with_422(api_env):
+    for body in ({"format": "cif", "text": "x"}, {"format": "smiles", "text": "O", "extra": 1}):
+        r = api_env.client.post("/api/v1/molecules/prepare", headers=api_env.auth(), json=body)
+        assert r.status_code == 422
+
+
+def test_a_request_body_over_the_service_limit_is_refused_with_413(api_env):
+    r = api_env.client.post("/api/v1/molecules/prepare", headers=api_env.auth(),
+                            content=b"x" * (17 * 1024 * 1024))
+    assert r.status_code == 413
+
+
+def test_a_project_archive_is_a_zip_with_its_methods_document(api_env):
+    r = api_env.client.get(f"/api/v1/projects/{api_env.project_id}/archive",
+                           headers=api_env.auth())
+    assert r.headers["content-type"] == "application/zip"
+    assert r.headers["content-disposition"] == 'attachment; filename="project.zip"'
+    assert "project/METHODS.md" in zipfile.ZipFile(io.BytesIO(r.content)).namelist()
+
+
+def test_an_archive_of_an_unknown_project_is_404(api_env):
+    r = api_env.client.get("/api/v1/projects/nope/archive", headers=api_env.auth())
+    assert r.status_code == 404
+
+
+def test_an_archive_needs_a_credential(api_env):
+    assert api_env.client.get(f"/api/v1/projects/{api_env.project_id}/archive").status_code == 401
+
+
+def test_an_archive_never_holds_the_token_or_a_sign_in_file(api_env):
+    api_env.client.post("/api/v1/auth/browser-code", headers=api_env.auth())
+    token = api_env.ctx.home.token.read_text().strip()
+    r = api_env.client.get(f"/api/v1/projects/{api_env.project_id}/archive",
+                           headers=api_env.auth())
+    archive = zipfile.ZipFile(io.BytesIO(r.content))
+    assert token.encode() not in b"".join(archive.read(n) for n in archive.namelist())
+    assert not any("signin" in n or n.endswith("/token") for n in archive.namelist())
+
+
+# The name lookup, against a fake PubChem ----------------------------------------------------
+
+ACETALDEHYDE = {"PropertyTable": {"Properties": [{"CID": 177, "MolecularFormula": "C2H4O",
+                                                  "SMILES": "CC=O", "Charge": 0,
+                                                  "Title": "Acetaldehyde"}]}}
+
+
+def _fake_pubchem(api_env, tmp_path, handler=None):
+    import httpx
+
+    from qchem_workbench.chem.pubchem import PubChemClient
+
+    sent = []
+
+    def respond(request):
+        sent.append(request.content.decode())
+        return handler(request) if handler else httpx.Response(200, json=ACETALDEHYDE)
+
+    api_env.ctx.pubchem = PubChemClient(tmp_path / "cache.json",
+                                        transport=httpx.MockTransport(respond))
+    return sent
+
+
+def test_a_name_is_looked_up_in_pubchem_when_lookup_is_on(api_env, tmp_path):
+    sent = _fake_pubchem(api_env, tmp_path)
+    body = api_env.client.get("/api/v1/lookup/name", params={"q": "acetaldehyde"},
+                              headers=api_env.auth()).json()
+    assert (body["cid"], body["smiles"], body["title"]) == (177, "CC=O", "Acetaldehyde")
+    assert body["url"] == "https://pubchem.ncbi.nlm.nih.gov/compound/177"
+    assert sent == ["name=acetaldehyde"]
+
+
+def test_a_browser_session_can_look_a_name_up(api_env, tmp_path):
+    _fake_pubchem(api_env, tmp_path)
+    assert api_env.browser().get("/api/v1/lookup/name", params={"q": "x"}).status_code == 200
+
+
+def test_a_lookup_needs_a_credential(api_env, tmp_path):
+    sent = _fake_pubchem(api_env, tmp_path)
+    assert api_env.client.get("/api/v1/lookup/name", params={"q": "x"}).status_code == 401
+    assert sent == []
+
+
+def test_no_name_is_sent_to_pubchem_while_lookup_is_off_and_the_answer_says_so(api_env, tmp_path):
+    sent = _fake_pubchem(api_env, tmp_path)
+    api_env.ctx.settings.update(name_lookup=False)
+    r = api_env.client.get("/api/v1/lookup/name", params={"q": "acetaldehyde"},
+                           headers=api_env.auth())
+    assert r.status_code == 409 and "turned off" in r.json()["detail"] and sent == []
+
+
+def test_turning_lookup_off_through_the_settings_route_stops_the_next_lookup(api_env, tmp_path):
+    sent = _fake_pubchem(api_env, tmp_path)
+    assert api_env.client.get("/api/v1/settings", headers=api_env.auth()).json()["name_lookup"]
+    changed = api_env.client.patch("/api/v1/settings", json={"name_lookup": False},
+                                   headers=api_env.auth())
+    assert changed.json()["name_lookup"] is False
+    r = api_env.client.get("/api/v1/lookup/name", params={"q": "benzene"}, headers=api_env.auth())
+    assert r.status_code == 409 and sent == []
+
+
+def test_an_unknown_name_is_404_and_pubchem_failing_is_503(api_env, tmp_path):
+    import httpx
+
+    _fake_pubchem(api_env, tmp_path, lambda r: httpx.Response(404, json={}))
+    r = api_env.client.get("/api/v1/lookup/name", params={"q": "zzz"}, headers=api_env.auth())
+    assert r.status_code == 404 and "no compound named 'zzz'" in r.json()["detail"]
+    _fake_pubchem(api_env, tmp_path, lambda r: httpx.Response(500))
+    r = api_env.client.get("/api/v1/lookup/name", params={"q": "zzz"}, headers=api_env.auth())
+    assert r.status_code == 503 and "HTTP 500" in r.json()["detail"]
+
+
+def test_text_that_cannot_be_a_name_is_422_and_nothing_is_sent(api_env, tmp_path):
+    sent = _fake_pubchem(api_env, tmp_path)
+    for q in ("", "x" * 201, "a\x00b"):
+        r = api_env.client.get("/api/v1/lookup/name", params={"q": q}, headers=api_env.auth())
+        assert r.status_code == 422, q
+    assert sent == []
+
+
+def test_a_name_pubchem_rejects_is_422_with_a_plain_reason(api_env, tmp_path):
+    import httpx
+
+    _fake_pubchem(api_env, tmp_path, lambda r: httpx.Response(400, json={}))
+    r = api_env.client.get("/api/v1/lookup/name", params={"q": "(("}, headers=api_env.auth())
+    assert r.status_code == 422 and "PubChem cannot use this name" in r.json()["detail"]
+
+
+# Empty sketches and busy services ------------------------------------------------------------
+
+def test_the_empty_mol_block_of_an_empty_sketch_is_422_and_not_a_server_error(api_env):
+    empty = """
+  Ketcher 11252612212D 1   1.00000     0.00000     0
+
+  0  0  0  0  0  0  0  0  0  0999 V2000
+M  END
+"""
+
+    r = api_env.client.post("/api/v1/molecules/prepare", headers=api_env.auth(),
+                            json={"format": "mol", "text": empty})
+    assert r.status_code == 422 and "the structure has no atoms" in r.json()["detail"]
+
+
+def test_a_preparation_that_cannot_start_within_a_few_seconds_is_503_with_a_plain_reason(
+        api_env, monkeypatch):
+    from qchem_workbench.api import molecules
+
+    monkeypatch.setattr(molecules, "WAIT_FOR_TURN_S", 0.05)
+    assert molecules._PREPARING.acquire(blocking=False) and molecules._PREPARING.acquire(
+        blocking=False)
+    try:
+        r = api_env.client.post("/api/v1/molecules/prepare", headers=api_env.auth(),
+                                json={"format": "smiles", "text": "O"})
+    finally:
+        molecules._PREPARING.release()
+        molecules._PREPARING.release()
+    assert r.status_code == 503
+    assert r.json()["detail"] == "the service is preparing other structures; try again in a moment"
+    assert api_env.client.post("/api/v1/molecules/prepare", headers=api_env.auth(),
+                               json={"format": "smiles", "text": "O"}).status_code == 200
+
+
+def test_a_second_archive_of_the_same_project_at_the_same_time_is_503(api_env):
+    from qchem_workbench.api import molecules
+
+    path = str(api_env.ctx.storage.find_project(api_env.project_id).path)
+    molecules._ARCHIVING_PROJECTS.add(path)
+    try:
+        r = api_env.client.get(f"/api/v1/projects/{api_env.project_id}/archive",
+                               headers=api_env.auth())
+    finally:
+        molecules._ARCHIVING_PROJECTS.discard(path)
+    assert r.status_code == 503
+    assert r.json()["detail"] == ("an archive of this project is already being made; try again "
+                                  "when it is done")
+    assert api_env.client.get(f"/api/v1/projects/{api_env.project_id}/archive",
+                              headers=api_env.auth()).status_code == 200
+
+
+def test_a_third_archive_at_the_same_time_is_503_and_the_slots_are_given_back(api_env):
+    from qchem_workbench.api import molecules
+
+    assert molecules._ARCHIVING.acquire(blocking=False) and molecules._ARCHIVING.acquire(
+        blocking=False)
+    try:
+        r = api_env.client.get(f"/api/v1/projects/{api_env.project_id}/archive",
+                               headers=api_env.auth())
+    finally:
+        molecules._ARCHIVING.release()
+        molecules._ARCHIVING.release()
+    assert r.status_code == 503 and "two archives are being made already" in r.json()["detail"]
+    for _ in range(3):  # the failed request kept nothing
+        assert api_env.client.get(f"/api/v1/projects/{api_env.project_id}/archive",
+                                  headers=api_env.auth()).status_code == 200
+
+
+# The streamed archive and its single-use links ----------------------------------------------
+
+def _project_path(api_env):
+    return api_env.ctx.storage.find_project(api_env.project_id).path
+
+
+def test_the_archive_is_streamed_without_a_length_and_says_how_many_files_it_holds_and_leaves_out(
+        api_env):
+    import os
+
+    outside = _project_path(api_env).parent / "outside.txt"
+    outside.write_text("outside")
+    job = _project_path(api_env) / "jobs" / "job-1"
+    job.mkdir(parents=True)
+    (job / "job.json").write_text("{}")
+    os.link(outside, job / "linked.txt")
+    r = api_env.client.get(f"/api/v1/projects/{api_env.project_id}/archive", headers=api_env.auth())
+    assert "content-length" not in r.headers
+    assert (r.headers["x-qcw-archive-files"], r.headers["x-qcw-archive-skipped"]) == ("2", "1")
+    archive = zipfile.ZipFile(io.BytesIO(r.content))
+    assert "- jobs/job-1/linked.txt" in archive.read("project/METHODS.md").decode()
+
+
+def test_a_link_gives_a_download_that_needs_no_credential_and_works_once(api_env):
+    link = api_env.client.post(f"/api/v1/projects/{api_env.project_id}/archive-link",
+                               headers=api_env.auth()).json()
+    assert link["filename"] == "project.zip" and link["expires_in_seconds"] == 60
+    assert (link["files"], link["skipped"]) == (1, 0)
+    assert link["url"].startswith("/api/v1/downloads/archive?token=") and len(link["url"]) > 60
+    first = api_env.client.get(link["url"])  # no token header, no cookie, no session key
+    assert first.status_code == 200 and first.headers["content-type"] == "application/zip"
+    assert first.headers["content-disposition"] == 'attachment; filename="project.zip"'
+    assert "project/METHODS.md" in zipfile.ZipFile(io.BytesIO(first.content)).namelist()
+    again = api_env.client.get(link["url"])
+    assert again.status_code == 401
+    assert again.json()["detail"] == ("this download link is not valid: it works once, for 60 "
+                                      "seconds; ask for a new one")
+
+
+def test_a_browser_session_asks_for_a_link_and_other_callers_without_credentials_cannot(api_env):
+    path = f"/api/v1/projects/{api_env.project_id}/archive-link"
+    assert api_env.browser().post(path).status_code == 200
+    assert api_env.client.post(path).status_code == 401
+    assert api_env.client.post("/api/v1/projects/nope/archive-link",
+                               headers=api_env.auth()).status_code == 404
+
+
+def test_a_guessed_or_missing_token_is_401_and_the_token_is_never_logged(api_env, caplog):
+    assert api_env.client.get("/api/v1/downloads/archive").status_code == 401
+    assert api_env.client.get("/api/v1/downloads/archive?token=guess").status_code == 401
+    link = api_env.client.post(f"/api/v1/projects/{api_env.project_id}/archive-link",
+                               headers=api_env.auth()).json()
+    token = link["url"].split("token=")[1]
+    with caplog.at_level("DEBUG"):
+        api_env.client.get(link["url"])
+        api_env.client.get(link["url"])
+    # the test client's own request log shows the address; the service logs nothing with it
+    service = [r.getMessage() for r in caplog.records
+               if r.name.startswith(("qchem_workbench", "uvicorn", "fastapi", "starlette"))]
+    assert [m for m in service if token in m] == []
+
+
+def test_a_token_that_is_older_than_sixty_seconds_is_refused(api_env):
+    clock = type("Clock", (), {"now": 500.0, "__call__": lambda self: self.now})()
+    api_env.ctx.downloads = DownloadTokens(clock=clock)
+    link = api_env.client.post(f"/api/v1/projects/{api_env.project_id}/archive-link",
+                               headers=api_env.auth()).json()
+    clock.now += 60.0
+    assert api_env.client.get(link["url"]).status_code == 401
+
+
+def test_a_link_for_a_project_that_cannot_be_archived_is_409_when_the_link_is_asked_for(api_env):
+    api_env.ctx.storage.find_project(api_env.project_id)
+    protected = api_env.ctx.home.root
+    folder = _project_path(api_env)
+    api_env.ctx.home = type(api_env.ctx.home)(folder)  # the service's data folder is the project
+    try:
+        r = api_env.client.post(f"/api/v1/projects/{api_env.project_id}/archive-link",
+                                headers=api_env.auth())
+    finally:
+        api_env.ctx.home = type(api_env.ctx.home)(protected)
+    assert r.status_code == 409 and "the service's own data" in r.json()["detail"]
+
+
+def _job_folder(api_env):
+    job = _project_path(api_env) / "jobs" / "job-1"
+    job.mkdir(parents=True)
+    (job / "job.json").write_text("{}")
+    (job / "events.jsonl").write_text("at link time")
+    return job
+
+
+def test_a_download_serves_the_plan_made_when_the_link_was_issued(api_env):
+    job = _job_folder(api_env)
+    link = api_env.client.post(f"/api/v1/projects/{api_env.project_id}/archive-link",
+                               headers=api_env.auth()).json()
+    assert link["files"] == 3
+    (job / "added-later.json").write_text("{}")  # not in the plan
+    response = api_env.client.get(link["url"])
+    names = zipfile.ZipFile(io.BytesIO(response.content)).namelist()
+    assert response.headers["x-qcw-archive-files"] == "3"
+    assert "project/jobs/job-1/events.jsonl" in names
+    assert "project/jobs/job-1/added-later.json" not in names
+
+
+def test_a_download_of_a_file_removed_after_the_link_ends_with_an_error_not_a_short_archive(
+        api_env):
+    job = _job_folder(api_env)
+    link = api_env.client.post(f"/api/v1/projects/{api_env.project_id}/archive-link",
+                               headers=api_env.auth()).json()
+    (job / "events.jsonl").unlink()
+    with pytest.raises(ArchiveChanged,
+                       match="events.jsonl changed while the archive was being written"):
+        api_env.client.get(link["url"])
+
+
+def test_an_archive_response_nobody_iterates_starts_no_writer_and_frees_its_slot_when_dropped(
+        api_env):
+    import gc
+    import threading
+
+    from qchem_workbench.api import molecules
+
+    info = api_env.ctx.storage.find_project(api_env.project_id)
+    response = molecules._archive_response(api_env.ctx, info)
+    assert str(info.path) in molecules._ARCHIVING_PROJECTS  # busy answers come before the headers
+    assert not [t for t in threading.enumerate() if t.name == "archive-writer"]
+    del response
+    gc.collect()
+    assert molecules._ARCHIVING_PROJECTS == set()

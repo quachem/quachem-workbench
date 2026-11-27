@@ -1,0 +1,235 @@
+import os
+import sys
+import traceback
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
+from datetime import UTC, datetime
+from importlib.metadata import PackageNotFoundError, version
+from pathlib import Path
+
+from .. import __version__
+from ..core.bundle import LOG_FILE, OUTPUT_DIR, RESULT_FILE, EngineImage, JobBundle
+from ..core.calculation import Task
+from ..core.ids import new_id
+from ..core.methods import METHODS
+from ..core.progress import PROGRESS_FILE, ProgressWriter
+from ..core.result import EnginePatch, Failure, Provenance, Result, write_result
+from .device import (
+    DeviceChoice,
+    apply_gpu_mode,
+    choose_device,
+    cpu_cannot_run,
+    probe_gpu_detailed,
+)
+from .errors import CalculationFailed, DeviceUnavailable
+from .patches import installed_patches
+
+IMAGE_REFERENCE_VAR = "QCW_IMAGE_REFERENCE"
+IMAGE_DIGEST_VAR = "QCW_IMAGE_DIGEST"
+
+ENGINE_PACKAGES = (
+    "pyscf", "gpu4pyscf-cuda12x", "gpu4pyscf-libxc-cuda12x", "cupy-cuda12x", "cutensor-cu12",
+    "pyscf-dispersion", "basis-set-exchange", "geometric", "pyscf-properties", "numpy",
+    "scipy",
+)
+
+
+def _engine_versions() -> dict[str, str]:
+    versions = {}
+    for name in ENGINE_PACKAGES:
+        try:
+            versions[name] = version(name)
+        except PackageNotFoundError:
+            continue
+    return versions
+
+
+def _image_from_environment() -> EngineImage:
+    """The image this runner is running in. The environment is the only source, so the
+    recorded digest is never invented or copied from a bundle that could be stale."""
+    reference = os.environ.get(IMAGE_REFERENCE_VAR)
+    digest = os.environ.get(IMAGE_DIGEST_VAR)
+    missing = [name for name, value in ((IMAGE_REFERENCE_VAR, reference),
+                                        (IMAGE_DIGEST_VAR, digest)) if not value]
+    if missing:
+        raise ValueError(f"{' and '.join(missing)} must be set for the runner to record the "
+                         "engine image in the result")
+    return EngineImage(reference=reference, digest=digest)
+
+
+@contextmanager
+def _output_to(log_path: Path):
+    """Send stdout and stderr to the engine log, at both the Python and the file-descriptor
+    level, so PySCF, geomeTRIC and native libraries all write there. Restores both on exit."""
+    sys.stdout.flush()
+    sys.stderr.flush()
+    saved = (os.dup(1), os.dup(2))
+    with open(log_path, "a", encoding="utf-8", buffering=1) as log:
+        os.dup2(log.fileno(), 1)
+        os.dup2(log.fileno(), 2)
+        try:
+            with redirect_stdout(log), redirect_stderr(log):
+                yield
+        finally:
+            log.flush()
+            os.dup2(saved[0], 1)
+            os.dup2(saved[1], 2)
+            os.close(saved[0])
+            os.close(saved[1])
+
+
+def _execute(bundle: JobBundle, device: str, fields: dict, progress: ProgressWriter) -> None:
+    """Run the task, recording each finished stage in fields so that a later failure still
+    leaves the earlier stages (the optimised or last structure, the energy) available, and
+    each stage as it starts in the progress file (core/progress.py)."""
+    from .engine import build_scf, ecp_names, energy_terms, run_scf, scf_properties
+    from .frequencies import harmonic_analysis_with_ir
+    from .optimise import optimise
+
+    calc, molecule = bundle.calculation, bundle.molecule
+    fields["optimisation_converged"] = None
+    fields["ecp"] = ecp_names(molecule, calc)
+    optimising = calc.task in (Task.OPT, Task.OPT_FREQ)
+    if optimising:
+        # The list is in fields before the optimisation starts, so a failure keeps its steps.
+        steps: list = []
+        fields["optimisation_trajectory"] = steps
+        progress.stage("optimisation")
+        molecule = optimise(molecule, calc, device, progress, steps)
+        fields["optimisation_converged"] = True
+        fields["final_molecule"] = molecule
+    progress.stage("final_scf" if optimising else "scf")
+    mf = build_scf(molecule, calc, device)
+    fields["energy_hartree"] = run_scf(mf)
+    fields["scf_converged"] = True
+    fields["nuclear_repulsion_hartree"], fields["dispersion_hartree"] = energy_terms(mf)
+    fields["dipole_debye"], fields["orbitals"] = scf_properties(mf)
+    fields["dipole_origin"] = "centre_of_mass"
+    fields["final_molecule"] = molecule
+    if calc.task in (Task.FREQ, Task.OPT_FREQ):
+        (fields["vibrations"], fields["thermochemistry"],
+         fields["thermochemistry_warning"]) = harmonic_analysis_with_ir(mf, calc, device,
+                                                                         progress)
+
+
+def run_bundle(bundle_dir: Path) -> int:
+    """Run one job bundle. Returns 0 for a completed result, 2 for a failed result and 1 when
+    the bundle cannot be read, the image is not identified, a result already exists or the
+    result cannot be built or written."""
+    bundle_dir = Path(bundle_dir)
+    try:
+        bundle = JobBundle.read(bundle_dir)
+    except Exception as exc:  # unreadable bundle: no result can be written
+        print(f"cannot read the job bundle in {bundle_dir}: {exc}", file=sys.stderr)
+        return 1
+    try:
+        image = _image_from_environment()
+    except ValueError as exc:
+        print(f"cannot identify the engine image: {exc}", file=sys.stderr)
+        return 1
+    out = bundle_dir / OUTPUT_DIR
+    if (out / RESULT_FILE).exists():
+        print(f"{out / RESULT_FILE} already exists; a result is never overwritten",
+              file=sys.stderr)
+        return 1
+    out.mkdir(exist_ok=True)
+    with _output_to(out / LOG_FILE):
+        return _run(bundle, image, out)
+
+
+def _needs_probe(requested: str, bundle: JobBundle) -> bool:
+    """Whether choose_device needs the GPU probe: an explicit GPU request (to explain a
+    refusal), an auto job for a method enabled on the GPU, or a task the CPU cannot run. The
+    local executor's wants_gpu applies the same rule to --gpus."""
+    spec = METHODS[bundle.calculation.value("method")]
+    return (requested == "gpu" or (requested == "auto" and spec.gpu_enabled)
+            or cpu_cannot_run(spec, bundle.calculation.task))
+
+
+class PatchRecordInvalid(Exception):
+    """The image's patch record is damaged or names a library that is not installed."""
+
+
+def _run(bundle: JobBundle, image: EngineImage, out: Path) -> int:
+    started = datetime.now(UTC)
+    spec = METHODS[bundle.calculation.value("method")]
+    requested = bundle.calculation.value("device")
+    choice: DeviceChoice | None = None  # stays None when the job is refused before a device runs it
+    patches: tuple[EnginePatch, ...] = ()
+    fields: dict = {}
+    failure: Failure | None = None
+    progress = ProgressWriter(out / PROGRESS_FILE)
+    try:
+        try:
+            patches = installed_patches()
+        except ValueError as exc:
+            raise PatchRecordInvalid(str(exc)) from exc
+        probe = probe_gpu_detailed() if _needs_probe(requested, bundle) else None
+        choice = choose_device(
+            requested, spec, probe.gpu if probe else None, bundle.calculation.task,
+            probe_reason=probe.reason if probe else None, patches=patches,
+        )
+        print(f"[qcw] device: {choice.device} ({choice.reason}); mode: {choice.gpu_mode}")
+        if image.digest != bundle.image.digest:
+            print(f"[qcw] note: the bundle names image {bundle.image.digest} but this runner "
+                  f"is in {image.digest}; the result records the running image")
+        apply_gpu_mode(choice)
+        _execute(bundle, choice.device, fields, progress)
+    except PatchRecordInvalid as exc:
+        failure = Failure(reason="engine_patch_record_invalid",
+                          message=f"The engine image's patch record cannot be trusted: {exc}",
+                          suggestions=("Rebuild the engine image with `qcw engine build`.",))
+    except DeviceUnavailable as exc:
+        failure = Failure(reason="device_unavailable", message=str(exc),
+                          suggestions=exc.suggestions)
+    except CalculationFailed as exc:
+        failure = Failure(reason=exc.reason, message=exc.message,
+                          suggestions=tuple(exc.suggestions),
+                          last_energy_hartree=exc.last_energy_hartree)
+        if exc.reason == "scf_not_converged":
+            fields["scf_converged"] = False
+        if exc.partial_molecule is not None:
+            fields["final_molecule"] = exc.partial_molecule
+            fields["optimisation_converged"] = False
+    except Exception as exc:
+        traceback.print_exc()
+        # Matched by class name so the CPU path never imports CuPy to name cupy's error.
+        if type(exc).__name__ == "OutOfMemoryError":
+            failure = Failure(reason="gpu_out_of_memory",
+                              message="The GPU ran out of memory.",
+                              suggestions=("Re-run with device = \"cpu\".",
+                                           "Run on a target with a larger GPU."))
+        else:
+            failure = Failure(reason="engine_error", message=f"{type(exc).__name__}: {exc}",
+                              suggestions=("See output/engine.log for the traceback.",))
+
+    if failure is not None:
+        # A failed result keeps the structure reached and the energy of a finished SCF, not
+        # properties or frequencies from a calculation that did not finish.
+        fields = {k: v for k, v in fields.items()
+                  if k in ("energy_hartree", "nuclear_repulsion_hartree", "dispersion_hartree",
+                           "final_molecule", "optimisation_converged", "scf_converged", "ecp",
+                           "optimisation_trajectory")}
+    if fields.get("optimisation_trajectory") is not None:
+        fields["optimisation_trajectory"] = tuple(fields["optimisation_trajectory"])
+        fields["optimisation_steps"] = len(fields["optimisation_trajectory"])
+    try:
+        provenance = Provenance(
+            workbench_version=__version__, engine_versions=_engine_versions(), image=image,
+            task=bundle.calculation.task, settings=bundle.calculation.settings,
+            device=choice.device if choice else None, gpu=choice.gpu if choice else None,
+            gpu_mode=choice.gpu_mode if choice else None, engine_patches=patches,
+            ecp=fields.pop("ecp", None),
+            molecule_hash=bundle.molecule.content_hash, target=bundle.target,
+            route=bundle.route, actor=bundle.actor, started_at=started,
+            finished_at=datetime.now(UTC),
+        )
+        result = Result(
+            result_id=new_id(), job_id=bundle.job_id,
+            status="failed" if failure else "completed", failure=failure,
+            provenance=provenance, **fields,
+        )
+        write_result(out / RESULT_FILE, result)
+    except Exception:
+        traceback.print_exc()
+        return 1
+    return 2 if failure else 0

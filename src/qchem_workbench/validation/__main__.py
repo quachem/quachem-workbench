@@ -1,0 +1,176 @@
+"""Command line of the validation suite: python -m qchem_workbench.validation <command>.
+
+Commands:
+  fetch              download and verify the reference files a profile needs
+  check-shimanouchi  check the Shimanouchi transcription against the PDF's text layer
+  run                run a profile's jobs through the workbench service and write
+                     results-<profile>.json
+  report             write the report and results into docs/evidence/<date>-validation-<profile>/
+
+Exit codes, following qcw's (0 done, 1 internal error, 2 input error, 3 a job failed, 4 engine
+unavailable or the workbench service could not be used):
+  0  the command finished and no section failed with an error. A result outside its tolerance,
+     a structure that is not a minimum and a mode count that differs from Shimanouchi's are
+     findings in the report and leave the code at 0.
+  1  check-shimanouchi found transcription problems, or the suite hit an unexpected internal
+     error, which is printed with its traceback.
+  2  a known input problem: a results file that cannot be read, a profile that names unknown
+     molecules or cases, a checksum or download error, a job that could not run (including one
+     that ran on another image than the pinned one), or
+     --scale-factors on results that may not become the app's factors (a profile other than
+     workstation or full, or a tier C section that is missing).
+  3  run or report found a section that failed with an error: a tier that did not run, an error
+     in the CPU against GPU or Psi4 comparison, a method or plan that did not run, a subset that
+     could not be loaded, a system or molecule whose job failed, or a row with a problem. The
+     results and the report are still written, and the report lists each failure first.
+     --scale-factors writes nothing in that case.
+  4  the engine image is unavailable, or the workbench service could not be started or
+     configured.
+"""
+
+import argparse
+import json
+import sys
+import traceback
+from pathlib import Path
+
+from .. import __version__
+from ..executors.base import EngineUnavailable
+from .fetch import ChecksumMismatch, Fetcher, FetchError
+from .jobs import JobRunError, QcwRunner
+from .profiles import PROFILES
+from .report import (
+    ResultsError,
+    read_results,
+    report_problems,
+    scale_factor_blockers,
+    scale_factor_document,
+    write_report,
+)
+from .service import ServiceError, ServiceSession
+from .shimanouchi import check_transcription, load_fundamentals, pdf_page_text
+from .sources import load_sources, write_cccbdb_lock
+from .suite import TIERS, ProfileError, fetch_profile, run_profile, write_results
+
+DEFAULT_CACHE = Path("validation-cache")
+DEFAULT_RUNS = Path("validation-runs")
+DEFAULT_IMAGE = f"qcw-engine:{__version__}"
+SCALE_FACTORS_FILE = Path(__file__).parents[1] / "core" / "data" / "frequency_scale_factors.json"
+
+
+def _tiers(text: str) -> tuple[str, ...]:
+    tiers = tuple(t.strip() for t in text.split(",") if t.strip())
+    unknown = [t for t in tiers if t not in TIERS]
+    if unknown:
+        raise argparse.ArgumentTypeError(f"unknown tiers {unknown}; choose from {TIERS}")
+    return tiers
+
+
+def _exit_for(results: dict) -> int:
+    """3 when any section failed with an error, after listing each on standard error."""
+    errors, _ = report_problems(results)
+    if not errors:
+        return 0
+    print(f"error: {len(errors)} section(s) failed with an error:", file=sys.stderr)
+    for error in errors:
+        print(f"  {error}", file=sys.stderr)
+    return 3
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m qchem_workbench.validation")
+    sub = parser.add_subparsers(dest="command", required=True)
+    fetch = sub.add_parser("fetch", help="download and verify a profile's reference files")
+    fetch.add_argument("--profile", choices=sorted(PROFILES), required=True)
+    fetch.add_argument("--tiers", type=_tiers, default=TIERS)
+    fetch.add_argument("--cache", type=Path, default=DEFAULT_CACHE)
+    fetch.add_argument("--update-cccbdb-lock", action="store_true",
+                       help="record new checksums for the CCCBDB records instead of checking")
+    check = sub.add_parser("check-shimanouchi", help="check the transcription against the PDF")
+    check.add_argument("--cache", type=Path, default=DEFAULT_CACHE)
+    run = sub.add_parser("run", help="run a profile through a workbench service of its own")
+    run.add_argument("--profile", choices=sorted(PROFILES), required=True)
+    run.add_argument("--tiers", type=_tiers, default=TIERS)
+    run.add_argument("--image", default=DEFAULT_IMAGE)
+    run.add_argument("--cache", type=Path, default=DEFAULT_CACHE)
+    run.add_argument("--runs", type=Path, default=DEFAULT_RUNS)
+    run.add_argument("--retry-failed", action="store_true",
+                     help="run again the jobs an earlier session saved as failed (by default "
+                          "a saved failed job is reused, as a finished one is)")
+    run.add_argument("--service-home", type=Path, default=None,
+                     help="data folder of the workbench service the jobs run through (default: "
+                          "service-home inside --runs); a service already running there is used "
+                          "and left running")
+    report = sub.add_parser("report", help="write the report into docs/evidence")
+    report.add_argument("--results", type=Path, required=True)
+    report.add_argument("--evidence", type=Path, default=Path("docs/evidence"))
+    report.add_argument("--scale-factors", action="store_true",
+                        help="also write the fitted factors to core/data for the app to use")
+    args = parser.parse_args(argv)
+
+    try:
+        if args.command == "fetch":
+            fetcher = Fetcher(args.cache)
+            checksums = fetch_profile(PROFILES[args.profile], fetcher, args.tiers,
+                                      args.update_cccbdb_lock)
+            if checksums is not None:
+                write_cccbdb_lock(checksums)
+                print(f"recorded {len(checksums)} CCCBDB checksums in data/cccbdb.lock.toml")
+            print(f"all reference files for the {args.profile} profile are in {args.cache}")
+        elif args.command == "check-shimanouchi":
+            pdf = Fetcher(args.cache).file(load_sources()["shimanouchi/nbsnsrds39.pdf"])
+            problems = check_transcription(load_fundamentals(), pdf_page_text(pdf))
+            for problem in problems:
+                print(problem)
+            if problems:
+                return 1
+            print("every transcribed value appears on its PDF page")
+        elif args.command == "run":
+            from ..executors.local import LocalDockerExecutor
+
+            try:
+                digest = LocalDockerExecutor(args.image).image_reference().digest
+            except EngineUnavailable as exc:
+                print(f"error: {exc}", file=sys.stderr)
+                return 4
+            home = args.service_home or args.runs / "service-home"
+            try:
+                with ServiceSession(home, args.image) as session:
+                    runner = QcwRunner(args.runs, args.image, digest, env=session.env,
+                                       retry_failed=args.retry_failed)
+                    results = run_profile(PROFILES[args.profile], Fetcher(args.cache), runner,
+                                          args.tiers)
+            except ServiceError as exc:
+                print(f"error: {exc}", file=sys.stderr)
+                return 4
+            print(f"wrote {write_results(results, args.runs)}")
+            return _exit_for(results)
+        elif args.command == "report":
+            results = read_results(args.results)
+            folder = write_report(results, args.evidence)
+            print(f"wrote {folder / 'report.md'} and {folder / 'results.json'}")
+            blockers = scale_factor_blockers(results) if args.scale_factors else []
+            if args.scale_factors and not blockers:
+                document = scale_factor_document(results, (folder / "report.md").as_posix())
+                SCALE_FACTORS_FILE.parent.mkdir(parents=True, exist_ok=True)
+                SCALE_FACTORS_FILE.write_text(json.dumps(document, indent=2) + "\n",
+                                              encoding="utf-8")
+                print(f"wrote {SCALE_FACTORS_FILE}")
+            code = _exit_for(results)
+            if blockers:
+                print("error: not writing the scale factors: " + "; ".join(blockers),
+                      file=sys.stderr)
+                return code or 2
+            return code
+    except (ChecksumMismatch, FetchError, JobRunError, ProfileError, ResultsError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except Exception:
+        print("error: internal error", file=sys.stderr)
+        traceback.print_exc()
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

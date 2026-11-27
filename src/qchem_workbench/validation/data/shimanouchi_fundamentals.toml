@@ -1,0 +1,424 @@
+# Selected gas-phase fundamentals transcribed from T. Shimanouchi, Tables of Molecular Vibrational
+# Frequencies, Consolidated Volume I, NSRDS-NBS 39 (National Bureau of Standards, 1972).
+# Source file: https://nvlpubs.nist.gov/nistpubs/Legacy/NSRDS/nbsnsrds39.pdf
+# Every value below is cited to this source, table by table.
+#
+# Each molecule gives its table number (shimanouchi_no) and the 1-based page of the PDF file that
+# holds the table (pdf_page). Each mode gives Shimanouchi's mode number (n), the selected value in
+# cm-1 (cm1), the accuracy grade (A: 0-1, B: 1-3, C: 3-6, D: 6-15, E: 15-30 cm-1; "" when the
+# table gives none), the degeneracy (deg, 1 when omitted), the comment codes that bear on whether
+# the value was observed (note: FR Fermi resonance, OV overlapped band, OC estimated from an
+# overtone or combination, CF calculated, SF "calculation shows that frequency approximately
+# equals that of the vibration indicated in the parentheses", Section 3.8), and phase =
+# "condensed" when the selected value comes from a liquid, solid or solution spectrum.
+# Each value is transcribed as the table prints it. Transcribed by eye from the PDF on 2026-11-24
+# and cross-checked against the PDF's text layer by the check that Task 14 adds to the command line.
+
+[[molecule]]
+id = "water"
+name = "Water"
+cccbdb_casno = "7732185"
+shimanouchi_no = 4
+pdf_page = 18
+modes = [
+  { n = 1, cm1 = 3657, grade = "A" },
+  { n = 2, cm1 = 1595, grade = "A" },
+  { n = 3, cm1 = 3756, grade = "A" },
+]
+
+[[molecule]]
+id = "ammonia"
+name = "Ammonia"
+cccbdb_casno = "7664417"
+shimanouchi_no = 14
+pdf_page = 23
+modes = [
+  { n = 1, cm1 = 3337, grade = "A" },
+  { n = 2, cm1 = 950, grade = "C" },
+  { n = 3, cm1 = 3444, grade = "A", deg = 2 },
+  { n = 4, cm1 = 1627, grade = "A", deg = 2 },
+]
+
+[[molecule]]
+id = "carbon-dioxide"
+name = "Carbon dioxide"
+cccbdb_casno = "124389"
+shimanouchi_no = 58
+pdf_page = 47
+modes = [
+  # A deperturbed Fermi-resonance value, kept in the fit as the table prints it; flagged for the
+  # chemist.
+  { n = 1, cm1 = 1333, grade = "C", note = "FR" },
+  { n = 2, cm1 = 667, grade = "A", deg = 2 },
+  { n = 3, cm1 = 2349, grade = "A" },
+]
+
+[[molecule]]
+id = "hydrogen-cyanide"
+name = "Hydrogen cyanide"
+cccbdb_casno = "74908"
+shimanouchi_no = 62
+pdf_page = 49
+modes = [
+  { n = 1, cm1 = 3311, grade = "A" },
+  { n = 2, cm1 = 712, grade = "A", deg = 2 },
+  { n = 3, cm1 = 2097, grade = "A" },
+]
+
+[[molecule]]
+id = "formaldehyde"
+name = "Formaldehyde"
+cccbdb_casno = "50000"
+shimanouchi_no = 68
+pdf_page = 52
+modes = [
+  { n = 1, cm1 = 2783, grade = "A" },
+  { n = 2, cm1 = 1746, grade = "A" },
+  { n = 3, cm1 = 1500, grade = "A" },
+  { n = 4, cm1 = 2843, grade = "A" },
+  { n = 5, cm1 = 1249, grade = "A" },
+  { n = 6, cm1 = 1167, grade = "A" },
+]
+
+[[molecule]]
+id = "methane"
+name = "Methane"
+cccbdb_casno = "74828"
+shimanouchi_no = 71
+pdf_page = 53
+modes = [
+  { n = 1, cm1 = 2917, grade = "A" },
+  { n = 2, cm1 = 1534, grade = "A", deg = 2 },
+  { n = 3, cm1 = 3019, grade = "A", deg = 3 },
+  { n = 4, cm1 = 1306, grade = "C", deg = 3 },
+]
+
+[[molecule]]
+id = "carbon-tetrafluoride"
+name = "Carbon tetrafluoride"
+cccbdb_casno = "75730"
+shimanouchi_no = 76
+pdf_page = 56
+modes = [
+  { n = 1, cm1 = 909, grade = "B" },
+  { n = 2, cm1 = 435, grade = "B", deg = 2 },
+  { n = 3, cm1 = 1281, grade = "D", deg = 3, note = "FR" },
+  { n = 4, cm1 = 632, grade = "B", deg = 3 },
+]
+
+[[molecule]]
+id = "fluoromethane"
+name = "Fluoromethane"
+cccbdb_casno = "593533"
+shimanouchi_no = 80
+pdf_page = 58
+modes = [
+  { n = 1, cm1 = 2930, grade = "E", note = "FR" },
+  { n = 2, cm1 = 1464, grade = "A" },
+  { n = 3, cm1 = 1049, grade = "A" },
+  { n = 4, cm1 = 3006, grade = "A", deg = 2 },
+  { n = 5, cm1 = 1467, grade = "A", deg = 2 },
+  { n = 6, cm1 = 1182, grade = "A", deg = 2 },
+]
+
+[[molecule]]
+id = "chloromethane"
+name = "Chloromethane"
+cccbdb_casno = "74873"
+shimanouchi_no = 82
+pdf_page = 59
+modes = [
+  { n = 1, cm1 = 2937, grade = "E", note = "FR" },
+  { n = 2, cm1 = 1355, grade = "A" },
+  { n = 3, cm1 = 732, grade = "A" },
+  { n = 4, cm1 = 3039, grade = "B", deg = 2, note = "FR" },
+  { n = 5, cm1 = 1452, grade = "A", deg = 2 },
+  { n = 6, cm1 = 1017, grade = "A", deg = 2 },
+]
+
+[[molecule]]
+id = "formic-acid"
+name = "Formic acid"
+cccbdb_casno = "64186"
+shimanouchi_no = 105
+pdf_page = 70
+modes = [
+  { n = 1, cm1 = 3570, grade = "D" },
+  { n = 2, cm1 = 2943, grade = "C" },
+  { n = 3, cm1 = 1770, grade = "C" },
+  { n = 4, cm1 = 1387, grade = "C" },
+  { n = 5, cm1 = 1229, grade = "C" },
+  { n = 6, cm1 = 1105, grade = "C" },
+  { n = 7, cm1 = 625, grade = "C" },
+  { n = 8, cm1 = 1033, grade = "C" },
+  { n = 9, cm1 = 638, grade = "C" },
+]
+
+[[molecule]]
+id = "methanol"
+name = "Methanol"
+cccbdb_casno = "67561"
+shimanouchi_no = 107
+pdf_page = 71
+modes = [
+  { n = 1, cm1 = 3681, grade = "A" },
+  { n = 2, cm1 = 3000, grade = "C" },
+  { n = 3, cm1 = 2844, grade = "A" },
+  { n = 4, cm1 = 1477, grade = "B", note = "OV" },
+  { n = 5, cm1 = 1455, grade = "A" },
+  { n = 6, cm1 = 1345, grade = "B" },
+  { n = 7, cm1 = 1060, grade = "D", note = "OV" },
+  { n = 8, cm1 = 1033, grade = "A" },
+  { n = 9, cm1 = 2960, grade = "C" },
+  { n = 10, cm1 = 1477, grade = "B", note = "OV" },
+  { n = 11, cm1 = 1165, grade = "C", phase = "condensed" },
+  # The table gives no selected torsion frequency: "the value of v12 is undefined because of the
+  # large coupling between internal and overall rotations". 295 cm-1 is its microwave A level,
+  # kept for ordering only.
+  { n = 12, cm1 = 295, grade = "" },
+]
+
+[[molecule]]
+id = "methylamine"
+name = "Methylamine"
+cccbdb_casno = "74895"
+# CCCBDB gives no experimental Cartesian coordinates for methylamine, so the optimisation
+# starts from the workbench's own embedding of this SMILES string.
+smiles = "CN"
+shimanouchi_no = 114
+pdf_page = 75
+modes = [
+  { n = 1, cm1 = 3361, grade = "B" },
+  { n = 2, cm1 = 2961, grade = "B" },
+  { n = 3, cm1 = 2820, grade = "B" },
+  { n = 4, cm1 = 1623, grade = "B" },
+  { n = 5, cm1 = 1473, grade = "B" },
+  { n = 6, cm1 = 1430, grade = "B" },
+  { n = 7, cm1 = 1130, grade = "A" },
+  { n = 8, cm1 = 1044, grade = "A" },
+  { n = 9, cm1 = 780, grade = "A" },
+  { n = 10, cm1 = 3427, grade = "C" },
+  { n = 11, cm1 = 2985, grade = "C" },
+  { n = 12, cm1 = 1485, grade = "D" },
+  { n = 13, cm1 = 1419, grade = "D", note = "CF" },
+  { n = 14, cm1 = 1195, grade = "D" },
+  { n = 15, cm1 = 268, grade = "B" },
+]
+
+[[molecule]]
+id = "acetylene"
+name = "Acetylene"
+cccbdb_casno = "74862"
+shimanouchi_no = 118
+pdf_page = 79
+modes = [
+  { n = 1, cm1 = 3374, grade = "C" },
+  { n = 2, cm1 = 1974, grade = "C" },
+  { n = 3, cm1 = 3289, grade = "B", note = "FR" },
+  { n = 4, cm1 = 612, grade = "C", deg = 2 },
+  { n = 5, cm1 = 730, grade = "A", deg = 2 },
+]
+
+[[molecule]]
+id = "ethylene"
+name = "Ethylene"
+cccbdb_casno = "74851"
+shimanouchi_no = 124
+pdf_page = 82
+modes = [
+  { n = 1, cm1 = 3026, grade = "B" },
+  { n = 2, cm1 = 1623, grade = "D", note = "FR" },
+  { n = 3, cm1 = 1342, grade = "B" },
+  { n = 4, cm1 = 1023, grade = "E", note = "OC" },
+  { n = 5, cm1 = 3103, grade = "B" },
+  { n = 6, cm1 = 1236, grade = "C", phase = "condensed" },
+  { n = 7, cm1 = 949, grade = "A" },
+  { n = 8, cm1 = 943, grade = "C", phase = "condensed" },
+  { n = 9, cm1 = 3106, grade = "B" },
+  { n = 10, cm1 = 826, grade = "A" },
+  { n = 11, cm1 = 2989, grade = "A" },
+  { n = 12, cm1 = 1444, grade = "B" },
+]
+
+[[molecule]]
+id = "acetonitrile"
+name = "Acetonitrile"
+cccbdb_casno = "75058"
+shimanouchi_no = 143
+pdf_page = 92
+modes = [
+  { n = 1, cm1 = 2954, grade = "A" },
+  { n = 2, cm1 = 2267, grade = "A" },
+  { n = 3, cm1 = 1385, grade = "C", note = "OC" },
+  { n = 4, cm1 = 920, grade = "A" },
+  { n = 5, cm1 = 3009, grade = "A", deg = 2 },
+  { n = 6, cm1 = 1448, grade = "D", deg = 2, note = "FR" },
+  { n = 7, cm1 = 1041, grade = "A", deg = 2 },
+  { n = 8, cm1 = 362, grade = "B", deg = 2 },
+]
+
+[[molecule]]
+id = "ethylene-oxide"
+name = "Ethylene oxide"
+cccbdb_casno = "75218"
+shimanouchi_no = 149
+pdf_page = 95
+modes = [
+  { n = 1, cm1 = 3006, grade = "C" },
+  { n = 2, cm1 = 1498, grade = "B" },
+  { n = 3, cm1 = 1271, grade = "B" },
+  { n = 4, cm1 = 1120, grade = "D", phase = "condensed" },
+  { n = 5, cm1 = 877, grade = "B" },
+  { n = 6, cm1 = 3063, grade = "D", note = "OV", phase = "condensed" },
+  { n = 7, cm1 = 1300, grade = "E" },
+  { n = 8, cm1 = 860, grade = "E" },
+  { n = 9, cm1 = 3006, grade = "C", note = "OV" },
+  { n = 10, cm1 = 1472, grade = "B" },
+  { n = 11, cm1 = 1151, grade = "D" },
+  { n = 12, cm1 = 892, grade = "D" },
+  { n = 13, cm1 = 3065, grade = "B" },
+  { n = 14, cm1 = 1142, grade = "D" },
+  { n = 15, cm1 = 822, grade = "B" },
+]
+
+[[molecule]]
+id = "acetaldehyde"
+name = "Acetaldehyde"
+cccbdb_casno = "75070"
+# CCCBDB gives no experimental Cartesian coordinates for acetaldehyde.
+smiles = "CC=O"
+shimanouchi_no = 151
+pdf_page = 97
+modes = [
+  { n = 1, cm1 = 3005, grade = "C" },
+  { n = 2, cm1 = 2917, grade = "D", phase = "condensed" },
+  { n = 3, cm1 = 2822, grade = "C" },
+  { n = 4, cm1 = 1743, grade = "C" },
+  { n = 5, cm1 = 1441, grade = "C" },
+  { n = 6, cm1 = 1400, grade = "C" },
+  { n = 7, cm1 = 1352, grade = "C" },
+  { n = 8, cm1 = 1113, grade = "C" },
+  { n = 9, cm1 = 919, grade = "C" },
+  { n = 10, cm1 = 509, grade = "C" },
+  { n = 11, cm1 = 2967, grade = "C" },
+  { n = 12, cm1 = 1420, grade = "C" },
+  { n = 13, cm1 = 867, grade = "C" },
+  { n = 14, cm1 = 763, grade = "C" },
+  { n = 15, cm1 = 150, grade = "C" },
+]
+
+[[molecule]]
+id = "ethane"
+name = "Ethane"
+cccbdb_casno = "74840"
+shimanouchi_no = 154
+pdf_page = 100
+modes = [
+  { n = 1, cm1 = 2954, grade = "B" },
+  { n = 2, cm1 = 1388, grade = "B" },
+  { n = 3, cm1 = 995, grade = "A" },
+  { n = 4, cm1 = 289, grade = "B" },
+  { n = 5, cm1 = 2896, grade = "B" },
+  { n = 6, cm1 = 1379, grade = "A" },
+  { n = 7, cm1 = 2969, grade = "A", deg = 2 },
+  { n = 8, cm1 = 1468, grade = "A", deg = 2 },
+  { n = 9, cm1 = 1190, grade = "E", deg = 2, note = "OC" },
+  { n = 10, cm1 = 2985, grade = "A", deg = 2 },
+  { n = 11, cm1 = 1469, grade = "C", deg = 2, note = "FR" },
+  { n = 12, cm1 = 822, grade = "A", deg = 2 },
+]
+
+[[molecule]]
+id = "dimethyl-ether"
+name = "Dimethyl ether"
+cccbdb_casno = "115106"
+shimanouchi_no = 176
+pdf_page = 121
+modes = [
+  { n = 1, cm1 = 2996, grade = "B" },
+  { n = 2, cm1 = 2817, grade = "B" },
+  { n = 3, cm1 = 1464, grade = "D" },
+  { n = 4, cm1 = 1452, grade = "D" },
+  { n = 5, cm1 = 1244, grade = "B" },
+  { n = 6, cm1 = 928, grade = "B" },
+  { n = 7, cm1 = 418, grade = "C" },
+  { n = 8, cm1 = 2952, grade = "C", phase = "condensed" },
+  { n = 9, cm1 = 1464, grade = "D", note = "SF" },
+  { n = 10, cm1 = 1150, grade = "C", phase = "condensed" },
+  { n = 11, cm1 = 203, grade = "E", note = "CF" },
+  { n = 12, cm1 = 2996, grade = "B", note = "OV" },
+  { n = 13, cm1 = 2817, grade = "B", note = "OV" },
+  { n = 14, cm1 = 1464, grade = "D", note = "OV" },
+  { n = 15, cm1 = 1452, grade = "D", note = "OV" },
+  # The gas IR column shows dots; the only value is in the Raman (Liquid) column.
+  { n = 16, cm1 = 1227, grade = "C", phase = "condensed" },
+  { n = 17, cm1 = 1102, grade = "B" },
+  { n = 18, cm1 = 2925, grade = "B" },
+  { n = 19, cm1 = 1464, grade = "D", note = "OV" },
+  { n = 20, cm1 = 1179, grade = "B" },
+  { n = 21, cm1 = 242, grade = "C" },
+]
+
+[[molecule]]
+id = "allene"
+name = "Allene"
+cccbdb_casno = "463490"
+shimanouchi_no = 178
+pdf_page = 123
+modes = [
+  { n = 1, cm1 = 3015, grade = "A" },
+  { n = 2, cm1 = 1443, grade = "A" },
+  { n = 3, cm1 = 1073, grade = "A" },
+  # b1 is IR-inactive in D2d, yet the gas IR column prints 865. Transcribed as printed and
+  # flagged for the chemist.
+  { n = 4, cm1 = 865, grade = "C" },
+  { n = 5, cm1 = 3007, grade = "A" },
+  { n = 6, cm1 = 1957, grade = "C" },
+  { n = 7, cm1 = 1398, grade = "C" },
+  { n = 8, cm1 = 3086, grade = "A", deg = 2 },
+  { n = 9, cm1 = 999, grade = "A", deg = 2 },
+  { n = 10, cm1 = 841, grade = "A", deg = 2 },
+  { n = 11, cm1 = 355, grade = "A", deg = 2 },
+]
+
+[[molecule]]
+id = "propyne"
+name = "Propyne"
+cccbdb_casno = "74997"
+shimanouchi_no = 179
+pdf_page = 124
+modes = [
+  { n = 1, cm1 = 3334, grade = "C" },
+  { n = 2, cm1 = 2918, grade = "E", note = "FR" },
+  { n = 3, cm1 = 2142, grade = "A" },
+  { n = 4, cm1 = 1382, grade = "D", phase = "condensed" },
+  { n = 5, cm1 = 931, grade = "C" },
+  { n = 6, cm1 = 3008, grade = "A", deg = 2 },
+  { n = 7, cm1 = 1452, grade = "B", deg = 2 },
+  { n = 8, cm1 = 1053, grade = "A", deg = 2 },
+  { n = 9, cm1 = 633, grade = "C", deg = 2 },
+  { n = 10, cm1 = 328, grade = "C", deg = 2 },
+]
+
+[[molecule]]
+id = "cyclopropane"
+name = "Cyclopropane"
+cccbdb_casno = "75194"
+shimanouchi_no = 186
+pdf_page = 128
+modes = [
+  { n = 1, cm1 = 3038, grade = "C" },
+  { n = 2, cm1 = 1479, grade = "D", note = "FR" },
+  { n = 3, cm1 = 1188, grade = "C" },
+  { n = 4, cm1 = 1126, grade = "D" },
+  { n = 5, cm1 = 1070, grade = "D", note = "OC" },
+  { n = 6, cm1 = 3103, grade = "C" },
+  { n = 7, cm1 = 854, grade = "C" },
+  { n = 8, cm1 = 3025, grade = "C", deg = 2 },
+  { n = 9, cm1 = 1438, grade = "C", deg = 2 },
+  { n = 10, cm1 = 1029, grade = "C", deg = 2 },
+  { n = 11, cm1 = 866, grade = "C", deg = 2 },
+  { n = 12, cm1 = 3082, grade = "C", deg = 2 },
+  { n = 13, cm1 = 1188, grade = "C", deg = 2 },
+  { n = 14, cm1 = 739, grade = "C", deg = 2 },
+]

@@ -1,0 +1,98 @@
+"""distance, angle, dihedral, rotate and move. distance, angle and dihedral measure when the
+value is left out (an info command) and set it when it is given (an edit)."""
+
+from .. import geometry as g
+from ..commands import ArgSpec, CommandSpec, RunResult
+from ..state import active_structure, with_structure
+
+
+def _edit_when_value_given(values) -> str:
+    return "info" if values[-1] is None else "edit"
+
+
+def _label(atoms) -> str:
+    return "-".join(str(a + 1) for a in atoms)
+
+
+def _distance(state, values):
+    i, j, value = values
+    s = active_structure(state)
+    if value is None:
+        return RunResult(message=f"distance {_label([i, j])}: {g.measure_distance(s, i, j):.4f} Å")
+    return RunResult(with_structure(state, g.set_distance(s, i, j, value)),
+                     f"distance {_label([i, j])} set to {value:.4f} Å")
+
+
+def _angle(state, values):
+    i, j, k, value = values
+    s = active_structure(state)
+    if value is None:
+        return RunResult(message=f"angle {_label([i, j, k])}: {g.measure_angle(s, i, j, k):.2f}°")
+    return RunResult(with_structure(state, g.set_angle(s, i, j, k, value)),
+                     f"angle {_label([i, j, k])} set to {value:.2f}°")
+
+
+def _dihedral(state, values):
+    i, j, k, l, value = values  # noqa: E741
+    s = active_structure(state)
+    if value is None:
+        return RunResult(message=f"dihedral {_label([i, j, k, l])}: "
+                                 f"{g.measure_dihedral(s, i, j, k, l):.2f}°")
+    return RunResult(with_structure(state, g.set_dihedral(s, i, j, k, l, value)),
+                     f"dihedral {_label([i, j, k, l])} set to {value:.2f}°")
+
+
+def _rotate(state, values):
+    j, k, angle = values
+    return RunResult(with_structure(state, g.rotate_about_bond(active_structure(state), j, k,
+                                                               angle)))
+
+
+def _move(state, values):
+    atoms, by = values
+    return RunResult(with_structure(state, g.translate_atoms(active_structure(state), atoms, by)))
+
+
+def _atom(ordinal: str, what: str = "atom") -> ArgSpec:
+    return ArgSpec(f"{ordinal} {what}", "atom", f"pick the {ordinal} {what} or type its index")
+
+
+_FIRST, _SECOND, _THIRD, _FOURTH = (_atom(o) for o in ("first", "second", "third", "fourth"))
+_ANGLE_VALUE = ArgSpec("angle", "number", "type an angle in degrees, or press Enter to measure",
+                       optional=True)
+
+DISTANCE = CommandSpec(
+    "distance", ("dist",), "edit",
+    "Measure the distance between two atoms, or set it by moving the smaller side.",
+    "distance <atom>, <atom>[, <length in Å>]", "distance 1, 2, 1.09",
+    (_FIRST, _SECOND, ArgSpec("length", "number", "type a length in Å, or press Enter to measure",
+                              optional=True)),
+    _distance, kind_for=_edit_when_value_given)
+
+ANGLE = CommandSpec(
+    "angle", ("ang",), "edit",
+    "Measure the angle at the middle atom, or set it by turning the smaller side.",
+    "angle <atom>, <vertex atom>, <atom>[, <degrees>]", "angle 2, 1, 3, 104.5",
+    (_FIRST, ArgSpec("vertex atom", "atom", "pick the middle atom or type its index"), _THIRD,
+     _ANGLE_VALUE),
+    _angle, kind_for=_edit_when_value_given)
+
+DIHEDRAL = CommandSpec(
+    "dihedral", ("dihe", "torsion", "set_dihedral"), "edit",
+    "Measure a dihedral angle, or set it by rotating the smaller side about the middle bond.",
+    "dihedral <atom>, <atom>, <atom>, <atom>[, <degrees>]", "dihedral 1, 2, 3, 4, 180",
+    (_FIRST, _SECOND, _THIRD, _FOURTH, _ANGLE_VALUE),
+    _dihedral, kind_for=_edit_when_value_given)
+
+ROTATE = CommandSpec(
+    "rotate", ("ro",), "edit",
+    "Rotate part of the structure about a bond by an angle, for building conformers.",
+    "rotate <atom>, <atom>, <degrees>", "rotate 2, 3, 120",
+    (_atom("first", "bond atom"), _atom("second", "bond atom"),
+     ArgSpec("angle", "number", "type the rotation in degrees")), _rotate)
+
+MOVE = CommandSpec(
+    "move", ("mv",), "edit", "Move atoms by a displacement in Å.", "move <atoms>, <dx dy dz>",
+    "move sele, 0 0 0.5",
+    (ArgSpec("atoms", "atoms", "pick atoms or type a selection"),
+     ArgSpec("displacement", "vector", "type dx dy dz in Å")), _move)

@@ -1,0 +1,113 @@
+import json
+from pathlib import Path
+
+import jsonschema
+from typer.testing import CliRunner
+
+from qchem_workbench.cli import common, job_cmds
+from qchem_workbench.cli import main as cli
+from qchem_workbench.cli.client import ServiceUnavailable
+from qchem_workbench.executors.base import ExecutionState
+from qchem_workbench.jobs.approval import ApprovalLimits
+
+EXAMPLE = Path(__file__).parents[2] / "examples" / "water-opt-freq.toml"
+SCHEMAS = Path(__file__).parents[2] / "docs" / "schemas"
+runner = CliRunner()
+
+
+def _run(tmp_path, *extra):
+    return runner.invoke(cli.app, ["run", str(EXAMPLE), "--out", str(tmp_path / "results"),
+                                   *extra])
+
+
+def test_run_submits_through_the_service_waits_and_exits_0(cli_env, tmp_path):
+    result = _run(tmp_path, "--json")
+    assert result.exit_code == 0, result.output
+    document = json.loads(result.stdout)
+    assert document["schema"] == "qcw.run.v1"
+    [job] = document["jobs"]
+    assert (job["molecule"], job["status"], job["phase"]) == ("water", "completed", "gas")
+    assert job["energy_hartree"] == -76.41888582246563 and job["methods_paragraph"]
+    assert (Path(job["directory"]) / "bundle.json").is_file()
+    projects = cli_env.client.get("/api/v1/projects", headers=cli_env.auth()).json()
+    assert (tmp_path / "results").resolve() in [Path(p["path"]) for p in projects]
+
+
+def test_run_output_validates_against_its_published_schema(cli_env, tmp_path):
+    schema = json.loads((SCHEMAS / "qcw.run.v1.json").read_text(encoding="utf-8"))
+    jsonschema.validate(json.loads(_run(tmp_path, "--json").stdout), schema)
+
+
+def test_a_failed_calculation_exits_3_with_its_reason(cli_env, tmp_path, completed_result):
+    from qchem_workbench.core.result import Failure
+
+    failed = completed_result.model_copy(update={
+        "status": "failed", "vibrations": None, "thermochemistry": None,
+        "failure": Failure(reason="scf_not_converged", message="SCF did not converge.")})
+    cli_env.executor.on_submit = lambda job_id: cli_env.executor.finish(job_id, failed)
+    result = _run(tmp_path, "--json")
+    [job] = json.loads(result.stdout)["jobs"]
+    assert result.exit_code == 3
+    assert (job["status"], job["failure"]["reason"]) == ("failed", "scf_not_converged")
+
+
+def test_an_engine_that_stopped_without_a_result_is_reported_as_engine_crashed(cli_env,
+                                                                              tmp_path):
+    cli_env.executor.on_submit = lambda job_id: cli_env.executor.finish(
+        job_id, None, ExecutionState.FAILED)
+    result = _run(tmp_path, "--json")
+    [job] = json.loads(result.stdout)["jobs"]
+    assert result.exit_code == 3 and job["failure"]["reason"] == "engine_crashed"
+
+
+def test_run_records_the_actor_label_from_qcw_actor(cli_env, tmp_path, monkeypatch):
+    monkeypatch.setenv("QCW_ACTOR", "claude-code")
+    [job] = json.loads(_run(tmp_path, "--json").stdout)["jobs"]
+    assert cli_env.ctx.storage.spec(job["job_id"]).actor == "claude-code"
+
+
+def test_run_above_the_approval_limits_waits_and_times_out_with_exit_6(cli_env, tmp_path):
+    cli_env.ctx.settings.update(approval=ApprovalLimits(max_atoms=2))
+    result = _run(tmp_path, "--timeout", "0.3", "--json")
+    assert result.exit_code == 6
+    assert "wait for the researcher's approval" in result.stderr
+    document = json.loads(result.stdout)
+    assert document["jobs"][0]["status"] == "waiting"
+    assert document["error"]["code"] == 6
+
+
+def test_run_above_the_approval_limits_with_no_approval_wait_cancels_the_jobs_and_exits_2(
+        cli_env, tmp_path):
+    cli_env.ctx.settings.update(approval=ApprovalLimits(max_atoms=2))
+    result = _run(tmp_path, "--no-approval-wait", "--json")
+    error = json.loads(result.stdout)
+    assert result.exit_code == 2 and "above the limit of 2 atoms" in error["error"]
+    jobs = cli_env.client.get("/api/v1/jobs", headers=cli_env.auth()).json()["items"]
+    assert [j["state"] for j in jobs] == ["cancelled"]
+
+
+def test_run_with_an_unreachable_engine_cancels_its_jobs_and_exits_4(cli_env, tmp_path,
+                                                                     monkeypatch):
+    monkeypatch.setattr(job_cmds, "UNAVAILABLE_GRACE", 0.0)
+    cli_env.executor.reachable = False
+    result = _run(tmp_path, "--json")
+    assert result.exit_code == 4
+    error = json.loads(result.stdout)
+    assert error["schema"] == "qcw.error.v1" and "Docker Desktop is not running" in error["error"]
+    jobs = cli_env.client.get("/api/v1/jobs", headers=cli_env.auth()).json()["items"]
+    assert [j["state"] for j in jobs] == ["cancelled"]
+
+
+def test_run_with_the_service_unavailable_exits_5(monkeypatch, tmp_path):
+    def unavailable(actor, autostart=True, demo=False):
+        raise ServiceUnavailable("the workbench service did not start within 30 s")
+    monkeypatch.setattr(common, "CLIENT_FACTORY", unavailable)
+    result = _run(tmp_path, "--json")
+    assert result.exit_code == 5 and json.loads(result.stdout)["code"] == 5
+
+
+def test_run_text_output_prints_the_energy_and_the_gas_phase_note(cli_env, tmp_path):
+    result = _run(tmp_path)
+    assert result.exit_code == 0
+    assert "completed: E = -76.4188858225 hartree" in result.stdout
+    assert "All results are gas-phase values." in result.stdout

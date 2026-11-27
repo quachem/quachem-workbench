@@ -1,0 +1,739 @@
+"""Request and response models of the HTTP API. TypeScript types for the interface are
+generated from the OpenAPI document built from these (spec section 4, component api), which is
+published as docs/api/openapi.json.
+
+The settings models are defined in service/settings.py, and the job, scheduler and target types
+in jobs/; this module imports them, so the contract always describes the types the service uses.
+"""
+
+import functools
+import re
+from collections.abc import Mapping, Sequence
+from datetime import datetime
+from pathlib import Path
+from typing import Annotated, Literal
+
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    RootModel,
+    SecretStr,
+    WithJsonSchema,
+)
+
+from ..core.bundle import OUTPUT_DIR, RESULT_FILE
+from ..core.calculation import Device, Task
+from ..core.citations import Citation
+from ..core.ids import ID_PATTERN
+from ..core.progress import OptimisationThresholds, ProgressRecord, Stage, summary
+from ..core.result import Failure, Result, Thermochemistry, read_result
+from ..jobs.approval import ApprovalLimits as ApprovalLimits  # re-exported for the contract tests
+from ..jobs.manager import Confirmation, JobView
+from ..jobs.model import Approval, JobFailure, JobState, LateStart, Outcome, Route, StateEntry
+from ..jobs.scheduler import HoldCode
+from ..jobs.targets import LOCAL_IMAGE_PATTERN, RemoteConfig, TargetConfig
+from ..service.settings import NotificationSettings
+from ..service.settings import Settings as Settings  # re-exported for the contract tests
+from ..storage.folders import FolderStorage
+from ..storage.layout import BUNDLE_DIR, job_dir
+from ..storage.records import ProjectInfo
+
+# Request size limits (docs/decisions.md, "The HTTP API contract and its request size limits").
+# The service refuses a request body above MAX_BODY_BYTES with 413 before it reads the fields;
+# the field limits below then bound each part of a body that fits.
+MAX_BODY_BYTES = 16 * 1024 * 1024
+MAX_INPUT_CHARS = 1_000_000
+MAX_FILES = 1000
+MAX_FILE_CHARS = 1_000_000
+MAX_FILE_PATH_CHARS = 1024
+MAX_ID_CHARS = 64
+MAX_JOB_ID_FILTER = 100  # job IDs in one GET /jobs?job_id=...
+MAX_DEPENDENCIES = 1000
+MAX_NAME_CHARS = 200
+MAX_PATH_CHARS = 4096
+MAX_TARGET_NAME_CHARS = 64
+MAX_IMAGE_CHARS = 512
+MAX_TARGET_LIST_ITEMS = 64
+MAX_WINDOW_CHARS = 100
+MAX_ACTOR_CHARS = 100
+MAX_PRIORITY = 1_000_000
+MAX_PASSWORD_CHARS = 1024
+
+# ---------------------------------------------------------------------------------------------
+# Shared field types
+# ---------------------------------------------------------------------------------------------
+
+# A relative file path: plain names of 1 to 255 characters joined by "/". A plain name has no
+# "/", "\" or ":" (so no drive letter or absolute path) and no control characters, and is
+# neither "." nor "..". The first two alternatives of a name exclude "." and ".."; the third
+# allows names such as "..x".
+_NAME_CHAR = r"[^/\\:\x00-\x1f\x7f]"
+_NAME_START = r"[^./\\:\x00-\x1f\x7f]"
+_PLAIN_NAME = (rf"(?:{_NAME_START}{_NAME_CHAR}{{0,254}}|\.{_NAME_START}{_NAME_CHAR}{{0,253}}"
+               rf"|\.\.{_NAME_CHAR}{{1,253}})")
+RELATIVE_PATH_PATTERN = rf"^{_PLAIN_NAME}(?:/{_PLAIN_NAME})*$"
+
+
+def _relative_path(path: str) -> str:
+    if len(path) > MAX_FILE_PATH_CHARS or re.fullmatch(RELATIVE_PATH_PATTERN, path) is None:
+        raise ValueError(f"{path!r} is not a relative file path; name each XYZ file as the job "
+                         "input's xyz_file does, as names joined by '/', without '.' or '..', "
+                         "an empty part, a leading '/', a drive letter, a ':' or a backslash")
+    return path
+
+
+RelativeFilePath = Annotated[str, AfterValidator(_relative_path)]
+FileText = Annotated[str, Field(max_length=MAX_FILE_CHARS)]
+# The schema is written out so that propertyNames carries the path pattern; pydantic would put a
+# key pattern under patternProperties, which does not refuse other names.
+XyzFiles = Annotated[dict[RelativeFilePath, FileText], WithJsonSchema({
+    "type": "object", "maxProperties": MAX_FILES,
+    "propertyNames": {"type": "string", "minLength": 1, "maxLength": MAX_FILE_PATH_CHARS,
+                      "pattern": RELATIVE_PATH_PATTERN},
+    "additionalProperties": {"type": "string", "maxLength": MAX_FILE_CHARS},
+    "description": "The XYZ files the job input names, each keyed by the relative path its "
+                   "xyz_file gives, such as geoms/water.xyz: names of at most 255 characters "
+                   "joined by '/', without '.' or '..', an empty part, a leading '/', a drive "
+                   "letter, a ':' or a backslash."})]
+# Job and job-set IDs in a request body follow the same rule as IDs in a path (core/ids.py).
+Id = Annotated[str, Field(min_length=1, max_length=MAX_ID_CHARS, pattern=ID_PATTERN)]
+Priority = Annotated[int, Field(ge=-MAX_PRIORITY, le=MAX_PRIORITY)]
+
+
+ErrorReason = Literal["not_ready", "settings_unusable", "keyring_unavailable",
+                      "engine_unavailable", "storage_full", "editor_sessions_full"]
+
+
+class ErrorOut(BaseModel):
+    """Every error response: 400 bad request headers, 401 no credential, 403 refused, 404 not
+    found, 409 not possible in the current state, 413 body too large, 422 invalid input or
+    setting, 500 the service failed (the message names a stored file at fault), 503 service not
+    ready, settings unusable or engine unavailable, 507 storage full. A 503 or 507 also carries
+    reason, so a client can tell its causes apart without reading the message."""
+
+    detail: str
+    reason: ErrorReason | None = Field(default=None, description=(
+        "Why a 503 or 507 happened: not_ready (the service is starting), settings_unusable "
+        "(settings.json cannot be used), keyring_unavailable (the system keyring cannot store "
+        "or read the SMTP password), engine_unavailable (a target's engine cannot be reached), "
+        "storage_full (a disk is full), editor_sessions_full (every editor session slot holds a "
+        "session used in the last 30 minutes). Absent on other errors."))
+
+
+# ---------------------------------------------------------------------------------------------
+# Jobs, projects and sets
+# ---------------------------------------------------------------------------------------------
+
+class HoldOut(BaseModel):
+    code: HoldCode
+    message: str
+
+
+class ProgressOut(BaseModel):
+    """The latest progress a running job reported (core/progress.py): the stage it is in and,
+    during a geometry optimisation, the step it reached and how that step went."""
+
+    stage: Stage = Field(description=(
+        "scf: the SCF on the starting structure. optimisation: the geometry optimisation; "
+        "without a step, its first SCF and gradient are under way. final_scf: the SCF on the "
+        "optimised structure. hessian: the Hessian of a frequency calculation. ir_intensities: "
+        "the dipole derivatives that give the IR intensities."))
+    step: int | None = Field(description=(
+        "The optimisation step reached, counting each energy and gradient evaluation from 1 for "
+        "the starting structure; null outside the optimisation."))
+    energy_hartree: float | None = Field(description="The SCF energy at this step's structure.")
+    energy_change_hartree: float | None = Field(description=(
+        "This step's energy minus the previous step's; negative when it went down. Null for "
+        "the first step."))
+    max_gradient_hartree_per_bohr: float | None = Field(description=(
+        "The largest per-atom gradient norm, as the optimiser's convergence test takes it."))
+    rms_gradient_hartree_per_bohr: float | None = Field(description=(
+        "The root mean square of the per-atom gradient norms."))
+    thresholds: OptimisationThresholds | None = Field(description=(
+        "The optimiser's convergence thresholds; null outside the optimisation."))
+    at: datetime = Field(description="When the engine reported this progress (UTC).")
+    summary: str = Field(description=(
+        "The progress as one plain line, for example 'optimisation step 12: energy "
+        "-154.0731 hartree, down 2.1e-5; max gradient 3.4e-4'."))
+
+
+def progress_out(record: ProgressRecord) -> ProgressOut:
+    return ProgressOut(**record.model_dump(exclude={"schema_version"}), summary=summary(record))
+
+
+class JobOut(BaseModel):
+    job_id: str
+    project_id: str
+    set_id: str | None
+    name: str
+    target: str
+    task: Task
+    method: str
+    basis: str
+    route: Route
+    actor: str | None
+    created_at: datetime
+    state: JobState
+    outcome: Outcome | None
+    failure: JobFailure | None
+    priority: int
+    position: float
+    not_before: datetime | None
+    approval: Approval
+    approval_reasons: list[str]
+    cancel_requested: bool
+    depends_on: list[str]
+    rerun_of: str | None
+    holds: list[HoldOut]
+    late_start: LateStart | None
+    history: list[StateEntry]
+    confirmed_current: bool = Field(description="True when confirmation is current.")
+    confirmation: Confirmation = Field(description=(
+        "Whether the job's state is confirmed. current: it is. checking: the service has not "
+        "confirmed it yet, because the service has just started, the job is being started on "
+        "its target, or its next status check is due; the target is not known to be "
+        "unreachable. target_unreachable: the last call to the job's target failed. In both "
+        "of the last two the job keeps its last known state, confirmed at last_confirmed_at, "
+        "and is never marked failed because of it."))
+    last_confirmed_at: datetime
+    # Why the state shown is not current (a target or this job's route to it cannot be asked).
+    unconfirmed_reason: str | None
+    # The begin time a target that owns delayed starts received (Slurm's --begin).
+    begin_at: datetime | None
+    provisional_defaults: list[str]
+    bundle_dir: str
+    result_available: bool
+    is_minimum: bool | None = Field(description=(
+        "For a finished job whose result has frequencies: false when the structure is not a "
+        "minimum (an imaginary frequency, or a residual gradient above the optimiser's "
+        "thresholds), true when it is. Null when the job has not finished, its calculation "
+        "failed, or its result has no frequencies. A job with false is never shown as a "
+        "normal optimised structure."))
+    imaginary_count: int | None = Field(description=(
+        "How many imaginary frequencies the result has; null when is_minimum is null."))
+    progress: ProgressOut | None = Field(description=(
+        "The latest progress of a submitted or running job, as the service last read it. Null "
+        "before the job reports any, after it has ended (its result says how it ended), and "
+        "after a service start until the first status check reads it. While the job's target "
+        "cannot be reached the last known progress stays, with the job's last_confirmed_at. "
+        "Each new reading is also sent as a \"progress\" event on GET /events."))
+
+
+@functools.lru_cache(maxsize=4096)
+def _minimum_from_file(path: str, result_id: str) -> tuple[bool | None, int | None]:
+    """The minimum marking of a job that finished before the marking was recorded with its
+    finished event, read from its result once. A result is never changed after it is written,
+    so the result ID is a safe cache key."""
+    try:
+        vib = read_result(Path(path)).vibrations
+    except Exception:  # an unreadable result: the job's result route reports the problem
+        return None, None
+    return (vib.is_minimum, vib.imaginary_count) if vib else (None, None)
+
+
+def _minimum(status, result_file: Path) -> tuple[bool | None, int | None]:
+    if status.state != JobState.FINISHED or status.outcome != "completed":
+        return None, None
+    if status.minimum_recorded:
+        return status.is_minimum, status.imaginary_count
+    if not result_file.is_file():
+        return None, None
+    return _minimum_from_file(str(result_file), status.result_id or "")
+
+
+def job_out(view: JobView, storage: FolderStorage,
+            project_paths: Mapping[str, Path] | None = None) -> JobOut:
+    """A job as the API shows it. Pass project_paths (FolderStorage.project_paths()) when
+    building many, so the project folders are looked up once rather than once per job."""
+    spec, status = view.spec, view.status
+    project_path = (project_paths[spec.project_id] if project_paths is not None
+                    and spec.project_id in project_paths
+                    else storage.project_path(spec.project_id))
+    bundle = job_dir(project_path, spec.job_id) / BUNDLE_DIR
+    calc = spec.calculation
+    result_file = bundle / OUTPUT_DIR / RESULT_FILE
+    is_minimum, imaginary_count = _minimum(status, result_file)
+    return JobOut(
+        job_id=spec.job_id, project_id=spec.project_id, set_id=spec.set_id, name=spec.name,
+        target=spec.target, task=calc.task, method=calc.value("method"),
+        basis=calc.value("basis"), route=spec.route, actor=spec.actor,
+        created_at=spec.created_at, state=status.state, outcome=status.outcome,
+        failure=status.failure, priority=status.priority, position=status.position,
+        not_before=status.not_before, approval=status.approval,
+        approval_reasons=list(spec.approval_reasons), cancel_requested=status.cancel_requested,
+        depends_on=list(spec.depends_on), rerun_of=spec.rerun_of,
+        holds=[HoldOut(code=h.code, message=h.message) for h in view.holds],
+        late_start=status.late_start, history=list(status.history),
+        confirmed_current=view.confirmed_current, confirmation=view.confirmation,
+        last_confirmed_at=view.last_confirmed_at,
+        unconfirmed_reason=view.unconfirmed_reason, begin_at=status.begin_at,
+        provisional_defaults=calc.provisional_defaults(), bundle_dir=str(bundle),
+        result_available=result_file.is_file(), is_minimum=is_minimum,
+        imaginary_count=imaginary_count,
+        progress=progress_out(view.progress) if view.progress is not None else None,
+    )
+
+
+def job_outs(views: Sequence[JobView], storage: FolderStorage) -> list[JobOut]:
+    paths = storage.project_paths() if views else {}
+    return [job_out(v, storage, paths) for v in views]
+
+
+class JobPage(BaseModel):
+    """One page of a job listing. By default jobs come newest first: by created_at, latest
+    first; jobs submitted together (the same created_at) in the order the submission listed
+    them; then by job_id. GET /jobs?order=queue lists them in the order the scheduler takes
+    them instead. total counts every job that matches the filters, the search q included;
+    items holds at most limit of them, starting offset jobs into that order."""
+
+    items: list[JobOut]
+    total: int
+    limit: int
+    offset: int
+
+
+class ProjectOut(BaseModel):
+    project_id: str
+    name: str
+    path: str
+    created_at: datetime
+    route: Route
+    actor: str | None
+    available: bool
+
+
+def project_out(info: ProjectInfo) -> ProjectOut:
+    r = info.record
+    return ProjectOut(project_id=r.project_id, name=r.name, path=str(info.path),
+                      created_at=r.created_at, route=r.route, actor=r.actor,
+                      available=info.available)
+
+
+class ProjectIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=MAX_NAME_CHARS)
+    path: str | None = Field(default=None, min_length=1, max_length=MAX_PATH_CHARS)
+
+
+class RegisterIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    path: str = Field(min_length=1, max_length=MAX_PATH_CHARS)
+
+
+class SubmissionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    project: str = Field(min_length=1, max_length=MAX_NAME_CHARS)  # the project's name or ID
+    input_toml: str = Field(min_length=1, max_length=MAX_INPUT_CHARS)
+    files: XyzFiles = Field(default_factory=dict, max_length=MAX_FILES)
+    target: str = Field(default="local", min_length=1, max_length=MAX_TARGET_NAME_CHARS)
+    device: Device | None = None
+    not_before: datetime | None = None
+    after: list[Id] = Field(default_factory=list, max_length=MAX_DEPENDENCIES)
+    priority: Priority = 0
+    set_name: str | None = Field(default=None, min_length=1, max_length=MAX_NAME_CHARS)
+
+
+class SubmissionOut(BaseModel):
+    jobs: list[JobOut]
+    set_id: str | None
+    approval_required: bool
+    approval_reasons: list[str]
+
+
+class SetOut(BaseModel):
+    set_id: str
+    project_id: str
+    name: str
+    created_at: datetime
+    route: Route
+    actor: str | None
+    jobs: list[JobOut]
+
+
+class SetPage(BaseModel):
+    """One page of a project's job sets. Sets come newest first: by created_at, latest first,
+    then by set_id in descending order. total counts every set of the project."""
+
+    items: list[SetOut]
+    total: int
+    limit: int
+    offset: int
+
+
+class ResultSummary(BaseModel):
+    """A result's summary, with the same chemistry warnings, minimum markings and gas-phase
+    label as the interface (spec section 4, "Same chemistry checks")."""
+
+    status: Literal["completed", "failed"]
+    phase: Literal["gas"]
+    energy_hartree: float | None
+    is_minimum: bool | None
+    imaginary_count: int | None
+    warnings: list[str]
+    device: Literal["cpu", "gpu"] | None
+    # enthalpy_hartree and gibbs_hartree are absolute totals that include E0.
+    thermochemistry: Thermochemistry | None
+    failure: Failure | None
+    methods_paragraph: str | None
+    citations: list[Citation]
+    stand_in: bool = Field(description="True when the stub engine wrote the result: its values "
+                                       "are stand-ins and no calculation was run.")
+
+
+class ResultOut(BaseModel):
+    job_id: str
+    summary: ResultSummary
+    result: Result
+
+
+class PriorityIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    priority: Priority
+
+
+class MoveIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    before: Id | None = None
+    after: Id | None = None
+    to: Literal["top", "bottom"] | None = None
+
+
+class RescheduleIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    not_before: datetime | None
+
+
+class RerunIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    target: str | None = Field(default=None, min_length=1, max_length=MAX_TARGET_NAME_CHARS)
+
+
+# ---------------------------------------------------------------------------------------------
+# Targets, settings and the service
+# ---------------------------------------------------------------------------------------------
+
+class PromptFieldOut(BaseModel):
+    text: str
+    echo: bool = Field(description="False for a secret: the browser masks what is typed")
+
+
+class HostKeyOut(BaseModel):
+    host: str
+    port: int
+    algorithm: str
+    fingerprint: str = Field(description="SHA256:... as ssh-keygen -l prints it")
+
+
+class AuthPromptOut(BaseModel):
+    """A login prompt waiting for the researcher's answer in the browser. Only a browser
+    session can read or answer it (spec section 4: authentication stays with the
+    researcher)."""
+
+    prompt_id: str
+    target: str
+    kind: Literal["keyboard_interactive", "password", "passphrase", "host_key"]
+    name: str
+    instructions: str
+    fields: list[PromptFieldOut]
+    host_key: HostKeyOut | None
+    device_url: str | None = Field(default=None, description=(
+        "For a device-code sign-in (CILogon): the https URL on cilogon.org from the prompt's "
+        "text, parsed and rebuilt; the researcher opens it, signs in, then answers the prompt "
+        "with no responses. Absent for every other prompt."))
+    requested_by: Literal["interface", "cli", "service"]
+    created_at: datetime
+    expires_at: datetime
+
+
+class AuthAnswerIn(BaseModel):
+    """The answer to one prompt. For a host-key prompt, accept_host_key decides; for every
+    other prompt, responses holds one answer per field. Answers go straight to the waiting
+    login and are never stored or logged."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    responses: list[Annotated[SecretStr, Field(max_length=MAX_PASSWORD_CHARS)]] = Field(
+        default_factory=list, max_length=16)
+    accept_host_key: bool | None = None
+
+
+class RemoteFactsOut(BaseModel):
+    user: str
+    cpus: int
+    tools: list[str]
+    gpus: list[str]
+
+
+class ConnectionOut(BaseModel):
+    """The connection state of a remote target (spec section 3, interface requirements). The
+    interface shows summary with a colour, an icon and a label, and message as the tooltip
+    that says what happens next."""
+
+    interactive: Literal["closed", "connecting", "waiting_for_answer", "open"]
+    automation: Literal["not_configured", "idle", "open", "failed"]
+    summary: Literal["connected", "automation_only", "connecting", "waiting_for_you",
+                     "waiting_for_capacity", "disconnected"]
+    message: str
+    connected_since: datetime | None
+    last_error: str | None
+    automation_error: str | None
+    last_checked_at: datetime | None = Field(description="When the workbench last polled the "
+                                                         "target's jobs")
+    next_check_at: datetime | None
+    waiting_prompts: int = Field(description="Login prompts waiting in the browser; their text "
+                                             "is read with GET /api/v1/auth/prompts")
+    facts: RemoteFactsOut | None
+    host_key_fingerprints: list[str]
+    login_pod: Literal["waiting", "unavailable"] | None = Field(
+        default=None, description=(
+            "A login pod that the cluster's Slurm starts after the sign-in: waiting while it "
+            "waits for room (summary waiting_for_capacity), or unavailable when the last login "
+            "ended because there was none. That is a busy cluster, not a refused password or "
+            "code, so connecting again later can succeed."))
+
+
+class ImageStateOut(BaseModel):
+    """The engine image on a remote target (remote/images.py). A build that is uploading or
+    building can be cancelled with POST /api/v1/targets/{name}/image/cancel, and one that
+    failed or was cancelled is started again with POST /api/v1/targets/{name}/image. A target
+    with the stub engine reports "stand_in": its jobs run no image."""
+
+    state: Literal["unknown", "missing", "uploading", "building", "ready", "failed",
+                   "cancelled", "stand_in"]
+    reference: str | None
+    digest: str | None
+    message: str
+    updated_at: datetime | None
+    build_job: str | None = Field(description="The Slurm job ID of a build on a cluster, from "
+                                              "its submission on; None on a workstation")
+
+
+class AutomationKeyIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # AutomationConfig checks the full value when the route builds it.
+    host: str = Field(pattern=r"^[A-Za-z0-9.:-]{1,253}$")
+    port: int = Field(default=22, ge=1, le=65535)
+    username: str | None = Field(default=None, max_length=64)
+    source_addresses: list[Annotated[str, Field(min_length=1, max_length=43)]] = Field(
+        min_length=1, max_length=8)
+    address_family: Literal["any", "ipv4", "ipv6"] = "any"
+    regenerate: bool = False
+
+
+class AutomationSetupOut(BaseModel):
+    key_path: str
+    public_key: str
+    fingerprint: str
+    authorized_keys_line: str = Field(description="The line to add to ~/.ssh/authorized_keys on "
+                                                  "the cluster, with restrict, from= and "
+                                                  "command=")
+    guard_path: str
+    guard_installed: bool
+
+
+class ImageBuildIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    image: str | None = Field(default=None, min_length=1, max_length=MAX_IMAGE_CHARS,
+                              pattern=LOCAL_IMAGE_PATTERN,
+                              description="The local engine image, a Docker reference that "
+                                          "starts with a letter or digit; default: the "
+                                          "engine_image setting")
+
+
+class AutomationGuardOut(BaseModel):
+    """The automation host's qcw-remote-guard, when it refused a command this workbench's guard
+    allows (docs/decisions.md, "Live progress of running jobs")."""
+
+    installed_version: int = Field(description=(
+        "The version of the guard on the host; 1 for a copy that states none."))
+    required_version: int = Field(description="The version this workbench's commands need.")
+    outdated: bool
+    message: str = Field(description=(
+        "What to do, naming the host and the command that reinstalls the guard."))
+
+
+class TargetOut(BaseModel):
+    """A target as the service last learned it. The service never waits on the target to
+    answer: available and unavailable_reason are the last known state, checked_at says when
+    the target was last asked about its engine and GPUs, and checking is true while that answer
+    is older than 30 seconds (or there is none yet) and a new check is due. checked_at null
+    means the service has not asked the target since it started; available is then null
+    (unknown), or false when a call to the target, such as a poll of a running job, has already
+    failed. A "target" event follows when the check ends or the state changes, and whenever a
+    remote target's connection, login prompts, polling or engine image changes."""
+
+    name: str
+    config: TargetConfig
+    available: bool | None
+    unavailable_reason: str | None
+    checked_at: datetime | None
+    checking: bool
+    running: int
+    queued: int
+    connection: ConnectionOut | None = Field(description="None for a local target")
+    image: ImageStateOut | None = Field(description="None for a local target")
+    automation_guard: AutomationGuardOut | None = Field(description=(
+        "Set while the automation host's guard is outdated: it refused the progress read. Null "
+        "otherwise, including for a target without an automation host."))
+
+
+class TargetPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # The bounds repeat TargetConfig's, so a client learns them from the contract.
+    max_concurrent: int | None = Field(default=None, ge=1, le=64)
+    cpus_per_job: int | None = Field(default=None, ge=1)
+    gpu_devices: list[Annotated[str, Field(min_length=1, max_length=MAX_ID_CHARS)]] | None = (
+        Field(default=None, max_length=MAX_TARGET_LIST_ITEMS))
+    run_windows: list[Annotated[str, Field(min_length=1, max_length=MAX_WINDOW_CHARS)]] | None = (
+        Field(default=None, max_length=MAX_TARGET_LIST_ITEMS))
+    min_free_disk_mb: int | None = Field(default=None, ge=0)
+    engine: Literal["real", "stub"] | None = None
+    # The whole remote settings of an SSH or Slurm target; the kind cannot change.
+    remote: RemoteConfig | None = None
+    # Settings to return to their defaults (every CPU, every GPU).
+    clear: list[Literal["cpus_per_job", "gpu_devices"]] = Field(default_factory=list,
+                                                                 max_length=2)
+
+
+class SettingsPatch(BaseModel):
+    """Settings the command line may change. Approval limits change only in the browser."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    port: int | None = Field(default=None, ge=0, le=65535)
+    engine_image: str | None = Field(default=None, min_length=1, max_length=MAX_IMAGE_CHARS)
+    projects_root: str | None = Field(default=None, min_length=1, max_length=MAX_PATH_CHARS)
+    notifications: NotificationSettings | None = None
+    # False stops every molecule-name lookup: no name is sent to PubChem.
+    name_lookup: bool | None = None
+    # Recorded by qcw service install and uninstall, which set up the autostart itself;
+    # changing it alone installs nothing.
+    start_mode: Literal["none", "login", "boot"] | None = None
+
+
+class ServiceOut(BaseModel):
+    version: str
+    pid: int
+    port: int
+    url: str
+    started_at: datetime
+    reconciled: bool
+    sleep: str
+    notifications: str
+    storage_problem: str | None
+    # True while the search index is rebuilt after an unclean stop; meanwhile other routes
+    # answer 503 with reason not_ready.
+    rebuilding_index: bool
+    unavailable_targets: dict[str, str]
+
+
+class StopOut(BaseModel):
+    stopping: Literal[True]
+
+
+class BrowserCodeOut(BaseModel):
+    """The sign-in page the service wrote for the browser: a file in the data folder that only
+    the researcher can read. It holds the one-time code, so the code never appears on a command
+    line or in this response. The service deletes the file when the code is used or expires."""
+
+    path: str
+
+
+class RebuildOut(BaseModel):
+    projects: int
+    jobs: int
+    sets: int
+    problems: list[str]
+
+
+class PasswordIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    password: str = Field(min_length=1, max_length=MAX_PASSWORD_CHARS)
+
+
+class HealthOut(BaseModel):
+    status: Literal["ok"]
+    version: str
+    instance: str = Field(description="A random name for this run of the service, also "
+                                      "written to service.json in the data folder. Not a "
+                                      "secret. Empty while the service is not ready.")
+    proof: str | None = Field(default=None, description=(
+        "With ?nonce=: HMAC-SHA256, in hex, keyed with the service's token, of the nonce, the "
+        "instance and the port joined by newline characters, as UTF-8. A client that holds "
+        "the token checks it before it "
+        "sends the token; a recorded answer fails the check for a new nonce. Absent without a "
+        "nonce or while the service is not ready."))
+
+
+# ---------------------------------------------------------------------------------------------
+# Server-Sent Events on GET /api/v1/events (api/events.py, Plan 2b Task 5)
+# ---------------------------------------------------------------------------------------------
+
+class ResyncData(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class JobMessage(BaseModel):
+    """An "event: job" message, sent when a job changes. Its data line holds a JobOut as JSON."""
+
+    event: Literal["job"]
+    id: str = Field(description="The event ID, '<epoch>:<sequence>'. A client that reconnects "
+                                "sends the last ID it received as the Last-Event-ID header.")
+    data: JobOut
+
+
+class TargetMessage(BaseModel):
+    """An "event: target" message, sent when a target's availability changes, a requested
+    check of it ends, or a remote target's connection, login prompts, polling or engine image
+    changes. Its data line holds a TargetOut as JSON."""
+
+    event: Literal["target"]
+    id: str = Field(description="The event ID, '<epoch>:<sequence>', as for job messages.")
+    data: TargetOut
+
+
+class ProgressData(BaseModel):
+    """The data of a "progress" message."""
+
+    job_id: str
+    progress: ProgressOut
+
+
+class ProgressMessage(BaseModel):
+    """An "event: progress" message, sent when a status check of a running job finds new
+    progress: at most one per job per check, carrying the latest. The job's own fields are
+    unchanged by it, so no "job" message goes with it."""
+
+    event: Literal["progress"]
+    id: str = Field(description="The event ID, '<epoch>:<sequence>', as for job messages.")
+    data: ProgressData
+
+
+class ResyncMessage(BaseModel):
+    """An "event: resync" message, without an ID. The service sends it when a client's
+    Last-Event-ID comes from an earlier service run or from before the 1,000-event buffer; the
+    client then fetches the current state again."""
+
+    event: Literal["resync"]
+    data: ResyncData
+
+
+class EventMessage(RootModel[Annotated[JobMessage | TargetMessage | ProgressMessage
+                                       | ResyncMessage,
+                                       Field(discriminator="event")]]):
+    """One Server-Sent Events message. Each message is the lines "id: <id>" (job, target and
+    progress messages), "event: <event>" and "data: <data as compact JSON>", followed by a
+    blank line. The stream also sends ": keep-alive" comment lines, which carry no message."""

@@ -1,0 +1,7 @@
+Traceback (most recent call last):
+  File "/opt/venv/bin/qcw", line 5, in <module>
+    from qchem_workbench.cli.main import app
+  File "/opt/venv/lib/python3.12/site-packages/qchem_workbench/cli/main.py", line 34, in <module>
+    import typer
+ModuleNotFoundError: No module named 'typer'
+engine-info exit 1

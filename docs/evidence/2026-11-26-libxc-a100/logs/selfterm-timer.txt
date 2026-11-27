@@ -1,0 +1,2 @@
+NEXT                        LEFT       LAST PASSED UNIT               ACTIVATES
+Fri 2026-11-27 04:35:38 UTC 46min left n/a  n/a    qcw-selfterm.timer qcw-selfterm.service

@@ -1,0 +1,122 @@
+"""Basis-set names PySCF accepts, and the elements each covers, checked on the host.
+
+The host has no PySCF, so scripts/basis_coverage.py records PySCF's own answer inside the
+engine image in basis_coverage.json, and tests/engine/test_engine_basis.py checks that the
+file and the key functions below agree with the pinned PySCF and basis-set-exchange.
+
+The file also records, for each basis set whose definition carries effective core potentials,
+the elements that need one ("needed", from PySCF's bse_predefined_ecp, the lookup that the
+runner uses) and the elements whose potential PySCF can load ("loadable").
+"""
+
+import difflib
+import json
+import re
+from collections.abc import Iterable
+from functools import cache
+from importlib import resources
+
+from .errors import SettingError
+
+# PySCF 2.15.1, pyscf/gto/basis/__init__.py, _is_pople_basis (read 2026-11-24).
+_POPLE = re.compile(r"(?:6311?|321|431)\+{0,2}g(?:\*{1,2}|s{1,2})?(?:\([a-z0-9,]+\))?")
+
+
+class UnknownBasisError(SettingError):
+    """No basis set of this name is known to PySCF or basis-set-exchange."""
+
+
+@cache
+def _shipped() -> dict:
+    text = resources.files(__package__).joinpath("basis_coverage.json").read_text("utf-8")
+    return json.loads(text)
+
+
+def pyscf_key(name: str) -> str:
+    """PySCF 2.15.1, pyscf/gto/basis/__init__.py, _format_basis_name."""
+    return name.lower().replace("-", "").replace("_", "").replace(" ", "")
+
+
+def bse_key(name: str) -> str:
+    """basis-set-exchange 0.12, basis_set_exchange/misc.py, transform_basis_name."""
+    return name.lower().replace("/", "_sl_").replace("*", "_st_")
+
+
+def is_pople(key: str) -> bool:
+    return _POPLE.fullmatch(key) is not None
+
+
+def basis_elements(name: str, coverage: dict | None = None) -> frozenset[str] | None:
+    data = coverage if coverage is not None else _shipped()
+    key = pyscf_key(name)
+    if key in data["pyscf"]:
+        return frozenset(data["pyscf"][key].split())
+    if is_pople(key):
+        return None
+    entry = data["bse"].get(bse_key(name))
+    if entry is not None:
+        return frozenset(entry["elements"].split())
+    # Suggestions are shown under their display names and matched without regard to case,
+    # hyphens, underscores or spaces, so "DEF2-TZVPP" finds "def2-TZVP".
+    shown = {key_: key_ for key_ in data["pyscf"]}
+    shown.update({pyscf_key(v["display"]): v["display"] for v in data["bse"].values()})
+    close = difflib.get_close_matches(key, list(shown), n=3, cutoff=0.75)
+    hint = f"; close matches: {', '.join(shown[c] for c in close)}" if close else ""
+    raise UnknownBasisError(f"unknown basis set {name!r}{hint}")
+
+
+def display_name(name: str, coverage: dict | None = None) -> str:
+    """The spelling basis-set-exchange gives ``name`` (for example LANL2DZ), or ``name`` itself."""
+    data = coverage if coverage is not None else _shipped()
+    key = pyscf_key(name)
+    for entry in data["bse"].values():
+        if pyscf_key(entry["display"]) == key:
+            return entry["display"]
+    return name
+
+
+def check_basis_name(name: str, coverage: dict | None = None) -> None:
+    basis_elements(name, coverage)
+
+
+def check_basis_covers(name: str, elements: Iterable[str], coverage: dict | None = None) -> None:
+    covered = basis_elements(name, coverage)
+    if covered is None:
+        return
+    wanted = set(elements)
+    missing = sorted(wanted - covered)
+    if missing:
+        raise SettingError(f"{name} does not cover {', '.join(missing)}; choose a basis set "
+                           "that defines every element in the molecule")
+    data = coverage if coverage is not None else _shipped()
+    ecp = data.get("ecp", {}).get(pyscf_key(name))
+    if ecp is not None:
+        no_ecp = sorted((wanted & set(ecp["needed"].split())) - set(ecp["loadable"].split()))
+        if no_ecp:
+            raise SettingError(f"{name} needs an effective core potential for "
+                               f"{', '.join(no_ecp)} that the engine cannot load; choose a "
+                               "basis set that defines these elements all-electron or with a "
+                               "loadable core potential")
+
+
+def check_method_basis_covers(method: str, elements: Iterable[str],
+                              coverage: dict | None = None) -> None:
+    """Check the basis a method defines for itself, as the engine's dft3c setup builds it.
+
+    The generator loads that basis the way PySCF does and records which elements get an
+    effective core potential, so an element whose basis needs one that the engine does not
+    assign is refused instead of being run without it.
+    """
+    data = coverage if coverage is not None else _shipped()
+    entry = data["methods"][method]
+    wanted = set(elements)
+    missing = sorted(wanted - set(entry["elements"].split()))
+    if missing:
+        raise SettingError(f"{method} ({entry['basis']}) does not cover {', '.join(missing)}; "
+                           "choose a method whose basis set defines every element in the "
+                           "molecule")
+    no_ecp = sorted((wanted & set(entry["ecp_required"].split())) - set(entry["ecp"].split()))
+    if no_ecp:
+        raise SettingError(f"{method} needs an effective core potential for {', '.join(no_ecp)} "
+                           "that the engine does not assign; choose a method with a basis set "
+                           "that is all-electron for these elements")

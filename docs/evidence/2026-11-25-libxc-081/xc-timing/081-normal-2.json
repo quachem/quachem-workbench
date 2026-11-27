@@ -1,0 +1,29 @@
+{
+ "label": "081-normal",
+ "points": 2000000,
+ "calls": 50,
+ "cuda_launch_blocking": null,
+ "libxc_version": "7.0.0 (CUDA)",
+ "rows": [
+  {
+   "xc": "LDA_X",
+   "ms_per_call": 2.774,
+   "sum_zk": -1396296.0158703732
+  },
+  {
+   "xc": "LDA_C_VWN",
+   "ms_per_call": 9.71,
+   "sum_zk": -138535.9031543279
+  },
+  {
+   "xc": "GGA_X_B88",
+   "ms_per_call": 6.353,
+   "sum_zk": -1496223.506959223
+  },
+  {
+   "xc": "MGGA_X_R2SCAN",
+   "ms_per_call": 11.212,
+   "sum_zk": -1546312.3987729219
+  }
+ ]
+}

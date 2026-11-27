@@ -1,0 +1,99 @@
+"""clean, addh, validate, pointgroup, symmetrize and replicate: the commands answered by RDKit
+(chem/editing.py) and the symmetry code (chem/symmetry.py). An edit among them records its
+resulting content hash in the log, and replay stops when a library update changes the answer."""
+
+from ...chem import editing, symmetry
+from ..commands import ArgSpec, CommandSpec, RunResult
+from ..state import active_structure, with_structure
+from .basic import atom_count
+
+
+def _clean(state, values):
+    [fixed] = values
+    result = editing.clean(active_structure(state), fixed or ())
+    note = "converged" if result.converged else "stopped after the step limit; run clean again"
+    return RunResult(with_structure(state, result.structure), f"{result.force_field}: {note}")
+
+
+def _addh(state, values):
+    s = active_structure(state)
+    added = editing.add_hydrogens(s)
+    count = len(added.elements) - len(s.elements)
+    return RunResult(with_structure(state, added, ()),
+                     f"{count} hydrogen{'' if count == 1 else 's'} added")
+
+
+def _validate(state, values):
+    problems = editing.chemistry_problems(active_structure(state))
+    if not problems:
+        return RunResult(message="no problems found")
+    return RunResult(message="\n".join(p.message for p in problems))
+
+
+def _describe(pg: symmetry.PointGroup) -> str:
+    if pg.name == "C1":
+        return (f"point group C1 (symmetry number 1): no symmetry operation other than the "
+                f"identity within {pg.tolerance_bohr:g} bohr; try a larger tolerance, for "
+                "example pointgroup 0.05")
+    return (f"point group {pg.name} (symmetry number {pg.symmetry_number}, tolerance "
+            f"{pg.tolerance_bohr:g} bohr; atoms are within {pg.max_deviation_angstrom:.4f} Å of "
+            "exact symmetry)")
+
+
+def _pointgroup(state, values):
+    [tolerance] = values
+    return RunResult(message=_describe(symmetry.point_group(active_structure(state), tolerance)))
+
+
+def _symmetrize(state, values):
+    group, tolerance = values
+    structure, pg = symmetry.symmetrize(active_structure(state), group, tolerance)
+    return RunResult(with_structure(state, structure),
+                     f"symmetrized to {pg.name} at a tolerance of {pg.tolerance_bohr:g} bohr; "
+                     f"atoms moved by at most {pg.max_deviation_angstrom:.4f} Å")
+
+
+def _replicate(state, values):
+    group, atoms = values
+    s = active_structure(state)
+    built = symmetry.replicate(s, group, atoms)
+    return RunResult(with_structure(state, built, ()),
+                     f"{atom_count(len(built.elements) - len(s.elements))} added")
+
+
+_TOLERANCE = ArgSpec("tolerance", "number",
+                     "type a tolerance in bohr, or press Enter for the default of 0.01",
+                     optional=True)
+
+CHEMISTRY_COMMANDS = (
+    CommandSpec("clean", ("cl", "minimize"), "edit",
+                "Tidy the geometry with a fast force-field optimisation (MMFF94, or UFF).",
+                "clean [<atoms to keep fixed>]", "clean index 1-3",
+                (ArgSpec("fixed atoms", "atoms",
+                         "type atoms to keep fixed, or press Enter for none", optional=True),),
+                _clean, chemistry=True),
+    CommandSpec("addh", ("h_add",), "edit", "Add hydrogens to fill each atom's usual valence.",
+                "addh", "addh", (), _addh, chemistry=True),
+    CommandSpec("validate", ("check",), "info",
+                "Check valences, rings and charges of the structure with RDKit.", "validate",
+                "validate", (), _validate),
+    CommandSpec("pointgroup", ("pg",), "info",
+                "Detect the point group within a tolerance in bohr, as the thermochemistry "
+                "does.", "pointgroup [<tolerance in bohr>]", "pointgroup 0.05", (_TOLERANCE,),
+                _pointgroup),
+    CommandSpec("symmetrize", ("sym", "symmetrise"), "edit",
+                "Move atoms onto exact symmetry: the detected point group, or a named one.",
+                "symmetrize [<point group>][, <tolerance in bohr>]", "symmetrize Cs",
+                (ArgSpec("point group", "text",
+                         "type a point group, or press Enter to use the detected one",
+                         optional=True), _TOLERANCE),
+                _symmetrize, chemistry=True),
+    CommandSpec("replicate", ("rep",), "edit",
+                "Build a symmetric structure: add the images of atoms under a point group "
+                "about the origin, with the principal axis along z.",
+                "replicate <point group>, <atoms>", "replicate D3h, index 2",
+                (ArgSpec("point group", "text", "type a point group, for example C3v"),
+                 ArgSpec("atoms", "atoms", "pick the atoms to replicate",
+                         selection_default=True)),
+                _replicate, chemistry=True),
+)

@@ -1,0 +1,215 @@
+# Reference files downloaded by the validation suite. The suite downloads each file from its
+# original source, checks its SHA-256 and keeps it only in the local cache (validation-cache/,
+# ignored by git). Extracts the suite needs in the repository (data/*.toml) cite their sources.
+# Checksums were measured on 2026-11-24.
+# Licence and terms findings for each dataset are recorded in docs/decisions.md, "Validation
+# reference data".
+
+[dataset.gmtkn55]
+citation = "L. Goerigk, A. Hansen, C. Bauer, S. Ehrlich, A. Najibi and S. Grimme, Phys. Chem. Chem. Phys. 2017, 19, 32184-32215, https://doi.org/10.1039/C7CP04913G"
+terms = "No licence or terms of use stated on the GMTKN55 pages (checked 2026-11-24). Downloaded at run time and cited; not redistributed."
+terms_source = "https://www.chemie.uni-bonn.de/grimme/de/software/gmtkn/gmtkn55"
+
+[dataset.psi4]
+citation = "D. G. A. Smith et al., Psi4 1.4: Open-source software for high-throughput quantum chemistry, J. Chem. Phys. 2020, 152, 184108, https://doi.org/10.1063/5.0006002; test files from psi4/psi4 at tag v1.10 (commit f2492db10de56b30b188239bdc6b4cfbc4a23bd5)"
+terms = "LGPL-3.0 (COPYING.LESSER at the pinned commit). The input and output files are downloaded at run time and not redistributed; the molecular geometries of the four test inputs are copied into a0.toml, with this citation, as small factual inputs under the LGPL-3.0."
+terms_source = "https://github.com/psi4/psi4/blob/f2492db10de56b30b188239bdc6b4cfbc4a23bd5/COPYING.LESSER"
+
+[dataset.shimanouchi]
+citation = "T. Shimanouchi, Tables of Molecular Vibrational Frequencies, Consolidated Volume I, NSRDS-NBS 39 (National Bureau of Standards, Washington, 1972), https://nvlpubs.nist.gov/nistpubs/Legacy/NSRDS/nbsnsrds39.pdf"
+terms = "The PDF's title page states: copyright 1972 by the Secretary of Commerce on behalf of the United States Government. The suite downloads the PDF at run time to check its committed, cited transcription."
+terms_source = "https://www.nist.gov/open/copyright-fair-use-and-licensing-statements-srd-data-software-and-technical-series-publications"
+
+[dataset.cccbdb]
+citation = "NIST Computational Chemistry Comparison and Benchmark Database, NIST Standard Reference Database Number 101, Release 22, May 2022, R. D. Johnson III (ed.), https://doi.org/10.18434/T47C7Z"
+terms = "The site offers no bulk download. The suite reads two pages per molecule at run time, at most one request every 15 seconds, and keeps the pages only in its local cache."
+terms_source = "https://www.nist.gov/open/copyright-fair-use-and-licensing-statements-srd-data-software-and-technical-series-publications"
+
+# GMTKN55 serves these files over HTTP only: HTTPS connections to www.thch.uni-bonn.de were
+# refused on 2026-11-24. The recorded checksums protect the downloads.
+
+[[file]]
+key = "gmtkn55/ISO34.tar"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/ISO34.tar"
+sha256 = "f9aa2508b0d611b4e4d74a1285821b0b767ab9a752272bb8148980d66bc301f0"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/CHARGE_MULTIPLICITY_ISO34.txt"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/CHARGE_MULTIPLICITY_ISO34.txt"
+sha256 = "ca8b684ea1ccd0c68d0d7ffd67646288d43c16fe5d6c2c9519beabed2754bbea"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/results/ISO34/r2SCAN-3c.html"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/ISO34/r2SCAN-3c/result.html"
+sha256 = "fcd35aabc517e3dd0cae49a560e64c10225057c555c2742b4263b579539eee5c"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/results/ISO34/PBE0.html"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/ISO34/PBE0/result.html"
+sha256 = "54bd01ec8ea96c55b86c920b67346f940a41e4a625ee2ba3b41591060d66ca36"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/TAUT15.tar"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/TAUT15.tar"
+sha256 = "a117f0f320d42511d26c54e7af519425097c73442f691b1be2b497dd4de3e8d4"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/CHARGE_MULTIPLICITY_TAUT15.txt"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/CHARGE_MULTIPLICITY_TAUT15.txt"
+sha256 = "be95f2a7f49ea1a8f01a0ad9caafa23e0cc14e9bacc6d38846e1ea26b74568a0"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/results/TAUT15/r2SCAN-3c.html"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/TAUT15/r2SCAN-3c/result.html"
+sha256 = "cad7a0fff1774e748bb5a045df07eb07c9cb6a8d8999c89379b787eb8fb72e99"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/results/TAUT15/PBE0.html"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/TAUT15/PBE0/result.html"
+sha256 = "010779aa567de761057b1f5503ab388c8697ae54a2eb67488394d4f1b958f411"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/ACONF.tar"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/ACONF.tar"
+sha256 = "4394352c94c66dc023a3aeac9a9667f054963f2218859c4e5d746c32cc6c66e9"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/CHARGE_MULTIPLICITY_ACONF.txt"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/CHARGE_MULTIPLICITY_ACONF.txt"
+sha256 = "b2e6b0a1ad9c68b772ffa1894c03471de346eaec5789e3a973be94c6010d43a1"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/results/ACONF/r2SCAN-3c.html"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/ACONF/r2SCAN-3c/result.html"
+sha256 = "329b6aa07b664ecaf84eb266557250622d4c4bdb9348baae86ec0b1f34c1e3a5"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/results/ACONF/PBE0.html"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/ACONF/PBE0/result.html"
+sha256 = "bb5aa4868e9e54019a70487703dcbe0c20c4b6379b138acda77c9334610fd29f"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/SCONF.tar"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/SCONF.tar"
+sha256 = "c575af83f0f8a4ac3ef709e4ce128bdc2594277f1983bae6006d56e261740b7a"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/CHARGE_MULTIPLICITY_SCONF.txt"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/CHARGE_MULTIPLICITY_SCONF.txt"
+sha256 = "bb7690e1643306f28c241322ef85dfb8b66a12660316d2f35af4c5be5f0c95f3"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/results/SCONF/r2SCAN-3c.html"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/SCONF/r2SCAN-3c/result.html"
+sha256 = "32f72acc5106b0f3cfa2f567efb786104dfdf93d787fd0a030fbadbd7bb68c08"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/results/SCONF/PBE0.html"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/SCONF/PBE0/result.html"
+sha256 = "d99c76a7b07288be8a39ba1551da38c247f466c9e9e7aa85b00d51f95dc81fd8"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/BUT14DIOL.tar"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/BUT14DIOL.tar"
+sha256 = "834a00aaa9b2019d8a25744e406ae1e1da10226ead9193256bdd6cd7df6f5f74"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/CHARGE_MULTIPLICITY_BUT14DIOL.txt"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/CHARGE_MULTIPLICITY_BUT14DIOL.txt"
+sha256 = "9aa2713645d8cdf8cd5e258b2020f33c101471b1ab6c4e0b94e704305b5177ca"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/results/BUT14DIOL/r2SCAN-3c.html"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/BUT14DIOL/r2SCAN-3c/result.html"
+sha256 = "8186469333a261d7e7261cce3f9c2477ab428e3d6b7c7e1797dff229bd7491df"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/results/BUT14DIOL/PBE0.html"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/BUT14DIOL/PBE0/result.html"
+sha256 = "a157bf180fed50d35d29229ee768cd48e5bab09753266f8801617bb6cfd066da"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/Amino20x4.tar"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/Amino20x4.tar"
+sha256 = "b8744bead1dfabe9aab3e332311fe93fe16a7d26b5b70a035f262fff6006e347"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/CHARGE_MULTIPLICITY_Amino20x4.txt"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/CHARGE_MULTIPLICITY_Amino20x4.txt"
+sha256 = "079feac148e5d91204b1abbba6654a36f0314f53f98f3a60ed10cd05f72b64e2"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/results/Amino20x4/r2SCAN-3c.html"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/Amino20x4/r2SCAN-3c/result.html"
+sha256 = "88c9825154dbdbd5ba323bb76338dcf5b2fc54e9a7877cb51295421b1e083bf2"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/results/Amino20x4/PBE0.html"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/Amino20x4/PBE0/result.html"
+sha256 = "c7767465a26996934b732dcf18565d925df46762bffbc0567195f6e4271869e7"
+dataset = "gmtkn55"
+
+[[file]]
+key = "psi4/scf1/input.dat"
+url = "https://raw.githubusercontent.com/psi4/psi4/f2492db10de56b30b188239bdc6b4cfbc4a23bd5/tests/scf1/input.dat"
+sha256 = "a2ba60536cb207cdfe6c700afd69a36838c6b6d13737e11cb8c10dcf90a20b57"
+dataset = "psi4"
+
+[[file]]
+key = "psi4/castup1/input.dat"
+url = "https://raw.githubusercontent.com/psi4/psi4/f2492db10de56b30b188239bdc6b4cfbc4a23bd5/tests/castup1/input.dat"
+sha256 = "3f75a5280c863fa3103059c35ac97d4ebcc76d32a3cac5daf3b70edaad957921"
+dataset = "psi4"
+
+[[file]]
+key = "psi4/sad1/input.dat"
+url = "https://raw.githubusercontent.com/psi4/psi4/f2492db10de56b30b188239bdc6b4cfbc4a23bd5/tests/sad1/input.dat"
+sha256 = "4b6434daaf031a6d0f5bcc6e988d59384e9d8622a20d763080caa3c09e4ca910"
+dataset = "psi4"
+
+[[file]]
+key = "psi4/scf4/input.dat"
+url = "https://raw.githubusercontent.com/psi4/psi4/f2492db10de56b30b188239bdc6b4cfbc4a23bd5/tests/scf4/input.dat"
+sha256 = "aa2e2b19b5185656170ecf3d870b5b58ab627a826d7f1833abd7666ec74c5646"
+dataset = "psi4"
+
+[[file]]
+key = "psi4/dft-b3lyp/output.ref"
+url = "https://raw.githubusercontent.com/psi4/psi4/f2492db10de56b30b188239bdc6b4cfbc4a23bd5/tests/dft-b3lyp/output.ref"
+sha256 = "69c66664030d40eefc18bf4ac0e84cf5e79f043b3272c41b4b3c28f52f150869"
+dataset = "psi4"
+
+[[file]]
+key = "psi4/dft-custom-hybrid/output.ref"
+url = "https://raw.githubusercontent.com/psi4/psi4/f2492db10de56b30b188239bdc6b4cfbc4a23bd5/tests/dft-custom-hybrid/output.ref"
+sha256 = "23afdb9b62415a352c48ea9b2ef72fce3e3311bbec983a2d6855e636028a235e"
+dataset = "psi4"
+
+[[file]]
+key = "shimanouchi/nbsnsrds39.pdf"
+url = "https://nvlpubs.nist.gov/nistpubs/Legacy/NSRDS/nbsnsrds39.pdf"
+sha256 = "56f86947c83a2e83cdde665ced59c101de1b7d379a9ed1acadac0c61d8db8191"
+dataset = "shimanouchi"

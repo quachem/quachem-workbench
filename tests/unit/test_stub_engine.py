@@ -1,0 +1,148 @@
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
+from qchem_workbench.cli.main import app
+from qchem_workbench.core.bundle import OUTPUT_DIR, RESULT_FILE, EngineImage, JobBundle
+from qchem_workbench.core.calculation import CalculationRequest, resolve
+from qchem_workbench.core.methods_text import citations_for, methods_paragraph
+from qchem_workbench.core.molecule import Molecule
+from qchem_workbench.core.result import is_stub, read_result
+from qchem_workbench.executors.base import ExecutionState, Submission
+from qchem_workbench.executors.stub import STUB_IMAGE, StubExecutor, stub_result
+
+REPO = Path(__file__).resolve().parents[2]
+WATER = Molecule.from_xyz("O 0 0 0.1173\nH 0 0.7572 -0.4692\nH 0 -0.7572 -0.4692", name="water")
+CO2 = Molecule.from_xyz("C 0 0 0\nO 0 0 1.16\nO 0 0 -1.16", name="carbon dioxide")
+
+
+def _bundle(molecule: Molecule, task: str) -> JobBundle:
+    calc = resolve(CalculationRequest(task=task, method="b3lyp-d3bj", basis="def2-svp"))
+    return JobBundle(job_id="job-1", created_at=datetime.now(UTC), molecule=molecule,
+                     calculation=calc, image=StubExecutor().image_reference())
+
+
+def test_a_stub_water_frequency_result_has_three_modes_and_is_a_minimum():
+    result = stub_result(_bundle(WATER, "opt-freq"), datetime.now(UTC))
+    assert len(result.vibrations.frequencies_cm1) == 3
+    assert result.vibrations.is_minimum is True
+    assert result.thermochemistry is not None
+
+
+def test_a_stub_linear_molecule_has_three_n_minus_five_modes():
+    result = stub_result(_bundle(CO2, "freq"), datetime.now(UTC))
+    assert len(result.vibrations.frequencies_cm1) == 4
+
+
+def test_a_stub_single_point_has_no_vibrations():
+    result = stub_result(_bundle(WATER, "single-point"), datetime.now(UTC))
+    assert result.vibrations is None and result.energy_hartree is not None
+
+
+def test_the_same_molecule_always_gives_the_same_stub_energy():
+    first = stub_result(_bundle(WATER, "opt-freq"), datetime.now(UTC))
+    second = stub_result(_bundle(WATER, "opt-freq"), datetime.now(UTC))
+    assert first.energy_hartree == second.energy_hartree
+    assert first.vibrations.frequencies_cm1 == second.vibrations.frequencies_cm1
+
+
+def test_a_stub_result_is_labelled_and_has_no_methods_paragraph_or_citations():
+    result = stub_result(_bundle(WATER, "opt-freq"), datetime.now(UTC))
+    assert is_stub(result) is True
+    assert result.provenance.image.reference == STUB_IMAGE
+    assert "No calculation was run" in methods_paragraph(result)
+    assert citations_for(result) == []
+
+
+def test_the_stub_executor_writes_a_readable_result(tmp_path):
+    directory = tmp_path / "job"
+    _bundle(WATER, "opt-freq").write(directory)
+    state = StubExecutor(run_seconds=0).run_to_completion(directory, poll_seconds=0.01)
+    assert state == ExecutionState.COMPLETED
+    assert is_stub(read_result(directory / OUTPUT_DIR / RESULT_FILE))
+
+
+def test_a_cancelled_stub_job_is_cancelled_and_writes_no_result(tmp_path):
+    directory = tmp_path / "job"
+    _bundle(WATER, "opt-freq").write(directory)
+    executor = StubExecutor(run_seconds=30)
+    submission = executor.submit(directory)
+    executor.cancel(submission)
+    assert executor.status(submission) == ExecutionState.CANCELLED
+    assert not (directory / OUTPUT_DIR / RESULT_FILE).exists()
+
+
+def test_qcw_run_on_the_stub_target_completes_and_labels_the_result(tmp_path, monkeypatch,
+                                                                       api_env_factory):
+    from conftest import point_cli_at, ticking
+
+    from qchem_workbench.cli import job_cmds
+    from qchem_workbench.jobs.targets import DEMO_TARGET
+
+    env = api_env_factory(targets={"stub": DEMO_TARGET},
+                          executors={"stub": StubExecutor(run_seconds=0)})
+    point_cli_at(env, monkeypatch)
+    monkeypatch.setattr(job_cmds, "POLL_SECONDS", 0.01)
+    with ticking(env):
+        result = CliRunner().invoke(app, [
+            "run", str(REPO / "examples" / "water-opt-freq.toml"), "--out",
+            str(tmp_path / "results"), "--target", "stub", "--json"])
+        text = CliRunner().invoke(app, [
+            "run", str(REPO / "examples" / "water-opt-freq.toml"), "--out",
+            str(tmp_path / "results"), "--target", "stub"])
+    assert result.exit_code == 0, result.output
+    job = json.loads(result.stdout)["jobs"][0]
+    assert (job["status"], job["stand_in"], job["citations"]) == ("completed", True, [])
+    assert "No calculation was run" in job["methods_paragraph"]
+    assert text.exit_code == 0, text.output
+    assert "STAND-IN VALUES from the stub engine" in text.stdout
+
+def test_the_stub_image_digest_is_a_valid_sha256():
+    assert EngineImage.model_validate(StubExecutor().image_reference().model_dump())
+
+
+def test_a_stub_job_that_this_executor_did_not_start_reports_gone():
+    executor = StubExecutor(run_seconds=0)
+    assert executor.status(Submission(job_id="unknown", handle="stub-unknown")) == (
+        ExecutionState.GONE)
+
+
+def test_the_stub_executor_finds_a_job_it_started_and_none_it_did_not(tmp_path):
+    directory = tmp_path / "job"
+    _bundle(WATER, "single-point").write(directory)
+    executor = StubExecutor(run_seconds=0)
+    submission = executor.submit(directory)
+    assert executor.find_submission("job-1") == submission
+    assert StubExecutor().find_submission("job-1") is None
+
+
+def test_the_stub_executor_refuses_a_delayed_start(tmp_path):
+    directory = tmp_path / "job"
+    _bundle(WATER, "single-point").write(directory)
+    with pytest.raises(ValueError, match="does not own delayed starts"):
+        StubExecutor().submit(directory, begin_at=datetime.now(UTC))
+
+
+def test_a_stub_job_without_a_run_time_has_finished_when_submit_returns(tmp_path):
+    directory = tmp_path / "job"
+    _bundle(WATER, "single-point").write(directory)
+    executor = StubExecutor(run_seconds=0)
+    submission = executor.submit(directory)
+    assert executor.status(submission) == ExecutionState.COMPLETED
+    assert is_stub(read_result(directory / OUTPUT_DIR / RESULT_FILE))
+
+
+def test_a_stub_job_reports_its_stages_and_step_numbers_as_progress_without_values(tmp_path):
+    from qchem_workbench.core.progress import PROGRESS_FILE, read_progress_file
+
+    directory = tmp_path / "job"
+    _bundle(WATER, "opt-freq").write(directory)
+    StubExecutor(run_seconds=0).run_to_completion(directory, poll_seconds=0.01)
+    records, _ = read_progress_file(directory / OUTPUT_DIR / PROGRESS_FILE, 0)
+    assert [(r.stage, r.step) for r in records] == [
+        ("optimisation", None), ("optimisation", 1), ("optimisation", 2), ("optimisation", 3),
+        ("final_scf", None), ("hessian", None), ("ir_intensities", None)]
+    assert all(r.energy_hartree is None for r in records)  # stand-in data is never reported

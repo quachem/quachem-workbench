@@ -1,0 +1,102 @@
+{
+  "gpu": {
+    "name": "NVIDIA GeForce RTX 3070",
+    "compute_capability": "8.6",
+    "total_memory_bytes": 8589410304,
+    "concurrent_managed_access": false,
+    "driver_version": 13030,
+    "runtime_version": 12080
+  },
+  "results": [
+    {
+      "method": "b3lyp-d3bj",
+      "basis": "def2-svp",
+      "energy_cpu_hartree": -76.3587157066485,
+      "energy_gpu_hartree": -76.35871570664118,
+      "energy_difference_hartree": 7.318590178329032e-12,
+      "gradient_max_difference_hartree_per_bohr": 2.740839946113738e-07,
+      "frequencies_cpu_cm1": [
+        1597.8548835596266,
+        3905.8462469457254,
+        4012.0960207157896
+      ],
+      "frequencies_gpu_cm1": [
+        1597.8513086041194,
+        3905.8459203887774,
+        4012.0973769523903
+      ],
+      "frequency_max_difference_cm1": 0.0035749555072470685,
+      "intensities_cpu_km_mol": [
+        58.8680562749466,
+        5.544942904151338,
+        32.28290869717728
+      ],
+      "intensities_gpu_km_mol": [
+        58.86818366928169,
+        5.544823885481676,
+        32.2836305000895
+      ],
+      "intensity_max_difference_km_mol": 0.0007218029122242342
+    },
+    {
+      "method": "pbe0-d3bj",
+      "basis": "def2-svp",
+      "energy_cpu_hartree": -76.27654123077771,
+      "energy_gpu_hartree": -76.27654123077038,
+      "energy_difference_hartree": 7.332801033044234e-12,
+      "gradient_max_difference_hartree_per_bohr": 2.4407613441468357e-07,
+      "frequencies_cpu_cm1": [
+        1613.2739024032485,
+        3927.027511542892,
+        4037.5425204717862
+      ],
+      "frequencies_gpu_cm1": [
+        1613.267673335041,
+        3927.026000698617,
+        4037.5425225560048
+      ],
+      "frequency_max_difference_cm1": 0.006229068207403543,
+      "intensities_cpu_km_mol": [
+        62.09630440384364,
+        9.642607258786404,
+        44.1654616260911
+      ],
+      "intensities_gpu_km_mol": [
+        62.09636464681825,
+        9.642663604150643,
+        44.16658594022959
+      ],
+      "intensity_max_difference_km_mol": 0.0011243141384866817
+    },
+    {
+      "method": "hf",
+      "basis": "def2-svp",
+      "energy_cpu_hartree": -75.96098398707665,
+      "energy_gpu_hartree": -75.96098398705954,
+      "energy_difference_hartree": 1.7109869077103212e-11,
+      "gradient_max_difference_hartree_per_bohr": 6.856738949956309e-07,
+      "frequencies_cpu_cm1": [
+        1790.3326615465487,
+        3972.0740591730896,
+        4061.814177609285
+      ],
+      "frequencies_gpu_cm1": [
+        1790.3317291923877,
+        3972.075928862795,
+        4061.8150756051073
+      ],
+      "frequency_max_difference_cm1": 0.0018696897054724104,
+      "intensities_cpu_km_mol": [
+        80.35189983512856,
+        25.486178355103654,
+        68.13183406271318
+      ],
+      "intensities_gpu_km_mol": [
+        80.35163045985377,
+        25.485758154427394,
+        68.13134696016822
+      ],
+      "intensity_max_difference_km_mol": 0.00048710254496597827
+    }
+  ]
+}

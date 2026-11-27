@@ -1,0 +1,50 @@
+# Callers of cudaMallocManaged in each wheel's libxc.so (objdump -d .text, enclosing function of each call)
+## gpu4pyscf-libxc-cuda12x 0.8.1 (no caller)
+strings matching cudaMallocManaged: 3
+## gpu4pyscf-libxc-cuda12x 0.9.0
+      1 <_Z18libxc_calloc_flagsmmi>:
+      1 <_Z18libxc_malloc_flagsmi>:
+strings matching cudaMallocManaged: 3
+## Callers of libxc_malloc_flags in 0.9.0 (count, function)
+      3 <xc_mix_init(xc_func_type*, int, int const*, double const*)>:
+      1 <xc_gga_c_lyp_init(xc_func_type*)>:
+      1 <xc_gga_c_lypr_init(xc_func_type*)>:
+     37 <xc_mgga_vars_allocate_all_flags(int, unsigned long, xc_dimensions const*, int, int, int, int, int, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, double**, int)>:
+      1 <lda_x_init(xc_func_type*)>:
+      1 <lda_c_pw_init(xc_func_type*)>:
+      1 <lda_c_pz_init(xc_func_type*)>:
+      1 <gga_c_p86_init(xc_func_type*)>:
+      1 <gga_c_pbe_init(xc_func_type*)>:
+      1 <gga_x_b88_init(xc_func_type*)>:
+      1 <gga_x_hjs_init(xc_func_type*)>:
+      2 <gga_x_pbe_init(xc_func_type*)>:
+      1 <gga_x_optx_init(xc_func_type*)>:
+      1 <gga_x_pw86_init(xc_func_type*)>:
+      1 <gga_x_pw91_init(xc_func_type*)>:
+      1 <gga_x_rpbe_init(xc_func_type*)>:
+      1 <gga_xc_b97_init(xc_func_type*)>:
+      1 <mgga_c_m08_init(xc_func_type*)>:
+      1 <mgga_x_m05_init(xc_func_type*)>:
+      1 <gga_xc_wb97_init(xc_func_type*)>:
+      3 <mgga_c_m06l_init(xc_func_type*)>:
+      1 <mgga_c_tpss_init(xc_func_type*)>:
+      1 <mgga_c_vsxc_init(xc_func_type*)>:
+      1 <mgga_x_br89_init(xc_func_type*)>:
+      1 <mgga_x_m06l_init(xc_func_type*)>:
+      1 <mgga_x_mn12_init(xc_func_type*)>:
+      1 <mgga_x_scan_init(xc_func_type*)>:
+      1 <mgga_x_tpss_init(xc_func_type*)>:
+      1 <mgga_c_scanl_init(xc_func_type*)>:
+      1 <mgga_x_rscan_init(xc_func_type*)>:
+      1 <mgga_x_scanl_init(xc_func_type*)>:
+      1 <mgga_c_r2scan_init(xc_func_type*)>:
+      1 <mgga_x_r2scan_init(xc_func_type*)>:
+      1 <mgga_xc_b97mv_init(xc_func_type*)>:
+      1 <gga_x_ityh_pbe_init(xc_func_type*)>:
+      1 <mgga_c_r2scanl_init(xc_func_type*)>:
+      1 <mgga_c_revtpss_init(xc_func_type*)>:
+      1 <mgga_x_r2scanl_init(xc_func_type*)>:
+      1 <hyb_mgga_x_scan0_init(xc_func_type*)>:
+      1 <hyb_mgga_xc_wb97mv_init(xc_func_type*)>:
+      1 <hyb_mgga_x_revscan0_init(xc_func_type*)>:
+      2 <xc_func_init_flags>:

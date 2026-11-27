@@ -1,0 +1,55 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "attribution": {
+      "title": "Attribution",
+      "type": "string"
+    },
+    "charge": {
+      "title": "Charge",
+      "type": "integer"
+    },
+    "cid": {
+      "title": "Cid",
+      "type": "integer"
+    },
+    "formula": {
+      "title": "Formula",
+      "type": "string"
+    },
+    "query": {
+      "title": "Query",
+      "type": "string"
+    },
+    "schema": {
+      "const": "qcw.lookup.v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "smiles": {
+      "title": "Smiles",
+      "type": "string"
+    },
+    "title": {
+      "title": "Title",
+      "type": "string"
+    },
+    "url": {
+      "title": "Url",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "query",
+    "cid",
+    "title",
+    "smiles",
+    "formula",
+    "charge",
+    "url",
+    "attribution"
+  ],
+  "title": "LookupDocument",
+  "type": "object"
+}

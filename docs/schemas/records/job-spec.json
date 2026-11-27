@@ -1,0 +1,305 @@
+{
+  "$defs": {
+    "Molecule": {
+      "additionalProperties": false,
+      "description": "An immutable molecular structure. Editing produces a new Molecule with parent_hash set.",
+      "properties": {
+        "bonds": {
+          "anyOf": [
+            {
+              "items": {
+                "maxItems": 3,
+                "minItems": 3,
+                "prefixItems": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bonds"
+        },
+        "charge": {
+          "default": 0,
+          "title": "Charge",
+          "type": "integer"
+        },
+        "coordinates_angstrom": {
+          "items": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Coordinates Angstrom",
+          "type": "array"
+        },
+        "elements": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Elements",
+          "type": "array"
+        },
+        "multiplicity": {
+          "default": 1,
+          "title": "Multiplicity",
+          "type": "integer"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "parent_hash": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parent Hash"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "elements",
+        "coordinates_angstrom"
+      ],
+      "title": "Molecule",
+      "type": "object"
+    },
+    "ResolvedCalculation": {
+      "description": "Every setting made explicit, with where its value came from.",
+      "properties": {
+        "settings": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ResolvedSetting"
+          },
+          "title": "Settings",
+          "type": "object"
+        },
+        "task": {
+          "$ref": "#/$defs/Task"
+        }
+      },
+      "required": [
+        "task",
+        "settings"
+      ],
+      "title": "ResolvedCalculation",
+      "type": "object"
+    },
+    "ResolvedSetting": {
+      "properties": {
+        "origin": {
+          "enum": [
+            "user",
+            "default",
+            "method"
+          ],
+          "title": "Origin",
+          "type": "string"
+        },
+        "provisional": {
+          "title": "Provisional",
+          "type": "boolean"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value"
+        }
+      },
+      "required": [
+        "value",
+        "origin",
+        "source",
+        "provisional"
+      ],
+      "title": "ResolvedSetting",
+      "type": "object"
+    },
+    "Task": {
+      "enum": [
+        "single-point",
+        "opt",
+        "freq",
+        "opt-freq"
+      ],
+      "title": "Task",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "actor": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Actor"
+    },
+    "approval_reasons": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Approval Reasons",
+      "type": "array"
+    },
+    "calculation": {
+      "$ref": "#/$defs/ResolvedCalculation"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "depends_on": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Depends On",
+      "type": "array"
+    },
+    "job_id": {
+      "title": "Job Id",
+      "type": "string"
+    },
+    "molecule": {
+      "$ref": "#/$defs/Molecule"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "not_before": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Not Before"
+    },
+    "position": {
+      "title": "Position",
+      "type": "number"
+    },
+    "priority": {
+      "default": 0,
+      "title": "Priority",
+      "type": "integer"
+    },
+    "project_id": {
+      "title": "Project Id",
+      "type": "string"
+    },
+    "rerun_of": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Rerun Of"
+    },
+    "route": {
+      "enum": [
+        "cli",
+        "interface"
+      ],
+      "title": "Route",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "set_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Set Id"
+    },
+    "target": {
+      "title": "Target",
+      "type": "string"
+    }
+  },
+  "required": [
+    "job_id",
+    "project_id",
+    "name",
+    "created_at",
+    "molecule",
+    "calculation",
+    "target",
+    "route",
+    "position"
+  ],
+  "title": "JobSpec",
+  "type": "object"
+}

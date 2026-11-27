@@ -1,0 +1,96 @@
+# Recorded 2026-11-27 from the containerised Slurm test cluster (Slurm 23.11.4) by the script that is now scripts/slurm-test-cluster-record.py, which submits held, running, completed, failed, cancelled and timed-out jobs. The test user is replaced with USER_ID and its numeric ID 2000 with 1000, also in "CANCELLED by 1000". tests/unit/test_slurm_parsing.py holds these lines as fixtures.
+$ sbatch --parsable -J qcw-0f8fad5b-d9cb-469f-a165-70867728950e -o /dev/null --begin=now+3600 --wrap true
+[exit 0]
+--stdout--
+16
+--stderr--
+
+$ sbatch --parsable -J qcw-0f8fad5b-d9cb-469f-a165-70867728950e -o /dev/null --wrap 'sleep 200'
+[exit 0]
+--stdout--
+17
+--stderr--
+
+$ sbatch --parsable -J qcw-0f8fad5b-d9cb-469f-a165-70867728950e -o /dev/null --wrap true
+[exit 0]
+--stdout--
+18
+--stderr--
+
+$ sbatch --parsable -J qcw-0f8fad5b-d9cb-469f-a165-70867728950e -o /dev/null --wrap 'exit 3'
+[exit 0]
+--stdout--
+19
+--stderr--
+
+$ sbatch --parsable -J qcw-0f8fad5b-d9cb-469f-a165-70867728950e -o /dev/null --wrap 'sleep 200'
+[exit 0]
+--stdout--
+20
+--stderr--
+
+$ sbatch --parsable -J qcw-0f8fad5b-d9cb-469f-a165-70867728950e -o /dev/null --time=1 --wrap 'sleep 300'
+[exit 0]
+--stdout--
+21
+--stderr--
+
+$ squeue -u USER_ID -h -o %i:%j:%T:%r
+[exit 0]
+--stdout--
+16:qcw-0f8fad5b-d9cb-469f-a165-70867728950e:PENDING:BeginTime
+21:qcw-0f8fad5b-d9cb-469f-a165-70867728950e:RUNNING:None
+17:qcw-0f8fad5b-d9cb-469f-a165-70867728950e:RUNNING:None
+20:qcw-0f8fad5b-d9cb-469f-a165-70867728950e:RUNNING:None
+--stderr--
+
+$ scancel 20
+[exit 0]
+--stdout--
+--stderr--
+
+$ scontrol -o show job 16
+[exit 0]
+--stdout--
+JobId=16 JobName=qcw-0f8fad5b-d9cb-469f-a165-70867728950e UserId=USER_ID(1000) GroupId=USER_ID(1000) MCS_label=N/A Priority=1 Nice=0 Account=qcw QOS=normal JobState=PENDING Reason=BeginTime Dependency=(null) Requeue=1 Restarts=0 BatchFlag=1 Reboot=0 ExitCode=0:0 RunTime=00:00:00 TimeLimit=UNLIMITED TimeMin=N/A SubmitTime=2026-11-27T07:01:24 EligibleTime=2026-11-27T08:01:24 AccrueTime=2026-11-27T08:01:24 StartTime=2026-11-27T08:01:24 EndTime=Unknown Deadline=N/A SuspendTime=None SecsPreSuspend=0 LastSchedEval=2026-11-27T07:01:24 Scheduler=Main Partition=compute AllocNode:Sid=ctl:5299 ReqNodeList=(null) ExcNodeList=(null) NodeList= NumNodes=1 NumCPUs=1 NumTasks=1 CPUs/Task=1 ReqB:S:C:T=0:0:*:* ReqTRES=cpu=1,mem=2000M,node=1,billing=1 AllocTRES=(null) Socks/Node=* NtasksPerN:B:S:C=0:0:*:* CoreSpec=* MinCPUsNode=1 MinMemoryNode=0 MinTmpDiskNode=0 Features=(null) DelayBoot=00:00:00 OverSubscribe=OK Contiguous=0 Licenses=(null) Network=(null) Command=(null) WorkDir=/home/USER_ID StdErr=/dev/null StdIn=/dev/null StdOut=/dev/null Power= 
+--stderr--
+
+$ sacct -X -n -P -o JobID,JobName,State,ExitCode,Reason -j 16,17,18,19,20,21
+[exit 0]
+--stdout--
+16|qcw-0f8fad5b-d9cb-469f-a165-70867728950e|PENDING|0:0|BeginTime
+17|qcw-0f8fad5b-d9cb-469f-a165-70867728950e|RUNNING|0:0|None
+18|qcw-0f8fad5b-d9cb-469f-a165-70867728950e|COMPLETED|0:0|None
+19|qcw-0f8fad5b-d9cb-469f-a165-70867728950e|FAILED|3:0|None
+20|qcw-0f8fad5b-d9cb-469f-a165-70867728950e|CANCELLED by 1000|0:0|None
+21|qcw-0f8fad5b-d9cb-469f-a165-70867728950e|TIMEOUT|0:0|None
+--stderr--
+
+$ sacct -n -P -o JobID,JobName,State,ExitCode,Reason -j 18
+[exit 0]
+--stdout--
+18|qcw-0f8fad5b-d9cb-469f-a165-70867728950e|COMPLETED|0:0|None
+18.batch|batch|COMPLETED|0:0|
+--stderr--
+
+$ scontrol -o show job 999999999
+[exit 1]
+--stdout--
+--stderr--
+slurm_load_jobs error: Invalid job id specified
+
+$ scancel 18
+[exit 0]
+--stdout--
+--stderr--
+
+$ sacct -X -n -P -o JobID,JobName,State,ExitCode,Reason -j 999999999
+[exit 0]
+--stdout--
+--stderr--
+
+$ scancel 16 17
+[exit 0]
+--stdout--
+--stderr--
+

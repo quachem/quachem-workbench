@@ -1,0 +1,9 @@
+{"label": "ideal Td methane", "pyscf_detect_symm": "Td", "pyscf_sigma": 12, "workbench": "Td", "sigma": 12, "max_deviation_A": 1.9229626863835638e-16}
+{"label": "methane + uniform noise +-4e-05 A", "pyscf_detect_symm": "C1", "pyscf_sigma": 1, "workbench": "Td", "sigma": 12, "max_deviation_A": 4.6385879463600534e-05}
+{"label": "methane + uniform noise +-0.0005 A", "pyscf_detect_symm": "C1", "pyscf_sigma": 1, "workbench": "Td", "sigma": 12, "max_deviation_A": 0.0005574103499474541}
+{"label": "methane + uniform noise +-0.001 A", "pyscf_detect_symm": "C1", "pyscf_sigma": 1, "workbench": "Td", "sigma": 12, "max_deviation_A": 0.0011050580750407585}
+{"label": "methane rounded to 3 decimals", "pyscf_detect_symm": "C3v", "pyscf_sigma": 3, "workbench": "Td", "sigma": 12, "max_deviation_A": 0.0006483716376846411}
+{"label": "methane rounded to 4 decimals", "pyscf_detect_symm": "C3v", "pyscf_sigma": 3, "workbench": "Td", "sigma": 12, "max_deviation_A": 6.483719426199235e-05}
+{"label": "methane one C-H longer by 0.005 A", "pyscf_detect_symm": "C3v", "pyscf_sigma": 3, "workbench": "Td", "sigma": 12, "max_deviation_A": 0.0034358441894997743}
+{"label": "methane one C-H longer by 0.01 A", "pyscf_detect_symm": "C3v", "pyscf_sigma": 3, "workbench": "C3v", "sigma": 3, "max_deviation_A": 3.3306690738754696e-16}
+{"label": "methane one C-H longer by 0.02 A", "pyscf_detect_symm": "C3v", "pyscf_sigma": 3, "workbench": "C3v", "sigma": 3, "max_deviation_A": 4.1540741810552243e-16}

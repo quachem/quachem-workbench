@@ -1,0 +1,62 @@
+# Recorded 2026-11-27T161323Z from a university cluster's SSH host alias by scripts/record-slurm-output.sh
+# Redacted copy: host and node names, the user name, numeric user and group ID, account, internal address, container paths, node counts and GPU model and counts are placeholders (see README.md); the partition limit lines and the CILogon sign-in lines are removed.
+Waiting for user authentication...
+
+Authentication successful.
+
+
+=== hostname
+login-node-clg-user
+
+=== slurm version
+slurm 26.05.6
+
+=== partitions (sinfo -s)
+PARTITION AVAIL  TIMELIMIT   NODES(A/I/O/T) NODELIST
+login        up   infinite          a/i/o/t node[1-5],service-node,login-node[1-2]
+compute*     up   infinite          a/i/o/t node[1-5]
+
+=== partition limits
+<removed: the scontrol show partition lines, which identify the site>
+
+=== my queued and running jobs (squeue -u, the workbench's format)
+3473:login-clg_user:RUNNING:None
+
+=== most recent finished job of mine in the last 60 days
+job id: 3473
+
+=== sacct -j (the workbench's format)
+3473|login-clg_user|RUNNING|0:0|None
+
+=== scontrol -o show job (may be gone once Slurm forgets the job)
+JobId=3473 JobName=login-clg_user UserId=clg_user(1000) GroupId=clg_user(1000) MCS_label=N/A Priority=364404 Nice=0 Account=<account> QOS=normal WCKey=* JobState=RUNNING Reason=None Dependency=(null) Requeue=1 Restarts=0 BatchFlag=0 Reboot=0 ExitCode=0:0 RunTime=00:00:05 TimeLimit=7-00:00:00 TimeMin=N/A SubmitTime=2026-11-27T16:13:34 EligibleTime=2026-11-27T16:13:34 AccrueTime=Unknown StartTime=2026-11-27T16:13:34 EndTime=2026-12-04T16:13:34 Deadline=N/A PreemptEligibleTime=2026-11-27T16:13:34 PreemptTime=None SuspendTime=None SecsPreSuspend=0 LastSchedEval=2026-11-27T16:13:34 Scheduler=Main Partition=login AllocNode:Sid=192.0.2.1:1201379 ReqNodeList=(null) ExcNodeList=service-node,login-node[1-2] NodeList=node2 BatchHost=node2 NumNodes=1 NumCPUs=4 NumTasks=1 CPUs/Task=4 ReqB:S:C:T=0:0:*:* ReqTRES=cpu=4,mem=8G,node=1,billing=4 AllocTRES=cpu=4,mem=8G,node=1,billing=4 Socks/Node=* NtasksPerN:B:S:C=0:0:*:* CoreSpec=* MinCPUsNode=4 MinMemoryNode=8G MinTmpDiskNode=0 Features=(null) DelayBoot=00:00:00 OverSubscribe=OK Exclusive=NO Contiguous=0 Licenses=(null) LicensesAlloc=(null) Network=(null) Command=/usr/bin/srun SubmitLine=/usr/bin/salloc -p login -J login-clg_user --cpus-per-task=4 --mem=8G -t 7-00:00:00 -x login-node1,login-node2,service-node /usr/bin/srun --overlap --export=ALL --container-image=<site image>.sqsh --container-mounts=<site mounts> --container-unshare=uts --container-env=<site variables> /usr/local/bin/container-ss
+
+=== accounting enabled? (sacct on a job id that does not exist)
+1|FAILED
+
+=== tools on PATH
+sbatch       /usr/bin/sbatch
+squeue       /usr/bin/squeue
+sacct        /usr/bin/sacct
+scancel      /usr/bin/scancel
+scontrol     /usr/bin/scontrol
+apptainer    not found
+singularity  not found
+tar          /usr/bin/tar
+sha256sum    /usr/bin/sha256sum
+df           /usr/bin/df
+
+=== apptainer modules
+bash: line 24: module: command not found
+no module command
+
+=== storage
+HOME=/home/clg_user
+
+=== GPUs reported by Slurm
+PARTITION GRES
+login gpu:<model>:<n>,shard:<model>:<n>
+login (null)
+compute* gpu:<model>:<n>,shard:<model>:<n>
+
+=== done

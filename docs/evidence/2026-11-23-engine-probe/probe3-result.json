@@ -1,0 +1,37 @@
+{
+ "parse_wb97x_v": "((0, 0, 0), ((np.int32(466), 1),))",
+ "cpu": {
+  "nlc": "",
+  "e": -76.32896698454641,
+  "conv": true,
+  "error": "NotImplementedError: ",
+  "tb": "Traceback (most recent call last):\n  File \"/work/probe3.py\", line 21, in <module>\n    r[\"grad\"] = g(mf.Gradients().kernel()).tolist()\n                  ^^^^^^^^^^^^^^\n  File \"/venv/lib/python3.12/site-packages/pyscf/scf/hf.py\", line 2369, in Gradients\n    raise NotImplementedError\nNotImplementedError\n"
+ },
+ "gpu": {
+  "nlc": "",
+  "e": -76.32896697845774,
+  "conv": true,
+  "grad": [
+   [
+    -4.453831260934685e-16,
+    3.9780239320421766e-14,
+    -0.010562251206912343
+   ],
+   [
+    1.0893359517033461e-16,
+    -0.00431459026437464,
+    0.005283687588240049
+   ],
+   [
+    -1.3901348759580876e-16,
+    0.004314590264340001,
+    0.005283687588205854
+   ]
+  ],
+  "freq": [
+   1608.3944260278327,
+   3944.75530398366,
+   4051.261119228737
+  ]
+ }
+}

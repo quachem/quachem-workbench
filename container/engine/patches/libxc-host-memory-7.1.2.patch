@@ -1,0 +1,689 @@
+Libxc host-memory patch, applied by container/engine/Dockerfile when it builds the engine's
+Libxc.
+
+What it fixes: in a CUDA build, Libxc 7.1.2 allocates each functional's info, params,
+ext_params, mix_coef and func_aux with cudaMallocManaged, and the host reads them between
+asynchronous kernel launches (Libxc's work drivers read p->info->flags, and gpu4pyscf's
+GDFT_xc_* reads func->info, func_aux and mix_coef). On a GPU without concurrent managed access
+(concurrentManagedAccess == 0, as under WSL2 and on Windows), the host must not touch managed
+memory while any kernel runs, so every GPU DFT calculation segfaults unless kernel launches are
+made synchronous with CUDA_LAUNCH_BLOCKING=1. The patch keeps that data in host memory and gives
+the kernels device copies of info and params. Libxc makes the copies at initialisation and
+refreshes them in xc_func_set_ext_params and xc_func_set_fhc_enforcement. The buffers of
+xc_mix_func become device memory, and Libxc no longer calls cudaMallocManaged.
+
+Applies to: Libxc 7.1.2 (tag commit f1eb21e8d6743ed5ba519b8950c1ae02c3f5acd9) after gpu4pyscf's
+libxc_prune.patch at commit ec51bd32dcac670abf01a41001239c6b968d6381, the sources of the
+gpu4pyscf-libxc-cuda12x 0.9.0 wheel.
+
+Reported: https://gitlab.com/libxc/libxc/-/issues/647 (Libxc) and
+https://github.com/pyscf/gpu4pyscf/issues/1067 (gpu4pyscf; our comment with this fix is
+https://github.com/pyscf/gpu4pyscf/issues/1067#issuecomment-7201035203).
+
+Remove it when: a gpu4pyscf-libxc-cuda12x or Libxc release that keeps this data out of managed
+memory is pinned in container/engine/requirements.lock and the engine tests pass on a GPU
+without concurrent managed access in normal launch mode. Then delete this file, the libxc build
+stage of the Dockerfile and the patch record; launch_mode() then keeps synchronous mode until
+the new release is recorded the same way.
+
+Licence: Libxc is under the Mozilla Public License, v. 2.0 (COPYING at Libxc 7.1.2). The
+modifications in this patch are distributed under the same licence; a copy is at
+https://mozilla.org/MPL/2.0/. Every file the patch changes keeps its MPL notice.
+
+diff -ruN a/src/functionals.c b/src/functionals.c
+--- a/src/functionals.c
++++ b/src/functionals.c
+@@ -279,6 +279,83 @@
+   func->zeta_threshold  = 0.0;
+   func->sigma_threshold = 0.0;
+   func->tau_threshold   = 0.0;
++
++  func->info_device        = NULL;
++  func->params_device      = NULL;
++  func->params_device_size = 0;
++  func->device_id          = -1;
++}
++
++#ifdef HAVE_CUDA
++static void free_device_copies(xc_func_type *p)
++{
++  int current;
++  if(p->info_device == NULL && p->params_device == NULL) return;
++  libxc_check_device_err(cudaGetDevice(&current));
++  if(p->device_id >= 0 && p->device_id != current)
++    libxc_check_device_err(cudaSetDevice(p->device_id));
++  if(p->info_device != NULL)
++    libxc_check_device_err(cudaFree(p->info_device));
++  if(p->params_device != NULL)
++    libxc_check_device_err(cudaFree(p->params_device));
++  if(p->device_id >= 0 && p->device_id != current)
++    libxc_check_device_err(cudaSetDevice(current));
++  p->info_device = NULL;
++  p->params_device = NULL;
++  p->params_device_size = 0;
++  p->device_id = -1;
++}
++#endif
++
++void xc_func_update_device(xc_func_type *p)
++{
++#ifdef HAVE_CUDA
++  int ii, device;
++  size_t size;
++
++  assert(p != NULL && p->info != NULL);
++  if((p->info->flags & (XC_FLAGS_ON_DEVICE | XC_FLAGS_ON_HOST)) != XC_FLAGS_ON_DEVICE)
++    return;
++
++  libxc_check_device_err(cudaGetDevice(&device));
++  if(p->device_id != device)
++    free_device_copies(p);
++
++  if(p->info_device == NULL)
++    libxc_check_device_err(cudaMalloc((void **) &(p->info_device), sizeof(xc_func_info_type)));
++  libxc_check_device_err(cudaMemcpy(p->info_device, p->info, sizeof(xc_func_info_type),
++                                    cudaMemcpyHostToDevice));
++
++  size = (p->params != NULL) ? libxc_alloc_size(p->params) : 0;
++  if(p->params_device != NULL && p->params_device_size != size){
++    libxc_check_device_err(cudaFree(p->params_device));
++    p->params_device = NULL;
++  }
++  if(size > 0){
++    if(p->params_device == NULL)
++      libxc_check_device_err(cudaMalloc(&(p->params_device), size));
++    libxc_check_device_err(cudaMemcpy(p->params_device, p->params, size, cudaMemcpyHostToDevice));
++  }
++  p->params_device_size = size;
++  p->device_id = device;
++
++  for(ii=0; ii<p->n_func_aux; ii++)
++    xc_func_update_device(p->func_aux[ii]);
++#else
++  (void) p;
++#endif
++}
++
++void xc_func_ensure_device(const xc_func_type *p)
++{
++#ifdef HAVE_CUDA
++  int device;
++  libxc_check_device_err(cudaGetDevice(&device));
++  if(p->device_id != device || p->info_device == NULL)
++    xc_func_update_device((xc_func_type *) p);
++#else
++  (void) p;
++#endif
+ }
+ 
+ int xc_func_init(xc_func_type *func, int functional, int nspin)
+@@ -299,9 +376,8 @@
+   /* initialize structure */
+   func->nspin       = nspin;
+ 
+-  // we have to make a copy because the *_known_funct arrays live in
+-  // host memory (libxc_malloc_flags instead returns memory than can be read
+-  // from GPU and CPU).
++  // a per-instance copy, because the flags are changed per instance; it is
++  // host memory, and the kernels read the copy made by xc_func_update_device
+   xc_func_info_type * finfo = (xc_func_info_type *) libxc_malloc_flags(sizeof(xc_func_info_type), flags);
+ 
+   // initialize the dimension structure
+@@ -388,6 +464,9 @@
+     }
+   }
+ 
++  /* the kernels read device copies of info and params */
++  xc_func_update_device(func);
++
+   return 0;
+ }
+ 
+@@ -421,6 +500,9 @@
+   if(func->params != NULL)
+     libxc_free_flags(func->params, func->info->flags);
+ 
++#ifdef HAVE_CUDA
++  free_device_copies(func);
++#endif
+   libxc_free_flags((void *) func->info, func->info->flags);
+ 
+   xc_func_nullify(func);
+@@ -491,6 +573,7 @@
+   // Turn flag off if only it was on; otherwise ^ can flip it back on
+   else if(p->info->flags & XC_FLAGS_ENFORCE_FHC)
+     p->info->flags = p->info->flags ^ XC_FLAGS_ENFORCE_FHC;
++  xc_func_update_device(p);
+ }
+ 
+ void
+@@ -504,6 +587,8 @@
+     p->ext_params[ii] = (ext_params[ii] == XC_EXT_PARAMS_DEFAULT) ? p->info->ext_params.values[ii] : ext_params[ii];
+   /* Update the parameters */
+   p->info->ext_params.set(p, p->ext_params);
++  /* and their device copies, including those of the auxiliary functionals */
++  xc_func_update_device(p);
+ }
+ 
+ void
+diff -ruN a/src/lda_xc_ksdt.c b/src/lda_xc_ksdt.c
+--- a/src/lda_xc_ksdt.c
++++ b/src/lda_xc_ksdt.c
+@@ -93,13 +93,13 @@
+ 
+   switch(p->info->number){
+   case XC_LDA_XC_KSDT:
+-    libxc_memcpy_flags(params, &par_ksdt, sizeof(lda_xc_ksdt_params), p->info->flags);
++    memcpy(params, &par_ksdt, sizeof(lda_xc_ksdt_params));
+     break;
+   case XC_LDA_XC_GDSMFB:
+-    libxc_memcpy_flags(params, &par_gdsmfb, sizeof(lda_xc_ksdt_params), p->info->flags);
++    memcpy(params, &par_gdsmfb, sizeof(lda_xc_ksdt_params));
+     break;
+   case XC_LDA_XC_CORRKSDT:
+-    libxc_memcpy_flags(params, &par_corrksdt, sizeof(lda_xc_ksdt_params), p->info->flags);
++    memcpy(params, &par_corrksdt, sizeof(lda_xc_ksdt_params));
+     break;
+   default:
+     fprintf(stderr, "Internal error in lda_xc_ksdt\n");
+diff -ruN a/src/mix_func.c b/src/mix_func.c
+--- a/src/mix_func.c
++++ b/src/mix_func.c
+@@ -94,7 +94,7 @@
+ #define is_mgga(id)   ((id) == XC_FAMILY_MGGA || (id) == XC_FAMILY_HYB_MGGA)
+ #define is_gga(id)    ((id) == XC_FAMILY_GGA  || (id) == XC_FAMILY_HYB_GGA || is_mgga(id))
+ #define is_lda(id)    ((id) == XC_FAMILY_LDA  || (id) == XC_FAMILY_HYB_LDA ||  is_gga(id))
+-#define safe_free(pt, flags) if(pt != NULL) libxc_free_flags(pt, flags)
++#define safe_free(pt, flags) if(pt != NULL) libxc_device_free_flags(pt, flags)
+ #define sum_var(VAR) add_to_mix(np*dim->VAR, VAR, func->mix_coef[ii], x ## VAR, func->info->flags);
+ 
+ void
+@@ -353,176 +353,176 @@
+ 
+   /* allocate buffers */
+   if(do_zk){
+-    *zk = (double *) libxc_malloc_flags(sizeof(double)*np*dim->zk, flags);
++    *zk = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->zk, flags);
+     libxc_memset_flags(*zk, 0, dim->zk*np*sizeof(double), flags);
+   }
+ 
+ #if XC_MAXORDER >= 1
+   if(do_vrho){
+-    *vrho = (double *) libxc_malloc_flags(sizeof(double)*np*dim->vrho, flags);
++    *vrho = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->vrho, flags);
+     libxc_memset_flags(*vrho,   0, dim->vrho  *np*sizeof(double), flags);
+     if(is_gga(family)){
+-      *vsigma = (double *) libxc_malloc_flags(sizeof(double)*np*dim->vsigma, flags);
++      *vsigma = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->vsigma, flags);
+       libxc_memset_flags(*vsigma, 0, dim->vsigma*np*sizeof(double), flags);
+     }
+     if(is_mgga(family)){
+-      *vlapl = (double *) libxc_malloc_flags(sizeof(double)*np*dim->vlapl, flags);
++      *vlapl = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->vlapl, flags);
+       libxc_memset_flags(*vlapl,  0, dim->vlapl *np*sizeof(double), flags);
+-      *vtau  = (double *) libxc_malloc_flags(sizeof(double)*np*dim->vtau, flags);
++      *vtau  = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->vtau, flags);
+       libxc_memset_flags(*vtau,   0, dim->vtau  *np*sizeof(double), flags);
+     }
+   }
+ 
+ #if XC_MAXORDER >= 2
+   if(do_v2rho2){
+-    *v2rho2 = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v2rho2, flags);
++    *v2rho2 = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v2rho2, flags);
+      libxc_memset_flags(*v2rho2,     0, dim->v2rho2     *np*sizeof(double), flags);
+     if(is_gga(family)){
+-      *v2rhosigma  = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v2rhosigma, flags);
++      *v2rhosigma  = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v2rhosigma, flags);
+       libxc_memset_flags(*v2rhosigma, 0, dim->v2rhosigma *np*sizeof(double), flags);
+-      *v2sigma2    = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v2sigma2, flags);
++      *v2sigma2    = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v2sigma2, flags);
+       libxc_memset_flags(*v2sigma2,   0, dim->v2sigma2   *np*sizeof(double), flags);
+     }
+     if(is_mgga(family)){
+-      *v2rholapl   = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v2rholapl, flags);
++      *v2rholapl   = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v2rholapl, flags);
+       libxc_memset_flags(*v2rholapl,   0, dim->v2rholapl  *np*sizeof(double), flags);
+-      *v2rhotau    = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v2rhotau, flags);
++      *v2rhotau    = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v2rhotau, flags);
+       libxc_memset_flags(*v2rhotau,   0, dim->v2rhotau   *np*sizeof(double), flags);
+-      *v2sigmalapl = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v2sigmalapl, flags);
++      *v2sigmalapl = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v2sigmalapl, flags);
+       libxc_memset_flags(*v2sigmalapl, 0, dim->v2sigmalapl*np*sizeof(double), flags);
+-      *v2sigmatau  = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v2sigmatau, flags);
++      *v2sigmatau  = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v2sigmatau, flags);
+       libxc_memset_flags(*v2sigmatau, 0, dim->v2sigmatau *np*sizeof(double), flags);
+-      *v2lapl2     = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v2lapl2, flags);
++      *v2lapl2     = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v2lapl2, flags);
+       libxc_memset_flags(*v2lapl2,     0, dim->v2lapl2    *np*sizeof(double), flags);
+-      *v2lapltau   = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v2lapltau, flags);
++      *v2lapltau   = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v2lapltau, flags);
+       libxc_memset_flags(*v2lapltau,   0, dim->v2lapltau  *np*sizeof(double), flags);
+-      *v2tau2      = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v2tau2, flags);
++      *v2tau2      = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v2tau2, flags);
+       libxc_memset_flags(*v2tau2,     0, dim->v2tau2     *np*sizeof(double), flags);
+     }
+   }
+ 
+ #if XC_MAXORDER >= 3
+   if(do_v3rho3){
+-    *v3rho3      = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v3rho3, flags);
++    *v3rho3      = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v3rho3, flags);
+     libxc_memset_flags(*v3rho3,        0, dim->v3rho3       *np*sizeof(double), flags);
+     if(is_gga(family)){
+-      *v3rho2sigma = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v3rho2sigma, flags);
++      *v3rho2sigma = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v3rho2sigma, flags);
+       libxc_memset_flags(*v3rho2sigma,   0, dim->v3rho2sigma  *np*sizeof(double), flags);
+-      *v3rhosigma2 = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v3rhosigma2, flags);
++      *v3rhosigma2 = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v3rhosigma2, flags);
+       libxc_memset_flags(*v3rhosigma2,   0, dim->v3rhosigma2  *np*sizeof(double), flags);
+-      *v3sigma3    = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v3sigma3, flags);
++      *v3sigma3    = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v3sigma3, flags);
+       libxc_memset_flags(*v3sigma3,      0, dim->v3sigma3     *np*sizeof(double), flags);
+     }
+     if(is_mgga(family)){
+-      *v3rho2lapl     = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v3rho2lapl, flags);
++      *v3rho2lapl     = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v3rho2lapl, flags);
+       libxc_memset_flags(*v3rho2lapl,     0, dim->v3rho2lapl    *np*sizeof(double), flags);
+-      *v3rho2tau      = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v3rho2tau, flags);
++      *v3rho2tau      = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v3rho2tau, flags);
+       libxc_memset_flags(*v3rho2tau,     0, dim->v3rho2tau    *np*sizeof(double), flags);
+-      *v3rhosigmalapl = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v3rhosigmalapl, flags);
++      *v3rhosigmalapl = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v3rhosigmalapl, flags);
+       libxc_memset_flags(*v3rhosigmalapl, 0, dim->v3rhosigmalapl*np*sizeof(double), flags);
+-      *v3rhosigmatau  = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v3rhosigmatau, flags);
++      *v3rhosigmatau  = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v3rhosigmatau, flags);
+       libxc_memset_flags(*v3rhosigmatau, 0, dim->v3rhosigmatau*np*sizeof(double), flags);
+-      *v3rholapl2     = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v3rholapl2, flags);
++      *v3rholapl2     = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v3rholapl2, flags);
+       libxc_memset_flags(*v3rholapl2,     0, dim->v3rholapl2    *np*sizeof(double), flags);
+-      *v3rholapltau   = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v3rholapltau, flags);
++      *v3rholapltau   = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v3rholapltau, flags);
+       libxc_memset_flags(*v3rholapltau,   0, dim->v3rholapltau  *np*sizeof(double), flags);
+-      *v3rhotau2      = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v3rhotau2, flags);
++      *v3rhotau2      = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v3rhotau2, flags);
+       libxc_memset_flags(*v3rhotau2,     0, dim->v3rhotau2    *np*sizeof(double), flags);
+-      *v3sigma2lapl   = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v3sigma2lapl, flags);
++      *v3sigma2lapl   = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v3sigma2lapl, flags);
+       libxc_memset_flags(*v3sigma2lapl,   0, dim->v3sigma2lapl  *np*sizeof(double), flags);
+-      *v3sigma2tau    = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v3sigma2tau, flags);
++      *v3sigma2tau    = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v3sigma2tau, flags);
+       libxc_memset_flags(*v3sigma2tau,   0, dim->v3sigma2tau  *np*sizeof(double), flags);
+-      *v3sigmalapl2   = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v3sigmalapl2, flags);
++      *v3sigmalapl2   = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v3sigmalapl2, flags);
+       libxc_memset_flags(*v3sigmalapl2,   0, dim->v3sigmalapl2  *np*sizeof(double), flags);
+-      *v3sigmalapltau = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v3sigmalapltau, flags);
++      *v3sigmalapltau = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v3sigmalapltau, flags);
+       libxc_memset_flags(*v3sigmalapltau, 0, dim->v3sigmalapltau*np*sizeof(double), flags);
+-      *v3sigmatau2    = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v3sigmatau2, flags);
++      *v3sigmatau2    = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v3sigmatau2, flags);
+       libxc_memset_flags(*v3sigmatau2,   0, dim->v3sigmatau2  *np*sizeof(double), flags);
+-      *v3lapl3        = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v3lapl3, flags);
++      *v3lapl3        = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v3lapl3, flags);
+       libxc_memset_flags(*v3lapl3,        0, dim->v3lapl3       *np*sizeof(double), flags);
+-      *v3lapl2tau     = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v3lapl2tau, flags);
++      *v3lapl2tau     = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v3lapl2tau, flags);
+       libxc_memset_flags(*v3lapl2tau,     0, dim->v3lapl2tau    *np*sizeof(double), flags);
+-      *v3lapltau2     = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v3lapltau2, flags);
++      *v3lapltau2     = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v3lapltau2, flags);
+       libxc_memset_flags(*v3lapltau2,     0, dim->v3lapltau2    *np*sizeof(double), flags);
+-      *v3tau3         = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v3tau3, flags);
++      *v3tau3         = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v3tau3, flags);
+       libxc_memset_flags(*v3tau3,        0, dim->v3tau3       *np*sizeof(double), flags);
+     }
+   }
+ 
+ #if XC_MAXORDER >= 4
+   if(do_v4rho4){
+-    *v4rho4            = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v4rho4, flags);
++    *v4rho4            = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v4rho4, flags);
+     libxc_memset_flags(*v4rho4,         0, dim->v4rho4        *np*sizeof(double), flags);
+     if(is_gga(family)){
+-      *v4rho3sigma       = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v4rho3sigma, flags);
++      *v4rho3sigma       = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v4rho3sigma, flags);
+       libxc_memset_flags(*v4rho3sigma,    0, dim->v4rho3sigma   *np*sizeof(double), flags);
+-      *v4rho2sigma2      = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v4rho2sigma2, flags);
++      *v4rho2sigma2      = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v4rho2sigma2, flags);
+       libxc_memset_flags(*v4rho2sigma2,   0, dim->v4rho2sigma2  *np*sizeof(double), flags);
+-      *v4rhosigma3       = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v4rhosigma3, flags);
++      *v4rhosigma3       = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v4rhosigma3, flags);
+       libxc_memset_flags(*v4rhosigma3,    0, dim->v4rhosigma3   *np*sizeof(double), flags);
+-      *v4sigma4          = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v4sigma4, flags);
++      *v4sigma4          = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v4sigma4, flags);
+       libxc_memset_flags(*v4sigma4,       0, dim->v4sigma4      *np*sizeof(double), flags);
+     }
+     if(is_mgga(family)){
+-      *v4rho3lapl        = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v4rho3lapl, flags);
++      *v4rho3lapl        = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v4rho3lapl, flags);
+       libxc_memset_flags(*v4rho3lapl,        0, dim->v4rho3lapl       *np*sizeof(double), flags);
+-      *v4rho3tau         = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v4rho3tau, flags);
++      *v4rho3tau         = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v4rho3tau, flags);
+       libxc_memset_flags(*v4rho3tau,      0, dim->v4rho3tau     *np*sizeof(double), flags);
+-      *v4rho2sigmalapl   = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v4rho2sigmalapl, flags);
++      *v4rho2sigmalapl   = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v4rho2sigmalapl, flags);
+       libxc_memset_flags(*v4rho2sigmalapl,   0, dim->v4rho2sigmalapl  *np*sizeof(double), flags);
+-      *v4rho2sigmatau    = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v4rho2sigmatau, flags);
++      *v4rho2sigmatau    = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v4rho2sigmatau, flags);
+       libxc_memset_flags(*v4rho2sigmatau, 0, dim->v4rho2sigmatau*np*sizeof(double), flags);
+-      *v4rho2lapl2       = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v4rho2lapl2, flags);
++      *v4rho2lapl2       = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v4rho2lapl2, flags);
+       libxc_memset_flags(*v4rho2lapl2,       0, dim->v4rho2lapl2      *np*sizeof(double), flags);
+-      *v4rho2lapltau     = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v4rho2lapltau, flags);
++      *v4rho2lapltau     = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v4rho2lapltau, flags);
+       libxc_memset_flags(*v4rho2lapltau,     0, dim->v4rho2lapltau    *np*sizeof(double), flags);
+-      *v4rho2tau2        = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v4rho2tau2, flags);
++      *v4rho2tau2        = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v4rho2tau2, flags);
+       libxc_memset_flags(*v4rho2tau2,     0, dim->v4rho2tau2    *np*sizeof(double), flags);
+-      *v4rhosigma2lapl   = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v4rhosigma2lapl, flags);
++      *v4rhosigma2lapl   = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v4rhosigma2lapl, flags);
+       libxc_memset_flags(*v4rhosigma2lapl,   0, dim->v4rhosigma2lapl  *np*sizeof(double), flags);
+-      *v4rhosigma2tau    = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v4rhosigma2tau, flags);
++      *v4rhosigma2tau    = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v4rhosigma2tau, flags);
+       libxc_memset_flags(*v4rho2sigmatau, 0, dim->v4rho2sigmatau*np*sizeof(double), flags);
+-      *v4rhosigmalapl2   = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v4rhosigmalapl2, flags);
++      *v4rhosigmalapl2   = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v4rhosigmalapl2, flags);
+       libxc_memset_flags(*v4rhosigmalapl2,   0, dim->v4rhosigmalapl2  *np*sizeof(double), flags);
+-      *v4rhosigmalapltau = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v4rhosigmalapltau, flags);
++      *v4rhosigmalapltau = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v4rhosigmalapltau, flags);
+       libxc_memset_flags(*v4rhosigmalapltau, 0, dim->v4rhosigmalapltau*np*sizeof(double), flags);
+-      *v4rhosigmatau2    = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v4rhosigmatau2, flags);
++      *v4rhosigmatau2    = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v4rhosigmatau2, flags);
+       libxc_memset_flags(*v4rhosigmatau2, 0, dim->v4rhosigmatau2*np*sizeof(double), flags);
+-      *v4rholapl3        = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v4rholapl3, flags);
++      *v4rholapl3        = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v4rholapl3, flags);
+       libxc_memset_flags(*v4rholapl3,        0, dim->v4rholapl3       *np*sizeof(double), flags);
+-      *v4rholapl2tau     = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v4rholapl2tau, flags);
++      *v4rholapl2tau     = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v4rholapl2tau, flags);
+       libxc_memset_flags(*v4rholapl2tau,     0, dim->v4rholapl2tau    *np*sizeof(double), flags);
+-      *v4rholapltau2     = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v4rholapltau2, flags);
++      *v4rholapltau2     = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v4rholapltau2, flags);
+       libxc_memset_flags(*v4rholapltau2,     0, dim->v4rholapltau2    *np*sizeof(double), flags);
+-      *v4rhotau3         = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v4rhotau3, flags);
++      *v4rhotau3         = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v4rhotau3, flags);
+       libxc_memset_flags(*v4rhotau3,      0, dim->v4rhotau3     *np*sizeof(double), flags);
+-      *v4sigma3lapl      = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v4sigma3lapl, flags);
++      *v4sigma3lapl      = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v4sigma3lapl, flags);
+       libxc_memset_flags(*v4sigma3lapl,      0, dim->v4sigma3lapl     *np*sizeof(double), flags);
+-      *v4sigma3tau       = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v4sigma3tau, flags);
++      *v4sigma3tau       = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v4sigma3tau, flags);
+       libxc_memset_flags(*v4sigma3tau,    0, dim->v4sigma3tau   *np*sizeof(double), flags);
+-      *v4sigma2lapl2     = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v4sigma2lapl2, flags);
++      *v4sigma2lapl2     = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v4sigma2lapl2, flags);
+       libxc_memset_flags(*v4sigma2lapl2,     0, dim->v4sigma2lapl2    *np*sizeof(double), flags);
+-      *v4sigma2lapltau   = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v4sigma2lapltau, flags);
++      *v4sigma2lapltau   = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v4sigma2lapltau, flags);
+       libxc_memset_flags(*v4sigma2lapltau,   0, dim->v4sigma2lapltau  *np*sizeof(double), flags);
+-      *v4sigma2tau2      = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v4sigma2tau2, flags);
++      *v4sigma2tau2      = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v4sigma2tau2, flags);
+       libxc_memset_flags(*v4sigma2tau2,   0, dim->v4sigma2tau2  *np*sizeof(double), flags);
+-      *v4sigmalapl3      = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v4sigmalapl3, flags);
++      *v4sigmalapl3      = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v4sigmalapl3, flags);
+       libxc_memset_flags(*v4sigmalapl3,      0, dim->v4sigmalapl3     *np*sizeof(double), flags);
+-      *v4sigmalapl2tau   = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v4sigmalapl2tau, flags);
++      *v4sigmalapl2tau   = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v4sigmalapl2tau, flags);
+       libxc_memset_flags(*v4sigmalapl2tau,   0, dim->v4sigmalapl2tau  *np*sizeof(double), flags);
+-      *v4sigmalapltau2   = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v4sigmalapltau2, flags);
++      *v4sigmalapltau2   = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v4sigmalapltau2, flags);
+       libxc_memset_flags(*v4sigmalapl2tau,   0, dim->v4sigmalapl2tau  *np*sizeof(double), flags);
+-      *v4sigmatau3       = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v4sigmatau3, flags);
++      *v4sigmatau3       = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v4sigmatau3, flags);
+       libxc_memset_flags(*v4sigmatau3,    0, dim->v4sigmatau3   *np*sizeof(double), flags);
+-      *v4lapl4           = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v4lapl4, flags);
++      *v4lapl4           = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v4lapl4, flags);
+       libxc_memset_flags(*v4lapl4,           0, dim->v4lapl4          *np*sizeof(double), flags);
+-      *v4lapl3tau        = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v4lapl3tau, flags);
++      *v4lapl3tau        = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v4lapl3tau, flags);
+       libxc_memset_flags(*v4lapl3tau,        0, dim->v4lapl3tau       *np*sizeof(double), flags);
+-      *v4lapl2tau2       = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v4lapl2tau2, flags);
++      *v4lapl2tau2       = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v4lapl2tau2, flags);
+       libxc_memset_flags(*v4lapl2tau2,       0, dim->v4lapl2tau2      *np*sizeof(double), flags);
+-      *v4lapltau3        = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v4lapltau3, flags);
++      *v4lapltau3        = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v4lapltau3, flags);
+       libxc_memset_flags(*v4lapltau3,        0, dim->v4lapltau3       *np*sizeof(double), flags);
+-      *v4tau4            = (double *) libxc_malloc_flags(sizeof(double)*np*dim->v4tau4, flags);
++      *v4tau4            = (double *) libxc_device_malloc_flags(sizeof(double)*np*dim->v4tau4, flags);
+       libxc_memset_flags(*v4tau4,         0, dim->v4tau4        *np*sizeof(double), flags);
+     }
+   }
+@@ -543,7 +543,7 @@
+    do/while guard) is what the relocated xc_mgga_vars_free_all_flags body uses.
+    Undef first so the redefinition does not warn; #undef'd again at the end. */
+ #undef safe_free
+-#define safe_free(pt, flags) do { if(pt != NULL) libxc_free_flags(pt, flags); } while (0)
++#define safe_free(pt, flags) do { if(pt != NULL) libxc_device_free_flags(pt, flags); } while (0)
+   /* deallocate internal buffers */
+   safe_free(zk, flags);
+ #if XC_MAXORDER >= 1
+diff -ruN a/src/util.c b/src/util.c
+--- a/src/util.c
++++ b/src/util.c
+@@ -312,15 +312,32 @@
+ }
+ 
+ /* choose memory managemend on gpu or cpu at runtime */
++
++/* Functional data (info, params, ext_params, mix_coef, func_aux) is host
++   memory for host and device functionals alike, so the host can read and write
++   it whether or not a kernel is running. This matters on devices without
++   concurrent managed access (concurrentManagedAccess == 0, for example under
++   WSL2 or on Windows), where the host must not touch managed memory while any
++   kernel runs. The kernels read device copies (xc_func_update_device). For a
++   device functional, the size of the block is stored in front of it, so that
++   params can be copied without knowing its type. */
++#define LIBXC_HOST_HEADER 16
++
++static void * host_block(size_t size, int zero){
++  char *mem = zero ? (char *) calloc(1, size + LIBXC_HOST_HEADER)
++                   : (char *) malloc(size + LIBXC_HOST_HEADER);
++  if(mem == NULL) return NULL;
++  *(size_t *) mem = size;
++  return mem + LIBXC_HOST_HEADER;
++}
++
++size_t libxc_alloc_size(const void *ptr){
++  return *(const size_t *) ((const char *) ptr - LIBXC_HOST_HEADER);
++}
++
+ void libxc_free_flags(void *ptr, int flags){
+   if ((flags & (XC_FLAGS_ON_DEVICE | XC_FLAGS_ON_HOST)) == XC_FLAGS_ON_DEVICE) {
+-#ifdef HAVE_CUDA
+-    libxc_check_device_ptr(ptr);
+-    libxc_check_device_err(cudaFree(ptr));
+-#else
+-    fprintf(stderr, "%s:%d: in %s: libxc was compiled without GPU support\n", __FILE__, __LINE__, __func__);
+-    abort_with_backtrace();
+-#endif
++    if(ptr != NULL) free((char *) ptr - LIBXC_HOST_HEADER);
+   } else if ((flags & (XC_FLAGS_ON_DEVICE | XC_FLAGS_ON_HOST)) == XC_FLAGS_ON_HOST) {
+     free(ptr);
+   } else {
+@@ -329,12 +346,39 @@
+   }
+ }
+ 
+-
+ void* libxc_malloc_flags(size_t size, int flags){
+   void* mem = NULL;
+   if ((flags & (XC_FLAGS_ON_DEVICE | XC_FLAGS_ON_HOST)) == XC_FLAGS_ON_DEVICE) {
++    mem = host_block(size, 0);
++  } else if ((flags & (XC_FLAGS_ON_DEVICE | XC_FLAGS_ON_HOST)) == XC_FLAGS_ON_HOST) {
++    mem = malloc(size);
++  } else {
++    fprintf(stderr, "%s:%d: in %s: neither XC_FLAGS_ON_DEVICE nor XC_FLAGS_ON_HOST is set\n", __FILE__, __LINE__, __func__);
++    abort_with_backtrace();
++  }
++  return mem;
++}
++
++
++void* libxc_calloc_flags(size_t size1, size_t size2, int flags) {
++  void* mem = NULL;
++  if ((flags & (XC_FLAGS_ON_DEVICE | XC_FLAGS_ON_HOST)) == XC_FLAGS_ON_DEVICE) {
++    mem = host_block(size1*size2, 1);
++  } else if ((flags & (XC_FLAGS_ON_DEVICE | XC_FLAGS_ON_HOST)) == XC_FLAGS_ON_HOST) {
++    mem = calloc(size1, size2);
++  } else {
++    fprintf(stderr, "%s:%d: in %s: neither XC_FLAGS_ON_DEVICE nor XC_FLAGS_ON_HOST is set\n", __FILE__, __LINE__, __func__);
++    abort_with_backtrace();
++  }
++  return mem;
++}
++
++/* Work arrays that only kernels read and write (the buffers of xc_mix_func) */
++void* libxc_device_malloc_flags(size_t size, int flags){
++  void* mem = NULL;
++  if ((flags & (XC_FLAGS_ON_DEVICE | XC_FLAGS_ON_HOST)) == XC_FLAGS_ON_DEVICE) {
+ #ifdef HAVE_CUDA
+-    libxc_check_device_err(cudaMallocManaged(&mem, size));
++    libxc_check_device_err(cudaMalloc(&mem, size));
+ #else
+     fprintf(stderr, "%s:%d: in %s: libxc was compiled without GPU support\n", __FILE__, __LINE__, __func__);
+     abort_with_backtrace();
+@@ -348,24 +392,21 @@
+   return mem;
+ }
+ 
+-
+-void* libxc_calloc_flags(size_t size1, size_t size2, int flags) {
+-  void* mem = NULL;
++void libxc_device_free_flags(void *ptr, int flags){
+   if ((flags & (XC_FLAGS_ON_DEVICE | XC_FLAGS_ON_HOST)) == XC_FLAGS_ON_DEVICE) {
+ #ifdef HAVE_CUDA
+-    libxc_check_device_err(cudaMallocManaged(&mem, size1*size2));
+-    libxc_check_device_err(cudaMemset(mem, 0, size1*size2));
++    libxc_check_device_ptr(ptr);
++    libxc_check_device_err(cudaFree(ptr));
+ #else
+     fprintf(stderr, "%s:%d: in %s: libxc was compiled without GPU support\n", __FILE__, __LINE__, __func__);
+     abort_with_backtrace();
+ #endif
+   } else if ((flags & (XC_FLAGS_ON_DEVICE | XC_FLAGS_ON_HOST)) == XC_FLAGS_ON_HOST) {
+-    mem = calloc(size1, size2);
++    free(ptr);
+   } else {
+     fprintf(stderr, "%s:%d: in %s: neither XC_FLAGS_ON_DEVICE nor XC_FLAGS_ON_HOST is set\n", __FILE__, __LINE__, __func__);
+     abort_with_backtrace();
+   }
+-  return mem;
+ }
+ 
+ void libxc_memset_flags(void* mem, int value, size_t size, int flags){
+diff -ruN a/src/util.h b/src/util.h
+--- a/src/util.h
++++ b/src/util.h
+@@ -29,11 +29,13 @@
+ #define cudaError_t hipError_t
+ #define cudaFree hipFree
+ #define cudaGetErrorString hipGetErrorString
++#define cudaGetDevice hipGetDevice
+ #define cudaMalloc hipMalloc
+ #define cudaMallocManaged hipMallocManaged
+ #define cudaMemcpy hipMemcpy
+ #define cudaMemcpy2D hipMemcpy2D
+ #define cudaMemcpyDefault hipMemcpyDefault
++#define cudaMemcpyHostToDevice hipMemcpyHostToDevice
+ #define cudaMemoryTypeDevice hipMemoryTypeDevice
+ #define cudaMemoryTypeHost hipMemoryTypeHost
+ #define cudaMemoryTypeManaged hipMemoryTypeManaged
+@@ -41,6 +43,7 @@
+ #define cudaPeekAtLastError hipPeekAtLastError
+ #define cudaPointerAttributes hipPointerAttribute_t
+ #define cudaPointerGetAttributes hipPointerGetAttributes
++#define cudaSetDevice hipSetDevice
+ #define cudaSuccess hipSuccess
+ // https://rocm.docs.amd.com/projects/HIP/en/latest/how-to/hip_porting_guide.html#identifying-host-or-device-compilation-pass
+ #ifdef __HIP_DEVICE_COMPILE__
+@@ -539,6 +542,13 @@
+ DLL_LOCAL void libxc_free_flags(void *ptr, int flags);
+ 
+ DLL_LOCAL void * libxc_malloc_flags(size_t size, int flags);
++/* Size of a block from libxc_malloc_flags or libxc_calloc_flags with XC_FLAGS_ON_DEVICE */
++DLL_LOCAL size_t libxc_alloc_size(const void *ptr);
++/* Work arrays that only kernels touch: device memory with XC_FLAGS_ON_DEVICE */
++DLL_LOCAL void * libxc_device_malloc_flags(size_t size, int flags);
++DLL_LOCAL void libxc_device_free_flags(void *ptr, int flags);
++/* Make sure the device copies of p are on the current device (functionals.c) */
++DLL_LOCAL void xc_func_ensure_device(const xc_func_type *p);
+ 
+ DLL_LOCAL void * libxc_calloc_flags(size_t size1, size_t size2, int flags);
+ 
+diff -ruN a/src/work_gga_inc.c b/src/work_gga_inc.c
+--- a/src/work_gga_inc.c
++++ b/src/work_gga_inc.c
+@@ -103,7 +103,11 @@
+     xc_gga_out_params *outgpu;
+     libxc_check_device_err(cudaMalloc(&pgpu, sizeof(*pgpu)));
+     libxc_check_device_err(cudaMalloc(&outgpu, sizeof(*outgpu)));
+-    libxc_check_device_err(cudaMemcpy(pgpu, p, sizeof(*pgpu), cudaMemcpyDefault));
++    xc_func_ensure_device(p);
++    xc_func_type pdevice = *p;
++    pdevice.info = p->info_device;
++    pdevice.params = p->params_device;
++    libxc_check_device_err(cudaMemcpy(pgpu, &pdevice, sizeof(*pgpu), cudaMemcpyHostToDevice));
+     libxc_check_device_err(cudaMemcpy(outgpu, out, sizeof(*outgpu), cudaMemcpyDefault));
+ 
+     size_t nblocks = np/CUDA_BLOCK_SIZE;
+diff -ruN a/src/work_lda_inc.c b/src/work_lda_inc.c
+--- a/src/work_lda_inc.c
++++ b/src/work_lda_inc.c
+@@ -87,7 +87,11 @@
+     xc_lda_out_params *outgpu;
+     libxc_check_device_err(cudaMalloc(&pgpu, sizeof(*pgpu)));
+     libxc_check_device_err(cudaMalloc(&outgpu, sizeof(*outgpu)));
+-    libxc_check_device_err(cudaMemcpy(pgpu, p, sizeof(*pgpu), cudaMemcpyDefault));
++    xc_func_ensure_device(p);
++    xc_func_type pdevice = *p;
++    pdevice.info = p->info_device;
++    pdevice.params = p->params_device;
++    libxc_check_device_err(cudaMemcpy(pgpu, &pdevice, sizeof(*pgpu), cudaMemcpyHostToDevice));
+     libxc_check_device_err(cudaMemcpy(outgpu, out, sizeof(*outgpu), cudaMemcpyDefault));
+ 
+     size_t nblocks = np/CUDA_BLOCK_SIZE;
+diff -ruN a/src/work_mgga_inc.c b/src/work_mgga_inc.c
+--- a/src/work_mgga_inc.c
++++ b/src/work_mgga_inc.c
+@@ -139,7 +139,11 @@
+     xc_mgga_out_params *outgpu;
+     libxc_check_device_err(cudaMalloc(&pgpu, sizeof(*pgpu)));
+     libxc_check_device_err(cudaMalloc(&outgpu, sizeof(*outgpu)));
+-    libxc_check_device_err(cudaMemcpy(pgpu, p, sizeof(*pgpu), cudaMemcpyDefault));
++    xc_func_ensure_device(p);
++    xc_func_type pdevice = *p;
++    pdevice.info = p->info_device;
++    pdevice.params = p->params_device;
++    libxc_check_device_err(cudaMemcpy(pgpu, &pdevice, sizeof(*pgpu), cudaMemcpyHostToDevice));
+     libxc_check_device_err(cudaMemcpy(outgpu, out, sizeof(*outgpu), cudaMemcpyDefault));
+ 
+     size_t nblocks = np/CUDA_BLOCK_SIZE;
+diff -ruN a/src/xc.h b/src/xc.h
+--- a/src/xc.h
++++ b/src/xc.h
+@@ -355,6 +355,17 @@
+   double zeta_threshold;       /* idem for the absolute value of zeta */
+   double sigma_threshold;
+   double tau_threshold;
++
++  /* Device copies of *info and *params for functionals evaluated on a GPU
++     (XC_FLAGS_ON_DEVICE). The kernels read these copies; the host reads and
++     writes the fields above, which are always in host memory, so it never
++     touches memory that a running kernel may own. xc_func_update_device()
++     refreshes the copies, and libxc calls it after initialization and after
++     every change made through its own interface. */
++  xc_func_info_type *info_device;
++  void *params_device;
++  size_t params_device_size;
++  int device_id;               /* the CUDA device that holds the copies, or -1 */
+ };
+ 
+ typedef struct xc_func_type xc_func_type;
+@@ -406,6 +417,10 @@
+ 
+ /** Sets all external parameters for a functional */
+ void  xc_func_set_ext_params(xc_func_type *p, const double *ext_params);
++/* Copy *info and *params of p and its auxiliary functionals to the current
++   device. Call it after changing p->params directly; libxc's own setters
++   call it. Does nothing for host functionals. */
++void  xc_func_update_device(xc_func_type *p);
+ /** Gets all external parameters for a functional. Array needs to be preallocated  */
+ void  xc_func_get_ext_params(const xc_func_type *p, double *ext_params);
+ /** Sets an external parameter by name for a functional */

@@ -1,0 +1,1321 @@
+// An in-memory stand-in for the workbench service, for development and tests. It follows the
+// service's rules where the interface depends on them: a job's state only moves forward,
+// scheduled jobs wait for their start time, run window, dependencies, approval and a free slot
+// on their target, and every change is pushed to subscribers as a job event. It computes
+// nothing: a finished job returns one of the stored demonstration results in results.json.
+import { ApiError, JOB_PAGE_SIZE, REASON_MESSAGE, ServiceUnreachable, SET_PAGE_SIZE } from "../port";
+import type { JobQuery, LinkState, LiveEvent, SetQuery, WorkbenchApi } from "../port";
+import type {
+  ApprovalLimits, HealthOut, HoldOut, JobOut, JobPage, JobState, ArchiveLinkOut, MethodsOut, NameLookupOut, PrepareIn, PreparedOut, SetPage,
+  MoveIn, ProjectIn, ProjectOut, RebuildOut, RegisterIn, ResultOut, StartMode, StartModeOut, ServiceOut, SetOut, Settings, SettingsPatch, SubmissionIn,
+  ProgressOut, SubmissionOut, TargetConfig, TargetOut, TargetPatch, Task, AuthAnswerIn, AuthPromptOut, AutomationKeyIn,
+  AutomationSetupOut, ConnectionOut, ImageBuildIn, ImageStateOut, RemoteConfig, SlurmConfig,
+} from "../types";
+import { nextOpening, parseWindow, windowOpen } from "../../schedule/windows";
+import methodsJson from "./methods.json";
+import preparedJson from "./prepared.json";
+import { zipFiles } from "./zip";
+import resultsJson from "./results.json";
+import { SEED_JOBS, SEED_PROJECTS, SEED_SETS, START } from "./seed";
+
+const RESULTS = resultsJson as unknown as Record<string, ResultOut>;
+const METHODS = methodsJson as unknown as MethodsOut;
+/** The structures the service prepared for these SMILES strings (scripts/make_mock_molecules.py). */
+const PREPARED = preparedJson as unknown as Record<string, PreparedOut>;
+const VERSION = "0.1.0.dev0";
+/** The service's own wording for each start mode, as it gives it on Linux (api/admin.py). */
+const START_MODE_HELP: Record<string, string> = {
+  none: "The service starts when a command or the workbench window needs it, and stops when the computer restarts.",
+  login: "The service starts when you log in. No administrator rights are needed.",
+  boot: "Starting at boot needs administrator rights. With Docker Engine, which runs as a system service, " +
+    "jobs also run before anyone logs in.",
+};
+const BOOT_COMMAND = "sudo qcw service install --at-boot";
+/** Seconds a job spends in each phase, by task. */
+const RUN_SECONDS: Record<Task, number> = { "single-point": 20, opt: 45, freq: 60, "opt-freq": 90 };
+const SUBMIT_SECONDS = 3;
+const LATE_SECONDS = 120;
+const PROVISIONAL = ["device", "grid_level", "method", "opt_convergence", "opt_max_steps",
+  "optimizer", "pressure_pa", "scf_conv_tol", "scf_max_cycle", "symmetry_tolerance_bohr",
+  "temperature_k"];
+const TERMINAL: JobState[] = ["finished", "failed", "cancelled"];
+const ACTIVE: JobState[] = ["submitted", "running"];
+
+export interface Clock {
+  now(): number;
+}
+
+const DEMO_FINGERPRINT = "SHA256:demonstration-host-key-not-a-real-fingerprint";
+const DEMO_KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDemonstrationKeyNotARealKey00000000 " +
+  "qchem-workbench automation";
+/** The university cluster's device-code sign-in as the service relays it (docs/evidence/cluster-login-no-capacity-2026-11-26.txt). */
+export const DEMO_DEVICE_URL = "https://cilogon.org/device/?user_code=AAA-BBB-CCC";
+const DEMO_DEVICE_TEXT = "Authenticate at\n-----------------\n" + DEMO_DEVICE_URL +
+  "\n-----------------\nWaiting for user authentication...";
+
+/** How the mock's remote target logs in: a password and a Duo code, or the university cluster's CILogon
+ *  device code followed by a login pod that Slurm starts when it has room. */
+export type DemoLoginFlow = "password" | "cilogon";
+/** For the CILogon flow: whether Slurm has room for the login pod. */
+export type DemoPodCapacity = "granted" | "waiting" | "none";
+
+interface MockRemote {
+  interactive: ConnectionOut["interactive"];
+  automation: ConnectionOut["automation"];
+  steps: ("host_key" | "password" | "duo" | "device")[];
+  prompt: AuthPromptOut | null;
+  trusted: boolean;
+  connectedSince: string | null;
+  lastChecked: string | null;
+  lastError: string | null;
+  image: ImageStateOut;
+  flow: DemoLoginFlow;
+  capacity: DemoPodCapacity;
+  pod: ConnectionOut["login_pod"];
+}
+
+export function slurmSettings(): SlurmConfig {
+  return { partition: "compute", account: null, time_limit: "24:00:00", mem_per_job: null,
+    gpus_per_job: 0, gpu_type: null, mail: null, extra_directives: [], delayed_handover: "early" };
+}
+
+export function remoteSettings(host: string, username: string, slurm: SlurmConfig | null): RemoteConfig {
+  return { host, port: 22, username, identity_file: null, use_agent: true, use_ssh_config: true,
+    remote_root: `/home/${username}/scratch/qcw`, runtime: slurm ? "apptainer" : "docker",
+    image: null, modules: [], isolate_network: true, auto_reconnect: false, poll_seconds: 120,
+    max_poll_seconds: 600, command_timeout_seconds: 60, max_output_mb: 512, slurm, automation: null };
+}
+
+/** The service's own words for a login pod (remote/loginflow.py), for partition login and reason Resources. */
+export function podMessage(host: string, state: "waiting" | "unavailable"): string {
+  return state === "waiting"
+    ? `Signed in. ${host} is waiting for login pod capacity in Slurm partition 'login' (Slurm reason: Resources). ` +
+      "The login goes on by itself once Slurm starts the pod, which can take minutes; jobs already on the cluster keep running."
+    : `Your sign-in to ${host} worked, but there is no login pod capacity now: no capacity is available in Slurm ` +
+      "partition 'login' (Slurm reason: Resources). This is not a problem with your password or code. Connect again in a few minutes.";
+}
+
+interface MockJob {
+  out: JobOut;
+  result: string;
+  atoms: number;
+  phaseSince: number;
+}
+
+interface MockSet {
+  set_id: string;
+  project_id: string;
+  name: string;
+  created_at: string;
+  route: "cli" | "interface";
+  actor: string | null;
+  job_ids: string[];
+}
+
+export interface MockOptions {
+  clock?: Clock;
+  /** "demo" starts with the jobs in seed.ts; "empty" starts with one empty project. */
+  seed?: "demo" | "empty";
+}
+
+const iso = (ms: number) => new Date(ms).toISOString().replace(".000Z", "Z");
+
+function slug(text: string): string {
+  return text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "project";
+}
+
+/** The names and task of an input built by submit/jobInput.ts. */
+export function readSubmittedInput(text: string): { task: Task; method: string | null;
+  basis: string | null; molecules: { name: string; smiles: string | null; atoms: number }[] } {
+  const value = (line: string) => JSON.parse(line.slice(line.indexOf("=") + 1).trim()) as unknown;
+  let task: Task = "single-point";
+  let method: string | null = null;
+  let basis: string | null = null;
+  const molecules: { name: string; smiles: string | null; atoms: number }[] = [];
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    if (line === "[[molecule]]") molecules.push({ name: "", smiles: null, atoms: 1 });
+    const current = molecules[molecules.length - 1];
+    if (line.startsWith("task =")) task = value(line) as Task;
+    else if (line.startsWith("method =")) method = value(line) as string;
+    else if (line.startsWith("basis =")) basis = value(line) as string;
+    else if (current && line.startsWith("name =")) current.name = value(line) as string;
+    else if (current && line.startsWith("smiles =")) current.smiles = value(line) as string;
+    else if (current && line.startsWith("xyz =")) {
+      current.atoms = (value(line) as string).split("\n").filter((l) => l.trim().split(/\s+/).length >= 4).length;
+    }
+  }
+  if (molecules.length === 0) {
+    throw new ApiError(422, "submitted input: the input needs at least one [[molecule]] entry");
+  }
+  return { task, method, basis, molecules };
+}
+
+/** Which stored result a submitted molecule finishes with. */
+function resultFor(smiles: string | null): string {
+  const known: Record<string, string> = { O: "job-water", "CC=O": "job-acetaldehyde",
+    "C=CO": "job-vinyl-alcohol", C1CO1: "job-oxirane" };
+  return (smiles !== null && known[smiles]) || "job-water";
+}
+
+/** A finished job's minimum marking, from its result's summary, as the service records it. */
+const THRESHOLDS = { energy_hartree: 1e-6, rms_gradient_hartree_per_bohr: 3e-4, max_gradient_hartree_per_bohr: 4.5e-4,
+  rms_displacement_angstrom: 1.2e-3, max_displacement_angstrom: 1.8e-3 };
+const STAGE_SUMMARY: Record<ProgressOut["stage"], string> = { scf: "SCF on the starting structure",
+  optimisation: "optimisation: SCF and gradient on the starting structure", final_scf: "SCF on the optimised structure",
+  hessian: "frequencies (Hessian)", ir_intensities: "IR intensities" };
+const OPT_STEPS = 6;
+
+/** The progress a running job reports after `elapsed` ms, as the service's runner would: each
+ *  stage of its task in turn, with six optimisation steps whose energy and gradient fall towards
+ *  the stored result. The summary follows core/progress.py's wording. */
+function mockProgress(task: Task, elapsed: number, finalEnergy: number, at: string): ProgressOut {
+  const stages: { stage: ProgressOut["stage"]; step: number | null }[] = [];
+  if (task === "opt" || task === "opt-freq") {
+    stages.push({ stage: "optimisation", step: null }, ...Array.from({ length: OPT_STEPS }, (_, i) =>
+      ({ stage: "optimisation" as const, step: i + 1 })), { stage: "final_scf", step: null });
+  } else stages.push({ stage: "scf", step: null });
+  if (task === "freq" || task === "opt-freq") stages.push({ stage: "hessian", step: null }, { stage: "ir_intensities", step: null });
+  const { stage, step } = stages[Math.min(stages.length - 1, Math.floor(elapsed / (RUN_SECONDS[task] * 1000) * stages.length))]!;
+  const none = { step, energy_hartree: null, energy_change_hartree: null, max_gradient_hartree_per_bohr: null,
+    rms_gradient_hartree_per_bohr: null, thresholds: null };
+  if (step === null) return { stage, ...none, at, summary: STAGE_SUMMARY[stage] };
+  const energyAt = (n: number) => finalEnergy + 0.02 * 0.25 ** (n - 1);
+  const energy = energyAt(step);
+  const change = step > 1 ? energy - energyAt(step - 1) : null;
+  const gmax = 0.05 * 0.3 ** (step - 1);
+  const sci = (x: number) => Math.abs(x).toExponential(1);
+  const summary = `optimisation step ${step}: energy ${energy.toFixed(4)} hartree` +
+    (change === null ? "" : `, ${change < 0 ? "down" : "up"} ${sci(change)}`) + `; max gradient ${sci(gmax)}`;
+  return { stage, step, energy_hartree: energy, energy_change_hartree: change, max_gradient_hartree_per_bohr: gmax,
+    rms_gradient_hartree_per_bohr: gmax * 0.6, thresholds: THRESHOLDS, at, summary };
+}
+
+function minimumMarking(out: ResultOut): Pick<JobOut, "is_minimum" | "imaginary_count"> {
+  return out.summary.status === "completed"
+    ? { is_minimum: out.summary.is_minimum, imaginary_count: out.summary.imaginary_count }
+    : { is_minimum: null, imaginary_count: null };
+}
+
+export class MockWorkbench implements WorkbenchApi {
+  readonly kind = "mock" as const;
+  private readonly clock: Clock;
+  private projectList: ProjectOut[] = [];
+  private jobsById = new Map<string, MockJob>();
+  private setsById = new Map<string, MockSet>();
+  private targetConfigs = new Map<string, TargetConfig>();
+  private unavailable = new Map<string, string>();
+  private unchecked = new Set<string>();
+  private rebuilding = false;
+  /** When each target was last asked (ms), and which targets have a check under way. */
+  private checkedAt = new Map<string, number>();
+  private checking = new Set<string>();
+  private currentSettings: Settings;
+  private listeners = new Set<(event: LiveEvent) => void>();
+  private seq = 0;
+  private counter = 0;
+  private link: LinkState | "down" = "open";
+  private remotes = new Map<string, MockRemote>();
+  private startedAt: number;
+
+  constructor(options: MockOptions = {}) {
+    this.clock = options.clock ?? { now: () => Date.now() };
+    this.startedAt = this.clock.now();
+    for (const name of ["local", "stub"]) this.checkedAt.set(name, this.startedAt);
+    this.targetConfigs.set("local", { name: "local", kind: "local-docker", max_concurrent: 1,
+      cpus_per_job: null, gpu_devices: null, run_windows: [], min_free_disk_mb: 1024,
+      engine: "real", remote: null });
+    // The service's demonstration target: the stub engine, which writes stand-in results.
+    this.targetConfigs.set("stub", { name: "stub", kind: "stub", max_concurrent: 4,
+      cpus_per_job: null, gpu_devices: null, run_windows: [], min_free_disk_mb: 0,
+      engine: "real", remote: null });
+    this.currentSettings = {
+      schema_version: 1, port: 8765, engine_image: `qcw-engine:${VERSION}`, projects_root: null,
+      start_mode: "login", name_lookup: true,
+      approval: { max_jobs_per_submission: 20, max_atoms: 50, targets_requiring_approval: [] },
+      notifications: { desktop: true, email: null,
+        kinds: ["job_finished", "job_failed", "job_cancelled", "set_ended", "approval_needed"] },
+    };
+    // A demonstration Slurm target on the stub engine: it logs in through a host-key prompt, a
+    // password prompt and a Duo prompt, as a cluster with MFA does (spec section 3).
+    this.targetConfigs.set("hpc", { name: "hpc", kind: "slurm", engine: "stub",
+      max_concurrent: 4, cpus_per_job: 8, gpu_devices: null, run_windows: [],
+      min_free_disk_mb: 1024, remote: remoteSettings("hpc.example.org", "clg_demo", slurmSettings()) });
+    this.remotes.set("hpc", this.newRemote(this.targetConfigs.get("hpc")!));
+    this.checkedAt.set("hpc", this.startedAt);
+    if ((options.seed ?? "demo") === "demo") this.seedDemo();
+    else this.projectList.push({ ...SEED_PROJECTS[0]!, created_at: iso(this.clock.now()) });
+  }
+
+  // Controls for development and tests ----------------------------------------------------
+
+  /** Make a remote target log in through the university cluster's CILogon device code and login pod, or through
+   *  a password and Duo; capacity says whether Slurm has room for the login pod. */
+  demoLoginFlow(name: string, flow: DemoLoginFlow, capacity: DemoPodCapacity = "granted"): void {
+    Object.assign(this.remote(name), { flow, capacity });
+  }
+
+  /** Slurm finds room for a login pod that waits (granted), or gives up (none). */
+  demoPodCapacity(name: string, capacity: "granted" | "none"): void {
+    const r = this.remote(name);
+    r.capacity = capacity;
+    if (r.pod === "waiting") this.finishPod(name, r);
+  }
+
+  /** Run the scheduler once: start, advance and finish jobs whose time has come. */
+  tick(): void {
+    const now = this.clock.now();
+    for (const job of this.sortedQueue()) {
+      this.decide(job, now);
+    }
+    for (const job of this.jobsById.values()) {
+      const o = job.out;
+      if (this.unavailable.has(o.target) && ACTIVE.includes(o.state)) {
+        if (o.confirmed_current) this.update(job, { confirmed_current: false, confirmation: "target_unreachable" });
+        continue;
+      }
+      if (!o.confirmed_current && !TERMINAL.includes(o.state)) {
+        this.update(job, { confirmed_current: true, confirmation: "current", last_confirmed_at: iso(now) });
+      }
+      if (o.state === "submitted" && now - job.phaseSince >= SUBMIT_SECONDS * 1000) {
+        this.moveTo(job, "running", now);
+      } else if (o.state === "running" &&
+                 now - job.phaseSince >= RUN_SECONDS[o.task] * 1000) {
+        const result = RESULTS[job.result]!;
+        this.moveTo(job, "finished", now, { outcome: result.result.status,
+          result_available: true, ...minimumMarking(result) });
+      } else if (o.state === "running") {
+        // Like the service: new progress goes out as a progress event, with no job event.
+        const progress = mockProgress(o.task, now - job.phaseSince,
+          RESULTS[job.result]!.result.energy_hartree ?? -76.0, iso(now));
+        if (progress.summary !== o.progress?.summary) {
+          job.out = { ...o, progress };
+          this.seq += 1;
+          this.emit({ kind: "progress", id: `mock:${this.seq}`, jobId: o.job_id, progress: structuredClone(progress) });
+        }
+      }
+    }
+  }
+
+  /** Simulate the command line (an agent) submitting jobs, held when they exceed the limits. */
+  submitFromCommandLine(actor: string, molecules: { name: string; atoms: number }[],
+                        project = "prj-teaching"): SubmissionOut {
+    const limits = this.currentSettings.approval;
+    const reasons: string[] = [];
+    if (molecules.length > limits.max_jobs_per_submission) {
+      reasons.push(`${molecules.length} jobs in one submission is above the limit of ` +
+        `${limits.max_jobs_per_submission}`);
+    }
+    const largest = Math.max(...molecules.map((m) => m.atoms));
+    if (largest > limits.max_atoms) {
+      reasons.push(`a molecule with ${largest} atoms is above the limit of ${limits.max_atoms} atoms`);
+    }
+    const out = this.create({ project_id: project, molecules: molecules.map((m) => ({
+      name: m.name, result: "job-water", atoms: m.atoms })), task: "opt", route: "cli", actor,
+      approval_reasons: reasons, target: "local", not_before: null, after: [], priority: 0,
+      set_name: null });
+    this.tick();
+    return out;
+  }
+
+  /** Start a check of a target: GET /targets keeps its last known state and says checking is true. */
+  startTargetCheck(name: string): void {
+    if (!this.targetConfigs.has(name)) throw new Error(`there is no compute target named '${name}'`);
+    this.checking.add(name);
+    this.emitTarget(name);
+  }
+
+  /** Mark a target unreachable (for example, Docker Desktop stopped) or reachable again. The
+   *  answer ends any check under way, as the service's "target" event does. */
+  /** The service has just started and has not yet checked this target (TargetOut.available is null). */
+  setTargetUnchecked(name: string, unchecked = true): void {
+    if (unchecked) this.unchecked.add(name);
+    else this.unchecked.delete(name);
+  }
+
+  /** The service is rebuilding its job index after an unclean stop: it answers 503 not_ready. */
+  setRebuildingIndex(on: boolean): void {
+    this.rebuilding = on;
+  }
+
+  setTargetAvailable(name: string, available: boolean, reason = "Docker Desktop is not running"): void {
+    if (available) this.unavailable.delete(name);
+    else this.unavailable.set(name, reason);
+    this.checking.delete(name);
+    this.checkedAt.set(name, this.clock.now());
+    this.emitTarget(name);
+    this.tick();
+    for (const job of this.jobsById.values()) {
+      if (job.out.target === name) this.emitJob(job.out);
+    }
+  }
+
+  /** Simulate the browser's link to the service: open, retrying, signed out or down. */
+  setLink(state: LinkState | "down"): void {
+    this.link = state;
+    this.emit({ kind: "link", state: state === "down" ? "retrying" : state });
+    if (state === "open") this.emit({ kind: "resync" });
+  }
+
+  // WorkbenchApi --------------------------------------------------------------------------
+
+  async health(): Promise<HealthOut> {
+    this.reachable();
+    return { status: "ok", version: VERSION, instance: "mock-instance" };
+  }
+
+  async service(): Promise<ServiceOut> {
+    this.ready(true);
+    const busy = [...this.jobsById.values()].some((j) =>
+      j.out.state === "queued" || ACTIVE.includes(j.out.state));
+    return { version: VERSION, pid: 4242, port: 8765, url: "http://127.0.0.1:8765",
+      started_at: iso(this.startedAt), reconciled: true, rebuilding_index: this.rebuilding,
+      sleep: busy ? "sleep is prevented while jobs are queued or running"
+        : "sleep is allowed: no job is queued or running",
+      notifications: "desktop notifications are on", storage_problem: null,
+      unavailable_targets: Object.fromEntries(this.unavailable) };
+  }
+
+  async projects(): Promise<ProjectOut[]> {
+    this.ready();
+    return structuredClone(this.projectList);
+  }
+
+  async createProject(body: ProjectIn): Promise<ProjectOut> {
+    this.ready();
+    if (this.projectList.some((p) => p.name === body.name)) {
+      throw new ApiError(409, `a project named ${body.name} already exists`);
+    }
+    const project: ProjectOut = { project_id: this.id("prj"), name: body.name,
+      path: body.path ?? `~/qchem-workbench/${slug(body.name)}`, created_at: iso(this.clock.now()),
+      route: "interface", actor: null, available: true };
+    this.projectList.push(project);
+    return structuredClone(project);
+  }
+
+  async registerProject(body: RegisterIn): Promise<ProjectOut> {
+    this.ready();
+    const name = body.path.split(/[\\/]/).filter(Boolean).pop() ?? "project";
+    return this.createProject({ name, path: body.path });
+  }
+
+  async project(project: string): Promise<ProjectOut> {
+    this.ready();
+    return structuredClone(this.findProject(project));
+  }
+
+  async submit(body: SubmissionIn): Promise<SubmissionOut> {
+    this.ready();
+    const project = this.findProject(body.project);
+    const input = readSubmittedInput(body.input_toml);
+    if (!this.targetConfigs.has(body.target ?? "local")) {
+      throw new ApiError(404, `there is no compute target named '${body.target}'`);
+    }
+    for (const dep of body.after ?? []) {
+      if (!this.jobsById.has(dep) && !this.setsById.has(dep)) {
+        throw new ApiError(404, `there is no job or job set ${dep} in this project`);
+      }
+    }
+    const out = this.create({ project_id: project.project_id, task: input.task,
+      molecules: input.molecules.map((m) => ({ name: m.name, result: resultFor(m.smiles),
+        atoms: m.atoms })),
+      route: "interface", actor: null, approval_reasons: [], target: body.target ?? "local",
+      not_before: body.not_before ?? null, after: body.after ?? [],
+      priority: body.priority ?? 0, set_name: body.set_name ?? null,
+      method: input.method, basis: input.basis });
+    this.tick();
+    return { ...out, jobs: out.jobs.map((j) => structuredClone(this.jobsById.get(j.job_id)!.out)) };
+  }
+
+  /**
+   * Newest first by created_at (jobs created together keep their order of submission), or with
+   * order "queue" in the scheduler's order. q matches the job name, the molecule name, the Hill
+   * formula and the job ID, ignoring case; the mock holds one molecule per job, so its name is
+   * the job's name.
+   */
+  async jobs(query: JobQuery = {}): Promise<JobPage> {
+    this.ready();
+    const projectId = query.project ? this.findProject(query.project).project_id : null;
+    const rows = [...this.jobsById.values()].map((j) => j.out).filter((j) =>
+      (projectId === null || j.project_id === projectId) &&
+      (!query.state || query.state.includes(j.state)) &&
+      (!query.set_id || j.set_id === query.set_id) &&
+      (!query.target || j.target === query.target) &&
+      (query.q === undefined || this.matchesText(j, query.q)));
+    if (query.q !== undefined && (query.q.length < 1 || query.q.length > 200)) {
+      throw new ApiError(422, "q: String should have at least 1 character and at most 200 characters");
+    }
+    if (query.order === "queue") {
+      rows.sort((a, b) => b.priority - a.priority || a.position - b.position ||
+        a.created_at.localeCompare(b.created_at) || a.job_id.localeCompare(b.job_id));
+    } else {
+      // Array.prototype.sort is stable and the map keeps submission order, so ties stay in that order.
+      rows.sort((a, b) => b.created_at.localeCompare(a.created_at));
+    }
+    const limit = query.limit ?? JOB_PAGE_SIZE;
+    const offset = query.offset ?? 0;
+    return { items: structuredClone(rows.slice(offset, offset + limit)), total: rows.length, limit, offset };
+  }
+
+  async job(jobId: string): Promise<JobOut> {
+    this.ready();
+    return structuredClone(this.findJob(jobId).out);
+  }
+
+  async result(jobId: string): Promise<ResultOut> {
+    this.ready();
+    const job = this.findJob(jobId);
+    if (job.out.state !== "finished") {
+      throw new ApiError(409, `job ${jobId} has no result (it is ${job.out.state})`);
+    }
+    const stored = structuredClone(RESULTS[job.result]!);
+    stored.job_id = jobId;
+    stored.result.job_id = jobId;
+    stored.result.result_id = `r-${jobId}`;
+    return stored;
+  }
+
+  async cancel(jobId: string): Promise<JobOut> {
+    this.ready();
+    const job = this.findJob(jobId);
+    if (TERMINAL.includes(job.out.state)) {
+      throw new ApiError(409, `job ${jobId} has already ended (it is ${job.out.state})`);
+    }
+    this.update(job, { cancel_requested: true });
+    this.moveTo(job, "cancelled", this.clock.now());
+    this.tick(); // a job that depends on this one now fails, and the slot is free
+    return structuredClone(job.out);
+  }
+
+  async setPriority(jobId: string, priority: number): Promise<JobOut> {
+    this.ready();
+    const job = this.queued(jobId);
+    this.update(job, { priority });
+    this.tick();
+    return structuredClone(job.out);
+  }
+
+  async move(jobId: string, body: MoveIn): Promise<JobOut> {
+    this.ready();
+    const job = this.queued(jobId);
+    const queue = this.sortedQueue().filter((j) => j.out.target === job.out.target && j !== job);
+    const positions = queue.map((j) => j.out.position);
+    let position: number;
+    if (body.to === "top") position = Math.min(job.out.position, ...positions) - 1;
+    else if (body.to === "bottom") position = Math.max(job.out.position, ...positions) + 1;
+    else {
+      const anchorId = body.before ?? body.after;
+      const index = queue.findIndex((j) => j.out.job_id === anchorId);
+      if (index < 0) throw new ApiError(409, `job ${anchorId} is not queued on target ${job.out.target}`);
+      const anchor = queue[index]!.out.position;
+      const neighbour = body.before ? queue[index - 1]?.out.position ?? anchor - 2
+        : queue[index + 1]?.out.position ?? anchor + 2;
+      position = (anchor + neighbour) / 2;
+      if (queue[index]!.out.priority !== job.out.priority) {
+        this.update(job, { priority: queue[index]!.out.priority });
+      }
+    }
+    this.update(job, { position });
+    this.tick();
+    return structuredClone(job.out);
+  }
+
+  async reschedule(jobId: string, notBefore: string | null): Promise<JobOut> {
+    this.ready();
+    const job = this.queued(jobId);
+    this.update(job, { not_before: notBefore });
+    this.tick();
+    return structuredClone(job.out);
+  }
+
+  async rerun(jobId: string, target?: string): Promise<SubmissionOut> {
+    this.ready();
+    const old = this.findJob(jobId);
+    const out = this.create({ project_id: old.out.project_id, task: old.out.task,
+      molecules: [{ name: old.out.name, result: old.result, atoms: old.atoms }],
+      route: "interface", actor: null, approval_reasons: [], target: target ?? old.out.target,
+      not_before: null, after: [], priority: 0, set_name: null, rerun_of: jobId,
+      method: old.out.method, basis: old.out.basis });
+    this.tick();
+    return out;
+  }
+
+  /** Newest first by created_at; sets created together keep their order of submission. */
+  async sets(project: string, query: SetQuery = {}): Promise<SetPage> {
+    this.ready();
+    const id = this.findProject(project).project_id;
+    const rows = [...this.setsById.values()].filter((s) => s.project_id === id)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at));
+    const limit = query.limit ?? SET_PAGE_SIZE;
+    const offset = query.offset ?? 0;
+    return { items: rows.slice(offset, offset + limit).map((s) => this.setOut(s)), total: rows.length,
+      limit, offset };
+  }
+
+  async set(setId: string): Promise<SetOut> {
+    this.ready();
+    return this.setOut(this.findSet(setId));
+  }
+
+  async cancelSet(setId: string): Promise<SetOut> {
+    this.ready();
+    const set = this.findSet(setId);
+    for (const id of set.job_ids) {
+      const job = this.jobsById.get(id)!;
+      if (!TERMINAL.includes(job.out.state)) this.moveTo(job, "cancelled", this.clock.now());
+    }
+    this.tick();
+    return this.setOut(set);
+  }
+
+  async rescheduleSet(setId: string, notBefore: string | null): Promise<SetOut> {
+    this.ready();
+    const set = this.findSet(setId);
+    for (const id of set.job_ids) {
+      const job = this.jobsById.get(id)!;
+      if (job.out.state === "queued") this.update(job, { not_before: notBefore });
+    }
+    this.tick();
+    return this.setOut(set);
+  }
+
+  async targets(): Promise<TargetOut[]> {
+    this.ready();
+    return [...this.targetConfigs.keys()].sort().map((name) => this.targetOut(name));
+  }
+
+  async patchTarget(name: string, body: TargetPatch): Promise<TargetOut> {
+    this.ready();
+    const current = this.targetConfigs.get(name);
+    if (!current) throw new ApiError(404, `there is no compute target named '${name}'`);
+    for (const text of body.run_windows ?? []) {
+      try {
+        parseWindow(text);
+      } catch (error) {
+        throw new ApiError(422, `run_windows: Value error, ${(error as Error).message}`);
+      }
+    }
+    const next: TargetConfig = { ...current };
+    if (body.max_concurrent != null) next.max_concurrent = body.max_concurrent;
+    if (body.cpus_per_job != null) next.cpus_per_job = body.cpus_per_job;
+    if (body.gpu_devices != null) next.gpu_devices = body.gpu_devices;
+    if (body.run_windows != null) next.run_windows = body.run_windows;
+    if (body.min_free_disk_mb != null) next.min_free_disk_mb = body.min_free_disk_mb;
+    for (const key of body.clear ?? []) next[key] = null;
+    this.targetConfigs.set(name, next);
+    this.tick();
+    return this.targetOut(name);
+  }
+
+  async createTarget(body: TargetConfig): Promise<TargetOut> {
+    this.ready();
+    if (this.targetConfigs.has(body.name)) throw new ApiError(409, `a target named '${body.name}' already exists`);
+    this.targetConfigs.set(body.name, structuredClone(body));
+    this.checkedAt.set(body.name, this.clock.now());
+    if (body.remote) this.remotes.set(body.name, this.newRemote(body));
+    if (body.kind === "slurm") {
+      const limits = this.currentSettings.approval;
+      if (!limits.targets_requiring_approval.includes(body.name)) limits.targets_requiring_approval.push(body.name);
+    }
+    this.emitTarget(body.name);
+    return this.targetOut(body.name);
+  }
+
+  async deleteTarget(name: string): Promise<void> {
+    this.ready();
+    this.config(name);
+    if (name === "local") throw new ApiError(409, "the local target cannot be removed");
+    const open = [...this.jobsById.values()].filter((j) => j.out.target === name && !TERMINAL.includes(j.out.state));
+    if (open.length) {
+      throw new ApiError(409, `target ${name} has ${open.length} queued or running job(s); cancel them or let them finish first`);
+    }
+    this.targetConfigs.delete(name);
+    this.remotes.delete(name);
+  }
+
+  async connectTarget(name: string): Promise<TargetOut> {
+    const r = this.remote(name);
+    if (r.interactive === "closed") {
+      r.interactive = "connecting";
+      r.lastError = null;
+      r.pod = null;
+      const login: MockRemote["steps"] = r.flow === "cilogon" ? ["device"] : ["password", "duo"];
+      r.steps = r.trusted ? login : ["host_key", ...login];
+      this.nextPrompt(name, r);
+    }
+    return this.targetOut(name);
+  }
+
+  async disconnectTarget(name: string): Promise<TargetOut> {
+    const r = this.remote(name);
+    Object.assign(r, { interactive: "closed", prompt: null, steps: [], connectedSince: null, pod: null });
+    this.emitTarget(name);
+    return this.targetOut(name);
+  }
+
+  async authPrompts(): Promise<AuthPromptOut[]> {
+    this.ready();
+    return [...this.remotes.values()].flatMap((r) => (r.prompt ? [structuredClone(r.prompt)] : []));
+  }
+
+  async answerPrompt(promptId: string, body: AuthAnswerIn): Promise<void> {
+    this.ready();
+    const [name, r] = this.promptOwner(promptId);
+    const prompt = r.prompt!;
+    if (prompt.kind === "host_key") {
+      if (body.accept_host_key == null) throw new ApiError(422, "a host-key prompt is answered with accept_host_key alone");
+      if (!body.accept_host_key) {
+        const host = this.config(name).remote!.host;
+        Object.assign(r, { interactive: "closed", prompt: null, steps: [],
+          lastError: `You did not trust the host key of ${host}, so the workbench did not connect.` });
+        this.emitTarget(name);
+        return;
+      }
+      r.trusted = true;
+    } else if ((body.responses ?? []).length !== prompt.fields.length) {
+      throw new ApiError(422, `this prompt needs ${prompt.fields.length} answer(s), not ${(body.responses ?? []).length}`);
+    }
+    const step = r.steps.shift();
+    if (r.steps.length) {
+      this.nextPrompt(name, r);
+      return;
+    }
+    r.prompt = null;
+    if (step === "device") {
+      // Signed in at CILogon; Slurm now starts a login pod when it has room.
+      r.pod = "waiting";
+      if (r.capacity !== "waiting") this.finishPod(name, r);
+      else this.emitTarget(name);
+      return;
+    }
+    this.open(name, r);
+  }
+
+  async cancelPrompt(promptId: string): Promise<void> {
+    this.ready();
+    const [name, r] = this.promptOwner(promptId);
+    Object.assign(r, { interactive: "closed", prompt: null, steps: [],
+      lastError: "You cancelled the login in the workbench window." });
+    this.emitTarget(name);
+  }
+
+  async forgetHostKey(name: string): Promise<TargetOut> {
+    this.remote(name).trusted = false;
+    this.emitTarget(name);
+    return this.targetOut(name);
+  }
+
+  async automationKey(name: string, body: AutomationKeyIn): Promise<AutomationSetupOut> {
+    const config = this.config(name);
+    this.remote(name);
+    if (config.kind !== "slurm") throw new ApiError(409, "only a Slurm target can have an automation host");
+    config.remote!.automation = { host: body.host, port: body.port ?? 22, username: body.username ?? null,
+      identity_file: `~/.local/share/qchem-workbench/remote/targets/${name}/automation_ed25519`,
+      source_addresses: body.source_addresses, address_family: body.address_family ?? "any" };
+    this.emitTarget(name);
+    return this.automationOut(name, false);
+  }
+
+  async installGuard(name: string): Promise<AutomationSetupOut> {
+    const r = this.remote(name);
+    if (!this.config(name).remote!.automation) throw new ApiError(409, `target ${name} has no automation host; create its key first`);
+    if (r.interactive !== "open") {
+      throw new ApiError(503, `Installing the guard needs your interactive login to ${this.config(name).remote!.host}. Connect from the workbench window.`);
+    }
+    return this.automationOut(name, true);
+  }
+
+  async checkAutomation(name: string): Promise<TargetOut> {
+    const r = this.remote(name);
+    if (!this.config(name).remote!.automation) throw new ApiError(409, `target ${name} has no automation host; create its key first`);
+    r.automation = "open";
+    this.emitTarget(name);
+    return this.targetOut(name);
+  }
+
+  async buildImage(name: string, body: ImageBuildIn): Promise<TargetOut> {
+    const r = this.remote(name);
+    if (this.config(name).engine === "stub") throw new ApiError(409, `target ${name} runs the stub engine, which needs no image`);
+    if (r.image.state === "uploading" || r.image.state === "building") {
+      throw new ApiError(409, `The engine image of target ${name} is ${r.image.state}. Wait for that build to end, or cancel it first with: qcw targets image cancel ${name}`);
+    }
+    const sif = `${this.config(name).remote!.remote_root}/images/qcw-engine-demo.sif`;
+    r.image = { state: "building", reference: sif, digest: "sha256:" + "0".repeat(64), build_job: "4242",
+      message: `Demonstration: building ${body.image ?? "the engine image"} as ${sif} in Slurm job 4242; nothing is uploaded.`,
+      updated_at: iso(this.clock.now()) };
+    this.emitTarget(name);
+    return this.targetOut(name);
+  }
+
+  async cancelImageBuild(name: string): Promise<TargetOut> {
+    const r = this.remote(name);
+    if (r.image.state !== "uploading" && r.image.state !== "building") {
+      throw new ApiError(409, `No image build runs for target ${name}; its engine image is ${r.image.state}.`);
+    }
+    const host = this.config(name).remote!.host;
+    r.image = { ...r.image, state: "cancelled", updated_at: iso(this.clock.now()),
+      message: `You cancelled the image build (Slurm job ${r.image.build_job}) on ${host}.` };
+    this.emitTarget(name);
+    return this.targetOut(name);
+  }
+
+  async settings(): Promise<Settings> {
+    this.ready();
+    return structuredClone(this.currentSettings);
+  }
+
+  async patchSettings(body: SettingsPatch): Promise<Settings> {
+    this.ready();
+    const s = this.currentSettings;
+    this.currentSettings = { ...s, port: body.port ?? s.port,
+      engine_image: body.engine_image ?? s.engine_image,
+      projects_root: body.projects_root !== undefined ? body.projects_root : s.projects_root,
+      notifications: body.notifications ?? s.notifications,
+      name_lookup: body.name_lookup ?? s.name_lookup,
+      start_mode: body.start_mode ?? s.start_mode };
+    return structuredClone(this.currentSettings);
+  }
+
+  async setApprovalLimits(body: ApprovalLimits): Promise<Settings> {
+    this.ready();
+    this.currentSettings = { ...this.currentSettings, approval: structuredClone(body) };
+    return structuredClone(this.currentSettings);
+  }
+
+  async approvals(): Promise<JobOut[]> {
+    this.ready();
+    return [...this.jobsById.values()].map((j) => j.out)
+      .filter((j) => j.state === "queued" && j.approval === "pending")
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .map((j) => structuredClone(j));
+  }
+
+  async approve(jobId: string): Promise<JobOut> {
+    this.ready();
+    const job = this.pending(jobId);
+    this.update(job, { approval: "approved" });
+    this.tick();
+    return structuredClone(job.out);
+  }
+
+  async reject(jobId: string): Promise<JobOut> {
+    this.ready();
+    const job = this.pending(jobId);
+    this.update(job, { approval: "rejected" });
+    this.moveTo(job, "cancelled", this.clock.now());
+    this.tick();
+    return structuredClone(job.out);
+  }
+
+  async rebuildIndex(): Promise<RebuildOut> {
+    this.ready();
+    return { projects: this.projectList.length, jobs: this.jobsById.size,
+      sets: this.setsById.size, problems: [] };
+  }
+
+  async methods(): Promise<MethodsOut> {
+    this.ready();
+    return structuredClone(METHODS);
+  }
+
+  /** The browser has no RDKit, so the mock prepares only the SMILES strings in prepared.json. */
+  async prepareMolecule(body: PrepareIn): Promise<PreparedOut> {
+    this.ready();
+    const known = body.format === "smiles" ? PREPARED[body.text.trim()] : undefined;
+    if (known === undefined) {
+      throw new ApiError(422, "the demonstration can prepare only these SMILES strings: " +
+        `${Object.keys(PREPARED).join(", ")}; the real service prepares any structure`);
+    }
+    const prepared = structuredClone(known);
+    if (body.charge !== undefined && body.charge !== null && body.charge !== prepared.molecule.charge) {
+      throw new ApiError(422, `charge ${body.charge} contradicts the SMILES formal charge ${prepared.molecule.charge}`);
+    }
+    if (body.name) {
+      prepared.molecule.name = body.name;
+      prepared.xyz = prepared.xyz.split("\n").map((line, i) => (i === 1 ? body.name : line)).join("\n");
+    }
+    return prepared;
+  }
+
+  /**
+   * The mock knows one name, the one PubChem answered for when this was written (2026-11-25);
+   * it sends nothing anywhere. Like the service, it answers 409 while name lookup is off.
+   */
+  async lookupName(name: string): Promise<NameLookupOut> {
+    this.ready();
+    if (!this.currentSettings.name_lookup) {
+      throw new ApiError(409, "name lookup is turned off in the settings, so no name is sent to PubChem; " +
+        "turn it on in the settings to look names up");
+    }
+    // The service refuses text that cannot be a name before it sends anything (chem/pubchem.py).
+    if (/[\u0000-\u001f\u007f-\u009f]/.test(name)) {
+      throw new ApiError(422, "a molecule name is text without control characters");
+    }
+    const query = name.trim().replace(/\s+/g, " ");
+    if (query.length === 0) throw new ApiError(422, "type a molecule name to look up");
+    if (query.length > 200) throw new ApiError(422, "a molecule name has at most 200 characters");
+    if (query.toLowerCase() !== "acetaldehyde") {
+      throw new ApiError(404, `the demonstration knows only the name acetaldehyde; the real service asks PubChem for ${JSON.stringify(query)}`);
+    }
+    return { query, cid: 177, title: "Acetaldehyde", smiles: "CC=O", formula: "C2H4O", charge: 0,
+      url: "https://pubchem.ncbi.nlm.nih.gov/compound/177",
+      attribution: "Structure from PubChem (National Library of Medicine), compound 177" };
+  }
+
+  async startMode(): Promise<StartModeOut> {
+    this.ready();
+    return { mode: this.currentSettings.start_mode, help: { ...START_MODE_HELP },
+      boot_can_be_set_here: false, boot_command: BOOT_COMMAND };
+  }
+
+  /** Like the service on Linux: none and login change at once, and the boot mode is refused with its command. */
+  async setStartMode(mode: StartMode): Promise<Settings> {
+    this.ready();
+    const current = this.currentSettings.start_mode;
+    if (mode === current) return structuredClone(this.currentSettings);
+    if (mode === "boot" || current === "boot") {
+      const command = mode === "boot" ? BOOT_COMMAND : "sudo qcw service uninstall --at-boot";
+      throw new ApiError(409, "Changing the boot start needs administrator rights, which the workbench service " +
+        "does not have. Run this in your own terminal, where it asks for your password itself (this window never " +
+        `asks for a password): ${command}`);
+    }
+    this.currentSettings = { ...this.currentSettings, start_mode: mode };
+    return structuredClone(this.currentSettings);
+  }
+
+  /** The mock holds no job files, so its archive is a real ZIP holding only a note about that, as a data: link.
+   *  The teaching project's archive also shows the files-left-out case: it says two files were left out and
+   *  lists them in its METHODS.md, as the service's archive does. */
+  async projectArchive(project: string): Promise<ArchiveLinkOut> {
+    this.ready();
+    const found = this.findProject(project);
+    const folder = found.path.split(/[\\/]/).pop() || slug(found.name);
+    const files: Record<string, string> = {
+      [`${folder}/README.txt`]: "A demonstration archive from the mock API: it holds no job files. " +
+        "The service's archive holds the project's records, results and raw output.\n",
+    };
+    const skipped = found.project_id === "prj-teaching"
+      ? ["jobs/job-scf-failed/scratch (a symbolic link, not a plain file)",
+        "jobs/job-scf-failed/output/pyscf.log.1 (hard-linked under a second name)"] : [];
+    if (skipped.length > 0) {
+      files[`${folder}/METHODS.md`] = "# Methods\n\nA demonstration archive from the mock API.\n\n" +
+        "## Files left out of this archive\n\n" + skipped.map((f) => `- ${f}`).join("\n") + "\n";
+    }
+    const zip = zipFiles(files);
+    let binary = "";
+    for (const byte of zip) binary += String.fromCharCode(byte);
+    return { url: `data:application/zip;base64,${btoa(binary)}`, filename: `${folder}.zip`, expires_in_seconds: 60,
+      files: Object.keys(files).length, skipped: skipped.length };
+  }
+
+  async setEmailPassword(password: string): Promise<void> {
+    this.ready();
+    if (this.currentSettings.notifications.email === null) {
+      throw new ApiError(409, "set up email notifications before their password");
+    }
+    if (password.length === 0) throw new ApiError(422, "password: the password cannot be empty");
+  }
+
+  subscribe(listener: (event: LiveEvent) => void): () => void {
+    this.listeners.add(listener);
+    queueMicrotask(() => listener({ kind: "link", state: this.link === "down" ? "retrying" : this.link }));
+    return () => this.listeners.delete(listener);
+  }
+
+  // Internals ------------------------------------------------------------------------------
+
+  private reachable(): void {
+    if (this.link === "down") {
+      throw new ServiceUnreachable("the workbench service is not answering at http://127.0.0.1:8765");
+    }
+  }
+
+  private ready(whileRebuilding = false): void {
+    this.reachable();
+    if (this.link === "signed-out") {
+      throw new ApiError(401, "this request carries no valid credential; the command line reads " +
+        "the token from the workbench's data folder, and the browser signs in through qcw open");
+    }
+    if (this.rebuilding && !whileRebuilding) {
+      throw new ApiError(503, REASON_MESSAGE.not_ready, "not_ready");
+    }
+  }
+
+  private id(prefix: string): string {
+    this.counter += 1;
+    return `${prefix}-${this.counter.toString().padStart(4, "0")}`;
+  }
+
+  private emit(event: LiveEvent): void {
+    for (const listener of this.listeners) listener(event);
+  }
+
+  private emitTarget(name: string): void {
+    this.seq += 1;
+    this.emit({ kind: "target", id: `mock:${this.seq}`, target: this.targetOut(name) });
+  }
+
+  private emitJob(out: JobOut): void {
+    this.seq += 1;
+    this.emit({ kind: "job", id: `mock:${this.seq}`, job: structuredClone(out) });
+  }
+
+  private update(job: MockJob, changes: Partial<JobOut>): void {
+    job.out = { ...job.out, ...changes };
+    this.emitJob(job.out);
+  }
+
+  private moveTo(job: MockJob, state: JobState, now: number, extra: Partial<JobOut> = {}): void {
+    const order: JobState[] = ["queued", "submitted", "running", "finished"];
+    const from = order.indexOf(job.out.state);
+    if (TERMINAL.includes(job.out.state) || (order.includes(state) && order.indexOf(state) <= from)) {
+      throw new Error(`a job's state only moves forward: ${job.out.state} to ${state}`);
+    }
+    job.phaseSince = now;
+    // An ended job's result says how it ended, so its progress is cleared, as the service does.
+    this.update(job, { ...extra, state, holds: [], ...(TERMINAL.includes(state) ? { progress: null } : {}),
+      history: [...job.out.history, { state, at: iso(now) }],
+      last_confirmed_at: iso(now), confirmed_current: true, confirmation: "current" });
+  }
+
+  private sortedQueue(): MockJob[] {
+    return [...this.jobsById.values()].filter((j) => j.out.state === "queued")
+      .sort((a, b) => b.out.priority - a.out.priority || a.out.position - b.out.position);
+  }
+
+  private holdsFor(job: MockJob, now: number, running: Map<string, number>): HoldOut[] {
+    const o = job.out;
+    const config = this.targetConfigs.get(o.target)!;
+    const holds: HoldOut[] = [];
+    if (o.approval === "pending") {
+      holds.push({ code: "awaiting_approval",
+        message: "waiting for the researcher's approval in the workbench window" });
+    }
+    const pending = o.depends_on.filter((d) => {
+      const deps = this.setsById.get(d)?.job_ids ?? [d];
+      return !deps.every((id) => this.jobsById.get(id)?.out.outcome === "completed");
+    });
+    if (pending.length > 0) {
+      holds.push({ code: "dependency", message: `waiting for ${pending.length} job(s) it depends ` +
+        `on to finish: ${pending.join(", ")}` });
+    }
+    if (o.not_before !== null && now < Date.parse(o.not_before)) {
+      holds.push({ code: "start_time", message: `scheduled to start at ${formatLocal(Date.parse(o.not_before))}` });
+    }
+    const windows = config.run_windows.map(parseWindow);
+    if (!windowOpen(windows, new Date(now))) {
+      const opening = nextOpening(windows, new Date(now));
+      holds.push({ code: "run_window", message: `outside the run windows of target ${o.target} ` +
+        `(${config.run_windows.join(", ")})` +
+        (opening ? `; the next window opens at ${formatLocal(opening.getTime())}` : "") });
+    }
+    if (this.unavailable.has(o.target)) {
+      holds.push({ code: "target_unavailable", message: this.unavailable.get(o.target)! });
+    }
+    if (holds.length === 0 && (running.get(o.target) ?? 0) >= config.max_concurrent) {
+      holds.push({ code: "target_full", message: `target ${o.target} runs at most ` +
+        `${config.max_concurrent} job(s) at once, and that many are running` });
+    }
+    return holds;
+  }
+
+  private decide(job: MockJob, now: number): void {
+    const failedDep = job.out.depends_on.flatMap((d) => this.setsById.get(d)?.job_ids ?? [d])
+      .map((id) => this.jobsById.get(id)?.out)
+      .find((d) => d && (d.state === "failed" || d.state === "cancelled" || d.outcome === "failed"));
+    if (failedDep) {
+      this.moveTo(job, "failed", now, { failure: { reason: "dependency_failed",
+        message: `job ${failedDep.job_id}, which this job depends on, did not complete`,
+        dependency_id: failedDep.job_id } });
+      return;
+    }
+    const running = new Map<string, number>();
+    for (const j of this.jobsById.values()) {
+      if (ACTIVE.includes(j.out.state)) running.set(j.out.target, (running.get(j.out.target) ?? 0) + 1);
+    }
+    const holds = this.holdsFor(job, now, running);
+    if (holds.length > 0) {
+      if (JSON.stringify(holds) !== JSON.stringify(job.out.holds)) this.update(job, { holds });
+      return;
+    }
+    const scheduled = job.out.not_before ? Date.parse(job.out.not_before) : null;
+    const late = scheduled !== null && now - scheduled > LATE_SECONDS * 1000
+      ? { scheduled_for: iso(scheduled), reason: "the workbench service was not running at the " +
+          "scheduled start time, so the job started when it resumed" }
+      : null;
+    this.moveTo(job, "submitted", now, late ? { late_start: late } : {});
+  }
+
+  private create(spec: { project_id: string; task: Task; route: "cli" | "interface";
+    actor: string | null; molecules: { name: string; result: string; atoms: number }[];
+    approval_reasons: string[]; target: string; not_before: string | null; after: string[];
+    priority: number; set_name: string | null; rerun_of?: string; method?: string | null;
+    basis?: string | null }): SubmissionOut {
+    const now = this.clock.now();
+    const setId = spec.molecules.length > 1 || spec.set_name ? this.id("set") : null;
+    const lastPosition = Math.max(0, ...[...this.jobsById.values()].map((j) => j.out.position));
+    const jobs = spec.molecules.map((m, i) => {
+      const method = spec.method ?? "r2scan-3c";
+      const out: JobOut = {
+        job_id: this.id("job"), project_id: spec.project_id, set_id: setId, name: m.name,
+        target: spec.target, task: spec.task, method,
+        basis: spec.basis ?? (method === "r2scan-3c" ? "def2-mtzvpp" : "def2-tzvp"),
+        route: spec.route, actor: spec.actor, created_at: iso(now), state: "queued",
+        outcome: null, failure: null, priority: spec.priority, position: lastPosition + i + 1,
+        not_before: spec.not_before, approval: spec.approval_reasons.length ? "pending" : "not_required",
+        approval_reasons: spec.approval_reasons, cancel_requested: false, depends_on: spec.after,
+        rerun_of: spec.rerun_of ?? null, holds: [], late_start: null,
+        history: [{ state: "queued", at: iso(now) }], confirmed_current: true, confirmation: "current",
+        last_confirmed_at: iso(now),
+        provisional_defaults: spec.method ? PROVISIONAL.filter((k) => k !== "method") : PROVISIONAL,
+        bundle_dir: `~/qchem-workbench/jobs/${spec.project_id}`, begin_at: null, unconfirmed_reason: null, result_available: false,
+        is_minimum: null, imaginary_count: null, progress: null,
+      };
+      const job: MockJob = { out, result: m.result, atoms: m.atoms, phaseSince: now };
+      this.jobsById.set(out.job_id, job);
+      this.emitJob(out);
+      return out;
+    });
+    if (setId) {
+      this.setsById.set(setId, { set_id: setId, project_id: spec.project_id,
+        name: spec.set_name ?? `${spec.molecules.length} molecules`, created_at: iso(now),
+        route: spec.route, actor: spec.actor, job_ids: jobs.map((j) => j.job_id) });
+    }
+    return { jobs: structuredClone(jobs), set_id: setId,
+      approval_required: spec.approval_reasons.length > 0, approval_reasons: spec.approval_reasons };
+  }
+
+  private seedDemo(): void {
+    this.projectList = structuredClone(SEED_PROJECTS);
+    const base = this.clock.now() - START;
+    const at = (minutes: number) => iso(START + base + minutes * 60_000);
+    for (const s of SEED_SETS) {
+      this.setsById.set(s.set_id, { set_id: s.set_id, project_id: s.project_id, name: s.name,
+        created_at: at(s.created), route: s.route, actor: s.actor,
+        job_ids: SEED_JOBS.filter((j) => j.set_id === s.set_id).map((j) => j.job_id) });
+    }
+    SEED_JOBS.forEach((seed, index) => {
+      const stored = RESULTS[seed.result]!;
+      const created = at(seed.created);
+      const history: JobOut["history"] = [{ state: "queued", at: created }];
+      if (seed.state !== "queued") {
+        history.push({ state: "submitted", at: at(seed.created + 0.1) },
+          { state: "running", at: at(seed.created + 0.2) });
+      }
+      if (seed.state === "finished") history.push({ state: "finished", at: at(seed.created + 3) });
+      const out: JobOut = {
+        job_id: seed.job_id, project_id: seed.project_id, set_id: seed.set_id, name: seed.name,
+        target: seed.target, task: seed.task, method: "r2scan-3c", basis: "def2-mtzvpp",
+        route: seed.route, actor: seed.actor, created_at: created, state: seed.state,
+        outcome: seed.state === "finished" ? stored.result.status : null, failure: null,
+        priority: 0, position: index + 1,
+        not_before: seed.not_before !== undefined ? at(seed.not_before) : null,
+        approval: seed.approval_reasons ? "pending" : "not_required",
+        approval_reasons: seed.approval_reasons ?? [], cancel_requested: false,
+        depends_on: seed.depends_on ?? [], rerun_of: null, holds: [], late_start: null, history,
+        confirmed_current: true, confirmation: "current", last_confirmed_at: history[history.length - 1]!.at,
+        provisional_defaults: PROVISIONAL, bundle_dir: `~/qchem-workbench/jobs/${seed.job_id}`,
+        begin_at: null, unconfirmed_reason: null, result_available: seed.state === "finished",
+        ...(seed.state === "finished" ? minimumMarking(stored) : { is_minimum: null, imaginary_count: null }),
+        progress: null,
+      };
+      this.jobsById.set(seed.job_id, { out, result: seed.result, atoms: seed.atoms,
+        phaseSince: Date.parse(history[history.length - 1]!.at) });
+    });
+    this.counter = 100;
+    this.tick();
+  }
+
+  private findProject(project: string): ProjectOut {
+    const found = this.projectList.find((p) => p.project_id === project || p.name === project);
+    if (!found) throw new ApiError(404, `there is no project named or with ID ${project}`);
+    return found;
+  }
+
+  private findJob(jobId: string): MockJob {
+    const job = this.jobsById.get(jobId);
+    if (!job) throw new ApiError(404, `there is no job ${jobId}`);
+    return job;
+  }
+
+  private findSet(setId: string): MockSet {
+    const set = this.setsById.get(setId);
+    if (!set) throw new ApiError(404, `there is no job set ${setId}`);
+    return set;
+  }
+
+  private queued(jobId: string): MockJob {
+    const job = this.findJob(jobId);
+    if (job.out.state !== "queued") {
+      throw new ApiError(409, `job ${jobId} is ${job.out.state}, and only a queued job can be ` +
+        "reordered or rescheduled");
+    }
+    return job;
+  }
+
+  private pending(jobId: string): MockJob {
+    const job = this.findJob(jobId);
+    if (job.out.approval !== "pending" || job.out.state !== "queued") {
+      throw new ApiError(409, `job ${jobId} is not waiting for approval`);
+    }
+    return job;
+  }
+
+  private setOut(set: MockSet): SetOut {
+    return { set_id: set.set_id, project_id: set.project_id, name: set.name,
+      created_at: set.created_at, route: set.route, actor: set.actor,
+      jobs: set.job_ids.map((id) => structuredClone(this.jobsById.get(id)!.out)) };
+  }
+
+  private matchesText(job: JobOut, text: string): boolean {
+    const needle = text.toLowerCase();
+    const elements = RESULTS[this.jobsById.get(job.job_id)!.result]?.result.final_molecule?.elements ?? [];
+    return [job.name, job.job_id, hillFormula(elements)].some((f) => f.toLowerCase().includes(needle));
+  }
+
+  // The image a new remote target reports, as the service does: "stand_in" for the stub engine
+  // (api/app.py, _image_out); otherwise the target's image setting, or no image yet
+  // (remote/images.py, build_state).
+  private newImage(config: TargetConfig): ImageStateOut {
+    const none = { digest: null, build_job: null, updated_at: null };
+    if (config.engine === "stub") {
+      return { ...none, state: "stand_in", reference: null,
+        message: "This target runs the stand-in engine, so it needs no engine image. Its jobs get labelled stand-in results; no calculation is run." };
+    }
+    const image = config.remote?.image ?? null;
+    if (image !== null) {
+      return { ...none, state: "unknown", reference: image,
+        message: `The target runs ${image}; the workbench checks it when you connect.` };
+    }
+    return { ...none, state: "missing", reference: null,
+      message: `No engine image yet. Build one with: qcw targets image build ${config.name}` };
+  }
+
+  private newRemote(config: TargetConfig): MockRemote {
+    return { interactive: "closed", automation: "not_configured", steps: [], prompt: null,
+      trusted: false, connectedSince: null, lastChecked: null, lastError: null,
+      image: this.newImage(config),
+      flow: "password", capacity: "granted", pod: null };
+  }
+
+  private config(name: string): TargetConfig {
+    const config = this.targetConfigs.get(name);
+    if (!config) throw new ApiError(404, `there is no compute target named '${name}'`);
+    return config;
+  }
+
+  private remote(name: string): MockRemote {
+    this.ready();
+    const config = this.config(name);
+    const r = this.remotes.get(name);
+    if (!config.remote || !r) throw new ApiError(409, `target ${name} runs on this computer; it has no connection`);
+    return r;
+  }
+
+  private promptOwner(promptId: string): [string, MockRemote] {
+    for (const [name, r] of this.remotes) if (r.prompt?.prompt_id === promptId) return [name, r];
+    throw new ApiError(404, "this login prompt was answered, cancelled or has expired");
+  }
+
+  private open(name: string, r: MockRemote): void {
+    const now = iso(this.clock.now());
+    Object.assign(r, { interactive: "open", prompt: null, pod: null, connectedSince: now, lastChecked: now });
+    this.emitTarget(name);
+  }
+
+  private finishPod(name: string, r: MockRemote): void {
+    if (r.capacity === "granted") {
+      this.open(name, r);
+      return;
+    }
+    const host = this.config(name).remote!.host;
+    Object.assign(r, { interactive: "closed", pod: "unavailable", lastError: podMessage(host, "unavailable") });
+    this.emitTarget(name);
+  }
+
+  private nextPrompt(name: string, r: MockRemote): void {
+    const now = this.clock.now();
+    const remote = this.config(name).remote!;
+    const step = r.steps[0]!;
+    const base = { prompt_id: this.id("prompt"), target: name, requested_by: "interface" as const,
+      created_at: iso(now), expires_at: iso(now + 300_000), host_key: null, name: "", instructions: "",
+      device_url: null };
+    r.prompt = step === "host_key"
+      ? { ...base, kind: "host_key", fields: [],
+          host_key: { host: remote.host, port: remote.port, algorithm: "ssh-ed25519", fingerprint: DEMO_FINGERPRINT } }
+      : step === "password"
+        ? { ...base, kind: "keyboard_interactive", fields: [{ text: "Password: ", echo: false }] }
+        : step === "duo"
+          ? { ...base, kind: "keyboard_interactive", name: "Duo two-factor login (demonstration)",
+              instructions: "1. Duo Push to XXX-XXX-1234", fields: [{ text: "Passcode or option (1-1): ", echo: true }] }
+          : { ...base, kind: "keyboard_interactive", instructions: DEMO_DEVICE_TEXT, fields: [],
+              device_url: DEMO_DEVICE_URL };
+    this.emitTarget(name);
+  }
+
+  private connectionOut(name: string): ConnectionOut | null {
+    const config = this.targetConfigs.get(name)!;
+    const r = this.remotes.get(name);
+    if (!config.remote || !r) return null;
+    const host = config.remote.host;
+    const waiting = r.prompt ? 1 : 0;
+    const interactive = r.interactive === "connecting" && waiting ? "waiting_for_answer" : r.interactive;
+    const summary: ConnectionOut["summary"] = interactive === "open" ? "connected"
+      : interactive === "waiting_for_answer" ? "waiting_for_you"
+        : interactive === "connecting" && r.pod === "waiting" ? "waiting_for_capacity"
+          : interactive === "connecting" ? "connecting" : r.automation === "open" ? "automation_only" : "disconnected";
+    const message = {
+      connected: `Connected to ${host} as ${config.remote.username} since ${r.connectedSince ? formatLocal(Date.parse(r.connectedSince)) : "now"}. The workbench checks this target's jobs no more often than every 2 minutes.`,
+      waiting_for_you: `The login to ${host} waits for your answer in the workbench window. Jobs keep running on the host meanwhile.`,
+      waiting_for_capacity: podMessage(host, "waiting"),
+      connecting: `Connecting to ${host}.`,
+      automation_only: `Your login to ${host} is closed. The workbench submits and checks jobs without an actor label through the automation host ${config.remote.automation?.host ?? ""}. Jobs with an actor label, such as jobs from an agent, wait until you connect.`,
+      disconnected: `Not connected to ${host}. Jobs keep running there and show their last known state; connect to update them.`,
+    }[summary];
+    return { interactive, automation: config.remote.automation ? r.automation === "not_configured" ? "idle" : r.automation : "not_configured",
+      summary, message, connected_since: r.connectedSince, last_error: r.lastError, automation_error: null,
+      last_checked_at: r.lastChecked, next_check_at: r.lastChecked ? iso(Date.parse(r.lastChecked) + 120_000) : null,
+      waiting_prompts: waiting,
+      facts: r.interactive === "open" ? { user: config.remote.username, cpus: 32,
+        tools: ["apptainer", "sacct", "sbatch", "scancel", "scontrol", "squeue", "tar"], gpus: [] } : null,
+      host_key_fingerprints: r.trusted ? [DEMO_FINGERPRINT] : [], login_pod: r.pod };
+  }
+
+  private automationOut(name: string, installed: boolean): AutomationSetupOut {
+    const remote = this.config(name).remote!;
+    const auto = remote.automation!;
+    return { key_path: auto.identity_file, public_key: DEMO_KEY, fingerprint: "SHA256:demonstration-key",
+      authorized_keys_line: `restrict,from="${auto.source_addresses.join(",")}",command="${remote.remote_root}/bin/qcw-remote-guard ${remote.remote_root} ${auto.username ?? remote.username}" ${DEMO_KEY}`,
+      guard_path: `${remote.remote_root}/bin/qcw-remote-guard`, guard_installed: installed };
+  }
+
+  private targetOut(name: string): TargetOut {
+    const jobs = [...this.jobsById.values()].filter((j) => j.out.target === name);
+    return { name, config: structuredClone(this.targetConfigs.get(name)!),
+      available: this.unchecked.has(name) ? null : !this.unavailable.has(name), unavailable_reason: this.unavailable.get(name) ?? null,
+      running: jobs.filter((j) => ACTIVE.includes(j.out.state)).length,
+      queued: jobs.filter((j) => j.out.state === "queued").length,
+      checked_at: iso(this.checkedAt.get(name) ?? this.startedAt), checking: this.checking.has(name),
+      connection: this.connectionOut(name), automation_guard: null,
+      image: this.remotes.has(name) ? structuredClone(this.remotes.get(name)!.image) : null };
+  }
+}
+
+/** The Hill formula of a list of element symbols: carbon, hydrogen, then the rest alphabetically. */
+export function hillFormula(elements: readonly string[]): string {
+  const counts = new Map<string, number>();
+  for (const e of elements) counts.set(e, (counts.get(e) ?? 0) + 1);
+  const symbols = [...counts.keys()].sort();
+  const ordered = counts.has("C")
+    ? ["C", ...(counts.has("H") ? ["H"] : []), ...symbols.filter((s) => s !== "C" && s !== "H")]
+    : symbols;
+  return ordered.map((s) => `${s}${counts.get(s) === 1 ? "" : counts.get(s)}`).join("");
+}
+
+/** The service's own form for local times in hold messages, for example "2026-11-24 20:00". */
+function formatLocal(ms: number): string {
+  const d = new Date(ms);
+  const pad = (n: number) => n.toString().padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ` +
+    `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}

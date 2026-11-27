@@ -1,0 +1,37 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "opened": {
+      "title": "Opened",
+      "type": "boolean"
+    },
+    "schema": {
+      "const": "qcw.open.v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "started_service": {
+      "title": "Started Service",
+      "type": "boolean"
+    },
+    "url": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Url"
+    }
+  },
+  "required": [
+    "schema",
+    "opened",
+    "url",
+    "started_service"
+  ],
+  "title": "OpenDocument",
+  "type": "object"
+}

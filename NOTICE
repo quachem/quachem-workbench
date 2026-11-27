@@ -1,0 +1,19 @@
+qchem-workbench (working name)
+Copyright 2026 the qchem-workbench authors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The engine container image built from container/engine/Dockerfile contains third-party
+software under its own licences, including PySCF and GPU4PySCF (Apache-2.0), Libxc and XCFun
+(MPL-2.0), dftd4, simple-dftd3 and gCP (LGPL-3.0), geomeTRIC (BSD 3-clause Non-AI License),
+basis-set-exchange (BSD-3-Clause), and NVIDIA CUDA components under NVIDIA's licence terms.
+See docs/decisions.md for the licence record.
+
+The engine image's Libxc is a modified version of Libxc 7.1.2 (MPL-2.0). It is built from
+Libxc's tag 7.1.2, commit f1eb21e8d6743ed5ba519b8950c1ae02c3f5acd9
+(https://gitlab.com/libxc/libxc), GPU4PySCF's libxc_prune.patch at commit
+ec51bd32dcac670abf01a41001239c6b968d6381, and the workbench's
+container/engine/patches/libxc-host-memory-7.1.2.patch, which this repository publishes under
+the MPL-2.0. The image keeps the unmodified Libxc source of that commit
+(libxc-7.1.2-f1eb21e8d6743ed5ba519b8950c1ae02c3f5acd9.tar.gz), both patches and Libxc's
+licence in /opt/qcw/sources.

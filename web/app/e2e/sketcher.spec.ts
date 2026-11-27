@@ -1,0 +1,98 @@
+// The 2D sketcher against a real service: the built interface and the sketcher page are served by
+// `qcw service start --demo` on a temporary data folder, the browser signs in with the file that
+// `qcw open` writes, and the drawing is prepared by the service's RDKit. Run with
+// `npm run e2e:service` after `npm run build` in web/; the global setup and teardown in
+// service.ts start the service and remove it and its folders, even after a failed run.
+import { expect, test, type Frame, type Page } from "@playwright/test";
+import { serviceUrl, signInLink } from "./service";
+
+async function openSketcher(page: Page): Promise<Frame> {
+  await page.goto(signInLink("/#/submit"));
+  await expect(page.getByRole("heading", { name: "New job" })).toBeVisible();
+  await page.getByRole("button", { name: "Draw it" }).click();
+  const use = page.getByRole("button", { name: "Use this structure" });
+  await expect(use).toBeEnabled({ timeout: 90_000 }); // the sketcher page is a large file
+  const frame = page.frames().find((f) => f.url().endsWith("/sketcher.html"));
+  if (!frame) throw new Error("the sketcher frame is not open");
+  return frame;
+}
+
+/**
+ * Draw ethanol with the Single Bond tool and the O atom tool, as a researcher would. At 100% zoom
+ * a bond is 40 px wide and 23 px high, and the chain zigzags: the three carbons of a click, a click
+ * on the second atom and the zigzag are at (0, 0), (40, -23) and (80, 0) from the first click
+ * (measured from the MOL block Ketcher returned for the same clicks).
+ */
+async function drawEthanol(page: Page, frame: Frame): Promise<void> {
+  const box = (await page.locator("iframe[title='2D sketcher']").boundingBox())!;
+  const x0 = box.x + box.width / 2;
+  const y0 = box.y + box.height / 2;
+  await frame.getByRole("button", { name: "Single Bond (1)", exact: true }).click();
+  await page.mouse.click(x0, y0); // two carbons
+  await page.mouse.click(x0 + 40, y0 - 23); // a third, from the second
+  await frame.getByRole("button", { name: "O", exact: true }).click();
+  await page.mouse.click(x0 + 80, y0); // the third atom becomes oxygen: C-C-O
+}
+
+test("draw ethanol, insert it, and see the structure the service prepared", async ({ page }) => {
+  const frame = await openSketcher(page);
+  await drawEthanol(page, frame);
+  await page.getByRole("button", { name: "Use this structure" }).click();
+  await expect(page.getByText(/^C2H6O\./)).toBeVisible({ timeout: 30_000 });
+  const xyz = page.getByRole("textbox", { name: "XYZ structure" });
+  await expect(xyz).toHaveValue(/^9\r?\n/); // ethanol: 2 C, 1 O and 6 H
+  expect(((await xyz.inputValue()).match(/^ *(C|O|H) /gm) ?? []).length).toBe(9);
+});
+
+test("an empty drawing is refused in the dialog and nothing is prepared", async ({ page }) => {
+  await openSketcher(page);
+  await page.getByRole("button", { name: "Use this structure" }).click();
+  await expect(page.getByRole("alert")).toHaveText("The drawing is empty. Draw a molecule, then choose Use this structure.");
+});
+
+test("the sketcher frame has an opaque origin and cannot reach the cookie, the session key, storage or the API", async ({ page }) => {
+  const frame = await openSketcher(page);
+  const key = await page.evaluate(() => sessionStorage.getItem("qcwSessionKey"));
+  expect(key).toMatch(/^[A-Za-z0-9_-]{43,}$/);
+  const seen = await frame.evaluate(async () => {
+    const attempt = async (f: () => unknown) => { try { return String(await f()); } catch (e) { return `${(e as Error).name}`; } };
+    return {
+      origin: self.origin,
+      cookie: await attempt(() => document.cookie),
+      parentDocument: await attempt(() => window.parent.document.title),
+      parentStorage: await attempt(() => window.parent.sessionStorage.getItem("qcwSessionKey")),
+      ownSessionKey: await attempt(() => sessionStorage.getItem("qcwSessionKey")),
+      api: await attempt(() => fetch("/api/v1/service").then((r) => r.status)),
+      apiWithCookie: await attempt(() => fetch("/api/v1/service", { credentials: "include" }).then((r) => r.status)),
+    };
+  });
+  expect(seen.origin).toBe("null");
+  expect(seen.cookie).toBe("SecurityError");
+  expect(seen.parentDocument).toBe("SecurityError");
+  expect(seen.parentStorage).toBe("SecurityError");
+  expect(seen.ownSessionKey).toBe("null"); // the frame's in-memory store, which never held the key
+  expect(seen.api).toBe("TypeError"); // refused: the API sends no CORS header
+  expect(seen.apiWithCookie).toBe("TypeError");
+});
+
+test("opened on its own, the sketcher page is sandboxed by the server, not only by the interface's frame", async ({ page, request }) => {
+  await page.goto(signInLink("/"));
+  await expect(page.getByRole("link", { name: /qchem-workbench/ }).first()).toBeVisible();
+  const response = await page.goto(`${serviceUrl()}/sketcher.html`);
+  expect(response!.headers()["content-security-policy"]).toMatch(/^sandbox allow-scripts; /);
+  const seen = await page.evaluate(() => {
+    const attempt = (f: () => unknown) => { try { return String(f()); } catch (e) { return `${(e as Error).name}`; } };
+    return { origin: self.origin, cookie: attempt(() => document.cookie) };
+  });
+  expect(seen).toEqual({ origin: "null", cookie: "SecurityError" });
+  const main = await request.get(`${serviceUrl()}/`);
+  expect(main.headers()["content-security-policy"]).toBe("default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; " +
+    "connect-src 'self'; img-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+});
+
+test("the interface page and the sketcher raise no policy violations", async ({ page }) => {
+  const problems: string[] = [];
+  page.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") problems.push(m.text()); });
+  await openSketcher(page);
+  expect(problems).toEqual([]);
+});

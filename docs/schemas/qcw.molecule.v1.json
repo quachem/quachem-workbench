@@ -1,0 +1,158 @@
+{
+  "$defs": {
+    "Molecule": {
+      "additionalProperties": false,
+      "description": "An immutable molecular structure. Editing produces a new Molecule with parent_hash set.",
+      "properties": {
+        "bonds": {
+          "anyOf": [
+            {
+              "items": {
+                "maxItems": 3,
+                "minItems": 3,
+                "prefixItems": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bonds"
+        },
+        "charge": {
+          "default": 0,
+          "title": "Charge",
+          "type": "integer"
+        },
+        "coordinates_angstrom": {
+          "items": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Coordinates Angstrom",
+          "type": "array"
+        },
+        "elements": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Elements",
+          "type": "array"
+        },
+        "multiplicity": {
+          "default": 1,
+          "title": "Multiplicity",
+          "type": "integer"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "parent_hash": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parent Hash"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "elements",
+        "coordinates_angstrom"
+      ],
+      "title": "Molecule",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "formula": {
+      "title": "Formula",
+      "type": "string"
+    },
+    "molecule": {
+      "$ref": "#/$defs/Molecule"
+    },
+    "out": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Out"
+    },
+    "schema": {
+      "const": "qcw.molecule.v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "warnings": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    },
+    "xyz": {
+      "title": "Xyz",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "molecule",
+    "formula",
+    "xyz",
+    "warnings",
+    "out"
+  ],
+  "title": "MoleculeDocument",
+  "type": "object"
+}

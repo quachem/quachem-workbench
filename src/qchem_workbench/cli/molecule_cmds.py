@@ -1,0 +1,88 @@
+"""qcw molecule ...: build the 3D structure a job runs from a SMILES string or a structure file."""
+
+from pathlib import Path
+from typing import Annotated
+
+import typer
+
+from . import common
+from .common import EXIT_HELP, JsonOption, api, emit
+from .documents import document
+
+molecule_app = typer.Typer(no_args_is_help=True, help="Prepare molecules. " + EXIT_HELP)
+_FORMATS = {".xyz": "xyz", ".mol": "mol", ".sdf": "sdf", ".pdb": "pdb"}
+MAX_FILE_BYTES = 1_000_000
+
+
+@molecule_app.command("prepare", help="Build a 3D structure with RDKit from a SMILES string "
+                      "(--smiles) or a MOL, SDF, PDB or XYZ file (--file), on this computer. A "
+                      "structure may have at most 300 atoms with its hydrogens. --out writes it "
+                      "as an XYZ file that a job input's xyz_file entry can name. Example: qcw "
+                      "molecule prepare --smiles CC=O --out acetaldehyde.xyz")
+def prepare(
+    smiles: Annotated[str | None, typer.Option(help="A SMILES string")] = None,
+    file: Annotated[Path | None, typer.Option(help="A .xyz, .mol, .sdf or .pdb file")] = None,
+    name: Annotated[str | None, typer.Option(help="The molecule's name")] = None,
+    charge: Annotated[int | None, typer.Option(help="The expected charge; refused when it "
+                                                    "contradicts the structure")] = None,
+    out: Annotated[Path | None, typer.Option(help="Write the structure to this XYZ file")] = None,
+    force: Annotated[bool, typer.Option("--force", help="Replace --out if it exists")] = False,
+    as_json: JsonOption = False,
+) -> None:
+    if (smiles is None) == (file is None):
+        common.fail("give exactly one of --smiles and --file", common.EXIT_INPUT, as_json)
+    if file is not None:
+        fmt = _FORMATS.get(file.suffix.lower())
+        if fmt is None:
+            common.fail(f"{file.name}: the format is taken from the extension, which must be "
+                        "one of .xyz, .mol, .sdf or .pdb", common.EXIT_INPUT, as_json)
+        try:
+            if file.stat().st_size > MAX_FILE_BYTES:
+                common.fail(f"{file} is larger than {MAX_FILE_BYTES} bytes, more than a "
+                            "structure file needs", common.EXIT_INPUT, as_json)
+            text = file.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            common.fail(f"could not read {file}: {getattr(exc, 'strerror', None) or exc}",
+                        common.EXIT_INPUT, as_json)
+    else:
+        fmt, text = "smiles", smiles
+    if out is not None and out.exists() and not force:
+        common.fail(f"{out} exists; give --force to replace it", common.EXIT_INPUT, as_json)
+    client = common.service(None, as_json)
+    body = {"format": fmt, "text": text, "name": name, "charge": charge}
+    prepared = api(as_json, lambda: client.post("/molecules/prepare", body))
+    if out is not None:
+        try:
+            out.write_text(prepared["xyz"], encoding="utf-8", newline="\n")
+        except OSError as exc:
+            common.fail(f"could not write {out}: {exc.strerror or exc}", common.EXIT_INPUT,
+                        as_json)
+
+    def text_out() -> None:
+        typer.echo(f"{prepared['formula']}, {len(prepared['molecule']['elements'])} atoms")
+        for warning in prepared["warnings"]:
+            typer.echo(f"note: {warning}")
+        typer.echo(f"wrote {out}" if out is not None else prepared["xyz"], nl=out is not None)
+
+    emit(document("qcw.molecule.v1", out=str(out) if out else None, **prepared), as_json,
+         text_out)
+
+
+@molecule_app.command("lookup", help="Look a molecule name up in PubChem and print its SMILES. "
+                      "The name is sent to PubChem (NCBI) over HTTPS; nothing else is. It "
+                      "answers exit code 2 while lookup is turned off (qcw settings set "
+                      "--name-lookup off). Example: qcw molecule lookup acetaldehyde --json")
+def lookup(name: Annotated[str, typer.Argument(help="The molecule name")],
+           as_json: JsonOption = False) -> None:
+    client = common.service(None, as_json)
+    found = api(as_json, lambda: client.get("/lookup/name", q=name))
+
+    def text() -> None:
+        typer.echo(f"{found['title']}  {found['formula']}  {found['smiles']}")
+        typer.echo(f"{found['attribution']}: {found['url']}")
+
+    emit(document("qcw.lookup.v1", **found), as_json, text)
+
+
+def register(app: typer.Typer) -> None:
+    app.add_typer(molecule_app, name="molecule")

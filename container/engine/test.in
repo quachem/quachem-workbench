@@ -1,0 +1,2 @@
+# Test runner of the engine-test image only.
+pytest==9.2.0

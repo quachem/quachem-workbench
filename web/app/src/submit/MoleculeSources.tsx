@@ -1,0 +1,156 @@
+// The ways a molecule gets into the new-job form besides typed SMILES and XYZ (spec section 4):
+// a structure file read by RDKit in the service on this computer, a 2D sketch, and a name looked
+// up in PubChem. The lookup is the only one that sends anything off this computer, and the form
+// says so beside the name field. A structure file is never trusted here: the service parses it
+// and answers with the structure or the reason it refuses (422).
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useId, useState, type KeyboardEvent } from "react";
+import { Hint } from "@/components/app/layout";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { ApiError } from "../api/port";
+import type { NameLookupOut, PrepareIn } from "../api/types";
+import { useApi } from "../app/api-context";
+import { ErrorNote, Marking } from "../ui/Badges";
+import { withArrivingName, type DraftMolecule } from "./draft";
+import { SketchDialog } from "./SketchDialog";
+
+export const FILE_FORMATS: Record<string, PrepareIn["format"]> = {
+  xyz: "xyz", mol: "mol", sdf: "sdf", sd: "sdf", pdb: "pdb", ent: "pdb",
+};
+
+/** The service reads structure files of up to 1,000,000 characters. */
+export const MAX_FILE_BYTES = 1_000_000;
+
+export const LOOKUP_NOTICE = "Looking a name up sends the name you type to PubChem (NCBI, the US National " +
+  "Library of Medicine) over HTTPS, to find its structure. SMILES strings, sketches and " +
+  "structure files stay on this computer. You can turn name lookup off in Settings.";
+export const LOOKUP_OFF_NOTICE = "Name lookup is turned off, so no name is sent to PubChem.";
+const PUBCHEM_PAGE = "https://pubchem.ncbi.nlm.nih.gov/compound/";
+
+/** The format of a structure file from its name, or null when RDKit cannot read it. */
+export function formatOf(filename: string): PrepareIn["format"] | null {
+  const ext = filename.toLowerCase().split(".").pop() ?? "";
+  return FILE_FORMATS[ext] ?? null;
+}
+
+/** What the researcher reads when a lookup fails, in plain words for each answer the service gives. */
+export function lookupProblem(error: unknown, name: string): string {
+  if (!(error instanceof ApiError)) return (error as Error).message;
+  const typed = JSON.stringify(name.trim());
+  if (error.status === 404) {
+    return `PubChem has no compound named ${typed}. Check the spelling, try another name, or type the SMILES string yourself.`;
+  }
+  if (error.status === 422) return `This name cannot be looked up: ${error.detail}`;
+  if (error.status === 503) {
+    return `PubChem could not answer just now: ${error.detail}. Try again in a moment, or type the SMILES string yourself; ` +
+      "nothing else in the workbench needs PubChem.";
+  }
+  if (error.status === 409) return "Name lookup is turned off in Settings, so no name was sent to PubChem.";
+  return error.message;
+}
+
+/** A PubChem page address from the service, or null unless it is one of PubChem's own compound pages. */
+export function compoundPage(url: string): string | null {
+  return url.startsWith(PUBCHEM_PAGE) && /^[0-9]+$/.test(url.slice(PUBCHEM_PAGE.length)) ? url : null;
+}
+
+/** The note under a structure that came from a lookup. Every field is shown as text. */
+export function LookupOrigin({ found }: { found: NameLookupOut }) {
+  const page = compoundPage(found.url);
+  return (
+    <Hint>{found.title} ({found.formula}). {found.attribution}
+      {page && <>: <a href={page} target="_blank" rel="noreferrer noopener">{page}</a></>}</Hint>
+  );
+}
+
+export function MoleculeSources({ m, onChange }: { m: DraftMolecule; onChange: (m: DraftMolecule) => void }) {
+  const api = useApi();
+  const ids = { name: useId(), file: useId() };
+  const [query, setQuery] = useState("");
+  const [sketching, setSketching] = useState(false);
+  const [found, setFound] = useState<NameLookupOut | null>(null);
+  const [fileProblem, setFileProblem] = useState<string | null>(null);
+  const settings = useQuery({ queryKey: ["settings"], queryFn: () => api.settings() });
+  // Lookup is offered only once the settings say it is on, so no name can be sent on a guess.
+  const lookupOn = settings.data?.name_lookup === true;
+  const lookupOff = settings.data?.name_lookup === false;
+  // `name` is the structure's own name (a file's name without its extension), or null for a
+  // drawing, which is named by its formula; `from` says where the name came from (draft.ts,
+  // withArrivingName, has the rule).
+  const prepare = useMutation({
+    mutationFn: ({ body }: { body: PrepareIn; source: string; name: string | null; from: string }) => api.prepareMolecule(body),
+    onSuccess: (p, { name, from }) => {
+      setFound(null);
+      const named = withArrivingName(m, name ?? p.formula, from);
+      onChange({ ...named, kind: "xyz", text: p.xyz, charge: String(p.molecule.charge ?? 0),
+        origin: `${p.formula}. ${p.warnings.join(" ")}`.trim() });
+    } });
+  const lookup = useMutation({ mutationFn: (q: string) => api.lookupName(q),
+    onSuccess: (r) => {
+      setFound(r);
+      onChange({ ...withArrivingName(m, r.title, "PubChem"), kind: "smiles", text: r.smiles, charge: "", origin: undefined });
+    } });
+  // The name the service writes into a prepared structure: the one the job will use.
+  const keptName = (incoming: string | null) => (m.nameTyped && m.name.trim() !== "" ? m.name.trim() : incoming);
+  const readFile = async (file: File) => {
+    setFileProblem(null);
+    prepare.reset();
+    const format = formatOf(file.name);
+    if (format === null) {
+      setFileProblem(`${file.name}: the workbench reads XYZ, MOL, SDF and PDB files.`);
+      return;
+    }
+    if (file.size > MAX_FILE_BYTES) {
+      setFileProblem(`${file.name} is larger than 1 MB, more than a structure file needs.`);
+      return;
+    }
+    const stem = file.name.replace(/\.[^.]+$/, "");
+    prepare.mutate({ source: file.name, name: stem, from: `the file ${file.name}`,
+      body: { format, text: await file.text(), name: keptName(stem) } });
+  };
+  // A click or an Enter while a lookup is running does nothing, so one name is sent once.
+  const startLookup = () => {
+    if (!lookupOn || lookup.isPending || query.trim() === "") return;
+    lookup.mutate(query);
+  };
+  const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault(); // Enter must not send the whole new-job form
+    startLookup();
+  };
+  const prepareProblem = prepare.error instanceof ApiError
+    ? new Error(`${prepare.variables?.source ?? "The structure"}: ${prepare.error.detail}`) : prepare.error;
+  return (
+    <div className="my-2">
+      <div className="my-2 flex flex-wrap items-center gap-2">
+        <label htmlFor={ids.file} className="font-medium">Read a structure file (XYZ, MOL, SDF or PDB)</label>
+        <input id={ids.file} type="file" accept=".xyz,.mol,.sdf,.sd,.pdb,.ent" className="max-w-full text-[13px] text-text2 file:mr-3 file:h-8 file:cursor-pointer file:rounded-md file:border file:border-input file:bg-surface file:px-3 file:font-medium file:text-foreground hover:file:bg-head"
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) void readFile(f); }} />
+        <Button type="button" variant="outline" onClick={() => setSketching(true)}>Draw it</Button>
+      </div>
+      <Hint>Structure files and sketches are read on this computer with RDKit; nothing is sent elsewhere.</Hint>
+      <div className="my-2 flex flex-wrap items-center gap-2">
+        <label htmlFor={ids.name} className="font-medium">Look up a name</label>
+        <Input id={ids.name} value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={onKey}
+          disabled={!lookupOn} maxLength={200} placeholder="for example, acetaldehyde" className="w-56 flex-1"
+          aria-describedby={`${ids.name}-notice`} />
+        <Button type="button" variant="outline" disabled={!lookupOn || query.trim() === "" || lookup.isPending} onClick={startLookup}
+          aria-busy={lookup.isPending}>{lookup.isPending ? "Looking up..." : "Look up in PubChem"}</Button>
+      </div>
+      <Hint id={`${ids.name}-notice`} role="note">
+        {lookupOff ? <>{LOOKUP_OFF_NOTICE} <a href="#/settings">Turn name lookup on in Settings</a>.</> : LOOKUP_NOTICE}</Hint>
+      {found && <LookupOrigin found={found} />}
+      {m.origin && <Hint>{m.origin}</Hint>}
+      {fileProblem && <Marking as="p" tone="error" role="alert">{fileProblem}</Marking>}
+      <ErrorNote error={prepareProblem} />
+      {lookup.error && <Marking as="p" tone="error" role="alert">{lookupProblem(lookup.error, query)}</Marking>}
+      {sketching && (
+        <SketchDialog onClose={() => setSketching(false)}
+          onUse={(molfile) => { setSketching(false);
+            prepare.mutate({ source: "The drawing", name: null, from: "the drawing's formula",
+              body: { format: "mol", text: molfile, name: keptName(null) } }); }} />
+      )}
+    </div>
+  );
+}

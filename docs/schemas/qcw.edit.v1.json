@@ -1,0 +1,376 @@
+{
+  "$defs": {
+    "EditLine": {
+      "additionalProperties": false,
+      "description": "One command line of `qcw edit run` and how it went.",
+      "properties": {
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Error"
+        },
+        "line": {
+          "title": "Line",
+          "type": "string"
+        },
+        "message": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Message"
+        },
+        "ok": {
+          "title": "Ok",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "line",
+        "ok",
+        "message",
+        "error"
+      ],
+      "title": "EditLine",
+      "type": "object"
+    },
+    "Molecule": {
+      "additionalProperties": false,
+      "description": "An immutable molecular structure. Editing produces a new Molecule with parent_hash set.",
+      "properties": {
+        "bonds": {
+          "anyOf": [
+            {
+              "items": {
+                "maxItems": 3,
+                "minItems": 3,
+                "prefixItems": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bonds"
+        },
+        "charge": {
+          "default": 0,
+          "title": "Charge",
+          "type": "integer"
+        },
+        "coordinates_angstrom": {
+          "items": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Coordinates Angstrom",
+          "type": "array"
+        },
+        "elements": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Elements",
+          "type": "array"
+        },
+        "multiplicity": {
+          "default": 1,
+          "title": "Multiplicity",
+          "type": "integer"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "parent_hash": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parent Hash"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "elements",
+        "coordinates_angstrom"
+      ],
+      "title": "Molecule",
+      "type": "object"
+    },
+    "ProblemOut": {
+      "description": "What RDKit finds wrong with a structure (chem/editing.py); it never stops an edit.",
+      "properties": {
+        "atoms": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Atoms",
+          "type": "array"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "atoms",
+        "message"
+      ],
+      "title": "ProblemOut",
+      "type": "object"
+    },
+    "StructureOut": {
+      "properties": {
+        "bonds": {
+          "items": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Bonds",
+          "type": "array"
+        },
+        "charge": {
+          "title": "Charge",
+          "type": "integer"
+        },
+        "chemistry_checked": {
+          "title": "Chemistry Checked",
+          "type": "boolean"
+        },
+        "chemistry_problems": {
+          "items": {
+            "$ref": "#/$defs/ProblemOut"
+          },
+          "title": "Chemistry Problems",
+          "type": "array"
+        },
+        "content_hash": {
+          "title": "Content Hash",
+          "type": "string"
+        },
+        "coordinates_angstrom": {
+          "items": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Coordinates Angstrom",
+          "type": "array"
+        },
+        "electrons": {
+          "title": "Electrons",
+          "type": "integer"
+        },
+        "elements": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Elements",
+          "type": "array"
+        },
+        "multiplicity": {
+          "title": "Multiplicity",
+          "type": "integer"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Name"
+        },
+        "parent_hash": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Parent Hash"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "v1_issues": {
+          "items": {
+            "type": "string"
+          },
+          "title": "V1 Issues",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "elements",
+        "coordinates_angstrom",
+        "charge",
+        "multiplicity",
+        "bonds",
+        "parent_hash",
+        "content_hash",
+        "electrons",
+        "v1_issues",
+        "chemistry_problems",
+        "chemistry_checked"
+      ],
+      "title": "StructureOut",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "active": {
+      "title": "Active",
+      "type": "integer"
+    },
+    "error": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Error"
+    },
+    "lines": {
+      "items": {
+        "$ref": "#/$defs/EditLine"
+      },
+      "title": "Lines",
+      "type": "array"
+    },
+    "log": {
+      "title": "Log",
+      "type": "string"
+    },
+    "molecule": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Molecule"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "schema": {
+      "const": "qcw.edit.v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "structures": {
+      "items": {
+        "$ref": "#/$defs/StructureOut"
+      },
+      "title": "Structures",
+      "type": "array"
+    },
+    "written": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Written",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "structures",
+    "active",
+    "molecule",
+    "log",
+    "lines",
+    "written"
+  ],
+  "title": "EditDocument",
+  "type": "object"
+}

@@ -1,0 +1,1 @@
+{"note": "two runs of 1000 jobs with nothing else running; result.json was measured while the host test suite ran at the same time", "runs": [{"jobs": 1000, "indexed": 1000, "problems": 0, "seconds_to_create_the_jobs": 64.3, "rebuild_seconds": 14.63}, {"jobs": 1000, "indexed": 1000, "problems": 0, "seconds_to_create_the_jobs": 55.5, "rebuild_seconds": 14.61}]}

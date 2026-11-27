@@ -1,0 +1,3 @@
+{"case": "water", "mode": "gpu-synchronous", "returncode": 0, "seconds": 44.98}
+{"case": "water", "mode": "gpu-synchronous", "returncode": 0, "seconds": 23.99, "energy_hartree": -76.3588897031128, "gpu_mode": "normal"}
+{"case": "ethanol", "mode": "gpu-synchronous", "returncode": 0, "seconds": 34.94, "energy_hartree": -154.93044862281334, "gpu_mode": "normal"}

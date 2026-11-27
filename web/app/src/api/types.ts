@@ -1,0 +1,68 @@
+// Names for the schemas of docs/api/openapi.json. schema.d.ts is generated from that file
+// (npm run gen:api) and never edited by hand.
+import type { components } from "./schema";
+
+type Schemas = components["schemas"];
+
+export type JobOut = Schemas["JobOut"];
+export type ProgressOut = Schemas["ProgressOut"];
+export type JobState = Schemas["JobState"];
+export type HoldOut = Schemas["HoldOut"];
+export type HoldCode = HoldOut["code"];
+export type Task = Schemas["Task"];
+export type Thermochemistry = Schemas["Thermochemistry"];
+export type Citation = Schemas["Citation"];
+export type ProjectOut = Schemas["ProjectOut"];
+export type ProjectIn = Schemas["ProjectIn"];
+export type RegisterIn = Schemas["RegisterIn"];
+export type SubmissionIn = Schemas["SubmissionIn"];
+export type SubmissionOut = Schemas["SubmissionOut"];
+export type SetOut = Schemas["SetOut"];
+export type JobPage = Schemas["JobPage"];
+export type SetPage = Schemas["SetPage"];
+export type ErrorOut = Schemas["ErrorOut"];
+export type ResultOut = Schemas["ResultOut"];
+export type ResultSummary = Schemas["ResultSummary"];
+export type Result = Schemas["Result"];
+export type Molecule = Schemas["Molecule"];
+export type Provenance = Schemas["Provenance"];
+export type ResolvedSetting = Schemas["ResolvedSetting"];
+export type MoveIn = Schemas["MoveIn"];
+export type TargetOut = Schemas["TargetOut"];
+export type TargetConfig = Schemas["TargetConfig"];
+export type TargetPatch = Schemas["TargetPatch"];
+export type Settings = Schemas["Settings"];
+export type SettingsPatch = Schemas["SettingsPatch"];
+export type ApprovalLimits = Schemas["ApprovalLimits"];
+export type NotificationSettings = Schemas["NotificationSettings"];
+export type ServiceOut = Schemas["ServiceOut"];
+export type HealthOut = Schemas["HealthOut"];
+export type RebuildOut = Schemas["RebuildOut"];
+export type NameLookupOut = Schemas["NameLookupOut"];
+export type StartModeOut = Schemas["StartModeOut"];
+export type StartMode = StartModeOut["mode"];
+export type ArchiveLinkOut = Schemas["ArchiveLinkOut"];
+export type MethodOut = Schemas["MethodOut"];
+export type MethodsOut = Schemas["MethodsOut"];
+export type PrepareIn = Schemas["PrepareIn"];
+export type PreparedOut = Schemas["PreparedOut"];
+export type ConnectionOut = Schemas["ConnectionOut"];
+export type AuthPromptOut = Schemas["AuthPromptOut"];
+export type AuthAnswerIn = Schemas["AuthAnswerIn"];
+export type AutomationKeyIn = Schemas["AutomationKeyIn"];
+export type AutomationSetupOut = Schemas["AutomationSetupOut"];
+export type ImageBuildIn = Schemas["ImageBuildIn"];
+export type ImageStateOut = Schemas["ImageStateOut"];
+export type RemoteConfig = Schemas["RemoteConfig"];
+export type SlurmConfig = Schemas["SlurmConfig"];
+
+/** The schemas the interface relies on; contract.test.ts checks that the document has each. */
+export const REQUIRED_SCHEMAS = [
+  "JobOut", "ProgressOut", "JobState", "HoldOut", "Task", "Thermochemistry", "Citation", "PasswordIn", "ProjectOut", "ProjectIn", "RegisterIn", "SubmissionIn",
+  "SubmissionOut", "SetOut", "ResultOut", "ResultSummary", "Result", "Molecule", "Provenance",
+  "ResolvedSetting", "MoveIn", "TargetOut", "TargetConfig", "TargetPatch", "Settings",
+  "SettingsPatch", "ApprovalLimits", "NotificationSettings", "ServiceOut", "HealthOut",
+  "RebuildOut", "JobPage", "SetPage", "ErrorOut", "MethodsOut", "PrepareIn", "PreparedOut", "NameLookupOut", "StartModeOut", "ArchiveLinkOut",
+  "ConnectionOut", "AuthPromptOut", "AuthAnswerIn", "AutomationKeyIn", "AutomationSetupOut", "ImageBuildIn",
+  "ImageStateOut", "RemoteConfig", "SlurmConfig", "TargetMessage",
+] as const;

@@ -1,0 +1,158 @@
+"""Every JSON document the command line prints, as models, and the published JSON Schemas.
+
+`qcw schemas` prints them; docs/schemas/ holds the published copies, and
+tests/unit/test_schemas.py fails when a model drifts from them. Until the first release a
+schema changes in place at version 1. From the first release, a change that removes or renames
+a field or narrows a type raises the version: the document name becomes .v2 and stored records
+get schema_version 2 (docs/decisions.md).
+"""
+
+import json
+from pathlib import Path
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, create_model
+
+from ..api.editor_models import CommandInfo, StructureOut
+from ..api.models import AutomationSetupOut, JobOut, ProjectOut, ServiceOut, SetOut, TargetOut
+from ..core.bundle import JobBundle
+from ..core.molecule import Molecule
+from ..core.result import Result
+from ..jobs.model import JobEvent, JobSpec
+from ..service.settings import Settings
+from ..storage.records import JobSetRecord, ProjectRecord
+
+_CONFIG = ConfigDict(extra="forbid", populate_by_name=True)
+
+
+def _document(name: str, /, **fields) -> type[BaseModel]:
+    model_name = "".join(part.title() for part in name.replace("-", ".").split(".")[1:-1])
+    return create_model(model_name + "Document", __config__=_CONFIG,
+                        schema_=(Literal[name], Field(alias="schema")), **fields)
+
+
+ErrorDocument = _document("qcw.error.v1", error=(str, ...), code=(int, ...),
+                          reason=(str | None, None))
+
+
+class RunEntry(BaseModel):
+    """One job of `qcw run`. "waiting" marks a job still queued or running when the command
+    stopped (a timeout)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: str
+    molecule: str | None
+    directory: str
+    phase: Literal["gas"]
+    provisional_defaults: list[str]
+    status: Literal["completed", "failed", "cancelled", "waiting"]
+    energy_hartree: float | None
+    is_minimum: bool | None
+    imaginary_count: int | None
+    warnings: list[str]
+    device: Literal["cpu", "gpu"] | None
+    thermochemistry: dict[str, Any] | None
+    failure: dict[str, Any] | None
+    methods_paragraph: str | None
+    citations: list[dict[str, Any]]
+    stand_in: bool  # the stub engine wrote the result; no calculation was run
+
+
+class EditLine(BaseModel):
+    """One command line of `qcw edit run` and how it went."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    line: str
+    ok: bool
+    message: str | None
+    error: str | None
+
+
+DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__args__[0]: m
+                                         for m in [
+    ErrorDocument,
+    _document("qcw.run.v1", jobs=(list[RunEntry], ...), error=(ErrorDocument | None, None)),
+    _document("qcw.methods.v1", methods=(list[dict[str, Any]], ...),
+              defaults=(dict[str, Any], ...)),
+    _document("qcw.engine-info.v1", image=(str, ...), digest=(str, ...),
+              gpu=(dict[str, Any], ...)),
+    _document("qcw.engine-build.v1", image=(str, ...), digest=(str, ...)),
+    _document("qcw.service.v1", running=(bool, ...), service=(ServiceOut | None, None)),
+    _document("qcw.autostart.v1", platform=(str, ...),
+              action=(Literal["install", "uninstall"], ...),
+              mode=(Literal["login", "boot"], ...), installed=(bool, ...),
+              description=(str, ...)),
+    _document("qcw.projects.v1", projects=(list[ProjectOut], ...)),
+    _document("qcw.project.v1", project=(ProjectOut, ...)),
+    _document("qcw.submit.v1", jobs=(list[JobOut], ...), set_id=(str | None, ...),
+              approval_required=(bool, ...), approval_reasons=(list[str], ...)),
+    # A listing holds the jobs or sets shown, total (every match, across all pages, as GET /jobs
+    # and GET /sets count them) and offset (how many come before the first one shown).
+    _document("qcw.jobs.v1", jobs=(list[JobOut], ...), total=(int, ...), offset=(int, ...)),
+    _document("qcw.job.v1", job=(JobOut, ...)),
+    _document("qcw.wait.v1", jobs=(list[JobOut], ...), timed_out=(bool, ...)),
+    _document("qcw.result.v1", job_id=(str, ...), summary=(dict[str, Any], ...),
+              result=(dict[str, Any], ...)),
+    _document("qcw.set.v1", set_=(SetOut, Field(alias="set"))),
+    _document("qcw.sets.v1", sets=(list[SetOut], ...), total=(int, ...), offset=(int, ...)),
+    _document("qcw.targets.v1", targets=(list[TargetOut], ...)),
+    _document("qcw.target.v1", target=(TargetOut, ...)),
+    _document("qcw.target-removed.v1", name=(str, ...)),
+    _document("qcw.automation.v1", automation=(AutomationSetupOut, ...)),
+    _document("qcw.settings.v1", settings=(Settings, ...)),
+    _document("qcw.approvals.v1", jobs=(list[JobOut], ...), approve_in=(str, ...)),
+    _document("qcw.index-rebuild.v1", projects=(int, ...), jobs=(int, ...), sets=(int, ...),
+              problems=(list[str], ...)),
+    _document("qcw.molecule.v1", molecule=(Molecule, ...), formula=(str, ...), xyz=(str, ...),
+              warnings=(list[str], ...), out=(str | None, ...)),
+    _document("qcw.lookup.v1", query=(str, ...), cid=(int, ...), title=(str, ...),
+              smiles=(str, ...), formula=(str, ...), charge=(int, ...), url=(str, ...),
+              attribution=(str, ...)),
+    _document("qcw.export.v1", project=(str, ...), path=(str, ...), bytes=(int, ...),
+              files=(int, ...), skipped=(int, ...)),
+    # started_service: this command started the service, in the background, because it was
+    # not running.
+    _document("qcw.open.v1", opened=(bool, ...), url=(str | None, ...),
+              started_service=(bool, ...)),
+    _document("qcw.guide.v1", text=(str, ...)),
+    _document("qcw.schemas.v1", schemas=(dict[str, Any], ...)),
+    # The structures after the run, the active one as a molecule record (null when a
+    # calculation cannot use it), the command log, each command line, the files written, and
+    # the error that stopped the run.
+    _document("qcw.edit.v1", structures=(list[StructureOut], ...), active=(int, ...),
+              molecule=(Molecule | None, ...), log=(str, ...), lines=(list[EditLine], ...),
+              written=(list[str], ...), error=(str | None, None)),
+    _document("qcw.edit-commands.v1", commands=(list[CommandInfo], ...),
+              selection_keywords=(list[str], ...)),
+]}
+
+RECORDS: dict[str, type[BaseModel]] = {
+    "result": Result, "job-bundle": JobBundle, "job-spec": JobSpec, "job-event": JobEvent,
+    "project": ProjectRecord, "job-set": JobSetRecord, "molecule": Molecule,
+}
+
+
+def document(name: str, /, **fields) -> dict:
+    """Validate a document against its model and return it as JSON-ready data."""
+    model = DOCUMENTS[name].model_validate({"schema": name, **fields})
+    return model.model_dump(mode="json", by_alias=True)
+
+
+def json_schemas() -> dict[str, dict]:
+    schemas = {name: model.model_json_schema(by_alias=True) for name, model in DOCUMENTS.items()}
+    schemas.update({f"records/{name}": model.model_json_schema()
+                    for name, model in RECORDS.items()})
+    return schemas
+
+
+def write_schemas(folder: Path) -> list[Path]:
+    written = []
+    for name, schema in json_schemas().items():
+        path = Path(folder) / f"{name}.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(schema, indent=2, sort_keys=True) + "\n", encoding="utf-8",
+                        newline="\n")
+        written.append(path)
+    return written

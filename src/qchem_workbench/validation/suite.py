@@ -1,0 +1,208 @@
+"""Runs a validation profile and collects its results into one JSON document."""
+
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+
+from .fetch import ChecksumMismatch, Fetcher, FetchError
+from .jobs import JobRunError, QcwRunner
+from .profiles import Profile
+from .shimanouchi import FUNDAMENTALS_FILE, load_fundamentals
+from .sources import load_cccbdb_lock, load_datasets, load_sources
+from .tier_a0 import TOLERANCE_SOURCE as A0_SOURCE
+from .tier_a0 import TOLERANCES as A0_TOLERANCES
+from .tier_a0 import load_a0, run_device_comparison, run_psi4_comparison
+from .tier_c import load_cccbdb, load_published_factors, run_method
+from .tier_gmtkn import (
+    A1_MAD_TOLERANCE_KCAL,
+    A1_REACTION_TOLERANCE_KCAL,
+    load_subsets,
+    run_plan,
+)
+from .tier_gmtkn import TOLERANCE_SOURCE as A1_SOURCE
+
+TIERS = ("a0", "gmtkn", "c")
+RESULTS_SCHEMA = "qcw.validation.v1"
+
+
+class ProfileError(ValueError):
+    """A profile names a molecule or case the suite does not have."""
+
+
+def _failed(error: Exception) -> dict:
+    return {"failed": True, "error": f"{type(error).__name__}: {error}"}
+
+
+def _guarded(step, on_failure):
+    """Run ``step``. An error becomes ``on_failure(error)`` so the other tiers still run, except
+    FetchError and ChecksumMismatch, which mean the reference data is unavailable or changed,
+    and JobRunError, which means the run itself cannot go on (the engine or service is
+    unavailable, or a job used another image than the pinned one). Those stop the suite; the
+    jobs that finished are kept and a later run reuses them."""
+    try:
+        return step()
+    except (FetchError, ChecksumMismatch, JobRunError):
+        raise
+    except Exception as error:
+        return on_failure(error)
+
+
+def _select(items, ids, what):
+    if ids is None:
+        return list(items)
+    by_id = {item.id: item for item in items}
+    missing = [i for i in ids if i not in by_id]
+    if missing:
+        raise ProfileError(f"the profile names unknown {what}: {missing}")
+    return [by_id[i] for i in ids]
+
+
+def profile_molecules(profile: Profile):
+    return _select(load_fundamentals(FUNDAMENTALS_FILE), profile.c_molecules, "molecules")
+
+
+def _gmtkn_pages(profile: Profile, name: str) -> set[tuple[str, str]]:
+    return {(p.published_page, p.published_column) for p in profile.gmtkn
+            if p.published_page and name in p.subsets}
+
+
+def _gmtkn_names(profile: Profile) -> list[str]:
+    return sorted({s for plan in profile.gmtkn for s in plan.subsets})
+
+
+def fetch_profile(profile: Profile, fetcher: Fetcher, tiers: tuple[str, ...],
+                  update_cccbdb_lock: bool) -> dict[str, str] | None:
+    """Download and verify every file the profile needs. Returns the new CCCBDB checksums when
+    ``update_cccbdb_lock`` is set, otherwise None. A subset whose files fail to parse is left
+    for ``run_profile`` to report as a failed subset."""
+    sources = load_sources()
+    if "a0" in tiers:
+        _, cases = load_a0()
+        for case in _select(cases, profile.psi4_cases, "Psi4 cases"):
+            fetcher.file(sources[case.source])
+    if "gmtkn" in tiers:
+        for name in _gmtkn_names(profile):
+            load_subsets(fetcher, sources, [name], _gmtkn_pages(profile, name))
+    if "c" in tiers:
+        fetcher.file(sources["shimanouchi/nbsnsrds39.pdf"])
+        data = load_cccbdb(fetcher, profile_molecules(profile), load_cccbdb_lock(),
+                           update_lock=update_cccbdb_lock)
+        return data.checksums if update_cccbdb_lock else None
+    return None
+
+
+def _run_a0(profile, fetcher, runner, sources, molecules, cases) -> dict:
+    texts = {c.source: fetcher.file(sources[c.source]).read_text(encoding="utf-8")
+             for c in cases}
+    urls = {c.source: sources[c.source].url for c in cases}
+    section = {"tolerances": A0_TOLERANCES, "tolerance_source": A0_SOURCE,
+               "devices": [], "skipped_methods": [], "psi4": []}
+    try:
+        section["devices"], section["skipped_methods"] = run_device_comparison(
+            runner.run, molecules, profile.a0_methods)
+    except (FetchError, ChecksumMismatch, JobRunError):
+        raise
+    except Exception as error:
+        section["devices_error"] = _failed(error)["error"]
+    try:
+        section["psi4"] = run_psi4_comparison(runner.run, cases, texts, urls)
+    except (FetchError, ChecksumMismatch, JobRunError):
+        raise
+    except Exception as error:
+        section["psi4_error"] = _failed(error)["error"]
+    return section
+
+
+def _run_gmtkn(profile, fetcher, runner, sources) -> dict:
+    subsets = load_subsets(fetcher, sources, _gmtkn_names(profile),
+                           {pair for name in _gmtkn_names(profile)
+                            for pair in _gmtkn_pages(profile, name)})
+    plans = []
+    for plan in profile.gmtkn:
+        plans.append(_guarded(
+            lambda plan=plan: run_plan(runner.run, plan, subsets),
+            lambda error, plan=plan: {"method": plan.method, "basis": plan.basis,
+                                      "subsets": [], "run_failed": True,
+                                      "error": _failed(error)["error"]}))
+    return {"a1_reaction_tolerance_kcal": A1_REACTION_TOLERANCE_KCAL,
+            "a1_mad_tolerance_kcal": A1_MAD_TOLERANCE_KCAL, "tolerance_source": A1_SOURCE,
+            "plans": plans}
+
+
+def _run_c(profile, fetcher, runner, molecules) -> dict:
+    cccbdb = load_cccbdb(fetcher, molecules, load_cccbdb_lock(), update_lock=False)
+    published = load_published_factors()
+    methods = [_guarded(lambda m=m: run_method(runner.run, m, molecules, cccbdb, published),
+                        lambda error, m=m: {"method": m, "run_failed": True,
+                                            "error": _failed(error)["error"]})
+               for m in profile.c_methods]
+    return {"methods": methods,
+            "cccbdb_release": sorted({g.release for g in cccbdb.geometries.values()})}
+
+
+def _compute(job_times: dict) -> dict | None:
+    """The window and total time of the jobs this run used, from the jobs' own provenance, so a
+    run that reuses finished jobs reports when they computed and not when it was resumed."""
+    if not job_times:
+        return None
+    spans = list(job_times.values())
+    return {"started_at": min(s for s, _ in spans).isoformat(),
+            "finished_at": max(f for _, f in spans).isoformat(),
+            "job_seconds": sum((f - s).total_seconds() for s, f in spans),
+            "jobs": len(spans)}
+
+
+def run_profile(profile: Profile, fetcher: Fetcher, runner: QcwRunner,
+                tiers: tuple[str, ...]) -> dict:
+    """Run the tiers in order. A profile that names unknown molecules or cases is rejected
+    before any job runs. A tier that fails to load or run becomes a section with ``failed``
+    and its reason; the other tiers still run."""
+    sources = load_sources()
+    datasets = load_datasets()
+    a0_molecules = a0_cases = c_molecules = None
+    if "a0" in tiers:
+        molecules, cases = load_a0()
+        a0_cases = _select(cases, profile.psi4_cases, "Psi4 cases")
+        a0_molecules = _select(molecules, profile.a0_molecules, "A0 molecules")
+    if "c" in tiers:
+        c_molecules = profile_molecules(profile)
+    started = datetime.now(UTC)
+    results: dict = {"schema": RESULTS_SCHEMA, "profile": profile.name,
+                     "image_digest": runner.image_digest, "started_at": started.isoformat(),
+                     "datasets": {k: vars(v) for k, v in datasets.items()}, "tiers": {}}
+    if "a0" in tiers:
+        results["tiers"]["a0"] = _guarded(
+            lambda: _run_a0(profile, fetcher, runner, sources, a0_molecules, a0_cases), _failed)
+    if "gmtkn" in tiers:
+        results["tiers"]["gmtkn"] = _guarded(
+            lambda: _run_gmtkn(profile, fetcher, runner, sources), _failed)
+    if "c" in tiers:
+        results["tiers"]["c"] = _guarded(
+            lambda: _run_c(profile, fetcher, runner, c_molecules), _failed)
+    finished = datetime.now(UTC)
+    results["finished_at"] = finished.isoformat()
+    results["compute"] = _compute(getattr(runner, "job_times", {}))
+    results["sessions"] = [{"started_at": started.isoformat(),
+                            "finished_at": finished.isoformat(),
+                            "jobs_run": getattr(runner, "jobs_run", 0),
+                            "jobs_reused": getattr(runner, "jobs_reused", 0)}]
+    results["environment"] = runner.environment
+    return results
+
+
+def write_results(results: dict, runs_dir: Path) -> Path:
+    """Write results-<profile>.json. The sessions of an earlier file for the same profile are
+    kept ahead of this run's, and ``started_at`` is the first session's start; ``results`` is
+    updated to match what is written."""
+    path = Path(runs_dir) / f"results-{results['profile']}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if "sessions" in results and path.is_file():
+        try:
+            earlier = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:
+            earlier = {}
+        if earlier.get("schema") == RESULTS_SCHEMA and earlier.get("sessions"):
+            results["sessions"] = earlier["sessions"] + results["sessions"]
+            results["started_at"] = results["sessions"][0]["started_at"]
+    path.write_text(json.dumps(results, indent=2, ensure_ascii=False), encoding="utf-8")
+    return path

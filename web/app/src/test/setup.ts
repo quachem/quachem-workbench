@@ -1,0 +1,17 @@
+import { cleanup, configure } from "@testing-library/react";
+import { afterEach } from "vitest";
+
+afterEach(() => cleanup());
+
+// The findBy queries wait for the screen to settle. Testing Library's default of 1 second is too
+// short when the whole suite runs in parallel: the jobs-page search waits out the 300 ms typing
+// pause and renders 200 rows, which takes about 1.7 s on its own. A query that finds its element
+// returns at once, so the longer limit only matters for slow runs and for real failures.
+configure({ asyncUtilTimeout: 5000 });
+
+// Radix's tooltip measures its content with ResizeObserver, which jsdom does not provide.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};

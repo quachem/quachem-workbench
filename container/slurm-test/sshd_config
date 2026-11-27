@@ -1,0 +1,12 @@
+# The login node's sshd: keys only, as on a cluster that takes key logins.
+Port 22
+# One host key, which scripts/slurm-test-cluster.sh writes to cluster.json for the tests to check.
+HostKey /etc/ssh/ssh_host_ed25519_key
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+UsePAM no
+X11Forwarding no
+AllowUsers qcwtest
+Subsystem sftp internal-sftp

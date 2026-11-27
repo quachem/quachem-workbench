@@ -1,0 +1,86 @@
+import tomllib
+from collections.abc import Mapping
+from pathlib import Path
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+
+from .calculation import CalculationRequest
+from .errors import InputError
+
+
+class MoleculeSpec(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    xyz: str | None = None
+    xyz_file: str | None = None
+    smiles: str | None = None
+    charge: int | None = None
+    multiplicity: int | None = None
+
+    @model_validator(mode="after")
+    def _one_source(self) -> "MoleculeSpec":
+        given = [s for s in (self.xyz, self.xyz_file, self.smiles) if s is not None]
+        if len(given) != 1:
+            raise ValueError(
+                f"molecule {self.name!r} needs exactly one of xyz, xyz_file or smiles"
+            )
+        return self
+
+
+class JobInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    calculation: CalculationRequest
+    molecules: list[MoleculeSpec] = Field(min_length=1)
+    # The folder XYZ files are read from; None when the input arrived as text, in which case
+    # every XYZ file must be among `files` and nothing is read from disk.
+    base_dir: Path | None
+    source_path: Path
+    files: dict[str, str] = Field(default_factory=dict)
+
+
+def load_job_input(path: Path) -> JobInput:
+    path = Path(path)
+    if not path.is_file():
+        raise InputError(f"{path}: input file not found")
+    try:
+        text = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as exc:
+        raise InputError(f"{path}: the file is not valid UTF-8 text: {exc}") from exc
+    except OSError as exc:
+        raise InputError(f"{path}: cannot read the input file: {exc}") from exc
+    return parse_job_input(text, path, base_dir=path.resolve().parent)
+
+
+def parse_job_input(text: str, source: Path, *, base_dir: Path | None = None,
+                    files: Mapping[str, str] | None = None) -> JobInput:
+    try:
+        data = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as exc:
+        raise InputError(f"{source}: not valid TOML: {exc}") from exc
+    for key in data:
+        if key not in ("calculation", "molecule"):
+            raise InputError(
+                f"{source}: unknown section [{key}]; expected [calculation] and [[molecule]]"
+            )
+    if not data.get("molecule"):
+        raise InputError(f"{source}: the input needs at least one [[molecule]] entry")
+    try:
+        return JobInput(
+            calculation=data.get("calculation", {}),
+            molecules=data["molecule"],
+            base_dir=base_dir,
+            source_path=Path(source),
+            files=dict(files or {}),
+        )
+    except ValidationError as exc:
+        details = "; ".join(
+            f"{'.'.join(str(p) for p in e['loc'])}: {e['msg']}" for e in exc.errors()
+        )
+        raise InputError(f"{source}: {details}") from exc
+
+
+def referenced_files(job: JobInput) -> list[str]:
+    """The XYZ files the input names, in molecule order."""
+    return [m.xyz_file for m in job.molecules if m.xyz_file is not None]

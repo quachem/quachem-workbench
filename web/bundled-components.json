@@ -1,0 +1,14 @@
+{
+  "indigo-ketcher@1.49.0": {
+    "component": "InChI",
+    "version": "1.06",
+    "licence": "IUPAC/InChI-Trust InChI Licence No. 1.0, a modified GNU Lesser General Public Licence 2.1",
+    "licenceFile": "licences/inchi-1.06-LICENCE.txt",
+    "licenceSource": "https://github.com/epam/Indigo/blob/indigo-1.49.0/third_party/inchi/LICENCE",
+    "source": "https://github.com/epam/Indigo/tree/indigo-1.49.0/third_party/inchi",
+    "upstream": "https://www.inchi-trust.org/downloads/ (the InChI Trust's releases of the InChI software)",
+    "wasmSha256": "8b9576671f55823b2307300022094f089eb7c115a6d7304e898ba04c6f01fb7a",
+    "evidence": "InChI version 1, Software v. 1.06",
+    "review": "Reviewed 2026-11-25. The project lead keeps the sketcher with this one component as a documented exception (docs/decisions.md, 'The 2D sketcher (Ketcher)') until an Indigo release uses InChI 1.07 or later (MIT)."
+  }
+}

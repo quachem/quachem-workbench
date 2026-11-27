@@ -1,0 +1,69 @@
+{
+  "additionalProperties": false,
+  "description": "sets/<set id>.json: a named group of jobs created by one submission, such as the isomers\nof job 2 or the molecules of a batch run. Its members never change.",
+  "properties": {
+    "actor": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Actor"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "job_ids": {
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Job Ids",
+      "type": "array"
+    },
+    "name": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    },
+    "project_id": {
+      "title": "Project Id",
+      "type": "string"
+    },
+    "route": {
+      "enum": [
+        "cli",
+        "interface"
+      ],
+      "title": "Route",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "set_id": {
+      "title": "Set Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "set_id",
+    "project_id",
+    "name",
+    "created_at",
+    "route",
+    "job_ids"
+  ],
+  "title": "JobSetRecord",
+  "type": "object"
+}

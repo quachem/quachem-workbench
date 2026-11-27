@@ -1,0 +1,38 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "jobs": {
+      "title": "Jobs",
+      "type": "integer"
+    },
+    "problems": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Problems",
+      "type": "array"
+    },
+    "projects": {
+      "title": "Projects",
+      "type": "integer"
+    },
+    "schema": {
+      "const": "qcw.index-rebuild.v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "sets": {
+      "title": "Sets",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema",
+    "projects",
+    "jobs",
+    "sets",
+    "problems"
+  ],
+  "title": "IndexRebuildDocument",
+  "type": "object"
+}

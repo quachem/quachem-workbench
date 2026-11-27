@@ -1,0 +1,105 @@
+// One screenshot of each main screen per theme, and the job list with every accent.
+import { test, type Page } from "@playwright/test";
+
+const SCREENS: [string, string, (page: Page) => Promise<void>][] = [
+  ["jobs", "#/jobs", async (p) => { await p.getByRole("table", { name: "Jobs" }).waitFor(); }],
+  ["job-summary", "#/jobs/job-water", async (p) => { await p.getByTestId("stub-notice").waitFor(); }],
+  ["job-spectrum", "#/jobs/job-water", async (p) => { await p.getByRole("tab", { name: "IR spectrum" }).click(); }],
+  ["job-running", "#/jobs/job-running", async (p) => { await p.getByRole("heading").first().waitFor(); }],
+  ["new-job", "#/submit", async (p) => { await p.getByRole("button", { name: "Submit" }).waitFor(); }],
+  ["projects", "#/projects", async (p) => { await p.getByRole("table", { name: "Projects" }).waitFor(); }],
+  ["project", "#/projects/prj-thesis", async (p) => { await p.getByRole("heading", { name: "Thesis chapter 3" }).waitFor(); }],
+  ["job-set", "#/sets/set-c2h4o", async (p) => { await p.getByRole("heading").first().waitFor(); }],
+  ["approvals", "#/approvals", async (p) => { await p.getByRole("heading", { name: /Approvals|waiting/i }).first().waitFor(); }],
+  ["targets", "#/targets", async (p) => { await p.getByRole("heading").first().waitFor(); }],
+  ["settings", "#/settings", async (p) => { await p.getByRole("heading", { name: "Appearance" }).waitFor(); }],
+];
+
+/** The page scrolls inside <main>, not the window, so a full-page shot first grows the window to
+ *  the height of main's content; the next screen starts again at 900 px. */
+async function fitContent(page: Page) {
+  await page.waitForLoadState("networkidle");
+  const measure = () => page.evaluate(() => {
+    const main = document.querySelector("main")!;
+    return Math.ceil(main.getBoundingClientRect().top + main.scrollHeight);
+  });
+  // Parts of a screen render after their data arrives, so wait until the height holds steady.
+  let height = await measure();
+  for (let i = 0; i < 20; i++) {
+    await page.waitForTimeout(250);
+    const next = await measure();
+    if (next === height) break;
+    height = next;
+  }
+  await page.setViewportSize({ width: 1440, height: Math.max(900, height) });
+}
+
+async function setAppearance(page: Page, theme: string, accent: string) {
+  await page.context().addCookies([{ name: "qcw_appearance", value: `${theme}.${accent}`, url: "http://127.0.0.1:5175" }]);
+}
+
+for (const theme of ["light", "dark"]) {
+  test(`every main screen in the ${theme} theme`, async ({ page }) => {
+    await setAppearance(page, theme, "teal");
+    for (const [name, hash, ready] of SCREENS) {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(`/${hash}`);
+      await ready(page);
+      await fitContent(page);
+      await page.screenshot({ path: `screenshots/${theme}-teal/${name}.png`, fullPage: true });
+    }
+  });
+}
+
+test("the job list with each accent in both themes", async ({ page }) => {
+  for (const theme of ["light", "dark"]) {
+    for (const accent of ["teal", "blue", "violet", "graphite"]) {
+      await setAppearance(page, theme, accent);
+      await page.goto("/#/jobs");
+      // Going to the same address again only changes the hash, so the page reloads to run the
+      // start-up script with the new cookie.
+      await page.reload();
+      await page.getByRole("table", { name: "Jobs" }).waitFor();
+      await page.getByRole("table", { name: "Jobs" }).getByRole("row").nth(1).focus(); // shows the selected row
+      await page.screenshot({ path: `screenshots/${theme}-${accent}/jobs-selected.png` });
+    }
+  }
+});
+
+/** The targets screen while a Slurm target is added and while the university cluster's CILogon sign-in runs: the
+ *  device-code prompt, the wait for login pod capacity, and the no-capacity error. */
+for (const theme of ["light", "dark"]) {
+  test(`a Slurm target's sign-in states in the ${theme} theme`, async ({ page }) => {
+    await setAppearance(page, theme, "teal");
+    const shot = async (name: string) => {
+      await fitContent(page);
+      await page.screenshot({ path: `screenshots/${theme}-teal/${name}.png`, fullPage: true });
+      await page.setViewportSize({ width: 1440, height: 900 });
+    };
+    await page.goto("/#/targets");
+    const form = page.getByRole("form", { name: "Add a remote target" });
+    await form.getByRole("textbox", { name: /^Name/ }).fill("node2");
+    await form.getByRole("textbox", { name: /^Host/ }).fill("node2.example.org");
+    await form.getByRole("textbox", { name: /^Your user name there/ }).fill("clg_demo");
+    await form.getByRole("textbox", { name: /^The workbench's folder there/ }).fill("/home/clg_demo/scratch/qcw");
+    await form.getByRole("textbox", { name: /^Partition \(optional\)/ }).fill("compute");
+    await form.getByRole("textbox", { name: /^Modules to load \(optional\)/ }).fill("apptainer/1.4.5");
+    await shot("targets-adding-slurm");
+
+    await page.evaluate(() => window.__qcwMock!.demoLoginFlow("hpc", "cilogon", "waiting"));
+    const hpc = page.getByRole("region", { name: "Connection" });
+    await hpc.getByRole("button", { name: "Connect", exact: true }).click();
+    const prompts = page.getByRole("dialog", { name: "Login prompts" });
+    await prompts.getByRole("button", { name: "Trust this key" }).click();
+    await prompts.getByRole("link", { name: "Open the sign-in page" }).waitFor();
+    await shot("targets-device-code");
+
+    await prompts.getByRole("button", { name: "I have signed in" }).click();
+    await hpc.getByRole("button", { name: "Stop waiting" }).waitFor();
+    await shot("targets-capacity-wait");
+
+    await page.evaluate(() => window.__qcwMock!.demoPodCapacity("hpc", "none"));
+    await hpc.getByRole("button", { name: "Connect again" }).waitFor();
+    await shot("targets-no-capacity");
+  });
+}

@@ -1,0 +1,271 @@
+// The interface's guarantees, one test each, named in plain English (spec section 7).
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it, vi } from "vitest";
+import type { WorkbenchApi } from "../api/port";
+import { SpectrumView } from "../results/SpectrumView";
+import { Confirmed, StateBadge, StateConfirmation } from "../ui/Badges";
+import { downloadText } from "../ui/download";
+
+vi.mock("../ui/download", () => ({ downloadText: vi.fn() }));
+import { MockWorkbench } from "../api/mock/mockApi";
+import results from "../api/mock/results.json";
+import type { JobOut, ResultOut } from "../api/types";
+import { frequenciesCsv, frequenciesJcamp, moleculeXyz, resultSummaryText, setEnergiesCsv } from "../chem/export";
+import { isomerTable } from "../chem/isomers";
+import { DISPLAY_DEFAULTS_SOURCE, scaleModes } from "../chem/spectrum";
+import { isStub, STUB_NOTICE } from "../chem/stub";
+import { GAS_PHASE } from "../format/labels";
+import { serviceView, targetView } from "../live/connection";
+import { applyEvent, LinkStore, LiveProvider } from "../live/LiveProvider";
+import { ExportPanel, ResultSummaryPanel } from "../results/ResultPanels";
+import { ApiProvider } from "../app/api-context";
+import { emptyMolecule } from "../submit/draft";
+import { MoleculeSources } from "../submit/MoleculeSources";
+
+const RESULTS = results as unknown as Record<string, ResultOut>;
+const job = (id: string) => ({ job_id: id, name: id, task: "opt-freq", method: "r2scan-3c",
+  basis: "def2-mtzvpp", provisional_defaults: ["method"] }) as JobOut;
+const clock = () => ({ t: Date.parse("2026-11-24T09:00:00Z"), now() { return this.t; } });
+
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    return statSync(path).isDirectory() ? sourceFiles(path) : /\.(ts|tsx)$/.test(name) && !/\.test\./.test(name) ? [path] : [];
+  });
+}
+
+describe("invariants", () => {
+  it("A dropped connection never marks a job as failed", async () => {
+    const api = new MockWorkbench({ clock: clock() });
+    const before = (await api.jobs()).items.map((j) => [j.job_id, j.state]);
+    api.setTargetAvailable("local", false);
+    api.setLink("down");
+    api.setLink("open");
+    expect((await api.jobs()).items.map((j) => [j.job_id, j.state])).toEqual(before);
+
+    // The interface side: a lost link changes the link state and leaves every cached job as it was.
+    const running = await api.job("job-running");
+    const client = new QueryClient();
+    client.setQueryData(["job", running.job_id], running);
+    const store = new LinkStore();
+    store.set({ link: "open" });
+    applyEvent({ kind: "link", state: "retrying" }, client, store, () => {});
+    expect(store.get().link).toBe("retrying");
+    expect(client.getQueryData(["job", running.job_id])).toEqual(running);
+
+    render(
+      <QueryClientProvider client={client}>
+        <LiveProvider api={{ subscribe: () => () => {} } as unknown as WorkbenchApi} store={store}>
+          <StateBadge job={running} />
+          <Confirmed job={running} now={Date.parse(running.last_confirmed_at) + 60_000} />
+        </LiveProvider>
+      </QueryClientProvider>);
+    expect(screen.getByText("Running")).toBeTruthy();
+    expect(screen.queryByText(/failed/i)).toBeNull();
+    expect(screen.getByText(/last known, /)).toBeTruthy();
+  });
+
+  it("A job whose state the service cannot confirm is shown as its last known state", async () => {
+    const api = new MockWorkbench({ clock: clock() });
+    api.setTargetAvailable("local", false);
+    const running = await api.job("job-running");
+    expect([running.state, running.confirmed_current]).toEqual(["running", false]);
+    expect(running.last_confirmed_at).toBeTruthy();
+  });
+
+  it("A job whose target has not been checked yet is never shown as unreachable or failed", async () => {
+    const queued = { ...(await new MockWorkbench({ clock: clock() }).job("job-tonight")),
+      confirmation: "checking", confirmed_current: false } as JobOut;
+    const store = new LinkStore();
+    store.set({ link: "open" });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <LiveProvider api={{ subscribe: () => () => {} } as unknown as WorkbenchApi} store={store}>
+          <StateBadge job={queued} /><StateConfirmation job={queued} />
+          <Confirmed job={queued} now={Date.parse(queued.last_confirmed_at)} />
+        </LiveProvider>
+      </QueryClientProvider>);
+    expect(screen.getByRole("status").textContent).toMatch(/^Checking target local; the job starts when the check ends\./);
+    expect(screen.queryByText(/cannot be reached|failed|last known/i)).toBeNull();
+  });
+
+  it("Every connection state has a text label and an icon, so colour is never the only signal", () => {
+    const t = { name: "local", available: false, unavailable_reason: "x", running: 0, queued: 0,
+      config: { name: "local", max_concurrent: 1 } } as Parameters<typeof targetView>[0];
+    for (const v of [serviceView("open", 0), serviceView("connecting", null), serviceView("retrying", 0),
+      serviceView("signed-out", 0), targetView(t, "open", 0), targetView({ ...t, available: true }, "open", 0),
+      targetView(t, "retrying", 0)]) {
+      expect(v.label.length > 0 && v.icon.length > 0 && v.tooltip.length > 0).toBe(true);
+    }
+  });
+
+  it("A target that is being checked keeps its last known state and never shows a job as failed", () => {
+    const t = { name: "local", available: true, unavailable_reason: null, running: 1, queued: 0,
+      checked_at: "2026-11-24T20:00:00Z", checking: true,
+      config: { name: "local", max_concurrent: 1 } } as Parameters<typeof targetView>[0];
+    for (const v of [targetView(t, "open", 0), targetView({ ...t, checked_at: null }, "open", 0),
+      targetView({ ...t, available: false, unavailable_reason: "x" }, "open", 0)]) {
+      expect(v.label).toContain("hecking");
+      expect(v.icon.length > 0 && v.tooltip.length > 0).toBe(true);
+      expect(`${v.label} ${v.tooltip}`).not.toMatch(/job (is|has) failed/i);
+    }
+  });
+
+  it("Every job change the service pushes replaces the job shown on screen", async () => {
+    const client = new QueryClient();
+    const stale = await new MockWorkbench({ clock: clock() }).job("job-tonight");
+    client.setQueryData(["job", "job-tonight"], stale);
+    const fresh = { ...stale, priority: 9 };
+    applyEvent({ kind: "job", id: "e:1", job: fresh }, client, new LinkStore(), () => {});
+    expect(client.getQueryData(["job", "job-tonight"])).toEqual(fresh);
+  });
+
+  it("Every result shown or exported is labelled as a gas-phase value", () => {
+    for (const [id, out] of Object.entries(RESULTS)) {
+      if (out.summary.status === "completed") expect(resultSummaryText(job(id), out), id).toContain(GAS_PHASE);
+    }
+    expect(frequenciesCsv(scaleModes([1000], [1], 1), 1, 10)).toContain("gas-phase values");
+  });
+
+  it("A stand-in result from the stub engine is always labelled and never cited", () => {
+    for (const [id, out] of Object.entries(RESULTS)) {
+      expect(isStub(out), id).toBe(true);
+      expect(out.summary.citations, id).toEqual([]);
+      if (out.summary.status === "completed") {
+        const text = resultSummaryText(job(id), out);
+        expect(text, id).toContain("STAND-IN DATA.");
+        expect(text, id).not.toContain("References");
+      }
+    }
+  });
+
+  it("The service's stand_in flag and the stub-engine provenance entry agree for every stored result", () => {
+    for (const [id, out] of Object.entries(RESULTS)) {
+      expect(out.summary.stand_in, id).toBe("stub-engine" in out.result.provenance.engine_versions);
+    }
+  });
+
+  it("A result is labelled as stand-in data when either the flag or the provenance says so", () => {
+    const real = { ...RESULTS["job-water"]!, summary: { ...RESULTS["job-water"]!.summary, stand_in: false },
+      result: { ...RESULTS["job-water"]!.result, provenance: { ...RESULTS["job-water"]!.result.provenance,
+        engine_versions: { pyscf: "2.9.0" } } } };
+    expect(isStub(real)).toBe(false);
+    expect(isStub({ ...real, summary: { ...real.summary, stand_in: true } })).toBe(true);
+    expect(isStub({ ...real, result: { ...real.result, provenance: { ...real.result.provenance,
+      engine_versions: { "stub-engine": "1" } } } })).toBe(true);
+  });
+
+  it("Every export of a stand-in result carries the stand-in label", () => {
+    const STAND_IN = "STAND-IN DATA: no calculation was run; these values must not be reported as results.";
+    const downloads = vi.mocked(downloadText);
+    for (const id of ["job-water", "job-acetaldehyde"]) {
+      const out = RESULTS[id]!;
+      downloads.mockClear();
+      const { unmount } = render(<ExportPanel job={job(id)} out={out} />);
+      for (const label of ["Download the structure (XYZ)", "Download the summary (text)",
+        "Download the full result (JSON)"]) fireEvent.click(screen.getByText(label));
+      const [xyz, summary, json] = downloads.mock.calls.map((c) => c[1]);
+      expect(xyz!.split("\n")[1], id).toBe(`${STAND_IN} ${id} r2scan-3c/def2-mtzvpp job ${id} (gas phase)`);
+      expect(summary, id).toContain(`STAND-IN DATA. ${STUB_NOTICE}`);
+      expect(JSON.parse(json!).result.provenance.engine_versions["stub-engine"], id)
+        .toBe("stand-in values; no calculation was run");
+      expect(JSON.parse(json!).summary.citations, id).toEqual([]);
+      unmount();
+
+      downloads.mockClear();
+      const view = render(<SpectrumView job={job(id)} out={out} />);
+      fireEvent.click(screen.getByText("Download the frequencies (CSV)"));
+      expect(downloads.mock.calls[0]![1].split("\n")[0], id).toBe(`# ${STAND_IN}`);
+      fireEvent.click(screen.getByText("Download the frequencies (JCAMP-DX)"));
+      const jcamp = downloads.mock.calls[1]![1].split("\n");
+      expect(jcamp[0], id).toBe(`##TITLE=STAND-IN DATA - ${id}`);
+      expect(jcamp, id).toContain(`$$ ${STAND_IN}`);
+      expect(jcamp, id).toContain(`##LONG DATE=${STAND_IN}`);
+      view.unmount();
+    }
+    expect(frequenciesCsv(scaleModes([1000], [1], 1), 1, 10, true).split("\n")[0]).toBe(`# ${STAND_IN}`);
+    expect(frequenciesJcamp("c", scaleModes([1000], [1], 1), 1, true).split("\n")).toContain(`$$ ${STAND_IN}`);
+    expect(setEnergiesCsv([], true)).toBe(`# ${STAND_IN}\n# Relative energies; gas-phase values\n` +
+      "level,name,job_id,formula,E_hartree,dE_kJ_mol,G_hartree,dG_kJ_mol,note\n");
+    expect(moleculeXyz(RESULTS["job-water"]!.result.final_molecule!, "c", true).split("\n")[1]).toBe(`${STAND_IN} c`);
+  });
+
+  it("No molecule name is sent to PubChem while name lookup is turned off", async () => {
+    const api = new MockWorkbench({ clock: clock() });
+    await api.patchSettings({ name_lookup: false });
+    const spy = vi.spyOn(api, "lookupName");
+    render(<QueryClientProvider client={new QueryClient()}><ApiProvider api={api}>
+      <MoleculeSources m={emptyMolecule()} onChange={() => {}} /></ApiProvider></QueryClientProvider>);
+    const input = (await screen.findByLabelText("Look up a name")) as HTMLInputElement;
+    expect(input.disabled).toBe(true); // disabled before the settings answer, and after they say off
+    await screen.findByText(/Turn name lookup on in Settings/);
+    expect(input.disabled).toBe(true);
+    fireEvent.change(input, { target: { value: "benzene" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    fireEvent.click(screen.getByRole("button", { name: "Look up in PubChem" }));
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it("A structure that is not a minimum is never presented as a minimum", () => {
+    const out = RESULTS["job-not-minimum"]!;
+    render(<ResultSummaryPanel job={job("job-not-minimum")} out={out} />);
+    expect(screen.getByText("NOT A MINIMUM: imaginary frequencies present")).toBeTruthy();
+    expect(screen.queryByText(/^A minimum/)).toBeNull();
+    expect(resultSummaryText(job("job-not-minimum"), out)).toContain("NOT A MINIMUM");
+  });
+
+  it("A finished job whose structure is not a minimum is never shown as plainly finished wherever its state appears", async () => {
+    const api = new MockWorkbench({ clock: clock() });
+    const notMinimum = await api.job("job-not-minimum");
+    expect([notMinimum.state, notMinimum.is_minimum]).toEqual(["finished", false]);
+    render(<StateBadge job={notMinimum} />);
+    expect([screen.getByTestId("state-badge").textContent, screen.getByTestId("state-badge").dataset.tone])
+      .toEqual(["NOT A MINIMUM: imaginary frequencies present", "error"]);
+    expect(screen.queryByText("Finished")).toBeNull();
+  });
+
+  it("Thermochemistry is shown only for a result that is a minimum", () => {
+    // The water fixture has thermochemistry; mark its frequency analysis as a non-minimum.
+    const water = structuredClone(RESULTS["job-water"]!) as { result: { vibrations: { is_minimum: boolean } } } & ResultOut;
+    expect(water.summary.thermochemistry).toBeTruthy();
+    const asMinimum = render(<ResultSummaryPanel job={job("job-water")} out={water} />);
+    expect(screen.getByText("Gibbs energy G")).toBeTruthy();
+    asMinimum.unmount();
+    expect(resultSummaryText(job("job-water"), water)).toContain("Gibbs energy G");
+    water.result.vibrations.is_minimum = false;
+    render(<ResultSummaryPanel job={job("job-water")} out={water} />);
+    expect(screen.queryByText("Gibbs energy G")).toBeNull();
+    expect(resultSummaryText(job("job-water"), water)).not.toContain("Gibbs energy G");
+    const [group] = isomerTable([{ jobId: "a", name: "a", method: "m", basis: "b", elements: ["H", "H"],
+      energy: -1, gibbs: -0.99, conditions: { temperature_k: 298.15, pressure_pa: 101325 }, isMinimum: false }]);
+    expect(group!.rows[0]!.deltaG).toBeNull();
+  });
+
+  it("Every display default the interface applies records its source and is marked provisional", () => {
+    expect(DISPLAY_DEFAULTS_SOURCE).toMatch(/provisional/);
+  });
+
+  it("The session key is read in one place and never stored outside sessionStorage", () => {
+    // The 3D editor (web/editor) shares the rule: its demo sends the key through http.ts. Every
+    // folder must exist, so a moved folder cannot silently drop out of the check.
+    const web = join(process.cwd(), "..");
+    const folders = ["app/src", "editor/src", "editor/demo", "editor/e2e", "editor/scripts"];
+    expect(folders.filter((dir) => !existsSync(join(web, dir)))).toEqual([]);
+    const files = folders.flatMap((dir) => sourceFiles(join(web, dir)));
+    const name = (f: string) => f.slice(web.length + 1).replace(/\\/g, "/");
+    const readers = files.filter((f) => readFileSync(f, "utf8").includes("qcwSessionKey"));
+    expect(readers.map(name)).toEqual(["app/src/api/http.ts"]);
+    // readSessionKey() is called only by http.ts itself and the editor demo's transport.
+    const callers = files.filter((f) => /\breadSessionKey\(/.test(readFileSync(f, "utf8")));
+    expect(callers.map(name).sort()).toEqual(["app/src/api/http.ts", "editor/demo/transport.ts"]);
+    // The sketcher page (app/src/sketcher) runs in a sandboxed frame with an opaque origin and no
+    // session; its storage shim gives Ketcher an in-memory localStorage. No other file in either
+    // package touches localStorage, and the sketcher never holds the session key.
+    const sketcher = files.filter((f) => name(f).startsWith("app/src/sketcher/"));
+    expect(files.filter((f) => !sketcher.includes(f) && readFileSync(f, "utf8").includes("localStorage"))).toEqual([]);
+    expect(sketcher.filter((f) => readFileSync(f, "utf8").includes("qcwSessionKey"))).toEqual([]);
+  });
+});

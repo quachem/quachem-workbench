@@ -1,0 +1,109 @@
+{
+ "cuda_launch_blocking": null,
+ "libxc_wheel": "0.9.0",
+ "libxc_version": "7.1.2 (CUDA)",
+ "rows": [
+  {
+   "check": "eval_xc_eff",
+   "xc": "CAM_B3LYP",
+   "omega": null,
+   "max_abs_exc": 2.220446049250313e-15,
+   "max_abs_vxc": 2.6645352591003757e-15
+  },
+  {
+   "check": "eval_xc_eff",
+   "xc": "CAM_B3LYP",
+   "omega": 0.25,
+   "max_abs_exc": 2.220446049250313e-15,
+   "max_abs_vxc": 2.6645352591003757e-15
+  },
+  {
+   "check": "eval_xc_eff",
+   "xc": "CAM_B3LYP",
+   "omega": 0.4,
+   "max_abs_exc": 1.7763568394002505e-15,
+   "max_abs_vxc": 2.6645352591003757e-15
+  },
+  {
+   "check": "eval_xc_eff",
+   "xc": "WB97X_V",
+   "omega": null,
+   "max_abs_exc": 2.6645352591003757e-15,
+   "max_abs_vxc": 2.6645352591003757e-15
+  },
+  {
+   "check": "eval_xc_eff",
+   "xc": "WB97X_V",
+   "omega": 0.25,
+   "max_abs_exc": 2.6645352591003757e-15,
+   "max_abs_vxc": 3.552713678800501e-15
+  },
+  {
+   "check": "eval_xc_eff",
+   "xc": "WB97X_V",
+   "omega": 0.4,
+   "max_abs_exc": 2.6645352591003757e-15,
+   "max_abs_vxc": 2.6645352591003757e-15
+  },
+  {
+   "check": "eval_xc_eff",
+   "xc": "LR_HF(0.3)+ITYH,LYP",
+   "omega": null,
+   "max_abs_exc": 2.6645352591003757e-15,
+   "max_abs_vxc": 2.6645352591003757e-15
+  },
+  {
+   "check": "eval_xc_eff",
+   "xc": "LR_HF(0.3)+ITYH,LYP",
+   "omega": 0.25,
+   "max_abs_exc": 2.6645352591003757e-15,
+   "max_abs_vxc": 3.552713678800501e-15
+  },
+  {
+   "check": "eval_xc_eff",
+   "xc": "LR_HF(0.3)+ITYH,LYP",
+   "omega": 0.4,
+   "max_abs_exc": 2.6645352591003757e-15,
+   "max_abs_vxc": 2.6645352591003757e-15
+  },
+  {
+   "check": "set_omega_after_evaluation",
+   "xc": "HYB_GGA_XC_CAM_B3LYP",
+   "stage": "before the change",
+   "omega": 0.33,
+   "max_abs_exc": 2.220446049250313e-15,
+   "max_abs_vrho": 2.6645352591003757e-15,
+   "max_abs_vsigma": 9.1552734375e-05,
+   "max_vsigma_diff_over_max_1_abs_ref": 2.2315482794965646e-14,
+   "max_abs_vsigma_ref": 161119299192.46573
+  },
+  {
+   "check": "set_omega_after_evaluation",
+   "xc": "HYB_GGA_XC_CAM_B3LYP",
+   "stage": "after _set_omega(0.4)",
+   "omega": 0.4,
+   "max_abs_exc": 1.7763568394002505e-15,
+   "max_abs_vrho": 2.6645352591003757e-15,
+   "max_abs_vsigma": 9.1552734375e-05,
+   "max_vsigma_diff_over_max_1_abs_ref": 2.2315482794965646e-14,
+   "max_abs_vsigma_ref": 161119299192.46573
+  },
+  {
+   "check": "set_omega_after_evaluation",
+   "xc": "HYB_GGA_XC_CAM_B3LYP",
+   "stage": "after setting omega back",
+   "omega": 0.33,
+   "max_abs_exc": 2.220446049250313e-15,
+   "max_abs_vrho": 2.6645352591003757e-15,
+   "max_abs_vsigma": 9.1552734375e-05,
+   "max_vsigma_diff_over_max_1_abs_ref": 2.2315482794965646e-14,
+   "max_abs_vsigma_ref": 161119299192.46573
+  },
+  {
+   "check": "set_omega_changes_the_result",
+   "xc": "HYB_GGA_XC_CAM_B3LYP",
+   "max_abs_exc_0.4_vs_default": 0.021818942988675705,
+   "max_abs_exc_back_vs_first": 0.0
+  }
+ ]
+}

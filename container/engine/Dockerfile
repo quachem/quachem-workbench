@@ -1,0 +1,136 @@
+# syntax=docker/dockerfile:1
+
+# The engine's Libxc, built with the host-memory patch (container/engine/patches/;
+# docs/decisions.md, "The engine image builds Libxc with the host-memory patch"). The stage
+# builds the exact sources of the gpu4pyscf-libxc-cuda12x 0.9.0 wheel, Libxc 7.1.2 and
+# gpu4pyscf's libxc_prune.patch at ec51bd32. It uses the image, CMake options and CUDA
+# architectures of gpu4pyscf's libxc_wheel.yml run 37396684151 (gpu4pyscf/lib/CMakeLists.txt
+# lines 145 to 158 and .github/workflows/libxc_wheel.yml line 17 at ec51bd32). Every download is
+# fetched by git commit (Libxc, the commit of tag 7.1.2) or checked against a pinned SHA-256 (the
+# prune patch), and the patch file is checked against LIBXC_HOST_MEMORY_PATCH_SHA256.
+# The patch replaces the libxc.so of exactly one wheel: the runtime stage fails unless
+# requirements.lock installed gpu4pyscf-libxc-cuda12x 0.9.0 with its original libxc.so.
+ARG LIBXC_HOST_MEMORY_PATCH_SHA256=65d5a04d0f356d508fdbcbbcb60c1e927db15aec14e60229d1d61e81198ee225
+ARG GPU4PYSCF_COMMIT=ec51bd32dcac670abf01a41001239c6b968d6381
+ARG LIBXC_COMMIT=f1eb21e8d6743ed5ba519b8950c1ae02c3f5acd9
+ARG LIBXC_WHEEL_VERSION=0.9.0
+ARG LIBXC_WHEEL_LIBRARY_SHA256=b0aa4652dc95243e4192f73e42c5359f2f16dfc0c307acfd764c89c5478976a9
+
+FROM pyscf/gpu4pyscf-pypa-manylinux2014@sha256:79c24e4a4bc6e577447f7ae0990e52d1fedc5d3344bab753738f2b6821a006f6 AS libxc
+ARG LIBXC_HOST_MEMORY_PATCH_SHA256
+ARG GPU4PYSCF_COMMIT
+ARG LIBXC_COMMIT
+ARG LIBXC_WHEEL_VERSION
+ARG LIBXC_WHEEL_LIBRARY_SHA256
+ARG CUDA_ARCHITECTURES="70-real;80;90-real;100-real;120-real"
+# The same CUDA environment as gpu4pyscf's builder/build_libxc.sh.
+ENV CUDA_HOME=/usr/local/cuda \
+    PATH=/usr/local/cuda/bin:/opt/rh/devtoolset-10/root/usr/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    LD_LIBRARY_PATH=/usr/local/cuda/lib64
+# A generated archive is not byte-stable, so Libxc is fetched by commit; BuildKit checks the
+# commit, and f1eb21e8 is the commit of tag 7.1.2 (GitLab API, repository/tags/7.1.2).
+ADD https://gitlab.com/libxc/libxc.git#${LIBXC_COMMIT} /build/libxc-7.1.2
+ADD --checksum=sha256:e99235ecd9c6fb19d8de9d105de7dfc588135441d637e5eb9210fe15d838feda \
+    https://raw.githubusercontent.com/pyscf/gpu4pyscf/${GPU4PYSCF_COMMIT}/gpu4pyscf/lib/libxc_prune.patch /build/libxc_prune.patch
+COPY container/engine/patches/libxc-host-memory-7.1.2.patch /build/
+RUN cd /build \
+ && echo "${LIBXC_HOST_MEMORY_PATCH_SHA256}  libxc-host-memory-7.1.2.patch" | sha256sum -c - \
+ && grep -q 'AC_INIT(\[libxc\],\[7\.1\.2\]' libxc-7.1.2/configure.ac \
+ && mkdir -p /out/sources \
+ && tar czf /out/sources/libxc-7.1.2-${LIBXC_COMMIT}.tar.gz libxc-7.1.2 \
+ && cd libxc-7.1.2 \
+ && patch -p1 --batch --forward -i /build/libxc_prune.patch \
+ && patch -p1 --batch --forward -i /build/libxc-host-memory-7.1.2.patch \
+ && cmake -S . -B build -DBUILD_SHARED_LIBS=ON -DENABLE_CUDA=ON -DBUILD_TESTING=OFF \
+      -DENABLE_FORTRAN=OFF -DMAXORDER=3 -DDISABLE_FHC=ON -DENABLE_XHOST:STRING=OFF \
+      -DCMAKE_INSTALL_PREFIX=/build/install -DCMAKE_INSTALL_LIBDIR=lib \
+      "-DCMAKE_C_CREATE_SHARED_LIBRARY=<CMAKE_C_COMPILER> <CMAKE_SHARED_LIBRARY_C_FLAGS> <LANGUAGE_COMPILE_FLAGS> <LINK_FLAGS> <CMAKE_SHARED_LIBRARY_CREATE_C_FLAGS> -o <TARGET> <OBJECTS> <LINK_LIBRARIES>" \
+      "-DCMAKE_CUDA_ARCHITECTURES=${CUDA_ARCHITECTURES}" \
+ && cmake --build build -j "$(nproc)" \
+ && cmake --install build \
+ && cp -L /build/install/lib/libxc.so /out/libxc.so \
+ && cp COPYING /out/sources/libxc-COPYING \
+ && cp /build/libxc_prune.patch /build/libxc-host-memory-7.1.2.patch /out/sources/ \
+ && printf '{"schema": "qcw.engine-patches.v1", "patches": [{"name": "libxc-host-memory", "file": "libxc-host-memory-7.1.2.patch", "sha256": "%s", "source_commit": "%s", "libxc_commit": "%s", "libxc_source": "https://gitlab.com/libxc/libxc.git (tag 7.1.2)", "prune_patch": "https://raw.githubusercontent.com/pyscf/gpu4pyscf/%s/gpu4pyscf/lib/libxc_prune.patch", "cuda_architectures": "%s", "replaces_wheel": "gpu4pyscf-libxc-cuda12x==%s", "replaces_library_sha256": "%s", "library": "gpu4pyscf/lib/deps/lib/libxc.so", "library_sha256": "%s"}]}\n' \
+      "${LIBXC_HOST_MEMORY_PATCH_SHA256}" "${GPU4PYSCF_COMMIT}" "${LIBXC_COMMIT}" "${GPU4PYSCF_COMMIT}" \
+      "${CUDA_ARCHITECTURES}" "${LIBXC_WHEEL_VERSION}" "${LIBXC_WHEEL_LIBRARY_SHA256}" \
+      "$(sha256sum /out/libxc.so | cut -d' ' -f1)" > /out/engine-patches.json
+
+# Base image pinned by digest (spec section 9). The devel variant is required because
+# CuPy 13 compiles kernels at run time and needs the CUDA headers.
+FROM nvidia/cuda:12.6.3-devel-ubuntu24.04@sha256:392c0df7b577ecae17a17f6ba7f2009c217bb4422f8431c053ae9af61a8c148a AS engine
+
+# Ubuntu packages come from the Ubuntu snapshot service at a fixed time, so a rebuild installs
+# the same versions (https://snapshot.ubuntu.com). The CUDA apt source is removed because the
+# image installs no CUDA packages beyond the base. apt-packages.txt pins the versions, and
+# tests/engine/test_engine_image.py checks them. pip comes from the pinned python3-venv.
+ARG UBUNTU_SNAPSHOT=20261124T000000Z
+COPY container/engine/apt-packages.txt /tmp/apt-packages.txt
+RUN rm -f /etc/apt/sources.list.d/cuda*.list \
+ && printf 'Types: deb\nURIs: http://snapshot.ubuntu.com/ubuntu/%s\nSuites: noble noble-updates noble-security\nComponents: main universe\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' "${UBUNTU_SNAPSHOT}" > /etc/apt/sources.list.d/ubuntu.sources \
+ && apt-get update \
+ && grep -v '^#' /tmp/apt-packages.txt | xargs apt-get install -y --no-install-recommends \
+ && rm -rf /var/lib/apt/lists/*
+RUN python3 -m venv /opt/venv
+ENV PATH=/opt/venv/bin:$PATH \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+# Every Python package is installed from a hashed lock without dependency resolution, so pip
+# installs exactly the listed files and nothing else. pip check confirms the set is complete.
+COPY container/engine/build.lock container/engine/requirements.lock /tmp/locks/
+RUN pip install --no-cache-dir --require-hashes --no-deps -r /tmp/locks/build.lock \
+ && pip install --no-cache-dir --require-hashes --no-deps --no-build-isolation \
+      -r /tmp/locks/requirements.lock \
+ && pip check
+
+# The patched Libxc replaces the wheel's libxc.so, but only the libxc.so of the wheel it was
+# built from: the build stops if the lock installed another gpu4pyscf-libxc-cuda12x version or a
+# different library. The record says what was applied, and runner/patches.py reads it to choose
+# the launch mode and checks the installed library against it. Libxc's source, the patches and
+# Libxc's licence are kept beside it, because Libxc is under the MPL 2.0 (docs/decisions.md).
+ARG LIBXC_HOST_MEMORY_PATCH_SHA256
+ARG GPU4PYSCF_COMMIT
+ARG LIBXC_COMMIT
+ARG LIBXC_WHEEL_VERSION
+ARG LIBXC_WHEEL_LIBRARY_SHA256
+RUN test "$(python -c 'from importlib.metadata import version; print(version("gpu4pyscf-libxc-cuda12x"))')" = "${LIBXC_WHEEL_VERSION}" \
+ && echo "${LIBXC_WHEEL_LIBRARY_SHA256}  /opt/venv/lib/python3.12/site-packages/gpu4pyscf/lib/deps/lib/libxc.so" | sha256sum -c -
+COPY --from=libxc /out/libxc.so /opt/venv/lib/python3.12/site-packages/gpu4pyscf/lib/deps/lib/libxc.so
+COPY --from=libxc /out/engine-patches.json /opt/qcw/engine-patches.json
+COPY --from=libxc /out/sources/ /opt/qcw/sources/
+# ADD from a URL leaves the prune patch readable only by root, so everything is made readable.
+RUN chmod -R a+rX /opt/qcw
+LABEL org.qchem-workbench.libxc-patch.name="libxc-host-memory" \
+      org.qchem-workbench.libxc-patch.sha256="${LIBXC_HOST_MEMORY_PATCH_SHA256}" \
+      org.qchem-workbench.libxc-patch.source-commit="${GPU4PYSCF_COMMIT}" \
+      org.qchem-workbench.libxc-patch.libxc-commit="${LIBXC_COMMIT}"
+
+# The image runs only the job runner, never the service, so the wheel leaves out the interface
+# bundle (web/app/dist), which hatch_build.py otherwise requires.
+COPY pyproject.toml README.md LICENSE NOTICE hatch_build.py /src/
+COPY src /src/src
+RUN QCW_BUILD_WITHOUT_INTERFACE=1 pip install --no-cache-dir --no-deps --no-build-isolation /src
+
+# The engine runs as an unprivileged user. HOME and the CuPy kernel cache are writable by any
+# UID, because on Linux the executor runs the container as the researcher's own UID so that
+# the files it writes into the bundle belong to them. The executor mounts the named volume
+# qcw-cupy-cache at /cache, which Docker fills from this directory on first use.
+RUN useradd --uid 10001 --user-group --create-home --home-dir /home/qcw qcw \
+ && chmod 1777 /home/qcw \
+ && mkdir -p /cache/cupy && chmod 1777 /cache /cache/cupy
+ENV HOME=/home/qcw \
+    CUPY_CACHE_DIR=/cache/cupy
+USER 10001:10001
+
+WORKDIR /bundle
+ENTRYPOINT ["python", "-m", "qchem_workbench.runner"]
+CMD ["/bundle"]
+
+FROM engine AS engine-test
+USER root
+COPY container/engine/test.lock /tmp/locks/test.lock
+RUN pip install --no-cache-dir --require-hashes --no-deps -r /tmp/locks/test.lock
+USER 10001:10001
+ENTRYPOINT []
+CMD ["python", "-m", "pytest", "--version"]

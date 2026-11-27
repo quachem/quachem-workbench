@@ -1,0 +1,636 @@
+"""qcw submit, qcw jobs ... and qcw sets ...: jobs through the workbench service."""
+
+import queue
+import re
+import threading
+import time
+from datetime import datetime
+from pathlib import Path
+from typing import Annotated, Any, Literal
+from urllib.parse import quote
+
+import typer
+from pydantic import ValidationError
+
+from ..api.models import MAX_FILE_PATH_CHARS, RELATIVE_PATH_PATTERN
+from ..chem.materialise import build_molecules
+from ..core.basis import check_basis_covers, check_method_basis_covers
+from ..core.calculation import resolve
+from ..core.errors import InputError, SettingError
+from ..core.inputfile import load_job_input, referenced_files
+from ..core.methods import METHODS
+from . import common
+from .client import ApiError, ServiceClient, ServiceUnavailable, parse_events
+from .common import (
+    EXIT_FAILED,
+    EXIT_HELP,
+    EXIT_INPUT,
+    EXIT_OK,
+    EXIT_TIMEOUT,
+    ActorOption,
+    AllOption,
+    DeviceChoice,
+    JsonOption,
+    OffsetOption,
+    api,
+    count_line,
+    emit,
+    fail,
+    fetch_page,
+)
+from .documents import document
+
+# Without the event stream, and while jobs wait on an unreachable target, the jobs are read
+# at most once in this many seconds; with the stream, a listing every RESYNC_SECONDS catches
+# any change an event missed.
+POLL_SECONDS = 2.0
+RESYNC_SECONDS = 30.0
+BATCH = 100  # job IDs in one listing request (api/models.py, MAX_JOB_ID_FILTER)
+# A wait rides through a restart of the service: it keeps trying for this long, once a second.
+RIDE_THROUGH_SECONDS = 60.0
+RETRY_SECONDS = 1.0
+UNAVAILABLE_GRACE = 10.0  # seconds every unfinished job must wait on an unreachable target
+TERMINAL = {"finished", "failed", "cancelled"}
+# The largest page GET /jobs and GET /sets answer (api/app.py, list_jobs and list_sets).
+JOB_PAGE = 1000
+SET_PAGE = 200
+NAME_TAKEN = "a project named "
+
+jobs_app = typer.Typer(no_args_is_help=True, help="List, follow and change jobs. " + EXIT_HELP)
+sets_app = typer.Typer(no_args_is_help=True,
+                       help="Show, cancel and reschedule job sets. " + EXIT_HELP)
+
+
+def _url(*parts: str) -> str:
+    """An API path whose job, set or project parts are quoted, so a typed ID never names
+    another route."""
+    return "/" + "/".join(quote(p, safe="") for p in parts)
+
+
+def validation_message(source: Path, exc: ValidationError) -> str:
+    details = "; ".join(
+        f"{'.'.join(str(p) for p in e['loc']) or 'input'}: {e['msg']}" for e in exc.errors())
+    return f"{source}: {details}"
+
+
+def _check_file_name(source: Path, name: str) -> None:
+    """The service accepts an XYZ file only under the relative path the input gives it, in the
+    form the API's contract states (api/models.py, RELATIVE_PATH_PATTERN)."""
+    if len(name) > MAX_FILE_PATH_CHARS or re.fullmatch(RELATIVE_PATH_PATTERN, name) is None:
+        raise InputError(
+            f'{source}: xyz_file "{name}" must be a relative path such as geoms/water.xyz: '
+            "names joined by '/', without '.' or '..', an empty part, a leading '/', a drive "
+            "letter, a ':' or a backslash")
+
+
+def read_input(path: Path, as_json: bool, device: str | None = None) -> tuple[str, dict]:
+    """Check a job input and the XYZ files it names on this computer, so that errors name the
+    local files, and return its text and those files keyed by the xyz_file path as written in
+    the input, as the service matches them."""
+    try:
+        job = load_job_input(path)
+        for name in referenced_files(job):
+            _check_file_name(path, name)
+        request = job.calculation
+        if device is not None:
+            request = request.model_copy(update={"device": device})
+        calc = resolve(request)
+        molecules = build_molecules(job)
+        method = calc.value("method")
+        problems = []
+        for molecule in molecules:
+            try:
+                if METHODS[method].basis_fixed:
+                    check_method_basis_covers(method, molecule.elements)
+                else:
+                    check_basis_covers(calc.value("basis"), molecule.elements)
+            except SettingError as exc:
+                problems.append(f"molecule {molecule.name!r}: {exc}")
+        if problems:
+            raise SettingError("; ".join(problems))
+        files = {}
+        for name in referenced_files(job):
+            try:
+                files[name] = (job.base_dir / name).read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError) as exc:
+                raise InputError(f"{path}: cannot read XYZ file {job.base_dir / name}: "
+                                 f"{exc}") from exc
+        return Path(path).read_text(encoding="utf-8"), files
+    except InputError as exc:
+        fail(str(exc), EXIT_INPUT, as_json)
+    except SettingError as exc:
+        fail(f"{path}: {exc}", EXIT_INPUT, as_json)
+    except ValidationError as exc:
+        fail(validation_message(path, exc), EXIT_INPUT, as_json)
+
+
+def _same_folder(a: str | Path, b: Path) -> bool:
+    try:
+        return Path(a).resolve() == b
+    except OSError:
+        return False
+
+
+def project_for_folder(client: ServiceClient, folder: Path) -> str:
+    """The project in `folder`: registered already, registered now, or created there. A new
+    project is named after the folder; when another project has that name, the parent folder's
+    name is added, then a number."""
+    folder = Path(folder).resolve()
+    for project in client.get("/projects"):
+        if _same_folder(project["path"], folder):
+            return project["project_id"]
+    if (folder / "project.json").is_file():
+        return client.post("/projects/register", {"path": str(folder)})["project_id"]
+    names = [folder.name, f"{folder.parent.name}-{folder.name}",
+             *(f"{folder.name}-{i}" for i in range(2, 100))]
+    for name in names:
+        try:
+            return client.post("/projects", {"name": name, "path": str(folder)})["project_id"]
+        except ApiError as exc:
+            if exc.status != 409 or not exc.message.startswith(NAME_TAKEN):
+                raise
+    raise ApiError(409, f"every project name tried for {folder} is in use; create the project "
+                        "with qcw project create NAME --path FOLDER and give --project")
+
+
+def when(text: str | None, as_json: bool) -> str | None:
+    """--start-at as an ISO time with its zone; a time without a zone is local time."""
+    if text is None:
+        return None
+    try:
+        moment = datetime.fromisoformat(text)
+    except ValueError:
+        fail(f"--start-at must be a date and time such as 2026-11-24T20:00, not {text!r}",
+             EXIT_INPUT, as_json)
+    if moment.tzinfo is None:
+        moment = moment.astimezone()
+    return moment.isoformat()
+
+
+def fetch_jobs(client: ServiceClient, ids: list[str]) -> dict[str, dict]:
+    """The named jobs, read with GET /jobs?job_id=..., at most BATCH IDs per request, so
+    reading N jobs takes ceil(N / BATCH) requests. A job the service does not know is 404."""
+    found: dict[str, dict] = {}
+    for start in range(0, len(ids), BATCH):
+        chunk = ids[start:start + BATCH]
+        page = client.get("/jobs", job_id=chunk, limit=len(chunk))
+        found.update((job["job_id"], job) for job in page["items"])
+    for job_id in ids:
+        if job_id not in found:
+            raise ApiError(404, f"no job has the identifier {job_id}")
+    return found
+
+
+def _fetch_riding_through(client: ServiceClient, ids: list[str]) -> dict[str, dict]:
+    """fetch_jobs, riding through a restart of the service: while the service does not answer,
+    try again every second for up to RIDE_THROUGH_SECONDS, reconnecting through service.json
+    (the port or token may be new), then give up with ServiceUnavailable."""
+    give_up = None
+    while True:
+        try:
+            return fetch_jobs(client, ids)
+        except ServiceUnavailable:
+            give_up = give_up or time.monotonic() + RIDE_THROUGH_SECONDS
+            if time.monotonic() >= give_up:
+                raise
+            time.sleep(RETRY_SECONDS)
+            reconnect = getattr(client, "reconnect", None)
+            if reconnect is not None:
+                try:
+                    reconnect()
+                except ServiceUnavailable:
+                    pass  # not back yet
+
+
+class _EventListener(threading.Thread):
+    """Reads the service's event stream on its own thread and queues each message. opened is
+    set once the service has answered 200; done is set when the stream ends or fails."""
+
+    def __init__(self, client: ServiceClient):
+        super().__init__(daemon=True, name="qcw-events")
+        self.client = client
+        self.messages: queue.Queue[tuple[str, dict]] = queue.Queue()
+        self.opened, self.done = threading.Event(), threading.Event()
+        self._response = None
+        self._closing = False
+
+    def run(self) -> None:
+        try:
+            with self.client.open_events() as response:
+                if response.status_code != 200:
+                    return
+                self._response = response
+                self.opened.set()
+                for message in parse_events(response.iter_lines()):
+                    if self._closing:
+                        return
+                    self.messages.put(message)
+        except Exception:  # a broken stream: wait_for reads listings instead
+            return
+        finally:
+            self.done.set()
+
+    @property
+    def live(self) -> bool:
+        return self.opened.is_set() and not self.done.is_set()
+
+    def close(self) -> None:
+        self._closing = True
+        response = self._response
+        if response is not None:
+            try:
+                response.close()
+            except Exception:
+                pass
+
+
+def _newer(update: dict, current: dict | None) -> bool:
+    """Whether a job from an event is at least as new as the one in hand. An event published
+    just before a listing can arrive after it; a job's history only grows."""
+    return current is None or len(update["history"]) >= len(current["history"])
+
+
+def wait_for(client: ServiceClient, ids: list[str], *, timeout: float | None = None,
+             stop_when_unavailable: bool = False) -> tuple[list[dict], str]:
+    """Follow the jobs until every one has ended ("done"), the timeout passes ("timeout"), or,
+    with stop_when_unavailable, every unfinished job has waited UNAVAILABLE_GRACE seconds on an
+    unreachable target ("engine_unavailable").
+
+    The jobs are followed on the service's event stream where the client can hold it open,
+    with a listing every RESYNC_SECONDS in case an event was missed, and every POLL_SECONDS
+    after a target event or while the jobs wait on an unreachable target. Without the stream,
+    the jobs are read with one listing every POLL_SECONDS. A listing reads the jobs BATCH at a
+    time (fetch_jobs), so following N jobs never sends a request per job."""
+    ids = list(dict.fromkeys(ids))
+    deadline = None if timeout is None else time.monotonic() + timeout
+    listener = _EventListener(client) if getattr(client, "streams", False) else None
+    opened_at = time.monotonic()
+    if listener is not None:
+        listener.start()
+        # The stream is open before the first listing, so no change falls between the two.
+        while not listener.opened.wait(0.05) and not listener.done.is_set():
+            if time.monotonic() > (deadline or float("inf")) or not listener.is_alive():
+                break
+    try:
+        jobs = _fetch_riding_through(client, ids)
+        fetched_at = time.monotonic()
+        refresh = False
+        blocked_since = None
+        while True:
+            now = time.monotonic()
+            if (listener is not None and listener.done.is_set()
+                    and now - opened_at >= POLL_SECONDS):
+                # The stream ended, for example because the service restarted: open it again,
+                # and read the jobs once more in case an event fell in the gap.
+                listener.close()
+                listener = _EventListener(client)
+                listener.start()
+                opened_at, refresh = now, True
+            unfinished = [j for j in jobs.values() if j["state"] not in TERMINAL]
+            ordered = [jobs[i] for i in ids]
+            if not unfinished:
+                return ordered, "done"
+            blocked = stop_when_unavailable and all(
+                j["state"] == "queued" and any(h["code"] == "target_unavailable"
+                                               for h in j["holds"]) for j in unfinished)
+            if blocked:
+                blocked_since = blocked_since or now
+                if now - blocked_since >= UNAVAILABLE_GRACE:
+                    return ordered, "engine_unavailable"
+            else:
+                blocked_since = None
+            if deadline is not None and now >= deadline:
+                return ordered, "timeout"
+            live = listener is not None and listener.live
+            interval = POLL_SECONDS if (not live or refresh or blocked) else RESYNC_SECONDS
+            due = fetched_at + interval
+            until = due if deadline is None else min(due, deadline)
+            if live:
+                try:
+                    kind, data = listener.messages.get(timeout=max(0.0, until - now))
+                except queue.Empty:
+                    pass
+                else:
+                    if kind == "job" and data.get("job_id") in jobs:
+                        if _newer(data, jobs[data["job_id"]]):
+                            jobs[data["job_id"]] = data
+                    elif kind in ("target", "resync"):
+                        refresh = True
+                    continue
+            else:
+                time.sleep(max(0.0, until - now))
+            if time.monotonic() >= due:
+                jobs = _fetch_riding_through(client, ids)
+                fetched_at = time.monotonic()
+                refresh = False
+    finally:
+        if listener is not None:
+            listener.close()
+
+
+def run_entry(client: ServiceClient, job: dict) -> dict:
+    """One qcw.run.v1 entry, with the same fields as Plan 1's."""
+    entry: dict[str, Any] = {"job_id": job["job_id"], "molecule": job["name"],
+                             "directory": job["bundle_dir"], "phase": "gas",
+                             "provisional_defaults": job["provisional_defaults"]}
+    if job["state"] == "finished":
+        try:
+            entry.update(client.get(_url("jobs", job["job_id"], "result"))["summary"])
+            return entry
+        except ApiError as exc:
+            status, reason, message = "failed", "result_unreadable", exc.message
+    elif job["state"] == "cancelled":
+        status, reason, message = "cancelled", "cancelled", "The job was cancelled."
+    elif job["state"] == "failed":
+        failure = job["failure"]
+        status = "failed"
+        reason = "engine_error" if failure["reason"] == "submission_failed" else failure["reason"]
+        message = failure["message"]
+    else:
+        status, reason = "waiting", "waiting"
+        message = "; ".join(h["message"] for h in job["holds"]) or f"the job is {job['state']}"
+    entry.update(status=status, energy_hartree=None, is_minimum=None, imaginary_count=None,
+                 warnings=[], device=None, thermochemistry=None, methods_paragraph=None,
+                 citations=[], stand_in=False, failure={"reason": reason, "message": message,
+                                        "suggestions": [], "last_energy_hartree": None})
+    return entry
+
+
+def job_line(job: dict) -> str:
+    line = (f"{job['job_id']}  {job['state']:<9}  {job['name']}  ({job['task']}, "
+            f"{job['method']}, target {job['target']})")
+    if job["outcome"] == "failed":
+        line += "  calculation failed"
+    if job.get("is_minimum") is False:  # the same marking as qcw run and the interface
+        line += "  NOT A MINIMUM" + (": imaginary frequencies present"
+                                     if job.get("imaginary_count") else "")
+    if job["failure"]:
+        line += f"  {job['failure']['reason']}: {job['failure']['message']}"
+    if job.get("progress"):
+        line += (f"\n    progress: {job['progress']['summary']} "
+                 f"(reported {job['progress']['at']})")
+    for hold in job["holds"]:
+        line += f"\n    waiting: {hold['message']}"
+    if job["late_start"]:
+        line += f"\n    started late: {job['late_start']['reason']}"
+    if not job["confirmed_current"]:
+        line += f"\n    last confirmed {job['last_confirmed_at']}"
+        if job.get("confirmation") == "checking":
+            line += f"; checking target {job['target']} now"
+        elif job.get("confirmation") == "target_unreachable":
+            line += f"; target {job['target']} cannot be reached"
+    return line
+
+
+def _print_jobs(jobs: list[dict]) -> None:
+    for job in jobs:
+        typer.echo(job_line(job))
+
+
+def _print_submission(sub: dict) -> None:
+    _print_jobs(sub["jobs"])
+    if sub["approval_required"]:
+        typer.echo("These jobs wait for the researcher's approval in the workbench window "
+                   f"(qcw open): {'; '.join(sub['approval_reasons'])}")
+
+
+StartAtOption = Annotated[str | None, typer.Option(
+    "--start-at", help="Earliest start, for example 2026-11-24T20:00 (local time unless a zone "
+                       "is given)")]
+NowOption = Annotated[bool, typer.Option("--now", help="Remove the start time")]
+
+
+def submit(
+    input_file: Annotated[Path, typer.Argument(help="TOML job input")],
+    project: Annotated[str | None, typer.Option(help="Project name or ID")] = None,
+    out: Annotated[Path | None, typer.Option(help="Project folder, created and registered when "
+                                                  "new (default: ./results)")] = None,
+    target: Annotated[str, typer.Option(help="Compute target, for example local, or stub "
+                                             "when the service runs with --demo")] = "local",
+    device: Annotated[DeviceChoice | None, typer.Option(help="Where to run")] = None,
+    start_at: StartAtOption = None,
+    after: Annotated[list[str] | None, typer.Option("--after", help="A job or job-set ID to "
+                     "wait for; repeat for several")] = None,
+    priority: Annotated[int, typer.Option(help="Higher starts first")] = 0,
+    set_name: Annotated[str | None, typer.Option("--set-name", help="Name of the job set")] = None,
+    actor: ActorOption = None, as_json: JsonOption = False,
+) -> None:
+    if project is not None and out is not None:
+        fail("give --project or --out, not both", EXIT_INPUT, as_json)
+    not_before = when(start_at, as_json)
+    text, files = read_input(input_file, as_json, device.value if device else None)
+    client = common.service(actor, as_json)
+    project_ref = project or api(as_json, lambda: project_for_folder(client,
+                                                                     out or Path("results")))
+    body = {"project": project_ref, "input_toml": text, "files": files, "target": target,
+            "device": device.value if device else None, "not_before": not_before,
+            "after": after or [], "priority": priority, "set_name": set_name}
+    sub = api(as_json, lambda: client.post("/submissions", body))
+    emit(document("qcw.submit.v1", **sub), as_json, lambda: _print_submission(sub))
+
+
+@jobs_app.command("list", help="List jobs a page at a time, newest first (or in the order the "
+                  "scheduler takes them, with --order queue), and say how many of the total are "
+                  "shown. Example: qcw jobs list --state running --json")
+def list_jobs(
+    project: Annotated[str | None, typer.Option(help="Project name or ID")] = None,
+    state: Annotated[list[str] | None, typer.Option("--state", help="queued, submitted, "
+                     "running, finished, failed or cancelled; repeat for several")] = None,
+    set_id: Annotated[str | None, typer.Option("--set", help="Job-set ID")] = None,
+    target: Annotated[str | None, typer.Option(help="Compute target")] = None,
+    search: Annotated[str | None, typer.Option("--search", help="Only jobs whose name, "
+                      "molecule name, formula or ID contains this text, ignoring case")] = None,
+    order: Annotated[Literal["newest", "queue"], typer.Option(
+        help="newest: latest first; queue: the order in which the scheduler takes them")
+    ] = "newest",
+    limit: Annotated[int, typer.Option("--limit", min=1, help="Show at most this many")] = 50,
+    offset: OffsetOption = 0, every: AllOption = False, as_json: JsonOption = False,
+) -> None:
+    client = common.service(None, as_json)
+    jobs, total, start = fetch_page(client, "/jobs", as_json, limit=limit, offset=offset,
+                                    every=every, page_size=JOB_PAGE, project=project,
+                                    state=state or None, set_id=set_id, target=target,
+                                    q=search, order=order)
+
+    def text() -> None:
+        _print_jobs(jobs)
+        typer.echo(count_line(len(jobs), total, start, "jobs"))
+    emit(document("qcw.jobs.v1", jobs=jobs, total=total, offset=start), as_json, text)
+
+
+@jobs_app.command("show", help="Show one job, why it waits, and when its state was last "
+                  "confirmed. Example: qcw jobs show 1f0c...")
+def show(job_id: Annotated[str, typer.Argument(help="Job ID")],
+         as_json: JsonOption = False) -> None:
+    client = common.service(None, as_json)
+    job = api(as_json, lambda: client.get(_url("jobs", job_id)))
+    emit(document("qcw.job.v1", job=job), as_json, lambda: _print_jobs([job]))
+
+
+@jobs_app.command("wait", help="Wait until every named job has ended. Exits 0 when all "
+                  "completed, 3 when one failed or was cancelled, 6 on --timeout. Example: qcw "
+                  "jobs wait ID1 ID2 --timeout 3600 --json")
+def wait(job_ids: Annotated[list[str], typer.Argument(help="Job IDs")],
+         timeout: Annotated[float | None, typer.Option(help="Give up after this many "
+                                                            "seconds")] = None,
+         as_json: JsonOption = False) -> None:
+    client = common.service(None, as_json)
+    if timeout is not None:  # also bounds a wait for a service that is not ready
+        client.deadline = time.monotonic() + timeout
+    jobs, outcome = api(as_json, lambda: wait_for(client, job_ids, timeout=timeout))
+    timed_out = outcome == "timeout"
+    emit(document("qcw.wait.v1", jobs=jobs, timed_out=timed_out), as_json,
+         lambda: _print_jobs(jobs))
+    if timed_out:
+        raise typer.Exit(EXIT_TIMEOUT)
+    ok = all(j["state"] == "finished" and j["outcome"] == "completed" for j in jobs)
+    raise typer.Exit(EXIT_OK if ok else EXIT_FAILED)
+
+
+@jobs_app.command("cancel", help="Cancel jobs. A running job's container is removed; the cancel "
+                  "is kept and retried if the target cannot be reached. Example: qcw jobs "
+                  "cancel ID")
+def cancel(job_ids: Annotated[list[str], typer.Argument(help="Job IDs")],
+           actor: ActorOption = None, as_json: JsonOption = False) -> None:
+    client = common.service(actor, as_json)
+    jobs = [api(as_json, lambda j=j: client.post(_url("jobs", j, "cancel"))) for j in job_ids]
+    emit(document("qcw.jobs.v1", jobs=jobs, total=len(jobs), offset=0), as_json,
+         lambda: _print_jobs(jobs))
+
+
+@jobs_app.command("priority", help="Set a queued job's priority; higher starts first. Example: "
+                  "qcw jobs priority ID 5")
+def priority(job_id: Annotated[str, typer.Argument(help="Job ID")],
+             value: Annotated[int, typer.Argument(help="New priority")],
+             actor: ActorOption = None, as_json: JsonOption = False) -> None:
+    client = common.service(actor, as_json)
+    job = api(as_json, lambda: client.post(_url("jobs", job_id, "priority"),
+                                           {"priority": value}))
+    emit(document("qcw.job.v1", job=job), as_json, lambda: _print_jobs([job]))
+
+
+@jobs_app.command("move", help="Move a queued job in its target's queue. Example: qcw jobs move "
+                  "ID --top")
+def move(job_id: Annotated[str, typer.Argument(help="Job ID")],
+         before: Annotated[str | None, typer.Option(help="Place it just ahead of this job")] = None,
+         after: Annotated[str | None, typer.Option(help="Place it just after this job")] = None,
+         top: Annotated[bool, typer.Option("--top", help="First in the queue")] = False,
+         bottom: Annotated[bool, typer.Option("--bottom", help="Last in the queue")] = False,
+         actor: ActorOption = None, as_json: JsonOption = False) -> None:
+    choices = [c for c in (before and "before", after and "after", top and "top",
+                           bottom and "bottom") if c]
+    if len(choices) != 1:
+        fail("give exactly one of --before, --after, --top or --bottom", EXIT_INPUT, as_json)
+    body = {"before": before, "after": after,
+            "to": "top" if top else "bottom" if bottom else None}
+    client = common.service(actor, as_json)
+    job = api(as_json, lambda: client.post(_url("jobs", job_id, "move"), body))
+    emit(document("qcw.job.v1", job=job), as_json, lambda: _print_jobs([job]))
+
+
+def _start_time(start_at: str | None, now: bool, as_json: bool) -> str | None:
+    if (start_at is None) == (not now):
+        fail("give --start-at or --now", EXIT_INPUT, as_json)
+    return when(start_at, as_json)
+
+
+@jobs_app.command("reschedule", help="Change when a queued job may start. Example: qcw jobs "
+                  "reschedule ID --start-at 2026-11-24T20:00")
+def reschedule(job_id: Annotated[str, typer.Argument(help="Job ID")],
+               start_at: StartAtOption = None, now: NowOption = False,
+               actor: ActorOption = None, as_json: JsonOption = False) -> None:
+    not_before = _start_time(start_at, now, as_json)
+    client = common.service(actor, as_json)
+    job = api(as_json, lambda: client.post(_url("jobs", job_id, "reschedule"),
+                                           {"not_before": not_before}))
+    emit(document("qcw.job.v1", job=job), as_json, lambda: _print_jobs([job]))
+
+
+@jobs_app.command("rerun", help="Run a job again as a new job; the original and its result stay. "
+                  "Example: qcw jobs rerun ID")
+def rerun(job_id: Annotated[str, typer.Argument(help="Job ID")],
+          target: Annotated[str | None, typer.Option(help="Another compute target")] = None,
+          actor: ActorOption = None, as_json: JsonOption = False) -> None:
+    client = common.service(actor, as_json)
+    sub = api(as_json, lambda: client.post(_url("jobs", job_id, "rerun"), {"target": target}))
+    emit(document("qcw.submit.v1", **sub), as_json, lambda: _print_submission(sub))
+
+
+@jobs_app.command("result", help="Print a finished job's result with its warnings, minimum "
+                  "marking, gas-phase label and methods paragraph. Example: qcw jobs result ID "
+                  "--json")
+def result(job_id: Annotated[str, typer.Argument(help="Job ID")],
+           as_json: JsonOption = False) -> None:
+    from .main import _print_job
+
+    client = common.service(None, as_json)
+    body = api(as_json, lambda: client.get(_url("jobs", job_id, "result")))
+
+    def text() -> None:
+        summary = body["summary"]
+        _print_job(summary)
+        typer.echo(f"  {summary['phase']}-phase value")
+        if summary["methods_paragraph"]:
+            typer.echo(summary["methods_paragraph"])
+    emit(document("qcw.result.v1", **body), as_json, text)
+
+
+def _print_set(job_set: dict) -> None:
+    typer.echo(f"{job_set['name']}  {job_set['set_id']}")
+    _print_jobs(job_set["jobs"])
+
+
+@sets_app.command("list", help="List a project's job sets a page at a time, newest first, and "
+                  "say how many of the total are shown. Example: qcw sets list --project "
+                  "Tautomers")
+def list_sets(project: Annotated[str, typer.Option(help="Project name or ID")],
+              limit: Annotated[int, typer.Option("--limit", min=1,
+                                                 help="Show at most this many")] = 20,
+              offset: OffsetOption = 0, every: AllOption = False,
+              as_json: JsonOption = False) -> None:
+    client = common.service(None, as_json)
+    sets, total, start = fetch_page(client, "/sets", as_json, limit=limit, offset=offset,
+                                    every=every, page_size=SET_PAGE, project=project)
+
+    def text() -> None:
+        for s in sets:
+            _print_set(s)
+        typer.echo(count_line(len(sets), total, start, "job sets"))
+    emit(document("qcw.sets.v1", sets=sets, total=total, offset=start), as_json, text)
+
+
+@sets_app.command("show", help="Show a job set and its jobs. Example: qcw sets show SET")
+def show_set(set_id: Annotated[str, typer.Argument(help="Job-set ID")],
+             as_json: JsonOption = False) -> None:
+    client = common.service(None, as_json)
+    body = api(as_json, lambda: client.get(_url("sets", set_id)))
+    emit(document("qcw.set.v1", set=body), as_json, lambda: _print_set(body))
+
+
+@sets_app.command("cancel", help="Cancel every unfinished job in a set. Example: qcw sets "
+                  "cancel SET")
+def cancel_set(set_id: Annotated[str, typer.Argument(help="Job-set ID")],
+               actor: ActorOption = None, as_json: JsonOption = False) -> None:
+    client = common.service(actor, as_json)
+    body = api(as_json, lambda: client.post(_url("sets", set_id, "cancel")))
+    emit(document("qcw.set.v1", set=body), as_json, lambda: _print_set(body))
+
+
+@sets_app.command("reschedule", help="Change when every queued job of a set may start. "
+                  "Example: qcw sets reschedule SET --start-at 2026-11-24T20:00")
+def reschedule_set(set_id: Annotated[str, typer.Argument(help="Job-set ID")],
+                   start_at: StartAtOption = None, now: NowOption = False,
+                   actor: ActorOption = None, as_json: JsonOption = False) -> None:
+    not_before = _start_time(start_at, now, as_json)
+    client = common.service(actor, as_json)
+    body = api(as_json, lambda: client.post(_url("sets", set_id, "reschedule"),
+                                            {"not_before": not_before}))
+    emit(document("qcw.set.v1", set=body), as_json, lambda: _print_set(body))
+
+
+def register(app: typer.Typer) -> None:
+    app.command("submit", help="Submit every molecule in INPUT_FILE as queued jobs and return at "
+                "once. Several molecules form a job set. " + EXIT_HELP + " Example: qcw submit "
+                "isomers.toml --project Tautomers --start-at 2026-11-24T20:00 --json")(submit)
+    app.add_typer(jobs_app, name="jobs")
+    app.add_typer(sets_app, name="sets")

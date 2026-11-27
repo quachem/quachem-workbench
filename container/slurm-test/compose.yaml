@@ -1,0 +1,59 @@
+# The Slurm test cluster (docs/decisions.md, "The containerised Slurm test cluster"). Start and
+# stop it with scripts/slurm-test-cluster.sh. QCW_SLURMTEST_SSH_BIND and QCW_SLURMTEST_SSH_PORT
+# choose where the login node's sshd is published (127.0.0.1 and a free port by default).
+name: qcw-slurmtest
+
+x-node: &node
+  image: qcw-slurmtest-node:23.11.4
+  build:
+    context: .
+  networks: [cluster]
+  # Docker's init process is PID 1, so the daemons run as its children (entrypoint.sh).
+  init: true
+
+services:
+  db:
+    <<: *node
+    container_name: qcw-slurmtest-db
+    hostname: db
+    command: ["db"]
+    tmpfs: ["/var/lib/mysql"]
+  ctl:
+    <<: *node
+    container_name: qcw-slurmtest-ctl
+    hostname: ctl
+    command: ["ctl"]
+    depends_on: [db]
+    volumes: ["home:/home"]
+    ports: ["${QCW_SLURMTEST_SSH_BIND:-127.0.0.1}:${QCW_SLURMTEST_SSH_PORT:-}:22"]
+    healthcheck:
+      test: ["CMD-SHELL", "sinfo -h -n c1 -o %T | grep -q idle && sacctmgr -n -P show user qcwtest | grep -q qcwtest && test -s /home/qcwtest/.ssh/authorized_keys"]
+      interval: 2s
+      timeout: 10s
+      retries: 90
+  c1:
+    <<: *node
+    container_name: qcw-slurmtest-c1
+    hostname: c1
+    command: ["c1"]
+    # slurmd needs a writable cgroup tree for its step daemons (cgroup.conf, entrypoint.sh). On
+    # a cgroup v2 host Docker gives each container a cgroup namespace of its own, so the cgroup
+    # writes stay in this container's cgroup (entrypoint.sh stops when the namespace is the
+    # host's). The remount that makes the tree writable needs CAP_SYS_ADMIN and AppArmor
+    # unconfined. CAP_SYS_ADMIN is not limited to cgroups: it gives root here broad rights in
+    # the container's namespaces, so this node is less isolated than a default container,
+    # though not privileged (docs/decisions.md, "The containerised Slurm test cluster"). The
+    # compose key "cgroup: private" would ask for the namespace, but Compose before 2.15
+    # refuses it.
+    cap_add: [SYS_ADMIN]
+    security_opt: ["apparmor=unconfined"]
+    depends_on: [ctl]
+    volumes: ["home:/home"]
+
+networks:
+  cluster:
+    name: qcw-slurmtest-net
+
+volumes:
+  home:
+    name: qcw-slurmtest-home

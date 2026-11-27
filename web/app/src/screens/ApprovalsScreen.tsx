@@ -1,0 +1,113 @@
+// Jobs from the command line that exceed the researcher's limits wait here (spec section 4,
+// "Approval for compute"). Only a browser session can approve, reject or change the limits;
+// the service refuses the command line's token for these operations.
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { useEffect, useState, type FormEvent } from "react";
+import { Field, Hint, Panel, PanelForm } from "@/components/app/layout";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import type { ApprovalLimits, JobOut } from "../api/types";
+import { useApi } from "../app/api-context";
+import { TASK_LABEL } from "../format/labels";
+import { formatLocal } from "../format/time";
+import { ErrorNote } from "../ui/Badges";
+
+// A refused decision (the job ended or was cancelled while it waited) removes the row, so the
+// refusal is reported by the page, which stays mounted, and the list is read again.
+function Waiting({ job, onRefused }: { job: JobOut; onRefused: (error: unknown) => void }) {
+  const api = useApi();
+  const client = useQueryClient();
+  const [confirm, setConfirm] = useState(false);
+  const settled = () => void client.invalidateQueries({ queryKey: ["approvals"] });
+  const approve = useMutation({ mutationFn: () => api.approve(job.job_id), onSuccess: settled,
+    onError: (e) => { onRefused(e); settled(); } });
+  const reject = useMutation({ mutationFn: () => api.reject(job.job_id), onSuccess: settled,
+    onError: (e) => { onRefused(e); settled(); } });
+  return (
+    <tr>
+      <td><Link to="/jobs/$jobId" params={{ jobId: job.job_id }}>{job.name}</Link></td>
+      <td>{TASK_LABEL[job.task]}, {job.method}/{job.basis}</td>
+      <td>{job.target}</td>
+      <td>{job.actor ?? "not labelled"}</td>
+      <td>{formatLocal(job.created_at)}</td>
+      <td>{job.approval_reasons.join("; ")}</td>
+      {/* Wide enough for Approve, Reject and cancel and Keep on one line; they wrap only in a narrower window. */}
+      <td className="min-w-[18.5rem]">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button type="button" size="sm" onClick={() => approve.mutate()} disabled={approve.isPending}
+            aria-label={`Approve ${job.name}`}>Approve</Button>
+          {confirm ? (
+            <>
+              <Button type="button" size="sm" variant="destructive" onClick={() => reject.mutate()} autoFocus
+                aria-label={`Reject and cancel ${job.name}`}>Reject and cancel</Button>
+              <Button type="button" size="sm" variant="outline" onClick={() => setConfirm(false)}>Keep</Button>
+            </>
+          ) : <Button type="button" size="sm" variant="destructive" onClick={() => setConfirm(true)} aria-label={`Reject ${job.name}`}>Reject</Button>}
+        </div>
+      </td>
+    </tr>
+  );
+}
+
+function Limits({ limits }: { limits: ApprovalLimits }) {
+  const api = useApi();
+  const client = useQueryClient();
+  const [jobs, setJobs] = useState(String(limits.max_jobs_per_submission));
+  const [atoms, setAtoms] = useState(String(limits.max_atoms));
+  const [targets, setTargets] = useState((limits.targets_requiring_approval ?? []).join(", "));
+  useEffect(() => {
+    setJobs(String(limits.max_jobs_per_submission));
+    setAtoms(String(limits.max_atoms));
+    setTargets((limits.targets_requiring_approval ?? []).join(", "));
+  }, [limits]);
+  const save = useMutation({ mutationFn: () => api.setApprovalLimits({ max_jobs_per_submission: Number(jobs),
+    max_atoms: Number(atoms), targets_requiring_approval: targets.split(",").map((t) => t.trim()).filter(Boolean) }),
+  onSuccess: (s) => client.setQueryData(["settings"], s) });
+  const valid = /^\d+$/.test(jobs) && Number(jobs) >= 1 && /^\d+$/.test(atoms) && Number(atoms) >= 1;
+  const submit = (e: FormEvent) => { e.preventDefault(); if (valid) save.mutate(); };
+  return (
+    <PanelForm onSubmit={submit} aria-labelledby="limits-title">
+      <h2 id="limits-title">Approval limits</h2>
+      <Hint>Jobs submitted from the command line, for example by an agent, wait here when they
+        exceed these limits. Jobs you submit in this window never wait for approval. Software that runs
+        as you could change these limits in the settings file, which is a documented limit.</Hint>
+      <Field label="Most jobs in one submission">
+        <Input className="w-24" value={jobs} onChange={(e) => setJobs(e.target.value)} inputMode="numeric" /></Field>
+      <Field label="Most atoms in one molecule">
+        <Input className="w-24" value={atoms} onChange={(e) => setAtoms(e.target.value)} inputMode="numeric" /></Field>
+      <Field label="Targets whose jobs always wait (comma-separated)">
+        <Input value={targets} onChange={(e) => setTargets(e.target.value)} /></Field>
+      {!valid && <Hint className="text-error">Both limits must be whole numbers of at least 1.</Hint>}
+      <div className="mt-3 flex items-center gap-3">
+        <Button variant="outline" disabled={!valid || save.isPending}>Save the limits</Button>
+        {save.isSuccess && <Hint as="span" role="status"> Saved.</Hint>}
+      </div>
+      <ErrorNote error={save.error} />
+    </PanelForm>
+  );
+}
+
+export function ApprovalsScreen() {
+  const api = useApi();
+  const waiting = useQuery({ queryKey: ["approvals"], queryFn: () => api.approvals() });
+  const settings = useQuery({ queryKey: ["settings"], queryFn: () => api.settings() });
+  const [refusal, setRefusal] = useState<unknown>(null);
+  return (
+    <>
+      <Panel aria-labelledby="approvals-title">
+        <h1 id="approvals-title" className="mb-3">Jobs waiting for approval</h1>
+        <ErrorNote error={waiting.error} />
+        <ErrorNote error={refusal} />
+        {waiting.data && waiting.data.length === 0 && <p className="text-muted-foreground">No job is waiting for approval.</p>}
+        {waiting.data && waiting.data.length > 0 && (
+          <table className="rows" aria-label="Jobs waiting for approval">
+            <thead><tr><th>Molecule</th><th>Calculation</th><th>Target</th><th>Submitted by</th><th>Submitted</th><th>Why it waits</th><th>Decision</th></tr></thead>
+            <tbody>{waiting.data.map((j) => <Waiting key={j.job_id} job={j} onRefused={setRefusal} />)}</tbody>
+          </table>
+        )}
+      </Panel>
+      {settings.data && <Limits limits={settings.data.approval!} />}
+    </>
+  );
+}

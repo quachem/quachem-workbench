@@ -1,0 +1,77 @@
+import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
+import { Hint, Panel, PanelActions, PanelHead } from "@/components/app/layout";
+import { Button } from "@/components/ui/button";
+import { JOB_PAGE_SIZE, SET_PAGE_SIZE } from "../api/port";
+import { useApi } from "../app/api-context";
+import { formatLocal } from "../format/time";
+import { ErrorNote, Marking } from "../ui/Badges";
+import { downloadUrl } from "../ui/download";
+import { Pager } from "../ui/Pager";
+import { RowTable } from "../ui/RowTable";
+import { JobTable } from "./JobsScreen";
+
+export function ProjectScreen({ projectId }: { projectId: string }) {
+  const api = useApi();
+  const navigate = useNavigate();
+  const project = useQuery({ queryKey: ["project", projectId], queryFn: () => api.project(projectId) });
+  const [jobOffset, setJobOffset] = useState(0);
+  const [setOffset, setSetOffset] = useState(0);
+  const jobs = useQuery({ queryKey: ["jobs", { project: projectId, offset: jobOffset }], placeholderData: keepPreviousData,
+    queryFn: () => api.jobs({ project: projectId, limit: JOB_PAGE_SIZE, offset: jobOffset }) });
+  const sets = useQuery({ queryKey: ["sets", projectId, { offset: setOffset }], placeholderData: keepPreviousData,
+    queryFn: () => api.sets(projectId, { limit: SET_PAGE_SIZE, offset: setOffset }) });
+  const archive = useMutation({ mutationFn: () => api.projectArchive(projectId),
+    onSuccess: (link) => downloadUrl(link.filename, link.url) });
+  if (project.error) return <ErrorNote error={project.error} />;
+  const p = project.data;
+  return (
+    <>
+      <Panel aria-labelledby="project-title">
+        <PanelHead>
+          <h1 id="project-title">{p?.name ?? "Project"}</h1>
+          <PanelActions>
+            <Button asChild variant="outline"><Link to="/submit" search={{ project: projectId }}>New job in this project</Link></Button>
+            <Button type="button" variant="outline" onClick={() => archive.mutate()} disabled={archive.isPending}>Export the project (ZIP)</Button>
+          </PanelActions>
+        </PanelHead>
+        {p && <Hint className="font-mono break-all">{p.path}</Hint>}
+        <Hint>The archive holds the project folder as it is (inputs, results, provenance and raw
+          engine output) with the methods paragraph of every result, for sharing with a group.</Hint>
+        {api.kind === "mock" && (
+          <Hint role="note">This is the demonstration, so the archive holds no job files: only a
+            note that says so. Against the service it holds every job's files.</Hint>
+        )}
+        {archive.data && archive.data.skipped > 0 && (
+          <Marking as="p" tone="warning" role="status">
+            {archive.data.skipped} {archive.data.skipped === 1 ? "file was" : "files were"} left out of the archive because{" "}
+            {archive.data.skipped === 1 ? "it is" : "they are"} not plain files, are hard-linked under a second name, or were
+            swapped for another file while the archive was planned. METHODS.md in the archive lists {archive.data.skipped === 1 ? "it" : "them"}.
+            A file that changes while the archive is being written stops the download with an error.
+          </Marking>
+        )}
+        <ErrorNote error={archive.error} />
+      </Panel>
+      <Panel aria-labelledby="sets-title">
+        <h2 id="sets-title">Job sets</h2>
+        <Hint className="mb-3">A job set groups related jobs, such as isomers to rank by energy.</Hint>
+        <ErrorNote error={sets.error} />
+        <RowTable rows={sets.data?.items ?? []} rowKey={(s) => s.set_id} label="Job sets" empty="No job sets in this project."
+          onOpen={(s) => void navigate({ to: "/sets/$setId", params: { setId: s.set_id } })}
+          columns={[
+            { header: "Name", cell: (s) => s.name, fullText: (s) => s.name, className: "w-1/2" },
+            { header: "Jobs", cell: (s) => `${s.jobs.length} (${s.jobs.filter((j) => j.state === "finished").length} finished)` },
+            { header: "Created", cell: (s) => formatLocal(s.created_at) },
+          ]} />
+        <Pager page={sets.data} noun="job sets" label="Pages of job sets" onOffset={setSetOffset} />
+      </Panel>
+      <Panel aria-labelledby="project-jobs">
+        <h2 id="project-jobs">Jobs</h2>
+        <ErrorNote error={jobs.error} />
+        <JobTable jobs={jobs.data?.items ?? []} label="Jobs in this project" />
+        <Pager page={jobs.data} noun="jobs" label="Pages of jobs in this project" onOffset={setJobOffset} />
+      </Panel>
+    </>
+  );
+}

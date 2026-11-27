@@ -1,0 +1,33 @@
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+  font-family: var(--font-ui);
+}
+.demo {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  height: 100%;
+}
+.demo header {
+  display: flex;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 16px;
+  align-items: center;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.demo details {
+  padding: 4px 10px;
+}
+.demo-error {
+  color: var(--error);
+}
+.demo-message {
+  padding: 16px;
+}

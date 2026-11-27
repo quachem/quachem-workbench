@@ -1,0 +1,98 @@
+"""The GPU probe's output and what it means for a job, shared by the runner and `qcw engine info`.
+
+The probe itself (runner/gpuprobe.py) runs inside the engine container, because only the
+container has CuPy and the CUDA libraries.
+"""
+
+import json
+from dataclasses import dataclass
+from typing import Literal
+
+from pydantic import ValidationError
+
+from .calculation import ResolvedCalculation, Task
+from .methods import METHODS
+from .patches import has_libxc_host_memory_patch
+from .result import EnginePatch, GpuInfo
+
+# Published GPU4PySCF wheels are built for compute capability 7.0 and later
+# (pyscf/gpu4pyscf .github/workflows/pypi_wheel.yml, read 2026-11-23).
+MIN_COMPUTE_CAPABILITY = (7, 0)
+
+
+@dataclass(frozen=True)
+class GpuProbe:
+    gpu: GpuInfo | None
+    reason: str
+    # The image's patch record, which the probe reads in the container for `qcw engine info`.
+    patches: tuple[EnginePatch, ...] = ()
+    # Why the record could not be read, when it is damaged; the GPU fields are still valid.
+    patch_error: str | None = None
+
+
+def parse_probe_output(stdout: str) -> GpuProbe:
+    """Read the probe's last output line. It never raises: each problem gives gpu=None and a
+    reason."""
+    lines = [line for line in stdout.splitlines() if line.strip()]
+    if not lines:
+        return GpuProbe(None, "the GPU probe produced no output")
+    try:
+        data = json.loads(lines[-1])
+    except json.JSONDecodeError:
+        return GpuProbe(None, f"the GPU probe's last line was not valid JSON: {lines[-1][:200]}")
+    if not isinstance(data, dict):
+        return GpuProbe(None, "the GPU probe's output was not a JSON object")
+    patch_error = data.pop("engine_patch_error", None)
+    try:
+        patches = tuple(EnginePatch(**p) for p in data.pop("engine_patches", []))
+    except (TypeError, ValidationError):
+        patches, patch_error = (), "the GPU probe returned engine patches it could not read"
+    if not data.pop("available", False):
+        return GpuProbe(None, str(data.get("reason", "the GPU probe reported no GPU")), patches,
+                        patch_error)
+    try:
+        return GpuProbe(GpuInfo(**data), "a GPU was found", patches, patch_error)
+    except ValidationError as exc:
+        return GpuProbe(None, f"the GPU probe returned unexpected fields: {exc.error_count()} "
+                              "validation errors")
+
+
+def gpu_is_usable(gpu: GpuInfo | None) -> bool:
+    if gpu is None:
+        return False
+    major, minor = (int(part) for part in gpu.compute_capability.split("."))
+    return (major, minor) >= MIN_COMPUTE_CAPABILITY
+
+
+def no_gpu_reason(gpu: GpuInfo | None, probe_reason: str | None) -> str:
+    """Why no usable GPU is available, for a GPU that is missing or too old."""
+    if gpu is None:
+        base = "no NVIDIA GPU was found"
+        return f"{base} (probe: {probe_reason})" if probe_reason else base
+    return (f"{gpu.name} has compute capability {gpu.compute_capability}; "
+            "GPU4PySCF needs 7.0 or later")
+
+
+def launch_mode(gpu: GpuInfo,
+                patches: tuple[EnginePatch, ...]) -> Literal["normal", "synchronous"]:
+    """Synchronous kernel launches where the GPU lacks concurrent managed access (spec section
+    9, GPU capability finding), unless the image's record says its Libxc carries the
+    host-memory patch, which keeps the host from reading managed memory (docs/decisions.md)."""
+    if gpu.concurrent_managed_access or has_libxc_host_memory_patch(patches):
+        return "normal"
+    return "synchronous"
+
+
+def cuda_version_text(version: int) -> str:
+    """CUDA's integer version (1000 * major + 10 * minor) as text, for example 13030 -> 13.3."""
+    return f"{version // 1000}.{version % 1000 // 10}"
+
+
+def calculation_wants_gpu(calc: ResolvedCalculation) -> bool:
+    """True when the runner probes or uses the GPU for this calculation, the same rule as the
+    runner's _needs_probe (runner/run.py): the GPU was requested (the probe explains a refusal),
+    the device is auto and the method is enabled on the GPU, or the method has no CPU gradients
+    for the task (the probe explains the refusal)."""
+    device, spec = calc.value("device"), METHODS[calc.value("method")]
+    return (device == "gpu" or (device == "auto" and spec.gpu_enabled)
+            or (calc.task != Task.SINGLE_POINT and not spec.cpu_gradients))

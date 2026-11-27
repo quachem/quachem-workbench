@@ -1,0 +1,60 @@
+{
+  "$defs": {
+    "AutomationSetupOut": {
+      "properties": {
+        "authorized_keys_line": {
+          "description": "The line to add to ~/.ssh/authorized_keys on the cluster, with restrict, from= and command=",
+          "title": "Authorized Keys Line",
+          "type": "string"
+        },
+        "fingerprint": {
+          "title": "Fingerprint",
+          "type": "string"
+        },
+        "guard_installed": {
+          "title": "Guard Installed",
+          "type": "boolean"
+        },
+        "guard_path": {
+          "title": "Guard Path",
+          "type": "string"
+        },
+        "key_path": {
+          "title": "Key Path",
+          "type": "string"
+        },
+        "public_key": {
+          "title": "Public Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key_path",
+        "public_key",
+        "fingerprint",
+        "authorized_keys_line",
+        "guard_path",
+        "guard_installed"
+      ],
+      "title": "AutomationSetupOut",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "automation": {
+      "$ref": "#/$defs/AutomationSetupOut"
+    },
+    "schema": {
+      "const": "qcw.automation.v1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "automation"
+  ],
+  "title": "AutomationDocument",
+  "type": "object"
+}

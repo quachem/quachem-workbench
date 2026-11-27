@@ -1,0 +1,25 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "digest": {
+      "title": "Digest",
+      "type": "string"
+    },
+    "image": {
+      "title": "Image",
+      "type": "string"
+    },
+    "schema": {
+      "const": "qcw.engine-build.v1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "image",
+    "digest"
+  ],
+  "title": "EngineBuildDocument",
+  "type": "object"
+}

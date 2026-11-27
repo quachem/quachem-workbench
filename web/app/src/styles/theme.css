@@ -1,0 +1,91 @@
+/* The interface's stylesheet. Vite compiles it with Tailwind CSS into one static file, because
+   the page policy allows stylesheets from the service only (style-src 'self'). The colours are
+   the variables in tokens.css (written from src/ui/tokens.ts); only those colours exist as
+   utilities, so no stock palette colour can reach a screen. workbench.css holds the workbench's
+   own classes for prose, figures and the tables that are not keyboard tables. */
+@import "tailwindcss" source("../");
+@import "./tokens.css";
+@import "./workbench.css" layer(components);
+
+/* Inter and JetBrains Mono ship with the bundle (web/vendored.json, docs/decisions.md); the page
+   policy's font-src 'self' lets them load from the service, and from nowhere else. */
+@font-face { font-family: "Inter"; src: url("../fonts/InterVariable.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("../fonts/JetBrainsMono-Regular.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("../fonts/JetBrainsMono-Medium.woff2") format("woff2"); font-weight: 500 700; font-style: normal; font-display: swap; }
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-*: initial;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 8px;
+}
+
+@theme inline {
+  --font-sans: var(--font-ui);
+  --font-mono: var(--font-code);
+  --color-background: var(--background);
+  --color-foreground: var(--text);
+  --color-surface: var(--surface);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--text);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--text);
+  --color-primary: var(--accent-solid);
+  --color-primary-foreground: var(--accent-on);
+  --color-secondary: var(--head);
+  --color-secondary-foreground: var(--text);
+  --color-muted: var(--head);
+  --color-muted-foreground: var(--muted);
+  --color-accent: var(--accent-tint);
+  --color-accent-foreground: var(--accent);
+  --color-destructive: var(--error);
+  --color-border: var(--border);
+  --color-input: var(--control);
+  --color-ring: var(--accent);
+  --color-head: var(--head);
+  --color-head-foreground: var(--head-text);
+  --color-row-line: var(--row-line);
+  --color-text2: var(--text2);
+  --color-brand: var(--accent);
+  --color-brand-tint: var(--accent-tint);
+  --color-ok: var(--ok);
+  --color-ok-bg: var(--ok-bg);
+  --color-busy: var(--busy);
+  --color-busy-bg: var(--busy-bg);
+  --color-idle: var(--idle);
+  --color-idle-bg: var(--idle-bg);
+  --color-warning: var(--warning);
+  --color-warning-bg: var(--warning-bg);
+  --color-error: var(--error);
+  --color-error-bg: var(--error-bg);
+  --color-review: var(--review);
+  --color-review-bg: var(--review-bg);
+  --color-standin: var(--standin);
+  --color-standin-bg: var(--standin-bg);
+  --color-dot-ok: var(--dot-ok);
+  --color-dot-busy: var(--dot-busy);
+  --color-dot-warning: var(--dot-warning);
+  --color-dot-error: var(--dot-error);
+}
+
+@layer base {
+  * { border-color: var(--border); }
+  body { background: var(--background); color: var(--text); font-family: var(--font-ui); font-size: 13px; line-height: 1.45; }
+  code, pre, kbd, samp { font-family: var(--font-code); }
+  h1 { font-size: 18px; font-weight: 600; }
+  h2 { font-size: 15px; font-weight: 600; margin-bottom: 0.5rem; }
+  /* A section title after other content gets room above it; the first one in a panel does not. */
+  h2:not(:first-child) { margin-top: 1rem; }
+  /* Underlined, so a link is marked by more than its colour (WCAG 1.4.1). Navigation, chips and
+     button links set no-underline. */
+  a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  input[type="checkbox"], input[type="radio"] { accent-color: var(--accent-solid); width: 1rem; height: 1rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

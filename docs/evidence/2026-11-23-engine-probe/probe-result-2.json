@@ -1,0 +1,267 @@
+{
+ "versions": {
+  "pyscf": "2.15.1",
+  "gpu4pyscf-cuda12x": "1.9.2",
+  "gpu4pyscf-libxc-cuda12x": "0.9.0",
+  "cupy-cuda12x": "13.4.1",
+  "cutensor-cu12": "2.2.0",
+  "pyscf-dispersion": "1.7.0",
+  "basis-set-exchange": "0.12",
+  "geometric": "1.1.1",
+  "pyscf-properties": "0.1.0",
+  "numpy": "2.2.6",
+  "scipy": "1.18.1"
+ },
+ "steps": {
+  "cpu_r2scan3c_energy": {
+   "ok": true,
+   "value": {
+    "e": -76.41888582246563,
+    "conv": true,
+    "nao": 34,
+    "disp": "-8.57439519759362e-05",
+    "gcp": "0.0018007118081187449"
+   },
+   "s": 1.8
+  },
+  "cpu_r2scan3c_gradient": {
+   "ok": true,
+   "value": [
+    [
+     2.8416865309357236e-16,
+     -2.5779344861278033e-15,
+     -0.005217726267137501
+    ],
+    [
+     3.586992448593875e-15,
+     -0.002771021225533958,
+     0.002688852012928866
+    ],
+    [
+     -4.065705521009035e-15,
+     0.0027710212255370667,
+     0.002688852012927756
+    ]
+   ],
+   "s": 1.5
+  },
+  "cpu_r2scan3c_hessian_thermo": {
+   "ok": true,
+   "value": {
+    "keys": [
+     "force_const_au",
+     "force_const_dyne",
+     "freq_au",
+     "freq_error",
+     "freq_wavenumber",
+     "norm_mode",
+     "reduced_mass",
+     "vib_temperature"
+    ],
+    "freq_cm": [
+     1636.5464715524542,
+     3869.156725933684,
+     3990.4554624352577
+    ],
+    "thermo_keys": [
+     "Cp_elec",
+     "Cp_rot",
+     "Cp_tot",
+     "Cp_trans",
+     "Cp_vib",
+     "Cv_elec",
+     "Cv_rot",
+     "Cv_tot",
+     "Cv_trans",
+     "Cv_vib",
+     "E0",
+     "E_0K",
+     "E_elec",
+     "E_rot",
+     "E_tot",
+     "E_trans",
+     "E_vib",
+     "G_elec",
+     "G_rot",
+     "G_tot",
+     "G_trans",
+     "G_vib",
+     "H_elec",
+     "H_rot",
+     "H_tot",
+     "H_trans",
+     "H_vib",
+     "S_elec",
+     "S_rot",
+     "S_tot",
+     "S_trans",
+     "S_vib",
+     "ZPE",
+     "pressure",
+     "qrrho",
+     "qrrho_bav",
+     "qrrho_enthalpy",
+     "qrrho_freq0",
+     "rot_const",
+     "sym_number",
+     "temperature"
+    ],
+    "G_tot": [
+     -76.41488468801978,
+     "Eh"
+    ]
+   },
+   "s": 6.8
+  },
+  "cpu_geometric_opt": {
+   "ok": true,
+   "value": {
+    "coords_A": [
+     [
+      1.8210176613837054e-14,
+      -3.612985414622583e-14,
+      0.1171187045559349
+     ],
+     [
+      -1.0318800311543313e-13,
+      0.7582116870436607,
+      -0.474525018650173
+     ],
+     [
+      1.2672190281563892e-13,
+      -0.7582116870438171,
+      -0.47452501865005575
+     ]
+    ],
+    "sig": "(method, assert_convergence=True, include_ghost=True, constraints=None, callback=None, maxsteps=100, **kwargs)"
+   },
+   "s": 4.2
+  },
+  "cpu_dipole": {
+   "ok": true,
+   "value": [
+    7.131781805385274e-17,
+    -3.08998640590271e-14,
+    -1.8533805707326236
+   ],
+   "s": 1.2
+  },
+  "cpu_ir_pyscf_properties": {
+   "ok": true,
+   "value": {
+    "attrs": [
+     "apply",
+     "base",
+     "check_sanity",
+     "copy",
+     "de",
+     "hess_cls",
+     "ir_inten",
+     "kernel",
+     "kernel_dipderiv",
+     "kernel_ir",
+     "mf_hess",
+     "mol",
+     "plot_ir",
+     "post_kernel",
+     "pre_kernel",
+     "reset",
+     "run",
+     "set",
+     "stdout",
+     "summary",
+     "verbose",
+     "vib_dict",
+     "view"
+    ],
+    "ir_inten": [
+     79.1844787280922,
+     4.775454759633294,
+     42.46249117670458
+    ]
+   },
+   "s": 8.7
+  },
+  "gpu_props": {
+   "ok": true,
+   "value": {
+    "name": "b'NVIDIA GeForce RTX 3070'",
+    "managedMemory": 1,
+    "concurrentManagedAccess": 0,
+    "pageableMemoryAccess": 0
+   },
+   "s": 0.4
+  },
+  "gpu_b3lypd3bj_energy_grad_hess": {
+   "ok": true,
+   "value": {
+    "e": -76.46353156369294,
+    "disp": -0.0005738756569867488,
+    "gcp": NaN,
+    "grad": [
+     [
+      -8.471572779899901e-16,
+      1.205984447590069e-13,
+      -0.004226077986476517
+     ],
+     [
+      4.50411281558327e-16,
+      -0.005165555988303618,
+      0.0021178214312860596
+     ],
+     [
+      5.080273911594703e-16,
+      0.00516555598830273,
+      0.002117821431268296
+     ]
+    ],
+    "freq_cm": [
+     1611.7138699415714,
+     3853.574862257587,
+     3952.6787926996226
+    ]
+   },
+   "s": 41.1
+  },
+  "gpu_ir": {
+   "ok": true,
+   "value": {
+    "sig": "(mf, hessian_obj)",
+    "result": [
+     [
+      1611.7138699414372,
+      3853.574862257565,
+      3952.67879269966
+     ],
+     [
+      79.1707174357821,
+      4.792977606327833,
+      42.54130973571831
+     ]
+    ]
+   },
+   "s": 15.8
+  },
+  "gpu_geometric_opt": {
+   "ok": true,
+   "value": [
+    [
+     6.656596691336767e-14,
+     -1.4597109040894553e-12,
+     0.11558676342309461
+    ],
+    [
+     -2.2653646405329024e-14,
+     0.7650196840540826,
+     -0.4688028194841083
+    ],
+    [
+     -2.897948316410271e-14,
+     -0.7650196840560202,
+     -0.4688028194854937
+    ]
+   ],
+   "s": 15.5
+  }
+ }
+}

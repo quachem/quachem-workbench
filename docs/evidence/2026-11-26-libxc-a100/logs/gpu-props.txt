@@ -1,0 +1,1 @@
+{"name": "NVIDIA A100-SXM4-40GB", "cc": "8.0", "concurrentManagedAccess": 1, "managedMemory": 1, "pageableMemoryAccess": 1, "driver": 12080, "runtime": 12080}

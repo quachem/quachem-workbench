@@ -1,0 +1,3 @@
+# Build tools for the engine image (Dockerfile, --no-build-isolation).
+hatchling==1.33.0
+setuptools==84.2.1

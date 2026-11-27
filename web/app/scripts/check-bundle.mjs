@@ -1,0 +1,154 @@
+// After vite build: node scripts/check-bundle.mjs dist
+//
+// The bundle has two pages with two policies (src/qchem_workbench/api/webapp.py):
+// - index.html, the interface, is served with "script-src 'self'; style-src 'self'", so neither
+//   it nor any file it loads may contain the mock API or code that creates <style> elements or
+//   inserts style rules, and its scripts may not be inline.
+// - sketcher.html, the 2D sketcher (Ketcher), is served with a wider policy that allows inline
+//   styles ('unsafe-inline') and runs in a sandboxed frame. Ketcher's CSS-in-JS creates <style>
+//   elements and inserts rules, so the files that only the sketcher page loads are allowed to;
+//   that is the one allowance, recorded in docs/decisions.md. A file that the interface page
+//   also loads gets no allowance, and the interface page must not load the sketcher's files at
+//   all: the sketcher's code and its WebAssembly load only when the sketcher is opened.
+//
+// The files each page loads are found by following its script, preload and stylesheet links and
+// every import in the JavaScript it reaches (static or dynamic, and new URL(..., import.meta.url)
+// references such as the WebAssembly file).
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { distProblems, loadRegistry, manifestProblems } from "../../scripts/bundled.ts";
+
+const args = process.argv.slice(2);
+const budgetAt = args.indexOf("--budget");
+const dist = args.filter((a, i) => !a.startsWith("--") && (budgetAt < 0 || i !== budgetAt + 1))[0] ?? "dist";
+const assets = join(dist, "assets");
+/** The most JavaScript, in bytes, the interface page may load. It was 434 kB before the sketcher
+ * was added; the shared React chunk added a few kB; Plan 4c's Tailwind helpers, Radix Tooltip and
+ * lucide icons measured 554,751 bytes in all (docs/decisions.md), and the budget kept 20 kB above
+ * that. Plan 3's targets screen and login prompts brought it to 587,476 bytes, and the budget is
+ * that rounded up to the next 10 kB plus 20 kB. It still fails a build that pulls the sketcher's
+ * 21 MB chunk into the interface page. The 3D editor demo (web/editor) carries three.js and passes
+ * its own budget with --budget. */
+const MAIN_JS_BUDGET = budgetAt >= 0 ? Number(args[budgetAt + 1]) : 610_000;
+
+const problems = [];
+const read = (path) => readFileSync(path, "utf8");
+
+function linkedFiles(html) {
+  // Links are relative (the interface, base "./") or absolute (the editor demo, "/assets/...").
+  return [...html.matchAll(/(?:src|href)="(?:\.)?\/(assets\/[^"]+)"/g)].map((m) => m[1].replace(/^assets\//, ""));
+}
+
+function importsOf(file) {
+  const text = read(join(assets, file));
+  const names = new Set();
+  for (const m of text.matchAll(/(?:from\s*|import\s*\(?\s*)["'`]\.\/([^"'`]+\.(?:js|css|wasm))["'`]/g)) names.add(m[1]);
+  for (const m of text.matchAll(/new URL\(\s*["'`](?:\.\/)?(?:assets\/)?([^"'`/]+\.(?:js|wasm))["'`]/g)) names.add(m[1]);
+  // Vite lists a chunk's dependencies in a map of paths such as "assets/x.js".
+  for (const m of text.matchAll(/["'`]assets\/([^"'`/]+\.(?:js|css|wasm))["'`]/g)) names.add(m[1]);
+  return [...names].filter((n) => existsSync(join(assets, n)));
+}
+
+function reachable(htmlName) {
+  const html = read(join(dist, htmlName));
+  const seen = new Set();
+  const queue = linkedFiles(html);
+  while (queue.length > 0) {
+    const file = queue.pop();
+    if (seen.has(file) || !existsSync(join(assets, file))) continue;
+    seen.add(file);
+    if (file.endsWith(".js")) queue.push(...importsOf(file));
+  }
+  return seen;
+}
+
+const html = read(join(dist, "index.html"));
+if (/<script(?![^>]*\bsrc=)[^>]*>/i.test(html)) problems.push("index.html has an inline <script>");
+if (/<style[\s>]/i.test(html) || /\sstyle="/i.test(html)) problems.push("index.html has inline styles");
+// The interface page (flag --interface) loads src/boot/appearance-boot.js first, as a classic
+// script, so the researcher's theme and accent apply before the first paint (Plan 4c). The charset
+// declaration stays the first element of <head>, ahead of the script.
+if (process.argv.includes("--interface")) {
+  if (!/<head\b[^>]*>\s*<meta\s+charset=/i.test(html)) {
+    problems.push("index.html does not declare its charset as the first element of <head>");
+  }
+  const first = html.match(/<script\b[^>]*>/i)?.[0] ?? "";
+  const classic = /\bsrc="\.\/assets\/appearance-boot-[\w-]+\.js"/.test(first) && !/\btype="module"/.test(first);
+  const sheet = html.search(/<link[^>]*rel="stylesheet"/i);
+  if (!classic || (sheet !== -1 && html.indexOf(first) > sheet)) {
+    problems.push("index.html does not load the appearance script first, as a classic script before the stylesheet");
+  }
+}
+
+const main = reachable("index.html");
+const sketcherPage = existsSync(join(dist, "sketcher.html"));
+const sketcherHtml = sketcherPage ? read(join(dist, "sketcher.html")) : "";
+if (/<script(?![^>]*\bsrc=)[^>]*>/i.test(sketcherHtml)) problems.push("sketcher.html has an inline <script>");
+const sketcher = sketcherPage ? reachable("sketcher.html") : new Set();
+// What only the sketcher loads.
+const sketcherOnly = new Set([...sketcher].filter((f) => !main.has(f)));
+
+// Each page's policy is the header the service sends (webapp.py); a policy in a meta tag would be
+// a second one that could disagree with it.
+for (const [name, text] of [["index.html", html], ["sketcher.html", sketcherHtml]]) {
+  if (/<meta\b[^>]*http-equiv\s*=\s*["']?content-security-policy/i.test(text)) {
+    problems.push(`${name} sets its own Content-Security-Policy in a meta tag; the service's header is the page's only policy`);
+  }
+}
+// Only the interface page imports theme.css: the sketcher page carries neither Tailwind's output nor
+// the interface's typefaces (Plan 4c).
+for (const file of sketcherOnly) {
+  if (!/\.(css|js)$/.test(file)) continue;
+  const text = read(join(assets, file));
+  if (/tailwindcss v\d/.test(text)) problems.push(`${file}: the sketcher page loads the interface's Tailwind stylesheet`);
+  // Ketcher's own stylesheet names Inter in its font stacks (a system font, if installed); what loads
+  // a typeface is a font file or an @font-face rule for it.
+  if (/InterVariable|JetBrainsMono-|@font-face\s*\{[^}]*font-family:\s*["']?(Inter|JetBrains Mono)\b/.test(text)) {
+    problems.push(`${file}: the sketcher page loads the interface's typefaces`);
+  }
+}
+
+for (const file of readdirSync(assets)) {
+  if (main.has(file) && /\.(wasm)$/.test(file)) problems.push(`${file}: the interface page loads WebAssembly`);
+  if (!file.endsWith(".js")) continue;
+  const text = read(join(assets, file));
+  if (text.includes("job-acetaldehyde") || text.includes("submitFromCommandLine")) {
+    problems.push(`${file} contains the mock API`);
+  }
+  if (sketcherOnly.has(file)) continue; // the sketcher page's policy allows run-time styles
+  // The service's style-src 'self' also blocks styles that a script adds at run time.
+  // React DOM itself contains one createElement("style"), in the code for <style precedence>
+  // resources, which this interface never renders; that one occurrence is allowed, and any
+  // other is a problem.
+  for (const m of text.matchAll(/createElement\(\s*["'`]style["'`]\s*\)/g)) {
+    const around = text.slice(Math.max(0, m.index - 400), m.index + 400);
+    if (!around.includes("data-precedence")) problems.push(`${file} creates a <style> element`);
+  }
+  if (/jsxs?\)?\(\s*["'`]style["'`]/.test(text)) problems.push(`${file} renders a <style> element`);
+  if (/\.insertRule\s*\(/.test(text)) problems.push(`${file} injects styles with insertRule`);
+}
+
+if (sketcherPage) {
+  // The sketcher's own entry and its libraries must never be part of the interface page.
+  const entry = linkedFiles(sketcherHtml).find((f) => f.endsWith(".js") && !main.has(f));
+  if (entry === undefined) problems.push("sketcher.html loads no script of its own");
+  for (const file of main) {
+    if (/^sketcher[-.]/.test(file) || /indigo/i.test(file)) problems.push(`${file} is the sketcher's file, loaded by the interface page`);
+  }
+}
+const mainJs = [...main].filter((f) => f.endsWith(".js")).reduce((n, f) => n + statSync(join(assets, f)).size, 0);
+if (mainJs > MAIN_JS_BUDGET) problems.push(`the interface page loads ${mainJs} bytes of JavaScript, over its budget of ${MAIN_JS_BUDGET}`);
+
+// What ships must also pass the copyleft policy (web/scripts/bundled.ts): every WebAssembly module
+// is a reviewed one, no script or style holds copyleft text, and a sketcher page comes with the
+// licence manifest that carries the InChI notice.
+const webDir = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const registry = loadRegistry(webDir);
+problems.push(...distProblems(dist, registry), ...manifestProblems(dist, registry, webDir));
+
+for (const p of problems) console.error(p);
+console.log(problems.length === 0
+  ? `bundle check passed (interface ${mainJs} bytes of JavaScript; ${sketcherOnly.size} files only for the sketcher)`
+  : `${problems.length} bundle problems`);
+process.exit(problems.length === 0 ? 0 : 1);

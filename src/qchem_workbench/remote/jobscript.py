@@ -1,0 +1,182 @@
+"""The batch script for a Slurm job and the launch script for a workstation job.
+
+Both record in qcw-state/ when the job started and finished and the runner's exit code, so the
+workbench can reconcile a job from its folder when the scheduler no longer knows it. Both exit 0
+when the runner exits 0 (completed result) or 2 (failed calculation), so Slurm reports a job
+that finished as COMPLETED, as the local executor does.
+"""
+
+import re
+from dataclasses import dataclass
+from importlib import resources
+from typing import Literal
+
+from ..core.bundle import EngineImage
+from ..jobs.targets import SlurmConfig
+from .commands import STATE_DIR, WORD, UnsafeCommand, job_dir, job_name
+
+STAMP = "date -u +%Y-%m-%dT%H:%M:%SZ"
+GPU_VALUE = re.compile(r"^(?:all|[0-9]{1,3})$")
+VERSION = re.compile(r"^[A-Za-z0-9_.+-]{1,64}$")
+
+
+@dataclass(frozen=True)
+class RunSpec:
+    job_id: str
+    root: str
+    cpus: int
+    image: EngineImage | None
+    engine: Literal["real", "stub"]
+    runtime: Literal["apptainer", "docker"]
+    modules: tuple[str, ...] = ()
+    isolate_network: bool = True
+    gpu: str | None = None  # None, "all", or a device index
+    stub_seconds: int = 5
+
+
+def _plain(value: object, what: str) -> str:
+    """A value written into a script or command: it must be in the quoting-free word set, so no
+    character can end a word, start a command or add a line (docs/decisions.md, "Remote
+    commands"). Settings are validated when they are loaded; this check holds for any caller."""
+    text = str(value)
+    if not WORD.fullmatch(text):
+        raise UnsafeCommand(f"{what} {text!r} is not a plain word (letters, digits and "
+                            "_@%+=:,./- only), so it is not written into a job script")
+    return text
+
+
+def _check(spec: RunSpec, slurm: SlurmConfig | None, version: str) -> None:
+    job_dir(spec.root, spec.job_id)  # the job ID in UUID form, the root a plain path
+    _plain(spec.root, "the remote root")
+    if not isinstance(spec.cpus, int) or not isinstance(spec.stub_seconds, int):
+        raise UnsafeCommand("cpus and stub_seconds must be whole numbers")
+    for module in spec.modules:
+        _plain(module, "module")
+    if spec.gpu is not None and not GPU_VALUE.fullmatch(spec.gpu):
+        raise UnsafeCommand(f"GPU {spec.gpu!r} must be 'all' or a device index")
+    if spec.image is not None:
+        _plain(spec.image.reference, "image reference")
+        _plain(spec.image.digest, "image digest")
+    if not VERSION.fullmatch(version):
+        raise UnsafeCommand(f"version {version!r} is not a plain version string")
+    if slurm is not None:
+        for what, value in (("partition", slurm.partition), ("account", slurm.account),
+                            ("time limit", slurm.time_limit), ("memory", slurm.mem_per_job),
+                            ("GPU type", slurm.gpu_type)):
+            if value is not None:
+                _plain(value, what)
+        if slurm.mail is not None:
+            _plain(slurm.mail.user, "mail address")
+            for kind in slurm.mail.types:
+                _plain(kind, "mail type")
+        for directive in slurm.extra_directives:
+            _plain(directive, "extra directive")
+
+
+def _apptainer(spec: RunSpec, directory: str) -> str:
+    assert spec.image is not None
+    parts = ["apptainer", "run", "--containall", "--cleanenv"]
+    if spec.isolate_network:
+        parts += ["--net", "--network", "none"]
+    if spec.gpu is not None:
+        parts.append("--nv")
+        if spec.gpu != "all":
+            parts += ["--env", f"CUDA_VISIBLE_DEVICES={spec.gpu}"]
+    parts += ["--bind", f"{directory}:/bundle", "--bind", f"{spec.root}/cache:/cache",
+              "--env", f"OMP_NUM_THREADS={spec.cpus}",
+              "--env", f"QCW_IMAGE_REFERENCE={spec.image.reference}",
+              "--env", f"QCW_IMAGE_DIGEST={spec.image.digest}",
+              spec.image.reference, "/bundle"]
+    return " ".join(parts)
+
+
+def _docker(spec: RunSpec, directory: str) -> str:
+    assert spec.image is not None
+    parts = ["docker", "run", "--rm", "--name", job_name(spec.job_id),
+             "--label", f"qcw.job_id={spec.job_id}", "--network", "none",
+             "--user", '"$(id -u):$(id -g)"', "-v", f"{directory}:/bundle",
+             "-v", "qcw-cupy-cache:/cache", "--cpus", str(spec.cpus),
+             "-e", f"OMP_NUM_THREADS={spec.cpus}",
+             "-e", f"QCW_IMAGE_REFERENCE={spec.image.reference}",
+             "-e", f"QCW_IMAGE_DIGEST={spec.image.digest}"]
+    if spec.gpu is not None:
+        parts += ["--gpus", "all" if spec.gpu == "all" else f"device={spec.gpu}"]
+    return " ".join([*parts, spec.image.digest, "/bundle"])
+
+
+def _body(spec: RunSpec, *, slurm: bool) -> list[str]:
+    directory = job_dir(spec.root, spec.job_id)
+    real = spec.engine == "real"
+    folders = '"$STATE" "$JOB/output"'
+    if real and spec.runtime == "apptainer":
+        folders += f" {spec.root}/cache"
+    lines = [f"JOB={directory}", f'STATE="$JOB/{STATE_DIR}"', f"mkdir -p {folders}"]
+    if slurm:
+        lines.append('echo "${SLURM_JOB_ID:-}" > "$STATE/slurm_job_id"')
+    lines.append(f'{STAMP} > "$STATE/started_at"')
+    if real:
+        lines += [f"module load {m}" for m in spec.modules]
+        lines.append(_apptainer(spec, directory) if spec.runtime == "apptainer"
+                     else _docker(spec, directory))
+    else:
+        lines.append(f"sleep {spec.stub_seconds}")
+    lines += [
+        "rc=$?",
+        'echo "$rc" > "$STATE/exit_code"',
+        f'{STAMP} > "$STATE/finished_at"',
+        "# The runner exits 0 for a completed result and 2 for a failed calculation; both mean it",
+        "# finished and wrote output/result.json, which the workbench reads.",
+        'if [ "$rc" -eq 0 ] || [ "$rc" -eq 2 ]; then exit 0; fi',
+        'exit "$rc"',
+    ]
+    return lines
+
+
+def slurm_script(spec: RunSpec, slurm: SlurmConfig, *, begin_seconds: int | None, gpus: int,
+                 version: str) -> str:
+    _check(spec, slurm, version)
+    if not isinstance(gpus, int) or not isinstance(begin_seconds or 0, int):
+        raise UnsafeCommand("gpus and begin_seconds must be whole numbers")
+    directory = job_dir(spec.root, spec.job_id)
+    header = ["#!/bin/bash",
+              f"#SBATCH --job-name={job_name(spec.job_id)}",
+              f"#SBATCH --output={directory}/{STATE_DIR}/slurm-%j.out",
+              f"#SBATCH --chdir={directory}",
+              "#SBATCH --nodes=1",
+              "#SBATCH --ntasks=1",
+              # Slurm requeues a job after a node failure or preemption by default on many
+              # clusters, which would run it a second time in the same folder over the first
+              # run's output; the workbench reports such a job as failed with Slurm's reason
+              # and lets the researcher re-run it (docs/decisions.md).
+              "#SBATCH --no-requeue",
+              f"#SBATCH --cpus-per-task={spec.cpus}",
+              f"#SBATCH --time={slurm.time_limit}"]
+    if slurm.mem_per_job:
+        header.append(f"#SBATCH --mem={slurm.mem_per_job}")
+    if slurm.partition:
+        header.append(f"#SBATCH --partition={slurm.partition}")
+    if slurm.account:
+        header.append(f"#SBATCH --account={slurm.account}")
+    if gpus:
+        kind = f"{slurm.gpu_type}:" if slurm.gpu_type else ""
+        header.append(f"#SBATCH --gres=gpu:{kind}{gpus}")
+    if begin_seconds:
+        # Relative, so the cluster's time zone does not matter (sbatch --begin "now+count").
+        header.append(f"#SBATCH --begin=now+{begin_seconds}")
+    if slurm.mail is not None:
+        header.append(f"#SBATCH --mail-type={','.join(slurm.mail.types)}")
+        header.append(f"#SBATCH --mail-user={slurm.mail.user}")
+    header += [f"#SBATCH {d}" for d in slurm.extra_directives]
+    header.append(f"# Written by qchem-workbench {version} for job {spec.job_id}.")
+    return "\n".join([*header, *_body(spec, slurm=True)]) + "\n"
+
+
+def workstation_script(spec: RunSpec, *, version: str) -> str:
+    _check(spec, None, version)
+    header = ["#!/bin/sh", f"# Written by qchem-workbench {version} for job {spec.job_id}."]
+    return "\n".join([*header, *_body(spec, slurm=False)]) + "\n"
+
+
+def ws_helper() -> str:
+    return (resources.files("qchem_workbench.remote") / "scripts" / "qcw-ws.sh").read_text(
+        encoding="utf-8")

@@ -1,0 +1,31 @@
+/* The workbench's own classes, in Tailwind's components layer (theme.css), so utility classes
+   override them. Everything else on a screen is a Tailwind utility or a shadcn component; what stays
+   here is the code type, the static tables of results, and the IR spectrum and structure figures.
+   src/test/workbenchCss.test.ts fails on a rule whose class no screen uses. */
+.mono { font-family: var(--font-code); font-size: 12px; }
+
+/* Static tables of results; the keyboard tables (RowTable) carry their own classes. */
+table.rows { border-collapse: collapse; width: 100%; font-size: 13px; }
+table.rows th { height: 32px; padding: 0 12px; text-align: left; background: var(--head); color: var(--head-text);
+  font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; }
+table.rows td { height: 36px; padding: 4px 12px; border-top: 1px solid var(--row-line); color: var(--text2); vertical-align: middle; }
+td.num, th.num, table.rows th.num { text-align: right; font-variant-numeric: tabular-nums; }
+td.num { font-family: var(--font-code); font-size: 12px; }
+
+.spectrum > svg { width: 100%; height: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+.spectrum .axis { stroke: var(--control); }
+.spectrum .tick { fill: var(--muted); font-size: 11px; font-family: var(--font-ui); }
+/* Predicted: solid, in the accent. Measured: dashed, in the measured colour, which differs from
+   every accent in lightness too (tokens.test.ts), so the two never differ by hue alone. */
+.spectrum .curve { stroke: var(--accent); fill: none; stroke-width: 2; }
+.spectrum .stick { stroke: var(--accent); stroke-width: 2; }
+.spectrum .measured { stroke: var(--measured); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.spectrum .trace { stroke: var(--measured); fill: none; stroke-width: 1.5; stroke-dasharray: 7 3; }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin: 6px 0; flex-wrap: wrap; }
+.legend svg { display: inline-block; vertical-align: middle; margin-right: 6px; }
+
+.structure svg { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; touch-action: none; cursor: grab; max-width: 100%; height: auto; }
+.structure .bond { stroke: var(--muted); stroke-width: 5; stroke-linecap: round; }
+.structure .atom { stroke: var(--text); stroke-width: 1; }
+.structure .atom-label { font-size: 11px; fill: var(--atom-label); font-weight: 600; pointer-events: none; font-family: var(--font-ui); }
+.structure .atom-label.dark { fill: var(--atom-label-dark); }

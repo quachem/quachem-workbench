@@ -1,0 +1,46 @@
+Unable to find image 'nvidia/cuda:12.8.1-base-ubuntu22.04' locally
+12.8.1-base-ubuntu22.04: Pulling from nvidia/cuda
+9cb31e2e37ea: Pulling fs layer
+b95112eaf283: Pulling fs layer
+030ef8250936: Pulling fs layer
+72ac9ccfda38: Pulling fs layer
+73389fbd088f: Pulling fs layer
+72ac9ccfda38: Waiting
+73389fbd088f: Waiting
+b95112eaf283: Verifying Checksum
+b95112eaf283: Download complete
+72ac9ccfda38: Verifying Checksum
+72ac9ccfda38: Download complete
+73389fbd088f: Verifying Checksum
+73389fbd088f: Download complete
+9cb31e2e37ea: Verifying Checksum
+9cb31e2e37ea: Download complete
+030ef8250936: Verifying Checksum
+030ef8250936: Download complete
+9cb31e2e37ea: Pull complete
+b95112eaf283: Pull complete
+030ef8250936: Pull complete
+72ac9ccfda38: Pull complete
+73389fbd088f: Pull complete
+Digest: sha256:001469ea0f3dec85a1ca929aeea3b58ae369d4c11228b10aec1f642bb6ca7a6f
+Status: Downloaded newer image for nvidia/cuda:12.8.1-base-ubuntu22.04
+Fri Nov 27 03:11:40 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 570.148.08             Driver Version: 570.148.08     CUDA Version: 12.8     |
+|-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA A100-SXM4-40GB          On  |   00000000:06:00.0 Off |                    0 |
+| N/A   32C    P0             45W /  400W |       0MiB /  40960MiB |      0%      Default |
+|                                         |                        |             Disabled |
++-----------------------------------------+------------------------+----------------------+
+                                                                                         
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+

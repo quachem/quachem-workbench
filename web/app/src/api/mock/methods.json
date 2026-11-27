@@ -1,0 +1,93 @@
+{
+  "methods": [
+    {
+      "name": "r2scan-3c",
+      "display": "r2SCAN-3c",
+      "default_basis": "def2-mtzvpp",
+      "basis_fixed": true,
+      "gpu_enabled": false,
+      "cpu_gradients": true,
+      "notes": "This is the default, a fast all-round method for geometries, frequencies and energies. It runs on the CPU only for now, because the released GPU engine does not support it yet.",
+      "source": "Grimme et al., J. Chem. Phys. 2021, 154, 064103; Spec section 4, chemistry defaults table"
+    },
+    {
+      "name": "b3lyp-d3bj",
+      "display": "B3LYP-D3(BJ)",
+      "default_basis": "def2-tzvp",
+      "basis_fixed": false,
+      "gpu_enabled": true,
+      "cpu_gradients": true,
+      "notes": "This is the most widely used hybrid, and it is useful for comparison with published work. The workbench uses the Libxc definition with VWN-RPA correlation; some programs use VWN5 instead, which gives slightly different energies.",
+      "source": "Spec section 4, chemistry defaults table; variant from Engine probe of 2026-11-23 (docs/evidence/2026-11-23-engine-probe) (Libxc functional 402)"
+    },
+    {
+      "name": "pbe0-d3bj",
+      "display": "PBE0-D3(BJ)",
+      "default_basis": "def2-tzvp",
+      "basis_fixed": false,
+      "gpu_enabled": true,
+      "cpu_gradients": true,
+      "notes": "This widely used hybrid has no empirical fitting in the functional itself, which makes it a useful second opinion beside B3LYP-D3(BJ).",
+      "source": "Spec section 4, chemistry defaults table"
+    },
+    {
+      "name": "wb97x-3c",
+      "display": "ωB97X-3c",
+      "default_basis": "grimme vdzp",
+      "basis_fixed": true,
+      "gpu_enabled": true,
+      "cpu_gradients": true,
+      "notes": "This range-separated hybrid runs on both the CPU and the GPU. It uses a compact basis set designed for it, which keeps it cheap. It is newer than the other options, so fewer published benchmarks use it.",
+      "source": "Müller, Hansen and Grimme, J. Chem. Phys. 2023, 158, 014103; approved by the project lead on 2026-11-23 (Spec section 4, chemistry defaults table; docs/decisions.md)"
+    },
+    {
+      "name": "wb97x-v",
+      "display": "ωB97X-V",
+      "default_basis": "def2-tzvp",
+      "basis_fixed": false,
+      "gpu_enabled": true,
+      "cpu_gradients": false,
+      "notes": "Its developers, and an independent assessment on the GMTKN55 benchmark (Najibi and Goerigk, 2018), found it accurate and robust. Optimisations and frequencies need an NVIDIA GPU, because the CPU engine has no gradients for it, while single-point energies also run on the CPU. Without a GPU, choose ωB97X-3c.",
+      "source": "Mardirossian and Head-Gordon, Phys. Chem. Chem. Phys. 2014, 16, 9904; added at the project lead's request on 2026-11-23 for researchers with a GPU"
+    },
+    {
+      "name": "hf",
+      "display": "Hartree-Fock",
+      "default_basis": "def2-tzvp",
+      "basis_fixed": false,
+      "gpu_enabled": true,
+      "cpu_gradients": true,
+      "notes": "Hartree-Fock includes no electron correlation, so its energies and frequencies are less accurate than the other options. It is mainly useful for teaching and for checking results.",
+      "source": "Spec section 4, chemistry defaults table"
+    }
+  ],
+  "bases": [
+    {
+      "name": "def2-mtzvpp",
+      "display": "def2-mTZVPP"
+    },
+    {
+      "name": "def2-qzvp",
+      "display": "def2-QZVP"
+    },
+    {
+      "name": "def2-svp",
+      "display": "def2-SVP"
+    },
+    {
+      "name": "def2-tzvp",
+      "display": "def2-TZVP"
+    },
+    {
+      "name": "def2-tzvpp",
+      "display": "def2-TZVPP"
+    },
+    {
+      "name": "grimme vdzp",
+      "display": "vDZP"
+    }
+  ],
+  "default_method": "r2scan-3c",
+  "default_method_source": "Grimme et al., J. Chem. Phys. 2021, 154, 064103; spec section 4, chemistry defaults table",
+  "default_method_provisional": true
+}

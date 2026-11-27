@@ -1,0 +1,40 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "bytes": {
+      "title": "Bytes",
+      "type": "integer"
+    },
+    "files": {
+      "title": "Files",
+      "type": "integer"
+    },
+    "path": {
+      "title": "Path",
+      "type": "string"
+    },
+    "project": {
+      "title": "Project",
+      "type": "string"
+    },
+    "schema": {
+      "const": "qcw.export.v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "skipped": {
+      "title": "Skipped",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema",
+    "project",
+    "path",
+    "bytes",
+    "files",
+    "skipped"
+  ],
+  "title": "ExportDocument",
+  "type": "object"
+}

@@ -1,0 +1,143 @@
+import pytest
+
+from qchem_workbench.chem.prepare import (
+    MAX_ATOMS,
+    MAX_SMILES_CHARS,
+    PREPARATION_DEFAULTS,
+    prepare_molecule,
+)
+from qchem_workbench.core.errors import InputError
+
+# Acetaldehyde as a 2D MOL block, as a sketch gives it (z = 0, no hydrogens).
+ACETALDEHYDE_2D = """
+  sketch
+
+  3  2  0  0  0  0  0  0  0  0999 V2000
+    0.0000    0.0000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+    1.2990    0.7500    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+    2.5981    0.0000    0.0000 O   0  0  0  0  0  0  0  0  0  0  0  0
+  1  2  1  0
+  2  3  2  0
+M  END
+"""
+WATER_PDB = """HETATM    1  O   HOH A   1       0.000   0.000   0.117  1.00  0.00           O
+HETATM    2  H1  HOH A   1       0.000   0.757  -0.469  1.00  0.00           H
+HETATM    3  H2  HOH A   1       0.000  -0.757  -0.469  1.00  0.00           H
+END
+"""
+
+
+def test_a_2d_sketch_becomes_a_3d_structure_with_its_hydrogens():
+    p = prepare_molecule("mol", ACETALDEHYDE_2D, name="acetaldehyde")
+    assert p.formula == "C2H4O"
+    assert any(abs(z) > 0.1 for _, _, z in p.molecule.coordinates_angstrom)
+    assert p.warnings[0].startswith("The structure had no 3D coordinates")
+
+
+def test_a_3d_pdb_file_keeps_its_coordinates():
+    p = prepare_molecule("pdb", WATER_PDB, name="water")
+    assert p.molecule.elements == ("O", "H", "H")
+    assert p.molecule.coordinates_angstrom[1] == pytest.approx((0.0, 0.757, -0.469))
+    assert p.warnings == []
+
+
+def test_the_same_smiles_always_gives_the_same_structure():
+    a = prepare_molecule("smiles", "CC=O").molecule.coordinates_angstrom
+    b = prepare_molecule("smiles", "CC=O").molecule.coordinates_angstrom
+    assert a == b
+
+
+def test_a_charge_that_contradicts_the_structure_is_refused():
+    with pytest.raises(InputError, match="charge 1 contradicts the SMILES formal charge 0"):
+        prepare_molecule("smiles", "CC=O", charge=1)
+
+
+def test_an_xyz_file_is_read_as_it_is():
+    p = prepare_molecule("xyz", "3\nwater\nO 0 0 0.1173\nH 0 0.7572 -0.4692\nH 0 -0.7572 -0.4692\n")
+    assert (p.formula, p.warnings) == ("H2O", [])
+
+
+def test_a_file_rdkit_cannot_read_is_refused_with_its_format():
+    with pytest.raises(InputError, match="could not read the structure in this MOL or SDF file"):
+        prepare_molecule("mol", "not a mol block")
+
+
+def test_a_smiles_string_longer_than_the_limit_is_refused_before_it_is_parsed():
+    with pytest.raises(InputError, match=f"longer than {MAX_SMILES_CHARS} characters"):
+        prepare_molecule("smiles", "C" * (MAX_SMILES_CHARS + 1))
+
+
+def test_a_smiles_string_with_a_line_break_or_a_space_is_refused():
+    for text in ("CC\nO", "CC O"):
+        with pytest.raises(InputError, match="one line without spaces"):
+            prepare_molecule("smiles", text)
+
+
+def test_a_structure_with_more_atoms_than_the_limit_is_refused_before_it_is_embedded():
+    smiles = "C" * (MAX_ATOMS // 3 + 1)  # an alkane chain: 3n+2 atoms with its hydrogens
+    with pytest.raises(InputError, match=f"more than {MAX_ATOMS} atoms"):
+        prepare_molecule("smiles", smiles)
+
+
+def test_an_xyz_file_with_more_atoms_than_the_limit_is_refused():
+    text = "\n".join([f"H 0 0 {i}" for i in range(MAX_ATOMS + 1)])
+    with pytest.raises(InputError, match=f"more than {MAX_ATOMS} atoms"):
+        prepare_molecule("xyz", text)
+
+
+def test_an_open_shell_structure_is_refused_with_the_reason():
+    with pytest.raises(InputError, match="open-shell"):
+        prepare_molecule("smiles", "[CH3]")
+
+
+def test_every_preparation_default_is_provisional_and_has_a_source():
+    assert set(PREPARATION_DEFAULTS) == {"embedding", "force_field_cleanup", "conformer",
+                                         "atom_limit", "embedding_time_limit_seconds"}
+    for default in PREPARATION_DEFAULTS.values():
+        assert default.provisional is True and len(default.source) > 20
+
+
+# Ketcher's empty canvas, as the sketcher page sends it.
+EMPTY_V2000 = """
+  Ketcher 11252612212D 1   1.00000     0.00000     0
+
+  0  0  0  0  0  0  0  0  0  0999 V2000
+M  END
+"""
+
+
+def test_the_empty_mol_block_of_an_empty_sketch_is_refused_with_a_plain_reason():
+    with pytest.raises(InputError, match="the structure has no atoms"):
+        prepare_molecule("mol", EMPTY_V2000)
+    with pytest.raises(InputError, match="the structure has no atoms"):
+        prepare_molecule("sdf", EMPTY_V2000 + "$$$$\n")
+
+
+def test_an_unexpected_error_inside_preparation_is_an_input_error_with_the_reason(monkeypatch):
+    from qchem_workbench.chem import prepare
+
+    for error in (ValueError("bad valence on atom 3"), RuntimeError("Pre-condition Violation")):
+        def boom(*args, error=error, **kwargs):
+            raise error
+
+        monkeypatch.setattr(prepare, "_from_rdkit", boom)
+        with pytest.raises(InputError, match="RDKit could not prepare this structure") as info:
+            prepare_molecule("smiles", "CC=O")
+        assert type(error).__name__ in str(info.value) and str(error) in str(info.value)
+
+
+def test_the_timeout_message_appears_only_when_the_embedding_timed_out(monkeypatch):
+    from rdkit.Chem import AllChem
+
+    from qchem_workbench.chem import prepare
+
+    monkeypatch.setattr(AllChem, "EmbedMolecule", lambda mol, params: -1)
+    quick = iter([0.0, 0.5])
+    monkeypatch.setattr(prepare, "_monotonic", lambda: next(quick))
+    with pytest.raises(InputError) as info:
+        prepare_molecule("smiles", "CC=O")
+    assert "within" not in str(info.value) and "may not fit together in space" in str(info.value)
+    slow = iter([0.0, 10.5])
+    monkeypatch.setattr(prepare, "_monotonic", lambda: next(slow))
+    with pytest.raises(InputError, match="within 10 seconds"):
+        prepare_molecule("smiles", "CC=O")

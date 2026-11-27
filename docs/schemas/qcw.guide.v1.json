@@ -1,0 +1,20 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "qcw.guide.v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "text": {
+      "title": "Text",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "text"
+  ],
+  "title": "GuideDocument",
+  "type": "object"
+}

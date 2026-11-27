@@ -1,0 +1,134 @@
+#0 building with "desktop-linux" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 7.75kB 0.0s done
+#1 DONE 0.0s
+
+#2 resolve image config for docker-image://docker.io/docker/dockerfile:1
+#2 DONE 0.3s
+
+#3 docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#3 CACHED
+
+#4 [internal] load metadata for docker.io/nvidia/cuda:12.6.3-devel-ubuntu24.04@sha256:392c0df7b577ecae17a17f6ba7f2009c217bb4422f8431c053ae9af61a8c148a
+#4 DONE 0.0s
+
+#5 [internal] load metadata for docker.io/pyscf/gpu4pyscf-pypa-manylinux2014@sha256:79c24e4a4bc6e577447f7ae0990e52d1fedc5d3344bab753738f2b6821a006f6
+#5 DONE 0.0s
+
+#6 [internal] load .dockerignore
+#6 transferring context: 105B 0.0s done
+#6 DONE 0.0s
+
+#7 [libxc 2/5] ADD --checksum=sha256:c517ce61820ea8114664a4280b6a6bc74a4f22f1fd1ea4ddecd6df0caeeae4f4     https://gitlab.com/libxc/libxc/-/archive/7.1.2/libxc-7.1.2.tar.gz /build/libxc-7.1.2.tar.gz
+#7 DONE 0.0s
+
+#8 [libxc 3/5] ADD --checksum=sha256:e99235ecd9c6fb19d8de9d105de7dfc588135441d637e5eb9210fe15d838feda     https://raw.githubusercontent.com/pyscf/gpu4pyscf/ec51bd32dcac670abf01a41001239c6b968d6381/gpu4pyscf/lib/libxc_prune.patch /build/libxc_prune.patch
+#8 DONE 0.0s
+
+#9 [libxc 1/5] FROM docker.io/pyscf/gpu4pyscf-pypa-manylinux2014@sha256:79c24e4a4bc6e577447f7ae0990e52d1fedc5d3344bab753738f2b6821a006f6
+#9 DONE 0.0s
+
+#10 [engine  1/15] FROM docker.io/nvidia/cuda:12.6.3-devel-ubuntu24.04@sha256:392c0df7b577ecae17a17f6ba7f2009c217bb4422f8431c053ae9af61a8c148a
+#10 DONE 0.0s
+
+#11 [internal] load build context
+#11 transferring context: 10.39kB 0.0s done
+#11 DONE 0.1s
+
+#12 [engine  5/15] COPY container/engine/build.lock container/engine/requirements.lock /tmp/locks/
+#12 CACHED
+
+#13 [engine 11/15] COPY --from=libxc /out/engine-patches.json /opt/qcw/engine-patches.json
+#13 CACHED
+
+#14 [engine  3/15] RUN rm -f /etc/apt/sources.list.d/cuda*.list  && printf 'Types: deb\nURIs: http://snapshot.ubuntu.com/ubuntu/%s\nSuites: noble noble-updates noble-security\nComponents: main universe\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' "20261124T000000Z" > /etc/apt/sources.list.d/ubuntu.sources  && apt-get update  && grep -v '^#' /tmp/apt-packages.txt | xargs apt-get install -y --no-install-recommends  && rm -rf /var/lib/apt/lists/*
+#14 CACHED
+
+#15 [engine  4/15] RUN python3 -m venv /opt/venv
+#15 CACHED
+
+#16 [engine  6/15] RUN pip install --no-cache-dir --require-hashes --no-deps -r /tmp/locks/build.lock  && pip install --no-cache-dir --require-hashes --no-deps --no-build-isolation       -r /tmp/locks/requirements.lock  && pip check
+#16 CACHED
+
+#17 [engine 10/15] COPY --from=libxc /out/libxc.so /opt/venv/lib/python3.12/site-packages/gpu4pyscf/lib/deps/lib/libxc.so
+#17 CACHED
+
+#18 [engine  8/15] COPY src /src/src
+#18 CACHED
+
+#19 [engine  2/15] COPY container/engine/apt-packages.txt /tmp/apt-packages.txt
+#19 CACHED
+
+#20 [engine  7/15] COPY pyproject.toml README.md LICENSE NOTICE hatch_build.py /src/
+#20 CACHED
+
+#21 [libxc 3/5] ADD --checksum=sha256:e99235ecd9c6fb19d8de9d105de7dfc588135441d637e5eb9210fe15d838feda     https://raw.githubusercontent.com/pyscf/gpu4pyscf/ec51bd32dcac670abf01a41001239c6b968d6381/gpu4pyscf/lib/libxc_prune.patch /build/libxc_prune.patch
+#21 CACHED
+
+#22 [engine  9/15] RUN QCW_BUILD_WITHOUT_INTERFACE=1 pip install --no-cache-dir --no-deps --no-build-isolation /src
+#22 CACHED
+
+#23 [libxc 2/5] ADD --checksum=sha256:c517ce61820ea8114664a4280b6a6bc74a4f22f1fd1ea4ddecd6df0caeeae4f4     https://gitlab.com/libxc/libxc/-/archive/7.1.2/libxc-7.1.2.tar.gz /build/libxc-7.1.2.tar.gz
+#23 CACHED
+
+#24 [libxc 5/5] RUN cd /build  && echo "65d5a04d0f356d508fdbcbbcb60c1e927db15aec14e60229d1d61e81198ee225  libxc-host-memory-7.1.2.patch" | sha256sum -c -  && tar xzf libxc-7.1.2.tar.gz  && cd libxc-7.1.2  && patch -p1 --batch --forward -i /build/libxc_prune.patch  && patch -p1 --batch --forward -i /build/libxc-host-memory-7.1.2.patch  && cmake -S . -B build -DBUILD_SHARED_LIBS=ON -DENABLE_CUDA=ON -DBUILD_TESTING=OFF       -DENABLE_FORTRAN=OFF -DMAXORDER=3 -DDISABLE_FHC=ON -DENABLE_XHOST:STRING=OFF       -DCMAKE_INSTALL_PREFIX=/build/install -DCMAKE_INSTALL_LIBDIR=lib       "-DCMAKE_C_CREATE_SHARED_LIBRARY=<CMAKE_C_COMPILER> <CMAKE_SHARED_LIBRARY_C_FLAGS> <LANGUAGE_COMPILE_FLAGS> <LINK_FLAGS> <CMAKE_SHARED_LIBRARY_CREATE_C_FLAGS> -o <TARGET> <OBJECTS> <LINK_LIBRARIES>"       "-DCMAKE_CUDA_ARCHITECTURES=70-real;80;90-real;100-real;120-real"  && cmake --build build -j "$(nproc)"  && cmake --install build  && mkdir -p /out/sources  && cp -L /build/install/lib/libxc.so /out/libxc.so  && cp COPYING /out/sources/libxc-COPYING  && cp /build/libxc_prune.patch /build/libxc-host-memory-7.1.2.patch /out/sources/  && printf '{"schema": "qcw.engine-patches.v1", "patches": [{"name": "libxc-host-memory", "file": "libxc-host-memory-7.1.2.patch", "sha256": "%s", "source_commit": "%s", "libxc_commit": "%s", "libxc_source": "https://gitlab.com/libxc/libxc/-/archive/7.1.2/libxc-7.1.2.tar.gz", "prune_patch": "https://raw.githubusercontent.com/pyscf/gpu4pyscf/%s/gpu4pyscf/lib/libxc_prune.patch", "cuda_architectures": "%s", "library": "gpu4pyscf/lib/deps/lib/libxc.so", "library_sha256": "%s"}]}\n'       "65d5a04d0f356d508fdbcbbcb60c1e927db15aec14e60229d1d61e81198ee225" "ec51bd32dcac670abf01a41001239c6b968d6381" "f1eb21e8d6743ed5ba519b8950c1ae02c3f5acd9" "ec51bd32dcac670abf01a41001239c6b968d6381"       "70-real;80;90-real;100-real;120-real" "$(sha256sum /out/libxc.so | cut -d' ' -f1)" > /out/engine-patches.json
+#24 CACHED
+
+#25 [libxc 4/5] COPY container/engine/patches/libxc-host-memory-7.1.2.patch /build/
+#25 CACHED
+
+#26 [engine 12/15] COPY --from=libxc /out/sources/ /opt/qcw/sources/
+#26 CACHED
+
+#27 [engine 13/15] RUN chmod -R a+rX /opt/qcw
+#27 DONE 0.8s
+
+#28 [engine 14/15] RUN useradd --uid 10001 --user-group --create-home --home-dir /home/qcw qcw  && chmod 1777 /home/qcw  && mkdir -p /cache/cupy && chmod 1777 /cache /cache/cupy
+#28 DONE 0.7s
+
+#29 [engine 15/15] WORKDIR /bundle
+#29 DONE 0.1s
+
+#30 [engine-test 1/2] COPY container/engine/test.lock /tmp/locks/test.lock
+#30 DONE 0.0s
+
+#31 [engine-test 2/2] RUN pip install --no-cache-dir --require-hashes --no-deps -r /tmp/locks/test.lock
+#31 1.049 Collecting iniconfig==2.3.1 (from -r /tmp/locks/test.lock (line 1))
+#31 1.110   Downloading iniconfig-2.3.1-py3-none-any.whl (7.6 kB)
+#31 1.117 Requirement already satisfied: packaging==26.4 in /opt/venv/lib/python3.12/site-packages (from -r /tmp/locks/test.lock (line 5)) (26.4)
+#31 1.122 Requirement already satisfied: pluggy==1.7.0 in /opt/venv/lib/python3.12/site-packages (from -r /tmp/locks/test.lock (line 9)) (1.7.0)
+#31 1.234 Collecting pygments==2.21.0 (from -r /tmp/locks/test.lock (line 13))
+#31 1.245   Downloading pygments-2.21.0-py3-none-any.whl (1.3 MB)
+#31 1.321      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1.3/1.3 MB 17.4 MB/s eta 0:00:00
+#31 1.404 Collecting pytest==9.2.0 (from -r /tmp/locks/test.lock (line 17))
+#31 1.412   Downloading pytest-9.2.0-py3-none-any.whl (411 kB)
+#31 1.431      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 411.8/411.8 kB 26.4 MB/s eta 0:00:00
+#31 1.440 Installing collected packages: pytest, pygments, iniconfig
+#31 2.772 Successfully installed iniconfig-2.3.1 pygments-2.21.0 pytest-9.2.0
+#31 DONE 5.4s
+
+#32 exporting to image
+#32 exporting layers
+#32 exporting layers 4.5s done
+#32 writing image sha256:152106d05eee4e3e9670707b8623b8d19e0326fa39865eabb2eea38029820f3e 0.0s done
+#32 naming to docker.io/library/qcw-engine-test:libxc-patched 0.0s done
+#32 DONE 4.6s
+/opt/venv/lib/python3.12/site-packages/_pytest/config/__init__.py:2489: PytestConfigWarning: Failed to import filter module 'starlette': ignore:Using `httpx` with `starlette.testclient` is deprecated:starlette.exceptions.StarletteDeprecationWarning:fastapi\.testclient
+  warnings.warn(
+....................................                                     [100%]
+=============================== warnings summary ===============================
+../opt/venv/lib/python3.12/site-packages/_pytest/config/__init__.py:2489: 4 warnings
+tests/engine/test_engine_image.py: 13 warnings
+tests/engine/test_engine_run_bundle.py: 23 warnings
+  /opt/venv/lib/python3.12/site-packages/_pytest/config/__init__.py:2489: PytestConfigWarning: Failed to import filter module 'starlette': ignore:Using `httpx` with `starlette.testclient` is deprecated:starlette.exceptions.StarletteDeprecationWarning:fastapi\.testclient
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== warnings summary (final) ===========================
+../opt/venv/lib/python3.12/site-packages/_pytest/config/__init__.py:2489
+  /opt/venv/lib/python3.12/site-packages/_pytest/config/__init__.py:2489: PytestConfigWarning: Failed to import filter module 'starlette': ignore:Using `httpx` with `starlette.testclient` is deprecated:starlette.exceptions.StarletteDeprecationWarning:fastapi\.testclient
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+36 passed, 41 warnings in 278.58s (0:04:38)

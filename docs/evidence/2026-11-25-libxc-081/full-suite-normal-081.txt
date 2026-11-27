@@ -1,0 +1,173 @@
+image qcw-engine-test:libxc081 sha256:f1e7d10c66069cadd7fa166ec615b2bcb65424da583371fe415f786d2cab5dd9
+/opt/venv/lib/python3.12/site-packages/_pytest/config/__init__.py:2489: PytestConfigWarning: Failed to import filter module 'starlette': ignore:Using `httpx` with `starlette.testclient` is deprecated:starlette.exceptions.StarletteDeprecationWarning:fastapi\.testclient
+  warnings.warn(
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0
+force_normal_mode: CUDA_LAUNCH_BLOCKING unset, runner launch mode forced to normal
+rootdir: /repo
+configfile: pyproject.toml
+collected 185 items
+
+tests/engine/test_editor_point_groups.py ..........                      [  5%]
+tests/engine/test_engine_basis.py ................                       [ 14%]
+tests/engine/test_engine_ecp.py ........................................ [ 35%]
+.................                                                        [ 44%]
+tests/engine/test_engine_frequencies.py ................................ [ 62%]
+.............                                                            [ 69%]
+tests/engine/test_engine_image.py .........                              [ 74%]
+tests/engine/test_engine_optimise.py ...                                 [ 75%]
+tests/engine/test_engine_run_bundle.py .....................F.           [ 88%]
+tests/engine/test_engine_scf.py ........                                 [ 92%]
+tests/engine/test_engine_symmetry.py ..............                      [100%]
+
+=================================== FAILURES ===================================
+_____________ test_gpu_bundle_records_the_gpu_and_its_launch_mode ______________
+
+make_bundle = <function make_bundle.<locals>._make at 0x7a4848bb3c40>
+water = Molecule(schema_version=1, name='water', elements=('O', 'H', 'H'), coordinates_angstrom=((0.0, 0.0, 0.1173), (0.0, 0.7572, -0.4692), (0.0, -0.7572, -0.4692)), charge=0, multiplicity=1, bonds=None, parent_hash=None)
+
+    @pytest.mark.gpu
+    def test_gpu_bundle_records_the_gpu_and_its_launch_mode(make_bundle, water):
+        directory = make_bundle(water, task="single-point", method="b3lyp-d3bj", basis="def2-svp")
+        assert run_bundle(directory) == 0
+        prov = result_of(directory).provenance
+        assert prov.device == "gpu" and prov.gpu is not None
+        expected = "normal" if prov.gpu.concurrent_managed_access else "synchronous"
+>       assert prov.gpu_mode == expected
+E       AssertionError: assert 'normal' == 'synchronous'
+E         
+E         - synchronous
+E         + normal
+
+tests/engine/test_engine_run_bundle.py:258: AssertionError
+----------------------------- Captured stdout call -----------------------------
+#INFO: **** input file is /opt/venv/lib/python3.12/site-packages/pytest/__main__.py ****
+"""The pytest entry point."""
+
+from __future__ import annotations
+
+from _pytest.config import _console_main
+
+
+if __name__ == "__main__":
+    raise SystemExit(_console_main())
+#INFO: ******************** input file end ********************
+
+
+System: uname_result(system='Linux', node='19824baf6e3a', release='6.6.87.2-microsoft-standard-WSL2', version='#1 SMP PREEMPT_DYNAMIC Thu Jun  5 18:30:46 UTC 2025', machine='x86_64')  Threads 12
+Python 3.12.3 (main, Aug 31 2026, 10:18:26) [GCC 13.3.0]
+numpy 2.2.6  scipy 1.18.1  h5py 3.16.0
+Date: Thu Nov 26 03:06:00 2026
+PySCF version 2.15.1
+PySCF path  /opt/venv/lib/python3.12/site-packages/pyscf/__init__.py
+CUDA Environment
+    CuPy 13.4.1
+    CUDA Path /usr/local/cuda
+    CUDA Build Version 12080
+    CUDA Driver Version 13030
+    CUDA Runtime Version 12080
+CUDA toolkit
+    cuSolver (11, 7, 1)
+    cuBLAS 120604
+    cuTENSOR 20200
+Device info
+    Device name b'NVIDIA GeForce RTX 3070'
+    Device global memory 8.00 GB
+    CuPy memory fraction 0.9
+    Num. Devices 1
+GPU4PySCF 1.9.2
+GPU4PySCF path  /opt/venv/lib/python3.12/site-packages/gpu4pyscf
+
+[CONFIG] conf_file None
+[INPUT] verbose = 4
+[INPUT] num. atoms = 3
+[INPUT] num. electrons = 10
+[INPUT] charge = 0
+[INPUT] spin (= nelec alpha-beta = 2S) = 0
+[INPUT] symmetry False subgroup None
+[INPUT] Mole.unit = Angstrom
+[INPUT] Symbol           X                Y                Z      unit          X                Y                Z       unit  Magmom
+[INPUT]  1 O      0.000000000000   0.000000000000   0.117300000000 AA    0.000000000000   0.000000000000   0.221664874411 Bohr   0.0
+[INPUT]  2 H      0.000000000000   0.757200000000  -0.469200000000 AA    0.000000000000   1.430900621521  -0.886659497646 Bohr   0.0
+[INPUT]  3 H      0.000000000000  -0.757200000000  -0.469200000000 AA    0.000000000000  -1.430900621521  -0.886659497646 Bohr   0.0
+
+nuclear repulsion = 9.1895337629349
+number of shells = 12
+number of NR pGTOs = 38
+number of NR cGTOs = 24
+basis = def2-SVP
+ecp = {}
+CPU time:      8727.50
+
+
+******** <class 'gpu4pyscf.dft.rks.RKS'> ********
+method = RKS
+initial guess = minao
+damping factor = None
+level_shift factor = None
+DIIS = <class 'gpu4pyscf.scf.diis.CDIIS'>
+diis_start_cycle = 1
+diis_space = 8
+diis_damp = 0
+SCF conv_tol = 1e-09
+SCF conv_tol_grad = None
+SCF max_cycles = 100
+direct_scf = True
+direct_scf_tol = 1e-13
+XC library gpu4pyscf.dft.libxc version 7.0.0 (CUDA)
+    unable to decode the reference due to https://github.com/NVIDIA/cuda-python/issues/29
+XC functionals = b3lyp-d3bj
+radial grids: 
+    Treutler-Ahlrichs [JCP 102, 346 (1995); DOI:10.1063/1.469408] (M4) radial grids
+    
+becke partition: Becke, JCP 88, 2547 (1988); DOI:10.1063/1.454033
+pruning grids: <function nwchem_prune at 0x7a484bf39580>
+grids dens level: 3
+symmetrized grids: False
+atomic radii adjust function: <function treutler_atomic_radii_adjust at 0x7a484bf39a80>
+small_rho_cutoff = 0
+Set gradient conv threshold to 3.16228e-05
+Initial guess from minao
+tot grids = 33792
+Calc dispersion correction with DFTD3.
+Parameters: xc=b3lyp, version=d3bj, atm=False
+init E= -76.3137545868627
+  HOMO = -0.432290456210422  LUMO = 0.00367488506021641  gap/eV = 11.86322
+cycle= 1 E= -76.2645303583425  delta_E= 0.0492  |g|= 0.715  |ddm|= 1.41
+  HOMO = -0.121374260380893  LUMO = 0.0772087849786731  gap/eV = 5.40372
+cycle= 2 E= -76.1760237778011  delta_E= 0.0885  |g|= 0.994  |ddm|= 1.11
+  HOMO = -0.297504609138141  LUMO = 0.0433057056598406  gap/eV = 9.27392
+cycle= 3 E= -76.3586110934462  delta_E= -0.183  |g|= 0.0237  |ddm|= 0.68
+  HOMO = -0.291411771639626  LUMO = 0.0473873670062259  gap/eV = 9.21919
+cycle= 4 E= -76.3587133055982  delta_E= -0.000102  |g|= 0.00383  |ddm|= 0.0145
+  HOMO = -0.291757137927454  LUMO = 0.0470610311279542  gap/eV = 9.21971
+cycle= 5 E= -76.3587156680276  delta_E= -2.36e-06  |g|= 0.000449  |ddm|= 0.00214
+  HOMO = -0.291898863339605  LUMO = 0.0470365473626569  gap/eV = 9.22290
+cycle= 6 E= -76.3587157066092  delta_E= -3.86e-08  |g|= 8.1e-06  |ddm|= 0.000321
+  HOMO = -0.291899662092097  LUMO = 0.0470353081158263  gap/eV = 9.22289
+cycle= 7 E= -76.3587157066412  delta_E= -3.21e-11  |g|= 1.2e-06  |ddm|= 1.57e-05
+converged SCF energy = -76.3587157066412
+=============================== warnings summary ===============================
+../opt/venv/lib/python3.12/site-packages/_pytest/config/__init__.py:2489: 4 warnings
+tests/engine/test_editor_point_groups.py: 10 warnings
+tests/engine/test_engine_basis.py: 16 warnings
+tests/engine/test_engine_ecp.py: 57 warnings
+tests/engine/test_engine_frequencies.py: 45 warnings
+tests/engine/test_engine_image.py: 9 warnings
+tests/engine/test_engine_optimise.py: 3 warnings
+tests/engine/test_engine_run_bundle.py: 23 warnings
+tests/engine/test_engine_scf.py: 8 warnings
+tests/engine/test_engine_symmetry.py: 14 warnings
+  /opt/venv/lib/python3.12/site-packages/_pytest/config/__init__.py:2489: PytestConfigWarning: Failed to import filter module 'starlette': ignore:Using `httpx` with `starlette.testclient` is deprecated:starlette.exceptions.StarletteDeprecationWarning:fastapi\.testclient
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/engine/test_engine_run_bundle.py::test_gpu_bundle_records_the_gpu_and_its_launch_mode
+=========================== warnings summary (final) ===========================
+../opt/venv/lib/python3.12/site-packages/_pytest/config/__init__.py:2489
+  /opt/venv/lib/python3.12/site-packages/_pytest/config/__init__.py:2489: PytestConfigWarning: Failed to import filter module 'starlette': ignore:Using `httpx` with `starlette.testclient` is deprecated:starlette.exceptions.StarletteDeprecationWarning:fastapi\.testclient
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========== 1 failed, 184 passed, 190 warnings in 1572.89s (0:26:12) ===========

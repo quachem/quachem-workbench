@@ -1,0 +1,122 @@
+// New job (spec section 2, jobs 1 to 3; molecule input and scheduling in section 4). Molecules
+// come in as SMILES or XYZ text, a structure file, a sketch or a PubChem name lookup; the service
+// builds 3D structures with RDKit. The method list and its caveat notes come from the service.
+import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import { useState, type FormEvent } from "react";
+import { Field, Fieldset, Hint, PanelForm } from "@/components/app/layout";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { JOB_PAGE_SIZE } from "../api/port";
+import { useApi } from "../app/api-context";
+import { TASK_LABEL } from "../format/labels";
+import { fromLocalInput } from "../format/time";
+import { draftProblems, emptyMolecule, toSubmission, type Draft, type DraftMolecule } from "../submit/draft";
+import type { Task } from "../submit/jobInput";
+import { ErrorNote, Marking } from "../ui/Badges";
+import { Pager } from "../ui/Pager";
+import { MethodPicker } from "../submit/MethodPicker";
+import { MoleculeRow } from "../submit/MoleculeRow";
+
+const TASK_HELP: Record<Task, string> = {
+  "single-point": "The energy, dipole moment and orbital energies at the given structure.",
+  opt: "Find the nearest minimum-energy structure.",
+  freq: "Vibrational frequencies and IR intensities at the given structure, which should already be optimised with the same method.",
+  "opt-freq": "Optimise, then compute frequencies, the IR spectrum and, at a minimum, thermochemistry. Use this to check a structure by IR or rank isomers.",
+};
+
+export function SubmitScreen({ project }: { project?: string }) {
+  const api = useApi();
+  const navigate = useNavigate();
+  const projects = useQuery({ queryKey: ["projects"], queryFn: () => api.projects() });
+  const targets = useQuery({ queryKey: ["targets"], queryFn: () => api.targets() });
+  const [d, setD] = useState<Draft>({ project: project ?? "", molecules: [emptyMolecule()], task: "opt-freq",
+    method: null, basis: null, target: "", device: "auto", startAt: null, priority: "0", after: [], setName: "" });
+  const [startText, setStartText] = useState("");
+  const [tried, setTried] = useState(false);
+  const chosen = d.project || projects.data?.[0]?.project_id || "";
+  // The stub target writes stand-in results within seconds, so a demonstration starts there.
+  const target = d.target || (targets.data?.find((t) => t.config.kind === "stub") ?? targets.data?.[0])?.name || "local";
+  const draft = { ...d, project: chosen, target, startAt: startText ? fromLocalInput(startText) : null };
+  const [openOffset, setOpenOffset] = useState(0);
+  const open = useQuery({ queryKey: ["jobs", { project: chosen, open: true, offset: openOffset }],
+    enabled: chosen !== "", placeholderData: keepPreviousData,
+    queryFn: () => api.jobs({ project: chosen, state: ["queued", "submitted", "running"],
+      limit: JOB_PAGE_SIZE, offset: openOffset }) });
+  const submit = useMutation({ mutationFn: () => api.submit(toSubmission(draft)),
+    onSuccess: (out) => void navigate(out.set_id
+      ? { to: "/sets/$setId", params: { setId: out.set_id } }
+      : { to: "/jobs/$jobId", params: { jobId: out.jobs[0]!.job_id } }) });
+  const problems = draftProblems(draft);
+  const send = (e: FormEvent) => {
+    e.preventDefault();
+    setTried(true);
+    if (problems.length === 0) submit.mutate();
+  };
+  const setMolecule = (i: number, m: DraftMolecule) => setD({ ...d, molecules: d.molecules.map((x, j) => j === i ? m : x) });
+  return (
+    <PanelForm onSubmit={send} aria-labelledby="submit-title" noValidate>
+      <h1 id="submit-title" className="mb-3">New job</h1>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(340px,1fr))] gap-4">
+        <div>
+          <Field label="Project">
+            <NativeSelect value={chosen} onChange={(e) => { setOpenOffset(0); setD({ ...d, project: e.target.value }); }}>
+              {(projects.data ?? []).map((p) => <NativeSelectOption key={p.project_id} value={p.project_id}>{p.name}</NativeSelectOption>)}
+            </NativeSelect></Field>
+          {d.molecules.map((m, i) => (
+            <MoleculeRow key={i} m={m} index={i} onChange={(x) => setMolecule(i, x)}
+              onRemove={d.molecules.length > 1 ? () => setD({ ...d, molecules: d.molecules.filter((_, j) => j !== i) }) : undefined} />
+          ))}
+          <Button type="button" variant="outline" onClick={() => setD({ ...d, molecules: [...d.molecules, emptyMolecule()] })}>Add another molecule</Button>
+          {d.molecules.length > 1 && (
+            <Field label="Job set name" hint="The molecules become one job set, so that their energies can be compared.">
+              <Input value={d.setName} onChange={(e) => setD({ ...d, setName: e.target.value })} placeholder="for example, C2H4O isomers" /></Field>
+          )}
+        </div>
+        <div>
+          <Fieldset legend="Calculation">
+            {(Object.keys(TASK_LABEL) as Task[]).map((t) => (
+              <label key={t} className="my-1.5 flex items-start gap-2 rounded-md border border-border p-2.5 has-[:checked]:border-brand has-[:checked]:bg-brand-tint">
+                <input type="radio" name="task" className="mt-0.5 shrink-0" checked={d.task === t} onChange={() => setD({ ...d, task: t })} />
+                <span><strong>{TASK_LABEL[t]}</strong><br /><Hint as="span">{TASK_HELP[t]}</Hint></span>
+              </label>
+            ))}
+            <MethodPicker method={d.method} basis={d.basis} task={d.task} device={d.device}
+              onChange={(v) => setD({ ...d, ...v })} />
+          </Fieldset>
+          <Fieldset legend="Where and when">
+            <Field label="Target">
+              <NativeSelect value={target} onChange={(e) => setD({ ...d, target: e.target.value })}>
+                {targets.data
+                  ? targets.data.map((t) => <NativeSelectOption key={t.name} value={t.name}>
+                    {t.config.kind === "stub" ? `${t.name} (stand-in values, no calculation)` : t.name}</NativeSelectOption>)
+                  : <NativeSelectOption value="local">local</NativeSelectOption>}
+              </NativeSelect></Field>
+            <Field label="Device">
+              <NativeSelect value={d.device} onChange={(e) => setD({ ...d, device: e.target.value as Draft["device"] })}>
+                <NativeSelectOption value="auto">Automatic: the GPU when it can run the method, otherwise the CPU</NativeSelectOption>
+                <NativeSelectOption value="cpu">CPU</NativeSelectOption><NativeSelectOption value="gpu">GPU</NativeSelectOption>
+              </NativeSelect></Field>
+            <Field label="Start" hint="Leave empty to start as soon as the target has a free slot and its run window is open.">
+              <Input type="datetime-local" className="w-auto" value={startText} onChange={(e) => setStartText(e.target.value)} /></Field>
+            <Field label="Priority" hint="Higher numbers start first within a target's queue.">
+              <Input value={d.priority} onChange={(e) => setD({ ...d, priority: e.target.value })} inputMode="numeric" className="w-24" /></Field>
+            <Field label="Start after these jobs finish" hint="If one of them fails, this job does not start, and it shows which one failed.">
+              <select multiple value={d.after} size={Math.min(6, Math.max(2, open.data?.items.length ?? 2))}
+                className="w-full rounded-md border border-input bg-surface p-1"
+                onChange={(e) => setD({ ...d, after: [...e.target.selectedOptions].map((o) => o.value) })}>
+                {(open.data?.items ?? []).map((j) => <option key={j.job_id} value={j.job_id}>{j.name} ({j.state})</option>)}
+              </select></Field>
+            <Pager page={open.data} noun="open jobs" label="Pages of open jobs" onOffset={setOpenOffset} />
+          </Fieldset>
+        </div>
+      </div>
+      {tried && problems.length > 0 && (
+        <Marking as="ul" tone="error" role="alert" className="list-disc pl-8">{problems.map((p) => <li key={p}>{p}</li>)}</Marking>
+      )}
+      <ErrorNote error={submit.error} />
+      <div className="mt-4 flex items-center gap-3 border-t border-border pt-4"><Button disabled={submit.isPending}>Submit</Button></div>
+    </PanelForm>
+  );
+}

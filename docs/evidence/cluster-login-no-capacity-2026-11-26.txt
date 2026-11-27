@@ -1,0 +1,17 @@
+# Recorded 2026-11-26 from a university cluster by scripts/record-slurm-output.sh; the device code, login pod identifier and job number are replaced with placeholders.
+Authenticate at
+-----------------
+https://cilogon.org/device/?user_code=AAA-BBB-CCC
+-----------------
+Waiting for user authentication...
+
+Authentication successful.
+
+Waiting for login pod capacity in partition 'login' (Slurm reason: Resources)...
+ERROR: No capacity currently available in Slurm partition 'login' to start login-USER_ID (Resources).
+salloc: Pending job allocation 1000
+salloc: job 1000 queued and waiting for resources
+salloc: Job has been cancelled
+salloc: Job allocation 1000 has been revoked.
+salloc: error: Job submit/allocate failed: Job/step already completing or completed
+Unable to start login pod (login-USER_ID). Check cluster capacity or contact support.

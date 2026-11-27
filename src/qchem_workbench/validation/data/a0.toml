@@ -1,0 +1,253 @@
+# Tier A0 inputs (spec section 6). Workbench choices, provisional until the chemist
+# collaborator reviews them.
+#
+# [[molecule]]: small organic molecules for the CPU-against-GPU comparison. Each starts from the
+# workbench's own SMILES embedding (chem/smiles.py, fixed seed), so the comparison runs the
+# route a researcher uses, and both devices receive the identical structure.
+#
+# [[psi4]]: Psi4 test-suite cases (psi4/psi4 tests at tag v1.10, LGPL-3.0; citation and terms in
+# sources.toml, dataset psi4). The geometry is the test's own: Cartesian input is copied,
+# and a water Z-matrix (O; H 1 R; H 1 R 2 A) is converted with O at the origin, the first H on
+# +z and the second H in the xz plane, to 12 decimals. The nuclear-repulsion check confirms that
+# the geometry matches the reference. For "variable", the reference is the value the test input
+# assigns to that name (index picks one entry of a list); for "total_energy_occurrence", it is
+# the n-th "Total Energy =" line of the test's output.ref, counting from 1, and for
+# "output_nuclear_repulsion_occurrence", it is the n-th "Nuclear repulsion =" line.
+#
+# psi4_bohr_angstrom: the bohr radius in angstrom that Psi4 used to place the nuclei of the
+# case's reference. The workbench scales every angstrom coordinate by PySCF's constant divided
+# by this one (tier_a0.psi4_molecule), so the engine puts the nuclei at Psi4's bohr positions.
+# - 0.52917721067 is Psi4's own constant at the pinned commit (the CODATA 2014 value;
+#   psi4/include/psi4/physconst.h, line 402, pc_bohr2angstroms). Every test input listed here
+#   reproduces its reference nuclear repulsion with it to 1e-9 (computed 2026-11-24).
+# - 0.52917720859 is the CODATA 2006 value. It reproduces the "Nuclear repulsion =" line of
+#   dft-b3lyp's output.ref to 2e-15 hartree (computed 2026-11-24). That file was written by an
+#   older Psi4 than the pinned commit, so its reference follows the older constant.
+
+[[molecule]]
+id = "water"
+smiles = "O"
+
+[[molecule]]
+id = "ammonia"
+smiles = "N"
+
+[[molecule]]
+id = "methane"
+smiles = "C"
+
+[[molecule]]
+id = "hydrogen-cyanide"
+smiles = "C#N"
+
+[[molecule]]
+id = "acetylene"
+smiles = "C#C"
+
+[[molecule]]
+id = "formaldehyde"
+smiles = "C=O"
+
+[[molecule]]
+id = "methanol"
+smiles = "CO"
+
+[[molecule]]
+id = "ethylene"
+smiles = "C=C"
+
+[[molecule]]
+id = "formic-acid"
+smiles = "OC=O"
+
+[[molecule]]
+id = "acetonitrile"
+smiles = "CC#N"
+
+[[psi4]]
+id = "scf1"
+psi4_bohr_angstrom = 0.52917721067
+kind = "hf"
+method = "hf"
+basis = "cc-pvqz"
+source = "psi4/scf1/input.dat"
+nuclear_repulsion = { variable = "nucenergy" }
+energy = { variable = "refenergy" }
+xyz = """
+2
+BH, scf1
+B 0.0 0.0 0.0
+H 0.0 0.0 1.0
+"""
+
+[[psi4]]
+id = "castup1"
+psi4_bohr_angstrom = 0.52917721067
+kind = "hf"
+method = "hf"
+basis = "cc-pvdz"
+source = "psi4/castup1/input.dat"
+nuclear_repulsion = { variable = "nucenergy" }
+energy = { variable = "refenergy" }
+xyz = """
+3
+water R = 1.0 A = 104.5, castup1
+O 0.0 0.0 0.0
+H 0.0 0.0 1.0
+H 0.968147640378 0.0 -0.250380004054
+"""
+
+[[psi4]]
+id = "sad1"
+psi4_bohr_angstrom = 0.52917721067
+kind = "hf"
+method = "hf"
+basis = "cc-pvdz"
+source = "psi4/sad1/input.dat"
+nuclear_repulsion = { variable = "Nref" }
+energy = { variable = "Eref" }
+xyz = """
+3
+water R = 1.0 A = 90, sad1
+O 0.0 0.0 0.0
+H 0.0 0.0 1.0
+H 1.0 0.0 0.0
+"""
+
+[[psi4]]
+id = "scf4-1"
+psi4_bohr_angstrom = 0.52917721067
+kind = "hf"
+method = "hf"
+basis = "cc-pvdz"
+source = "psi4/scf4/input.dat"
+nuclear_repulsion = { variable = "refENuc", index = 0 }
+energy = { variable = "refSCF", index = 0 }
+xyz = """
+3
+water R = 0.9 A = 102, scf4
+O 0.0 0.0 0.0
+H 0.0 0.0 0.9
+H 0.880332840660 0.0 -0.187120521736
+"""
+
+[[psi4]]
+id = "scf4-2"
+psi4_bohr_angstrom = 0.52917721067
+kind = "hf"
+method = "hf"
+basis = "cc-pvdz"
+source = "psi4/scf4/input.dat"
+nuclear_repulsion = { variable = "refENuc", index = 1 }
+energy = { variable = "refSCF", index = 1 }
+xyz = """
+3
+water R = 0.9 A = 104, scf4
+O 0.0 0.0 0.0
+H 0.0 0.0 0.9
+H 0.873266153648 0.0 -0.217729706040
+"""
+
+[[psi4]]
+id = "scf4-3"
+psi4_bohr_angstrom = 0.52917721067
+kind = "hf"
+method = "hf"
+basis = "cc-pvdz"
+source = "psi4/scf4/input.dat"
+nuclear_repulsion = { variable = "refENuc", index = 2 }
+energy = { variable = "refSCF", index = 2 }
+xyz = """
+3
+water R = 1.0 A = 102, scf4
+O 0.0 0.0 0.0
+H 0.0 0.0 1.0
+H 0.978147600734 0.0 -0.207911690818
+"""
+
+[[psi4]]
+id = "scf4-4"
+psi4_bohr_angstrom = 0.52917721067
+kind = "hf"
+method = "hf"
+basis = "cc-pvdz"
+source = "psi4/scf4/input.dat"
+nuclear_repulsion = { variable = "refENuc", index = 3 }
+energy = { variable = "refSCF", index = 3 }
+xyz = """
+3
+water R = 1.0 A = 104, scf4
+O 0.0 0.0 0.0
+H 0.0 0.0 1.0
+H 0.970295726276 0.0 -0.241921895600
+"""
+
+[[psi4]]
+id = "scf4-5"
+psi4_bohr_angstrom = 0.52917721067
+kind = "hf"
+method = "hf"
+basis = "cc-pvdz"
+source = "psi4/scf4/input.dat"
+nuclear_repulsion = { variable = "refENuc", index = 4 }
+energy = { variable = "refSCF", index = 4 }
+xyz = """
+3
+water R = 1.1 A = 102, scf4
+O 0.0 0.0 0.0
+H 0.0 0.0 1.1
+H 1.075962360807 0.0 -0.228702859900
+"""
+
+[[psi4]]
+id = "scf4-6"
+psi4_bohr_angstrom = 0.52917721067
+kind = "hf"
+method = "hf"
+basis = "cc-pvdz"
+source = "psi4/scf4/input.dat"
+nuclear_repulsion = { variable = "refENuc", index = 5 }
+energy = { variable = "refSCF", index = 5 }
+xyz = """
+3
+water R = 1.1 A = 104, scf4
+O 0.0 0.0 0.0
+H 0.0 0.0 1.1
+H 1.067325298904 0.0 -0.266114085160
+"""
+
+# B3LYP in Psi4 is the VWN-RPA variant, the same as the workbench's (Libxc functional 402;
+# Psi4's dft-b3lyp test compares it with NWChem's default). The workbench offers B3LYP only with
+# D3(BJ), so the comparison uses the workbench energy without its recorded dispersion term.
+[[psi4]]
+id = "dft-b3lyp"
+psi4_bohr_angstrom = 0.52917720859
+kind = "dft"
+method = "b3lyp-d3bj"
+basis = "aug-cc-pvdz"
+source = "psi4/dft-b3lyp/output.ref"
+nuclear_repulsion = { output_nuclear_repulsion_occurrence = 1 }
+energy = { total_energy_occurrence = 1 }
+xyz = """
+3
+water, dft-b3lyp
+O -1.551007 -0.114520 0.000000
+H -1.934259 0.762503 0.000000
+H -0.599677 0.040712 0.000000
+"""
+
+# A single atom has no D3(BJ) pair term, so PBE0-D3(BJ) on neon is PBE0.
+[[psi4]]
+id = "dft-custom-hybrid-pbe0"
+psi4_bohr_angstrom = 0.52917721067
+kind = "dft"
+method = "pbe0-d3bj"
+basis = "cc-pvdz"
+source = "psi4/dft-custom-hybrid/output.ref"
+nuclear_repulsion = { output_nuclear_repulsion_occurrence = 1 }
+energy = { total_energy_occurrence = 2 }
+xyz = """
+1
+neon, dft-custom-hybrid
+Ne 0.0 0.0 0.0
+"""

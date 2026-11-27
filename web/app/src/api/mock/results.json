@@ -1,0 +1,1655 @@
+{
+  "job-acetaldehyde": {
+    "job_id": "job-acetaldehyde",
+    "result": {
+      "dipole_debye": [
+        1.762,
+        1.444,
+        1.972
+      ],
+      "dipole_origin": "centre_of_mass",
+      "energy_hartree": -152.95897624677204,
+      "failure": null,
+      "final_molecule": {
+        "bonds": [
+          [
+            0,
+            1,
+            1.0
+          ],
+          [
+            1,
+            2,
+            2.0
+          ],
+          [
+            0,
+            3,
+            1.0
+          ],
+          [
+            0,
+            4,
+            1.0
+          ],
+          [
+            0,
+            5,
+            1.0
+          ],
+          [
+            1,
+            6,
+            1.0
+          ]
+        ],
+        "charge": 0,
+        "coordinates_angstrom": [
+          [
+            -0.6478111750132333,
+            0.0070533608047832885,
+            -0.06154120334419043
+          ],
+          [
+            0.8426069282824376,
+            -0.014971294927752322,
+            0.0829855022622171
+          ],
+          [
+            1.5733184346692441,
+            0.888521094646217,
+            -0.30964020875360004
+          ],
+          [
+            -0.9618561229983915,
+            -0.8522569478186145,
+            -0.6585290334789157
+          ],
+          [
+            -0.9629203649866689,
+            0.9287031455187051,
+            -0.5569495973463678
+          ],
+          [
+            -1.1039616098654959,
+            -0.047170568093852026,
+            0.9296279576259463
+          ],
+          [
+            1.2606239099121017,
+            -0.909878790129497,
+            0.5740465830349148
+          ]
+        ],
+        "elements": [
+          "C",
+          "C",
+          "O",
+          "H",
+          "H",
+          "H",
+          "H"
+        ],
+        "multiplicity": 1,
+        "name": "acetaldehyde",
+        "parent_hash": null,
+        "schema_version": 1
+      },
+      "job_id": "job-acetaldehyde",
+      "optimisation_converged": true,
+      "orbitals": {
+        "homo_hartree": -0.2867,
+        "lumo_hartree": 0.1091
+      },
+      "phase": "gas",
+      "provenance": {
+        "actor": null,
+        "device": "cpu",
+        "ecp": null,
+        "engine_versions": {
+          "stub-engine": "stand-in values; no calculation was run"
+        },
+        "finished_at": "2026-11-24T02:00:05Z",
+        "gpu": null,
+        "gpu_mode": null,
+        "image": {
+          "digest": "sha256:cd245e732bdec088ac0fe5aea49ec368cf3688fa704cf0f59210bc0645c25422",
+          "reference": "qcw-stub-engine"
+        },
+        "molecule_hash": "sha256:88b8088144b580a58b8bbb6c8c9282c5171acfd4ac7e990d5836f5faa9778e35",
+        "route": "interface",
+        "settings": {
+          "basis": {
+            "origin": "method",
+            "provisional": false,
+            "source": "Grimme et al., J. Chem. Phys. 2021, 154, 064103; Spec section 4, chemistry defaults table",
+            "value": "def2-mtzvpp"
+          },
+          "density_fitting": {
+            "origin": "method",
+            "provisional": false,
+            "source": "r2SCAN-3c is defined with RI-J density fitting (Grimme et al., J. Chem. Phys. 2021, 154, 064103; PySCF dft3c)",
+            "value": true
+          },
+          "device": {
+            "origin": "default",
+            "provisional": true,
+            "source": "Spec section 3: the GPU when it is usable and enabled for the method, otherwise the CPU",
+            "value": "auto"
+          },
+          "ecp": {
+            "origin": "method",
+            "provisional": false,
+            "source": "Grimme et al., J. Chem. Phys. 2021, 154, 064103; Spec section 4, chemistry defaults table",
+            "value": "method-defined"
+          },
+          "grid_level": {
+            "origin": "method",
+            "provisional": true,
+            "source": "PySCF 2.15.1 (pyscf/hessian/rks.py, _check_mgga_grids) warns 'MGGA Hessian is sensitive to dft grids. grids.level {grids.level} may not be dense enough.' when a meta-GGA Hessian runs below grid level 5; workbench default for r2SCAN-3c frequency tasks, set by the project lead on 2026-11-23 for the chemist collaborator to review (Spec section 4, chemistry defaults table)",
+            "value": 5
+          },
+          "method": {
+            "origin": "default",
+            "provisional": true,
+            "source": "Grimme et al., J. Chem. Phys. 2021, 154, 064103; spec section 4, chemistry defaults table",
+            "value": "r2scan-3c"
+          },
+          "opt_convergence": {
+            "origin": "default",
+            "provisional": true,
+            "source": "PySCF 2.15.1 default (geomopt.geometric_solver.kernel docstring; geomeTRIC defaults)",
+            "value": {
+              "convergence_dmax": 0.0018,
+              "convergence_drms": 0.0012,
+              "convergence_energy": 1e-06,
+              "convergence_gmax": 0.00045,
+              "convergence_grms": 0.0003
+            }
+          },
+          "opt_max_steps": {
+            "origin": "default",
+            "provisional": true,
+            "source": "PySCF 2.15.1 default (geomopt.geometric_solver.kernel maxsteps)",
+            "value": 100
+          },
+          "optimizer": {
+            "origin": "default",
+            "provisional": true,
+            "source": "geomeTRIC 1.1.1, a required dependency of GPU4PySCF 1.9.2; geomeTRIC against pyberny is an open question for the chemist collaborator",
+            "value": "geometric"
+          },
+          "pressure_pa": {
+            "origin": "default",
+            "provisional": true,
+            "source": "PySCF 2.15.1 default (hessian.thermo.thermo pressure, 1 atm)",
+            "value": 101325.0
+          },
+          "scf_conv_tol": {
+            "origin": "default",
+            "provisional": true,
+            "source": "PySCF 2.15.1 default (scf.hf.SCF.conv_tol)",
+            "value": 1e-09
+          },
+          "scf_max_cycle": {
+            "origin": "default",
+            "provisional": true,
+            "source": "PySCF 2.15.1 allows 50 cycles; the workbench allows 100 before reporting non-convergence",
+            "value": 100
+          },
+          "symmetry_tolerance_bohr": {
+            "origin": "default",
+            "provisional": true,
+            "source": "NWChem's default atom-equivalence threshold for automatic symmetry detection (geometry directive keyword autosym, default 1d-2; threquiv = 1d-2 in src/geom/geom_input.F, applied to coordinates stored in atomic units); used for the point group and rotational symmetry number of RRHO thermochemistry",
+            "value": 0.01
+          },
+          "temperature_k": {
+            "origin": "default",
+            "provisional": true,
+            "source": "IUPAC standard ambient temperature",
+            "value": 298.15
+          }
+        },
+        "started_at": "2026-11-24T02:00:00Z",
+        "target": "stub",
+        "task": "opt-freq",
+        "workbench_version": "0.1.0.dev0"
+      },
+      "result_id": "r-job-acetaldehyde",
+      "scf_converged": true,
+      "schema_version": 1,
+      "status": "completed",
+      "thermochemistry": {
+        "enthalpy_hartree": -152.88779233507694,
+        "entropy_hartree_per_k": 0.00031,
+        "gibbs_hartree": -152.98021883507693,
+        "point_group": "C1",
+        "pressure_pa": 101325.0,
+        "symmetry_number": 1,
+        "temperature_k": 298.15,
+        "zpe_hartree": 0.0673839116951
+      },
+      "thermochemistry_warning": null,
+      "vibrations": {
+        "frequencies_cm1": [
+          751.85,
+          956.79,
+          975.37,
+          1044.08,
+          1376.94,
+          1445.66,
+          1616.46,
+          1664.01,
+          2143.49,
+          2591.31,
+          2777.32,
+          2785.83,
+          2801.88,
+          2962.46,
+          3684.67
+        ],
+        "imaginary_count": 0,
+        "ir_intensities_km_mol": [
+          119.11,
+          91.15,
+          127.9,
+          131.27,
+          28.23,
+          38.75,
+          23.08,
+          86.92,
+          118.18,
+          137.1,
+          77.15,
+          46.24,
+          133.88,
+          95.5,
+          3.15
+        ],
+        "is_minimum": true,
+        "residual_gradient": {
+          "gradient_hartree_per_bohr": [
+            [
+              5.342297668886548e-06,
+              -7.472487837048219e-06,
+              1.8929274871245354e-06
+            ],
+            [
+              -6.706084584713788e-06,
+              4.142558811325587e-06,
+              -9.192741190318555e-06
+            ],
+            [
+              -3.0868494502031908e-06,
+              3.1442501918783392e-06,
+              -6.2141905420023365e-06
+            ],
+            [
+              -1.4810651549584785e-06,
+              8.767143857337671e-06,
+              -3.8907338672374987e-07
+            ],
+            [
+              -4.549008719991501e-06,
+              -9.84539250461165e-06,
+              -7.312201658878187e-06
+            ],
+            [
+              4.877382643978581e-06,
+              3.588667942884918e-06,
+              8.647816378666632e-06
+            ],
+            [
+              7.812635540303067e-06,
+              -9.251488824009333e-06,
+              -6.978100689089258e-06
+            ]
+          ],
+          "grid_level": 5,
+          "is_stationary": true,
+          "max_hartree_per_bohr": 1.397573643045132e-05,
+          "max_threshold_hartree_per_bohr": 0.00045,
+          "rms_hartree_per_bohr": 1.1017557204232305e-05,
+          "rms_threshold_hartree_per_bohr": 0.0003,
+          "warning": null
+        }
+      }
+    },
+    "summary": {
+      "citations": [],
+      "device": "cpu",
+      "energy_hartree": -152.95897624677204,
+      "failure": null,
+      "imaginary_count": 0,
+      "is_minimum": true,
+      "methods_paragraph": "These are stand-in values from the workbench's stub engine. No calculation was run, so they must not be reported as results.",
+      "phase": "gas",
+      "stand_in": true,
+      "status": "completed",
+      "thermochemistry": {
+        "enthalpy_hartree": -152.88779233507694,
+        "entropy_hartree_per_k": 0.00031,
+        "gibbs_hartree": -152.98021883507693,
+        "point_group": "C1",
+        "pressure_pa": 101325.0,
+        "symmetry_number": 1,
+        "temperature_k": 298.15,
+        "zpe_hartree": 0.0673839116951
+      },
+      "warnings": []
+    }
+  },
+  "job-not-minimum": {
+    "job_id": "job-not-minimum",
+    "result": {
+      "dipole_debye": [
+        -1.217,
+        1.813,
+        1.237
+      ],
+      "dipole_origin": "centre_of_mass",
+      "energy_hartree": -76.13118346900815,
+      "failure": null,
+      "final_molecule": {
+        "bonds": null,
+        "charge": 0,
+        "coordinates_angstrom": [
+          [
+            0.0,
+            0.0,
+            0.1173
+          ],
+          [
+            0.0,
+            0.7572,
+            -0.4692
+          ],
+          [
+            0.0,
+            -0.7572,
+            -0.4692
+          ]
+        ],
+        "elements": [
+          "O",
+          "H",
+          "H"
+        ],
+        "multiplicity": 1,
+        "name": "water, constrained",
+        "parent_hash": null,
+        "schema_version": 1
+      },
+      "job_id": "job-not-minimum",
+      "optimisation_converged": null,
+      "orbitals": {
+        "homo_hartree": -0.3659,
+        "lumo_hartree": 0.0335
+      },
+      "phase": "gas",
+      "provenance": {
+        "actor": null,
+        "device": "cpu",
+        "ecp": null,
+        "engine_versions": {
+          "stub-engine": "stand-in values; no calculation was run"
+        },
+        "finished_at": "2026-11-24T02:00:05Z",
+        "gpu": null,
+        "gpu_mode": null,
+        "image": {
+          "digest": "sha256:cd245e732bdec088ac0fe5aea49ec368cf3688fa704cf0f59210bc0645c25422",
+          "reference": "qcw-stub-engine"
+        },
+        "molecule_hash": "sha256:cc6cb0c42a47e7c7dc4cd6557f92b54c9184787e85c2b8b8fa2c09522a1691ac",
+        "route": "interface",
+        "settings": {
+          "basis": {
+            "origin": "method",
+            "provisional": false,
+            "source": "Grimme et al., J. Chem. Phys. 2021, 154, 064103; Spec section 4, chemistry defaults table",
+            "value": "def2-mtzvpp"
+          },
+          "density_fitting": {
+            "origin": "method",
+            "provisional": false,
+            "source": "r2SCAN-3c is defined with RI-J density fitting (Grimme et al., J. Chem. Phys. 2021, 154, 064103; PySCF dft3c)",
+            "value": true
+          },
+          "device": {
+            "origin": "default",
+            "provisional": true,
+            "source": "Spec section 3: the GPU when it is usable and enabled for the method, otherwise the CPU",
+            "value": "auto"
+          },
+          "ecp": {
+            "origin": "method",
+            "provisional": false,
+            "source": "Grimme et al., J. Chem. Phys. 2021, 154, 064103; Spec section 4, chemistry defaults table",
+            "value": "method-defined"
+          },
+          "grid_level": {
+            "origin": "method",
+            "provisional": true,
+            "source": "PySCF 2.15.1 (pyscf/hessian/rks.py, _check_mgga_grids) warns 'MGGA Hessian is sensitive to dft grids. grids.level {grids.level} may not be dense enough.' when a meta-GGA Hessian runs below grid level 5; workbench default for r2SCAN-3c frequency tasks, set by the project lead on 2026-11-23 for the chemist collaborator to review (Spec section 4, chemistry defaults table)",
+            "value": 5
+          },
+          "method": {
+            "origin": "default",
+            "provisional": true,
+            "source": "Grimme et al., J. Chem. Phys. 2021, 154, 064103; spec section 4, chemistry defaults table",
+            "value": "r2scan-3c"
+          },
+          "opt_convergence": {
+            "origin": "default",
+            "provisional": true,
+            "source": "PySCF 2.15.1 default (geomopt.geometric_solver.kernel docstring; geomeTRIC defaults)",
+            "value": {
+              "convergence_dmax": 0.0018,
+              "convergence_drms": 0.0012,
+              "convergence_energy": 1e-06,
+              "convergence_gmax": 0.00045,
+              "convergence_grms": 0.0003
+            }
+          },
+          "opt_max_steps": {
+            "origin": "default",
+            "provisional": true,
+            "source": "PySCF 2.15.1 default (geomopt.geometric_solver.kernel maxsteps)",
+            "value": 100
+          },
+          "optimizer": {
+            "origin": "default",
+            "provisional": true,
+            "source": "geomeTRIC 1.1.1, a required dependency of GPU4PySCF 1.9.2; geomeTRIC against pyberny is an open question for the chemist collaborator",
+            "value": "geometric"
+          },
+          "pressure_pa": {
+            "origin": "default",
+            "provisional": true,
+            "source": "PySCF 2.15.1 default (hessian.thermo.thermo pressure, 1 atm)",
+            "value": 101325.0
+          },
+          "scf_conv_tol": {
+            "origin": "default",
+            "provisional": true,
+            "source": "PySCF 2.15.1 default (scf.hf.SCF.conv_tol)",
+            "value": 1e-09
+          },
+          "scf_max_cycle": {
+            "origin": "default",
+            "provisional": true,
+            "source": "PySCF 2.15.1 allows 50 cycles; the workbench allows 100 before reporting non-convergence",
+            "value": 100
+          },
+          "symmetry_tolerance_bohr": {
+            "origin": "default",
+            "provisional": true,
+            "source": "NWChem's default atom-equivalence threshold for automatic symmetry detection (geometry directive keyword autosym, default 1d-2; threquiv = 1d-2 in src/geom/geom_input.F, applied to coordinates stored in atomic units); used for the point group and rotational symmetry number of RRHO thermochemistry",
+            "value": 0.01
+          },
+          "temperature_k": {
+            "origin": "default",
+            "provisional": true,
+            "source": "IUPAC standard ambient temperature",
+            "value": 298.15
+          }
+        },
+        "started_at": "2026-11-24T02:00:00Z",
+        "target": "stub",
+        "task": "freq",
+        "workbench_version": "0.1.0.dev0"
+      },
+      "result_id": "r-job-not-minimum",
+      "scf_converged": true,
+      "schema_version": 1,
+      "status": "completed",
+      "thermochemistry": null,
+      "thermochemistry_warning": null,
+      "vibrations": {
+        "frequencies_cm1": [
+          -412.3,
+          1222.45,
+          1704.06
+        ],
+        "imaginary_count": 1,
+        "ir_intensities_km_mol": [
+          116.05,
+          105.32,
+          48.37
+        ],
+        "is_minimum": false,
+        "residual_gradient": {
+          "gradient_hartree_per_bohr": [
+            [
+              8.983517143692497e-06,
+              -2.797766354296261e-06,
+              -7.169862960418137e-06
+            ],
+            [
+              -2.081093915316163e-06,
+              1.9510752670935057e-06,
+              6.808453328547103e-06
+            ],
+            [
+              6.200608911070479e-07,
+              -1.0296324392643343e-06,
+              -8.512216979685239e-06
+            ]
+          ],
+          "grid_level": 5,
+          "is_stationary": true,
+          "max_hartree_per_bohr": 1.182953979305303e-05,
+          "max_threshold_hartree_per_bohr": 0.00045,
+          "rms_hartree_per_bohr": 9.457504099965043e-06,
+          "rms_threshold_hartree_per_bohr": 0.0003,
+          "warning": null
+        }
+      }
+    },
+    "summary": {
+      "citations": [],
+      "device": "cpu",
+      "energy_hartree": -76.13118346900815,
+      "failure": null,
+      "imaginary_count": 1,
+      "is_minimum": false,
+      "methods_paragraph": "These are stand-in values from the workbench's stub engine. No calculation was run, so they must not be reported as results.",
+      "phase": "gas",
+      "stand_in": true,
+      "status": "completed",
+      "thermochemistry": null,
+      "warnings": []
+    }
+  },
+  "job-oxirane": {
+    "job_id": "job-oxirane",
+    "result": {
+      "dipole_debye": [
+        -1.732,
+        1.759,
+        -1.359
+      ],
+      "dipole_origin": "centre_of_mass",
+      "energy_hartree": -152.9506191504273,
+      "failure": null,
+      "final_molecule": {
+        "bonds": [
+          [
+            0,
+            1,
+            1.0
+          ],
+          [
+            1,
+            2,
+            1.0
+          ],
+          [
+            2,
+            0,
+            1.0
+          ],
+          [
+            0,
+            3,
+            1.0
+          ],
+          [
+            0,
+            4,
+            1.0
+          ],
+          [
+            1,
+            5,
+            1.0
+          ],
+          [
+            1,
+            6,
+            1.0
+          ]
+        ],
+        "charge": 0,
+        "coordinates_angstrom": [
+          [
+            0.7506039317943137,
+            0.03796809378354093,
+            -0.015262592861366848
+          ],
+          [
+            -0.7504219615068638,
+            -0.03518877756212595,
+            -0.026627545921897294
+          ],
+          [
+            -0.005193485742032154,
+            -0.07940970061231492,
+            1.1969833248869615
+          ],
+          [
+            1.2223322254405018,
+            0.9906946046714854,
+            -0.21902485861811063
+          ],
+          [
+            1.3119341194913376,
+            -0.8289857940682949,
+            -0.3393513097307124
+          ],
+          [
+            -1.2198267667424847,
+            -0.9523789021728121,
+            -0.3585265969789126
+          ],
+          [
+            -1.3094280627347739,
+            0.86730047596052,
+            -0.23819042077596578
+          ]
+        ],
+        "elements": [
+          "C",
+          "C",
+          "O",
+          "H",
+          "H",
+          "H",
+          "H"
+        ],
+        "multiplicity": 1,
+        "name": "oxirane",
+        "parent_hash": null,
+        "schema_version": 1
+      },
+      "job_id": "job-oxirane",
+      "optimisation_converged": true,
+      "orbitals": {
+        "homo_hartree": -0.2761,
+        "lumo_hartree": 0.0145
+      },
+      "phase": "gas",
+      "provenance": {
+        "actor": null,
+        "device": "cpu",
+        "ecp": null,
+        "engine_versions": {
+          "stub-engine": "stand-in values; no calculation was run"
+        },
+        "finished_at": "2026-11-24T02:00:05Z",
+        "gpu": null,
+        "gpu_mode": null,
+        "image": {
+          "digest": "sha256:cd245e732bdec088ac0fe5aea49ec368cf3688fa704cf0f59210bc0645c25422",
+          "reference": "qcw-stub-engine"
+        },
+        "molecule_hash": "sha256:df7d355acd7489221586c5672caf695332d4a4343582093d0c5c0592dabc1fcc",
+        "route": "interface",
+        "settings": {
+          "basis": {
+            "origin": "method",
+            "provisional": false,
+            "source": "Grimme et al., J. Chem. Phys. 2021, 154, 064103; Spec section 4, chemistry defaults table",
+            "value": "def2-mtzvpp"
+          },
+          "density_fitting": {
+            "origin": "method",
+            "provisional": false,
+            "source": "r2SCAN-3c is defined with RI-J density fitting (Grimme et al., J. Chem. Phys. 2021, 154, 064103; PySCF dft3c)",
+            "value": true
+          },
+          "device": {
+            "origin": "default",
+            "provisional": true,
+            "source": "Spec section 3: the GPU when it is usable and enabled for the method, otherwise the CPU",
+            "value": "auto"
+          },
+          "ecp": {
+            "origin": "method",
+            "provisional": false,
+            "source": "Grimme et al., J. Chem. Phys. 2021, 154, 064103; Spec section 4, chemistry defaults table",
+            "value": "method-defined"
+          },
+          "grid_level": {
+            "origin": "method",
+            "provisional": true,
+            "source": "PySCF 2.15.1 (pyscf/hessian/rks.py, _check_mgga_grids) warns 'MGGA Hessian is sensitive to dft grids. grids.level {grids.level} may not be dense enough.' when a meta-GGA Hessian runs below grid level 5; workbench default for r2SCAN-3c frequency tasks, set by the project lead on 2026-11-23 for the chemist collaborator to review (Spec section 4, chemistry defaults table)",
+            "value": 5
+          },
+          "method": {
+            "origin": "default",
+            "provisional": true,
+            "source": "Grimme et al., J. Chem. Phys. 2021, 154, 064103; spec section 4, chemistry defaults table",
+            "value": "r2scan-3c"
+          },
+          "opt_convergence": {
+            "origin": "default",
+            "provisional": true,
+            "source": "PySCF 2.15.1 default (geomopt.geometric_solver.kernel docstring; geomeTRIC defaults)",
+            "value": {
+              "convergence_dmax": 0.0018,
+              "convergence_drms": 0.0012,
+              "convergence_energy": 1e-06,
+              "convergence_gmax": 0.00045,
+              "convergence_grms": 0.0003
+            }
+          },
+          "opt_max_steps": {
+            "origin": "default",
+            "provisional": true,
+            "source": "PySCF 2.15.1 default (geomopt.geometric_solver.kernel maxsteps)",
+            "value": 100
+          },
+          "optimizer": {
+            "origin": "default",
+            "provisional": true,
+            "source": "geomeTRIC 1.1.1, a required dependency of GPU4PySCF 1.9.2; geomeTRIC against pyberny is an open question for the chemist collaborator",
+            "value": "geometric"
+          },
+          "pressure_pa": {
+            "origin": "default",
+            "provisional": true,
+            "source": "PySCF 2.15.1 default (hessian.thermo.thermo pressure, 1 atm)",
+            "value": 101325.0
+          },
+          "scf_conv_tol": {
+            "origin": "default",
+            "provisional": true,
+            "source": "PySCF 2.15.1 default (scf.hf.SCF.conv_tol)",
+            "value": 1e-09
+          },
+          "scf_max_cycle": {
+            "origin": "default",
+            "provisional": true,
+            "source": "PySCF 2.15.1 allows 50 cycles; the workbench allows 100 before reporting non-convergence",
+            "value": 100
+          },
+          "symmetry_tolerance_bohr": {
+            "origin": "default",
+            "provisional": true,
+            "source": "NWChem's default atom-equivalence threshold for automatic symmetry detection (geometry directive keyword autosym, default 1d-2; threquiv = 1d-2 in src/geom/geom_input.F, applied to coordinates stored in atomic units); used for the point group and rotational symmetry number of RRHO thermochemistry",
+            "value": 0.01
+          },
+          "temperature_k": {
+            "origin": "default",
+            "provisional": true,
+            "source": "IUPAC standard ambient temperature",
+            "value": 298.15
+          }
+        },
+        "started_at": "2026-11-24T02:00:00Z",
+        "target": "stub",
+        "task": "opt-freq",
+        "workbench_version": "0.1.0.dev0"
+      },
+      "result_id": "r-job-oxirane",
+      "scf_converged": true,
+      "schema_version": 1,
+      "status": "completed",
+      "thermochemistry": {
+        "enthalpy_hartree": -152.87908934456064,
+        "entropy_hartree_per_k": 0.00031,
+        "gibbs_hartree": -152.97151584456063,
+        "point_group": "C1",
+        "pressure_pa": 101325.0,
+        "symmetry_number": 1,
+        "temperature_k": 298.15,
+        "zpe_hartree": 0.067729805866625
+      },
+      "thermochemistry_warning": null,
+      "vibrations": {
+        "frequencies_cm1": [
+          364.75,
+          645.96,
+          894.51,
+          927.11,
+          1066.21,
+          1171.47,
+          1565.32,
+          1647.77,
+          2076.57,
+          2307.26,
+          2592.82,
+          3307.06,
+          3622.11,
+          3745.98,
+          3795.05
+        ],
+        "imaginary_count": 0,
+        "ir_intensities_km_mol": [
+          142.4,
+          148.28,
+          137.41,
+          98.43,
+          22.08,
+          123.73,
+          49.32,
+          18.23,
+          1.45,
+          20.77,
+          0.54,
+          90.97,
+          97.96,
+          137.2,
+          105.58
+        ],
+        "is_minimum": true,
+        "residual_gradient": {
+          "gradient_hartree_per_bohr": [
+            [
+              -7.746910434066646e-06,
+              6.90696002267643e-06,
+              -9.05616052665741e-06
+            ],
+            [
+              -2.733498850949785e-06,
+              -7.623778600085763e-06,
+              4.023318133156946e-06
+            ],
+            [
+              5.104690405983144e-06,
+              -1.0033234010317509e-07,
+              9.878759556551899e-06
+            ],
+            [
+              -8.44287561711121e-06,
+              4.297432720560015e-06,
+              7.380223324011294e-06
+            ],
+            [
+              2.989084417469486e-07,
+              -4.917605375806656e-06,
+              8.113220158549279e-06
+            ],
+            [
+              -5.886962070764315e-06,
+              -2.7048556791444606e-06,
+              -9.670101177624497e-06
+            ],
+            [
+              -2.2533009860083374e-06,
+              -5.992078263141877e-07,
+              -3.1755801945091114e-06
+            ]
+          ],
+          "grid_level": 5,
+          "is_stationary": true,
+          "max_hartree_per_bohr": 1.3774424180810205e-05,
+          "max_threshold_hartree_per_bohr": 0.00045,
+          "rms_hartree_per_bohr": 1.0559302866015385e-05,
+          "rms_threshold_hartree_per_bohr": 0.0003,
+          "warning": null
+        }
+      }
+    },
+    "summary": {
+      "citations": [],
+      "device": "cpu",
+      "energy_hartree": -152.9506191504273,
+      "failure": null,
+      "imaginary_count": 0,
+      "is_minimum": true,
+      "methods_paragraph": "These are stand-in values from the workbench's stub engine. No calculation was run, so they must not be reported as results.",
+      "phase": "gas",
+      "stand_in": true,
+      "status": "completed",
+      "thermochemistry": {
+        "enthalpy_hartree": -152.87908934456064,
+        "entropy_hartree_per_k": 0.00031,
+        "gibbs_hartree": -152.97151584456063,
+        "point_group": "C1",
+        "pressure_pa": 101325.0,
+        "symmetry_number": 1,
+        "temperature_k": 298.15,
+        "zpe_hartree": 0.067729805866625
+      },
+      "warnings": []
+    }
+  },
+  "job-scf-failed": {
+    "job_id": "job-scf-failed",
+    "result": {
+      "dipole_debye": null,
+      "dipole_origin": null,
+      "energy_hartree": null,
+      "failure": {
+        "last_energy_hartree": -76.2,
+        "message": "the SCF did not converge in 100 cycles",
+        "reason": "scf_not_converged",
+        "suggestions": [
+          "Check the charge and the structure.",
+          "Start from a cleaned-up geometry."
+        ]
+      },
+      "final_molecule": null,
+      "job_id": "job-scf-failed",
+      "optimisation_converged": null,
+      "orbitals": null,
+      "phase": "gas",
+      "provenance": {
+        "actor": "claude-code",
+        "device": "cpu",
+        "ecp": null,
+        "engine_versions": {
+          "stub-engine": "stand-in values; no calculation was run"
+        },
+        "finished_at": "2026-11-24T02:00:05Z",
+        "gpu": null,
+        "gpu_mode": null,
+        "image": {
+          "digest": "sha256:cd245e732bdec088ac0fe5aea49ec368cf3688fa704cf0f59210bc0645c25422",
+          "reference": "qcw-stub-engine"
+        },
+        "molecule_hash": "sha256:cc6cb0c42a47e7c7dc4cd6557f92b54c9184787e85c2b8b8fa2c09522a1691ac",
+        "route": "cli",
+        "settings": {
+          "basis": {
+            "origin": "method",
+            "provisional": false,
+            "source": "Grimme et al., J. Chem. Phys. 2021, 154, 064103; Spec section 4, chemistry defaults table",
+            "value": "def2-mtzvpp"
+          },
+          "density_fitting": {
+            "origin": "method",
+            "provisional": false,
+            "source": "r2SCAN-3c is defined with RI-J density fitting (Grimme et al., J. Chem. Phys. 2021, 154, 064103; PySCF dft3c)",
+            "value": true
+          },
+          "device": {
+            "origin": "default",
+            "provisional": true,
+            "source": "Spec section 3: the GPU when it is usable and enabled for the method, otherwise the CPU",
+            "value": "auto"
+          },
+          "ecp": {
+            "origin": "method",
+            "provisional": false,
+            "source": "Grimme et al., J. Chem. Phys. 2021, 154, 064103; Spec section 4, chemistry defaults table",
+            "value": "method-defined"
+          },
+          "grid_level": {
+            "origin": "default",
+            "provisional": true,
+            "source": "PySCF 2.15.1 default (dft.gen_grid.Grids.level); a method can set a finer grid for frequency tasks (MethodSpec.hessian_grid_level)",
+            "value": 3
+          },
+          "method": {
+            "origin": "default",
+            "provisional": true,
+            "source": "Grimme et al., J. Chem. Phys. 2021, 154, 064103; spec section 4, chemistry defaults table",
+            "value": "r2scan-3c"
+          },
+          "opt_convergence": {
+            "origin": "default",
+            "provisional": true,
+            "source": "PySCF 2.15.1 default (geomopt.geometric_solver.kernel docstring; geomeTRIC defaults)",
+            "value": {
+              "convergence_dmax": 0.0018,
+              "convergence_drms": 0.0012,
+              "convergence_energy": 1e-06,
+              "convergence_gmax": 0.00045,
+              "convergence_grms": 0.0003
+            }
+          },
+          "opt_max_steps": {
+            "origin": "default",
+            "provisional": true,
+            "source": "PySCF 2.15.1 default (geomopt.geometric_solver.kernel maxsteps)",
+            "value": 100
+          },
+          "optimizer": {
+            "origin": "default",
+            "provisional": true,
+            "source": "geomeTRIC 1.1.1, a required dependency of GPU4PySCF 1.9.2; geomeTRIC against pyberny is an open question for the chemist collaborator",
+            "value": "geometric"
+          },
+          "pressure_pa": {
+            "origin": "default",
+            "provisional": true,
+            "source": "PySCF 2.15.1 default (hessian.thermo.thermo pressure, 1 atm)",
+            "value": 101325.0
+          },
+          "scf_conv_tol": {
+            "origin": "default",
+            "provisional": true,
+            "source": "PySCF 2.15.1 default (scf.hf.SCF.conv_tol)",
+            "value": 1e-09
+          },
+          "scf_max_cycle": {
+            "origin": "default",
+            "provisional": true,
+            "source": "PySCF 2.15.1 allows 50 cycles; the workbench allows 100 before reporting non-convergence",
+            "value": 100
+          },
+          "symmetry_tolerance_bohr": {
+            "origin": "default",
+            "provisional": true,
+            "source": "NWChem's default atom-equivalence threshold for automatic symmetry detection (geometry directive keyword autosym, default 1d-2; threquiv = 1d-2 in src/geom/geom_input.F, applied to coordinates stored in atomic units); used for the point group and rotational symmetry number of RRHO thermochemistry",
+            "value": 0.01
+          },
+          "temperature_k": {
+            "origin": "default",
+            "provisional": true,
+            "source": "IUPAC standard ambient temperature",
+            "value": 298.15
+          }
+        },
+        "started_at": "2026-11-24T02:00:00Z",
+        "target": "stub",
+        "task": "single-point",
+        "workbench_version": "0.1.0.dev0"
+      },
+      "result_id": "r-job-scf-failed",
+      "scf_converged": null,
+      "schema_version": 1,
+      "status": "failed",
+      "thermochemistry": null,
+      "thermochemistry_warning": null,
+      "vibrations": null
+    },
+    "summary": {
+      "citations": [],
+      "device": "cpu",
+      "energy_hartree": null,
+      "failure": {
+        "last_energy_hartree": -76.2,
+        "message": "the SCF did not converge in 100 cycles",
+        "reason": "scf_not_converged",
+        "suggestions": [
+          "Check the charge and the structure.",
+          "Start from a cleaned-up geometry."
+        ]
+      },
+      "imaginary_count": null,
+      "is_minimum": null,
+      "methods_paragraph": null,
+      "phase": "gas",
+      "stand_in": true,
+      "status": "failed",
+      "thermochemistry": null,
+      "warnings": []
+    }
+  },
+  "job-vinyl-alcohol": {
+    "job_id": "job-vinyl-alcohol",
+    "result": {
+      "dipole_debye": [
+        0.384,
+        -1.728,
+        0.795
+      ],
+      "dipole_origin": "centre_of_mass",
+      "energy_hartree": -152.9557773192538,
+      "failure": null,
+      "final_molecule": {
+        "bonds": [
+          [
+            0,
+            1,
+            2.0
+          ],
+          [
+            1,
+            2,
+            1.0
+          ],
+          [
+            0,
+            3,
+            1.0
+          ],
+          [
+            0,
+            4,
+            1.0
+          ],
+          [
+            1,
+            5,
+            1.0
+          ],
+          [
+            2,
+            6,
+            1.0
+          ]
+        ],
+        "charge": 0,
+        "coordinates_angstrom": [
+          [
+            -1.0314878193899466,
+            0.1406343127539465,
+            0.04507487622130137
+          ],
+          [
+            0.23759240944582036,
+            -0.2356196300199494,
+            -0.09783239506613058
+          ],
+          [
+            1.2722472842500356,
+            0.5760872502066464,
+            0.26694321454556497
+          ],
+          [
+            -1.2776542574584482,
+            1.1126684819194883,
+            0.4596725479144926
+          ],
+          [
+            -1.845985322906178,
+            -0.5117870735905118,
+            -0.24786347398287098
+          ],
+          [
+            0.5394446260982264,
+            -1.1919554431590624,
+            -0.5048330265300071
+          ],
+          [
+            2.1058430799604935,
+            0.10997210188944495,
+            0.07883825689761127
+          ]
+        ],
+        "elements": [
+          "C",
+          "C",
+          "O",
+          "H",
+          "H",
+          "H",
+          "H"
+        ],
+        "multiplicity": 1,
+        "name": "vinyl alcohol",
+        "parent_hash": null,
+        "schema_version": 1
+      },
+      "job_id": "job-vinyl-alcohol",
+      "optimisation_converged": true,
+      "orbitals": {
+        "homo_hartree": -0.3683,
+        "lumo_hartree": 0.0639
+      },
+      "phase": "gas",
+      "provenance": {
+        "actor": null,
+        "device": "cpu",
+        "ecp": null,
+        "engine_versions": {
+          "stub-engine": "stand-in values; no calculation was run"
+        },
+        "finished_at": "2026-11-24T02:00:05Z",
+        "gpu": null,
+        "gpu_mode": null,
+        "image": {
+          "digest": "sha256:cd245e732bdec088ac0fe5aea49ec368cf3688fa704cf0f59210bc0645c25422",
+          "reference": "qcw-stub-engine"
+        },
+        "molecule_hash": "sha256:db9ca057ff0f740f6b9b981a7d842c14063b4519fa8fb21e66c940a2cb8d88f6",
+        "route": "interface",
+        "settings": {
+          "basis": {
+            "origin": "method",
+            "provisional": false,
+            "source": "Grimme et al., J. Chem. Phys. 2021, 154, 064103; Spec section 4, chemistry defaults table",
+            "value": "def2-mtzvpp"
+          },
+          "density_fitting": {
+            "origin": "method",
+            "provisional": false,
+            "source": "r2SCAN-3c is defined with RI-J density fitting (Grimme et al., J. Chem. Phys. 2021, 154, 064103; PySCF dft3c)",
+            "value": true
+          },
+          "device": {
+            "origin": "default",
+            "provisional": true,
+            "source": "Spec section 3: the GPU when it is usable and enabled for the method, otherwise the CPU",
+            "value": "auto"
+          },
+          "ecp": {
+            "origin": "method",
+            "provisional": false,
+            "source": "Grimme et al., J. Chem. Phys. 2021, 154, 064103; Spec section 4, chemistry defaults table",
+            "value": "method-defined"
+          },
+          "grid_level": {
+            "origin": "method",
+            "provisional": true,
+            "source": "PySCF 2.15.1 (pyscf/hessian/rks.py, _check_mgga_grids) warns 'MGGA Hessian is sensitive to dft grids. grids.level {grids.level} may not be dense enough.' when a meta-GGA Hessian runs below grid level 5; workbench default for r2SCAN-3c frequency tasks, set by the project lead on 2026-11-23 for the chemist collaborator to review (Spec section 4, chemistry defaults table)",
+            "value": 5
+          },
+          "method": {
+            "origin": "default",
+            "provisional": true,
+            "source": "Grimme et al., J. Chem. Phys. 2021, 154, 064103; spec section 4, chemistry defaults table",
+            "value": "r2scan-3c"
+          },
+          "opt_convergence": {
+            "origin": "default",
+            "provisional": true,
+            "source": "PySCF 2.15.1 default (geomopt.geometric_solver.kernel docstring; geomeTRIC defaults)",
+            "value": {
+              "convergence_dmax": 0.0018,
+              "convergence_drms": 0.0012,
+              "convergence_energy": 1e-06,
+              "convergence_gmax": 0.00045,
+              "convergence_grms": 0.0003
+            }
+          },
+          "opt_max_steps": {
+            "origin": "default",
+            "provisional": true,
+            "source": "PySCF 2.15.1 default (geomopt.geometric_solver.kernel maxsteps)",
+            "value": 100
+          },
+          "optimizer": {
+            "origin": "default",
+            "provisional": true,
+            "source": "geomeTRIC 1.1.1, a required dependency of GPU4PySCF 1.9.2; geomeTRIC against pyberny is an open question for the chemist collaborator",
+            "value": "geometric"
+          },
+          "pressure_pa": {
+            "origin": "default",
+            "provisional": true,
+            "source": "PySCF 2.15.1 default (hessian.thermo.thermo pressure, 1 atm)",
+            "value": 101325.0
+          },
+          "scf_conv_tol": {
+            "origin": "default",
+            "provisional": true,
+            "source": "PySCF 2.15.1 default (scf.hf.SCF.conv_tol)",
+            "value": 1e-09
+          },
+          "scf_max_cycle": {
+            "origin": "default",
+            "provisional": true,
+            "source": "PySCF 2.15.1 allows 50 cycles; the workbench allows 100 before reporting non-convergence",
+            "value": 100
+          },
+          "symmetry_tolerance_bohr": {
+            "origin": "default",
+            "provisional": true,
+            "source": "NWChem's default atom-equivalence threshold for automatic symmetry detection (geometry directive keyword autosym, default 1d-2; threquiv = 1d-2 in src/geom/geom_input.F, applied to coordinates stored in atomic units); used for the point group and rotational symmetry number of RRHO thermochemistry",
+            "value": 0.01
+          },
+          "temperature_k": {
+            "origin": "default",
+            "provisional": true,
+            "source": "IUPAC standard ambient temperature",
+            "value": 298.15
+          }
+        },
+        "started_at": "2026-11-24T02:00:00Z",
+        "target": "stub",
+        "task": "opt-freq",
+        "workbench_version": "0.1.0.dev0"
+      },
+      "result_id": "r-job-vinyl-alcohol",
+      "scf_converged": true,
+      "schema_version": 1,
+      "status": "completed",
+      "thermochemistry": {
+        "enthalpy_hartree": -152.893256731801,
+        "entropy_hartree_per_k": 0.00031,
+        "gibbs_hartree": -152.98568323180098,
+        "point_group": "C1",
+        "pressure_pa": 101325.0,
+        "symmetry_number": 1,
+        "temperature_k": 298.15,
+        "zpe_hartree": 0.0587205874528
+      },
+      "thermochemistry_warning": null,
+      "vibrations": {
+        "frequencies_cm1": [
+          489.45,
+          535.81,
+          830.14,
+          1037.2,
+          1112.67,
+          1313.71,
+          1633.73,
+          1677.17,
+          1735.83,
+          2099.35,
+          2157.38,
+          2423.94,
+          2570.56,
+          3073.09,
+          3085.33
+        ],
+        "imaginary_count": 0,
+        "ir_intensities_km_mol": [
+          101.72,
+          110.43,
+          49.09,
+          139.31,
+          3.38,
+          31.76,
+          134.52,
+          143.35,
+          68.67,
+          39.75,
+          1.09,
+          88.8,
+          103.92,
+          12.05,
+          39.71
+        ],
+        "is_minimum": true,
+        "residual_gradient": {
+          "gradient_hartree_per_bohr": [
+            [
+              5.786831690838432e-06,
+              -3.4368142482880097e-06,
+              6.355941024033203e-06
+            ],
+            [
+              9.867520086563206e-06,
+              8.078787206478935e-06,
+              2.8282057341103516e-06
+            ],
+            [
+              -9.550729169186675e-06,
+              -2.7727033727009177e-06,
+              -3.987050070809424e-06
+            ],
+            [
+              2.390801406629222e-07,
+              -7.525055637375312e-06,
+              -5.199749093047135e-06
+            ],
+            [
+              -8.881372937279535e-06,
+              -3.2342978335905935e-06,
+              -6.003633582947208e-06
+            ],
+            [
+              3.5198999760596166e-07,
+              -9.95405953293647e-06,
+              -6.114881351828988e-07
+            ],
+            [
+              -6.612620785871613e-06,
+              -7.573062829972684e-06,
+              -2.4494075592221367e-06
+            ]
+          ],
+          "grid_level": 5,
+          "is_stationary": true,
+          "max_hartree_per_bohr": 1.3062675953293442e-05,
+          "max_threshold_hartree_per_bohr": 0.00045,
+          "rms_hartree_per_bohr": 1.0602522114065293e-05,
+          "rms_threshold_hartree_per_bohr": 0.0003,
+          "warning": null
+        }
+      }
+    },
+    "summary": {
+      "citations": [],
+      "device": "cpu",
+      "energy_hartree": -152.9557773192538,
+      "failure": null,
+      "imaginary_count": 0,
+      "is_minimum": true,
+      "methods_paragraph": "These are stand-in values from the workbench's stub engine. No calculation was run, so they must not be reported as results.",
+      "phase": "gas",
+      "stand_in": true,
+      "status": "completed",
+      "thermochemistry": {
+        "enthalpy_hartree": -152.893256731801,
+        "entropy_hartree_per_k": 0.00031,
+        "gibbs_hartree": -152.98568323180098,
+        "point_group": "C1",
+        "pressure_pa": 101325.0,
+        "symmetry_number": 1,
+        "temperature_k": 298.15,
+        "zpe_hartree": 0.0587205874528
+      },
+      "warnings": []
+    }
+  },
+  "job-water": {
+    "job_id": "job-water",
+    "result": {
+      "dipole_debye": [
+        -0.145,
+        -0.375,
+        -0.425
+      ],
+      "dipole_origin": "centre_of_mass",
+      "energy_hartree": -76.13053140794953,
+      "failure": null,
+      "final_molecule": {
+        "bonds": null,
+        "charge": 0,
+        "coordinates_angstrom": [
+          [
+            0.0,
+            0.0,
+            0.1173
+          ],
+          [
+            0.0,
+            0.7572,
+            -0.4692
+          ],
+          [
+            0.0,
+            -0.7572,
+            -0.4692
+          ]
+        ],
+        "elements": [
+          "O",
+          "H",
+          "H"
+        ],
+        "multiplicity": 1,
+        "name": "water",
+        "parent_hash": null,
+        "schema_version": 1
+      },
+      "job_id": "job-water",
+      "optimisation_converged": true,
+      "orbitals": {
+        "homo_hartree": -0.3204,
+        "lumo_hartree": 0.0384
+      },
+      "phase": "gas",
+      "provenance": {
+        "actor": null,
+        "device": "cpu",
+        "ecp": null,
+        "engine_versions": {
+          "stub-engine": "stand-in values; no calculation was run"
+        },
+        "finished_at": "2026-11-24T02:00:05Z",
+        "gpu": null,
+        "gpu_mode": null,
+        "image": {
+          "digest": "sha256:cd245e732bdec088ac0fe5aea49ec368cf3688fa704cf0f59210bc0645c25422",
+          "reference": "qcw-stub-engine"
+        },
+        "molecule_hash": "sha256:cc6cb0c42a47e7c7dc4cd6557f92b54c9184787e85c2b8b8fa2c09522a1691ac",
+        "route": "interface",
+        "settings": {
+          "basis": {
+            "origin": "method",
+            "provisional": false,
+            "source": "Grimme et al., J. Chem. Phys. 2021, 154, 064103; Spec section 4, chemistry defaults table",
+            "value": "def2-mtzvpp"
+          },
+          "density_fitting": {
+            "origin": "method",
+            "provisional": false,
+            "source": "r2SCAN-3c is defined with RI-J density fitting (Grimme et al., J. Chem. Phys. 2021, 154, 064103; PySCF dft3c)",
+            "value": true
+          },
+          "device": {
+            "origin": "default",
+            "provisional": true,
+            "source": "Spec section 3: the GPU when it is usable and enabled for the method, otherwise the CPU",
+            "value": "auto"
+          },
+          "ecp": {
+            "origin": "method",
+            "provisional": false,
+            "source": "Grimme et al., J. Chem. Phys. 2021, 154, 064103; Spec section 4, chemistry defaults table",
+            "value": "method-defined"
+          },
+          "grid_level": {
+            "origin": "method",
+            "provisional": true,
+            "source": "PySCF 2.15.1 (pyscf/hessian/rks.py, _check_mgga_grids) warns 'MGGA Hessian is sensitive to dft grids. grids.level {grids.level} may not be dense enough.' when a meta-GGA Hessian runs below grid level 5; workbench default for r2SCAN-3c frequency tasks, set by the project lead on 2026-11-23 for the chemist collaborator to review (Spec section 4, chemistry defaults table)",
+            "value": 5
+          },
+          "method": {
+            "origin": "default",
+            "provisional": true,
+            "source": "Grimme et al., J. Chem. Phys. 2021, 154, 064103; spec section 4, chemistry defaults table",
+            "value": "r2scan-3c"
+          },
+          "opt_convergence": {
+            "origin": "default",
+            "provisional": true,
+            "source": "PySCF 2.15.1 default (geomopt.geometric_solver.kernel docstring; geomeTRIC defaults)",
+            "value": {
+              "convergence_dmax": 0.0018,
+              "convergence_drms": 0.0012,
+              "convergence_energy": 1e-06,
+              "convergence_gmax": 0.00045,
+              "convergence_grms": 0.0003
+            }
+          },
+          "opt_max_steps": {
+            "origin": "default",
+            "provisional": true,
+            "source": "PySCF 2.15.1 default (geomopt.geometric_solver.kernel maxsteps)",
+            "value": 100
+          },
+          "optimizer": {
+            "origin": "default",
+            "provisional": true,
+            "source": "geomeTRIC 1.1.1, a required dependency of GPU4PySCF 1.9.2; geomeTRIC against pyberny is an open question for the chemist collaborator",
+            "value": "geometric"
+          },
+          "pressure_pa": {
+            "origin": "default",
+            "provisional": true,
+            "source": "PySCF 2.15.1 default (hessian.thermo.thermo pressure, 1 atm)",
+            "value": 101325.0
+          },
+          "scf_conv_tol": {
+            "origin": "default",
+            "provisional": true,
+            "source": "PySCF 2.15.1 default (scf.hf.SCF.conv_tol)",
+            "value": 1e-09
+          },
+          "scf_max_cycle": {
+            "origin": "default",
+            "provisional": true,
+            "source": "PySCF 2.15.1 allows 50 cycles; the workbench allows 100 before reporting non-convergence",
+            "value": 100
+          },
+          "symmetry_tolerance_bohr": {
+            "origin": "default",
+            "provisional": true,
+            "source": "NWChem's default atom-equivalence threshold for automatic symmetry detection (geometry directive keyword autosym, default 1d-2; threquiv = 1d-2 in src/geom/geom_input.F, applied to coordinates stored in atomic units); used for the point group and rotational symmetry number of RRHO thermochemistry",
+            "value": 0.01
+          },
+          "temperature_k": {
+            "origin": "default",
+            "provisional": true,
+            "source": "IUPAC standard ambient temperature",
+            "value": 298.15
+          }
+        },
+        "started_at": "2026-11-24T02:00:00Z",
+        "target": "stub",
+        "task": "opt-freq",
+        "workbench_version": "0.1.0.dev0"
+      },
+      "result_id": "r-job-water",
+      "scf_converged": true,
+      "schema_version": 1,
+      "status": "completed",
+      "thermochemistry": {
+        "enthalpy_hartree": -76.11340891222629,
+        "entropy_hartree_per_k": 0.00027,
+        "gibbs_hartree": -76.19390941222629,
+        "point_group": "C1",
+        "pressure_pa": 101325.0,
+        "symmetry_number": 1,
+        "temperature_k": 298.15,
+        "zpe_hartree": 0.01332249572325
+      },
+      "thermochemistry_warning": null,
+      "vibrations": {
+        "frequencies_cm1": [
+          968.18,
+          1538.63,
+          3341.09
+        ],
+        "imaginary_count": 0,
+        "ir_intensities_km_mol": [
+          102.67,
+          41.32,
+          70.49
+        ],
+        "is_minimum": true,
+        "residual_gradient": {
+          "gradient_hartree_per_bohr": [
+            [
+              -9.156702193567857e-06,
+              -5.796814564998378e-06,
+              -1.5082265941193138e-06
+            ],
+            [
+              -1.379730383136553e-06,
+              6.056019546970207e-07,
+              1.1648810375806828e-06
+            ],
+            [
+              4.782507225241486e-06,
+              -7.201319745823967e-06,
+              2.264867184111294e-06
+            ]
+          ],
+          "grid_level": 5,
+          "is_stationary": true,
+          "max_hartree_per_bohr": 1.0941800657198819e-05,
+          "max_threshold_hartree_per_bohr": 0.00045,
+          "rms_hartree_per_bohr": 8.230256454368437e-06,
+          "rms_threshold_hartree_per_bohr": 0.0003,
+          "warning": null
+        }
+      }
+    },
+    "summary": {
+      "citations": [],
+      "device": "cpu",
+      "energy_hartree": -76.13053140794953,
+      "failure": null,
+      "imaginary_count": 0,
+      "is_minimum": true,
+      "methods_paragraph": "These are stand-in values from the workbench's stub engine. No calculation was run, so they must not be reported as results.",
+      "phase": "gas",
+      "stand_in": true,
+      "status": "completed",
+      "thermochemistry": {
+        "enthalpy_hartree": -76.11340891222629,
+        "entropy_hartree_per_k": 0.00027,
+        "gibbs_hartree": -76.19390941222629,
+        "point_group": "C1",
+        "pressure_pa": 101325.0,
+        "symmetry_number": 1,
+        "temperature_k": 298.15,
+        "zpe_hartree": 0.01332249572325
+      },
+      "warnings": []
+    }
+  }
+}

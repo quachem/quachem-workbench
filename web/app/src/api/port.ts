@@ -1,0 +1,237 @@
+// The one interface every screen uses to reach the workbench. Two adapters implement it:
+// http.ts talks to the service, and mock/mockApi.ts simulates it for development and tests.
+import type {
+  ApprovalLimits, ErrorOut, HealthOut, JobOut, JobPage, ArchiveLinkOut, JobState, MethodsOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut,
+  ProjectIn, ProjectOut, RebuildOut, RegisterIn, ResultOut, StartMode, StartModeOut, ServiceOut, SetOut, SetPage, Settings, SettingsPatch, SubmissionIn,
+  ProgressOut, SubmissionOut, TargetOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn,
+  TargetConfig,
+} from "./types";
+
+export interface JobQuery {
+  project?: string;
+  state?: JobState[];
+  set_id?: string;
+  target?: string;
+  /** "newest" (the default) or "queue", the order in which the scheduler takes queued jobs. */
+  order?: "newest" | "queue";
+  /** Text to find in the job name, molecule name, Hill formula or job ID, ignoring case (1 to 200 characters). */
+  q?: string;
+  limit?: number;
+  offset?: number;
+}
+
+/** The page sizes the interface asks for; the service allows up to 1000 jobs and 200 sets. */
+export const JOB_PAGE_SIZE = 200;
+export const SET_PAGE_SIZE = 50;
+
+export interface SetQuery {
+  limit?: number;
+  offset?: number;
+}
+
+/** The browser's link to the service's event stream. */
+export type LinkState = "open" | "retrying" | "signed-out";
+
+export type LiveEvent =
+  | { kind: "job"; id: string; job: JobOut }
+  | { kind: "target"; id: string; target: TargetOut }
+  /** A running job's latest progress; the service sends no job event with it. */
+  | { kind: "progress"; id: string; jobId: string; progress: ProgressOut }
+  | { kind: "resync" }
+  /** Bytes arrived on the stream, including the service's keep-alive comments. */
+  | { kind: "heard" }
+  | { kind: "link"; state: LinkState };
+
+/** What the researcher reads when the service's disk is full (HTTP 507). */
+export const DISK_FULL_MESSAGE =
+  "The disk is full, so the service could not save this. Free some space and try again.";
+
+/** What the researcher reads for each reason a 503 or 507 carries (ErrorOut.reason). */
+export const REASON_MESSAGE: Record<NonNullable<ErrorOut["reason"]>, string> = {
+  not_ready: "The service is not ready yet: it is starting, or it is rebuilding its job index after an " +
+    "unclean stop. Wait a moment and try again; a large number of jobs can take a minute or more.",
+  settings_unusable: "The service cannot use its settings file (settings.json). Correct or remove the " +
+    "file, then try again.",
+  keyring_unavailable: "The system keyring cannot store or read the email password. Unlock or set up " +
+    "the keyring, then try again.",
+  engine_unavailable: "The engine for this target cannot be reached. Check that Docker is running and " +
+    "the engine image is built, then try again.",
+  storage_full: DISK_FULL_MESSAGE,
+  editor_sessions_full: "The service already holds 32 editor sessions that were used in the last 30 " +
+    "minutes. Close an editor window, or try again later.",
+};
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly detail: string;
+  /** Why a 503 or 507 happened, when the service says (ErrorOut.reason). */
+  readonly reason: ErrorOut["reason"];
+
+  constructor(status: number, detail: string, reason: ErrorOut["reason"] = null) {
+    super(detail);
+    this.name = "ApiError";
+    this.status = status;
+    this.detail = detail;
+    this.reason = reason;
+  }
+}
+
+/** A request that never reached the service, for example because the service is stopped. */
+export class ServiceUnreachable extends Error {
+  constructor(detail: string) {
+    super(detail);
+    this.name = "ServiceUnreachable";
+  }
+}
+
+export interface WorkbenchApi {
+  readonly kind: "mock" | "service";
+  health(): Promise<HealthOut>;
+  service(): Promise<ServiceOut>;
+  projects(): Promise<ProjectOut[]>;
+  createProject(body: ProjectIn): Promise<ProjectOut>;
+  registerProject(body: RegisterIn): Promise<ProjectOut>;
+  project(project: string): Promise<ProjectOut>;
+  submit(body: SubmissionIn): Promise<SubmissionOut>;
+  /** One page of jobs, newest first unless the query asks for queue order, with the total that match. */
+  jobs(query?: JobQuery): Promise<JobPage>;
+  job(jobId: string): Promise<JobOut>;
+  result(jobId: string): Promise<ResultOut>;
+  cancel(jobId: string): Promise<JobOut>;
+  setPriority(jobId: string, priority: number): Promise<JobOut>;
+  move(jobId: string, body: MoveIn): Promise<JobOut>;
+  reschedule(jobId: string, notBefore: string | null): Promise<JobOut>;
+  rerun(jobId: string, target?: string): Promise<SubmissionOut>;
+  /** One page of a project's job sets, newest first. */
+  sets(project: string, query?: SetQuery): Promise<SetPage>;
+  set(setId: string): Promise<SetOut>;
+  cancelSet(setId: string): Promise<SetOut>;
+  rescheduleSet(setId: string, notBefore: string | null): Promise<SetOut>;
+  targets(): Promise<TargetOut[]>;
+  patchTarget(name: string, body: TargetPatch): Promise<TargetOut>;
+  createTarget(body: TargetConfig): Promise<TargetOut>;
+  deleteTarget(name: string): Promise<void>;
+  connectTarget(name: string): Promise<TargetOut>;
+  disconnectTarget(name: string): Promise<TargetOut>;
+  /** Login prompts waiting for this browser; only a browser session can read them. */
+  authPrompts(): Promise<AuthPromptOut[]>;
+  /** The answer goes straight to the waiting login; nothing here keeps it. */
+  answerPrompt(promptId: string, body: AuthAnswerIn): Promise<void>;
+  cancelPrompt(promptId: string): Promise<void>;
+  forgetHostKey(name: string): Promise<TargetOut>;
+  automationKey(name: string, body: AutomationKeyIn): Promise<AutomationSetupOut>;
+  installGuard(name: string): Promise<AutomationSetupOut>;
+  checkAutomation(name: string): Promise<TargetOut>;
+  buildImage(name: string, body: ImageBuildIn): Promise<TargetOut>;
+  cancelImageBuild(name: string): Promise<TargetOut>;
+  settings(): Promise<Settings>;
+  patchSettings(body: SettingsPatch): Promise<Settings>;
+  setApprovalLimits(body: ApprovalLimits): Promise<Settings>;
+  approvals(): Promise<JobOut[]>;
+  approve(jobId: string): Promise<JobOut>;
+  reject(jobId: string): Promise<JobOut>;
+  rebuildIndex(): Promise<RebuildOut>;
+  /** The methods and basis sets on offer, with each method's caveat notes. */
+  methods(): Promise<MethodsOut>;
+  /** Build the 3D structure of a SMILES string, a sketch or a structure file, on the researcher's computer. */
+  prepareMolecule(body: PrepareIn): Promise<PreparedOut>;
+  /**
+   * Look a molecule name up in PubChem. The service sends the name, and only the name, to PubChem
+   * (NCBI) over HTTPS; it answers 409 without sending anything while the researcher has turned
+   * name lookup off in the settings.
+   */
+  lookupName(name: string): Promise<NameLookupOut>;
+  /** How the service starts (none, at login, at boot), with the caveats of each and the command for the boot mode. */
+  startMode(): Promise<StartModeOut>;
+  /**
+   * Change how the service starts; only a browser session may. The boot mode needs administrator
+   * rights, so the service answers 409 with the command to run in the researcher's own terminal;
+   * the interface never asks for a password.
+   */
+  setStartMode(mode: StartMode): Promise<Settings>;
+  /**
+   * A single-use link to the project's ZIP archive (with its methods document). The browser follows
+   * the link, so it streams the file to disk and never holds it in memory; the session key cannot go
+   * on a link, so the service answers this call with a link that carries a token that works once,
+   * for 60 seconds. `url` is absolute.
+   */
+  projectArchive(project: string): Promise<ArchiveLinkOut>;
+  /** Keep the SMTP password in the system keyring through the service; it is never stored here. */
+  setEmailPassword(password: string): Promise<void>;
+  /** Receive job changes, resync requests and link changes until the returned function runs. */
+  subscribe(listener: (event: LiveEvent) => void): () => void;
+}
+
+export type Operation = Exclude<keyof WorkbenchApi, "kind" | "subscribe">;
+type Method = "get" | "post" | "patch" | "put" | "delete";
+
+/** Each operation's route and success status in docs/api/openapi.json. */
+export const OPERATIONS: Record<Operation, { method: Method; path: string; status: number }> = {
+  health: { method: "get", path: "/api/v1/health", status: 200 },
+  service: { method: "get", path: "/api/v1/service", status: 200 },
+  projects: { method: "get", path: "/api/v1/projects", status: 200 },
+  createProject: { method: "post", path: "/api/v1/projects", status: 201 },
+  registerProject: { method: "post", path: "/api/v1/projects/register", status: 200 },
+  project: { method: "get", path: "/api/v1/projects/{project}", status: 200 },
+  submit: { method: "post", path: "/api/v1/submissions", status: 201 },
+  jobs: { method: "get", path: "/api/v1/jobs", status: 200 },
+  job: { method: "get", path: "/api/v1/jobs/{job_id}", status: 200 },
+  result: { method: "get", path: "/api/v1/jobs/{job_id}/result", status: 200 },
+  cancel: { method: "post", path: "/api/v1/jobs/{job_id}/cancel", status: 200 },
+  setPriority: { method: "post", path: "/api/v1/jobs/{job_id}/priority", status: 200 },
+  move: { method: "post", path: "/api/v1/jobs/{job_id}/move", status: 200 },
+  reschedule: { method: "post", path: "/api/v1/jobs/{job_id}/reschedule", status: 200 },
+  rerun: { method: "post", path: "/api/v1/jobs/{job_id}/rerun", status: 201 },
+  sets: { method: "get", path: "/api/v1/sets", status: 200 },
+  set: { method: "get", path: "/api/v1/sets/{set_id}", status: 200 },
+  cancelSet: { method: "post", path: "/api/v1/sets/{set_id}/cancel", status: 200 },
+  rescheduleSet: { method: "post", path: "/api/v1/sets/{set_id}/reschedule", status: 200 },
+  targets: { method: "get", path: "/api/v1/targets", status: 200 },
+  patchTarget: { method: "patch", path: "/api/v1/targets/{name}", status: 200 },
+  createTarget: { method: "post", path: "/api/v1/targets", status: 201 },
+  deleteTarget: { method: "delete", path: "/api/v1/targets/{name}", status: 204 },
+  connectTarget: { method: "post", path: "/api/v1/targets/{name}/connect", status: 202 },
+  disconnectTarget: { method: "post", path: "/api/v1/targets/{name}/disconnect", status: 200 },
+  authPrompts: { method: "get", path: "/api/v1/auth/prompts", status: 200 },
+  answerPrompt: { method: "post", path: "/api/v1/auth/prompts/{prompt_id}/answer", status: 204 },
+  cancelPrompt: { method: "post", path: "/api/v1/auth/prompts/{prompt_id}/cancel", status: 204 },
+  forgetHostKey: { method: "delete", path: "/api/v1/targets/{name}/host-key", status: 200 },
+  automationKey: { method: "post", path: "/api/v1/targets/{name}/automation/key", status: 200 },
+  installGuard: { method: "post", path: "/api/v1/targets/{name}/automation/guard", status: 200 },
+  checkAutomation: { method: "post", path: "/api/v1/targets/{name}/automation/check", status: 202 },
+  buildImage: { method: "post", path: "/api/v1/targets/{name}/image", status: 202 },
+  cancelImageBuild: { method: "post", path: "/api/v1/targets/{name}/image/cancel", status: 202 },
+  settings: { method: "get", path: "/api/v1/settings", status: 200 },
+  patchSettings: { method: "patch", path: "/api/v1/settings", status: 200 },
+  setApprovalLimits: { method: "put", path: "/api/v1/settings/approval", status: 200 },
+  approvals: { method: "get", path: "/api/v1/approvals", status: 200 },
+  approve: { method: "post", path: "/api/v1/approvals/{job_id}/approve", status: 200 },
+  reject: { method: "post", path: "/api/v1/approvals/{job_id}/reject", status: 200 },
+  rebuildIndex: { method: "post", path: "/api/v1/index/rebuild", status: 200 },
+  methods: { method: "get", path: "/api/v1/methods", status: 200 },
+  prepareMolecule: { method: "post", path: "/api/v1/molecules/prepare", status: 200 },
+  lookupName: { method: "get", path: "/api/v1/lookup/name", status: 200 },
+  startMode: { method: "get", path: "/api/v1/service/start-mode", status: 200 },
+  setStartMode: { method: "put", path: "/api/v1/service/start-mode", status: 200 },
+  projectArchive: { method: "post", path: "/api/v1/projects/{project}/archive-link", status: 200 },
+  setEmailPassword: { method: "put", path: "/api/v1/settings/email-password", status: 204 },
+};
+
+/** Operations in the document that the interface does not call, with the reason. */
+export const NOT_USED: Record<string, string> = {
+  "post /api/v1/service/stop": "stopping the service is a command-line action (qcw service stop)",
+  "post /api/v1/auth/browser-code": "qcw open requests sign-in codes with the command-line token",
+  "get /api/v1/projects/{project}/archive": "the interface downloads through a single-use link (archive-link); this route streams the same archive to the command line, which sends its token",
+  "get /api/v1/downloads/archive": "a browser follows this link itself, with the single-use token the link carries, so no call of the interface reaches it",
+  "get /api/v1/events": "subscribe() reads it as Server-Sent Events; its data is a JobOut or, for event: target, a TargetOut",
+  "get /api/v1/editor/vocabulary": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
+  "post /api/v1/editor/sessions": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
+  "get /api/v1/editor/sessions/{session_id}": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
+  "delete /api/v1/editor/sessions/{session_id}": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
+  "post /api/v1/editor/sessions/{session_id}/commands": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
+  "post /api/v1/editor/sessions/{session_id}/input": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
+  "post /api/v1/editor/sessions/{session_id}/cancel": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
+  "post /api/v1/editor/sessions/{session_id}/complete": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
+  "post /api/v1/editor/sessions/{session_id}/replay": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
+  "get /api/v1/editor/sessions/{session_id}/export": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
+};

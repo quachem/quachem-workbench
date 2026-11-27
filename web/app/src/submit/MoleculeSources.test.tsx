@@ -1,0 +1,168 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { MockWorkbench } from "../api/mock/mockApi";
+import { ApiError } from "../api/port";
+import type { NameLookupOut } from "../api/types";
+import { ApiProvider } from "../app/api-context";
+import { emptyMolecule, type DraftMolecule } from "./draft";
+import { compoundPage, LOOKUP_NOTICE, LOOKUP_OFF_NOTICE, lookupProblem, MoleculeSources } from "./MoleculeSources";
+
+const ACETALDEHYDE: NameLookupOut = { query: "acetaldehyde", cid: 177, title: "Acetaldehyde", smiles: "CC=O",
+  formula: "C2H4O", charge: 0, url: "https://pubchem.ncbi.nlm.nih.gov/compound/177",
+  attribution: "Structure from PubChem (National Library of Medicine), compound 177" };
+
+function setup(options: { lookupOn?: boolean } = {}) {
+  const api = new MockWorkbench({ clock: { now: () => Date.parse("2026-11-24T09:00:00Z") } });
+  if (options.lookupOn === false) void api.patchSettings({ name_lookup: false });
+  const changes: DraftMolecule[] = [];
+  const submitted = vi.fn((e: Event) => e.preventDefault());
+  const view = () => (
+    <ApiProvider api={api}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <form onSubmit={(e) => submitted(e.nativeEvent)}>
+        <MoleculeSources m={emptyMolecule()} onChange={(m) => changes.push(m)} />
+      </form></QueryClientProvider></ApiProvider>);
+  render(view());
+  return { api, changes, submitted };
+}
+
+/** The lookup field once the settings have said that lookup is on. */
+async function enabled(): Promise<HTMLInputElement> {
+  const input = (await screen.findByLabelText("Look up a name")) as HTMLInputElement;
+  await waitFor(() => expect(input.disabled).toBe(false));
+  return input;
+}
+
+describe("the name lookup", () => {
+  it("says beside the name field that the typed name goes to PubChem (NCBI) over HTTPS", async () => {
+    setup();
+    expect((await screen.findByRole("note", { name: "" })).textContent).toContain(LOOKUP_NOTICE);
+    expect(LOOKUP_NOTICE).toContain("sends the name you type to PubChem (NCBI");
+    expect(LOOKUP_NOTICE).toContain("over HTTPS");
+    expect(LOOKUP_NOTICE).toContain("SMILES strings, sketches and structure files stay on this computer");
+  });
+
+  it("is disabled with a pointer to Settings while lookup is off, and sends nothing", async () => {
+    const { api } = setup({ lookupOn: false });
+    const spy = vi.spyOn(api, "lookupName");
+    const note = await screen.findByText(new RegExp(LOOKUP_OFF_NOTICE));
+    expect(note.textContent).toContain("Turn name lookup on in Settings");
+    expect(screen.getByRole("link", { name: "Turn name lookup on in Settings" }).getAttribute("href")).toBe("#/settings");
+    expect((screen.getByLabelText("Look up a name") as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Look up in PubChem" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it("looks the name up with the keyboard alone, once, without sending the new-job form", async () => {
+    const { api, changes, submitted } = setup();
+    let finish!: (r: NameLookupOut) => void;
+    const spy = vi.spyOn(api, "lookupName").mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    const user = userEvent.setup();
+    await enabled();
+    await user.tab(); // the file input
+    await user.tab(); // Draw it
+    await user.tab(); // the name field
+    expect(document.activeElement).toBe(screen.getByLabelText("Look up a name"));
+    await user.keyboard("acetaldehyde{Enter}{Enter}{Enter}");
+    await user.tab(); // the button, now busy
+    await user.keyboard("{Enter} ");
+    await user.click(screen.getByRole("button", { name: "Looking up..." }));
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenCalledWith("acetaldehyde");
+    expect(submitted).not.toHaveBeenCalled();
+    finish(ACETALDEHYDE);
+    await waitFor(() => expect(changes.at(-1)).toMatchObject({ kind: "smiles", text: "CC=O", name: "Acetaldehyde" }));
+    expect(await screen.findByText(/Structure from PubChem \(National Library of Medicine\), compound 177/)).toBeTruthy();
+  });
+
+  it("a click while a lookup is running does nothing", async () => {
+    const { api } = setup();
+    const spy = vi.spyOn(api, "lookupName").mockReturnValue(new Promise(() => {}));
+    const user = userEvent.setup();
+    await user.type(await enabled(), "benzene");
+    const button = screen.getByRole("button", { name: "Look up in PubChem" });
+    await user.click(button);
+    await user.click(screen.getByRole("button", { name: "Looking up..." }));
+    await user.click(screen.getByRole("button", { name: "Looking up..." }));
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [404, "PubChem has no compound named \"zzz\"", "PubChem has no compound named \"zzz\". Check the spelling, try another name, or type the SMILES string yourself."],
+    [422, "PubChem cannot use this name ('zzz'); check how it is spelled", "This name cannot be looked up: PubChem cannot use this name ('zzz'); check how it is spelled"],
+    [503, "PubChem answered with HTTP 500; try again later", "PubChem could not answer just now: PubChem answered with HTTP 500; try again later. Try again in a moment, or type the SMILES string yourself; nothing else in the workbench needs PubChem."],
+  ])("explains a %i answer in plain words", async (status, detail, expected) => {
+    const { api } = setup();
+    vi.spyOn(api, "lookupName").mockRejectedValue(new ApiError(status, detail));
+    const user = userEvent.setup();
+    await user.type(await enabled(), "zzz");
+    await user.click(screen.getByRole("button", { name: "Look up in PubChem" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(expected);
+  });
+
+  it("shows every PubChem field as text, never as HTML, and links only PubChem's own compound pages", async () => {
+    const { api } = setup();
+    const hostile = { ...ACETALDEHYDE, title: "<img src=x onerror=alert(1)>", formula: "<b>C2H4O</b>",
+      attribution: "<script>alert(2)</script>", url: "javascript:alert(3)" };
+    vi.spyOn(api, "lookupName").mockResolvedValue(hostile);
+    const user = userEvent.setup();
+    await user.type(await enabled(), "x");
+    await user.click(screen.getByRole("button", { name: "Look up in PubChem" }));
+    const shown = await screen.findByText(/<img src=x onerror=alert\(1\)>/);
+    expect(shown.textContent).toContain("<b>C2H4O</b>");
+    expect(shown.textContent).toContain("<script>alert(2)</script>");
+    expect(document.querySelector("img, script, b")).toBeNull();
+    expect(document.querySelector("a[href^='javascript']")).toBeNull();
+    expect(screen.queryByRole("link", { name: /javascript/ })).toBeNull();
+  });
+
+  it("links a compound page only when it is a PubChem compound page", () => {
+    expect(compoundPage("https://pubchem.ncbi.nlm.nih.gov/compound/177")).toBe("https://pubchem.ncbi.nlm.nih.gov/compound/177");
+    for (const bad of ["javascript:alert(1)", "https://evil.example/compound/177", "http://pubchem.ncbi.nlm.nih.gov/compound/177",
+      "https://pubchem.ncbi.nlm.nih.gov/compound/177/../x", "https://pubchem.ncbi.nlm.nih.gov/compound/"]) {
+      expect(compoundPage(bad), bad).toBeNull();
+    }
+  });
+
+  it("says the same for a 409 as the service does", () => {
+    expect(lookupProblem(new ApiError(409, "name lookup is turned off in the settings"), "x"))
+      .toBe("Name lookup is turned off in Settings, so no name was sent to PubChem.");
+  });
+});
+
+describe("structure files", () => {
+  const file = (name: string, text: string, type = "chemical/x-mdl-molfile") => new File([text], name, { type });
+
+  it("reads a file through the service and puts its XYZ in the form", async () => {
+    const { api, changes } = setup();
+    const water = await api.prepareMolecule({ format: "smiles", text: "O" });
+    const spy = vi.spyOn(api, "prepareMolecule").mockResolvedValue(water);
+    const user = userEvent.setup();
+    await user.upload(await screen.findByLabelText(/Read a structure file/), file("w.xyz", "3\nw\nO 0 0 0\nH 0 0 1\nH 0 1 0\n"));
+    await waitFor(() => expect(changes.length).toBeGreaterThan(0));
+    expect(changes.at(-1)).toMatchObject({ kind: "xyz", text: water.xyz, name: "w" });
+    expect(spy).toHaveBeenCalledWith({ format: "xyz", text: "3\nw\nO 0 0 0\nH 0 0 1\nH 0 1 0\n", name: "w" });
+  });
+
+  it("shows the service's own reason when it refuses a file with 422", async () => {
+    const { api } = setup();
+    vi.spyOn(api, "prepareMolecule").mockRejectedValue(new ApiError(422, "RDKit could not read the structure in this MOL or SDF file"));
+    const user = userEvent.setup();
+    await user.upload(await screen.findByLabelText(/Read a structure file/), file("broken.mol", "nonsense"));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "broken.mol: RDKit could not read the structure in this MOL or SDF file");
+  });
+
+  it("does not send a file the workbench cannot read, or one larger than a megabyte", async () => {
+    const { api } = setup();
+    const spy = vi.spyOn(api, "prepareMolecule");
+    const user = userEvent.setup({ applyAccept: false });
+    const input = await screen.findByLabelText(/Read a structure file/);
+    await user.upload(input, file("a.cif", "data_x"));
+    expect((await screen.findByRole("alert")).textContent).toBe("a.cif: the workbench reads XYZ, MOL, SDF and PDB files.");
+    await user.upload(input, file("big.sdf", "x".repeat(1_000_001)));
+    expect((await screen.findByRole("alert")).textContent).toBe("big.sdf is larger than 1 MB, more than a structure file needs.");
+    expect(spy).not.toHaveBeenCalled();
+  });
+});

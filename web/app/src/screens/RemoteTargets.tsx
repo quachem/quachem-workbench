@@ -1,0 +1,258 @@
+// Adding and managing SSH and Slurm targets (spec section 3). The form names every problem the
+// service would refuse before anything is sent; the panel connects, disconnects, sets up the
+// automation host, builds the engine image and removes the target. Login prompts are answered
+// in the prompt dialog (live/LoginPrompts.tsx); nothing here holds a password.
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState, type FormEvent, type ReactNode } from "react";
+import { Facts, Field, Fieldset, Hint, PanelForm } from "@/components/app/layout";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import type { AutomationSetupOut, TargetConfig, TargetOut } from "../api/types";
+import { useApi } from "../app/api-context";
+import { formatLocal } from "../format/time";
+import { ErrorNote, Marking } from "../ui/Badges";
+
+/** The words of DELAYED_HANDOVER_CAVEATS in jobs/targets.py (RemoteTargets.test.tsx). */
+export const DELAYED_HANDOVER_CAVEATS = {
+  early: "Slurm gets the job at once with its start time, so the job starts even if this computer is off or asleep then. It counts against this target's limit of jobs at once from now until it ends, so jobs submitted later may wait behind it.",
+  at_start: "The workbench keeps the job and hands it to Slurm at its start time, so it takes no place in the limit of jobs at once before then. This computer must be on, awake and running the workbench at that time, or the job starts late.",
+} as const;
+
+export interface RemoteForm {
+  kind: "slurm" | "ssh";
+  name: string;
+  host: string;
+  port: number;
+  username: string;
+  identity_file: string;
+  remote_root: string;
+  runtime: "apptainer" | "docker";
+  image: string;
+  modules: string;
+  partition: string;
+  account: string;
+  time_limit: string;
+  mem_per_job: string;
+  cpus_per_job: number;
+  gpus_per_job: number;
+  max_concurrent: number;
+  mail_user: string;
+  delayed_handover: "early" | "at_start";
+  stub: boolean;
+  auto_reconnect: boolean;
+  poll_seconds: number;
+}
+
+export function emptyRemote(kind: "slurm" | "ssh"): RemoteForm {
+  return { kind, name: "", host: "", port: 22, username: "", identity_file: "", remote_root: "",
+    runtime: kind === "slurm" ? "apptainer" : "docker", image: "", modules: "", partition: "",
+    account: "", time_limit: "24:00:00", mem_per_job: "", cpus_per_job: 8, gpus_per_job: 0,
+    max_concurrent: kind === "slurm" ? 4 : 1, mail_user: "", delayed_handover: "early",
+    stub: false, auto_reconnect: false, poll_seconds: 120 };
+}
+
+/** Problems the service would refuse (jobs/targets.py), named before anything is sent. */
+export function remoteProblems(f: RemoteForm): string[] {
+  const p: string[] = [];
+  if (!/^[a-z0-9][a-z0-9_-]*$/.test(f.name)) p.push("The name uses lower-case letters, digits, - and _, and starts with a letter or digit.");
+  if (!/^[A-Za-z0-9.:-]+$/.test(f.host)) p.push("The host is a name or an address, without spaces or a user part.");
+  if (!/^[A-Za-z_][A-Za-z0-9_.-]{0,63}$/.test(f.username)) p.push("Give your user name on the remote machine.");
+  if (!/^\/(?:[A-Za-z0-9_.+-]+\/)*[A-Za-z0-9_.+-]+$/.test(f.remote_root) || f.remote_root.split("/").some((x) => x === "." || x === "..")) {
+    p.push("Give the workbench's folder on the remote machine as an absolute path of plain names, for example /home/you/scratch/qcw.");
+  }
+  if (f.kind === "slurm" && !/^(?:\d{1,3}-\d{1,2}(?::\d{2}){0,2}|\d{1,5}(?::\d{2}){0,2})$/.test(f.time_limit)) {
+    p.push("Write the time limit as sbatch does, for example 24:00:00 or 2-00:00:00.");
+  }
+  if (f.poll_seconds < 120) p.push("The workbench checks a remote target at most every 120 seconds.");
+  if (f.kind === "slurm" && !(f.cpus_per_job >= 1)) p.push("Give the CPUs each job asks Slurm for, at least 1.");
+  if (f.mail_user && !/^[A-Za-z0-9_.+-]{1,64}(?:@[A-Za-z0-9.-]{1,253})?$/.test(f.mail_user)) p.push("Give one email address or user name for Slurm's emails.");
+  return p;
+}
+
+export function toConfig(f: RemoteForm): TargetConfig {
+  const blank = (s: string) => (s.trim() === "" ? null : s.trim());
+  const slurm = f.kind === "slurm" ? { partition: blank(f.partition), account: blank(f.account),
+    time_limit: f.time_limit, mem_per_job: blank(f.mem_per_job), gpus_per_job: f.gpus_per_job,
+    gpu_type: null, mail: f.mail_user ? { user: f.mail_user, types: ["END", "FAIL"] as ("END" | "FAIL")[] } : null,
+    extra_directives: [], delayed_handover: f.delayed_handover } : null;
+  return { name: f.name, kind: f.kind, engine: f.stub ? "stub" : "real", max_concurrent: f.max_concurrent,
+    cpus_per_job: f.kind === "slurm" ? f.cpus_per_job : null, gpu_devices: null, run_windows: [],
+    min_free_disk_mb: 1024,
+    remote: { host: f.host, port: f.port, username: f.username, identity_file: blank(f.identity_file),
+      use_agent: true, use_ssh_config: true, remote_root: f.remote_root,
+      runtime: f.kind === "slurm" ? "apptainer" : f.runtime, image: blank(f.image),
+      modules: f.modules.split(/\s+/).filter(Boolean), isolate_network: true,
+      auto_reconnect: f.auto_reconnect, poll_seconds: f.poll_seconds, max_poll_seconds: Math.max(600, f.poll_seconds),
+      command_timeout_seconds: 60, max_output_mb: 512, slurm, automation: null } };
+}
+
+function Choice({ name, checked, onChange, children }: {
+  name: string; checked: boolean; onChange: () => void; children: ReactNode;
+}) {
+  return (
+    <label className="my-1 flex items-start gap-2">
+      <input type="radio" name={name} className="mt-0.5 shrink-0" checked={checked} onChange={onChange} />
+      <span>{children}</span>
+    </label>
+  );
+}
+
+export function AddRemoteTarget({ initial }: { initial?: Partial<RemoteForm> } = {}) {
+  const api = useApi();
+  const client = useQueryClient();
+  const [f, setF] = useState<RemoteForm>({ ...emptyRemote("slurm"), ...initial });
+  const [tried, setTried] = useState(false);
+  const save = useMutation({ mutationFn: () => api.createTarget(toConfig(f)),
+    onSuccess: () => { void client.invalidateQueries({ queryKey: ["targets"] }); setF(emptyRemote(f.kind)); setTried(false); } });
+  const problems = remoteProblems(f);
+  const set = <K extends keyof RemoteForm>(k: K, v: RemoteForm[K]) => setF({ ...f, [k]: v });
+  const text = (k: keyof RemoteForm, label: string, hint?: string) => (
+    <Field label={label} hint={hint}>
+      <Input className="max-w-md" value={String(f[k])}
+        onChange={(e) => set(k, (typeof f[k] === "number" ? Number(e.target.value) : e.target.value) as never)} />
+    </Field>
+  );
+  const kind = (k: "slurm" | "ssh") =>
+    setF({ ...emptyRemote(k), name: f.name, host: f.host, username: f.username, remote_root: f.remote_root });
+  const submit = (e: FormEvent) => { e.preventDefault(); setTried(true); if (problems.length === 0) save.mutate(); };
+  return (
+    <PanelForm onSubmit={submit} aria-labelledby="add-remote-title">
+      <h2 id="add-remote-title">Add a remote target</h2>
+      <Fieldset legend="Kind">
+        <Choice name="kind" checked={f.kind === "slurm"} onChange={() => kind("slurm")}>Slurm cluster over SSH</Choice>
+        <Choice name="kind" checked={f.kind === "ssh"} onChange={() => kind("ssh")}>Linux workstation over SSH</Choice>
+      </Fieldset>
+      {text("name", "Name")}
+      {text("host", "Host", "The machine's name or address, for example hpc.example.org.")}
+      {text("username", "Your user name there")}
+      {text("remote_root", "The workbench's folder there", "An absolute path, for example /home/you/scratch/qcw. Job folders go in its jobs folder, and the workbench does not delete them.")}
+      {text("identity_file", "Key file (optional)", "A private key on this computer. Without one, the workbench uses your SSH agent and your usual keys. Passwords, Duo codes and sign-ins are asked in this window at each login and never stored.")}
+      {f.kind === "ssh" && (
+        <Fieldset legend="Container runtime">
+          <Choice name="runtime" checked={f.runtime === "docker"} onChange={() => set("runtime", "docker")}>Docker</Choice>
+          <Choice name="runtime" checked={f.runtime === "apptainer"} onChange={() => set("runtime", "apptainer")}>Apptainer</Choice>
+        </Fieldset>
+      )}
+      {text("modules", "Modules to load (optional)", "For example apptainer/1.4.5; separate several with spaces.")}
+      {f.kind === "slurm" && (
+        <>
+          {text("partition", "Partition (optional)")}
+          {text("account", "Account (optional)")}
+          {text("time_limit", "Time limit per job", "As sbatch writes it. 24:00:00 is the workbench's provisional default.")}
+          {text("mem_per_job", "Memory per job (optional)", "For example 16G.")}
+          {text("cpus_per_job", "CPUs per job")}
+          {text("gpus_per_job", "GPUs per GPU job")}
+          {text("mail_user", "Slurm's own emails to (optional)", "Slurm, not the workbench, sends these when a job ends or fails.")}
+          <Fieldset legend="Jobs with a later start time">
+            <Choice name="handover" checked={f.delayed_handover === "early"} onChange={() => set("delayed_handover", "early")}>
+              Hand them to Slurm at once (default)<Hint as="span" className="block">{DELAYED_HANDOVER_CAVEATS.early}</Hint></Choice>
+            <Choice name="handover" checked={f.delayed_handover === "at_start"} onChange={() => set("delayed_handover", "at_start")}>
+              Keep them here until their start time<Hint as="span" className="block">{DELAYED_HANDOVER_CAVEATS.at_start}</Hint></Choice>
+          </Fieldset>
+        </>
+      )}
+      {text("max_concurrent", "Jobs at once")}
+      <label className="my-1 flex items-start gap-2">
+        <input type="checkbox" className="mt-0.5 shrink-0" checked={f.auto_reconnect} onChange={(e) => set("auto_reconnect", e.target.checked)} />
+        <span>Reconnect by itself after a drop
+          <Hint as="span" className="block">Only for a host that accepts your key without a password or code; the workbench never answers a prompt by itself, and many clusters with MFA ask you to approve each new login.</Hint></span>
+      </label>
+      <label className="my-1 flex items-start gap-2">
+        <input type="checkbox" className="mt-0.5 shrink-0" checked={f.stub} onChange={(e) => set("stub", e.target.checked)} />
+        <span>Stub engine (demonstration: jobs only wait, and the results are stand-in values)</span>
+      </label>
+      {tried && problems.map((p) => <Hint key={p} className="text-error" role="alert">{p}</Hint>)}
+      <div className="mt-3"><Button disabled={save.isPending}>Add target</Button></div>
+      <ErrorNote error={save.error} />
+    </PanelForm>
+  );
+}
+
+/** The connection, automation host and engine image of one SSH or Slurm target. */
+/** An automation host whose qcw-remote-guard refused the progress read (TargetOut.automation_guard). */
+export function GuardWarning({ name, host, guard }: { name: string; host: string; guard: TargetOut["automation_guard"] }) {
+  if (!guard?.outdated) return null;
+  return (
+    <Marking as="p" tone="warning" role="status">
+      The automation guard on {host} is out of date: version {guard.installed_version} is installed and this
+      workbench needs version {guard.required_version}. It refused the progress read, so job progress shows only
+      while you are logged in; jobs are not affected. While logged in, reinstall it
+      with <code>qcw targets automation guard {name}</code> (see docs/guides/alliance-automation-node.md). If the
+      cluster&apos;s support reviewed the script, send them the new copy.
+    </Marking>
+  );
+}
+
+export function RemotePanel({ t }: { t: TargetOut }) {
+  const api = useApi();
+  const client = useQueryClient();
+  const refresh = () => void client.invalidateQueries({ queryKey: ["targets"] });
+  const c = t.connection!;
+  const remote = t.config.remote!;
+  const [autoHost, setAutoHost] = useState(remote.automation?.host ?? "");
+  const [sources, setSources] = useState((remote.automation?.source_addresses ?? []).join(" "));
+  const [setup, setSetup] = useState<AutomationSetupOut | null>(null);
+  const act = useMutation({ mutationFn: (f: () => Promise<unknown>) => f(), onSettled: refresh });
+  const key = useMutation({ mutationFn: () => api.automationKey(t.name, { host: autoHost, port: 22, username: null,
+    source_addresses: sources.split(/\s+/).filter(Boolean), address_family: "any", regenerate: false }),
+    onSuccess: setSetup, onSettled: refresh });
+  const open = c.interactive === "open";
+  const busy = c.interactive === "connecting" || c.interactive === "waiting_for_answer";
+  const image = t.image;
+  const building = image?.state === "uploading" || image?.state === "building";
+  const slurm = remote.slurm;
+  return (
+    <section aria-labelledby={`connection-${t.name}`} className="mb-4">
+      <h3 id={`connection-${t.name}`} className="mb-2 font-semibold">Connection</h3>
+      {c.summary === "waiting_for_capacity" && (
+        <Marking as="p" tone="busy" role="status">{c.message}</Marking>
+      )}
+      {c.login_pod === "unavailable" && c.last_error
+        ? <Marking tone="warning" role="status"><strong>No login pod capacity right now.</strong><p>{c.last_error}</p></Marking>
+        : c.last_error && <Marking as="p" tone="error" role="note">Last error: {c.last_error}</Marking>}
+      <Facts>
+        <dt>Host</dt><dd>{remote.username}@{remote.host}, port {remote.port}</dd>
+        <dt>Jobs last checked</dt><dd>{c.last_checked_at ? formatLocal(c.last_checked_at) : "not yet"}</dd>
+        <dt>Next check</dt><dd>{c.next_check_at ? formatLocal(c.next_check_at) : "after you connect"}</dd>
+        <dt>Trusted host key</dt><dd>{c.host_key_fingerprints.length
+          ? c.host_key_fingerprints.map((fp) => <code key={fp} className="block break-all">{fp}</code>)
+          : "none yet; the first login asks you to check it"}</dd>
+        {slurm && <><dt>Later start times</dt><dd>{slurm.delayed_handover === "early"
+          ? <>Handed to Slurm at once. <span className="text-muted-foreground">{DELAYED_HANDOVER_CAVEATS.early}</span></>
+          : <>Kept here until their start time. <span className="text-muted-foreground">{DELAYED_HANDOVER_CAVEATS.at_start}</span></>}</dd></>}
+        {image && <><dt>Engine image</dt><dd>{image.message}{image.build_job && <> (Slurm job {image.build_job})</>}</dd></>}
+      </Facts>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {open || busy
+          ? <Button type="button" variant="outline" onClick={() => act.mutate(() => api.disconnectTarget(t.name))}>
+              {c.summary === "waiting_for_capacity" ? "Stop waiting" : open ? "Disconnect" : "Cancel the login"}</Button>
+          : <Button type="button" onClick={() => act.mutate(() => api.connectTarget(t.name))}>
+              {c.login_pod === "unavailable" ? "Connect again" : "Connect"}</Button>}
+        {c.host_key_fingerprints.length > 0 && (
+          <Button type="button" variant="outline" onClick={() => act.mutate(() => api.forgetHostKey(t.name))}>Remove the trusted host key</Button>)}
+        {t.config.engine === "real" && (building
+          ? <Button type="button" variant="outline" onClick={() => act.mutate(() => api.cancelImageBuild(t.name))}>Cancel the image build</Button>
+          : <Button type="button" variant="outline" onClick={() => act.mutate(() => api.buildImage(t.name, { image: null }))}>
+              {image?.state === "failed" || image?.state === "cancelled" ? "Build the image again" : "Put the engine image on this target"}</Button>)}
+        <Button type="button" variant="destructive" onClick={() => act.mutate(() => api.deleteTarget(t.name))}>Remove target</Button>
+      </div>
+      {t.config.kind === "slurm" && (
+        <details className="mt-3">
+          <summary className="cursor-pointer font-medium">Automation host (unattended checks for jobs without an actor label)</summary>
+          <Hint>Jobs and requests with an actor label, such as those from an agent, never use the automation host. See the guide docs/guides/alliance-automation-node.md.</Hint>
+          <Field label="Automation host"><Input className="max-w-md" value={autoHost} onChange={(e) => setAutoHost(e.target.value)} /></Field>
+          <Field label="Your fixed public addresses for from=, separated by spaces" hint="Each no wider than x.y.z.*, as the Alliance asks.">
+            <Input className="max-w-md" value={sources} onChange={(e) => setSources(e.target.value)} /></Field>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Button type="button" variant="outline" onClick={() => key.mutate()}>Create the key</Button>
+            <Button type="button" variant="outline" disabled={!open} onClick={() => act.mutate(async () => setSetup(await api.installGuard(t.name)))}>Install the guard script</Button>
+            <Button type="button" variant="outline" onClick={() => act.mutate(() => api.checkAutomation(t.name))}>Check the automation host</Button>
+          </div>
+          {setup && <><p className="mt-2">Add this line to ~/.ssh/authorized_keys on the cluster, as your site's automation page describes:</p>
+            <pre className="overflow-x-auto rounded-md bg-head p-2 text-xs whitespace-pre-wrap break-all">{setup.authorized_keys_line}</pre></>}
+        </details>
+      )}
+      <ErrorNote error={act.error ?? key.error} />
+    </section>
+  );
+}

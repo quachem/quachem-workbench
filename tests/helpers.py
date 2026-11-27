@@ -1,0 +1,109 @@
+"""Helpers shared by test modules: the command line's canned executor and its inputs. Test
+modules import them as `from helpers import ...`; tests/ is on the import path because
+pytest puts the folder of the root conftest.py there."""
+
+from pathlib import Path
+
+from typer.testing import CliRunner
+
+from qchem_workbench.core.bundle import OUTPUT_DIR, RESULT_FILE, EngineImage, JobBundle
+from qchem_workbench.core.gpu import GpuProbe
+from qchem_workbench.core.result import Failure, Result, write_result
+from qchem_workbench.executors.base import ExecutionState, SubmissionFailed
+
+EXAMPLE = Path(__file__).parents[1] / "examples" / "water-opt-freq.toml"
+runner = CliRunner()
+
+
+class CannedExecutor:
+    """Writes a canned result into each bundle instead of starting a container."""
+
+    def __init__(self, template: Result, fail_names=(), refuse_names=(), no_device_names=(),
+                 raises=None, corrupt_names=()):
+        self.template, self.fail_names, self.bundles = template, set(fail_names), []
+        self.refuse_names, self.no_device_names = set(refuse_names), set(no_device_names)
+        self.raises, self.corrupt_names = raises or {}, set(corrupt_names)
+
+    probe = GpuProbe(None, "CUDARuntimeError: no CUDA-capable device is detected")
+
+    def image_reference(self):
+        return EngineImage(reference="qcw-engine:test", digest="sha256:" + "e" * 64)
+
+    def probe_gpu(self):
+        return self.probe
+
+    def run_to_completion(self, bundle_dir, poll_seconds=2.0):
+        bundle = JobBundle.read(bundle_dir)
+        self.bundles.append(bundle)
+        if bundle.molecule.name in self.refuse_names:
+            raise SubmissionFailed("docker run failed: no such runtime")
+        if bundle.molecule.name in self.raises:
+            raise self.raises[bundle.molecule.name]
+        if bundle.molecule.name in self.corrupt_names:
+            (bundle_dir / OUTPUT_DIR).mkdir()
+            (bundle_dir / OUTPUT_DIR / RESULT_FILE).write_text("{not json", encoding="utf-8")
+            return ExecutionState.COMPLETED
+        data = self.template.model_dump()
+        data["job_id"] = bundle.job_id
+        if bundle.molecule.name in self.fail_names:
+            data.update(status="failed", vibrations=None, thermochemistry=None,
+                        failure=Failure(reason="scf_not_converged", message="SCF did not "
+                                        "converge in 100 cycles.").model_dump())
+        if bundle.molecule.name in self.no_device_names:
+            data["provenance"]["device"] = None
+        (bundle_dir / OUTPUT_DIR).mkdir()
+        write_result(bundle_dir / OUTPUT_DIR / RESULT_FILE, Result.model_validate(data))
+        return ExecutionState.COMPLETED
+
+
+
+WATER_BLOCK = "3\nwater\nO 0 0 0.1173\nH 0 0.7572 -0.4692\nH 0 -0.7572 -0.4692"
+
+
+def two_molecule_input(tmp_path, second="two") -> Path:
+    path = tmp_path / "two.toml"
+    path.write_text(
+        '[calculation]\ntask = "opt"\n'
+        f'[[molecule]]\nname = "one"\nxyz = """\n{WATER_BLOCK}\n"""\n'
+        f'[[molecule]]\nname = "{second}"\nxyz = """\n{WATER_BLOCK}\n"""\n', encoding="utf-8")
+    return path
+
+
+def interrupt_a_real_qcw_run(tmp_path, send_signal) -> tuple[int, list[str]]:
+    """Start a real demo service on a data folder in tmp_path, start the real `qcw run` entry
+    point against it on the stub target (its job takes about three seconds), call
+    send_signal(process) once the job is submitted, and return the exit code of `qcw run` and
+    the states of the service's jobs. The service is stopped afterwards."""
+    import json
+    import os
+    import subprocess
+    import sys
+    import time
+
+    env = {**os.environ, "QCW_HOME": str(tmp_path / "home"), "PYTHONUTF8": "1"}
+    qcw = [sys.executable, "-m", "qchem_workbench.cli.main"]
+    flags = subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0
+    subprocess.run([*qcw, "service", "start", "--demo", "--json"], env=env, check=True,
+                   capture_output=True, timeout=120)
+    try:
+        child = subprocess.Popen(
+            [*qcw, "run", str(EXAMPLE), "--out", str(tmp_path / "project"), "--target", "stub"],
+            env=env, creationflags=flags, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True)
+        try:
+            for line in child.stderr:  # "qcw: submitted 1 job(s) ..." comes before the wait
+                if "submitted" in line:
+                    break
+            time.sleep(1.0)  # let the command reach its wait; the stub job runs for 3 s
+            send_signal(child)
+            child.communicate(timeout=60)
+        finally:
+            if child.poll() is None:
+                child.kill()
+                child.wait()
+        listing = subprocess.run([*qcw, "jobs", "list", "--json"], env=env, capture_output=True,
+                                 text=True, timeout=60)
+        return child.returncode, [j["state"] for j in json.loads(listing.stdout)["jobs"]]
+    finally:
+        subprocess.run([*qcw, "service", "stop", "--json"], env=env, capture_output=True,
+                       timeout=120)

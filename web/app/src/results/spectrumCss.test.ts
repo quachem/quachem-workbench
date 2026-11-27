@@ -1,0 +1,31 @@
+// @vitest-environment node
+// How the IR spectrum is drawn (workbench.css): the predicted curve and sticks are solid in the
+// accent colour, and every measured mark (peaks and an imported trace) is dashed in the measured
+// colour, so predicted and measured differ by dash and lightness, never by hue alone.
+// tokens.test.ts checks the colours against every theme and accent.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const css = readFileSync(join(process.cwd(), "src/styles/workbench.css"), "utf8");
+const rule = (selector: string) => {
+  const start = css.indexOf(`\n${selector} {`);
+  if (start < 0) throw new Error(`no rule for ${selector}`);
+  return css.slice(start, css.indexOf("}", start));
+};
+
+describe("the IR spectrum's lines", () => {
+  it("draws the predicted curve and sticks solid in the accent colour", () => {
+    for (const s of [".spectrum .curve", ".spectrum .stick"]) {
+      expect(rule(s)).toContain("stroke: var(--accent)");
+      expect(rule(s)).not.toContain("dasharray");
+    }
+  });
+
+  it("draws the measured peaks and an imported measured trace dashed in the measured colour", () => {
+    for (const s of [".spectrum .measured", ".spectrum .trace"]) {
+      expect(rule(s)).toContain("stroke: var(--measured)");
+      expect(rule(s)).toMatch(/stroke-dasharray: \d/);
+    }
+  });
+});

@@ -1,0 +1,293 @@
+"""Routes for getting a molecule in and for taking a project out (spec section 4, "Molecule input
+and editing" and "Sharing"): the method list with its caveat notes, the preparation of a
+structure from SMILES, a sketch or a file, and the project archive. They use the same
+credentials and error documents as every other route. The PubChem name lookup uses its
+own client (chem/pubchem.py).
+"""
+
+import re
+import threading
+from typing import Annotated, Literal
+from urllib.parse import quote
+
+import anyio.to_thread
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
+from fastapi.responses import JSONResponse, Response, StreamingResponse
+from fastapi.security import APIKeyQuery
+from pydantic import BaseModel, ConfigDict, Field
+
+from ..chem.prepare import MAX_SMILES_CHARS, prepare_molecule
+from ..chem.pubchem import (
+    MAX_NAME_CHARS,
+    LookupNotFound,
+    LookupTurnedOff,
+    LookupUnavailable,
+    NameLookup,
+)
+from ..core.defaults import DEFAULTS
+from ..core.methods import BASIS_DISPLAY, METHODS
+from ..core.molecule import Molecule
+from ..storage.archive import (
+    ArchiveRefused,
+    ArchiveTooLarge,
+    ExportStream,
+    plan_export,
+    stream_export,
+)
+from .app import Ctx, Who, errors
+
+router = APIRouter(prefix="/api/v1")
+MAX_STRUCTURE_CHARS = 1_000_000
+# Preparation is CPU work in a thread of the service's pool. At most two run at once, so a
+# burst of requests waits its turn and the scheduler and the other routes keep their threads.
+_PREPARING = threading.BoundedSemaphore(2)
+# The longest a request waits for its turn before it is refused with 503, so that waiting
+# requests never fill the service's thread pool.
+WAIT_FOR_TURN_S = 3.0
+# At most two archives are made at once, and one per project.
+_ARCHIVING = threading.BoundedSemaphore(2)
+_ARCHIVING_PROJECTS: set[str] = set()
+_ARCHIVING_LOCK = threading.Lock()
+
+
+class Busy(Exception):
+    """The service is doing as much of this as it will at once (503)."""
+
+
+class MethodOut(BaseModel):
+    name: str
+    display: str
+    default_basis: str
+    basis_fixed: bool = Field(description="True when the method is defined with its own basis "
+                                          "set, so the basis cannot be chosen.")
+    gpu_enabled: bool
+    cpu_gradients: bool = Field(
+        description="False when optimisations and frequencies need the GPU.")
+    notes: str = Field(description="Plain-language caveats, shown wherever a researcher chooses "
+                                   "a method.")
+    source: str
+
+
+class BasisOut(BaseModel):
+    name: str
+    display: str
+
+
+class MethodsOut(BaseModel):
+    methods: list[MethodOut]
+    bases: list[BasisOut]
+    default_method: str
+    default_method_source: str
+    default_method_provisional: bool
+
+
+class PrepareIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    format: Literal["smiles", "xyz", "mol", "sdf", "pdb"]
+    text: str = Field(min_length=1, max_length=MAX_STRUCTURE_CHARS, description=(
+        f"The SMILES string (at most {MAX_SMILES_CHARS} characters) or the file's text."))
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    charge: int | None = Field(default=None, ge=-20, le=20, description=(
+        "The charge the researcher expects; refused when it contradicts the structure."))
+
+
+class PreparedOut(BaseModel):
+    molecule: Molecule
+    formula: str
+    xyz: str = Field(description="The structure as XYZ text, which the job input then carries.")
+    warnings: list[str]
+
+
+class NameLookupOut(NameLookup):
+    """PubChem's compound for a typed name. Every field was checked before it was kept; show
+    them as text, never as HTML."""
+
+
+@router.get("/methods", response_model=MethodsOut, responses=errors(validates=False))
+def list_methods(ctx: Ctx, who: Who) -> MethodsOut:
+    default = DEFAULTS["method"]
+    return MethodsOut(
+        methods=[MethodOut(name=m.name, display=m.display, default_basis=m.default_basis,
+                           basis_fixed=m.basis_fixed, gpu_enabled=m.gpu_enabled,
+                           cpu_gradients=m.cpu_gradients, notes=m.notes, source=m.source)
+                 for m in METHODS.values()],
+        bases=[BasisOut(name=k, display=v) for k, v in sorted(BASIS_DISPLAY.items())],
+        default_method=default.value, default_method_source=default.source,
+        default_method_provisional=default.provisional)
+
+
+@router.post("/molecules/prepare", response_model=PreparedOut, responses=errors(403))
+def prepare(body: PrepareIn, ctx: Ctx, who: Who) -> PreparedOut:
+    """Build the 3D structure a job would run from SMILES, a sketch's MOL block or a structure
+    file, on this computer with RDKit. Nothing is stored; the job input carries the result. A
+    structure of more than 300 atoms or a SMILES string of more than 2000 characters is
+    refused with 422."""
+    if not _PREPARING.acquire(timeout=WAIT_FOR_TURN_S):
+        raise Busy("the service is preparing other structures; try again in a moment")
+    try:
+        prepared = prepare_molecule(body.format, body.text, name=body.name, charge=body.charge)
+    finally:
+        _PREPARING.release()
+    return PreparedOut(molecule=prepared.molecule, formula=prepared.formula,
+                       xyz=prepared.molecule.to_xyz(), warnings=prepared.warnings)
+
+
+@router.get("/lookup/name", response_model=NameLookupOut, responses=errors(404, 409))
+def lookup_name(q: Annotated[str, Query(min_length=1, max_length=MAX_NAME_CHARS, description=(
+        "The molecule name. It is the only thing sent to PubChem (NCBI), over HTTPS."))],
+                ctx: Ctx, who: Who) -> NameLookupOut:
+    """Look a molecule name up in PubChem (https://pubchem.ncbi.nlm.nih.gov). The typed name goes
+    to PubChem; no structure, project name or identifier does. 409 without sending anything
+    while name lookup is turned off in the settings, 404 for a name PubChem does not know, 422
+    for text that cannot be a name, and 503 while PubChem cannot answer, is busy or answered with
+    data that failed its checks. Answers are cached on this computer."""
+    if not ctx.settings.load().name_lookup:
+        raise LookupTurnedOff("name lookup is turned off in the settings, so no name is sent "
+                              "to PubChem; turn it on in the settings to look names up")
+    return NameLookupOut(**ctx.pubchem.lookup(q).model_dump())
+
+
+def _disposition(folder: str) -> str:
+    safe = re.sub(r"[^A-Za-z0-9._-]", "_", folder)
+    header = f'attachment; filename="{safe}.zip"'
+    return header if safe == folder else f"{header}; filename*=UTF-8''{quote(folder)}.zip"
+
+
+def _reserve_archive(key: str) -> None:
+    """Take one of the two archive slots and the project's own, or raise Busy."""
+    with _ARCHIVING_LOCK:
+        if key in _ARCHIVING_PROJECTS:
+            raise Busy("an archive of this project is already being made; try again when it is "
+                       "done")
+        if not _ARCHIVING.acquire(blocking=False):
+            raise Busy("two archives are being made already; try again in a moment")
+        _ARCHIVING_PROJECTS.add(key)
+
+
+def _release_archive(key: str) -> None:
+    with _ARCHIVING_LOCK:
+        _ARCHIVING_PROJECTS.discard(key)
+    _ARCHIVING.release()
+
+
+def _protected(ctx) -> list:
+    return [ctx.home.root, ctx.sign_in_files.folder]
+
+
+class _ArchiveResponse(StreamingResponse):
+    """A ZIP response whose body is read from the archive stream in a worker thread, one chunk at
+    a time. However the response ends (finished, the browser went away, an error), the stream is
+    cancelled, so the writer stops and the archive slots are given back."""
+
+    def __init__(self, stream: ExportStream, **kwargs):
+        async def body():
+            while (chunk := await anyio.to_thread.run_sync(stream.next_chunk)) is not None:
+                yield chunk
+
+        super().__init__(body(), **kwargs)
+        self._stream = stream
+
+    async def __call__(self, scope, receive, send) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            self._stream.cancel()
+
+
+def _archive_response(ctx, info, plan=None) -> Response:
+    """The archive of a project, streamed: the response starts at once and the ZIP follows as the
+    files are compressed, so a large project needs no waiting room and no memory. The files left
+    out are known before the first byte and are in the headers. The slots are taken now, so a
+    busy service answers 503 before anything is sent, and are held until the writing ends or the
+    response is dropped. A `plan` made earlier (by an archive link) is served as it is."""
+    key = str(info.path)
+    _reserve_archive(key)
+    try:
+        plan = plan or plan_export(info.path, protected=_protected(ctx))
+        stream = stream_export(plan, on_done=lambda: _release_archive(key))
+    except BaseException:
+        _release_archive(key)
+        raise
+    return _ArchiveResponse(stream, media_type="application/zip", headers={
+        "Content-Disposition": _disposition(info.path.name), "Cache-Control": "no-store",
+        "X-QCW-Archive-Files": str(plan.files), "X-QCW-Archive-Skipped": str(len(plan.skipped)),
+        "X-Accel-Buffering": "no"})
+
+
+@router.get("/projects/{project}/archive", response_class=Response, responses={
+    **errors(404, 409, validates=False),
+    200: {"description": "The project folder as a ZIP archive, with METHODS.md and README.txt, "
+                         "streamed as it is written (no Content-Length). The headers "
+                         "X-QCW-Archive-Files and X-QCW-Archive-Skipped say how many files it "
+                         "holds and how many were left out.",
+          "headers": {"X-QCW-Archive-Files": {"schema": {"type": "integer"}},
+                      "X-QCW-Archive-Skipped": {"schema": {"type": "integer"}}},
+          "content": {"application/zip": {"schema": {"type": "string", "format": "binary"}}}}})
+def project_archive(project: str, ctx: Ctx, who: Who) -> Response:
+    """The project's records, results and raw output as one ZIP archive. It never holds the
+    service's token or sign-in files and never follows a link; 409 when the files add up to
+    more than 2 GiB or the project folder holds the service's own data. A failure after the
+    response has started ends the stream abnormally, so a reader sees an incomplete download."""
+    return _archive_response(ctx, ctx.storage.find_project(project))
+
+
+class ArchiveLinkOut(BaseModel):
+    url: str = Field(description="The address of the download, relative to the service; it works "
+                                 "once, within `expires_in_seconds`.")
+    filename: str
+    expires_in_seconds: int
+    files: int = Field(description="How many files the archive will hold.")
+    skipped: int = Field(description="How many files are left out: not plain files, hard-linked "
+                                     "under a second name, or swapped for another file while the "
+                                     "archive was planned. METHODS.md in the archive lists them.")
+
+
+@router.post("/projects/{project}/archive-link", response_model=ArchiveLinkOut,
+             responses=errors(403, 404, 409, validates=False))
+def archive_link(project: str, ctx: Ctx, who: Who) -> ArchiveLinkOut:
+    """A single-use link to the project's archive, for a browser that downloads by following a
+    link (which cannot send the session key header). The archive is planned now, so a project
+    that cannot be archived answers 409 here and not in the download; the link works once, for
+    60 seconds, and nothing but the link's token authorises it."""
+    info = ctx.storage.find_project(project)
+    plan = plan_export(info.path, protected=_protected(ctx))
+    token = ctx.downloads.issue(info.record.project_id, plan)
+    return ArchiveLinkOut(url=f"/api/v1/downloads/archive?token={token}",
+                          filename=f"{info.path.name}.zip", expires_in_seconds=ctx.downloads.ttl,
+                          files=plan.files, skipped=len(plan.skipped))
+
+
+_DOWNLOAD_TOKEN = APIKeyQuery(name="token", scheme_name="downloadToken", auto_error=False,
+                              description="A single-use download token from an archive-link "
+                                          "route; it works once, within 60 seconds.")
+
+
+@router.get("/downloads/archive", response_class=Response, responses={
+    **errors(409, 507, validates=False),
+    200: {"description": "The archive the token was issued for, streamed as in "
+                        "GET /projects/{project}/archive.",
+          "content": {"application/zip": {"schema": {"type": "string", "format": "binary"}}}}})
+def download_archive(ctx: Ctx, token: Annotated[str | None, Depends(_DOWNLOAD_TOKEN)]) -> Response:
+    """Fetch an archive with a single-use token, as a browser does when it follows the link from
+    POST /projects/{project}/archive-link. The token is not a session: it opens this one
+    download and is gone, whether or not the download succeeds. 401 for a token that is unknown,
+    used or older than 60 seconds."""
+    taken = ctx.downloads.take(token)
+    if taken is None:
+        raise HTTPException(401, "this download link is not valid: it works once, for 60 seconds; "
+                                 "ask for a new one")
+    project_id, plan = taken
+    return _archive_response(ctx, ctx.storage.project(project_id), plan)
+
+
+def add_handlers(app: FastAPI) -> None:
+    """An archive that cannot be made (too large, or a folder that holds the service's data) and
+    a lookup that is turned off are 409, the operation is not possible now. An unknown name is
+    404, and PubChem failing is 503."""
+    for exc_type, status in ((Busy, 503), (ArchiveTooLarge, 409), (ArchiveRefused, 409),
+                             (LookupTurnedOff, 409), (LookupNotFound, 404),
+                             (LookupUnavailable, 503)):
+        async def handle(request: Request, exc: Exception, status: int = status) -> JSONResponse:
+            return JSONResponse({"detail": str(exc)}, status_code=status)
+        app.add_exception_handler(exc_type, handle)

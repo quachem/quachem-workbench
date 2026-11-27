@@ -1,0 +1,130 @@
+{
+  "$defs": {
+    "ArgOut": {
+      "properties": {
+        "choices": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Choices",
+          "type": "array"
+        },
+        "kind": {
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "optional": {
+          "title": "Optional",
+          "type": "boolean"
+        },
+        "prompt": {
+          "title": "Prompt",
+          "type": "string"
+        },
+        "selection_default": {
+          "title": "Selection Default",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "kind",
+        "prompt",
+        "optional",
+        "selection_default",
+        "choices"
+      ],
+      "title": "ArgOut",
+      "type": "object"
+    },
+    "CommandInfo": {
+      "properties": {
+        "aliases": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Aliases",
+          "type": "array"
+        },
+        "args": {
+          "items": {
+            "$ref": "#/$defs/ArgOut"
+          },
+          "title": "Args",
+          "type": "array"
+        },
+        "example": {
+          "title": "Example",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "edit",
+            "select",
+            "history",
+            "info",
+            "interface"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "summary": {
+          "title": "Summary",
+          "type": "string"
+        },
+        "usage": {
+          "title": "Usage",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "aliases",
+        "kind",
+        "summary",
+        "usage",
+        "example",
+        "args"
+      ],
+      "title": "CommandInfo",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "commands": {
+      "items": {
+        "$ref": "#/$defs/CommandInfo"
+      },
+      "title": "Commands",
+      "type": "array"
+    },
+    "schema": {
+      "const": "qcw.edit-commands.v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "selection_keywords": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Selection Keywords",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "commands",
+    "selection_keywords"
+  ],
+  "title": "EditCommandsDocument",
+  "type": "object"
+}

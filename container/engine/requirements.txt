@@ -1,0 +1,10 @@
+pyscf==2.15.1
+gpu4pyscf-cuda12x==1.9.2
+gpu4pyscf-libxc-cuda12x==0.9.0
+cupy-cuda12x==13.4.1
+cutensor-cu12==2.2.0
+pyscf-dispersion==1.7.0
+basis-set-exchange==0.12
+geometric==1.1.1
+pyscf-properties @ https://github.com/pyscf/properties/archive/4eee5a430fb47eca5962f36fdcaf75c2b87e7ede.tar.gz
+pydantic==2.14.4

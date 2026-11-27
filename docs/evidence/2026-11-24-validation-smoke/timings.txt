@@ -1,0 +1,33 @@
+a0 single-point pbe0-d3bj cc-pvdz cpu 1 1.7
+a0 freq b3lyp-d3bj def2-tzvp gpu 3 87.8
+a0 freq b3lyp-d3bj def2-tzvp cpu 3 44.2
+a0 freq hf def2-tzvp gpu 3 57.6
+a0 single-point hf cc-pvqz cpu 2 2.0
+a0 freq hf def2-tzvp cpu 3 4.2
+c opt-freq b3lyp-d3bj def2-tzvp gpu 3 207.0
+gmtkn single-point r2scan-3c def2-mtzvpp cpu 14 15.6
+gmtkn single-point r2scan-3c def2-mtzvpp cpu 14 15.0
+
+# Columns: tier, task, method, basis, device, atoms, seconds (finished_at - started_at, from provenance).
+# Image: qcw-engine:plan-6, sha256:71be68e2cf2ac0bede142dae75aff376a2f16fa9b36070bd512211a00998500f (every result's provenance carries this digest).
+# Machine: RTX 3070 (8 GB), Docker Desktop with WSL2. Run 2026-11-24.
+# Sum of job times: a0 197.5 s, gmtkn 30.6 s, c 207.0 s, total 435.1 s. Wall time of the smoke run: 486 s (8 min 6 s), so about 51 s (5.7 s per job) is container start and file handling outside the jobs.
+#
+# Workstation estimate (the arithmetic is below the table); lower bound uses the measured water/ACONF times, upper bound scales compute time by atoms^3:
+#   tier A0 (80 freq, 20 single points, 11 Psi4):  about 1.4 h  to about 4.6 h
+#   GMTKN55 3c methods (580 jobs):                 about 3.4 h  to about 8 h
+#   GMTKN55 PBE0-D3(BJ)/def2-QZVP (18 jobs):      about 0.8 h (assumed 10x the 3c job; unmeasured)
+#   GMTKN55 four def2-TZVP methods (760 jobs):     about 6 h    to about 15 h
+#   tier C (132 opt-freq jobs):                    about 7.6 h  to about 52 h
+#   total:                                         about 19 h   to about 81 h (the upper bound is pessimistic: GPU time on small molecules is mostly fixed start-up cost)
+#
+# Arithmetic of the estimate. Method: job counts from the profiles, times of the closest measured job. The lower bound uses the measured water or ACONF time unchanged; the upper bound scales the compute part by (atoms / measured atoms)^3 and keeps the 5.7 s per-job overhead unscaled. Only the water tier C job, the 14-atom r2SCAN-3c job and the water A0 jobs were measured; every other number is an assumption stated here.
+#   A0 frequency, 80 jobs (10 molecules x 4 methods x 2 devices). Measured on water: CPU HF 4.2 s, CPU B3LYP 44.2 s, GPU HF 57.6 s, GPU B3LYP 87.8 s. Mean per device over the two methods: CPU 24.2 s, GPU 72.7 s. 40 x 24.2 = 968 s; 40 x 72.7 = 2908 s.
+#   A0 wB97X-V single points, 20 jobs: CPU 10 x 2 s (the measured Psi4-sized single point) = 20 s; GPU 10 x 50 s (assumed fixed GPU start-up; no GPU single point was measured) = 500 s.
+#   Psi4, 11 jobs x 1.85 s = 20 s. Overhead, 111 jobs x 5.7 s = 633 s (620 used).
+#   A0 lower: 968 + 2908 + 520 + 20 + 620 = 5036 s = 1.4 h. The A0 molecules have 3 to 6 atoms (mean 4.6; water has 3), factor (4.6/3)^3 = 3.6 on the 4416 s of compute: 15900 + 620 = 16500 s = 4.6 h.
+#   GMTKN55, two 3c methods: 2 x 290 = 580 jobs x 15.3 s = 8874 s, plus 580 x 5.7 = 3306 s, gives 12180 s = 3.4 h. The measured jobs have 14 atoms (ACONF) and the subsets reach 36 atoms; with an assumed mean of 20 atoms the factor is (20/14)^3 = 2.9, so 25735 + 3306 = 29040 s = 8.1 h (wB97X-3c is assumed to cost like r2SCAN-3c).
+#   GMTKN55 PBE0-D3(BJ)/def2-QZVP, 18 jobs: assumed 10x the 3c job (153 s, unmeasured) = 2754 s, plus 103 s = 0.8 h.
+#   GMTKN55 four def2-TZVP methods, 4 x 190 = 760 jobs: assumed 1.5x the def2-mTZVPP job (23 s, unmeasured): 17480 + 4332 = 21812 s = 6.1 h; with the size factor 2.9, 50692 + 4332 = 55000 s = 15.3 h.
+#   Tier C, 22 molecules x 6 methods = 132 opt-freq jobs x 207 s (water B3LYP, GPU) = 27324 s = 7.6 h. The 22 molecules have 3 to 9 atoms (sum 125, mean 5.7); the factor (5.7/3)^3 = 6.9 gives 187400 s = 52 h.
+#   Total: lower 1.4 + 3.4 + 0.8 + 6.1 + 7.6 = 19.3 h; upper 4.6 + 8.1 + 0.8 + 15.3 + 52 = 80.8 h. The upper bound is pessimistic because the GPU time of these small molecules is mostly fixed start-up cost, and tier C dominates it.

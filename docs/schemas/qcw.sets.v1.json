@@ -1,0 +1,688 @@
+{
+  "$defs": {
+    "HoldOut": {
+      "properties": {
+        "code": {
+          "enum": [
+            "awaiting_approval",
+            "rejected",
+            "dependency",
+            "start_time",
+            "run_window",
+            "target_unavailable",
+            "disk_low",
+            "target_full",
+            "gpu_busy",
+            "gpu_unavailable",
+            "interactive_login"
+          ],
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "HoldOut",
+      "type": "object"
+    },
+    "JobFailure": {
+      "additionalProperties": false,
+      "description": "Why a job produced no usable result. A calculation that ran and failed is a FINISHED job\nwhose outcome is \"failed\"; its reason is in the result's own failure field.",
+      "properties": {
+        "dependency_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dependency Id"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "reason": {
+          "enum": [
+            "submission_failed",
+            "engine_crashed",
+            "container_vanished",
+            "result_unreadable",
+            "dependency_failed",
+            "disk_full",
+            "scheduler_time_limit",
+            "scheduler_out_of_memory",
+            "scheduler_node_failure",
+            "scheduler_preempted",
+            "scheduler_deadline",
+            "scheduler_failed",
+            "remote_record_missing",
+            "remote_process_vanished"
+          ],
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reason",
+        "message"
+      ],
+      "title": "JobFailure",
+      "type": "object"
+    },
+    "JobOut": {
+      "properties": {
+        "actor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Actor"
+        },
+        "approval": {
+          "enum": [
+            "not_required",
+            "pending",
+            "approved",
+            "rejected"
+          ],
+          "title": "Approval",
+          "type": "string"
+        },
+        "approval_reasons": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Approval Reasons",
+          "type": "array"
+        },
+        "basis": {
+          "title": "Basis",
+          "type": "string"
+        },
+        "begin_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Begin At"
+        },
+        "bundle_dir": {
+          "title": "Bundle Dir",
+          "type": "string"
+        },
+        "cancel_requested": {
+          "title": "Cancel Requested",
+          "type": "boolean"
+        },
+        "confirmation": {
+          "description": "Whether the job's state is confirmed. current: it is. checking: the service has not confirmed it yet, because the service has just started, the job is being started on its target, or its next status check is due; the target is not known to be unreachable. target_unreachable: the last call to the job's target failed. In both of the last two the job keeps its last known state, confirmed at last_confirmed_at, and is never marked failed because of it.",
+          "enum": [
+            "current",
+            "checking",
+            "target_unreachable"
+          ],
+          "title": "Confirmation",
+          "type": "string"
+        },
+        "confirmed_current": {
+          "description": "True when confirmation is current.",
+          "title": "Confirmed Current",
+          "type": "boolean"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "depends_on": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Depends On",
+          "type": "array"
+        },
+        "failure": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/JobFailure"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "history": {
+          "items": {
+            "$ref": "#/$defs/StateEntry"
+          },
+          "title": "History",
+          "type": "array"
+        },
+        "holds": {
+          "items": {
+            "$ref": "#/$defs/HoldOut"
+          },
+          "title": "Holds",
+          "type": "array"
+        },
+        "imaginary_count": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How many imaginary frequencies the result has; null when is_minimum is null.",
+          "title": "Imaginary Count"
+        },
+        "is_minimum": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "For a finished job whose result has frequencies: false when the structure is not a minimum (an imaginary frequency, or a residual gradient above the optimiser's thresholds), true when it is. Null when the job has not finished, its calculation failed, or its result has no frequencies. A job with false is never shown as a normal optimised structure.",
+          "title": "Is Minimum"
+        },
+        "job_id": {
+          "title": "Job Id",
+          "type": "string"
+        },
+        "last_confirmed_at": {
+          "format": "date-time",
+          "title": "Last Confirmed At",
+          "type": "string"
+        },
+        "late_start": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LateStart"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "method": {
+          "title": "Method",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "not_before": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Not Before"
+        },
+        "outcome": {
+          "anyOf": [
+            {
+              "enum": [
+                "completed",
+                "failed"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Outcome"
+        },
+        "position": {
+          "title": "Position",
+          "type": "number"
+        },
+        "priority": {
+          "title": "Priority",
+          "type": "integer"
+        },
+        "progress": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProgressOut"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The latest progress of a submitted or running job, as the service last read it. Null before the job reports any, after it has ended (its result says how it ended), and after a service start until the first status check reads it. While the job's target cannot be reached the last known progress stays, with the job's last_confirmed_at. Each new reading is also sent as a \"progress\" event on GET /events."
+        },
+        "project_id": {
+          "title": "Project Id",
+          "type": "string"
+        },
+        "provisional_defaults": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Provisional Defaults",
+          "type": "array"
+        },
+        "rerun_of": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Rerun Of"
+        },
+        "result_available": {
+          "title": "Result Available",
+          "type": "boolean"
+        },
+        "route": {
+          "enum": [
+            "cli",
+            "interface"
+          ],
+          "title": "Route",
+          "type": "string"
+        },
+        "set_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Set Id"
+        },
+        "state": {
+          "$ref": "#/$defs/JobState"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        },
+        "task": {
+          "$ref": "#/$defs/Task"
+        },
+        "unconfirmed_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Unconfirmed Reason"
+        }
+      },
+      "required": [
+        "job_id",
+        "project_id",
+        "set_id",
+        "name",
+        "target",
+        "task",
+        "method",
+        "basis",
+        "route",
+        "actor",
+        "created_at",
+        "state",
+        "outcome",
+        "failure",
+        "priority",
+        "position",
+        "not_before",
+        "approval",
+        "approval_reasons",
+        "cancel_requested",
+        "depends_on",
+        "rerun_of",
+        "holds",
+        "late_start",
+        "history",
+        "confirmed_current",
+        "confirmation",
+        "last_confirmed_at",
+        "unconfirmed_reason",
+        "begin_at",
+        "provisional_defaults",
+        "bundle_dir",
+        "result_available",
+        "is_minimum",
+        "imaginary_count",
+        "progress"
+      ],
+      "title": "JobOut",
+      "type": "object"
+    },
+    "JobState": {
+      "enum": [
+        "queued",
+        "submitted",
+        "running",
+        "finished",
+        "failed",
+        "cancelled"
+      ],
+      "title": "JobState",
+      "type": "string"
+    },
+    "LateStart": {
+      "properties": {
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "scheduled_for": {
+          "format": "date-time",
+          "title": "Scheduled For",
+          "type": "string"
+        }
+      },
+      "required": [
+        "scheduled_for",
+        "reason"
+      ],
+      "title": "LateStart",
+      "type": "object"
+    },
+    "OptimisationThresholds": {
+      "additionalProperties": false,
+      "description": "The optimiser's convergence thresholds, from the job's resolved opt_convergence setting\n(geomeTRIC's convergence_energy, _grms, _gmax, _drms and _dmax).",
+      "properties": {
+        "energy_hartree": {
+          "title": "Energy Hartree",
+          "type": "number"
+        },
+        "max_displacement_angstrom": {
+          "title": "Max Displacement Angstrom",
+          "type": "number"
+        },
+        "max_gradient_hartree_per_bohr": {
+          "title": "Max Gradient Hartree Per Bohr",
+          "type": "number"
+        },
+        "rms_displacement_angstrom": {
+          "title": "Rms Displacement Angstrom",
+          "type": "number"
+        },
+        "rms_gradient_hartree_per_bohr": {
+          "title": "Rms Gradient Hartree Per Bohr",
+          "type": "number"
+        }
+      },
+      "required": [
+        "energy_hartree",
+        "rms_gradient_hartree_per_bohr",
+        "max_gradient_hartree_per_bohr",
+        "rms_displacement_angstrom",
+        "max_displacement_angstrom"
+      ],
+      "title": "OptimisationThresholds",
+      "type": "object"
+    },
+    "ProgressOut": {
+      "description": "The latest progress a running job reported (core/progress.py): the stage it is in and,\nduring a geometry optimisation, the step it reached and how that step went.",
+      "properties": {
+        "at": {
+          "description": "When the engine reported this progress (UTC).",
+          "format": "date-time",
+          "title": "At",
+          "type": "string"
+        },
+        "energy_change_hartree": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "This step's energy minus the previous step's; negative when it went down. Null for the first step.",
+          "title": "Energy Change Hartree"
+        },
+        "energy_hartree": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The SCF energy at this step's structure.",
+          "title": "Energy Hartree"
+        },
+        "max_gradient_hartree_per_bohr": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The largest per-atom gradient norm, as the optimiser's convergence test takes it.",
+          "title": "Max Gradient Hartree Per Bohr"
+        },
+        "rms_gradient_hartree_per_bohr": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The root mean square of the per-atom gradient norms.",
+          "title": "Rms Gradient Hartree Per Bohr"
+        },
+        "stage": {
+          "description": "scf: the SCF on the starting structure. optimisation: the geometry optimisation; without a step, its first SCF and gradient are under way. final_scf: the SCF on the optimised structure. hessian: the Hessian of a frequency calculation. ir_intensities: the dipole derivatives that give the IR intensities.",
+          "enum": [
+            "scf",
+            "optimisation",
+            "final_scf",
+            "hessian",
+            "ir_intensities"
+          ],
+          "title": "Stage",
+          "type": "string"
+        },
+        "step": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The optimisation step reached, counting each energy and gradient evaluation from 1 for the starting structure; null outside the optimisation.",
+          "title": "Step"
+        },
+        "summary": {
+          "description": "The progress as one plain line, for example 'optimisation step 12: energy -154.0731 hartree, down 2.1e-5; max gradient 3.4e-4'.",
+          "title": "Summary",
+          "type": "string"
+        },
+        "thresholds": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OptimisationThresholds"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The optimiser's convergence thresholds; null outside the optimisation."
+        }
+      },
+      "required": [
+        "stage",
+        "step",
+        "energy_hartree",
+        "energy_change_hartree",
+        "max_gradient_hartree_per_bohr",
+        "rms_gradient_hartree_per_bohr",
+        "thresholds",
+        "at",
+        "summary"
+      ],
+      "title": "ProgressOut",
+      "type": "object"
+    },
+    "SetOut": {
+      "properties": {
+        "actor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Actor"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "jobs": {
+          "items": {
+            "$ref": "#/$defs/JobOut"
+          },
+          "title": "Jobs",
+          "type": "array"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "project_id": {
+          "title": "Project Id",
+          "type": "string"
+        },
+        "route": {
+          "enum": [
+            "cli",
+            "interface"
+          ],
+          "title": "Route",
+          "type": "string"
+        },
+        "set_id": {
+          "title": "Set Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "set_id",
+        "project_id",
+        "name",
+        "created_at",
+        "route",
+        "actor",
+        "jobs"
+      ],
+      "title": "SetOut",
+      "type": "object"
+    },
+    "StateEntry": {
+      "properties": {
+        "at": {
+          "format": "date-time",
+          "title": "At",
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/JobState"
+        }
+      },
+      "required": [
+        "state",
+        "at"
+      ],
+      "title": "StateEntry",
+      "type": "object"
+    },
+    "Task": {
+      "enum": [
+        "single-point",
+        "opt",
+        "freq",
+        "opt-freq"
+      ],
+      "title": "Task",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "offset": {
+      "title": "Offset",
+      "type": "integer"
+    },
+    "schema": {
+      "const": "qcw.sets.v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "sets": {
+      "items": {
+        "$ref": "#/$defs/SetOut"
+      },
+      "title": "Sets",
+      "type": "array"
+    },
+    "total": {
+      "title": "Total",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema",
+    "sets",
+    "total",
+    "offset"
+  ],
+  "title": "SetsDocument",
+  "type": "object"
+}

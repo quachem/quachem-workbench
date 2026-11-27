@@ -1,0 +1,1 @@
+grep exit 1 (1 means CUDA_LAUNCH_BLOCKING unset in image)

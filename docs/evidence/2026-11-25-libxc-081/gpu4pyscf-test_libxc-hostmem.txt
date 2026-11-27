@@ -1,0 +1,80 @@
+F.........                                                               [100%]
+=================================== FAILURES ===================================
+_____________________________ KnownValues.test_GGA _____________________________
+
+self = <test_libxc.KnownValues testMethod=test_GGA>
+
+    def test_GGA(self):
+        whether_use_gpu = True
+        if whether_use_gpu:
+            deriv = 3
+        else:
+            deriv = 2
+        self._check_xc('HYB_GGA_XC_B3LYP', deriv=deriv, kxc_tol=1e-9)
+        self._check_xc('GGA_X_B88', fxc_tol=1e-10, deriv=deriv, kxc_tol=1e-8)
+>       self._check_xc('GGA_C_PBE', fxc_tol=1e-4, deriv=deriv, kxc_tol=3e2)
+
+/t/test_libxc.py:106: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_libxc.KnownValues testMethod=test_GGA>, xc = 'GGA_C_PBE', spin = 0
+deriv = 3, fxc_tol = 0.0001, kxc_tol = 300.0, omega = None
+
+    def _check_xc(self, xc, spin=0, deriv=2, fxc_tol=1e-10, kxc_tol=1e-10, omega=None):
+        ni_cpu = numint_cpu()
+        ni_gpu = numint_gpu()
+        ni_cpu.omega = ni_gpu.omega = omega
+        xctype = ni_cpu._xc_type(xc)
+    
+        if xctype == 'LDA':
+            ao_deriv = 0
+        else:
+            ao_deriv = 1
+        grids = Grids(mol).build()
+        ao = ni_cpu.eval_ao(mol, grids.coords, ao_deriv)
+        rho = ni_cpu.eval_rho(mol, ao, dm0, xctype=xctype)
+        if spin != 0:
+            rho = (rho, rho)
+    
+        exc_cpu, vxc_cpu, fxc_cpu, kxc_cpu = ni_cpu.eval_xc_eff(xc, rho, deriv=deriv, xctype=xctype)
+        exc_gpu, vxc_gpu, fxc_gpu, kxc_gpu = ni_gpu.eval_xc_eff(xc, cupy.array(rho), deriv=deriv, xctype=xctype)
+    
+        print(f"{xc} {spin} exc", _diff(exc_gpu.get(), exc_cpu).max())
+        print(f"{xc} {spin} vxc", _diff(vxc_gpu.get(), vxc_cpu).max())
+        if fxc_gpu is not None:
+            print(f"{xc} {spin} fxc", _diff(fxc_gpu.get(), fxc_cpu).max())
+        if kxc_gpu is not None:
+            print(f"{xc} {spin} kxc", _diff(kxc_gpu.get(), kxc_cpu).max())
+    
+        assert _diff(exc_gpu.get(), exc_cpu).max() < 1e-10
+        assert _diff(vxc_gpu.get(), vxc_cpu).max() < 1e-10
+        if fxc_gpu is not None:
+            assert _diff(fxc_gpu.get(), fxc_cpu).max() < fxc_tol
+        if kxc_gpu is not None:
+>           assert _diff(kxc_gpu.get(), kxc_cpu).max() < kxc_tol
+E           assert np.float64(919.5139602683887) < 300.0
+E            +  where np.float64(919.5139602683887) = <built-in method max of numpy.ndarray object at 0x76064d1ee4f0>()
+E            +    where <built-in method max of numpy.ndarray object at 0x76064d1ee4f0> = array([[[[9.07159647e-12, 4.25135378e-10, 3.27906820e-09, ...,\n          4.33680869e-18, 4.33680869e-18, 4.33680869e-1...8e-10, 2.61218942e-08, ...,\n          1.35525272e-20, 1.35525272e-20, 1.35525272e-20]]]],\n      shape=(4, 4, 4, 28240)).max
+E            +      where array([[[[9.07159647e-12, 4.25135378e-10, 3.27906820e-09, ...,\n          4.33680869e-18, 4.33680869e-18, 4.33680869e-1...8e-10, 2.61218942e-08, ...,\n          1.35525272e-20, 1.35525272e-20, 1.35525272e-20]]]],\n      shape=(4, 4, 4, 28240)) = _diff(array([[[[-1.88108554e+05, -3.68283357e+05, -7.92641667e+05, ...,\n           5.96904705e-03,  5.96904705e-03,  5.96904...2, -4.34148157e+02, ...,\n          -4.49382488e-05, -4.49382488e-05, -4.49382488e-05]]]],\n      shape=(4, 4, 4, 28240)), array([[[[-1.88108554e+05, -3.68283357e+05, -7.92641664e+05, ...,\n           5.96904705e-03,  5.96904705e-03,  5.96904...2, -4.34148168e+02, ...,\n          -4.49382488e-05, -4.49382488e-05, -4.49382488e-05]]]],\n      shape=(4, 4, 4, 28240)))
+E            +        where array([[[[-1.88108554e+05, -3.68283357e+05, -7.92641667e+05, ...,\n           5.96904705e-03,  5.96904705e-03,  5.96904...2, -4.34148157e+02, ...,\n          -4.49382488e-05, -4.49382488e-05, -4.49382488e-05]]]],\n      shape=(4, 4, 4, 28240)) = <built-in method get of ndarray object at 0x76064d16b880>()
+E            +          where <built-in method get of ndarray object at 0x76064d16b880> = array([[[[-1.88108554e+05, -3.68283357e+05, -7.92641667e+05, ...,\n           5.96904705e-03,  5.96904705e-03,  5.96904...2, -4.34148157e+02, ...,\n          -4.49382488e-05, -4.49382488e-05, -4.49382488e-05]]]],\n      shape=(4, 4, 4, 28240)).get
+
+/t/test_libxc.py:86: AssertionError
+---------------------------- Captured stdout setup -----------------------------
+output file: /dev/null
+----------------------------- Captured stdout call -----------------------------
+HYB_GGA_XC_B3LYP 0 exc 7.712702915683144e-16
+HYB_GGA_XC_B3LYP 0 vxc 8.212162450854772e-16
+HYB_GGA_XC_B3LYP 0 fxc 3.120392833011465e-12
+HYB_GGA_XC_B3LYP 0 kxc 5.372431934669525e-10
+GGA_X_B88 0 exc 6.661338147750939e-16
+GGA_X_B88 0 vxc 7.722562543187402e-16
+GGA_X_B88 0 fxc 1.8271742360088145e-12
+GGA_X_B88 0 kxc 5.36804627593322e-10
+GGA_C_PBE 0 exc 5.551115123125783e-17
+GGA_C_PBE 0 vxc 1.1102230246251565e-16
+GGA_C_PBE 0 fxc 1.439167874285361e-06
+GGA_C_PBE 0 kxc 919.5139602683887
+=========================== short test summary info ============================
+FAILED ../t/test_libxc.py::KnownValues::test_GGA - assert np.float64(919.5139...
+1 failed, 9 passed in 28.17s

@@ -1,0 +1,180 @@
+// The IR spectrum against measured peaks (spec section 2, job 1). The wavenumber axis runs
+// from high to low, as in measured IR spectra. The predicted spectrum is drawn as sticks and a
+// broadened curve in the accent colour; measured peaks are dashed lines, and an imported measured
+// trace is a dashed curve scaled to the same height, both in the measured colour (workbench.css).
+import { useId, useMemo, useState } from "react";
+import { Field, Fieldset, Hint } from "@/components/app/layout";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Marking } from "../ui/Badges";
+import { broadened, DEFAULT_FWHM_CM1, DEFAULT_SCALE_FACTOR, DISPLAY_DEFAULTS_SOURCE, matchPeaks,
+  parsePeakList, parseSpectrum, scaleModes, type TraceKind } from "../chem/spectrum";
+import { frequenciesCsv, frequenciesJcamp } from "../chem/export";
+import { parseJcamp } from "../chem/jcamp";
+import { isStub } from "../chem/stub";
+import { downloadText } from "../ui/download";
+import type { JobOut, ResultOut } from "../api/types";
+
+const W = 760;
+const H = 300;
+const PAD = { left: 48, right: 12, top: 12, bottom: 36 };
+
+export function SpectrumView({ job, out }: { job: JobOut; out: ResultOut }) {
+  const vib = out.result.vibrations!;
+  const ids = { factor: useId(), fwhm: useId(), peaks: useId(), from: useId(), to: useId() };
+  const [factorText, setFactorText] = useState(String(DEFAULT_SCALE_FACTOR));
+  const [fwhmText, setFwhmText] = useState(String(DEFAULT_FWHM_CM1));
+  const [range, setRange] = useState({ from: 400, to: 4000 });
+  const [peakText, setPeakText] = useState("");
+  const [trace, setTrace] = useState<{ x: number[]; y: number[]; name: string } | null>(null);
+  const [traceKind, setTraceKind] = useState<TraceKind>("transmittance");
+  const [traceError, setTraceError] = useState<string | null>(null);
+  const factor = Number(factorText);
+  const fwhm = Number(fwhmText);
+  const valid = factor > 0 && fwhm > 0 && range.from < range.to;
+  const modes = useMemo(() => valid ? scaleModes(vib.frequencies_cm1, vib.ir_intensities_km_mol, factor) : [],
+    [vib, factor, valid]);
+  const curve = useMemo(() => valid ? broadened(modes, fwhm, range.from, range.to, 2) : { x: [], y: [] },
+    [modes, fwhm, range, valid]);
+  const { peaks, problems } = parsePeakList(peakText);
+  const matches = matchPeaks(peaks, modes);
+  const maxY = Math.max(1, ...curve.y, ...modes.filter((m) => !m.imaginary).map((m) => m.intensity));
+  const sx = (v: number) => PAD.left + ((range.to - v) / (range.to - range.from)) * (W - PAD.left - PAD.right);
+  const sy = (v: number) => H - PAD.bottom - (v / maxY) * (H - PAD.top - PAD.bottom);
+  const inRange = (v: number) => v >= range.from && v <= range.to;
+  const ticks = [];
+  for (let v = Math.ceil(range.from / 500) * 500; v <= range.to; v += 500) ticks.push(v);
+  const imaginary = modes.filter((m) => m.imaginary);
+
+  const loadTrace = async (file: File) => {
+    try {
+      const text = await file.text();
+      if (/\.(jdx|dx|jcamp)$/i.test(file.name) || text.trimStart().startsWith("##")) {
+        // JCAMP-DX states its own units; scale it to 0..1 the same way as a two-column file.
+        const j = parseJcamp(text);
+        const rows = j.x.map((x, i) => `${x} ${j.y[i]}`).join("\n");
+        setTraceKind(j.kind);
+        setTrace({ ...parseSpectrum(rows, j.kind), name: j.title ? `${file.name} (${j.title})` : file.name });
+      } else {
+        setTrace({ ...parseSpectrum(text, traceKind), name: file.name });
+      }
+      setTraceError(null);
+    } catch (error) {
+      setTraceError(`${file.name}: ${(error as Error).message}`);
+    }
+  };
+
+  return (
+    <div className="spectrum">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(340px,1fr))] gap-4">
+        <div>
+          <Field label="Frequency scale factor" htmlFor={ids.factor}>
+            <Input id={ids.factor} inputMode="decimal" value={factorText} onChange={(e) => setFactorText(e.target.value)} /></Field>
+          <Hint>{factor === 1 ? "Unscaled harmonic frequencies. " : ""}The workbench's own
+            fitted factor for each method comes from its validation (tier C), which has not run yet;
+            you can type a published factor for this method. Provisional default: {DISPLAY_DEFAULTS_SOURCE}.</Hint>
+          <Field label="Line width (FWHM, cm⁻¹)" htmlFor={ids.fwhm}>
+            <Input id={ids.fwhm} inputMode="decimal" value={fwhmText} onChange={(e) => setFwhmText(e.target.value)} /></Field>
+          <div className="flex flex-wrap items-center gap-3">
+            <label htmlFor={ids.from} className="flex items-center gap-2">From <Input id={ids.from} type="number" className="w-24" value={range.from} step={100}
+              onChange={(e) => setRange({ ...range, from: Number(e.target.value) })} /></label>
+            <label htmlFor={ids.to} className="flex items-center gap-2">to <Input id={ids.to} type="number" className="w-24" value={range.to} step={100}
+              onChange={(e) => setRange({ ...range, to: Number(e.target.value) })} /> cm⁻¹</label>
+          </div>
+          {!valid && <Marking as="p" tone="error" role="alert">The scale factor and line width must be
+            positive numbers, and the range must run from a lower to a higher wavenumber.</Marking>}
+        </div>
+        <div>
+          <Field label="Measured peaks" htmlFor={ids.peaks}>
+            <Textarea id={ids.peaks} rows={6} value={peakText} onChange={(e) => setPeakText(e.target.value)}
+              placeholder={"One peak per line: wavenumber in cm-1, then an optional label\n1715 s C=O\n2970 m"} /></Field>
+          {problems.map((p) => <Hint key={p} className="text-warning">{p}</Hint>)}
+          <Fieldset legend="Measured spectrum file (JCAMP-DX, or two columns: wavenumber, value)">
+            <div className="my-1 flex flex-wrap items-center gap-4">
+              <label className="flex items-center gap-2"><input type="radio" name="trace-kind" checked={traceKind === "transmittance"} onChange={() => setTraceKind("transmittance")} /> Transmittance</label>
+              <label className="flex items-center gap-2"><input type="radio" name="trace-kind" checked={traceKind === "absorbance"} onChange={() => setTraceKind("absorbance")} /> Absorbance</label>
+            </div>
+            <input type="file" accept=".jdx,.dx,.jcamp,.csv,.txt,.tsv,.dat" aria-label="Measured spectrum file" className="max-w-full text-[13px] text-text2 file:mr-3 file:h-8 file:cursor-pointer file:rounded-md file:border file:border-input file:bg-surface file:px-3 file:font-medium file:text-foreground hover:file:bg-head"
+              onChange={(e) => { const f = e.target.files?.[0]; if (f) void loadTrace(f); }} />
+            {traceError && <Hint className="text-error" role="alert">{traceError}</Hint>}
+            {trace && <Hint>Showing {trace.name}, scaled to the height of the plot.</Hint>}
+          </Fieldset>
+        </div>
+      </div>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img"
+        aria-label={`Predicted IR spectrum of ${job.name}, ${modes.length} modes, scale factor ${factor}`}>
+        <line className="axis" x1={PAD.left} y1={H - PAD.bottom} x2={W - PAD.right} y2={H - PAD.bottom} />
+        <line className="axis" x1={PAD.left} y1={PAD.top} x2={PAD.left} y2={H - PAD.bottom} />
+        {ticks.map((t) => (
+          <g key={t}>
+            <line className="axis" x1={sx(t)} x2={sx(t)} y1={H - PAD.bottom} y2={H - PAD.bottom + 4} />
+            <text className="tick" x={sx(t)} y={H - PAD.bottom + 16} textAnchor="middle">{t}</text>
+          </g>
+        ))}
+        <text className="tick" x={(W + PAD.left) / 2} y={H - 4} textAnchor="middle">Wavenumber (cm⁻¹)</text>
+        <text className="tick" x={12} y={H / 2} transform={`rotate(-90 12 ${H / 2})`} textAnchor="middle">Intensity (km/mol)</text>
+        {trace && (
+          <polyline className="trace" points={trace.x.map((x, i) => inRange(x) ? `${sx(x)},${sy(trace.y[i]! * maxY)}` : "")
+            .filter(Boolean).join(" ")} />
+        )}
+        <polyline className="curve" points={curve.x.map((x, i) => `${sx(x)},${sy(curve.y[i]!)}`).join(" ")} />
+        {modes.filter((m) => !m.imaginary && inRange(m.scaled)).map((m) => (
+          <line key={m.number} className="stick" x1={sx(m.scaled)} x2={sx(m.scaled)} y1={sy(0)} y2={sy(m.intensity)} />
+        ))}
+        {peaks.filter((p) => inRange(p.wavenumber)).map((p, i) => (
+          <line key={`${p.wavenumber}-${i}`} className="measured" x1={sx(p.wavenumber)} x2={sx(p.wavenumber)} y1={PAD.top} y2={sy(0)} />
+        ))}
+      </svg>
+      {/* Each entry shows a sample of its line; the words carry the meaning without the sample. */}
+      <div className="legend">
+        <span><LineSample className="curve" />Solid: predicted ({factor === 1 ? "unscaled" : `scaled by ${factor}`})</span>
+        <span><LineSample className="measured" />Dashed: measured peaks</span>
+        {trace && <span><LineSample className="trace" />Dashed curve: {trace.name}</span>}
+      </div>
+      {imaginary.length > 0 && (
+        <Marking as="p" tone="error">The spectrum leaves out {imaginary.length} imaginary
+          mode{imaginary.length > 1 ? "s" : ""} ({imaginary.map((m) => `${Math.abs(m.harmonic).toFixed(1)}i cm⁻¹`).join(", ")}),
+          which a minimum would not have.</Marking>
+      )}
+      <h2>Modes</h2>
+      <table className="rows">
+        <thead><tr><th className="num">Mode</th><th className="num">Harmonic (cm⁻¹)</th><th className="num">Scaled (cm⁻¹)</th><th className="num">Intensity (km/mol)</th></tr></thead>
+        <tbody>
+          {modes.map((m) => (
+            <tr key={m.number}><td className="num">{m.number}</td>
+              <td className="num">{m.imaginary ? `${Math.abs(m.harmonic).toFixed(2)}i` : m.harmonic.toFixed(2)}</td>
+              <td className="num">{m.imaginary ? "" : m.scaled.toFixed(1)}</td><td className="num">{m.intensity.toFixed(1)}</td></tr>
+          ))}
+        </tbody>
+      </table>
+      {matches.length > 0 && (
+        <>
+          <h2>Measured peaks and the nearest predicted mode</h2>
+          <Hint>A pairing by nearest wavenumber is a reading aid, not an assignment.</Hint>
+          <table className="rows">
+            <thead><tr><th className="num">Measured (cm⁻¹)</th><th>Label</th><th className="num">Nearest mode</th><th className="num">Predicted (cm⁻¹)</th><th className="num">Difference (cm⁻¹)</th></tr></thead>
+            <tbody>
+              {matches.map((m, i) => (
+                <tr key={i}><td className="num">{m.measured.wavenumber}</td><td>{m.measured.label}</td>
+                  <td className="num">{m.mode?.number ?? "none"}</td><td className="num">{m.mode ? m.mode.scaled.toFixed(1) : ""}</td>
+                  <td className="num">{m.difference === null ? "" : `${m.difference > 0 ? "+" : ""}${m.difference.toFixed(1)}`}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+      <div className="mt-3 flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={!valid} onClick={() => downloadText(`${job.name}-frequencies.csv`,
+        frequenciesCsv(modes, factor, fwhm, isStub(out)), "text/csv")}>Download the frequencies (CSV)</Button>
+        <Button type="button" variant="outline" disabled={!valid} onClick={() => downloadText(`${job.name}-frequencies.jdx`,
+          frequenciesJcamp(job.name, modes, factor, isStub(out)), "chemical/x-jcamp-dx")}>Download the frequencies (JCAMP-DX)</Button></div>
+    </div>
+  );
+}
+
+/** A short sample of a line of the plot, for its legend entry. */
+function LineSample({ className }: { className: string }) {
+  return (
+    <svg aria-hidden="true" width="24" height="8" viewBox="0 0 24 8"><line className={className} x1="0" y1="4" x2="24" y2="4" /></svg>
+  );
+}

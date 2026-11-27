@@ -1,0 +1,141 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useState, type KeyboardEvent } from "react";
+import { Facts, Fieldset, Panel, PanelActions, PanelHead } from "@/components/app/layout";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import type { JobOut } from "../api/types";
+import { useApi } from "../app/api-context";
+import { STATE_LABEL, submittedBy, TASK_LABEL } from "../format/labels";
+import { formatLocal, fromLocalInput, toLocalInput } from "../format/time";
+import { ExportPanel, ProvenancePanel, ResultSummaryPanel, StructurePanel } from "../results/ResultPanels";
+import { isStub } from "../chem/stub";
+import { OptimisationSteps } from "../results/OptimisationSteps";
+import { SpectrumView } from "../results/SpectrumView";
+import { Confirmed, ErrorNote, HoldList, Marking, ProvisionalNote, StateBadge, StateConfirmation, StubNotice } from "../ui/Badges";
+import { ProgressPanel } from "../ui/Progress";
+import { useNow } from "../ui/useNow";
+
+type Tab = "summary" | "structure" | "spectrum" | "export" | "provenance";
+
+function Tabs({ tabs, current, onChange }: { tabs: { id: Tab; label: string }[]; current: Tab;
+  onChange: (t: Tab) => void }) {
+  const keyDown = (e: KeyboardEvent, index: number) => {
+    const next = e.key === "ArrowRight" ? index + 1 : e.key === "ArrowLeft" ? index - 1 : null;
+    if (next === null) return;
+    const tab = tabs[(next + tabs.length) % tabs.length]!;
+    onChange(tab.id);
+    document.getElementById(`tab-${tab.id}`)?.focus();
+  };
+  return (
+    <div role="tablist" className="mt-1 mb-3 flex gap-1 border-b border-border" aria-label="Result views">
+      {tabs.map((t, i) => (
+        <button key={t.id} id={`tab-${t.id}`} role="tab" type="button" aria-selected={t.id === current}
+          aria-controls={`panel-${t.id}`} tabIndex={t.id === current ? 0 : -1}
+          className="relative -mb-px h-9 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 text-text2 hover:text-foreground aria-selected:border-brand aria-selected:font-semibold aria-selected:text-foreground"
+          onClick={() => onChange(t.id)} onKeyDown={(e) => keyDown(e, i)}>{t.label}</button>
+      ))}
+    </div>
+  );
+}
+
+function Schedule({ job }: { job: JobOut }) {
+  const api = useApi();
+  const client = useQueryClient();
+  const [when, setWhen] = useState(job.not_before ? toLocalInput(job.not_before) : "");
+  const [priority, setPriority] = useState(String(job.priority));
+  const done = (j: JobOut) => client.setQueryData(["job", j.job_id], j);
+  const reschedule = useMutation({ mutationFn: (v: string | null) => api.reschedule(job.job_id, v), onSuccess: done });
+  const prio = useMutation({ mutationFn: (p: number) => api.setPriority(job.job_id, p), onSuccess: done });
+  const move = useMutation({ mutationFn: (to: "top" | "bottom") => api.move(job.job_id, { to }), onSuccess: done });
+  const error = reschedule.error ?? prio.error ?? move.error;
+  return (
+    <Fieldset legend="Schedule">
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="flex items-center gap-2">Start at <Input type="datetime-local" className="w-auto" value={when} onChange={(e) => setWhen(e.target.value)} /></label>
+        <Button type="button" variant="outline" disabled={when === ""} onClick={() => reschedule.mutate(fromLocalInput(when))}>Set start time</Button>
+        <Button type="button" variant="outline" disabled={job.not_before === null} onClick={() => { setWhen(""); reschedule.mutate(null); }}>Start as soon as possible</Button>
+      </div>
+      <div className="mt-2 flex flex-wrap items-end gap-2">
+        <label className="flex items-center gap-2">Priority <Input type="number" className="w-24" value={priority} onChange={(e) => setPriority(e.target.value)} /></label>
+        <Button type="button" variant="outline" onClick={() => prio.mutate(Number(priority))}>Set priority</Button>
+        <Button type="button" variant="outline" onClick={() => move.mutate("top")}>Move to the top of the queue</Button>
+        <Button type="button" variant="outline" onClick={() => move.mutate("bottom")}>Move to the bottom</Button>
+      </div>
+      <ErrorNote error={error} />
+    </Fieldset>
+  );
+}
+
+export function JobScreen({ jobId }: { jobId: string }) {
+  const api = useApi();
+  const navigate = useNavigate();
+  const now = useNow();
+  const [tab, setTab] = useState<Tab>("summary");
+  const job = useQuery({ queryKey: ["job", jobId], queryFn: () => api.job(jobId) });
+  const j = job.data;
+  const result = useQuery({ queryKey: ["result", jobId], queryFn: () => api.result(jobId),
+    enabled: j?.state === "finished" && j.result_available });
+  const cancel = useMutation({ mutationFn: () => api.cancel(jobId) });
+  const rerun = useMutation({ mutationFn: () => api.rerun(jobId),
+    onSuccess: (out) => void navigate({ to: "/jobs/$jobId", params: { jobId: out.jobs[0]!.job_id } }) });
+  if (job.error) return <ErrorNote error={job.error} />;
+  if (!j) return <p>Loading the job...</p>;
+  const out = result.data;
+  const tabs: { id: Tab; label: string }[] = [{ id: "summary", label: "Summary" }];
+  if (out?.result.final_molecule) tabs.push({ id: "structure", label: "Structure" });
+  if (out?.result.vibrations) tabs.push({ id: "spectrum", label: "IR spectrum" });
+  if (out && out.summary.status === "completed") tabs.push({ id: "export", label: "Export" });
+  if (out) tabs.push({ id: "provenance", label: "Provenance" });
+  const shown = tabs.some((t) => t.id === tab) ? tab : "summary";
+  return (
+    <>
+      <Panel aria-labelledby="job-title">
+        <PanelHead>
+          <h1 id="job-title" className="mr-1">{j.name}</h1>
+          <StateBadge job={j} />
+          <Confirmed job={j} now={now} />
+          <PanelActions>
+            {!["finished", "failed", "cancelled"].includes(j.state) &&
+              <Button type="button" variant="destructive" onClick={() => cancel.mutate()}>Cancel the job</Button>}
+            <Button type="button" variant="outline" onClick={() => rerun.mutate()}>Run again</Button>
+          </PanelActions>
+        </PanelHead>
+        <StateConfirmation job={j} />
+        <HoldList job={j} />
+        <ProgressPanel job={j} />
+        {j.late_start && <Marking as="p" tone="warning" role="note">Started late: scheduled for {formatLocal(j.late_start.scheduled_for)}; {j.late_start.reason}.</Marking>}
+        {j.failure && <Marking as="p" tone="error" role="alert">{j.failure.message}{j.failure.dependency_id && <> (<Link to="/jobs/$jobId" params={{ jobId: j.failure.dependency_id }}>open that job</Link>)</>}</Marking>}
+        <Facts>
+          <dt>Calculation</dt><dd>{TASK_LABEL[j.task]}, {j.method}/{j.basis}</dd>
+          <dt>Target</dt><dd>{j.target}</dd>
+          <dt>Submitted</dt><dd>{formatLocal(j.created_at)}; {submittedBy(j)}</dd>
+          {j.approval !== "not_required" && <><dt>Approval</dt><dd>{j.approval}{j.approval_reasons.length ? `: ${j.approval_reasons.join("; ")}` : ""}</dd></>}
+          {j.set_id && <><dt>Job set</dt><dd><Link to="/sets/$setId" params={{ setId: j.set_id }}>open the set</Link></dd></>}
+          {j.depends_on.length > 0 && <><dt>Starts after</dt><dd>{j.depends_on.join(", ")}</dd></>}
+          {j.not_before && <><dt>Start time</dt><dd>{formatLocal(j.not_before)}</dd></>}
+          {j.rerun_of && <><dt>Re-run of</dt><dd><Link to="/jobs/$jobId" params={{ jobId: j.rerun_of }}>{j.rerun_of}</Link></dd></>}
+          <dt>History</dt><dd>{j.history.map((h) => `${STATE_LABEL[h.state]} ${formatLocal(h.at)}`).join(" → ")}</dd>
+          <dt>Job folder</dt><dd className="mono break-all">{j.bundle_dir}</dd>
+        </Facts>
+        <ProvisionalNote keys={j.provisional_defaults} />
+        {j.state === "queued" && <Schedule job={j} />}
+        <ErrorNote error={cancel.error ?? rerun.error} />
+      </Panel>
+      {out && (
+        <Panel aria-label="Result">
+          {isStub(out) && <StubNotice />}
+          <Tabs tabs={tabs} current={shown} onChange={setTab} />
+          <div role="tabpanel" id={`panel-${shown}`} aria-labelledby={`tab-${shown}`}>
+            {shown === "summary" && <><ResultSummaryPanel job={j} out={out} /><OptimisationSteps result={out.result} /></>}
+            {shown === "structure" && <StructurePanel job={j} out={out} />}
+            {shown === "spectrum" && <SpectrumView job={j} out={out} />}
+            {shown === "export" && <ExportPanel job={j} out={out} />}
+            {shown === "provenance" && <ProvenancePanel job={j} out={out} />}
+          </div>
+        </Panel>
+      )}
+      <ErrorNote error={result.error} />
+    </>
+  );
+}

@@ -1,0 +1,71 @@
+"""The editor's state: the structures of the scene, the active one, and the selection. It is
+immutable; a command returns a new state, and undo returns to the identical earlier one."""
+
+from dataclasses import dataclass, replace
+
+from .errors import EditError
+from .structure import MAX_ATOMS, Structure
+
+
+@dataclass(frozen=True)
+class SceneEntry:
+    """One structure in the scene. Its id stays the same across edits."""
+
+    id: str
+    structure: Structure
+
+
+@dataclass(frozen=True)
+class EditorState:
+    entries: tuple[SceneEntry, ...]
+    active: int = 0
+    # 0-based indices into the active structure, ascending.
+    selection: tuple[int, ...] = ()
+
+
+# A scene holds at most this many structures (docs/decisions.md, "Editor limits").
+MAX_SCENE_STRUCTURES = 1000
+
+
+def scene_atoms(state_or_entries) -> int:
+    entries = getattr(state_or_entries, "entries", state_or_entries)
+    return sum(len(e.structure.elements) for e in entries)
+
+
+def check_scene_atoms(entries) -> None:
+    """The structure-count and atom limits hold for the whole scene, so several structures
+    cannot get past them (docs/decisions.md, "Editor limits")."""
+    if len(entries) > MAX_SCENE_STRUCTURES:
+        raise EditError(f"a scene holds at most {MAX_SCENE_STRUCTURES} structures; remove "
+                        "some before adding another")
+    total = scene_atoms(entries)
+    if total > MAX_ATOMS:
+        raise EditError(f"the editor holds at most {MAX_ATOMS} atoms in all the structures of "
+                        f"a scene, but this scene has {total}")
+
+
+def scene_state(structures=()) -> EditorState:
+    """A scene holding the given structures, the first one active; an empty structure when
+    none is given. Entry ids are m1, m2 and so on."""
+    structures = list(structures) or [Structure()]
+    entries = tuple(SceneEntry(f"m{i + 1}", s) for i, s in enumerate(structures))
+    check_scene_atoms(entries)
+    return EditorState(entries=entries)
+
+
+def active_structure(state: EditorState) -> Structure:
+    return state.entries[state.active].structure
+
+
+def with_structure(state: EditorState, structure: Structure, selection=None) -> EditorState:
+    """The state with the active structure replaced. Selected atoms that no longer exist are
+    dropped."""
+    entries = tuple(SceneEntry(e.id, structure) if i == state.active else e
+                    for i, e in enumerate(state.entries))
+    kept = tuple(i for i in (state.selection if selection is None else selection)
+                 if i < len(structure.elements))
+    return replace(state, entries=entries, selection=tuple(sorted(set(kept))))
+
+
+def with_selection(state: EditorState, selection) -> EditorState:
+    return replace(state, selection=tuple(sorted(set(selection))))

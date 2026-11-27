@@ -1,0 +1,76 @@
+{
+  "$defs": {
+    "ProjectOut": {
+      "properties": {
+        "actor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Actor"
+        },
+        "available": {
+          "title": "Available",
+          "type": "boolean"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "project_id": {
+          "title": "Project Id",
+          "type": "string"
+        },
+        "route": {
+          "enum": [
+            "cli",
+            "interface"
+          ],
+          "title": "Route",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "name",
+        "path",
+        "created_at",
+        "route",
+        "actor",
+        "available"
+      ],
+      "title": "ProjectOut",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "project": {
+      "$ref": "#/$defs/ProjectOut"
+    },
+    "schema": {
+      "const": "qcw.project.v1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "project"
+  ],
+  "title": "ProjectDocument",
+  "type": "object"
+}

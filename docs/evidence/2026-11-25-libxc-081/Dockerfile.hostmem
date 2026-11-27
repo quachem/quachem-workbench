@@ -1,0 +1,6 @@
+# Test image only: the 0.9.0 engine-test image with libxc.so replaced by the build of
+# gpu4pyscf ec51bd32 with libxc_host_memory.patch (build-libxc.sh, sm_86).
+FROM qcw-engine-test:libxc090
+USER root
+COPY libxc.so /opt/venv/lib/python3.12/site-packages/gpu4pyscf/lib/deps/lib/libxc.so
+USER 10001:10001

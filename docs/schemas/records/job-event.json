@@ -1,0 +1,65 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "actor": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Actor"
+    },
+    "at": {
+      "format": "date-time",
+      "title": "At",
+      "type": "string"
+    },
+    "data": {
+      "additionalProperties": true,
+      "title": "Data",
+      "type": "object"
+    },
+    "kind": {
+      "enum": [
+        "created",
+        "state",
+        "submit_started",
+        "cancel_requested",
+        "priority",
+        "position",
+        "rescheduled",
+        "approved",
+        "rejected",
+        "late_start"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "route": {
+      "enum": [
+        "cli",
+        "interface",
+        "service"
+      ],
+      "title": "Route",
+      "type": "string"
+    },
+    "seq": {
+      "minimum": 0,
+      "title": "Seq",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "seq",
+    "at",
+    "kind",
+    "route"
+  ],
+  "title": "JobEvent",
+  "type": "object"
+}

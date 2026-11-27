@@ -1,0 +1,80 @@
+// The mock API's starting state: two projects, a finished IR job, a finished isomer set, a
+// structure that is not a minimum (in a set with the optimised water, so the set's table shows its
+// NOT A MINIMUM note), a failed job, a running job, a job scheduled for tonight,
+// a job that depends on it, and a command-line job waiting for approval. Finished jobs ran on
+// the "stub" target, whose results come from the stub engine (results.json, written by
+// scripts/make_mock_results.py) and are labelled as stand-in values; the jobs that show the
+// scheduler's states use the "local" target.
+import type { ProjectOut, Task } from "../types";
+
+export const START = Date.parse("2026-11-24T09:00:00Z");
+const at = (minutes: number) => new Date(START + minutes * 60_000).toISOString();
+
+export const SEED_PROJECTS: ProjectOut[] = [
+  { project_id: "prj-thesis", name: "Thesis chapter 3", path: "~/qchem-workbench/thesis-chapter-3",
+    created_at: at(-3000), route: "interface", actor: null, available: true },
+  { project_id: "prj-teaching", name: "Teaching examples",
+    path: "~/qchem-workbench/teaching-examples", created_at: at(-9000), route: "cli",
+    actor: null, available: true },
+];
+
+export interface SeedJob {
+  job_id: string;
+  project_id: string;
+  set_id: string | null;
+  name: string;
+  task: Task;
+  /** "stub" for stand-in results; "local" for the jobs that show the local target's states. */
+  target: "stub" | "local";
+  route: "cli" | "interface";
+  actor: string | null;
+  created: number; // minutes from START
+  /** The demonstration result this job finishes with, a key of results.json. */
+  result: string;
+  state: "queued" | "running" | "finished";
+  not_before?: number; // minutes from START
+  depends_on?: string[];
+  approval_reasons?: string[];
+  atoms: number;
+}
+
+export const SEED_SETS = [
+  { set_id: "set-c2h4o", project_id: "prj-thesis", name: "C2H4O isomers", created: -600,
+    route: "interface" as const, actor: null },
+  { set_id: "set-water", project_id: "prj-thesis", name: "Water, optimised and constrained", created: -720,
+    route: "interface" as const, actor: null },
+];
+
+export const SEED_JOBS: SeedJob[] = [
+  { job_id: "job-water", project_id: "prj-thesis", target: "stub", set_id: "set-water", name: "water", task: "opt-freq",
+    route: "interface", actor: null, created: -720, result: "job-water", state: "finished",
+    atoms: 3 },
+  { job_id: "job-acetaldehyde", project_id: "prj-thesis", target: "stub", set_id: "set-c2h4o",
+    name: "acetaldehyde", task: "opt-freq", route: "interface", actor: null, created: -600,
+    result: "job-acetaldehyde", state: "finished", atoms: 7 },
+  { job_id: "job-vinyl-alcohol", project_id: "prj-thesis", target: "stub", set_id: "set-c2h4o",
+    name: "vinyl alcohol", task: "opt-freq", route: "interface", actor: null, created: -600,
+    result: "job-vinyl-alcohol", state: "finished", atoms: 7 },
+  { job_id: "job-oxirane", project_id: "prj-thesis", target: "stub", set_id: "set-c2h4o", name: "oxirane",
+    task: "opt-freq", route: "interface", actor: null, created: -600, result: "job-oxirane",
+    state: "finished", atoms: 7 },
+  { job_id: "job-not-minimum", project_id: "prj-thesis", target: "stub", set_id: "set-water",
+    name: "water, constrained", task: "freq", route: "interface", actor: null, created: -500,
+    result: "job-not-minimum", state: "finished", atoms: 3 },
+  { job_id: "job-scf-failed", project_id: "prj-teaching", target: "stub", set_id: null, name: "difficult case",
+    task: "single-point", route: "cli", actor: "claude-code", created: -400,
+    result: "job-scf-failed", state: "finished", atoms: 3 },
+  { job_id: "job-running", project_id: "prj-thesis", target: "local", set_id: null,
+    name: "water, tight convergence", task: "opt-freq", route: "interface", actor: null,
+    created: -1, result: "job-water", state: "running", atoms: 3 },
+  { job_id: "job-tonight", project_id: "prj-thesis", target: "local", set_id: null, name: "water, overnight",
+    task: "opt-freq", route: "interface", actor: null, created: -60, result: "job-water",
+    state: "queued", not_before: 660, atoms: 3 },
+  { job_id: "job-after-tonight", project_id: "prj-thesis", target: "local", set_id: null,
+    name: "water, after the overnight run", task: "freq", route: "interface", actor: null,
+    created: -59, result: "job-water", state: "queued", depends_on: ["job-tonight"], atoms: 3 },
+  { job_id: "job-awaiting", project_id: "prj-teaching", target: "local", set_id: null, name: "large ester",
+    task: "opt", route: "cli", actor: "claude-code", created: -30, result: "job-water",
+    state: "queued", approval_reasons: ["a molecule with 64 atoms is above the limit of 50 atoms"],
+    atoms: 64 },
+];

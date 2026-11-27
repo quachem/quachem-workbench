@@ -1,0 +1,9 @@
+{"case": "water", "mode": "runner-choice", "returncode": 0, "seconds": 47.86}
+{"case": "water", "mode": "runner-choice", "returncode": 0, "seconds": 23.19, "energy_hartree": -76.35888970311277, "gpu_mode": "normal"}
+{"case": "ethanol", "mode": "runner-choice", "returncode": 0, "seconds": 46.75, "energy_hartree": -154.93044862281337, "gpu_mode": "normal"}
+{"case": "water", "mode": "runner-choice", "returncode": 0, "seconds": 46.69}
+{"case": "water", "mode": "runner-choice", "returncode": 0, "seconds": 22.88, "energy_hartree": -76.3588897031128, "gpu_mode": "normal"}
+{"case": "ethanol", "mode": "runner-choice", "returncode": 0, "seconds": 46.05, "energy_hartree": -154.9304486228134, "gpu_mode": "normal"}
+{"case": "water", "mode": "runner-choice", "returncode": 0, "seconds": 47.43}
+{"case": "water", "mode": "runner-choice", "returncode": 0, "seconds": 22.88, "energy_hartree": -76.35888970311278, "gpu_mode": "normal"}
+{"case": "ethanol", "mode": "runner-choice", "returncode": 0, "seconds": 44.95, "energy_hartree": -154.9304486228134, "gpu_mode": "normal"}

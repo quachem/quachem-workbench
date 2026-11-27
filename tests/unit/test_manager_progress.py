@@ -1,0 +1,124 @@
+"""The job manager's handling of live progress: it reads a running job's new progress records
+after each status check, keeps the latest on the job, announces it, and never records it in the
+job's event log."""
+
+from datetime import UTC, datetime
+
+from qchem_workbench.core.bundle import OUTPUT_DIR
+from qchem_workbench.core.progress import PROGRESS_FILE, ProgressRecord
+from qchem_workbench.jobs.model import JobState
+from qchem_workbench.storage.eventlog import read_events
+
+AT = datetime(2026, 11, 23, 12, 0, 5, tzinfo=UTC)
+
+
+def _running(env, manager):
+    [view] = manager.submit(env.request(1))
+    job_id = view.spec.job_id
+    env.tick(manager)
+    env.tick(manager)
+    assert manager.view(job_id).status.state == JobState.RUNNING
+    return job_id
+
+
+def _append(env, job_id, *records):
+    out = env.storage.bundle_dir(job_id) / OUTPUT_DIR
+    out.mkdir(exist_ok=True)
+    with open(out / PROGRESS_FILE, "ab") as fh:
+        for record in records:
+            fh.write((record.model_dump_json() + "\n").encode())
+
+
+def step(n, energy):
+    return ProgressRecord(at=AT, stage="optimisation", step=n, energy_hartree=energy)
+
+
+def _listen(manager):
+    heard = []
+    manager.progress_listeners.append(lambda job_id, record: heard.append((job_id, record.step)))
+    return heard
+
+
+def test_a_running_jobs_latest_progress_record_is_on_its_view_after_a_status_check(
+        manager_env):
+    manager = manager_env.manager()
+    job_id = _running(manager_env, manager)
+    _append(manager_env, job_id, step(1, -76.0), step(2, -76.1))
+    manager_env.tick(manager)
+    progress = manager.view(job_id).progress
+    assert (progress.stage, progress.step, progress.energy_hartree) == ("optimisation", 2, -76.1)
+
+
+def test_each_status_check_that_finds_new_records_announces_only_the_latest_once(manager_env):
+    manager = manager_env.manager()
+    job_id = _running(manager_env, manager)
+    heard = _listen(manager)
+    _append(manager_env, job_id, step(1, -76.0), step(2, -76.1))
+    manager_env.tick(manager)
+    manager_env.tick(manager)  # nothing new
+    _append(manager_env, job_id, step(3, -76.2))
+    manager_env.tick(manager)
+    assert heard == [(job_id, 2), (job_id, 3)]
+
+
+def test_progress_is_never_written_to_the_jobs_event_log(manager_env):
+    manager = manager_env.manager()
+    job_id = _running(manager_env, manager)
+    folder = manager_env.storage.job_path(job_id) / "events.jsonl"
+    before = len(read_events(folder))
+    _append(manager_env, job_id, step(1, -76.0), step(2, -76.1))
+    manager_env.tick(manager)
+    assert len(read_events(folder)) == before
+
+
+def test_a_job_that_has_finished_shows_no_progress(manager_env, completed_result):
+    manager = manager_env.manager()
+    job_id = _running(manager_env, manager)
+    _append(manager_env, job_id, step(1, -76.0))
+    manager_env.tick(manager)
+    ended = []
+    manager.job_listeners.append(ended.append)
+    manager_env.executor.finish(job_id, completed_result)
+    manager_env.tick(manager)
+    assert manager.view(job_id).status.state == JobState.FINISHED
+    assert manager.view(job_id).progress is None
+    assert ended[-1].status.state == JobState.FINISHED and ended[-1].progress is None
+
+
+def test_after_a_restart_the_latest_progress_is_read_again_from_the_start_of_the_file(
+        manager_env):
+    manager = manager_env.manager()
+    job_id = _running(manager_env, manager)
+    _append(manager_env, job_id, step(1, -76.0), step(2, -76.1))
+    manager_env.tick(manager)
+    restarted = manager_env.manager()
+    assert restarted.view(job_id).progress is None
+    manager_env.tick(restarted)
+    assert restarted.view(job_id).progress.step == 2
+
+
+def test_a_failed_progress_read_keeps_the_last_progress_and_never_fails_the_job(manager_env):
+    manager = manager_env.manager()
+    job_id = _running(manager_env, manager)
+    _append(manager_env, job_id, step(1, -76.0))
+    manager_env.tick(manager)
+    manager_env.executor.progress_error = OSError("the bind mount is not ready")
+    _append(manager_env, job_id, step(2, -76.1))
+    manager_env.tick(manager)
+    view = manager.view(job_id)
+    assert (view.status.state, view.progress.step) == (JobState.RUNNING, 1)
+    manager_env.executor.progress_error = None
+    manager_env.tick(manager)
+    assert manager.view(job_id).progress.step == 2
+
+
+def test_a_job_whose_target_cannot_be_reached_keeps_its_last_known_progress(manager_env):
+    manager = manager_env.manager()
+    job_id = _running(manager_env, manager)
+    _append(manager_env, job_id, step(1, -76.0))
+    manager_env.tick(manager)
+    manager_env.executor.reachable = False
+    manager_env.tick(manager)
+    view = manager.view(job_id)
+    assert (view.status.state, view.confirmation, view.progress.step) == (
+        JobState.RUNNING, "target_unreachable", 1)

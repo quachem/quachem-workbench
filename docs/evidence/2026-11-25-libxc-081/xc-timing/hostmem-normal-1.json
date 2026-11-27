@@ -1,0 +1,29 @@
+{
+ "label": "hostmem-normal",
+ "points": 2000000,
+ "calls": 50,
+ "cuda_launch_blocking": null,
+ "libxc_version": "7.1.2 (CUDA)",
+ "rows": [
+  {
+   "xc": "LDA_X",
+   "ms_per_call": 3.197,
+   "sum_zk": -1396296.0158703732
+  },
+  {
+   "xc": "LDA_C_VWN",
+   "ms_per_call": 3.823,
+   "sum_zk": -138535.90315432794
+  },
+  {
+   "xc": "GGA_X_B88",
+   "ms_per_call": 5.14,
+   "sum_zk": -1496223.5069592227
+  },
+  {
+   "xc": "MGGA_X_R2SCAN",
+   "ms_per_call": 9.881,
+   "sum_zk": -1546312.3987729214
+  }
+ ]
+}

@@ -1,0 +1,133 @@
+from pathlib import Path
+
+import pytest
+
+from qchem_workbench.chem.materialise import build_molecules
+from qchem_workbench.core.calculation import Task
+from qchem_workbench.core.errors import InputError
+from qchem_workbench.core.inputfile import load_job_input
+
+EXAMPLE = Path(__file__).parents[2] / "examples" / "water-opt-freq.toml"
+
+
+def write(tmp_path, text):
+    path = tmp_path / "job.toml"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def test_example_input_loads_one_water_molecule_for_opt_freq():
+    job = load_job_input(EXAMPLE)
+    assert job.calculation.task == Task.OPT_FREQ
+    [mol] = build_molecules(job)
+    assert mol.name == "water" and mol.elements == ("O", "H", "H")
+
+
+def test_xyz_file_is_read_relative_to_the_input_file(tmp_path):
+    (tmp_path / "h2.xyz").write_text("2\nH2\nH 0 0 0\nH 0 0 0.74\n", encoding="utf-8")
+    job = load_job_input(write(tmp_path, '[calculation]\ntask = "single-point"\n'
+                               '[[molecule]]\nname = "h2"\nxyz_file = "h2.xyz"\n'))
+    [mol] = build_molecules(job)
+    assert mol.coordinates_angstrom[1] == (0.0, 0.0, 0.74)
+
+
+def test_molecule_with_two_sources_is_rejected(tmp_path):
+    path = write(tmp_path, '[calculation]\ntask = "opt"\n'
+                 '[[molecule]]\nname = "x"\nsmiles = "O"\nxyz = "H 0 0 0"\n')
+    with pytest.raises(InputError, match="exactly one of xyz, xyz_file or smiles"):
+        load_job_input(path)
+
+
+def test_unknown_task_is_rejected_with_the_file_name(tmp_path):
+    path = write(tmp_path, '[calculation]\ntask = "md"\n[[molecule]]\nname = "x"\nsmiles = "O"\n')
+    with pytest.raises(InputError, match=r"job\.toml"):
+        load_job_input(path)
+
+
+def test_input_without_molecules_is_rejected(tmp_path):
+    with pytest.raises(InputError, match="at least one"):
+        load_job_input(write(tmp_path, '[calculation]\ntask = "opt"\n'))
+
+
+def test_invalid_molecule_error_names_the_molecule(tmp_path):
+    path = write(tmp_path, '[calculation]\ntask = "opt"\n'
+                 '[[molecule]]\nname = "oh"\nxyz = "O 0 0 0\\nH 0 0 0.97"\n')
+    with pytest.raises(InputError, match=r"job\.toml: molecule 'oh'.*odd number of electrons"):
+        build_molecules(load_job_input(path))
+
+
+def test_missing_input_file_is_reported(tmp_path):
+    with pytest.raises(InputError, match="not found"):
+        load_job_input(tmp_path / "missing.toml")
+
+
+CALC = '[calculation]\ntask = "opt"\n'
+
+
+def test_misspelled_top_level_section_is_rejected_with_its_name(tmp_path):
+    path = write(tmp_path, '[calculations]\ntask = "opt"\n'
+                 '[[molecule]]\nname = "x"\nsmiles = "O"\n')
+    with pytest.raises(InputError, match=r"job\.toml: unknown section \[calculations\]; "
+                       r"expected \[calculation\] and \[\[molecule\]\]"):
+        load_job_input(path)
+
+
+def test_multiplicity_with_a_smiles_source_is_rejected(tmp_path):
+    path = write(tmp_path, CALC + '[[molecule]]\nname = "x"\nsmiles = "O"\nmultiplicity = 3\n')
+    with pytest.raises(InputError, match="multiplicity is taken from the SMILES string"):
+        build_molecules(load_job_input(path))
+
+
+def test_input_file_that_is_not_utf8_is_reported(tmp_path):
+    path = tmp_path / "job.toml"
+    path.write_bytes(b"\xff\xfe\x00")
+    with pytest.raises(InputError, match=r"job\.toml: .*UTF-8"):
+        load_job_input(path)
+
+
+def test_smiles_charge_that_contradicts_the_input_charge_is_rejected(tmp_path):
+    path = write(tmp_path, CALC + '[[molecule]]\nname = "nh4"\nsmiles = "[NH4+]"\ncharge = 0\n')
+    with pytest.raises(InputError, match="charge 0 contradicts the SMILES formal charge 1"):
+        build_molecules(load_job_input(path))
+
+
+def test_missing_xyz_file_is_reported(tmp_path):
+    path = write(tmp_path, CALC + '[[molecule]]\nname = "h2"\nxyz_file = "absent.xyz"\n')
+    with pytest.raises(InputError, match=r"job\.toml: molecule 'h2'.*absent\.xyz.*not found"):
+        build_molecules(load_job_input(path))
+
+
+def test_invalid_toml_is_reported(tmp_path):
+    with pytest.raises(InputError, match=r"job\.toml.*not valid TOML"):
+        load_job_input(write(tmp_path, "[calculation\n"))
+
+
+def test_two_molecules_give_two_molecules_in_input_order(tmp_path):
+    path = write(tmp_path, CALC + '[[molecule]]\nname = "h2"\nxyz = "H 0 0 0\\nH 0 0 0.74"\n'
+                 '[[molecule]]\nname = "water"\nsmiles = "O"\n')
+    mols = build_molecules(load_job_input(path))
+    assert [m.name for m in mols] == ["h2", "water"]
+    assert mols[0].elements == ("H", "H") and sorted(mols[1].elements) == ["H", "H", "O"]
+
+
+def test_input_sent_as_text_reads_its_xyz_file_from_the_sent_files():
+    from qchem_workbench.chem.materialise import build_molecules
+    from qchem_workbench.core.inputfile import parse_job_input, referenced_files
+
+    text = '[calculation]\ntask = "single-point"\n[[molecule]]\nname = "h2"\nxyz_file = "h2.xyz"\n'
+    job = parse_job_input(text, Path("submitted input"),
+                          files={"h2.xyz": "2\nh2\nH 0 0 0\nH 0 0 0.74\n"})
+    assert referenced_files(job) == ["h2.xyz"]
+    assert build_molecules(job)[0].elements == ("H", "H")
+
+
+def test_input_sent_as_text_without_its_xyz_file_never_reads_the_disk(tmp_path, monkeypatch):
+    from qchem_workbench.chem.materialise import build_molecules
+    from qchem_workbench.core.inputfile import parse_job_input
+
+    (tmp_path / "h2.xyz").write_text("2\nh2\nH 0 0 0\nH 0 0 0.74\n")
+    monkeypatch.chdir(tmp_path)
+    text = '[calculation]\ntask = "single-point"\n[[molecule]]\nname = "h2"\nxyz_file = "h2.xyz"\n'
+    job = parse_job_input(text, Path("submitted input"))
+    with pytest.raises(InputError, match="the XYZ file h2.xyz was not sent with the input"):
+        build_molecules(job)

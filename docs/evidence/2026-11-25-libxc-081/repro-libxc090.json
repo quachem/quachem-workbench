@@ -1,0 +1,113 @@
+{
+ "libxc_wheel": "0.9.0",
+ "runs": [
+  {
+   "xc": "lda,vwn",
+   "returncode": -11,
+   "stderr_head": [
+    "Fatal Python error: Segmentation fault",
+    "",
+    "Current thread 0x000077f6afa156c0 (most recent call first):",
+    "  File \"/opt/venv/lib/python3.12/site-packages/gpu4pyscf/dft/libxc.py\", line 250 in compute",
+    "  File \"/opt/venv/lib/python3.12/site-packages/gpu4pyscf/dft/numint.py\", line 1889 in eval_xc_eff",
+    "  File \"/opt/venv/lib/python3.12/site-packages/gpu4pyscf/dft/numint.py\", line 2301 in eval_xc_eff",
+    "  File \"/opt/venv/lib/python3.12/site-packages/gpu4pyscf/dft/numint.py\", line 505 in _nr_rks_task",
+    "  File \"/usr/lib/python3.12/concurrent/futures/thread.py\", line 58 in run",
+    "  File \"/usr/lib/python3.12/concurrent/futures/thread.py\", line 92 in _worker",
+    "  File \"/usr/lib/python3.12/threading.py\", line 1010 in run",
+    "  File \"/usr/lib/python3.12/threading.py\", line 1073 in _bootstrap_inner",
+    "  File \"/usr/lib/python3.12/threading.py\", line 1030 in _bootstrap"
+   ]
+  },
+  {
+   "xc": "pbe",
+   "returncode": -11,
+   "stderr_head": [
+    "Fatal Python error: Segmentation fault",
+    "",
+    "Current thread 0x000076947f9ff6c0 (most recent call first):",
+    "  File \"/opt/venv/lib/python3.12/site-packages/gpu4pyscf/dft/libxc.py\", line 278 in compute",
+    "  File \"/opt/venv/lib/python3.12/site-packages/gpu4pyscf/dft/numint.py\", line 1889 in eval_xc_eff",
+    "  File \"/opt/venv/lib/python3.12/site-packages/gpu4pyscf/dft/numint.py\", line 2301 in eval_xc_eff",
+    "  File \"/opt/venv/lib/python3.12/site-packages/gpu4pyscf/dft/numint.py\", line 505 in _nr_rks_task",
+    "  File \"/usr/lib/python3.12/concurrent/futures/thread.py\", line 58 in run",
+    "  File \"/usr/lib/python3.12/concurrent/futures/thread.py\", line 92 in _worker",
+    "  File \"/usr/lib/python3.12/threading.py\", line 1010 in run",
+    "  File \"/usr/lib/python3.12/threading.py\", line 1073 in _bootstrap_inner",
+    "  File \"/usr/lib/python3.12/threading.py\", line 1030 in _bootstrap"
+   ]
+  },
+  {
+   "xc": "b3lyp",
+   "returncode": -11,
+   "stderr_head": [
+    "Fatal Python error: Segmentation fault",
+    "",
+    "Current thread 0x00007643b39ff6c0 (most recent call first):",
+    "  File \"/opt/venv/lib/python3.12/site-packages/gpu4pyscf/dft/libxc.py\", line 278 in compute",
+    "  File \"/opt/venv/lib/python3.12/site-packages/gpu4pyscf/dft/numint.py\", line 1884 in eval_xc_eff",
+    "  File \"/opt/venv/lib/python3.12/site-packages/gpu4pyscf/dft/numint.py\", line 2301 in eval_xc_eff",
+    "  File \"/opt/venv/lib/python3.12/site-packages/gpu4pyscf/dft/numint.py\", line 505 in _nr_rks_task",
+    "  File \"/usr/lib/python3.12/concurrent/futures/thread.py\", line 58 in run",
+    "  File \"/usr/lib/python3.12/concurrent/futures/thread.py\", line 92 in _worker",
+    "  File \"/usr/lib/python3.12/threading.py\", line 1010 in run",
+    "  File \"/usr/lib/python3.12/threading.py\", line 1073 in _bootstrap_inner",
+    "  File \"/usr/lib/python3.12/threading.py\", line 1030 in _bootstrap"
+   ]
+  },
+  {
+   "xc": "pbe0",
+   "returncode": -11,
+   "stderr_head": [
+    "Fatal Python error: Segmentation fault",
+    "",
+    "Current thread 0x000077e676dff6c0 (most recent call first):",
+    "  File \"/opt/venv/lib/python3.12/site-packages/gpu4pyscf/dft/libxc.py\", line 278 in compute",
+    "  File \"/opt/venv/lib/python3.12/site-packages/gpu4pyscf/dft/numint.py\", line 1884 in eval_xc_eff",
+    "  File \"/opt/venv/lib/python3.12/site-packages/gpu4pyscf/dft/numint.py\", line 2301 in eval_xc_eff",
+    "  File \"/opt/venv/lib/python3.12/site-packages/gpu4pyscf/dft/numint.py\", line 505 in _nr_rks_task",
+    "  File \"/usr/lib/python3.12/concurrent/futures/thread.py\", line 58 in run",
+    "  File \"/usr/lib/python3.12/concurrent/futures/thread.py\", line 92 in _worker",
+    "  File \"/usr/lib/python3.12/threading.py\", line 1010 in run",
+    "  File \"/usr/lib/python3.12/threading.py\", line 1073 in _bootstrap_inner",
+    "  File \"/usr/lib/python3.12/threading.py\", line 1030 in _bootstrap"
+   ]
+  },
+  {
+   "xc": "r2scan",
+   "returncode": -11,
+   "stderr_head": [
+    "Fatal Python error: Segmentation fault",
+    "",
+    "Current thread 0x00007592388d66c0 (most recent call first):",
+    "  File \"/opt/venv/lib/python3.12/site-packages/gpu4pyscf/dft/libxc.py\", line 308 in compute",
+    "  File \"/opt/venv/lib/python3.12/site-packages/gpu4pyscf/dft/numint.py\", line 1889 in eval_xc_eff",
+    "  File \"/opt/venv/lib/python3.12/site-packages/gpu4pyscf/dft/numint.py\", line 2301 in eval_xc_eff",
+    "  File \"/opt/venv/lib/python3.12/site-packages/gpu4pyscf/dft/numint.py\", line 505 in _nr_rks_task",
+    "  File \"/usr/lib/python3.12/concurrent/futures/thread.py\", line 58 in run",
+    "  File \"/usr/lib/python3.12/concurrent/futures/thread.py\", line 92 in _worker",
+    "  File \"/usr/lib/python3.12/threading.py\", line 1010 in run",
+    "  File \"/usr/lib/python3.12/threading.py\", line 1073 in _bootstrap_inner",
+    "  File \"/usr/lib/python3.12/threading.py\", line 1030 in _bootstrap"
+   ]
+  },
+  {
+   "xc": "wb97x-v",
+   "returncode": -11,
+   "stderr_head": [
+    "Fatal Python error: Segmentation fault",
+    "",
+    "Current thread 0x00007ff2d31ff6c0 (most recent call first):",
+    "  File \"/opt/venv/lib/python3.12/site-packages/gpu4pyscf/dft/libxc.py\", line 278 in compute",
+    "  File \"/opt/venv/lib/python3.12/site-packages/gpu4pyscf/dft/numint.py\", line 1884 in eval_xc_eff",
+    "  File \"/opt/venv/lib/python3.12/site-packages/gpu4pyscf/dft/numint.py\", line 2301 in eval_xc_eff",
+    "  File \"/opt/venv/lib/python3.12/site-packages/gpu4pyscf/dft/numint.py\", line 505 in _nr_rks_task",
+    "  File \"/usr/lib/python3.12/concurrent/futures/thread.py\", line 58 in run",
+    "  File \"/usr/lib/python3.12/concurrent/futures/thread.py\", line 92 in _worker",
+    "  File \"/usr/lib/python3.12/threading.py\", line 1010 in run",
+    "  File \"/usr/lib/python3.12/threading.py\", line 1073 in _bootstrap_inner",
+    "  File \"/usr/lib/python3.12/threading.py\", line 1030 in _bootstrap"
+   ]
+  }
+ ]
+}

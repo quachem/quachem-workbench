@@ -1,0 +1,215 @@
+"""The progress of a running job: which stage the runner is in and, for a geometry
+optimisation, the step it has reached and how that step went (docs/decisions.md, "Live
+progress of running jobs").
+
+The runner appends one JSON line to output/progress.jsonl in the job bundle at each stage change
+and after each optimisation step. The file is append-only and holds nothing the result does not
+also hold or supersede, so the result and its provenance never depend on it. The service reads
+the lines added since its last read while the job runs (read_progress_file) and shows the latest.
+
+This module needs only the standard library and pydantic, so the runner, the executors and the
+service share it.
+"""
+
+import math
+import sys
+from collections.abc import Callable, Mapping, Sequence
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+PROGRESS_FILE = "progress.jsonl"
+# The most a single read takes from the file. A job writes a few hundred bytes per step, so this
+# covers thousands of steps; a larger backlog is read over the following polls.
+MAX_READ_BYTES = 1 << 20
+
+# scf: the SCF on the starting structure (a single point or a frequency job). optimisation: the
+# geometry optimisation; a record without a step marks its start. final_scf: the SCF on the
+# optimised structure. hessian: the residual gradient and the Hessian of a frequency job.
+# ir_intensities: the dipole derivatives that give the IR intensities.
+Stage = Literal["scf", "optimisation", "final_scf", "hessian", "ir_intensities"]
+
+
+class OptimisationThresholds(BaseModel):
+    """The optimiser's convergence thresholds, from the job's resolved opt_convergence setting
+    (geomeTRIC's convergence_energy, _grms, _gmax, _drms and _dmax)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    energy_hartree: float
+    rms_gradient_hartree_per_bohr: float
+    max_gradient_hartree_per_bohr: float
+    rms_displacement_angstrom: float
+    max_displacement_angstrom: float
+
+    @classmethod
+    def from_setting(cls, opt_convergence: Mapping[str, float]) -> "OptimisationThresholds":
+        return cls(energy_hartree=opt_convergence["convergence_energy"],
+                   rms_gradient_hartree_per_bohr=opt_convergence["convergence_grms"],
+                   max_gradient_hartree_per_bohr=opt_convergence["convergence_gmax"],
+                   rms_displacement_angstrom=opt_convergence["convergence_drms"],
+                   max_displacement_angstrom=opt_convergence["convergence_dmax"])
+
+
+class ProgressRecord(BaseModel):
+    """One line of output/progress.jsonl."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    schema_version: Literal[1] = 1
+    at: datetime = Field(description="When the runner wrote the record (UTC).")
+    stage: Stage
+    step: int | None = Field(default=None, ge=1, description=(
+        "The optimisation step: PySCF's geometry optimisation cycle, which counts each energy "
+        "and gradient evaluation geomeTRIC asks for, starting at 1 for the starting structure. "
+        "Null outside the optimisation and at its start."))
+    energy_hartree: float | None = Field(default=None, description=(
+        "The SCF energy at this step's structure."))
+    energy_change_hartree: float | None = Field(default=None, description=(
+        "This step's energy minus the previous step's; negative when the energy went down. "
+        "Null for the first step."))
+    max_gradient_hartree_per_bohr: float | None = Field(default=None, description=(
+        "The largest per-atom gradient norm, as geomeTRIC's convergence test takes it "
+        "(geomeTRIC 1.1.1, geometric/optimize.py, OptObject.calcGradNorm)."))
+    rms_gradient_hartree_per_bohr: float | None = Field(default=None, description=(
+        "The root mean square of the per-atom gradient norms, as geomeTRIC takes it."))
+    thresholds: OptimisationThresholds | None = Field(default=None, description=(
+        "The optimiser's convergence thresholds; null outside the optimisation."))
+
+
+def gradient_norms(rows: Sequence[Sequence[float]]) -> tuple[float, float]:
+    """The RMS and the maximum of the per-atom gradient norms, as geomeTRIC's convergence test
+    takes them without constraints (geomeTRIC 1.1.1, geometric/optimize.py,
+    OptObject.calcGradNorm: atomgrad = sqrt(sum(g**2, axis=1)); rms = sqrt(mean(atomgrad**2));
+    max = max(atomgrad))."""
+    norms = [math.sqrt(sum(float(v) ** 2 for v in row)) for row in rows]
+    return math.sqrt(sum(n * n for n in norms) / len(norms)), max(norms)
+
+
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+class ProgressWriter:
+    """Appends progress records for the runner. It never raises: the first failure to build or
+    write a record is written to stderr (the engine log), and the writer then stops, so a full
+    disk or a bad value never changes a result or fails a job."""
+
+    def __init__(self, path: Path, clock: Callable[[], datetime] = _utc_now):
+        self.path = Path(path)
+        self._clock = clock
+        self._last_energy: float | None = None
+        self.written = 0
+        self.failed = False
+
+    def stage(self, stage: Stage) -> None:
+        self._write(lambda: ProgressRecord(at=self._clock(), stage=stage))
+
+    def record(self, record: ProgressRecord) -> None:
+        """Append a record built elsewhere, such as the stub engine's stand-in stages."""
+        self._write(lambda: record)
+
+    def optimisation_step(self, step: int, energy: float, gradient: Sequence[Sequence[float]],
+                          opt_convergence: Mapping[str, float]) -> None:
+        def build() -> ProgressRecord:
+            rms, largest = gradient_norms(gradient)
+            value = float(energy)
+            change = None if self._last_energy is None else value - self._last_energy
+            record = ProgressRecord(
+                at=self._clock(), stage="optimisation", step=step, energy_hartree=value,
+                energy_change_hartree=change, max_gradient_hartree_per_bohr=largest,
+                rms_gradient_hartree_per_bohr=rms,
+                thresholds=OptimisationThresholds.from_setting(opt_convergence))
+            self._last_energy = value
+            return record
+
+        self._write(build)
+
+    def _write(self, build: Callable[[], ProgressRecord]) -> None:
+        if self.failed:
+            return
+        try:
+            data = (build().model_dump_json() + "\n").encode("utf-8")
+            # One write call per record in append mode, so a reader sees whole lines; a line
+            # it catches half-written has no newline yet and waits for the next read.
+            with open(self.path, "ab") as fh:
+                fh.write(data)
+            self.written += 1
+        except Exception as exc:  # progress must never fail the job
+            self.fail(exc)
+
+    def fail(self, exc: Exception) -> None:
+        """Stop recording, saying why in the engine log the first time."""
+        if not self.failed:
+            print(f"[qcw] progress could not be recorded ({type(exc).__name__}: {exc}); the "
+                  "job continues without it", file=sys.stderr)
+        self.failed = True
+
+
+def read_progress_file(path: Path, offset: int,
+                       max_bytes: int = MAX_READ_BYTES) -> tuple[list[ProgressRecord], int]:
+    """The complete records after byte `offset` of a progress file, and the offset after the
+    last complete line read. A last line without its newline is still being written and is
+    left for the next read; a complete line that is not a valid record is skipped. A missing
+    file gives no records; a file shorter than the offset is read again from the start."""
+    try:
+        with open(path, "rb") as fh:
+            size = fh.seek(0, 2)
+            if size < offset:
+                offset = 0
+            fh.seek(offset)
+            data = fh.read(max_bytes)
+    except FileNotFoundError:
+        return [], 0
+    return parse_progress(data, offset)
+
+
+def parse_progress(data: bytes, offset: int) -> tuple[list[ProgressRecord], int]:
+    """The complete records in `data`, the bytes of a progress file from byte `offset`, and
+    the offset after the last complete line. A remote executor applies the same rules to the
+    bytes it reads over its connection."""
+    end = data.rfind(b"\n")
+    if end < 0:
+        return [], offset
+    records = []
+    for raw in data[:end].split(b"\n"):
+        try:
+            records.append(ProgressRecord.model_validate_json(raw))
+        except ValidationError:
+            continue
+    return records, offset + end + 1
+
+
+_STAGE_TEXT: dict[str, str] = {
+    "scf": "SCF on the starting structure",
+    "optimisation": "optimisation: SCF and gradient on the starting structure",
+    "final_scf": "SCF on the optimised structure",
+    "hessian": "frequencies (Hessian)",
+    "ir_intensities": "IR intensities",
+}
+
+
+def _sci(value: float) -> str:
+    """Two significant figures with a plain exponent: 2.1e-5."""
+    mantissa, exponent = f"{abs(value):.1e}".split("e")
+    return f"{mantissa}e{int(exponent)}"
+
+
+def summary(record: ProgressRecord) -> str:
+    """The record as one plain line, for the activity lines and the job list."""
+    if record.stage != "optimisation" or record.step is None:
+        return _STAGE_TEXT[record.stage]
+    text = f"optimisation step {record.step}"
+    if record.energy_hartree is None:
+        return text
+    text += f": energy {record.energy_hartree:.4f} hartree"
+    change = record.energy_change_hartree
+    if change == 0:
+        text += ", unchanged"
+    elif change is not None:
+        text += f", {'down' if change < 0 else 'up'} {_sci(change)}"
+    if record.max_gradient_hartree_per_bohr is not None:
+        text += f"; max gradient {_sci(record.max_gradient_hartree_per_bohr)}"
+    return text

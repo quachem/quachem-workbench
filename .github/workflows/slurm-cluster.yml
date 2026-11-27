@@ -1,0 +1,40 @@
+name: slurm cluster
+
+# The Slurm and SSH workstation executors against the containerised Slurm test cluster
+# (container/slurm-test; spec section 7, integration tests). The job builds the cluster's image
+# from Ubuntu's pinned packages, starts it, and runs the tests marked slurm_cluster.
+# QCW_SLURM_CLUSTER_REQUIRED=1 turns a missing or silent cluster into failures, so the job
+# cannot pass with every test skipped.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  slurm-cluster:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      QCW_SLURM_CLUSTER: ${{ github.workspace }}/container/slurm-test/.state/cluster.json
+      QCW_SLURM_CLUSTER_REQUIRED: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -m pip install uv==0.13.9
+      - run: python -m uv sync --extra app --locked
+      - run: bash scripts/slurm-test-cluster.sh up
+      - run: python -m uv run --extra app pytest tests/slurm_cluster -m slurm_cluster -v -rs
+      - if: failure()
+        run: |
+          bash scripts/slurm-test-cluster.sh status || true
+          for node in ctl c1 db; do docker logs "qcw-slurmtest-$node" 2>&1 | tail -50 || true; done
+          docker exec qcw-slurmtest-ctl tail -50 /var/log/slurm/slurmctld.log || true
+          docker exec qcw-slurmtest-c1 tail -50 /var/log/slurm/slurmd.log || true
+      - if: always()
+        run: bash scripts/slurm-test-cluster.sh down

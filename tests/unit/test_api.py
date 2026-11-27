@@ -1,0 +1,757 @@
+"""Behaviour of the HTTP API over the real job manager. The contract itself (routes, declared
+errors, field limits, the published document) is checked in test_api_contract.py."""
+
+import errno
+import json
+import threading
+import time
+from datetime import timedelta
+from pathlib import Path
+
+import pytest
+
+from qchem_workbench.service.audit import read_changes
+
+
+def _post_input(env, text, **fields):
+    return env.client.post("/api/v1/submissions",
+                           json={"project": env.project_id, "input_toml": text, **fields},
+                           headers=env.auth())
+
+
+def test_health_answers_without_a_credential(api_env):
+    from qchem_workbench import __version__
+
+    assert api_env.client.get("/api/v1/health").json() == {
+        "status": "ok", "version": __version__, "instance": api_env.ctx.info.instance,
+        "proof": None}
+    assert len(api_env.ctx.info.instance) == 32  # 16 random bytes in hex
+
+
+def test_health_with_a_nonce_proves_the_token_without_revealing_it(api_env):
+    import hashlib
+    import hmac
+
+    nonce = "0123456789abcdef" * 2
+    body = api_env.client.get("/api/v1/health", params={"nonce": nonce}).json()
+    token, instance = api_env.ctx.credentials.token, api_env.ctx.info.instance
+    message = (nonce + "\n" + instance + "\n" + "8765").encode()
+    assert body["proof"] == hmac.new(token.encode(), message, hashlib.sha256).hexdigest()
+    assert token not in str(body)
+
+
+def test_health_refuses_a_nonce_that_is_not_32_to_128_hex_digits(api_env):
+    for nonce in ("abc", "g" * 32, "a" * 129):
+        assert api_env.client.get("/api/v1/health",
+                                  params={"nonce": nonce}).status_code == 422, nonce
+
+
+def test_every_other_route_needs_a_credential(api_env):
+    assert api_env.client.get("/api/v1/jobs").status_code == 401
+
+
+# Projects -----------------------------------------------------------------------------------
+
+def test_creating_a_project_records_the_command_line_route_and_actor(api_env, tmp_path):
+    r = api_env.client.post("/api/v1/projects", json={"name": "Tautomers",
+                                                       "path": str(tmp_path / "taut")},
+                            headers=api_env.auth("agent-1"))
+    assert r.status_code == 201
+    body = r.json()
+    assert (body["name"], body["route"], body["actor"]) == ("Tautomers", "cli", "agent-1")
+    assert (tmp_path / "taut" / "project.json").is_file()
+
+
+def test_a_project_without_a_path_is_created_under_the_projects_root(api_env, tmp_path):
+    api_env.ctx.settings.update(projects_root=str(tmp_path / "root"))
+    r = api_env.client.post("/api/v1/projects", json={"name": "Keto Enol"},
+                            headers=api_env.auth())
+    assert Path(r.json()["path"]) == (tmp_path / "root" / "keto-enol").resolve()
+
+
+def test_a_project_with_a_relative_path_is_refused_with_422(api_env):
+    r = api_env.client.post("/api/v1/projects", json={"name": "Rel", "path": "rel/folder"},
+                            headers=api_env.auth())
+    assert r.status_code == 422 and "not an absolute path" in r.json()["detail"]
+
+
+def test_a_second_project_with_the_same_name_is_refused_with_409(api_env, tmp_path):
+    r = api_env.client.post("/api/v1/projects", json={"name": "test",
+                                                       "path": str(tmp_path / "other")},
+                            headers=api_env.auth())
+    assert r.status_code == 409 and "already exists" in r.json()["detail"]
+
+
+def test_a_project_folder_on_a_full_disk_is_refused_with_507(api_env, tmp_path, monkeypatch):
+    def full(*args, **kwargs):
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr(api_env.ctx.storage, "create_project", full)
+    r = api_env.client.post("/api/v1/projects", json={"name": "Big",
+                                                       "path": str(tmp_path / "big")},
+                            headers=api_env.auth())
+    assert r.status_code == 507 and "is full" in r.json()["detail"]
+
+
+def test_an_unreadable_project_list_is_a_500_that_names_the_file(api_env_factory):
+    env = api_env_factory(raise_server_exceptions=False)
+    env.ctx.storage.registry_path.write_text("not json", encoding="utf-8")
+    r = env.client.get("/api/v1/projects", headers=env.auth())
+    assert r.status_code == 500
+    assert str(env.ctx.storage.registry_path) in r.json()["detail"]
+
+
+# Submissions --------------------------------------------------------------------------------
+
+def test_a_submission_creates_one_queued_job_per_molecule_from_the_sent_input(api_env):
+    body = api_env.submit(2, actor="agent-1", set_name="pair")
+    assert [j["state"] for j in body["jobs"]] == ["queued", "queued"]
+    assert [j["name"] for j in body["jobs"]] == ["water-1", "water-2"]
+    assert body["set_id"] is not None and body["approval_required"] is False
+    assert body["jobs"][0]["route"] == "cli" and body["jobs"][0]["actor"] == "agent-1"
+    assert body["jobs"][0]["provisional_defaults"]
+
+
+def test_a_submission_with_an_unknown_basis_is_refused_with_422(api_env):
+    text = ('[calculation]\ntask = "single-point"\nmethod = "b3lyp-d3bj"\n'
+            'basis = "def2-svvp"\n[[molecule]]\nname = "h2"\nxyz = "H 0 0 0\\nH 0 0 0.74"\n')
+    r = _post_input(api_env, text)
+    assert r.status_code == 422
+    assert "unknown basis set 'def2-svvp'" in r.json()["detail"]
+
+
+def test_a_submission_whose_xyz_file_was_not_sent_is_refused_with_422(api_env, water_input):
+    r = _post_input(api_env, water_input)
+    assert r.status_code == 422 and "was not sent with the input" in r.json()["detail"]
+
+
+def test_a_submitted_file_named_with_a_parent_folder_is_refused_with_422(api_env, water_input,
+                                                                         water_xyz):
+    text = water_input.replace('"water.xyz"', '"../water.xyz"')
+    r = _post_input(api_env, text, files={"../water.xyz": water_xyz})
+    assert r.status_code == 422 and "not a relative file path" in r.json()["detail"]
+
+
+def test_a_dependency_id_that_names_a_folder_is_refused_with_422(api_env, water_input,
+                                                                 water_xyz):
+    r = _post_input(api_env, water_input, files={"water.xyz": water_xyz},
+                    after=["../../elsewhere/jobs/x"])
+    assert r.status_code == 422 and "after.0" in r.json()["detail"]
+
+
+def test_a_submission_to_an_unknown_target_is_refused_with_404(api_env, water_input, water_xyz):
+    r = _post_input(api_env, water_input, files={"water.xyz": water_xyz}, target="cluster")
+    assert r.status_code == 404 and "no compute target named 'cluster'" in r.json()["detail"]
+
+
+def test_a_start_time_without_a_time_zone_is_refused_with_422(api_env, water_input, water_xyz):
+    r = _post_input(api_env, water_input, files={"water.xyz": water_xyz},
+                    not_before="2026-11-25T20:00:00")
+    assert r.status_code == 422 and "has no time zone" in r.json()["detail"]
+
+
+def test_a_command_line_submission_above_the_limits_is_held_for_approval(api_env):
+    from qchem_workbench.jobs.approval import ApprovalLimits
+
+    api_env.ctx.settings.update(approval=ApprovalLimits(max_jobs_per_submission=1))
+    body = api_env.submit(2)
+    assert body["approval_required"] is True
+    assert body["approval_reasons"] == ["2 jobs in one submission is above the limit of 1"]
+    api_env.tick()
+    job = api_env.client.get(f"/api/v1/jobs/{body['jobs'][0]['job_id']}",
+                             headers=api_env.auth()).json()
+    assert job["state"] == "queued" and job["holds"][0]["code"] == "awaiting_approval"
+
+
+def test_a_gpu_job_on_a_gpu_target_without_a_usable_gpu_shows_the_gpu_unavailable_hold(
+        api_env_factory):
+    from qchem_workbench.jobs.targets import TargetConfig
+
+    env = api_env_factory(targets={"local": TargetConfig(name="local", gpu_devices=("0",))})
+    job_id = env.submit(1, device="gpu")["jobs"][0]["job_id"]
+    env.tick()
+    job = env.client.get(f"/api/v1/jobs/{job_id}", headers=env.auth()).json()
+    assert job["state"] == "queued"
+    assert job["holds"] == [{"code": "gpu_unavailable", "message": (
+        "target local is set up for GPUs, but it lists no usable GPU now; the job waits "
+        "for one and does not run on the CPU")}]
+
+
+# Job listings -------------------------------------------------------------------------------
+
+def test_job_listing_filters_by_project_and_state(api_env):
+    first = api_env.submit(1)["jobs"][0]["job_id"]
+    api_env.submit(1)
+    api_env.tick()
+    r = api_env.client.get("/api/v1/jobs", params={"project": "Test", "state": "submitted"},
+                           headers=api_env.auth())
+    assert [j["job_id"] for j in r.json()["items"]] == [first]
+    assert r.json()["total"] == 1
+
+
+def test_job_listings_come_newest_first_with_the_total_and_the_page(api_env):
+    ids = [api_env.submit(1)["jobs"][0]["job_id"] for _ in range(3)]
+    r = api_env.client.get("/api/v1/jobs", params={"limit": 2}, headers=api_env.auth())
+    page = r.json()
+    assert [j["job_id"] for j in page["items"]] == [ids[2], ids[1]]
+    assert (page["total"], page["limit"], page["offset"]) == (3, 2, 0)
+    r = api_env.client.get("/api/v1/jobs", params={"limit": 2, "offset": 2},
+                           headers=api_env.auth())
+    assert [j["job_id"] for j in r.json()["items"]] == [ids[0]]
+
+
+def test_jobs_submitted_together_are_listed_in_the_order_the_submission_gave(api_env):
+    ids = [j["job_id"] for j in api_env.submit(3)["jobs"]]
+    r = api_env.client.get("/api/v1/jobs", headers=api_env.auth())
+    assert [j["name"] for j in r.json()["items"]] == ["water-1", "water-2", "water-3"]
+    assert [j["job_id"] for j in r.json()["items"]] == ids
+
+
+def test_listing_jobs_reads_the_project_folders_once_per_request(api_env, monkeypatch):
+    api_env.submit(5)
+    calls = []
+    original = api_env.ctx.storage.projects
+    monkeypatch.setattr(api_env.ctx.storage, "projects",
+                        lambda: calls.append(1) or original())
+    r = api_env.client.get("/api/v1/jobs", headers=api_env.auth())
+    assert len(r.json()["items"]) == 5 and len(calls) == 1
+
+
+def test_set_listings_come_newest_first_with_each_sets_jobs_in_submission_order(api_env):
+    older = api_env.submit(2, set_name="older")
+    newer = api_env.submit(2, set_name="newer")
+    page = api_env.client.get("/api/v1/sets", params={"project": "Test"},
+                              headers=api_env.auth()).json()
+    assert [s["set_id"] for s in page["items"]] == [newer["set_id"], older["set_id"]]
+    assert (page["total"], page["limit"], page["offset"]) == (2, 50, 0)
+    assert [j["name"] for j in page["items"][0]["jobs"]] == ["water-1", "water-2"]
+
+
+# Job edits ----------------------------------------------------------------------------------
+
+def test_cancelling_through_the_api_records_the_route_and_actor(api_env):
+    from qchem_workbench.storage.eventlog import read_events
+
+    job_id = api_env.submit(1)["jobs"][0]["job_id"]
+    r = api_env.client.post(f"/api/v1/jobs/{job_id}/cancel", headers=api_env.auth("agent-1"))
+    assert r.json()["state"] == "cancelled"
+    events = read_events(api_env.ctx.storage.job_path(job_id) / "events.jsonl")
+    assert ("cancel_requested", "cli", "agent-1") in [(e.kind, e.route, e.actor) for e in events]
+
+
+def test_changing_the_priority_of_a_job_that_is_not_queued_is_refused_with_409(api_env):
+    job_id = api_env.submit(1)["jobs"][0]["job_id"]
+    api_env.client.post(f"/api/v1/jobs/{job_id}/cancel", headers=api_env.auth())
+    r = api_env.client.post(f"/api/v1/jobs/{job_id}/priority", json={"priority": 5},
+                            headers=api_env.auth())
+    assert r.status_code == 409 and "only a queued job" in r.json()["detail"]
+
+
+def test_moving_a_job_to_the_top_of_its_queue(api_env):
+    ids = [j["job_id"] for j in api_env.submit(3)["jobs"]]
+    r = api_env.client.post(f"/api/v1/jobs/{ids[2]}/move", json={"to": "top"},
+                            headers=api_env.auth())
+    queued = api_env.client.get("/api/v1/jobs", params={"state": "queued"},
+                                headers=api_env.auth()).json()["items"]
+    first = min(queued, key=lambda j: (-j["priority"], j["position"]))
+    assert r.status_code == 200 and first["job_id"] == ids[2]
+
+
+def test_a_move_that_names_two_places_is_refused_with_422(api_env):
+    ids = [j["job_id"] for j in api_env.submit(2)["jobs"]]
+    r = api_env.client.post(f"/api/v1/jobs/{ids[1]}/move",
+                            json={"to": "top", "before": ids[0]}, headers=api_env.auth())
+    assert r.status_code == 422 and "exactly one of before, after or to" in r.json()["detail"]
+
+
+def test_a_move_relative_to_an_id_that_names_a_folder_is_refused_with_422(api_env):
+    job_id = api_env.submit(1)["jobs"][0]["job_id"]
+    r = api_env.client.post(f"/api/v1/jobs/{job_id}/move", json={"before": "../x"},
+                            headers=api_env.auth())
+    assert r.status_code == 422 and "before" in r.json()["detail"]
+
+
+def test_a_finished_job_returns_its_result_and_summary(api_env, completed_result):
+    job_id = api_env.submit(1)["jobs"][0]["job_id"]
+    api_env.tick()
+    api_env.executor.finish(job_id, completed_result)
+    api_env.tick()
+    body = api_env.client.get(f"/api/v1/jobs/{job_id}/result", headers=api_env.auth()).json()
+    assert body["summary"]["status"] == "completed"
+    assert body["summary"]["phase"] == "gas"
+    assert body["summary"]["is_minimum"] is True
+    assert body["summary"]["methods_paragraph"]
+    assert body["result"]["energy_hartree"] == -76.41888582246563
+    assert body["result"]["job_id"] == job_id
+
+
+def test_the_result_of_a_job_that_has_not_finished_is_refused_with_409(api_env):
+    job_id = api_env.submit(1)["jobs"][0]["job_id"]
+    r = api_env.client.get(f"/api/v1/jobs/{job_id}/result", headers=api_env.auth())
+    assert r.status_code == 409 and "has no result" in r.json()["detail"]
+
+
+def test_a_record_the_service_cannot_build_is_its_own_500_not_the_callers_422(
+        api_env_factory, monkeypatch):
+    from pydantic import ValidationError
+
+    from qchem_workbench.jobs.targets import TargetConfig
+
+    env = api_env_factory(raise_server_exceptions=False)
+    job_id = env.submit(1)["jobs"][0]["job_id"]
+
+    def unreadable(job_id):
+        try:
+            TargetConfig.model_validate({})
+        except ValidationError as exc:
+            raise exc from None
+
+    monkeypatch.setattr(env.ctx.storage, "status", unreadable)
+    r = env.client.get(f"/api/v1/jobs/{job_id}/result", headers=env.auth())
+    assert r.status_code == 500 and "the service failed" in r.json()["detail"]
+
+
+def test_rescheduling_a_set_moves_every_queued_job_in_it(api_env):
+    body = api_env.submit(2)
+    later = (api_env.clock.now + timedelta(hours=10)).isoformat()
+    r = api_env.client.post(f"/api/v1/sets/{body['set_id']}/reschedule",
+                            json={"not_before": later}, headers=api_env.auth())
+    assert [j["not_before"] for j in r.json()["jobs"]] == [later.replace("+00:00", "Z")] * 2
+
+
+def test_cancelling_a_set_cancels_every_job_in_it(api_env):
+    body = api_env.submit(2)
+    r = api_env.client.post(f"/api/v1/sets/{body['set_id']}/cancel", headers=api_env.auth())
+    assert [j["state"] for j in r.json()["jobs"]] == ["cancelled", "cancelled"]
+
+
+def test_rerunning_a_job_creates_a_new_job_that_names_the_original(api_env):
+    job_id = api_env.submit(1)["jobs"][0]["job_id"]
+    r = api_env.client.post(f"/api/v1/jobs/{job_id}/rerun", json={}, headers=api_env.auth())
+    new = r.json()["jobs"][0]
+    assert r.status_code == 201 and new["job_id"] != job_id
+    assert api_env.ctx.storage.spec(new["job_id"]).rerun_of == job_id
+
+
+# Targets and settings -----------------------------------------------------------------------
+
+def test_changing_a_target_saves_it_records_the_change_and_applies_it(api_env):
+    r = api_env.client.patch("/api/v1/targets/local",
+                             json={"max_concurrent": 2, "run_windows": ["daily 20:00-07:00"]},
+                             headers=api_env.auth("agent-1"))
+    assert r.json()["config"]["max_concurrent"] == 2
+    assert api_env.ctx.manager.targets["local"].run_windows == ("daily 20:00-07:00",)
+    saved = json.loads(api_env.ctx.home.targets.read_text())
+    assert saved["targets"][0]["max_concurrent"] == 2
+    [change] = read_changes(api_env.ctx.home.changes)
+    assert (change["kind"], change["route"], change["actor"]) == ("target", "cli", "agent-1")
+
+
+def test_a_target_change_with_a_window_that_cannot_be_read_is_refused_with_422(api_env):
+    r = api_env.client.patch("/api/v1/targets/local", json={"run_windows": ["weeknights"]},
+                             headers=api_env.auth())
+    assert r.status_code == 422 and "weeknights" in r.json()["detail"]
+
+
+def test_two_target_changes_at_once_both_take_effect(api_env, monkeypatch):
+    from qchem_workbench.api import app as app_module
+
+    original = app_module.save_targets
+
+    def slow_save(path, targets):
+        time.sleep(0.05)  # widens the window in which an unlocked change would be lost
+        original(path, targets)
+
+    monkeypatch.setattr(app_module, "save_targets", slow_save)
+    bodies = [{"max_concurrent": 3}, {"min_free_disk_mb": 512}]
+    threads = [threading.Thread(target=api_env.client.patch, args=("/api/v1/targets/local",),
+                                kwargs={"json": b, "headers": api_env.auth()}) for b in bodies]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    [saved] = json.loads(api_env.ctx.home.targets.read_text())["targets"]
+    assert (saved["max_concurrent"], saved["min_free_disk_mb"]) == (3, 512)
+    running = api_env.ctx.manager.targets["local"]
+    assert (running.max_concurrent, running.min_free_disk_mb) == (3, 512)
+
+
+def test_a_target_change_that_cannot_be_saved_leaves_the_running_target_unchanged(
+        api_env, monkeypatch):
+    from qchem_workbench.api import app as app_module
+    from qchem_workbench.storage.base import StorageFull
+
+    def full(path, targets):
+        raise StorageFull(f"the disk that holds {path} is full")
+
+    monkeypatch.setattr(app_module, "save_targets", full)
+    r = api_env.client.patch("/api/v1/targets/local", json={"max_concurrent": 4},
+                             headers=api_env.auth())
+    assert r.status_code == 507
+    assert api_env.ctx.manager.targets["local"].max_concurrent == 1
+
+
+def test_an_unreadable_targets_file_is_a_500_that_names_the_file(api_env):
+    api_env.ctx.home.targets.write_text('{"targets": [{"name": "Bad Name"}]}', encoding="utf-8")
+    r = api_env.client.patch("/api/v1/targets/local", json={"max_concurrent": 2},
+                             headers=api_env.auth())
+    assert r.status_code == 500
+    assert str(api_env.ctx.home.targets) in r.json()["detail"]
+    assert api_env.ctx.manager.targets["local"].max_concurrent == 1
+
+
+def test_a_relative_projects_root_is_refused_with_422(api_env):
+    r = api_env.client.patch("/api/v1/settings", json={"projects_root": "projects"},
+                             headers=api_env.auth())
+    assert r.status_code == 422 and "not an absolute path" in r.json()["detail"]
+    assert api_env.ctx.settings.load().projects_root is None
+
+
+def test_changing_settings_through_the_api_saves_and_records_them(api_env):
+    r = api_env.client.patch("/api/v1/settings", json={"engine_image": "qcw-engine:next"},
+                             headers=api_env.auth("agent-1"))
+    assert r.json()["engine_image"] == "qcw-engine:next"
+    assert api_env.ctx.settings.load().engine_image == "qcw-engine:next"
+    [change] = read_changes(api_env.ctx.home.changes)
+    assert (change["kind"], change["data"]) == ("settings", {"engine_image": "qcw-engine:next"})
+
+
+def test_rebuilding_the_index_reports_what_it_found(api_env):
+    api_env.submit(2)
+    r = api_env.client.post("/api/v1/index/rebuild", headers=api_env.auth())
+    assert r.json() == {"projects": 1, "jobs": 2, "sets": 1, "problems": []}
+
+
+def test_the_service_status_reports_reconciliation_sleep_and_notifications(api_env):
+    body = api_env.client.get("/api/v1/service", headers=api_env.auth()).json()
+    assert body["reconciled"] is True and body["port"] == 8765
+    assert body["sleep"] == "sleep is allowed: no job is queued or running"
+    assert body["notifications"] == "desktop notifications are on"
+
+
+def test_the_event_stream_replays_job_events_after_a_last_event_id(api_env):
+    job_id = api_env.submit(1)["jobs"][0]["job_id"]
+    headers = {**api_env.auth(), "Last-Event-ID": "test:0"}
+    with api_env.client.stream("GET", "/api/v1/events", params={"max_events": 1},
+                               headers=headers) as r:
+        text = "".join(r.iter_text())
+    assert text.startswith("id: test:1\nevent: job\n")
+    assert json.loads(text.split("data: ", 1)[1])["job_id"] == job_id
+
+
+def test_an_unknown_job_is_404(api_env):
+    assert api_env.client.get("/api/v1/jobs/nope", headers=api_env.auth()).status_code == 404
+
+
+def test_a_job_id_that_is_not_an_identifier_is_404_without_reading_the_storage(api_env):
+    r = api_env.client.get("/api/v1/jobs/..x", headers=api_env.auth())
+    assert r.status_code == 404 and "no job has the identifier '..x'" in r.json()["detail"]
+
+
+def test_a_request_with_a_foreign_host_is_refused_with_400(api_env):
+    r = api_env.client.get("/api/v1/jobs", headers={**api_env.auth(), "Host": "evil.test"})
+    assert r.status_code == 400
+
+
+# The demonstration target ---------------------------------------------------------------------
+
+@pytest.fixture
+def demo_env(api_env_factory):
+    from qchem_workbench.executors.stub import StubExecutor
+    from qchem_workbench.jobs.targets import DEMO_TARGET
+
+    return api_env_factory(targets={"stub": DEMO_TARGET},
+                           executors={"stub": StubExecutor(run_seconds=0)})
+
+
+def test_the_demonstration_target_is_listed_as_stub(demo_env):
+    demo_env.client.get("/api/v1/targets", headers=demo_env.auth())
+    demo_env.tick()  # the requested check runs on the scheduler pass
+    targets = demo_env.client.get("/api/v1/targets", headers=demo_env.auth()).json()
+    assert [(t["name"], t["config"]["kind"], t["available"]) for t in targets] == [
+        ("local", "local-docker", True), ("stub", "stub", True)]
+
+
+def test_a_job_on_the_stub_target_finishes_with_a_labelled_stand_in_result(demo_env):
+    job_id = demo_env.submit(1, target="stub")["jobs"][0]["job_id"]
+    demo_env.tick()  # starts the job; with no run time its result is written at once
+    demo_env.tick()  # polls it and settles it from the result file
+    assert demo_env.ctx.storage.status(job_id).state == "finished"
+    body = demo_env.client.get(f"/api/v1/jobs/{job_id}/result", headers=demo_env.auth()).json()
+    assert body["summary"]["status"] == "completed"
+    assert "stub-engine" in body["result"]["provenance"]["engine_versions"]
+    assert body["summary"]["citations"] == []
+
+
+def test_changing_the_demonstration_target_applies_for_this_run_without_saving_it(demo_env):
+    r = demo_env.client.patch("/api/v1/targets/stub", json={"max_concurrent": 2},
+                              headers=demo_env.auth())
+    assert r.json()["config"]["max_concurrent"] == 2
+    assert demo_env.ctx.manager.targets["stub"].max_concurrent == 2
+    assert not demo_env.ctx.home.targets.exists()
+
+
+# Target state without waiting on the target ---------------------------------------------------
+
+def test_the_target_list_answers_at_once_while_a_check_of_the_engine_is_blocked(api_env):
+    release, asked = threading.Event(), threading.Event()
+    original = api_env.executor.capacity
+
+    def blocked_capacity():
+        asked.set()
+        release.wait(30)
+        return original()
+
+    api_env.executor.capacity = blocked_capacity
+    first = api_env.client.get("/api/v1/targets", headers=api_env.auth()).json()
+    # Never asked yet: its availability is unknown, not assumed.
+    assert [(t["name"], t["available"], t["checking"], t["checked_at"]) for t in first] == [
+        ("local", None, True, None)]
+    ticker = threading.Thread(target=api_env.tick)  # the scheduler pass runs the check
+    ticker.start()
+    try:
+        assert asked.wait(5)
+        started = time.monotonic()
+        r = api_env.client.get("/api/v1/targets", headers=api_env.auth())
+        assert r.status_code == 200 and time.monotonic() - started < 1
+        assert r.json()[0]["checking"] is True
+    finally:
+        release.set()
+        ticker.join(10)
+    done = api_env.client.get("/api/v1/targets", headers=api_env.auth()).json()[0]
+    assert (done["checking"], done["available"]) == (False, True)
+    assert done["checked_at"] == api_env.clock.now.isoformat().replace("+00:00", "Z")
+
+
+def test_a_finished_check_and_a_change_of_availability_are_sent_as_target_events(api_env):
+    api_env.client.get("/api/v1/targets", headers=api_env.auth())
+    api_env.tick()  # runs the requested check: the target answers
+    api_env.executor.reachable = False
+    api_env.clock.advance(seconds=31)
+    api_env.client.get("/api/v1/targets", headers=api_env.auth())
+    api_env.tick()  # checks again: Docker does not answer
+    headers = {**api_env.auth(), "Last-Event-ID": "test:0"}
+    with api_env.client.stream("GET", "/api/v1/events", params={"max_events": 3},
+                               headers=headers) as r:
+        text = "".join(r.iter_text())
+    messages = [m for m in text.split("\n\n") if m]
+    kinds = [m.split("\n")[1] for m in messages]
+    data = [json.loads(m.split("data: ", 1)[1]) for m in messages]
+    assert kinds == ["event: target"] * 3
+    assert [(d["available"], d["unavailable_reason"]) for d in data] == [
+        (True, None), (False, "Docker Desktop is not running"),
+        (False, "Docker Desktop is not running")]
+
+
+# Queue order and search across pages ------------------------------------------------------------
+
+WATER_TOML_XYZ = r"O 0 0 0.1173\nH 0 0.7572 -0.4692\nH 0 -0.7572 -0.4692"
+METHANOL_TOML_XYZ = (r"C 0 0 0\nO 1.43 0 0\nH -0.36 1.03 0\nH -0.36 -0.51 0.89"
+                     r"\nH -0.36 -0.51 -0.89\nH 1.75 0.9 0")
+
+
+def _submit_named(env, *names, xyz=WATER_TOML_XYZ):
+    """Submit one job per name, each molecule given inline as a TOML string."""
+    molecules = "".join(f'[[molecule]]\nname = "{n}"\nxyz = "{xyz}"\n' for n in names)
+    text = ('[calculation]\ntask = "single-point"\nmethod = "hf"\nbasis = "def2-svp"\n'
+            'device = "cpu"\n' + molecules)
+    r = _post_input(env, text)
+    assert r.status_code == 201, r.text
+    env.clock.advance(seconds=1)
+    return r.json()["jobs"]
+
+
+def test_a_queue_order_listing_follows_priority_then_position(api_env):
+    first, second, third = (api_env.submit(1)["jobs"][0]["job_id"] for _ in range(3))
+    api_env.client.post(f"/api/v1/jobs/{third}/priority", json={"priority": 3},
+                        headers=api_env.auth())
+    api_env.client.post(f"/api/v1/jobs/{second}/move", json={"before": first},
+                        headers=api_env.auth())
+    page = api_env.client.get("/api/v1/jobs", params={"order": "queue", "state": "queued"},
+                              headers=api_env.auth()).json()
+    assert [j["job_id"] for j in page["items"]] == [third, second, first]
+    assert page["total"] == 3
+
+
+def test_a_search_matches_the_job_name_ignoring_case_and_counts_every_match(api_env):
+    _submit_named(api_env, "Keto form", "enol form", "keto-enol TS")
+    page = api_env.client.get("/api/v1/jobs", params={"q": "KETO", "limit": 1},
+                              headers=api_env.auth()).json()
+    assert page["total"] == 2 and len(page["items"]) == 1
+    names = {j["name"] for j in api_env.client.get(
+        "/api/v1/jobs", params={"q": "keto"}, headers=api_env.auth()).json()["items"]}
+    assert names == {"Keto form", "keto-enol TS"}
+
+
+def test_a_search_takes_percent_and_underscore_literally(api_env):
+    _submit_named(api_env, "50%_yield", "50 percent yield", "50x_yield")
+    for q, expected in (("50%_", {"50%_yield"}), ("%", {"50%_yield"}),
+                        ("_y", {"50%_yield", "50x_yield"})):
+        items = api_env.client.get("/api/v1/jobs", params={"q": q},
+                                   headers=api_env.auth()).json()["items"]
+        assert {j["name"] for j in items} == expected, q
+
+
+def test_a_search_matches_the_molecular_formula_and_the_job_id(api_env):
+    [water] = _submit_named(api_env, "solvent")
+    [methanol] = _submit_named(api_env, "alcohol", xyz=METHANOL_TOML_XYZ)
+    by_formula = api_env.client.get("/api/v1/jobs", params={"q": "ch4o"},
+                                    headers=api_env.auth()).json()["items"]
+    assert [j["job_id"] for j in by_formula] == [methanol["job_id"]]
+    by_id = api_env.client.get("/api/v1/jobs", params={"q": water["job_id"][:8].upper()},
+                               headers=api_env.auth()).json()["items"]
+    assert [j["job_id"] for j in by_id] == [water["job_id"]]
+
+
+def test_a_target_whose_running_job_could_not_be_polled_is_unavailable_before_any_check(
+        api_env):
+    api_env.submit(1)
+    api_env.tick()  # starts the job; the target was asked once to start it
+    api_env.ctx.manager._checked.clear()  # as after a restart, before any check
+    api_env.executor.reachable = False
+    api_env.tick()  # the poll fails
+    [target] = api_env.client.get("/api/v1/targets", headers=api_env.auth()).json()
+    assert (target["available"], target["checked_at"]) == (False, None)
+    assert target["unavailable_reason"] == (
+        "docker inspect failed: Cannot connect to the Docker daemon")
+
+
+def test_a_set_id_filter_that_is_not_an_identifier_is_refused_with_422(api_env):
+    r = api_env.client.get("/api/v1/jobs", params={"set_id": "../x"}, headers=api_env.auth())
+    assert r.status_code == 422 and "set_id" in r.json()["detail"]
+
+
+def test_jobs_listing_with_job_ids_returns_only_those_jobs(api_env):
+    ids = [j["job_id"] for j in api_env.submit(n=3)["jobs"]]
+    body = api_env.client.get("/api/v1/jobs", params={"job_id": [ids[2], ids[0]]},
+                              headers=api_env.auth()).json()
+    assert [j["job_id"] for j in body["items"]] == [ids[0], ids[2]] and body["total"] == 2
+
+
+def test_jobs_listing_refuses_more_than_100_job_ids(api_env):
+    response = api_env.client.get("/api/v1/jobs", params={"job_id": [f"j{i}" for i in range(101)]},
+                                  headers=api_env.auth())
+    assert response.status_code == 422
+
+
+def test_an_actor_label_follows_the_rule_its_schema_publishes(api_env):
+    from qchem_workbench.api.app import create_app
+    from qchem_workbench.api.security import ACTOR_PATTERN
+
+    parameter = next(p for p in create_app(None).openapi()["paths"]["/api/v1/jobs"]["get"]
+                     ["parameters"] if p["name"] == "X-QCW-Actor")
+    schema = parameter["schema"]
+    assert (schema["maxLength"], schema["pattern"]) == (100, ACTOR_PATTERN)
+    headers = api_env.auth()
+    for actor, status in (("a" * 100, 200), ("a" * 101, 400), ("caf\u00e9", 400)):
+        raw = {**headers, "X-QCW-Actor": actor.encode("utf-8")}  # the bytes a client sends
+        assert api_env.client.get("/api/v1/jobs", headers=raw).status_code == status, actor
+
+
+def test_a_body_less_post_with_a_large_content_length_is_refused_with_413(api_env):
+    response = api_env.client.post("/api/v1/index/rebuild", headers={
+        **api_env.auth(), "Content-Length": str(16 * 1024 * 1024 + 1)}, content=b"")
+    assert response.status_code == 413
+
+
+# Remote targets ---------------------------------------------------------------------------------
+
+@pytest.fixture
+def slurm_env(api_env_factory):
+    from qchem_workbench.jobs.targets import RemoteConfig, SlurmConfig, TargetConfig
+
+    remote = RemoteConfig(host="hpc.example.org", username="clg_test",
+                          remote_root="/home/clg_test/qcw", slurm=SlurmConfig(partition="compute"))
+    return api_env_factory(targets={"hpc": TargetConfig(name="hpc", kind="slurm",
+                                                           cpus_per_job=8, remote=remote)},
+                           executors={})
+
+
+def test_a_slurm_target_with_no_executor_yet_is_listed_unavailable_with_its_reason(slurm_env):
+    slurm_env.client.get("/api/v1/targets", headers=slurm_env.auth())
+    slurm_env.tick()
+    targets = slurm_env.client.get("/api/v1/targets", headers=slurm_env.auth()).json()
+    [target] = [t for t in targets if t["name"] == "hpc"]
+    assert (target["name"], target["available"]) == ("hpc", False)
+    assert target["unavailable_reason"] == "remote executors are not built yet"
+
+
+def test_a_target_change_that_tries_to_change_its_kind_is_refused_with_422(slurm_env):
+    r = slurm_env.client.patch("/api/v1/targets/hpc", json={"kind": "ssh"},
+                               headers=slurm_env.auth())
+    assert r.status_code == 422
+    assert slurm_env.ctx.manager.targets["hpc"].kind == "slurm"
+
+
+def test_a_target_change_that_lists_gpu_devices_for_a_slurm_target_is_refused_with_422(
+        slurm_env):
+    r = slurm_env.client.patch("/api/v1/targets/hpc", json={"gpu_devices": ["0"]},
+                               headers=slurm_env.auth())
+    assert r.status_code == 422 and "gpus_per_job" in r.json()["detail"]
+    assert slurm_env.ctx.manager.targets["hpc"].gpu_devices is None
+
+
+def _not_minimum(result):
+    from qchem_workbench.core.result import Vibrations
+
+    vib = result.vibrations
+    return result.model_copy(update={"thermochemistry": None, "vibrations": Vibrations(
+        frequencies_cm1=(-844.91, 3869.16, 3990.46), ir_intensities_km_mol=(79.2, 4.8, 42.5),
+        residual_gradient=vib.residual_gradient)})
+
+
+def test_a_finished_job_that_is_not_a_minimum_says_so_in_the_job_itself(api_env,
+                                                                        completed_result):
+    job_id = api_env.submit(1)["jobs"][0]["job_id"]
+    api_env.tick()
+    api_env.executor.finish(job_id, _not_minimum(completed_result))
+    api_env.tick()
+    job = api_env.client.get(f"/api/v1/jobs/{job_id}", headers=api_env.auth()).json()
+    listed = api_env.client.get("/api/v1/jobs", headers=api_env.auth()).json()["items"][0]
+    assert [(j["state"], j["is_minimum"], j["imaginary_count"]) for j in (job, listed)] == [
+        ("finished", False, 1), ("finished", False, 1)]
+
+
+def test_a_finished_minimum_and_an_unfinished_job_carry_their_minimum_marking(
+        api_env, completed_result):
+    done, waiting = (j["job_id"] for j in api_env.submit(2)["jobs"])
+    api_env.tick()
+    api_env.executor.finish(done, completed_result)
+    api_env.tick()
+    jobs = {j["job_id"]: (j["is_minimum"], j["imaginary_count"]) for j in
+            api_env.client.get("/api/v1/jobs", headers=api_env.auth()).json()["items"]}
+    assert jobs == {done: (True, 0), waiting: (None, None)}
+
+
+def test_a_job_finished_before_the_marking_was_recorded_reads_it_from_its_result_file(
+        api_env, completed_result):
+    from qchem_workbench.core.bundle import OUTPUT_DIR, RESULT_FILE
+    from qchem_workbench.core.result import write_result
+
+    job_id = api_env.submit(1)["jobs"][0]["job_id"]
+    result = _not_minimum(completed_result).model_copy(update={"job_id": job_id})
+    out = api_env.ctx.storage.bundle_dir(job_id) / OUTPUT_DIR
+    out.mkdir(parents=True)
+    write_result(out / RESULT_FILE, result)
+    storage = api_env.ctx.storage
+    for data in ({"state": "submitted", "handle": f"qcw-{job_id}"},
+                 {"state": "finished", "outcome": "completed", "result_id": result.result_id}):
+        storage.append(job_id, "state", route="service", data=data, at=api_env.clock())
+    job = api_env.client.get(f"/api/v1/jobs/{job_id}", headers=api_env.auth()).json()
+    assert (job["is_minimum"], job["imaginary_count"]) == (False, 1)
+
+
+def test_a_job_reports_whether_its_state_is_current_being_checked_or_unreachable(api_env):
+    job_id = api_env.submit(1)["jobs"][0]["job_id"]
+    job = api_env.client.get(f"/api/v1/jobs/{job_id}", headers=api_env.auth()).json()
+    assert (job["state"], job["confirmation"]) == ("queued", "current")  # the service's own queue
+    api_env.tick()
+    api_env.tick()
+    job = api_env.client.get(f"/api/v1/jobs/{job_id}", headers=api_env.auth()).json()
+    assert (job["state"], job["confirmation"], job["confirmed_current"]) == (
+        "running", "current", True)
+    api_env.executor.reachable = False
+    api_env.tick()
+    job = api_env.client.get(f"/api/v1/jobs/{job_id}", headers=api_env.auth()).json()
+    assert (job["state"], job["confirmation"], job["confirmed_current"]) == (
+        "running", "target_unreachable", False)

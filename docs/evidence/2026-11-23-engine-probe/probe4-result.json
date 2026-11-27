@@ -1,0 +1,35 @@
+{
+ "cpu": {
+  "basis": "Grimme vDZP",
+  "nao": 23,
+  "e": -17.270913205309142,
+  "conv": true,
+  "disp": -0.0002635797212621614,
+  "grad": [
+   [
+    -2.567956973677267e-16,
+    8.05313333848216e-16,
+    0.00235361826475877
+   ],
+   [
+    9.527520591938752e-17,
+    -0.001473251173772817,
+    -0.0011785557543473313
+   ],
+   [
+    -2.8147432700917984e-17,
+    0.0014732511737719288,
+    -0.0011785557543488856
+   ]
+  ],
+  "freq": [
+   1652.9166031336263,
+   3947.215997019637,
+   4049.0571995560313
+  ]
+ },
+ "gpu": {
+  "error": "BasisNotFoundError: No ECP defined for H in Grimme vDZP",
+  "tb": "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/venv/lib/python3.12/site-packages/pyscf/gto/mole.py\", line 119, in M\n    mol.build(*args, **kwargs)\n  File \"/venv/lib/python3.12/site-packages/pyscf/gto/mole.py\", line 2629, in build\n    self._ecp = self.format_ecp(_ecp)\n                ^^^^^^^^^^^^^^^^^^^^^\n  File \"/venv/lib/python3.12/site-packages/pyscf/gto/mole.py\", line 734, in format_ecp\n    ecp_dat = basis.load_ecp(str(atom_ecp), stdsymb)\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/venv/lib/python3.12/site-packages/pyscf/gto/basis/__init__.py\", line 778, in load_ecp\n    raise BasisNotFoundError(\npyscf.lib.exceptions.BasisNotFoundError: No ECP defined for H in Grimme vDZP\n"
+ }
+}

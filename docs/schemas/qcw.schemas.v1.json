@@ -1,0 +1,21 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "qcw.schemas.v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "schemas": {
+      "additionalProperties": true,
+      "title": "Schemas",
+      "type": "object"
+    }
+  },
+  "required": [
+    "schema",
+    "schemas"
+  ],
+  "title": "SchemasDocument",
+  "type": "object"
+}

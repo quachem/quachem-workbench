@@ -1,0 +1,43 @@
+[
+  {
+    "name": "Inter",
+    "version": "4.1",
+    "licence": "SIL Open Font License 1.1",
+    "licenceFile": "licences/inter-4.1-OFL.txt",
+    "firstLine": "Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)",
+    "licenceSource": "https://github.com/rsms/inter/blob/v4.1/LICENSE.txt",
+    "source": "https://github.com/rsms/inter/releases/tag/v4.1",
+    "files": { "app/src/fonts/InterVariable.woff2": "693b77d4f32ee9b8bfc995589b5fad5e99adf2832738661f5402f9978429a8e3" },
+    "note": "The interface's text typeface, shipped unmodified from the release archive Inter-4.1.zip (web/InterVariable.woff2)."
+  },
+  {
+    "name": "JetBrains Mono",
+    "version": "2.304",
+    "licence": "SIL Open Font License 1.1",
+    "licenceFile": "licences/jetbrains-mono-2.304-OFL.txt",
+    "firstLine": "Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)",
+    "licenceSource": "https://github.com/JetBrains/JetBrainsMono/blob/v2.304/OFL.txt",
+    "source": "https://github.com/JetBrains/JetBrainsMono/releases/tag/v2.304",
+    "files": {
+      "app/src/fonts/JetBrainsMono-Regular.woff2": "a9cb1cd82332b23a47e3a1239d25d13c86d16c4220695e34b243effa999f45f2",
+      "app/src/fonts/JetBrainsMono-Medium.woff2": "086c48dfbea9ddaff1320f7e09399b8e2924e88ce67453721255db3bdbb5a353"
+    },
+    "note": "The typeface for methods, numbers and paths, shipped unmodified from the release archive JetBrainsMono-2.304.zip (fonts/webfonts)."
+  },
+  {
+    "name": "shadcn/ui components",
+    "version": "CLI 4.23.0",
+    "licence": "MIT",
+    "licenceFile": "licences/shadcn-ui-LICENSE.md",
+    "firstLine": "MIT License",
+    "licenceSource": "https://github.com/shadcn-ui/ui/blob/6ea6856f5a1082d4d9c231559b6bc3ee73827493/LICENSE.md",
+    "source": "https://ui.shadcn.com",
+    "files": {
+      "app/src/components/ui/button.tsx": "adapted", "app/src/components/ui/badge.tsx": "adapted",
+      "app/src/components/ui/input.tsx": "adapted", "app/src/components/ui/textarea.tsx": "adapted",
+      "app/src/components/ui/native-select.tsx": "adapted",
+      "app/src/components/ui/tooltip.tsx": "adapted", "app/src/components/ui/kbd.tsx": "adapted"
+    },
+    "note": "Component source copied with the shadcn CLI and adapted to the workbench's theme and page policy (docs/decisions.md)."
+  }
+]

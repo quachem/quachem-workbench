@@ -1,0 +1,22 @@
+{
+  "platform": "win32",
+  "python": "3.12.13",
+  "results": [
+    {
+      "structure": "ethanol",
+      "atoms": 9,
+      "commands": 500,
+      "median_ms": 2.86,
+      "p95_ms": 3.77,
+      "max_ms": 42.22
+    },
+    {
+      "structure": "hexadecane",
+      "atoms": 50,
+      "commands": 500,
+      "median_ms": 4.27,
+      "p95_ms": 5.37,
+      "max_ms": 55.77
+    }
+  ]
+}

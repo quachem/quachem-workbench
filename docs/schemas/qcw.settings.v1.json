@@ -1,0 +1,224 @@
+{
+  "$defs": {
+    "ApprovalLimits": {
+      "additionalProperties": false,
+      "properties": {
+        "max_atoms": {
+          "default": 50,
+          "minimum": 1,
+          "title": "Max Atoms",
+          "type": "integer"
+        },
+        "max_jobs_per_submission": {
+          "default": 20,
+          "minimum": 1,
+          "title": "Max Jobs Per Submission",
+          "type": "integer"
+        },
+        "targets_requiring_approval": {
+          "default": [],
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Targets Requiring Approval",
+          "type": "array"
+        }
+      },
+      "title": "ApprovalLimits",
+      "type": "object"
+    },
+    "EmailSettings": {
+      "additionalProperties": false,
+      "description": "SMTP settings. The password is kept in the operating system's keyring, never here.",
+      "properties": {
+        "from_address": {
+          "minLength": 3,
+          "title": "From Address",
+          "type": "string"
+        },
+        "include_names": {
+          "default": false,
+          "title": "Include Names",
+          "type": "boolean"
+        },
+        "security": {
+          "default": "starttls",
+          "enum": [
+            "starttls",
+            "ssl"
+          ],
+          "title": "Security",
+          "type": "string"
+        },
+        "smtp_host": {
+          "minLength": 1,
+          "title": "Smtp Host",
+          "type": "string"
+        },
+        "smtp_port": {
+          "default": 587,
+          "maximum": 65535,
+          "minimum": 1,
+          "title": "Smtp Port",
+          "type": "integer"
+        },
+        "to_address": {
+          "minLength": 3,
+          "title": "To Address",
+          "type": "string"
+        },
+        "username": {
+          "minLength": 1,
+          "title": "Username",
+          "type": "string"
+        }
+      },
+      "required": [
+        "smtp_host",
+        "username",
+        "from_address",
+        "to_address"
+      ],
+      "title": "EmailSettings",
+      "type": "object"
+    },
+    "NotificationSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "desktop": {
+          "default": true,
+          "title": "Desktop",
+          "type": "boolean"
+        },
+        "email": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EmailSettings"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "kinds": {
+          "default": [
+            "job_finished",
+            "job_failed",
+            "job_cancelled",
+            "set_ended",
+            "approval_needed"
+          ],
+          "items": {
+            "enum": [
+              "job_finished",
+              "job_failed",
+              "job_cancelled",
+              "set_ended",
+              "approval_needed"
+            ],
+            "type": "string"
+          },
+          "title": "Kinds",
+          "type": "array"
+        }
+      },
+      "title": "NotificationSettings",
+      "type": "object"
+    },
+    "Settings": {
+      "additionalProperties": false,
+      "properties": {
+        "approval": {
+          "$ref": "#/$defs/ApprovalLimits",
+          "default": {
+            "max_atoms": 50,
+            "max_jobs_per_submission": 20,
+            "targets_requiring_approval": []
+          }
+        },
+        "engine_image": {
+          "default": "qcw-engine:0.1.0.dev0",
+          "title": "Engine Image",
+          "type": "string"
+        },
+        "name_lookup": {
+          "default": true,
+          "title": "Name Lookup",
+          "type": "boolean"
+        },
+        "notifications": {
+          "$ref": "#/$defs/NotificationSettings",
+          "default": {
+            "desktop": true,
+            "email": null,
+            "kinds": [
+              "job_finished",
+              "job_failed",
+              "job_cancelled",
+              "set_ended",
+              "approval_needed"
+            ]
+          }
+        },
+        "port": {
+          "default": 0,
+          "maximum": 65535,
+          "minimum": 0,
+          "title": "Port",
+          "type": "integer"
+        },
+        "projects_root": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Projects Root"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "start_mode": {
+          "default": "none",
+          "enum": [
+            "none",
+            "login",
+            "boot"
+          ],
+          "title": "Start Mode",
+          "type": "string"
+        }
+      },
+      "title": "Settings",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "qcw.settings.v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "settings": {
+      "$ref": "#/$defs/Settings"
+    }
+  },
+  "required": [
+    "schema",
+    "settings"
+  ],
+  "title": "SettingsDocument",
+  "type": "object"
+}

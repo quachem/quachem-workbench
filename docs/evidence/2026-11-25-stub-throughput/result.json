@@ -1,0 +1,61 @@
+{
+  "python": "3.13.3",
+  "platform": "win32",
+  "jobs": 300,
+  "runs": [
+    {
+      "tick_seconds": 5.0,
+      "submit_seconds": 1.62,
+      "submit_to_all_finished_seconds": 44.82,
+      "writes": {
+        "Index.upsert_job (SQLite index row)": {
+          "calls": 1200,
+          "seconds": 0.44
+        },
+        "append_event (event log line, fsync)": {
+          "calls": 1200,
+          "seconds": 5.87
+        },
+        "os.fsync": {
+          "calls": 2107,
+          "seconds": 1.58
+        },
+        "replace_text (status and records, fsync)": {
+          "calls": 301,
+          "seconds": 0.55
+        },
+        "write_new_text (new records, fsync)": {
+          "calls": 302,
+          "seconds": 0.5
+        }
+      }
+    },
+    {
+      "tick_seconds": 0.05,
+      "submit_seconds": 2.29,
+      "submit_to_all_finished_seconds": 18.18,
+      "writes": {
+        "Index.upsert_job (SQLite index row)": {
+          "calls": 1200,
+          "seconds": 0.47
+        },
+        "append_event (event log line, fsync)": {
+          "calls": 1200,
+          "seconds": 6.01
+        },
+        "os.fsync": {
+          "calls": 2107,
+          "seconds": 1.72
+        },
+        "replace_text (status and records, fsync)": {
+          "calls": 301,
+          "seconds": 0.57
+        },
+        "write_new_text (new records, fsync)": {
+          "calls": 302,
+          "seconds": 0.6
+        }
+      }
+    }
+  ]
+}

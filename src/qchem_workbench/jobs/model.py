@@ -1,0 +1,160 @@
+"""Job records (spec section 4, data model).
+
+A job is one calculation on one molecule, sent to one compute target. Its JobSpec is written
+once to job.json and never changes. Everything that happens to the job afterwards is a JobEvent,
+appended to events.jsonl, and the job's JobStatus is folded from those events
+(jobs/statemachine.py).
+"""
+
+from datetime import datetime
+from enum import StrEnum
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from ..core.calculation import ResolvedCalculation
+from ..core.molecule import Molecule
+
+# Who asked for a job or an edit: the credential the request carried decides (Plan 2b).
+Route = Literal["cli", "interface"]
+# Events also record the workbench's own transitions, such as a job starting or finishing.
+EventRoute = Literal["cli", "interface", "service"]
+Outcome = Literal["completed", "failed"]
+Approval = Literal["not_required", "pending", "approved", "rejected"]
+
+
+class JobState(StrEnum):
+    QUEUED = "queued"  # in the workbench's queue for its target
+    SUBMITTED = "submitted"  # handed to the target (container created; Slurm pending in Plan 3)
+    RUNNING = "running"
+    FINISHED = "finished"  # the runner finished and wrote a readable result; see outcome
+    FAILED = "failed"  # the job produced no usable result
+    CANCELLED = "cancelled"
+
+
+TERMINAL_STATES = frozenset({JobState.FINISHED, JobState.FAILED, JobState.CANCELLED})
+ACTIVE_STATES = frozenset({JobState.SUBMITTED, JobState.RUNNING})
+
+JobFailureReason = Literal[
+    "submission_failed", "engine_crashed", "container_vanished", "result_unreadable",
+    "dependency_failed", "disk_full",
+    # Plan 3: remote targets. The scheduler's reasons are read from sacct or scontrol.
+    "scheduler_time_limit", "scheduler_out_of_memory", "scheduler_node_failure",
+    "scheduler_preempted", "scheduler_deadline", "scheduler_failed",
+    "remote_record_missing", "remote_process_vanished"]
+
+
+class JobFailure(BaseModel):
+    """Why a job produced no usable result. A calculation that ran and failed is a FINISHED job
+    whose outcome is "failed"; its reason is in the result's own failure field."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    reason: JobFailureReason
+    message: str
+    dependency_id: str | None = None
+
+
+class JobSpec(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    schema_version: Literal[1] = 1
+    job_id: str
+    project_id: str
+    set_id: str | None = None
+    name: str
+    created_at: datetime
+    molecule: Molecule
+    calculation: ResolvedCalculation
+    target: str
+    route: Route
+    actor: str | None = None
+    depends_on: tuple[str, ...] = ()
+    not_before: datetime | None = None
+    priority: int = 0
+    position: float
+    approval_reasons: tuple[str, ...] = ()
+    rerun_of: str | None = None
+
+    @model_validator(mode="after")
+    def _aware_times(self) -> "JobSpec":
+        for name in ("created_at", "not_before"):
+            value = getattr(self, name)
+            if value is not None and value.utcoffset() is None:
+                raise ValueError(f"{name} must carry a time zone")
+        return self
+
+
+EventKind = Literal["created", "state", "submit_started", "cancel_requested", "priority",
+                    "position", "rescheduled", "approved", "rejected", "late_start"]
+
+
+class JobEvent(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    seq: int = Field(ge=0)
+    at: datetime
+    kind: EventKind
+    route: EventRoute
+    actor: str | None = None
+    data: dict[str, Any] = Field(default_factory=dict)
+
+
+class StateEntry(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    state: JobState
+    at: datetime
+
+
+class LateStart(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    scheduled_for: datetime
+    reason: str
+
+
+class JobStatus(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    job_id: str
+    state: JobState
+    history: tuple[StateEntry, ...]
+    outcome: Outcome | None = None
+    result_id: str | None = None
+    # The result's minimum marking, recorded when the job finished: False when the structure is
+    # not a minimum (an imaginary frequency or a residual gradient above the thresholds), None
+    # when the result has no frequencies. minimum_recorded is False for a job that finished
+    # before the marking was recorded with the event; its marking is read from the result.
+    is_minimum: bool | None = None
+    imaginary_count: int | None = None
+    minimum_recorded: bool = False
+    failure: JobFailure | None = None
+    handle: str | None = None
+    cpus: int | None = None
+    gpu_device: str | None = None
+    # The begin time a target that owns delayed starts received (sbatch --begin).
+    begin_at: datetime | None = None
+    priority: int
+    position: float
+    not_before: datetime | None
+    approval: Approval
+    cancel_requested: bool = False
+    # When the cancel was asked for (the cancel_requested or rejected event).
+    cancel_requested_at: datetime | None = None
+    # The actor label of the request that cancelled the job, if it carried one: such a
+    # cancel, like any request with an actor label, goes only over the researcher's
+    # interactive login, never an automation host.
+    cancel_requested_by: str | None = None
+    submit_started: bool = False
+    late_start: LateStart | None = None
+    updated_at: datetime
+    last_seq: int
+
+    @property
+    def terminal(self) -> bool:
+        return self.state in TERMINAL_STATES
+
+    @property
+    def succeeded(self) -> bool:
+        return self.state == JobState.FINISHED and self.outcome == "completed"
