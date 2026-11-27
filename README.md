@@ -4,7 +4,7 @@
 
 <h1>Quachem Workbench</h1>
 
-<p>Quantum chemistry on your GPU.<br>Draw or paste a molecule, choose a method, and read energies, IR spectra and a methods paragraph you can cite.</p>
+<p>Simple, powerful computational chemistry. Open source and free.<br>Draw or paste a molecule, choose a method, and run it on your own computer or your university's supercomputer without writing a Slurm script.</p>
 
 <p><a href="https://quachem.org">Website</a> · <a href="https://quachem.org/guides/">Guides</a> · <a href="docs/spec.md">Specification</a> · <a href="docs/decisions.md">Decisions</a></p>
 
