@@ -285,3 +285,4 @@ h1, h2, h3 { margin: 0; }
   .nav .btn > span:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .nav .btn { padding: 0 4px; gap: 0; }
 }
+.vsub { margin-top: 72px; padding-top: 72px; border-top: 1px dashed var(--rule); }

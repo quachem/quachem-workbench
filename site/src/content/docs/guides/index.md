@@ -1,9 +1,9 @@
 ---
 title: Guides
-description: Step-by-step guides for researchers using Quachem Workbench, and pages for developers.
+description: Step-by-step guides for chemists using Quachem Workbench on their own computer or a university cluster, and pages for developers.
 ---
 
-These guides follow the workbench as it runs today. Each one is a short list of steps with what the app shows after each.
+Quachem Workbench is simple, powerful computational chemistry, open source and free. These guides follow the workbench as it runs today, for bench chemists, students, teachers and computational researchers. Each one is a short list of steps with what the app shows after each.
 
 Until version 0.1.0 ships, you install the workbench from its source code. An installer comes with the first release, and these guides will change to match it.
 

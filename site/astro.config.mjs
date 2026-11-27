@@ -10,7 +10,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: "Quachem Workbench",
-      description: "An open-source workbench for quantum chemistry on your own GPU, built on PySCF and GPU4PySCF.",
+      description: "Simple, powerful computational chemistry, open source and free: draw or paste a molecule, choose a method, and run it on your computer or a university cluster.",
       logo: { src: "./src/assets/quacken.svg", alt: "Quacken, the Quachem Workbench mascot" },
       favicon: "/favicon.svg",
       social: [{ icon: "github", label: "Quachem Workbench on GitHub", href: "https://github.com/esot321c/quachem-workbench" }],
