@@ -1,9 +1,19 @@
 import tomllib
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Discriminator,
+    Field,
+    Tag,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
+from pydantic_core import PydanticCustomError
 
 from .calculation import CalculationRequest
 from .edit_history import (
@@ -14,10 +24,15 @@ from .edit_history import (
     EditHistory,
 )
 from .errors import InputError
-from .molecule import StructureRecord
+from .molecule import MAX_RECORD_ATOMS, StructureRecord, record_problem
 
 # A starting structure as XYZ text.
 _StartXyz = Annotated[str, Field(max_length=MAX_EDIT_START_CHARS)]
+# edit_start is read as XYZ text when it is a string and as a record otherwise, so a record's
+# errors are reported without the string branch's.
+_EditStart = Annotated[
+    Annotated[StructureRecord, Tag("record")] | Annotated[_StartXyz, Tag("xyz")],
+    Discriminator(lambda value: "xyz" if isinstance(value, str) else "record")]
 _EDIT_FIELDS = ("edit_log", "edit_start", "edit_start_charge", "edit_end_charge")
 
 
@@ -36,9 +51,31 @@ class MoleculeSpec(BaseModel):
     # molecule. edit_start is a molecule record (a TOML table) with the bonds and their orders;
     # XYZ text, the form the interface wrote before the record, is still read.
     edit_log: str | None = Field(default=None, max_length=MAX_EDIT_LOG_CHARS)
-    edit_start: StructureRecord | _StartXyz | None = None
+    edit_start: _EditStart | None = None
     edit_start_charge: int | None = Field(default=None, ge=MIN_CHARGE, le=MAX_CHARGE)
     edit_end_charge: int | None = Field(default=None, ge=MIN_CHARGE, le=MAX_CHARGE)
+
+    @field_validator("edit_start", mode="before")
+    @classmethod
+    def _start_atom_count(cls, value: Any) -> Any:
+        """Refuse a starting record above the record's atom limit in words, before the
+        record's own field limits answer it."""
+        if isinstance(value, Mapping):
+            for name in ("elements", "coordinates_angstrom"):
+                rows = value.get(name)
+                if isinstance(rows, list | tuple) and len(rows) > MAX_RECORD_ATOMS:
+                    raise _start_error(f"{name} has {len(rows)} entries, and a starting "
+                                       f"structure holds at most {MAX_RECORD_ATOMS} atoms")
+        return value
+
+    @field_validator("edit_start")
+    @classmethod
+    def _start_is_a_structure(cls, value: StructureRecord | str | None):
+        """A starting record must be a structure the 3D editor can open again
+        (molecule.record_problem), so qcw edit run start.json never meets a bad one later."""
+        if isinstance(value, StructureRecord) and (problem := record_problem(value)):
+            raise _start_error(problem)
+        return value
 
     @model_validator(mode="after")
     def _one_source(self) -> "MoleculeSpec":
@@ -64,6 +101,11 @@ class MoleculeSpec(BaseModel):
         return EditHistory(log=self.edit_log, start=record, start_xyz=xyz,
                            start_charge=self.edit_start_charge or 0,
                            end_charge=self.edit_end_charge or 0)
+
+
+def _start_error(problem: str) -> PydanticCustomError:
+    return PydanticCustomError("edit_start", "the starting structure is not one the 3D editor "
+                               "can open: {problem}", {"problem": problem})
 
 
 class JobInput(BaseModel):

@@ -1364,3 +1364,14 @@ def test_a_browser_save_without_this_services_origin_is_refused_with_403(api_env
     r = api_env.browser().put(f"/api/v1/jobs/{job_id}/ir-annotations", json=PEAKS_BODY,
                               headers={"Origin": "http://elsewhere.example"})
     assert r.status_code == 403
+
+
+def test_a_submission_whose_starting_record_bonds_an_atom_it_does_not_have_is_refused_with_422(
+        demo_env):
+    exported = _edited(demo_env, ["scene name edited water"])
+    start = {**exported["start"], "bonds": [[0, 99, 1.0]]}
+    r = _submit_edited(demo_env, _edited_input(exported, start=start))
+    assert r.status_code == 422
+    assert r.json()["detail"].endswith(
+        "molecules.0.edit_start: the starting structure is not one the 3D editor can open: "
+        "bonds[0] is [0, 99, 1], and atom index 99 is outside 0 to 2 for a structure of 3 atoms")

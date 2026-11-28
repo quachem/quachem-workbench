@@ -9,7 +9,10 @@ from functools import cached_property
 
 from ..core.elements import ATOMIC_NUMBER
 from ..core.molecule import (
+    BOND_ORDERS,
     HASH_DECIMALS,
+    MAX_COORDINATE_ANGSTROM,
+    MAX_RECORD_ATOMS,
     Molecule,
     StructureRecord,
     content_hash_of,
@@ -23,9 +26,8 @@ Vec3 = tuple[float, float, float]
 # Limits (docs/decisions.md, "Editor limits"): a structure the editor opens or builds holds at
 # most MAX_ATOMS atoms, and every coordinate stays within MAX_COORDINATE_ANGSTROM of the origin,
 # so no edit can reach a non-finite number.
-MAX_ATOMS = 20_000
-MAX_COORDINATE_ANGSTROM = 1e6
-BOND_ORDERS: tuple[float, ...] = (1.0, 1.5, 2.0, 3.0)
+# The record format's limits (core/molecule.py), which a job's starting structure shares.
+MAX_ATOMS = MAX_RECORD_ATOMS
 
 # Bond perception (provisional; docs/decisions.md, "Bond perception"): a single bond joins two
 # atoms farther apart than 0.4 Å and closer than the sum of their covalent radii plus 0.45 Å.

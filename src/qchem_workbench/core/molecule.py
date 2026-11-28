@@ -12,6 +12,11 @@ Coordinate = tuple[float, float, float]
 
 # The most atoms a StructureRecord holds: the 3D editor's limit (editor/structure.py, MAX_ATOMS).
 MAX_RECORD_ATOMS = 20_000
+# How far from the origin a coordinate of a structure may be, in ångström, and the bond orders a
+# bond may have (1.5 is aromatic): the 3D editor's rules (docs/decisions.md, "Editor limits"),
+# which editor/structure.py takes from here.
+MAX_COORDINATE_ANGSTROM = 1e6
+BOND_ORDERS: tuple[float, ...] = (1.0, 1.5, 2.0, 3.0)
 
 
 def v1_problems(elements: Sequence[str], coordinates: Sequence[Sequence[float]], charge: int,
@@ -129,6 +134,41 @@ class StructureRecord(BaseModel):
     bonds: tuple[tuple[int, int, float], ...] | None = Field(default=None,
                                                                max_length=4 * MAX_RECORD_ATOMS)
     parent_hash: str | None = None
+
+
+def record_problem(record: StructureRecord) -> str | None:
+    """The first reason this record is not a structure the 3D editor can open, or None: an
+    element symbol that names no element, a coordinate that is not finite or is farther than
+    MAX_COORDINATE_ANGSTROM from the origin, or a bond whose atom index is out of range, that
+    joins an atom to itself, or whose order is not in BOND_ORDERS. The atom count is bounded by
+    the record's own fields (MAX_RECORD_ATOMS). Messages name the field and its 0-based index,
+    as the record writes them."""
+    n, rows = len(record.elements), len(record.coordinates_angstrom)
+    if n != rows:
+        return (f"it has {n} element{'' if n == 1 else 's'} and {rows} coordinate "
+                f"row{'' if rows == 1 else 's'}")
+    for i, symbol in enumerate(record.elements):
+        if symbol not in ATOMIC_NUMBER:
+            return f"elements[{i}] is {symbol!r}, which is not an element symbol"
+    for i, row in enumerate(record.coordinates_angstrom):
+        for c in row:
+            if not math.isfinite(c):
+                return f"coordinates_angstrom[{i}] holds {c}, which is not a finite number"
+            if abs(c) > MAX_COORDINATE_ANGSTROM:
+                return (f"coordinates_angstrom[{i}] holds {c:g} Å; every coordinate must be "
+                        f"within {MAX_COORDINATE_ANGSTROM:.0f} Å of the origin")
+    orders = ", ".join(f"{o:g}" for o in BOND_ORDERS)
+    for i, (a, b, order) in enumerate(record.bonds or ()):
+        bond = f"bonds[{i}] is [{a}, {b}, {order:g}]"
+        for atom in (a, b):
+            if not 0 <= atom < n:
+                return (f"{bond}, and atom index {atom} is outside 0 to {n - 1} for a structure "
+                        f"of {n} atoms")
+        if a == b:
+            return f"{bond}, which bonds atom {a} to itself"
+        if order not in BOND_ORDERS:
+            return f"{bond}, and {order:g} is not a bond order the record allows ({orders})"
+    return None
 
 
 class Molecule(BaseModel):

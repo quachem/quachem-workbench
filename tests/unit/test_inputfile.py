@@ -208,3 +208,81 @@ def test_an_edit_history_stored_before_the_start_record_reads_with_its_xyz_start
               '"end_charge": 0}')
     history = EditHistory.model_validate_json(stored)
     assert (history.start, history.start_xyz) == (None, "1\n\nO 0 0 0\n")
+
+
+# A starting record that the 3D editor could not open again is refused at submission ----------
+
+_EDITED = ('[calculation]\ntask = "opt"\n\n[[molecule]]\nname = "w"\nxyz = "1\\n\\nO 0 0 0"\n'
+           'edit_log = "delete 3\\n"\nedit_start_charge = 0\nedit_end_charge = 0\n')
+_REFUSED = ("job.toml: molecules.0.edit_start: the starting structure is not one the 3D editor "
+            "can open: ")
+
+
+def _start_refusal(start: str) -> str:
+    with pytest.raises(InputError) as caught:
+        parse_job_input(_EDITED + f"edit_start = {start}\n", Path("job.toml"))
+    return str(caught.value)
+
+
+def test_a_starting_record_with_an_unknown_element_symbol_is_refused():
+    assert _start_refusal('{ elements = ["O", "Xx"], coordinates_angstrom = [[0, 0, 0], '
+                          '[0, 0, 1]] }') == (
+        _REFUSED + "elements[1] is 'Xx', which is not an element symbol")
+
+
+def test_a_starting_record_with_a_coordinate_that_is_not_finite_is_refused():
+    assert _start_refusal('{ elements = ["O"], coordinates_angstrom = [[0, nan, 0]] }') == (
+        _REFUSED + "coordinates_angstrom[0] holds nan, which is not a finite number")
+
+
+def test_a_starting_record_with_a_coordinate_beyond_1000000_angstrom_is_refused():
+    assert _start_refusal('{ elements = ["O"], coordinates_angstrom = [[0, 0, 1e300]] }') == (
+        _REFUSED + "coordinates_angstrom[0] holds 1e+300 Å; every coordinate must be within "
+        "1000000 Å of the origin")
+
+
+def test_a_starting_record_with_a_bond_to_an_atom_it_does_not_have_is_refused():
+    assert _start_refusal('{ elements = ["O", "H"], coordinates_angstrom = [[0, 0, 0], '
+                          '[0, 0, 1]], bonds = [[0, 99, 1.0]] }') == (
+        _REFUSED + "bonds[0] is [0, 99, 1], and atom index 99 is outside 0 to 1 for a "
+        "structure of 2 atoms")
+
+
+def test_a_starting_record_with_a_negative_bond_index_is_refused():
+    assert _start_refusal('{ elements = ["O", "H"], coordinates_angstrom = [[0, 0, 0], '
+                          '[0, 0, 1]], bonds = [[-1, 1, 1.0]] }') == (
+        _REFUSED + "bonds[0] is [-1, 1, 1], and atom index -1 is outside 0 to 1 for a "
+        "structure of 2 atoms")
+
+
+def test_a_starting_record_with_a_bond_from_an_atom_to_itself_is_refused():
+    assert _start_refusal('{ elements = ["O", "H"], coordinates_angstrom = [[0, 0, 0], '
+                          '[0, 0, 1]], bonds = [[0, 1, 1.0], [1, 1, 1.0]] }') == (
+        _REFUSED + "bonds[1] is [1, 1, 1], which bonds atom 1 to itself")
+
+
+def test_a_starting_record_with_a_bond_order_the_record_does_not_allow_is_refused():
+    assert _start_refusal('{ elements = ["O", "H"], coordinates_angstrom = [[0, 0, 0], '
+                          '[0, 0, 1]], bonds = [[0, 1, 4.0]] }') == (
+        _REFUSED + "bonds[0] is [0, 1, 4], and 4 is not a bond order the record allows "
+        "(1, 1.5, 2, 3)")
+
+
+def test_a_starting_record_with_more_elements_than_coordinate_rows_is_refused():
+    assert _start_refusal('{ elements = ["O", "H"], coordinates_angstrom = [[0, 0, 0]] }') == (
+        _REFUSED + "it has 2 elements and 1 coordinate row")
+
+
+def test_a_starting_record_above_20000_atoms_is_refused():
+    elements = ", ".join(['"H"'] * 20_001)
+    rows = ", ".join(["[0, 0, 0]"] * 20_001)
+    assert _start_refusal(f"{{ elements = [{elements}], coordinates_angstrom = [{rows}] }}") == (
+        _REFUSED + "elements has 20001 entries, and a starting structure holds at most 20000 "
+        "atoms")
+
+
+def test_a_starting_record_with_aromatic_bonds_in_range_is_accepted():
+    job = parse_job_input(_EDITED + 'edit_start = { elements = ["C", "C"], coordinates_angstrom '
+                          '= [[0, 0, 0], [0, 0, 1.4]], bonds = [[0, 1, 1.5]] }\n',
+                          Path("job.toml"))
+    assert job.molecules[0].edit_history().start.bonds == ((0, 1, 1.5),)
