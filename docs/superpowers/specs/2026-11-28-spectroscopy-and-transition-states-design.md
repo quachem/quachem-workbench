@@ -389,3 +389,12 @@ The engine probe of 2026-11-27 is in `docs/evidence/2026-11-27-spectroscopy-ts-p
 - Yanai, T.; Tew, D. P.; Handy, N. C. A new hybrid exchange-correlation functional using the Coulomb-attenuating method (CAM-B3LYP). Chem. Phys. Lett. 2004, 393, 51.
 
 Citations taken from the project's reading rather than from the full text are checked against the papers in each implementation plan's first task, as the project's earlier citation checks did (`docs/decisions.md`, "Citation check"). The full texts read for this design were the engine sources at the pinned versions; the papers were confirmed by their abstracts and bibliographic records.
+
+## Decisions on the open questions
+
+Decided on 2026-11-28 by Claude for the project lead, who delegated technical and chemistry calls; each chemistry choice stays provisional until the chemist collaborator reviews it.
+
+- Solvent for UV-Vis: the UV-Vis plan includes the PCM solvent model now, because measured UV-Vis spectra are almost always recorded in solution and both engines already support PCM for excitation calculations. Gas phase remains available, the result states which was used, and the experimental comparison tier becomes possible.
+- Conformers for NMR: the NMR plan generates conformers with RDKit, which the workbench already depends on, and weights them by Boltzmann population at the computed level, so that a researcher does not have to build each conformer by hand.
+- Transition-state guesses: the editor and relaxed-scan routes are built first; interpolation between reactant and product (NEB) is added only if the planned test shows geomeTRIC's NEB working with PySCF's engine.
+- IRC: the topology-building workaround is kept and covered by an engine test. A report of the crash to geomeTRIC upstream is drafted for the project lead's approval before it is posted.
