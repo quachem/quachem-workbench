@@ -6,9 +6,9 @@
 
 <p>Quachem Workbench is a simple, powerful computational chemistry application that is open source and free.<br>You can draw or paste a molecule, choose a method, and run the calculation on your own computer or your university's supercomputer without writing a Slurm script.</p>
 
-<p><a href="https://quachem.org">Website</a> · <a href="https://quachem.org/docs/">Docs</a> · <a href="docs/spec.md">Specification</a> · <a href="docs/decisions.md">Decisions</a> · <a href="https://github.com/esot321c/quachem-website">Website source</a></p>
+<p><a href="https://quachem.org">Website</a> · <a href="https://quachem.org/docs/">Docs</a> · <a href="docs/spec.md">Specification</a> · <a href="docs/decisions.md">Decisions</a> · <a href="https://github.com/quachem/quachem-website">Website source</a></p>
 
-<p><a href="https://github.com/esot321c/quachem-workbench/actions/workflows/host-tests.yml"><img src="https://github.com/esot321c/quachem-workbench/actions/workflows/host-tests.yml/badge.svg?branch=main" alt="Host tests"></a> <a href="https://github.com/esot321c/quachem-workbench/actions/workflows/slurm-cluster.yml"><img src="https://github.com/esot321c/quachem-workbench/actions/workflows/slurm-cluster.yml/badge.svg?branch=main" alt="Slurm cluster tests"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/licence-Apache--2.0-0C7781" alt="Licence: Apache-2.0"></a> <a href="https://quachem.org/roadmap/"><img src="https://img.shields.io/badge/status-0.1.0%20early%20preview-F97760" alt="Status: 0.1.0 early preview"></a></p>
+<p><a href="https://github.com/quachem/quachem-workbench/actions/workflows/host-tests.yml"><img src="https://github.com/quachem/quachem-workbench/actions/workflows/host-tests.yml/badge.svg?branch=main" alt="Host tests"></a> <a href="https://github.com/quachem/quachem-workbench/actions/workflows/slurm-cluster.yml"><img src="https://github.com/quachem/quachem-workbench/actions/workflows/slurm-cluster.yml/badge.svg?branch=main" alt="Slurm cluster tests"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/licence-Apache--2.0-0C7781" alt="Licence: Apache-2.0"></a> <a href="https://quachem.org/roadmap/"><img src="https://img.shields.io/badge/status-0.1.0%20early%20preview-F97760" alt="Status: 0.1.0 early preview"></a></p>
 
 </div>
 
@@ -48,7 +48,7 @@ The setup below is verified on Windows 11 with Git Bash, Docker Desktop (WSL2 ba
 - Run the browser tests with npm run e2e in web/app: npm run e2e:mock runs the demonstration path against the mock API, and npm run e2e:service runs it, and the 2D sketcher tests, against a real service started with `qcw service start --demo` on a temporary data folder (build the bundle first). The service and its folders are removed after the run, also when a test fails.
 - Run the interface against a running service with VITE_QCW_API=real npm run dev in web/app, after node scripts/dev-sign-in.mjs prints the sign-in link.
 
-The website and docs at quachem.org are developed in their own repository, [esot321c/quachem-website](https://github.com/esot321c/quachem-website), whose README gives the commands and the Cloudflare Pages settings. Its build downloads docs/chemist-review.md from this repository at a pinned commit or tag to write the [chemistry review page](https://quachem.org/docs/chemistry-review/), so after you change the packet, update the website's `PACKET_REF` to publish the change.
+The website and docs at quachem.org are developed in their own repository, [quachem/quachem-website](https://github.com/quachem/quachem-website), whose README gives the commands and the Cloudflare Pages settings. Its build downloads docs/chemist-review.md from this repository at a pinned commit or tag to write the [chemistry review page](https://quachem.org/docs/chemistry-review/), so after you change the packet, update the website's `PACKET_REF` to publish the change.
 
 The recorded test runs and the engine image IDs are in docs/evidence/plan-1-test-run.md, docs/evidence/plan-2a-test-run.md and docs/evidence/plan-2b-test-run.md.
 

@@ -2,7 +2,7 @@
 
 Status: design agreed with the project lead on 27 November 2026; this document records it for review before planning.
 
-Update 2026-11-27: the website moved from `site/` in this repository to its own repository, [esot321c/quachem-website](https://github.com/esot321c/quachem-website), so that it deploys separately from the app and Cloudflare Pages has access to the website repository only. Cloudflare Pages builds that repository from its root. The decision record's "Website dependencies" entry records the move.
+Update 2026-11-27: the website moved from `site/` in this repository to its own repository, [quachem/quachem-website](https://github.com/quachem/quachem-website), so that it deploys separately from the app and Cloudflare Pages has access to the website repository only. Cloudflare Pages builds that repository from its root. The decision record's "Website dependencies" entry records the move.
 
 ## Purpose and readers
 
