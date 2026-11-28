@@ -13,7 +13,9 @@ results while the engine's science is tested separately.
 """
 
 import hashlib
+import logging
 import math
+import os
 import random
 import threading
 import time
@@ -146,6 +148,35 @@ def _version() -> str:
     return __version__
 
 
+# How long a demonstration job runs, in seconds, unless RUN_SECONDS_ENV sets it.
+DEFAULT_RUN_SECONDS = 3.0
+# Read only for the demonstration target (jobs/targets.py, build_executor). Tests that must
+# interrupt a stub job while it runs set it long, so a loaded machine never finishes the job
+# first; researchers have no reason to set it.
+RUN_SECONDS_ENV = "QCW_STUB_RUN_SECONDS"
+# The longest run the variable may set: a day.
+MAX_RUN_SECONDS = 86400.0
+
+
+def demo_run_seconds() -> float:
+    """The demonstration target's run time: RUN_SECONDS_ENV when it holds a number from 0 to
+    MAX_RUN_SECONDS, otherwise DEFAULT_RUN_SECONDS (with a warning in the service log when the
+    variable is set to anything else)."""
+    text = os.environ.get(RUN_SECONDS_ENV)
+    if text is None:
+        return DEFAULT_RUN_SECONDS
+    try:
+        seconds = float(text)
+    except ValueError:
+        seconds = math.nan
+    if not 0 <= seconds <= MAX_RUN_SECONDS:  # also refuses NaN
+        logging.getLogger(__name__).warning(
+            "%s is %r, which is not a number of seconds from 0 to %g; the demonstration jobs "
+            "run for %g s", RUN_SECONDS_ENV, text, MAX_RUN_SECONDS, DEFAULT_RUN_SECONDS)
+        return DEFAULT_RUN_SECONDS
+    return seconds
+
+
 class StubExecutor(ExecutorDefaults):
     """An executor whose jobs finish after `run_seconds` with a stub result. With
     run_seconds=0 a job's result is written during submit(), so the job has finished when
@@ -155,7 +186,7 @@ class StubExecutor(ExecutorDefaults):
     owns_delayed_start = False
     min_poll_seconds = 0.2
 
-    def __init__(self, run_seconds: float = 3.0):
+    def __init__(self, run_seconds: float = DEFAULT_RUN_SECONDS):
         self.run_seconds = run_seconds
         self.last_error: str | None = None
         # job id -> (the thread writing its result, or None once written; its cancel flag)

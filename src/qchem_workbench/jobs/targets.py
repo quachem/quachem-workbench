@@ -332,10 +332,10 @@ def build_executor(config: TargetConfig, engine_image: str, *, hub=None,
     connection hub (remote/hub.py), which then holds the target's settings, and the function
     that names a job's bundle folder; its executor uses the hub's clock."""
     from ..executors.local import LocalDockerExecutor
-    from ..executors.stub import StubExecutor
+    from ..executors.stub import StubExecutor, demo_run_seconds
 
     if config.kind == "stub":
-        return StubExecutor()
+        return StubExecutor(run_seconds=demo_run_seconds())
     if config.kind == "local-docker":
         return LocalDockerExecutor(engine_image)
     if hub is None or bundle_dir_of is None:

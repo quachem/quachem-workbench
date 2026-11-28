@@ -146,3 +146,27 @@ def test_a_stub_job_reports_its_stages_and_step_numbers_as_progress_without_valu
         ("optimisation", None), ("optimisation", 1), ("optimisation", 2), ("optimisation", 3),
         ("final_scf", None), ("hessian", None), ("ir_intensities", None)]
     assert all(r.energy_hartree is None for r in records)  # stand-in data is never reported
+
+
+def test_the_demo_target_runs_its_jobs_for_three_seconds_by_default(monkeypatch):
+    from qchem_workbench.executors.stub import RUN_SECONDS_ENV, demo_run_seconds
+
+    monkeypatch.delenv(RUN_SECONDS_ENV, raising=False)
+    assert demo_run_seconds() == 3.0
+
+
+def test_the_demo_target_runs_its_jobs_for_the_seconds_the_environment_sets(monkeypatch):
+    from qchem_workbench.executors.stub import RUN_SECONDS_ENV
+    from qchem_workbench.jobs.targets import TargetConfig, build_executor
+
+    monkeypatch.setenv(RUN_SECONDS_ENV, "600")
+    executor = build_executor(TargetConfig(name="stub", kind="stub"), "unused")
+    assert executor.run_seconds == 600.0
+
+
+@pytest.mark.parametrize("text", ["soon", "-1", "nan", "inf", "86401"])
+def test_a_demo_run_time_that_is_not_0_to_86400_seconds_falls_back_to_three(monkeypatch, text):
+    from qchem_workbench.executors.stub import RUN_SECONDS_ENV, demo_run_seconds
+
+    monkeypatch.setenv(RUN_SECONDS_ENV, text)
+    assert demo_run_seconds() == 3.0

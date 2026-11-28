@@ -14,6 +14,7 @@ from qchem_workbench.core.bundle import OUTPUT_DIR, RESULT_FILE, EngineImage, Jo
 from qchem_workbench.core.gpu import GpuProbe
 from qchem_workbench.core.result import Failure, Result, write_result
 from qchem_workbench.executors.base import ExecutionState, SubmissionFailed
+from qchem_workbench.executors.stub import RUN_SECONDS_ENV
 
 EXAMPLE = Path(__file__).parents[1] / "examples" / "water-opt-freq.toml"
 runner = CliRunner()
@@ -96,18 +97,25 @@ def two_molecule_input(tmp_path, second="two") -> Path:
     return path
 
 
+# The demo service's stub run time in interrupt_a_real_qcw_run: far longer than any delay
+# between the submission and the signal, and the cancel ends the job long before it.
+STUB_RUN_SECONDS = 600
+
+
 def interrupt_a_real_qcw_run(tmp_path, send_signal) -> tuple[int, list[str]]:
     """Start a real demo service on a data folder in tmp_path, start the real `qcw run` entry
-    point against it on the stub target (its job takes about three seconds), call
-    send_signal(process) once the job is submitted, and return the exit code of `qcw run` and
-    the states of the service's jobs. The service is stopped afterwards."""
+    point against it on the stub target, call send_signal(process) once the job is submitted,
+    and return the exit code of `qcw run` and the states of the service's jobs. The service is
+    stopped afterwards. Its stub jobs run for STUB_RUN_SECONDS, so the job is still running
+    when the signal arrives however loaded the machine is."""
     import json
     import os
     import subprocess
     import sys
     import time
 
-    env = {**os.environ, "QCW_HOME": str(tmp_path / "home"), "PYTHONUTF8": "1"}
+    env = {**os.environ, "QCW_HOME": str(tmp_path / "home"), "PYTHONUTF8": "1",
+           RUN_SECONDS_ENV: str(STUB_RUN_SECONDS)}
     qcw = [sys.executable, "-m", "qchem_workbench.cli.main"]
     flags = subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0
     subprocess.run([*qcw, "service", "start", "--demo", "--json"], env=env, check=True,
@@ -121,7 +129,7 @@ def interrupt_a_real_qcw_run(tmp_path, send_signal) -> tuple[int, list[str]]:
             for line in child.stderr:  # "qcw: submitted 1 job(s) ..." comes before the wait
                 if "submitted" in line:
                     break
-            time.sleep(1.0)  # let the command reach its wait; the stub job runs for 3 s
+            time.sleep(1.0)  # let the command reach its wait
             send_signal(child)
             child.communicate(timeout=60)
         finally:
