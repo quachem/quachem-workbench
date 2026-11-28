@@ -68,3 +68,14 @@ describe("the scale factor on the IR tab", () => {
     expect(factorField().value).toBe("1");
   });
 });
+
+describe("measured peaks on the IR chart", () => {
+  it("names each measured line by its wavenumber and label, and lists the peaks in the chart's text alternative", async () => {
+    await setup();
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("Measured peaks"), "1715 C=O");
+    const chart = screen.getByRole("img", { name: /Predicted IR spectrum of water/ });
+    expect([chart.querySelector("line.measured title")?.textContent, chart.getAttribute("aria-label")?.endsWith("; measured peaks: 1715 cm⁻¹ C=O")])
+      .toEqual(["Measured peak 1715 cm⁻¹, C=O", true]);
+  });
+});

@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Marking } from "../ui/Badges";
 import { broadened, DEFAULT_FWHM_CM1, DEFAULT_SCALE_FACTOR, matchPeaks,
-  parsePeakList, parseSpectrum, scaleModes, type TraceKind } from "../chem/spectrum";
+  parsePeakList, parseSpectrum, scaleModes, type MeasuredPeak, type TraceKind } from "../chem/spectrum";
 import { frequenciesCsv, frequenciesJcamp } from "../chem/export";
 import { parseJcamp } from "../chem/jcamp";
 import { isStub } from "../chem/stub";
@@ -19,6 +19,7 @@ import { downloadText } from "../ui/download";
 import type { JobOut, ResultOut } from "../api/types";
 import { useApi } from "../app/api-context";
 import { ScaleFactorChoice, startingFactor } from "./ScaleFactorChoice";
+import { SpectrumHover } from "./SpectrumHover";
 
 const W = 760;
 const H = 300;
@@ -118,8 +119,10 @@ export function SpectrumView({ job, out }: { job: JobOut; out: ResultOut }) {
           </Fieldset>
         </div>
       </div>
+      <SpectrumHover from={range.from} to={range.to} modes={modes} peaks={peaks} curve={curve}
+        plot={{ left: PAD.left, right: W - PAD.right, top: PAD.top, bottom: H - PAD.bottom, width: W, height: H }}>
       <svg viewBox={`0 0 ${W} ${H}`} role="img"
-        aria-label={`Predicted IR spectrum of ${job.name}, ${modes.length} modes, scale factor ${factor}`}>
+        aria-label={`Predicted IR spectrum of ${job.name}, ${modes.length} modes, scale factor ${factor}${measuredText(peaks)}`}>
         <line className="axis" x1={PAD.left} y1={H - PAD.bottom} x2={W - PAD.right} y2={H - PAD.bottom} />
         <line className="axis" x1={PAD.left} y1={PAD.top} x2={PAD.left} y2={H - PAD.bottom} />
         {ticks.map((t) => (
@@ -139,9 +142,15 @@ export function SpectrumView({ job, out }: { job: JobOut; out: ResultOut }) {
           <line key={m.number} className="stick" x1={sx(m.scaled)} x2={sx(m.scaled)} y1={sy(0)} y2={sy(m.intensity)} />
         ))}
         {peaks.filter((p) => inRange(p.wavenumber)).map((p, i) => (
-          <line key={`${p.wavenumber}-${i}`} className="measured" x1={sx(p.wavenumber)} x2={sx(p.wavenumber)} y1={PAD.top} y2={sy(0)} />
+          <g key={`${p.wavenumber}-${i}`}>
+            <line className="measured" x1={sx(p.wavenumber)} x2={sx(p.wavenumber)} y1={PAD.top} y2={sy(0)}>
+              <title>{describePeak(p)}</title>
+            </line>
+            {p.label && <text className="measured-label" x={sx(p.wavenumber) + 3} y={PAD.top + 10}>{p.label}</text>}
+          </g>
         ))}
       </svg>
+      </SpectrumHover>
       {/* Each entry shows a sample of its line; the words carry the meaning without the sample. */}
       <div className="legend">
         <span><LineSample className="curve" />Solid line: predicted spectrum ({factor === 1 ? "unscaled" : `scaled by ${factor}`})</span>
@@ -189,6 +198,17 @@ export function SpectrumView({ job, out }: { job: JobOut; out: ResultOut }) {
           frequenciesJcamp(job.name, modes, factor, isStub(out)), "chemical/x-jcamp-dx")}><Download />Download the frequencies (JCAMP-DX)</Button></div>
     </div>
   );
+}
+
+/** One measured peak in words: "Measured peak 1715 cm⁻¹ (s), C=O". */
+function describePeak(p: MeasuredPeak): string {
+  return `Measured peak ${p.wavenumber} cm⁻¹${p.intensity ? ` (${p.intensity})` : ""}${p.label ? `, ${p.label}` : ""}`;
+}
+
+/** The measured peaks for the chart's text alternative, or nothing when there are none. */
+function measuredText(peaks: readonly MeasuredPeak[]): string {
+  if (peaks.length === 0) return "";
+  return `; measured peaks: ${peaks.map((p) => `${p.wavenumber} cm⁻¹${p.intensity ? ` (${p.intensity})` : ""}${p.label ? ` ${p.label}` : ""}`).join(", ")}`;
 }
 
 /** A short sample of a line of the plot, for its legend entry. */

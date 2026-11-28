@@ -56,9 +56,50 @@ export function broadened(modes: readonly Mode[], fwhm: number, from: number, to
   return { x, y };
 }
 
+/** How strong a measured band is, in the letters of an IR peak table: very strong to very weak, or broad. */
+export type PeakIntensity = "vs" | "s" | "m" | "w" | "vw" | "br";
+
 export interface MeasuredPeak {
   wavenumber: number;
   label: string;
+  intensity?: PeakIntensity | null;
+}
+
+/** What the IR chart shows at a wavenumber: the curve's height there, and the band and measured peak near it. */
+export interface PointReading {
+  wavenumber: number;
+  /** The broadened curve's value at the wavenumber, interpolated linearly between its points. */
+  intensity: number;
+  /** The strongest scaled real mode within the tolerance, or null. */
+  mode: Mode | null;
+  /** The nearest measured peak within the tolerance, or null. */
+  peak: MeasuredPeak | null;
+}
+
+/** Read the chart at `wavenumber` (cm-1): the curve's value, and the mode and measured peak within `tolerance` cm-1. */
+export function nearestAt(wavenumber: number, modes: readonly Mode[], peaks: readonly MeasuredPeak[],
+                          curve: { x: readonly number[]; y: readonly number[] }, tolerance = 15): PointReading {
+  let mode: Mode | null = null;
+  for (const m of modes) {
+    if (m.imaginary || Math.abs(m.scaled - wavenumber) > tolerance) continue;
+    if (mode === null || m.intensity > mode.intensity) mode = m;
+  }
+  let peak: MeasuredPeak | null = null;
+  for (const p of peaks) {
+    const d = Math.abs(p.wavenumber - wavenumber);
+    if (d <= tolerance && (peak === null || d < Math.abs(peak.wavenumber - wavenumber))) peak = p;
+  }
+  return { wavenumber, intensity: interpolate(curve, wavenumber), mode, peak };
+}
+
+function interpolate({ x, y }: { x: readonly number[]; y: readonly number[] }, at: number): number {
+  if (x.length === 0) return 0;
+  if (at <= x[0]!) return y[0]!;
+  if (at >= x.at(-1)!) return y.at(-1)!;
+  let i = 1;
+  while (x[i]! < at) i++;
+  const [x0, x1, y0, y1] = [x[i - 1]!, x[i]!, y[i - 1]!, y[i]!];
+  return x1 === x0 ? y0 : y0 + (y1 - y0) * (at - x0) / (x1 - x0);
 }
 
 /**
