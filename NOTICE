@@ -17,3 +17,8 @@ container/engine/patches/libxc-host-memory-7.1.2.patch, which this repository pu
 the MPL-2.0. The image keeps the unmodified Libxc source of that commit
 (libxc-7.1.2-f1eb21e8d6743ed5ba519b8950c1ae02c3f5acd9.tar.gz), both patches and Libxc's
 licence in /opt/qcw/sources.
+
+The engine image's PySCF 2.15.1 has one modified file, pyscf/lib/linalg_helper.py. The
+workbench's container/engine/patches/pyscf-krylov-per-rhs-lindep-2.15.1.patch changes it, and
+this repository publishes the patch under the Apache License 2.0. The modified file carries a
+notice of the change, and the image keeps the patch in /opt/qcw/sources.

@@ -1,0 +1,18 @@
+# Before: qcw-engine:0.1.0.dev0 (sha256:8bf3b0589f43...), unpatched PySCF 2.15.1, from the diagnosis
+# loop.sh (plain runner) and loop2.sh (eth-diag: instrumented unpatched; eth-fixed: diag/fix.py applied at run time)
+methane-r run 1: completed 
+methane-r run 2: completed 
+methane-r run 3: completed 
+methane-r run 4: completed 
+ethylene run 1: failed LinAlgError: Singular matrix
+ethylene run 2: completed 
+formic run 1: completed 
+formic run 2: completed 
+eth-diag run 1: completed 
+eth-diag run 2: failed LinAlgError: Singular matrix
+eth-diag run 3: failed LinAlgError: Singular matrix
+eth-diag run 4: failed LinAlgError: Singular matrix
+eth-fixed run 1: completed 
+eth-fixed run 2: completed 
+eth-fixed run 3: completed 
+eth-fixed run 4: completed 

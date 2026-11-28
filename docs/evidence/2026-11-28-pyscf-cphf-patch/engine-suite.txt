@@ -1,0 +1,49 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0
+rootdir: /repo
+configfile: pyproject.toml
+collected 221 items
+
+tests/engine/test_editor_point_groups.py ..........                      [  4%]
+tests/engine/test_engine_basis.py ................                       [ 11%]
+tests/engine/test_engine_ecp.py ........................................ [ 29%]
+.................                                                        [ 37%]
+tests/engine/test_engine_energy_terms.py .............                   [ 43%]
+tests/engine/test_engine_frequencies.py ................................ [ 57%]
+.............                                                            [ 63%]
+tests/engine/test_engine_image.py ..............                         [ 70%]
+tests/engine/test_engine_optimise.py ...                                 [ 71%]
+tests/engine/test_engine_progress.py .......                             [ 74%]
+tests/engine/test_engine_pyscf_patch.py ..........x                      [ 79%]
+tests/engine/test_engine_run_bundle.py .......................           [ 90%]
+tests/engine/test_engine_scf.py ........                                 [ 93%]
+tests/engine/test_engine_symmetry.py ..............                      [100%]
+
+=============================== warnings summary ===============================
+../opt/venv/lib/python3.12/site-packages/_pytest/config/__init__.py:2489: 4 warnings
+tests/engine/test_editor_point_groups.py: 10 warnings
+tests/engine/test_engine_basis.py: 16 warnings
+tests/engine/test_engine_ecp.py: 57 warnings
+tests/engine/test_engine_energy_terms.py: 13 warnings
+tests/engine/test_engine_frequencies.py: 45 warnings
+tests/engine/test_engine_image.py: 14 warnings
+tests/engine/test_engine_optimise.py: 3 warnings
+tests/engine/test_engine_progress.py: 7 warnings
+tests/engine/test_engine_pyscf_patch.py: 11 warnings
+tests/engine/test_engine_run_bundle.py: 23 warnings
+tests/engine/test_engine_scf.py: 8 warnings
+tests/engine/test_engine_symmetry.py: 14 warnings
+  /opt/venv/lib/python3.12/site-packages/_pytest/config/__init__.py:2489: PytestConfigWarning: Failed to import filter module 'starlette': ignore:Using `httpx` with `starlette.testclient` is deprecated:starlette.exceptions.StarletteDeprecationWarning:fastapi\.testclient
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+XFAIL tests/engine/test_engine_pyscf_patch.py::test_ethylene_wb97x3c_cpu_frequencies_match_the_gpu_within_the_a0_tolerance - Validation finding for review: the C-H stretch near 3176 cm-1 differs between the CPU (3176.85) and the GPU (3175.77) by 1.07 cm-1, with and without the PySCF patch (docs/evidence/2026-11-28-pyscf-cphf-patch/README.md). Remove this mark when the difference is resolved.
+=========================== warnings summary (final) ===========================
+../opt/venv/lib/python3.12/site-packages/_pytest/config/__init__.py:2489
+  /opt/venv/lib/python3.12/site-packages/_pytest/config/__init__.py:2489: PytestConfigWarning: Failed to import filter module 'starlette': ignore:Using `httpx` with `starlette.testclient` is deprecated:starlette.exceptions.StarletteDeprecationWarning:fastapi\.testclient
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+========== 220 passed, 1 xfailed, 226 warnings in 1813.11s (0:30:13) ===========
+exit 0

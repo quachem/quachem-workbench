@@ -15,7 +15,8 @@ from .molecule import Molecule
 
 FailureReason = Literal[
     "scf_not_converged", "optimisation_not_converged", "gpu_out_of_memory",
-    "device_unavailable", "engine_error", "engine_crashed", "engine_patch_record_invalid",
+    "device_unavailable", "gpu_unavailable", "engine_error", "engine_crashed",
+    "engine_patch_record_invalid",
 ]
 
 
@@ -36,11 +37,15 @@ class EnginePatch(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    name: str = Field(description="The patch's name, for example libxc-host-memory.")
+    name: str = Field(description="The patch's name, for example libxc-host-memory or "
+                      "pyscf-krylov-per-rhs-lindep.")
     sha256: str = Field(pattern=r"^[0-9a-f]{64}$", description="SHA-256 of the patch file.")
-    source_commit: str = Field(description="The gpu4pyscf commit whose sources the patch "
-                               "applies to.")
-    libxc_commit: str = Field(description="The Libxc commit whose sources the patch applies to.")
+    source_commit: str = Field(description="The commit of the project whose sources the patch "
+                               "applies to: gpu4pyscf for libxc-host-memory, PySCF for "
+                               "pyscf-krylov-per-rhs-lindep.")
+    libxc_commit: str | None = Field(description="The Libxc commit whose sources the patch "
+                                     "applies to, for a patch to Libxc; null for a patch to "
+                                     "another dependency. The field is always present.")
 
 
 class Failure(BaseModel):

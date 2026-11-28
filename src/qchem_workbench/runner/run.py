@@ -19,8 +19,9 @@ from .device import (
     choose_device,
     cpu_cannot_run,
     probe_gpu_detailed,
+    start_gpu,
 )
-from .errors import CalculationFailed, DeviceUnavailable
+from .errors import CalculationFailed, DeviceUnavailable, GpuUnavailable
 from .patches import installed_patches
 
 IMAGE_REFERENCE_VAR = "QCW_IMAGE_REFERENCE"
@@ -145,6 +146,19 @@ def _needs_probe(requested: str, bundle: JobBundle) -> bool:
             or cpu_cannot_run(spec, bundle.calculation.task))
 
 
+GPU_UNAVAILABLE_SUGGESTIONS = (
+    "Run the job again (Run again on the job's page, or qcw jobs rerun <job id>).",
+    "If it fails the same way again, check the GPU with qcw engine info and close other "
+    "programs that use a lot of memory or the GPU.",
+)
+
+
+def gpu_unavailable_message(cuda_error: str) -> str:
+    return (f"The GPU could not be used when the job started, so no calculation ran. CUDA "
+            f"reported {cuda_error}. This is usually a passing state of the GPU or the "
+            "computer, and running the job again usually works.")
+
+
 class PatchRecordInvalid(Exception):
     """The image's patch record is damaged or names a library that is not installed."""
 
@@ -173,6 +187,8 @@ def _run(bundle: JobBundle, image: EngineImage, out: Path) -> int:
             print(f"[qcw] note: the bundle names image {bundle.image.digest} but this runner "
                   f"is in {image.digest}; the result records the running image")
         apply_gpu_mode(choice)
+        if choice.device == "gpu":
+            start_gpu()
         _execute(bundle, choice.device, fields, progress)
     except PatchRecordInvalid as exc:
         failure = Failure(reason="engine_patch_record_invalid",
@@ -181,6 +197,10 @@ def _run(bundle: JobBundle, image: EngineImage, out: Path) -> int:
     except DeviceUnavailable as exc:
         failure = Failure(reason="device_unavailable", message=str(exc),
                           suggestions=exc.suggestions)
+    except GpuUnavailable as exc:
+        traceback.print_exc()
+        failure = Failure(reason="gpu_unavailable", message=gpu_unavailable_message(str(exc)),
+                          suggestions=GPU_UNAVAILABLE_SUGGESTIONS)
     except CalculationFailed as exc:
         failure = Failure(reason=exc.reason, message=exc.message,
                           suggestions=tuple(exc.suggestions),

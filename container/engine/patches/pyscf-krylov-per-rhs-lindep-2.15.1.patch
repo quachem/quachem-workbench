@@ -1,0 +1,74 @@
+PySCF per-root Krylov fallback patch, applied by container/engine/Dockerfile to the installed
+pyscf 2.15.1 wheel.
+
+What it fixes: pyscf.lib.krylov falls back to _per_rhs_refine when the shared subspace of a
+multi-root solve leaves a residual above the tolerance. The CPU CPHF solve of every analytic
+Hessian takes this path for many molecules. The fallback extends each unconverged root's
+subspace one direction per cycle and solves the projected system h_k with a plain
+numpy.linalg.solve. A root that stalls can add a direction that repeats one already in its
+subspace (one classical Gram-Schmidt pass against unnormalised shared vectors), and h_k then has
+two equal rows. LAPACK meets a zero pivot and the frequency job fails with
+"LinAlgError: Singular matrix". Whether it fails depends on rounding, so the same job can fail
+on one attempt and succeed on the next. The patch solves the projected system in the
+eigenvectors of the overlap of the root's trial vectors above lindep, as the main solve of
+krylov already does since pyscf/pyscf#3549. The overlap is assembled from a shared block,
+computed once, and the root's extension blocks, in the same way as h_k.
+
+Applies to: pyscf/lib/linalg_helper.py of PySCF 2.15.1 (tag v2.15.1, commit
+643c127ea6f86811de060a7845184bf51235e5be), SHA-256
+ea94c37c7e03b19d07cbfd05da56550f72befb9c11e88bed6773dff3d21adc69, which is the file the
+pyscf 2.15.1 wheel installs. PySCF master at df3ecc07f1e47677a727a262bded78c18b31075d
+(2026-11-27) has the same file.
+
+Reported: not yet. The draft issue and pull request are in
+docs/evidence/2026-11-28-pyscf-cphf-patch/upstream-issue-draft.md.
+
+Remove it when: a PySCF release that guards this solve is pinned in
+container/engine/requirements.lock and the engine tests pass without the patch. Then delete
+this file, the PySCF patch step of the Dockerfile and its entry in the patch record.
+
+Licence: PySCF is under the Apache License 2.0. This patch modifies one of its files and is
+distributed under the same licence. As section 4(b) of the licence requires, the patch adds a
+notice to the modified file that states the change.
+
+--- a/pyscf/lib/linalg_helper.py
++++ b/pyscf/lib/linalg_helper.py
+@@ -15,6 +15,10 @@
+ #
+ # Author: Qiming Sun <osirpt.sun@gmail.com>
+ #
++# Modified by the qchem-workbench engine image (2026-11-28): _per_rhs_refine
++# solves each root's projected system in the eigenvectors of its overlap above
++# lindep. See pyscf-krylov-per-rhs-lindep-2.15.1.patch in /opt/qcw/sources.
++#
+ 
+ '''
+ Extension to scipy.linalg module
+@@ -1488,6 +1492,7 @@
+     AXs = numpy.array(ax, dtype=dtype)       # (nd, ndim)
+     ip = numpy.asarray(innerprod)
+     hs = Xs.conj() @ (Xs + AXs).T            # shared [:nd,:nd] block of h_k
++    ss = Xs.conj() @ Xs.T                    # shared [:nd,:nd] block of s_k
+ 
+     # Shared-subspace Galerkin solution per RHS and its cheap true residual
+     x_accum[:] = c.T @ Xs
+@@ -1567,7 +1572,18 @@
+             g_k = numpy.empty(nd_k, dtype=dtype)
+             g_k[:nd] = g[:,k]
+             g_k[nd:] = Xe.conj() @ _b[k]
+-            ck = numpy.linalg.solve(h_k, g_k)
++            # A root that stalls can add a direction that repeats one already
++            # in [Xs; Xe], and h_k is then singular.  Solve in the eigenvectors
++            # of the overlap of [Xs; Xe] above lindep, as the main solve does.
++            s_k = numpy.empty((nd_k, nd_k), dtype=dtype)
++            s_k[:nd,:nd] = ss
++            s_k[:nd,nd:] = Xs.conj() @ Xe.T
++            s_k[nd:,:nd] = s_k[:nd,nd:].conj().T
++            s_k[nd:,nd:] = Xe.conj() @ Xe.T
++            e_k, u_k = numpy.linalg.eigh(s_k)
++            t_k = u_k[:,e_k > lindep] / numpy.sqrt(e_k[e_k > lindep])
++            ck = t_k @ numpy.linalg.solve(t_k.conj().T @ h_k @ t_k,
++                                          t_k.conj().T @ g_k)
+             xk = ck[:nd] @ Xs + ck[nd:] @ Xe
+             rk = _b[k] - xk - (ck[:nd] @ AXs + ck[nd:] @ AXe)
+             rnorm = abs(dot(rk.conj(), rk).real) ** .5

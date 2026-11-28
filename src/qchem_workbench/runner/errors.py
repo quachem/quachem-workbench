@@ -18,3 +18,10 @@ class DeviceUnavailable(Exception):
     def __init__(self, message: str, suggestions=()):
         super().__init__(message)
         self.suggestions = tuple(suggestions)
+
+
+class GpuUnavailable(Exception):
+    """CUDA refused the GPU while the runner was setting it up for the job, before any
+    calculation ran (runner/device.py, start_gpu). The probe had found the GPU usable, so the
+    cause is a transient state of the GPU or the host, such as cudaErrorDevicesUnavailable when
+    the host is short of memory."""

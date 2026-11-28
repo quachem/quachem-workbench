@@ -16,7 +16,7 @@ from ..core.gpu import (  # noqa: F401  (MIN_COMPUTE_CAPABILITY and GpuProbe are
 from ..core.methods import MethodSpec
 from ..core.processes import hidden_window_options
 from ..core.result import EnginePatch, GpuInfo
-from .errors import DeviceUnavailable
+from .errors import DeviceUnavailable, GpuUnavailable
 
 
 @dataclass(frozen=True)
@@ -129,3 +129,37 @@ def apply_gpu_mode(choice: DeviceChoice) -> None:
     if "cupy" in sys.modules:
         raise RuntimeError("CuPy was imported before the GPU launch mode was chosen")
     os.environ["CUDA_LAUNCH_BLOCKING"] = "1"
+
+
+# CuPy's error classes for a failed CUDA runtime or driver call (cupy_backends.cuda.api), matched
+# by name so that the CPU path never imports CuPy.
+CUDA_ERRORS = ("CUDARuntimeError", "CUDADriverError")
+
+
+def _cuda_error(exc: BaseException) -> BaseException | None:
+    """The CUDA error that caused exc, directly or through its chain of causes, or None."""
+    seen = set()
+    while exc is not None and id(exc) not in seen:
+        seen.add(id(exc))
+        if type(exc).__name__ in CUDA_ERRORS:
+            return exc
+        exc = exc.__cause__ or exc.__context__
+    return None
+
+
+def start_gpu() -> None:
+    """Import GPU4PySCF and ask CUDA for the device's free memory, which creates the CUDA
+    context, before the calculation starts. GPU4PySCF calls cudaMemGetInfo when it is imported
+    (gpu4pyscf/__config__.py), so a GPU that CUDA refuses at this point fails here. A CUDA error
+    raises GpuUnavailable; any other error propagates unchanged. It must run after
+    apply_gpu_mode, because CUDA reads CUDA_LAUNCH_BLOCKING when it creates the context."""
+    try:
+        import cupy
+        import gpu4pyscf  # noqa: F401
+
+        cupy.cuda.runtime.memGetInfo()
+    except Exception as exc:
+        cuda = _cuda_error(exc)
+        if cuda is None:
+            raise
+        raise GpuUnavailable(f"{type(cuda).__name__}: {cuda}") from exc
