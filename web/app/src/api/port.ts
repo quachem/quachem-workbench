@@ -1,7 +1,7 @@
 // The one interface every screen uses to reach the workbench. Two adapters implement it:
 // http.ts talks to the service, and mock/mockApi.ts simulates it for development and tests.
 import type {
-  ApprovalLimits, ErrorOut, HealthOut, JobOut, JobPage, ArchiveLinkOut, JobState, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, CheckOut, DepictIn, DepictOut,
+  ApprovalLimits, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, ArchiveLinkOut, JobState, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, CheckOut, DepictIn, DepictOut,
   ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, StartMode, StartModeOut, ServiceOut, SetOut, SetPage, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn,
   TargetConfig,
@@ -19,6 +19,9 @@ export interface JobQuery {
   limit?: number;
   offset?: number;
 }
+
+/** The filters of the grouped job listing, in which each job set is one entry. */
+export type EntryQuery = Pick<JobQuery, "project" | "state" | "q" | "limit" | "offset">;
 
 /** The page sizes the interface asks for; the service allows up to 1000 jobs and 200 sets. */
 export const JOB_PAGE_SIZE = 200;
@@ -99,6 +102,8 @@ export interface WorkbenchApi {
   submit(body: SubmissionIn): Promise<SubmissionOut>;
   /** One page of jobs, newest first unless the query asks for queue order, with the total that match. */
   jobs(query?: JobQuery): Promise<JobPage>;
+  /** One page of the job listing with each job set as one entry, newest first, with the total of entries. */
+  jobEntries(query?: EntryQuery): Promise<EntryPage>;
   job(jobId: string): Promise<JobOut>;
   result(jobId: string): Promise<ResultOut>;
   cancel(jobId: string): Promise<JobOut>;
@@ -190,6 +195,7 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
   renameProject: { method: "patch", path: "/api/v1/projects/{project}", status: 200 },
   submit: { method: "post", path: "/api/v1/submissions", status: 201 },
   jobs: { method: "get", path: "/api/v1/jobs", status: 200 },
+  jobEntries: { method: "get", path: "/api/v1/job-entries", status: 200 },
   job: { method: "get", path: "/api/v1/jobs/{job_id}", status: 200 },
   result: { method: "get", path: "/api/v1/jobs/{job_id}/result", status: 200 },
   cancel: { method: "post", path: "/api/v1/jobs/{job_id}/cancel", status: 200 },

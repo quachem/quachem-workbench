@@ -183,6 +183,33 @@ def test_sets_list_pages_and_reports_the_total(cli_client, tmp_path):
     assert [s["set_id"] for s in body["sets"]] == [second, first]
 
 
+def test_jobs_grouped_lists_a_set_as_one_entry_with_its_members(cli_client, tmp_path):
+    pair = _submit(tmp_path, n=2)
+    cli_client.clock.advance(seconds=1)
+    single = _submit(tmp_path)["jobs"][0]["job_id"]
+    code, body = _invoke("jobs", "grouped")
+    assert code == 0 and body["schema"] == "qcw.job-entries.v1"
+    assert [(e["kind"], len(e["set"]["members"]) if e["set"] else e["job"]["job_id"])
+            for e in body["entries"]] == [("job", single), ("set", 2)]
+    assert (body["entries"][1]["set"]["set_id"], body["total"]) == (pair["set_id"], 2)
+
+
+def test_jobs_grouped_prints_a_set_with_its_state_in_one_line(cli_client, tmp_path):
+    _submit(tmp_path, "--set-name", "pair", n=2)
+    result = runner.invoke(cli.app, ["jobs", "grouped"])
+    assert result.exit_code == 0, result.stdout
+    [line] = [x for x in result.stdout.splitlines() if x.startswith("set pair ")]
+    assert line.endswith(": 2 queued")
+
+
+def test_a_set_state_line_counts_finished_out_of_all_and_names_a_non_minimum():
+    from qchem_workbench.cli.job_cmds import set_state_text
+    counts = {"queued": 0, "submitted": 0, "running": 0, "finished": 2, "failed": 1,
+              "cancelled": 0}
+    assert set_state_text({"job_count": 3, "state_counts": counts, "not_minimum": 1}) == (
+        "2 of 3 finished, 1 failed, 1 not a minimum")
+
+
 def test_submit_sends_each_xyz_file_under_the_path_written_in_the_input(cli_client, tmp_path):
     (tmp_path / "geoms").mkdir()
     (tmp_path / "geoms" / "water.xyz").write_text(

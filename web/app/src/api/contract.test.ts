@@ -109,6 +109,7 @@ describe("the mock API answers as the contract says", () => {
       files: {}, target: "local", device: null, not_before: null, after: [], priority: 0,
       set_name: null }),
     jobs: () => api.jobs(),
+    jobEntries: () => api.jobEntries(),
     job: () => api.job("job-water"),
     result: () => api.result("job-water"),
     cancel: () => api.cancel("job-running"),

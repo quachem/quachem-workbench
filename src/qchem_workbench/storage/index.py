@@ -197,6 +197,30 @@ class Index:
         where, args = self._job_filters(project_id, set_id, states, target, q, job_ids)
         return self._db.execute(f"SELECT COUNT(*) FROM jobs{where}", args).fetchone()[0]
 
+    # One entry per job outside a set and one per set with at least one matching job.
+    _ENTRY_KEYS = ("SELECT CASE WHEN set_id IS NULL THEN 'job' ELSE 'set' END AS kind, "
+                   "COALESCE(set_id, job_id) AS key, MAX(created_at) AS at, "
+                   "MAX(position) AS pos FROM jobs{where} GROUP BY kind, key")
+
+    def entries(self, project_id: str | None = None, states: Iterable[JobState] | None = None,
+                q: str | None = None, limit: int | None = None,
+                offset: int = 0) -> list[tuple[str, str]]:
+        """The listing entries of the matching jobs, newest first: ("job", job_id) for a job
+        outside a set and ("set", set_id) for a set that has a matching job. An entry's place
+        in the order is its newest matching job's created_at (the jobs of one set share it),
+        then the position within the submission, then the key in descending order."""
+        where, args = self._job_filters(project_id, None, states, None, q)
+        sql = (self._ENTRY_KEYS.format(where=where)
+               + " ORDER BY at DESC, pos ASC, key DESC LIMIT ? OFFSET ?")
+        args += [-1 if limit is None else limit, offset]
+        return [(kind, key) for kind, key, _, _ in self._db.execute(sql, args).fetchall()]
+
+    def entry_count(self, project_id: str | None = None,
+                    states: Iterable[JobState] | None = None, q: str | None = None) -> int:
+        where, args = self._job_filters(project_id, None, states, None, q)
+        sql = f"SELECT COUNT(*) FROM ({self._ENTRY_KEYS.format(where=where)})"
+        return self._db.execute(sql, args).fetchone()[0]
+
     def job_set(self, set_id: str) -> JobSetRecord | None:
         row = self._db.execute("SELECT record_json FROM sets WHERE set_id = ?",
                                (set_id,)).fetchone()

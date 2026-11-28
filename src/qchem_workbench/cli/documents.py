@@ -14,7 +14,15 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
 from ..api.editor_models import CommandInfo, StructureOut
-from ..api.models import AutomationSetupOut, JobOut, ProjectOut, ServiceOut, SetOut, TargetOut
+from ..api.models import (
+    AutomationSetupOut,
+    JobEntry,
+    JobOut,
+    ProjectOut,
+    ServiceOut,
+    SetOut,
+    TargetOut,
+)
 from ..api.molecules import FragmentOut
 from ..core.bundle import JobBundle
 from ..core.molecule import Molecule
@@ -92,6 +100,8 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
     # A listing holds the jobs or sets shown, total (every match, across all pages, as GET /jobs
     # and GET /sets count them) and offset (how many come before the first one shown).
     _document("qcw.jobs.v1", jobs=(list[JobOut], ...), total=(int, ...), offset=(int, ...)),
+    _document("qcw.job-entries.v1", entries=(list[JobEntry], ...), total=(int, ...),
+              offset=(int, ...)),
     _document("qcw.job.v1", job=(JobOut, ...)),
     _document("qcw.wait.v1", jobs=(list[JobOut], ...), timed_out=(bool, ...)),
     _document("qcw.result.v1", job_id=(str, ...), summary=(dict[str, Any], ...),

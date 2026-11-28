@@ -85,6 +85,17 @@
         "--json"
       ]
     },
+    "qcw jobs grouped": {
+      "options": [
+        "--all",
+        "--json",
+        "--limit",
+        "--offset",
+        "--project",
+        "--search",
+        "--state"
+      ]
+    },
     "qcw jobs list": {
       "options": [
         "--all",

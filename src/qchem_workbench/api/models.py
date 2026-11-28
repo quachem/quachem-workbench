@@ -410,6 +410,52 @@ class SetPage(BaseModel):
     offset: int
 
 
+class StateCounts(BaseModel):
+    """How many of a set's jobs are in each state."""
+
+    queued: int = 0
+    submitted: int = 0
+    running: int = 0
+    finished: int = 0
+    failed: int = 0
+    cancelled: int = 0
+
+
+class SetSummaryOut(BaseModel):
+    set_id: str
+    project_id: str
+    name: str
+    created_at: datetime
+    job_count: int = Field(description="How many jobs the set holds, matching or not.")
+    state_counts: StateCounts = Field(description=(
+        "How many of the set's jobs are in each state, counted over every job of the set."))
+    not_minimum: int = Field(description=(
+        "How many of the set's finished jobs have a structure that is not a minimum "
+        "(is_minimum false)."))
+    members: list[JobOut] = Field(description=(
+        "The set's jobs that match the listing's filters, in the order of their submission."))
+
+
+class JobEntry(BaseModel):
+    """One entry of the grouped job listing: a job outside a set (kind job, set null) or a job
+    set (kind set, job null)."""
+
+    kind: Literal["job", "set"]
+    job: JobOut | None
+    set: SetSummaryOut | None
+
+
+class EntryPage(BaseModel):
+    """One page of the grouped job listing, newest first. Each job outside a set is one entry
+    and each job set with at least one matching job is one entry, placed by its newest matching
+    job's created_at. total counts the matching entries, across all pages."""
+
+    items: list[JobEntry]
+    total: int
+    limit: int
+    offset: int
+
+
 class ResultSummary(BaseModel):
     """A result's summary, with the same chemistry warnings, minimum markings and gas-phase
     label as the interface (spec section 4, "Same chemistry checks")."""

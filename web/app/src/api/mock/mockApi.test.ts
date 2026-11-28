@@ -29,6 +29,21 @@ describe("the mock API", () => {
         { name: "a", smiles: "CC=O", atoms: 1 }, { name: "b", smiles: null, atoms: 2 }] });
   });
 
+  it("lists the C2H4O isomers as one entry of three members when grouped", async () => {
+    const { api } = setup();
+    const page = await api.jobEntries({ project: "prj-thesis" });
+    const entry = page.items.find((e) => e.set?.name === "C2H4O isomers")!;
+    expect([entry.set!.job_count, entry.set!.state_counts.finished, entry.set!.members.map((m) => m.name)])
+      .toEqual([3, 3, ["acetaldehyde", "vinyl alcohol", "oxirane"]]);
+  });
+
+  it("keeps a set with only the matching member when a grouped search names one", async () => {
+    const { api } = setup();
+    const page = await api.jobEntries({ q: "oxirane" });
+    expect(page.items.map((e) => [e.kind, e.set?.members.map((m) => m.name)]))
+      .toEqual([["set", ["oxirane"]]]);
+  });
+
   it("runs a submitted job through submitted and running to finished", async () => {
     const { api, advance } = setup("empty");
     const [job] = (await api.submit(submission({ project: "Thesis chapter 3" }))).jobs;

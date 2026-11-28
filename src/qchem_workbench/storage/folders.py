@@ -287,6 +287,17 @@ class FolderStorage:
             self._refresh()
             return self.index.job_count(**filters)
 
+    def entries(self, **filters) -> list[tuple[str, str]]:
+        """The grouped listing's entries (Index.entries)."""
+        with self._lock:
+            self._refresh()
+            return self.index.entries(**filters)
+
+    def entry_count(self, **filters) -> int:
+        with self._lock:
+            self._refresh()
+            return self.index.entry_count(**filters)
+
     def job_set(self, set_id: str) -> JobSetRecord:
         with self._lock:
             self._refresh()

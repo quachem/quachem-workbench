@@ -4,9 +4,9 @@
 // on their target, and every change is pushed to subscribers as a job event. It computes
 // nothing: a finished job returns one of the stored demonstration results in results.json.
 import { ApiError, JOB_PAGE_SIZE, REASON_MESSAGE, ServiceUnreachable, SET_PAGE_SIZE } from "../port";
-import type { JobQuery, LinkState, LiveEvent, SetQuery, WorkbenchApi } from "../port";
+import type { EntryQuery, JobQuery, LinkState, LiveEvent, SetQuery, WorkbenchApi } from "../port";
 import type {
-  ApprovalLimits, HealthOut, HoldOut, JobOut, JobPage, JobState, ArchiveLinkOut, MethodsOut, BasisListOut, BasisCheckOut, NameLookupOut, NameMatch, PrepareIn, PreparedOut, CheckOut, DepictIn, DepictOut, SetPage,
+  ApprovalLimits, EntryPage, HealthOut, HoldOut, JobEntry, JobOut, JobPage, JobState, ArchiveLinkOut, MethodsOut, BasisListOut, BasisCheckOut, NameLookupOut, NameMatch, PrepareIn, PreparedOut, CheckOut, DepictIn, DepictOut, SetPage,
   MoveIn, ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, StartMode, StartModeOut, ServiceOut, SetOut, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetConfig, TargetOut, TargetPatch, Task, AuthAnswerIn, AuthPromptOut, AutomationKeyIn,
   AutomationSetupOut, ConnectionOut, ImageBuildIn, ImageStateOut, RemoteConfig, SlurmConfig,
@@ -508,6 +508,36 @@ export class MockWorkbench implements WorkbenchApi {
     const limit = query.limit ?? JOB_PAGE_SIZE;
     const offset = query.offset ?? 0;
     return { items: structuredClone(rows.slice(offset, offset + limit)), total: rows.length, limit, offset };
+  }
+
+  /**
+   * The job listing with each job set as one entry, as GET /job-entries groups it: newest first,
+   * a set placed by its newest matching job, its members the matching jobs in submission order,
+   * and its counts over every job of the set.
+   */
+  async jobEntries(query: EntryQuery = {}): Promise<EntryPage> {
+    const { items: matching } = await this.jobs({ ...query, limit: Number.MAX_SAFE_INTEGER, offset: 0 });
+    const entries: JobEntry[] = [];
+    const seen = new Set<string>();
+    for (const job of matching) {
+      if (job.set_id === null) {
+        entries.push({ kind: "job", job, set: null });
+      } else if (!seen.has(job.set_id)) {
+        seen.add(job.set_id);
+        const set = this.findSet(job.set_id);
+        const all = set.job_ids.map((id) => this.jobsById.get(id)!.out);
+        const state_counts = { queued: 0, submitted: 0, running: 0, finished: 0, failed: 0, cancelled: 0 };
+        for (const member of all) state_counts[member.state] += 1;
+        const ids = new Set(matching.filter((j) => j.set_id === set.set_id).map((j) => j.job_id));
+        entries.push({ kind: "set", job: null, set: {
+          set_id: set.set_id, project_id: set.project_id, name: set.name, created_at: set.created_at,
+          job_count: all.length, state_counts, not_minimum: all.filter((j) => j.is_minimum === false).length,
+          members: structuredClone(all.filter((j) => ids.has(j.job_id))) } });
+      }
+    }
+    const limit = query.limit ?? JOB_PAGE_SIZE;
+    const offset = query.offset ?? 0;
+    return { items: entries.slice(offset, offset + limit), total: entries.length, limit, offset };
   }
 
   async job(jobId: string): Promise<JobOut> {

@@ -460,6 +460,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/job-entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Job Entries
+         * @description One page of the jobs that match the filters, with each job set as one entry: newest
+         *     first, like GET /jobs. A set is listed when any of its jobs matches, and its members are
+         *     the jobs that match. total counts entries, across all pages.
+         */
+        get: operations["list_job_entries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs": {
         parameters: {
             query?: never;
@@ -1898,6 +1920,22 @@ export interface components {
             source_commit: string;
         };
         /**
+         * EntryPage
+         * @description One page of the grouped job listing, newest first. Each job outside a set is one entry
+         *     and each job set with at least one matching job is one entry, placed by its newest matching
+         *     job's created_at. total counts the matching entries, across all pages.
+         */
+        EntryPage: {
+            /** Items */
+            items: components["schemas"]["JobEntry"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
+        /**
          * ErrorOut
          * @description Every error response: 400 bad request headers, 401 no credential, 403 refused, 404 not
          *     found, 409 not possible in the current state, 413 body too large, 422 invalid input or
@@ -2096,6 +2134,20 @@ export interface components {
             /** Prompt */
             prompt: string;
             state: components["schemas"]["EditorStateOut"];
+        };
+        /**
+         * JobEntry
+         * @description One entry of the grouped job listing: a job outside a set (kind job, set null) or a job
+         *     set (kind set, job null).
+         */
+        JobEntry: {
+            job: components["schemas"]["JobOut"] | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "job" | "set";
+            set: components["schemas"]["SetSummaryOut"] | null;
         };
         /**
          * JobFailure
@@ -3175,6 +3227,37 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** SetSummaryOut */
+        SetSummaryOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Job Count
+             * @description How many jobs the set holds, matching or not.
+             */
+            job_count: number;
+            /**
+             * Members
+             * @description The set's jobs that match the listing's filters, in the order of their submission.
+             */
+            members: components["schemas"]["JobOut"][];
+            /** Name */
+            name: string;
+            /**
+             * Not Minimum
+             * @description How many of the set's finished jobs have a structure that is not a minimum (is_minimum false).
+             */
+            not_minimum: number;
+            /** Project Id */
+            project_id: string;
+            /** Set Id */
+            set_id: string;
+            /** @description How many of the set's jobs are in each state, counted over every job of the set. */
+            state_counts: components["schemas"]["StateCounts"];
+        };
         /** Settings */
         Settings: {
             /**
@@ -3320,6 +3403,42 @@ export interface components {
              * @enum {string}
              */
             mode: "none" | "login" | "boot";
+        };
+        /**
+         * StateCounts
+         * @description How many of a set's jobs are in each state.
+         */
+        StateCounts: {
+            /**
+             * Cancelled
+             * @default 0
+             */
+            cancelled: number;
+            /**
+             * Failed
+             * @default 0
+             */
+            failed: number;
+            /**
+             * Finished
+             * @default 0
+             */
+            finished: number;
+            /**
+             * Queued
+             * @default 0
+             */
+            queued: number;
+            /**
+             * Running
+             * @default 0
+             */
+            running: number;
+            /**
+             * Submitted
+             * @default 0
+             */
+            submitted: number;
         };
         /** StateEntry */
         StateEntry: {
@@ -5703,6 +5822,101 @@ export interface operations {
             };
             /** @description The storage holding the project is full. */
             507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    list_job_entries: {
+        parameters: {
+            query?: {
+                project?: string | null;
+                state?: components["schemas"]["JobState"][] | null;
+                /** @description Only jobs whose name, molecule name, molecular formula or job ID contains this text, ignoring case. % and _ match themselves. */
+                q?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntryPage"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description A project, job, job set, target or editor session named in the request does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request, its job input, a structure or a setting is not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

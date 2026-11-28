@@ -7,11 +7,11 @@
 // X-QCW-Session-Key header of every request. The key never goes into a URL or into storage that outlives the tab.
 import createClient, { type Middleware } from "openapi-fetch";
 import { ApiError, DISK_FULL_MESSAGE, REASON_MESSAGE, ServiceUnreachable } from "./port";
-import type { JobQuery, LinkState, SetQuery, LiveEvent, WorkbenchApi } from "./port";
+import type { EntryQuery, JobQuery, LinkState, SetQuery, LiveEvent, WorkbenchApi } from "./port";
 import type { paths } from "./schema";
 import { readSse } from "./sse";
 import type {
-  ApprovalLimits, ArchiveLinkOut, ErrorOut, HealthOut, JobOut, JobPage, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, CheckOut, DepictIn, DepictOut, ProjectIn, ProjectPatch,
+  ApprovalLimits, ArchiveLinkOut, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, CheckOut, DepictIn, DepictOut, ProjectIn, ProjectPatch,
   ProjectOut, RebuildOut, RegisterIn, ResultOut, StartMode, StartModeOut, ServiceOut, SetOut, SetPage, Settings, SettingsPatch, SubmissionIn, SubmissionOut, TargetOut,
   ProgressOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn, TargetConfig,
 } from "./types";
@@ -133,6 +133,9 @@ export class HttpWorkbench implements WorkbenchApi {
   }
   jobs(query: JobQuery = {}): Promise<JobPage> {
     return this.call(() => this.client.GET("/api/v1/jobs", { params: { query } }));
+  }
+  jobEntries(query: EntryQuery = {}): Promise<EntryPage> {
+    return this.call(() => this.client.GET("/api/v1/job-entries", { params: { query } }));
   }
   job(job_id: string): Promise<JobOut> {
     return this.call(() => this.client.GET("/api/v1/jobs/{job_id}", { params: { path: { job_id } } }));

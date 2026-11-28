@@ -458,6 +458,55 @@ def list_jobs(
     emit(document("qcw.jobs.v1", jobs=jobs, total=total, offset=start), as_json, text)
 
 
+_SET_STATE_ORDER = ("running", "submitted", "queued", "failed", "cancelled")
+
+
+def set_state_text(summary: dict) -> str:
+    """A job set's state in one line, as the Jobs list shows it: "1 running, 2 queued",
+    "2 of 3 finished, 1 failed", with "1 not a minimum" added when a structure is not one."""
+    counts = summary["state_counts"]
+    parts = []
+    if counts["finished"]:
+        parts.append(f"{counts['finished']} of {summary['job_count']} finished")
+    parts += [f"{counts[s]} {s}" for s in _SET_STATE_ORDER if counts[s]]
+    if summary["not_minimum"]:
+        parts.append(f"{summary['not_minimum']} not a minimum")
+    return ", ".join(parts) or "no jobs"
+
+
+@jobs_app.command("grouped", help="List jobs a page at a time, newest first, with each job set "
+                  "as one entry: the set's state on one line, then its jobs that match. "
+                  "Example: qcw jobs grouped --search oxirane")
+def list_grouped(
+    project: Annotated[str | None, typer.Option(help="Project name or ID")] = None,
+    state: Annotated[list[str] | None, typer.Option("--state", help="queued, submitted, "
+                     "running, finished, failed or cancelled; repeat for several")] = None,
+    search: Annotated[str | None, typer.Option("--search", help="Only jobs whose name, "
+                      "molecule name, formula or ID contains this text, ignoring case")] = None,
+    limit: Annotated[int, typer.Option("--limit", min=1, help="Show at most this many "
+                                                              "entries")] = 50,
+    offset: OffsetOption = 0, every: AllOption = False, as_json: JsonOption = False,
+) -> None:
+    client = common.service(None, as_json)
+    entries, total, start = fetch_page(client, "/job-entries", as_json, limit=limit,
+                                       offset=offset, every=every, page_size=JOB_PAGE,
+                                       project=project, state=state or None, q=search)
+
+    def text() -> None:
+        for entry in entries:
+            if entry["kind"] == "job":
+                typer.echo(job_line(entry["job"]))
+                continue
+            summary = entry["set"]
+            typer.echo(f"set {summary['name']}  {summary['set_id']}: "
+                       f"{set_state_text(summary)}")
+            for member in summary["members"]:
+                typer.echo("  " + job_line(member))
+        typer.echo(count_line(len(entries), total, start, "entries"))
+    emit(document("qcw.job-entries.v1", entries=entries, total=total, offset=start), as_json,
+         text)
+
+
 @jobs_app.command("show", help="Show one job, why it waits, and when its state was last "
                   "confirmed. Example: qcw jobs show 1f0c...")
 def show(job_id: Annotated[str, typer.Argument(help="Job ID")],
