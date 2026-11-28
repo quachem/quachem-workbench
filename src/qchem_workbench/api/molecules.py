@@ -30,9 +30,10 @@ from ..core.basis import (
     UnknownBasisError,
     basis_elements,
     check_basis_covers,
+    display_name,
     search_basis_names,
 )
-from ..core.defaults import DEFAULTS, setting_label
+from ..core.defaults import DEFAULTS, FORM_SETTINGS, setting_label
 from ..core.errors import InputError, SettingError
 from ..core.methods import BASIS_DISPLAY, METHODS
 from ..core.molecule import Molecule
@@ -46,11 +47,6 @@ from ..storage.archive import (
 from .app import Ctx, Who, errors
 
 router = APIRouter(prefix="/api/v1")
-# The settings a researcher can leave at their defaults, in the order the New job form meets
-# them. The method is left out: the form shows it as its own field.
-FORM_ORDER = ("basis", "grid_level", "scf_conv_tol", "scf_max_cycle", "optimizer",
-              "opt_max_steps", "opt_convergence", "temperature_k", "pressure_pa",
-              "symmetry_tolerance_bohr", "ecp", "device")
 MAX_STRUCTURE_CHARS = 1_000_000
 # Preparation is CPU work in a thread of the service's pool. At most two run at once, so a
 # burst of requests waits its turn and the scheduler and the other routes keep their threads.
@@ -77,6 +73,10 @@ class MethodOut(BaseModel):
     gpu_enabled: bool
     cpu_gradients: bool = Field(
         description="False when optimisations and frequencies need the GPU.")
+    density_fitting: bool = Field(description="True when the method runs with density fitting.")
+    density_fitting_provisional: bool = Field(description=(
+        "True when the density-fitting choice is a provisional default of the workbench."))
+    density_fitting_source: str
     notes: str = Field(description="Plain-language caveats, shown wherever a researcher chooses "
                                    "a method.")
     source: str
@@ -94,6 +94,7 @@ class DefaultOut(BaseModel):
                                    "the setting alone.")
     provisional: bool = Field(description="True until a chemist has reviewed the default.")
     source: str
+    tasks: list[str] = Field(description="The tasks the setting applies to.")
 
 
 class BasisListOut(BaseModel):
@@ -174,12 +175,16 @@ def methods_out() -> MethodsOut:
     return MethodsOut(
         methods=[MethodOut(name=m.name, display=m.display, default_basis=m.default_basis,
                            basis_fixed=m.basis_fixed, gpu_enabled=m.gpu_enabled,
-                           cpu_gradients=m.cpu_gradients, notes=m.notes, source=m.source)
+                           cpu_gradients=m.cpu_gradients, notes=m.notes, source=m.source,
+                           density_fitting=m.density_fitting,
+                           density_fitting_provisional=m.density_fitting_provisional,
+                           density_fitting_source=m.density_fitting_source)
                  for m in METHODS.values()],
         bases=[BasisOut(name=k, display=v) for k, v in sorted(BASIS_DISPLAY.items())],
         defaults=[DefaultOut(key=k, label=setting_label(k), value=DEFAULTS[k].value,
-                             provisional=DEFAULTS[k].provisional, source=DEFAULTS[k].source)
-                  for k in FORM_ORDER],
+                             provisional=DEFAULTS[k].provisional, source=DEFAULTS[k].source,
+                             tasks=list(FORM_SETTINGS[k]))
+                  for k in FORM_SETTINGS],
         default_method=default.value, default_method_source=default.source,
         default_method_provisional=default.provisional)
 
@@ -211,10 +216,12 @@ def check_basis_set(body: BasisCheckIn, ctx: Ctx, who: Who) -> BasisCheckOut:
     except SettingError as exc:
         return BasisCheckOut(ok=False, message=str(exc), suggestions=[])
     if covered is None:
-        message = (f"{body.name} is a valid basis set name; the engine checks which elements it "
+        message = (f"{display_name(body.name)} is a valid basis set name; the engine checks which "
+                   "elements it "
                    "defines when the job starts.")
     else:
-        message = f"{body.name} covers {', '.join(body.elements) or 'every element'}."
+        message = (f"{display_name(body.name)} covers "
+                   f"{', '.join(body.elements) or 'every element'}.")
     return BasisCheckOut(ok=True, message=message, suggestions=[])
 
 

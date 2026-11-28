@@ -256,7 +256,7 @@ function CopyText({ text, label }: { text: string; label: string }) {
     <>
       <Button type="button" variant="outline" size="sm" aria-label={label}
         onClick={() => navigator.clipboard.writeText(text).then(() => setState("copied"), () => setState("refused"))}>Copy</Button>
-      <span role="status" className="ml-2 text-sm text-muted-foreground">{state === "copied" ? "Copied"
+      <span aria-live="polite" className="ml-2 text-sm text-muted-foreground">{state === "copied" ? "Copied"
         : state === "refused" ? "The browser did not allow copying; select the text and copy it." : ""}</span>
     </>
   );
@@ -303,13 +303,17 @@ const remote_guard_path = (t: TargetOut) => `${t.config.remote!.remote_root}/bin
 /** Start the check of the automation host and wait for its answer, which the service reaches in the
  *  background, then say in words what the host did. */
 export async function checkAutomationHost(api: WorkbenchApi, name: string, waitMs = 1000, tries = 60): Promise<{ ok: boolean; text: string }> {
+  // The service clears the last outcome when it starts this check and answers with the new one, so
+  // an outcome with this check's start time is this check's, and an earlier result is never taken for it.
   let target = await api.checkAutomation(name);
+  const started = target.connection?.automation_check?.started_at;
+  const host = target.config.remote?.automation?.host ?? "";
   for (let i = 0; i < tries; i++) {
-    const connection = target.connection;
-    const host = target.config.remote?.automation?.host ?? "";
-    if (connection?.automation === "open") return { ok: true, text: `The automation host ${host} answered.` };
-    if (connection?.automation === "failed") {
-      return { ok: false, text: `The automation host ${host} did not answer: ${connection.automation_error ?? "no reason was given"}` };
+    const outcome = target.connection?.automation_check;
+    if (outcome && outcome.started_at === started && outcome.finished_at !== null) {
+      return outcome.ok
+        ? { ok: true, text: `The automation host ${host} answered.` }
+        : { ok: false, text: `The automation host ${host} did not answer: ${outcome.error ?? "no reason was given"}` };
     }
     await new Promise((resolve) => setTimeout(resolve, waitMs));
     target = (await api.targets()).find((x) => x.name === name) ?? target;
@@ -330,7 +334,7 @@ export function AutomationSection({ t }: { t: TargetOut }) {
   // What the last button did, in words: the guard version installed, or the answer of the automation host.
   const [outcome, setOutcome] = useState<{ ok: boolean; text: string } | null>(null);
   const install = useMutation({ mutationFn: () => api.installGuard(t.name), onMutate: () => setOutcome(null),
-    onSuccess: (out) => setOutcome({ ok: true, text: `Guard version ${out.guard_version} installed on ${remote.host}.` }), onSettled: refresh });
+    onSuccess: (out) => { setSetup(out); setOutcome({ ok: true, text: `Guard version ${out.guard_version} installed on ${remote.host}.` }); }, onSettled: refresh });
   const check = useMutation({ mutationFn: () => checkAutomationHost(api, t.name), onMutate: () => setOutcome(null),
     onSuccess: setOutcome, onSettled: refresh });
   const key = useMutation({ mutationFn: () => api.automationKey(t.name, { host: autoHost, port: 22, username: null,
@@ -349,7 +353,7 @@ export function AutomationSection({ t }: { t: TargetOut }) {
         <Button type="button" variant="outline" disabled={check.isPending} onClick={() => check.mutate()}>Check the automation host</Button>
       </div>
       {check.isPending && <Hint role="status">Checking the automation host. A key the workbench has not seen asks for your answer first.</Hint>}
-      {outcome && <Marking as="p" tone={outcome.ok ? "ok" : "warning"} role="status">{outcome.text}</Marking>}
+      {outcome && <Marking as="p" tone={outcome.ok ? "ok" : "warning"} role="status" aria-label="Result of the last action">{outcome.text}</Marking>}
       {setup && <ExternalSteps t={t} setup={setup} />}
       <ErrorNote error={key.error ?? install.error ?? check.error} />
     </details>

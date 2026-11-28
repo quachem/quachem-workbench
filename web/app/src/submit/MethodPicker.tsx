@@ -31,19 +31,28 @@ export function methodLabel(m: MethodOut, list: MethodsOut): string {
   return m.name === list.default_method ? `${m.display} (default, provisional)` : m.display;
 }
 
-/** The settings that stay at their provisional defaults, by plain name; the basis set also names its value. */
-export function defaultsLeftInPlace(list: MethodsOut, chosen: MethodOut | undefined, method: string | null, basis: string | null): string[] {
+/** One setting left at its provisional default: its plain name (the basis set also names its value) and its source. */
+export interface LeftInPlace { name: string; source: string }
+
+/** The settings of this task that stay at their provisional defaults. A method's density-fitting choice counts
+ *  when the workbench made it provisionally, as in the job's own list. */
+export function defaultsLeftInPlace(list: MethodsOut, chosen: MethodOut | undefined, method: string | null, basis: string | null,
+  task: Task = "single-point"): LeftInPlace[] {
   const labels = Object.fromEntries(list.defaults.map((d) => [d.key, d.label]));
-  const names = method === null ? [plainSetting("method", labels)] : [];
+  const found: LeftInPlace[] = method === null ? [{ name: plainSetting("method", labels), source: list.default_method_source }] : [];
   for (const d of list.defaults) {
-    if (!d.provisional) continue;
+    if (!d.provisional || !d.tasks.includes(task)) continue;
     if ((d.key === "basis" || d.key === "ecp") && (chosen?.basis_fixed || (d.key === "basis" && basis !== null))) continue;
     if (d.key === "basis") {
       const shown = list.bases.find((b) => b.name === chosen?.default_basis)?.display ?? chosen?.default_basis;
-      names.push(shown ? `${d.label} ${shown}` : d.label);
-    } else names.push(d.label);
+      found.push({ name: shown ? `${d.label} ${shown}` : d.label, source: d.source });
+      if (chosen?.density_fitting_provisional) found.push({ name: plainSetting("density_fitting", labels), source: chosen.density_fitting_source });
+    } else found.push({ name: d.label, source: d.source });
   }
-  return names;
+  if (chosen?.density_fitting_provisional && !found.some((f) => f.name === plainSetting("density_fitting", labels))) {
+    found.push({ name: plainSetting("density_fitting", labels), source: chosen.density_fitting_source });
+  }
+  return found;
 }
 
 export function MethodPicker({ method, basis, task, device, molecules = [], onChange, onBasisProblem }: {
@@ -58,6 +67,7 @@ export function MethodPicker({ method, basis, task, device, molecules = [], onCh
   if (!list.data) return <ErrorNote error={list.error} />;
   const chosen = list.data.methods.find((m) => m.name === (method ?? list.data.default_method));
   const caveat = chosen ? deviceCaveat(chosen, task, device) : null;
+  const left = defaultsLeftInPlace(list.data, chosen, method, basis, task);
   return (
     <div className="mt-3">
       <Field label="Method" htmlFor={ids.method}>
@@ -66,8 +76,8 @@ export function MethodPicker({ method, basis, task, device, molecules = [], onCh
           {list.data.methods.map((m) => <NativeSelectOption key={m.name} value={m.name}>{methodLabel(m, list.data)}</NativeSelectOption>)}
         </NativeSelect></Field>
       {chosen && <Hint>{chosen.notes}</Hint>}
-      <p className="my-1 text-xs text-warning">{provisionalSentence(defaultsLeftInPlace(list.data, chosen, method, basis))}
-        {list.data.default_method_provisional && method === null && <> Source of the method: {list.data.default_method_source}</>}</p>
+      <p className="my-1 text-xs text-warning">{provisionalSentence(left.map((l) => l.name))}</p>
+
       {chosen && (chosen.basis_fixed ? (
         <Hint>Basis set: {list.data.bases.find((b) => b.name === chosen.default_basis)?.display ?? chosen.default_basis}, which
           the method defines.</Hint>
@@ -76,6 +86,10 @@ export function MethodPicker({ method, basis, task, device, molecules = [], onCh
           onChange={(b) => onChange({ method, basis: b })} onProblem={onBasisProblem} />
       ))}
       {caveat && <Marking as="p" tone="warning" role="note">{caveat}</Marking>}
+      <details className="my-1 text-xs text-muted-foreground">
+        <summary className="cursor-pointer">Sources</summary>
+        <ul className="my-1 list-disc pl-5">{left.map((l) => <li key={l.name}><strong>{l.name}:</strong> {l.source}</li>)}</ul>
+      </details>
     </div>
   );
 }

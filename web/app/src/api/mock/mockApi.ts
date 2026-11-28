@@ -95,6 +95,7 @@ interface MockRemote {
   flow: DemoLoginFlow;
   capacity: DemoPodCapacity;
   pod: ConnectionOut["login_pod"];
+  automationCheck: ConnectionOut["automation_check"];
 }
 
 export function slurmSettings(): SlurmConfig {
@@ -780,7 +781,10 @@ export class MockWorkbench implements WorkbenchApi {
   async checkAutomation(name: string): Promise<TargetOut> {
     const r = this.remote(name);
     if (!this.config(name).remote!.automation) throw new ApiError(409, `target ${name} has no automation host; create its key first`);
+    // The demonstration host answers at once; the service's check ends after the login and one squeue.
+    const now = iso(this.clock.now());
     r.automation = "open";
+    r.automationCheck = { started_at: now, finished_at: now, ok: true, error: null };
     this.emitTarget(name);
     return this.targetOut(name);
   }
@@ -887,12 +891,12 @@ export class MockWorkbench implements WorkbenchApi {
       const close = BASIS_NAMES.filter(([, display]) => basisKey(display).includes(basisKey(name))).slice(0, 3).map(([, d]) => d);
       return { ok: false, message: `unknown basis set '${name}'${close.length ? `; close matches: ${close.join(", ")}` : ""}`, suggestions: close };
     }
-    const covered = new Set(entry[2].split(" "));
-    const missing = [...new Set(elements)].filter((e) => !covered.has(e)).sort();
+    const covered = new Set(entry[2].split(" ").filter(Boolean));
+    const missing = covered.size === 0 ? [] : [...new Set(elements)].filter((e) => !covered.has(e)).sort();
     if (missing.length > 0) {
-      return { ok: false, suggestions: [], message: `${name} does not cover ${missing.join(", ")}; choose a basis set that defines every element in the molecule` };
+      return { ok: false, suggestions: [], message: `${entry[1]} does not cover ${missing.join(", ")}; choose a basis set that defines every element in the molecule` };
     }
-    return { ok: true, message: `${name} covers ${elements.join(", ") || "every element"}.`, suggestions: [] };
+    return { ok: true, message: `${entry[1]} covers ${elements.join(", ") || "every element"}.`, suggestions: [] };
   }
 
   /** The browser has no RDKit, so the mock prepares only the SMILES strings in prepared.json. */
@@ -1321,7 +1325,7 @@ export class MockWorkbench implements WorkbenchApi {
     return { interactive: "closed", automation: "not_configured", steps: [], prompt: null,
       trusted: false, connectedSince: null, lastChecked: null, lastError: null,
       image: this.newImage(config),
-      flow: "password", capacity: "granted", pod: null };
+      flow: "password", capacity: "granted", pod: null, automationCheck: null };
   }
 
   private config(name: string): TargetConfig {
@@ -1404,7 +1408,8 @@ export class MockWorkbench implements WorkbenchApi {
       waiting_prompts: waiting,
       facts: r.interactive === "open" ? { user: config.remote.username, cpus: 32,
         tools: ["apptainer", "sacct", "sbatch", "scancel", "scontrol", "squeue", "tar"], gpus: [] } : null,
-      host_key_fingerprints: r.trusted ? [DEMO_FINGERPRINT] : [], login_pod: r.pod };
+      host_key_fingerprints: r.trusted ? [DEMO_FINGERPRINT] : [], login_pod: r.pod,
+      automation_check: r.automationCheck ?? null };
   }
 
   private automationOut(name: string, installed: boolean): AutomationSetupOut {

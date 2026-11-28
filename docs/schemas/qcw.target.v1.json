@@ -1,5 +1,60 @@
 {
   "$defs": {
+    "AutomationCheckOut": {
+      "description": "One check of the automation host. A new check replaces the last one's outcome.",
+      "properties": {
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the host did not answer; null otherwise.",
+          "title": "Error"
+        },
+        "finished_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null while the check runs, which includes the wait for an answer to a host key prompt.",
+          "title": "Finished At"
+        },
+        "ok": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "True when the host answered the login and one squeue; null while the check runs.",
+          "title": "Ok"
+        },
+        "started_at": {
+          "format": "date-time",
+          "title": "Started At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "started_at",
+        "finished_at",
+        "ok",
+        "error"
+      ],
+      "title": "AutomationCheckOut",
+      "type": "object"
+    },
     "AutomationConfig": {
       "additionalProperties": false,
       "description": "An unattended host with a restricted key (spec section 3), such as an Alliance\nautomation node. Jobs with an actor label never use it.",
@@ -107,6 +162,18 @@
           ],
           "title": "Automation",
           "type": "string"
+        },
+        "automation_check": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AutomationCheckOut"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The last check of the automation host, or the one under way; null before any check since the service started."
         },
         "automation_error": {
           "anyOf": [

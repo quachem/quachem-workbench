@@ -30,14 +30,15 @@ describe("the method picker", () => {
     expect(labels).toEqual(["Default: r2SCAN-3c (provisional)", "r2SCAN-3c (default, provisional)", "B3LYP-D3(BJ)",
       "PBE0-D3(BJ)", "ωB97X-3c", "ωB97X-V", "Hartree-Fock"]);
     expect(screen.getByText(/^Provisional defaults, pending a chemist's review: method, integration grid, /)).toBeTruthy();
-    expect(screen.getByText(/Source of the method: Grimme et al\./)).toBeTruthy();
+    expect(screen.getByText("Sources")).toBeTruthy();
+    expect(screen.getByText(/Grimme et al\./)).toBeTruthy();
   });
 
   it("marks the defaults left in place as provisional in plain words when another method is chosen", async () => {
     setup();
     const user = userEvent.setup();
     await user.selectOptions(await screen.findByLabelText("Method"), "b3lyp-d3bj");
-    expect(await screen.findByText(/^Provisional defaults, pending a chemist's review: basis set def2-TZVP, integration grid, SCF convergence threshold, most SCF iterations, optimiser, most optimisation steps, optimisation thresholds, temperature, pressure, symmetry tolerance, effective core potentials, device\.$/)).toBeTruthy();
+    expect(await screen.findByText(/^Provisional defaults, pending a chemist's review: basis set def2-TZVP, density fitting, integration grid, SCF convergence threshold, most SCF iterations, optimiser, most optimisation steps, optimisation thresholds, effective core potentials, device\.$/)).toBeTruthy();
     await user.selectOptions(screen.getByLabelText("Basis set"), "def2-svp");
     expect((await screen.findByText(/^Provisional defaults, pending a chemist's review: integration grid,/))).toBeTruthy();
   });
@@ -72,5 +73,29 @@ describe("the method picker", () => {
     expect(document.activeElement).toBe(screen.getByLabelText("Basis set"));
     await user.selectOptions(screen.getByLabelText("Basis set"), "def2-svp");
     expect((document.activeElement as HTMLSelectElement).value).toBe("def2-svp");
+  });
+
+  it("lists the source of each default left in place under Sources", async () => {
+    setup();
+    const user = userEvent.setup();
+    await user.selectOptions(await screen.findByLabelText("Method"), "b3lyp-d3bj");
+    const sources = (await screen.findByText("Sources")).closest("details")!;
+    expect(sources.textContent).toContain("integration grid: PySCF 2.15.1 default (dft.gen_grid.Grids.level)");
+    expect(sources.textContent).toContain("density fitting: Workbench choice: exact Coulomb and exchange");
+  });
+
+  it("leaves the optimiser and thermochemistry settings out of the line for a single point", async () => {
+    setup({ task: "single-point" });
+    const user = userEvent.setup();
+    await user.selectOptions(await screen.findByLabelText("Method"), "b3lyp-d3bj");
+    expect(await screen.findByText(/^Provisional defaults, pending a chemist's review: basis set def2-TZVP, density fitting, integration grid, SCF convergence threshold, most SCF iterations, effective core potentials, device\.$/)).toBeTruthy();
+  });
+
+  it("names the density fitting of a method whose basis is fixed when the workbench chose it provisionally", async () => {
+    setup({ task: "single-point" });
+    const user = userEvent.setup();
+    await user.selectOptions(await screen.findByLabelText("Method"), "wb97x-3c");
+    expect((await screen.findAllByText(/density fitting/)).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/basis set def2/)).toBeNull();
   });
 });

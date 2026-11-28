@@ -86,6 +86,16 @@ def _print_target(t: dict) -> None:
             typer.echo(f"  jobs last checked {connection['last_checked_at']}")
         if connection["last_error"]:
             typer.echo(f"  last error: {connection['last_error']}")
+        check = connection.get("automation_check")
+        if check:
+            host = ((c.get("remote") or {}).get("automation") or {}).get("host", "")
+            if check["finished_at"] is None:
+                outcome = f"under way since {check['started_at']}"
+            elif check["ok"]:
+                outcome = f"the automation host {host} answered ({check['finished_at']})"
+            else:
+                outcome = f"the automation host {host} did not answer: {check['error']}"
+            typer.echo(f"  last check of the automation host: {outcome}")
     if t.get("image"):
         state = IMAGE_STATE_WORDS.get(t["image"]["state"], t["image"]["state"])
         typer.echo(f"  engine image {state}: {t['image']['message']}")

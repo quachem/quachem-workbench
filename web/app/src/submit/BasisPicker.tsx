@@ -67,9 +67,14 @@ export function BasisPicker({ value, method, curated, molecules, onChange, onPro
   const query = useDebounced(value ?? "", 150);
   const found = useQuery({ queryKey: ["basis-sets", query], queryFn: () => api.basisSets(query), enabled: searching && query !== "",
     staleTime: Infinity });
-  const check = useQuery({ queryKey: ["basis-check", effective, elements.join(" ")], queryFn: () => api.checkBasis(effective, elements),
-    enabled: elements.length > 0, staleTime: Infinity });
-  const refused = check.data && !check.data.ok ? check.data.message : null;
+  // The check waits as long as the search does, so a name still being typed raises no alert.
+  const wanted = `${effective}|${elements.join(" ")}`;
+  const checked = useDebounced(wanted, 250);
+  const [checkName, checkElements] = checked.split("|") as [string, string];
+  const settled = checked === wanted;
+  const check = useQuery({ queryKey: ["basis-check", checkName, checkElements], queryFn: () => api.checkBasis(checkName, checkElements.split(" ")),
+    enabled: checkElements !== "", staleTime: Infinity });
+  const refused = settled && check.data && !check.data.ok ? check.data.message : null;
   useEffect(() => { onProblem?.(refused ? `Basis set: ${refused}` : null); }, [refused, onProblem]);
   useEffect(() => () => onProblem?.(null), [onProblem]);
   const others = curated.filter((b) => b.name !== method.default_basis);
@@ -94,7 +99,7 @@ export function BasisPicker({ value, method, curated, molecules, onChange, onPro
             <Input id={ids.search} className="font-mono" value={value ?? ""} autoComplete="off" aria-controls={ids.matches}
               onChange={(e) => onChange(e.target.value.trim() || null)} />
           </Field>
-          <Hint>Type part of a name, such as 6-31g or cc-pvdz. The name you type is the one used.</Hint>
+          <Hint>Type part of a name, such as 6-31g or cc-pvdz. The workbench uses the name exactly as you type it.</Hint>
           {found.data && found.data.matches.length > 0 && (
             <ul id={ids.matches} aria-label="Matching basis sets" className="m-0 mt-1 max-h-48 list-none overflow-auto rounded-md border border-border p-0">
               {found.data.matches.map((b) => (
@@ -109,7 +114,7 @@ export function BasisPicker({ value, method, curated, molecules, onChange, onPro
         </>
       )}
       {refused && <Marking as="p" tone="error" role="alert">{refused}</Marking>}
-      {check.data?.ok && <Hint role="status">{check.data.message}</Hint>}
+      {settled && check.data?.ok && <Hint role="status">{check.data.message}</Hint>}
     </>
   );
 }

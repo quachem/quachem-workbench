@@ -374,3 +374,23 @@ def test_targets_show_says_no_gpus_for_a_slurm_target_whose_jobs_ask_for_none(ca
     _print_target(target)
     out = capsys.readouterr().out
     assert "GPUs: none" in out and "every GPU" not in out
+
+
+def test_targets_show_reports_the_last_automation_check_in_words(capsys):
+    from qchem_workbench.cli.admin_cmds import _print_target
+
+    connection = {"summary": "connected", "message": "Connected.", "waiting_prompts": 0,
+                  "last_checked_at": None, "last_error": None,
+                  "automation_check": {"started_at": "2026-11-27T10:00:00Z",
+                                       "finished_at": "2026-11-27T10:00:03Z", "ok": False,
+                                       "error": "The key was refused."}}
+    target = {"name": "hpc", "available": True, "unavailable_reason": None,
+              "checking": False, "checked_at": None, "running": 0, "queued": 0,
+              "config": {"kind": "slurm", "max_concurrent": 4, "cpus_per_job": None,
+                         "gpu_devices": None, "run_windows": [], "min_free_disk_mb": 1024,
+                         "remote": {"automation": {"host": "robot.hpc.example"}}},
+              "connection": connection, "image": None, "automation_guard": None}
+    _print_target(target)
+    assert capsys.readouterr().out.splitlines()[-1] == (
+        "  last check of the automation host: the automation host robot.hpc.example did not "
+        "answer: The key was refused.")

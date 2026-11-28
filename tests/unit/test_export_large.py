@@ -112,15 +112,29 @@ def test_a_200_mb_export_with_a_slow_compressor_does_not_time_out_and_keeps_memo
 def test_the_response_starts_at_once_while_the_archive_is_still_being_written(server, monkeypatch):
     api_env, port = server
     _big_project(api_env)
-    calls = _slow_compressor(monkeypatch)
+    real = zipfile._ZipWriteFile.write
+    calls = {"n": 0}
+    blocked, release = threading.Event(), threading.Event()
+
+    def block_on_the_third_chunk(self, data):
+        calls["n"] += 1
+        if calls["n"] == 3:
+            blocked.set()
+            release.wait(30)  # the compressor is stuck here until the test lets it go
+        return real(self, data)
+
+    monkeypatch.setattr(zipfile._ZipWriteFile, "write", block_on_the_third_chunk)
     http = httpx.Client(base_url=f"http://127.0.0.1:{port}", headers=api_env.auth(),
-                        timeout=CLIENT_READ_TIMEOUT, trust_env=False)
-    started = time.monotonic()
-    with http.stream("GET", f"/api/v1/projects/{api_env.project_id}/archive") as response:
-        waited = time.monotonic() - started
-        assert response.status_code == 200
-        assert response.headers["x-qcw-archive-files"] == "6"
-        assert waited < 1.5 and calls["n"] < MEGABYTES // 4  # the compressor has barely begun
+                        timeout=30, trust_env=False)
+    try:
+        with http.stream("GET", f"/api/v1/projects/{api_env.project_id}/archive") as response:
+            # The status and headers are here although the compressor has not passed its third
+            # chunk, so the response does not wait for the archive to be written.
+            assert response.status_code == 200
+            assert response.headers["x-qcw-archive-files"] == "6"
+            assert blocked.wait(10) and calls["n"] == 3
+    finally:
+        release.set()
 
 
 def test_the_same_stall_does_time_out_a_client_that_reads_the_whole_body_at_once(

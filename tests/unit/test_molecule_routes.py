@@ -480,13 +480,13 @@ def test_a_basis_search_without_text_lists_no_matches_and_respects_the_limit(api
 def test_a_basis_without_iodine_is_named_before_submission(api_env):
     body = api_env.client.post("/api/v1/basis-sets/check", headers=api_env.auth(),
                                json={"name": "6-31g", "elements": ["C", "H", "I"]}).json()
-    assert body["ok"] is False and body["message"].startswith("6-31g does not cover I")
+    assert body["ok"] is False and body["message"].startswith("6-31G does not cover I")
 
 
 def test_a_basis_covering_every_element_passes_the_check(api_env):
     body = api_env.client.post("/api/v1/basis-sets/check", headers=api_env.auth(),
                                json={"name": "def2-tzvp", "elements": ["C", "H"]}).json()
-    assert body == {"ok": True, "message": "def2-tzvp covers C, H.", "suggestions": []}
+    assert body == {"ok": True, "message": "def2-TZVP covers C, H.", "suggestions": []}
 
 
 def test_a_misspelt_basis_name_comes_back_with_suggestions(api_env):
@@ -505,3 +505,12 @@ def test_the_method_list_carries_each_default_with_its_plain_label_and_source(ap
     grid = next(d for d in body["defaults"] if d["key"] == "grid_level")
     assert (grid["label"], grid["value"], grid["provisional"]) == ("integration grid", 3, True)
     assert grid["source"].startswith("PySCF 2.15.1 default")
+
+
+def test_the_method_list_says_which_methods_use_a_provisional_density_fitting_choice(api_env):
+    body = api_env.client.get("/api/v1/methods", headers=api_env.auth()).json()
+    by_name = {m["name"]: m for m in body["methods"]}
+    b3lyp = by_name["b3lyp-d3bj"]
+    assert (b3lyp["density_fitting"], b3lyp["density_fitting_provisional"]) == (False, True)
+    assert b3lyp["density_fitting_source"].startswith("Workbench choice: exact Coulomb")
+    assert by_name["r2scan-3c"]["density_fitting_provisional"] is False

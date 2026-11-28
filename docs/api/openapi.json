@@ -251,6 +251,61 @@
         "title": "AuthPromptOut",
         "type": "object"
       },
+      "AutomationCheckOut": {
+        "description": "One check of the automation host. A new check replaces the last one's outcome.",
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the host did not answer; null otherwise.",
+            "title": "Error"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null while the check runs, which includes the wait for an answer to a host key prompt.",
+            "title": "Finished At"
+          },
+          "ok": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "True when the host answered the login and one squeue; null while the check runs.",
+            "title": "Ok"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "started_at",
+          "finished_at",
+          "ok",
+          "error"
+        ],
+        "title": "AutomationCheckOut",
+        "type": "object"
+      },
       "AutomationConfig": {
         "additionalProperties": false,
         "description": "An unattended host with a restricted key (spec section 3), such as an Alliance\nautomation node. Jobs with an actor label never use it.",
@@ -874,6 +929,17 @@
             "title": "Automation",
             "type": "string"
           },
+          "automation_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AutomationCheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last check of the automation host, or the one under way; null before any check since the service started."
+          },
           "automation_error": {
             "anyOf": [
               {
@@ -1036,6 +1102,14 @@
             "title": "Source",
             "type": "string"
           },
+          "tasks": {
+            "description": "The tasks the setting applies to.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Tasks",
+            "type": "array"
+          },
           "value": {
             "description": "The value the workbench uses when the researcher leaves the setting alone.",
             "title": "Value"
@@ -1046,7 +1120,8 @@
           "label",
           "value",
           "provisional",
-          "source"
+          "source",
+          "tasks"
         ],
         "title": "DefaultOut",
         "type": "object"
@@ -2412,6 +2487,20 @@
             "title": "Default Basis",
             "type": "string"
           },
+          "density_fitting": {
+            "description": "True when the method runs with density fitting.",
+            "title": "Density Fitting",
+            "type": "boolean"
+          },
+          "density_fitting_provisional": {
+            "description": "True when the density-fitting choice is a provisional default of the workbench.",
+            "title": "Density Fitting Provisional",
+            "type": "boolean"
+          },
+          "density_fitting_source": {
+            "title": "Density Fitting Source",
+            "type": "string"
+          },
           "display": {
             "title": "Display",
             "type": "string"
@@ -2441,6 +2530,9 @@
           "basis_fixed",
           "gpu_enabled",
           "cpu_gradients",
+          "density_fitting",
+          "density_fitting_provisional",
+          "density_fitting_source",
           "notes",
           "source"
         ],

@@ -151,6 +151,8 @@ describe("the request to the cluster's support", () => {
 });
 
 describe("the automation host buttons report what they did", () => {
+  const outcome = () => screen.findByRole("status", { name: "Result of the last action" });
+
   async function section() {
     const base = (await new MockWorkbench().targets()).find((x) => x.name === "hpc")!;
     const target: TargetOut = { ...base, config: { ...base.config, remote: { ...base.config.remote!, host: "127.0.0.1",
@@ -166,21 +168,38 @@ describe("the automation host buttons report what they did", () => {
     vi.spyOn(api, "installGuard").mockResolvedValue({ authorized_keys_line: "l", fingerprint: "f", guard_installed: true,
       guard_version: 2, guard_path: "/g", key_path: "/k", public_key: "p" });
     fireEvent.click(screen.getByRole("button", { name: "Install the guard script" }));
-    expect((await screen.findByRole("status")).textContent).toBe("Guard version 2 installed on 127.0.0.1.");
+    expect((await outcome()).textContent).toBe("Guard version 2 installed on 127.0.0.1.");
+    expect(screen.getByRole("heading", { name: /Ask the cluster/ })).toBeTruthy();
   });
 
   it("says the automation host answered", async () => {
     const { api, target } = await section();
-    vi.spyOn(api, "checkAutomation").mockResolvedValue({ ...target, connection: { ...target.connection!, automation: "open" } });
+    vi.spyOn(api, "checkAutomation").mockResolvedValue({ ...target, connection: { ...target.connection!, automation: "open",
+      automation_check: { started_at: "2026-11-27T10:00:00Z", finished_at: "2026-11-27T10:00:02Z", ok: true, error: null } } });
     fireEvent.click(screen.getByRole("button", { name: "Check the automation host" }));
-    expect((await screen.findByRole("status")).textContent).toBe("The automation host robot.hpc.example answered.");
+    expect((await outcome()).textContent).toBe("The automation host robot.hpc.example answered.");
+  });
+
+  it("waits for this check's own outcome, not an earlier open session or an earlier outcome", async () => {
+    const { api, target } = await section();
+    const earlier = { started_at: "2026-11-27T09:00:00Z", finished_at: "2026-11-27T09:00:02Z", ok: true, error: null };
+    const running = { started_at: "2026-11-27T10:00:00Z", finished_at: null, ok: null, error: null };
+    const open = { ...target, connection: { ...target.connection!, automation: "open" as const } };
+    vi.spyOn(api, "checkAutomation").mockResolvedValue({ ...open, connection: { ...open.connection, automation_check: running } });
+    const poll = vi.spyOn(api, "targets")
+      .mockResolvedValueOnce([{ ...open, connection: { ...open.connection, automation_check: earlier } }])
+      .mockResolvedValue([{ ...open, connection: { ...open.connection, automation_check: { ...running, finished_at: "2026-11-27T10:00:04Z", ok: false,
+        error: "squeue failed." } } }]);
+    fireEvent.click(screen.getByRole("button", { name: "Check the automation host" }));
+    expect((await screen.findByText(/did not answer/, {}, { timeout: 4000 })).textContent).toBe("The automation host robot.hpc.example did not answer: squeue failed.");
+    expect(poll).toHaveBeenCalledTimes(2);
   });
 
   it("gives the reason when the automation host does not answer", async () => {
     const { api, target } = await section();
     vi.spyOn(api, "checkAutomation").mockResolvedValue({ ...target, connection: { ...target.connection!, automation: "failed",
-      automation_error: "The key was refused." } });
+      automation_check: { started_at: "2026-11-27T10:00:00Z", finished_at: "2026-11-27T10:00:02Z", ok: false, error: "The key was refused." } } });
     fireEvent.click(screen.getByRole("button", { name: "Check the automation host" }));
-    expect((await screen.findByRole("status")).textContent).toBe("The automation host robot.hpc.example did not answer: The key was refused.");
+    expect((await outcome()).textContent).toBe("The automation host robot.hpc.example did not answer: The key was refused.");
   });
 });

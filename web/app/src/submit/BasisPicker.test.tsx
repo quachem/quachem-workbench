@@ -50,13 +50,14 @@ describe("the basis set picker", () => {
     const user = userEvent.setup();
     await user.selectOptions(await screen.findByLabelText("Basis set"), "Other basis set...");
     await user.type(screen.getByLabelText("Search basis sets"), "6-31g");
-    expect((await screen.findByRole("alert")).textContent).toMatch(/^6-31g does not cover I;/);
-    await waitFor(() => expect(problems.at(-1)).toMatch(/^Basis set: 6-31g does not cover I;/));
+    expect(screen.queryByRole("alert")).toBeNull(); // still within the typing pause
+    expect((await screen.findByRole("alert")).textContent).toMatch(/^6-31G does not cover I;/);
+    await waitFor(() => expect(problems.at(-1)).toMatch(/^Basis set: 6-31G does not cover I;/));
   });
 
   it("confirms a basis set that covers every element of the molecules", async () => {
     setup({ molecules: [iodomethane] });
-    expect((await screen.findByRole("status")).textContent).toBe("def2-tzvp covers C, I.");
+    expect((await screen.findByRole("status")).textContent).toBe("def2-TZVP covers C, I.");
   });
 
   it("reads the elements of an XYZ text and of a formula", () => {

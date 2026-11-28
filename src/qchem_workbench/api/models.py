@@ -518,6 +518,17 @@ class RemoteFactsOut(BaseModel):
     gpus: list[str]
 
 
+class AutomationCheckOut(BaseModel):
+    """One check of the automation host. A new check replaces the last one's outcome."""
+
+    started_at: datetime
+    finished_at: datetime | None = Field(description=(
+        "Null while the check runs, which includes the wait for an answer to a host key prompt."))
+    ok: bool | None = Field(description="True when the host answered the login and one squeue; "
+                                        "null while the check runs.")
+    error: str | None = Field(description="Why the host did not answer; null otherwise.")
+
+
 class ConnectionOut(BaseModel):
     """The connection state of a remote target (spec section 3, interface requirements). The
     interface shows summary with a colour, an icon and a label, and message as the tooltip
@@ -538,6 +549,9 @@ class ConnectionOut(BaseModel):
                                              "is read with GET /api/v1/auth/prompts")
     facts: RemoteFactsOut | None
     host_key_fingerprints: list[str]
+    automation_check: AutomationCheckOut | None = Field(default=None, description=(
+        "The last check of the automation host, or the one under way; null before any check "
+        "since the service started."))
     login_pod: Literal["waiting", "unavailable"] | None = Field(
         default=None, description=(
             "A login pod that the cluster's Slurm starts after the sign-in: waiting while it "

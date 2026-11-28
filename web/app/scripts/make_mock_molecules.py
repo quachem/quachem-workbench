@@ -34,14 +34,13 @@ def main() -> None:
     # Every basis set name the service searches, with its display name and the elements it
     # covers, for the mock's basis set list and check.
     data = basis._shipped()
-    names: dict[str, list[str]] = {}
-    for entry in data["bse"].values():
-        names[basis.pyscf_key(entry["display"])] = [
-            entry["display"].lower(), entry["display"], entry["elements"]]
-    for key, elements in data["pyscf"].items():
-        names.setdefault(key, [key, key, elements])
+    shown = basis.searchable_names(data)
+    names = []
+    for _, (name, display) in shown.items():
+        elements = basis.basis_elements(name, data)
+        names.append([name, display, " ".join(sorted(elements)) if elements else ""])
     (FOLDER / "basis.json").write_text(
-        json.dumps(sorted(names.values()), separators=(",", ":")) + "\n",
+        json.dumps(sorted(names), separators=(",", ":")) + "\n",
         encoding="utf-8", newline="\n")
     (FOLDER / "prepared.json").write_text(
         json.dumps({k: v.model_dump(mode="json") for k, v in prepared.items()}, indent=2) + "\n",

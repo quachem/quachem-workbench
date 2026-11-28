@@ -11,6 +11,7 @@ docs/api/openapi.json, is built from it (api/openapi.py). An app created without
 with 503.
 """
 
+import dataclasses
 import errno
 import logging
 import os
@@ -97,6 +98,7 @@ from .models import (
     MAX_TARGET_NAME_CHARS,
     AuthAnswerIn,
     AuthPromptOut,
+    AutomationCheckOut,
     AutomationGuardOut,
     AutomationKeyIn,
     AutomationSetupOut,
@@ -374,6 +376,8 @@ def _connection_out(ctx: ApiContext, config: TargetConfig) -> ConnectionOut | No
         automation_error=snap.automation_error, last_checked_at=snap.last_checked_at,
         next_check_at=snap.next_check_at, waiting_prompts=snap.waiting_prompts,
         login_pod=snap.login_pod,
+        automation_check=(None if snap.automation_check is None
+                          else AutomationCheckOut(**dataclasses.asdict(snap.automation_check))),
         facts=None if facts is None else RemoteFactsOut(user=facts.user, cpus=facts.cpus,
                                                         tools=sorted(facts.tools),
                                                         gpus=list(facts.gpus)),

@@ -1393,6 +1393,32 @@ export interface components {
             target: string;
         };
         /**
+         * AutomationCheckOut
+         * @description One check of the automation host. A new check replaces the last one's outcome.
+         */
+        AutomationCheckOut: {
+            /**
+             * Error
+             * @description Why the host did not answer; null otherwise.
+             */
+            error: string | null;
+            /**
+             * Finished At
+             * @description Null while the check runs, which includes the wait for an answer to a host key prompt.
+             */
+            finished_at: string | null;
+            /**
+             * Ok
+             * @description True when the host answered the login and one squeue; null while the check runs.
+             */
+            ok: boolean | null;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+        };
+        /**
          * AutomationConfig
          * @description An unattended host with a restricted key (spec section 3), such as an Alliance
          *     automation node. Jobs with an actor label never use it.
@@ -1664,6 +1690,8 @@ export interface components {
              * @enum {string}
              */
             automation: "not_configured" | "idle" | "open" | "failed";
+            /** @description The last check of the automation host, or the one under way; null before any check since the service started. */
+            automation_check?: components["schemas"]["AutomationCheckOut"] | null;
             /** Automation Error */
             automation_error: string | null;
             /** Connected Since */
@@ -1722,6 +1750,11 @@ export interface components {
             provisional: boolean;
             /** Source */
             source: string;
+            /**
+             * Tasks
+             * @description The tasks the setting applies to.
+             */
+            tasks: string[];
             /**
              * Value
              * @description The value the workbench uses when the researcher leaves the setting alone.
@@ -2272,6 +2305,18 @@ export interface components {
             cpu_gradients: boolean;
             /** Default Basis */
             default_basis: string;
+            /**
+             * Density Fitting
+             * @description True when the method runs with density fitting.
+             */
+            density_fitting: boolean;
+            /**
+             * Density Fitting Provisional
+             * @description True when the density-fitting choice is a provisional default of the workbench.
+             */
+            density_fitting_provisional: boolean;
+            /** Density Fitting Source */
+            density_fitting_source: string;
             /** Display */
             display: string;
             /** Gpu Enabled */

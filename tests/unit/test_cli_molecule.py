@@ -228,6 +228,6 @@ def test_basis_list_finds_a_basis_set_by_a_loose_name(cli_client):
 
 def test_basis_check_names_the_missing_element_and_exits_2(cli_client):
     code, body = _invoke("basis", "check", "6-31g", "--elements", "C,H,I")
-    assert (code, body["ok"], body["message"].startswith("6-31g does not cover I")) == (
+    assert (code, body["ok"], body["message"].startswith("6-31G does not cover I")) == (
         2, False, True)
     assert _invoke("basis", "check", "def2-tzvp", "--elements", "C,H")[0] == 0
