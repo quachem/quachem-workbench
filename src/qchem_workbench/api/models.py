@@ -584,6 +584,9 @@ class AutomationSetupOut(BaseModel):
                                                   "command=")
     guard_path: str
     guard_installed: bool
+    guard_version: int | None = Field(description=(
+        "The version of qcw-remote-guard that this call installed; null when it installed "
+        "nothing."))
 
 
 class ImageBuildIn(BaseModel):

@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { MockWorkbench, podMessage } from "../api/mock/mockApi";
 import type { TargetOut } from "../api/types";
 import { ApiProvider } from "../app/api-context";
-import { AddRemoteTarget, DELAYED_HANDOVER_CAVEATS, emptyRemote, ExternalSteps, GUIDE_URL, supportRequestText, GuardWarning, remoteProblems, RemotePanel, toConfig } from "./RemoteTargets";
+import { AddRemoteTarget, AutomationSection, DELAYED_HANDOVER_CAVEATS, emptyRemote, ExternalSteps, GUIDE_URL, supportRequestText, GuardWarning, remoteProblems, RemotePanel, toConfig } from "./RemoteTargets";
 
 describe("the remote-target form", () => {
   it("names a port outside 1 to 65535 as a problem", () => {
@@ -102,14 +102,12 @@ describe("an outdated automation guard", () => {
   const guard = { installed_version: 1, required_version: 2, outdated: true,
     message: "The automation host robot.hpc.example of target hpc refused the workbench's progress read." };
 
-  it("names the host, the versions, the command that reinstalls the guard and the guide", () => {
+  it("names the host, says what the workbench cannot read, and names the button before the command", () => {
     render(<GuardWarning name="hpc" host="robot.hpc.example" guard={guard} />);
     const note = screen.getByRole("status");
     expect(note.textContent).toBe(
-      "The automation guard on robot.hpc.example is out of date: version 1 is installed and this " +
-      "workbench needs version 2. It refused the progress read, so job progress shows only while you are " +
-      "logged in; jobs are not affected. While logged in, reinstall it with qcw targets automation guard hpc " +
-      "(see docs/guides/alliance-automation-node.md). If the cluster's support reviewed the script, send them the new copy.");
+      "The guard script on robot.hpc.example is outdated, so the workbench cannot read progress there. Connect, " +
+      "then choose Install the guard script in the Automation host section, or run qcw targets automation guard hpc.");
     expect(within(note).getByText("qcw targets automation guard hpc").tagName).toBe("CODE");
   });
 
@@ -126,7 +124,7 @@ describe("the steps outside the workbench", () => {
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     const line = 'restrict,from="203.0.113.*",command="/home/u/bin/qcw-remote-guard /home/u u" ssh-ed25519 AAAA';
     render(<ExternalSteps t={target} setup={{ authorized_keys_line: line, fingerprint: "f", guard_installed: false,
-      guard_path: "/g", key_path: "/k", public_key: "ssh-ed25519 AAAA" }} />);
+      guard_version: null, guard_path: "/g", key_path: "/k", public_key: "ssh-ed25519 AAAA" }} />);
     expect(screen.getByText(line)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Copy the authorized_keys line" }));
     await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith(line));
@@ -139,7 +137,7 @@ describe("the request to the cluster's support", () => {
   const target = { name: "hpc", config: { remote: { host: "login.example.org", username: "u", remote_root: "/home/u/qcw",
     automation: { host: "robot.example.org", source_addresses: ["203.0.113.*"] } } } } as unknown as TargetOut;
   const key = 'restrict,from="203.0.113.*",command="/home/u/qcw/bin/qcw-remote-guard /home/u/qcw u" ssh-ed25519 AAAAtest';
-  const setup = { authorized_keys_line: key, fingerprint: "f", guard_installed: true, guard_path: "/g", key_path: "/k", public_key: "ssh-ed25519 AAAAtest" };
+  const setup = { authorized_keys_line: key, fingerprint: "f", guard_installed: true, guard_version: 2, guard_path: "/g", key_path: "/k", public_key: "ssh-ed25519 AAAAtest" };
 
   it("is the guide's text with the researcher's host, folder, user name, addresses and key line filled in", () => {
     expect(supportRequestText(target, setup)).toBe("I would like access to robot.example.org for unattended job management by qchem-workbench, an open-source quantum-chemistry workbench (https://github.com/quachem/quachem-workbench). It runs on my workstation at 203.0.113.*, which has a fixed public address, and uses the Python SSH library asyncssh. The key below carries restrict, from=\"203.0.113.*\" and command=\"/home/u/qcw/bin/qcw-remote-guard /home/u/qcw u\". I attach qcw-remote-guard, a POSIX sh script that runs only the following commands and refuses every other one. To copy a job's input in, it runs mkdir -p and tar -xf - -C on a job folder /home/u/qcw/jobs/<job id>. To copy a job's results out, it runs tar -cf - -C /home/u/qcw/jobs/<job id> output qcw-state. To submit a job, it runs sbatch --parsable /home/u/qcw/jobs/<job id>/job.sh, or sbatch --parsable --begin=now+<seconds> /home/u/qcw/jobs/<job id>/job.sh for a job with a later start time. To follow my jobs, it runs squeue -u u -h -o %i:%j:%T:%r, sacct -j <ids> -X -n -P -o JobID,JobName,State,ExitCode,Reason and scontrol -o show job <id>. To change a waiting job, it runs scontrol update JobId=<id> StartTime=now, scontrol update JobId=<id> StartTime=now+<seconds> and scontrol update JobId=<id> Nice=<0 to 10000>. To cancel a job, it runs scancel <id>. To show a running job's progress, it runs tail -c +<byte offset> /home/u/qcw/jobs/<job id>/output/progress.jsonl. Alliance's Slurm wrapper does not allow tar or sacct, which is why I ask you to accept this script. The workbench checks my jobs no more often than every two minutes. Jobs and requests that carry an agent's actor label never use the automation node, and I run agents only with their label set. Public key: restrict,from=\"203.0.113.*\",command=\"/home/u/qcw/bin/qcw-remote-guard /home/u/qcw u\" ssh-ed25519 AAAAtest");
@@ -149,5 +147,40 @@ describe("the request to the cluster's support", () => {
     const bare = { config: { remote: { username: "u", remote_root: "/home/u/qcw", automation: null } } } as unknown as TargetOut;
     const text = supportRequestText(bare, setup);
     expect([text.includes("access to robot.<cluster> for"), text.includes("It runs on my workstation at <address or range>,")]).toEqual([true, true]);
+  });
+});
+
+describe("the automation host buttons report what they did", () => {
+  async function section() {
+    const base = (await new MockWorkbench().targets()).find((x) => x.name === "hpc")!;
+    const target: TargetOut = { ...base, config: { ...base.config, remote: { ...base.config.remote!, host: "127.0.0.1",
+      automation: { host: "robot.hpc.example", port: 22, username: null, identity_file: "/k", source_addresses: ["127.0.0.1"], address_family: "any" } } },
+      connection: { ...base.connection!, interactive: "open", automation: "idle", summary: "connected" } };
+    const api = new MockWorkbench();
+    render(<ApiProvider api={api}><QueryClientProvider client={new QueryClient()}><AutomationSection t={target} /></QueryClientProvider></ApiProvider>);
+    return { api, target };
+  }
+
+  it("says the guard version it installed", async () => {
+    const { api } = await section();
+    vi.spyOn(api, "installGuard").mockResolvedValue({ authorized_keys_line: "l", fingerprint: "f", guard_installed: true,
+      guard_version: 2, guard_path: "/g", key_path: "/k", public_key: "p" });
+    fireEvent.click(screen.getByRole("button", { name: "Install the guard script" }));
+    expect((await screen.findByRole("status")).textContent).toBe("Guard version 2 installed on 127.0.0.1.");
+  });
+
+  it("says the automation host answered", async () => {
+    const { api, target } = await section();
+    vi.spyOn(api, "checkAutomation").mockResolvedValue({ ...target, connection: { ...target.connection!, automation: "open" } });
+    fireEvent.click(screen.getByRole("button", { name: "Check the automation host" }));
+    expect((await screen.findByRole("status")).textContent).toBe("The automation host robot.hpc.example answered.");
+  });
+
+  it("gives the reason when the automation host does not answer", async () => {
+    const { api, target } = await section();
+    vi.spyOn(api, "checkAutomation").mockResolvedValue({ ...target, connection: { ...target.connection!, automation: "failed",
+      automation_error: "The key was refused." } });
+    fireEvent.click(screen.getByRole("button", { name: "Check the automation host" }));
+    expect((await screen.findByRole("status")).textContent).toBe("The automation host robot.hpc.example did not answer: The key was refused.");
   });
 });

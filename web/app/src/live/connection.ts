@@ -53,7 +53,9 @@ export function targetView(target: TargetOut, link: ServiceLink, lastHeard: numb
         "is shown as last known" + (lastHeard === null ? "." : `, from ${formatClock(lastHeard, now)}.`) };
   }
   const base = settledTargetView(target);
-  if (!target.checking) return base;
+  // A remote target's state is its connection, which the service reports at once, so a check of
+  // whether it can start jobs adds nothing to the chip.
+  if (!target.checking || target.connection) return base;
   if (target.checked_at === null) {
     return { key: target.name, name, tone: "busy", icon: "sync", label: "Checking…",
       tooltip: `The workbench has not yet had an answer from target ${target.name} and is checking it now. ` +
@@ -83,8 +85,11 @@ function settledTargetView(target: TargetOut): ConnectionView {
     const c = target.connection;
     const checked = c.last_checked_at ? ` Jobs were last checked at ${formatClock(Date.parse(c.last_checked_at))}.` : "";
     const [tone, icon, label] = REMOTE_LOOK[c.summary];
+    const remote = target.config.remote;
+    const guard = target.automation_guard?.outdated && remote
+      ? ` The guard script on ${remote.automation?.host ?? remote.host} is outdated, so the workbench cannot read progress there; see Targets and queues.` : "";
     return { key: target.name, name, tone, icon, label,
-      tooltip: c.message + checked + " No job is marked failed because a connection dropped." };
+      tooltip: c.message + checked + guard + " No job is marked failed because a connection dropped." };
   }
   const load = `${target.running} running and ${target.queued} queued; at most ` +
     `${target.config.max_concurrent} at once.`;

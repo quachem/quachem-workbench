@@ -701,7 +701,8 @@ def _print_automation(a: dict) -> None:
                "automation page describes:")
     typer.echo(a["authorized_keys_line"])
     if a["guard_installed"]:
-        typer.echo(f"The command whitelist is installed at {a['guard_path']}.")
+        typer.echo(f"The command whitelist, guard version {a['guard_version']}, is installed at "
+                   f"{a['guard_path']}.")
     else:
         typer.echo(f"Then install the command whitelist with: qcw targets automation guard "
                    f"<target> (it goes to {a['guard_path']}).")

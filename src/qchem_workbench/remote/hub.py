@@ -139,6 +139,9 @@ class ConnectionHub:
         self._gates: dict[str, PollGate] = {}
         self._lock = threading.RLock()
         self.listeners: list[Callable[[str], None]] = []
+        # Called with the target's name once a login has opened and the host has been probed, so
+        # that whoever keeps the target's availability checks it at once.
+        self.connected_listeners: list[Callable[[str], None]] = []
         # Targets whose automation host's qcw-remote-guard refused a command this workbench's
         # guard allows (an outdated copy), until a read there is allowed or the guard is
         # reinstalled.
@@ -319,6 +322,15 @@ class ConnectionHub:
                 link.retry = 0
                 link.last_error = None
         await self._probe(name, session)
+        if session.state == "open":
+            # The probe is the first check of the target, so a new login does not wait for a
+            # later poll to show when the target was last checked.
+            self.record_check(name, self._clock(), None)
+            for listener in list(self.connected_listeners):
+                try:
+                    listener(name)
+                except Exception:
+                    log.exception("a connection listener failed")
         self._announce(name)
 
     async def _probe(self, name: str, session: SshSession, image: str | None = None) -> None:

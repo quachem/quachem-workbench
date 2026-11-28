@@ -515,6 +515,13 @@ class JobManager:
                    for name in self.targets):
                 self._probe_wanted.set()
 
+    def request_target_check(self, name: str) -> None:
+        """Ask for one target to be checked again at once, whatever its last answer was, for
+        example because a login to it has just opened. Returns at once."""
+        with self._locked():
+            self._probes.pop(name, None)
+            self._probe_wanted.set()
+
     def serve_probe_requests(self, stop: threading.Event, *, wait_seconds: float = 0.5) -> None:
         """Run each requested target check as soon as it is asked for, until stop is set. The
         service runs this on its own thread, so a check never waits behind a scheduler pass
@@ -556,7 +563,7 @@ class JobManager:
                 raise InvalidOperation(f"a target named {config.name!r} already exists")
             self.targets[config.name] = config
             self.executors[config.name] = executor
-            self._probe_requested = True
+            self._probe_wanted.set()  # the new target is checked at once
 
     def remove_target(self, name: str) -> None:
         """Remove a target that has no queued, running or orphaned jobs. The check and the

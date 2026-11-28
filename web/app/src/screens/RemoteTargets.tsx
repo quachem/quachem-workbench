@@ -7,6 +7,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Facts, Field, Fieldset, Hint, PanelForm } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import type { WorkbenchApi } from "../api/port";
 import type { AutomationSetupOut, TargetConfig, TargetOut } from "../api/types";
 import { useApi } from "../app/api-context";
 import { formatLocal } from "../format/time";
@@ -184,13 +185,13 @@ function Wrapper({ framed, onSubmit, children }: { framed?: boolean; onSubmit: (
 export function GuardWarning({ name, host, guard }: { name: string; host: string; guard: TargetOut["automation_guard"] }) {
   if (!guard?.outdated) return null;
   return (
-    <Marking as="p" tone="warning" role="status">
-      The automation guard on {host} is out of date: version {guard.installed_version} is installed and this
-      workbench needs version {guard.required_version}. It refused the progress read, so job progress shows only
-      while you are logged in; jobs are not affected. While logged in, reinstall it
-      with <code>qcw targets automation guard {name}</code> (see docs/guides/alliance-automation-node.md). If the
-      cluster&apos;s support reviewed the script, send them the new copy.
-    </Marking>
+    <>
+      <Marking as="p" tone="warning" role="status">
+        The guard script on {host} is outdated, so the workbench cannot read progress there. Connect, then choose
+        Install the guard script in the Automation host section, or run <code>qcw targets automation guard {name}</code>.
+      </Marking>
+      <Hint>Jobs are not affected. If the cluster&apos;s support reviewed the script, send them the new copy (docs/guides/alliance-automation-node.md).</Hint>
+    </>
   );
 }
 
@@ -299,6 +300,23 @@ export function ExternalSteps({ t, setup }: { t: TargetOut; setup: AutomationSet
 
 const remote_guard_path = (t: TargetOut) => `${t.config.remote!.remote_root}/bin/qcw-remote-guard`;
 
+/** Start the check of the automation host and wait for its answer, which the service reaches in the
+ *  background, then say in words what the host did. */
+export async function checkAutomationHost(api: WorkbenchApi, name: string, waitMs = 1000, tries = 60): Promise<{ ok: boolean; text: string }> {
+  let target = await api.checkAutomation(name);
+  for (let i = 0; i < tries; i++) {
+    const connection = target.connection;
+    const host = target.config.remote?.automation?.host ?? "";
+    if (connection?.automation === "open") return { ok: true, text: `The automation host ${host} answered.` };
+    if (connection?.automation === "failed") {
+      return { ok: false, text: `The automation host ${host} did not answer: ${connection.automation_error ?? "no reason was given"}` };
+    }
+    await new Promise((resolve) => setTimeout(resolve, waitMs));
+    target = (await api.targets()).find((x) => x.name === name) ?? target;
+  }
+  return { ok: false, text: "The automation host has not answered yet. The check goes on in the background, and the state of the automation host in this section shows its result." };
+}
+
 /** The automation host of a Slurm target: create its key, install the guard, check the host. */
 export function AutomationSection({ t }: { t: TargetOut }) {
   const api = useApi();
@@ -309,7 +327,12 @@ export function AutomationSection({ t }: { t: TargetOut }) {
   const [autoHost, setAutoHost] = useState(remote.automation?.host ?? "");
   const [sources, setSources] = useState((remote.automation?.source_addresses ?? []).join(" "));
   const [setup, setSetup] = useState<AutomationSetupOut | null>(null);
-  const act = useMutation({ mutationFn: (f: () => Promise<unknown>) => f(), onSettled: refresh });
+  // What the last button did, in words: the guard version installed, or the answer of the automation host.
+  const [outcome, setOutcome] = useState<{ ok: boolean; text: string } | null>(null);
+  const install = useMutation({ mutationFn: () => api.installGuard(t.name), onMutate: () => setOutcome(null),
+    onSuccess: (out) => setOutcome({ ok: true, text: `Guard version ${out.guard_version} installed on ${remote.host}.` }), onSettled: refresh });
+  const check = useMutation({ mutationFn: () => checkAutomationHost(api, t.name), onMutate: () => setOutcome(null),
+    onSuccess: setOutcome, onSettled: refresh });
   const key = useMutation({ mutationFn: () => api.automationKey(t.name, { host: autoHost, port: 22, username: null,
     source_addresses: sources.split(/\s+/).filter(Boolean), address_family: "any", regenerate: false }),
     onSuccess: setSetup, onSettled: refresh });
@@ -322,11 +345,13 @@ export function AutomationSection({ t }: { t: TargetOut }) {
         <Input className="max-w-md" value={sources} onChange={(e) => setSources(e.target.value)} /></Field>
       <div className="mt-2 flex flex-wrap gap-2">
         <Button type="button" variant="outline" onClick={() => key.mutate()}>Create the key</Button>
-        <Button type="button" variant="outline" disabled={!open} onClick={() => act.mutate(async () => setSetup(await api.installGuard(t.name)))}>Install the guard script</Button>
-        <Button type="button" variant="outline" onClick={() => act.mutate(() => api.checkAutomation(t.name))}>Check the automation host</Button>
+        <Button type="button" variant="outline" disabled={!open} onClick={() => install.mutate()}>Install the guard script</Button>
+        <Button type="button" variant="outline" disabled={check.isPending} onClick={() => check.mutate()}>Check the automation host</Button>
       </div>
+      {check.isPending && <Hint role="status">Checking the automation host. A key the workbench has not seen asks for your answer first.</Hint>}
+      {outcome && <Marking as="p" tone={outcome.ok ? "ok" : "warning"} role="status">{outcome.text}</Marking>}
       {setup && <ExternalSteps t={t} setup={setup} />}
-      <ErrorNote error={act.error ?? key.error} />
+      <ErrorNote error={key.error ?? install.error ?? check.error} />
     </details>
   );
 }

@@ -502,7 +502,8 @@ def test_the_guide_order_of_connect_key_and_guard_keeps_one_interactive_login(ap
     assert r.status_code == 200
     assert _target(env)["connection"]["summary"] == "connected"
     r = env.client.post("/api/v1/targets/hpc/automation/guard", headers=env.auth())
-    assert (r.status_code, r.json()["guard_installed"]) == (200, True)
+    assert (r.status_code, r.json()["guard_installed"], r.json()["guard_version"]) == (
+        200, True, 2)
     assert cluster.path(f"{ROOT}/bin/qcw-remote-guard").is_file()
     assert cluster.logins == ["interactive"]
 
@@ -785,3 +786,25 @@ def test_a_stub_workstation_target_with_an_image_setting_still_reports_the_stand
     image = _target(env, "ws")["image"]
     assert (image["state"], image["reference"], image["message"]) == (
         "stand_in", None, STAND_IN_MESSAGE)
+
+
+def test_a_new_target_is_reported_unreachable_at_once_and_reachable_right_after_its_login(
+        api_remote):
+    env, cluster = api_remote
+    stop = threading.Event()
+    prober = threading.Thread(target=env.ctx.manager.serve_probe_requests, args=(stop,),
+                              kwargs={"wait_seconds": 0.01}, daemon=True)
+    prober.start()
+    try:
+        browser = env.browser()
+        assert browser.post("/api/v1/targets", json=hpc_body(cluster)).status_code == 201
+        before = _until(lambda: (t := _target(env))["checked_at"] and t, "the first check")
+        assert before["available"] is False and before["unavailable_reason"].startswith(
+            "Not connected to 127.0.0.1")
+        browser.post("/api/v1/targets/hpc/connect")
+        browser_login(browser, "hpc")
+        after = _until(lambda: (t := _target(env))["available"] and t, "the check after login")
+        assert (after["unavailable_reason"], after["connection"]["summary"]) == (None, "connected")
+    finally:
+        stop.set()
+        prober.join()

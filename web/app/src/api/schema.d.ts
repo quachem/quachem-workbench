@@ -1480,6 +1480,11 @@ export interface components {
             guard_installed: boolean;
             /** Guard Path */
             guard_path: string;
+            /**
+             * Guard Version
+             * @description The version of qcw-remote-guard that this call installed; null when it installed nothing.
+             */
+            guard_version: number | null;
             /** Key Path */
             key_path: string;
             /** Public Key */

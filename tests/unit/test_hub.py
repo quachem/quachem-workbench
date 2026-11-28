@@ -426,3 +426,18 @@ def test_an_upload_under_way_survives_a_change_of_the_automation_host(hub, clust
     assert [r.exit_status for r in results] == [0]
     assert cluster.path(folder + "/big.bin").stat().st_size == 2 * 2**20
     assert cluster.logins == ["interactive"]
+
+
+def test_a_target_that_never_connected_reports_disconnected_with_no_check_yet(hub, cluster):
+    hub.set_config(slurm_target(cluster))
+    snap = hub.snapshot("hpc")
+    assert (snap.summary, snap.last_checked_at, snap.next_check_at) == ("disconnected", None, None)
+
+
+def test_a_successful_login_checks_the_target_at_once(hub, cluster, remote_clock):
+    hub.set_config(slurm_target(cluster))
+    opened = []
+    hub.connected_listeners.append(opened.append)
+    snap = login(hub, "hpc")
+    assert (snap.summary, snap.last_checked_at) == ("connected", remote_clock.now)
+    assert opened == ["hpc"]

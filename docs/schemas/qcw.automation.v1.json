@@ -19,6 +19,18 @@
           "title": "Guard Path",
           "type": "string"
         },
+        "guard_version": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The version of qcw-remote-guard that this call installed; null when it installed nothing.",
+          "title": "Guard Version"
+        },
         "key_path": {
           "title": "Key Path",
           "type": "string"
@@ -34,7 +46,8 @@
         "fingerprint",
         "authorized_keys_line",
         "guard_path",
-        "guard_installed"
+        "guard_installed",
+        "guard_version"
       ],
       "title": "AutomationSetupOut",
       "type": "object"

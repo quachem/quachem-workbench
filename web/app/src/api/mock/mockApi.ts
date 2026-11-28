@@ -1412,7 +1412,8 @@ export class MockWorkbench implements WorkbenchApi {
     const auto = remote.automation!;
     return { key_path: auto.identity_file, public_key: DEMO_KEY, fingerprint: "SHA256:demonstration-key",
       authorized_keys_line: `restrict,from="${auto.source_addresses.join(",")}",command="${remote.remote_root}/bin/qcw-remote-guard ${remote.remote_root} ${auto.username ?? remote.username}" ${DEMO_KEY}`,
-      guard_path: `${remote.remote_root}/bin/qcw-remote-guard`, guard_installed: installed };
+      guard_path: `${remote.remote_root}/bin/qcw-remote-guard`, guard_installed: installed,
+      guard_version: installed ? 2 : null };
   }
 
   private targetOut(name: string): TargetOut {

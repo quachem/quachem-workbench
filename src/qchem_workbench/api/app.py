@@ -517,7 +517,8 @@ def _automation_out(ctx: ApiContext, name: str, *, guard_installed: bool) -> Aut
         authorized_keys_line=authorized_keys_line(public, root=remote.remote_root,
                                                   user=auto.username or remote.username,
                                                   source_addresses=auto.source_addresses),
-        guard_path=guard_path(remote.remote_root), guard_installed=guard_installed)
+        guard_path=guard_path(remote.remote_root), guard_installed=guard_installed,
+        guard_version=GUARD_VERSION if guard_installed else None)
 
 
 def _submit(ctx: ApiContext, who: Caller, *, project_id: str,
@@ -1519,6 +1520,7 @@ def start_target_events(ctx: ApiContext) -> TargetEvents:
     events = TargetEvents(ctx)
     if ctx.remote is not None:
         ctx.remote.hub.listeners.append(events.notify)
+        ctx.remote.hub.connected_listeners.append(ctx.manager.request_target_check)
         ctx.remote.images.listeners.append(events.notify)
     ctx.target_events = events
     return events

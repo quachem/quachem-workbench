@@ -566,7 +566,8 @@ EXAMPLES = [
         "authorized_keys_line": 'restrict,from="203.0.113.*",command="/home/clg_x/qcw/bin/'
                                 'qcw-remote-guard /home/clg_x/qcw clg_x" ssh-ed25519 AAAAC3Nza '
                                 "qchem-workbench automation",
-        "guard_path": "/home/clg_x/qcw/bin/qcw-remote-guard", "guard_installed": False}),
+        "guard_path": "/home/clg_x/qcw/bin/qcw-remote-guard", "guard_installed": False,
+        "guard_version": None}),
     ("ImageBuildIn", {"image": None}),
     ("Settings", SETTINGS),
     ("SettingsPatch", {"port": 48211, "engine_image": None, "projects_root": "/data/qcw",
