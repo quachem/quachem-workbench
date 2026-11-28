@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Marking } from "../ui/Badges";
-import { broadened, DEFAULT_FWHM_CM1, DEFAULT_SCALE_FACTOR, DISPLAY_DEFAULTS_SOURCE, matchPeaks,
+import { broadened, DEFAULT_FWHM_CM1, DEFAULT_SCALE_FACTOR, matchPeaks,
   parsePeakList, parseSpectrum, scaleModes, type TraceKind } from "../chem/spectrum";
 import { frequenciesCsv, frequenciesJcamp } from "../chem/export";
 import { parseJcamp } from "../chem/jcamp";
@@ -72,11 +72,13 @@ export function SpectrumView({ job, out }: { job: JobOut; out: ResultOut }) {
         <div>
           <Field label="Frequency scale factor" htmlFor={ids.factor}>
             <Input id={ids.factor} inputMode="decimal" value={factorText} onChange={(e) => setFactorText(e.target.value)} /></Field>
-          <Hint>{factor === 1 ? "Unscaled harmonic frequencies. " : ""}The workbench's own
-            fitted factor for each method comes from its validation (tier C), which has not run yet;
-            you can type a published factor for this method. Provisional default: {DISPLAY_DEFAULTS_SOURCE}.</Hint>
+          <Hint>Calculated harmonic frequencies are usually a few percent higher than measured ones,
+            because real vibrations are anharmonic. A scale factor below 1 corrects for this (published
+            factors are typically 0.96 to 0.98); 1 shows the frequencies unscaled.</Hint>
           <Field label="Line width (FWHM, cm⁻¹)" htmlFor={ids.fwhm}>
             <Input id={ids.fwhm} inputMode="decimal" value={fwhmText} onChange={(e) => setFwhmText(e.target.value)} /></Field>
+          <Hint>The width of each predicted band, so close bands stay apart. {DEFAULT_FWHM_CM1} cm⁻¹ is the
+            workbench&apos;s starting value (provisional).</Hint>
           <div className="flex flex-wrap items-center gap-3">
             <label htmlFor={ids.from} className="flex items-center gap-2">From <Input id={ids.from} type="number" className="w-24" value={range.from} step={100}
               onChange={(e) => setRange({ ...range, from: Number(e.target.value) })} /></label>
@@ -129,10 +131,13 @@ export function SpectrumView({ job, out }: { job: JobOut; out: ResultOut }) {
       </svg>
       {/* Each entry shows a sample of its line; the words carry the meaning without the sample. */}
       <div className="legend">
-        <span><LineSample className="curve" />Solid: predicted ({factor === 1 ? "unscaled" : `scaled by ${factor}`})</span>
-        <span><LineSample className="measured" />Dashed: measured peaks</span>
+        <span><LineSample className="curve" />Solid line: predicted spectrum ({factor === 1 ? "unscaled" : `scaled by ${factor}`})</span>
+        <span><LineSample className="measured" />Dashed lines: your measured peaks</span>
         {trace && <span><LineSample className="trace" />Dashed curve: {trace.name}</span>}
       </div>
+      <Hint>The solid line is the spectrum the calculation predicts; the dashed lines are what you
+        measured. Predicted bands sit at higher wavenumbers than measured ones because the calculation
+        treats each vibration as harmonic, which overestimates the frequency.</Hint>
       {imaginary.length > 0 && (
         <Marking as="p" tone="error">The spectrum leaves out {imaginary.length} imaginary
           mode{imaginary.length > 1 ? "s" : ""} ({imaginary.map((m) => `${Math.abs(m.harmonic).toFixed(1)}i cm⁻¹`).join(", ")}),
