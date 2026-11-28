@@ -1,10 +1,11 @@
 """Approval limits for command-line submissions (spec section 4, "Approval for compute").
 
-A submission from the command line that exceeds a limit waits until the researcher approves it
-in the workbench window. Submissions from the interface never wait, because the researcher made
-them. The limits catch mistakes, such as an agent submitting a far larger batch than the
-researcher meant. Any program that runs under the researcher's account can change the settings
-file, so the limits cannot hold back a program that sets out to get round them.
+When a job submitted from the command line goes over a limit, the workbench holds it until the
+researcher approves it in the workbench window. The workbench never holds a submission from the
+interface, because the researcher made it. The researcher sets the limits to catch mistakes,
+such as an agent submitting a far larger batch than the researcher meant. Any program that runs
+under the researcher's account can change the settings file, so a program that sets out to get
+round the limits can do so.
 
 Each job carries only its own reasons (job_reasons: its molecule's size and its target), and the
 submission's reason (submission_reasons: how many jobs it holds) is recorded once for the

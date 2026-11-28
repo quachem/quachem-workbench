@@ -71,11 +71,12 @@ function Limits({ limits }: { limits: ApprovalLimits }) {
   return (
     <PanelForm onSubmit={submit} aria-labelledby="limits-title">
       <h2 id="limits-title">Approval limits</h2>
-      <Hint>Jobs submitted from the command line, for example by an agent, wait here when they go over these
-        limits. Jobs you submit in this window never wait. The limits catch mistakes, such as an agent submitting
-        a far larger batch than you meant. Any program that runs under your account can change the settings file,
-        so the limits cannot hold back a program that sets out to get round them. The number of atoms stands in
-        for the cost of a job until the workbench can estimate run times.</Hint>
+      <Hint>When a job submitted from the command line, for example by an agent, goes over these limits, the
+        workbench holds it here until you approve it. The workbench never holds a job you submit in this window.
+        You can set these limits to catch mistakes, such as an agent submitting a far larger batch than you meant.
+        Any program that runs under your account can change the settings file, so a program that sets out to get
+        round the limits can do so. The workbench counts a job's atoms as a stand-in for its cost until it can
+        estimate run times.</Hint>
       <Field label="Most jobs in one submission">
         <Input className="w-24" value={jobs} onChange={(e) => setJobs(e.target.value)} inputMode="numeric" /></Field>
       <Field label="Most atoms in one molecule">
