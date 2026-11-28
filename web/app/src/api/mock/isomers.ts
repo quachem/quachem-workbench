@@ -1,7 +1,7 @@
 // The mock API's copy of the service's job-set comparison (src/qchem_workbench/core/isomers.py),
 // so the interface can be developed and tested without the service. Both copies are tested
 // against tests/fixtures/isomer-comparison.json, so they give the same output. The chemistry
-// choices are the service's and are provisional (docs/decisions.md, "Job-set comparison").
+// choices are the service's and are provisional (docs/decisions.md, "Job-set comparison (provisional)").
 import type { IsomerGroup, IsomerRow } from "../types";
 
 /** The Hill formula of a list of element symbols: carbon, hydrogen, then the rest alphabetically. */
