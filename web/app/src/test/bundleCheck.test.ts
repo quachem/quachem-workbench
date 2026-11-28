@@ -138,7 +138,7 @@ describe("the bundle check with the sketcher page", () => {
     const part = `//${"x".repeat(300_000)}`;
     const r = bundle({ ...base, "main.js": 'import"./client.js";import"./a.js";import"./b.js";import"./c.js"',
       "a.js": part, "b.js": part, "c.js": part });
-    expect([r.status, r.out]).toEqual([1, expect.stringContaining("over its budget of 610000")]);
+    expect([r.status, r.out]).toEqual([1, expect.stringContaining("over its budget of 520000")]);
   });
   it("still checks a lazy chunk for styles added at run time", () => {
     const r = bundle({ ...base, "main.js": 'import"./client.js";import("./Screen-a.js")', "Screen-a.js": STYLE });
