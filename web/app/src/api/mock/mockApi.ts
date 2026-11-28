@@ -6,12 +6,13 @@
 import { ApiError, JOB_PAGE_SIZE, REASON_MESSAGE, ServiceUnreachable, SET_PAGE_SIZE } from "../port";
 import type { JobQuery, LinkState, LiveEvent, SetQuery, WorkbenchApi } from "../port";
 import type {
-  ApprovalLimits, HealthOut, HoldOut, JobOut, JobPage, JobState, ArchiveLinkOut, MethodsOut, NameLookupOut, NameMatch, PrepareIn, PreparedOut, CheckOut, DepictIn, DepictOut, SetPage,
+  ApprovalLimits, HealthOut, HoldOut, JobOut, JobPage, JobState, ArchiveLinkOut, MethodsOut, BasisListOut, BasisCheckOut, NameLookupOut, NameMatch, PrepareIn, PreparedOut, CheckOut, DepictIn, DepictOut, SetPage,
   MoveIn, ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, StartMode, StartModeOut, ServiceOut, SetOut, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetConfig, TargetOut, TargetPatch, Task, AuthAnswerIn, AuthPromptOut, AutomationKeyIn,
   AutomationSetupOut, ConnectionOut, ImageBuildIn, ImageStateOut, RemoteConfig, SlurmConfig,
 } from "../types";
 import { nextOpening, parseWindow, windowOpen } from "../../schedule/windows";
+import basisJson from "./basis.json";
 import methodsJson from "./methods.json";
 import depictionSvg from "./depiction.svg?raw";
 import preparedJson from "./prepared.json";
@@ -21,6 +22,10 @@ import { SEED_JOBS, SEED_PROJECTS, SEED_SETS, START } from "./seed";
 
 const RESULTS = resultsJson as unknown as Record<string, ResultOut>;
 const METHODS = methodsJson as unknown as MethodsOut;
+const BASIS_NAMES = basisJson as unknown as [string, string, string][];
+/** The service's loose name match (core/basis.py): no case, hyphens, underscores or spaces. */
+const basisKey = (name: string) => name.toLowerCase().replace(/[-_ ]/g, "");
+const rank = (key: string, wanted: string) => (key === wanted ? 0 : key.startsWith(wanted) ? 1 : 2);
 /** The structures the service prepared for these SMILES strings (scripts/make_mock_molecules.py). */
 const PREPARED = preparedJson as unknown as Record<string, PreparedOut>;
 
@@ -863,6 +868,31 @@ export class MockWorkbench implements WorkbenchApi {
   async methods(): Promise<MethodsOut> {
     this.ready();
     return structuredClone(METHODS);
+  }
+
+  /** The mock searches the same names as the service, from basis.json (name, display, elements). */
+  async basisSets(q: string, limit = 20): Promise<BasisListOut> {
+    this.ready();
+    const wanted = basisKey(q);
+    const hits = wanted === "" ? [] : BASIS_NAMES.filter(([, display]) => basisKey(display).includes(wanted))
+      .sort(([, a], [, b]) => rank(basisKey(a), wanted) - rank(basisKey(b), wanted) || basisKey(a).length - basisKey(b).length
+        || basisKey(a).localeCompare(basisKey(b)));
+    return { curated: structuredClone(METHODS.bases), matches: hits.slice(0, limit).map(([name, display]) => ({ name, display })) };
+  }
+
+  async checkBasis(name: string, elements: string[]): Promise<BasisCheckOut> {
+    this.ready();
+    const entry = BASIS_NAMES.find(([, display]) => basisKey(display) === basisKey(name));
+    if (entry === undefined) {
+      const close = BASIS_NAMES.filter(([, display]) => basisKey(display).includes(basisKey(name))).slice(0, 3).map(([, d]) => d);
+      return { ok: false, message: `unknown basis set '${name}'${close.length ? `; close matches: ${close.join(", ")}` : ""}`, suggestions: close };
+    }
+    const covered = new Set(entry[2].split(" "));
+    const missing = [...new Set(elements)].filter((e) => !covered.has(e)).sort();
+    if (missing.length > 0) {
+      return { ok: false, suggestions: [], message: `${name} does not cover ${missing.join(", ")}; choose a basis set that defines every element in the molecule` };
+    }
+    return { ok: true, message: `${name} covers ${elements.join(", ") || "every element"}.`, suggestions: [] };
   }
 
   /** The browser has no RDKit, so the mock prepares only the SMILES strings in prepared.json. */

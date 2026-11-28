@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from "@tanstack/react-router";
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { MockWorkbench } from "../api/mock/mockApi";
 import { ApiProvider } from "../app/api-context";
@@ -38,5 +39,15 @@ describe("a job page's way back and on", () => {
     const nav = await screen.findByRole("navigation", { name: "Breadcrumbs" });
     expect(within(nav).getAllByRole("listitem").filter((li) => li.getAttribute("aria-hidden") !== "true").map((li) => li.textContent))
       .toEqual(["Projects", "Thesis chapter 3", "C2H4O isomers", "vinyl alcohol"]);
+  });
+
+  it("names the provisional defaults in plain words and links to the Provenance tab once, not on the Summary tab", async () => {
+    setup("job-vinyl-alcohol");
+    const notes = await screen.findAllByText(/^Provisional defaults, pending a chemist's review: /);
+    expect(notes).toHaveLength(1);
+    expect(notes[0]!.textContent).toMatch(/integration grid/);
+    expect(notes[0]!.textContent).not.toMatch(/grid_level/);
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Provenance tab" }));
+    expect((await screen.findByRole("tab", { name: "Provenance" })).getAttribute("aria-selected")).toBe("true");
   });
 });

@@ -7,7 +7,6 @@ import methods from "../api/mock/methods.json";
 import { MockWorkbench } from "../api/mock/mockApi";
 import type { MethodsOut } from "../api/types";
 import { ApiProvider } from "../app/api-context";
-import { provisionalLine } from "../format/labels";
 import type { Task } from "./jobInput";
 import { MethodPicker } from "./MethodPicker";
 
@@ -30,8 +29,17 @@ describe("the method picker", () => {
     const labels = [...select.querySelectorAll("option")].map((o) => o.textContent);
     expect(labels).toEqual(["Default: r2SCAN-3c (provisional)", "r2SCAN-3c (default, provisional)", "B3LYP-D3(BJ)",
       "PBE0-D3(BJ)", "ωB97X-3c", "ωB97X-V", "Hartree-Fock"]);
-    expect(screen.getByText(`${provisionalLine(["method", "basis"])} Source of the method: ${LIST.default_method_source}`)).toBeTruthy();
-    expect(provisionalLine(["method", "basis"])).toBe("Provisional defaults (pending expert review): method, basis.");
+    expect(screen.getByText(/^Provisional defaults, pending a chemist's review: method, integration grid, /)).toBeTruthy();
+    expect(screen.getByText(/Source of the method: Grimme et al\./)).toBeTruthy();
+  });
+
+  it("marks the defaults left in place as provisional in plain words when another method is chosen", async () => {
+    setup();
+    const user = userEvent.setup();
+    await user.selectOptions(await screen.findByLabelText("Method"), "b3lyp-d3bj");
+    expect(await screen.findByText(/^Provisional defaults, pending a chemist's review: basis set def2-TZVP, integration grid, SCF convergence threshold, most SCF iterations, optimiser, most optimisation steps, optimisation thresholds, temperature, pressure, symmetry tolerance, effective core potentials, device\.$/)).toBeTruthy();
+    await user.selectOptions(screen.getByLabelText("Basis set"), "def2-svp");
+    expect((await screen.findByText(/^Provisional defaults, pending a chemist's review: integration grid,/))).toBeTruthy();
   });
 
   it("shows the chosen method's caveat notes and, for a method that fixes its basis, that basis", async () => {
@@ -62,7 +70,7 @@ describe("the method picker", () => {
     await user.selectOptions(select, "hf");  // user-event drives a select through its options
     await user.tab();
     expect(document.activeElement).toBe(screen.getByLabelText("Basis set"));
-    await user.keyboard("def2-svp");
-    expect((document.activeElement as HTMLInputElement).value).toBe("def2-svp");
+    await user.selectOptions(screen.getByLabelText("Basis set"), "def2-svp");
+    expect((document.activeElement as HTMLSelectElement).value).toBe("def2-svp");
   });
 });

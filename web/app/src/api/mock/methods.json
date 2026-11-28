@@ -87,6 +87,98 @@
       "display": "vDZP"
     }
   ],
+  "defaults": [
+    {
+      "key": "basis",
+      "label": "basis set",
+      "value": "def2-tzvp",
+      "provisional": true,
+      "source": "Spec section 4, chemistry defaults table (higher-level options use def2-TZVP)"
+    },
+    {
+      "key": "grid_level",
+      "label": "integration grid",
+      "value": 3,
+      "provisional": true,
+      "source": "PySCF 2.15.1 default (dft.gen_grid.Grids.level); a method can set a finer grid for frequency tasks (MethodSpec.hessian_grid_level)"
+    },
+    {
+      "key": "scf_conv_tol",
+      "label": "SCF convergence threshold",
+      "value": 1e-09,
+      "provisional": true,
+      "source": "PySCF 2.15.1 default (scf.hf.SCF.conv_tol)"
+    },
+    {
+      "key": "scf_max_cycle",
+      "label": "most SCF iterations",
+      "value": 100,
+      "provisional": true,
+      "source": "PySCF 2.15.1 allows 50 cycles; the workbench allows 100 before reporting non-convergence"
+    },
+    {
+      "key": "optimizer",
+      "label": "optimiser",
+      "value": "geometric",
+      "provisional": true,
+      "source": "geomeTRIC 1.1.1, a required dependency of GPU4PySCF 1.9.2; geomeTRIC against pyberny is an open question for the chemist collaborator"
+    },
+    {
+      "key": "opt_max_steps",
+      "label": "most optimisation steps",
+      "value": 100,
+      "provisional": true,
+      "source": "PySCF 2.15.1 default (geomopt.geometric_solver.kernel maxsteps)"
+    },
+    {
+      "key": "opt_convergence",
+      "label": "optimisation thresholds",
+      "value": {
+        "convergence_energy": 1e-06,
+        "convergence_grms": 0.0003,
+        "convergence_gmax": 0.00045,
+        "convergence_drms": 0.0012,
+        "convergence_dmax": 0.0018
+      },
+      "provisional": true,
+      "source": "PySCF 2.15.1 default (geomopt.geometric_solver.kernel docstring; geomeTRIC defaults)"
+    },
+    {
+      "key": "temperature_k",
+      "label": "temperature",
+      "value": 298.15,
+      "provisional": true,
+      "source": "IUPAC standard ambient temperature"
+    },
+    {
+      "key": "pressure_pa",
+      "label": "pressure",
+      "value": 101325.0,
+      "provisional": true,
+      "source": "PySCF 2.15.1 default (hessian.thermo.thermo pressure, 1 atm)"
+    },
+    {
+      "key": "symmetry_tolerance_bohr",
+      "label": "symmetry tolerance",
+      "value": 0.01,
+      "provisional": true,
+      "source": "NWChem's default atom-equivalence threshold for automatic symmetry detection (geometry directive keyword autosym, default 1d-2; threquiv = 1d-2 in src/geom/geom_input.F, applied to coordinates stored in atomic units); used for the point group and rotational symmetry number of RRHO thermochemistry"
+    },
+    {
+      "key": "ecp",
+      "label": "effective core potentials",
+      "value": "basis-defined",
+      "provisional": true,
+      "source": "Basis-set-exchange 0.12 and PySCF 2.15.1: a basis set is used with the effective core potential that its own definition in basis-set-exchange gives for an element (PySCF's ecp=<basis name> convention); elements with none stay all-electron; for the chemist's review"
+    },
+    {
+      "key": "device",
+      "label": "device",
+      "value": "auto",
+      "provisional": true,
+      "source": "Spec section 3: the GPU when it is usable and enabled for the method, otherwise the CPU"
+    }
+  ],
   "default_method": "r2scan-3c",
   "default_method_source": "Grimme et al., J. Chem. Phys. 2021, 154, 064103; spec section 4, chemistry defaults table",
   "default_method_provisional": true

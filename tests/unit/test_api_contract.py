@@ -128,6 +128,8 @@ ROUTES = {
     "GET /api/v1/methods": NO_INPUT,
     "POST /api/v1/molecules/prepare": WITH_BODY,
     "POST /api/v1/molecules/check": WITH_BODY,
+    "GET /api/v1/basis-sets": BASE,
+    "POST /api/v1/basis-sets/check": WITH_BODY,
     "POST /api/v1/molecules/depict": WITH_BODY,
     "GET /api/v1/lookup/name": BASE | {404, 409},
     "GET /api/v1/service/start-mode": NO_INPUT,

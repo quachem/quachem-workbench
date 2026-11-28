@@ -11,7 +11,7 @@ import type { JobQuery, LinkState, SetQuery, LiveEvent, WorkbenchApi } from "./p
 import type { paths } from "./schema";
 import { readSse } from "./sse";
 import type {
-  ApprovalLimits, ArchiveLinkOut, ErrorOut, HealthOut, JobOut, JobPage, MethodsOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, CheckOut, DepictIn, DepictOut, ProjectIn, ProjectPatch,
+  ApprovalLimits, ArchiveLinkOut, ErrorOut, HealthOut, JobOut, JobPage, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, CheckOut, DepictIn, DepictOut, ProjectIn, ProjectPatch,
   ProjectOut, RebuildOut, RegisterIn, ResultOut, StartMode, StartModeOut, ServiceOut, SetOut, SetPage, Settings, SettingsPatch, SubmissionIn, SubmissionOut, TargetOut,
   ProgressOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn, TargetConfig,
 } from "./types";
@@ -231,6 +231,12 @@ export class HttpWorkbench implements WorkbenchApi {
   }
   rebuildIndex(): Promise<RebuildOut> { return this.call(() => this.client.POST("/api/v1/index/rebuild")); }
   methods(): Promise<MethodsOut> { return this.call(() => this.client.GET("/api/v1/methods")); }
+  basisSets(q: string, limit?: number): Promise<BasisListOut> {
+    return this.call(() => this.client.GET("/api/v1/basis-sets", { params: { query: { q, limit } } }));
+  }
+  checkBasis(name: string, elements: string[]): Promise<BasisCheckOut> {
+    return this.call(() => this.client.POST("/api/v1/basis-sets/check", { body: { name, elements } }));
+  }
   prepareMolecule(body: PrepareIn): Promise<PreparedOut> {
     return this.call(() => this.client.POST("/api/v1/molecules/prepare", { body }));
   }

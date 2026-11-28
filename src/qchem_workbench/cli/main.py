@@ -37,7 +37,7 @@ from typer.exceptions import Abort
 
 from .. import __version__
 from ..core.calculation import DEVICES
-from ..core.defaults import DEFAULTS
+from ..core.defaults import DEFAULTS, setting_label
 from ..core.gpu import cuda_version_text, gpu_is_usable, launch_mode, no_gpu_reason
 from ..core.methods import METHODS
 from ..executors.base import EngineUnavailable
@@ -270,8 +270,9 @@ def run(
         if error is not None:
             typer.echo(f"error: {error[0]}", err=True)
         if entries:
-            typer.echo("All results are gas-phase values. Provisional defaults (pending expert "
-                       f"review): {', '.join(entries[0]['provisional_defaults'])}.")
+            plain = ", ".join(setting_label(k) for k in entries[0]["provisional_defaults"])
+            typer.echo("All results are gas-phase values. Provisional defaults, pending a "
+                       f"chemist's review: {plain}.")
     if error is not None:
         raise typer.Exit(error[1])
     raise typer.Exit(EXIT_FAILED if any(e["status"] != "completed" for e in entries)
@@ -322,7 +323,7 @@ def methods(as_json: Annotated[bool, typer.Option("--json", help="Print JSON (sc
                      "gpu_enabled": m.gpu_enabled, "cpu_gradients": m.cpu_gradients,
                      "notes": m.notes, "source": m.source}
                     for m in METHODS.values()],
-        "defaults": {k: asdict(d) for k, d in DEFAULTS.items()},
+        "defaults": {k: asdict(d) | {"label": setting_label(k)} for k, d in DEFAULTS.items()},
     }
     if as_json:
         typer.echo(json.dumps(data, indent=2))

@@ -25,6 +25,10 @@ _POPLE = re.compile(r"(?:6311?|321|431)\+{0,2}g(?:\*{1,2}|s{1,2})?(?:\([a-z0-9,]
 class UnknownBasisError(SettingError):
     """No basis set of this name is known to PySCF or basis-set-exchange."""
 
+    def __init__(self, message: str, suggestions: Iterable[str] = ()):
+        super().__init__(message)
+        self.suggestions = list(suggestions)
+
 
 @cache
 def _shipped() -> dict:
@@ -62,7 +66,7 @@ def basis_elements(name: str, coverage: dict | None = None) -> frozenset[str] | 
     shown.update({pyscf_key(v["display"]): v["display"] for v in data["bse"].values()})
     close = difflib.get_close_matches(key, list(shown), n=3, cutoff=0.75)
     hint = f"; close matches: {', '.join(shown[c] for c in close)}" if close else ""
-    raise UnknownBasisError(f"unknown basis set {name!r}{hint}")
+    raise UnknownBasisError(f"unknown basis set {name!r}{hint}", [shown[c] for c in close])
 
 
 def display_name(name: str, coverage: dict | None = None) -> str:
@@ -73,6 +77,28 @@ def display_name(name: str, coverage: dict | None = None) -> str:
         if pyscf_key(entry["display"]) == key:
             return entry["display"]
     return name
+
+
+def search_basis_names(query: str, limit: int = 20,
+                       coverage: dict | None = None) -> list[tuple[str, str]]:
+    """Basis sets whose name contains ``query``, as (name, display) pairs, best match first.
+
+    The search ignores case, hyphens, underscores and spaces, so "DEF2 tzvpp" finds def2-TZVPP.
+    A name that is exactly the query comes first, then names that start with it, then the rest
+    by length and alphabet. A blank query finds nothing.
+    """
+    data = coverage if coverage is not None else _shipped()
+    wanted = pyscf_key(query)
+    if not wanted:
+        return []
+    names: dict[str, tuple[str, str]] = {}
+    for entry in data["bse"].values():
+        names[pyscf_key(entry["display"])] = (entry["display"].lower(), entry["display"])
+    for key in data["pyscf"]:
+        names.setdefault(key, (key, key))
+    hits = [(k, v) for k, v in names.items() if wanted in k]
+    hits.sort(key=lambda kv: (kv[0] != wanted, not kv[0].startswith(wanted), len(kv[0]), kv[0]))
+    return [v for _, v in hits[:limit]]
 
 
 def check_basis_name(name: str, coverage: dict | None = None) -> None:

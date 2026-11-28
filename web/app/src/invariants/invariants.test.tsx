@@ -214,7 +214,7 @@ describe("invariants", () => {
 
   it("A structure that is not a minimum is never presented as a minimum", () => {
     const out = RESULTS["job-not-minimum"]!;
-    render(<ResultSummaryPanel job={job("job-not-minimum")} out={out} />);
+    render(<ResultSummaryPanel out={out} />);
     expect(screen.getByText("NOT A MINIMUM: imaginary frequencies present")).toBeTruthy();
     expect(screen.queryByText(/^A minimum/)).toBeNull();
     expect(resultSummaryText(job("job-not-minimum"), out)).toContain("NOT A MINIMUM");
@@ -234,12 +234,12 @@ describe("invariants", () => {
     // The water fixture has thermochemistry; mark its frequency analysis as a non-minimum.
     const water = structuredClone(RESULTS["job-water"]!) as { result: { vibrations: { is_minimum: boolean } } } & ResultOut;
     expect(water.summary.thermochemistry).toBeTruthy();
-    const asMinimum = render(<ResultSummaryPanel job={job("job-water")} out={water} />);
+    const asMinimum = render(<ResultSummaryPanel out={water} />);
     expect(screen.getByText("Gibbs energy G")).toBeTruthy();
     asMinimum.unmount();
     expect(resultSummaryText(job("job-water"), water)).toContain("Gibbs energy G");
     water.result.vibrations.is_minimum = false;
-    render(<ResultSummaryPanel job={job("job-water")} out={water} />);
+    render(<ResultSummaryPanel out={water} />);
     expect(screen.queryByText("Gibbs energy G")).toBeNull();
     expect(resultSummaryText(job("job-water"), water)).not.toContain("Gibbs energy G");
     const [group] = isomerTable([{ jobId: "a", name: "a", method: "m", basis: "b", elements: ["H", "H"],

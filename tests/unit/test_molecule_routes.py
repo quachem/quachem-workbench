@@ -460,3 +460,48 @@ def test_checking_a_smiles_string_of_more_than_300_atoms_says_so_in_plain_words(
     assert body["ok"] is False
     assert body["problems"][0]["message"] == (
         "This molecule has 362 atoms with its hydrogens; the workbench handles at most 300.")
+
+
+def test_the_basis_list_offers_the_curated_sets_and_finds_others_by_a_loose_name(api_env):
+    body = api_env.client.get("/api/v1/basis-sets", params={"q": "DEF2 tzvpp"},
+                              headers=api_env.auth()).json()
+    assert {"name": "def2-tzvp", "display": "def2-TZVP"} in body["curated"]
+    assert body["matches"][0] == {"name": "def2-tzvpp", "display": "def2-TZVPP"}
+
+
+def test_a_basis_search_without_text_lists_no_matches_and_respects_the_limit(api_env):
+    empty = api_env.client.get("/api/v1/basis-sets", headers=api_env.auth()).json()
+    assert empty["matches"] == [] and len(empty["curated"]) == 6
+    few = api_env.client.get("/api/v1/basis-sets", params={"q": "def2", "limit": 3},
+                             headers=api_env.auth()).json()
+    assert len(few["matches"]) == 3
+
+
+def test_a_basis_without_iodine_is_named_before_submission(api_env):
+    body = api_env.client.post("/api/v1/basis-sets/check", headers=api_env.auth(),
+                               json={"name": "6-31g", "elements": ["C", "H", "I"]}).json()
+    assert body["ok"] is False and body["message"].startswith("6-31g does not cover I")
+
+
+def test_a_basis_covering_every_element_passes_the_check(api_env):
+    body = api_env.client.post("/api/v1/basis-sets/check", headers=api_env.auth(),
+                               json={"name": "def2-tzvp", "elements": ["C", "H"]}).json()
+    assert body == {"ok": True, "message": "def2-tzvp covers C, H.", "suggestions": []}
+
+
+def test_a_misspelt_basis_name_comes_back_with_suggestions(api_env):
+    body = api_env.client.post("/api/v1/basis-sets/check", headers=api_env.auth(),
+                               json={"name": "def2-tzvpq", "elements": ["C"]}).json()
+    assert body["ok"] is False and "def2-TZVP" in body["suggestions"]
+
+
+def test_every_default_has_a_plain_label():
+    from qchem_workbench.core.defaults import DEFAULTS, SETTING_LABEL
+    assert set(DEFAULTS) <= set(SETTING_LABEL) and all("_" not in v for v in SETTING_LABEL.values())
+
+
+def test_the_method_list_carries_each_default_with_its_plain_label_and_source(api_env):
+    body = api_env.client.get("/api/v1/methods", headers=api_env.auth()).json()
+    grid = next(d for d in body["defaults"] if d["key"] == "grid_level")
+    assert (grid["label"], grid["value"], grid["provisional"]) == ("integration grid", 3, True)
+    assert grid["source"].startswith("PySCF 2.15.1 default")

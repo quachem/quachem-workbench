@@ -1,0 +1,38 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "curated": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Curated",
+      "type": "array"
+    },
+    "matches": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Matches",
+      "type": "array"
+    },
+    "query": {
+      "title": "Query",
+      "type": "string"
+    },
+    "schema": {
+      "const": "qcw.basis-sets.v1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "query",
+    "curated",
+    "matches"
+  ],
+  "title": "BasisSetsDocument",
+  "type": "object"
+}

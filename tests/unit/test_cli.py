@@ -339,3 +339,8 @@ def test_aug_cc_pvdz_pp_is_accepted_for_diiodine(tmp_path, cli_env):
                                      "--json"])
     assert result.exit_code == 0, result.output
     assert len(json.loads(result.stdout)["jobs"]) == 1
+
+
+def test_methods_json_gives_each_default_a_plain_label():
+    data = json.loads(runner.invoke(cli.app, ["methods", "--json"]).stdout)
+    assert data["defaults"]["grid_level"]["label"] == "integration grid"

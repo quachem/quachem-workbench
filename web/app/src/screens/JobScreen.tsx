@@ -17,6 +17,7 @@ import { SpectrumView } from "../results/SpectrumView";
 import { Confirmed, ErrorNote, HoldList, Marking, ProvisionalNote, StateBadge, StateConfirmation, StubNotice } from "../ui/Badges";
 import { ProgressPanel } from "../ui/Progress";
 import { useNow } from "../ui/useNow";
+import { useSettingLabels } from "../ui/useSettingLabels";
 
 type Tab = "summary" | "structure" | "spectrum" | "export" | "provenance";
 
@@ -73,6 +74,7 @@ export function JobScreen({ jobId }: { jobId: string }) {
   const api = useApi();
   const navigate = useNavigate();
   const now = useNow();
+  const labels = useSettingLabels();
   const [tab, setTab] = useState<Tab>("summary");
   const job = useQuery({ queryKey: ["job", jobId], queryFn: () => api.job(jobId) });
   const j = job.data;
@@ -127,7 +129,7 @@ export function JobScreen({ jobId }: { jobId: string }) {
           <dt>History</dt><dd>{j.history.map((h) => `${STATE_LABEL[h.state]} ${formatLocal(h.at)}`).join(" → ")}</dd>
           <dt>Job folder</dt><dd className="mono break-all">{j.bundle_dir}</dd>
         </Facts>
-        <ProvisionalNote keys={j.provisional_defaults} />
+        <ProvisionalNote keys={j.provisional_defaults} onOpenProvenance={tabs.some((t) => t.id === "provenance") ? () => setTab("provenance") : undefined} />
         {j.state === "queued" && <Schedule job={j} />}
         <ErrorNote error={cancel.error ?? rerun.error} />
       </Panel>
@@ -136,10 +138,10 @@ export function JobScreen({ jobId }: { jobId: string }) {
           {isStub(out) && <StubNotice />}
           <Tabs tabs={tabs} current={shown} onChange={setTab} />
           <div role="tabpanel" id={`panel-${shown}`} aria-labelledby={`tab-${shown}`}>
-            {shown === "summary" && <><ResultSummaryPanel job={j} out={out} /><OptimisationSteps result={out.result} /></>}
+            {shown === "summary" && <><ResultSummaryPanel out={out} /><OptimisationSteps result={out.result} /></>}
             {shown === "structure" && <StructurePanel job={j} out={out} />}
             {shown === "spectrum" && <SpectrumView job={j} out={out} />}
-            {shown === "export" && <ExportPanel job={j} out={out} />}
+            {shown === "export" && <ExportPanel job={j} out={out} labels={labels} />}
             {shown === "provenance" && <ProvenancePanel job={j} out={out} />}
           </div>
         </Panel>

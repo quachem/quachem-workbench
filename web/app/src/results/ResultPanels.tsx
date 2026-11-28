@@ -6,12 +6,13 @@ import { Button } from "@/components/ui/button";
 import { moleculeXyz, resultSummaryText } from "../chem/export";
 import { downloadText } from "../ui/download";
 import { dipoleMagnitude, formatHartree, fromHartree } from "../chem/units";
+import type { SettingLabels } from "../format/labels";
 import { formatDuration, formatLocal } from "../format/time";
-import { GasPhaseNote, Marking, NotMinimum, ProvisionalNote } from "../ui/Badges";
+import { GasPhaseNote, Marking, NotMinimum } from "../ui/Badges";
 import { isStub } from "../chem/stub";
 import { StructureSlot } from "../structure/StructureSlot";
 
-export function ResultSummaryPanel({ job, out }: { job: JobOut; out: ResultOut }) {
+export function ResultSummaryPanel({ out }: { out: ResultOut }) {
   const s = out.summary;
   const r = out.result;
   if (s.status === "failed" && s.failure) {
@@ -46,15 +47,14 @@ export function ResultSummaryPanel({ job, out }: { job: JobOut; out: ResultOut }
         )}
         <div><dt className="text-[11px] text-muted-foreground">Device</dt><dd className="m-0">{s.device === "gpu" ? "GPU" : s.device === "cpu" ? "CPU" : "none"}</dd></div>
       </dl>
-      <ProvisionalNote keys={job.provisional_defaults} />
     </>
   );
 }
 
-export function ExportPanel({ job, out }: { job: JobOut; out: ResultOut }) {
+export function ExportPanel({ job, out, labels = {} }: { job: JobOut; out: ResultOut; labels?: SettingLabels }) {
   const s = out.summary;
   const molecule = out.result.final_molecule;
-  const text = resultSummaryText(job, out);
+  const text = resultSummaryText(job, out, labels);
   const copy = (value: string) => void navigator.clipboard.writeText(value);
   return (
     <>

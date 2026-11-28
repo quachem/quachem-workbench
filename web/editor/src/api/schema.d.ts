@@ -146,6 +146,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/basis-sets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Basis Sets
+         * @description The curated basis sets, and every basis set whose name contains `q`, ignoring case,
+         *     hyphens, underscores and spaces.
+         */
+        get: operations["list_basis_sets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/basis-sets/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Basis Set
+         * @description Check a basis set name against the elements of the molecules it is for, as the job
+         *     would when it is submitted. A refused name answers 200 with `ok` false.
+         */
+        post: operations["check_basis_set"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/downloads/archive": {
         parameters: {
             query?: never;
@@ -1443,6 +1485,44 @@ export interface components {
             /** Public Key */
             public_key: string;
         };
+        /** BasisCheckIn */
+        BasisCheckIn: {
+            /**
+             * Elements
+             * @description The element symbols of the molecules the basis set is for.
+             */
+            elements: string[];
+            /** Name */
+            name: string;
+        };
+        /** BasisCheckOut */
+        BasisCheckOut: {
+            /**
+             * Message
+             * @description What the check found, in plain words.
+             */
+            message: string;
+            /** Ok */
+            ok: boolean;
+            /**
+             * Suggestions
+             * @description Close basis set names when the name is unknown.
+             */
+            suggestions: string[];
+        };
+        /** BasisListOut */
+        BasisListOut: {
+            /**
+             * Curated
+             * @description The basis sets the workbench offers first.
+             */
+            curated: components["schemas"]["BasisOut"][];
+            /**
+             * Matches
+             * @description Every basis set whose name contains the search text, best match first.
+             */
+            matches: components["schemas"]["BasisOut"][];
+        };
         /** BasisOut */
         BasisOut: {
             /** Display */
@@ -1617,6 +1697,31 @@ export interface components {
              * @description Login prompts waiting in the browser; their text is read with GET /api/v1/auth/prompts
              */
             waiting_prompts: number;
+        };
+        /** DefaultOut */
+        DefaultOut: {
+            /**
+             * Key
+             * @description The setting's name in a job input.
+             */
+            key: string;
+            /**
+             * Label
+             * @description The setting's plain name, as the interface prints it.
+             */
+            label: string;
+            /**
+             * Provisional
+             * @description True until a chemist has reviewed the default.
+             */
+            provisional: boolean;
+            /** Source */
+            source: string;
+            /**
+             * Value
+             * @description The value the workbench uses when the researcher leaves the setting alone.
+             */
+            value: unknown;
         };
         /** DepictIn */
         DepictIn: {
@@ -2186,6 +2291,11 @@ export interface components {
             default_method_provisional: boolean;
             /** Default Method Source */
             default_method_source: string;
+            /**
+             * Defaults
+             * @description Every setting a job leaves at its default, in the order a researcher meets them.
+             */
+            defaults: components["schemas"]["DefaultOut"][];
             /** Methods */
             methods: components["schemas"]["MethodOut"][];
         };
@@ -4134,6 +4244,180 @@ export interface operations {
             };
             /** @description The request body is larger than 16777216 bytes. */
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    list_basis_sets: {
+        parameters: {
+            query?: {
+                q?: string;
+                limit?: number;
+            };
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BasisListOut"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request, its job input, a structure or a setting is not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    check_basis_set: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BasisCheckIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BasisCheckOut"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request is refused: a browser change without this service's Origin, or an operation the credential may not perform. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request, its job input, a structure or a setting is not valid. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

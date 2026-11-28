@@ -217,3 +217,17 @@ def test_molecule_lookup_prints_every_match_with_its_cid(cli_client, tmp_path):
     text = runner.invoke(cli.app, ["molecule", "lookup", "ethanol"]).stdout
     assert "Ethanol  C2H6O  CCO  CID 702" in text
     assert "Ethanol-d  C2H6O  [2H]OCC  CID 6432036" in text
+
+
+def test_basis_list_finds_a_basis_set_by_a_loose_name(cli_client):
+    code, body = _invoke("basis", "list", "--query", "DEF2 tzvpp")
+    assert (code, body["matches"][0]) == (0, {"name": "def2-tzvpp", "display": "def2-TZVPP"})
+    assert runner.invoke(cli.app, ["basis", "list", "--query", "def2 tzvpp"]).stdout.splitlines()[
+        1].startswith("Matches: def2-TZVPP")
+
+
+def test_basis_check_names_the_missing_element_and_exits_2(cli_client):
+    code, body = _invoke("basis", "check", "6-31g", "--elements", "C,H,I")
+    assert (code, body["ok"], body["message"].startswith("6-31g does not cover I")) == (
+        2, False, True)
+    assert _invoke("basis", "check", "def2-tzvp", "--elements", "C,H")[0] == 0

@@ -11,6 +11,22 @@ class Default:
     provisional: bool = True
 
 
+# The plain name of each setting, as the interface and the command line print it.
+SETTING_LABEL: dict[str, str] = {
+    "method": "method", "basis": "basis set", "ecp": "effective core potentials",
+    "device": "device", "scf_conv_tol": "SCF convergence threshold",
+    "scf_max_cycle": "most SCF iterations", "grid_level": "integration grid",
+    "optimizer": "optimiser", "opt_max_steps": "most optimisation steps",
+    "opt_convergence": "optimisation thresholds", "temperature_k": "temperature",
+    "pressure_pa": "pressure", "symmetry_tolerance_bohr": "symmetry tolerance",
+    "density_fitting": "density fitting",
+}
+
+
+def setting_label(key: str) -> str:
+    return SETTING_LABEL.get(key, key.replace("_", " "))
+
+
 DEFAULTS: dict[str, Default] = {
     "method": Default("r2scan-3c", "Grimme et al., J. Chem. Phys. 2021, 154, 064103; spec "
                       "section 4, chemistry defaults table"),

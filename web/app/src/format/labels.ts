@@ -35,9 +35,21 @@ export const HOLD_LABEL: Record<HoldCode, string> = {
   interactive_login: "Waiting for your login",
 };
 
-/** The command line's own sentence (cli/main.py) for the defaults a job did not set. */
-export function provisionalLine(keys: readonly string[]): string {
-  return `Provisional defaults (pending expert review): ${keys.join(", ")}.`;
+/** The plain name of each setting, as the service gives it (GET /api/v1/methods, `defaults`). */
+export type SettingLabels = Readonly<Record<string, string>>;
+
+/** A setting's plain name; a setting the service has no name for is shown with spaces for underscores. */
+export function plainSetting(key: string, labels: SettingLabels = {}): string {
+  return labels[key] ?? key.replaceAll("_", " ");
+}
+
+/** The command line's own sentence (cli/main.py) for the settings left at their provisional defaults. */
+export function provisionalSentence(names: readonly string[]): string {
+  return `Provisional defaults, pending a chemist's review: ${names.join(", ")}.`;
+}
+
+export function provisionalLine(keys: readonly string[], labels: SettingLabels = {}): string {
+  return provisionalSentence(keys.map((k) => plainSetting(k, labels)));
 }
 
 export const GAS_PHASE = "All results are gas-phase values.";

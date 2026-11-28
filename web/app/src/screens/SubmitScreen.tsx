@@ -45,6 +45,7 @@ export function SubmitScreen({ project }: { project?: string }) {
   // One molecule per row, or all the molecules of a job set as a list. Both edit the same draft.
   const [listMode, setListMode] = useState(false);
   const [listProblems, setListProblems] = useState<string[]>([]);
+  const [basisProblem, setBasisProblem] = useState<string | null>(null);
   const [listLines, setListLines] = useState<number[]>([]); // the list's line of each molecule written in it
   const [tried, setTried] = useState(false);
   const [addingTarget, setAddingTarget] = useState(false);
@@ -65,7 +66,7 @@ export function SubmitScreen({ project }: { project?: string }) {
       : { to: "/jobs/$jobId", params: { jobId: out.jobs[0]!.job_id } }) });
   // The list shows its own problems beside its text, so the summary below the form leaves them out.
   const formProblems = draftProblems(draft);
-  const problems = [...formProblems, ...(listMode ? listProblems : [])];
+  const problems = [...formProblems, ...(listMode ? listProblems : []), ...(basisProblem ? [basisProblem] : [])];
   // A refusal that names a molecule is shown under that molecule.
   const refused = submit.error ? moleculeProblem(d, (submit.error as Error).message) : null;
   const send = (e: FormEvent) => {
@@ -121,8 +122,8 @@ export function SubmitScreen({ project }: { project?: string }) {
                 <span><strong>{TASK_LABEL[t]}</strong><br /><Hint as="span">{TASK_HELP[t]}</Hint></span>
               </label>
             ))}
-            <MethodPicker method={d.method} basis={d.basis} task={d.task} device={d.device}
-              onChange={(v) => setD({ ...d, ...v })} />
+            <MethodPicker method={d.method} basis={d.basis} task={d.task} device={d.device} molecules={d.molecules}
+              onChange={(v) => setD({ ...d, ...v })} onBasisProblem={setBasisProblem} />
           </Fieldset>
           <Fieldset legend="Where and when">
             <Field label="Target">

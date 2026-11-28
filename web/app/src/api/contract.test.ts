@@ -94,6 +94,8 @@ describe("the mock API answers as the contract says", () => {
     methods: () => api.methods(),
     prepareMolecule: () => api.prepareMolecule({ format: "smiles", text: "CC=O", name: "acetaldehyde" }),
     lookupName: () => api.lookupName("acetaldehyde"),
+    basisSets: () => api.basisSets("def2"),
+    checkBasis: () => api.checkBasis("def2-tzvp", ["C", "H"]),
     checkSmiles: () => api.checkSmiles("CCO"),
     depict: () => api.depict({ format: "smiles", text: "CCO", theme: "light" }),
     depictMolblock: () => api.depictMolblock({ format: "smiles", text: "CCO", theme: "light" }),

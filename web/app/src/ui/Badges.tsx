@@ -9,6 +9,7 @@ import { finishedNotMinimum, GAS_PHASE, HOLD_LABEL, jobStatusText, notMinimumLab
   NOT_MINIMUM_STATE_HELP, provisionalLine, STATE_HELP } from "../format/labels";
 import { useLink } from "../live/LiveProvider";
 import { STUB_NOTICE } from "../chem/stub";
+import { useSettingLabels } from "./useSettingLabels";
 
 export type StatusTone = "ok" | "busy" | "idle" | "warning" | "error" | "review" | "standin";
 
@@ -107,9 +108,16 @@ export function NotMinimum({ count }: { count: number | null }) {
   );
 }
 
-export function ProvisionalNote({ keys }: { keys: readonly string[] }) {
+/** The settings a job left at their provisional defaults, by their plain names. `onOpenProvenance`
+ *  adds a link to the job's Provenance tab, which lists each setting with its source. */
+export function ProvisionalNote({ keys, onOpenProvenance }: { keys: readonly string[]; onOpenProvenance?: () => void }) {
+  const labels = useSettingLabels();
   if (keys.length === 0) return null;
-  return <p className="my-1 text-xs text-warning">{provisionalLine(keys)}</p>;
+  return (
+    <p className="my-1 text-xs text-warning">{provisionalLine(keys, labels)}
+      {onOpenProvenance && <> The <button type="button" className="cursor-pointer border-0 bg-transparent p-0 text-xs text-current underline" onClick={onOpenProvenance}>Provenance tab</button> lists each setting with its source.</>}
+    </p>
+  );
 }
 
 export function GasPhaseNote() {

@@ -4,7 +4,7 @@
 // job used, and marks a structure that is not a minimum.
 import type { IsomerGroup } from "./isomers";
 import type { JobOut, Molecule, ResultOut } from "../api/types";
-import { provisionalLine } from "../format/labels";
+import { provisionalLine, type SettingLabels } from "../format/labels";
 import type { Mode } from "./spectrum";
 import { isStub, STUB_NOTICE } from "./stub";
 import { dipoleMagnitude, formatHartree, fromHartree } from "./units";
@@ -21,7 +21,7 @@ export function moleculeXyz(molecule: Molecule, comment: string, stub = false): 
   return `${molecule.elements.length}\n${line.replace(/\s+/g, " ")}\n${rows.join("\n")}\n`;
 }
 
-export function resultSummaryText(job: JobOut, out: ResultOut): string {
+export function resultSummaryText(job: JobOut, out: ResultOut, labels: SettingLabels = {}): string {
   const r = out.result;
   const s = out.summary;
   const lines = [`${job.name}: ${job.task}, ${job.method}/${job.basis}, job ${job.job_id}`];
@@ -54,7 +54,7 @@ export function resultSummaryText(job: JobOut, out: ResultOut): string {
     `  Gibbs energy G (absolute, includes E): ${formatHartree(t.gibbs_hartree)}`);
   }
   for (const w of s.warnings) lines.push(`Warning: ${w}`);
-  if (job.provisional_defaults.length > 0) lines.push(provisionalLine(job.provisional_defaults));
+  if (job.provisional_defaults.length > 0) lines.push(provisionalLine(job.provisional_defaults, labels));
   if (s.methods_paragraph) lines.push("", "Methods", s.methods_paragraph);
   if (s.citations.length > 0 && !isStub(out)) lines.push("", "References", ...s.citations.map((c, i) => `${i + 1}. ${c.full}`));
   return lines.join("\n") + "\n";

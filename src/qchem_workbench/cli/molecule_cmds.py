@@ -10,6 +10,7 @@ from .common import EXIT_HELP, JsonOption, api, emit
 from .documents import document
 
 molecule_app = typer.Typer(no_args_is_help=True, help="Prepare molecules. " + EXIT_HELP)
+basis_app = typer.Typer(no_args_is_help=True, help="Look up basis sets. " + EXIT_HELP)
 _FORMATS = {".xyz": "xyz", ".mol": "mol", ".sdf": "sdf", ".pdb": "pdb"}
 MAX_FILE_BYTES = 1_000_000
 
@@ -194,5 +195,52 @@ def draw(
          lambda: typer.echo(f"wrote {out}"))
 
 
+@basis_app.command("list", help="List the curated basis sets and, with --query, every basis set "
+                   "whose name contains the text, ignoring case, hyphens and spaces. Example: "
+                   "qcw basis list --query 'def2 tzvpp' --json")
+def basis_list(
+    query: Annotated[str, typer.Option("--query", help="Text to look for in the names")] = "",
+    limit: Annotated[int, typer.Option("--limit", min=1, max=100,
+                                       help="Most matches to list")] = 20,
+    as_json: JsonOption = False,
+) -> None:
+    client = common.service(None, as_json)
+    found = api(as_json, lambda: client.get("/basis-sets", q=query, limit=limit))
+
+    def text() -> None:
+        typer.echo("Curated: " + ", ".join(b["display"] for b in found["curated"]))
+        if query:
+            typer.echo("Matches: " + (", ".join(b["display"] for b in found["matches"])
+                                     or "none"))
+
+    emit(document("qcw.basis-sets.v1", query=query, **found), as_json, text)
+
+
+@basis_app.command("check", help="Check a basis set name against the elements of the molecules "
+                   "it is for, as a job would on submission. Exit code 0 when the basis set "
+                   "covers every element and 2 when it does not. Example: qcw basis check "
+                   "6-31g --elements C,H,I")
+def basis_check(
+    name: Annotated[str, typer.Argument(help="The basis set name")],
+    elements: Annotated[str, typer.Option("--elements", help="Element symbols, separated by "
+                                                             "commas")] = "",
+    as_json: JsonOption = False,
+) -> None:
+    client = common.service(None, as_json)
+    wanted = [e.strip() for e in elements.split(",") if e.strip()]
+    found = api(as_json, lambda: client.post("/basis-sets/check",
+                                             {"name": name, "elements": wanted}))
+
+    def text() -> None:
+        typer.echo(found["message"])
+        if found["suggestions"]:
+            typer.echo("Close matches: " + ", ".join(found["suggestions"]))
+
+    emit(document("qcw.basis-check.v1", name=name, elements=wanted, **found), as_json, text)
+    if not found["ok"]:
+        raise typer.Exit(common.EXIT_INPUT)
+
+
 def register(app: typer.Typer) -> None:
     app.add_typer(molecule_app, name="molecule")
+    app.add_typer(basis_app, name="basis")

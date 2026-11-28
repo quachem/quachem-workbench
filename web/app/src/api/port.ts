@@ -1,7 +1,7 @@
 // The one interface every screen uses to reach the workbench. Two adapters implement it:
 // http.ts talks to the service, and mock/mockApi.ts simulates it for development and tests.
 import type {
-  ApprovalLimits, ErrorOut, HealthOut, JobOut, JobPage, ArchiveLinkOut, JobState, MethodsOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, CheckOut, DepictIn, DepictOut,
+  ApprovalLimits, ErrorOut, HealthOut, JobOut, JobPage, ArchiveLinkOut, JobState, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, CheckOut, DepictIn, DepictOut,
   ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, StartMode, StartModeOut, ServiceOut, SetOut, SetPage, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn,
   TargetConfig,
@@ -137,6 +137,10 @@ export interface WorkbenchApi {
   rebuildIndex(): Promise<RebuildOut>;
   /** The methods and basis sets on offer, with each method's caveat notes. */
   methods(): Promise<MethodsOut>;
+  /** The curated basis sets, and the basis sets whose name contains `q`, ignoring case, hyphens and spaces. */
+  basisSets(q: string, limit?: number): Promise<BasisListOut>;
+  /** Check a basis set name against the elements of the molecules it is for. */
+  checkBasis(name: string, elements: string[]): Promise<BasisCheckOut>;
   /** Build the 3D structure of a SMILES string, a sketch or a structure file, on the researcher's computer. */
   prepareMolecule(body: PrepareIn): Promise<PreparedOut>;
   /** Check a SMILES string as the researcher types: its formula, or a plain-language explanation of what is wrong. Nothing is prepared. */
@@ -220,6 +224,8 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
   reject: { method: "post", path: "/api/v1/approvals/{job_id}/reject", status: 200 },
   rebuildIndex: { method: "post", path: "/api/v1/index/rebuild", status: 200 },
   methods: { method: "get", path: "/api/v1/methods", status: 200 },
+  basisSets: { method: "get", path: "/api/v1/basis-sets", status: 200 },
+  checkBasis: { method: "post", path: "/api/v1/basis-sets/check", status: 200 },
   prepareMolecule: { method: "post", path: "/api/v1/molecules/prepare", status: 200 },
   checkSmiles: { method: "post", path: "/api/v1/molecules/check", status: 200 },
   depict: { method: "post", path: "/api/v1/molecules/depict", status: 200 },
