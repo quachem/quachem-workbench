@@ -1,9 +1,11 @@
 // The predicted IR spectrum and its comparison with measured peaks (spec section 2, job 1).
 //
 // Display defaults, provisional until the chemist collaborator's review:
-// - The scale factor is 1 (unscaled), because the workbench's own fitted factor for each
-//   method comes from validation tier C (Plan 6), which has not run yet. The researcher can
-//   type a published factor; the export states which factor was used.
+// - The scale factor starts as the workbench's own fitted factor for the method when validation
+//   tier C fitted one on the result's engine image, otherwise as a published factor for the
+//   method with its source (GET /jobs/{job_id}/scale-factors, core/scale_factors.py), and
+//   otherwise as 1 (unscaled). The researcher can type any factor; the export states which
+//   factor was used.
 // - Each mode is broadened with a Lorentzian of 10 cm-1 full width at half maximum, a
 //   workbench display choice. Peak heights equal the computed intensities, so the curve's
 //   height at an isolated mode reads in km/mol.

@@ -13,6 +13,7 @@ from pathlib import Path
 
 from ..core.methods import METHODS
 from ..core.molecule import Molecule
+from ..core.scale_factors import PUBLISHED_FACTORS_FILE as CORE_PUBLISHED_FACTORS_FILE
 from .cccbdb import (
     GEOMETRY_URL,
     PROPERTIES_URL,
@@ -26,12 +27,12 @@ from .fetch import ChecksumMismatch, Fetcher
 from .geometry import compare_geometry, is_linear
 from .jobs import JobOutcome, JobSpec, job_problems
 from .shimanouchi import FrequencyMolecule, match_by_order
-from .sources import DATA_DIR
 from .stats import deviation_stats, fit_scale_factor
 
-# The published factors are in data/published_scale_factors.toml, where each is annotated with the
-# table, row and URL it was checked against on 2026-11-24.
-PUBLISHED_FACTORS_FILE = DATA_DIR / "published_scale_factors.toml"
+# The published factors are in core/data/published_scale_factors.toml, where each is annotated
+# with the table, row and URL it was checked against on 2026-11-24; the job page reads the same
+# file (core/scale_factors.py).
+PUBLISHED_FACTORS_FILE = CORE_PUBLISHED_FACTORS_FILE
 # Flags for the chemist from the Shimanouchi transcription (docs/decisions.md). Both values stay
 # in the fit as the table prints them, and the report shows the flag beside each mode.
 CHEMIST_FLAGS = {

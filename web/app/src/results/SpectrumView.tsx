@@ -2,8 +2,9 @@
 // from high to low, as in measured IR spectra. The predicted spectrum is drawn as sticks and a
 // broadened curve in the accent colour; measured peaks are dashed lines, and an imported measured
 // trace is a dashed curve scaled to the same height, both in the measured colour (workbench.css).
+import { useQuery } from "@tanstack/react-query";
 import { Download } from "lucide-react";
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Field, Fieldset, Hint } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,6 +17,8 @@ import { parseJcamp } from "../chem/jcamp";
 import { isStub } from "../chem/stub";
 import { downloadText } from "../ui/download";
 import type { JobOut, ResultOut } from "../api/types";
+import { useApi } from "../app/api-context";
+import { ScaleFactorChoice, startingFactor } from "./ScaleFactorChoice";
 
 const W = 760;
 const H = 300;
@@ -23,8 +26,17 @@ const PAD = { left: 48, right: 12, top: 12, bottom: 36 };
 
 export function SpectrumView({ job, out }: { job: JobOut; out: ResultOut }) {
   const vib = out.result.vibrations!;
+  const api = useApi();
   const ids = { factor: useId(), fwhm: useId(), peaks: useId(), from: useId(), to: useId() };
   const [factorText, setFactorText] = useState(String(DEFAULT_SCALE_FACTOR));
+  // The factor starts as the service's offer until the researcher sets one.
+  const factorSet = useRef(false);
+  const offers = useQuery({ queryKey: ["scale-factors", job.job_id], queryFn: () => api.scaleFactors(job.job_id) }).data;
+  useEffect(() => {
+    const start = startingFactor(offers);
+    if (start && !factorSet.current) setFactorText(String(start.factor));
+  }, [offers]);
+  const chooseFactor = (text: string) => { factorSet.current = true; setFactorText(text); };
   const [fwhmText, setFwhmText] = useState(String(DEFAULT_FWHM_CM1));
   const [range, setRange] = useState({ from: 400, to: 4000 });
   const [peakText, setPeakText] = useState("");
@@ -71,10 +83,11 @@ export function SpectrumView({ job, out }: { job: JobOut; out: ResultOut }) {
       <div className="grid grid-cols-[repeat(auto-fit,minmax(340px,1fr))] gap-4">
         <div>
           <Field label="Frequency scale factor" htmlFor={ids.factor}>
-            <Input id={ids.factor} inputMode="decimal" value={factorText} onChange={(e) => setFactorText(e.target.value)} /></Field>
+            <Input id={ids.factor} inputMode="decimal" value={factorText} onChange={(e) => chooseFactor(e.target.value)} /></Field>
+          <ScaleFactorChoice factor={factor} offers={offers} onChoose={(f) => chooseFactor(String(f))} />
           <Hint>Calculated harmonic frequencies are usually a few percent higher than measured ones,
             because real vibrations are anharmonic. A scale factor below 1 corrects for this (published
-            factors are typically 0.96 to 0.98); 1 shows the frequencies unscaled.</Hint>
+            factors are typically 0.96 to 0.98); 1 shows the frequencies unscaled. You can type any factor.</Hint>
           <Field label="Line width (FWHM, cm⁻¹)" htmlFor={ids.fwhm}>
             <Input id={ids.fwhm} inputMode="decimal" value={fwhmText} onChange={(e) => setFwhmText(e.target.value)} /></Field>
           <Hint>The width of each predicted band, so close bands stay apart. {DEFAULT_FWHM_CM1} cm⁻¹ is the

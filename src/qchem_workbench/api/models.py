@@ -1003,3 +1003,29 @@ class SpectrumMatchOut(BaseModel):
     note: Literal[
         "A match score compares the shapes of the predicted and measured spectra; it suggests "
         "which candidate fits best and does not prove the structure. The method is provisional."]
+
+
+class ScaleFactorOut(BaseModel):
+    factor: float = Field(description="The frequency scale factor.")
+    label: str = Field(description="The model chemistry as the source labels it.")
+    source: str = Field(description=(
+        "Where the factor comes from: the validation report and engine image for a fitted "
+        "factor, or the publication and the program its authors used for a published one."))
+    citation: str = Field(description=(
+        "A short citation for the button that applies the factor, such as "
+        "\"Tikhonov et al. 2024\"."))
+    provisional: bool = Field(description=(
+        "True until the chemist collaborator reviews the factor."))
+    kind: Literal["fitted", "published"]
+
+
+class ScaleFactorsOut(BaseModel):
+    """The scale factors the job page offers for a finished job."""
+
+    fitted: ScaleFactorOut | None = Field(description=(
+        "The workbench's own factor for the job's method and basis set, fitted by the validation "
+        "suite on the engine image that computed this result; null when there is none."))
+    fitted_note: str | None = Field(description=(
+        "Why fitted is null, in plain words; null when fitted is given."))
+    published: list[ScaleFactorOut] = Field(description=(
+        "Published factors for the job's method and basis set, each with its source."))

@@ -285,6 +285,51 @@ def test_a_finished_job_returns_its_result_and_summary(api_env, completed_result
     assert body["result"]["job_id"] == job_id
 
 
+def _finished_water(env, result) -> str:
+    job_id = env.submit(1)["jobs"][0]["job_id"]
+    env.tick()
+    env.executor.finish(job_id, result)
+    env.tick()
+    return job_id
+
+
+def test_a_finished_job_offers_the_fitted_factor_of_its_engine_image(api_env, completed_result,
+                                                                     tmp_path, monkeypatch):
+    from qchem_workbench.core import scale_factors
+
+    path = tmp_path / "fitted.json"
+    path.write_text(json.dumps({
+        "schema": scale_factors.SCHEMA, "report": "docs/evidence/r/report.md",
+        "image_digest": "sha256:" + "a" * 64, "workbench_version": "0", "profile": "full",
+        "provisional": True, "factors": [{"method": "hf", "basis": "def2-svp", "factor": 0.9050,
+                                          "relative_factor": 0.91, "n_fundamentals": 158,
+                                          "rms_residual_cm1": 40.0}]}))
+    monkeypatch.setattr(scale_factors, "SCALE_FACTORS_FILE", path)
+    job_id = _finished_water(api_env, completed_result)
+    body = api_env.client.get(f"/api/v1/jobs/{job_id}/scale-factors",
+                              headers=api_env.auth()).json()
+    assert (body["fitted"]["factor"], body["fitted"]["kind"], body["fitted"]["label"],
+            body["fitted_note"], body["published"]) == (0.905, "fitted", "Hartree-Fock", None, [])
+
+
+def test_a_finished_job_without_a_fitted_factor_is_told_why(api_env, completed_result, tmp_path,
+                                                            monkeypatch):
+    from qchem_workbench.core import scale_factors
+
+    monkeypatch.setattr(scale_factors, "SCALE_FACTORS_FILE", tmp_path / "absent.json")
+    job_id = _finished_water(api_env, completed_result)
+    body = api_env.client.get(f"/api/v1/jobs/{job_id}/scale-factors",
+                              headers=api_env.auth()).json()
+    assert (body["fitted"], body["fitted_note"]) == (
+        None, "The workbench has not fitted a factor for Hartree-Fock yet.")
+
+
+def test_the_scale_factors_of_a_job_that_has_not_finished_are_refused_with_409(api_env):
+    job_id = api_env.submit(1)["jobs"][0]["job_id"]
+    r = api_env.client.get(f"/api/v1/jobs/{job_id}/scale-factors", headers=api_env.auth())
+    assert r.status_code == 409 and "has no result" in r.json()["detail"]
+
+
 def test_the_result_of_a_job_that_has_not_finished_is_refused_with_409(api_env):
     job_id = api_env.submit(1)["jobs"][0]["job_id"]
     r = api_env.client.get(f"/api/v1/jobs/{job_id}/result", headers=api_env.auth())

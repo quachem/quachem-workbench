@@ -625,6 +625,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/scale-factors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Job Scale Factors
+         * @description The frequency scale factors on offer for a finished job's result: the workbench's own
+         *     factor for the job's method and basis set when the validation suite fitted it on the engine
+         *     image that computed the result (otherwise fitted_note says why there is none), and the
+         *     published factors for the method and basis set with their sources. Every factor is
+         *     provisional until the chemist collaborator reviews it.
+         */
+        get: operations["job_scale_factors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/lookup/name": {
         parameters: {
             query?: never;
@@ -3381,6 +3405,57 @@ export interface components {
              * @enum {string}
              */
             event: "resync";
+        };
+        /** ScaleFactorOut */
+        ScaleFactorOut: {
+            /**
+             * Citation
+             * @description A short citation for the button that applies the factor, such as "Tikhonov et al. 2024".
+             */
+            citation: string;
+            /**
+             * Factor
+             * @description The frequency scale factor.
+             */
+            factor: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "fitted" | "published";
+            /**
+             * Label
+             * @description The model chemistry as the source labels it.
+             */
+            label: string;
+            /**
+             * Provisional
+             * @description True until the chemist collaborator reviews the factor.
+             */
+            provisional: boolean;
+            /**
+             * Source
+             * @description Where the factor comes from: the validation report and engine image for a fitted factor, or the publication and the program its authors used for a published one.
+             */
+            source: string;
+        };
+        /**
+         * ScaleFactorsOut
+         * @description The scale factors the job page offers for a finished job.
+         */
+        ScaleFactorsOut: {
+            /** @description The workbench's own factor for the job's method and basis set, fitted by the validation suite on the engine image that computed this result; null when there is none. */
+            fitted: components["schemas"]["ScaleFactorOut"] | null;
+            /**
+             * Fitted Note
+             * @description Why fitted is null, in plain words; null when fitted is given.
+             */
+            fitted_note: string | null;
+            /**
+             * Published
+             * @description Published factors for the job's method and basis set, each with its source.
+             */
+            published: components["schemas"]["ScaleFactorOut"][];
         };
         /** ServiceOut */
         ServiceOut: {
@@ -7060,6 +7135,96 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResultOut"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description A project, job, job set, target or editor session named in the request does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The operation is not possible in the current state, or the project already exists. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    job_scale_factors: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScaleFactorsOut"];
                 };
             };
             /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */

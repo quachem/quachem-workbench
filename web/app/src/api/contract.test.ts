@@ -112,6 +112,7 @@ describe("the mock API answers as the contract says", () => {
     jobEntries: () => api.jobEntries(),
     job: () => api.job("job-water"),
     result: () => api.result("job-water"),
+    scaleFactors: () => api.scaleFactors("job-water"),
     cancel: () => api.cancel("job-running"),
     setPriority: () => api.setPriority("job-after-tonight", 5),
     move: () => api.move("job-after-tonight", { to: "top" }),

@@ -20,6 +20,7 @@ from ..api.models import (
     JobEntry,
     JobOut,
     ProjectOut,
+    ScaleFactorOut,
     ServiceOut,
     SetOut,
     SpectrumMatchRow,
@@ -108,6 +109,8 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
     _document("qcw.wait.v1", jobs=(list[JobOut], ...), timed_out=(bool, ...)),
     _document("qcw.result.v1", job_id=(str, ...), summary=(dict[str, Any], ...),
               result=(dict[str, Any], ...)),
+    _document("qcw.scale-factors.v1", job_id=(str, ...), fitted=(ScaleFactorOut | None, ...),
+              fitted_note=(str | None, ...), published=(list[ScaleFactorOut], ...)),
     # comparison: the set's energies compared (GET /sets/{set_id}/comparison), which
     # `qcw sets show` gives and `qcw sets cancel` and `qcw sets reschedule` leave null.
     _document("qcw.set.v1", set_=(SetOut, Field(alias="set")),

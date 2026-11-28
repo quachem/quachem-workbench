@@ -51,7 +51,7 @@ from ..core.ids import ID_PATTERN, is_plain_id
 from ..core.inputfile import parse_job_input
 from ..core.methods import METHODS
 from ..core.molecule import Molecule
-from ..core.result import read_result
+from ..core.result import Result, read_result
 from ..editor.errors import EditorError
 from ..editor.sessions import SessionNotFound, SessionsFull
 from ..executors.base import EngineUnavailable
@@ -763,16 +763,22 @@ def show_job(job_id: str, ctx: Ctx, who: Who) -> JobOut:
 @router.get("/jobs/{job_id}/result", response_model=ResultOut,
             responses=errors(404, 409, validates=False))
 def job_result(job_id: str, ctx: Ctx, who: Who) -> ResultOut:
+    result = finished_result(ctx, job_id)
+    return ResultOut(job_id=job_id, summary=result_summary(result), result=result)
+
+
+def finished_result(ctx: ApiContext, job_id: str) -> Result:
+    """The result of a finished job; 404 for an unknown job, 409 when it has not finished or its
+    result file cannot be read."""
     status = ctx.storage.status(_checked_id(job_id, "job"))
     if status.state != JobState.FINISHED:
         raise InvalidOperation(f"job {job_id} has no result (it is {status.state})")
     path = ctx.storage.bundle_dir(job_id) / OUTPUT_DIR / RESULT_FILE
     try:
-        result = read_result(path)
+        return read_result(path)
     except (OSError, ValueError) as exc:  # removed or edited after the job settled
         raise InvalidOperation(f"the result file of job {job_id} cannot be read ({path}: "
                                f"{type(exc).__name__}: {exc})") from exc
-    return ResultOut(job_id=job_id, summary=result_summary(result), result=result)
 
 
 @router.post("/jobs/{job_id}/cancel", response_model=JobOut,
@@ -1610,12 +1616,14 @@ def create_app(ctx: ApiContext | None) -> FastAPI:
     from .admin import router as admin_router
     from .molecules import add_handlers as add_molecule_handlers
     from .molecules import router as molecules_router
+    from .results import router as results_router
     from .sets import router as sets_router
 
     add_molecule_handlers(app)
     add_admin_handlers(app)
     app.include_router(molecules_router)
     app.include_router(sets_router)
+    app.include_router(results_router)
     app.include_router(admin_router)
     app.include_router(webapp_router)
     _published_openapi(app)

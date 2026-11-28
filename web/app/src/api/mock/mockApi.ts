@@ -7,7 +7,7 @@ import { ApiError, JOB_PAGE_SIZE, REASON_MESSAGE, ServiceUnreachable, SET_PAGE_S
 import type { EntryQuery, JobQuery, LinkState, LiveEvent, SetQuery, WorkbenchApi } from "../port";
 import type {
   ApprovalLimits, EntryPage, HealthOut, HoldOut, JobEntry, SetSummaryOut, JobOut, JobPage, JobState, ArchiveLinkOut, MethodsOut, BasisListOut, BasisCheckOut, NameLookupOut, NameMatch, PrepareIn, PreparedOut, CheckOut, DepictIn, DepictOut, SetPage,
-  MoveIn, ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, StartMode, StartModeOut, ServiceOut, SetOut, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, Settings, SettingsPatch, SubmissionIn,
+  MoveIn, ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, ScaleFactorOut, ScaleFactorsOut, StartMode, StartModeOut, ServiceOut, SetOut, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetConfig, TargetOut, TargetPatch, Task, AuthAnswerIn, AuthPromptOut, AutomationKeyIn,
   AutomationSetupOut, ConnectionOut, ImageBuildIn, ImageStateOut, RemoteConfig, SlurmConfig,
 } from "../types";
@@ -28,6 +28,22 @@ export { hillFormula };
 const RESULTS = resultsJson as unknown as Record<string, ResultOut>;
 const METHODS = methodsJson as unknown as MethodsOut;
 const BASIS_NAMES = basisJson as unknown as [string, string, string][];
+
+const TIKHONOV = "D. S. Tikhonov et al., ChemPhysChem 2024, 25, e202400547, Table 1 (s_abs and s_rel), " +
+  "https://doi.org/10.1002/cphc.202400547 (CC BY 4.0); fitted against CCCBDB experimental fundamentals; " +
+  "computed with ORCA 5 (Tikhonov et al. 2024, Methods)";
+/**
+ * The published factors the service offers, keyed by method and basis set: a copy of the entries of
+ * src/qchem_workbench/core/data/published_scale_factors.toml that have offered = true.
+ */
+export const PUBLISHED_FACTORS: Record<string, ScaleFactorOut[]> = {
+  "r2scan-3c/def2-mtzvpp": [{ factor: 0.9688, label: "r2SCAN-3c", source: TIKHONOV,
+    citation: "Tikhonov et al. 2024", provisional: true, kind: "published" }],
+  "b3lyp-d3bj/def2-tzvp": [{ factor: 0.9671, label: "B3LYP, D3BJ, def2-TZVP", source: TIKHONOV,
+    citation: "Tikhonov et al. 2024", provisional: true, kind: "published" }],
+  "pbe0-d3bj/def2-tzvp": [{ factor: 0.9591, label: "PBE0, D3BJ, def2-TZVP", source: TIKHONOV,
+    citation: "Tikhonov et al. 2024", provisional: true, kind: "published" }],
+};
 /** The service's loose name match (core/basis.py): no case, hyphens, underscores or spaces. */
 const basisKey = (name: string) => name.toLowerCase().replace(/[-_ ]/g, "");
 const rank = (key: string, wanted: string) => (key === wanted ? 0 : key.startsWith(wanted) ? 1 : 2);
@@ -572,6 +588,18 @@ export class MockWorkbench implements WorkbenchApi {
   async job(jobId: string): Promise<JobOut> {
     this.ready();
     return structuredClone(this.findJob(jobId).out);
+  }
+
+  /**
+   * The service's scale factors (core/scale_factors.py). The demonstration results come from the
+   * stand-in engine, for which the workbench has fitted no factor.
+   */
+  async scaleFactors(jobId: string): Promise<ScaleFactorsOut> {
+    await this.result(jobId);
+    const { method, basis } = this.findJob(jobId).out;
+    const display = METHODS.methods.find((m) => m.name === method)?.display ?? method;
+    return { fitted: null, fitted_note: `The workbench has not fitted a factor for ${display} yet.`,
+      published: structuredClone(PUBLISHED_FACTORS[`${method}/${basis}`] ?? []) };
   }
 
   async result(jobId: string): Promise<ResultOut> {

@@ -2,7 +2,7 @@
 // http.ts talks to the service, and mock/mockApi.ts simulates it for development and tests.
 import type {
   ApprovalLimits, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, ArchiveLinkOut, JobState, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, CheckOut, DepictIn, DepictOut,
-  ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, StartMode, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, StartModeOut, ServiceOut, SetOut, SetPage, Settings, SettingsPatch, SubmissionIn,
+  ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, ScaleFactorsOut, StartMode, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, StartModeOut, ServiceOut, SetOut, SetPage, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn,
   TargetConfig,
 } from "./types";
@@ -106,6 +106,8 @@ export interface WorkbenchApi {
   jobEntries(query?: EntryQuery): Promise<EntryPage>;
   job(jobId: string): Promise<JobOut>;
   result(jobId: string): Promise<ResultOut>;
+  /** The scale factors on offer for a finished job: the workbench's fitted factor when it applies to the result's engine image, and published factors with their sources. */
+  scaleFactors(jobId: string): Promise<ScaleFactorsOut>;
   cancel(jobId: string): Promise<JobOut>;
   setPriority(jobId: string, priority: number): Promise<JobOut>;
   move(jobId: string, body: MoveIn): Promise<JobOut>;
@@ -202,6 +204,7 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
   jobEntries: { method: "get", path: "/api/v1/job-entries", status: 200 },
   job: { method: "get", path: "/api/v1/jobs/{job_id}", status: 200 },
   result: { method: "get", path: "/api/v1/jobs/{job_id}/result", status: 200 },
+  scaleFactors: { method: "get", path: "/api/v1/jobs/{job_id}/scale-factors", status: 200 },
   cancel: { method: "post", path: "/api/v1/jobs/{job_id}/cancel", status: 200 },
   setPriority: { method: "post", path: "/api/v1/jobs/{job_id}/priority", status: 200 },
   move: { method: "post", path: "/api/v1/jobs/{job_id}/move", status: 200 },

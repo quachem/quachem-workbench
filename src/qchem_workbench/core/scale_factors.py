@@ -5,13 +5,23 @@
 validation run, and names the report, engine image, workbench version and profile it came from.
 Every factor is provisional until the chemist collaborator reviews it (spec section 4,
 chemistry defaults table).
+
+``data/published_scale_factors.toml`` holds published factors with their sources, which the
+validation report shows beside the fitted ones and the job page offers (``published_factors``).
+``factors_for_job`` gives the job page both: the fitted factor only when it was fitted on the
+result's engine image, and the published factors for the job's method and basis set.
 """
 
 import json
-from dataclasses import dataclass
+import tomllib
+from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Literal
 
-SCALE_FACTORS_FILE = Path(__file__).parent / "data" / "frequency_scale_factors.json"
+DATA_DIR = Path(__file__).parent / "data"
+SCALE_FACTORS_FILE = DATA_DIR / "frequency_scale_factors.json"
+PUBLISHED_FACTORS_FILE = DATA_DIR / "published_scale_factors.toml"
+FITTED_CITATION = "the workbench's validation"
 SCHEMA = "qcw.frequency-scale-factors.v1"
 
 
@@ -87,3 +97,87 @@ def check_scale_factor(method: str, basis: str, image_digest: str,
         raise ScaleFactorError(f"the factor for {method}/{basis} was fitted on image "
                                f"{factor.image_digest}, not {image_digest}")
     return factor
+
+
+@dataclass(frozen=True)
+class PublishedFactor:
+    """A published fundamental-frequency scale factor, labelled as its source labels the model
+    chemistry, with the program its authors computed the frequencies with."""
+
+    method: str
+    basis: str
+    label: str
+    factor: float
+    source: str
+    citation: str
+    program: str
+    offered: bool
+    relative_factor: float | None = None
+
+
+def _published(path: Path = PUBLISHED_FACTORS_FILE) -> list[PublishedFactor]:
+    rows = tomllib.loads(Path(path).read_text(encoding="utf-8"))["factor"]
+    return [PublishedFactor(method=r["method"], basis=r["basis"], label=r["label"],
+                            factor=r["factor"], source=r["source"], citation=r["citation"],
+                            program=r["program"], offered=r["offered"],
+                            relative_factor=r.get("relative_factor")) for r in rows]
+
+
+def published_factors(method: str, basis: str,
+                      path: Path = PUBLISHED_FACTORS_FILE) -> list[PublishedFactor]:
+    """The published factors the job page offers for (method, basis), in the file's order. A
+    factor whose source names no program, or whose values came from Gaussian, has offered =
+    false and is left out (CLAUDE.md, independent identity)."""
+    return [f for f in _published(path) if f.method == method and f.basis == basis and f.offered]
+
+
+@dataclass(frozen=True)
+class OfferedFactor:
+    factor: float
+    label: str
+    source: str
+    citation: str
+    provisional: bool
+    kind: Literal["fitted", "published"]
+
+
+@dataclass(frozen=True)
+class JobScaleFactors:
+    fitted: OfferedFactor | None
+    fitted_note: str | None
+    published: list[OfferedFactor] = field(default_factory=list)
+
+
+def factors_for_job(method: str, basis: str, image_digest: str,
+                    path: Path | None = None,
+                    published_path: Path | None = None) -> JobScaleFactors:
+    """The factors the job page offers for a result of (method, basis) from the engine image
+    ``image_digest``: the workbench's fitted factor when ``check_scale_factor`` accepts it, with
+    a plain-language note when it does not, and the published factors. Every offered factor is
+    provisional until the chemist collaborator reviews it."""
+    from .methods import METHODS
+
+    path = SCALE_FACTORS_FILE if path is None else Path(path)
+    published_path = PUBLISHED_FACTORS_FILE if published_path is None else Path(published_path)
+    display = METHODS[method].display if method in METHODS else method
+    fitted, note = None, None
+    try:
+        factors = load_scale_factors(path)
+    except ScaleFactorError as exc:
+        factors, note = {}, f"The workbench's fitted factors cannot be read ({exc})."
+    if note is None:
+        found = factors.get((method, basis))
+        if found is None:
+            note = f"The workbench has not fitted a factor for {display} yet."
+        elif found.image_digest != image_digest:
+            note = (f"The workbench's factor for {display} was fitted with another engine image, "
+                    "so it is not used for this result.")
+        else:
+            fitted = OfferedFactor(factor=found.factor, label=display, source=found.source,
+                                   citation=FITTED_CITATION, provisional=found.provisional,
+                                   kind="fitted")
+    published = [OfferedFactor(factor=f.factor, label=f.label,
+                               source=f"{f.source}; computed with {f.program}",
+                               citation=f.citation, provisional=True, kind="published")
+                 for f in published_factors(method, basis, published_path)]
+    return JobScaleFactors(fitted=fitted, fitted_note=note, published=published)

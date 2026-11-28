@@ -117,6 +117,19 @@ def test_jobs_result_prints_the_summary_and_the_full_result(cli_env, tmp_path):
     assert body["result"]["phase"] == "gas"
 
 
+def test_jobs_scale_factors_says_hartree_fock_has_no_fitted_factor_yet(cli_env, tmp_path,
+                                                                      monkeypatch):
+    from qchem_workbench.core import scale_factors
+
+    monkeypatch.setattr(scale_factors, "SCALE_FACTORS_FILE", tmp_path / "absent.json")
+    job_id = _submit(tmp_path)["jobs"][0]["job_id"]
+    _invoke("jobs", "wait", job_id, "--timeout", "30")
+    code, body = _invoke("jobs", "scale-factors", job_id)
+    assert (code, body["schema"], body["fitted"], body["fitted_note"], body["published"]) == (
+        0, "qcw.scale-factors.v1", None,
+        "The workbench has not fitted a factor for Hartree-Fock yet.", [])
+
+
 def test_jobs_rerun_creates_a_new_job_that_names_the_original(cli_client, tmp_path):
     job_id = _submit(tmp_path)["jobs"][0]["job_id"]
     code, body = _invoke("jobs", "rerun", job_id)

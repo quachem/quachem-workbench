@@ -631,6 +631,30 @@ def result(job_id: Annotated[str, typer.Argument(help="Job ID")],
     emit(document("qcw.result.v1", **body), as_json, text)
 
 
+@jobs_app.command("scale-factors", help="List the frequency scale factors on offer for a "
+                  "finished job: the workbench's own factor when its validation fitted one on "
+                  "the engine image that computed the result, and published factors with their "
+                  "sources. Every factor is provisional. Example: qcw jobs scale-factors ID")
+def job_scale_factors(job_id: Annotated[str, typer.Argument(help="Job ID")],
+                      as_json: JsonOption = False) -> None:
+    client = common.service(None, as_json)
+    body = api(as_json, lambda: client.get(_url("jobs", job_id, "scale-factors")))
+
+    def text() -> None:
+        fitted = body["fitted"]
+        if fitted:
+            typer.echo(f"  {fitted['factor']}  fitted by the workbench's validation "
+                       f"(provisional): {fitted['source']}")
+        else:
+            typer.echo(f"  {body['fitted_note']}")
+        for f in body["published"]:
+            typer.echo(f"  {f['factor']}  {f['label']}, {f['citation']} (provisional): "
+                       f"{f['source']}")
+        if not body["published"]:
+            typer.echo("  No published factor is on offer for this method and basis set.")
+    emit(document("qcw.scale-factors.v1", job_id=job_id, **body), as_json, text)
+
+
 def _print_set(job_set: dict) -> None:
     typer.echo(f"{job_set['name']}  {job_set['set_id']}")
     _print_jobs(job_set["jobs"])

@@ -11,6 +11,16 @@
 # Database v5 (https://comp.chem.umn.edu/freqscale/210722_Database_of_Freq_Scale_Factors_v5.pdf),
 # page 1, row B3LYP/def2-TZVP: ZPE 0.985 (R), H 0.999 (R), F 0.959 (R); the F column is used.
 
+# Each entry also records the program the authors computed the frequencies with (`program`, with
+# where the source says so), and a short citation for the job page (`citation`). The job page
+# offers a factor only when `offered` is true: the project never uses values computed with
+# Gaussian, and a factor whose source does not name its program, or is unpublished, is kept for
+# the validation report and flagged for the project lead (docs/decisions.md, 2026-11-28).
+# Tikhonov et al. 2024, Methods: the frequencies "were done using the ORCA 5 quantum-chemical
+# software" (PMC copy, read on 2026-11-28).
+# Database v5, reference 3 for B3LYP/def2-TZVP: "I. M. Alecu, unpublished (2011)"; the database
+# names no program (PDF and https://comp.chem.umn.edu/freqscale/index.html, read on 2026-11-28).
+
 [[factor]]
 method = "r2scan-3c"
 basis = "def2-mtzvpp"
@@ -18,6 +28,9 @@ label = "r2SCAN-3c"
 factor = 0.9688
 relative_factor = 0.982
 source = "D. S. Tikhonov et al., ChemPhysChem 2024, 25, e202400547, Table 1 (s_abs and s_rel), https://doi.org/10.1002/cphc.202400547 (CC BY 4.0); fitted against CCCBDB experimental fundamentals"
+citation = "Tikhonov et al. 2024"
+program = "ORCA 5 (Tikhonov et al. 2024, Methods)"
+offered = true
 
 [[factor]]
 method = "b3lyp-d3bj"
@@ -26,6 +39,9 @@ label = "B3LYP, D3BJ, def2-TZVP"
 factor = 0.9671
 relative_factor = 0.979
 source = "D. S. Tikhonov et al., ChemPhysChem 2024, 25, e202400547, Table 1 (s_abs and s_rel), https://doi.org/10.1002/cphc.202400547 (CC BY 4.0); fitted against CCCBDB experimental fundamentals"
+citation = "Tikhonov et al. 2024"
+program = "ORCA 5 (Tikhonov et al. 2024, Methods)"
+offered = true
 
 [[factor]]
 method = "b3lyp-d3bj"
@@ -33,6 +49,9 @@ basis = "def2-tzvp"
 label = "B3LYP/def2-TZVP (no dispersion correction)"
 factor = 0.959
 source = "S. Kanchanakungwankul et al., Database of Frequency Scale Factors for Electronic Model Chemistries, Version 5 (2021), fundamentals (F) column, https://comp.chem.umn.edu/freqscale/210722_Database_of_Freq_Scale_Factors_v5.pdf; obtained there by the reduced scale factor optimisation model (method R)"
+citation = "Kanchanakungwankul et al. 2021"
+program = "not stated; the database cites an unpublished calculation (I. M. Alecu, 2011)"
+offered = false
 
 [[factor]]
 method = "pbe0-d3bj"
@@ -41,3 +60,6 @@ label = "PBE0, D3BJ, def2-TZVP"
 factor = 0.9591
 relative_factor = 0.967
 source = "D. S. Tikhonov et al., ChemPhysChem 2024, 25, e202400547, Table 1 (s_abs and s_rel), https://doi.org/10.1002/cphc.202400547 (CC BY 4.0); fitted against CCCBDB experimental fundamentals"
+citation = "Tikhonov et al. 2024"
+program = "ORCA 5 (Tikhonov et al. 2024, Methods)"
+offered = true

@@ -180,7 +180,8 @@ describe("invariants", () => {
       unmount();
 
       downloads.mockClear();
-      const view = render(<SpectrumView job={job(id)} out={out} />);
+      const view = render(<ApiProvider api={new MockWorkbench()}><QueryClientProvider client={new QueryClient()}>
+        <SpectrumView job={job(id)} out={out} /></QueryClientProvider></ApiProvider>);
       fireEvent.click(screen.getByText("Download the frequencies (CSV)"));
       expect(downloads.mock.calls[0]![1].split("\n")[0], id).toBe(`# ${STAND_IN}`);
       fireEvent.click(screen.getByText("Download the frequencies (JCAMP-DX)"));

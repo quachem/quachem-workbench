@@ -5013,6 +5013,96 @@
         "title": "ResyncMessage",
         "type": "object"
       },
+      "ScaleFactorOut": {
+        "properties": {
+          "citation": {
+            "description": "A short citation for the button that applies the factor, such as \"Tikhonov et al. 2024\".",
+            "title": "Citation",
+            "type": "string"
+          },
+          "factor": {
+            "description": "The frequency scale factor.",
+            "title": "Factor",
+            "type": "number"
+          },
+          "kind": {
+            "enum": [
+              "fitted",
+              "published"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "description": "The model chemistry as the source labels it.",
+            "title": "Label",
+            "type": "string"
+          },
+          "provisional": {
+            "description": "True until the chemist collaborator reviews the factor.",
+            "title": "Provisional",
+            "type": "boolean"
+          },
+          "source": {
+            "description": "Where the factor comes from: the validation report and engine image for a fitted factor, or the publication and the program its authors used for a published one.",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "factor",
+          "label",
+          "source",
+          "citation",
+          "provisional",
+          "kind"
+        ],
+        "title": "ScaleFactorOut",
+        "type": "object"
+      },
+      "ScaleFactorsOut": {
+        "description": "The scale factors the job page offers for a finished job.",
+        "properties": {
+          "fitted": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScaleFactorOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The workbench's own factor for the job's method and basis set, fitted by the validation suite on the engine image that computed this result; null when there is none."
+          },
+          "fitted_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why fitted is null, in plain words; null when fitted is given.",
+            "title": "Fitted Note"
+          },
+          "published": {
+            "description": "Published factors for the job's method and basis set, each with its source.",
+            "items": {
+              "$ref": "#/components/schemas/ScaleFactorOut"
+            },
+            "title": "Published",
+            "type": "array"
+          }
+        },
+        "required": [
+          "fitted",
+          "fitted_note",
+          "published"
+        ],
+        "title": "ScaleFactorsOut",
+        "type": "object"
+      },
       "ServiceOut": {
         "properties": {
           "default_projects_folder": {
@@ -11790,6 +11880,152 @@
           }
         ],
         "summary": "Job Result"
+      }
+    },
+    "/api/v1/jobs/{job_id}/scale-factors": {
+      "get": {
+        "description": "The frequency scale factors on offer for a finished job's result: the workbench's own\nfactor for the job's method and basis set when the validation suite fitted it on the engine\nimage that computed the result (otherwise fitted_note says why there is none), and the\npublished factors for the method and basis set with their sources. Every factor is\nprovisional until the chemist collaborator reviews it.",
+        "operationId": "job_scale_factors",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScaleFactorsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The operation is not possible in the current state, or the project already exists."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Job Scale Factors"
       }
     },
     "/api/v1/lookup/name": {
