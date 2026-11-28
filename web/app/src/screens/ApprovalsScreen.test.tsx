@@ -48,3 +48,18 @@ describe("the approvals page", () => {
     expect(await screen.findByText("No job is waiting for approval.")).toBeTruthy();
   });
 });
+
+describe("a submission over the limits", () => {
+  it("names each job's own reason, gives the submission's reason once and approves all three at once", async () => {
+    const api = setup();
+    await api.setApprovalLimits({ max_jobs_per_submission: 2, max_atoms: 5, targets_requiring_approval: [] });
+    api.submitFromCommandLine("claude-code", [{ name: "big", atoms: 10 }, { name: "small", atoms: 3 }, { name: "tiny", atoms: 2 }]);
+    const group = (await screen.findByText(/3 jobs from one submission/)).closest("tr")!;
+    expect(group.textContent).toContain("the submission waits because 3 jobs in one submission is above the limit of 2");
+    expect(within(screen.getByText("big").closest("tr")!).getByText("a molecule with 10 atoms is above the limit of 5 atoms")).toBeTruthy();
+    expect(within(screen.getByText("small").closest("tr")!).queryByText(/10 atoms/)).toBeNull();
+    await userEvent.setup().click(within(group).getByRole("button", { name: "Approve all 3 from this submission" }));
+    const jobs = (await api.jobs({ project: "prj-teaching" })).items.filter((j) => ["big", "small", "tiny"].includes(j.name));
+    expect(jobs.map((j) => j.approval)).toEqual(["approved", "approved", "approved"]);
+  });
+});

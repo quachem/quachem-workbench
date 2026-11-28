@@ -47,7 +47,7 @@ def initial_status(spec: JobSpec, event: JobEvent) -> JobStatus:
         job_id=spec.job_id, state=JobState.QUEUED,
         history=(StateEntry(state=JobState.QUEUED, at=event.at),),
         priority=spec.priority, position=spec.position, not_before=spec.not_before,
-        approval="pending" if spec.approval_reasons else "not_required",
+        approval="pending" if spec.approval_reasons or spec.submission_reasons else "not_required",
         updated_at=event.at, last_seq=0,
     )
 

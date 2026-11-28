@@ -237,7 +237,15 @@ class JobOut(BaseModel):
     position: float
     not_before: datetime | None
     approval: Approval
-    approval_reasons: list[str]
+    approval_reasons: list[str] = Field(description=(
+        "Why this job waits for approval: its own molecule and target. The submission's reason "
+        "is in submission_reasons."))
+    submission_id: str | None = Field(description=(
+        "The submission the job came in with; null for a job recorded before submissions had an "
+        "ID. POST /approvals/submissions/{submission_id}/approve approves the whole submission."))
+    submission_reasons: list[str] = Field(description=(
+        "Why the job's submission waits as a whole, such as how many jobs it holds; the same on "
+        "every job of the submission."))
     cancel_requested: bool
     depends_on: list[str]
     depends_on_names: list[str] = Field(description=(
@@ -346,7 +354,8 @@ def job_out(view: JobView, storage: FolderStorage,
         created_at=spec.created_at, state=status.state, outcome=status.outcome,
         failure=status.failure, priority=status.priority, position=status.position,
         not_before=status.not_before, approval=status.approval,
-        approval_reasons=list(spec.approval_reasons), cancel_requested=status.cancel_requested,
+        approval_reasons=list(spec.approval_reasons), submission_id=spec.submission_id,
+        submission_reasons=list(spec.submission_reasons), cancel_requested=status.cancel_requested,
         depends_on=list(spec.depends_on), depends_on_names=[job_names[d] for d in spec.depends_on],
         rerun_of=spec.rerun_of,
         holds=[HoldOut(code=h.code, message=h.message) for h in view.holds],

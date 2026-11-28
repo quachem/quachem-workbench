@@ -284,6 +284,26 @@
       "default": null,
       "title": "Set Id"
     },
+    "submission_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Submission Id"
+    },
+    "submission_reasons": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Submission Reasons",
+      "type": "array"
+    },
     "target": {
       "title": "Target",
       "type": "string"

@@ -143,6 +143,7 @@
           "type": "string"
         },
         "approval_reasons": {
+          "description": "Why this job waits for approval: its own molecule and target. The submission's reason is in submission_reasons.",
           "items": {
             "type": "string"
           },
@@ -406,6 +407,26 @@
         "state": {
           "$ref": "#/$defs/JobState"
         },
+        "submission_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The submission the job came in with; null for a job recorded before submissions had an ID. POST /approvals/submissions/{submission_id}/approve approves the whole submission.",
+          "title": "Submission Id"
+        },
+        "submission_reasons": {
+          "description": "Why the job's submission waits as a whole, such as how many jobs it holds; the same on every job of the submission.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Submission Reasons",
+          "type": "array"
+        },
         "target": {
           "title": "Target",
           "type": "string"
@@ -447,6 +468,8 @@
         "not_before",
         "approval",
         "approval_reasons",
+        "submission_id",
+        "submission_reasons",
         "cancel_requested",
         "depends_on",
         "depends_on_names",

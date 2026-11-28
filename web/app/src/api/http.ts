@@ -245,6 +245,10 @@ export class HttpWorkbench implements WorkbenchApi {
   approve(job_id: string): Promise<JobOut> {
     return this.call(() => this.client.POST("/api/v1/approvals/{job_id}/approve", { params: { path: { job_id } } }));
   }
+  approveSubmission(submission_id: string): Promise<JobOut[]> {
+    return this.call(() => this.client.POST("/api/v1/approvals/submissions/{submission_id}/approve",
+      { params: { path: { submission_id } } }));
+  }
   reject(job_id: string): Promise<JobOut> {
     return this.call(() => this.client.POST("/api/v1/approvals/{job_id}/reject", { params: { path: { job_id } } }));
   }

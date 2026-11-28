@@ -178,6 +178,8 @@ describe("the mock API answers as the contract says", () => {
       targets_requiring_approval: [] }),
     approvals: () => api.approvals(),
     approve: () => api.approve("job-awaiting"),
+    approveSubmission: () => api.approveSubmission(
+      api.submitFromCommandLine("claude-code", [{ name: "big pair a", atoms: 90 }, { name: "big pair b", atoms: 90 }]).jobs[0]!.submission_id!),
     reject: async () => {
       const held = api.submitFromCommandLine("claude-code", [{ name: "big", atoms: 90 }]);
       return api.reject(held.jobs[0]!.job_id);

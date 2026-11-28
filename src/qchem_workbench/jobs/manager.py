@@ -83,6 +83,7 @@ class InvalidOperation(ValueError):
 class NewJob:
     name: str
     molecule: Molecule
+    approval_reasons: tuple[str, ...] = ()  # why this job waits: its molecule's size
 
 
 @dataclass(frozen=True)
@@ -97,7 +98,8 @@ class SubmissionRequest:
     not_before: datetime | None = None
     priority: int = 0
     after: tuple[str, ...] = ()  # job or job-set IDs in the same project
-    approval_reasons: tuple[str, ...] = ()
+    approval_reasons: tuple[str, ...] = ()  # reasons that apply to every job, such as its target
+    submission_reasons: tuple[str, ...] = ()  # reasons of the submission as a whole
     rerun_of: str | None = None
 
 
@@ -615,13 +617,16 @@ class JobManager:
             now = self._clock()
             grouped = request.set_name is not None or len(request.molecules) > 1
             set_id = new_id() if grouped else None
+            submission_id = new_id()
             specs = [JobSpec(job_id=new_id(), project_id=request.project_id, set_id=set_id,
                              name=item.name, created_at=now, molecule=item.molecule,
                              calculation=request.calculation, target=request.target,
                              route=request.route, actor=request.actor, depends_on=depends_on,
                              not_before=request.not_before, priority=request.priority,
                              position=now.timestamp() + index / 1000,
-                             approval_reasons=request.approval_reasons,
+                             approval_reasons=request.approval_reasons + item.approval_reasons,
+                             submission_id=submission_id,
+                             submission_reasons=request.submission_reasons,
                              rerun_of=request.rerun_of)
                      for index, item in enumerate(request.molecules)]
             job_set = None
@@ -633,12 +638,13 @@ class JobManager:
             statuses = self.storage.create_jobs(specs, job_set)
             for spec, status in zip(specs, statuses, strict=True):
                 self._emit(spec, status)
-            if request.approval_reasons:
+            reasons = list(dict.fromkeys(
+                [*request.submission_reasons, *(r for s in specs for r in s.approval_reasons)]))
+            if reasons:
                 self._notice(Notice(
                     "approval_needed", "Jobs wait for your approval",
                     f"{len(specs)} job(s) submitted from {ROUTE_WORDS[request.route]} in project "
-                    f"{project.record.name} wait for your approval: "
-                    f"{'; '.join(request.approval_reasons)}.",
+                    f"{project.record.name} wait for your approval: {'; '.join(reasons)}.",
                     request.project_id, tuple(s.job_id for s in specs), set_id,
                     names=tuple(s.name for s in specs)))
             return [self._view(s, st) for s, st in zip(specs, statuses, strict=True)]
@@ -936,6 +942,20 @@ class JobManager:
             self._require_pending_approval(job_id, "be approved")
             self._record(job_id, "approved", route=route, actor=actor)
             return self.view(job_id)
+
+    def approve_submission(self, submission_id: str, *, route: Route,
+                           actor: str | None = None) -> list[JobView]:
+        """Approve every job of the submission that still waits for approval, in submission
+        order; NotFound when none does."""
+        with self._locked():
+            waiting = [v for v in self.views(states=[JobState.QUEUED])
+                       if v.spec.submission_id == submission_id and v.status.approval == "pending"]
+            if not waiting:
+                raise NotFound(f"no job of submission {submission_id} waits for approval")
+            waiting.sort(key=lambda v: v.spec.position)
+            for view in waiting:
+                self._record(view.spec.job_id, "approved", route=route, actor=actor)
+            return [self.view(v.spec.job_id) for v in waiting]
 
     def reject(self, job_id: str, *, route: Route, actor: str | None = None) -> JobView:
         with self._locked():

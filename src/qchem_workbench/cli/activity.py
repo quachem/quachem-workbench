@@ -106,7 +106,8 @@ def job_lines(previous: dict | None, job: dict, *, since: datetime, now: datetim
                          f"{_time(job['not_before']).astimezone(tz):%Y-%m-%d %H:%M}")
             out.append(stamped(created, text, tz))
             if job["approval"] == "pending":
-                reasons = "; ".join(job.get("approval_reasons") or [])
+                reasons = "; ".join([*(job.get("submission_reasons") or []),
+                                     *(job.get("approval_reasons") or [])])
                 out.append(stamped(created, f"{name}: waits for your approval in the workbench "
                                             "window" + (f" ({reasons})" if reasons else ""), tz))
         new = [e for e in job["history"] if _time(e["at"]) >= since]

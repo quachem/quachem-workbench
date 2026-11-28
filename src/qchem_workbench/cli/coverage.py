@@ -79,6 +79,7 @@ CLI_FOR = {
 # export) and GET /sets/{set_id}/paper (qcw sets export), so it has no use for a link.
 BROWSER_ONLY = {
     "POST /api/v1/approvals/{job_id}/approve",
+    "POST /api/v1/approvals/submissions/{submission_id}/approve",
     "POST /api/v1/approvals/{job_id}/reject",
     "PUT /api/v1/settings/approval",
     # Spec section 4: login prompts appear only in the workbench window, and trusting or

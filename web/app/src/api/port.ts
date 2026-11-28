@@ -152,6 +152,8 @@ export interface WorkbenchApi {
   setApprovalLimits(body: ApprovalLimits): Promise<Settings>;
   approvals(): Promise<JobOut[]>;
   approve(jobId: string): Promise<JobOut>;
+  /** Approve every job of one submission that still waits; only a browser session may. */
+  approveSubmission(submissionId: string): Promise<JobOut[]>;
   reject(jobId: string): Promise<JobOut>;
   rebuildIndex(): Promise<RebuildOut>;
   /** The methods and basis sets on offer, with each method's caveat notes. */
@@ -254,6 +256,7 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
   setApprovalLimits: { method: "put", path: "/api/v1/settings/approval", status: 200 },
   approvals: { method: "get", path: "/api/v1/approvals", status: 200 },
   approve: { method: "post", path: "/api/v1/approvals/{job_id}/approve", status: 200 },
+  approveSubmission: { method: "post", path: "/api/v1/approvals/submissions/{submission_id}/approve", status: 200 },
   reject: { method: "post", path: "/api/v1/approvals/{job_id}/reject", status: 200 },
   rebuildIndex: { method: "post", path: "/api/v1/index/rebuild", status: 200 },
   methods: { method: "get", path: "/api/v1/methods", status: 200 },

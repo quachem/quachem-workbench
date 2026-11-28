@@ -73,7 +73,12 @@ class JobSpec(BaseModel):
     not_before: datetime | None = None
     priority: int = 0
     position: float
-    approval_reasons: tuple[str, ...] = ()
+    approval_reasons: tuple[str, ...] = ()  # why this job waits: its own molecule and target
+    # The submission the job came in with, and why that submission waits as a whole (how many
+    # jobs it holds), recorded once per submission on each of its jobs. None and () for jobs
+    # recorded before submissions had an ID.
+    submission_id: str | None = None
+    submission_reasons: tuple[str, ...] = ()
     rerun_of: str | None = None
 
     @model_validator(mode="after")

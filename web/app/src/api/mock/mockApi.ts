@@ -397,20 +397,17 @@ export class MockWorkbench implements WorkbenchApi {
   /** Simulate the command line (an agent) submitting jobs, held when they exceed the limits. */
   submitFromCommandLine(actor: string, molecules: { name: string; atoms: number }[],
                         project = "prj-teaching"): SubmissionOut {
+    // As the service does (jobs/approval.py): each job names only its own reason, and the
+    // submission's reason is given once for the submission.
     const limits = this.currentSettings.approval;
-    const reasons: string[] = [];
-    if (molecules.length > limits.max_jobs_per_submission) {
-      reasons.push(`${molecules.length} jobs in one submission is above the limit of ` +
-        `${limits.max_jobs_per_submission}`);
-    }
-    const largest = Math.max(...molecules.map((m) => m.atoms));
-    if (largest > limits.max_atoms) {
-      reasons.push(`a molecule with ${largest} atoms is above the limit of ${limits.max_atoms} atoms`);
-    }
+    const submission: string[] = molecules.length > limits.max_jobs_per_submission
+      ? [`${molecules.length} jobs in one submission is above the limit of ${limits.max_jobs_per_submission}`] : [];
+    const unit = limits.max_atoms === 1 ? "atom" : "atoms";
     const out = this.create({ project_id: project, molecules: molecules.map((m) => ({
-      name: m.name, result: "job-water", atoms: m.atoms })), task: "opt", route: "cli", actor,
-      approval_reasons: reasons, target: "local", not_before: null, after: [], priority: 0,
-      set_name: null });
+      name: m.name, result: "job-water", atoms: m.atoms,
+      reasons: m.atoms > limits.max_atoms ? [`a molecule with ${m.atoms} atoms is above the limit of ${limits.max_atoms} ${unit}`] : [] })),
+      task: "opt", route: "cli", actor, approval_reasons: [], submission_reasons: submission, target: "local",
+      not_before: null, after: [], priority: 0, set_name: null });
     this.tick();
     return out;
   }
@@ -1127,6 +1124,17 @@ export class MockWorkbench implements WorkbenchApi {
     return structuredClone(job.out);
   }
 
+  /** Approve every job of the submission that still waits, as POST /approvals/submissions/{id}/approve does. */
+  async approveSubmission(submissionId: string): Promise<JobOut[]> {
+    this.ready();
+    const waiting = [...this.jobsById.values()].filter((j) => j.out.submission_id === submissionId &&
+      j.out.state === "queued" && j.out.approval === "pending");
+    if (waiting.length === 0) throw new ApiError(404, `no job of submission ${submissionId} waits for approval`);
+    for (const job of waiting) this.update(job, { approval: "approved" });
+    this.tick();
+    return waiting.map((j) => structuredClone(j.out));
+  }
+
   async reject(jobId: string): Promise<JobOut> {
     this.ready();
     const job = this.pending(jobId);
@@ -1440,8 +1448,8 @@ export class MockWorkbench implements WorkbenchApi {
   }
 
   private create(spec: { project_id: string; task: Task; route: "cli" | "interface";
-    actor: string | null; molecules: { name: string; result: string; atoms: number }[];
-    approval_reasons: string[]; target: string; not_before: string | null; after: string[];
+    actor: string | null; molecules: { name: string; result: string; atoms: number; reasons?: string[] }[];
+    approval_reasons: string[]; submission_reasons?: string[]; target: string; not_before: string | null; after: string[];
     priority: number; set_name: string | null; rerun_of?: string; method?: string | null;
     basis?: string | null }): SubmissionOut {
     const now = this.clock.now();
@@ -1451,8 +1459,11 @@ export class MockWorkbench implements WorkbenchApi {
     const lastPosition = Math.max(0, ...[...this.jobsById.values()].map((j) => j.out.position));
     // As the service does, a job set in `after` stands for each of its jobs.
     const after = [...new Set(spec.after.flatMap((a) => this.setsById.get(a)?.job_ids ?? [a]))];
+    const submissionId = this.id("sub");
+    const submissionReasons = spec.submission_reasons ?? [];
     const jobs = spec.molecules.map((m, i) => {
       const method = spec.method ?? "r2scan-3c";
+      const own = [...spec.approval_reasons, ...(m.reasons ?? [])];
       const out: JobOut = {
         job_id: this.id("job"), project_id: spec.project_id, project_name: projectName, set_id: setId,
         set_name: setName, name: m.name,
@@ -1460,8 +1471,9 @@ export class MockWorkbench implements WorkbenchApi {
         basis: spec.basis ?? (method === "r2scan-3c" ? "def2-mtzvpp" : "def2-tzvp"),
         route: spec.route, actor: spec.actor, created_at: iso(now), state: "queued",
         outcome: null, failure: null, priority: spec.priority, position: lastPosition + i + 1,
-        not_before: spec.not_before, approval: spec.approval_reasons.length ? "pending" : "not_required",
-        approval_reasons: spec.approval_reasons, cancel_requested: false, depends_on: after,
+        not_before: spec.not_before, approval: own.length || submissionReasons.length ? "pending" : "not_required",
+        approval_reasons: own, submission_id: submissionId, submission_reasons: submissionReasons,
+        cancel_requested: false, depends_on: after,
         depends_on_names: this.dependencyNames(after),
         rerun_of: spec.rerun_of ?? null, holds: [], late_start: null, remote_folder: null,
         history: [{ state: "queued", at: iso(now) }], confirmed_current: true, confirmation: "current",
@@ -1480,8 +1492,8 @@ export class MockWorkbench implements WorkbenchApi {
         name: setName!, created_at: iso(now),
         route: spec.route, actor: spec.actor, job_ids: jobs.map((j) => j.job_id) });
     }
-    return { jobs: structuredClone(jobs), set_id: setId,
-      approval_required: spec.approval_reasons.length > 0, approval_reasons: spec.approval_reasons };
+    const all = [...new Set([...submissionReasons, ...jobs.flatMap((j) => j.approval_reasons)])];
+    return { jobs: structuredClone(jobs), set_id: setId, approval_required: all.length > 0, approval_reasons: all };
   }
 
   private seedDemo(): void {
@@ -1512,7 +1524,8 @@ export class MockWorkbench implements WorkbenchApi {
         priority: 0, position: index + 1,
         not_before: seed.not_before !== undefined ? at(seed.not_before) : null,
         approval: seed.approval_reasons ? "pending" : "not_required",
-        approval_reasons: seed.approval_reasons ?? [], cancel_requested: false,
+        approval_reasons: seed.approval_reasons ?? [], submission_id: `sub-${seed.job_id}`, submission_reasons: [],
+        cancel_requested: false,
         depends_on: seed.depends_on ?? [], depends_on_names: this.dependencyNames(seed.depends_on ?? []), rerun_of: null, holds: [], late_start: null, remote_folder: null, history,
         confirmed_current: true, confirmation: "current", last_confirmed_at: history[history.length - 1]!.at,
         provisional_defaults: PROVISIONAL, bundle_dir: `~/qchem-workbench/jobs/${seed.job_id}`,

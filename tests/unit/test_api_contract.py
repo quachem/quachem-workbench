@@ -24,6 +24,7 @@ CREDENTIALS = [{"token": []}, {"browserSession": []}]
 BROWSER_SESSION = [{"browserSession": []}]
 DOWNLOAD_ROUTE = "GET /api/v1/downloads/archive"
 BROWSER_ONLY = {"POST /api/v1/approvals/{job_id}/approve",
+                "POST /api/v1/approvals/submissions/{submission_id}/approve",
                 "POST /api/v1/approvals/{job_id}/reject", "PUT /api/v1/settings/approval",
                 # Spec section 4: login prompts appear only in the workbench window, and
                 # trusting or removing a host key is the researcher's decision.
@@ -113,6 +114,7 @@ ROUTES = {
     "PUT /api/v1/settings/email-password": WITH_BODY | {409, 507},
     "GET /api/v1/approvals": NO_INPUT,
     "POST /api/v1/approvals/{job_id}/approve": NO_INPUT_CHANGE | {404, 409, 507},
+    "POST /api/v1/approvals/submissions/{submission_id}/approve": NO_INPUT_CHANGE | {404, 507},
     "POST /api/v1/approvals/{job_id}/reject": NO_INPUT_CHANGE | {404, 409, 507},
     "PUT /api/v1/settings/approval": WITH_BODY | {507},
     "POST /api/v1/index/rebuild": NO_INPUT_CHANGE | {507},
@@ -401,7 +403,9 @@ JOB = {
     "created_at": "2026-11-24T12:00:00Z", "state": "queued", "outcome": None, "failure": None,
     "priority": 0, "position": 1795521600.0, "not_before": "2026-11-24T20:00:00Z",
     "approval": "pending",
-    "approval_reasons": ["2 jobs in one submission is above the limit of 1"],
+    "approval_reasons": [],
+    "submission_id": "66666666-6666-4666-8666-666666666666",
+    "submission_reasons": ["2 jobs in one submission is above the limit of 1"],
     "cancel_requested": False, "depends_on": [], "depends_on_names": [], "rerun_of": None,
     "holds": [{"code": "awaiting_approval",
                "message": "waiting for the researcher's approval in the workbench window"}],
@@ -528,7 +532,7 @@ EXAMPLES = [
                       "after": ["33333333-3333-4333-8333-333333333333"], "priority": 5,
                       "set_name": "pair"}),
     ("SubmissionOut", {"jobs": [JOB], "set_id": JOB["set_id"], "approval_required": True,
-                       "approval_reasons": JOB["approval_reasons"]}),
+                       "approval_reasons": JOB["submission_reasons"]}),
     ("SetOut", {"set_id": JOB["set_id"], "project_id": JOB["project_id"], "name": "pair",
                 "created_at": "2026-11-24T12:00:00Z", "route": "cli", "actor": "agent-1",
                 "jobs": [JOB, FAILED_JOB]}),

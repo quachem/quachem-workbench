@@ -163,6 +163,38 @@ def test_a_command_line_submission_above_the_limits_is_held_for_approval(api_env
     assert job["state"] == "queued" and job["holds"][0]["code"] == "awaiting_approval"
 
 
+def _three_over_the_limit(api_env):
+    from qchem_workbench.jobs.approval import ApprovalLimits
+
+    api_env.ctx.settings.update(approval=ApprovalLimits(max_jobs_per_submission=2))
+    return api_env.submit(3)["jobs"]
+
+
+def test_each_job_of_a_submission_carries_the_submissions_reason_once_and_no_reason_of_its_own(
+        api_env):
+    jobs = _three_over_the_limit(api_env)
+    assert {j["submission_id"] for j in jobs} == {jobs[0]["submission_id"]}
+    assert [(j["approval_reasons"], j["submission_reasons"]) for j in jobs] == [
+        ([], ["3 jobs in one submission is above the limit of 2"])] * 3
+
+
+def test_approving_a_submission_approves_every_job_that_still_waits(api_env):
+    jobs = _three_over_the_limit(api_env)
+    r = api_env.browser().post(
+        f"/api/v1/approvals/submissions/{jobs[0]['submission_id']}/approve")
+    assert r.status_code == 200, r.text
+    assert [j["approval"] for j in r.json()] == ["approved", "approved", "approved"]
+    assert api_env.client.get("/api/v1/approvals", headers=api_env.auth()).json() == []
+
+
+def test_the_token_cannot_approve_a_submission(api_env):
+    jobs = _three_over_the_limit(api_env)
+    r = api_env.client.post(
+        f"/api/v1/approvals/submissions/{jobs[0]['submission_id']}/approve",
+        headers=api_env.auth())
+    assert r.status_code == 403
+
+
 def test_a_gpu_job_on_a_gpu_target_without_a_usable_gpu_shows_the_gpu_unavailable_hold(
         api_env_factory):
     from qchem_workbench.jobs.targets import TargetConfig

@@ -2,8 +2,13 @@
 
 A submission from the command line that exceeds a limit waits until the researcher approves it
 in the workbench window. Submissions from the interface never wait, because the researcher made
-them. These limits protect against mistakes; an agent with full shell access could change the
-settings file itself, which is a documented limit.
+them. The limits catch mistakes, such as an agent submitting a far larger batch than the
+researcher meant. Any program that runs under the researcher's account can change the settings
+file, so the limits cannot hold back a program that sets out to get round them.
+
+Each job carries only its own reasons (job_reasons: its molecule's size and its target), and the
+submission's reason (submission_reasons: how many jobs it holds) is recorded once for the
+submission.
 """
 
 from collections.abc import Sequence
@@ -30,8 +35,32 @@ class ApprovalLimits(BaseModel):
 Route = Literal["cli", "interface", "service"]
 
 
+def job_reasons(molecule: Molecule, target: str, limits: ApprovalLimits) -> tuple[str, ...]:
+    """Why one job of a command-line submission waits: its molecule is above the atom limit, or
+    its target always needs approval."""
+    reasons = []
+    atoms = len(molecule.elements)
+    if atoms > limits.max_atoms:
+        unit = "atom" if limits.max_atoms == 1 else "atoms"
+        reasons.append(f"a molecule with {atoms} atoms is above the limit of "
+                       f"{limits.max_atoms} {unit}")
+    if target in limits.targets_requiring_approval:
+        reasons.append(f"jobs on target {target} always need approval")
+    return tuple(reasons)
+
+
+def submission_reasons(count: int, limits: ApprovalLimits) -> tuple[str, ...]:
+    """Why a command-line submission of `count` jobs waits as a whole."""
+    if count > limits.max_jobs_per_submission:
+        return (f"{count} jobs in one submission is above the limit of "
+                f"{limits.max_jobs_per_submission}",)
+    return ()
+
+
 def approval_reasons(route: Route, molecules: Sequence[Molecule], target: str,
                      limits: ApprovalLimits) -> tuple[str, ...]:
+    """Every reason a submission waits, as the submission's answer lists them: the submission's
+    own reason, then the largest molecule's, then the target's."""
     if route not in ("cli", "interface", "service"):
         raise ValueError(f"unknown route {route!r}; expected cli, interface or service")
     if route == "interface":

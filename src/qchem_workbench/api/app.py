@@ -56,7 +56,7 @@ from ..editor.errors import EditorError
 from ..editor.sessions import SessionNotFound, SessionsFull
 from ..executors.base import EngineUnavailable
 from ..executors.local import LocalDockerExecutor
-from ..jobs.approval import ApprovalLimits, approval_reasons
+from ..jobs.approval import ApprovalLimits, approval_reasons, job_reasons, submission_reasons
 from ..jobs.manager import InvalidOperation, NewJob, SubmissionRequest
 from ..jobs.model import ACTIVE_STATES
 from ..jobs.statemachine import CorruptJobHistory
@@ -535,14 +535,17 @@ def _submit(ctx: ApiContext, who: Caller, *, project_id: str,
     _target_config(ctx, target)
     limits = ctx.settings.load().approval
     reasons = approval_reasons(who.route, molecules, target, limits)
+    held = who.route != "interface"  # approval_reasons refuses an unknown route
     try:
         views = ctx.manager.submit(SubmissionRequest(
             project_id=project_id, calculation=calculation,
-            molecules=tuple(NewJob(name=m.name or f"molecule-{i + 1}", molecule=m)
+            molecules=tuple(NewJob(name=m.name or f"molecule-{i + 1}", molecule=m,
+                                   approval_reasons=job_reasons(m, target, limits) if held else ())
                             for i, m in enumerate(molecules)),
             route=who.route, target=target, actor=who.actor, set_name=set_name,
             not_before=_aware(not_before), priority=priority, after=tuple(after),
-            approval_reasons=reasons, rerun_of=rerun_of))
+            submission_reasons=submission_reasons(len(molecules), limits) if held else (),
+            rerun_of=rerun_of))
     except ValidationError as exc:  # a job record built from the request's values
         raise _invalid(exc) from exc
     return SubmissionOut(jobs=job_outs(views, ctx.storage),
@@ -1265,6 +1268,16 @@ def approve_job(job_id: str, ctx: Ctx, who: Browser) -> JobOut:
     """Approve a job that waits for approval. Browser session only."""
     view = ctx.manager.approve(_checked_id(job_id, "job"), route=who.route, actor=who.actor)
     return job_out(view, ctx.storage)
+
+
+@router.post("/approvals/submissions/{submission_id}/approve", response_model=list[JobOut],
+             responses=browser_errors(404, 507, validates=False))
+def approve_submission(submission_id: str, ctx: Ctx, who: Browser) -> list[JobOut]:
+    """Approve every job of one submission that still waits for approval, and return them in
+    submission order. 404 when no job of the submission waits. Browser session only."""
+    views = ctx.manager.approve_submission(_checked_id(submission_id, "submission"),
+                                           route=who.route, actor=who.actor)
+    return job_outs(views, ctx.storage)
 
 
 @router.post("/approvals/{job_id}/reject", response_model=JobOut,

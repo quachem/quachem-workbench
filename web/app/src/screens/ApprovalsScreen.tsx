@@ -1,5 +1,7 @@
 // Jobs from the command line that exceed the researcher's limits wait here (spec section 4,
-// "Approval for compute"). Only a browser session can approve, reject or change the limits;
+// "Approval for compute"), grouped by the submission that sent them: each job names its own reason,
+// the submission's reason is shown once above its jobs, and one button approves every job of the
+// submission that still waits. Only a browser session can approve, reject or change the limits;
 // the service refuses the command line's token for these operations.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -31,7 +33,7 @@ function Waiting({ job, onRefused }: { job: JobOut; onRefused: (error: unknown) 
       <td>{job.target}</td>
       <td>{job.actor ?? "not labelled"}</td>
       <td>{formatLocal(job.created_at)}</td>
-      <td>{job.approval_reasons.join("; ")}</td>
+      <td>{job.approval_reasons.length > 0 ? job.approval_reasons.join("; ") : "the submission's reason above"}</td>
       {/* Wide enough for Approve, Reject and cancel and Keep on one line; they wrap only in a narrower window. */}
       <td className="min-w-[18.5rem]">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -69,9 +71,11 @@ function Limits({ limits }: { limits: ApprovalLimits }) {
   return (
     <PanelForm onSubmit={submit} aria-labelledby="limits-title">
       <h2 id="limits-title">Approval limits</h2>
-      <Hint>Jobs submitted from the command line, for example by an agent, wait here when they
-        exceed these limits. Jobs you submit in this window never wait for approval. Software that runs
-        as you could change these limits in the settings file, which is a documented limit.</Hint>
+      <Hint>Jobs submitted from the command line, for example by an agent, wait here when they go over these
+        limits. Jobs you submit in this window never wait. The limits catch mistakes, such as an agent submitting
+        a far larger batch than you meant. Any program that runs under your account can change the settings file,
+        so the limits cannot hold back a program that sets out to get round them. The number of atoms stands in
+        for the cost of a job until the workbench can estimate run times.</Hint>
       <Field label="Most jobs in one submission">
         <Input className="w-24" value={jobs} onChange={(e) => setJobs(e.target.value)} inputMode="numeric" /></Field>
       <Field label="Most atoms in one molecule">
@@ -85,6 +89,43 @@ function Limits({ limits }: { limits: ApprovalLimits }) {
       </div>
       <ErrorNote error={save.error} />
     </PanelForm>
+  );
+}
+
+/** The waiting jobs by submission, in the order the list gives them. */
+function bySubmission(jobs: readonly JobOut[]): JobOut[][] {
+  const groups = new Map<string, JobOut[]>();
+  for (const j of jobs) {
+    const key = j.submission_id ?? j.job_id;
+    groups.set(key, [...(groups.get(key) ?? []), j]);
+  }
+  return [...groups.values()];
+}
+
+function Submission({ jobs, onRefused }: { jobs: JobOut[]; onRefused: (error: unknown) => void }) {
+  const api = useApi();
+  const client = useQueryClient();
+  const first = jobs[0]!;
+  const approveAll = useMutation({ mutationFn: () => api.approveSubmission(first.submission_id!),
+    onSuccess: () => void client.invalidateQueries({ queryKey: ["approvals"] }),
+    onError: (e) => { onRefused(e); void client.invalidateQueries({ queryKey: ["approvals"] }); } });
+  const together = first.submission_id !== null && (jobs.length > 1 || first.submission_reasons.length > 0);
+  return (
+    <>
+      {together && (
+        <tr className="bg-head">
+          <td colSpan={7}>
+            <div className="flex flex-wrap items-center gap-3">
+              <span>{jobs.length === 1 ? "1 job" : `${jobs.length} jobs`} from one submission
+                {first.submission_reasons.length > 0 && <>; the submission waits because {first.submission_reasons.join("; ")}</>}.</span>
+              {jobs.length > 1 && <Button type="button" size="sm" onClick={() => approveAll.mutate()} disabled={approveAll.isPending}>
+                Approve all {jobs.length} from this submission</Button>}
+            </div>
+          </td>
+        </tr>
+      )}
+      {jobs.map((j) => <Waiting key={j.job_id} job={j} onRefused={onRefused} />)}
+    </>
   );
 }
 
@@ -103,7 +144,7 @@ export function ApprovalsScreen() {
         {waiting.data && waiting.data.length > 0 && (
           <table className="rows" aria-label="Jobs waiting for approval">
             <thead><tr><th>Molecule</th><th>Calculation</th><th>Target</th><th>Submitted by</th><th>Submitted</th><th>Why it waits</th><th>Decision</th></tr></thead>
-            <tbody>{waiting.data.map((j) => <Waiting key={j.job_id} job={j} onRefused={setRefusal} />)}</tbody>
+            <tbody>{bySubmission(waiting.data).map((g) => <Submission key={g[0]!.job_id} jobs={g} onRefused={setRefusal} />)}</tbody>
           </table>
         )}
       </Panel>
