@@ -4540,6 +4540,10 @@ export interface components {
             commands: components["schemas"]["CommandInfo"][];
             /** Elements */
             elements: components["schemas"]["ElementOut"][];
+            /** Key Descriptions */
+            key_descriptions: {
+                [key: string]: string;
+            };
             /** Palette */
             palette: {
                 [key: string]: string;

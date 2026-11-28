@@ -32,7 +32,8 @@ def test_edit_run_applies_each_command_and_writes_the_structure_and_its_log(cli_
     assert (code, body["schema"], body["error"]) == (0, "qcw.edit.v1", None)
     assert [line["line"] for line in body["lines"]] == ["delete 3", "charge -1"]
     assert body["molecule"]["elements"] == ["O", "H"] and body["molecule"]["charge"] == -1
-    assert out.read_text(encoding="utf-8").startswith("2\nwater\nO ")
+    # Deleting a hydrogen changes the formula, so the structure is named by its new one.
+    assert out.read_text(encoding="utf-8").startswith("2\nHO\nO ")
     assert log.read_text(encoding="utf-8") == (
         f"# qcw editor log 1\n# start {WATER_HASH}\n"
         "delete 3  # script cli\ncharge -1  # script cli\n"

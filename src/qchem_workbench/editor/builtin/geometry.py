@@ -4,6 +4,7 @@ value is left out (an info command) and set it when it is given (an edit)."""
 from .. import geometry as g
 from ..commands import ArgSpec, CommandSpec, RunResult
 from ..state import active_structure, with_structure
+from .basic import atom_count
 
 
 def _edit_when_value_given(values) -> str:
@@ -44,13 +45,20 @@ def _dihedral(state, values):
 
 def _rotate(state, values):
     j, k, angle = values
-    return RunResult(with_structure(state, g.rotate_about_bond(active_structure(state), j, k,
-                                                               angle)))
+    s = active_structure(state)
+    motion = g.bond_rotation(s, j, k)
+    # The two bond atoms lie on the axis, so the atoms that turn are the rest of the side.
+    turned = len(motion.atoms - {j, k})
+    return RunResult(with_structure(state, motion.apply(s, angle)),
+                     f"rotated {atom_count(turned)} by {angle:.2f}° about the bond "
+                     f"{_label([j, k])}")
 
 
 def _move(state, values):
     atoms, by = values
-    return RunResult(with_structure(state, g.translate_atoms(active_structure(state), atoms, by)))
+    distance = sum(c * c for c in by) ** 0.5
+    return RunResult(with_structure(state, g.translate_atoms(active_structure(state), atoms, by)),
+                     f"moved {atom_count(len(atoms))} by {distance:.3f} Å")
 
 
 def _atom(ordinal: str, what: str = "atom") -> ArgSpec:

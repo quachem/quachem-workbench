@@ -31,6 +31,7 @@ from ..editor.selection import SELECTION_KEYWORDS
 from ..editor.sessions import EditorHandle, SessionNotFound
 from ..editor.state import active_structure
 from ..editor.structure import Bond, Structure, check_coordinates, perceive_bonds
+from ..editor.vocabulary import KEY_DESCRIPTIONS
 from .app import Ctx, Who, errors
 from .context import ApiContext
 from .editor_models import (
@@ -167,7 +168,7 @@ def editor_vocabulary(ctx: Ctx, who: Who) -> VocabularyOut:
         elements=[ElementOut(symbol=symbol, covalent_radius_angstrom=radius,
                              colour=DISPLAY_COLOUR[symbol])
                   for symbol, radius in COVALENT_RADIUS.items()],
-        palette=dict(PALETTE))
+        palette=dict(PALETTE), key_descriptions=dict(KEY_DESCRIPTIONS))
 
 
 @router.post("/sessions", response_model=EditorStateOut, status_code=201,

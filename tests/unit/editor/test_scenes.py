@@ -118,3 +118,55 @@ def test_a_replay_counts_the_atoms_of_every_structure_in_the_scene(water, monkey
     with pytest.raises(ReplayError, match=r"for a scene of 6 atoms, more than one replay runs "
                                           r"\(8 atom-lines\)"):
         log_module.replay_log(s, "charge 2\ncharge 0\n")
+
+
+def test_scene_name_renames_the_active_structure(ethanol):
+    s = session(ethanol)
+    assert s.run("scene name ether").message == "structure 1 is now named ether"
+    assert active_structure(s.state).name == "ether"
+
+
+def test_scene_name_on_the_second_structure_says_which_one(water, ethanol):
+    s = session(water, ethanol)
+    s.run("scene switch, 2")
+    assert s.run("scene name, diethyl ether").message == "structure 2 is now named diethyl ether"
+    assert [e.structure.name for e in s.state.entries] == ["water", "diethyl ether"]
+
+
+def test_scene_name_can_be_undone_and_keeps_the_structure_and_its_parent(ethanol):
+    s = session(ethanol)
+    s.run("scene name ether")
+    renamed = active_structure(s.state)
+    assert renamed.content_hash == ethanol.content_hash
+    assert renamed.parent_hash == ethanol.parent_hash
+    s.run("undo")
+    assert active_structure(s.state) is ethanol
+
+
+def test_scene_name_without_a_name_says_how_to_give_one(ethanol):
+    assert session(ethanol).run("scene name").error == (
+        "scene name needs the new name, for example scene name ether")
+
+
+def test_an_edit_that_changes_the_formula_names_the_structure_by_its_new_formula(ethanol):
+    s = session(ethanol)
+    s.run("fragment methyl, 9")  # the hydroxyl hydrogen becomes a methyl group: an ether
+    assert active_structure(s.state).name == "C3H8O"
+
+
+def test_an_edit_that_keeps_the_formula_keeps_the_name(ethanol):
+    s = session(ethanol)
+    s.run("rotate 1, 2, 60")
+    assert active_structure(s.state).name == "ethanol"
+
+
+def test_a_new_structure_is_named_by_its_formula_once_it_has_atoms(water):
+    s = session(water)
+    s.run("scene new")
+    s.run("add C")
+    assert active_structure(s.state).name == "C"
+
+
+def test_scene_switch_still_refuses_a_number_that_is_not_whole(water):
+    s = session(water, water)
+    assert s.run("scene switch, 1.5").error == 'structure must be a whole number, not "1.5"'

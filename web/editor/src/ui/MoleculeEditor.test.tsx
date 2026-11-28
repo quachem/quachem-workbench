@@ -1,6 +1,6 @@
 // The editor component against a fake client. The 3D viewer needs WebGL, which jsdom lacks, so a
 // stand-in viewer records what it is asked to draw and answers picks.
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EditorApiError, type EditorClient } from "../api/client";
 import type { CommandOut, EditorStateOut, InputOut, PreviewOut } from "../api/types";
@@ -70,9 +70,21 @@ const outcome = (over: Partial<CommandOut>): CommandOut => ({
   ok: true, line: "", kind: "edit", message: null, error: null, action: null, state: H2, ...over,
 });
 
+// The service's plain words for the default hotkeys' lines (editor/vocabulary.py) and the two
+// commands the toolbar and the key list read from the vocabulary.
+const KEY_DESCRIPTIONS = { ":keys": "Show the keys", ":focus-command-line": "Go to the command line", ":cancel": "Cancel the current command",
+  "delete sele": "Delete the selected atoms" };
+const VOCABULARY_COMMANDS = [
+  { name: "undo", aliases: ["u"], kind: "history" as const, summary: "Undo the last edit.", usage: "undo", example: "undo", args: [] },
+  { name: "fragment", aliases: ["frag"], kind: "edit" as const, summary: "Attach a common group at an atom.", usage: "fragment <group>, <atom>",
+    example: "fragment methyl, 5", args: [{ name: "group", kind: "choice", prompt: "type a group", optional: false, selection_default: false,
+      choices: ["methyl", "hydroxyl"] }] },
+];
+
 function fakeClient() {
   return {
-    vocabulary: vi.fn(async () => ({ commands: [], selection_keywords: [], elements: [{ symbol: "H", covalent_radius_angstrom: 0.32, colour: "#ffffff" }], palette: {} })),
+    vocabulary: vi.fn(async () => ({ commands: VOCABULARY_COMMANDS, selection_keywords: [], elements: [{ symbol: "H", covalent_radius_angstrom: 0.32, colour: "#ffffff" }], palette: {},
+      key_descriptions: KEY_DESCRIPTIONS })),
     open: vi.fn(async () => H2),
     close: vi.fn(async () => undefined),
     command: vi.fn(async (_s: string, line: string, _source?: string) => outcome({ line })),
@@ -339,7 +351,7 @@ describe("MoleculeEditor", () => {
     await mount();
     const view = screen.getByTestId("viewer");
     fireEvent.keyDown(view, { key: "?", shiftKey: true });
-    expect(screen.getByTestId("keys").textContent).toContain("ctrl+zundo");
+    expect(screen.getByTestId("keys").textContent).toContain("ctrl+zUndo the last edit");
     fireEvent.keyDown(view, { key: "Escape" });
     await waitFor(() => expect(screen.queryByTestId("keys")).toBeNull());
   });
@@ -441,5 +453,83 @@ describe("MoleculeEditor", () => {
     client.input.mockResolvedValueOnce(reply({ state: back }));
     await typeLine("scene switch, 1");
     expect([...(viewer.display.colours as Map<number, string>)]).toEqual([[0, "#4de1ff"]]);
+  });
+});
+
+describe("the editor's keys and toolbar", () => {
+  const typeLine = async (text: string) => {
+    const line = screen.getByTestId("command-input");
+    fireEvent.change(line, { target: { value: text } });
+    await act(async () => { fireEvent.keyDown(line, { key: "Enter" }); });
+  };
+
+  it("shows the key list when ? is typed in an empty command line", async () => {
+    await mount();
+    const line = screen.getByTestId("command-input") as HTMLInputElement;
+    line.focus();
+    fireEvent.keyDown(line, { key: "?", shiftKey: true });
+    expect(await screen.findByRole("dialog", { name: "Editor keys" })).toBeTruthy();
+    expect(line.value).toBe("");
+  });
+
+  it("types ? into a command line that already holds text", async () => {
+    await mount();
+    const line = screen.getByTestId("command-input") as HTMLInputElement;
+    fireEvent.change(line, { target: { value: "help" } });
+    const typed = fireEvent.keyDown(line, { key: "?", shiftKey: true });
+    expect(typed).toBe(true); // not prevented, so the browser types the character
+    expect(screen.queryByRole("dialog", { name: "Editor keys" })).toBeNull();
+  });
+
+  it("describes each hotkey in plain words from the vocabulary rather than by its command line", async () => {
+    await mount();
+    fireEvent.keyDown(screen.getByTestId("viewer"), { key: "?", shiftKey: true });
+    const rows = within(await screen.findByRole("dialog", { name: "Editor keys" })).getAllByRole("row").map((r) => r.textContent);
+    expect(rows).toEqual(expect.arrayContaining(["?Show the keys", "/Go to the command line", "escapeCancel the current command",
+      "deleteDelete the selected atoms", "ctrl+zUndo the last edit"]));
+    expect(rows.join(" ")).not.toMatch(/:keys|:cancel|:focus-command-line|delete sele/);
+  });
+
+  it("accepts a prompt's default with Enter in the 3D view", async () => {
+    // distance asks for two atoms, picked here with ] and Enter, and then for a length, whose
+    // default is to measure.
+    client.input
+      .mockResolvedValueOnce(reply({ prompt: "distance: pick the first atom or type its index", expects: ATOM_ARG, command: "distance" }))
+      .mockResolvedValueOnce(reply({ prompt: "distance: pick the second atom or type its index", expects: ATOM_ARG, command: "distance", collected: ["1"] }))
+      .mockResolvedValueOnce(reply({ prompt: "distance: type a length in Å, or press Enter to measure", expects: LENGTH_ARG, command: "distance",
+        collected: ["1", "2"], preview: STRETCH }))
+      .mockResolvedValueOnce(reply({ feedback: [{ kind: "echo", text: "distance 1, 2" }, { kind: "message", text: "distance 1-2: 0.7400 Å" }] }));
+    await mount();
+    await typeLine("distance");
+    await screen.findByText("distance: pick the first atom or type its index:");
+    const view = screen.getByTestId("viewer");
+    fireEvent.keyDown(view, { key: "]" });
+    fireEvent.keyDown(view, { key: "Enter" });
+    await screen.findByText("distance: pick the second atom or type its index:");
+    fireEvent.keyDown(view, { key: "]" });
+    fireEvent.keyDown(view, { key: "Enter" });
+    await screen.findByText("distance: type a length in Å, or press Enter to measure:");
+    fireEvent.keyDown(view, { key: "Enter" });
+    expect(await screen.findByText(/^distance 1-2: \d+\.\d{4} Å$/)).toBeTruthy();
+    expect(client.input.mock.calls.map((c) => c.slice(1))).toEqual([["distance", "typed"], ["1", "hotkey"], ["2", "hotkey"], ["", "hotkey"]]);
+  });
+
+  it("switches tools from the toolbar with the same command the keys and the command line send", async () => {
+    client.command.mockResolvedValueOnce(outcome({ line: "tool draw", kind: "interface", action: { name: "tool", args: { tool: "draw" } } }));
+    await mount();
+    fireEvent.click(screen.getByRole("button", { name: "Draw" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Draw" }).getAttribute("aria-pressed")).toBe("true"));
+    expect(client.command).toHaveBeenCalledWith(SID, "tool draw", "mouse");
+  });
+
+  it("lists the vocabulary's groups in the fragment menu and starts the fragment command for the one chosen", async () => {
+    client.input.mockResolvedValueOnce(reply({ prompt: "fragment: pick the atom to attach to, or a hydrogen to replace", expects: ATOM_ARG, command: "fragment" }));
+    await mount();
+    const menu = screen.getByRole("combobox", { name: /Attach a group/ }) as HTMLSelectElement;
+    await waitFor(() => expect(menu.disabled).toBe(false));
+    expect([...menu.options].map((o) => o.value)).toEqual(["", "methyl", "hydroxyl"]);
+    fireEvent.change(menu, { target: { value: "methyl" } });
+    await screen.findByText("fragment: pick the atom to attach to, or a hydrogen to replace:");
+    expect(client.input).toHaveBeenCalledWith(SID, "fragment methyl", "mouse");
   });
 });

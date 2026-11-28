@@ -245,3 +245,6 @@ class VocabularyOut(BaseModel):
     elements: list[ElementOut]
     # The 3D view's colours: background, selection, focus, bond and label.
     palette: dict[str, str]
+    # The hotkey list's plain words for command lines that are not one command alone, such as
+    # ":cancel" or "delete sele"; a line that names one command is described by its summary.
+    key_descriptions: dict[str, str]

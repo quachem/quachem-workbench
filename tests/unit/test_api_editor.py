@@ -252,6 +252,30 @@ def test_the_vocabulary_lists_every_command_with_its_prompts_and_the_drawing_col
     assert body["palette"]["background"] == "#14171c"
 
 
+def test_the_vocabulary_describes_the_default_hotkeys_lines_in_plain_words(api_env):
+    body = api_env.client.get("/api/v1/editor/vocabulary", headers=api_env.auth()).json()
+    assert body["key_descriptions"] == {
+        ":keys": "Show the keys", ":focus-command-line": "Go to the command line",
+        ":cancel": "Cancel the current command", "delete sele": "Delete the selected atoms",
+        "select all": "Select every atom", "select none": "Clear the selection"}
+
+
+def test_every_default_hotkey_line_has_plain_words_in_the_vocabulary():
+    import re
+    from pathlib import Path
+
+    from qchem_workbench.editor.vocabulary import KEY_DESCRIPTIONS, default_registry
+
+    keymap = (Path(__file__).parents[2] / "web" / "editor" / "src" / "ui" / "keymap.ts").read_text(
+        encoding="utf-8")
+    start = keymap.index("DEFAULT_BINDINGS")
+    block = keymap[start:keymap.index("};", start)]
+    lines = re.findall(r':\s*"([^"]+)",', block)
+    names = {spec.name for spec in default_registry().all()}
+    assert len(lines) == 9
+    assert [line for line in lines if line not in KEY_DESCRIPTIONS and line not in names] == []
+
+
 def test_a_record_whose_element_is_not_an_element_symbol_is_refused_with_422(api_env):
     record = {"elements": ["H", "x1"], "coordinates_angstrom": [[0, 0, 0], [0, 0, 1]]}
     r = api_env.client.post("/api/v1/editor/sessions", json={"structures": [record]},

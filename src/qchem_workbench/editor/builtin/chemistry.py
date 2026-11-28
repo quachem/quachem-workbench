@@ -2,6 +2,8 @@
 (chem/editing.py) and the symmetry code (chem/symmetry.py). An edit among them records its
 resulting content hash in the log, and replay stops when a library update changes the answer."""
 
+import re
+
 from ...chem import editing, symmetry
 from ..commands import ArgSpec, CommandSpec, RunResult
 from ..state import active_structure, with_structure
@@ -45,12 +47,48 @@ def _pointgroup(state, values):
     return RunResult(message=_describe(symmetry.point_group(active_structure(state), tolerance)))
 
 
+# A larger point group that contains each group, for symmetrize without a group to suggest
+# (provisional, from the standard subgroup relations; docs/decisions.md, "The 3D editor's own
+# gaps"). The highest groups the editor names (Dnh for n of 4 or more, Oh, Ih, Dooh) have none.
+_HIGHER = {"C1": "Cs", "Cs": "C2v", "Ci": "C2h", "D2h": "D4h", "D3h": "D6h", "Coov": "Dooh",
+           "T": "Td", "Th": "Oh", "Td": "Oh", "O": "Oh", "I": "Ih"}
+
+
+def higher_group(name: str) -> str | None:
+    """A point group that contains the given one, in PySCF's spelling, or None."""
+    if name in _HIGHER:
+        return _HIGHER[name]
+    match = re.fullmatch(r"([CDS])(\d+)([vhd]?)", name)
+    if match is None:
+        return None
+    letter, n, kind = match.group(1), int(match.group(2)), match.group(3)
+    if letter == "C" and kind == "":
+        return f"C{n}v"
+    if letter == "C" or (letter == "D" and kind == ""):
+        return f"D{n}h"
+    if letter == "D" and kind == "d":
+        return f"D{2 * n}h"
+    if letter == "S" and n % 2 == 0:
+        return f"D{n // 2}d"
+    return None
+
+
 def _symmetrize(state, values):
     group, tolerance = values
     structure, pg = symmetry.symmetrize(active_structure(state), group, tolerance)
+    if group is not None:
+        return RunResult(with_structure(state, structure),
+                         f"symmetrized to {pg.name} at a tolerance of {pg.tolerance_bohr:g} bohr; "
+                         f"atoms moved by at most {pg.max_deviation_angstrom:.4f} Å")
+    # Without a group the structure takes the group it already has, so the answer names that
+    # group and one to name for more symmetry.
+    higher = higher_group(pg.name)
+    hint = f"; name a higher group to try, for example symmetrize {higher}" if higher else ""
+    if pg.max_deviation_angstrom < symmetry.EXACT_ANGSTROM:
+        return RunResult(message=f"already {pg.name}{hint}")
     return RunResult(with_structure(state, structure),
                      f"symmetrized to {pg.name} at a tolerance of {pg.tolerance_bohr:g} bohr; "
-                     f"atoms moved by at most {pg.max_deviation_angstrom:.4f} Å")
+                     f"atoms moved by at most {pg.max_deviation_angstrom:.4f} Å{hint}")
 
 
 def _replicate(state, values):

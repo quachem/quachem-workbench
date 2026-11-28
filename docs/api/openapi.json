@@ -7296,6 +7296,13 @@
             "title": "Elements",
             "type": "array"
           },
+          "key_descriptions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Key Descriptions",
+            "type": "object"
+          },
           "palette": {
             "additionalProperties": {
               "type": "string"
@@ -7315,7 +7322,8 @@
           "commands",
           "selection_keywords",
           "elements",
-          "palette"
+          "palette",
+          "key_descriptions"
         ],
         "title": "VocabularyOut",
         "type": "object"

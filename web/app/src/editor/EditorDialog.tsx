@@ -78,7 +78,7 @@ export function EditorDialog({ open, onUse, onClose }: { open: EditorSessionIn; 
         <Hint className="mb-2">The workbench service on this computer applies each edit and keeps a log of the commands,
           which the job's provenance records. Type help in the editor's command line for the list of commands.</Hint>
         <iframe ref={frame} title="3D editor" src="editor.html"
-          className="block h-[65vh] min-h-0 w-full flex-1 rounded-md border border-input bg-surface group-data-[maximised=true]/editor:h-auto" />
+          className="block h-[70vh] w-full rounded-md border border-input bg-surface group-data-[maximised=true]/editor:h-auto group-data-[maximised=true]/editor:min-h-0 group-data-[maximised=true]/editor:flex-1" />
         {!ready && !problem && <p role="status" className="mt-2">Loading the 3D editor...</p>}
         {problem && <Marking as="p" tone="warning" role="alert">{problem}</Marking>}
       </div>

@@ -159,6 +159,14 @@ class Structure:
             new.__dict__["adjacency"] = self.__dict__["adjacency"]
         return new
 
+    def renamed(self, name: str | None) -> "Structure":
+        """The same structure under another name. The name is not part of the content hash, so
+        the structure keeps its parent and its cached values."""
+        new = object.__new__(Structure)
+        new.__dict__.update(self.__dict__)
+        object.__setattr__(new, "name", name)
+        return new
+
     def to_molecule(self) -> Molecule:
         """The structure as a core Molecule; raises ValueError with the first v1 issue."""
         return Molecule(name=self.name, elements=self.elements,

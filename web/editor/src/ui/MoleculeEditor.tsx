@@ -1,10 +1,11 @@
-// The embeddable editor: the 3D view, the status line, the command output and the docked command
-// line. The browser draws, picks atoms, previews drags and captures keys; every committed edit,
+// The embeddable editor: a toolbar, the 3D view, the status line, the command output and the
+// docked command line. The toolbar's buttons and its fragment menu send the same commands as the
+// keys and the typed commands. The browser draws, picks atoms, previews drags and captures keys; every committed edit,
 // typed line and hotkey goes to the workbench service as a command line (api/client.ts), and the
 // service's answer carries the new state.
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { EditorApiError, structureRecord, type EditorClient } from "../api/client";
-import type { ActionOut, CommandOut, EditorSessionIn, EditorStateOut, FeedbackOut, InputOut, PreviewOut, Source, StructureOut } from "../api/types";
+import type { ActionOut, CommandOut, EditorSessionIn, EditorStateOut, FeedbackOut, InputOut, PreviewOut, Source, StructureOut, VocabularyOut } from "../api/types";
 import { drawingFrom, MoleculeViewer, type DisplayStyle, type Drawing, type Pick, type Vec3 } from "../view/viewer";
 import { DrawKeys } from "./drawkeys";
 import { chordOf, Keymap } from "./keymap";
@@ -62,6 +63,7 @@ const round4 = (v: number) => Number(v.toFixed(4));
 export function MoleculeEditor({ client, open, keymapOverrides, onChange }: MoleculeEditorProps) {
   const [drawing, setDrawing] = useState<Drawing | null>(null);
   const [elements, setElements] = useState<ReadonlySet<string>>(new Set());
+  const [vocabulary, setVocabulary] = useState<VocabularyOut | null>(null);
   const [state, setState] = useState<EditorStateOut | null>(null);
   const [lost, setLost] = useState<string | null>(null);
   const [prompting, setPrompting] = useState<Prompting>(IDLE);
@@ -110,6 +112,7 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
 
   useEffect(() => {
     client.vocabulary().then((v) => {
+      setVocabulary(v);
       setDrawing(drawingFrom(v));
       setElements(new Set(v.elements.map((e) => e.symbol)));
     }, failed);
@@ -316,6 +319,12 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
     const inLine = event.target === inputRef.current;
     // While the command line holds text, standard editing keys act on that text.
     if (inLine && input !== "" && ["ctrl+z", "ctrl+y", "ctrl+shift+z", "ctrl+a", "delete"].includes(chord)) return false;
+    // On an empty command line ? shows the key list; with text, ? and / are typed.
+    if (inLine && chord === "?" && input === "") {
+      event.preventDefault();
+      setShowKeys(true);
+      return true;
+    }
     if (inLine && (chord === "?" || chord === "/")) return false;
     const line = keymap.lookup(chord);
     if (line === undefined) return false;
@@ -388,12 +397,22 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
           await selectAtom(focused, "toggle", "hotkey");
         }
         return;
-      case "Enter":
-        if (focused !== null) {
+      case "Enter": {
+        // Enter picks the focused atom for a prompt that asks for an atom. A prompt that waits
+        // for anything else, or with no atom focused, takes Enter as on the command line: it
+        // accepts the argument's default, such as measuring for distance.
+        const wantsAtom = ["atom", "atoms", "anchor"].includes(prompting.expects?.kind ?? "");
+        if (focused !== null && (wantsAtom || !prompting.command)) {
           event.preventDefault();
           if (!(await answerWithAtom(focused, "hotkey"))) await selectAtom(focused, "replace", "hotkey");
+        } else if (prompting.command) {
+          event.preventDefault();
+          setInput("");
+          setPreview(null);
+          await enter("", "hotkey");
         }
         return;
+      }
     }
     if (tool === "draw" && plain && drawKeys.key(event.key)) {
       event.preventDefault();
@@ -516,9 +535,36 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
   // structures in each answer), by 0-based position.
   const unchecked = state ? state.structures.flatMap((s, i) => (s.chemistry_checked ? [] : [i])) : [];
   const drawingMode = tool === "draw";
+  // The groups the fragment command attaches, from the service's vocabulary.
+  const fragments = vocabulary?.commands.find((c) => c.name === "fragment")?.args[0]?.choices ?? [];
+  /** What a hotkey does, in the service's plain words: its description of the line, or the summary
+   * of a command the line names alone; a line it has no words for is shown as typed. */
+  const describe = (line: string): string => vocabulary?.key_descriptions[line]
+    ?? vocabulary?.commands.find((c) => c.name === line.trim())?.summary.replace(/\.$/, "")
+    ?? line;
+  /** A fragment from the menu starts the fragment command as typing its name would, and the
+   * prompt asks for the atom. A command still being collected is cancelled first. */
+  const startFragment = async (group: string) => {
+    if (prompting.command) await cancel();
+    setInput("");
+    await enter(`fragment ${group}`, "mouse");
+    viewerHost.current?.focus();
+  };
 
   return (
     <div className="qcw-editor">
+      <div className="qcw-toolbar" role="toolbar" aria-label="Editor tools">
+        <button type="button" aria-pressed={tool === "select"} onClick={() => void run("tool select", "mouse")}>Select</button>
+        <button type="button" aria-pressed={tool === "draw"} onClick={() => void run("tool draw", "mouse")}>Draw</button>
+        <label className="qcw-fragment">
+          <span>Attach a group</span>
+          <select value="" disabled={fragments.length === 0 || !state} onChange={(e) => { if (e.target.value) void startFragment(e.target.value); }}>
+            <option value="" disabled>Fragment</option>
+            {fragments.map((f) => <option key={f} value={f}>{f}</option>)}
+          </select>
+        </label>
+        <button type="button" onClick={() => setShowKeys((shown) => !shown)} aria-expanded={showKeys}>Keys</button>
+      </div>
       <div
         className="qcw-viewer"
         ref={viewerHost}
@@ -576,16 +622,17 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
         </span>
       </div>
       {showKeys && (
-        <div className="qcw-keys" role="dialog" aria-label="Hotkeys" data-testid="keys">
-          <h2>Hotkeys</h2>
+        <div className="qcw-keys" role="dialog" aria-label="Editor keys" data-testid="keys">
+          <h2>Editor keys</h2>
           <table>
             <tbody>
               {keymap.entries().map(([chord, line]) => (
-                <tr key={chord}><td><kbd>{chord}</kbd></td><td>{line}</td></tr>
+                <tr key={chord}><td><kbd>{chord}</kbd></td><td>{describe(line)}</td></tr>
               ))}
             </tbody>
           </table>
-          <p>In the 3D view: arrows rotate, Shift+Up and Shift+Down zoom, ] and [ move between atoms, Space selects, Enter picks the atom for a prompt.</p>
+          <p>In the 3D view: arrows rotate, Shift+Up and Shift+Down zoom, ] and [ move between atoms, Space selects, Enter picks the atom for a prompt or accepts the prompt's default.</p>
+          <p>On an empty command line, ? shows this list.</p>
           <p>In the Draw tool: type an element symbol, or 1, 2 or 3 for the bond order. Press / to type a command.</p>
           <p>Change a hotkey with <code>bind ctrl+k, dihedral</code>, or remove one with <code>bind ctrl+k, none</code>. Press Escape to close.</p>
         </div>

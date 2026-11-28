@@ -3,6 +3,7 @@ immutable; a command returns a new state, and undo returns to the identical earl
 
 from dataclasses import dataclass, replace
 
+from ..core.molecule import hill_formula
 from .errors import EditError
 from .structure import MAX_ATOMS, Structure
 
@@ -59,7 +60,11 @@ def active_structure(state: EditorState) -> Structure:
 
 def with_structure(state: EditorState, structure: Structure, selection=None) -> EditorState:
     """The state with the active structure replaced. Selected atoms that no longer exist are
-    dropped."""
+    dropped. A structure whose formula the edit changed is named by its new formula, because the
+    name it had (ethanol, say) no longer describes it."""
+    before = active_structure(state).elements
+    if structure.elements and hill_formula(structure.elements) != hill_formula(before):
+        structure = structure.renamed(hill_formula(structure.elements))
     entries = tuple(SceneEntry(e.id, structure) if i == state.active else e
                     for i, e in enumerate(state.entries))
     kept = tuple(i for i in (state.selection if selection is None else selection)
