@@ -1,6 +1,7 @@
-# Draft: PySCF issue and pull request (not posted)
+# PySCF issue and pull request
 
-The project lead posts these. Neither names a person or a machine.
+Posted on 2026-11-28 as https://github.com/pyscf/pyscf/issues/3688 and https://github.com/pyscf/pyscf/pull/3689. The text below is the draft; the posted versions differ slightly, as each page shows.
+
 
 ## Issue
 
