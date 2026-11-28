@@ -11,6 +11,22 @@
         "--json"
       ]
     },
+    "qcw basis": {
+      "options": []
+    },
+    "qcw basis check": {
+      "options": [
+        "--elements",
+        "--json"
+      ]
+    },
+    "qcw basis list": {
+      "options": [
+        "--json",
+        "--limit",
+        "--query"
+      ]
+    },
     "qcw edit": {
       "options": []
     },
@@ -138,6 +154,22 @@
     "qcw molecule": {
       "options": []
     },
+    "qcw molecule check": {
+      "options": [
+        "--json"
+      ]
+    },
+    "qcw molecule draw": {
+      "options": [
+        "--dark",
+        "--file",
+        "--force",
+        "--json",
+        "--molblock",
+        "--out",
+        "--smiles"
+      ]
+    },
     "qcw molecule lookup": {
       "options": [
         "--json"
@@ -184,6 +216,12 @@
       ]
     },
     "qcw project register": {
+      "options": [
+        "--actor",
+        "--json"
+      ]
+    },
+    "qcw project rename": {
       "options": [
         "--actor",
         "--json"
