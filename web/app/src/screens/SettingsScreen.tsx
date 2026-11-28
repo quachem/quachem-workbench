@@ -34,8 +34,16 @@ function SettingsForm({ s, defaultRoot }: { s: Settings; defaultRoot: string }) 
   const [email, setEmail] = useState(n.email ?? null);
   const [password, setPassword] = useState("");
   const [lookup, setLookup] = useState(s.name_lookup ?? true);
-  const save = useMutation({ mutationFn: () => api.patchSettings({ engine_image: image.trim() || null,
-    projects_root: root.trim() || null, notifications: { desktop, kinds, email }, name_lookup: lookup }),
+  const [port, setPort] = useState(String(s.port));
+  const [portChanged, setPortChanged] = useState(false);
+  const portValid = /^\d{1,5}$/.test(port.trim()) && Number(port) >= 1 && Number(port) <= 65535;
+  // The event boxes decide nothing while both routes are off, so they are disabled with the reason.
+  const routesOff = !desktop && email === null;
+  const save = useMutation({ mutationFn: () => {
+    setPortChanged(port.trim() !== String(s.port));
+    return api.patchSettings({ engine_image: image.trim() || null, port: Number(port),
+      projects_root: root.trim() || null, notifications: { desktop, kinds, email }, name_lookup: lookup });
+  },
   onSuccess: (next) => client.setQueryData(["settings"], next) });
   const keep = useMutation({ mutationFn: () => api.setEmailPassword(password), onSuccess: () => setPassword("") });
   const submit = (e: FormEvent) => { e.preventDefault(); save.mutate(); };
@@ -61,7 +69,8 @@ function SettingsForm({ s, defaultRoot }: { s: Settings; defaultRoot: string }) 
       <Fieldset legend="Notifications">
         <label className="flex items-center gap-2"><input type="checkbox" checked={desktop} onChange={(e) => setDesktop(e.target.checked)} /> Desktop notifications</label>
         <Hint className="mt-2">Notify me when:</Hint>
-        {KINDS.map((k) => <label key={k.kind} className="flex items-center gap-2"><input type="checkbox" checked={kinds.includes(k.kind)} onChange={() => toggle(k.kind)} /> {k.label}</label>)}
+        {routesOff && <Hint>Turn on desktop notifications or email to choose events.</Hint>}
+        {KINDS.map((k) => <label key={k.kind} className="flex items-center gap-2"><input type="checkbox" checked={kinds.includes(k.kind)} disabled={routesOff} onChange={() => toggle(k.kind)} /> {k.label}</label>)}
         <label className="mt-2 flex items-center gap-2"><input type="checkbox" checked={email !== null}
           onChange={(e) => setEmail(e.target.checked ? { smtp_host: "", smtp_port: 587, security: "starttls", username: "",
             from_address: "", to_address: "", include_names: false } : null)} /> Email as well</label>
@@ -81,11 +90,14 @@ function SettingsForm({ s, defaultRoot }: { s: Settings; defaultRoot: string }) 
           </div>
         )}
       </Fieldset>
-      <Hint>Service port {s.port}: change it with qcw settings set; a new port applies when the service restarts.
-        Start: {START_MODE[s.start_mode ?? "none"]} The service section below changes it.</Hint>
+      <Field label="Service port">
+        <Input className="w-28 font-mono" value={port} inputMode="numeric" onChange={(e) => setPort(e.target.value)} aria-invalid={!portValid} /></Field>
+      <Hint>{portValid ? "A changed port applies when the workbench service restarts." : "Enter a port from 1 to 65535."}
+        {" "}Start: {START_MODE[s.start_mode ?? "none"]} The service section below changes it.</Hint>
       <div className="mt-4 flex items-center gap-3 border-t border-border pt-4">
-        <Button disabled={save.isPending}>Save the settings</Button>
-        {save.isSuccess && <Hint as="span" role="status"> Saved.</Hint>}
+        <Button disabled={save.isPending || !portValid}>Save the settings</Button>
+        {save.isSuccess && <Hint as="span" role="status"> Saved.{portChanged &&
+          " The new port applies when the workbench service restarts; run qcw service restart, or stop and start qcw start."}</Hint>}
       </div>
       <ErrorNote error={save.error} />
       {n.email && (
@@ -124,8 +136,7 @@ export function SettingsScreen() {
             </Marking>
           )}
           <Facts>
-            <dt>Sleep</dt><dd>{service.data.sleep}. The service keeps the computer awake while jobs are queued or
-              running, and lets it sleep again when none are.</dd>
+            <dt>Sleep</dt><dd>{service.data.sleep}.</dd>
             <dt>Notifications</dt><dd>{service.data.notifications}</dd>
             <dt>Address</dt><dd className="mono">{service.data.url}</dd>
           </Facts>

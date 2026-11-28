@@ -52,6 +52,42 @@ describe("the settings page", () => {
     expect(document.activeElement).toBe(target);
   }
 
+  it("disables the event boxes while desktop notifications and email are both off", async () => {
+    const { user } = setup();
+    await user.click(await screen.findByLabelText("Desktop notifications"));
+    const boxes = screen.getAllByRole("checkbox", { name: /^A job (finished|failed)/ });
+    expect(boxes.map((b) => (b as HTMLInputElement).disabled)).toEqual([true, true]);
+    expect(screen.getByText("Turn on desktop notifications or email to choose events.")).toBeTruthy();
+  });
+
+  it("enables the event boxes again when desktop notifications are on", async () => {
+    const { user } = setup();
+    const desktop = await screen.findByLabelText("Desktop notifications");
+    await user.click(desktop);
+    await user.click(desktop);
+    const boxes = screen.getAllByRole("checkbox", { name: /^A job (finished|failed)/ });
+    expect(boxes.map((b) => (b as HTMLInputElement).disabled)).toEqual([false, false]);
+  });
+
+  it("saves a new port for the next start and says when it applies", async () => {
+    const { api, user } = setup();
+    const field = await screen.findByLabelText("Service port");
+    await user.clear(field);
+    await user.type(field, "8790");
+    await user.click(screen.getByRole("button", { name: "Save the settings" }));
+    expect((await screen.findByRole("status")).textContent?.trim()).toBe("Saved. The new port applies when the workbench " +
+      "service restarts; run qcw service restart, or stop and start qcw start.");
+    expect((await api.settings()).port).toBe(8790);
+  });
+
+  it("refuses a port outside 1 to 65535 before saving", async () => {
+    const { user } = setup();
+    const field = await screen.findByLabelText("Service port");
+    await user.clear(field);
+    await user.type(field, "70000");
+    expect((screen.getByRole("button", { name: "Save the settings" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it("turns the name lookup off, and the service then refuses a lookup", async () => {
     const { api, user } = setup();
     await user.click(await screen.findByLabelText("Look molecule names up in PubChem"));

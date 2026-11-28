@@ -59,13 +59,21 @@ def test_windows_requests_system_required_while_active_and_clears_it_when_idle()
     assert kernel32.calls == [ES_CONTINUOUS | ES_SYSTEM_REQUIRED, ES_CONTINUOUS, ES_CONTINUOUS]
 
 
+def test_the_sleep_line_names_no_operating_system_function():
+    inhibitor = WindowsInhibitor(FakeKernel32())
+    inhibitor.set_active(True, "jobs are running")
+    line = inhibitor.status()
+    inhibitor.release()
+    assert line == "the computer is kept awake while jobs are queued or running"
+
+
 def test_macos_runs_caffeinate_for_the_service_process_only_while_active():
     popen = FakePopen()
     inhibitor = make_inhibitor("darwin", popen=popen, which=lambda name: "/usr/bin/" + name,
                                pid=4242)
     inhibitor.set_active(True, "jobs are running")
     assert popen.started[0].args == ["caffeinate", "-i", "-w", "4242"]
-    assert inhibitor.status() == "the computer is kept awake (caffeinate -i)"
+    assert inhibitor.status() == "the computer is kept awake while jobs are queued or running"
     inhibitor.set_active(False, "")
     assert popen.started[0].alive is False
     assert inhibitor.status() == "sleep is allowed: no job is queued or running"

@@ -25,6 +25,8 @@ from collections.abc import Callable
 from ..core.processes import hidden_window_options
 
 _ALLOWED = "sleep is allowed: no job is queued or running"
+# The researcher reads this line in Settings and in qcw service status, so it names no system call.
+_AWAKE = "the computer is kept awake while jobs are queued or running"
 
 
 class NullInhibitor:
@@ -92,8 +94,7 @@ class WindowsInhibitor:
     def status(self) -> str:
         if self.error:
             return self.error
-        return ("the computer is kept awake (SetThreadExecutionState)" if self._active
-                else _ALLOWED)
+        return _AWAKE if self._active else _ALLOWED
 
 
 class CommandInhibitor:
@@ -150,7 +151,7 @@ class CommandInhibitor:
         if self.error:
             return self.error
         if self._proc is not None and self._proc.poll() is None:
-            return f"the computer is kept awake ({self._description})"
+            return _AWAKE
         return _ALLOWED
 
 
