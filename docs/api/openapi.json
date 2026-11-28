@@ -2287,8 +2287,13 @@
             "description": "The temperature and pressure of the Gibbs energies, when the group's are compared."
           },
           "level": {
-            "description": "method/basis of the group's jobs.",
+            "description": "method/basis of the group's jobs as the input spells them, such as r2scan-3c/def2-mtzvpp; the comparison's key.",
             "title": "Level",
+            "type": "string"
+          },
+          "level_display": {
+            "description": "The level of theory as researchers write it, such as r2SCAN-3c or B3LYP-D3(BJ)/def2-TZVP, for headings and labels.",
+            "title": "Level Display",
             "type": "string"
           },
           "lowest": {
@@ -2408,6 +2413,7 @@
         },
         "required": [
           "level",
+          "level_display",
           "rows",
           "warnings",
           "rank_by",
@@ -6681,6 +6687,7 @@
       "SubmissionOut": {
         "properties": {
           "approval_reasons": {
+            "description": "Why the waiting jobs wait, each reason once: the submission's reasons, then each waiting job's own reasons.",
             "items": {
               "type": "string"
             },
@@ -6688,6 +6695,7 @@
             "type": "array"
           },
           "approval_required": {
+            "description": "True when at least one job of the submission waits for the researcher's approval; waiting_job_ids names them.",
             "title": "Approval Required",
             "type": "boolean"
           },
@@ -6708,12 +6716,27 @@
               }
             ],
             "title": "Set Id"
+          },
+          "submission_id": {
+            "description": "The submission's ID, which every job of it carries. POST /submissions/{submission_id}/cancel-waiting cancels the jobs that still wait for approval.",
+            "title": "Submission Id",
+            "type": "string"
+          },
+          "waiting_job_ids": {
+            "description": "The jobs that wait for approval, in submission order. A job waits for its own reasons or for the submission's; the other jobs start without approval.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Waiting Job Ids",
+            "type": "array"
           }
         },
         "required": [
           "jobs",
           "set_id",
+          "submission_id",
           "approval_required",
+          "waiting_job_ids",
           "approval_reasons"
         ],
         "title": "SubmissionOut",
@@ -17590,6 +17613,166 @@
           }
         ],
         "summary": "Submit"
+      }
+    },
+    "/api/v1/submissions/{submission_id}/cancel-waiting": {
+      "post": {
+        "description": "Cancel the jobs of one submission that still wait for the researcher's approval, and\nreturn them in submission order; an empty list when none waits any more. A job that was\napproved, that is queued after its approval or that runs is left alone. qcw run\n--no-approval-wait uses it. 404 when no job came with the submission.",
+        "operationId": "cancel_waiting",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "submission_id",
+            "required": true,
+            "schema": {
+              "title": "Submission Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/JobOut"
+                  },
+                  "title": "Response Cancel Waiting",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request is refused: a browser change without this service's Origin, or an operation the credential may not perform."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          },
+          "507": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The storage holding the project is full."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Cancel Waiting"
       }
     },
     "/api/v1/targets": {

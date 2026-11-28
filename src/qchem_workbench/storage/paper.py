@@ -8,19 +8,24 @@ job set it holds one folder per molecule with those files, and beside them every
 one XYZ file, the comparison of the set's energies (CSV), the broadened spectra of every molecule
 on one grid (CSV) and one METHODS.md whose paragraph names every molecule.
 
-The ZIP is built in memory: a set of 50 small results is a few megabytes. A ZIP above
-MAX_PAPER_BYTES (200 MB, a workbench bound) is refused with PaperTooLarge.
+The ZIP is written one file at a time into a spooled temporary file, which is held in memory up
+to SPOOL_BYTES and written to the system's temporary folder beyond that; the operating system
+deletes it when it is closed. Each file's text is made only when it is written. Writing stops
+with PaperTooLarge as soon as the ZIP passes MAX_PAPER_BYTES (200 MB, a workbench bound;
+docs/decisions.md, "The download for a paper (provisional)").
 """
 
-import io
 import json
 import re
+import tempfile
 import zipfile
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from typing import IO
 
 from ..core.defaults import setting_label
 from ..core.isomers import IsomerGroup, compare, result_isomer_input
+from ..core.methods import method_display
 from ..core.methods_text import (
     citations_for,
     methods_paragraph,
@@ -35,6 +40,8 @@ from ..core.units import HARTREE_TO_EV
 from .annotations import IrAnnotations
 
 MAX_PAPER_BYTES = 200 * 1024 * 1024
+SPOOL_BYTES = 4 * 1024 * 1024  # a ZIP larger than this is written to a temporary file on disk
+_CHUNK = 1024 * 1024
 DEFAULT_FWHM_CM1 = 10.0  # the IR tab's starting line width (web/app/src/chem/spectrum.ts)
 GAS_PHASE = "All results are gas-phase values."
 STAND_IN_LINE = ("STAND-IN DATA: no calculation was run; these values must not be reported as "
@@ -42,8 +49,34 @@ STAND_IN_LINE = ("STAND-IN DATA: no calculation was run; these values must not b
 _UNSAFE = re.compile(r'[\x00-\x1f\x7f<>:"/\\|?*]')
 
 
+# Names Windows cannot give a file or folder, with or without an extension.
+_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)),
+             *(f"LPT{i}" for i in range(1, 10))}
+# The set ZIP's own top-level files; a molecule folder never takes one of these names.
+SET_FILES = ("METHODS.md", "README.txt", "structures.xyz", "comparison.csv", "spectra.csv")
+TOO_LARGE = ("the download for a paper would be larger than 200 MB, the workbench's limit; "
+             "export the project instead")
+
+
 class PaperTooLarge(ValueError):
     """The ZIP for a paper would be larger than MAX_PAPER_BYTES."""
+
+
+class NothingToDownload(ValueError):
+    """No job of the download has a completed result."""
+
+
+@dataclass
+class PaperArchive:
+    """A finished ZIP for a paper: an open temporary file positioned at its start, its size in
+    bytes and how many files it holds. Whoever serves it closes it, which deletes it."""
+
+    file: IO[bytes]
+    size: int
+    files: int
+
+    def close(self) -> None:
+        self.file.close()
 
 
 @dataclass(frozen=True)
@@ -66,8 +99,10 @@ class PaperEntry:
 
 
 def _file_name(name: str) -> str:
-    cleaned = _UNSAFE.sub("_", name).strip(" .")
-    return cleaned or "job"
+    cleaned = _UNSAFE.sub("_", name).strip(" .") or "job"
+    if cleaned.split(".")[0].upper() in _RESERVED:
+        cleaned = f"_{cleaned}"
+    return cleaned
 
 
 def _number(value: float, places: int = 4) -> str:
@@ -140,11 +175,6 @@ def _factor(entry: PaperEntry) -> float:
     return a.scale_factor if a is not None and a.scale_factor is not None else 1.0
 
 
-def _fwhm(entry: PaperEntry) -> float:
-    a = entry.annotations
-    return a.fwhm if a is not None and a.fwhm is not None else DEFAULT_FWHM_CM1
-
-
 def frequencies_csv(entry: PaperEntry) -> str:
     """The frequencies as the IR tab's CSV download writes them, scaled by the saved factor."""
     vib = entry.result.vibrations if entry.result else None
@@ -172,20 +202,23 @@ def _measured_json(entry: PaperEntry) -> str:
     return json.dumps(body, indent=1, ensure_ascii=False) + "\n"
 
 
-def _job_files(entry: PaperEntry, prefix: str) -> dict[str, str]:
-    """The files of one completed job, under `prefix`."""
+Files = dict[str, Callable[[], str]]  # each file's name and what writes its text
+
+
+def _job_files(entry: PaperEntry, stem: str) -> Files:
+    """The files of one completed job, each named `stem` and a suffix."""
     r = entry.result
     assert r is not None
-    stem = prefix + _file_name(entry.name)
-    files = {}
-    if r.final_molecule is not None:
-        files[f"{stem}.xyz"] = _xyz(r.final_molecule, _comment(entry))
-    files[f"{stem}-summary.txt"] = summary_text(entry)
-    files[f"{stem}-result.json"] = r.model_dump_json(indent=1) + "\n"
+    files: Files = {}
+    molecule = r.final_molecule
+    if molecule is not None:
+        files[f"{stem}.xyz"] = lambda: _xyz(molecule, _comment(entry))
+    files[f"{stem}-summary.txt"] = lambda: summary_text(entry)
+    files[f"{stem}-result.json"] = lambda: r.model_dump_json(indent=1) + "\n"
     if r.vibrations is not None:
-        files[f"{stem}-frequencies.csv"] = frequencies_csv(entry)
+        files[f"{stem}-frequencies.csv"] = lambda: frequencies_csv(entry)
     if entry.annotations is not None and entry.annotations.peaks:
-        files[f"{stem}-measured-peaks.json"] = _measured_json(entry)
+        files[f"{stem}-measured-peaks.json"] = lambda: _measured_json(entry)
     return files
 
 
@@ -220,12 +253,13 @@ def comparison_csv(groups: Sequence[IsomerGroup]) -> str:
              "# Relative energies; gas-phase values",
              "# dE_ZPE, dH and population are provisional until a chemist reviews how the "
              "workbench computes them",
-             "level,rank,name,job_id,formula,E_hartree,dE_kJ_mol,dE_ZPE_kJ_mol,G_hartree,"
-             "dG_kJ_mol,dH_kJ_mol,population,minimum_check,note"]
+             "level,level_display,rank,name,job_id,formula,E_hartree,dE_kJ_mol,"
+             "dE_ZPE_kJ_mol,G_hartree,dG_kJ_mol,dH_kJ_mol,population,minimum_check,note"]
     for g in groups:
         for r in g.rows:
             lines.append(",".join([
-                g.level, "" if r.rank is None else str(r.rank), quoted(r.name), r.job_id,
+                g.level, quoted(g.level_display), "" if r.rank is None else str(r.rank),
+                quoted(r.name), r.job_id,
                 r.formula or "", "" if r.energy_hartree is None else repr(r.energy_hartree),
                 kj(r.delta_e_kj), kj(r.delta_e_zpe_kj),
                 "" if r.gibbs_hartree is None else repr(r.gibbs_hartree), kj(r.delta_g_kj),
@@ -234,36 +268,86 @@ def comparison_csv(groups: Sequence[IsomerGroup]) -> str:
     return "\n".join(lines) + "\n"
 
 
+@dataclass(frozen=True)
+class LevelSpectra:
+    """The scale factor and line width that spectra.csv uses for every molecule at one level of
+    theory, and where each comes from."""
+
+    level: str  # as researchers write it, such as r2SCAN-3c
+    factor: float
+    factor_source: str
+    fwhm: float
+    fwhm_source: str
+
+
+def level_spectra(entries: Sequence[PaperEntry]) -> LevelSpectra:
+    """One factor and one line width for the molecules of one level of theory, as the job set
+    page uses one factor and one line width for every curve. The factor is the one saved with
+    the jobs when every job has the same saved factor, and 1 (unscaled) otherwise, so the file
+    never holds scaled and unscaled curves of one level side by side. The line width follows the
+    same rule, with 10 cm⁻¹ (the IR tab's starting width) in place of 1."""
+    first = entries[0]
+    factors = {e.annotations.scale_factor if e.annotations else None for e in entries}
+    widths = {e.annotations.fwhm if e.annotations else None for e in entries}
+    factor = next(iter(factors)) if len(factors) == 1 else None
+    fwhm = next(iter(widths)) if len(widths) == 1 else None
+    every = "every job" if len(entries) > 1 else "the job"
+    if factor is not None:
+        factor_source = f"saved with {every} at this level by the researcher"
+    elif factors == {None}:
+        factor_source = "unscaled; no job at this level has a saved factor"
+    else:
+        factor_source = ("unscaled, because the jobs at this level have different saved factors "
+                         "or some have none")
+    if fwhm is not None:
+        fwhm_source = f"saved with {every} at this level"
+    elif widths == {None}:
+        fwhm_source = "the workbench's display default"
+    else:
+        fwhm_source = ("the workbench's display default, because the jobs at this level have "
+                       "different saved line widths or some have none")
+    return LevelSpectra(level=method_display(first.method, first.basis),
+                        factor=1.0 if factor is None else factor, factor_source=factor_source,
+                        fwhm=DEFAULT_FWHM_CM1 if fwhm is None else fwhm, fwhm_source=fwhm_source)
+
+
 def spectra_csv(done: Sequence[PaperEntry]) -> str | None:
     """One column of broadened intensity (km/mol) per molecule with frequencies, on a 2 cm⁻¹
-    grid from 400 to 4000 cm⁻¹, each scaled by its own saved factor and broadened to its own
-    saved line width; None when no molecule has frequencies."""
+    grid from 400 to 4000 cm⁻¹, with one scale factor and one line width for each level of
+    theory (level_spectra); None when no molecule has frequencies."""
     with_modes = [e for e in done if e.result and e.result.vibrations is not None]
     if not with_modes:
         return None
+    by_level: dict[tuple[str, str], list[PaperEntry]] = {}
+    for e in with_modes:
+        by_level.setdefault((e.method, e.basis), []).append(e)
+    rules = {key: level_spectra(members) for key, members in by_level.items()}
+    several = len(rules) > 1
     count = round((GRID_TO_CM1 - GRID_FROM_CM1) / GRID_STEP_CM1) + 1
     grid = [GRID_FROM_CM1 + GRID_STEP_CM1 * i for i in range(count)]
-    columns = []
+    columns, names = [], []
     for e in with_modes:
+        rule = rules[(e.method, e.basis)]
         vib = e.result.vibrations
         modes = list(zip(vib.frequencies_cm1, vib.ir_intensities_km_mol, strict=True))
-        columns.append(predicted_curve(modes, _factor(e), _fwhm(e), grid))
+        columns.append(predicted_curve(modes, rule.factor, rule.fwhm, grid))
+        name = f"{e.name} ({rule.level})" if several else e.name
+        names.append('"' + name.replace('"', '""') + '"')
     stub = any(is_stub(e.result) for e in with_modes)
-    settings = "; ".join(f"{e.name}: scale factor {_factor(e):g}, line width {_fwhm(e):g} cm-1"
-                         for e in with_modes)
-    names = ",".join('"' + e.name.replace('"', '""') + '"' for e in with_modes)
+    settings = [f"# {r.level}: scale factor {r.factor:g} ({r.factor_source}); line width "
+                f"{r.fwhm:g} cm-1 ({r.fwhm_source})" for r in rules.values()]
     lines = [*([f"# {STAND_IN_LINE}"] if stub else []),
              "# Predicted IR spectra (Lorentzian bands, imaginary modes left out); gas-phase "
              "values; intensity in km/mol",
-             f"# {settings}",
-             f"wavenumber_cm1,{names}"]
+             *settings,
+             f"wavenumber_cm1,{','.join(names)}"]
     for i, x in enumerate(grid):
         lines.append(_number(x, 1) + "," + ",".join(f"{c[i]:.6g}" for c in columns))
     return "\n".join(lines) + "\n"
 
 
 def _readme(entries: Sequence[PaperEntry], done: Sequence[PaperEntry],
-            set_name: str | None, files: dict[str, str]) -> str:
+            set_name: str | None, files: Sequence[str]) -> str:
     lines = [f"This archive holds the job set {set_name} for a paper." if set_name
              else f"This archive holds the job {entries[0].name} for a paper.",
              "", GAS_PHASE]
@@ -284,7 +368,8 @@ def _readme(entries: Sequence[PaperEntry], done: Sequence[PaperEntry],
         "comparison.csv": "the set's energies compared and ranked, with the minimum check of "
                           "each structure",
         "spectra.csv": "the predicted IR spectrum of each molecule, one column per molecule, on "
-                       "a 2 cm-1 grid",
+                       "a 2 cm-1 grid, with one scale factor and one line width for each level "
+                       "of theory",
     }
     suffixes = (("-summary.txt", "the summary: energies, markings and the methods paragraph"),
                 ("-result.json", "the full result with its provenance"),
@@ -305,45 +390,71 @@ def set_comparison(entries: Sequence[PaperEntry]) -> list[IsomerGroup]:
                     for e in entries])
 
 
+def folder_names(done: Sequence[PaperEntry]) -> list[str]:
+    """One folder name per job of a set, in order. Names are compared without regard to case,
+    because Windows and macOS treat "Water" and "water" as one folder, and a name that matches a
+    top-level file of the set (README.txt and the others) is taken too. A taken name gets the
+    job's ID appended."""
+    used = {name.lower() for name in SET_FILES}
+    folders = []
+    for e in done:
+        folder = _file_name(e.name)
+        if folder.lower() in used:
+            folder = f"{folder}-{_file_name(e.job_id)}"
+        used.add(folder.lower())
+        folders.append(folder)
+    return folders
+
+
+def _write(files: Files) -> PaperArchive:
+    """Write the files into a ZIP in a spooled temporary file, a megabyte at a time, and stop
+    with PaperTooLarge as soon as the ZIP passes MAX_PAPER_BYTES."""
+    spool = tempfile.SpooledTemporaryFile(max_size=SPOOL_BYTES)
+    try:
+        with zipfile.ZipFile(spool, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            for name in sorted(files):
+                data = files[name]().encode("utf-8")
+                with archive.open(name, "w") as dest:
+                    for start in range(0, len(data), _CHUNK):
+                        dest.write(data[start:start + _CHUNK])
+                        if spool.tell() > MAX_PAPER_BYTES:
+                            raise PaperTooLarge(TOO_LARGE)
+                if spool.tell() > MAX_PAPER_BYTES:
+                    raise PaperTooLarge(TOO_LARGE)
+        size = spool.tell()
+        if size > MAX_PAPER_BYTES:
+            raise PaperTooLarge(TOO_LARGE)
+        spool.seek(0)
+    except BaseException:
+        spool.close()
+        raise
+    return PaperArchive(file=spool, size=size, files=len(files))
+
+
 def paper_zip(entries: Sequence[PaperEntry], *, set_name: str | None,
-              comparison: Sequence[IsomerGroup] | None = None) -> bytes:
+              comparison: Sequence[IsomerGroup] | None = None) -> PaperArchive:
     """The ZIP for a paper of one job (`set_name` None) or of a job set. `comparison` is the
-    set's comparison when the caller has it; otherwise it is computed from the entries."""
+    set's comparison when the caller has it; otherwise it is computed from the entries.
+    NothingToDownload when no job has a completed result."""
     done = [e for e in entries if e.completed]
     if not done:
-        raise ValueError("no job has a completed result, so there is nothing to download "
-                         "for a paper")
-    files: dict[str, str] = {}
+        raise NothingToDownload("no job has a completed result, so there is nothing to "
+                                "download for a paper")
+    files: Files = {}
     if set_name is None:
-        files.update(_job_files(done[0], ""))
+        files.update(_job_files(done[0], _file_name(done[0].name)))
     else:
-        used: set[str] = set()
-        for e in done:
-            folder = _file_name(e.name)
-            if folder in used:  # two jobs of one name: the second folder also names its job
-                folder = f"{folder}-{_file_name(e.job_id)}"
-            used.add(folder)
-            files.update(_job_files(e, f"{folder}/"))
-        structures = [_xyz(e.result.final_molecule, _comment(e)) for e in done
-                      if e.result.final_molecule is not None]
-        if structures:
-            files["structures.xyz"] = "".join(structures)
-        files["comparison.csv"] = comparison_csv(
-            comparison if comparison is not None else set_comparison(entries))
-        spectra = spectra_csv(done)
-        if spectra is not None:
-            files["spectra.csv"] = spectra
-    files["METHODS.md"] = _methods_document(done, set_name)
-    files["README.txt"] = _readme(entries, done, set_name, files)
-    out = io.BytesIO()
-    with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-        for name in sorted(files):
-            archive.writestr(name, files[name])
-            if out.tell() > MAX_PAPER_BYTES:
-                raise PaperTooLarge("the download for a paper would be larger than 200 MB, the "
-                                    "workbench's limit; export the project instead")
-    data = out.getvalue()
-    if len(data) > MAX_PAPER_BYTES:
-        raise PaperTooLarge("the download for a paper would be larger than 200 MB, the "
-                            "workbench's limit; export the project instead")
-    return data
+        for e, folder in zip(done, folder_names(done), strict=True):
+            files.update(_job_files(e, f"{folder}/{_file_name(e.name)}"))
+        with_structure = [e for e in done if e.result.final_molecule is not None]
+        if with_structure:
+            files["structures.xyz"] = lambda: "".join(
+                _xyz(e.result.final_molecule, _comment(e)) for e in with_structure)
+        groups = comparison if comparison is not None else set_comparison(entries)
+        files["comparison.csv"] = lambda: comparison_csv(groups)
+        if any(e.result.vibrations is not None for e in done):
+            files["spectra.csv"] = lambda: spectra_csv(done) or ""
+    files["METHODS.md"] = lambda: _methods_document(done, set_name)
+    names = [*files, "README.txt"]
+    files["README.txt"] = lambda: _readme(entries, done, set_name, names)
+    return _write(files)

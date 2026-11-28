@@ -1,7 +1,6 @@
 """The download for a paper of one job or a whole job set (storage/paper.py)."""
 
 import csv
-import io
 import zipfile
 
 import pytest
@@ -37,8 +36,12 @@ def stub_result(completed_result):
         "engine_versions": {**prov.engine_versions, STUB_ENGINE_KEY: "0.1.0"}})})
 
 
-def _zip(data: bytes) -> zipfile.ZipFile:
-    return zipfile.ZipFile(io.BytesIO(data))
+def _zip(archive) -> zipfile.ZipFile:
+    return zipfile.ZipFile(archive.file)
+
+
+def _spectra(z) -> list[str]:
+    return z.read("spectra.csv").decode().splitlines()
 
 
 def test_a_jobs_paper_bundle_holds_these_files(finished_water):
@@ -89,7 +92,7 @@ def test_the_comparison_ranks_the_set_lowest_first(three_isomers):
     z = _zip(paper_zip([entry(r, n) for n, r in three_isomers], set_name="C2H4O isomers"))
     rows = list(csv.reader(line for line in z.read("comparison.csv").decode().splitlines()
                            if not line.startswith("#")))
-    assert [(r[1], r[2]) for r in rows[1:]] == [("1", "acetaldehyde"), ("2", "vinyl alcohol"),
+    assert [(r[2], r[3]) for r in rows[1:]] == [("1", "acetaldehyde"), ("2", "vinyl alcohol"),
                                                 ("3", "oxirane")]
 
 
@@ -126,3 +129,91 @@ def test_a_bundle_above_the_limit_is_refused(finished_water, monkeypatch):
     monkeypatch.setattr(paper, "MAX_PAPER_BYTES", 100)
     with pytest.raises(PaperTooLarge):
         paper_zip([entry(finished_water)], set_name=None)
+
+
+def test_writing_stops_at_the_first_file_that_passes_the_limit(finished_water, monkeypatch):
+    from qchem_workbench.storage import paper
+    made = []
+    real = paper.summary_text
+    monkeypatch.setattr(paper, "summary_text", lambda e: made.append("summary") or real(e))
+    monkeypatch.setattr(paper, "MAX_PAPER_BYTES", 100)
+    with pytest.raises(PaperTooLarge):
+        paper_zip([entry(finished_water)], set_name=None)
+    # METHODS.md is written first and passes 100 bytes, so the summary is never made.
+    assert made == []
+
+
+def test_a_bundle_larger_than_the_spool_is_written_to_a_temporary_file(three_isomers,
+                                                                      monkeypatch):
+    from qchem_workbench.storage import paper
+    monkeypatch.setattr(paper, "SPOOL_BYTES", 1000)
+    archive = paper_zip([entry(r, n) for n, r in three_isomers], set_name="C2H4O isomers")
+    assert archive.file._rolled is True and archive.size > 1000
+    assert len(_zip(archive).namelist()) == archive.files == 17
+    archive.close()
+
+
+def test_two_molecules_whose_names_differ_only_in_case_get_two_folders(completed_result):
+    entries = [entry(completed_result, "Water"), entry(completed_result, "water")]
+    names = _zip(paper_zip(entries, set_name="pair")).namelist()
+    assert "Water/Water.xyz" in names and "water-job-water/water.xyz" in names
+
+
+def test_a_molecule_named_like_a_set_file_gets_a_folder_with_its_job_id(completed_result):
+    names = _zip(paper_zip([entry(completed_result, "readme.txt")], set_name="one")).namelist()
+    assert "readme.txt-job-readme.txt/readme.txt.xyz" in names
+
+
+def test_a_molecule_named_with_a_reserved_windows_name_gets_an_underscore(completed_result):
+    names = _zip(paper_zip([entry(completed_result, "CON")], set_name="one")).namelist()
+    assert "_CON/_CON.xyz" in names
+
+
+def test_the_set_spectra_use_the_factor_every_job_at_a_level_saved(three_isomers):
+    saved = IrAnnotations(scale_factor=0.96, fwhm=20)
+    z = _zip(paper_zip([entry(r, n, saved) for n, r in three_isomers], set_name="C2H4O isomers"))
+    assert _spectra(z)[1] == ("# r2SCAN-3c: scale factor 0.96 (saved with every job at this "
+                              "level by the researcher); line width 20 cm-1 (saved with every "
+                              "job at this level)")
+
+
+def test_the_set_spectra_are_unscaled_when_one_job_at_the_level_has_no_saved_factor(
+        three_isomers):
+    saved = IrAnnotations(scale_factor=0.96)
+    entries = [entry(r, n, saved if n != "oxirane" else None) for n, r in three_isomers]
+    z = _zip(paper_zip(entries, set_name="C2H4O isomers"))
+    assert _spectra(z)[1] == ("# r2SCAN-3c: scale factor 1 (unscaled, because the jobs at this "
+                              "level have different saved factors or some have none); line "
+                              "width 10 cm-1 (the workbench's display default)")
+
+
+def test_the_set_spectra_give_each_level_of_theory_its_own_factor(three_isomers):
+    import dataclasses
+    saved = IrAnnotations(scale_factor=0.96)
+    entries = [entry(r, n, saved) for n, r in three_isomers[:2]]
+    hf = dataclasses.replace(entry(three_isomers[2][1], "oxirane"), method="hf",
+                             basis="def2-svp")
+    lines = _spectra(_zip(paper_zip([*entries, hf], set_name="C2H4O isomers")))
+    assert lines[1:4] == [
+        "# r2SCAN-3c: scale factor 0.96 (saved with every job at this level by the researcher); "
+        "line width 10 cm-1 (the workbench's display default)",
+        "# HF/def2-SVP: scale factor 1 (unscaled; no job at this level has a saved factor); "
+        "line width 10 cm-1 (the workbench's display default)",
+        'wavenumber_cm1,"acetaldehyde (r2SCAN-3c)","vinyl alcohol (r2SCAN-3c)",'
+        '"oxirane (HF/def2-SVP)"']
+
+
+def test_the_comparison_csv_names_each_level_as_researchers_write_it(three_isomers):
+    z = _zip(paper_zip([entry(r, n) for n, r in three_isomers], set_name="C2H4O isomers"))
+    rows = [line for line in z.read("comparison.csv").decode().splitlines()
+            if not line.startswith("#")]
+    first = next(csv.DictReader(rows))
+    assert (first["level"], first["level_display"]) == ("r2scan-3c/def2-mtzvpp", "r2SCAN-3c")
+
+
+def test_a_paper_without_a_completed_job_raises_nothing_to_download():
+    from qchem_workbench.storage.paper import NothingToDownload
+    with pytest.raises(NothingToDownload):
+        paper_zip([PaperEntry(job_id="job-x", name="ketene", task="opt-freq",
+                              method="r2scan-3c", basis="def2-mtzvpp", result=None)],
+                  set_name=None)

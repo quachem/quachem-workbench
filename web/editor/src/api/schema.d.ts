@@ -1267,6 +1267,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/submissions/{submission_id}/cancel-waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Waiting
+         * @description Cancel the jobs of one submission that still wait for the researcher's approval, and
+         *     return them in submission order; an empty list when none waits any more. A job that was
+         *     approved, that is queued after its approval or that runs is left alone. qcw run
+         *     --no-approval-wait uses it. 404 when no job came with the submission.
+         */
+        post: operations["cancel_waiting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/targets": {
         parameters: {
             query?: never;
@@ -2473,9 +2496,14 @@ export interface components {
             conditions: components["schemas"]["Conditions"] | null;
             /**
              * Level
-             * @description method/basis of the group's jobs.
+             * @description method/basis of the group's jobs as the input spells them, such as r2scan-3c/def2-mtzvpp; the comparison's key.
              */
             level: string;
+            /**
+             * Level Display
+             * @description The level of theory as researchers write it, such as r2SCAN-3c or B3LYP-D3(BJ)/def2-TZVP, for headings and labels.
+             */
+            level_display: string;
             /**
              * Lowest
              * @description The name of the lowest structure in the ranking; null when there is nothing to rank.
@@ -4271,14 +4299,30 @@ export interface components {
         };
         /** SubmissionOut */
         SubmissionOut: {
-            /** Approval Reasons */
+            /**
+             * Approval Reasons
+             * @description Why the waiting jobs wait, each reason once: the submission's reasons, then each waiting job's own reasons.
+             */
             approval_reasons: string[];
-            /** Approval Required */
+            /**
+             * Approval Required
+             * @description True when at least one job of the submission waits for the researcher's approval; waiting_job_ids names them.
+             */
             approval_required: boolean;
             /** Jobs */
             jobs: components["schemas"]["JobOut"][];
             /** Set Id */
             set_id: string | null;
+            /**
+             * Submission Id
+             * @description The submission's ID, which every job of it carries. POST /submissions/{submission_id}/cancel-waiting cancels the jobs that still wait for approval.
+             */
+            submission_id: string;
+            /**
+             * Waiting Job Ids
+             * @description The jobs that wait for approval, in submission order. A job waits for its own reasons or for the submission's; the other jobs start without approval.
+             */
+            waiting_job_ids: string[];
         };
         /** TargetConfig */
         TargetConfig: {
@@ -10813,6 +10857,105 @@ export interface operations {
             };
             /** @description The request, its job input, a structure or a setting is not valid. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The storage holding the project is full. */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    cancel_waiting: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path: {
+                submission_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"][];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request is refused: a browser change without this service's Origin, or an operation the credential may not perform. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description A project, job, job set, target or editor session named in the request does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };

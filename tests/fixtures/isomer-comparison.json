@@ -101,6 +101,7 @@
    "expected": [
     {
      "level": "r2scan-3c/def2-mtzvpp",
+     "level_display": "r2SCAN-3c",
      "rows": [
       {
        "job_id": "job-acetaldehyde",
@@ -246,6 +247,7 @@
    "expected": [
     {
      "level": "r2scan-3c/def2-mtzvpp",
+     "level_display": "r2SCAN-3c",
      "rows": [
       {
        "job_id": "job-vinyl-alcohol",
@@ -364,6 +366,7 @@
    "expected": [
     {
      "level": "r2scan-3c/def2-mtzvpp",
+     "level_display": "r2SCAN-3c",
      "rows": [
       {
        "job_id": "job-acetaldehyde",
@@ -480,6 +483,7 @@
    "expected": [
     {
      "level": "r2scan-3c/def2-mtzvpp",
+     "level_display": "r2SCAN-3c",
      "rows": [
       {
        "job_id": "job-acetaldehyde",
@@ -596,6 +600,7 @@
    "expected": [
     {
      "level": "r2scan-3c/def2-mtzvpp",
+     "level_display": "r2SCAN-3c",
      "rows": [
       {
        "job_id": "job-acetaldehyde",
@@ -717,6 +722,7 @@
    "expected": [
     {
      "level": "r2scan-3c/def2-mtzvpp",
+     "level_display": "r2SCAN-3c",
      "rows": [
       {
        "job_id": "job-acetaldehyde",
@@ -836,6 +842,7 @@
    "expected": [
     {
      "level": "r2scan-3c/def2-mtzvpp",
+     "level_display": "r2SCAN-3c",
      "rows": [
       {
        "job_id": "job-b",
@@ -960,6 +967,7 @@
    "expected": [
     {
      "level": "r2scan-3c/def2-mtzvpp",
+     "level_display": "r2SCAN-3c",
      "rows": [
       {
        "job_id": "job-acetaldehyde",
@@ -988,11 +996,12 @@
      "lowest": null,
      "sentences": null,
      "sentences_e": null,
-     "summary_note": "Only acetaldehyde has a result at r2scan-3c/def2-mtzvpp, so there is nothing to compare at this level.",
+     "summary_note": "Only acetaldehyde has a result at r2SCAN-3c, so there is nothing to compare at this level.",
      "population_note": null
     },
     {
      "level": "b3lyp-d3bj/def2-tzvp",
+     "level_display": "B3LYP-D3(BJ)/def2-TZVP",
      "rows": [
       {
        "job_id": "job-vinyl-b3lyp",
@@ -1021,7 +1030,7 @@
      "lowest": null,
      "sentences": null,
      "sentences_e": null,
-     "summary_note": "Only vinyl alcohol has a result at b3lyp-d3bj/def2-tzvp, so there is nothing to compare at this level.",
+     "summary_note": "Only vinyl alcohol has a result at B3LYP-D3(BJ)/def2-TZVP, so there is nothing to compare at this level.",
      "population_note": null
     }
    ]
@@ -1088,6 +1097,7 @@
    "expected": [
     {
      "level": "r2scan-3c/def2-mtzvpp",
+     "level_display": "r2SCAN-3c",
      "rows": [
       {
        "job_id": "job-planar",
@@ -1235,6 +1245,7 @@
    "expected": [
     {
      "level": "r2scan-3c/def2-mtzvpp",
+     "level_display": "r2SCAN-3c",
      "rows": [
       {
        "job_id": "job-acetaldehyde",
@@ -1400,6 +1411,7 @@
    "expected": [
     {
      "level": "r2scan-3c/def2-mtzvpp",
+     "level_display": "r2SCAN-3c",
      "rows": [
       {
        "job_id": "job-acetaldehyde",
@@ -1539,6 +1551,7 @@
    "expected": [
     {
      "level": "r2scan-3c/def2-mtzvpp",
+     "level_display": "r2SCAN-3c",
      "rows": [
       {
        "job_id": "job-acetaldehyde",
@@ -1666,6 +1679,7 @@
    "expected": [
     {
      "level": "r2scan-3c/def2-mtzvpp",
+     "level_display": "r2SCAN-3c",
      "rows": [
       {
        "job_id": "job-acetaldehyde",

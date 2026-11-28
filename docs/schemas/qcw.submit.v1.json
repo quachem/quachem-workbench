@@ -750,13 +750,26 @@
         }
       ],
       "title": "Set Id"
+    },
+    "submission_id": {
+      "title": "Submission Id",
+      "type": "string"
+    },
+    "waiting_job_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Waiting Job Ids",
+      "type": "array"
     }
   },
   "required": [
     "schema",
     "jobs",
     "set_id",
+    "submission_id",
     "approval_required",
+    "waiting_job_ids",
     "approval_reasons"
   ],
   "title": "SubmitDocument",

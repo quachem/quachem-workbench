@@ -137,8 +137,13 @@
           "description": "The temperature and pressure of the Gibbs energies, when the group's are compared."
         },
         "level": {
-          "description": "method/basis of the group's jobs.",
+          "description": "method/basis of the group's jobs as the input spells them, such as r2scan-3c/def2-mtzvpp; the comparison's key.",
           "title": "Level",
+          "type": "string"
+        },
+        "level_display": {
+          "description": "The level of theory as researchers write it, such as r2SCAN-3c or B3LYP-D3(BJ)/def2-TZVP, for headings and labels.",
+          "title": "Level Display",
           "type": "string"
         },
         "lowest": {
@@ -258,6 +263,7 @@
       },
       "required": [
         "level",
+        "level_display",
         "rows",
         "warnings",
         "rank_by",

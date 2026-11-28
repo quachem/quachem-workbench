@@ -140,7 +140,7 @@ def test_different_effective_core_potentials_carry_a_warning():
 def test_a_level_with_one_result_says_there_is_nothing_to_compare():
     first, _ = _groups("different levels of theory")
     assert (first.lowest, first.rows[0].rank, first.summary_note) == (
-        None, None, "Only acetaldehyde has a result at r2scan-3c/def2-mtzvpp, so there is "
+        None, None, "Only acetaldehyde has a result at r2SCAN-3c, so there is "
         "nothing to compare at this level.")
 
 

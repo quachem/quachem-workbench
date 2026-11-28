@@ -187,6 +187,98 @@ def test_approving_a_submission_approves_every_job_that_still_waits(api_env):
     assert api_env.client.get("/api/v1/approvals", headers=api_env.auth()).json() == []
 
 
+def _small_and_large(api_env):
+    """A command-line submission of hydrogen (2 atoms) and water (3 atoms) with max_atoms = 2,
+    so only water is above a limit."""
+    from helpers import SMALL_AND_LARGE_INPUT
+
+    from qchem_workbench.jobs.approval import ApprovalLimits
+
+    api_env.ctx.settings.update(approval=ApprovalLimits(max_atoms=2))
+    r = _post_input(api_env, SMALL_AND_LARGE_INPUT)
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def test_a_submission_of_a_small_and_a_large_molecule_holds_only_the_large_one(api_env):
+    body = _small_and_large(api_env)
+    hydrogen, water = body["jobs"]
+    assert [(j["name"], j["approval"]) for j in body["jobs"]] == [
+        ("hydrogen", "not_required"), ("water", "pending")]
+    assert body["approval_required"] is True
+    assert body["waiting_job_ids"] == [water["job_id"]]
+    assert body["approval_reasons"] == ["a molecule with 3 atoms is above the limit of 2 atoms"]
+    assert body["submission_id"] == hydrogen["submission_id"] == water["submission_id"]
+
+
+def test_a_submission_over_the_job_count_holds_every_job_including_small_ones(api_env):
+    from qchem_workbench.jobs.approval import ApprovalLimits
+
+    api_env.ctx.settings.update(approval=ApprovalLimits(max_jobs_per_submission=1))
+    body = api_env.submit(2)
+    assert body["waiting_job_ids"] == [j["job_id"] for j in body["jobs"]]
+    assert [j["approval"] for j in body["jobs"]] == ["pending", "pending"]
+
+
+def test_a_submission_within_the_limits_lists_no_waiting_jobs(api_env):
+    body = api_env.submit(2)
+    assert (body["approval_required"], body["waiting_job_ids"], body["approval_reasons"]) == (
+        False, [], [])
+
+
+def test_cancelling_the_waiting_jobs_of_a_submission_cancels_only_the_job_that_waits(api_env):
+    body = _small_and_large(api_env)
+    hydrogen, water = body["jobs"]
+    r = api_env.client.post(f"/api/v1/submissions/{body['submission_id']}/cancel-waiting",
+                            headers=api_env.auth())
+    assert r.status_code == 200, r.text
+    assert [(j["name"], j["state"]) for j in r.json()] == [("water", "cancelled")]
+    kept = api_env.client.get(f"/api/v1/jobs/{hydrogen['job_id']}", headers=api_env.auth()).json()
+    assert (kept["state"], kept["approval"]) == ("queued", "not_required")
+
+
+def test_cancelling_the_waiting_jobs_leaves_an_approved_job_queued(api_env):
+    jobs = _three_over_the_limit(api_env)
+    api_env.browser().post(f"/api/v1/approvals/{jobs[0]['job_id']}/approve")
+    r = api_env.client.post(f"/api/v1/submissions/{jobs[0]['submission_id']}/cancel-waiting",
+                            headers=api_env.auth())
+    assert [j["job_id"] for j in r.json()] == [jobs[1]["job_id"], jobs[2]["job_id"]]
+    first = api_env.client.get(f"/api/v1/jobs/{jobs[0]['job_id']}", headers=api_env.auth()).json()
+    assert (first["state"], first["approval"]) == ("queued", "approved")
+
+
+def test_cancelling_the_waiting_jobs_leaves_a_running_job_alone(api_env):
+    body = _small_and_large(api_env)
+    hydrogen = body["jobs"][0]
+    api_env.tick()  # hydrogen needs no approval, so it starts
+    r = api_env.client.post(f"/api/v1/submissions/{body['submission_id']}/cancel-waiting",
+                            headers=api_env.auth())
+    assert [j["name"] for j in r.json()] == ["water"]
+    kept = api_env.client.get(f"/api/v1/jobs/{hydrogen['job_id']}", headers=api_env.auth()).json()
+    assert kept["state"] in ("submitted", "running") and not kept["cancel_requested"]
+
+
+def test_cancelling_the_waiting_jobs_when_none_waits_returns_an_empty_list(api_env):
+    body = api_env.submit(1)
+    r = api_env.client.post(f"/api/v1/submissions/{body['submission_id']}/cancel-waiting",
+                            headers=api_env.auth())
+    assert (r.status_code, r.json()) == (200, [])
+
+
+def test_cancelling_the_waiting_jobs_of_an_unknown_submission_is_404(api_env):
+    r = api_env.client.post("/api/v1/submissions/0123456789abcdef/cancel-waiting",
+                            headers=api_env.auth())
+    assert r.status_code == 404
+
+
+def test_approving_a_submission_after_one_job_was_approved_approves_the_two_that_still_wait(
+        api_env):
+    jobs = _three_over_the_limit(api_env)
+    api_env.browser().post(f"/api/v1/approvals/{jobs[0]['job_id']}/approve")
+    r = api_env.browser().post(f"/api/v1/approvals/submissions/{jobs[0]['submission_id']}/approve")
+    assert [j["job_id"] for j in r.json()] == [jobs[1]["job_id"], jobs[2]["job_id"]]
+
+
 def test_the_token_cannot_approve_a_submission(api_env):
     jobs = _three_over_the_limit(api_env)
     r = api_env.client.post(

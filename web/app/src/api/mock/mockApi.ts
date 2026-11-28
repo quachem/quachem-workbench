@@ -14,6 +14,7 @@ import type {
 import { nextOpening, parseWindow, windowOpen } from "../../schedule/windows";
 import basisJson from "./basis.json";
 import methodsJson from "./methods.json";
+import { methodDisplay } from "./methodDisplay";
 import depictionSvg from "./depiction.svg?raw";
 import preparedJson from "./prepared.json";
 import { zipFiles } from "./zip";
@@ -52,15 +53,6 @@ const rank = (key: string, wanted: string) => (key === wanted ? 0 : key.startsWi
 /** The structures the service prepared for these SMILES strings (scripts/make_mock_molecules.py). */
 const PREPARED = preparedJson as unknown as Record<string, PreparedOut>;
 
-/** The method and basis set as researchers write them, as the service writes method_display (core/methods.py). */
-function methodDisplay(method: string, basis: string): string {
-  const spec = (methodsJson as { methods: { name: string; display: string; basis_fixed: boolean }[] }).methods
-    .find((m) => m.name === method);
-  if (!spec) return `${method}/${basis}`;
-  if (spec.basis_fixed) return spec.display;
-  const shown = (basisJson as [string, string, string][]).find(([key]) => key === basis.toLowerCase())?.[1] ?? basis;
-  return `${method === "hf" ? "HF" : spec.display}/${shown}`;
-}
 
 /** The service's methods text for stand-in results of a set (core/methods_text.py). */
 function standInMethods(names: readonly string[]): string {
@@ -1121,7 +1113,7 @@ export class MockWorkbench implements WorkbenchApi {
   async approvals(): Promise<JobOut[]> {
     this.ready();
     return [...this.jobsById.values()].map((j) => j.out)
-      .filter((j) => j.state === "queued" && j.approval === "pending")
+      .filter((j) => j.state === "queued" && j.approval === "pending" && !j.cancel_requested)
       .sort((a, b) => b.created_at.localeCompare(a.created_at))
       .map((j) => structuredClone(j));
   }
@@ -1138,7 +1130,7 @@ export class MockWorkbench implements WorkbenchApi {
   async approveSubmission(submissionId: string): Promise<JobOut[]> {
     this.ready();
     const waiting = [...this.jobsById.values()].filter((j) => j.out.submission_id === submissionId &&
-      j.out.state === "queued" && j.out.approval === "pending");
+      j.out.state === "queued" && j.out.approval === "pending" && !j.out.cancel_requested);
     if (waiting.length === 0) throw new ApiError(404, `no job of submission ${submissionId} waits for approval`);
     for (const job of waiting) this.update(job, { approval: "approved" });
     this.tick();
@@ -1503,8 +1495,12 @@ export class MockWorkbench implements WorkbenchApi {
         name: setName!, created_at: iso(now),
         route: spec.route, actor: spec.actor, job_ids: jobs.map((j) => j.job_id) });
     }
-    const all = [...new Set([...submissionReasons, ...jobs.flatMap((j) => j.approval_reasons)])];
-    return { jobs: structuredClone(jobs), set_id: setId, approval_required: all.length > 0, approval_reasons: all };
+    // As the service does (api/app.py, _submit): a job waits for its own reasons or for the
+    // submission's, and the answer names the waiting jobs and their reasons.
+    const waiting = jobs.filter((j) => j.approval === "pending");
+    const all = [...new Set(waiting.flatMap((j) => [...j.submission_reasons, ...j.approval_reasons]))];
+    return { jobs: structuredClone(jobs), set_id: setId, submission_id: submissionId,
+      approval_required: waiting.length > 0, waiting_job_ids: waiting.map((j) => j.job_id), approval_reasons: all };
   }
 
   private seedDemo(): void {

@@ -104,7 +104,7 @@ describe("the set ranking", () => {
 
   it("says a level with one result has nothing to compare, without asking which is most stable", async () => {
     await show(<Ranking group={ONE_ROW} unit="kJ/mol" by="dG" onBy={() => {}} />);
-    expect(screen.getByText("Only acetaldehyde has a result at r2scan-3c/def2-mtzvpp, so there is nothing to compare at this level.")).toBeTruthy();
+    expect(screen.getByText("Only acetaldehyde has a result at r2SCAN-3c, so there is nothing to compare at this level.")).toBeTruthy();
     expect(screen.queryByText("Which isomer is most stable?")).toBeNull();
     expect(screen.queryByText("most stable")).toBeNull();
   });

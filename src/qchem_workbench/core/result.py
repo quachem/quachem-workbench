@@ -297,7 +297,8 @@ class Result(BaseModel):
             elif "grid_level" in settings:
                 grid = settings["grid_level"].value
             else:
-                raise ValueError("the provenance has no grid_level setting for a DFT result")
+                raise ValueError("the result does not record which integration grid the DFT "
+                                 "calculation used")
             if self.vibrations.residual_gradient.grid_level != grid:
                 raise ValueError(
                     f"the residual gradient is on grid level "

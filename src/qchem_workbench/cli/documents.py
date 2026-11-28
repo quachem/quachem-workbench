@@ -101,7 +101,8 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
     _document("qcw.projects.v1", projects=(list[ProjectOut], ...)),
     _document("qcw.project.v1", project=(ProjectOut, ...)),
     _document("qcw.submit.v1", jobs=(list[JobOut], ...), set_id=(str | None, ...),
-              approval_required=(bool, ...), approval_reasons=(list[str], ...)),
+              submission_id=(str, ...), approval_required=(bool, ...),
+              waiting_job_ids=(list[str], ...), approval_reasons=(list[str], ...)),
     # A listing holds the jobs or sets shown, total (every match, across all pages, as GET /jobs
     # and GET /sets count them) and offset (how many come before the first one shown).
     _document("qcw.jobs.v1", jobs=(list[JobOut], ...), total=(int, ...), offset=(int, ...)),

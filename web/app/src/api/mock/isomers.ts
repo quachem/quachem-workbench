@@ -3,6 +3,7 @@
 // against tests/fixtures/isomer-comparison.json, so they give the same output. The chemistry
 // choices are the service's and are provisional (docs/decisions.md, "Job-set comparison (provisional)").
 import type { IsomerGroup, IsomerRow } from "../types";
+import { methodDisplay } from "./methodDisplay";
 
 /** The Hill formula of a list of element symbols: carbon, hydrogen, then the rest alphabetically. */
 export function hillFormula(elements: readonly string[]): string {
@@ -115,6 +116,7 @@ const assignment = (ecp: Record<string, string>) =>
   Object.keys(ecp).sort().map((k) => `${k}: ${ecp[k]}`).join(", ") || "none";
 
 function group(level: string, members: IsomerInput[], severalLevels: boolean): IsomerGroup {
+  const shown = methodDisplay(members[0]!.method, members[0]!.basis);
   const warnings: string[] = [];
   if (severalLevels) {
     warnings.push("These jobs used different methods or basis sets, so energies are compared " +
@@ -235,10 +237,10 @@ function group(level: string, members: IsomerInput[], severalLevels: boolean): I
   }
   let summaryNote: string | null = null;
   if (sameFormula && !comparable) {
-    summaryNote = done.length === 0 ? `No job at ${level} has a result yet.`
-      : `Only ${done[0]!.name} has a result at ${level}, so there is nothing to compare at this level${members.some((m) => m.pending) ? " yet" : ""}.`;
+    summaryNote = done.length === 0 ? `No job at ${shown} has a result yet.`
+      : `Only ${done[0]!.name} has a result at ${shown}, so there is nothing to compare at this level${members.some((m) => m.pending) ? " yet" : ""}.`;
   }
-  return { level, rows, warnings, rank_by: rankBy, rank_by_reason: rankByReason, conditions, lowest,
+  return { level, level_display: shown, rows, warnings, rank_by: rankBy, rank_by_reason: rankByReason, conditions, lowest,
     sentences: sentences(inOrder, rankBy === "dG" ? "G" : "E"), sentences_e: sentences(eOrder, "E"),
     summary_note: summaryNote, population_note: populationNote };
 }

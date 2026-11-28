@@ -187,12 +187,36 @@ def _cancel_submission(client, sub: dict, ids: list[str]) -> None:
             pass  # the job ended meanwhile, or the service went away; its state is read next
 
 
+def _cancel_waiting(client, sub: dict, as_json: bool) -> tuple[str, int] | None:
+    """For --no-approval-wait: cancel the submission's jobs that still wait for the researcher's
+    approval. The service cancels only those, so a job approved in the meantime keeps its place.
+    When every job of the submission was cancelled the command ends here with exit 2; otherwise
+    it names the cancelled jobs, and the run waits for the others and exits 2 at the end."""
+    cancelled = common.api(as_json, lambda: client.post(
+        f"/submissions/{sub['submission_id']}/cancel-waiting"))
+    if not cancelled:
+        return None
+    reasons = "; ".join(dict.fromkeys(r for j in cancelled
+                                      for r in (*j["submission_reasons"], *j["approval_reasons"])))
+    if len(cancelled) == len(sub["jobs"]):
+        _fail(f"the jobs need the researcher's approval ({reasons}) and were cancelled because "
+              "of --no-approval-wait", EXIT_INPUT, as_json)
+    names = ", ".join(j["name"] for j in cancelled)
+    verb = "needs" if len(cancelled) == 1 else "need"
+    message = (f"{len(cancelled)} of the {len(sub['jobs'])} jobs ({names}) {verb} the "
+               f"researcher's approval ({reasons}) and {'was' if len(cancelled) == 1 else 'were'} "
+               "cancelled because of --no-approval-wait")
+    typer.echo(f"qcw: {message}; the other jobs run as usual", err=True)
+    return (f"{message}.", EXIT_INPUT)
+
+
 @app.command(help=(
     "Submit every molecule in INPUT_FILE through the workbench service, wait for the jobs and "
     "print their results. Jobs go to the project in --out (created and registered when new) or "
     "to --project. Each job gets a new folder, so an earlier result is never overwritten. "
     "Jobs above the approval limits wait for the researcher's approval in the workbench window; "
-    "with --no-approval-wait they are cancelled instead and the command exits 2. "
+    "with --no-approval-wait the jobs that wait are cancelled instead, the others run, and the "
+    "command exits 2. "
     "With --target stub, on a service started with qcw service start --demo, the jobs get "
     "labelled stand-in results and no calculation is run. "
     + EXIT_HELP + " Example: qcw run examples/water-opt-freq.toml --out results --json"))
@@ -209,8 +233,8 @@ def run(
     timeout: Annotated[float | None, typer.Option(help="Stop waiting after this many seconds; "
                                                        "the jobs stay queued")] = None,
     no_approval_wait: Annotated[bool, typer.Option(
-        "--no-approval-wait", help="When the jobs need the researcher's approval, cancel them "
-        "and exit 2 instead of waiting, for unattended runs")] = False,
+        "--no-approval-wait", help="Cancel the jobs that need the researcher's approval and "
+        "exit 2 instead of waiting for them, for unattended runs")] = False,
     actor: ActorOption = None,
     as_json: Annotated[bool, typer.Option("--json", help="Print JSON (schema qcw.run.v1)")] = False,
 ) -> None:
@@ -227,14 +251,12 @@ def run(
     if not as_json:
         typer.echo(f"qcw: submitted {len(ids)} job(s) to target {target}; waiting for them to "
                    "finish", err=True)
-    if sub["approval_required"] and no_approval_wait:
-        _cancel_submission(client, sub, ids)
-        _fail(f"the jobs need the researcher's approval ({'; '.join(sub['approval_reasons'])}) "
-              "and were cancelled because of --no-approval-wait", EXIT_INPUT, as_json)
-    if sub["approval_required"]:
-        typer.echo("qcw: these jobs wait for the researcher's approval in the workbench window "
-                   f"(open it with qcw open): {'; '.join(sub['approval_reasons'])}", err=True)
     error: tuple[str, int] | None = None
+    if sub["waiting_job_ids"] and no_approval_wait:
+        error = _cancel_waiting(client, sub, as_json)
+    elif sub["waiting_job_ids"]:
+        text = job_cmds.waiting_text(sub) or ""
+        typer.echo(f"qcw: {text[:1].lower()}{text[1:]}", err=True)
     with _signals_as_interrupt():
         try:
             jobs, outcome = common.api(as_json, lambda: job_cmds.wait_for(

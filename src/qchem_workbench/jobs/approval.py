@@ -8,11 +8,15 @@ file, so the limits cannot hold back a program that sets out to get round them.
 
 Each job carries only its own reasons (job_reasons: its molecule's size and its target), and the
 submission's reason (submission_reasons: how many jobs it holds) is recorded once for the
-submission.
+submission. A job waits when its own reason applies or when a reason of its submission applies,
+and a reason of the submission holds every job of that submission. A job of a submission whose
+own molecule and target are within the limits, in a submission within the job count, starts
+without approval even when another job of the same submission waits (docs/decisions.md,
+"Approval holds each job for its own reasons and the submission's").
 """
 
-from collections.abc import Sequence
-from typing import Annotated, Literal
+from collections.abc import Iterable, Sequence
+from typing import Annotated, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -57,23 +61,26 @@ def submission_reasons(count: int, limits: ApprovalLimits) -> tuple[str, ...]:
     return ()
 
 
+class _Held(Protocol):
+    approval_reasons: tuple[str, ...]
+    submission_reasons: tuple[str, ...]
+
+
+def held_reasons(jobs: Iterable[_Held]) -> tuple[str, ...]:
+    """Why the jobs that wait for approval wait, each reason once: the submission's reasons,
+    then each job's own reasons in submission order. Give only the jobs that wait."""
+    return tuple(dict.fromkeys(r for j in jobs for r in (*j.submission_reasons,
+                                                          *j.approval_reasons)))
+
+
 def approval_reasons(route: Route, molecules: Sequence[Molecule], target: str,
                      limits: ApprovalLimits) -> tuple[str, ...]:
-    """Every reason a submission waits, as the submission's answer lists them: the submission's
-    own reason, then the largest molecule's, then the target's."""
+    """Every reason a submission's jobs wait, each once, as the submission's answer lists them:
+    the submission's own reason, then each job's reasons in submission order. Equal to
+    held_reasons of the jobs the submission records."""
     if route not in ("cli", "interface", "service"):
         raise ValueError(f"unknown route {route!r}; expected cli, interface or service")
     if route == "interface":
         return ()
-    reasons = []
-    if len(molecules) > limits.max_jobs_per_submission:
-        reasons.append(f"{len(molecules)} jobs in one submission is above the limit of "
-                       f"{limits.max_jobs_per_submission}")
-    largest = max((len(m.elements) for m in molecules), default=0)
-    if largest > limits.max_atoms:
-        unit = "atom" if limits.max_atoms == 1 else "atoms"
-        reasons.append(f"a molecule with {largest} atoms is above the limit of "
-                       f"{limits.max_atoms} {unit}")
-    if target in limits.targets_requiring_approval:
-        reasons.append(f"jobs on target {target} always need approval")
-    return tuple(reasons)
+    return tuple(dict.fromkeys([*submission_reasons(len(molecules), limits),
+                                *(r for m in molecules for r in job_reasons(m, target, limits))]))

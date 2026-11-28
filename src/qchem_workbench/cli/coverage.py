@@ -13,6 +13,7 @@ CLI_FOR = {
     "GET /api/v1/projects/{project}": "qcw project show",
     "PATCH /api/v1/projects/{project}": "qcw project rename",
     "POST /api/v1/submissions": "qcw submit",
+    "POST /api/v1/submissions/{submission_id}/cancel-waiting": "qcw run",
     "GET /api/v1/jobs": "qcw jobs list",
     "GET /api/v1/job-entries": "qcw jobs grouped",
     "GET /api/v1/jobs/{job_id}": "qcw jobs show",

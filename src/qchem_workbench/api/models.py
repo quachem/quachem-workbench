@@ -459,8 +459,19 @@ class SubmissionIn(BaseModel):
 class SubmissionOut(BaseModel):
     jobs: list[JobOut]
     set_id: str | None
-    approval_required: bool
-    approval_reasons: list[str]
+    submission_id: str = Field(description=(
+        "The submission's ID, which every job of it carries. POST "
+        "/submissions/{submission_id}/cancel-waiting cancels the jobs that still wait for "
+        "approval."))
+    approval_required: bool = Field(description=(
+        "True when at least one job of the submission waits for the researcher's approval; "
+        "waiting_job_ids names them."))
+    waiting_job_ids: list[str] = Field(description=(
+        "The jobs that wait for approval, in submission order. A job waits for its own reasons "
+        "or for the submission's; the other jobs start without approval."))
+    approval_reasons: list[str] = Field(description=(
+        "Why the waiting jobs wait, each reason once: the submission's reasons, then each "
+        "waiting job's own reasons."))
 
 
 class SetOut(BaseModel):

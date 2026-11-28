@@ -74,6 +74,18 @@ class CannedExecutor:
 
 WATER_BLOCK = "3\nwater\nO 0 0 0.1173\nH 0 0.7572 -0.4692\nH 0 -0.7572 -0.4692"
 
+# Hydrogen (2 atoms) and water (3 atoms): with max_atoms = 2 only water is above the limit.
+SMALL_AND_LARGE_INPUT = (
+    '[calculation]\ntask = "single-point"\nmethod = "hf"\nbasis = "def2-svp"\ndevice = "cpu"\n'
+    '[[molecule]]\nname = "hydrogen"\nxyz = """\n2\nhydrogen\nH 0 0 0\nH 0 0 0.74\n"""\n'
+    f'[[molecule]]\nname = "water"\nxyz = """\n{WATER_BLOCK}\n"""\n')
+
+
+def small_and_large_input(tmp_path) -> Path:
+    path = tmp_path / "small-and-large.toml"
+    path.write_text(SMALL_AND_LARGE_INPUT, encoding="utf-8")
+    return path
+
 
 def two_molecule_input(tmp_path, second="two") -> Path:
     path = tmp_path / "two.toml"

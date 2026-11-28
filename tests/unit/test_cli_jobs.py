@@ -36,6 +36,29 @@ def test_submit_returns_the_queued_jobs_without_waiting(cli_client, tmp_path):
     assert [j["state"] for j in body["jobs"]] == ["queued", "queued"]
 
 
+def test_submit_text_names_the_one_job_of_two_that_waits_for_approval(cli_client, tmp_path):
+    from helpers import small_and_large_input
+
+    from qchem_workbench.jobs.approval import ApprovalLimits
+
+    cli_client.ctx.settings.update(approval=ApprovalLimits(max_atoms=2))
+    result = runner.invoke(cli.app, ["submit", str(small_and_large_input(tmp_path)),
+                                     "--project", "Test"])
+    assert result.exit_code == 0, result.output
+    assert ("1 of the 2 jobs (water) waits for the researcher's approval in the workbench "
+            "window (qcw open): a molecule with 3 atoms is above the limit of 2 atoms. The other "
+            "1 job needs no approval and starts as usual") in result.stdout
+
+
+def test_submit_text_says_these_jobs_wait_when_the_job_count_holds_both(cli_client, tmp_path):
+    from qchem_workbench.jobs.approval import ApprovalLimits
+
+    cli_client.ctx.settings.update(approval=ApprovalLimits(max_jobs_per_submission=1))
+    result = runner.invoke(cli.app, ["submit", str(_input(tmp_path, 2)), "--project", "Test"])
+    assert ("These jobs wait for the researcher's approval in the workbench window (qcw open): "
+            "2 jobs in one submission is above the limit of 1") in result.stdout
+
+
 def test_submit_with_a_local_start_time_stores_it_with_the_computers_time_zone(cli_client,
                                                                                tmp_path):
     body = _submit(tmp_path, "--start-at", "2026-11-24T20:00")

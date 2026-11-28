@@ -3,9 +3,7 @@ researcher's IR data saved with the job (measured peaks, a measured trace, the c
 line width), and the download for a paper."""
 
 import dataclasses
-import io
 import logging
-import zipfile
 from datetime import UTC, datetime
 
 from fastapi import APIRouter
@@ -18,7 +16,7 @@ from ..core.result import Result
 from ..jobs.manager import InvalidOperation
 from ..storage.annotations import IrAnnotations, IrAnnotationStore, Trace, check_size
 from ..storage.base import CorruptRecord
-from ..storage.paper import PaperEntry, paper_zip
+from ..storage.paper import PaperArchive, PaperEntry, paper_zip
 from .app import Ctx, Who, _checked_id, _validation_text, errors, finished_result
 from .downloads import ZipDownload, zip_response
 from .models import IrAnnotationsIn, PaperLinkOut, ScaleFactorOut, ScaleFactorsOut
@@ -107,9 +105,8 @@ def paper_entry(ctx, job_id: str, result: Result | None) -> PaperEntry:
                       annotations=annotations)
 
 
-def paper_download(stem: str, data: bytes) -> ZipDownload:
-    return ZipDownload(stem=f"{stem}-for-paper", data=data,
-                       files=len(zipfile.ZipFile(io.BytesIO(data)).namelist()))
+def paper_download(stem: str, archive: PaperArchive) -> ZipDownload:
+    return ZipDownload(stem=f"{stem}-for-paper", archive=archive)
 
 
 def job_paper_download(ctx, job_id: str) -> ZipDownload:
@@ -125,7 +122,7 @@ def paper_link(ctx, project_id: str, download: ZipDownload) -> PaperLinkOut:
     token = ctx.downloads.issue(project_id, download)
     return PaperLinkOut(url=f"/api/v1/downloads/archive?token={token}",
                         filename=f"{download.stem}.zip", expires_in_seconds=ctx.downloads.ttl,
-                        files=download.files, bytes=len(download.data))
+                        files=download.files, bytes=download.archive.size)
 
 
 @router.get("/jobs/{job_id}/paper", response_class=Response,

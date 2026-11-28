@@ -8,7 +8,9 @@ to the archive plan made when the link was issued, or to the ZIP built then, so 
 serves exactly the files that were reported. The token is a
 random 256-bit value, is never written to a log (the service logs no access lines and no query
 string), and is forgotten when it is used or expires. At most 16 are outstanding; the oldest are
-dropped first.
+dropped first. A ZIP for a paper is kept in a spooled temporary file (storage/paper.py), which is
+closed, and so deleted, when its token is used, dropped or found expired at the next issue or
+take.
 """
 
 import re
@@ -21,7 +23,10 @@ from dataclasses import dataclass
 from typing import Any
 from urllib.parse import quote
 
-from fastapi.responses import Response
+import anyio
+from fastapi.responses import StreamingResponse
+
+from ..storage.paper import PaperArchive
 
 TTL_SECONDS = 60.0
 MAX_OUTSTANDING = 16
@@ -37,17 +42,55 @@ def disposition(stem: str) -> str:
 
 @dataclass(frozen=True)
 class ZipDownload:
-    """A ZIP built in memory (a download for a paper) and the name it is saved under."""
+    """A finished ZIP (a download for a paper) and the name it is saved under."""
 
     stem: str
-    data: bytes
-    files: int
+    archive: PaperArchive
+
+    @property
+    def files(self) -> int:
+        return self.archive.files
+
+    def close(self) -> None:
+        self.archive.close()
 
 
-def zip_response(download: ZipDownload) -> Response:
-    return Response(download.data, media_type="application/zip", headers={
+_CHUNK = 256 * 1024
+
+
+class _ZipResponse(StreamingResponse):
+    """The ZIP's bytes read from its temporary file in a worker thread, one chunk at a time. The
+    file is closed, and so deleted, however the response ends."""
+
+    def __init__(self, download: ZipDownload, **kwargs):
+        file = download.archive.file
+
+        async def body():
+            while chunk := await anyio.to_thread.run_sync(file.read, _CHUNK):
+                yield chunk
+
+        super().__init__(body(), **kwargs)
+        self._download = download
+
+    async def __call__(self, scope, receive, send) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            self._download.close()
+
+
+def zip_response(download: ZipDownload) -> StreamingResponse:
+    return _ZipResponse(download, media_type="application/zip", headers={
         "Content-Disposition": disposition(download.stem), "Cache-Control": "no-store",
+        "Content-Length": str(download.archive.size),
         "X-QCW-Archive-Files": str(download.files)})
+
+
+def _discard(payload: Any) -> None:
+    """Close a payload that holds a temporary file, such as a ZipDownload."""
+    close = getattr(payload, "close", None)
+    if callable(close):
+        close()
 
 
 class DownloadTokens:
@@ -62,7 +105,7 @@ class DownloadTokens:
     def _expire(self) -> None:
         now = self._clock()
         for token in [t for t, (_, until, _p) in self._tokens.items() if until <= now]:
-            del self._tokens[token]
+            _discard(self._tokens.pop(token)[2])
 
     def issue(self, project_id: str, payload: Any = None) -> str:
         """A new token for one archive of the project; `payload` is what the download serves."""
@@ -70,7 +113,7 @@ class DownloadTokens:
         with self._lock:
             self._expire()
             while len(self._tokens) >= self._limit:
-                self._tokens.popitem(last=False)
+                _discard(self._tokens.popitem(last=False)[1][2])
             self._tokens[token] = (project_id, self._clock() + self._ttl, payload)
         return token
 

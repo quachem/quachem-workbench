@@ -27,6 +27,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .methods import method_display
 from .molecule import hill_formula
 from .result import Result, is_stub
 from .units import HARTREE_TO_EV, HARTREE_TO_KCAL_PER_MOL, HARTREE_TO_KJ_PER_MOL
@@ -106,7 +107,12 @@ class IsomerRow(BaseModel):
 
 
 class IsomerGroup(BaseModel):
-    level: str = Field(description="method/basis of the group's jobs.")
+    level: str = Field(description=(
+        "method/basis of the group's jobs as the input spells them, such as "
+        "r2scan-3c/def2-mtzvpp; the comparison's key."))
+    level_display: str = Field(description=(
+        "The level of theory as researchers write it, such as r2SCAN-3c or "
+        "B3LYP-D3(BJ)/def2-TZVP, for headings and labels."))
     rows: list[IsomerRow]
     warnings: list[str]
     rank_by: Literal["dG", "dE"]
@@ -245,6 +251,7 @@ def _assignment(ecp: dict[str, str]) -> str:
 
 
 def _group(level: str, members: list[IsomerInput], several_levels: bool) -> IsomerGroup:
+    shown = method_display(members[0].method, members[0].basis)
     warnings: list[str] = []
     if several_levels:
         warnings.append("These jobs used different methods or basis sets, so energies are "
@@ -377,13 +384,13 @@ def _group(level: str, members: list[IsomerInput], several_levels: bool) -> Isom
     summary_note = None
     if same_formula and not comparable:
         if not done:
-            summary_note = f"No job at {level} has a result yet."
+            summary_note = f"No job at {shown} has a result yet."
         else:
             more = " yet" if any(m.pending for m in members) else ""
-            summary_note = (f"Only {done[0].name} has a result at {level}, so there is nothing "
+            summary_note = (f"Only {done[0].name} has a result at {shown}, so there is nothing "
                             f"to compare at this level{more}.")
     return IsomerGroup(
-        level=level, rows=rows, warnings=warnings, rank_by=rank_by,
+        level=level, level_display=shown, rows=rows, warnings=warnings, rank_by=rank_by,
         rank_by_reason=rank_by_reason, conditions=conditions, lowest=lowest,
         sentences=_sentences(in_order, "G" if rank_by == "dG" else "E"),
         sentences_e=_sentences(e_order, "E"), summary_note=summary_note,

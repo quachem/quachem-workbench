@@ -86,6 +86,42 @@ def test_run_above_the_approval_limits_with_no_approval_wait_cancels_the_jobs_an
     assert [j["state"] for j in jobs] == ["cancelled"]
 
 
+def test_run_with_no_approval_wait_cancels_only_the_job_that_waits_and_runs_the_other(
+        cli_env, tmp_path):
+    from helpers import small_and_large_input
+
+    cli_env.ctx.settings.update(approval=ApprovalLimits(max_atoms=2))
+    result = runner.invoke(cli.app, ["run", str(small_and_large_input(tmp_path)), "--out",
+                                     str(tmp_path / "results"), "--no-approval-wait", "--json"])
+    document = json.loads(result.stdout)
+    assert result.exit_code == 2
+    assert [(j["molecule"], j["status"]) for j in document["jobs"]] == [
+        ("hydrogen", "completed"), ("water", "cancelled")]
+    assert document["error"]["error"] == (
+        "1 of the 2 jobs (water) needs the researcher's approval (a molecule with 3 atoms is "
+        "above the limit of 2 atoms) and was cancelled because of --no-approval-wait.")
+
+
+def test_run_with_no_approval_wait_leaves_a_job_approved_after_the_submission_running(
+        cli_env, tmp_path, monkeypatch):
+    from qchem_workbench.cli.client import ServiceClient
+
+    cli_env.ctx.settings.update(approval=ApprovalLimits(max_atoms=2))
+    post = ServiceClient.post
+
+    def approve_first(self, path, body=None):
+        answer = post(self, path, body)
+        if path == "/submissions":  # the researcher approves before qcw cancels
+            cli_env.ctx.manager.approve(answer["jobs"][0]["job_id"], route="interface")
+        return answer
+
+    monkeypatch.setattr(ServiceClient, "post", approve_first)
+    result = _run(tmp_path, "--no-approval-wait", "--json")
+    assert result.exit_code == 0, result.output
+    [job] = json.loads(result.stdout)["jobs"]
+    assert job["status"] == "completed"
+
+
 def test_run_with_an_unreachable_engine_cancels_its_jobs_and_exits_4(cli_env, tmp_path,
                                                                      monkeypatch):
     monkeypatch.setattr(job_cmds, "UNAVAILABLE_GRACE", 0.0)

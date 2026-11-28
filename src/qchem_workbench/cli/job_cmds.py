@@ -393,11 +393,31 @@ def _print_jobs(jobs: list[dict]) -> None:
         typer.echo(job_line(job))
 
 
+def waiting_text(sub: dict) -> str | None:
+    """Which jobs of a submission wait for the researcher's approval and why, or None when none
+    waits: "These jobs wait ..." when every job waits, and the waiting jobs by name when only
+    some do."""
+    waiting = set(sub["waiting_job_ids"])
+    if not waiting:
+        return None
+    reasons = "; ".join(sub["approval_reasons"])
+    if len(waiting) == len(sub["jobs"]):
+        return ("These jobs wait for the researcher's approval in the workbench window "
+                f"(qcw open): {reasons}")
+    names = ", ".join(j["name"] for j in sub["jobs"] if j["job_id"] in waiting)
+    others = len(sub["jobs"]) - len(waiting)
+    verb = "waits" if len(waiting) == 1 else "wait"
+    return (f"{len(waiting)} of the {len(sub['jobs'])} jobs ({names}) {verb} for the "
+            f"researcher's approval in the workbench window (qcw open): {reasons}. The other "
+            f"{others} {'job needs' if others == 1 else 'jobs need'} no approval and "
+            f"{'starts' if others == 1 else 'start'} as usual")
+
+
 def _print_submission(sub: dict) -> None:
     _print_jobs(sub["jobs"])
-    if sub["approval_required"]:
-        typer.echo("These jobs wait for the researcher's approval in the workbench window "
-                   f"(qcw open): {'; '.join(sub['approval_reasons'])}")
+    text = waiting_text(sub)
+    if text is not None:
+        typer.echo(text)
 
 
 StartAtOption = Annotated[str | None, typer.Option(
@@ -865,7 +885,7 @@ def print_comparison(comparison: dict, unit: EnergyUnit = "kJ/mol") -> None:
         mixed_spin = len({r["spin_state"] for r in rows if r["spin_state"]}) > 1
         mixed_stub = len({r["stand_in"] for r in rows if r["formula"]}) > 1
         typer.echo("")
-        typer.echo(f"{group['level']}, {by}" if group["lowest"] else group["level"])
+        typer.echo(f"{group['level_display']}, {by}" if group["lowest"] else group["level_display"])
         lines = ((group["sentences"] or {}).get(unit), group["summary_note"],
                  group["rank_by_reason"])
         for line in lines:

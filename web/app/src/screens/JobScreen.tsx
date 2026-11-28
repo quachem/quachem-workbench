@@ -29,6 +29,12 @@ function remoteHost(target: string, targets: TargetOut[] | undefined): string {
 const APPROVAL_TEXT: Record<JobOut["approval"], string> = { not_required: "Not needed", pending: "Waiting for your approval",
   approved: "Approved", rejected: "Rejected" };
 
+/** The reasons the job waits or waited: its submission's reasons that hold it, then its own, as qcw activity names them. */
+function approvalReasons(j: JobOut): string {
+  const reasons = [...new Set([...j.submission_reasons, ...j.approval_reasons])];
+  return reasons.length ? `: ${reasons.join("; ")}` : "";
+}
+
 type Tab = "summary" | "structure" | "spectrum" | "export" | "provenance";
 
 function Tabs({ tabs, current, onChange }: { tabs: { id: Tab; label: string }[]; current: Tab;
@@ -152,7 +158,7 @@ export function JobScreen({ jobId }: { jobId: string }) {
           <dt>Calculation</dt><dd>{TASK_LABEL[j.task]}, {j.method_display}</dd>
           <dt>Target</dt><dd>{j.target}</dd>
           <dt>Submitted</dt><dd>{formatLocal(j.created_at)}; {submittedBy(j)}</dd>
-          {j.approval !== "not_required" && <><dt>Approval</dt><dd>{APPROVAL_TEXT[j.approval]}{j.approval_reasons.length ? `: ${j.approval_reasons.join("; ")}` : ""}</dd></>}
+          {j.approval !== "not_required" && <><dt>Approval</dt><dd>{APPROVAL_TEXT[j.approval]}{approvalReasons(j)}</dd></>}
           {j.depends_on.length > 0 && <><dt>Starts after</dt><dd>{j.depends_on.map((id, i) => <span key={id}>{i > 0 && ", "}<Link to="/jobs/$jobId" params={{ jobId: id }}>{j.depends_on_names[i] ?? id}</Link></span>)}</dd></>}
           {j.not_before && <><dt>Start time</dt><dd>{formatLocal(j.not_before)}</dd></>}
           {j.rerun_of && <><dt>Re-run of</dt><dd><Link to="/jobs/$jobId" params={{ jobId: j.rerun_of }}>{j.rerun_of}</Link></dd></>}

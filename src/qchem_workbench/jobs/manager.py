@@ -44,6 +44,7 @@ from ..storage.base import NotFound, StorageFull
 from ..storage.files import replace_text
 from ..storage.folders import FolderStorage, utc_now
 from ..storage.records import JobSetRecord
+from .approval import held_reasons
 from .model import ACTIVE_STATES, EventRoute, JobSpec, JobState, JobStatus, Route
 from .notices import NoticeKind
 from .scheduler import (
@@ -638,15 +639,21 @@ class JobManager:
             statuses = self.storage.create_jobs(specs, job_set)
             for spec, status in zip(specs, statuses, strict=True):
                 self._emit(spec, status)
-            reasons = list(dict.fromkeys(
-                [*request.submission_reasons, *(r for s in specs for r in s.approval_reasons)]))
-            if reasons:
+            held = [s for s, st in zip(specs, statuses, strict=True) if st.approval == "pending"]
+            if held:
+                reasons = held_reasons(held)
+                every = len(held) == len(specs)
+                count = f"{len(held)} job(s)" if every else f"{len(held)} of the {len(specs)} jobs"
+                verb = "waits" if not every and len(held) == 1 else "wait"
+                others = ("" if every else " The other jobs of the submission need no approval "
+                                           "and start as usual.")
                 self._notice(Notice(
                     "approval_needed", "Jobs wait for your approval",
-                    f"{len(specs)} job(s) submitted from {ROUTE_WORDS[request.route]} in project "
-                    f"{project.record.name} wait for your approval: {'; '.join(reasons)}.",
-                    request.project_id, tuple(s.job_id for s in specs), set_id,
-                    names=tuple(s.name for s in specs)))
+                    f"{count} submitted from {ROUTE_WORDS[request.route]} in project "
+                    f"{project.record.name} {verb} for your approval: {'; '.join(reasons)}."
+                    + others,
+                    request.project_id, tuple(s.job_id for s in held), set_id,
+                    names=tuple(s.name for s in held)))
             return [self._view(s, st) for s, st in zip(specs, statuses, strict=True)]
 
     def _expand_dependencies(self, project_id: str, after: Sequence[str]) -> tuple[str, ...]:
@@ -948,13 +955,37 @@ class JobManager:
         """Approve every job of the submission that still waits for approval, in submission
         order; NotFound when none does."""
         with self._locked():
-            waiting = [v for v in self.views(states=[JobState.QUEUED])
-                       if v.spec.submission_id == submission_id and v.status.approval == "pending"]
+            waiting = self._waiting_for_approval(submission_id)
             if not waiting:
                 raise NotFound(f"no job of submission {submission_id} waits for approval")
-            waiting.sort(key=lambda v: v.spec.position)
             for view in waiting:
                 self._record(view.spec.job_id, "approved", route=route, actor=actor)
+            return [self.view(v.spec.job_id) for v in waiting]
+
+    def _waiting_for_approval(self, submission_id: str) -> list[JobView]:
+        """The submission's queued jobs that wait for approval and have no cancel request, in
+        submission order: the jobs that approve() and reject() accept."""
+        waiting = [v for v in self.views(states=[JobState.QUEUED])
+                   if v.spec.submission_id == submission_id and v.status.approval == "pending"
+                   and not v.status.cancel_requested]
+        return sorted(waiting, key=lambda v: v.spec.position)
+
+    def cancel_waiting(self, submission_id: str, *, route: Route,
+                       actor: str | None = None) -> list[JobView]:
+        """Cancel the jobs of the submission that still wait for approval, and return them in
+        submission order. A job that was approved, is queued after its approval or runs is left
+        alone; the check and the cancel hold the manager's lock together, so a job approved in
+        the meantime is never cancelled. NotFound when no job carries the submission's ID."""
+        with self._locked():
+            waiting = self._waiting_for_approval(submission_id)
+            if not waiting and not any(v.spec.submission_id == submission_id
+                                       for v in self.views()):
+                raise NotFound(f"there is no submission {submission_id}")
+            for view in waiting:
+                # A job that waits for approval has never been handed to its target, so the
+                # cancel is recorded at once, as _carry_out_cancel does for a queued job.
+                self._record(view.spec.job_id, "cancel_requested", route=route, actor=actor)
+                self._record(view.spec.job_id, "state", data={"state": "cancelled"})
             return [self.view(v.spec.job_id) for v in waiting]
 
     def reject(self, job_id: str, *, route: Route, actor: str | None = None) -> JobView:

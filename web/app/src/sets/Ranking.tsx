@@ -54,9 +54,9 @@ export function Ranking({ group, unit, by, onBy }: { group: IsomerGroup; unit: E
   const mixedSpin = new Set(group.rows.flatMap((r) => (r.spin_state ? [r.spin_state] : []))).size > 1;
   const mixedStub = new Set(group.rows.filter((r) => r.formula !== null).map((r) => r.stand_in)).size > 1;
   return (
-    <section aria-label={`Ranking, ${group.level}`} className="my-4">
+    <section aria-label={`Ranking, ${group.level_display}`} className="my-4">
       <h2>{isomers ? "Which isomer is most stable?" : "Relative energies"}</h2>
-      <Hint>{formula ? `${formula}, ` : ""}{group.level}</Hint>
+      <Hint>{formula ? `${formula}, ` : ""}{group.level_display}</Hint>
       {group.warnings.map((w) => <Marking as="p" key={w} tone="warning" role="note">{w}</Marking>)}
       {group.summary_note && <p className="my-2">{group.summary_note}</p>}
       {isomers && (
@@ -78,7 +78,7 @@ export function Ranking({ group, unit, by, onBy }: { group: IsomerGroup; unit: E
             unit={unit} symbol={chosen === "dG" ? "G" : "E"} leadLabel={leadLabel} />
         </>
       )}
-      <table className="rows" aria-label={`Relative energies, ${group.level}`}>
+      <table className="rows" aria-label={`Relative energies, ${group.level_display}`}>
         <thead><tr><th className="num">Rank</th><th>Molecule</th><th className="num">ΔE</th>
           <th className="num" title={PROVISIONAL_TIP}>ΔE+ZPE</th><th className="num">ΔG</th>
           <th className="num" title={PROVISIONAL_TIP}>ΔH</th><th className="num" title={PROVISIONAL_TIP}>Population</th>

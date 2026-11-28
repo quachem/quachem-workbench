@@ -56,7 +56,13 @@ from ..editor.errors import EditorError
 from ..editor.sessions import SessionNotFound, SessionsFull
 from ..executors.base import EngineUnavailable
 from ..executors.local import LocalDockerExecutor
-from ..jobs.approval import ApprovalLimits, approval_reasons, job_reasons, submission_reasons
+from ..jobs.approval import (
+    ApprovalLimits,
+    approval_reasons,
+    held_reasons,
+    job_reasons,
+    submission_reasons,
+)
 from ..jobs.manager import InvalidOperation, NewJob, SubmissionRequest
 from ..jobs.model import ACTIVE_STATES
 from ..jobs.statemachine import CorruptJobHistory
@@ -87,7 +93,7 @@ from ..service.notify import KeyringUnavailable
 from ..service.settings import Settings, SettingsError
 from ..storage.annotations import RecordTooLarge, StaleRecord
 from ..storage.base import CorruptRecord, NotFound, ProjectExists, StorageFull
-from ..storage.paper import PaperTooLarge
+from ..storage.paper import NothingToDownload, PaperTooLarge
 from ..storage.records import JobSetRecord
 from .context import ApiContext
 from .events import stream
@@ -534,8 +540,8 @@ def _submit(ctx: ApiContext, who: Caller, *, project_id: str,
             set_name: str | None = None, rerun_of: str | None = None) -> SubmissionOut:
     _target_config(ctx, target)
     limits = ctx.settings.load().approval
-    reasons = approval_reasons(who.route, molecules, target, limits)
-    held = who.route != "interface"  # approval_reasons refuses an unknown route
+    approval_reasons(who.route, molecules, target, limits)  # refuses an unknown route
+    held = who.route != "interface"
     try:
         views = ctx.manager.submit(SubmissionRequest(
             project_id=project_id, calculation=calculation,
@@ -548,9 +554,12 @@ def _submit(ctx: ApiContext, who: Caller, *, project_id: str,
             rerun_of=rerun_of))
     except ValidationError as exc:  # a job record built from the request's values
         raise _invalid(exc) from exc
-    return SubmissionOut(jobs=job_outs(views, ctx.storage),
-                         set_id=views[0].spec.set_id, approval_required=bool(reasons),
-                         approval_reasons=list(reasons))
+    waiting = [v for v in views if v.status.approval == "pending"]
+    return SubmissionOut(jobs=job_outs(views, ctx.storage), set_id=views[0].spec.set_id,
+                         submission_id=views[0].spec.submission_id,
+                         approval_required=bool(waiting),
+                         waiting_job_ids=[v.spec.job_id for v in waiting],
+                         approval_reasons=list(held_reasons(v.spec for v in waiting)))
 
 
 # Service ------------------------------------------------------------------------------------
@@ -1259,7 +1268,9 @@ def list_approvals(ctx: Ctx, who: Who) -> list[JobOut]:
     latest first; jobs submitted together in the order the submission listed them; then by
     job_id. Any credential may list them."""
     views = ctx.manager.views(states=[JobState.QUEUED], newest_first=True)
-    return job_outs([v for v in views if v.status.approval == "pending"], ctx.storage)
+    # A job with a cancel request cannot be approved (JobManager.approve), so it is not listed.
+    return job_outs([v for v in views if v.status.approval == "pending"
+                     and not v.status.cancel_requested], ctx.storage)
 
 
 @router.post("/approvals/{job_id}/approve", response_model=JobOut,
@@ -1277,6 +1288,18 @@ def approve_submission(submission_id: str, ctx: Ctx, who: Browser) -> list[JobOu
     submission order. 404 when no job of the submission waits. Browser session only."""
     views = ctx.manager.approve_submission(_checked_id(submission_id, "submission"),
                                            route=who.route, actor=who.actor)
+    return job_outs(views, ctx.storage)
+
+
+@router.post("/submissions/{submission_id}/cancel-waiting", response_model=list[JobOut],
+             responses=errors(403, 404, 507, validates=False))
+def cancel_waiting(submission_id: str, ctx: Ctx, who: Who) -> list[JobOut]:
+    """Cancel the jobs of one submission that still wait for the researcher's approval, and
+    return them in submission order; an empty list when none waits any more. A job that was
+    approved, that is queued after its approval or that runs is left alone. qcw run
+    --no-approval-wait uses it. 404 when no job came with the submission."""
+    views = ctx.manager.cancel_waiting(_checked_id(submission_id, "submission"),
+                                       route=who.route, actor=who.actor)
     return job_outs(views, ctx.storage)
 
 
@@ -1394,7 +1417,7 @@ _STATUS: tuple[tuple[type[Exception], int, str | None], ...] = (
     (NotFound, 404, None), (InvalidOperation, 409, None), (ProjectExists, 409, None),
     (InputError, 422, None), (SettingError, 422, None), (SessionNotFound, 404, None),
     (EditorError, 422, None), (RecordTooLarge, 413, None), (StaleRecord, 409, None),
-    (CorruptRecord, 500, None), (PaperTooLarge, 409, None),
+    (CorruptRecord, 500, None), (PaperTooLarge, 409, None), (NothingToDownload, 409, None),
     (CorruptJobHistory, 500, None), (TargetsFileError, 500, None),
     (SettingsError, 503, "settings_unusable"), (KeyringUnavailable, 503, "keyring_unavailable"),
     (EngineUnavailable, 503, "engine_unavailable"), (StorageFull, 507, "storage_full"),
