@@ -4,7 +4,7 @@ import { Link, Outlet, useNavigate } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { ConnectionBar, useConnectionViews, worstTone } from "../ui/ConnectionBar";
 import { Dialog } from "../ui/Dialog";
-import { SHORTCUTS, shortcutHandler, TABLE_KEYS } from "../ui/shortcuts";
+import { SHORTCUTS, shortcutHandler, SKETCHER_KEYS, TABLE_KEYS } from "../ui/shortcuts";
 import { useLink } from "../live/LiveProvider";
 import { useApi } from "./api-context";
 import { FolderOpen, Keyboard, ListChecks, Moon, Plus, Server, Settings, ShieldCheck, Sun, type LucideIcon } from "lucide-react";
@@ -134,6 +134,14 @@ export function Layout() {
           <table className="rows">
             <tbody>
               {[...SHORTCUTS, ...TABLE_KEYS].map((s) => (
+                <tr key={s.keys}><td><Kbd>{s.keys}</Kbd></td><td>{s.description}</td></tr>
+              ))}
+            </tbody>
+          </table>
+          <h3 className="mb-1 mt-4 text-sm font-semibold">In the 2D sketcher</h3>
+          <table className="rows">
+            <tbody>
+              {SKETCHER_KEYS.map((s) => (
                 <tr key={s.keys}><td><Kbd>{s.keys}</Kbd></td><td>{s.description}</td></tr>
               ))}
             </tbody>

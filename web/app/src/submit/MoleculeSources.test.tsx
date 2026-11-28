@@ -242,3 +242,32 @@ describe("choosing among the matches", () => {
     expect(changes).toEqual([]);
   });
 });
+
+describe("drawing from the structure already in the field", () => {
+  // jsdom has no modal dialogs; a browser's showModal opens the dialog.
+  HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
+  HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.removeAttribute("open"); };
+
+  it("opens the sketcher with the 2D MOL block of the SMILES string in the field", async () => {
+    const api = new MockWorkbench({ clock: { now: () => Date.parse("2026-11-24T09:00:00Z") } });
+    const depict = vi.spyOn(api, "depictMolblock");
+    render(<ApiProvider api={api}><QueryClientProvider client={new QueryClient()}>
+      <MoleculeSources m={{ ...emptyMolecule(), text: "CCO" }} onChange={() => {}} onReplace={() => {}} /></QueryClientProvider></ApiProvider>);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Draw it" }));
+    const frame = (await screen.findByTitle("2D sketcher")) as HTMLIFrameElement;
+    expect(depict).toHaveBeenCalledWith({ format: "smiles", text: "CCO", theme: "light" });
+    const post = vi.spyOn(frame.contentWindow!, "postMessage");
+    window.dispatchEvent(new MessageEvent("message", { data: { type: "qcw:ready" }, source: frame.contentWindow }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith(expect.objectContaining({ type: "qcw:load" }), "*"));
+  });
+
+  it("opens an empty sketcher when the field is empty, without asking the service to draw", async () => {
+    const api = new MockWorkbench({ clock: { now: () => Date.parse("2026-11-24T09:00:00Z") } });
+    const depict = vi.spyOn(api, "depictMolblock");
+    render(<ApiProvider api={api}><QueryClientProvider client={new QueryClient()}>
+      <MoleculeSources m={emptyMolecule()} onChange={() => {}} onReplace={() => {}} /></QueryClientProvider></ApiProvider>);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Draw it" }));
+    await screen.findByTitle("2D sketcher");
+    expect(depict).not.toHaveBeenCalled();
+  });
+});

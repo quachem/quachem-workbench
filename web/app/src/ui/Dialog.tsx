@@ -20,12 +20,15 @@ export interface DialogProps {
   initialFocus?: RefObject<HTMLElement | null>;
   /** Names the body as the dialog's description, for a dialog that asks a question. */
   describeBody?: boolean;
+  /** The title element, for a caller that moves the focus to it; `titleFocusable` lets it take the focus. */
+  titleRef?: RefObject<HTMLHeadingElement | null>;
+  titleFocusable?: boolean;
 }
 
 const WIDTH = { sm: "w-[min(92vw,520px)]", md: "w-[min(94vw,760px)]", lg: "w-[min(96vw,940px)]" };
 
 export function Dialog({ title, onClose, children, actions, maximisable, resizable, size = "md", className,
-  initialFocus, describeBody }: DialogProps) {
+  initialFocus, describeBody, titleRef, titleFocusable }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const bodyId = useId();
@@ -55,7 +58,7 @@ export function Dialog({ title, onClose, children, actions, maximisable, resizab
       className={cn("qcw-dialog m-auto flex-col rounded-lg border border-input bg-surface p-5 text-foreground shadow-xl backdrop:bg-[rgb(0_0_0/0.45)] open:flex",
         maximised ? "qcw-dialog-max" : WIDTH[size], resizable && !maximised && "qcw-dialog-resizable", className)}>
       <div className="mb-2 flex items-start gap-2">
-        <h2 id={titleId} className="m-0 flex-1">{title}</h2>
+        <h2 id={titleId} ref={titleRef} tabIndex={titleFocusable ? -1 : undefined} className="m-0 flex-1 outline-none">{title}</h2>
         {maximisable && (
           <Button type="button" variant="ghost" size="icon" aria-label={maximised ? "Restore" : "Maximise"}
             title={maximised ? "Restore" : "Maximise"} onClick={() => setMaximised(!maximised)}>

@@ -66,6 +66,60 @@ test("an empty drawing is refused in the dialog and nothing is prepared", async 
   await expect(page.getByRole("alert")).toHaveText("The drawing is empty. Draw a molecule, then choose Use this structure.");
 });
 
+// Ketcher 3.21's own toolbar titles, read from a service run (the hotkey is part of the title).
+const SELECT = "Rectangle Selection (Shift+Tab)";
+const HAND = "Hand tool (Ctrl+Alt+H)";
+
+/** Ketcher marks the active tool's button with a "selected" class from its CSS module. */
+async function isActive(frame: Frame, title: string): Promise<boolean> {
+  return frame.getByRole("button", { name: title, exact: true }).evaluate((b) => /_selected_/.test(b.className));
+}
+
+test("the sketcher opens with the select tool active", async ({ page }) => {
+  const frame = await openSketcher(page);
+  expect([await isActive(frame, SELECT), await isActive(frame, HAND)]).toEqual([true, false]);
+});
+
+test("the sketcher opens with the select tool active when it starts from the structure in the form", async ({ page }) => {
+  await page.goto(signInLink("/#/submit"));
+  await page.getByRole("textbox", { name: "SMILES" }).fill("CCO");
+  await page.getByRole("button", { name: "Draw it" }).click();
+  await expect(page.getByRole("button", { name: "Use this structure" })).toBeEnabled({ timeout: 90_000 });
+  const frame = page.frames().find((f) => f.url().endsWith("/sketcher.html"))!;
+  await expect(frame.locator("svg text", { hasText: "O" }).first()).toBeVisible({ timeout: 15_000 }); // ethanol's oxygen is drawn
+  expect([await isActive(frame, SELECT), await isActive(frame, HAND)]).toEqual([true, false]);
+});
+
+test("holding the middle button pans the drawing without changing the tool", async ({ page }) => {
+  const frame = await openSketcher(page);
+  await drawEthanol(page, frame);
+  await frame.getByRole("button", { name: SELECT, exact: true }).click();
+  const atom = frame.locator("svg text", { hasText: "O" }).first(); // the oxygen's label
+  const before = (await atom.boundingBox())!;
+  const box = (await page.locator("iframe[title='2D sketcher']").boundingBox())!;
+  await page.mouse.move(box.x + 60, box.y + box.height - 60);
+  await page.mouse.down({ button: "middle" });
+  await page.mouse.move(box.x + 140, box.y + box.height - 60, { steps: 8 });
+  await page.mouse.up({ button: "middle" });
+  const after = (await atom.boundingBox())!;
+  expect(Math.round(after.x - before.x)).toBe(80);
+  expect(await isActive(frame, SELECT)).toBe(true);
+});
+
+test("Ketcher's own full-screen button takes the sketcher full screen", async ({ page }) => {
+  const frame = await openSketcher(page);
+  await frame.getByRole("button", { name: /^Fullscreen mode/ }).click();
+  await expect.poll(() => frame.evaluate(() => document.fullscreenElement !== null)).toBe(true);
+});
+
+test("the dialog fills the window after Maximise", async ({ page }) => {
+  await openSketcher(page);
+  await page.getByRole("button", { name: "Maximise" }).click();
+  const box = (await page.getByRole("dialog", { name: "Draw the molecule" }).boundingBox())!;
+  const size = page.viewportSize()!;
+  expect([Math.round(box.width), Math.round(box.height)]).toEqual([size.width, size.height]);
+});
+
 test("the sketcher frame has an opaque origin and cannot reach the cookie, the session key, storage or the API", async ({ page }) => {
   const frame = await openSketcher(page);
   const key = await page.evaluate(() => sessionStorage.getItem("qcwSessionKey"));

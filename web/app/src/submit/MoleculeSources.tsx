@@ -81,6 +81,9 @@ export function MoleculeSources({ m, position = 1, onChange, onReplace, lookupRe
   const ids = { name: useId(), file: useId() };
   const [query, setQuery] = useState("");
   const [sketching, setSketching] = useState(false);
+  // The MOL block of the structure already in the field, drawn by the service, for the sketcher to open with.
+  const [sketchStart, setSketchStart] = useState<string | undefined>(undefined);
+  const [opening, setOpening] = useState(false);
   const [found, setFound] = useState<NameMatch | null>(null);
   const [pending, setPending] = useState<PendingMatches | null>(null);
   const [choice, setChoice] = useState<PendingChoice | null>(null);
@@ -151,6 +154,19 @@ export function MoleculeSources({ m, position = 1, onChange, onReplace, lookupRe
     prepare.mutate({ source: file.name, name: stem, from: `the file ${file.name}`, where: `the file ${file.name}`,
       body: { format, text: await file.text(), name: keptName(stem) } });
   };
+  // The sketcher opens with the structure in the field: the service turns SMILES or XYZ text into a
+  // 2D MOL block (RDKit); an empty field, or text the service cannot read, opens an empty sketcher.
+  const openSketcher = async () => {
+    setOpening(true);
+    let start: string | undefined;
+    const text = m.text.trim();
+    if (text !== "") {
+      try { start = (await api.depictMolblock({ format: m.kind, text, theme: "light" })).molblock; } catch { start = undefined; }
+    }
+    setSketchStart(start);
+    setOpening(false);
+    setSketching(true);
+  };
   // A click or an Enter while a lookup is running does nothing, so one name is sent once.
   const startLookup = () => {
     if (!lookupOn || lookup.isPending || query.trim() === "") return;
@@ -179,7 +195,7 @@ export function MoleculeSources({ m, position = 1, onChange, onReplace, lookupRe
         <label htmlFor={ids.file} className="font-medium">Read a structure file (XYZ, MOL, SDF or PDB)</label>
         <input id={ids.file} type="file" accept=".xyz,.mol,.sdf,.sd,.pdb,.ent" className="max-w-full text-[13px] text-text2 file:mr-3 file:h-8 file:cursor-pointer file:rounded-md file:border file:border-input file:bg-surface file:px-3 file:font-medium file:text-foreground hover:file:bg-head"
           onChange={(e) => { const f = e.target.files?.[0]; if (f) void readFile(f); }} />
-        <Button type="button" variant="outline" onClick={() => setSketching(true)}>Draw it</Button>
+        <Button type="button" variant="outline" disabled={opening} onClick={() => void openSketcher()}>Draw it</Button>
       </div>
       <Hint>Structure files and sketches are read on this computer with RDKit; nothing is sent elsewhere.</Hint>
       <div className="my-2 flex flex-wrap items-center gap-2">
@@ -217,8 +233,8 @@ export function MoleculeSources({ m, position = 1, onChange, onReplace, lookupRe
           onConfirm={() => applyMatch(pending.chosen!)} onClose={() => setPending(null)} />
       )}
       {sketching && (
-        <SketchDialog onClose={() => setSketching(false)}
-          onUse={(molfile) => { setSketching(false);
+        <SketchDialog initial={sketchStart} onClose={() => setSketching(false)}
+          onUse={(molfile) => { setSketching(false); setSketchStart(molfile); // going back from the choice reopens this drawing
             prepare.mutate({ source: "The drawing", name: null, from: "the drawing's formula", where: "the drawing",
               body: { format: "mol", text: molfile, name: keptName(null) } }); }} />
       )}

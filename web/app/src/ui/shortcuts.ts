@@ -28,6 +28,8 @@ export const TABLE_KEYS = [
   { keys: "Escape", description: "Close a dialog or cancel" },
 ];
 
+export { SKETCHER_KEYS } from "../sketcher/keys";
+
 function typing(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
   return !!el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
