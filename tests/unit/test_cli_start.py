@@ -528,10 +528,10 @@ def test_qcw_open_starts_a_stopped_service_in_the_background_and_says_so(api_env
 
     def healthy(*args):  # still starting at the first check, then answering
         checks.append(args)
-        return None if len(checks) == 1 else "0.1.0.dev0"
+        return None if len(checks) == 1 else "0.1.0"
 
     monkeypatch.setattr("qchem_workbench.cli.client._healthy", healthy)
-    monkeypatch.setattr("qchem_workbench.cli.client.__version__", "0.1.0.dev0")
+    monkeypatch.setattr("qchem_workbench.cli.client.__version__", "0.1.0")
 
     def factory(actor, autostart=True, demo=False):
         client = connect(home, actor, autostart=autostart, demo=demo, popen=popen,

@@ -11,7 +11,7 @@ The project is in planning. Before any planning or specification work, read [doc
 - **Independent identity.** Describe the project as an open quantum-chemistry workbench in its own name, branding and interface. Mention commercial packages (Gaussian, GaussView, VASP and others) only for file-format interoperability. Validation compares against published reference data, with sources cited. The project never uses Gaussian or its output, because Gaussian's licence restricts competitors and their users.
 - **Licences checked before code.** Confirm the licences of PySCF, GPU4PySCF, the chosen 3D viewer, and every other dependency from their repositories, then choose a compatible licence for this project. Record each finding and its source in `docs/decisions.md`.
 - **Correctness claims need evidence.** State a capability only after a test or benchmark shows it, and say which.
-- **Validation is a deliverable.** The validation suite and its published results rank equal to the application.
+- **Validation is a deliverable.** The validation suite and its published results matter as much as the application, and get the same care.
 - **Chemistry defaults are provisional** until a chemist collaborator reviews them. Mark each default (method, basis set, convergence setting) as provisional and record its source.
 
 ## Development environment

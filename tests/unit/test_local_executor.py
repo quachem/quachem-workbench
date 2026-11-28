@@ -54,7 +54,7 @@ def _inspect_ok():
 
 
 def test_run_command_is_exactly_the_documented_docker_invocation_with_gpus(tmp_path):
-    ex = LocalDockerExecutor("qcw-engine:0.1.0.dev0", gpus=True, cpus=8, run_as=None,
+    ex = LocalDockerExecutor("qcw-engine:0.1.0", gpus=True, cpus=8, run_as=None,
                              command_runner=_inspect_ok())
     assert ex.build_run_command(tmp_path, "qcw-job", gpus=True, job_id="job-1") == [
         "docker", "run", "-d", "--name", "qcw-job", "--network", "none",
@@ -65,7 +65,7 @@ def test_run_command_is_exactly_the_documented_docker_invocation_with_gpus(tmp_p
         "-v", "qcw-cupy-cache:/cache",
         "--cpus", "8",
         "-e", "OMP_NUM_THREADS=8",
-        "-e", "QCW_IMAGE_REFERENCE=qcw-engine:0.1.0.dev0",
+        "-e", "QCW_IMAGE_REFERENCE=qcw-engine:0.1.0",
         "-e", f"QCW_IMAGE_DIGEST={DIGEST}",
         "--gpus", "all",
         DIGEST, "/bundle",
@@ -135,7 +135,7 @@ def test_container_state_maps_to_execution_state(inspect_output, expected):
 
 
 def test_missing_image_raises_engine_unavailable_with_the_build_command():
-    ex = LocalDockerExecutor("qcw-engine:0.1.0.dev0", gpus=False, cpus=1,
+    ex = LocalDockerExecutor("qcw-engine:0.1.0", gpus=False, cpus=1,
                              command_runner=FakeDocker({"image": ("", 1)}))
     with pytest.raises(EngineUnavailable, match="qcw engine build"):
         ex.image_reference()

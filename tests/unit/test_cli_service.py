@@ -18,7 +18,7 @@ from qchem_workbench.service.home import Home
 runner = CliRunner()
 
 
-HEALTH = "0.1.0.dev0"  # the version a service that proved itself answers
+HEALTH = "0.1.0"  # the version a service that proved itself answers
 
 
 def _pretend_a_service_started(home, held):
@@ -136,7 +136,7 @@ def test_connect_starts_the_service_when_it_is_not_running_and_waits_for_it(tmp_
     held = []
     versions = iter([None, None, HEALTH])
     monkeypatch.setattr("qchem_workbench.cli.client._healthy", lambda *args: next(versions))
-    monkeypatch.setattr("qchem_workbench.cli.client.__version__", "0.1.0.dev0")
+    monkeypatch.setattr("qchem_workbench.cli.client.__version__", "0.1.0")
     try:
         client = connect(home, "agent", popen=popen, sleep=lambda s: None)
     finally:
@@ -173,7 +173,7 @@ def test_connect_passes_demo_through_to_the_service_command(tmp_path, monkeypatc
 
     held = []
     monkeypatch.setattr("qchem_workbench.cli.client._healthy", lambda *args: HEALTH)
-    monkeypatch.setattr("qchem_workbench.cli.client.__version__", "0.1.0.dev0")
+    monkeypatch.setattr("qchem_workbench.cli.client.__version__", "0.1.0")
     try:
         connect(home, None, demo=True, popen=popen, sleep=lambda s: None)
     finally:

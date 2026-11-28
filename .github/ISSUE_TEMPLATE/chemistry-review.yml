@@ -1,0 +1,45 @@
+name: Chemistry review
+description: Tell us that a default setting, a method or a result looks wrong for the chemistry, or confirm one that looks right.
+title: "Chemistry review: "
+labels: ["chemistry review"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for checking the chemistry. The checklist at https://quachem.org/docs/chemistry-review/ lists every default with its current value and the source the project recorded for it. You can quote an item's code from there below, for example A1 or D3.
+  - type: input
+    id: item
+    attributes:
+      label: Which default, method or result?
+      description: The checklist code if there is one, or the method, setting or job result you are writing about.
+      placeholder: "B3, SCF convergence settings"
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: What the workbench does or shows
+      description: The current value, or the result you saw. For a result, give the molecule, method, basis set and task, and paste the methods paragraph if you have it.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: The value or behaviour you would choose, and why. Write "agree" if the current value is fine.
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Reference or source
+      description: A paper, a book, a database entry or the program documentation that supports your answer. A DOI or a link is enough.
+    validations:
+      required: false
+  - type: input
+    id: field
+    attributes:
+      label: Your field
+      description: For example physical organic chemistry, spectroscopy or computational chemistry. This helps the project weigh answers that disagree. You do not need to give your name.
+    validations:
+      required: false

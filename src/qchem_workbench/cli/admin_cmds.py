@@ -211,7 +211,7 @@ def show_settings(as_json: JsonOption = False) -> None:
 
 
 @settings_app.command("set", help="Change settings. Example: qcw settings set --engine-image "
-                      "qcw-engine:0.1.0.dev0")
+                      "qcw-engine:0.1.0")
 def set_settings(
     engine_image: Annotated[str | None, typer.Option(help="Engine image tag")] = None,
     projects_root: Annotated[Path | None, typer.Option(help="Folder for new projects")] = None,

@@ -33,8 +33,8 @@ AT = datetime(2026, 11, 24, 12, 0, tzinfo=UTC)
 def _result(job_id: str) -> Result:
     calc = resolve(CalculationRequest(task=Task.SINGLE_POINT, method="hf", basis="def2-svp",
                                       device="cpu"))
-    prov = Provenance(workbench_version="0.1.0.dev0", engine_versions={"pyscf": "2.15.1"},
-                      image=EngineImage(reference="qcw-engine:0.1.0.dev0",
+    prov = Provenance(workbench_version="0.1.0", engine_versions={"pyscf": "2.15.1"},
+                      image=EngineImage(reference="qcw-engine:0.1.0",
                                         digest="sha256:" + "a" * 64),
                       task=Task.SINGLE_POINT, settings=calc.settings, device="cpu", gpu=None,
                       gpu_mode=None, molecule_hash=WATER.content_hash, target="local",

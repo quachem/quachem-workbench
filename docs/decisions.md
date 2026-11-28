@@ -1343,9 +1343,27 @@ Recorded 2026-11-27 from a university Slurm cluster's output (`docs/evidence/202
 - The cluster's GPUs are compute capability 6.1 (below the 7.0 of the GPU4PySCF wheels), so real jobs there would use the CPU in any case.
 - Whether to add a Pyxis and enroot launch path is open and is the project lead's decision.
 
-## Origin of the placeholder logo
+## Origin of the logo
 
-Recorded 2026-11-27. The project lead made the placeholder Quacken logo (`docs/branding/quacken-placeholder.png`) on 27 November 2026 with ChatGPT's image generator, an OpenAI service. OpenAI's [Terms of Use](https://openai.com/policies/terms-of-use/) (effective 1 January 2026, read 2026-11-27) say: "As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output. We hereby assign to you all our right, title, and interest, if any, in and to Output." The same terms add that the assignment "does not extend to other users' output or any Third Party Output." The project therefore treats the image as the project lead's own work, which the project may use under its licence. `docs/branding/quacken-placeholder.svg` is a vector trace of that image (see `docs/branding/README.md`).
+Recorded 2026-11-27. The project lead made the Quacken logo (`docs/branding/quacken.png`) on 27 November 2026 with ChatGPT's image generator, an OpenAI service. OpenAI's [Terms of Use](https://openai.com/policies/terms-of-use/) (effective 1 January 2026, read 2026-11-27) say: "As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output. We hereby assign to you all our right, title, and interest, if any, in and to Output." The same terms add that the assignment "does not extend to other users' output or any Third Party Output." The project therefore treats the image as the project lead's own work, which the project may use under its licence. `docs/branding/quacken.svg` is a vector trace of that image (see `docs/branding/README.md`).
+
+## Website dependencies
+
+Decided 2026-11-27 by Claude for the project lead, who approved Astro and Starlight for the website on the same date (`docs/superpowers/specs/2026-11-27-website-design.md`). The website (quachem.org) is built with them, and the workbench never depends on them. Both are pinned to exact versions published at least two weeks before the pin: Astro 7.4.11 (published 2026-11-11) and Starlight 0.42.11 (published 2026-11-12). Each licence below was read from the project's repository at the release tag on 2026-11-27.
+
+Moved 2026-11-27: the website, first built in `site/` of this repository, moved with its history to its own public repository, [quachem/quachem-website](https://github.com/quachem/quachem-website). The move lets the site deploy separately from the app and lets Cloudflare Pages have access to the website repository only. The website's build downloads `docs/chemist-review.md` from this repository at a pinned commit or tag (the constant `PACKET_REF` in the website's `scripts/make-chemistry-review.mjs`), and the website's CI fails when its committed chemistry review page differs from the page generated from that packet. The paths in this entry name files in the website repository.
+
+| Package (version) | Shipped to visitors | Licence | Source | Notes |
+|---|---|---|---|---|
+| astro (7.4.11) | its client runtime | MIT | [LICENSE at astro@7.4.11](https://github.com/withastro/astro/blob/astro%407.4.11/LICENSE) | The site builder. |
+| @astrojs/starlight (0.42.11) | its page scripts | MIT | [LICENSE at @astrojs/starlight@0.42.11](https://github.com/withastro/starlight/blob/%40astrojs/starlight%400.42.11/LICENSE) | The guides' theme. It brings @astrojs/mdx, @astrojs/sitemap and astro-expressive-code (MIT) and Pagefind 1.6.0 (MIT), whose search interface the guides ship. |
+
+- The website's `package-lock.json` lists 398 packages, many of them platform-specific builds that npm installs only on a matching machine. By the licence fields in that lockfile, 384 carry permissive licences (MIT, Apache-2.0, ISC, BSD-2-Clause, BSD-3-Clause, BlueOak-1.0.0, CC0-1.0, 0BSD) or MPL-2.0, and the other 14 are sharp's platform packages and prebuilt libvips binaries, which carry LGPL-3.0-or-later alone or with Apache-2.0. lightningcss (MPL-2.0, file-scoped copyleft with no obligation for unmodified use) minifies CSS at build time.
+- sharp 0.35.5 (Apache-2.0) converts the screenshots to WebP at build time. Its prebuilt `@img/sharp-libvips-*` packages are LGPL-3.0-or-later. They run only on the build machine, unmodified and dynamically loaded, and nothing from them reaches the built site.
+- The site ships the same unmodified Inter 4.1 and JetBrains Mono 2.304 font files as the app (`web/vendored.json`, SHA-256 checked when copied), with their SIL Open Font License texts in the website's `public/fonts/`.
+- The internal link check is a script of the site's own (`scripts/check-links.mjs`, run by `npm run check-links` after a build), so it adds no package. It reads every built page and checks that each internal link and asset reference resolves to a built file and each `#fragment` names an id, and that each page has a language, a title, unique ids and an `alt` on every image. Starlight's documented link plugin (starlight-links-validator) checks only Markdown content, and the landing page is an Astro page, so the script covers both. A full HTML validator (such as html-validate) would be a new dependency and is left for the project lead to approve.
+- The landing page's particle mesh is drawn with plain WebGL, or a 2D canvas when WebGL is unavailable (`src/scripts/mesh.ts`), so the site adds no animation library.
+
 
 ## The interface shows 2D depictions through blob: images
 

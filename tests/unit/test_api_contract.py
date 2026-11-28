@@ -476,7 +476,7 @@ REMOTE_TARGET = {
                                     "hpc refused the workbench's progress read."},
 }
 SETTINGS = {
-    "schema_version": 1, "port": 48211, "engine_image": "qcw-engine:0.1.0.dev0",
+    "schema_version": 1, "port": 48211, "engine_image": "qcw-engine:0.1.0",
     "projects_root": None, "start_mode": "login", "name_lookup": True,
     "approval": {"max_jobs_per_submission": 20, "max_atoms": 50,
                  "targets_requiring_approval": []},
@@ -493,7 +493,7 @@ EXAMPLES = [
     ("ErrorOut", {"detail": "there is no job with ID 'nope'", "reason": None}),
     ("ErrorOut", {"detail": "the disk that holds /data is full (No space left on device)",
                   "reason": "storage_full"}),
-    ("HealthOut", {"status": "ok", "version": "0.1.0.dev0",
+    ("HealthOut", {"status": "ok", "version": "0.1.0",
                    "instance": "9b1c0f2e7d6a5b4c3d2e1f0a9b8c7d6e",
                    "proof": "3f" * 32}),
     ("JobOut", JOB),
@@ -569,7 +569,7 @@ EXAMPLES = [
     ("SettingsPatch", {"port": 48211, "engine_image": None, "projects_root": "/data/qcw",
                        "notifications": SETTINGS["notifications"], "start_mode": "login",
                        "name_lookup": False}),
-    ("ServiceOut", {"version": "0.1.0.dev0", "pid": 4242, "port": 8765,
+    ("ServiceOut", {"version": "0.1.0", "pid": 4242, "port": 8765,
                     "url": "http://127.0.0.1:8765", "started_at": "2026-11-24T12:00:00Z",
                     "reconciled": True, "sleep": "sleep is allowed: no job is queued or running",
                     "notifications": "desktop notifications are on", "storage_problem": None,

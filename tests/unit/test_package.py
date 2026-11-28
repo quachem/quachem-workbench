@@ -2,7 +2,7 @@ import qchem_workbench
 
 
 def test_package_reports_its_development_version():
-    assert qchem_workbench.__version__ == "0.1.0.dev0"
+    assert qchem_workbench.__version__ == "0.1.0"
 
 
 def test_the_wheel_metadata_names_the_inchi_licence_and_ships_its_text():

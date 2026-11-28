@@ -203,7 +203,7 @@ def test_bundle_round_trips_through_its_folder(tmp_path, water):
         created_at=datetime(2026, 11, 23, tzinfo=UTC),
         molecule=water,
         calculation=resolve(CalculationRequest(task=Task.SINGLE_POINT)),
-        image=EngineImage(reference="qcw-engine:0.1.0.dev0", digest="sha256:" + "b" * 64),
+        image=EngineImage(reference="qcw-engine:0.1.0", digest="sha256:" + "b" * 64),
     )
     path = bundle.write(tmp_path / "job")
     assert path.name == BUNDLE_FILE

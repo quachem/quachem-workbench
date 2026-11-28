@@ -1,0 +1,56 @@
+name: Bug report
+description: Tell us about something in the workbench that does not work as it should.
+title: "Bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting a problem. Please leave out passwords, access tokens, private host names and unpublished structures. If a job failed, the job page and `qcw jobs show <job id>` give its error message.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: What you did, step by step, including the command or the screen and button.
+      placeholder: |
+        1. Run `uv run qcw start`.
+        2. Open New job and paste the SMILES CCO.
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: The message, the screen or the output. Paste text where you can, and add a screenshot if it helps.
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: "Windows 11 with Docker Desktop (WSL2), Ubuntu 24.04, macOS 15"
+    validations:
+      required: true
+  - type: input
+    id: gpu
+    attributes:
+      label: GPU
+      description: The GPU model, or "none" if jobs run on the CPU. `uv run qcw engine info` prints what the engine finds.
+      placeholder: "NVIDIA GeForce RTX 3070, or none"
+    validations:
+      required: false
+  - type: input
+    id: version
+    attributes:
+      label: Workbench version
+      description: The release you installed, or the commit that `git rev-parse --short HEAD` prints in the source folder.
+      placeholder: "0.1.0"
+    validations:
+      required: true
