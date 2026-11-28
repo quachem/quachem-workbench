@@ -1,0 +1,56 @@
+/* The 3D editor page (editor.html). The colours are the interface's theme variables (tokens.css),
+   and the appearance script puts the researcher's theme and accent on <html> before the first
+   paint, as on the interface page. The typefaces ship with the bundle; the page policy's
+   font-src 'self' lets them load from the service only. */
+@font-face { font-family: "Inter"; src: url("../fonts/InterVariable.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("../fonts/JetBrainsMono-Regular.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("../fonts/JetBrainsMono-Medium.woff2") format("woff2"); font-weight: 500 700; font-style: normal; font-display: swap; }
+
+html,
+body,
+#editor {
+  height: 100%;
+  margin: 0;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-ui);
+}
+.qcw-editor-page {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  height: 100%;
+}
+.qcw-editor-page-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+.qcw-editor-page-use {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--accent-solid);
+  border-radius: 6px;
+  background: var(--accent-solid);
+  color: var(--accent-on);
+  font: 500 13px var(--font-ui);
+  cursor: pointer;
+}
+.qcw-editor-page-use:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.qcw-editor-page-use:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.qcw-editor-page-problem {
+  color: var(--error);
+}
+.qcw-editor-page-message {
+  padding: 16px;
+}

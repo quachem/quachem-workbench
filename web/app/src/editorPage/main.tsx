@@ -1,0 +1,89 @@
+// The 3D editor page, editor.html, which the interface opens in a frame of its own origin
+// (src/editor/EditorDialog.tsx). The page says "qcw:editor-ready" to its parent, opens what the
+// parent sends with "qcw:editor-open", and posts "qcw:editor-use" with the edited structure and
+// its command log when the researcher chooses Use this structure (protocol.ts). The workbench
+// service opens and edits the structure; this page draws it. The page has the interface's own
+// policy (style-src 'self'), so its styles come from the bundle's stylesheet only; the viewer and
+// three.js set style properties on elements, which that policy allows.
+import { EditorClient, MoleculeEditor, type EditorSessionIn, type EditorStateOut } from "@qcw/editor";
+import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import "../styles/tokens.css";
+import "./editorPage.css";
+import { isEditorOpenMessage, sessionOf, type EditorMessage } from "./protocol";
+import { editorTransport, signedIn } from "./transport";
+
+const framed = window.parent !== window;
+
+function post(message: EditorMessage): void {
+  window.parent.postMessage(message, location.origin);
+}
+
+function EditorPage() {
+  const client = useMemo(() => new EditorClient(editorTransport), []);
+  const [open, setOpen] = useState<EditorSessionIn | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const state = useRef<EditorStateOut | null>(null);
+
+  useEffect(() => {
+    const listen = (event: MessageEvent) => {
+      if (event.origin !== location.origin || event.source !== window.parent || !isEditorOpenMessage(event.data)) return;
+      setProblem(null);
+      setOpen(sessionOf(event.data));
+    };
+    window.addEventListener("message", listen);
+    if (framed) post({ type: "qcw:editor-ready" });
+    return () => window.removeEventListener("message", listen);
+  }, []);
+
+  const onChange = useCallback((next: EditorStateOut) => { state.current = next; }, []);
+
+  const use = async () => {
+    const current = state.current;
+    if (!current) return;
+    setBusy(true);
+    setProblem(null);
+    try {
+      const exported = await client.exportSession(current.session_id);
+      const active = exported.structures[exported.active];
+      if (exported.molecule === null || exported.xyz === null) {
+        const why = active && active.v1_issues.length > 0 ? active.v1_issues.join("; ") : "the structure has no atoms";
+        const message = `The workbench cannot use this structure in a job: ${why}.`;
+        setProblem(message);
+        post({ type: "qcw:editor-error", message });
+        return;
+      }
+      post({ type: "qcw:editor-use", molecule: exported.molecule, xyz: exported.xyz, log: exported.log, name: active?.name ?? null });
+    } catch (error) {
+      const message = `The workbench service could not export the structure: ${error instanceof Error ? error.message : String(error)}`;
+      setProblem(message);
+      post({ type: "qcw:editor-error", message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!signedIn()) {
+    return <p className="qcw-editor-page-message">This tab is not signed in to the workbench. Open the workbench from the command line with qcw open, then open the editor from New job.</p>;
+  }
+  if (!framed) {
+    return <p className="qcw-editor-page-message">Open the 3D editor from New job or from a result's Structure tab in the workbench.</p>;
+  }
+  return (
+    <div className="qcw-editor-page">
+      <div className="qcw-editor-page-bar">
+        <button type="button" className="qcw-editor-page-use" disabled={open === null || busy} onClick={() => void use()}>Use this structure</button>
+        {problem && <span role="alert" className="qcw-editor-page-problem">{problem}</span>}
+        {open === null && <span role="status">Opening the structure...</span>}
+      </div>
+      {open !== null && <MoleculeEditor client={client} open={open} onChange={onChange} />}
+    </div>
+  );
+}
+
+createRoot(document.getElementById("editor")!).render(
+  <StrictMode>
+    <EditorPage />
+  </StrictMode>,
+);

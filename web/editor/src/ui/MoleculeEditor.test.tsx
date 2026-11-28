@@ -58,6 +58,7 @@ const H2: EditorStateOut = {
     chemistry_problems: [], chemistry_checked: true,
   }],
 };
+const H2_STRUCTURE = H2.structures[0]!;
 const STRETCH: PreviewOut = { kind: "distance", current: 0.74, atoms: [1], origin: [0, 0, 0], axis: [0, 0, 1], sign: 1 };
 const LENGTH_ARG = { name: "length", kind: "number", prompt: "type a length in Å, or press Enter to measure", optional: true, selection_default: false, choices: [] };
 const ATOM_ARG = { name: "atom", kind: "atom", prompt: "pick the first atom or type its index", optional: false, selection_default: false, choices: [] };
@@ -294,7 +295,7 @@ describe("MoleculeEditor", () => {
     const atoms = Array.from({ length: 1000 }, (_, i) => i);
     const big: EditorStateOut = {
       ...H2, selection: atoms,
-      structures: [{ ...H2.structures[0], elements: atoms.map(() => "H"), coordinates_angstrom: atoms.map((i) => [i, 0, 0] as [number, number, number]), bonds: [] }],
+      structures: [{ ...H2_STRUCTURE, elements: atoms.map(() => "H"), coordinates_angstrom: atoms.map((i) => [i, 0, 0] as [number, number, number]), bonds: [] }],
     };
     client.open.mockResolvedValueOnce(big);
     render(<MoleculeEditor client={client as unknown as EditorClient} open={{}} />);
@@ -312,7 +313,7 @@ describe("MoleculeEditor", () => {
   });
 
   it("drops the keyboard focus from an atom that a delete removed", async () => {
-    const one: EditorStateOut = { ...H2, revision: 1, structures: [{ ...H2.structures[0], elements: ["H"], coordinates_angstrom: [[0, 0, 0]], bonds: [] }] };
+    const one: EditorStateOut = { ...H2, revision: 1, structures: [{ ...H2_STRUCTURE, elements: ["H"], coordinates_angstrom: [[0, 0, 0]], bonds: [] }] };
     client.command.mockResolvedValueOnce(outcome({ line: "delete 2", message: "1 atom deleted", state: one }));
     await mount();
     const view = screen.getByTestId("viewer");
@@ -379,7 +380,7 @@ describe("MoleculeEditor", () => {
   });
 
   it("shows RDKit's chemistry problems as text and never as markup", async () => {
-    const bad: EditorStateOut = { ...H2, revision: 1, structures: [{ ...H2.structures[0], chemistry_problems: [{ atoms: [0], message: "atom 1 (H) has a valence of 2 <b>bold</b>" }] }] };
+    const bad: EditorStateOut = { ...H2, revision: 1, structures: [{ ...H2_STRUCTURE, chemistry_problems: [{ atoms: [0], message: "atom 1 (H) has a valence of 2 <b>bold</b>" }] }] };
     client.command.mockResolvedValueOnce(outcome({ line: "bond 1, 2", state: bad }));
     await mount();
     expect(screen.queryByTestId("problems")).toBeNull();
@@ -391,8 +392,8 @@ describe("MoleculeEditor", () => {
   });
 
   it("names the structure of a scene and says plainly which ones are not checked yet", async () => {
-    const two = { ...H2.structures[0], name: "second", chemistry_checked: false };
-    const scene: EditorStateOut = { ...H2, revision: 1, active: 0, structures: [H2.structures[0], two] };
+    const two = { ...H2_STRUCTURE, name: "second", chemistry_checked: false };
+    const scene: EditorStateOut = { ...H2, revision: 1, active: 0, structures: [H2_STRUCTURE, two] };
     client.open.mockResolvedValueOnce(scene);
     await mount();
     expect(screen.getByTestId("status").textContent).toContain("structure 1 of 2");
@@ -401,7 +402,7 @@ describe("MoleculeEditor", () => {
 
   it("asks the service for one follow-up answer by itself while structures are pending, and stops when it makes no progress", async () => {
     const pending = (n: number): EditorStateOut => ({
-      ...H2, revision: 1, structures: [H2.structures[0], ...Array.from({ length: n }, () => ({ ...H2.structures[0], chemistry_checked: false }))],
+      ...H2, revision: 1, structures: [H2_STRUCTURE, ...Array.from({ length: n }, () => ({ ...H2_STRUCTURE, chemistry_checked: false }))],
     });
     client.open.mockResolvedValueOnce(pending(2));
     const states = vi.fn()
@@ -418,7 +419,7 @@ describe("MoleculeEditor", () => {
 
   it("shows a count instead of a list when more than three structures are pending", async () => {
     const many: EditorStateOut = {
-      ...H2, revision: 1, structures: [H2.structures[0], ...Array.from({ length: 5 }, () => ({ ...H2.structures[0], chemistry_checked: false }))],
+      ...H2, revision: 1, structures: [H2_STRUCTURE, ...Array.from({ length: 5 }, () => ({ ...H2_STRUCTURE, chemistry_checked: false }))],
     };
     client.open.mockResolvedValueOnce(many);
     (client as unknown as { state: unknown }).state = vi.fn(async () => many);
@@ -427,7 +428,7 @@ describe("MoleculeEditor", () => {
   });
 
   it("keeps each structure's own colours when the scene switches between them", async () => {
-    const two: EditorStateOut = { ...H2, revision: 1, structures: [H2.structures[0], { ...H2.structures[0], name: "second" }] };
+    const two: EditorStateOut = { ...H2, revision: 1, structures: [H2_STRUCTURE, { ...H2_STRUCTURE, name: "second" }] };
     const switched: EditorStateOut = { ...two, revision: 2, active: 1 };
     const back: EditorStateOut = { ...two, revision: 3, active: 0 };
     client.open.mockResolvedValueOnce(two);

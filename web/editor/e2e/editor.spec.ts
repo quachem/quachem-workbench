@@ -18,7 +18,7 @@ function hexadecane(): string {
   const dx = 1.54 * Math.sin(half);
   const dy = 1.54 * Math.cos(half);
   const rows: string[] = [];
-  const carbons = Array.from({ length: 16 }, (_, i) => [i * dx, i % 2 ? dy / 2 : -dy / 2, 0]);
+  const carbons = Array.from({ length: 16 }, (_, i): [number, number, number] => [i * dx, i % 2 ? dy / 2 : -dy / 2, 0]);
   carbons.forEach(([x, y]) => rows.push(`C ${x.toFixed(4)} ${y.toFixed(4)} 0.0000`));
   carbons.forEach(([x, y], i) => {
     const out = i % 2 ? 1 : -1;
@@ -111,7 +111,7 @@ test("the editor can be used from the keyboard alone, and the median committed e
   await expect.poll(async () => (await edits()).length).toBe(20);
   await expect(page.getByTestId("log")).toContainText("move 1, 0.001 0 0  # hotkey interface");
   const timings = await edits();
-  const median = [...timings].sort((a, b) => a - b)[Math.floor(timings.length / 2)];
+  const median = [...timings].sort((a, b) => a - b)[Math.floor(timings.length / 2)] ?? Number.NaN;
   test.info().annotations.push({ type: "median committed edit", description: `${median.toFixed(1)} ms over ${timings.length} edits of a 50-atom molecule` });
   expect(median).toBeLessThan(50);
 });

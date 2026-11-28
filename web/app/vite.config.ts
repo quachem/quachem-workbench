@@ -40,7 +40,7 @@ export default defineConfig({
     outDir: "dist",
     sourcemap: false,
     chunkSizeWarningLimit: 40_000, // the sketcher's chunk carries Ketcher and Indigo
-    rollupOptions: { input: { main: "index.html", sketcher: "sketcher.html" } },
+    rollupOptions: { input: { main: "index.html", sketcher: "sketcher.html", editor: "editor.html" } },
   },
   test: {
     environment: "jsdom",

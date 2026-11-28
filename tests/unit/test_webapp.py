@@ -2,7 +2,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from qchem_workbench.api.webapp import INTERFACE_CSP, SKETCHER_CSP, router
+from qchem_workbench.api.webapp import EDITOR_CSP, INTERFACE_CSP, SKETCHER_CSP, router
 
 STRICT_POLICY = ("default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; "
                  "connect-src 'self'; img-src 'self' blob:; frame-src 'self'; base-uri 'none'; "
@@ -15,6 +15,7 @@ def client(tmp_path):
     (bundle / "assets").mkdir(parents=True)
     (bundle / "index.html").write_text("<!doctype html><title>qchem-workbench</title>")
     (bundle / "sketcher.html").write_text("<!doctype html><title>Sketcher</title>")
+    (bundle / "editor.html").write_text("<!doctype html><title>3D editor</title>")
     (bundle / "favicon.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'/>")
     (bundle / "assets" / "main-abc.js").write_text("console.log(1)")
     (bundle / "assets" / "main-abc.css").write_text("body{margin:0}")
@@ -50,6 +51,19 @@ def test_the_sketcher_page_carries_its_own_wider_policy_and_may_be_framed_by_the
     r = client.get("/sketcher.html")
     assert r.headers["content-security-policy"] == SKETCHER_CSP
     assert "frame-ancestors 'self'" in SKETCHER_CSP and "x-frame-options" not in r.headers
+
+
+def test_the_editor_page_may_be_framed_only_by_the_workbench_itself(client):
+    r = client.get("/editor.html")
+    csp = r.headers["content-security-policy"]
+    assert r.status_code == 200 and "3D editor" in r.text
+    assert "frame-ancestors 'self'" in csp and "script-src 'self'" in csp and "unsafe" not in csp
+    assert "x-frame-options" not in r.headers
+
+
+def test_the_editor_policy_is_the_interface_policy_with_only_its_framing_changed():
+    assert EDITOR_CSP == STRICT_POLICY.replace("frame-ancestors 'none'", "frame-ancestors 'self'")
+    assert "sandbox" not in EDITOR_CSP
 
 
 def test_a_missing_sketcher_page_is_404_while_the_interface_is_built(client):
@@ -160,6 +174,7 @@ def test_only_bundle_files_under_assets_carry_the_open_cors_header(api_env, tmp_
     bundle = tmp_path / "bundle"
     (bundle / "assets").mkdir(parents=True)
     for name, text in (("index.html", "<title>i</title>"), ("sketcher.html", "<title>s</title>"),
+                       ("editor.html", "<title>e</title>"),
                        ("favicon.svg", "<svg xmlns='http://www.w3.org/2000/svg'/>"),
                        ("third-party-licences.json", "[]"), ("assets/app.js", "1")):
         (bundle / name).write_text(text)
@@ -167,7 +182,8 @@ def test_only_bundle_files_under_assets_carry_the_open_cors_header(api_env, tmp_
     headers = {"Origin": "null"}
     asset = api_env.client.get("/assets/app.js", headers=headers)
     assert asset.headers["access-control-allow-origin"] == "*"
-    for path in ("/", "/sketcher.html", "/favicon.svg", "/third-party-licences.json", "/approvals",
+    for path in ("/", "/sketcher.html", "/editor.html", "/favicon.svg",
+                 "/third-party-licences.json", "/approvals",
                  "/static/signin.js", "/static/signin.css", "/auth/browser", "/api/v1/health",
                  "/api/v1/methods", "/api/v1/projects", "/api/v1/settings",
                  "/api/v1/projects/" + api_env.project_id + "/archive"):

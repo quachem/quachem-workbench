@@ -52,7 +52,7 @@ describe("the bundle check", () => {
 });
 
 // Two pages: the interface (strict) and the sketcher (its own wider policy).
-function bundle(files: Record<string, string>): { status: number | null; out: string } {
+function bundle(files: Record<string, string>, ...extra: string[]): { status: number | null; out: string } {
   const dir = tempDir();
   mkdirSync(join(dir, "assets"));
   for (const [name, text] of Object.entries(files)) {
@@ -67,7 +67,7 @@ function bundle(files: Record<string, string>): { status: number | null; out: st
     writeFileSync(join(dir, "assets", "sketcher.js"), `${files["sketcher.js"] ?? ""};import"./sketcher-data.js";`);
     writeFileSync(join(dir, "third-party-licences.json"), JSON.stringify({ packages: [], components: shippedComponents(WEB, loadRegistry(WEB)) }));
   }
-  const r = spawnSync(process.execPath, [join(process.cwd(), "scripts", "check-bundle.mjs"), dir], { encoding: "utf8" });
+  const r = spawnSync(process.execPath, [join(process.cwd(), "scripts", "check-bundle.mjs"), dir, ...extra], { encoding: "utf8" });
   return { status: r.status, out: r.stdout + r.stderr };
 }
 const page = (script: string, extra = "") =>
@@ -125,8 +125,8 @@ describe("the bundle check with the sketcher page", () => {
   it("fails an interface page that loads a chunk the size of the sketcher's, whatever the chunk is called", () => {
     // The sketcher's chunk measured 21,041,310 bytes (vite build, 2026-11-26). Under another name
     // only the budget catches it.
-    const r = bundle({ ...base, "main.js": 'import"./client.js";import("./editor-x.js")', "editor-x.js": "x".repeat(21_041_310) });
-    expect([r.status, r.out]).toEqual([1, expect.stringMatching(/editor-x\.js is \d+ bytes, over the budget of 520000 for one chunk/)]);
+    const r = bundle({ ...base, "main.js": 'import"./client.js";import("./chunk-x.js")', "chunk-x.js": "x".repeat(21_041_310) });
+    expect([r.status, r.out]).toEqual([1, expect.stringMatching(/chunk-x\.js is \d+ bytes, over the budget of 520000 for one chunk/)]);
   });
   it("does not count a chunk that loads only when a screen opens in the budget of the initial JavaScript", () => {
     const lazy = `//${"x".repeat(300_000)}`;
@@ -146,6 +146,39 @@ describe("the bundle check with the sketcher page", () => {
   });
   it("fails the mock API in a sketcher-only file too", () => {
     expect(bundle({ ...base, "sketcher.js": 'import"./client.js";"job-acetaldehyde"' }).status).toBe(1);
+  });
+});
+
+describe("the bundle check with the 3D editor page", () => {
+  const base = { "index.html": page("main.js", preload("client.js")), "editor.html": page("editor.js", preload("client.js")),
+    "main.js": 'import"./client.js";console.log(1)', "client.js": "export const react=1",
+    "editor.js": 'import"./client.js";import"./three.js";console.log(3)', "three.js": "class WebGLRenderer{}" };
+
+  it("passes an editor page that loads three.js and its own script, which the interface page does not load", () => {
+    const r = bundle(base);
+    expect([r.status, r.out]).toEqual([0, expect.stringContaining("editor page 74 bytes of its own")]);
+  });
+  it("fails a build whose interface page loads a file that only the editor page should load", () => {
+    const entry = bundle({ ...base, "main.js": 'import"./client.js";import("./editor.js")' });
+    expect([entry.status, entry.out]).toEqual([1, expect.stringContaining("editor.js is the editor's file, loaded by the interface page")]);
+    const three = bundle({ ...base, "main.js": 'import"./client.js";import("./three.js")' });
+    expect([three.status, three.out]).toEqual([1, expect.stringContaining("three.js carries three.js, which only the editor page may load")]);
+  });
+  it("fails an editor page over its budget of 900000 bytes, and applies the budget it is given", () => {
+    const big = { ...base, "three.js": `class WebGLRenderer{}//${"x".repeat(900_000)}` };
+    const r = bundle(big);
+    expect([r.status, r.out]).toEqual([1, expect.stringMatching(/the editor page loads \d+ bytes of JavaScript of its own, over its budget of 900000/)]);
+    expect(bundle(big, "--editor-budget", "1000000").status).toBe(0);
+  });
+  it("fails the same run-time styles in the editor page's own files as in the interface's", () => {
+    const r = bundle({ ...base, "editor.js": `import"./client.js";${STYLE}` });
+    expect([r.status, r.out]).toEqual([1, expect.stringContaining("editor.js creates a <style> element")]);
+  });
+  it("fails an editor page with an inline script or a policy in a meta tag", () => {
+    const inline = bundle({ ...base, "editor.html": page("editor.js", "<script>1</script>") });
+    expect([inline.status, inline.out]).toEqual([1, expect.stringContaining("editor.html has an inline <script>")]);
+    const meta = bundle({ ...base, "editor.html": page("editor.js", '<meta http-equiv="Content-Security-Policy" content="x">') });
+    expect([meta.status, meta.out]).toEqual([1, expect.stringContaining("editor.html sets its own Content-Security-Policy in a meta tag")]);
   });
 });
 

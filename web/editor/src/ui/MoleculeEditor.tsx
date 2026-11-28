@@ -143,7 +143,7 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
     return () => viewer.dispose();
   }, [drawing]);
 
-  const active: StructureOut | null = state ? state.structures[state.active] : null;
+  const active: StructureOut | null = state ? state.structures[state.active] ?? null : null;
   // The focused atom, or null when it no longer exists, for example after a delete.
   const focused = focusAtom !== null && active && focusAtom < active.elements.length ? focusAtom : null;
   useEffect(() => {
@@ -342,7 +342,7 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
       if (event.key === "ArrowUp") i = i === null ? lines.length - 1 : Math.max(0, i - 1);
       else i = i === null || i + 1 >= lines.length ? null : i + 1;
       historyIndex.current = i;
-      setInput(i === null ? "" : lines[i]);
+      setInput(i === null ? "" : lines[i] ?? "");
     } else if (event.key === "Tab" && input.trim() !== "" && state) {
       event.preventDefault();
       const { completions } = await client.complete(state.session_id, input).catch(() => ({ completions: [] as string[] }));
@@ -417,7 +417,8 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
       const inSelection = state.selection.includes(pick.atom);
       start.atoms = inSelection ? [...state.selection] : [pick.atom];
       start.spec = inSelection ? "sele" : `index ${pick.atom + 1}`;
-      start.from = viewer.pointOnViewPlane(event.clientX, event.clientY, active.coordinates_angstrom[pick.atom]);
+      const at = active.coordinates_angstrom[pick.atom];
+      if (at) start.from = viewer.pointOnViewPlane(event.clientX, event.clientY, at);
       viewer.rotationEnabled = false;
     }
     // In the Draw tool a press on an atom starts a bond or an edit of that atom, so the view

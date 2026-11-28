@@ -265,9 +265,9 @@ describe("invariants", () => {
     const name = (f: string) => f.slice(web.length + 1).replace(/\\/g, "/");
     const readers = files.filter((f) => readFileSync(f, "utf8").includes("qcwSessionKey"));
     expect(readers.map(name)).toEqual(["app/src/api/http.ts"]);
-    // readSessionKey() is called only by http.ts itself and the editor demo's transport.
+    // readSessionKey() is called only by http.ts itself and the 3D editor's transport, which the editor page and the editor demo use.
     const callers = files.filter((f) => /\breadSessionKey\(/.test(readFileSync(f, "utf8")));
-    expect(callers.map(name).sort()).toEqual(["app/src/api/http.ts", "editor/demo/transport.ts"]);
+    expect(callers.map(name).sort()).toEqual(["app/src/api/http.ts", "app/src/editorPage/transport.ts"]);
     // The sketcher page (app/src/sketcher) runs in a sandboxed frame with an opaque origin and no
     // session; its storage shim gives Ketcher an in-memory localStorage. No other file in either
     // package touches localStorage, and the sketcher never holds the session key.

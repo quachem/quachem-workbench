@@ -8,7 +8,7 @@ import { EditorClient } from "../src/api/client";
 import type { EditorSessionIn, EditorStateOut } from "../src/api/types";
 import { MoleculeEditor } from "../src/ui/MoleculeEditor";
 import "./demo.css";
-import { demoTransport, signedIn } from "./transport";
+import { editorTransport as demoTransport, signedIn } from "../../app/src/editorPage/transport";
 
 const SAMPLES: Record<string, string> = {
   water: "3\nwater\nO 0 0 0.1173\nH 0 0.7572 -0.4692\nH 0 -0.7572 -0.4692\n",
@@ -26,7 +26,7 @@ H 2.9622 1.3133 0.0000
 `,
 };
 
-const sample = (name: string): EditorSessionIn => ({ file: { name: `${name}.xyz`, text: SAMPLES[name] } });
+const sample = (name: string): EditorSessionIn => ({ file: { name: `${name}.xyz`, text: SAMPLES[name] ?? "" } });
 
 function download(name: string, text: string) {
   const link = document.createElement("a");

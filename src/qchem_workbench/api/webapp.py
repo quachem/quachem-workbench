@@ -10,7 +10,11 @@ origin, so code in the sketcher cannot read the interface, its cookie or its ses
 sketcher's files are fetched from that opaque origin, so files under /assets/ carry
 Access-Control-Allow-Origin: * ; they are the public, static code of the bundle and hold no data.
 
-Only these paths are served from the bundle folder: /, /sketcher.html, /favicon.svg,
+The 3D editor page (editor.html) has the interface page's policy, except that the interface may
+frame it (frame-ancestors 'self'). It runs in a frame of the interface's own origin, because the
+editor sends its edits to the service with the browser session's key, as the interface does.
+
+Only these paths are served from the bundle folder: /, /sketcher.html, /editor.html, /favicon.svg,
 /third-party-licences.json and the files directly inside assets/. A name is looked up in a
 folder, never joined to a path from the request, and a file that resolves outside the folder
 (a symbolic link, for example) is 404.
@@ -29,6 +33,10 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Resp
 INTERFACE_CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; "
                  "connect-src 'self'; img-src 'self' blob:; frame-src 'self'; base-uri 'none'; "
                  "form-action 'none'; frame-ancestors 'none'")
+# The 3D editor page: the interface's policy, framed by the interface only. three.js and the
+# viewer set style properties on elements, which style-src 'self' allows; the page adds no style
+# elements or attributes (the bundle check refuses them).
+EDITOR_CSP = INTERFACE_CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'")
 # The sandbox directive makes the page's origin opaque even when someone opens it as a top-level
 # page, so the server enforces what the interface's sandboxed frame already does: code in the
 # sketcher can never read the interface's cookie, storage or session key. allow-scripts is the
@@ -111,6 +119,11 @@ def interface(request: Request) -> Response:
 @router.get("/sketcher.html")
 def sketcher(request: Request) -> Response:
     return _page("sketcher.html", request, SKETCHER_CSP, framed=True)
+
+
+@router.get("/editor.html")
+def editor(request: Request) -> Response:
+    return _page("editor.html", request, EDITOR_CSP, framed=True)
 
 
 @router.get("/assets/{name}")
