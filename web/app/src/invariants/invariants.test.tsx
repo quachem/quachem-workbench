@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import type { WorkbenchApi } from "../api/port";
 import { SpectrumView } from "../results/SpectrumView";
+import { PROVISIONAL_COLUMNS, Ranking } from "../sets/Ranking";
 import { LastChecked, StateBadge, StateConfirmation } from "../ui/Badges";
 import { downloadText } from "../ui/download";
 
@@ -314,5 +315,23 @@ describe("invariants: molecules", () => {
     await user.click(screen.getByRole("button", { name: "Submit" }));
     expect((await screen.findByRole("alert")).textContent).toContain("the dot in this SMILES string separates molecules");
     expect(submit).not.toHaveBeenCalled();
+  });
+});
+
+describe("invariants: job-set comparison", () => {
+  it("The set ranking always marks ΔE+ZPE, ΔH and the populations as provisional", async () => {
+    const [group] = await new MockWorkbench().setComparison("set-c2h4o").then((c) => c.groups);
+    const router = createRouter({ routeTree: createRootRoute({ component: () => <Ranking group={group!} unit="kJ/mol" by="dG" onBy={() => {}} /> }),
+      history: createMemoryHistory({ initialEntries: ["/"] }) });
+    render(<RouterProvider router={router} />);
+    expect(await screen.findByText(PROVISIONAL_COLUMNS)).toBeTruthy();
+    for (const name of ["ΔE+ZPE", "ΔH", "Population"]) {
+      expect(screen.getByRole("columnheader", { name }).getAttribute("title")).toMatch(/^Provisional/);
+    }
+  });
+
+  it("Every spectrum match the interface shows says that a score does not prove a structure", async () => {
+    const out = await new MockWorkbench().spectrumMatch("set-c2h4o", { factor: 1, fwhm: 10, peaks: [1748] });
+    expect(out.note).toContain("does not prove the structure");
   });
 });

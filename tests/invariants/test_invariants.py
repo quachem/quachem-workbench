@@ -157,6 +157,49 @@ def test_thermochemistry_is_reported_only_for_a_result_that_is_a_minimum(
             Result.model_validate(data)
 
 
+def _isomer(job_id, energy, gibbs=None, minimum=True, imaginary=()):
+    from qchem_workbench.core.isomers import IsomerInput
+
+    return IsomerInput(job_id=job_id, name=job_id, method="m", basis="b", elements=["H", "H"],
+                       energy_hartree=energy, gibbs_hartree=gibbs, zpe_hartree=0.01,
+                       enthalpy_hartree=None if gibbs is None else gibbs + 0.01,
+                       conditions=None if gibbs is None else {"temperature_k": 298.15,
+                                                              "pressure_pa": 101325.0},
+                       is_minimum=minimum, imaginary_frequencies_cm1=list(imaginary))
+
+
+def test_a_set_comparison_never_gives_a_gibbs_energy_to_a_structure_that_is_not_a_minimum():
+    from qchem_workbench.core.isomers import compare
+
+    [group] = compare([_isomer("a", -1.0, -0.99), _isomer("b", -1.01, -1.0, minimum=False,
+                                                          imaginary=[-300.0])])
+    saddle = next(r for r in group.rows if r.job_id == "b")
+    assert (saddle.delta_g_kj, saddle.delta_h_kj, saddle.population) == (None, None, None)
+
+
+def test_a_set_comparison_warns_whenever_its_lowest_structure_is_not_a_minimum():
+    from qchem_workbench.core.isomers import compare
+
+    [group] = compare([_isomer("a", -1.0), _isomer("b", -1.01, minimum=False,
+                                                    imaginary=[-300.0])])
+    assert any("is not a minimum, so this ranking may be wrong" in w for w in group.warnings)
+
+
+def test_boltzmann_populations_are_given_only_when_every_structure_has_a_gibbs_energy():
+    from qchem_workbench.core.isomers import compare
+
+    [group] = compare([_isomer("a", -1.0, -0.99), _isomer("b", -1.001, -0.991),
+                       _isomer("c", -1.002, minimum=None)])
+    assert [r.population for r in group.rows] == [None, None, None]
+
+
+def test_every_spectrum_match_says_that_a_score_does_not_prove_a_structure():
+    from qchem_workbench.api.models import SpectrumMatchOut
+
+    [note] = SpectrumMatchOut.model_fields["note"].annotation.__args__
+    assert "does not prove the structure" in note
+
+
 def _image_inspect(args):
     return subprocess.CompletedProcess(args, 0, stdout="sha256:" + "b" * 64, stderr="")
 
