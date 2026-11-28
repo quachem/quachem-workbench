@@ -78,3 +78,17 @@ describe("a target that is being checked", () => {
     expect(within(panel).queryByText(/checking…/)).toBeNull();
   });
 });
+
+describe("a job that waits for other jobs", () => {
+  const waiting = (message: string) => ({ state: "queued", depends_on: ["job-water", "job-oxirane"],
+    depends_on_names: ["water", "oxirane"], holds: [{ code: "dependency", message }] }) as unknown as JobOut;
+
+  it("says what a dependent job waits for once, naming the job", () => {
+    expect(waitsFor(waiting("waiting for 1 job(s) it depends on to finish: job-water"))).toBe("Waiting for water to finish");
+  });
+
+  it("names every unfinished job it waits for", () => {
+    expect(waitsFor(waiting("waiting for 2 job(s) it depends on to finish: job-water, job-oxirane")))
+      .toBe("Waiting for water and oxirane to finish");
+  });
+});

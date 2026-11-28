@@ -71,5 +71,13 @@ def resolve_home(explicit: Path | None = None) -> Home:
     return Home(Path(user_data_dir(APP_NAME, appauthor=False, roaming=False)))
 
 
-def default_projects_root() -> Path:
+def default_projects_folder() -> Path:
+    """Where new projects go when no folder is named. Reading it only to show it to the
+    researcher is harmless; creating a project there goes through default_projects_root()."""
     return Path.home() / APP_NAME
+
+
+def default_projects_root() -> Path:
+    """The folder a new project is created in when the researcher names none. Tests replace
+    this name with one that refuses, so that no test writes to the real projects folder."""
+    return default_projects_folder()

@@ -1,0 +1,58 @@
+# Published fundamental-frequency scale factors, shown in the validation report beside the
+# workbench's own fitted factors and offered on the job page's IR tab. Each entry keeps the model
+# chemistry exactly as the source labels it, so a reader can see where it differs from the
+# workbench's method. Read on 2026-11-24 from the sources themselves; every value was checked
+# against them.
+# Tikhonov Table 1 (https://chemistry-europe.onlinelibrary.wiley.com/doi/full/10.1002/cphc.202400547,
+# read in a browser because the site refuses automated fetches), columns "Absolute scaling" s_abs
+# and "Relative scaling" s_rel:
+#   r2SCAN-3c row (no dispersion or basis column): s_abs 0.9688(3), s_rel 0.982(1)
+#   B3LYP, D3BJ, def2-TZVP row: s_abs 0.9671(3), s_rel 0.979(1) (the D4 row differs: 0.9673)
+#   PBE0, D3BJ, def2-TZVP row: s_abs 0.9591(3), s_rel 0.967(1)
+#
+# Each entry records the program the authors computed the frequencies with (`program`) and a short
+# citation for the job page (`citation`). The project never uses values computed with Gaussian, and
+# takes only published values whose program the source names (docs/decisions.md, "Scale factors on
+# the IR tab (provisional)"). Tikhonov et al. 2024, Methods: the frequencies "were done using the ORCA 5
+# quantum-chemical software" (PMC copy, read on 2026-11-28). The paper does not state the
+# integration grids, RI approximations (RI-J or RIJCOSX), convergence settings or whether the
+# Hessians were analytic or numerical.
+#
+# B3LYP caveat: ORCA's B3LYP uses VWN5 local correlation, while the workbench's b3lyp (PySCF) uses
+# VWN-RPA (VWN3). The expected effect on fundamentals is about 1 cm-1 or less, below the spread of
+# the fit (aRMSD 32 cm-1). The dispersion model does not matter at this level: the source's D4 and
+# D3BJ rows give 0.9673 and 0.9671.
+#
+# The Database of Frequency Scale Factors, version 5 (Kanchanakungwankul et al., 2021) B3LYP/def2-TZVP
+# factor (F column, 0.959) is not used: the database cites "I. M. Alecu, unpublished (2011)" for it
+# and names no program, so it is not a citable published reference.
+
+[[factor]]
+method = "r2scan-3c"
+basis = "def2-mtzvpp"
+label = "r2SCAN-3c"
+factor = 0.9688
+relative_factor = 0.982
+source = "D. S. Tikhonov et al., ChemPhysChem 2024, 25, e202400547, Table 1 (s_abs and s_rel), https://doi.org/10.1002/cphc.202400547 (CC BY 4.0); fitted against CCCBDB experimental fundamentals"
+citation = "Tikhonov et al. 2024"
+program = "ORCA 5 (Tikhonov et al. 2024, Methods)"
+
+[[factor]]
+method = "b3lyp-d3bj"
+basis = "def2-tzvp"
+label = "B3LYP, D3BJ, def2-TZVP"
+factor = 0.9671
+relative_factor = 0.979
+source = "D. S. Tikhonov et al., ChemPhysChem 2024, 25, e202400547, Table 1 (s_abs and s_rel), https://doi.org/10.1002/cphc.202400547 (CC BY 4.0); fitted against CCCBDB experimental fundamentals"
+citation = "Tikhonov et al. 2024"
+program = "ORCA 5 (Tikhonov et al. 2024, Methods) (ORCA B3LYP, VWN5 correlation)"
+
+[[factor]]
+method = "pbe0-d3bj"
+basis = "def2-tzvp"
+label = "PBE0, D3BJ, def2-TZVP"
+factor = 0.9591
+relative_factor = 0.967
+source = "D. S. Tikhonov et al., ChemPhysChem 2024, 25, e202400547, Table 1 (s_abs and s_rel), https://doi.org/10.1002/cphc.202400547 (CC BY 4.0); fitted against CCCBDB experimental fundamentals"
+citation = "Tikhonov et al. 2024"
+program = "ORCA 5 (Tikhonov et al. 2024, Methods)"

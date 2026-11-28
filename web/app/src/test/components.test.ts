@@ -6,6 +6,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { buttonVariants } from "@/components/ui/button";
 
 const ui = join(process.cwd(), "src/components/ui");
 const components = readdirSync(ui).filter((f) => f.endsWith(".tsx"));
@@ -75,5 +76,22 @@ describe("the Radix primitives the interface ships", () => {
     expect(radix.sort()).toEqual(["@radix-ui/react-slot", "@radix-ui/react-tooltip"]);
     const reached = radix.flatMap((d) => [...closure(d, app)]);
     expect(reached.filter((d) => INJECTS.includes(d))).toEqual([]);
+  });
+});
+
+describe("the button base", () => {
+  it("gives every button the pointer cursor and a disabled button the not-allowed cursor", () => {
+    for (const variant of ["default", "destructive", "outline", "secondary", "ghost", "link"] as const) {
+      const classes = buttonVariants({ variant }).split(" ");
+      expect([classes.includes("cursor-pointer"), classes.includes("disabled:cursor-not-allowed")]).toEqual([true, true]);
+    }
+  });
+
+  it("lets the cursor show on a disabled button", () => {
+    expect(buttonVariants({}).split(" ")).not.toContain("disabled:pointer-events-none");
+  });
+
+  it("shows a pressed state on the primary and secondary variants", () => {
+    expect([buttonVariants({ variant: "default" }), buttonVariants({ variant: "outline" })].map((c) => c.includes("active:bg-"))).toEqual([true, true]);
   });
 });

@@ -2,6 +2,7 @@
 modules import them as `from helpers import ...`; tests/ is on the import path because
 pytest puts the folder of the root conftest.py there."""
 
+import json
 import re
 import threading
 import time
@@ -13,6 +14,7 @@ from qchem_workbench.core.bundle import OUTPUT_DIR, RESULT_FILE, EngineImage, Jo
 from qchem_workbench.core.gpu import GpuProbe
 from qchem_workbench.core.result import Failure, Result, write_result
 from qchem_workbench.executors.base import ExecutionState, SubmissionFailed
+from qchem_workbench.executors.stub import RUN_SECONDS_ENV
 
 EXAMPLE = Path(__file__).parents[1] / "examples" / "water-opt-freq.toml"
 runner = CliRunner()
@@ -73,6 +75,18 @@ class CannedExecutor:
 
 WATER_BLOCK = "3\nwater\nO 0 0 0.1173\nH 0 0.7572 -0.4692\nH 0 -0.7572 -0.4692"
 
+# Hydrogen (2 atoms) and water (3 atoms): with max_atoms = 2 only water is above the limit.
+SMALL_AND_LARGE_INPUT = (
+    '[calculation]\ntask = "single-point"\nmethod = "hf"\nbasis = "def2-svp"\ndevice = "cpu"\n'
+    '[[molecule]]\nname = "hydrogen"\nxyz = """\n2\nhydrogen\nH 0 0 0\nH 0 0 0.74\n"""\n'
+    f'[[molecule]]\nname = "water"\nxyz = """\n{WATER_BLOCK}\n"""\n')
+
+
+def small_and_large_input(tmp_path) -> Path:
+    path = tmp_path / "small-and-large.toml"
+    path.write_text(SMALL_AND_LARGE_INPUT, encoding="utf-8")
+    return path
+
 
 def two_molecule_input(tmp_path, second="two") -> Path:
     path = tmp_path / "two.toml"
@@ -83,18 +97,25 @@ def two_molecule_input(tmp_path, second="two") -> Path:
     return path
 
 
+# The demo service's stub run time in interrupt_a_real_qcw_run: far longer than any delay
+# between the submission and the signal, and the cancel ends the job long before it.
+STUB_RUN_SECONDS = 600
+
+
 def interrupt_a_real_qcw_run(tmp_path, send_signal) -> tuple[int, list[str]]:
     """Start a real demo service on a data folder in tmp_path, start the real `qcw run` entry
-    point against it on the stub target (its job takes about three seconds), call
-    send_signal(process) once the job is submitted, and return the exit code of `qcw run` and
-    the states of the service's jobs. The service is stopped afterwards."""
+    point against it on the stub target, call send_signal(process) once the job is submitted,
+    and return the exit code of `qcw run` and the states of the service's jobs. The service is
+    stopped afterwards. Its stub jobs run for STUB_RUN_SECONDS, so the job is still running
+    when the signal arrives however loaded the machine is."""
     import json
     import os
     import subprocess
     import sys
     import time
 
-    env = {**os.environ, "QCW_HOME": str(tmp_path / "home"), "PYTHONUTF8": "1"}
+    env = {**os.environ, "QCW_HOME": str(tmp_path / "home"), "PYTHONUTF8": "1",
+           RUN_SECONDS_ENV: str(STUB_RUN_SECONDS)}
     qcw = [sys.executable, "-m", "qchem_workbench.cli.main"]
     flags = subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0
     subprocess.run([*qcw, "service", "start", "--demo", "--json"], env=env, check=True,
@@ -108,7 +129,7 @@ def interrupt_a_real_qcw_run(tmp_path, send_signal) -> tuple[int, list[str]]:
             for line in child.stderr:  # "qcw: submitted 1 job(s) ..." comes before the wait
                 if "submitted" in line:
                     break
-            time.sleep(1.0)  # let the command reach its wait; the stub job runs for 3 s
+            time.sleep(1.0)  # let the command reach its wait
             send_signal(child)
             child.communicate(timeout=60)
         finally:
@@ -198,3 +219,205 @@ class SteppedWait:
             if thread.is_alive():
                 raise AssertionError(f"the image-build watcher did not stop within "
                                      f"{self.LIMIT_SECONDS:g} s")
+
+
+# A finished job set of three C2H4O isomers --------------------------------------------------
+
+ISOMER_FIXTURE = Path(__file__).parent / "fixtures" / "isomer-comparison.json"
+
+# Stand-in IR modes (cm-1, km/mol): acetaldehyde's strongest band near 1750 and vinyl alcohol's
+# near 3650, where their measured spectra have them; the values are test data.
+ISOMER_MODES = {"acetaldehyde": ((1750.0, 150.0), (2900.0, 40.0)),
+                "vinyl alcohol": ((1650.0, 60.0), (3650.0, 120.0)),
+                "oxirane": ((870.0, 80.0), (3050.0, 30.0))}
+
+
+def isomer_inputs(case: str) -> dict[str, dict]:
+    """The inputs of one case of the shared comparison fixture, by job name."""
+    cases = json.loads(ISOMER_FIXTURE.read_text("utf-8"))["cases"]
+    return {i["name"]: i for i in next(c for c in cases if c["name"] == case)["inputs"]}
+
+
+def finished_isomer_set(env, completed_result, jobs, case="three C2H4O isomers"):
+    """Finish each of `jobs` (acetaldehyde, vinyl alcohol and oxirane, as submitted) with the
+    fixture case's energies, the stand-in modes above and a stand-in C2H4O structure: seven
+    atoms 1.5 Å apart on a line. Returns the jobs."""
+    from qchem_workbench.core.molecule import Molecule
+    from qchem_workbench.core.result import Vibrations
+
+    inputs = isomer_inputs(case)
+    structure = Molecule(elements=("C", "C", "O", "H", "H", "H", "H"),
+                         coordinates_angstrom=tuple((1.5 * i, 0.0, 0.0) for i in range(7)))
+    gradient = completed_result.vibrations.residual_gradient.model_copy(
+        update={"gradient_hartree_per_bohr": tuple((0.0, 0.0, 0.0) for _ in range(7))})
+    for job in jobs:  # the local target runs one job at a time
+        env.tick()
+        values, modes = inputs[job["name"]], ISOMER_MODES[job["name"]]
+        thermo = completed_result.thermochemistry.model_copy(update={
+            "gibbs_hartree": values["gibbs_hartree"], "zpe_hartree": values["zpe_hartree"],
+            "enthalpy_hartree": values["enthalpy_hartree"]})
+        env.executor.finish(job["job_id"], completed_result.model_copy(update={
+            "energy_hartree": values["energy_hartree"], "final_molecule": structure,
+            "vibrations": Vibrations(frequencies_cm1=tuple(f for f, _ in modes),
+                                     ir_intensities_km_mol=tuple(i for _, i in modes),
+                                     residual_gradient=gradient),
+            "thermochemistry": thermo}))
+    env.tick()
+    return jobs
+
+
+# A launcher for a real service that reports another code folder, as a service started from a
+# removed worktree or another install does. It replaces the ServiceInfo that run_service builds
+# with one whose code_dir is argv[1], and runs the service on the data folder in argv[2].
+_STALE_SERVICE = (
+    "import functools, sys\n"
+    "import qchem_workbench.service.host as host\n"
+    "host.ServiceInfo = functools.partial(host.ServiceInfo, code_dir=sys.argv[1])\n"
+    "from qchem_workbench.service.__main__ import main\n"
+    "sys.exit(main(['run', '--home', sys.argv[2]]))\n")
+
+
+def run_qcw_against_a_stale_service(tmp_path, runs) -> list:
+    """Start a real service whose code_dir names another folder, call each run in runs with
+    (qcw, env), where qcw is the argument list that runs the real `qcw` entry point and env its
+    environment, and return what each returns. piped() and in_a_console() make such runs. The
+    environment carries neither QCW_ACTOR nor QCW_NO_INPUT unless a run adds one. The service is
+    stopped afterwards."""
+    import os
+    import subprocess
+    import sys
+
+    home = tmp_path / "home"
+    other = tmp_path / "other-install" / "src" / "qchem_workbench"
+    other.mkdir(parents=True)
+    env = {key: value for key, value in os.environ.items()
+           if key not in ("QCW_ACTOR", "QCW_NO_INPUT")}
+    env.update(QCW_HOME=str(home), PYTHONUTF8="1", QCW_NO_AUTOSTART="1")
+    qcw = [sys.executable, "-m", "qchem_workbench.cli.main"]
+    service = subprocess.Popen([sys.executable, "-c", _STALE_SERVICE, str(other), str(home)],
+                               env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL)
+    try:
+        deadline = time.monotonic() + 60
+        while True:
+            status = subprocess.run([*qcw, "service", "status", "--json"], env=env,
+                                    capture_output=True, text=True, timeout=60)
+            if status.returncode == 0 and json.loads(status.stdout)["running"]:
+                break
+            if service.poll() is not None or time.monotonic() > deadline:
+                raise AssertionError(f"the stale service did not start: {status.stderr}")
+            time.sleep(0.5)
+        return [run(qcw, env) for run in runs]
+    finally:
+        subprocess.run([*qcw, "service", "stop", "--json"], env=env, capture_output=True,
+                       timeout=120)
+        try:
+            service.wait(timeout=30)
+        except subprocess.TimeoutExpired:
+            service.kill()
+            service.wait()
+
+
+def piped(args, stdin, extra_env=None):
+    """A run of `qcw args` with stdout and stderr piped and stdin from stdin
+    (subprocess.DEVNULL, or subprocess.PIPE closed at once), as a script or an agent's shell
+    tool runs it. It returns the CompletedProcess. The run has 60 s, so a command that waits
+    for an answer fails the test with TimeoutExpired."""
+    import subprocess
+
+    def run(qcw, env):
+        return subprocess.run([*qcw, *args], env={**env, **(extra_env or {})}, stdin=stdin,
+                              capture_output=True, text=True, encoding="utf-8", timeout=60)
+    return run
+
+
+# Runs qcw with argv[2:] after replacing input() with a recorder: each call appends "asked" to
+# the file argv[1] and ends the input, which the restart question counts as no. A run in a console
+# therefore never blocks, and the file shows whether the command asked.
+_RECORDING_QCW = (
+    "import builtins, sys\n"
+    "report = sys.argv[1]\n"
+    "open(report, 'w').close()\n"
+    "def recorded(*args):\n"
+    "    with open(report, 'a') as out:\n"
+    "        out.write('asked' + chr(10))\n"
+    "    raise EOFError\n"
+    "builtins.input = recorded\n"
+    "sys.argv = ['qcw', *sys.argv[2:]]\n"
+    "from qchem_workbench.cli.main import app\n"
+    "app()\n")
+
+
+class ConsoleRun:
+    """What a run in a console did: its exit code, whether it read standard input (asked), and
+    on POSIX what it wrote to the pseudo-terminal (on Windows the console's text is not read,
+    and output is None)."""
+
+    def __init__(self, returncode: int, asked: bool, output: str | None):
+        self.returncode, self.asked, self.output = returncode, asked, output
+
+
+def in_a_console(args, report: Path, extra_env=None):
+    """A run of `qcw args` with standard input and standard output on an interactive console, as
+    a person at a terminal, or an agent whose shell tool gives commands a pseudo-terminal, runs
+    it. On Windows the child gets a new console of its own (with a hidden window); on POSIX its
+    standard input, output and error are a pseudo-terminal. input() is recorded in report
+    (_RECORDING_QCW). It returns a ConsoleRun; the run has 60 s."""
+    import subprocess
+    import sys
+
+    def run(qcw, env):
+        command = [sys.executable, "-c", _RECORDING_QCW, str(report), *args]
+        env = {**env, **(extra_env or {})}
+        if sys.platform == "win32":
+            startup = subprocess.STARTUPINFO()
+            startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+            startup.wShowWindow = 0  # SW_HIDE: the console gets no visible window
+            done = subprocess.run(command, env=env, creationflags=subprocess.CREATE_NEW_CONSOLE,
+                                  startupinfo=startup, timeout=60)
+            output = None
+        else:
+            done, output = _run_in_a_pseudo_terminal(command, env)
+        asked = "asked" in report.read_text(encoding="utf-8")
+        return ConsoleRun(done.returncode, asked, output)
+    return run
+
+
+def _run_in_a_pseudo_terminal(command, env):
+    """Run command with standard input, output and error on a new pseudo-terminal, and return
+    the finished Popen and the text it wrote. The run has 60 s."""
+    import os
+    import pty
+    import select
+    import subprocess
+
+    leader, follower = pty.openpty()
+    try:
+        process = subprocess.Popen(command, env=env, stdin=follower, stdout=follower,
+                                   stderr=follower)
+    finally:
+        os.close(follower)
+    chunks: list[bytes] = []
+    deadline = time.monotonic() + 60
+    try:
+        while True:
+            left = deadline - time.monotonic()
+            if left <= 0:
+                process.kill()
+                raise AssertionError("the command did not end within 60 s: "
+                                     + b"".join(chunks).decode(errors="replace"))
+            ready, _, _ = select.select([leader], [], [], min(left, 0.5))
+            if ready:
+                try:
+                    data = os.read(leader, 4096)
+                except OSError:  # Linux reports EIO once every follower is closed
+                    break
+                if not data:
+                    break
+                chunks.append(data)
+            elif process.poll() is not None:
+                break
+        process.wait(timeout=30)
+    finally:
+        os.close(leader)
+    return process, b"".join(chunks).decode("utf-8", errors="replace")

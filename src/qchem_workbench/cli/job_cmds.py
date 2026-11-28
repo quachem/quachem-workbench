@@ -12,18 +12,25 @@ from urllib.parse import quote
 import typer
 from pydantic import ValidationError
 
-from ..api.models import MAX_FILE_PATH_CHARS, RELATIVE_PATH_PATTERN
+from ..api.models import MAX_FILE_PATH_CHARS, MAX_TRACE_POINTS, RELATIVE_PATH_PATTERN
 from ..chem.materialise import build_molecules
 from ..core.basis import check_basis_covers, check_method_basis_covers
 from ..core.calculation import resolve
 from ..core.errors import InputError, SettingError
 from ..core.inputfile import load_job_input, referenced_files
+from ..core.isomers import (
+    Conditions,
+    EnergyUnit,
+    conditions_text,
+    convert,
+)
 from ..core.methods import METHODS
+from ..core.minimum import not_minimum_label
+from ..core.units import HARTREE_TO_EV
 from . import common
 from .client import ApiError, ServiceClient, ServiceUnavailable, parse_events
 from .common import (
     EXIT_FAILED,
-    EXIT_HELP,
     EXIT_INPUT,
     EXIT_OK,
     EXIT_TIMEOUT,
@@ -56,9 +63,9 @@ JOB_PAGE = 1000
 SET_PAGE = 200
 NAME_TAKEN = "a project named "
 
-jobs_app = typer.Typer(no_args_is_help=True, help="List, follow and change jobs. " + EXIT_HELP)
+jobs_app = typer.Typer(no_args_is_help=True, help="List, follow and change jobs.")
 sets_app = typer.Typer(no_args_is_help=True,
-                       help="Show, cancel and reschedule job sets. " + EXIT_HELP)
+                       help="Show, cancel and reschedule job sets.")
 
 
 def _url(*parts: str) -> str:
@@ -362,8 +369,7 @@ def job_line(job: dict) -> str:
     if job["outcome"] == "failed":
         line += "  calculation failed"
     if job.get("is_minimum") is False:  # the same marking as qcw run and the interface
-        line += "  NOT A MINIMUM" + (": imaginary frequencies present"
-                                     if job.get("imaginary_count") else "")
+        line += "  " + not_minimum_label(job.get("imaginary_count"))
     if job["failure"]:
         line += f"  {job['failure']['reason']}: {job['failure']['message']}"
     if job.get("progress"):
@@ -387,11 +393,31 @@ def _print_jobs(jobs: list[dict]) -> None:
         typer.echo(job_line(job))
 
 
+def waiting_text(sub: dict) -> str | None:
+    """Which jobs of a submission wait for the researcher's approval and why, or None when none
+    waits: "These jobs wait ..." when every job waits, and the waiting jobs by name when only
+    some do."""
+    waiting = set(sub["waiting_job_ids"])
+    if not waiting:
+        return None
+    reasons = "; ".join(sub["approval_reasons"])
+    if len(waiting) == len(sub["jobs"]):
+        return ("These jobs wait for the researcher's approval in the workbench window "
+                f"(qcw open): {reasons}")
+    names = ", ".join(j["name"] for j in sub["jobs"] if j["job_id"] in waiting)
+    others = len(sub["jobs"]) - len(waiting)
+    verb = "waits" if len(waiting) == 1 else "wait"
+    return (f"{len(waiting)} of the {len(sub['jobs'])} jobs ({names}) {verb} for the "
+            f"researcher's approval in the workbench window (qcw open): {reasons}. The other "
+            f"{others} {'job needs' if others == 1 else 'jobs need'} no approval and "
+            f"{'starts' if others == 1 else 'start'} as usual")
+
+
 def _print_submission(sub: dict) -> None:
     _print_jobs(sub["jobs"])
-    if sub["approval_required"]:
-        typer.echo("These jobs wait for the researcher's approval in the workbench window "
-                   f"(qcw open): {'; '.join(sub['approval_reasons'])}")
+    text = waiting_text(sub)
+    if text is not None:
+        typer.echo(text)
 
 
 StartAtOption = Annotated[str | None, typer.Option(
@@ -456,6 +482,56 @@ def list_jobs(
         _print_jobs(jobs)
         typer.echo(count_line(len(jobs), total, start, "jobs"))
     emit(document("qcw.jobs.v1", jobs=jobs, total=total, offset=start), as_json, text)
+
+
+_SET_STATE_ORDER = ("running", "submitted", "queued", "failed", "cancelled")
+
+
+def set_state_text(summary: dict) -> str:
+    """A job set's state in one line, as the Jobs list shows it: "1 running, 2 queued",
+    "2 of 3 finished, 1 failed", with "1 not a minimum" added when a structure is not one."""
+    counts = summary["state_counts"]
+    parts = []
+    if counts["finished"]:
+        parts.append(f"{counts['finished']} of {summary['job_count']} finished")
+    parts += [f"{counts[s]} {s}" for s in _SET_STATE_ORDER if counts[s]]
+    if summary["not_minimum"]:
+        parts.append(f"{summary['not_minimum']} not a minimum")
+    return ", ".join(parts) or "no jobs"
+
+
+@jobs_app.command("grouped", help="List jobs a page at a time, newest first, with each job set "
+                  "as one entry: the set's state on one line and, with --state or --search, "
+                  "its jobs that match below it. "
+                  "Example: qcw jobs grouped --search oxirane")
+def list_grouped(
+    project: Annotated[str | None, typer.Option(help="Project name or ID")] = None,
+    state: Annotated[list[str] | None, typer.Option("--state", help="queued, submitted, "
+                     "running, finished, failed or cancelled; repeat for several")] = None,
+    search: Annotated[str | None, typer.Option("--search", help="Only jobs whose name, "
+                      "molecule name, formula or ID contains this text, ignoring case")] = None,
+    limit: Annotated[int, typer.Option("--limit", min=1, help="Show at most this many "
+                                                              "entries")] = 50,
+    offset: OffsetOption = 0, every: AllOption = False, as_json: JsonOption = False,
+) -> None:
+    client = common.service(None, as_json)
+    entries, total, start = fetch_page(client, "/job-entries", as_json, limit=limit,
+                                       offset=offset, every=every, page_size=JOB_PAGE,
+                                       project=project, state=state or None, q=search)
+
+    def text() -> None:
+        for entry in entries:
+            if entry["kind"] == "job":
+                typer.echo(job_line(entry["job"]))
+                continue
+            summary = entry["set"]
+            typer.echo(f"set {summary['name']}  {summary['set_id']}: "
+                       f"{set_state_text(summary)}")
+            for member in summary["members"] or []:  # listed only with --state or --search
+                typer.echo("  " + job_line(member))
+        typer.echo(count_line(len(entries), total, start, "entries"))
+    emit(document("qcw.job-entries.v1", entries=entries, total=total, offset=start), as_json,
+         text)
 
 
 @jobs_app.command("show", help="Show one job, why it waits, and when its state was last "
@@ -565,14 +641,199 @@ def result(job_id: Annotated[str, typer.Argument(help="Job ID")],
 
     client = common.service(None, as_json)
     body = api(as_json, lambda: client.get(_url("jobs", job_id, "result")))
+    annotations, problem = None, None
+    try:
+        annotations = client.get(_url("jobs", job_id, "ir-annotations"))
+    except ApiError as exc:  # an unreadable researcher/ir.json does not hide the result
+        problem = f"the IR data saved with the job cannot be read: {exc.message}"
 
     def text() -> None:
         summary = body["summary"]
         _print_job(summary)
+        for line in property_lines(body.get("result") or {}):
+            typer.echo(f"  {line}")
         typer.echo(f"  {summary['phase']}-phase value")
         if summary["methods_paragraph"]:
             typer.echo(summary["methods_paragraph"])
-    emit(document("qcw.result.v1", **body), as_json, text)
+        if annotations and annotations["peaks"]:
+            typer.echo(f"  {len(annotations['peaks'])} measured peaks saved with the job "
+                       f"(qcw jobs peaks {job_id} lists them)")
+        if problem:
+            typer.echo(f"  Warning: {problem}")
+    emit(document("qcw.result.v1", **body, annotations=annotations,
+                  annotations_problem=problem), as_json, text)
+
+
+def property_lines(result: dict) -> list[str]:
+    """The dipole moment and the frontier orbitals of a result, in the words and precision of
+    the result page's text export (web/app/src/chem/export.ts)."""
+    lines: list[str] = []
+    dipole = result.get("dipole_debye")
+    if dipole:
+        x, y, z = dipole
+        size = (x * x + y * y + z * z) ** 0.5
+        lines.append(f"Dipole moment about the centre of mass: {size:.4f} D (x {x:.4f}, "
+                     f"y {y:.4f}, z {z:.4f} D)")
+    orbitals = result.get("orbitals")
+    if orbitals:
+        homo, lumo = orbitals["homo_hartree"], orbitals.get("lumo_hartree")
+        lines.append(f"HOMO: {homo:.6f} hartree ({homo * HARTREE_TO_EV:.3f} eV)")
+        if lumo is not None:
+            lines.append(f"LUMO: {lumo:.6f} hartree ({lumo * HARTREE_TO_EV:.3f} eV)")
+            lines.append(f"HOMO-LUMO gap: {(lumo - homo) * HARTREE_TO_EV:.3f} eV")
+    return lines
+
+
+def peak_line(peak: dict) -> str:
+    """One measured peak as a peak list line: "1715 s C=O"."""
+    return " ".join(str(part) for part in (f"{peak['wavenumber']:g}", peak["intensity"],
+                                           peak["label"]) if part)
+
+
+def _pairing(client: ServiceClient, job_id: str, peaks: list[dict],
+             factor: float | None) -> list[str]:
+    """For each saved peak, the mode the job page's table names, when the job has frequencies."""
+    from ..core.spectrum_match import peak_rows
+
+    try:
+        vib = client.get(_url("jobs", job_id, "result"))["result"].get("vibrations")
+    except ApiError:  # no finished result: the peaks are listed without modes
+        return [""] * len(peaks)
+    if not vib:
+        return [""] * len(peaks)
+    f = factor
+    if f is None:  # the factor the IR tab starts with: the fitted one, else the first published
+        offers = client.get(_url("jobs", job_id, "scale-factors"))
+        start = offers["fitted"] or (offers["published"] or [None])[0]
+        f = start["factor"] if start else 1.0
+    modes = list(zip(vib["frequencies_cm1"], vib["ir_intensities_km_mol"], strict=True))
+    out = []
+    for row in peak_rows(modes, f, [p["wavenumber"] for p in peaks]):
+        if row is None:
+            out.append("  (no predicted mode nearby)")
+        else:
+            m, kind = row
+            weak = ", weak" if kind == "weak" else ""
+            out.append(f"  (mode {m + 1}, {modes[m][0] * f:.1f} cm-1{weak})")
+    return out
+
+
+PaperOutOption = Annotated[Path, typer.Option("--out", help="The ZIP file to write")]
+ForceOption = Annotated[bool, typer.Option("--force", help="Replace the file if it exists")]
+
+
+def _write_paper(route: str, out: Path, force: bool, as_json: bool, **ids) -> None:
+    out = out.resolve()
+    client = common.service(None, as_json)
+    size, headers = common.write_download(client, route, out, force, as_json)
+    files = int(headers.get("x-qcw-archive-files", "0"))
+    emit(document("qcw.paper.v1", **ids, path=str(out), bytes=size, files=files), as_json,
+         lambda: typer.echo(f"wrote {out} ({size} bytes, {files} files)"))
+
+
+@jobs_app.command("export", help="Write a finished job as one ZIP for a paper: the structure "
+                  "(XYZ), the summary, the full result (JSON), the frequencies scaled by the "
+                  "factor the IR tab starts with (CSV), the saved measured peaks, METHODS.md with "
+                  "the methods paragraph and its numbered references, and README.txt. Example: qcw "
+                  "jobs export 3f2a --out water.zip")
+def export_job(job_id: Annotated[str, typer.Argument(help="Job ID")], out: PaperOutOption,
+               force: ForceOption = False, as_json: JsonOption = False) -> None:
+    _write_paper(_url("jobs", job_id, "paper"), out, force, as_json, job_id=job_id, set_id=None)
+
+
+@jobs_app.command("peaks", help="List or save the measured IR peaks of a job, which the job page's "
+                  "IR tab shows and saves too. Each --set value holds one or more peaks separated "
+                  "by commas: a wavenumber in cm-1, then an optional intensity letter (vs, s, m, "
+                  "w, vw, br) and label. --set replaces the saved peaks and keeps the saved trace, "
+                  "scale factor and line width. Example: qcw jobs peaks ID --set \"1715 s C=O\" "
+                  "--set \"2970 m\"")
+def peaks(job_id: Annotated[str, typer.Argument(help="Job ID")],
+          set_: Annotated[list[str] | None, typer.Option(
+              "--set", help="Measured peaks, such as \"1715 s C=O\" or \"1715 s, 2970 m\"; "
+              "repeat for more")] = None,
+          clear: Annotated[bool, typer.Option(
+              "--clear", help="Remove every saved peak")] = False,
+          factor: Annotated[float | None, typer.Option(
+              help="Save this frequency scale factor (above 0, at most 2) with the job")] = None,
+          fwhm: Annotated[float | None, typer.Option(
+              help="Save this line width (full width at half maximum, above 0 and at most 500 "
+              "cm-1) with the job")] = None,
+          actor: ActorOption = None, as_json: JsonOption = False) -> None:
+    from ..chem.measured import read_peak_entries
+    from ..storage.annotations import MAX_PEAKS
+
+    if set_ and clear:
+        fail("give --set or --clear, not both", EXIT_INPUT, as_json)
+    if factor is not None and not 0 < factor <= 2:
+        fail(f"--factor {factor:g}: a scale factor must be above 0 and at most 2", EXIT_INPUT,
+             as_json)
+    if fwhm is not None and not 0 < fwhm <= 500:
+        fail(f"--fwhm {fwhm:g}: a line width must be above 0 and at most 500 cm-1", EXIT_INPUT,
+             as_json)
+    entries = None
+    if set_:
+        try:
+            entries = [p for line in set_ for p in read_peak_entries(line, split_commas=True)]
+        except ValueError as exc:
+            fail(f"--set: {exc}", EXIT_INPUT, as_json)
+        if len(entries) > MAX_PEAKS:
+            fail(f"--set gives {len(entries)} peaks; a job may save at most {MAX_PEAKS}",
+                 EXIT_INPUT, as_json)
+    client = common.service(actor, as_json)
+    # Read the saved record first: the change names the version it is based on, so a save from
+    # the job page in between is never overwritten (the service answers 409).
+    saved = api(as_json, lambda: client.get(_url("jobs", job_id, "ir-annotations")))
+    if entries is not None or clear or factor is not None or fwhm is not None:
+        new_peaks = saved["peaks"] if entries is None and not clear else [
+            {"wavenumber": p.wavenumber, "label": p.label, "intensity": p.intensity}
+            for p in entries or []]
+        body = {"peaks": new_peaks, "trace": saved["trace"],
+                "scale_factor": saved["scale_factor"] if factor is None else factor,
+                "fwhm": saved["fwhm"] if fwhm is None else fwhm,
+                "base_updated_at": saved["updated_at"]}
+        if body["trace"] is not None:
+            body["trace"] = {k: body["trace"][k] for k in ("name", "kind", "x", "y")}
+        saved = api(as_json, lambda: client.put(_url("jobs", job_id, "ir-annotations"), body))
+
+    def text() -> None:
+        if not saved["peaks"]:
+            typer.echo("  No measured peaks are saved with this job.")
+        pairing = _pairing(client, job_id, saved["peaks"], saved["scale_factor"])
+        if saved["peaks"] and any(pairing):
+            typer.echo("  Each peak is followed by the predicted mode the job page pairs it with "
+                       "(provisional).")
+        for p, paired in zip(saved["peaks"], pairing, strict=True):
+            typer.echo(f"  {peak_line(p)}{paired}")
+        if saved["scale_factor"] is not None:
+            typer.echo(f"  Scale factor {saved['scale_factor']:g}")
+        if saved["trace"] is not None:
+            typer.echo(f"  Measured trace {saved['trace']['name']} "
+                       f"({len(saved['trace']['x'])} points)")
+    emit(document("qcw.ir-annotations.v1", job_id=job_id, annotations=saved), as_json, text)
+
+
+@jobs_app.command("scale-factors", help="List the frequency scale factors on offer for a "
+                  "finished job: the workbench's own factor when its validation fitted one on "
+                  "the engine image that computed the result, and published factors with their "
+                  "sources. Every factor is provisional. Example: qcw jobs scale-factors ID")
+def job_scale_factors(job_id: Annotated[str, typer.Argument(help="Job ID")],
+                      as_json: JsonOption = False) -> None:
+    client = common.service(None, as_json)
+    body = api(as_json, lambda: client.get(_url("jobs", job_id, "scale-factors")))
+
+    def text() -> None:
+        fitted = body["fitted"]
+        if fitted:
+            typer.echo(f"  {fitted['factor']}  fitted by the workbench's validation "
+                       f"(provisional): {fitted['source']}")
+        else:
+            typer.echo(f"  {body['fitted_note']}")
+        for f in body["published"]:
+            typer.echo(f"  {f['factor']}  {f['label']}, {f['citation']} (provisional): "
+                       f"{f['source']}")
+        if not body["published"]:
+            typer.echo("  No published factor is on offer for this method and basis set.")
+    emit(document("qcw.scale-factors.v1", job_id=job_id, **body), as_json, text)
 
 
 def _print_set(job_set: dict) -> None:
@@ -599,12 +860,165 @@ def list_sets(project: Annotated[str, typer.Option(help="Project name or ID")],
     emit(document("qcw.sets.v1", sets=sets, total=total, offset=start), as_json, text)
 
 
-@sets_app.command("show", help="Show a job set and its jobs. Example: qcw sets show SET")
+# The largest measured spectrum file `qcw sets match` reads.
+MAX_SPECTRUM_BYTES = 20_000_000
+
+PROVISIONAL_COLUMNS = ("ΔE+ZPE, ΔH and the populations are provisional until a chemist reviews "
+                       "how the workbench computes them.")
+
+
+def _energy(kj: float | None, unit: EnergyUnit) -> str:
+    return "" if kj is None else f"{convert(kj, unit):.2f}"
+
+
+def population_text(value: float | None) -> str:
+    """A Boltzmann population as a percentage, as the interface shows it."""
+    if value is None:
+        return ""
+    return f"{value * 100:.1f}%" if value >= 0.0005 else "<0.1%"
+
+
+def print_methods(comparison: dict) -> None:
+    """The set's methods text and its numbered references, when a job has a completed result."""
+    if not comparison.get("methods_paragraph"):
+        return
+    typer.echo("")
+    typer.echo("Methods")
+    typer.echo(comparison["methods_paragraph"])
+    if comparison.get("citations"):
+        typer.echo("")
+        typer.echo("References")
+        for i, c in enumerate(comparison["citations"], 1):
+            typer.echo(f"{i}. {c['full']}")
+
+
+def print_comparison(comparison: dict, unit: EnergyUnit = "kJ/mol") -> None:
+    """The set's comparison as GET /sets/{set_id}/comparison gives it: each level of theory
+    with its ranking sentence, warnings and a table in `unit`, then the set's methods text."""
+    typer.echo(comparison["gas_phase"])
+    if comparison["stand_in"]:
+        typer.echo("STAND-IN VALUES from the stub engine: no calculation was run, so they must "
+                   "not be reported as results")
+    for group in comparison["groups"]:
+        conditions = group["conditions"]
+        by = (f"ranked by G at {conditions_text(Conditions(**conditions))}"
+              if group["rank_by"] == "dG" and conditions else "ranked by E")
+        rows = group["rows"]
+        mixed_spin = len({r["spin_state"] for r in rows if r["spin_state"]}) > 1
+        mixed_stub = len({r["stand_in"] for r in rows if r["formula"]}) > 1
+        typer.echo("")
+        typer.echo(f"{group['level_display']}, {by}" if group["lowest"] else group["level_display"])
+        lines = ((group["sentences"] or {}).get(unit), group["summary_note"],
+                 group["rank_by_reason"])
+        for line in lines:
+            if line:
+                typer.echo(f"  {line}")
+        for warning in group["warnings"]:
+            typer.echo(f"  warning: {warning}")
+
+        def label(r: dict, spin: bool = mixed_spin, stub: bool = mixed_stub) -> str:
+            extra = [r["spin_state"]] if spin and r["spin_state"] else []
+            extra += ["stand-in"] if stub and r["stand_in"] else []
+            return r["name"] + (f" ({', '.join(extra)})" if extra else "")
+        width = max([len("Molecule"), *(len(label(r)) for r in rows)])
+        typer.echo(f"  {'Rank':<5}{'Molecule':<{width}}  {'ΔE':>10}{'ΔE+ZPE':>10}{'ΔG':>10}"
+                   f"{'ΔH':>10}{'Population':>12}  Check")
+        for r in rows:
+            rank = "" if r["rank"] is None else str(r["rank"])
+            typer.echo(f"  {rank:<5}{label(r):<{width}}  {_energy(r['delta_e_kj'], unit):>10}"
+                       f"{_energy(r['delta_e_zpe_kj'], unit):>10}"
+                       f"{_energy(r['delta_g_kj'], unit):>10}"
+                       f"{_energy(r['delta_h_kj'], unit):>10}"
+                       f"{population_text(r['population']):>12}  "
+                       f"{r['minimum_check']}" + (f"; {r['note']}" if r["note"] else ""))
+        typer.echo(f"  Relative energies in {unit}. " + PROVISIONAL_COLUMNS)
+        if group["population_note"]:
+            typer.echo(f"  {group['population_note']}")
+    print_methods(comparison)
+
+
+@sets_app.command("show", help="Show a job set, its jobs and the comparison of their energies: "
+                  "each level of theory ranked lowest first, with ΔE, ΔE+ZPE, ΔG, ΔH, "
+                  "Boltzmann populations and a minimum check per job. Example: qcw sets show SET "
+                  "--unit kcal/mol")
 def show_set(set_id: Annotated[str, typer.Argument(help="Job-set ID")],
+             unit: Annotated[EnergyUnit, typer.Option(
+                 help="Unit of the relative energies and the ranking sentence")] = "kJ/mol",
              as_json: JsonOption = False) -> None:
     client = common.service(None, as_json)
     body = api(as_json, lambda: client.get(_url("sets", set_id)))
-    emit(document("qcw.set.v1", set=body), as_json, lambda: _print_set(body))
+    comparison = api(as_json, lambda: client.get(_url("sets", set_id, "comparison")))
+
+    def text() -> None:
+        _print_set(body)
+        typer.echo("")
+        print_comparison(comparison, unit)
+    emit(document("qcw.set.v1", set=body, comparison=comparison), as_json, text)
+
+
+@sets_app.command("match", help="Rank a set's molecules by how well each predicted IR spectrum "
+                  "matches a measured spectrum file (JCAMP-DX, or two columns: wavenumber, "
+                  "value) or a list of measured peaks, highest score first. The score suggests "
+                  "which candidate fits best and does not prove the structure; the method is "
+                  "provisional. Example: qcw sets match SET --peaks 1748,2970")
+def match_set(set_id: Annotated[str, typer.Argument(help="Job-set ID")],
+              spectrum: Annotated[Path | None, typer.Option(
+                  "--spectrum", help="Measured spectrum file", exists=True, dir_okay=False)] = None,
+              kind: Annotated[Literal["transmittance", "absorbance"], typer.Option(
+                  help="What a two-column file's values are; a JCAMP-DX file states its own")
+              ] = "transmittance",
+              peaks: Annotated[str | None, typer.Option(
+                  help="Measured peaks in cm-1, separated by commas")] = None,
+              factor: Annotated[float, typer.Option(
+                  help="Frequency scale factor (1: unscaled harmonic frequencies)")] = 1.0,
+              fwhm: Annotated[float, typer.Option(
+                  help="Line width (full width at half maximum) in cm-1")] = 10.0,
+              as_json: JsonOption = False) -> None:
+    from ..chem.measured import read_peaks, read_spectrum
+
+    if (spectrum is None) == (peaks is None):
+        fail("give exactly one of --spectrum and --peaks", EXIT_INPUT, as_json)
+    body: dict[str, Any] = {"factor": factor, "fwhm": fwhm}
+    try:
+        if spectrum is not None:
+            size = spectrum.stat().st_size
+            if size > MAX_SPECTRUM_BYTES:
+                fail(f"{spectrum} is {size / 1e6:.1f} MB; a measured spectrum file may be at most "
+                     f"{MAX_SPECTRUM_BYTES // 1_000_000} MB", EXIT_INPUT, as_json)
+            measured = read_spectrum(spectrum.name, spectrum.read_text("utf-8", errors="replace"),
+                                     kind)
+            if len(measured.x) > MAX_TRACE_POINTS:
+                fail(f"{spectrum} has {len(measured.x)} points; the comparison reads at most "
+                     f"{MAX_TRACE_POINTS}, so thin the spectrum or cut it to 400-4000 cm-1 first",
+                     EXIT_INPUT, as_json)
+            body["trace"] = {"x": measured.x, "y": measured.y, "kind": measured.kind}
+        else:
+            body["peaks"] = read_peaks(peaks or "")
+    except (OSError, ValueError) as exc:
+        fail(f"{spectrum or '--peaks'}: {exc}", EXIT_INPUT, as_json)
+    client = common.service(None, as_json)
+    out = api(as_json, lambda: client.post(_url("sets", set_id, "spectrum-match"), body))
+
+    def text() -> None:
+        for rank, row in enumerate(out["rows"], start=1):
+            score = "" if row["score"] is None else f"{row['score']:.2f}"
+            best = "  best match" if row["job_id"] == out["best_job_id"] else ""
+            typer.echo(f"  {rank if row['score'] is not None else '':<4}{row['name']:<30} "
+                       f"{score:>5}" + (f"  ({row['reason']})" if row["reason"] else "") + best)
+        for line in (out["best_note"], out["explanation"], out["note"]):
+            if line:
+                typer.echo(line)
+    emit(document("qcw.spectrum-match.v1", **out), as_json, text)
+
+
+@sets_app.command("export", help="Write a job set as one ZIP for a paper: a folder per molecule "
+                  "with the files of qcw jobs export, every structure in structures.xyz, the "
+                  "comparison of the energies (comparison.csv), the predicted IR spectra on one "
+                  "grid (spectra.csv) and one METHODS.md whose methods paragraph names every "
+                  "molecule. Example: qcw sets export 7c1d --out isomers.zip")
+def export_set(set_id: Annotated[str, typer.Argument(help="Job set ID")], out: PaperOutOption,
+               force: ForceOption = False, as_json: JsonOption = False) -> None:
+    _write_paper(_url("sets", set_id, "paper"), out, force, as_json, job_id=None, set_id=set_id)
 
 
 @sets_app.command("cancel", help="Cancel every unfinished job in a set. Example: qcw sets "
@@ -630,7 +1044,7 @@ def reschedule_set(set_id: Annotated[str, typer.Argument(help="Job-set ID")],
 
 def register(app: typer.Typer) -> None:
     app.command("submit", help="Submit every molecule in INPUT_FILE as queued jobs and return at "
-                "once. Several molecules form a job set. " + EXIT_HELP + " Example: qcw submit "
+                "once. Several molecules form a job set. Example: qcw submit "
                 "isomers.toml --project Tautomers --start-at 2026-11-24T20:00 --json")(submit)
     app.add_typer(jobs_app, name="jobs")
     app.add_typer(sets_app, name="sets")

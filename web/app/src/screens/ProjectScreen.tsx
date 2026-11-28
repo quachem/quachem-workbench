@@ -1,38 +1,79 @@
-import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { Plus } from "lucide-react";
+import { useRef, useState, type FormEvent } from "react";
 import { Hint, Panel, PanelActions, PanelHead } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import type { ProjectOut } from "../api/types";
 import { JOB_PAGE_SIZE, SET_PAGE_SIZE } from "../api/port";
 import { useApi } from "../app/api-context";
+import { useRememberProject } from "../app/current-project";
+import { Breadcrumbs } from "../ui/Breadcrumbs";
 import { formatLocal } from "../format/time";
 import { ErrorNote, Marking } from "../ui/Badges";
+import { Dialog } from "../ui/Dialog";
 import { downloadUrl } from "../ui/download";
 import { Pager } from "../ui/Pager";
 import { RowTable } from "../ui/RowTable";
-import { JobTable } from "./JobsScreen";
+import { JobList } from "./JobList";
+
+function RenameDialog({ project, onClose }: { project: ProjectOut; onClose: () => void }) {
+  const api = useApi();
+  const client = useQueryClient();
+  const [name, setName] = useState(project.name);
+  const field = useRef<HTMLInputElement>(null);
+  const rename = useMutation({ mutationFn: () => api.renameProject(project.project_id, { name: name.trim() }),
+    onSuccess: (out) => {
+      client.setQueryData(["project", project.project_id], out);
+      for (const key of ["projects", "jobs", "job", "sets", "set"]) void client.invalidateQueries({ queryKey: [key] });
+      onClose();
+    } });
+  const unchanged = name.trim() === "" || name.trim() === project.name;
+  const submit = (e: FormEvent) => { e.preventDefault(); if (!unchanged && !rename.isPending) rename.mutate(); };
+  return (
+    <Dialog title="Rename the project" size="sm" onClose={onClose} initialFocus={field}
+      actions={(close) => (
+        <>
+          <Button type="submit" form="rename-project" disabled={unchanged || rename.isPending}>Save the name</Button>
+          <Button type="button" variant="outline" onClick={close}>Cancel</Button>
+        </>
+      )}>
+      <form id="rename-project" onSubmit={submit}>
+        <label className="flex flex-col gap-1">Name
+          <Input ref={field} value={name} maxLength={200} onChange={(e) => setName(e.target.value)} /></label>
+        <Hint className="mt-2">The project's folder keeps its name: {project.path}</Hint>
+        <ErrorNote error={rename.error} />
+      </form>
+    </Dialog>
+  );
+}
 
 export function ProjectScreen({ projectId }: { projectId: string }) {
   const api = useApi();
   const navigate = useNavigate();
   const project = useQuery({ queryKey: ["project", projectId], queryFn: () => api.project(projectId) });
+  const [renaming, setRenaming] = useState(false);
   const [jobOffset, setJobOffset] = useState(0);
   const [setOffset, setSetOffset] = useState(0);
-  const jobs = useQuery({ queryKey: ["jobs", { project: projectId, offset: jobOffset }], placeholderData: keepPreviousData,
-    queryFn: () => api.jobs({ project: projectId, limit: JOB_PAGE_SIZE, offset: jobOffset }) });
+  const jobs = useQuery({ queryKey: ["jobs", "entries", { project: projectId, offset: jobOffset }], placeholderData: keepPreviousData,
+    queryFn: () => api.jobEntries({ project: projectId, limit: JOB_PAGE_SIZE, offset: jobOffset }) });
   const sets = useQuery({ queryKey: ["sets", projectId, { offset: setOffset }], placeholderData: keepPreviousData,
     queryFn: () => api.sets(projectId, { limit: SET_PAGE_SIZE, offset: setOffset }) });
   const archive = useMutation({ mutationFn: () => api.projectArchive(projectId),
     onSuccess: (link) => downloadUrl(link.filename, link.url) });
   if (project.error) return <ErrorNote error={project.error} />;
   const p = project.data;
+  useRememberProject(projectId);
   return (
     <>
+      <Breadcrumbs items={[{ label: "Projects", to: "#/projects" }, { label: p?.name ?? "Project" }]} />
       <Panel aria-labelledby="project-title">
         <PanelHead>
           <h1 id="project-title">{p?.name ?? "Project"}</h1>
           <PanelActions>
-            <Button asChild variant="outline"><Link to="/submit" search={{ project: projectId }}>New job in this project</Link></Button>
+            {p && <Button type="button" variant="outline" onClick={() => setRenaming(true)}>Rename</Button>}
+            <Button asChild variant="outline"><Link to="/submit" search={{ project: projectId }}><Plus />New job in this project</Link></Button>
             <Button type="button" variant="outline" onClick={() => archive.mutate()} disabled={archive.isPending}>Export the project (ZIP)</Button>
           </PanelActions>
         </PanelHead>
@@ -53,11 +94,13 @@ export function ProjectScreen({ projectId }: { projectId: string }) {
         )}
         <ErrorNote error={archive.error} />
       </Panel>
+      {renaming && p && <RenameDialog project={p} onClose={() => setRenaming(false)} />}
       <Panel aria-labelledby="sets-title">
         <h2 id="sets-title">Job sets</h2>
         <Hint className="mb-3">A job set groups related jobs, such as isomers to rank by energy.</Hint>
         <ErrorNote error={sets.error} />
         <RowTable rows={sets.data?.items ?? []} rowKey={(s) => s.set_id} label="Job sets" empty="No job sets in this project."
+          rowHref={(s) => `#/sets/${s.set_id}`}
           onOpen={(s) => void navigate({ to: "/sets/$setId", params: { setId: s.set_id } })}
           columns={[
             { header: "Name", cell: (s) => s.name, fullText: (s) => s.name, className: "w-1/2" },
@@ -69,8 +112,9 @@ export function ProjectScreen({ projectId }: { projectId: string }) {
       <Panel aria-labelledby="project-jobs">
         <h2 id="project-jobs">Jobs</h2>
         <ErrorNote error={jobs.error} />
-        <JobTable jobs={jobs.data?.items ?? []} label="Jobs in this project" />
-        <Pager page={jobs.data} noun="jobs" label="Pages of jobs in this project" onOffset={setJobOffset} />
+        <JobList entries={jobs.data?.items ?? []} label="Jobs in this project"
+          empty="No jobs in this project yet. Choose New job in this project to start one." />
+        <Pager page={jobs.data} noun="jobs and job sets" label="Pages of jobs in this project" onOffset={setJobOffset} />
       </Panel>
     </>
   );

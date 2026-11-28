@@ -1,0 +1,25 @@
+{
+ "about": "Measured peak lists as the job page and the command line read them, and how measured peaks pair with predicted modes. Shared by tests/unit/test_measured.py, tests/unit/test_spectrum_match.py and web/app/src/chem/spectrum.test.ts, so the service and the interface read and pair peaks the same way. Modes are [harmonic wavenumber in cm-1, intensity in km/mol]; a negative wavenumber is an imaginary mode. paired gives, for each measured peak in order, the 1-based number of the mode it pairs with, or null. nearby gives, for each measured peak, [mode number, \"paired\"] for a one-to-one pairing with a strong band, [mode number, \"weak\"] for an unpaired peak with a real mode within 15 cm-1 (the nearest), or null.",
+ "parse": [
+  {"name": "an intensity letter after the wavenumber is read into its own field", "text": "1715 s C=O\n2970 m\n3400 br O-H", "peaks": [{"wavenumber": 1715, "intensity": "s", "label": "C=O"}, {"wavenumber": 2970, "intensity": "m", "label": ""}, {"wavenumber": 3400, "intensity": "br", "label": "O-H"}]},
+  {"name": "very strong, very weak and weak are read, with commas, tabs and capitals", "text": "1595 VS\n3657, vw, O-H stretch\n3756\tw", "peaks": [{"wavenumber": 1595, "intensity": "vs", "label": ""}, {"wavenumber": 3657, "intensity": "vw", "label": "O-H stretch"}, {"wavenumber": 3756, "intensity": "w", "label": ""}]},
+  {"name": "a label that only starts with a letter keeps it", "text": "1715 stretch\n2550 S-H\n# a comment\n\n1100 cm-1 m C-O", "peaks": [{"wavenumber": 1715, "intensity": null, "label": "stretch"}, {"wavenumber": 2550, "intensity": null, "label": "S-H"}, {"wavenumber": 1100, "intensity": "m", "label": "C-O"}]}
+ ],
+ "pairs": [
+  {"name": "each predicted mode pairs with at most one measured peak", "modes": [[3657, 50], [3756, 50]], "factor": 1, "peaks": [3652, 3700], "paired": [1, 2]},
+  {"name": "peaks are taken in order of their distance to a mode", "modes": [[1700, 100], [1720, 100]], "factor": 1, "peaks": [1705, 1702], "paired": [2, 1]},
+  {"name": "a second peak near a band that is taken pairs with none", "modes": [[1700, 200]], "factor": 1, "peaks": [1700, 1710], "paired": [1, null]},
+  {"name": "a peak more than 60 wavenumbers from every band pairs with none", "modes": [[1700, 200]], "factor": 1, "peaks": [1761], "paired": [null]},
+  {"name": "the scale factor moves a band onto the peak", "modes": [[1800, 200]], "factor": 0.95, "peaks": [1710], "paired": [1]},
+  {"name": "an imaginary mode is never paired", "modes": [[-1700, 200]], "factor": 1, "peaks": [1700], "paired": [null]},
+  {"name": "a 1.5 km/mol band beside a 250 km/mol band is not paired", "modes": [[1700, 250], [1200, 1.5]], "factor": 1, "peaks": [1200], "paired": [null]}
+ ],
+ "nearby": [
+  {"name": "an unpaired peak beside a weak band names it as weak", "modes": [[1700, 250], [1200, 1.5]], "factor": 1, "peaks": [1205], "rows": [[2, "weak"]]},
+  {"name": "a second peak beside a band that is taken names that band as weak", "modes": [[1700, 200]], "factor": 1, "peaks": [1700, 1710], "rows": [[1, "paired"], [1, "weak"]]},
+  {"name": "an unpaired peak more than 15 wavenumbers from every mode names none", "modes": [[1700, 200], [1760, 2]], "factor": 1, "peaks": [1700, 1730], "rows": [[1, "paired"], null]},
+  {"name": "a peak 40 wavenumbers from a free strong band is paired with it", "modes": [[1700, 200]], "factor": 1, "peaks": [1740], "rows": [[1, "paired"]]},
+  {"name": "an imaginary mode is never named as weak", "modes": [[1700, 200], [-1205, 300]], "factor": 1, "peaks": [1205], "rows": [null]},
+  {"name": "the nearest of two modes within 15 wavenumbers is named", "modes": [[1700, 300], [1195, 2], [1212, 3]], "factor": 1, "peaks": [1200], "rows": [[2, "weak"]]}
+ ]
+}

@@ -14,6 +14,7 @@ service share it.
 import math
 import sys
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
@@ -30,6 +31,26 @@ MAX_READ_BYTES = 1 << 20
 # optimised structure. hessian: the residual gradient and the Hessian of a frequency job.
 # ir_intensities: the dipole derivatives that give the IR intensities.
 Stage = Literal["scf", "optimisation", "final_scf", "hessian", "ir_intensities"]
+
+# The stages each task runs, in the runner's order: runner/run.py runs the optimisation, then the
+# SCF on the final structure ("final_scf", or "scf" without an optimisation), then for a
+# frequency task runner/frequencies.py reports "hessian" and, once the Hessian's orbital
+# response is solved, "ir_intensities".
+_PLANNED: dict[str, tuple[Stage, ...]] = {
+    "single-point": ("scf",),
+    "opt": ("optimisation", "final_scf"),
+    "freq": ("scf", "hessian", "ir_intensities"),
+    "opt-freq": ("optimisation", "final_scf", "hessian", "ir_intensities"),
+}
+
+
+def planned_stages(task: str) -> tuple[Stage, ...]:
+    """The stages a job of this task runs, in order."""
+    return _PLANNED[str(task)]
+
+
+# How many optimisation energies the service keeps for a running job.
+TRAIL_ENERGIES = 200
 
 
 class OptimisationThresholds(BaseModel):
@@ -77,6 +98,48 @@ class ProgressRecord(BaseModel):
         "The root mean square of the per-atom gradient norms, as geomeTRIC takes it."))
     thresholds: OptimisationThresholds | None = Field(default=None, description=(
         "The optimiser's convergence thresholds; null outside the optimisation."))
+
+
+@dataclass(frozen=True)
+class ProgressTrail:
+    """What the service keeps of a running job's progress records, in memory: the latest record,
+    when the first record and the latest record's stage were written, and the energies of the
+    last TRAIL_ENERGIES optimisation steps. Its size is bounded however long the job runs.
+
+    first_at and stage_started_at are on the service's clock, so the elapsed times the service
+    reports are measured on one clock. A record's time is written by the engine's clock, which
+    on a remote host can differ from the service's; each read moves the records it brings onto
+    the service's clock by taking the newest of them as written when it was read. The times are
+    therefore late by at most the time between the engine writing that record and the service
+    reading it (one status check)."""
+
+    latest: ProgressRecord
+    first_at: datetime
+    stage_started_at: datetime
+    energies_hartree: tuple[float, ...] = ()
+
+    @staticmethod
+    def extend(trail: "ProgressTrail | None", records: Sequence[ProgressRecord],
+               read_at: datetime) -> "ProgressTrail | None":
+        """The trail with the records of one read, at read_at on the service's clock, added in
+        the order the runner wrote them."""
+        if not records:
+            return trail
+        offset = read_at - records[-1].at
+        energies = list(trail.energies_hartree) if trail else []
+        for record in records:
+            at = record.at + offset
+            if trail is None:
+                trail = ProgressTrail(record, at, at)
+            elif record.stage != trail.latest.stage:
+                trail = ProgressTrail(record, trail.first_at, at)
+            else:
+                trail = ProgressTrail(record, trail.first_at, trail.stage_started_at)
+            if (record.stage == "optimisation" and record.step is not None
+                    and record.energy_hartree is not None):
+                energies.append(record.energy_hartree)
+        return ProgressTrail(trail.latest, trail.first_at, trail.stage_started_at,
+                             tuple(energies[-TRAIL_ENERGIES:]))
 
 
 def gradient_norms(rows: Sequence[Sequence[float]]) -> tuple[float, float]:

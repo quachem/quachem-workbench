@@ -11,6 +11,7 @@ docs/api/openapi.json, is built from it (api/openapi.py). An app created without
 with 503.
 """
 
+import dataclasses
 import errno
 import logging
 import os
@@ -45,17 +46,24 @@ from ..chem.materialise import build_molecules
 from ..core.basis import check_basis_covers, check_method_basis_covers
 from ..core.bundle import OUTPUT_DIR, RESULT_FILE
 from ..core.calculation import ResolvedCalculation, resolve
+from ..core.edit_history import EditHistory
 from ..core.errors import InputError, SettingError
 from ..core.ids import ID_PATTERN, is_plain_id
 from ..core.inputfile import parse_job_input
 from ..core.methods import METHODS
 from ..core.molecule import Molecule
-from ..core.result import read_result
+from ..core.result import Result, read_result
 from ..editor.errors import EditorError
 from ..editor.sessions import SessionNotFound, SessionsFull
 from ..executors.base import EngineUnavailable
 from ..executors.local import LocalDockerExecutor
-from ..jobs.approval import ApprovalLimits, approval_reasons
+from ..jobs.approval import (
+    ApprovalLimits,
+    approval_reasons,
+    held_reasons,
+    job_reasons,
+    submission_reasons,
+)
 from ..jobs.manager import InvalidOperation, NewJob, SubmissionRequest
 from ..jobs.model import ACTIVE_STATES
 from ..jobs.statemachine import CorruptJobHistory
@@ -81,10 +89,12 @@ from ..remote.images import BuildNotRunning, BuildRunning, build_state
 from ..remote.loginflow import device_login_url
 from ..service.audit import record_change
 from ..service.auth import TooManyCodes, UnsafeTokenFile, health_proof
-from ..service.home import default_projects_root
+from ..service.home import default_projects_folder, default_projects_root
 from ..service.notify import KeyringUnavailable
 from ..service.settings import Settings, SettingsError
+from ..storage.annotations import RecordTooLarge, StaleRecord
 from ..storage.base import CorruptRecord, NotFound, ProjectExists, StorageFull
+from ..storage.paper import NothingToDownload, PaperTooLarge
 from ..storage.records import JobSetRecord
 from .context import ApiContext
 from .events import stream
@@ -97,6 +107,7 @@ from .models import (
     MAX_TARGET_NAME_CHARS,
     AuthAnswerIn,
     AuthPromptOut,
+    AutomationCheckOut,
     AutomationGuardOut,
     AutomationKeyIn,
     AutomationSetupOut,
@@ -118,6 +129,7 @@ from .models import (
     ProgressData,
     ProjectIn,
     ProjectOut,
+    ProjectPatch,
     PromptFieldOut,
     RebuildOut,
     RegisterIn,
@@ -136,8 +148,8 @@ from .models import (
     TargetPatch,
     job_out,
     job_outs,
-    progress_out,
     project_out,
+    view_progress,
 )
 from .pages import router as pages_router
 from .security import (
@@ -183,7 +195,8 @@ _ERRORS = {
     404: "A project, job, job set, target or editor session named in the request does not "
          "exist.",
     409: "The operation is not possible in the current state, or the project already exists.",
-    413: f"The request body is larger than {MAX_BODY_BYTES} bytes.",
+    413: f"The request body is larger than {MAX_BODY_BYTES} bytes, or a record to save holds "
+         "more than the service keeps (the message says which).",
     422: "The request, its job input, a structure or a setting is not valid.",
     500: "The service failed: a record or settings file it wrote cannot be read back, or an "
          "unexpected error occurred. The message names the file when a stored file is at "
@@ -334,14 +347,16 @@ def _job(ctx: ApiContext, job_id: str) -> JobOut:
 
 
 def _set_out(ctx: ApiContext, record: JobSetRecord,
-             project_paths: dict[str, Path] | None = None) -> SetOut:
+             project_paths: dict[str, Path] | None = None,
+             project_names: dict[str, str] | None = None) -> SetOut:
     """A set with its jobs in the order the submission listed them."""
     views = {v.spec.job_id: v for v in ctx.manager.views(set_id=record.set_id)}
     paths = project_paths if project_paths is not None else ctx.storage.project_paths()
+    names = project_names if project_names is not None else ctx.storage.project_names()
     return SetOut(set_id=record.set_id, project_id=record.project_id, name=record.name,
                   created_at=record.created_at, route=record.route, actor=record.actor,
-                  jobs=[job_out(views[j], ctx.storage, paths) for j in record.job_ids
-                        if j in views])
+                  jobs=[job_out(views[j], ctx.storage, paths, names, {record.set_id: record.name})
+                        for j in record.job_ids if j in views])
 
 
 def _set(ctx: ApiContext, set_id: str) -> SetOut:
@@ -371,6 +386,8 @@ def _connection_out(ctx: ApiContext, config: TargetConfig) -> ConnectionOut | No
         automation_error=snap.automation_error, last_checked_at=snap.last_checked_at,
         next_check_at=snap.next_check_at, waiting_prompts=snap.waiting_prompts,
         login_pod=snap.login_pod,
+        automation_check=(None if snap.automation_check is None
+                          else AutomationCheckOut(**dataclasses.asdict(snap.automation_check))),
         facts=None if facts is None else RemoteFactsOut(user=facts.user, cpus=facts.cpus,
                                                         tools=sorted(facts.tools),
                                                         gpus=list(facts.gpus)),
@@ -514,29 +531,40 @@ def _automation_out(ctx: ApiContext, name: str, *, guard_installed: bool) -> Aut
         authorized_keys_line=authorized_keys_line(public, root=remote.remote_root,
                                                   user=auto.username or remote.username,
                                                   source_addresses=auto.source_addresses),
-        guard_path=guard_path(remote.remote_root), guard_installed=guard_installed)
+        guard_path=guard_path(remote.remote_root), guard_installed=guard_installed,
+        guard_version=GUARD_VERSION if guard_installed else None)
 
 
 def _submit(ctx: ApiContext, who: Caller, *, project_id: str,
             calculation: ResolvedCalculation, molecules: Sequence[Molecule], target: str,
             not_before: datetime | None = None, after: Sequence[str] = (), priority: int = 0,
-            set_name: str | None = None, rerun_of: str | None = None) -> SubmissionOut:
+            set_name: str | None = None, rerun_of: str | None = None,
+            edits: Sequence[EditHistory | None] = ()) -> SubmissionOut:
+    """edits: each molecule's history in the 3D editor, in molecule order, or none."""
     _target_config(ctx, target)
+    histories = list(edits) + [None] * (len(molecules) - len(edits))
     limits = ctx.settings.load().approval
-    reasons = approval_reasons(who.route, molecules, target, limits)
+    approval_reasons(who.route, molecules, target, limits)  # refuses an unknown route
+    held = who.route != "interface"
     try:
         views = ctx.manager.submit(SubmissionRequest(
             project_id=project_id, calculation=calculation,
-            molecules=tuple(NewJob(name=m.name or f"molecule-{i + 1}", molecule=m)
+            molecules=tuple(NewJob(name=m.name or f"molecule-{i + 1}", molecule=m,
+                                   approval_reasons=job_reasons(m, target, limits) if held else (),
+                                   edit=histories[i])
                             for i, m in enumerate(molecules)),
             route=who.route, target=target, actor=who.actor, set_name=set_name,
             not_before=_aware(not_before), priority=priority, after=tuple(after),
-            approval_reasons=reasons, rerun_of=rerun_of))
+            submission_reasons=submission_reasons(len(molecules), limits) if held else (),
+            rerun_of=rerun_of))
     except ValidationError as exc:  # a job record built from the request's values
         raise _invalid(exc) from exc
-    return SubmissionOut(jobs=job_outs(views, ctx.storage),
-                         set_id=views[0].spec.set_id, approval_required=bool(reasons),
-                         approval_reasons=list(reasons))
+    waiting = [v for v in views if v.status.approval == "pending"]
+    return SubmissionOut(jobs=job_outs(views, ctx.storage), set_id=views[0].spec.set_id,
+                         submission_id=views[0].spec.submission_id,
+                         approval_required=bool(waiting),
+                         waiting_job_ids=[v.spec.job_id for v in waiting],
+                         approval_reasons=list(held_reasons(v.spec for v in waiting)))
 
 
 # Service ------------------------------------------------------------------------------------
@@ -568,11 +596,13 @@ def health(request: Request,
 def service_status(ctx: Ctx, who: Who) -> ServiceOut:
     info = ctx.info
     return ServiceOut(version=info.version, pid=info.pid, port=info.port, url=info.url,
-                      started_at=info.started_at, reconciled=ctx.manager.reconciled,
+                      started_at=info.started_at, code_dir=info.code_dir,
+                      reconciled=ctx.manager.reconciled,
                       sleep=ctx.inhibitor.status(), notifications=ctx.notifier.status(),
                       storage_problem=ctx.manager.storage_problem,
                       rebuilding_index=ctx.rebuilding_index,
-                      unavailable_targets=ctx.manager.unavailable_targets())
+                      unavailable_targets=ctx.manager.unavailable_targets(),
+                      default_projects_folder=str(default_projects_folder()))
 
 
 @router.post("/service/stop", response_model=StopOut, status_code=202,
@@ -602,7 +632,7 @@ def browser_code(ctx: Ctx, who: Who,
 
 @router.get("/projects", response_model=list[ProjectOut], responses=errors(validates=False))
 def list_projects(ctx: Ctx, who: Who) -> list[ProjectOut]:
-    return [project_out(p) for p in ctx.storage.projects()]
+    return [project_out(p, ctx.storage) for p in ctx.storage.projects()]
 
 
 @router.post("/projects", response_model=ProjectOut, status_code=201,
@@ -622,7 +652,9 @@ def create_project(body: ProjectIn, ctx: Ctx, who: Who) -> ProjectOut:
                               "space and create the project again") from exc
         raise InputError(f"the project folder {path} cannot be created: "
                          f"{exc.strerror or exc}") from exc
-    return project_out(info)
+    out = project_out(info, ctx.storage)
+    ctx.bus.publish("project", out.model_dump(mode="json"))
+    return out
 
 
 @router.post("/projects/register", response_model=ProjectOut,
@@ -642,13 +674,38 @@ def register_project(body: RegisterIn, ctx: Ctx, who: Who) -> ProjectOut:
                          f"({exc.error_count()} errors)") from exc
     record_change(ctx.home.changes, route=who.route, actor=who.actor, kind="project-register",
                   data={"project_id": info.record.project_id, "path": str(info.path)})
-    return project_out(info)
+    out = project_out(info, ctx.storage)
+    ctx.bus.publish("project", out.model_dump(mode="json"))
+    return out
 
 
 @router.get("/projects/{project}", response_model=ProjectOut,
             responses=errors(404, validates=False))
 def show_project(project: str, ctx: Ctx, who: Who) -> ProjectOut:
-    return project_out(ctx.storage.find_project(project))
+    return project_out(ctx.storage.find_project(project), ctx.storage)
+
+
+@router.patch("/projects/{project}", response_model=ProjectOut,
+              responses=errors(403, 404, 409, 413, 507))
+def rename_project(project: str, body: ProjectPatch, ctx: Ctx, who: Who) -> ProjectOut:
+    """Rename a project. The name is written to the project's record and to the index; the
+    project's folder keeps its name. 409 when another project has the name, in any letter
+    case, and 404 when the project's folder cannot be found."""
+    before = ctx.storage.find_project(project)
+    try:
+        info = ctx.storage.rename_project(before.record.project_id, body.name)
+    except OSError as exc:
+        if exc.errno == errno.ENOSPC:
+            raise StorageFull(f"the disk that holds {before.path} is full ({exc.strerror}); free "
+                              "some space and rename the project again") from exc
+        raise InputError(f"the project's record in {before.path} cannot be written: "
+                         f"{exc.strerror or exc}") from exc
+    record_change(ctx.home.changes, route=who.route, actor=who.actor, kind="project-rename",
+                  data={"project_id": info.record.project_id, "from": before.record.name,
+                        "to": info.record.name})
+    out = project_out(info, ctx.storage)
+    ctx.bus.publish("project", out.model_dump(mode="json"))
+    return out
 
 
 # Jobs ---------------------------------------------------------------------------------------
@@ -659,7 +716,7 @@ def submit(body: SubmissionIn, ctx: Ctx, who: Who) -> SubmissionOut:
     project = ctx.storage.find_project(body.project)
     # Without a base folder, the input's xyz_file entries are matched only against the files
     # sent with it: the service never opens a file that a caller names.
-    job = parse_job_input(body.input_toml, Path("submitted input"), files=body.files)
+    job = parse_job_input(body.input_toml, Path("the job input"), files=body.files)
     request = job.calculation
     if body.device is not None:
         request = request.model_copy(update={"device": body.device})
@@ -679,7 +736,8 @@ def submit(body: SubmissionIn, ctx: Ctx, who: Who) -> SubmissionOut:
         raise SettingError("; ".join(problems))
     return _submit(ctx, who, project_id=project.record.project_id, calculation=calculation,
                    molecules=molecules, target=body.target, not_before=body.not_before,
-                   after=body.after, priority=body.priority, set_name=body.set_name)
+                   after=body.after, priority=body.priority, set_name=body.set_name,
+                   edits=[m.edit_history() for m in job.molecules])
 
 
 @router.get("/jobs", response_model=JobPage, responses=errors(404))
@@ -727,6 +785,26 @@ def show_job(job_id: str, ctx: Ctx, who: Who) -> JobOut:
 @router.get("/jobs/{job_id}/result", response_model=ResultOut,
             responses=errors(404, 409, validates=False))
 def job_result(job_id: str, ctx: Ctx, who: Who) -> ResultOut:
+    """A finished job's result with its summary. The provenance carries the molecule's history in
+    the 3D editor from the job's record (provenance.edit), which the result file does not hold."""
+    result = finished_result(ctx, job_id)
+    return ResultOut(job_id=job_id, summary=result_summary(result), result=result)
+
+
+def with_job_record(ctx: ApiContext, job_id: str, result: Result) -> Result:
+    """The result as the service serves and exports it: the result file's content, with the
+    molecule's history in the 3D editor from the job's record added to its provenance. The
+    engine never writes that history, and the result file is not rewritten."""
+    edit = ctx.storage.spec(job_id).edit
+    if edit is None:
+        return result
+    return result.model_copy(update={"provenance": result.provenance.model_copy(
+        update={"edit": edit})})
+
+
+def finished_result(ctx: ApiContext, job_id: str) -> Result:
+    """The result of a finished job, as with_job_record serves it; 404 for an unknown job, 409
+    when it has not finished or its result file cannot be read."""
     status = ctx.storage.status(_checked_id(job_id, "job"))
     if status.state != JobState.FINISHED:
         raise InvalidOperation(f"job {job_id} has no result (it is {status.state})")
@@ -736,7 +814,7 @@ def job_result(job_id: str, ctx: Ctx, who: Who) -> ResultOut:
     except (OSError, ValueError) as exc:  # removed or edited after the job settled
         raise InvalidOperation(f"the result file of job {job_id} cannot be read ({path}: "
                                f"{type(exc).__name__}: {exc})") from exc
-    return ResultOut(job_id=job_id, summary=result_summary(result), result=result)
+    return with_job_record(ctx, job_id, result)
 
 
 @router.post("/jobs/{job_id}/cancel", response_model=JobOut,
@@ -778,7 +856,8 @@ def rerun_job(job_id: str, body: RerunIn, ctx: Ctx, who: Who) -> SubmissionOut:
     spec = ctx.storage.spec(_checked_id(job_id, "job"))
     molecule = spec.molecule.model_copy(update={"name": spec.name})
     return _submit(ctx, who, project_id=spec.project_id, calculation=spec.calculation,
-                   molecules=[molecule], target=body.target or spec.target, rerun_of=job_id)
+                   molecules=[molecule], target=body.target or spec.target, rerun_of=job_id,
+                   edits=[spec.edit])
 
 
 # Job sets -----------------------------------------------------------------------------------
@@ -794,7 +873,8 @@ def list_sets(ctx: Ctx, who: Who,
     project_id = ctx.storage.find_project(project).record.project_id
     records = ctx.storage.sets(project_id, newest_first=True, limit=limit, offset=offset)
     paths = ctx.storage.project_paths()
-    return SetPage(items=[_set_out(ctx, r, paths) for r in records],
+    names = ctx.storage.project_names()
+    return SetPage(items=[_set_out(ctx, r, paths, names) for r in records],
                    total=ctx.storage.set_count(project_id), limit=limit, offset=offset)
 
 
@@ -1210,7 +1290,9 @@ def list_approvals(ctx: Ctx, who: Who) -> list[JobOut]:
     latest first; jobs submitted together in the order the submission listed them; then by
     job_id. Any credential may list them."""
     views = ctx.manager.views(states=[JobState.QUEUED], newest_first=True)
-    return job_outs([v for v in views if v.status.approval == "pending"], ctx.storage)
+    # A job with a cancel request cannot be approved (JobManager.approve), so it is not listed.
+    return job_outs([v for v in views if v.status.approval == "pending"
+                     and not v.status.cancel_requested], ctx.storage)
 
 
 @router.post("/approvals/{job_id}/approve", response_model=JobOut,
@@ -1219,6 +1301,28 @@ def approve_job(job_id: str, ctx: Ctx, who: Browser) -> JobOut:
     """Approve a job that waits for approval. Browser session only."""
     view = ctx.manager.approve(_checked_id(job_id, "job"), route=who.route, actor=who.actor)
     return job_out(view, ctx.storage)
+
+
+@router.post("/approvals/submissions/{submission_id}/approve", response_model=list[JobOut],
+             responses=browser_errors(404, 507, validates=False))
+def approve_submission(submission_id: str, ctx: Ctx, who: Browser) -> list[JobOut]:
+    """Approve every job of one submission that still waits for approval, and return them in
+    submission order. 404 when no job of the submission waits. Browser session only."""
+    views = ctx.manager.approve_submission(_checked_id(submission_id, "submission"),
+                                           route=who.route, actor=who.actor)
+    return job_outs(views, ctx.storage)
+
+
+@router.post("/submissions/{submission_id}/cancel-waiting", response_model=list[JobOut],
+             responses=errors(403, 404, 507, validates=False))
+def cancel_waiting(submission_id: str, ctx: Ctx, who: Who) -> list[JobOut]:
+    """Cancel the jobs of one submission that still wait for the researcher's approval, and
+    return them in submission order; an empty list when none waits any more. A job that was
+    approved, that is queued after its approval or that runs is left alone. qcw run
+    --no-approval-wait uses it. 404 when no job came with the submission."""
+    views = ctx.manager.cancel_waiting(_checked_id(submission_id, "submission"),
+                                       route=who.route, actor=who.actor)
+    return job_outs(views, ctx.storage)
 
 
 @router.post("/approvals/{job_id}/reject", response_model=JobOut,
@@ -1334,7 +1438,8 @@ class BodyLimitMiddleware:
 _STATUS: tuple[tuple[type[Exception], int, str | None], ...] = (
     (NotFound, 404, None), (InvalidOperation, 409, None), (ProjectExists, 409, None),
     (InputError, 422, None), (SettingError, 422, None), (SessionNotFound, 404, None),
-    (EditorError, 422, None), (CorruptRecord, 500, None),
+    (EditorError, 422, None), (RecordTooLarge, 413, None), (StaleRecord, 409, None),
+    (CorruptRecord, 500, None), (PaperTooLarge, 409, None), (NothingToDownload, 409, None),
     (CorruptJobHistory, 500, None), (TargetsFileError, 500, None),
     (SettingsError, 503, "settings_unusable"), (KeyringUnavailable, 503, "keyring_unavailable"),
     (EngineUnavailable, 503, "engine_unavailable"), (StorageFull, 507, "storage_full"),
@@ -1396,9 +1501,12 @@ def publish_jobs(ctx: ApiContext) -> None:
         if name in ctx.manager.targets:  # a removed target has nothing to show
             ctx.bus.publish("target", _target_out(ctx, name).model_dump(mode="json"))
     ctx.manager.target_listeners.append(publish_target)
-    ctx.manager.progress_listeners.append(
-        lambda job_id, record: ctx.bus.publish("progress", ProgressData(
-            job_id=job_id, progress=progress_out(record)).model_dump(mode="json")))
+    def publish_progress(view) -> None:
+        progress = view_progress(view)
+        if progress is not None:
+            ctx.bus.publish("progress", ProgressData(job_id=view.spec.job_id,
+                                                     progress=progress).model_dump(mode="json"))
+    ctx.manager.progress_listeners.append(publish_progress)
 
 
 class TargetEvents:
@@ -1487,6 +1595,7 @@ def start_target_events(ctx: ApiContext) -> TargetEvents:
     events = TargetEvents(ctx)
     if ctx.remote is not None:
         ctx.remote.hub.listeners.append(events.notify)
+        ctx.remote.hub.connected_listeners.append(ctx.manager.request_target_check)
         ctx.remote.images.listeners.append(events.notify)
     ctx.target_events = events
     return events
@@ -1569,10 +1678,14 @@ def create_app(ctx: ApiContext | None) -> FastAPI:
     from .admin import router as admin_router
     from .molecules import add_handlers as add_molecule_handlers
     from .molecules import router as molecules_router
+    from .results import router as results_router
+    from .sets import router as sets_router
 
     add_molecule_handlers(app)
     add_admin_handlers(app)
     app.include_router(molecules_router)
+    app.include_router(sets_router)
+    app.include_router(results_router)
     app.include_router(admin_router)
     app.include_router(webapp_router)
     _published_openapi(app)

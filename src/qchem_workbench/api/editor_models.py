@@ -9,7 +9,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from ..core.molecule import Molecule
+from ..core.molecule import Molecule, StructureRecord
 from ..editor.commands import CommandKind
 from ..editor.parsing import MAX_LINE_LENGTH
 from ..editor.session import Source
@@ -28,7 +28,7 @@ class StructureIn(BaseModel):
     state version 1 cannot compute, such as an empty structure or an odd electron count. A
     molecule record from a result is a valid StructureIn. Bonds are (atom, atom, order) with
     0-based atoms and an order of 1, 1.5, 2 or 3; without bonds the service perceives them from
-    the distances. Every coordinate must be finite and within 1,000,000 Å of the origin."""
+    the distances. Every coordinate must be finite and between -1,000,000 and 1,000,000 Å."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -43,6 +43,9 @@ class StructureIn(BaseModel):
     multiplicity: int = Field(default=1, ge=1, le=1000)
     bonds: list[tuple[int, int, float]] | None = Field(default=None, max_length=4 * MAX_ATOMS)
     parent_hash: str | None = Field(default=None, pattern=HASH_PATTERN)
+    # True when the researcher chose the name (typed it), so an edit that changes the formula
+    # keeps it; otherwise such an edit names the structure by its new formula.
+    name_chosen: bool = False
 
 
 class ProblemOut(BaseModel):
@@ -61,6 +64,8 @@ class StructureOut(BaseModel):
     multiplicity: int
     bonds: list[tuple[int, int, float]]
     parent_hash: str | None
+    # True when the researcher chose the name (StructureIn.name_chosen, or scene name).
+    name_chosen: bool
     content_hash: str
     electrons: int
     # Why a calculation cannot use the structure yet, in core/molecule.py's words.
@@ -76,10 +81,15 @@ class StructureOut(BaseModel):
 class EditorFileIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    name: str = Field(min_length=1, max_length=255, pattern=r"(?i)^[^/\\]+\.(xyz|sdf|mol)$",
-                      description="The file's name; its suffix (.xyz, .sdf or .mol) says how to "
-                                  "read it.")
+    name: str = Field(min_length=1, max_length=255, pattern=r"(?i)^[^/\\]+\.(xyz|json|sdf|mol)$",
+                      description="The file's name; its suffix (.xyz, .json for a molecule "
+                                  "record, .sdf or .mol) says how to read it.")
     text: str = Field(max_length=MAX_FILE_CHARS)
+    charge: int | None = Field(default=None, ge=-1000, le=1000,
+                               description="The charge of every structure in the file; "
+                                           "without it, a molecule record's charge or an SDF "
+                                           "or MOL file's formal charges give it, and an XYZ "
+                                           "file's structures have charge 0.")
 
 
 class EditorSessionIn(BaseModel):
@@ -221,6 +231,11 @@ class ExportOut(BaseModel):
     molecule: Molecule | None
     xyz: str | None
     log: str
+    # The structure the log starts from, as a molecule record with its bonds and bond orders and
+    # coordinates that read back as the same floats, and its charge. A job keeps them with the log
+    # (core/edit_history.py), so qcw edit run can repeat the edits from the job's record.
+    start: StructureRecord
+    start_charge: int
 
 
 class CommandInfo(BaseModel):
@@ -245,3 +260,6 @@ class VocabularyOut(BaseModel):
     elements: list[ElementOut]
     # The 3D view's colours: background, selection, focus, bond and label.
     palette: dict[str, str]
+    # The hotkey list's plain words for command lines that are not one command alone, such as
+    # ":cancel" or "delete sele"; a line that names one command is described by its summary.
+    key_descriptions: dict[str, str]

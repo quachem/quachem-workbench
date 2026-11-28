@@ -179,6 +179,7 @@ export class MoleculeViewer {
   show(state: ViewState, highlights: ViewHighlights): void {
     this.invalidate();
     const active = state.structures[state.active];
+    if (active === undefined) return;
     const coordinates = highlights.preview ?? active.coordinates_angstrom;
     // The camera fits the structure when it first appears and when it grows from one atom, since
     // a single atom gives it no extent to fit.
@@ -214,17 +215,18 @@ export class MoleculeViewer {
   ): void {
     const hidden = (i: number) => !this.display.hydrogens && s.elements[i] === "H";
     s.elements.forEach((symbol, i) => {
-      if (hidden(i)) return;
+      const at = coordinates[i];
+      if (hidden(i) || at === undefined) return;
       const radius = ATOM_SCALE[this.display.style](this.drawing.radius.get(symbol) ?? 0.75);
       const colour = (options.pickable && this.display.colours.get(i)) || (this.drawing.colour.get(symbol) ?? "#ff1493");
       const mesh = new THREE.Mesh(this.sphere, this.material(colour, options.opacity));
-      mesh.position.set(...coordinates[i]);
+      mesh.position.set(...at);
       mesh.scale.setScalar(radius);
       if (options.pickable) mesh.userData = { atom: i };
       else mesh.raycast = () => undefined;
       this.content.add(mesh);
-      if (options.selection?.has(i)) this.content.add(this.halo(coordinates[i], Math.max(radius, 0.25) * 1.45));
-      if (options.focus === i) this.content.add(this.ring(coordinates[i], Math.max(radius, 0.25) * 1.8));
+      if (options.selection?.has(i)) this.content.add(this.halo(at, Math.max(radius, 0.25) * 1.45));
+      if (options.focus === i) this.content.add(this.ring(at, Math.max(radius, 0.25) * 1.8));
       if (options.pickable && this.display.labels) {
         const label = document.createElement("span");
         label.textContent = `${symbol}${i + 1}`;
@@ -236,7 +238,7 @@ export class MoleculeViewer {
         label.style.color = this.drawing.palette.label;
         label.style.backgroundColor = this.drawing.palette.background;
         const object = new CSS2DObject(label);
-        object.position.set(...coordinates[i]);
+        object.position.set(...at);
         this.content.add(object);
       }
     });
@@ -264,8 +266,11 @@ export class MoleculeViewer {
   }
 
   private addBond(coordinates: readonly Vec3[], a: number, b: number, order: number, opacity: number, pickable: boolean): void {
-    const start = new THREE.Vector3(...coordinates[a]);
-    const end = new THREE.Vector3(...coordinates[b]);
+    const from = coordinates[a];
+    const to = coordinates[b];
+    if (from === undefined || to === undefined) return;
+    const start = new THREE.Vector3(...from);
+    const end = new THREE.Vector3(...to);
     const axis = end.clone().sub(start);
     const length = axis.length();
     if (length === 0) return;
@@ -291,7 +296,7 @@ export class MoleculeViewer {
 
   private points(atoms?: readonly number[] | null): THREE.Vector3[] {
     const indices = atoms ?? this.coordinates.map((_, i) => i);
-    return indices.filter((i) => i < this.coordinates.length).map((i) => new THREE.Vector3(...this.coordinates[i]));
+    return indices.flatMap((i) => { const at = this.coordinates[i]; return at ? [new THREE.Vector3(...at)] : []; });
   }
 
   /** Points the camera at the given atoms, or at the whole active structure. */

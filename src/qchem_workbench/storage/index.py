@@ -7,6 +7,7 @@ Each job row keeps its spec and folded status as JSON, which the storage layer r
 import sqlite3
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..jobs.model import JobSpec, JobState, JobStatus
@@ -46,6 +47,17 @@ def like_pattern(text: str) -> str:
     taken literally."""
     escaped = text.casefold().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     return f"%{escaped}%"
+
+
+@dataclass
+class SetFacts:
+    """What Index.set_facts reads for one job set."""
+
+    state_counts: dict[str, int] = field(default_factory=dict)
+    not_minimum: int = 0
+    targets: list[str] = field(default_factory=list)
+    # (task, method, basis) of each different calculation, in the order of submission.
+    calculations: list[tuple[str, str, str]] = field(default_factory=list)
 
 
 class Index:
@@ -152,13 +164,14 @@ class Index:
     @staticmethod
     def _job_filters(project_id: str | None, set_id: str | None,
                      states: Iterable[JobState] | None, target: str | None,
-                     q: str | None = None, job_ids: Iterable[str] | None = None
-                     ) -> tuple[str, list]:
+                     q: str | None = None, job_ids: Iterable[str] | None = None,
+                     set_ids: Iterable[str] | None = None) -> tuple[str, list]:
         where, args = [], []
-        if job_ids is not None:
-            job_ids = list(job_ids)
-            where.append(f"job_id IN ({', '.join('?' * len(job_ids))})")
-            args.extend(job_ids)
+        for column, values in (("job_id", job_ids), ("set_id", set_ids)):
+            if values is not None:
+                values = list(values)
+                where.append(f"{column} IN ({', '.join('?' * len(values))})")
+                args.extend(values)
         if q:
             where.append("search LIKE ? ESCAPE '\\'")
             args.append(like_pattern(q))
@@ -177,13 +190,14 @@ class Index:
              states: Iterable[JobState] | None = None, target: str | None = None,
              limit: int | None = None, offset: int = 0,
              newest_first: bool = False, q: str | None = None,
-             job_ids: Iterable[str] | None = None) -> list[tuple[JobSpec, JobStatus]]:
+             job_ids: Iterable[str] | None = None,
+             set_ids: Iterable[str] | None = None) -> list[tuple[JobSpec, JobStatus]]:
         """Matching jobs in submission order (creation time, then the order within one
         submission), or with newest_first in the order listings show: creation time, latest
         first, then the order within one submission, then job ID. The position column holds
         the JobSpec's position, which is written once, so it keeps the submission order after a
         job is moved in its queue."""
-        where, args = self._job_filters(project_id, set_id, states, target, q, job_ids)
+        where, args = self._job_filters(project_id, set_id, states, target, q, job_ids, set_ids)
         order = ("created_at DESC, position, job_id" if newest_first
                  else "created_at, position, job_id")
         sql = f"SELECT spec_json, status_json FROM jobs{where} ORDER BY {order} LIMIT ? OFFSET ?"
@@ -193,14 +207,94 @@ class Index:
 
     def job_count(self, project_id: str | None = None, set_id: str | None = None,
                   states: Iterable[JobState] | None = None, target: str | None = None,
-                  q: str | None = None, job_ids: Iterable[str] | None = None) -> int:
-        where, args = self._job_filters(project_id, set_id, states, target, q, job_ids)
+                  q: str | None = None, job_ids: Iterable[str] | None = None,
+                  set_ids: Iterable[str] | None = None) -> int:
+        where, args = self._job_filters(project_id, set_id, states, target, q, job_ids, set_ids)
         return self._db.execute(f"SELECT COUNT(*) FROM jobs{where}", args).fetchone()[0]
+
+    # One entry per job outside a set and one per set with at least one matching job.
+    _ENTRY_KEYS = ("SELECT CASE WHEN set_id IS NULL THEN 'job' ELSE 'set' END AS kind, "
+                   "COALESCE(set_id, job_id) AS key, MAX(created_at) AS at, "
+                   "MAX(position) AS pos FROM jobs{where} GROUP BY kind, key")
+
+    def entries(self, project_id: str | None = None, states: Iterable[JobState] | None = None,
+                q: str | None = None, limit: int | None = None,
+                offset: int = 0) -> list[tuple[str, str]]:
+        """The listing entries of the matching jobs, newest first: ("job", job_id) for a job
+        outside a set and ("set", set_id) for a set that has a matching job. An entry's place
+        in the order is its newest matching job's created_at (the jobs of one set share it),
+        then the position within the submission, then the key in descending order."""
+        where, args = self._job_filters(project_id, None, states, None, q)
+        sql = (self._ENTRY_KEYS.format(where=where)
+               + " ORDER BY at DESC, pos ASC, key DESC LIMIT ? OFFSET ?")
+        args += [-1 if limit is None else limit, offset]
+        return [(kind, key) for kind, key, _, _ in self._db.execute(sql, args).fetchall()]
+
+    def entry_count(self, project_id: str | None = None,
+                    states: Iterable[JobState] | None = None, q: str | None = None) -> int:
+        where, args = self._job_filters(project_id, None, states, None, q)
+        sql = f"SELECT COUNT(*) FROM ({self._ENTRY_KEYS.format(where=where)})"
+        return self._db.execute(sql, args).fetchone()[0]
+
+    def set_facts(self, set_ids: Iterable[str]) -> dict[str, "SetFacts"]:
+        """For each given set: how many of its jobs are in each state, how many finished
+        structures are not minima, and the targets and calculations its jobs use. Two queries
+        however many sets and jobs there are. A job that finished before its minimum marking
+        was recorded with its event (minimum_recorded false) is not counted as not a minimum."""
+        ids = list(set_ids)
+        facts = {i: SetFacts() for i in ids}
+        if not ids:
+            return facts
+        marks = ", ".join("?" * len(ids))
+        for set_id, state, count, not_minimum in self._db.execute(
+                "SELECT set_id, state, COUNT(*), SUM(CASE WHEN state = 'finished' AND "
+                "json_extract(status_json, '$.outcome') = 'completed' AND "
+                "json_extract(status_json, '$.is_minimum') = 0 THEN 1 ELSE 0 END) "
+                f"FROM jobs WHERE set_id IN ({marks}) GROUP BY set_id, state", ids):
+            facts[set_id].state_counts[state] = count
+            facts[set_id].not_minimum += not_minimum
+        for set_id, target, task, method, basis in self._db.execute(
+                "SELECT DISTINCT set_id, target, json_extract(spec_json, '$.calculation.task'), "
+                "json_extract(spec_json, '$.calculation.settings.method.value'), "
+                "json_extract(spec_json, '$.calculation.settings.basis.value') "
+                f"FROM jobs WHERE set_id IN ({marks}) ORDER BY set_id, position", ids):
+            fact = facts[set_id]
+            if target not in fact.targets:
+                fact.targets.append(target)
+            if (task, method, basis) not in fact.calculations:
+                fact.calculations.append((task, method, basis))
+        return facts
+
+    def job_sets(self, set_ids: Iterable[str]) -> dict[str, JobSetRecord]:
+        """The records of the given sets, by set ID, in one query per 500 sets."""
+        ids = list(set_ids)
+        records: dict[str, JobSetRecord] = {}
+        for start in range(0, len(ids), 500):  # SQLite limits the variables in one statement
+            chunk = ids[start:start + 500]
+            for (text,) in self._db.execute(
+                    f"SELECT record_json FROM sets WHERE set_id IN ({','.join('?' * len(chunk))})",
+                    chunk).fetchall():
+                record = JobSetRecord.model_validate_json(text)
+                records[record.set_id] = record
+        return records
 
     def job_set(self, set_id: str) -> JobSetRecord | None:
         row = self._db.execute("SELECT record_json FROM sets WHERE set_id = ?",
                                (set_id,)).fetchone()
         return JobSetRecord.model_validate_json(row[0]) if row else None
+
+    def set_names(self, set_ids: Iterable[str]) -> dict[str, str]:
+        ids = list(set_ids)
+        names: dict[str, str] = {}
+        for start in range(0, len(ids), 500):  # SQLite limits the variables in one statement
+            chunk = ids[start:start + 500]
+            rows = self._db.execute(
+                f"SELECT record_json FROM sets WHERE set_id IN ({','.join('?' * len(chunk))})",
+                chunk).fetchall()
+            for (text,) in rows:
+                record = JobSetRecord.model_validate_json(text)
+                names[record.set_id] = record.name
+        return names
 
     def set_count(self, project_id: str | None = None) -> int:
         if project_id is None:

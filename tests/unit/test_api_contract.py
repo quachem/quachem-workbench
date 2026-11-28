@@ -24,6 +24,7 @@ CREDENTIALS = [{"token": []}, {"browserSession": []}]
 BROWSER_SESSION = [{"browserSession": []}]
 DOWNLOAD_ROUTE = "GET /api/v1/downloads/archive"
 BROWSER_ONLY = {"POST /api/v1/approvals/{job_id}/approve",
+                "POST /api/v1/approvals/submissions/{submission_id}/approve",
                 "POST /api/v1/approvals/{job_id}/reject", "PUT /api/v1/settings/approval",
                 # Spec section 4: login prompts appear only in the workbench window, and
                 # trusting or removing a host key is the researcher's decision.
@@ -86,10 +87,16 @@ ROUTES = {
     "POST /api/v1/projects": WITH_BODY | {409, 507},
     "POST /api/v1/projects/register": WITH_BODY | {404, 409, 507},
     "GET /api/v1/projects/{project}": NO_INPUT | {404},
+    "PATCH /api/v1/projects/{project}": WITH_BODY | {404, 409, 507},
     "POST /api/v1/submissions": WITH_BODY | {404, 409, 507},
+    "POST /api/v1/submissions/{submission_id}/cancel-waiting": NO_INPUT_CHANGE | {404, 507},
     "GET /api/v1/jobs": BASE | {404},
+    "GET /api/v1/job-entries": BASE | {404},
     "GET /api/v1/jobs/{job_id}": NO_INPUT | {404},
     "GET /api/v1/jobs/{job_id}/result": NO_INPUT | {404, 409},
+    "GET /api/v1/jobs/{job_id}/scale-factors": NO_INPUT | {404, 409},
+    "GET /api/v1/jobs/{job_id}/ir-annotations": NO_INPUT | {404},
+    "PUT /api/v1/jobs/{job_id}/ir-annotations": WITH_BODY | {404, 409, 507},
     "POST /api/v1/jobs/{job_id}/cancel": NO_INPUT_CHANGE | {404, 409, 507},
     "POST /api/v1/jobs/{job_id}/priority": WITH_BODY | {404, 409, 507},
     "POST /api/v1/jobs/{job_id}/move": WITH_BODY | {404, 409, 507},
@@ -97,6 +104,8 @@ ROUTES = {
     "POST /api/v1/jobs/{job_id}/rerun": WITH_BODY | {404, 409, 507},
     "GET /api/v1/sets": BASE | {404},
     "GET /api/v1/sets/{set_id}": NO_INPUT | {404},
+    "GET /api/v1/sets/{set_id}/comparison": NO_INPUT | {404},
+    "POST /api/v1/sets/{set_id}/spectrum-match": WITH_BODY | {404},
     "POST /api/v1/sets/{set_id}/cancel": NO_INPUT_CHANGE | {404, 409, 507},
     "POST /api/v1/sets/{set_id}/reschedule": WITH_BODY | {404, 409, 507},
     "GET /api/v1/targets": NO_INPUT,
@@ -106,6 +115,7 @@ ROUTES = {
     "PUT /api/v1/settings/email-password": WITH_BODY | {409, 507},
     "GET /api/v1/approvals": NO_INPUT,
     "POST /api/v1/approvals/{job_id}/approve": NO_INPUT_CHANGE | {404, 409, 507},
+    "POST /api/v1/approvals/submissions/{submission_id}/approve": NO_INPUT_CHANGE | {404, 507},
     "POST /api/v1/approvals/{job_id}/reject": NO_INPUT_CHANGE | {404, 409, 507},
     "PUT /api/v1/settings/approval": WITH_BODY | {507},
     "POST /api/v1/index/rebuild": NO_INPUT_CHANGE | {507},
@@ -126,12 +136,20 @@ ROUTES = {
     "POST /api/v1/targets/{name}/image/cancel": NO_INPUT_CHANGE | {404, 409, 507},
     "GET /api/v1/methods": NO_INPUT,
     "POST /api/v1/molecules/prepare": WITH_BODY,
+    "POST /api/v1/molecules/check": WITH_BODY,
+    "GET /api/v1/basis-sets": BASE,
+    "POST /api/v1/basis-sets/check": WITH_BODY,
+    "POST /api/v1/molecules/depict": WITH_BODY,
     "GET /api/v1/lookup/name": BASE | {404, 409},
     "GET /api/v1/service/start-mode": NO_INPUT,
     "PUT /api/v1/service/start-mode": WITH_BODY | {409, 507},
     "GET /api/v1/projects/{project}/archive": NO_INPUT | {404, 409},
     "POST /api/v1/projects/{project}/archive-link": NO_INPUT_CHANGE | {404, 409},
     "GET /api/v1/downloads/archive": NO_INPUT | {409, 507},
+    "GET /api/v1/jobs/{job_id}/paper": NO_INPUT | {404, 409},
+    "POST /api/v1/jobs/{job_id}/paper-link": NO_INPUT_CHANGE | {404, 409},
+    "GET /api/v1/sets/{set_id}/paper": NO_INPUT | {404, 409},
+    "POST /api/v1/sets/{set_id}/paper-link": NO_INPUT_CHANGE | {404, 409},
     "GET /api/v1/editor/vocabulary": NO_INPUT,
     "POST /api/v1/editor/sessions": WITH_BODY,
     "GET /api/v1/editor/sessions/{session_id}": NO_INPUT | {404},
@@ -232,8 +250,8 @@ def test_the_event_stream_is_declared_as_server_sent_event_messages(document):
         "schema": {"$ref": "#/components/schemas/EventMessage"}}}
     message = document["components"]["schemas"]["EventMessage"]
     assert message["discriminator"]["propertyName"] == "event"
-    assert sorted(message["discriminator"]["mapping"]) == ["job", "progress", "resync",
-                                                           "target"]
+    assert sorted(message["discriminator"]["mapping"]) == ["job", "progress", "project",
+                                                           "resync", "target"]
 
 
 def test_the_command_line_settings_patch_has_no_approval_limits(document):
@@ -379,15 +397,17 @@ def test_other_request_fields_above_their_limits_are_refused(model, fields, mess
 
 JOB = {
     "job_id": "33333333-3333-4333-8333-333333333333",
-    "project_id": "44444444-4444-4444-8444-444444444444",
-    "set_id": "55555555-5555-4555-8555-555555555555",
+    "project_id": "44444444-4444-4444-8444-444444444444", "project_name": "Tautomers",
+    "set_id": "55555555-5555-4555-8555-555555555555", "set_name": "C2H4O isomers",
     "name": "water-1", "target": "local", "task": "single-point", "method": "hf",
-    "basis": "def2-svp", "route": "cli", "actor": "agent-1",
+    "basis": "def2-svp", "method_display": "HF/def2-SVP", "route": "cli", "actor": "agent-1",
     "created_at": "2026-11-24T12:00:00Z", "state": "queued", "outcome": None, "failure": None,
     "priority": 0, "position": 1795521600.0, "not_before": "2026-11-24T20:00:00Z",
     "approval": "pending",
-    "approval_reasons": ["2 jobs in one submission is above the limit of 1"],
-    "cancel_requested": False, "depends_on": [], "rerun_of": None,
+    "approval_reasons": [],
+    "submission_id": "66666666-6666-4666-8666-666666666666",
+    "submission_reasons": ["2 jobs in one submission is above the limit of 1"],
+    "cancel_requested": False, "depends_on": [], "depends_on_names": [], "rerun_of": None,
     "holds": [{"code": "awaiting_approval",
                "message": "waiting for the researcher's approval in the workbench window"}],
     "late_start": None,
@@ -397,6 +417,7 @@ JOB = {
     "unconfirmed_reason": None, "begin_at": None,
     "provisional_defaults": ["scf_conv_tol"],
     "bundle_dir": "/home/researcher/qchem-workbench/test/jobs/33333333/bundle",
+    "remote_folder": None,
     "result_available": False,
     "is_minimum": None, "imaginary_count": None, "progress": None,
 }
@@ -418,7 +439,10 @@ PROGRESS = {
                    "max_displacement_angstrom": 1.8e-3},
     "at": "2026-11-24T20:09:30Z",
     "summary": "optimisation step 12: energy -154.0731 hartree, down 2.1e-5; "
-               "max gradient 3.4e-4"}
+               "max gradient 3.4e-4",
+    "stage_index": 1, "stage_count": 2, "stage_started_at": "2026-11-24T20:05:10Z",
+    "job_started_at": "2026-11-24T20:05:05Z", "measured_at": "2026-11-24T20:09:35Z",
+    "energies_hartree": [-154.0702, -154.0729, -154.07310, -154.07312]}
 RUNNING_JOB = {**JOB, "task": "opt", "state": "running", "approval": "not_required",
                "approval_reasons": [], "holds": [], "not_before": None,
                "history": [{"state": "queued", "at": "2026-11-24T12:00:00Z"},
@@ -428,7 +452,7 @@ RUNNING_JOB = {**JOB, "task": "opt", "state": "running", "approval": "not_requir
 PROJECT = {"project_id": "44444444-4444-4444-8444-444444444444", "name": "Tautomers",
            "path": "/home/researcher/qchem-workbench/tautomers",
            "created_at": "2026-11-24T12:00:00Z", "route": "interface", "actor": None,
-           "available": True}
+           "available": True, "job_count": 3, "set_count": 1}
 TARGET_CONFIG = {"name": "local", "kind": "local-docker", "engine": "real", "max_concurrent": 2,
                  "cpus_per_job": None, "gpu_devices": ["0"],
                  "run_windows": ["daily 20:00-07:00"], "min_free_disk_mb": 1024,
@@ -465,7 +489,10 @@ REMOTE_TARGET = {
                    "next_check_at": "2026-11-25T10:04:00Z", "waiting_prompts": 0,
                    "facts": {"user": "clg_x", "cpus": 32,
                              "tools": ["apptainer", "sacct", "sbatch"], "gpus": []},
-                   "host_key_fingerprints": ["SHA256:" + "A" * 43], "login_pod": None},
+                   "host_key_fingerprints": ["SHA256:" + "A" * 43], "login_pod": None,
+                   "automation_check": {"started_at": "2026-11-24T09:00:00Z",
+                                        "finished_at": "2026-11-24T09:00:03Z", "ok": True,
+                                        "error": None}},
     "image": {"state": "building", "reference": SIF, "digest": "sha256:" + "c" * 64,
               "message": f"Building {SIF} on hpc.example.org in Slurm job 4242.",
               "updated_at": "2026-11-25T10:01:00Z", "build_job": "4242"},
@@ -505,11 +532,28 @@ EXAMPLES = [
                       "target": "local", "device": "gpu", "not_before": "2026-11-24T20:00:00Z",
                       "after": ["33333333-3333-4333-8333-333333333333"], "priority": 5,
                       "set_name": "pair"}),
-    ("SubmissionOut", {"jobs": [JOB], "set_id": JOB["set_id"], "approval_required": True,
-                       "approval_reasons": JOB["approval_reasons"]}),
+    ("SubmissionOut", {"jobs": [JOB], "set_id": JOB["set_id"],
+                       "submission_id": JOB["submission_id"], "approval_required": True,
+                       "waiting_job_ids": [JOB["job_id"]],
+                       "approval_reasons": JOB["submission_reasons"]}),
     ("SetOut", {"set_id": JOB["set_id"], "project_id": JOB["project_id"], "name": "pair",
                 "created_at": "2026-11-24T12:00:00Z", "route": "cli", "actor": "agent-1",
                 "jobs": [JOB, FAILED_JOB]}),
+    ("EntryPage", {"items": [
+        {"kind": "job", "job": {**RUNNING_JOB, "set_id": None, "set_name": None, "target": "hpc",
+                                "remote_folder": "/home/clg_x/qcw/jobs/" + JOB["job_id"]},
+         "set": None},
+        {"kind": "set", "job": None, "set": {
+            "set_id": JOB["set_id"], "project_id": JOB["project_id"], "name": "C2H4O isomers",
+            "created_at": "2026-11-24T12:00:00Z", "route": "cli", "actor": "agent-1",
+            "job_count": 3,
+            "state_counts": {"queued": 1, "submitted": 0, "running": 0, "finished": 1,
+                             "failed": 1, "cancelled": 0},
+            "not_minimum": 0, "targets": ["local"],
+            "calculations": [{"task": "single-point", "method": "hf", "basis": "def2-svp",
+                              "method_display": "HF/def2-SVP"}],
+            "members": [FAILED_JOB]}}],
+        "total": 2, "limit": 200, "offset": 0}),
     ("PriorityIn", {"priority": -3}),
     ("MoveIn", {"before": None, "after": None, "to": "top"}),
     ("RescheduleIn", {"not_before": None}),
@@ -561,7 +605,8 @@ EXAMPLES = [
         "authorized_keys_line": 'restrict,from="203.0.113.*",command="/home/clg_x/qcw/bin/'
                                 'qcw-remote-guard /home/clg_x/qcw clg_x" ssh-ed25519 AAAAC3Nza '
                                 "qchem-workbench automation",
-        "guard_path": "/home/clg_x/qcw/bin/qcw-remote-guard", "guard_installed": False}),
+        "guard_path": "/home/clg_x/qcw/bin/qcw-remote-guard", "guard_installed": False,
+        "guard_version": None}),
     ("ImageBuildIn", {"image": None}),
     ("Settings", SETTINGS),
     ("SettingsPatch", {"port": 48211, "engine_image": None, "projects_root": "/data/qcw",
@@ -569,9 +614,11 @@ EXAMPLES = [
                        "name_lookup": False}),
     ("ServiceOut", {"version": "0.1.0", "pid": 4242, "port": 8765,
                     "url": "http://127.0.0.1:8765", "started_at": "2026-11-24T12:00:00Z",
+                    "code_dir": "/home/ada/src/qchem-workbench/src/qchem_workbench",
                     "reconciled": True, "sleep": "sleep is allowed: no job is queued or running",
                     "notifications": "desktop notifications are on", "storage_problem": None,
-                    "rebuilding_index": False, "unavailable_targets": {}}),
+                    "rebuilding_index": False, "unavailable_targets": {},
+                    "default_projects_folder": "/home/ada/qchem-workbench"}),
     ("StopOut", {"stopping": True}),
     ("BrowserCodeOut", {"path": "/home/ada/.local/share/qchem-workbench/signin-3f9c2a.html"}),
     ("RebuildOut", {"projects": 1, "jobs": 2, "sets": 1, "problems": []}),
@@ -580,6 +627,8 @@ EXAMPLES = [
     ("EventMessage", {"event": "target", "id": "e1:8", "data": REMOTE_TARGET}),
     ("EventMessage", {"event": "progress", "id": "e1:9",
                       "data": {"job_id": RUNNING_JOB["job_id"], "progress": PROGRESS}}),
+    ("EventMessage", {"event": "project", "id": "e1:10", "data": PROJECT}),
+    ("ProjectPatch", {"name": "Tautomers, round 2"}),
     ("PasswordIn", {"password": "s3cret-pass"}),
     ("ApprovalLimits", {"max_jobs_per_submission": 5, "max_atoms": 80,
                         "targets_requiring_approval": ["cluster"]}),
@@ -603,7 +652,7 @@ def test_each_example_document_is_valid_under_its_published_schema(document, nam
 def test_a_result_document_is_valid_under_its_published_schema(document, completed_result):
     summary = models.ResultSummary(
         status="completed", phase="gas", energy_hartree=-76.41888582246563, is_minimum=True,
-        imaginary_count=0, warnings=[], device="cpu",
+        imaginary_count=0, not_minimum_cause=None, warnings=[], device="cpu",
         thermochemistry=completed_result.thermochemistry, failure=None,
         methods_paragraph="Calculations used PySCF 2.15.1.",
         citations=[{"key": "pyscf-2020", "short": "Sun et al., 2020",

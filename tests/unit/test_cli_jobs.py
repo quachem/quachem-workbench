@@ -36,6 +36,29 @@ def test_submit_returns_the_queued_jobs_without_waiting(cli_client, tmp_path):
     assert [j["state"] for j in body["jobs"]] == ["queued", "queued"]
 
 
+def test_submit_text_names_the_one_job_of_two_that_waits_for_approval(cli_client, tmp_path):
+    from helpers import small_and_large_input
+
+    from qchem_workbench.jobs.approval import ApprovalLimits
+
+    cli_client.ctx.settings.update(approval=ApprovalLimits(max_atoms=2))
+    result = runner.invoke(cli.app, ["submit", str(small_and_large_input(tmp_path)),
+                                     "--project", "Test"])
+    assert result.exit_code == 0, result.output
+    assert ("1 of the 2 jobs (water) waits for the researcher's approval in the workbench "
+            "window (qcw open): a molecule with 3 atoms is above the limit of 2 atoms. The other "
+            "1 job needs no approval and starts as usual") in result.stdout
+
+
+def test_submit_text_says_these_jobs_wait_when_the_job_count_holds_both(cli_client, tmp_path):
+    from qchem_workbench.jobs.approval import ApprovalLimits
+
+    cli_client.ctx.settings.update(approval=ApprovalLimits(max_jobs_per_submission=1))
+    result = runner.invoke(cli.app, ["submit", str(_input(tmp_path, 2)), "--project", "Test"])
+    assert ("These jobs wait for the researcher's approval in the workbench window (qcw open): "
+            "2 jobs in one submission is above the limit of 1") in result.stdout
+
+
 def test_submit_with_a_local_start_time_stores_it_with_the_computers_time_zone(cli_client,
                                                                                tmp_path):
     body = _submit(tmp_path, "--start-at", "2026-11-24T20:00")
@@ -117,6 +140,78 @@ def test_jobs_result_prints_the_summary_and_the_full_result(cli_env, tmp_path):
     assert body["result"]["phase"] == "gas"
 
 
+def test_jobs_scale_factors_says_hartree_fock_has_no_fitted_factor_yet(cli_env, tmp_path,
+                                                                      monkeypatch):
+    from qchem_workbench.core import scale_factors
+
+    monkeypatch.setattr(scale_factors, "SCALE_FACTORS_FILE", tmp_path / "absent.json")
+    job_id = _submit(tmp_path)["jobs"][0]["job_id"]
+    _invoke("jobs", "wait", job_id, "--timeout", "30")
+    code, body = _invoke("jobs", "scale-factors", job_id)
+    assert (code, body["schema"], body["fitted"], body["fitted_note"], body["published"]) == (
+        0, "qcw.scale-factors.v1", None,
+        "The workbench has not fitted a factor for Hartree-Fock yet.", [])
+
+
+def test_jobs_peaks_saves_peaks_with_intensity_letters_and_jobs_result_includes_them(
+        cli_env, tmp_path):
+    job_id = _submit(tmp_path)["jobs"][0]["job_id"]
+    _invoke("jobs", "wait", job_id, "--timeout", "30")
+    code, body = _invoke("jobs", "peaks", job_id, "--set", "1715 s C=O", "--set", "2970 m")
+    assert (code, body["schema"], body["annotations"]["peaks"]) == (0, "qcw.ir-annotations.v1", [
+        {"wavenumber": 1715.0, "label": "C=O", "intensity": "s"},
+        {"wavenumber": 2970.0, "label": "", "intensity": "m"}])
+    code, body = _invoke("jobs", "result", job_id)
+    assert (code, [p["wavenumber"] for p in body["annotations"]["peaks"]]) == (0, [1715.0, 2970.0])
+
+
+def test_jobs_peaks_with_a_line_without_a_wavenumber_exits_2(cli_client, tmp_path):
+    code, body = _invoke("jobs", "peaks", "job-1", "--set", "strong")
+    assert (code, body["error"]) == (
+        2, '--set: item 1: "strong" does not start with a wavenumber in cm-1')
+
+
+def test_jobs_peaks_lists_the_saved_peaks_as_peak_list_lines(cli_env, tmp_path):
+    job_id = _submit(tmp_path)["jobs"][0]["job_id"]
+    runner.invoke(cli.app, ["jobs", "peaks", job_id, "--set", "1715 s C=O"])
+    out = runner.invoke(cli.app, ["jobs", "peaks", job_id]).stdout
+    assert out.splitlines()[1] == "  1715 s C=O  (no predicted mode nearby)"
+
+
+def test_jobs_peaks_set_splits_peaks_on_commas(cli_client, tmp_path):
+    job_id = _submit(tmp_path)["jobs"][0]["job_id"]
+    code, body = _invoke("jobs", "peaks", job_id, "--set", "1715 s C=O, 2970 m")
+    assert (code, [p["wavenumber"] for p in body["annotations"]["peaks"]]) == (0, [1715.0, 2970.0])
+
+
+def test_jobs_peaks_refuses_a_scale_factor_above_2_before_reaching_the_service(cli_client):
+    code, body = _invoke("jobs", "peaks", "job-1", "--factor", "9.7")
+    assert (code, body["error"]) == (
+        2, "--factor 9.7: a scale factor must be above 0 and at most 2")
+
+
+def test_jobs_peaks_names_the_mode_each_saved_peak_pairs_with(cli_env, tmp_path, monkeypatch):
+    from qchem_workbench.core import scale_factors
+
+    monkeypatch.setattr(scale_factors, "SCALE_FACTORS_FILE", tmp_path / "absent.json")
+    job_id = _submit(tmp_path)["jobs"][0]["job_id"]
+    _invoke("jobs", "wait", job_id, "--timeout", "30")
+    runner.invoke(cli.app, ["jobs", "peaks", job_id, "--set", "1640 s, 3000 w", "--factor", "1"])
+    out = runner.invoke(cli.app, ["jobs", "peaks", job_id]).stdout.splitlines()
+    assert out[1:3] == ["  1640 s  (mode 1, 1636.5 cm-1)", "  3000 w  (no predicted mode nearby)"]
+
+
+def test_jobs_result_reports_unreadable_saved_ir_data_as_a_warning(cli_env, tmp_path):
+    job_id = _submit(tmp_path)["jobs"][0]["job_id"]
+    _invoke("jobs", "wait", job_id, "--timeout", "30")
+    folder = cli_env.ctx.storage.job_path(job_id) / "researcher"
+    folder.mkdir()
+    (folder / "ir.json").write_text("{", encoding="utf-8")
+    code, body = _invoke("jobs", "result", job_id)
+    assert (code, body["annotations"], body["annotations_problem"].startswith(
+        "the IR data saved with the job cannot be read")) == (0, None, True)
+
+
 def test_jobs_rerun_creates_a_new_job_that_names_the_original(cli_client, tmp_path):
     job_id = _submit(tmp_path)["jobs"][0]["job_id"]
     code, body = _invoke("jobs", "rerun", job_id)
@@ -181,6 +276,33 @@ def test_sets_list_pages_and_reports_the_total(cli_client, tmp_path):
     assert body["total"] == 2
     code, body = _invoke("sets", "list", "--project", "Test", "--all")
     assert [s["set_id"] for s in body["sets"]] == [second, first]
+
+
+def test_jobs_grouped_lists_a_set_as_one_entry_with_its_members(cli_client, tmp_path):
+    pair = _submit(tmp_path, n=2)
+    cli_client.clock.advance(seconds=1)
+    single = _submit(tmp_path)["jobs"][0]["job_id"]
+    code, body = _invoke("jobs", "grouped")
+    assert code == 0 and body["schema"] == "qcw.job-entries.v1"
+    assert [(e["kind"], e["set"]["job_count"] if e["set"] else e["job"]["job_id"])
+            for e in body["entries"]] == [("job", single), ("set", 2)]
+    assert (body["entries"][1]["set"]["set_id"], body["total"]) == (pair["set_id"], 2)
+
+
+def test_jobs_grouped_prints_a_set_with_its_state_in_one_line(cli_client, tmp_path):
+    _submit(tmp_path, "--set-name", "pair", n=2)
+    result = runner.invoke(cli.app, ["jobs", "grouped"])
+    assert result.exit_code == 0, result.stdout
+    [line] = [x for x in result.stdout.splitlines() if x.startswith("set pair ")]
+    assert line.endswith(": 2 queued")
+
+
+def test_a_set_state_line_counts_finished_out_of_all_and_names_a_non_minimum():
+    from qchem_workbench.cli.job_cmds import set_state_text
+    counts = {"queued": 0, "submitted": 0, "running": 0, "finished": 2, "failed": 1,
+              "cancelled": 0}
+    assert set_state_text({"job_count": 3, "state_counts": counts, "not_minimum": 1}) == (
+        "2 of 3 finished, 1 failed, 1 not a minimum")
 
 
 def test_submit_sends_each_xyz_file_under_the_path_written_in_the_input(cli_client, tmp_path):
@@ -249,7 +371,7 @@ def test_the_job_line_marks_a_finished_job_that_is_not_a_minimum():
            "holds": [], "late_start": None, "confirmed_current": True,
            "is_minimum": False, "imaginary_count": 1}
     assert job_line(job) == ("job-1  finished   ammonia  (opt-freq, r2scan-3c, target local)"
-                             "  NOT A MINIMUM: imaginary frequencies present")
+                             "  NOT A MINIMUM: 1 imaginary frequency")
     assert job_line({**job, "imaginary_count": 0}) == (
         "job-1  finished   ammonia  (opt-freq, r2scan-3c, target local)  NOT A MINIMUM")
     assert job_line({**job, "is_minimum": True, "imaginary_count": 0}) == (
@@ -282,3 +404,135 @@ def test_the_job_line_says_whether_an_unconfirmed_state_is_being_checked_or_unre
         "    last confirmed 2026-11-25T21:31:00Z; checking target local now")
     assert job_line({**job, "confirmation": "target_unreachable"}).splitlines()[1] == (
         "    last confirmed 2026-11-25T21:31:00Z; target local cannot be reached")
+
+
+def _isomer_set(cli_client, completed_result, tmp_path):
+    from helpers import finished_isomer_set
+
+    molecules = "".join(f'[[molecule]]\nname = "{n}"\nsmiles = "{s}"\n' for n, s in (
+        ("acetaldehyde", "CC=O"), ("vinyl alcohol", "C=CO"), ("oxirane", "C1CO1")))
+    path = tmp_path / "isomers.toml"
+    path.write_text('[calculation]\ntask = "single-point"\nmethod = "hf"\nbasis = "def2-svp"\n'
+                    'device = "cpu"\n' + molecules, encoding="utf-8")
+    code, body = _invoke("submit", str(path), "--project", "Test")
+    assert code == 0, body
+    finished_isomer_set(cli_client, completed_result, body["jobs"])
+    return body["set_id"]
+
+
+def test_sets_show_prints_the_ranking_with_its_gas_phase_label(cli_client, completed_result,
+                                                               tmp_path):
+    set_id = _isomer_set(cli_client, completed_result, tmp_path)
+    result = runner.invoke(cli.app, ["sets", "show", set_id])
+    assert result.exit_code == 0, result.stdout
+    assert "Acetaldehyde is lowest in G" in result.stdout
+    assert "All results are gas-phase values." in result.stdout
+
+
+def test_sets_show_prints_vinyl_alcohol_second_42_01_kj_per_mol_above(cli_client, completed_result,
+                                                                     tmp_path):
+    set_id = _isomer_set(cli_client, completed_result, tmp_path)
+    lines = runner.invoke(cli.app, ["sets", "show", set_id]).stdout.splitlines()
+    [row] = [x.split() for x in lines if x.startswith("  2    vinyl alcohol")]
+    assert row[:5] == ["2", "vinyl", "alcohol", "42.01", "40.70"]
+
+
+def test_sets_show_in_kcal_per_mol_prints_the_sentence_and_table_in_kcal_per_mol(
+        cli_client, completed_result, tmp_path):
+    set_id = _isomer_set(cli_client, completed_result, tmp_path)
+    out = runner.invoke(cli.app, ["sets", "show", set_id, "--unit", "kcal/mol"]).stdout
+    assert "vinyl alcohol is 10.04 kcal/mol higher" in out
+    assert "Relative energies in kcal/mol." in out
+
+
+def test_sets_show_json_carries_the_comparison(cli_client, completed_result, tmp_path):
+    set_id = _isomer_set(cli_client, completed_result, tmp_path)
+    code, body = _invoke("sets", "show", set_id)
+    assert (code, body["comparison"]["groups"][0]["lowest"]) == (0, "acetaldehyde")
+
+
+def test_a_population_below_a_twentieth_of_a_percent_prints_as_below_0_1_percent():
+    from qchem_workbench.cli.job_cmds import population_text
+    assert [population_text(p) for p in (0.999999956, 4.37e-8, None)] == ["100.0%", "<0.1%", ""]
+
+
+def test_sets_match_with_peaks_ranks_acetaldehyde_first(cli_client, completed_result, tmp_path):
+    set_id = _isomer_set(cli_client, completed_result, tmp_path)
+    code, body = _invoke("sets", "match", set_id, "--peaks", "1748")
+    assert (code, body["schema"], body["rows"][0]["name"]) == (
+        0, "qcw.spectrum-match.v1", "acetaldehyde")
+
+
+def test_sets_match_reads_a_two_column_transmittance_file(cli_client, completed_result, tmp_path):
+    from qchem_workbench.core.spectrum_match import predicted_curve
+
+    set_id = _isomer_set(cli_client, completed_result, tmp_path)
+    x = [400.0 + 4 * i for i in range(901)]
+    rows = [f"{a},{100 - b}" for a, b in zip(x, predicted_curve([(870.0, 80.0)], 1.0, 10.0, x),
+                                              strict=True)]
+    path = tmp_path / "measured.csv"
+    path.write_text("wavenumber,%T\n" + "\n".join(rows), encoding="utf-8")
+    code, body = _invoke("sets", "match", set_id, "--spectrum", str(path))
+    assert (code, body["rows"][0]["name"]) == (0, "oxirane")
+
+
+def test_sets_match_prints_the_note_that_a_score_does_not_prove_a_structure(
+        cli_client, completed_result, tmp_path):
+    set_id = _isomer_set(cli_client, completed_result, tmp_path)
+    result = runner.invoke(cli.app, ["sets", "match", set_id, "--peaks", "1748"])
+    assert result.exit_code == 0 and "does not prove the structure" in result.stdout
+
+
+def test_sets_match_without_a_spectrum_or_peaks_exits_2(cli_client):
+    code, body = _invoke("sets", "match", "set-1")
+    assert (code, body["error"]) == (2, "give exactly one of --spectrum and --peaks")
+
+
+def test_sets_match_reads_a_jcamp_dx_file_and_ranks_oxirane_first(cli_client, completed_result,
+                                                                  tmp_path):
+    from qchem_workbench.core.spectrum_match import predicted_curve
+
+    set_id = _isomer_set(cli_client, completed_result, tmp_path)
+    x = [400.0 + 4 * i for i in range(901)]
+    y = predicted_curve([(870.0, 80.0)], 1.0, 10.0, x)
+    table = [f"{x[i]:g} " + " ".join(f"{v:.6f}" for v in y[i:i + 10]) for i in range(0, 901, 10)]
+    path = tmp_path / "measured.jdx"
+    path.write_text("\n".join(["##TITLE=film", "##JCAMP-DX=4.24", "##XUNITS=1/CM",
+                               "##YUNITS=ABSORBANCE", "##FIRSTX=400", "##LASTX=4000",
+                               "##NPOINTS=901", "##XYDATA=(X++(Y..Y))", *table, "##END="]),
+                    encoding="utf-8")
+    code, body = _invoke("sets", "match", set_id, "--spectrum", str(path))
+    assert (code, body["kind"], body["rows"][0]["name"]) == (0, "trace", "oxirane")
+
+
+def test_sets_match_refuses_a_spectrum_of_more_than_100000_points_before_sending_it(tmp_path):
+    path = tmp_path / "huge.csv"
+    path.write_text("\n".join(f"{400 + i * 0.01:.2f},1" for i in range(100_001)), encoding="utf-8")
+    code, body = _invoke("sets", "match", "set-1", "--spectrum", str(path))
+    assert code == 2 and body["error"].endswith(
+        "has 100001 points; the comparison reads at most 100000, so thin the spectrum or cut it "
+        "to 400-4000 cm-1 first")
+
+
+def test_jobs_export_writes_the_jobs_zip_for_a_paper(cli_env, tmp_path):
+    import zipfile
+    job_id = _submit(tmp_path)["jobs"][0]["job_id"]
+    _invoke("jobs", "wait", job_id, "--timeout", "30")
+    out = tmp_path / "water.zip"
+    code, body = _invoke("jobs", "export", job_id, "--out", str(out))
+    assert code == 0, body
+    assert (body["schema"], body["job_id"], body["files"]) == ("qcw.paper.v1", job_id, 6)
+    assert sorted(zipfile.ZipFile(out).namelist()) == [
+        "METHODS.md", "README.txt", "water-1-frequencies.csv", "water-1-result.json",
+        "water-1-summary.txt", "water-1.xyz"]
+
+
+def test_sets_export_writes_one_methods_paragraph_for_the_set(cli_env, tmp_path):
+    import zipfile
+    jobs = _submit(tmp_path, "--set-name", "Waters", n=2)["jobs"]
+    _invoke("jobs", "wait", *[j["job_id"] for j in jobs], "--timeout", "30")
+    out = tmp_path / "waters.zip"
+    code, body = _invoke("sets", "export", jobs[0]["set_id"], "--out", str(out))
+    assert code == 0, body
+    methods = zipfile.ZipFile(out).read("METHODS.md").decode()
+    assert "Calculations on the two molecules water-1 and water-2 used" in methods

@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validat
 
 from .bundle import EngineImage
 from .calculation import ResolvedSetting, Task
+from .edit_history import EditHistory
 from .methods import METHODS
 from .molecule import Molecule
 
@@ -205,6 +206,10 @@ class Provenance(BaseModel):
     actor: str | None
     started_at: datetime
     finished_at: datetime
+    # The molecule's history in the 3D editor (core/edit_history.py). The engine never writes it:
+    # the service adds it from the job's record when it serves or exports the result, and the
+    # result file stays as the engine wrote it. None when the molecule was not edited there.
+    edit: EditHistory | None = None
 
 
 class OptimisationStep(BaseModel):
@@ -297,7 +302,8 @@ class Result(BaseModel):
             elif "grid_level" in settings:
                 grid = settings["grid_level"].value
             else:
-                raise ValueError("the provenance has no grid_level setting for a DFT result")
+                raise ValueError("the result does not record which integration grid the DFT "
+                                 "calculation used")
             if self.vibrations.residual_gradient.grid_level != grid:
                 raise ValueError(
                     f"the residual gradient is on grid level "

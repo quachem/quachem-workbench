@@ -1,14 +1,17 @@
-"""Reading structure files into editor structures: XYZ with core/molecule.py's own reader,
-and MDL molfiles and SD files (V2000 and V3000) with RDKit. A structure from a file may be
+"""Reading structure files into editor structures: XYZ with core/molecule.py's own reader, a
+molecule record in JSON (core/molecule.py, StructureRecord) with its bonds and bond orders, and
+MDL molfiles and SD files (V2000 and V3000) with RDKit. A structure from a file may be
 one that version 1 cannot compute, such as a radical; the editor shows why."""
 
 from pathlib import PurePath
 
-from ..core.molecule import parse_xyz
+from pydantic import ValidationError
+
+from ..core.molecule import StructureRecord, parse_xyz
 from .errors import FileError
 from .structure import Bond, Structure, check_atom_limit, perceive_bonds
 
-FILE_SUFFIXES = (".xyz", ".sdf", ".mol")
+FILE_SUFFIXES = (".xyz", ".json", ".sdf", ".mol")
 
 _RDKIT_ORDER = {"SINGLE": 1.0, "DOUBLE": 2.0, "TRIPLE": 3.0, "AROMATIC": 1.5}
 
@@ -21,6 +24,25 @@ def read_xyz(text: str, name: str | None = None) -> Structure:
     check_atom_limit(len(elements))
     return Structure(elements=elements, coordinates=coordinates, name=name,
                      bonds=perceive_bonds(elements, coordinates))
+
+
+def read_record(text: str, name: str | None = None) -> Structure:
+    """A molecule record in JSON, such as the starting structure a job keeps from the 3D editor.
+    Its bonds keep their orders; a record without bonds gets them from the distances. Its name,
+    or else the file's, names the structure."""
+    try:
+        record = StructureRecord.model_validate_json(text)
+    except ValidationError as exc:
+        error = exc.errors()[0]
+        where = ".".join(str(part) for part in error["loc"])
+        raise FileError("the file is not a molecule record: "
+                        + (f"{where}: {error['msg']}" if where else error["msg"])) from None
+    check_atom_limit(len(record.elements))
+    bonds = (perceive_bonds(record.elements, record.coordinates_angstrom)
+             if record.bonds is None else tuple(Bond(a, b, order) for a, b, order in record.bonds))
+    return Structure(elements=record.elements, coordinates=record.coordinates_angstrom,
+                     bonds=bonds, name=record.name or name, charge=record.charge,
+                     multiplicity=record.multiplicity, parent_hash=record.parent_hash)
 
 
 def _from_rdkit(mol, record: int) -> Structure:
@@ -69,11 +91,14 @@ def read_sdf(text: str) -> list[Structure]:
 
 
 def read_structures(file_name: str, text: str) -> list[Structure]:
-    """The structures in a file, chosen by its suffix: .xyz, .sdf or .mol."""
+    """The structures in a file, chosen by its suffix: .xyz, .json (a molecule record), .sdf or
+    .mol."""
     path = PurePath(file_name)
     suffix = path.suffix.lower()
     if suffix == ".xyz":
         return [read_xyz(text, name=path.stem)]
+    if suffix == ".json":
+        return [read_record(text, name=path.stem)]
     if suffix in (".sdf", ".mol"):
         return read_sdf(text)
-    raise FileError(f"{file_name}: the editor opens .xyz, .sdf and .mol files")
+    raise FileError(f"{file_name}: the editor opens .xyz, .json, .sdf and .mol files")

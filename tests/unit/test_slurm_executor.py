@@ -20,6 +20,7 @@ from qchem_workbench.executors.slurm import SlurmExecutor
 from qchem_workbench.remote.hub import NotConnected
 
 ROOT = "/home/clg_test/qcw"
+FOLDER_A = f"{ROOT}/jobs/{JOB_A}"
 
 
 @pytest.fixture
@@ -46,7 +47,8 @@ def _later(clock, seconds=120):
 def test_submit_sends_the_bundle_and_script_then_runs_sbatch(slurm, cluster):
     executor, bundles = slurm
     submission = _submit(executor, bundles)
-    assert submission == Submission(job_id=JOB_A, handle="slurm:4242")
+    assert submission == Submission(job_id=JOB_A, handle="slurm:4242",
+                                    remote_folder=FOLDER_A)
     folder = cluster.job_folder(JOB_A)
     assert (folder / "bundle.json").is_file() and (folder / "job.sh").is_file()
     assert cluster.commands()[1:] == [
@@ -198,7 +200,8 @@ def test_after_a_restart_find_submission_finds_the_job_by_its_name_in_the_queue(
     _submit(executor, bundles)
     _later(remote_clock)
     fresh = SlurmExecutor("hpc", hub, lambda job_id: bundles / job_id, clock=remote_clock)
-    assert fresh.find_submission(JOB_A) == Submission(job_id=JOB_A, handle="slurm:4242")
+    assert fresh.find_submission(JOB_A) == Submission(job_id=JOB_A, handle="slurm:4242",
+                                                      remote_folder=FOLDER_A)
 
 
 def test_sbatch_refusing_the_job_fails_the_submission_with_its_message(slurm, cluster):
@@ -282,7 +285,8 @@ def test_reschedule_moves_the_begin_time_relatively_and_an_adopted_job_keeps_it(
     assert cluster.jobs["4242"].updates == ["StartTime=now+7200"]
     fresh = SlurmExecutor("hpc", hub, lambda job_id: bundles / job_id, clock=remote_clock)
     assert fresh.find_submission(JOB_A) == Submission(
-        job_id=JOB_A, handle="slurm:4242", begin_at=remote_clock.now + timedelta(hours=2))
+        job_id=JOB_A, handle="slurm:4242", begin_at=remote_clock.now + timedelta(hours=2),
+        remote_folder=FOLDER_A)
 
 
 def test_an_adopted_job_handed_over_early_keeps_its_begin_time(slurm, hub, remote_clock):
@@ -388,7 +392,8 @@ def test_a_job_that_sbatch_accepted_before_the_channel_was_lost_is_found_by_its_
     assert list(cluster.jobs) == ["4242"]
     login(hub, "hpc")
     _later(remote_clock)
-    assert executor.find_submission(JOB_A) == Submission(job_id=JOB_A, handle="slurm:4242")
+    assert executor.find_submission(JOB_A) == Submission(job_id=JOB_A, handle="slurm:4242",
+                                                      remote_folder=FOLDER_A)
 
 
 def test_a_controller_that_does_not_answer_is_a_transport_failure(slurm, cluster):
@@ -560,3 +565,15 @@ def test_an_executor_with_nothing_to_poll_never_holds_off_the_image_build_watche
     assert executor.gate.begin_if_due("image-build") is True
     assert executor.gate.last - start == timedelta(seconds=120)
     assert not any(c.startswith("squeue") for c in cluster.commands())
+
+
+def test_a_job_is_copied_back_from_the_folder_recorded_for_it_not_the_targets_root(
+        slurm, cluster, remote_clock):
+    executor, bundles = slurm
+    recorded = Submission(job_id=JOB_A, handle="slurm:4242",
+                          remote_folder=f"/home/clg_test/before/jobs/{JOB_A}")
+    make_bundle(bundles / JOB_A, job_id=JOB_A)
+    with pytest.raises(SubmissionFailed):  # nothing is at the old root on the fake cluster
+        executor.stage_out(recorded, bundles / JOB_A)
+    assert f"tar -cf - -C /home/clg_test/before/jobs/{JOB_A} output qcw-state" in (
+        cluster.commands())

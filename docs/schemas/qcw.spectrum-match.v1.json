@@ -1,0 +1,111 @@
+{
+  "$defs": {
+    "SpectrumMatchRow": {
+      "properties": {
+        "job_id": {
+          "title": "Job Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reason"
+        },
+        "score": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "0 to 1; null when the job has no frequencies to compare (see reason).",
+          "title": "Score"
+        }
+      },
+      "required": [
+        "job_id",
+        "name",
+        "score",
+        "reason"
+      ],
+      "title": "SpectrumMatchRow",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "best_job_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Best Job Id"
+    },
+    "best_note": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Best Note"
+    },
+    "explanation": {
+      "title": "Explanation",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "peaks",
+        "trace"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "note": {
+      "title": "Note",
+      "type": "string"
+    },
+    "rows": {
+      "items": {
+        "$ref": "#/$defs/SpectrumMatchRow"
+      },
+      "title": "Rows",
+      "type": "array"
+    },
+    "schema": {
+      "const": "qcw.spectrum-match.v1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "rows",
+    "kind",
+    "explanation",
+    "best_job_id",
+    "best_note",
+    "note"
+  ],
+  "title": "SpectrumMatchDocument",
+  "type": "object"
+}

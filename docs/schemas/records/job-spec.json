@@ -1,5 +1,54 @@
 {
   "$defs": {
+    "EditHistory": {
+      "additionalProperties": false,
+      "properties": {
+        "end_charge": {
+          "title": "End Charge",
+          "type": "integer"
+        },
+        "log": {
+          "maxLength": 1000000,
+          "title": "Log",
+          "type": "string"
+        },
+        "start": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StructureRecord"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "start_charge": {
+          "title": "Start Charge",
+          "type": "integer"
+        },
+        "start_xyz": {
+          "anyOf": [
+            {
+              "maxLength": 1000000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Start Xyz"
+        }
+      },
+      "required": [
+        "log",
+        "start_charge",
+        "end_charge"
+      ],
+      "title": "EditHistory",
+      "type": "object"
+    },
     "Molecule": {
       "additionalProperties": false,
       "description": "An immutable molecular structure. Editing produces a new Molecule with parent_hash set.",
@@ -160,6 +209,120 @@
       "title": "ResolvedSetting",
       "type": "object"
     },
+    "StructureRecord": {
+      "additionalProperties": false,
+      "description": "A structure in the molecule record format (the fields of Molecule, schema_version 1)\nwithout Molecule's version 1 checks, so it may also hold a structure version 1 cannot compute,\nsuch as an empty one or one with an odd electron count. It keeps the bonds with their orders,\nand JSON writes and reads its coordinates back as the same floats. A job keeps the structure\nthe 3D editor started from in this form (core/edit_history.py), and the editor opens a .json\nfile that holds one (editor/files.py).",
+      "properties": {
+        "bonds": {
+          "anyOf": [
+            {
+              "items": {
+                "maxItems": 3,
+                "minItems": 3,
+                "prefixItems": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              },
+              "maxItems": 80000,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bonds"
+        },
+        "charge": {
+          "default": 0,
+          "maximum": 1000,
+          "minimum": -1000,
+          "title": "Charge",
+          "type": "integer"
+        },
+        "coordinates_angstrom": {
+          "items": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "maxItems": 20000,
+          "title": "Coordinates Angstrom",
+          "type": "array"
+        },
+        "elements": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 20000,
+          "title": "Elements",
+          "type": "array"
+        },
+        "multiplicity": {
+          "default": 1,
+          "maximum": 1000,
+          "minimum": 1,
+          "title": "Multiplicity",
+          "type": "integer"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "parent_hash": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parent Hash"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "elements",
+        "coordinates_angstrom"
+      ],
+      "title": "StructureRecord",
+      "type": "object"
+    },
     "Task": {
       "enum": [
         "single-point",
@@ -208,6 +371,17 @@
       },
       "title": "Depends On",
       "type": "array"
+    },
+    "edit": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EditHistory"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "job_id": {
       "title": "Job Id",
@@ -283,6 +457,26 @@
       ],
       "default": null,
       "title": "Set Id"
+    },
+    "submission_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Submission Id"
+    },
+    "submission_reasons": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Submission Reasons",
+      "type": "array"
     },
     "target": {
       "title": "Target",

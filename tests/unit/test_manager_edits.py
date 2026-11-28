@@ -150,6 +150,79 @@ def test_a_submission_that_needs_approval_sends_one_approval_notice(manager_env)
                                   "wait for your approval: 3 jobs is above the limit of 2.")
 
 
+def _small_and_large(env):
+    """A command-line request of two water molecules where only the second has a reason of its
+    own, as a molecule above the atom limit would."""
+    from qchem_workbench.jobs.manager import NewJob
+
+    request = env.request(2)
+    first, second = request.molecules
+    return dataclasses.replace(request, molecules=(
+        first, NewJob(name="big", molecule=second.molecule,
+                      approval_reasons=("a molecule with 3 atoms is above the limit of 2 atoms",))))
+
+
+def test_a_submission_where_one_job_waits_holds_only_that_job(manager_env):
+    manager = manager_env.manager()
+    small, big = manager.submit(_small_and_large(manager_env))
+    assert (small.status.approval, big.status.approval) == ("not_required", "pending")
+    manager_env.tick(manager)
+    assert manager.view(small.spec.job_id).status.state == JobState.SUBMITTED
+    assert manager.view(big.spec.job_id).status.state == JobState.QUEUED
+
+
+def test_a_submission_reason_holds_every_job_of_the_submission(manager_env):
+    manager = manager_env.manager()
+    views = manager.submit(manager_env.request(
+        2, submission_reasons=("2 jobs in one submission is above the limit of 1",)))
+    assert [v.status.approval for v in views] == ["pending", "pending"]
+
+
+def test_the_approval_notice_counts_only_the_jobs_that_wait(manager_env):
+    manager = manager_env.manager()
+    notices = []
+    manager.notice_listeners.append(notices.append)
+    small, big = manager.submit(_small_and_large(manager_env))
+    assert notices[0].message == (
+        "1 of the 2 jobs submitted from the command line in project Test waits for your "
+        "approval: a molecule with 3 atoms is above the limit of 2 atoms. The other jobs of the "
+        "submission need no approval and start as usual.")
+    assert notices[0].job_ids == (big.spec.job_id,)
+
+
+def test_approving_a_submission_skips_a_job_with_a_cancel_request_and_records_nothing_for_it(
+        manager_env):
+    manager = manager_env.manager()
+    a, b = manager.submit(manager_env.request(2, approval_reasons=("over the limit",)))
+    # A cancel that was recorded while the event that settles it could not be written.
+    manager._record(a.spec.job_id, "cancel_requested", route="cli")
+    approved = manager.approve_submission(a.spec.submission_id, route="interface")
+    assert [v.spec.job_id for v in approved] == [b.spec.job_id]
+    assert manager.view(a.spec.job_id).status.approval == "pending"
+    assert [e.kind for e in _events(manager_env, a.spec.job_id)][-1] == "cancel_requested"
+
+
+def test_approving_a_submission_whose_only_waiting_job_has_a_cancel_request_is_not_found(
+        manager_env):
+    from qchem_workbench.storage.base import NotFound
+
+    manager = manager_env.manager()
+    [a] = manager.submit(manager_env.request(1, approval_reasons=("over the limit",)))
+    manager._record(a.spec.job_id, "cancel_requested", route="cli")
+    with pytest.raises(NotFound):
+        manager.approve_submission(a.spec.submission_id, route="interface")
+
+
+def test_cancelling_the_waiting_jobs_never_cancels_a_job_approved_first(manager_env):
+    manager = manager_env.manager()
+    a, b = manager.submit(manager_env.request(2, approval_reasons=("over the limit",)))
+    manager.approve(a.spec.job_id, route="interface")
+    cancelled = manager.cancel_waiting(a.spec.submission_id, route="cli")
+    assert [v.spec.job_id for v in cancelled] == [b.spec.job_id]
+    assert manager.view(a.spec.job_id).status.state == JobState.QUEUED
+    assert manager.view(b.spec.job_id).status.state == JobState.CANCELLED
+
+
 def test_rescheduling_a_set_leaves_a_member_that_is_being_cancelled_unchanged(manager_env):
     manager = manager_env.manager()
     a, b = manager.submit(manager_env.request(2))

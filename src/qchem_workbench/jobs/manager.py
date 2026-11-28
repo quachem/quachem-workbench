@@ -9,6 +9,7 @@ seconds, such as starting a container, run outside it, and so do the job and not
 events are queued while the lock is held and delivered, in order, once it is released.
 """
 
+import dataclasses
 import logging
 import shutil
 import threading
@@ -22,10 +23,11 @@ from typing import Literal
 
 from ..core.bundle import BUNDLE_FILE, OUTPUT_DIR, RESULT_FILE, JobBundle
 from ..core.calculation import ResolvedCalculation
+from ..core.edit_history import EditHistory
 from ..core.gpu import calculation_wants_gpu
 from ..core.ids import new_id
 from ..core.molecule import Molecule
-from ..core.progress import ProgressRecord
+from ..core.progress import ProgressRecord, ProgressTrail
 from ..core.result import read_result
 from ..executors.base import (
     Allocation,
@@ -43,6 +45,7 @@ from ..storage.base import NotFound, StorageFull
 from ..storage.files import replace_text
 from ..storage.folders import FolderStorage, utc_now
 from ..storage.records import JobSetRecord
+from .approval import held_reasons
 from .model import ACTIVE_STATES, EventRoute, JobSpec, JobState, JobStatus, Route
 from .notices import NoticeKind
 from .scheduler import (
@@ -82,6 +85,8 @@ class InvalidOperation(ValueError):
 class NewJob:
     name: str
     molecule: Molecule
+    approval_reasons: tuple[str, ...] = ()  # why this job waits: its molecule's size
+    edit: EditHistory | None = None  # the molecule's history in the 3D editor, if any
 
 
 @dataclass(frozen=True)
@@ -96,7 +101,8 @@ class SubmissionRequest:
     not_before: datetime | None = None
     priority: int = 0
     after: tuple[str, ...] = ()  # job or job-set IDs in the same project
-    approval_reasons: tuple[str, ...] = ()
+    approval_reasons: tuple[str, ...] = ()  # reasons that apply to every job, such as its target
+    submission_reasons: tuple[str, ...] = ()  # reasons of the submission as a whole
     rerun_of: str | None = None
 
 
@@ -121,6 +127,11 @@ class JobView:
     # The latest progress record of a running job (core/progress.py), kept in memory only: None
     # once the job has ended, and until the first status check after a service start reads it.
     progress: ProgressRecord | None = None
+    # What the service keeps of the job's progress records (when each stage began and the
+    # recent optimisation energies); None whenever progress is None.
+    trail: ProgressTrail | None = None
+    # When the manager built this view, on the service's clock; set with trail.
+    viewed_at: datetime | None = None
 
     @property
     def confirmed_current(self) -> bool:
@@ -187,7 +198,8 @@ def _adopted(found: Submission, begin_at: datetime | None = None) -> dict:
     return {"state": "submitted", "handle": found.handle, "adopted": True,
             "cpus": allocation.cpus if allocation else None,
             "gpu_device": allocation.gpu_device if allocation else None,
-            "begin_at": begin.isoformat() if begin else None}
+            "begin_at": begin.isoformat() if begin else None,
+            "remote_folder": found.remote_folder}
 
 
 def _request_hold(executor, actor: str | None) -> str | None:
@@ -262,7 +274,7 @@ class JobManager:
         # Per running job: the byte offset reached in its progress file and the latest record.
         # Progress is never written to the job's event log (docs/decisions.md, "Live progress of
         # running jobs"); after a restart the first status check reads the file from the start.
-        self._progress: dict[str, tuple[int, ProgressRecord | None]] = {}
+        self._progress: dict[str, tuple[int, ProgressTrail | None]] = {}
         self.job_listeners: list[Callable[[JobView], None]] = []
         self.notice_listeners: list[Callable[[Notice], None]] = []
         # Called with a target's name when its availability changes or a requested check of it
@@ -270,7 +282,7 @@ class JobManager:
         self.target_listeners: list[Callable[[str], None]] = []
         # Called with a job's ID and its latest progress record when a status check finds new
         # records; at most once per job per check.
-        self.progress_listeners: list[Callable[[str, ProgressRecord], None]] = []
+        self.progress_listeners: list[Callable[[JobView], None]] = []
 
     # Locking and announcing -------------------------------------------------------------------
 
@@ -309,10 +321,7 @@ class JobManager:
                                  "progress": self.progress_listeners}[kind]
                     for listener in list(listeners):
                         try:
-                            if kind == "progress":
-                                listener(*item)
-                            else:
-                                listener(item)
+                            listener(item)
                         except Exception:
                             log.exception("a %s listener failed", kind)
             finally:
@@ -358,11 +367,14 @@ class JobManager:
                 message = f"{spec.name} in project {project} was cancelled."
             elif status.succeeded and status.is_minimum is False:
                 # The same marking as the job list and qcw run: never a plain "finished".
-                label = "NOT A MINIMUM" + (": imaginary frequencies present"
-                                           if status.imaginary_count else "")
+                count = status.imaginary_count or 0
+                cause = (f"it has {count} imaginary frequenc{'y' if count == 1 else 'ies'}"
+                         if count else "its residual gradient is above the optimiser's "
+                         "thresholds")
                 kind, title = "job_finished", f"Job finished, NOT A MINIMUM: {spec.name}"
                 message = (f"{spec.name} in project {project} finished, but its structure is "
-                           f"{label}. It must not be reported as an optimised structure.")
+                           f"not a minimum: {cause}. It must not be reported as an optimised "
+                           "structure.")
             elif status.succeeded:
                 kind, title = "job_finished", f"Job finished: {spec.name}"
                 message = f"{spec.name} in project {project} finished."
@@ -408,6 +420,14 @@ class JobManager:
         return max(self.tick_seconds, executor.max_poll_seconds if executor else 0.0)
 
     def _view(self, spec: JobSpec, status: JobStatus) -> JobView:
+        view = self._state_view(spec, status)
+        extra = {}
+        if view.progress is not None:
+            extra["trail"] = self._progress[spec.job_id][1]
+            extra["viewed_at"] = self._clock()
+        return dataclasses.replace(view, **extra) if extra else view
+
+    def _state_view(self, spec: JobSpec, status: JobStatus) -> JobView:
         now = self._clock()
         if status.terminal:
             return JobView(spec, status, (), "current", status.history[-1].at)
@@ -419,7 +439,8 @@ class JobManager:
             return JobView(spec, status, holds, "checking", status.updated_at)
         # The job has been handed to its target, or its start is under way: the target confirms
         # its state.
-        progress = self._progress.get(spec.job_id, (0, None))[1]
+        trail = self._progress.get(spec.job_id, (0, None))[1]
+        progress = trail.latest if trail is not None else None
         last = self._confirmed.get(spec.job_id)
         known = last or status.updated_at
         reason = self._job_unknown.get(spec.job_id) or self._unavailable.get(spec.target)
@@ -515,6 +536,13 @@ class JobManager:
                    for name in self.targets):
                 self._probe_wanted.set()
 
+    def request_target_check(self, name: str) -> None:
+        """Ask for one target to be checked again at once, whatever its last answer was, for
+        example because a login to it has just opened. Returns at once."""
+        with self._locked():
+            self._probes.pop(name, None)
+            self._probe_wanted.set()
+
     def serve_probe_requests(self, stop: threading.Event, *, wait_seconds: float = 0.5) -> None:
         """Run each requested target check as soon as it is asked for, until stop is set. The
         service runs this on its own thread, so a check never waits behind a scheduler pass
@@ -556,7 +584,7 @@ class JobManager:
                 raise InvalidOperation(f"a target named {config.name!r} already exists")
             self.targets[config.name] = config
             self.executors[config.name] = executor
-            self._probe_requested = True
+            self._probe_wanted.set()  # the new target is checked at once
 
     def remove_target(self, name: str) -> None:
         """Remove a target that has no queued, running or orphaned jobs. The check and the
@@ -592,14 +620,17 @@ class JobManager:
             now = self._clock()
             grouped = request.set_name is not None or len(request.molecules) > 1
             set_id = new_id() if grouped else None
+            submission_id = new_id()
             specs = [JobSpec(job_id=new_id(), project_id=request.project_id, set_id=set_id,
                              name=item.name, created_at=now, molecule=item.molecule,
                              calculation=request.calculation, target=request.target,
                              route=request.route, actor=request.actor, depends_on=depends_on,
                              not_before=request.not_before, priority=request.priority,
                              position=now.timestamp() + index / 1000,
-                             approval_reasons=request.approval_reasons,
-                             rerun_of=request.rerun_of)
+                             approval_reasons=request.approval_reasons + item.approval_reasons,
+                             submission_id=submission_id,
+                             submission_reasons=request.submission_reasons,
+                             rerun_of=request.rerun_of, edit=item.edit)
                      for index, item in enumerate(request.molecules)]
             job_set = None
             if set_id is not None:
@@ -610,14 +641,21 @@ class JobManager:
             statuses = self.storage.create_jobs(specs, job_set)
             for spec, status in zip(specs, statuses, strict=True):
                 self._emit(spec, status)
-            if request.approval_reasons:
+            held = [s for s, st in zip(specs, statuses, strict=True) if st.approval == "pending"]
+            if held:
+                reasons = held_reasons(held)
+                every = len(held) == len(specs)
+                count = f"{len(held)} job(s)" if every else f"{len(held)} of the {len(specs)} jobs"
+                verb = "waits" if not every and len(held) == 1 else "wait"
+                others = ("" if every else " The other jobs of the submission need no approval "
+                                           "and start as usual.")
                 self._notice(Notice(
                     "approval_needed", "Jobs wait for your approval",
-                    f"{len(specs)} job(s) submitted from {ROUTE_WORDS[request.route]} in project "
-                    f"{project.record.name} wait for your approval: "
-                    f"{'; '.join(request.approval_reasons)}.",
-                    request.project_id, tuple(s.job_id for s in specs), set_id,
-                    names=tuple(s.name for s in specs)))
+                    f"{count} submitted from {ROUTE_WORDS[request.route]} in project "
+                    f"{project.record.name} {verb} for your approval: {'; '.join(reasons)}."
+                    + others,
+                    request.project_id, tuple(s.job_id for s in held), set_id,
+                    names=tuple(s.name for s in held)))
             return [self._view(s, st) for s, st in zip(specs, statuses, strict=True)]
 
     def _expand_dependencies(self, project_id: str, after: Sequence[str]) -> tuple[str, ...]:
@@ -690,7 +728,8 @@ class JobManager:
         if hold is not None:
             raise InvalidOperation(f"job {spec.job_id} cannot {what} now: {hold}")
         try:
-            call(executor, Submission(job_id=spec.job_id, handle=status.handle))
+            call(executor, Submission(job_id=spec.job_id, handle=status.handle,
+                                         remote_folder=status.remote_folder))
         except EditUnsupported as exc:
             raise InvalidOperation(f"job {spec.job_id} has already been handed to target "
                                    f"{spec.target}, and {exc}") from None
@@ -746,7 +785,8 @@ class JobManager:
             return
         try:
             if status.handle:
-                submission = Submission(job_id=job_id, handle=status.handle)
+                submission = Submission(job_id=job_id, handle=status.handle,
+                                        remote_folder=status.remote_folder)
             else:
                 submission = executor.find_submission(job_id) if executor else None
             if submission is not None and executor is not None:
@@ -912,6 +952,44 @@ class JobManager:
             self._record(job_id, "approved", route=route, actor=actor)
             return self.view(job_id)
 
+    def approve_submission(self, submission_id: str, *, route: Route,
+                           actor: str | None = None) -> list[JobView]:
+        """Approve every job of the submission that still waits for approval, in submission
+        order; NotFound when none does."""
+        with self._locked():
+            waiting = self._waiting_for_approval(submission_id)
+            if not waiting:
+                raise NotFound(f"no job of submission {submission_id} waits for approval")
+            for view in waiting:
+                self._record(view.spec.job_id, "approved", route=route, actor=actor)
+            return [self.view(v.spec.job_id) for v in waiting]
+
+    def _waiting_for_approval(self, submission_id: str) -> list[JobView]:
+        """The submission's queued jobs that wait for approval and have no cancel request, in
+        submission order: the jobs that approve() and reject() accept."""
+        waiting = [v for v in self.views(states=[JobState.QUEUED])
+                   if v.spec.submission_id == submission_id and v.status.approval == "pending"
+                   and not v.status.cancel_requested]
+        return sorted(waiting, key=lambda v: v.spec.position)
+
+    def cancel_waiting(self, submission_id: str, *, route: Route,
+                       actor: str | None = None) -> list[JobView]:
+        """Cancel the jobs of the submission that still wait for approval, and return them in
+        submission order. A job that was approved, is queued after its approval or runs is left
+        alone; the check and the cancel hold the manager's lock together, so a job approved in
+        the meantime is never cancelled. NotFound when no job carries the submission's ID."""
+        with self._locked():
+            waiting = self._waiting_for_approval(submission_id)
+            if not waiting and not any(v.spec.submission_id == submission_id
+                                       for v in self.views()):
+                raise NotFound(f"there is no submission {submission_id}")
+            for view in waiting:
+                # A job that waits for approval has never been handed to its target, so the
+                # cancel is recorded at once, as _carry_out_cancel does for a queued job.
+                self._record(view.spec.job_id, "cancel_requested", route=route, actor=actor)
+                self._record(view.spec.job_id, "state", data={"state": "cancelled"})
+            return [self.view(v.spec.job_id) for v in waiting]
+
     def reject(self, job_id: str, *, route: Route, actor: str | None = None) -> JobView:
         with self._locked():
             self._require_pending_approval(job_id, "be rejected")
@@ -1057,7 +1135,8 @@ class JobManager:
 
     def _poll_one(self, item: tuple[JobSpec, JobStatus, Executor]) -> None:
         spec, status, executor = item
-        submission = Submission(job_id=spec.job_id, handle=status.handle)
+        submission = Submission(job_id=spec.job_id, handle=status.handle,
+                                remote_folder=status.remote_folder)
         try:
             state, detail = executor.status(submission), executor.last_error
             scope = executor.last_error_scope
@@ -1173,11 +1252,12 @@ class JobManager:
         with self._locked():
             if self.storage.status(spec.job_id).terminal:
                 return  # the job ended while its file was read
-            latest = self._progress.get(spec.job_id, (0, None))[1]
+            trail = ProgressTrail.extend(self._progress.get(spec.job_id, (0, None))[1],
+                                         read.records, self._clock())
+            self._progress[spec.job_id] = (read.offset, trail)
             if read.records:
-                latest = read.records[-1]
-                self._outbox.append(("progress", (spec.job_id, latest)))
-            self._progress[spec.job_id] = (read.offset, latest)
+                view = self._view(spec, self.storage.status(spec.job_id))
+                self._outbox.append(("progress", view))
 
     def _min_free_mb(self, target: str) -> int:
         config = self.targets.get(target)
@@ -1434,12 +1514,31 @@ class JobManager:
                           dependencies, tz=self._tz)
             self._each("failing a dependant", result.dependency_failures.items(),
                        lambda item: self._fail_dependency(*item))
-            self._holds = dict(result.holds)
+            before, self._holds = self._holds, dict(result.holds)
+            # A job that starts on this pass is announced once, by its submitted event.
+            starting = {start.job_id for start in result.starts}
+            for s, _ in queued:
+                if s.job_id not in starting and (
+                        before.get(s.job_id, ()) != self._holds.get(s.job_id, ())):
+                    self._announce_holds(s)
             due = {s.job_id: st.not_before for s, st in queued}
             for job_id, holds in result.holds.items():
                 if due.get(job_id) is not None and due[job_id] <= now:
                     self._note_waits(job_id, holds)
         self._each("starting a job", result.starts, self._start)
+
+    def _announce_holds(self, spec: JobSpec) -> None:
+        """A job's holds are part of its view, so a queued job whose reasons to wait changed is
+        announced: the job page then says why it waits, as the job list does."""
+        status = self.storage.status(spec.job_id)
+        if status.state == JobState.QUEUED:
+            self._emit(spec, status)
+
+    def _set_holds(self, spec: JobSpec, holds: tuple[Hold, ...]) -> None:
+        changed = self._holds.get(spec.job_id, ()) != holds
+        self._holds[spec.job_id] = holds
+        if changed:
+            self._announce_holds(spec)
 
     def _note_waits(self, job_id: str, holds) -> None:
         waited = self._waited.setdefault(job_id, {})
@@ -1451,7 +1550,7 @@ class JobManager:
         with self._locked():
             self._mark_unavailable(spec.target, reason)
             holds = (Hold("target_unavailable", reason),)
-            self._holds[spec.job_id] = holds
+            self._set_holds(spec, holds)
             status = self.storage.status(spec.job_id)
             if status.not_before is not None and status.not_before <= self._clock():
                 self._note_waits(spec.job_id, holds)
@@ -1465,7 +1564,7 @@ class JobManager:
         closed. The target stays available for other jobs."""
         with self._locked():
             holds = (Hold("interactive_login", reason),)
-            self._holds[spec.job_id] = holds
+            self._set_holds(spec, holds)
             status = self.storage.status(spec.job_id)
             if status.not_before is not None and status.not_before <= self._clock():
                 self._note_waits(spec.job_id, holds)
@@ -1566,7 +1665,8 @@ class JobManager:
                 self._record(spec.job_id, "state", data={
                     "state": "submitted", "handle": submission.handle, "cpus": allocation.cpus,
                     "gpu_device": allocation.gpu_device,
-                    "begin_at": start.begin_at.isoformat() if start.begin_at else None})
+                    "begin_at": start.begin_at.isoformat() if start.begin_at else None,
+                    "remote_folder": submission.remote_folder})
                 self._confirmed[spec.job_id] = self._clock()
                 self._last_poll[spec.job_id] = self._clock()
                 self._waited.pop(spec.job_id, None)

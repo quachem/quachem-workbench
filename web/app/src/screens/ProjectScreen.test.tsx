@@ -25,6 +25,31 @@ function setup() {
   return api;
 }
 
+describe("renaming a project", () => {
+  it("changes the project's name from the Rename dialog and shows it in the heading", async () => {
+    const api = setup();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Rename" }));
+    const field = screen.getByLabelText("Name");
+    await user.clear(field);
+    await user.type(field, "Thesis, final");
+    await user.click(screen.getByRole("button", { name: "Save the name" }));
+    expect((await screen.findByRole("heading", { name: "Thesis, final" })).textContent).toBe("Thesis, final");
+    expect((await api.project("prj-thesis")).name).toBe("Thesis, final");
+  });
+
+  it("says that another project has the name when the service refuses with 409", async () => {
+    setup();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Rename" }));
+    const field = screen.getByLabelText("Name");
+    await user.clear(field);
+    await user.type(field, "teaching examples");
+    await user.click(screen.getByRole("button", { name: "Save the name" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("a project named teaching examples already exists");
+  });
+});
+
 describe("exporting a project", () => {
   it("downloads the archive by following the single-use link the service gave, under the folder's name", async () => {
     setup();
@@ -68,7 +93,9 @@ describe("exporting a project", () => {
     vi.mocked(downloadUrl).mockClear();
     const user = userEvent.setup();
     const button = await screen.findByRole("button", { name: "Export the project (ZIP)" });
-    await user.tab();
+    await user.tab(); // the Projects breadcrumb
+    await user.tab(); // Rename
+    await user.tab(); // New job in this project
     await user.tab();
     expect(document.activeElement).toBe(button);
     await user.keyboard("{Enter}");

@@ -93,18 +93,33 @@ describe("the mock API answers as the contract says", () => {
     registerProject: () => api.registerProject({ path: "~/elsewhere/old-project" }),
     methods: () => api.methods(),
     prepareMolecule: () => api.prepareMolecule({ format: "smiles", text: "CC=O", name: "acetaldehyde" }),
+    openEditorSession: () => api.openEditorSession({ structures: [] }),
+    closeEditorSession: () => api.closeEditorSession("editor-session-1"),
     lookupName: () => api.lookupName("acetaldehyde"),
+    basisSets: () => api.basisSets("def2"),
+    checkBasis: () => api.checkBasis("def2-tzvp", ["C", "H"]),
+    checkSmiles: () => api.checkSmiles("CCO"),
+    depict: () => api.depict({ format: "smiles", text: "CCO", theme: "light" }),
+    depictMolblock: () => api.depictMolblock({ format: "smiles", text: "CCO", theme: "light" }),
     startMode: () => api.startMode(),
     setStartMode: () => api.setStartMode("login"),
     projectArchive: () => api.projectArchive("prj-thesis"),
+    jobPaper: () => api.jobPaper("job-water"),
+    setPaper: () => api.setPaper("set-c2h4o"),
     project: () => api.project("prj-thesis"),
+    renameProject: () => api.renameProject("prj-teaching", { name: "Teaching, renamed" }),
     submit: () => api.submit({ project: "prj-thesis", input_toml:
       '[calculation]\ntask = "opt-freq"\n\n[[molecule]]\nname = "water"\nsmiles = "O"\n',
       files: {}, target: "local", device: null, not_before: null, after: [], priority: 0,
       set_name: null }),
     jobs: () => api.jobs(),
+    jobEntries: () => api.jobEntries(),
     job: () => api.job("job-water"),
     result: () => api.result("job-water"),
+    scaleFactors: () => api.scaleFactors("job-water"),
+    irAnnotations: () => api.irAnnotations("job-water"),
+    saveIrAnnotations: () => api.saveIrAnnotations("job-water", { peaks: [{ wavenumber: 1715, label: "C=O", intensity: "s" }],
+      trace: null, scale_factor: 0.9688, fwhm: 10, base_updated_at: null }),
     cancel: () => api.cancel("job-running"),
     setPriority: () => api.setPriority("job-after-tonight", 5),
     move: () => api.move("job-after-tonight", { to: "top" }),
@@ -112,6 +127,8 @@ describe("the mock API answers as the contract says", () => {
     rerun: () => api.rerun("job-water"),
     sets: () => api.sets("prj-thesis"),
     set: () => api.set("set-c2h4o"),
+    setComparison: () => api.setComparison("set-c2h4o"),
+    spectrumMatch: () => api.spectrumMatch("set-c2h4o", { factor: 1, fwhm: 10, peaks: [1748] }),
     cancelSet: () => api.cancelSet("set-c2h4o"),
     rescheduleSet: () => api.rescheduleSet("set-c2h4o", null),
     targets: () => api.targets(),
@@ -163,6 +180,8 @@ describe("the mock API answers as the contract says", () => {
       targets_requiring_approval: [] }),
     approvals: () => api.approvals(),
     approve: () => api.approve("job-awaiting"),
+    approveSubmission: () => api.approveSubmission(
+      api.submitFromCommandLine("claude-code", [{ name: "big pair a", atoms: 90 }, { name: "big pair b", atoms: 90 }]).jobs[0]!.submission_id!),
     reject: async () => {
       const held = api.submitFromCommandLine("claude-code", [{ name: "big", atoms: 90 }]);
       return api.reject(held.jobs[0]!.job_id);
@@ -184,6 +203,11 @@ describe("the mock API answers as the contract says", () => {
   for (const op of Object.keys(OPERATIONS) as Operation[]) {
     it(`${op} returns a ${OPERATIONS[op].method.toUpperCase()} ${OPERATIONS[op].path} response`, async () => {
       const answer = await calls[op]();
+      if (op === "depict") {
+        // The image answer is not JSON: the contract declares it as image/svg+xml.
+        expect((answer as Blob).type).toBe("image/svg+xml");
+        return;
+      }
       expectValid(responseSchema(op), answer, op);
     });
   }

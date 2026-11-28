@@ -4,13 +4,48 @@
    view's own colours come from the service's palette, and the viewer's canvas draws them. */
 .qcw-editor {
   display: grid;
-  grid-template-rows: 1fr auto auto auto;
+  grid-template-rows: auto 1fr auto auto auto;
   height: 100%;
   min-height: 420px;
   background: var(--surface);
   color: var(--text);
   font: 13px/1.45 var(--font-ui);
   position: relative;
+}
+.qcw-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.qcw-toolbar button,
+.qcw-toolbar select {
+  height: 28px;
+  padding: 0 10px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--control);
+  border-radius: 6px;
+  font: inherit;
+  cursor: pointer;
+}
+.qcw-toolbar button[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.qcw-toolbar button:focus-visible,
+.qcw-toolbar select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.qcw-fragment {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
 }
 .qcw-viewer {
   position: relative;
@@ -130,4 +165,8 @@
   padding: 3px 12px 3px 0;
   font-family: var(--font-code);
   font-size: 12px;
+}
+/* The plain description of each key reads as prose; the chord stays in the code typeface. */
+.qcw-keys td + td {
+  font-family: var(--font-ui);
 }

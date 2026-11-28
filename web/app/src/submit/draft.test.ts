@@ -1,9 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { draftProblems, emptyMolecule, toSubmission, withArrivingName, withTypedName, xyzAtomCount, type Draft } from "./draft";
+import { draftProblems, emptyMolecule, fromFragments, moleculeProblem, toSubmission, withArrivingName, withKind, withTypedName, withEditedStructure, withTypedText, xyzAtomCount, type Draft } from "./draft";
+
+const NITROGEN = { schema_version: 1 as const, elements: ["N"], coordinates_angstrom: [[0, 0, 0]] as [number, number, number][], charge: 0, multiplicity: 1, bonds: [] };
+const HISTORY = { log: "element O, 1  # typed\n", start: NITROGEN, startCharge: 0, endCharge: 0 };
+// A starting structure as the service exports it: a molecule record with its bonds.
+const ETHANOL_START = { schema_version: 1 as const, name: "ethanol", elements: ["O", "H"],
+  coordinates_angstrom: [[0, 0, 0], [0, 0.75720000045, -0.4692]] as [number, number, number][], charge: 0, multiplicity: 1,
+  bonds: [[0, 1, 1]] as [number, number, number][], parent_hash: null };
 
 const draft = (fields: Partial<Draft> = {}): Draft => ({ project: "prj-thesis", task: "opt-freq", method: null, basis: null,
   target: "local", device: "auto", startAt: null, priority: "0", after: [], setName: "",
   molecules: [{ name: "acetaldehyde", kind: "smiles", text: "CC=O", charge: "" }], ...fields });
+
+const molecule = (elements: string[], coordinates: [number, number, number][]) =>
+  ({ schema_version: 1 as const, elements, coordinates_angstrom: coordinates, charge: 0, multiplicity: 1 });
+const WATER = molecule(["O", "H", "H"], [[0, 0, 0], [0, 0.76, -0.47], [0, -0.76, -0.47]]);
+const METHANE = molecule(["C", "H", "H", "H", "H"], [[0, 0, 0], [1, 1, 1], [-1, -1, 1], [-1, 1, -1], [1, -1, -1]]);
 
 describe("the new-job form", () => {
   it("sends the interface's job input with the schedule and leaves the method to the defaults", () => {
@@ -61,5 +73,109 @@ describe("the molecule's name when a new structure arrives", () => {
     const cleared = withTypedName(withTypedName(emptyMolecule(), "x"), "  ");
     expect(cleared.nameTyped).toBe(false);
     expect(withArrivingName(cleared, "methanol", "the file methanol.xyz").name).toBe("methanol");
+  });
+});
+
+describe("separate molecules", () => {
+  it("turns two separate molecules into two named rows, each with its own structure", () => {
+    const rows = fromFragments(emptyMolecule(), [
+      { formula: "H2O", smiles: "O", xyz: "3\n\nO 0 0 0\nH 0 0.76 -0.47\nH 0 -0.76 -0.47\n", molecule: WATER },
+      { formula: "CH4", smiles: "C", xyz: "5\n\nC 0 0 0\nH 1 1 1\nH -1 -1 1\nH -1 1 -1\nH 1 -1 -1\n", molecule: METHANE },
+    ], "the drawing");
+    expect(rows.map((r) => [r.name, r.kind, r.text.split("\n")[0]])).toEqual([["H2O", "xyz", "3"], ["CH4", "xyz", "5"]]);
+    expect(rows[0]!.origin).toBe("H2O, molecule 1 of 2 from the drawing.");
+  });
+
+  it("gives each row the formal charge of its own molecule", () => {
+    const ion = { ...molecule(["Na"], [[0, 0, 0]]), charge: 1 };
+    const rows = fromFragments(emptyMolecule(), [{ formula: "Na", smiles: "[Na+]", xyz: "1\n\nNa 0 0 0\n", molecule: ion },
+      { formula: "H2O", smiles: "O", xyz: "3\n\n", molecule: WATER }], "the file salt.sdf");
+    expect(rows.map((r) => r.charge)).toEqual(["1", "0"]);
+  });
+});
+
+describe("a SMILES row with a dot", () => {
+  it("is refused until the researcher has chosen what to do with its molecules", () => {
+    expect(draftProblems(draft({ molecules: [{ name: "water and methane", kind: "smiles", text: "O.C", charge: "" }] }))).toEqual([
+      "Molecule 1: the dot in this SMILES string separates molecules. Choose Use these molecules, then choose what to do with each."]);
+  });
+});
+
+describe("a refusal that names a molecule", () => {
+  const two = draft({ molecules: [
+    { name: "water", kind: "smiles", text: "O", charge: "" },
+    { name: "oops", kind: "smiles", text: "O2", charge: "" }] });
+
+  it("is matched to the second molecule with the service's reason", () => {
+    expect(moleculeProblem(two, "input.toml: molecule 'oops': RDKit could not parse the SMILES string 'O2'")).toEqual({
+      index: 1, reason: "RDKit could not parse the SMILES string 'O2'" });
+  });
+
+  it("is not matched when the refusal names no molecule of the form", () => {
+    expect(moleculeProblem(two, "input.toml: molecule 'gone': too many atoms")).toBeNull();
+    expect(moleculeProblem(two, "the target is not available")).toBeNull();
+  });
+});
+
+describe("where typed text came from", () => {
+  it("says a SMILES string was typed, and that an XYZ block was typed, and says nothing for empty text", () => {
+    const smiles = withTypedText(emptyMolecule(), "CCO");
+    expect(smiles.origin).toBe("Typed as a SMILES string");
+    expect(withTypedText({ ...emptyMolecule(), kind: "xyz" }, "O 0 0 0").origin).toBe("Typed as XYZ coordinates");
+    expect(withTypedText(smiles, "  ").origin).toBeUndefined();
+  });
+
+  it("drops the credit of an earlier PubChem lookup when the text is typed over", () => {
+    const looked = { ...emptyMolecule(), text: "CC=O", origin: "From PubChem: Acetaldehyde (C2H4O)",
+      credit: { text: "Structure from PubChem, compound 177", url: "https://pubchem.ncbi.nlm.nih.gov/compound/177" } };
+    expect(withTypedText(looked, "CCO").credit).toBeUndefined();
+  });
+
+  it("drops the 3D editor's history when the structure text is typed over, since the log no longer describes it", () => {
+    const edited = { ...emptyMolecule(), kind: "xyz" as const, text: "1\n\nO 0 0 0", edit: HISTORY };
+    expect(withTypedText(edited, "1\n\nN 0 0 0").edit).toBeUndefined();
+  });
+});
+
+describe("a structure from the 3D editor", () => {
+  const EDITED = { xyz: "3\nC3H8O\nO 0 0 0\n", log: "fragment methyl, 9  # typed\n", name: "C3H8O", charge: 0,
+    start: { record: ETHANOL_START, charge: 0 } };
+  const edited = () => withEditedStructure(emptyMolecule(), EDITED, "Edited in the 3D editor (1 command).");
+
+  it("fills the XYZ field, the charge and the history, and names the row by the editor's name", () => {
+    expect(edited()).toMatchObject({
+      name: "C3H8O", kind: "xyz", text: "3\nC3H8O\nO 0 0 0\n", charge: "0", origin: "Edited in the 3D editor (1 command).",
+      edit: { log: "fragment methyl, 9  # typed\n", start: ETHANOL_START, startCharge: 0, endCharge: 0 } });
+  });
+
+  it("keeps no history for a session without commands", () => {
+    const opened = { ...EDITED, log: "# qcw editor log 1\n# start sha256:" + "0".repeat(64) + "\n# end sha256:" + "0".repeat(64) + "\n" };
+    expect(withEditedStructure(emptyMolecule(), opened, "Opened in the 3D editor, with no edits.").edit).toBeUndefined();
+  });
+
+  it("keeps a name the researcher typed", () => {
+    const typed = { ...emptyMolecule(), name: "ether", nameTyped: true };
+    expect(withEditedStructure(typed, EDITED, "Edited in the 3D editor (1 command).").name).toBe("ether");
+  });
+
+  it("keeps the history when the researcher changes the charge", () => {
+    expect({ ...edited(), charge: "1" }.edit?.endCharge).toBe(0);
+  });
+
+  it("drops the history when the researcher switches the row to SMILES", () => {
+    expect(withKind(edited(), "smiles").edit).toBeUndefined();
+  });
+
+  it("keeps the history when the researcher chooses the kind the row already has", () => {
+    expect(withKind(edited(), "xyz").edit?.log).toBe("fragment methyl, 9  # typed\n");
+  });
+
+  it("sends the history as the molecule's edit_ fields", () => {
+    const draft: Draft = { project: "p", molecules: [edited()], task: "opt", method: null, basis: null, target: "local", device: "auto",
+      startAt: null, priority: "0", after: [], setName: "" };
+    expect(toSubmission(draft).input_toml).toContain('edit_log = "fragment methyl, 9  # typed\\n"\n'
+      + 'edit_start = { schema_version = 1, name = "ethanol", elements = ["O", "H"], '
+      + "coordinates_angstrom = [[0, 0, 0], [0, 0.75720000045, -0.4692]], charge = 0, multiplicity = 1, bonds = [[0, 1, 1]] }\n"
+      + "edit_start_charge = 0\nedit_end_charge = 0\n");
   });
 });

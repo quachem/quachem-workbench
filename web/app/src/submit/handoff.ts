@@ -1,0 +1,20 @@
+// A structure that another screen hands to New job, such as one edited in the 3D editor from a
+// result's Structure tab. The screen that hands it over navigates to New job, which reads it as
+// its first molecule and then clears it, so it fills one form only. It is kept in memory only, so
+// a reload of the page drops it.
+import type { DraftMolecule } from "./draft";
+
+let handed: DraftMolecule | null = null;
+
+export function handToNewJob(m: DraftMolecule): void {
+  handed = m;
+}
+
+/** The structure handed to New job, or null. Reading it changes nothing. */
+export function handedStructure(): DraftMolecule | null {
+  return handed;
+}
+
+export function clearHandedStructure(): void {
+  handed = null;
+}

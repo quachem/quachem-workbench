@@ -113,6 +113,27 @@ def _free_port() -> int:
         return s.getsockname()[1]
 
 
+def route_rdkit_log() -> None:
+    """Send RDKit's messages (parse errors, sanitisation warnings) to Python's logging, where
+    they reach the service log with the request that caused them, and never the terminal of
+    qcw start. The interface shows the researcher the plain explanation (chem/smiles_help.py)."""
+    from rdkit import RDLogger, rdBase
+
+    rdBase.LogToPythonLogger()
+    RDLogger.logger().setLevel(RDLogger.INFO)
+    # LogToPythonLogger adds its own handler that writes to stderr; remove it, so that only the
+    # handlers the caller adds (the service log's file) receive the messages.
+    rdkit_logger = logging.getLogger("rdkit")
+    for handler in list(rdkit_logger.handlers):
+        if (isinstance(handler, logging.StreamHandler)
+                and not isinstance(handler, logging.FileHandler)):
+            rdkit_logger.removeHandler(handler)
+    # With no handler and no propagation Python prints each record on stderr (logging's last
+    # resort), so the messages propagate to the logging root, where a handler always exists
+    # while the service runs (the service log's, added in _configure_logging).
+    rdkit_logger.propagate = True
+
+
 def _configure_logging(home: Home) -> logging.Handler:
     handler = logging.handlers.RotatingFileHandler(home.logs / "service.log",
                                                    maxBytes=5 * 2**20, backupCount=3,
@@ -124,6 +145,9 @@ def _configure_logging(home: Home) -> logging.Handler:
     # uvicorn's own warnings and errors go to the same file. Without a handler, Python prints
     # them, with any traceback, on the terminal that runs the service (qcw start).
     logging.getLogger("uvicorn").addHandler(handler)
+    # RDKit's messages, once routed to logging, go to the same file and not to the terminal.
+    route_rdkit_log()
+    logging.getLogger("rdkit").addHandler(handler)
     return handler
 
 
@@ -366,7 +390,7 @@ def _sharing_retry[T](action: Callable[[], T]) -> T:
 def write_service_file(home: Home, info: ServiceInfo) -> None:
     text = json.dumps({
         "schema_version": 1, "url": info.url, "port": info.port, "pid": info.pid,
-        "version": info.version, "instance": info.instance,
+        "version": info.version, "instance": info.instance, "code_dir": info.code_dir,
         "started_at": info.started_at.isoformat()}, indent=2)
     _sharing_retry(lambda: replace_text(home.service_file, text))
 

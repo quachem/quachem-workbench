@@ -4,6 +4,8 @@ job's event log."""
 
 from datetime import UTC, datetime
 
+import pytest
+
 from qchem_workbench.core.bundle import OUTPUT_DIR
 from qchem_workbench.core.progress import PROGRESS_FILE, ProgressRecord
 from qchem_workbench.jobs.model import JobState
@@ -35,7 +37,8 @@ def step(n, energy):
 
 def _listen(manager):
     heard = []
-    manager.progress_listeners.append(lambda job_id, record: heard.append((job_id, record.step)))
+    manager.progress_listeners.append(
+        lambda view: heard.append((view.spec.job_id, view.progress.step)))
     return heard
 
 
@@ -122,3 +125,29 @@ def test_a_job_whose_target_cannot_be_reached_keeps_its_last_known_progress(mana
     view = manager.view(job_id)
     assert (view.status.state, view.confirmation, view.progress.step) == (
         JobState.RUNNING, "target_unreachable", 1)
+
+
+def test_the_progress_keeps_the_energy_of_each_step_up_to_200(manager_env):
+    manager = manager_env.manager()
+    job_id = _running(manager_env, manager)
+    _append(manager_env, job_id, *(step(i + 1, -1.0 - i * 1e-4) for i in range(250)))
+    manager_env.tick(manager)
+    p = manager.view(job_id).trail
+    assert (len(p.energies_hartree), p.energies_hartree[0]) == (
+        200, pytest.approx(-1.0 - 50 * 1e-4))
+
+
+def test_a_single_point_in_its_scf_reads_stage_1_of_1_since_the_job_started_running(
+        manager_env):
+    from qchem_workbench.api.models import view_progress
+
+    manager = manager_env.manager()
+    job_id = _running(manager_env, manager)
+    _append(manager_env, job_id, ProgressRecord(at=AT, stage="scf"))
+    manager_env.tick(manager)  # the service reads the record now, on its clock
+    read_at = manager_env.clock.now
+    view = manager.view(job_id)
+    [running_at] = [h.at for h in view.status.history if h.state == JobState.RUNNING]
+    p = view_progress(view)
+    assert (p.stage_index, p.stage_count, p.stage_started_at, p.job_started_at,
+            p.measured_at) == (1, 1, read_at, running_at, read_at)

@@ -12,10 +12,10 @@ const at = (minutes: number) => new Date(START + minutes * 60_000).toISOString()
 
 export const SEED_PROJECTS: ProjectOut[] = [
   { project_id: "prj-thesis", name: "Thesis chapter 3", path: "~/qchem-workbench/thesis-chapter-3",
-    created_at: at(-3000), route: "interface", actor: null, available: true },
+    created_at: at(-3000), route: "interface", actor: null, available: true, job_count: 0, set_count: 0 },
   { project_id: "prj-teaching", name: "Teaching examples",
     path: "~/qchem-workbench/teaching-examples", created_at: at(-9000), route: "cli",
-    actor: null, available: true },
+    actor: null, available: true, job_count: 0, set_count: 0 },
 ];
 
 export interface SeedJob {

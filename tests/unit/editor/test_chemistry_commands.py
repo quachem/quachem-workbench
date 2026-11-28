@@ -1,5 +1,6 @@
 import pytest
 
+from qchem_workbench.editor.files import read_xyz
 from qchem_workbench.editor.session import Session
 from qchem_workbench.editor.state import active_structure, scene_state
 from qchem_workbench.editor.vocabulary import default_registry
@@ -77,3 +78,39 @@ def test_pointgroup_of_a_structure_without_symmetry_says_so_and_suggests_a_large
     assert s.run("pointgroup").message == (
         "point group C1 (symmetry number 1): no symmetry operation other than the identity "
         "within 0.01 bohr; try a larger tolerance, for example pointgroup 0.05")
+
+
+def test_symmetrize_without_a_group_suggests_a_higher_one(s):
+    s.run("distance 1, 2, 1.1")  # stretches one O-H bond: water keeps only its mirror plane
+    before = active_structure(s.state)
+    assert s.run("symmetrize").message == (
+        "already Cs; name a higher group to try, for example symmetrize C2v")
+    assert active_structure(s.state) is before
+
+
+def test_symmetrize_without_a_group_applies_a_sub_micrometre_move_and_names_its_size():
+    s = Session(default_registry(), scene_state([read_xyz(
+        "3\nwater\nO 0.000000 0.000000 0.117300\nH 0.000000 0.757200 -0.469200\n"
+        "H 0.000000 -0.757201 -0.469200\n", "water")]))
+    assert s.run("symmetrize").message == (
+        "symmetrized to C2v at a tolerance of 0.01 bohr; atoms moved by at most 3.7e-07 Å; name "
+        "a higher group to try, for example symmetrize D2h")
+    assert [entry.line for entry in s.log] == ["symmetrize"]
+
+
+def test_symmetrize_without_a_group_that_moves_atoms_names_the_move_and_a_higher_group(ethanol):
+    s = Session(default_registry(), scene_state([ethanol]))
+    s.run("move 4, 0 0 0.003")  # takes a hydrogen just off ethanol's mirror plane
+    assert s.run("symmetrize").message == (
+        "symmetrized to Cs at a tolerance of 0.01 bohr; atoms moved by at most 0.0025 Å; name a "
+        "higher group to try, for example symmetrize C2v")
+
+
+@pytest.mark.parametrize("group, higher", [("C1", "Cs"), ("Cs", "C2v"), ("Ci", "C2h"),
+                                           ("C2", "C2v"), ("C3v", "D3h"), ("D3d", "D6h"),
+                                           ("S4", "D2d"), ("Td", "Oh"), ("Coov", "Dooh"),
+                                           ("Oh", None), ("D6h", None), ("Ih", None)])
+def test_each_group_names_a_higher_group_that_contains_it(group, higher):
+    from qchem_workbench.editor.builtin.chemistry import higher_group
+
+    assert higher_group(group) == higher

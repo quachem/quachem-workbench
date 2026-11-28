@@ -82,7 +82,7 @@ describe("MoleculeViewer", () => {
     const cyan = [...(viewer as unknown as { materials: Map<string, THREE.Material> }).materials.entries()].filter(([key]) => key.startsWith("#4de1ff"));
     expect(cyan.length).toBe(1);
     let freed = 0;
-    cyan[0][1].addEventListener("dispose", () => freed++);
+    cyan[0]![1].addEventListener("dispose", () => freed++);
     viewer.display.colours.clear();
     viewer.show(WATER, { focus: null });
     expect(freed).toBe(1);

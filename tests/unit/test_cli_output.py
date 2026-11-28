@@ -29,3 +29,62 @@ def test_qcw_writes_utf8_when_python_would_write_cp1252():
                              "Å°→.xyz"], capture_output=True, env=env, timeout=60)
     assert result.returncode == 2
     assert "file 'Å°→.xyz' does not exist" in result.stderr.decode("utf-8")
+
+
+def _planar_ammonia(completed_result, frequencies, gradient):
+    """The water fixture's result with planar ammonia's frequency pattern: the umbrella mode
+    imaginary at 844.91i cm⁻¹."""
+    from qchem_workbench.core.result import Vibrations
+    vib = Vibrations(frequencies_cm1=frequencies, ir_intensities_km_mol=[1.0] * len(frequencies),
+                     residual_gradient=gradient)
+    return completed_result.model_copy(update={"vibrations": vib, "thermochemistry": None})
+
+
+def test_the_result_text_names_one_imaginary_frequency(completed_result, make_gradient,
+                                                       stationary_rows, capsys):
+    from qchem_workbench.api.summary import result_summary
+    from qchem_workbench.cli.main import _print_job
+    result = _planar_ammonia(completed_result, [-844.91, 1627.0, 3460.0],
+                             make_gradient(stationary_rows))
+    _print_job(result_summary(result))
+    out = capsys.readouterr().out
+    assert "NOT A MINIMUM: 1 imaginary frequency (845i cm⁻¹)" in out
+
+
+def test_the_result_text_names_the_residual_gradient_when_it_is_the_cause(
+        completed_result, make_gradient, non_stationary_rows, capsys):
+    from qchem_workbench.api.summary import result_summary
+    from qchem_workbench.cli.main import _print_job
+    result = _planar_ammonia(completed_result, [1022.0, 1627.0, 3460.0],
+                             make_gradient(non_stationary_rows))
+    _print_job(result_summary(result))
+    assert ("NOT A MINIMUM: the residual gradient is above the optimiser's thresholds"
+            in capsys.readouterr().out)
+
+
+class _ResultClient:
+    """A client that answers qcw jobs result with the water fixture's result."""
+
+    def __init__(self, body):
+        self.body = body
+
+    def get(self, path, **params):
+        return {"peaks": []} if path.endswith("ir-annotations") else self.body
+
+
+def test_the_plain_result_prints_the_dipole_and_the_frontier_orbitals(completed_result,
+                                                                       monkeypatch):
+    from typer.testing import CliRunner
+
+    from qchem_workbench.api.summary import result_summary
+    from qchem_workbench.cli import common
+    from qchem_workbench.cli.main import app
+    body = {"job_id": completed_result.job_id, "summary": result_summary(completed_result),
+            "result": completed_result.model_dump(mode="json")}
+    monkeypatch.setattr(common, "CLIENT_FACTORY", lambda *a, **k: _ResultClient(body))
+    out = CliRunner().invoke(app, ["jobs", "result", completed_result.job_id]).output
+    assert ("Dipole moment about the centre of mass: 1.8534 D (x 0.0000, y 0.0000, "
+            "z -1.8534 D)") in out
+    assert "HOMO: -0.290000 hartree (-7.891 eV)" in out
+    assert "LUMO: 0.050000 hartree (1.361 eV)" in out
+    assert "HOMO-LUMO gap: 9.252 eV" in out

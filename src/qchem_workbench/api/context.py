@@ -5,6 +5,7 @@ import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
+from pathlib import Path
 from secrets import token_hex
 from typing import Any
 
@@ -20,6 +21,11 @@ from .downloads import DownloadTokens
 from .events import EventBus
 
 
+def code_folder() -> str:
+    """The resolved folder this process loaded the qchem_workbench package from."""
+    return str(Path(__file__).resolve().parent.parent)
+
+
 @dataclass(frozen=True)
 class ServiceInfo:
     version: str
@@ -31,6 +37,10 @@ class ServiceInfo:
     # the health proof, an HMAC of the caller's nonce, this instance and the port under the
     # token (service/auth.py, health_proof), which only a holder of the token can make.
     instance: str = field(default_factory=lambda: token_hex(16))
+    # The folder of the code this service runs. The command line compares it with its own
+    # (cli/client.py, code_mismatch): two installs can share a version string, and a service
+    # started from a worktree that was deleted afterwards keeps running the old code.
+    code_dir: str = field(default_factory=code_folder)
 
     @property
     def url(self) -> str:

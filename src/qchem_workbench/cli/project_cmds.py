@@ -1,6 +1,5 @@
 """qcw project ...: create, register, list and show projects."""
 
-import errno
 from pathlib import Path
 from typing import Annotated
 from urllib.parse import quote
@@ -8,10 +7,10 @@ from urllib.parse import quote
 import typer
 
 from . import common
-from .common import EXIT_HELP, ActorOption, JsonOption, api, emit
+from .common import ActorOption, JsonOption, api, emit
 from .documents import document
 
-project_app = typer.Typer(no_args_is_help=True, help="Create and list projects. " + EXIT_HELP)
+project_app = typer.Typer(no_args_is_help=True, help="Create and list projects.")
 
 
 def _print_project(p: dict) -> None:
@@ -58,6 +57,20 @@ def show(project: Annotated[str, typer.Argument(help="Project name or ID")],
     emit(document("qcw.project.v1", project=body), as_json, lambda: _print_project(body))
 
 
+@project_app.command("rename", help="Change a project's name. The project's folder keeps its "
+                     "name. Exits 2 when another project has the name. Example: qcw project "
+                     "rename Tautomers \"Tautomers, round 2\"")
+def rename(project: Annotated[str, typer.Argument(help="Project name or ID")],
+           new_name: Annotated[str, typer.Argument(help="The new name")],
+           actor: ActorOption = None, as_json: JsonOption = False) -> None:
+    client = common.service(actor, as_json)
+    before = api(as_json, lambda: client.get(f"/projects/{quote(project, safe='')}"))
+    body = api(as_json, lambda: client.patch(
+        f"/projects/{quote(before['project_id'], safe='')}", {"name": new_name}))
+    emit(document("qcw.project.v1", project=body), as_json,
+         lambda: typer.echo(f"project {before['name']} is now named {body['name']}"))
+
+
 @project_app.command("export", help="Write a project as one ZIP archive: its records, results and "
                      "raw output, with METHODS.md holding each result's methods paragraph and "
                      "references. The token and sign-in files are never included. Example: qcw "
@@ -68,27 +81,9 @@ def export(project: Annotated[str, typer.Argument(help="Project name or ID")],
                             ] = False,
            as_json: JsonOption = False) -> None:
     out = out.resolve()
-    if out.exists() and not force:
-        common.fail(f"{out} exists; give --force to replace it", common.EXIT_INPUT, as_json)
-    if not out.parent.is_dir():
-        common.fail(f"the folder {out.parent} does not exist", common.EXIT_INPUT, as_json)
     client = common.service(None, as_json)
-    partial = out.with_name(out.name + ".part")
-    try:
-        with partial.open("wb") as sink:
-            headers = api(as_json, lambda: client.download(
-                f"/projects/{quote(project, safe='')}/archive", sink))
-        size = partial.stat().st_size
-        partial.replace(out)
-    except (typer.Exit, KeyboardInterrupt):
-        # The service refused or stopped part way, or the researcher pressed Ctrl+C: no short file.
-        partial.unlink(missing_ok=True)
-        raise
-    except OSError as exc:
-        partial.unlink(missing_ok=True)
-        common.fail(f"could not write {out}: {exc.strerror or exc}",
-                    common.EXIT_STORAGE_FULL if exc.errno == errno.ENOSPC else common.EXIT_INPUT,
-                    as_json)
+    size, headers = common.write_download(client, f"/projects/{quote(project, safe='')}/archive",
+                                          out, force, as_json)
     files = int(headers.get("x-qcw-archive-files", "0"))
     skipped = int(headers.get("x-qcw-archive-skipped", "0"))
 

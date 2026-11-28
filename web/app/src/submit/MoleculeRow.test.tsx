@@ -13,9 +13,10 @@ import { MoleculeRow } from "./MoleculeRow";
 HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
 HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.removeAttribute("open"); };
 
-const ACETALDEHYDE: NameLookupOut = { query: "acetaldehyde", cid: 177, title: "Acetaldehyde", smiles: "CC=O",
+const ACETALDEHYDE_MATCH = { cid: 177, title: "Acetaldehyde", smiles: "CC=O",
   formula: "C2H4O", charge: 0, url: "https://pubchem.ncbi.nlm.nih.gov/compound/177",
   attribution: "Structure from PubChem (National Library of Medicine), compound 177" };
+const ACETALDEHYDE: NameLookupOut = { query: "acetaldehyde", ...ACETALDEHYDE_MATCH, matches: [ACETALDEHYDE_MATCH] };
 const ETHANOL_MOL = "\n  Ketcher\n\n  3  2  0  0  0  0  0  0  0  0999 V2000\nM  END\n";
 const METHANOL_XYZ = "6\nmethanol\nC 0 0 0\nO 1.4 0 0\nH -0.4 1 0\nH -0.4 -0.5 0.9\nH -0.4 -0.5 -0.9\nH 1.7 0.9 0\n";
 
@@ -27,7 +28,7 @@ async function setup() {
   vi.spyOn(api, "lookupName").mockResolvedValue(ACETALDEHYDE);
   function Row() {
     const [m, setM] = useState<DraftMolecule>(emptyMolecule());
-    return <MoleculeRow m={m} index={0} onChange={setM} />;
+    return <MoleculeRow m={m} index={0} onChange={setM} onReplace={() => {}} />;
   }
   render(<ApiProvider api={api}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <Row /></QueryClientProvider></ApiProvider>);
@@ -40,6 +41,10 @@ async function setup() {
     await waitFor(() => expect(field.disabled).toBe(false));
     await user.clear(field);
     await user.type(field, "acetaldehyde{Enter}");
+    // The lookup replaces nothing until a compound is chosen and, for a field that already holds
+    // a structure, the replacement is confirmed.
+    await user.click(await screen.findByRole("button", { name: "Use this compound" }));
+    await user.click(await screen.findByRole("button", { name: "Replace it" }));
   };
   const draw = async () => {
     await user.click(screen.getByRole("button", { name: "Draw it" }));

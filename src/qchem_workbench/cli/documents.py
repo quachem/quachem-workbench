@@ -14,12 +14,25 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
 from ..api.editor_models import CommandInfo, StructureOut
-from ..api.models import AutomationSetupOut, JobOut, ProjectOut, ServiceOut, SetOut, TargetOut
+from ..api.models import (
+    AutomationSetupOut,
+    ComparisonOut,
+    JobEntry,
+    JobOut,
+    ProjectOut,
+    ScaleFactorOut,
+    ServiceOut,
+    SetOut,
+    SpectrumMatchRow,
+    TargetOut,
+)
+from ..api.molecules import FragmentOut
 from ..core.bundle import JobBundle
 from ..core.molecule import Molecule
 from ..core.result import Result
 from ..jobs.model import JobEvent, JobSpec
 from ..service.settings import Settings
+from ..storage.annotations import IrAnnotations
 from ..storage.records import JobSetRecord, ProjectRecord
 
 _CONFIG = ConfigDict(extra="forbid", populate_by_name=True)
@@ -50,6 +63,7 @@ class RunEntry(BaseModel):
     energy_hartree: float | None
     is_minimum: bool | None
     imaginary_count: int | None
+    not_minimum_cause: str | None = None  # "1 imaginary frequency (845i cm⁻¹)"
     warnings: list[str]
     device: Literal["cpu", "gpu"] | None
     thermochemistry: dict[str, Any] | None
@@ -87,15 +101,30 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
     _document("qcw.projects.v1", projects=(list[ProjectOut], ...)),
     _document("qcw.project.v1", project=(ProjectOut, ...)),
     _document("qcw.submit.v1", jobs=(list[JobOut], ...), set_id=(str | None, ...),
-              approval_required=(bool, ...), approval_reasons=(list[str], ...)),
+              submission_id=(str, ...), approval_required=(bool, ...),
+              waiting_job_ids=(list[str], ...), approval_reasons=(list[str], ...)),
     # A listing holds the jobs or sets shown, total (every match, across all pages, as GET /jobs
     # and GET /sets count them) and offset (how many come before the first one shown).
     _document("qcw.jobs.v1", jobs=(list[JobOut], ...), total=(int, ...), offset=(int, ...)),
+    _document("qcw.job-entries.v1", entries=(list[JobEntry], ...), total=(int, ...),
+              offset=(int, ...)),
     _document("qcw.job.v1", job=(JobOut, ...)),
     _document("qcw.wait.v1", jobs=(list[JobOut], ...), timed_out=(bool, ...)),
+    # annotations: the researcher's IR data saved with the job (GET /jobs/{job_id}/ir-annotations),
+    # null with annotations_problem saying why when the saved file cannot be read.
     _document("qcw.result.v1", job_id=(str, ...), summary=(dict[str, Any], ...),
-              result=(dict[str, Any], ...)),
-    _document("qcw.set.v1", set_=(SetOut, Field(alias="set"))),
+              result=(dict[str, Any], ...), annotations=(IrAnnotations | None, ...),
+              annotations_problem=(str | None, None)),
+    _document("qcw.ir-annotations.v1", job_id=(str, ...), annotations=(IrAnnotations, ...)),
+    _document("qcw.scale-factors.v1", job_id=(str, ...), fitted=(ScaleFactorOut | None, ...),
+              fitted_note=(str | None, ...), published=(list[ScaleFactorOut], ...)),
+    # comparison: the set's energies compared (GET /sets/{set_id}/comparison), which
+    # `qcw sets show` gives and `qcw sets cancel` and `qcw sets reschedule` leave null.
+    _document("qcw.set.v1", set_=(SetOut, Field(alias="set")),
+              comparison=(ComparisonOut | None, None)),
+    _document("qcw.spectrum-match.v1", rows=(list[SpectrumMatchRow], ...),
+              kind=(Literal["peaks", "trace"], ...), explanation=(str, ...),
+              best_job_id=(str | None, ...), best_note=(str | None, ...), note=(str, ...)),
     _document("qcw.sets.v1", sets=(list[SetOut], ...), total=(int, ...), offset=(int, ...)),
     _document("qcw.targets.v1", targets=(list[TargetOut], ...)),
     _document("qcw.target.v1", target=(TargetOut, ...)),
@@ -105,13 +134,25 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
     _document("qcw.approvals.v1", jobs=(list[JobOut], ...), approve_in=(str, ...)),
     _document("qcw.index-rebuild.v1", projects=(int, ...), jobs=(int, ...), sets=(int, ...),
               problems=(list[str], ...)),
-    _document("qcw.molecule.v1", molecule=(Molecule, ...), formula=(str, ...), xyz=(str, ...),
-              warnings=(list[str], ...), out=(str | None, ...)),
+    _document("qcw.molecule.v1", molecule=(Molecule | None, ...), formula=(str, ...),
+              xyz=(str | None, ...), warnings=(list[str], ...), fragments=(list[FragmentOut], ...),
+              together_geometry=(bool, ...), out=(str | None, ...), files=(list[str], ...)),
+    _document("qcw.check.v1", text=(str, ...), ok=(bool, ...), formula=(str | None, ...),
+              atoms=(int | None, ...), fragments=(int, ...), problems=(list[dict[str, Any]], ...),
+              looks_like_name=(bool, ...)),
+    _document("qcw.basis-sets.v1", query=(str, ...), curated=(list[dict[str, Any]], ...),
+              matches=(list[dict[str, Any]], ...)),
+    _document("qcw.basis-check.v1", name=(str, ...), elements=(list[str], ...), ok=(bool, ...),
+              message=(str, ...), suggestions=(list[str], ...)),
+    _document("qcw.draw.v1", out=(str, ...), kind=(Literal["svg", "molblock"], ...)),
     _document("qcw.lookup.v1", query=(str, ...), cid=(int, ...), title=(str, ...),
               smiles=(str, ...), formula=(str, ...), charge=(int, ...), url=(str, ...),
-              attribution=(str, ...)),
+              attribution=(str, ...), matches=(list[dict[str, Any]], ...)),
     _document("qcw.export.v1", project=(str, ...), path=(str, ...), bytes=(int, ...),
               files=(int, ...), skipped=(int, ...)),
+    # The download for a paper of one job (set_id null) or of a job set (job_id null).
+    _document("qcw.paper.v1", job_id=(str | None, ...), set_id=(str | None, ...),
+              path=(str, ...), bytes=(int, ...), files=(int, ...)),
     # started_service: this command started the service, in the background, because it was
     # not running.
     _document("qcw.open.v1", opened=(bool, ...), url=(str | None, ...),
@@ -131,6 +172,7 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
 RECORDS: dict[str, type[BaseModel]] = {
     "result": Result, "job-bundle": JobBundle, "job-spec": JobSpec, "job-event": JobEvent,
     "project": ProjectRecord, "job-set": JobSetRecord, "molecule": Molecule,
+    "ir-annotations": IrAnnotations,
 }
 
 

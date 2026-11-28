@@ -6,6 +6,7 @@ from dataclasses import asdict
 from typing import Any
 
 from ..core.methods_text import citations_for, methods_paragraph
+from ..core.minimum import not_minimum_cause
 from ..core.result import Result, is_stub
 
 
@@ -20,6 +21,10 @@ def result_summary(result: Result) -> dict[str, Any]:
         "energy_hartree": result.energy_hartree,
         "is_minimum": vib.is_minimum if vib else None,
         "imaginary_count": vib.imaginary_count if vib else None,
+        # What makes the structure not a minimum, as the interface and the command line name it.
+        "not_minimum_cause": (not_minimum_cause(
+            [f for f in vib.frequencies_cm1 if f < 0], not vib.residual_gradient.is_stationary)
+            if vib and not vib.is_minimum else None),
         "warnings": warnings,
         "device": result.provenance.device,
         # enthalpy_hartree and gibbs_hartree are absolute totals that include E0.

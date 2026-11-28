@@ -119,6 +119,22 @@ def test_a_name_is_looked_up_in_pubchem_when_lookup_is_on(api_env, tmp_path):
     assert sent == ["name=acetaldehyde"]
 
 
+def test_a_lookup_answer_lists_every_match_beside_the_first_ones_fields(api_env, tmp_path):
+    import httpx
+
+    rows = [{"CID": 702, "Title": "Ethanol", "SMILES": "CCO", "MolecularFormula": "C2H6O",
+             "Charge": 0},
+            {"CID": 6432036, "Title": "Ethanol-d", "SMILES": "[2H]OCC",
+             "MolecularFormula": "C2H6O", "Charge": 0}]
+    _fake_pubchem(api_env, tmp_path, lambda r: httpx.Response(
+        200, json={"PropertyTable": {"Properties": rows}}))
+    body = api_env.client.get("/api/v1/lookup/name", params={"q": "ethanol"},
+                              headers=api_env.auth()).json()
+    assert (body["cid"], body["title"]) == (702, "Ethanol")
+    assert [(m["cid"], m["title"], m["formula"]) for m in body["matches"]] == [
+        (702, "Ethanol", "C2H6O"), (6432036, "Ethanol-d", "C2H6O")]
+
+
 def test_a_browser_session_can_look_a_name_up(api_env, tmp_path):
     _fake_pubchem(api_env, tmp_path)
     assert api_env.browser().get("/api/v1/lookup/name", params={"q": "x"}).status_code == 200
@@ -373,3 +389,128 @@ def test_an_archive_response_nobody_iterates_starts_no_writer_and_frees_its_slot
     del response
     gc.collect()
     assert molecules._ARCHIVING_PROJECTS == set()
+
+
+def test_preparing_two_separate_molecules_returns_each_with_its_own_xyz(api_env):
+    body = api_env.client.post("/api/v1/molecules/prepare", headers=api_env.auth(),
+                               json={"format": "smiles", "text": "O.C"}).json()
+    assert [f["formula"] for f in body["fragments"]] == ["H2O", "CH4"]
+    assert body["fragments"][0]["xyz"].startswith("3\n")
+    assert (body["formula"], body["together_geometry"], body["molecule"], body["xyz"]) == (
+        "CH6O", False, None, None)
+
+
+def test_checking_a_smiles_string_returns_its_formula_without_preparing_it(api_env):
+    body = api_env.client.post("/api/v1/molecules/check", headers=api_env.auth(),
+                               json={"text": "CCO"}).json()
+    assert (body["ok"], body["formula"], body["atoms"], body["problems"]) == (True, "C2H6O", 9, [])
+
+
+def test_checking_the_digit_zero_returns_the_plain_explanation(api_env):
+    body = api_env.client.post("/api/v1/molecules/check", headers=api_env.auth(),
+                               json={"text": "0"}).json()
+    assert body["ok"] is False
+    assert body["problems"][0]["fix"] == "For oxygen, type the capital letter O; water is O."
+
+
+def test_checking_a_string_with_a_dot_reports_two_molecules_and_no_problem(api_env):
+    body = api_env.client.post("/api/v1/molecules/check", headers=api_env.auth(),
+                               json={"text": "CCO.O"}).json()
+    assert (body["ok"], body["fragments"], body["formula"], body["problems"]) == (
+        True, 2, "C2H8O2", [])
+
+
+def test_checking_a_word_says_it_reads_as_a_name(api_env):
+    body = api_env.client.post("/api/v1/molecules/check", headers=api_env.auth(),
+                               json={"text": "water"}).json()
+    assert (body["ok"], body["looks_like_name"]) == (False, True)
+
+
+def test_a_depiction_is_an_svg_image_without_scripts(api_env):
+    r = api_env.client.post("/api/v1/molecules/depict", headers=api_env.auth(),
+                            json={"format": "smiles", "text": "CC=O", "theme": "light"})
+    assert r.status_code == 200 and r.headers["content-type"].startswith("image/svg+xml")
+    assert r.text.lstrip().startswith("<?xml") and "<script" not in r.text
+
+
+def test_a_depiction_from_an_xyz_file_finds_the_bond_from_the_distance(api_env):
+    pair = "2\nC-O\nC 0.000 0.000 0.000\nO 1.430 0.000 0.000\n"
+    r = api_env.client.post("/api/v1/molecules/depict", headers=api_env.auth(),
+                            params={"molblock": 1}, json={"format": "xyz", "text": pair,
+                                                          "theme": "light"})
+    assert r.status_code == 200 and r.json()["molblock"].splitlines()[3].split()[:2] == ["2", "1"]
+
+
+def test_a_depiction_of_text_rdkit_cannot_read_is_refused_with_422(api_env):
+    r = api_env.client.post("/api/v1/molecules/depict", headers=api_env.auth(),
+                            json={"format": "smiles", "text": "O2", "theme": "light"})
+    assert r.status_code == 422
+
+
+def test_the_molblock_of_ethanol_has_three_heavy_atoms_and_two_bonds(api_env):
+    r = api_env.client.post("/api/v1/molecules/depict", headers=api_env.auth(),
+                            params={"molblock": 1}, json={"format": "smiles", "text": "CCO",
+                                                          "theme": "light"})
+    assert r.json()["molblock"].splitlines()[3].split()[:2] == ["3", "2"]
+
+
+def test_checking_a_smiles_string_of_more_than_300_atoms_says_so_in_plain_words(api_env):
+    body = api_env.client.post("/api/v1/molecules/check", headers=api_env.auth(),
+                               json={"text": "C" * 120}).json()
+    assert body["ok"] is False
+    assert body["problems"][0]["message"] == (
+        "This molecule has 362 atoms with its hydrogens; the workbench handles at most 300.")
+
+
+def test_the_basis_list_offers_the_curated_sets_and_finds_others_by_a_loose_name(api_env):
+    body = api_env.client.get("/api/v1/basis-sets", params={"q": "DEF2 tzvpp"},
+                              headers=api_env.auth()).json()
+    assert {"name": "def2-tzvp", "display": "def2-TZVP"} in body["curated"]
+    assert body["matches"][0] == {"name": "def2-tzvpp", "display": "def2-TZVPP"}
+
+
+def test_a_basis_search_without_text_lists_no_matches_and_respects_the_limit(api_env):
+    empty = api_env.client.get("/api/v1/basis-sets", headers=api_env.auth()).json()
+    assert empty["matches"] == [] and len(empty["curated"]) == 6
+    few = api_env.client.get("/api/v1/basis-sets", params={"q": "def2", "limit": 3},
+                             headers=api_env.auth()).json()
+    assert len(few["matches"]) == 3
+
+
+def test_a_basis_without_iodine_is_named_before_submission(api_env):
+    body = api_env.client.post("/api/v1/basis-sets/check", headers=api_env.auth(),
+                               json={"name": "6-31g", "elements": ["C", "H", "I"]}).json()
+    assert body["ok"] is False and body["message"].startswith("6-31G does not cover I")
+
+
+def test_a_basis_covering_every_element_passes_the_check(api_env):
+    body = api_env.client.post("/api/v1/basis-sets/check", headers=api_env.auth(),
+                               json={"name": "def2-tzvp", "elements": ["C", "H"]}).json()
+    assert body == {"ok": True, "message": "def2-TZVP covers C, H.", "suggestions": []}
+
+
+def test_a_misspelt_basis_name_comes_back_with_suggestions(api_env):
+    body = api_env.client.post("/api/v1/basis-sets/check", headers=api_env.auth(),
+                               json={"name": "def2-tzvpq", "elements": ["C"]}).json()
+    assert body["ok"] is False and "def2-TZVP" in body["suggestions"]
+
+
+def test_every_default_has_a_plain_label():
+    from qchem_workbench.core.defaults import DEFAULTS, SETTING_LABEL
+    assert set(DEFAULTS) <= set(SETTING_LABEL) and all("_" not in v for v in SETTING_LABEL.values())
+
+
+def test_the_method_list_carries_each_default_with_its_plain_label_and_source(api_env):
+    body = api_env.client.get("/api/v1/methods", headers=api_env.auth()).json()
+    grid = next(d for d in body["defaults"] if d["key"] == "grid_level")
+    assert (grid["label"], grid["value"], grid["provisional"]) == ("integration grid", 3, True)
+    assert grid["source"].startswith("PySCF 2.15.1 default")
+
+
+def test_the_method_list_says_which_methods_use_a_provisional_density_fitting_choice(api_env):
+    body = api_env.client.get("/api/v1/methods", headers=api_env.auth()).json()
+    by_name = {m["name"]: m for m in body["methods"]}
+    b3lyp = by_name["b3lyp-d3bj"]
+    assert (b3lyp["density_fitting"], b3lyp["density_fitting_provisional"]) == (False, True)
+    assert b3lyp["density_fitting_source"].startswith("The workbench chose exact Coulomb")
+    assert by_name["r2scan-3c"]["density_fitting_provisional"] is False

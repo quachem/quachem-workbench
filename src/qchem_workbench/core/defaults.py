@@ -11,6 +11,22 @@ class Default:
     provisional: bool = True
 
 
+# The plain name of each setting, as the interface and the command line print it.
+SETTING_LABEL: dict[str, str] = {
+    "method": "method", "basis": "basis set", "ecp": "effective core potentials",
+    "device": "device", "scf_conv_tol": "SCF convergence threshold",
+    "scf_max_cycle": "most SCF iterations", "grid_level": "integration grid",
+    "optimizer": "optimiser", "opt_max_steps": "most optimisation steps",
+    "opt_convergence": "optimisation thresholds", "temperature_k": "temperature",
+    "pressure_pa": "pressure", "symmetry_tolerance_bohr": "symmetry tolerance",
+    "density_fitting": "density fitting",
+}
+
+
+def setting_label(key: str) -> str:
+    return SETTING_LABEL.get(key, key.replace("_", " "))
+
+
 DEFAULTS: dict[str, Default] = {
     "method": Default("r2scan-3c", "Grimme et al., J. Chem. Phys. 2021, 154, 064103; spec "
                       "section 4, chemistry defaults table"),
@@ -45,3 +61,19 @@ DEFAULTS: dict[str, Default] = {
         "src/geom/geom_input.F, applied to coordinates stored in atomic units); used for the "
         "point group and rotational symmetry number of RRHO thermochemistry"),
 }
+
+
+# The settings the New job form lists as left at their defaults, in the order a researcher meets
+# them, with the tasks each applies to. The method is left out because the form shows it as its
+# own field. Every key of DEFAULTS is either here or in FORM_EXCLUDED (tests/unit/test_defaults.py).
+_ALL_TASKS = ("single-point", "opt", "freq", "opt-freq")
+_OPT_TASKS = ("opt", "opt-freq")
+_THERMO_TASKS = ("freq", "opt-freq")
+FORM_SETTINGS: dict[str, tuple[str, ...]] = {
+    "basis": _ALL_TASKS, "grid_level": _ALL_TASKS, "scf_conv_tol": _ALL_TASKS,
+    "scf_max_cycle": _ALL_TASKS, "optimizer": _OPT_TASKS, "opt_max_steps": _OPT_TASKS,
+    "opt_convergence": _OPT_TASKS, "temperature_k": _THERMO_TASKS,
+    "pressure_pa": _THERMO_TASKS, "symmetry_tolerance_bohr": _THERMO_TASKS,
+    "ecp": _ALL_TASKS, "device": _ALL_TASKS,
+}
+FORM_EXCLUDED = frozenset({"method"})

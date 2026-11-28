@@ -185,11 +185,13 @@ def test_an_unexpected_exception_exits_1_with_an_internal_error_document(
     assert "Traceback" in result.stderr
 
 
-def test_text_output_names_imaginary_frequencies_when_present(capsys):
+def test_text_output_names_the_imaginary_frequency_when_present(capsys):
     cli._print_job({"status": "completed", "energy_hartree": -56.0, "is_minimum": False,
-                    "imaginary_count": 1, "warnings": []})
+                    "imaginary_count": 1, "not_minimum_cause": "1 imaginary frequency (845i cm⁻¹)",
+                    "warnings": []})
     assert capsys.readouterr().out == (
-        "  completed: E = -56.0000000000 hartree  NOT A MINIMUM: imaginary frequencies present\n"
+        "  completed: E = -56.0000000000 hartree  NOT A MINIMUM: 1 imaginary frequency "
+        "(845i cm⁻¹)\n"
     )
 
 
@@ -266,7 +268,7 @@ def test_a_molecule_with_an_element_its_basis_lacks_exits_2_naming_molecule_basi
     assert result.exit_code == 2
     error = json.loads(result.output)["error"]
     assert "molecule 'rnf2'" in error
-    assert "sto-3g does not cover Rn" in error
+    assert "STO-3G does not cover Rn" in error
     assert fake.bundles == []
 
 
@@ -339,3 +341,19 @@ def test_aug_cc_pvdz_pp_is_accepted_for_diiodine(tmp_path, cli_env):
                                      "--json"])
     assert result.exit_code == 0, result.output
     assert len(json.loads(result.stdout)["jobs"]) == 1
+
+
+def test_methods_json_gives_each_default_a_plain_label():
+    data = json.loads(runner.invoke(cli.app, ["methods", "--json"]).stdout)
+    assert data["defaults"]["grid_level"]["label"] == "integration grid"
+
+
+def test_the_exit_codes_are_listed_once_in_the_top_level_help():
+    out = runner.invoke(cli.app, ["--help"]).output
+    assert out.count("Exit codes:") == 1
+
+
+@pytest.mark.parametrize("args", [["jobs", "--help"], ["service", "--help"], ["run", "--help"],
+                                  ["start", "--help"], ["submit", "--help"]])
+def test_a_command_help_leaves_the_exit_codes_to_the_top_level_help(args):
+    assert "Exit codes:" not in runner.invoke(cli.app, args).output

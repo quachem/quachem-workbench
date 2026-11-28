@@ -7,6 +7,7 @@ import type { AuthAnswerIn, AuthPromptOut } from "../api/types";
 import { useApi } from "../app/api-context";
 import { ErrorNote } from "../ui/Badges";
 import { LoginPrompt } from "../ui/LoginPrompt";
+import { useClaimedTargets } from "./prompt-host";
 
 export function PromptList({ prompts, onAnswer, onCancel }: {
   prompts: AuthPromptOut[];
@@ -23,6 +24,7 @@ export function PromptList({ prompts, onAnswer, onCancel }: {
 export function LoginPrompts() {
   const api = useApi();
   const client = useQueryClient();
+  const claimed = useClaimedTargets();
   const targets = useQuery({ queryKey: ["targets"], queryFn: () => api.targets() });
   const waiting = (targets.data ?? []).some((t) => (t.connection?.waiting_prompts ?? 0) > 0);
   const prompts = useQuery({ queryKey: ["auth-prompts"], queryFn: () => api.authPrompts(),
@@ -34,12 +36,13 @@ export function LoginPrompts() {
   const answer = useMutation({ mutationFn: (v: { id: string; body: AuthAnswerIn }) => api.answerPrompt(v.id, v.body),
     onSettled: done });
   const cancel = useMutation({ mutationFn: (id: string) => api.cancelPrompt(id), onSettled: done });
-  if (!waiting || !prompts.data?.length) return null;
+  const shown = (prompts.data ?? []).filter((p) => !claimed.has(p.target));
+  if (!waiting || !shown.length) return null;
   return (
     <div role="dialog" aria-modal="false" aria-label="Login prompts"
       className="mb-4 rounded-lg border-2 border-warning bg-warning-bg p-3">
       <p className="mb-2 font-semibold text-warning">A remote target waits for your login</p>
-      <PromptList prompts={prompts.data} onAnswer={(id, body) => answer.mutateAsync({ id, body })}
+      <PromptList prompts={shown} onAnswer={(id, body) => answer.mutateAsync({ id, body })}
         onCancel={(id) => cancel.mutateAsync(id)} />
       <ErrorNote error={answer.error ?? cancel.error} />
     </div>

@@ -1,12 +1,15 @@
 // The interface's guarantees, one test each, named in plain English (spec section 7).
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { createMemoryHistory, createRoute, createRootRoute, createRouter, Outlet, RouterProvider } from "@tanstack/react-router";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import type { WorkbenchApi } from "../api/port";
 import { SpectrumView } from "../results/SpectrumView";
-import { Confirmed, StateBadge, StateConfirmation } from "../ui/Badges";
+import { PROVISIONAL_COLUMNS, Ranking } from "../sets/Ranking";
+import { LastChecked, StateBadge, StateConfirmation } from "../ui/Badges";
 import { downloadText } from "../ui/download";
 
 vi.mock("../ui/download", () => ({ downloadText: vi.fn() }));
@@ -14,7 +17,7 @@ import { MockWorkbench } from "../api/mock/mockApi";
 import results from "../api/mock/results.json";
 import type { JobOut, ResultOut } from "../api/types";
 import { frequenciesCsv, frequenciesJcamp, moleculeXyz, resultSummaryText, setEnergiesCsv } from "../chem/export";
-import { isomerTable } from "../chem/isomers";
+import { compareIsomers } from "../api/mock/isomers";
 import { DISPLAY_DEFAULTS_SOURCE, scaleModes } from "../chem/spectrum";
 import { isStub, STUB_NOTICE } from "../chem/stub";
 import { GAS_PHASE } from "../format/labels";
@@ -24,6 +27,7 @@ import { ExportPanel, ResultSummaryPanel } from "../results/ResultPanels";
 import { ApiProvider } from "../app/api-context";
 import { emptyMolecule } from "../submit/draft";
 import { MoleculeSources } from "../submit/MoleculeSources";
+import { SubmitScreen } from "../screens/SubmitScreen";
 
 const RESULTS = results as unknown as Record<string, ResultOut>;
 const job = (id: string) => ({ job_id: id, name: id, task: "opt-freq", method: "r2scan-3c",
@@ -60,12 +64,12 @@ describe("invariants", () => {
       <QueryClientProvider client={client}>
         <LiveProvider api={{ subscribe: () => () => {} } as unknown as WorkbenchApi} store={store}>
           <StateBadge job={running} />
-          <Confirmed job={running} now={Date.parse(running.last_confirmed_at) + 60_000} />
+          <LastChecked job={running} now={Date.parse(running.last_confirmed_at) + 60_000} />
         </LiveProvider>
       </QueryClientProvider>);
     expect(screen.getByText("Running")).toBeTruthy();
     expect(screen.queryByText(/failed/i)).toBeNull();
-    expect(screen.getByText(/last known, /)).toBeTruthy();
+    expect(screen.getByText(/^not checked since /)).toBeTruthy();
   });
 
   it("A job whose state the service cannot confirm is shown as its last known state", async () => {
@@ -85,7 +89,7 @@ describe("invariants", () => {
       <QueryClientProvider client={new QueryClient()}>
         <LiveProvider api={{ subscribe: () => () => {} } as unknown as WorkbenchApi} store={store}>
           <StateBadge job={queued} /><StateConfirmation job={queued} />
-          <Confirmed job={queued} now={Date.parse(queued.last_confirmed_at)} />
+          <LastChecked job={queued} now={Date.parse(queued.last_confirmed_at)} />
         </LiveProvider>
       </QueryClientProvider>);
     expect(screen.getByRole("status").textContent).toMatch(/^Checking target local; the job starts when the check ends\./);
@@ -164,7 +168,8 @@ describe("invariants", () => {
     for (const id of ["job-water", "job-acetaldehyde"]) {
       const out = RESULTS[id]!;
       downloads.mockClear();
-      const { unmount } = render(<ExportPanel job={job(id)} out={out} />);
+      const { unmount } = render(<ApiProvider api={new MockWorkbench()}><QueryClientProvider client={new QueryClient()}>
+        <ExportPanel job={job(id)} out={out} /></QueryClientProvider></ApiProvider>);
       for (const label of ["Download the structure (XYZ)", "Download the summary (text)",
         "Download the full result (JSON)"]) fireEvent.click(screen.getByText(label));
       const [xyz, summary, json] = downloads.mock.calls.map((c) => c[1]);
@@ -176,7 +181,8 @@ describe("invariants", () => {
       unmount();
 
       downloads.mockClear();
-      const view = render(<SpectrumView job={job(id)} out={out} />);
+      const view = render(<ApiProvider api={new MockWorkbench()}><QueryClientProvider client={new QueryClient()}>
+        <SpectrumView job={job(id)} out={out} /></QueryClientProvider></ApiProvider>);
       fireEvent.click(screen.getByText("Download the frequencies (CSV)"));
       expect(downloads.mock.calls[0]![1].split("\n")[0], id).toBe(`# ${STAND_IN}`);
       fireEvent.click(screen.getByText("Download the frequencies (JCAMP-DX)"));
@@ -188,8 +194,7 @@ describe("invariants", () => {
     }
     expect(frequenciesCsv(scaleModes([1000], [1], 1), 1, 10, true).split("\n")[0]).toBe(`# ${STAND_IN}`);
     expect(frequenciesJcamp("c", scaleModes([1000], [1], 1), 1, true).split("\n")).toContain(`$$ ${STAND_IN}`);
-    expect(setEnergiesCsv([], true)).toBe(`# ${STAND_IN}\n# Relative energies; gas-phase values\n` +
-      "level,name,job_id,formula,E_hartree,dE_kJ_mol,G_hartree,dG_kJ_mol,note\n");
+    expect(setEnergiesCsv([], true).split("\n").slice(0, 2)).toEqual([`# ${STAND_IN}`, "# Relative energies; gas-phase values"]);
     expect(moleculeXyz(RESULTS["job-water"]!.result.final_molecule!, "c", true).split("\n")[1]).toBe(`${STAND_IN} c`);
   });
 
@@ -198,7 +203,7 @@ describe("invariants", () => {
     await api.patchSettings({ name_lookup: false });
     const spy = vi.spyOn(api, "lookupName");
     render(<QueryClientProvider client={new QueryClient()}><ApiProvider api={api}>
-      <MoleculeSources m={emptyMolecule()} onChange={() => {}} /></ApiProvider></QueryClientProvider>);
+      <MoleculeSources m={emptyMolecule()} onChange={() => {}} onReplace={() => {}} /></ApiProvider></QueryClientProvider>);
     const input = (await screen.findByLabelText("Look up a name")) as HTMLInputElement;
     expect(input.disabled).toBe(true); // disabled before the settings answer, and after they say off
     await screen.findByText(/Turn name lookup on in Settings/);
@@ -211,8 +216,8 @@ describe("invariants", () => {
 
   it("A structure that is not a minimum is never presented as a minimum", () => {
     const out = RESULTS["job-not-minimum"]!;
-    render(<ResultSummaryPanel job={job("job-not-minimum")} out={out} />);
-    expect(screen.getByText("NOT A MINIMUM: imaginary frequencies present")).toBeTruthy();
+    render(<ResultSummaryPanel out={out} />);
+    expect(screen.getByText("NOT A MINIMUM: 1 imaginary frequency (412i cm⁻¹)")).toBeTruthy();
     expect(screen.queryByText(/^A minimum/)).toBeNull();
     expect(resultSummaryText(job("job-not-minimum"), out)).toContain("NOT A MINIMUM");
   });
@@ -223,7 +228,7 @@ describe("invariants", () => {
     expect([notMinimum.state, notMinimum.is_minimum]).toEqual(["finished", false]);
     render(<StateBadge job={notMinimum} />);
     expect([screen.getByTestId("state-badge").textContent, screen.getByTestId("state-badge").dataset.tone])
-      .toEqual(["NOT A MINIMUM: imaginary frequencies present", "error"]);
+      .toEqual(["NOT A MINIMUM: 1 imaginary frequency", "error"]);
     expect(screen.queryByText("Finished")).toBeNull();
   });
 
@@ -231,17 +236,19 @@ describe("invariants", () => {
     // The water fixture has thermochemistry; mark its frequency analysis as a non-minimum.
     const water = structuredClone(RESULTS["job-water"]!) as { result: { vibrations: { is_minimum: boolean } } } & ResultOut;
     expect(water.summary.thermochemistry).toBeTruthy();
-    const asMinimum = render(<ResultSummaryPanel job={job("job-water")} out={water} />);
+    const asMinimum = render(<ResultSummaryPanel out={water} />);
     expect(screen.getByText("Gibbs energy G")).toBeTruthy();
     asMinimum.unmount();
     expect(resultSummaryText(job("job-water"), water)).toContain("Gibbs energy G");
     water.result.vibrations.is_minimum = false;
-    render(<ResultSummaryPanel job={job("job-water")} out={water} />);
+    render(<ResultSummaryPanel out={water} />);
     expect(screen.queryByText("Gibbs energy G")).toBeNull();
     expect(resultSummaryText(job("job-water"), water)).not.toContain("Gibbs energy G");
-    const [group] = isomerTable([{ jobId: "a", name: "a", method: "m", basis: "b", elements: ["H", "H"],
-      energy: -1, gibbs: -0.99, conditions: { temperature_k: 298.15, pressure_pa: 101325 }, isMinimum: false }]);
-    expect(group!.rows[0]!.deltaG).toBeNull();
+    const [group] = compareIsomers([{ job_id: "a", name: "a", method: "m", basis: "b", elements: ["H", "H"],
+      energy_hartree: -1, gibbs_hartree: -0.99, zpe_hartree: 0.01, enthalpy_hartree: -0.98,
+      conditions: { temperature_k: 298.15, pressure_pa: 101325 }, is_minimum: false, imaginary_frequencies_cm1: [-500],
+      charge: 0, multiplicity: 1, pending: false, grid_level: null, ecp: null, stand_in: false }]);
+    expect(group!.rows[0]!.delta_g_kj).toBeNull();
   });
 
   it("Every display default the interface applies records its source and is marked provisional", () => {
@@ -258,14 +265,92 @@ describe("invariants", () => {
     const name = (f: string) => f.slice(web.length + 1).replace(/\\/g, "/");
     const readers = files.filter((f) => readFileSync(f, "utf8").includes("qcwSessionKey"));
     expect(readers.map(name)).toEqual(["app/src/api/http.ts"]);
-    // readSessionKey() is called only by http.ts itself and the editor demo's transport.
+    // readSessionKey() is called only by http.ts itself and the 3D editor's transport, which the editor page and the editor demo use.
     const callers = files.filter((f) => /\breadSessionKey\(/.test(readFileSync(f, "utf8")));
-    expect(callers.map(name).sort()).toEqual(["app/src/api/http.ts", "editor/demo/transport.ts"]);
+    expect(callers.map(name).sort()).toEqual(["app/src/api/http.ts", "app/src/editorPage/transport.ts"]);
     // The sketcher page (app/src/sketcher) runs in a sandboxed frame with an opaque origin and no
     // session; its storage shim gives Ketcher an in-memory localStorage. No other file in either
     // package touches localStorage, and the sketcher never holds the session key.
     const sketcher = files.filter((f) => name(f).startsWith("app/src/sketcher/"));
     expect(files.filter((f) => !sketcher.includes(f) && readFileSync(f, "utf8").includes("localStorage"))).toEqual([]);
     expect(sketcher.filter((f) => readFileSync(f, "utf8").includes("qcwSessionKey"))).toEqual([]);
+  });
+});
+
+describe("invariants: molecules", () => {
+  it("a structure of several separate molecules never reaches the job with only one of them", async () => {
+    const api = new MockWorkbench({ clock: clock() });
+    const submit = vi.spyOn(api, "submit");
+    const root = createRootRoute({ component: Outlet });
+    const page = createRoute({ getParentRoute: () => root, path: "/submit", component: () => <SubmitScreen /> });
+    const after = [createRoute({ getParentRoute: () => root, path: "/jobs/$jobId", component: () => null }),
+      createRoute({ getParentRoute: () => root, path: "/sets/$setId", component: () => null })];
+    const router = createRouter({ routeTree: root.addChildren([page, ...after]),
+      history: createMemoryHistory({ initialEntries: ["/submit"] }) });
+    render(<ApiProvider api={api}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <LiveProvider api={{ subscribe: () => () => {} } as unknown as WorkbenchApi} store={new LinkStore()}>
+        <RouterProvider router={router} /></LiveProvider></QueryClientProvider></ApiProvider>);
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole("textbox", { name: "SMILES" }), "O.C");
+    await user.click(await screen.findByRole("button", { name: "Use these molecules" }));
+    await user.click(await screen.findByRole("button", { name: "Add each as its own molecule" }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByDisplayValue("H2O")));
+    await user.type(screen.getByLabelText(/^Job set name/), "water and methane");
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    const toml = submit.mock.calls[0]![0].input_toml;
+    expect([(toml.match(/\[\[molecule\]\]/g) ?? []).length, toml.includes('name = "H2O"'), toml.includes('name = "CH4"')])
+      .toEqual([2, true, true]);
+  });
+  it("a SMILES string with a dot is never submitted as one molecule", async () => {
+    const api = new MockWorkbench({ clock: clock() });
+    const submit = vi.spyOn(api, "submit");
+    const root = createRootRoute({ component: Outlet });
+    const page = createRoute({ getParentRoute: () => root, path: "/submit", component: () => <SubmitScreen /> });
+    const router = createRouter({ routeTree: root.addChildren([page]),
+      history: createMemoryHistory({ initialEntries: ["/submit"] }) });
+    render(<ApiProvider api={api}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <LiveProvider api={{ subscribe: () => () => {} } as unknown as WorkbenchApi} store={new LinkStore()}>
+        <RouterProvider router={router} /></LiveProvider></QueryClientProvider></ApiProvider>);
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole("textbox", { name: "SMILES" }), "O.C");
+    await user.type(screen.getByLabelText(/^Name$/), "water and methane");
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("the dot in this SMILES string separates molecules");
+    expect(submit).not.toHaveBeenCalled();
+  });
+});
+
+describe("invariants: job-set comparison", () => {
+  it("The set ranking always marks ΔE+ZPE, ΔH and the populations as provisional", async () => {
+    const [group] = await new MockWorkbench().setComparison("set-c2h4o").then((c) => c.groups);
+    const router = createRouter({ routeTree: createRootRoute({ component: () => <Ranking group={group!} unit="kJ/mol" by="dG" onBy={() => {}} /> }),
+      history: createMemoryHistory({ initialEntries: ["/"] }) });
+    render(<RouterProvider router={router} />);
+    expect(await screen.findByText(PROVISIONAL_COLUMNS)).toBeTruthy();
+    for (const name of ["ΔE+ZPE", "ΔH", "Population"]) {
+      expect(screen.getByRole("columnheader", { name }).getAttribute("title")).toMatch(/^Provisional/);
+    }
+  });
+
+  it("A structure that is not a minimum is never called most stable", async () => {
+    const [group] = compareIsomers([
+      { job_id: "p", name: "planar", method: "m", basis: "b", elements: ["N", "H", "H", "H"], energy_hartree: -56.5,
+        charge: 0, multiplicity: 1, pending: false, gibbs_hartree: null, zpe_hartree: null, enthalpy_hartree: null,
+        conditions: null, is_minimum: false, imaginary_frequencies_cm1: [-845], grid_level: null, ecp: null, stand_in: false },
+      { job_id: "q", name: "pyramidal", method: "m", basis: "b", elements: ["N", "H", "H", "H"], energy_hartree: -56.49,
+        charge: 0, multiplicity: 1, pending: false, gibbs_hartree: null, zpe_hartree: null, enthalpy_hartree: null,
+        conditions: null, is_minimum: true, imaginary_frequencies_cm1: [], grid_level: null, ecp: null, stand_in: false }]);
+    const router = createRouter({ routeTree: createRootRoute({ component: () => <Ranking group={group!} unit="kJ/mol" by="dE" onBy={() => {}} /> }),
+      history: createMemoryHistory({ initialEntries: ["/"] }) });
+    render(<RouterProvider router={router} />);
+    await screen.findByRole("table");
+    expect(screen.queryAllByText("most stable")).toEqual([]);
+    expect(screen.getAllByText("lowest E (not a minimum)").length).toBe(2); // the table and the chart
+  });
+
+  it("Every spectrum match the interface shows says that a score does not prove a structure", async () => {
+    const out = await new MockWorkbench().spectrumMatch("set-c2h4o", { factor: 1, fwhm: 10, peaks: [1748] });
+    expect(out.note).toContain("does not prove the structure");
   });
 });

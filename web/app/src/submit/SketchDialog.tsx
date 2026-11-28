@@ -3,20 +3,26 @@
 // sketcher.html with its own, wider policy, and the frame's sandbox gives it an opaque origin,
 // so the sketcher cannot read this page, its cookie or the session key. The two talk only by
 // postMessage: the frame says "qcw:ready", the page asks "qcw:get", and the frame answers
-// "qcw:molfile" with the drawing as a MOL block.
+// "qcw:molfile" with the drawing as a MOL block. To start from a structure already in the form, the
+// page sends "qcw:load" with a MOL block once the frame is ready; the frame answers "qcw:loaded" or
+// "qcw:error". The frame is allowed to go full screen (allow="fullscreen"), which Ketcher's own
+// full-screen button needs; the dialog can also be maximised.
 import { useEffect, useRef, useState } from "react";
 import { Hint } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
+import { SKETCHER_KEYS } from "../sketcher/keys";
 import { Marking } from "../ui/Badges";
+import { Dialog } from "../ui/Dialog";
 
 export type SketchMessage =
   | { type: "qcw:ready" }
+  | { type: "qcw:loaded" }
   | { type: "qcw:molfile"; molfile: string }
   | { type: "qcw:error"; message: string };
 
 export function isSketchMessage(data: unknown): data is SketchMessage {
   const d = data as { type?: unknown; molfile?: unknown; message?: unknown } | null;
-  return !!d && (d.type === "qcw:ready" || (d.type === "qcw:molfile" && typeof d.molfile === "string")
+  return !!d && (d.type === "qcw:ready" || d.type === "qcw:loaded" || (d.type === "qcw:molfile" && typeof d.molfile === "string")
     || (d.type === "qcw:error" && typeof d.message === "string"));
 }
 
@@ -39,8 +45,9 @@ export function molfileAtoms(molfile: string): number {
 
 const LOAD_TIMEOUT_MS = 10_000;
 
-export function SketchDialog({ onUse, onClose }: { onUse: (molfile: string) => void; onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+export function SketchDialog({ onUse, onClose, initial }: { onUse: (molfile: string) => void; onClose: () => void;
+  /** A MOL block to open the sketcher with, the structure already in the form. */
+  initial?: string }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const [ready, setReady] = useState(false);
@@ -48,6 +55,8 @@ export function SketchDialog({ onUse, onClose }: { onUse: (molfile: string) => v
   // True from the moment this dialog asks the sketcher for the drawing until the answer comes: the
   // host accepts a drawing only as the answer to its own request, and only once.
   const pending = useRef(false);
+  // True from the moment the dialog sends the current structure until the frame answers.
+  const loading = useRef(false);
   // The load warning's timer. It is stopped when the sketcher says it is ready, when the dialog
   // closes and when the dialog leaves the page, so the warning appears only for a sketcher that
   // never answered while the dialog was open.
@@ -57,27 +66,41 @@ export function SketchDialog({ onUse, onClose }: { onUse: (molfile: string) => v
     loadTimer.current = null;
   };
   useEffect(() => {
-    dialog.current?.showModal();
     const listen = (event: MessageEvent) => {
       // Only the sketcher's own frame is heard; its origin is "null" because of the sandbox.
       if (event.source !== frame.current?.contentWindow || !isSketchMessage(event.data)) return;
       if (event.data.type === "qcw:ready") {
         stopLoadTimer();
         setReady(true);
+        if (initial !== undefined && initial.trim() !== "") {
+          loading.current = true;
+          frame.current?.contentWindow?.postMessage({ type: "qcw:load", molfile: initial }, "*");
+        }
+        return;
+      }
+      if (event.data.type === "qcw:loaded") {
+        loading.current = false;
+        return;
+      }
+      if (loading.current && event.data.type === "qcw:error") {
+        loading.current = false;
+        setProblem(`The sketcher could not open the current structure: ${event.data.message}`);
         return;
       }
       if (!pending.current) return; // nothing was asked for: a drawing or an error is not taken
       pending.current = false;
       if (event.data.type === "qcw:error") setProblem(event.data.message);
-      else if (!isMolfile(event.data.molfile)) {
-        setProblem("The sketcher sent something that is not a MOL block, or is larger than the workbench accepts.");
-      } else if (molfileAtoms(event.data.molfile) === 0) {
-        setProblem("The drawing is empty. Draw a molecule, then choose Use this structure.");
-      } else onUse(event.data.molfile);
+      else if (event.data.type === "qcw:molfile") {
+        if (!isMolfile(event.data.molfile)) {
+          setProblem("The sketcher sent something that is not a MOL block, or is larger than the workbench accepts.");
+        } else if (molfileAtoms(event.data.molfile) === 0) {
+          setProblem("The drawing is empty. Draw a molecule, then choose Use this structure.");
+        } else onUse(event.data.molfile);
+      }
     };
     window.addEventListener("message", listen);
     return () => window.removeEventListener("message", listen);
-  }, [onUse]);
+  }, [onUse, initial]);
   useEffect(() => {
     // The browser focuses the sketcher's frame when the dialog opens, which Ketcher needs while it
     // loads: a sandboxed frame may not take the focus itself. Keys pressed inside the frame never
@@ -95,16 +118,9 @@ export function SketchDialog({ onUse, onClose }: { onUse: (molfile: string) => v
     return stopLoadTimer;
   }, []);
   return (
-    <dialog ref={dialog} onClose={() => { stopLoadTimer(); onClose(); }} aria-labelledby="sketch-title"
-      className="m-auto w-[min(96vw,940px)] rounded-lg border border-input bg-surface p-5 text-foreground shadow-xl backdrop:bg-[rgb(0_0_0/0.45)]">
-      <h2 id="sketch-title" ref={title} tabIndex={ready ? -1 : undefined} className="outline-none">Draw the molecule</h2>
-      <Hint className="mb-2">The drawing stays on this computer. The workbench adds hydrogens and builds a 3D
-        structure from it with RDKit.</Hint>
-      <iframe ref={frame} title="2D sketcher" src="sketcher.html" sandbox="allow-scripts"
-        className="block h-[60vh] w-full rounded-md border border-input bg-surface" />
-      {!ready && !problem && <p role="status" className="mt-2">Loading the sketcher...</p>}
-      {problem && <Marking as="p" tone="warning" role="alert">{problem}</Marking>}
-      <div className="mt-3 flex flex-wrap gap-2">
+    <Dialog title="Draw the molecule" size="lg" maximisable resizable className="group/sketch" titleRef={title} titleFocusable={ready} initialFocus={frame}
+      onClose={() => { stopLoadTimer(); onClose(); }}
+      actions={(close) => (<>
         <Button type="button" disabled={!ready}
           onClick={() => {
             setProblem(null);
@@ -112,8 +128,21 @@ export function SketchDialog({ onUse, onClose }: { onUse: (molfile: string) => v
             frame.current?.contentWindow?.postMessage({ type: "qcw:get" }, "*");
           }}>
           Use this structure</Button>
-        <Button type="button" variant="outline" onClick={() => dialog.current?.close()}>Cancel</Button>
+        <Button type="button" variant="outline" onClick={() => close()}>Cancel</Button>
+      </>)}>
+      <div className="flex h-full flex-col">
+        <Hint className="mb-2">The drawing stays on this computer. The workbench adds hydrogens and builds a 3D
+          structure from it with RDKit.</Hint>
+        <div className="flex min-h-0 flex-1 flex-col gap-3 sm:flex-row">
+          <iframe ref={frame} title="2D sketcher" src="sketcher.html" sandbox="allow-scripts" allow="fullscreen"
+            className="block h-[60vh] min-h-0 w-full flex-1 rounded-md border border-input bg-surface group-data-[maximised=true]/sketch:h-auto" />
+          <ul aria-label="Sketcher keys" className="m-0 w-full shrink-0 list-none space-y-1.5 p-0 text-[13px] sm:w-56">
+            {SKETCHER_KEYS.map((k) => <li key={k.keys}><kbd className="font-mono font-medium">{k.keys}</kbd>: {k.description}</li>)}
+          </ul>
+        </div>
+        {!ready && !problem && <p role="status" className="mt-2">Loading the sketcher...</p>}
+        {problem && <Marking as="p" tone="warning" role="alert">{problem}</Marking>}
       </div>
-    </dialog>
+    </Dialog>
   );
 }

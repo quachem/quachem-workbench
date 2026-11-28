@@ -4,11 +4,19 @@ import math
 from collections.abc import Iterable, Sequence
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .elements import ATOMIC_NUMBER, EXCLUDED_IN_V1, normalise_symbol
 
 Coordinate = tuple[float, float, float]
+
+# The most atoms a StructureRecord holds: the 3D editor's limit (editor/structure.py, MAX_ATOMS).
+MAX_RECORD_ATOMS = 20_000
+# How far from the origin a coordinate of a structure may be, in ångström, and the bond orders a
+# bond may have (1.5 is aromatic): the 3D editor's rules (docs/decisions.md, "Editor limits"),
+# which editor/structure.py takes from here.
+MAX_COORDINATE_ANGSTROM = 1e6
+BOND_ORDERS: tuple[float, ...] = (1.0, 1.5, 2.0, 3.0)
 
 
 def v1_problems(elements: Sequence[str], coordinates: Sequence[Sequence[float]], charge: int,
@@ -37,13 +45,19 @@ def v1_problems(elements: Sequence[str], coordinates: Sequence[Sequence[float]],
     return problems
 
 
+# The decimals of the coordinates in a content hash. XYZ text written with this many decimals
+# reads back to the same hash; text with more can round differently (10 decimals, then 9, differs
+# from 9 at once in about 5% of coordinates).
+HASH_DECIMALS = 9
+
+
 def content_hash_of(elements: Sequence[str], coordinates: Iterable[Sequence[float]], charge: int,
                     multiplicity: int) -> str:
     """SHA-256 of the key-sorted compact JSON of the elements, the coordinates rounded to
     9 decimals, the charge and the multiplicity. Names, bonds and parents are not part of it."""
     payload = {
         "elements": list(elements),
-        "coordinates": [[round(c, 9) + 0.0 for c in row] for row in coordinates],
+        "coordinates": [[round(c, HASH_DECIMALS) + 0.0 for c in row] for row in coordinates],
         "charge": charge,
         "multiplicity": multiplicity,
     }
@@ -73,13 +87,98 @@ def parse_xyz(text: str) -> tuple[tuple[str, ...], tuple[Coordinate, ...]]:
 
 
 def format_xyz(name: str | None, elements: Sequence[str],
-               coordinates: Sequence[Sequence[float]]) -> str:
+               coordinates: Sequence[Sequence[float]], *, decimals: int = 10) -> str:
+    """XYZ text with `decimals` decimals. With HASH_DECIMALS the text read back gives the same
+    content hash; the default of 10 stays, because the validation suite's saved results are keyed
+    by job inputs written with it (validation/jobs.py, JobSpec.key)."""
     # The name shares the comment line, so line breaks in it become spaces.
     comment = (name or "").replace("\r", " ").replace("\n", " ")
     lines = [str(len(elements)), comment]
-    for symbol, (x, y, z) in zip(elements, coordinates, strict=True):
-        lines.append(f"{symbol} {x:.10f} {y:.10f} {z:.10f}")
+    for symbol, row in zip(elements, coordinates, strict=True):
+        values = [f"{c:.{decimals}f}" for c in row]
+        lines.append(" ".join([symbol, *values]))
     return "\n".join(lines) + "\n"
+
+
+def hill_formula(elements: Iterable[str]) -> str:
+    """The molecular formula of these atoms in Hill order (see Molecule.formula)."""
+    counts: dict[str, int] = {}
+    for symbol in elements:
+        counts[symbol] = counts.get(symbol, 0) + 1
+    if "C" in counts:
+        order = ["C", *(["H"] if "H" in counts else []),
+                 *sorted(e for e in counts if e not in ("C", "H"))]
+    else:
+        order = sorted(counts)
+    return "".join(f"{e}{counts[e] if counts[e] > 1 else ''}" for e in order)
+
+
+class StructureRecord(BaseModel):
+    """A structure in the molecule record format (the fields of Molecule, schema_version 1)
+    without Molecule's version 1 checks, so it may also hold a structure version 1 cannot compute,
+    such as an empty one or one with an odd electron count. It keeps the bonds with their orders,
+    and JSON writes and reads its coordinates back as the same floats. A job keeps the structure
+    the 3D editor started from in this form (core/edit_history.py), and the editor opens a .json
+    file that holds one (editor/files.py)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    schema_version: Literal[1] = 1
+    name: str | None = None
+    elements: tuple[str, ...] = Field(max_length=MAX_RECORD_ATOMS)
+    coordinates_angstrom: tuple[Coordinate, ...] = Field(max_length=MAX_RECORD_ATOMS)
+    charge: int = Field(default=0, ge=-1000, le=1000)
+    multiplicity: int = Field(default=1, ge=1, le=1000)
+    # (atom index, atom index, bond order) with 0-based atoms; None leaves the bonds to the
+    # reader's perception from the distances.
+    bonds: tuple[tuple[int, int, float], ...] | None = Field(default=None,
+                                                               max_length=4 * MAX_RECORD_ATOMS)
+    parent_hash: str | None = None
+
+
+def record_problem(record: StructureRecord) -> str | None:
+    """The first reason this record is not a structure the 3D editor can open, or None: an
+    element symbol that names no element, a coordinate that is not finite or lies outside
+    -MAX_COORDINATE_ANGSTROM to MAX_COORDINATE_ANGSTROM, or a bond whose atom index is out of
+    range, that joins an atom to itself, whose order is not in BOND_ORDERS, or that joins two
+    atoms an earlier bond already joins (in either direction). The atom count is bounded by
+    the record's own fields (MAX_RECORD_ATOMS). Messages name the field and its 0-based index,
+    as the record writes them."""
+    n, rows = len(record.elements), len(record.coordinates_angstrom)
+    if n != rows:
+        return (f"it has {n} element{'' if n == 1 else 's'} and {rows} coordinate "
+                f"row{'' if rows == 1 else 's'}")
+    for i, symbol in enumerate(record.elements):
+        if symbol not in ATOMIC_NUMBER:
+            return f"elements[{i}] is {symbol!r}, which is not an element symbol"
+    for i, row in enumerate(record.coordinates_angstrom):
+        for c in row:
+            if not math.isfinite(c):
+                return f"coordinates_angstrom[{i}] holds {c}, which is not a finite number"
+            if abs(c) > MAX_COORDINATE_ANGSTROM:
+                return (f"coordinates_angstrom[{i}] holds {c:g} Å; every coordinate must be "
+                        f"between -{MAX_COORDINATE_ANGSTROM:.0f} and "
+                        f"{MAX_COORDINATE_ANGSTROM:.0f} Å")
+    orders = ", ".join(f"{o:g}" for o in BOND_ORDERS)
+    seen: dict[tuple[int, int], int] = {}
+    for i, (a, b, order) in enumerate(record.bonds or ()):
+        bond = f"bonds[{i}] is [{a}, {b}, {order:g}]"
+        for atom in (a, b):
+            if not 0 <= atom < n:
+                return (f"{bond}, and atom index {atom} is outside 0 to {n - 1} for a structure "
+                        f"of {n} atoms")
+        if a == b:
+            return f"{bond}, which bonds atom {a} to itself"
+        if order not in BOND_ORDERS:
+            return f"{bond}, and {order:g} is not a bond order the record allows ({orders})"
+        pair = (min(a, b), max(a, b))
+        if pair in seen:
+            # The editor's wording (editor/structure.py, _bonds), with the record's 0-based
+            # atom indices.
+            return (f"{bond}, and atoms {pair[0]} and {pair[1]} are bonded twice: "
+                    f"bonds[{seen[pair]}] joins them too")
+        seen[pair] = i
+    return None
 
 
 class Molecule(BaseModel):
@@ -114,15 +213,7 @@ class Molecule(BaseModel):
         """The molecular formula in Hill order: C, then H, then the other elements
         alphabetically; without carbon, every element alphabetically. Counts of 1 are left
         out, as in CH4O or H2O."""
-        counts: dict[str, int] = {}
-        for symbol in self.elements:
-            counts[symbol] = counts.get(symbol, 0) + 1
-        if "C" in counts:
-            order = ["C", *(["H"] if "H" in counts else []),
-                     *sorted(e for e in counts if e not in ("C", "H"))]
-        else:
-            order = sorted(counts)
-        return "".join(f"{e}{counts[e] if counts[e] > 1 else ''}" for e in order)
+        return hill_formula(self.elements)
 
     @property
     def content_hash(self) -> str:

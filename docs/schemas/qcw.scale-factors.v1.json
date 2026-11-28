@@ -1,0 +1,100 @@
+{
+  "$defs": {
+    "ScaleFactorOut": {
+      "properties": {
+        "citation": {
+          "description": "A short citation for the button that applies the factor, such as \"Tikhonov et al. 2024\".",
+          "title": "Citation",
+          "type": "string"
+        },
+        "factor": {
+          "description": "The frequency scale factor.",
+          "title": "Factor",
+          "type": "number"
+        },
+        "kind": {
+          "enum": [
+            "fitted",
+            "published"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "label": {
+          "description": "The model chemistry as the source labels it.",
+          "title": "Label",
+          "type": "string"
+        },
+        "provisional": {
+          "description": "True until the chemist collaborator reviews the factor.",
+          "title": "Provisional",
+          "type": "boolean"
+        },
+        "source": {
+          "description": "Where the factor comes from: the validation report and engine image for a fitted factor, or the publication and the program its authors used for a published one.",
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "factor",
+        "label",
+        "source",
+        "citation",
+        "provisional",
+        "kind"
+      ],
+      "title": "ScaleFactorOut",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "fitted": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ScaleFactorOut"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "fitted_note": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Fitted Note"
+    },
+    "job_id": {
+      "title": "Job Id",
+      "type": "string"
+    },
+    "published": {
+      "items": {
+        "$ref": "#/$defs/ScaleFactorOut"
+      },
+      "title": "Published",
+      "type": "array"
+    },
+    "schema": {
+      "const": "qcw.scale-factors.v1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "job_id",
+    "fitted",
+    "fitted_note",
+    "published"
+  ],
+  "title": "ScaleFactorsDocument",
+  "type": "object"
+}

@@ -1,0 +1,25 @@
+/* The 3D editor page (editor.html). The colours are the interface's theme variables (tokens.css),
+   and the appearance script puts the researcher's theme and accent on <html> before the first
+   paint, as on the interface page. The typefaces ship with the bundle; the page policy's
+   font-src 'self' lets them load from the service only. */
+@font-face { font-family: "Inter"; src: url("../fonts/InterVariable.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("../fonts/JetBrainsMono-Regular.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("../fonts/JetBrainsMono-Medium.woff2") format("woff2"); font-weight: 500 700; font-style: normal; font-display: swap; }
+
+html,
+body,
+#editor {
+  height: 100%;
+  margin: 0;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-ui);
+}
+.qcw-editor-page {
+  display: grid;
+  grid-template-rows: 1fr;
+  height: 100%;
+}
+.qcw-editor-page-message {
+  padding: 16px;
+}

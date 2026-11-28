@@ -1,20 +1,39 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { Plus } from "lucide-react";
 import { useState, type KeyboardEvent } from "react";
 import { Facts, Fieldset, Panel, PanelActions, PanelHead } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { JobOut } from "../api/types";
+import type { JobOut, TargetOut } from "../api/types";
 import { useApi } from "../app/api-context";
+import { useRememberProject } from "../app/current-project";
+import { Breadcrumbs } from "../ui/Breadcrumbs";
 import { STATE_LABEL, submittedBy, TASK_LABEL } from "../format/labels";
 import { formatLocal, fromLocalInput, toLocalInput } from "../format/time";
 import { ExportPanel, ProvenancePanel, ResultSummaryPanel, StructurePanel } from "../results/ResultPanels";
 import { isStub } from "../chem/stub";
 import { OptimisationSteps } from "../results/OptimisationSteps";
 import { SpectrumView } from "../results/SpectrumView";
-import { Confirmed, ErrorNote, HoldList, Marking, ProvisionalNote, StateBadge, StateConfirmation, StubNotice } from "../ui/Badges";
+import { ErrorNote, HoldList, LastChecked, Marking, ProvisionalNote, StateBadge, StateConfirmation, StubNotice } from "../ui/Badges";
+import { ConfirmDialog } from "../ui/Dialog";
 import { ProgressPanel } from "../ui/Progress";
 import { useNow } from "../ui/useNow";
+import { useSettingLabels } from "../ui/useSettingLabels";
+
+/** The host a remote target reaches, or the target's name while the target list is not read yet. */
+function remoteHost(target: string, targets: TargetOut[] | undefined): string {
+  return targets?.find((t) => t.name === target)?.config.remote?.host ?? target;
+}
+
+const APPROVAL_TEXT: Record<JobOut["approval"], string> = { not_required: "Not needed", pending: "Waiting for your approval",
+  approved: "Approved", rejected: "Rejected" };
+
+/** The reasons the job waits or waited: its submission's reasons that hold it, then its own, as qcw activity names them. */
+function approvalReasons(j: JobOut): string {
+  const reasons = [...new Set([...j.submission_reasons, ...j.approval_reasons])];
+  return reasons.length ? `: ${reasons.join("; ")}` : "";
+}
 
 type Tab = "summary" | "structure" | "spectrum" | "export" | "provenance";
 
@@ -67,13 +86,30 @@ function Schedule({ job }: { job: JobOut }) {
   );
 }
 
+/**
+ * A job's page, built afresh for each job: the schedule fields, the open tab, a pending confirmation and
+ * the IR tab's measured peaks belong to one job, so following a link to another job never shows or saves
+ * them there.
+ */
+export function JobPage({ jobId }: { jobId: string }) {
+  return <JobScreen key={jobId} jobId={jobId} />;
+}
+
 export function JobScreen({ jobId }: { jobId: string }) {
   const api = useApi();
   const navigate = useNavigate();
   const now = useNow();
+  const labels = useSettingLabels();
   const [tab, setTab] = useState<Tab>("summary");
+  // The modes the Summary tab's "Show this mode" link asks the IR tab to highlight.
+  const [highlightModes, setHighlightModes] = useState<number[]>([]);
+  const showModes = (modes: number[]) => { setHighlightModes(modes); setTab("spectrum"); };
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const job = useQuery({ queryKey: ["job", jobId], queryFn: () => api.job(jobId) });
   const j = job.data;
+  // The host's name for a job on a remote target; the target list is read only for such a job.
+  const targets = useQuery({ queryKey: ["targets"], queryFn: () => api.targets(), enabled: !!j?.remote_folder });
+  useRememberProject(j?.project_id);
   const result = useQuery({ queryKey: ["result", jobId], queryFn: () => api.result(jobId),
     enabled: j?.state === "finished" && j.result_available });
   const cancel = useMutation({ mutationFn: () => api.cancel(jobId) });
@@ -88,37 +124,49 @@ export function JobScreen({ jobId }: { jobId: string }) {
   if (out && out.summary.status === "completed") tabs.push({ id: "export", label: "Export" });
   if (out) tabs.push({ id: "provenance", label: "Provenance" });
   const shown = tabs.some((t) => t.id === tab) ? tab : "summary";
+  const crumbs = [{ label: "Projects", to: "#/projects" }, { label: j.project_name, to: `#/projects/${j.project_id}` },
+    ...(j.set_id && j.set_name ? [{ label: j.set_name, to: `#/sets/${j.set_id}` }] : []), { label: j.name }];
   return (
     <>
+      <Breadcrumbs items={crumbs} />
       <Panel aria-labelledby="job-title">
         <PanelHead>
           <h1 id="job-title" className="mr-1">{j.name}</h1>
           <StateBadge job={j} />
-          <Confirmed job={j} now={now} />
+          <LastChecked job={j} now={now} labelled />
           <PanelActions>
             {!["finished", "failed", "cancelled"].includes(j.state) &&
-              <Button type="button" variant="destructive" onClick={() => cancel.mutate()}>Cancel the job</Button>}
+              <Button type="button" variant="destructive" onClick={() => setConfirmCancel(true)}>Cancel the job</Button>}
             <Button type="button" variant="outline" onClick={() => rerun.mutate()}>Run again</Button>
+            <Button asChild variant="outline"><Link to="/submit" search={{ project: j.project_id }}><Plus />New job in this project</Link></Button>
           </PanelActions>
         </PanelHead>
+        {confirmCancel && (
+          <ConfirmDialog title="Cancel this job?"
+            body="The job stops, and any result it has not written is lost. A job that has not started is removed from the queue."
+            confirm="Cancel the job" cancel="Keep the job" onConfirm={() => cancel.mutate()} onClose={() => setConfirmCancel(false)} />
+        )}
         <StateConfirmation job={j} />
         <HoldList job={j} />
         <ProgressPanel job={j} />
         {j.late_start && <Marking as="p" tone="warning" role="note">Started late: scheduled for {formatLocal(j.late_start.scheduled_for)}; {j.late_start.reason}.</Marking>}
         {j.failure && <Marking as="p" tone="error" role="alert">{j.failure.message}{j.failure.dependency_id && <> (<Link to="/jobs/$jobId" params={{ jobId: j.failure.dependency_id }}>open that job</Link>)</>}</Marking>}
+        {j.set_id && j.set_name && (
+          <p className="mb-2"><Link to="/sets/$setId" params={{ setId: j.set_id }}>Part of job set: {j.set_name}</Link></p>
+        )}
         <Facts>
-          <dt>Calculation</dt><dd>{TASK_LABEL[j.task]}, {j.method}/{j.basis}</dd>
+          <dt>Calculation</dt><dd>{TASK_LABEL[j.task]}, {j.method_display}</dd>
           <dt>Target</dt><dd>{j.target}</dd>
           <dt>Submitted</dt><dd>{formatLocal(j.created_at)}; {submittedBy(j)}</dd>
-          {j.approval !== "not_required" && <><dt>Approval</dt><dd>{j.approval}{j.approval_reasons.length ? `: ${j.approval_reasons.join("; ")}` : ""}</dd></>}
-          {j.set_id && <><dt>Job set</dt><dd><Link to="/sets/$setId" params={{ setId: j.set_id }}>open the set</Link></dd></>}
-          {j.depends_on.length > 0 && <><dt>Starts after</dt><dd>{j.depends_on.join(", ")}</dd></>}
+          {j.approval !== "not_required" && <><dt>Approval</dt><dd>{APPROVAL_TEXT[j.approval]}{approvalReasons(j)}</dd></>}
+          {j.depends_on.length > 0 && <><dt>Starts after</dt><dd>{j.depends_on.map((id, i) => <span key={id}>{i > 0 && ", "}<Link to="/jobs/$jobId" params={{ jobId: id }}>{j.depends_on_names[i] ?? id}</Link></span>)}</dd></>}
           {j.not_before && <><dt>Start time</dt><dd>{formatLocal(j.not_before)}</dd></>}
           {j.rerun_of && <><dt>Re-run of</dt><dd><Link to="/jobs/$jobId" params={{ jobId: j.rerun_of }}>{j.rerun_of}</Link></dd></>}
           <dt>History</dt><dd>{j.history.map((h) => `${STATE_LABEL[h.state]} ${formatLocal(h.at)}`).join(" → ")}</dd>
           <dt>Job folder</dt><dd className="mono break-all">{j.bundle_dir}</dd>
+          {j.remote_folder && <><dt>Job folder on {remoteHost(j.target, targets.data)}</dt><dd className="mono break-all">{j.remote_folder}</dd></>}
         </Facts>
-        <ProvisionalNote keys={j.provisional_defaults} />
+        <ProvisionalNote keys={j.provisional_defaults} onOpenProvenance={tabs.some((t) => t.id === "provenance") ? () => setTab("provenance") : undefined} />
         {j.state === "queued" && <Schedule job={j} />}
         <ErrorNote error={cancel.error ?? rerun.error} />
       </Panel>
@@ -127,11 +175,11 @@ export function JobScreen({ jobId }: { jobId: string }) {
           {isStub(out) && <StubNotice />}
           <Tabs tabs={tabs} current={shown} onChange={setTab} />
           <div role="tabpanel" id={`panel-${shown}`} aria-labelledby={`tab-${shown}`}>
-            {shown === "summary" && <><ResultSummaryPanel job={j} out={out} /><OptimisationSteps result={out.result} /></>}
+            {shown === "summary" && <><ResultSummaryPanel out={out} onShowMode={out.result.vibrations ? showModes : undefined} /><OptimisationSteps result={out.result} /></>}
             {shown === "structure" && <StructurePanel job={j} out={out} />}
-            {shown === "spectrum" && <SpectrumView job={j} out={out} />}
-            {shown === "export" && <ExportPanel job={j} out={out} />}
-            {shown === "provenance" && <ProvenancePanel job={j} out={out} />}
+            {shown === "spectrum" && <SpectrumView job={j} out={out} highlightModes={highlightModes} />}
+            {shown === "export" && <ExportPanel job={j} out={out} labels={labels} />}
+            {shown === "provenance" && <ProvenancePanel job={j} out={out} labels={labels} />}
           </div>
         </Panel>
       )}

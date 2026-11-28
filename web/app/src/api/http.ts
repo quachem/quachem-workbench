@@ -7,12 +7,12 @@
 // X-QCW-Session-Key header of every request. The key never goes into a URL or into storage that outlives the tab.
 import createClient, { type Middleware } from "openapi-fetch";
 import { ApiError, DISK_FULL_MESSAGE, REASON_MESSAGE, ServiceUnreachable } from "./port";
-import type { JobQuery, LinkState, SetQuery, LiveEvent, WorkbenchApi } from "./port";
+import type { EntryQuery, JobQuery, LinkState, SetQuery, LiveEvent, WorkbenchApi } from "./port";
 import type { paths } from "./schema";
 import { readSse } from "./sse";
 import type {
-  ApprovalLimits, ArchiveLinkOut, ErrorOut, HealthOut, JobOut, JobPage, MethodsOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, ProjectIn,
-  ProjectOut, RebuildOut, RegisterIn, ResultOut, StartMode, StartModeOut, ServiceOut, SetOut, SetPage, Settings, SettingsPatch, SubmissionIn, SubmissionOut, TargetOut,
+  ApprovalLimits, ArchiveLinkOut, PaperLinkOut, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut, ProjectIn, ProjectPatch,
+  ProjectOut, RebuildOut, RegisterIn, ResultOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, StartMode, StartModeOut, ServiceOut, SetOut, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, SetPage, Settings, SettingsPatch, SubmissionIn, SubmissionOut, TargetOut,
   ProgressOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn, TargetConfig,
 } from "./types";
 
@@ -122,6 +122,9 @@ export class HttpWorkbench implements WorkbenchApi {
   registerProject(body: RegisterIn): Promise<ProjectOut> {
     return this.call(() => this.client.POST("/api/v1/projects/register", { body }));
   }
+  renameProject(project: string, body: ProjectPatch): Promise<ProjectOut> {
+    return this.call(() => this.client.PATCH("/api/v1/projects/{project}", { params: { path: { project } }, body }));
+  }
   project(project: string): Promise<ProjectOut> {
     return this.call(() => this.client.GET("/api/v1/projects/{project}", { params: { path: { project } } }));
   }
@@ -131,11 +134,24 @@ export class HttpWorkbench implements WorkbenchApi {
   jobs(query: JobQuery = {}): Promise<JobPage> {
     return this.call(() => this.client.GET("/api/v1/jobs", { params: { query } }));
   }
+  jobEntries(query: EntryQuery = {}): Promise<EntryPage> {
+    return this.call(() => this.client.GET("/api/v1/job-entries", { params: { query } }));
+  }
   job(job_id: string): Promise<JobOut> {
     return this.call(() => this.client.GET("/api/v1/jobs/{job_id}", { params: { path: { job_id } } }));
   }
   result(job_id: string): Promise<ResultOut> {
     return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/result", { params: { path: { job_id } } }));
+  }
+  scaleFactors(job_id: string): Promise<ScaleFactorsOut> {
+    return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/scale-factors", { params: { path: { job_id } } }));
+  }
+  irAnnotations(job_id: string): Promise<IrAnnotations> {
+    return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/ir-annotations", { params: { path: { job_id } } }));
+  }
+  saveIrAnnotations(job_id: string, body: IrAnnotationsIn, options: { keepalive?: boolean } = {}): Promise<IrAnnotations> {
+    return this.call(() => this.client.PUT("/api/v1/jobs/{job_id}/ir-annotations",
+      { params: { path: { job_id } }, body, keepalive: options.keepalive ?? false }));
   }
   cancel(job_id: string): Promise<JobOut> {
     return this.call(() => this.client.POST("/api/v1/jobs/{job_id}/cancel", { params: { path: { job_id } } }));
@@ -160,6 +176,12 @@ export class HttpWorkbench implements WorkbenchApi {
   }
   set(set_id: string): Promise<SetOut> {
     return this.call(() => this.client.GET("/api/v1/sets/{set_id}", { params: { path: { set_id } } }));
+  }
+  setComparison(set_id: string): Promise<ComparisonOut> {
+    return this.call(() => this.client.GET("/api/v1/sets/{set_id}/comparison", { params: { path: { set_id } } }));
+  }
+  spectrumMatch(set_id: string, body: SpectrumMatchIn): Promise<SpectrumMatchOut> {
+    return this.call(() => this.client.POST("/api/v1/sets/{set_id}/spectrum-match", { params: { path: { set_id } }, body }));
   }
   cancelSet(set_id: string): Promise<SetOut> {
     return this.call(() => this.client.POST("/api/v1/sets/{set_id}/cancel", { params: { path: { set_id } } }));
@@ -223,13 +245,39 @@ export class HttpWorkbench implements WorkbenchApi {
   approve(job_id: string): Promise<JobOut> {
     return this.call(() => this.client.POST("/api/v1/approvals/{job_id}/approve", { params: { path: { job_id } } }));
   }
+  approveSubmission(submission_id: string): Promise<JobOut[]> {
+    return this.call(() => this.client.POST("/api/v1/approvals/submissions/{submission_id}/approve",
+      { params: { path: { submission_id } } }));
+  }
   reject(job_id: string): Promise<JobOut> {
     return this.call(() => this.client.POST("/api/v1/approvals/{job_id}/reject", { params: { path: { job_id } } }));
   }
   rebuildIndex(): Promise<RebuildOut> { return this.call(() => this.client.POST("/api/v1/index/rebuild")); }
   methods(): Promise<MethodsOut> { return this.call(() => this.client.GET("/api/v1/methods")); }
+  basisSets(q: string, limit?: number): Promise<BasisListOut> {
+    return this.call(() => this.client.GET("/api/v1/basis-sets", { params: { query: { q, limit } } }));
+  }
+  checkBasis(name: string, elements: string[]): Promise<BasisCheckOut> {
+    return this.call(() => this.client.POST("/api/v1/basis-sets/check", { body: { name, elements } }));
+  }
   prepareMolecule(body: PrepareIn): Promise<PreparedOut> {
     return this.call(() => this.client.POST("/api/v1/molecules/prepare", { body }));
+  }
+  openEditorSession(body: EditorSessionIn): Promise<EditorStateOut> {
+    return this.call(() => this.client.POST("/api/v1/editor/sessions", { body }));
+  }
+  async closeEditorSession(session_id: string, options: { keepalive?: boolean } = {}): Promise<void> {
+    await this.call(() => this.client.DELETE("/api/v1/editor/sessions/{session_id}",
+      { params: { path: { session_id } }, keepalive: options.keepalive ?? false }));
+  }
+  checkSmiles(text: string, signal?: AbortSignal): Promise<CheckOut> {
+    return this.call(() => this.client.POST("/api/v1/molecules/check", { body: { text }, signal }));
+  }
+  depict(body: DepictIn, signal?: AbortSignal): Promise<Blob> {
+    return this.call(() => this.client.POST("/api/v1/molecules/depict", { body, parseAs: "blob", signal }));
+  }
+  depictMolblock(body: DepictIn): Promise<DepictOut> {
+    return this.call(() => this.client.POST("/api/v1/molecules/depict", { body, params: { query: { molblock: true } } }));
   }
   lookupName(q: string): Promise<NameLookupOut> {
     return this.call(() => this.client.GET("/api/v1/lookup/name", { params: { query: { q } } }));
@@ -241,6 +289,16 @@ export class HttpWorkbench implements WorkbenchApi {
   async projectArchive(project: string): Promise<ArchiveLinkOut> {
     const link = await this.call<ArchiveLinkOut>(() => this.client.POST(
       "/api/v1/projects/{project}/archive-link", { params: { path: { project } } }));
+    return { ...link, url: new URL(link.url, `${this.baseUrl}/`).href };
+  }
+  async jobPaper(jobId: string): Promise<PaperLinkOut> {
+    const link = await this.call<PaperLinkOut>(() => this.client.POST(
+      "/api/v1/jobs/{job_id}/paper-link", { params: { path: { job_id: jobId } } }));
+    return { ...link, url: new URL(link.url, `${this.baseUrl}/`).href };
+  }
+  async setPaper(setId: string): Promise<PaperLinkOut> {
+    const link = await this.call<PaperLinkOut>(() => this.client.POST(
+      "/api/v1/sets/{set_id}/paper-link", { params: { path: { set_id: setId } } }));
     return { ...link, url: new URL(link.url, `${this.baseUrl}/`).href };
   }
   async setEmailPassword(password: string): Promise<void> {
@@ -296,6 +354,9 @@ export class HttpWorkbench implements WorkbenchApi {
               } else if (m.event === "job") {
                 if (m.id !== null) lastId = m.id;
                 listener({ kind: "job", id: m.id ?? "", job: JSON.parse(m.data) as JobOut });
+              } else if (m.event === "project") {
+                if (m.id !== null) lastId = m.id;
+                listener({ kind: "project", id: m.id ?? "", project: JSON.parse(m.data) as ProjectOut });
               } else if (m.event === "progress") {
                 if (m.id !== null) lastId = m.id;
                 const data = JSON.parse(m.data) as { job_id: string; progress: ProgressOut };

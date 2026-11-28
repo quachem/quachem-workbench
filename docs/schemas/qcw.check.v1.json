@@ -1,0 +1,68 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "atoms": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Atoms"
+    },
+    "formula": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Formula"
+    },
+    "fragments": {
+      "title": "Fragments",
+      "type": "integer"
+    },
+    "looks_like_name": {
+      "title": "Looks Like Name",
+      "type": "boolean"
+    },
+    "ok": {
+      "title": "Ok",
+      "type": "boolean"
+    },
+    "problems": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Problems",
+      "type": "array"
+    },
+    "schema": {
+      "const": "qcw.check.v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "text": {
+      "title": "Text",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "text",
+    "ok",
+    "formula",
+    "atoms",
+    "fragments",
+    "problems",
+    "looks_like_name"
+  ],
+  "title": "CheckDocument",
+  "type": "object"
+}

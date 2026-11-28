@@ -264,7 +264,7 @@ def test_a_result_naming_an_unknown_method_fails_validation(completed_result):
 def test_a_dft_frequency_result_without_a_grid_level_setting_fails_validation(completed_result):
     data = completed_result.model_dump()
     del data["provenance"]["settings"]["grid_level"]
-    with pytest.raises(ValidationError, match="no grid_level setting"):
+    with pytest.raises(ValidationError, match="does not record which integration grid"):
         Result.model_validate(data)
 
 
@@ -294,3 +294,7 @@ def test_provenance_records_the_core_potentials_it_used_and_defaults_to_none(
     prov = completed_result.provenance.model_copy(update={"ecp": {"I": "def2-svp"}})
     again = Provenance.model_validate_json(prov.model_dump_json())
     assert again.ecp == {"I": "def2-svp"}
+
+
+def test_the_result_provenance_has_no_edit_history_until_the_service_adds_one(completed_result):
+    assert completed_result.provenance.edit is None

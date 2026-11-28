@@ -91,6 +91,19 @@ class LinkSnapshot:
     # A login pod that Slurm schedules after the sign-in (remote/loginflow.py): waiting for
     # room, or unavailable when the last login ended for lack of capacity; None otherwise.
     login_pod: Literal["waiting", "unavailable"] | None = None
+    automation_check: "AutomationCheck | None" = None
+
+
+@dataclass(frozen=True)
+class AutomationCheck:
+    """One check of the automation host (ConnectionHub.check_automation): when it started, and
+    once it has ended whether the host answered and, if not, why. A new check replaces the
+    last one's outcome, so a reader never takes an earlier result for this one."""
+
+    started_at: datetime
+    finished_at: datetime | None = None
+    ok: bool | None = None
+    error: str | None = None
 
 
 @dataclass
@@ -102,6 +115,7 @@ class _Link:
     last_checked_at: datetime | None = None
     next_check_at: datetime | None = None
     manual_close: bool = False
+    automation_check: AutomationCheck | None = None
     # The session that connect() asked to open, until its open() has returned: it counts as
     # connecting from the request on, before the loop thread starts the login.
     requested: SshSession | None = None
@@ -139,6 +153,9 @@ class ConnectionHub:
         self._gates: dict[str, PollGate] = {}
         self._lock = threading.RLock()
         self.listeners: list[Callable[[str], None]] = []
+        # Called with the target's name once a login has opened and the host has been probed, so
+        # that whoever keeps the target's availability checks it at once.
+        self.connected_listeners: list[Callable[[str], None]] = []
         # Targets whose automation host's qcw-remote-guard refused a command this workbench's
         # guard allows (an outdated copy), until a read there is allowed or the guard is
         # reinstalled.
@@ -319,6 +336,15 @@ class ConnectionHub:
                 link.retry = 0
                 link.last_error = None
         await self._probe(name, session)
+        if session.state == "open":
+            # The probe is the first check of the target, so a new login does not wait for a
+            # later poll to show when the target was last checked.
+            self.record_check(name, self._clock(), None)
+            for listener in list(self.connected_listeners):
+                try:
+                    listener(name)
+                except Exception:
+                    log.exception("a connection listener failed")
         self._announce(name)
 
     async def _probe(self, name: str, session: SshSession, image: str | None = None) -> None:
@@ -575,6 +601,16 @@ class ConnectionHub:
                                        unattended=False)
         checker = self._new_session(name, "automation", attended)
 
+        started = AutomationCheck(started_at=self._clock())
+
+        def finish(ok: bool, error: str | None = None) -> None:
+            with self._lock:
+                link = self._links.get(name)
+                if link is not None and link.automation_check is started:
+                    link.automation_check = AutomationCheck(
+                        started_at=started.started_at, finished_at=self._clock(), ok=ok,
+                        error=error)
+
         async def check() -> None:
             try:
                 await checker.check_host_key(requested_by)
@@ -584,6 +620,7 @@ class ConnectionHub:
                     if link is not None:
                         link.automation = checker
                 checker.last_error = str(exc)
+                finish(False, str(exc))
                 self._announce(name)
                 return
             except (OSError, asyncssh.Error, TimeoutError) as exc:
@@ -594,6 +631,7 @@ class ConnectionHub:
                 checker.retryable = True  # the network may come back; require_reachable waits
                 checker.last_error = (f"The workbench could not reach the automation host "
                                       f"{auto.host}: {type(exc).__name__}: {exc}")
+                finish(False, checker.last_error)
                 self._announce(name)
                 return
             with self._lock:
@@ -605,19 +643,33 @@ class ConnectionHub:
                                                        unattended=True))
                 session = link.automation
             await session.open("service")
-            if session.state == "open":
+            if session.state != "open":
+                finish(False, session.last_error
+                       or f"The automation host {auto.host} did not accept the login.")
+            else:
                 remote = config.remote
                 try:
-                    await session.run(to_command(["squeue", "-u",
-                                                  auto.username or remote.username, "-h",
-                                                  "-o", "%i:%j:%T:%r"]),
-                                      timeout=remote.command_timeout_seconds)
+                    result = await session.run(
+                        to_command(["squeue", "-u", auto.username or remote.username, "-h",
+                                    "-o", "%i:%j:%T:%r"]),
+                        timeout=remote.command_timeout_seconds)
                 except (SessionClosed, EngineUnavailable) as exc:
                     log.warning("the check of the automation host of %s failed: %s", name, exc)
+                    finish(False, f"The automation host {auto.host} closed the connection "
+                                  f"during the check: {exc}")
+                else:
+                    if result.exit_status == 0:
+                        finish(True)
+                    else:
+                        reason = (result.stderr or result.text).strip() or "no reason was given"
+                        finish(False, f"squeue on the automation host {auto.host} failed "
+                                      f"(exit {result.exit_status}): {reason}")
             self._announce(name)
 
         with self._lock:
-            self._links.setdefault(name, _Link()).add_task(self.loop.submit(check()))
+            link = self._links.setdefault(name, _Link())
+            link.automation_check = started  # clears the last outcome
+            link.add_task(self.loop.submit(check()))
         return self.snapshot(name)
 
     def record_guard_refusal(self, name: str) -> bool:
@@ -793,7 +845,7 @@ class ConnectionHub:
             last_error=link.last_error or (inter.last_error if inter else None),
             automation_error=auto.last_error if auto else None,
             last_checked_at=link.last_checked_at, next_check_at=link.next_check_at,
-            facts=link.facts, waiting_prompts=waiting,
+            facts=link.facts, waiting_prompts=waiting, automation_check=link.automation_check,
             login_pod=(None if pod is None or interactive == "open"
                        else "waiting" if summary == "waiting_for_capacity"
                        else pod.state if interactive == "closed" else None))

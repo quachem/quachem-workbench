@@ -1,0 +1,54 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "bytes": {
+      "title": "Bytes",
+      "type": "integer"
+    },
+    "files": {
+      "title": "Files",
+      "type": "integer"
+    },
+    "job_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Job Id"
+    },
+    "path": {
+      "title": "Path",
+      "type": "string"
+    },
+    "schema": {
+      "const": "qcw.paper.v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "set_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Set Id"
+    }
+  },
+  "required": [
+    "schema",
+    "job_id",
+    "set_id",
+    "path",
+    "bytes",
+    "files"
+  ],
+  "title": "PaperDocument",
+  "type": "object"
+}

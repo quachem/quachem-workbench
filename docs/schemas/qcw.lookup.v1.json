@@ -17,6 +17,14 @@
       "title": "Formula",
       "type": "string"
     },
+    "matches": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Matches",
+      "type": "array"
+    },
     "query": {
       "title": "Query",
       "type": "string"
@@ -48,7 +56,8 @@
     "formula",
     "charge",
     "url",
-    "attribution"
+    "attribution",
+    "matches"
   ],
   "title": "LookupDocument",
   "type": "object"

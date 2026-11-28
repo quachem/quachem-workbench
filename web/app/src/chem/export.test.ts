@@ -20,13 +20,13 @@ describe("exports for a paper", () => {
   });
 
   it("states the gas phase, the dipole, the orbitals and the provisional defaults", () => {
-    const text = resultSummaryText(job, water);
+    const text = resultSummaryText(job, water, { scf_conv_tol: "SCF convergence threshold" });
     expect(text).toContain("All results are gas-phase values.\n");
     expect(text).toContain("Electronic energy: -76.1305314079 hartree\n");
     expect(text).toContain("Dipole moment about the centre of mass: 0.5850 D (x -0.1450, y -0.3750, z -0.4250 D)\n");
     expect(text).toContain("HOMO: -0.320400 hartree (-8.719 eV)\nLUMO: 0.038400 hartree (1.045 eV)\n" +
       "HOMO-LUMO gap: 9.763 eV\n");
-    expect(text).toContain("Provisional defaults (pending expert review): method, scf_conv_tol.\n");
+    expect(text).toContain("Provisional defaults, pending a chemist's review: method, SCF convergence threshold.\n");
   });
 
   it("labels a stub-engine result as stand-in data and lists no references", () => {
@@ -38,7 +38,7 @@ describe("exports for a paper", () => {
   });
 
   it("marks a structure that is not a minimum as the command line does", () => {
-    expect(resultSummaryText(job, notMinimum)).toContain("NOT A MINIMUM: imaginary frequencies present\n");
+    expect(resultSummaryText(job, notMinimum)).toContain("NOT A MINIMUM: 1 imaginary frequency (412i cm⁻¹)\n");
   });
 
   it("writes the frequencies with the scale factor and line width used", () => {

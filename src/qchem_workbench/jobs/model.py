@@ -13,6 +13,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from ..core.calculation import ResolvedCalculation
+from ..core.edit_history import EditHistory
 from ..core.molecule import Molecule
 
 # Who asked for a job or an edit: the credential the request carried decides (Plan 2b).
@@ -73,8 +74,17 @@ class JobSpec(BaseModel):
     not_before: datetime | None = None
     priority: int = 0
     position: float
-    approval_reasons: tuple[str, ...] = ()
+    approval_reasons: tuple[str, ...] = ()  # why this job waits: its own molecule and target
+    # The submission the job came in with, and why that submission waits as a whole (how many
+    # jobs it holds), recorded once per submission on each of its jobs. None and () for jobs
+    # recorded before submissions had an ID.
+    submission_id: str | None = None
+    submission_reasons: tuple[str, ...] = ()
     rerun_of: str | None = None
+    # The molecule's history in the 3D editor, when the researcher edited it there. The service
+    # adds it to the result's provenance when it serves or exports the result; the job bundle does
+    # not carry it (core/edit_history.py).
+    edit: EditHistory | None = None
 
     @model_validator(mode="after")
     def _aware_times(self) -> "JobSpec":
@@ -135,6 +145,9 @@ class JobStatus(BaseModel):
     gpu_device: str | None = None
     # The begin time a target that owns delayed starts received (sbatch --begin).
     begin_at: datetime | None = None
+    # The job's folder on a remote host, recorded when the job was handed over; None for a
+    # local target and for a job handed over before the folder was recorded.
+    remote_folder: str | None = None
     priority: int
     position: float
     not_before: datetime | None

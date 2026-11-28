@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+import { isEditorExportMessage, isEditorMessage, isEditorOpenMessage } from "./protocol";
+
+const START = { elements: ["O"], coordinates_angstrom: [[0, 0, 0]], bonds: [] };
+
+describe("isEditorMessage", () => {
+  it.each([
+    [{ type: "qcw:editor-ready" }, true],
+    [{ type: "qcw:editor-use", molecule: {}, xyz: "3\n\n", log: "", name: null, start: START, start_charge: 0 }, true],
+    [{ type: "qcw:editor-use", molecule: {}, xyz: "3\n\n", log: "", name: "ether", start: START, start_charge: -1 }, true],
+    [{ type: "qcw:editor-use", molecule: {}, xyz: "3\n\n", log: "", name: null }, false],
+    [{ type: "qcw:editor-use", molecule: {}, xyz: "3\n\n", log: "", name: null, start: START, start_charge: 0.5 }, false],
+    [{ type: "qcw:editor-use", molecule: {}, xyz: "3\n\n", log: "", name: null, start: "1\n\nO 0 0 0\n", start_charge: 0 }, false],
+    [{ type: "qcw:editor-use", xyz: 3 }, false],
+    [{ type: "qcw:editor-use", molecule: null, xyz: "3\n\n", log: "", name: null, start: START, start_charge: 0 }, false],
+    [{ type: "qcw:editor-session", session_id: "a1b2-c3" }, true],
+    [{ type: "qcw:editor-session", session_id: "../sessions" }, false],
+    [{ type: "qcw:editor-session" }, false],
+    [{ type: "qcw:editor-error", message: "the structure has no atoms" }, true],
+    [{ type: "qcw:editor-error" }, false],
+    [{ type: "qcw:other" }, false],
+    [null, false],
+    ["qcw:editor-ready", false],
+  ])("reads %j as an editor message: %s", (data, ok) => {
+    expect(isEditorMessage(data)).toBe(ok);
+  });
+});
+
+describe("isEditorOpenMessage", () => {
+  it.each([
+    [{ type: "qcw:editor-open", session_id: "editor-session-1" }, true],
+    [{ type: "qcw:editor-open", session_id: "../sessions" }, false],
+    [{ type: "qcw:editor-open", structures: [] }, false],
+    [{ type: "qcw:editor-open" }, false],
+    [{ type: "qcw:editor-ready" }, false],
+  ])("reads %j as a request to show a session: %s", (data, ok) => {
+    expect(isEditorOpenMessage(data)).toBe(ok);
+  });
+});
+
+describe("isEditorExportMessage", () => {
+  it.each([
+    [{ type: "qcw:editor-export" }, true],
+    [{ type: "qcw:editor-open", session_id: "editor-session-1" }, false],
+    [null, false],
+    ["qcw:editor-export", false],
+  ])("reads %j as a request to export the structure: %s", (data, ok) => {
+    expect(isEditorExportMessage(data)).toBe(ok);
+  });
+});

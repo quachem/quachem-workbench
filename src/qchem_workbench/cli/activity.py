@@ -42,6 +42,10 @@ PROGRESS_SECONDS = 30.0
 
 RUNNING_CONTINUE = ("running jobs continue in their containers and are checked at the next "
                     "start")
+# The demonstration target runs its stand-in jobs in a thread of the service (executors/stub.py),
+# so they end with it, and the next start records each as failed (StubExecutor.failure).
+DEMO_RUNNING_END = ("running jobs on the demonstration target end with the service and are "
+                    "recorded as failed at the next start")
 PRESS_AGAIN = (f"Press Ctrl+C again within {CONFIRM_SECONDS:g} seconds to stop the service; "
                "otherwise it keeps running.")
 
@@ -106,7 +110,8 @@ def job_lines(previous: dict | None, job: dict, *, since: datetime, now: datetim
                          f"{_time(job['not_before']).astimezone(tz):%Y-%m-%d %H:%M}")
             out.append(stamped(created, text, tz))
             if job["approval"] == "pending":
-                reasons = "; ".join(job.get("approval_reasons") or [])
+                reasons = "; ".join([*(job.get("submission_reasons") or []),
+                                     *(job.get("approval_reasons") or [])])
                 out.append(stamped(created, f"{name}: waits for your approval in the workbench "
                                             "window" + (f" ({reasons})" if reasons else ""), tz))
         new = [e for e in job["history"] if _time(e["at"]) >= since]
@@ -157,22 +162,37 @@ def target_lines(previous: dict | None, target: dict, *, now: datetime,
 class Pending:
     """Jobs that a stop affects: running (handed to the target or running), queued (waiting
     to start, including those that wait for approval) and scheduled (a start time later than
-    now)."""
+    now). demo_running counts the running jobs, among running, that run on the demonstration
+    target, which a stop ends."""
 
     running: int
     queued: int
     scheduled: int
+    demo_running: int = 0
 
     @property
     def any(self) -> bool:
         return bool(self.running or self.queued or self.scheduled)
 
 
-def pending_jobs(jobs: list[dict], now: datetime) -> Pending:
-    running = sum(j["state"] in ("submitted", "running") for j in jobs)
+def pending_jobs(jobs: list[dict], now: datetime,
+                 demo_targets: frozenset[str] = frozenset()) -> Pending:
+    """Count jobs (GET /jobs items) for a stop; demo_targets names the demonstration targets."""
+    active = [j for j in jobs if j["state"] in ("submitted", "running")]
     queued = [j for j in jobs if j["state"] == "queued"]
     scheduled = sum(bool(j.get("not_before")) and _time(j["not_before"]) > now for j in queued)
-    return Pending(running=running, queued=len(queued) - scheduled, scheduled=scheduled)
+    return Pending(running=len(active), queued=len(queued) - scheduled, scheduled=scheduled,
+                   demo_running=sum(j.get("target") in demo_targets for j in active))
+
+
+def demo_target_names(targets: list[dict]) -> frozenset[str]:
+    """The names of the demonstration targets among GET /targets' items."""
+    return frozenset(t["name"] for t in targets if t["config"]["kind"] == "stub")
+
+
+def fetch_stop_pending(client) -> Pending:
+    """The service's pending jobs, with the running ones on the demonstration target counted."""
+    return pending_jobs(open_jobs(client), _now(), demo_target_names(client.get("/targets")))
 
 
 def _counted(n: int, state: str) -> str:
@@ -180,25 +200,43 @@ def _counted(n: int, state: str) -> str:
 
 
 def stop_notice(pending: Pending) -> str | None:
-    """What stopping the service now does to the pending jobs, or None when there are none."""
+    """What stopping the service now does to the pending jobs, with the second Ctrl+C that
+    confirms it, or None when there are none."""
+    effect = stop_effect(pending)
+    return None if effect is None else f"{effect} {PRESS_AGAIN}"
+
+
+def stop_effect(pending: Pending) -> str | None:
+    """What stopping the service now does to the pending jobs, or None when there are none.
+    qcw service stop and restart print it before they stop the service, and qcw start and
+    qcw open print it before they offer to restart a service that runs other code."""
     if not pending.any:
         return None
     counts = [_counted(n, state) for n, state in ((pending.running, "running"),
                                                   (pending.queued, "queued"),
                                                   (pending.scheduled, "scheduled")) if n]
     listed = counts[0] if len(counts) == 1 else ", ".join(counts[:-1]) + " and " + counts[-1]
-    consequences = [RUNNING_CONTINUE] if pending.running else []
+    consequences = [RUNNING_CONTINUE] if pending.running > pending.demo_running else []
+    if pending.demo_running:
+        consequences.append(DEMO_RUNNING_END)
     waiting = [state for n, state in ((pending.queued, "queued"),
                                       (pending.scheduled, "scheduled")) if n]
     if waiting:
         consequences.append(f"{' and '.join(waiting)} jobs wait until the next start")
-    return f"{listed}. If the service stops now, {', and '.join(consequences)}. {PRESS_AGAIN}"
+    said = (consequences[0] if len(consequences) == 1
+            else ", ".join(consequences[:-1]) + ", and " + consequences[-1])
+    return f"{listed}. If the service stops now, {said}."
+
+
+def unknown_stop_effect(reason: str) -> str:
+    """What a stop does when the service cannot list its jobs, so the counts are unknown."""
+    return (f"The workbench service could not list its jobs ({reason}). If it stops now, "
+            f"{RUNNING_CONTINUE}, {DEMO_RUNNING_END}, and queued and scheduled jobs wait until "
+            "the next start.")
 
 
 def unknown_stop_notice(reason: str) -> str:
-    return (f"The workbench service could not list its jobs ({reason}). If it stops now, "
-            f"{RUNNING_CONTINUE}, and queued and scheduled jobs wait until the next start. "
-            f"{PRESS_AGAIN}")
+    return f"{unknown_stop_effect(reason)} {PRESS_AGAIN}"
 
 
 class StopGuard:
@@ -206,14 +244,15 @@ class StopGuard:
 
     With no job queued, scheduled or running, the first Ctrl+C stops the service. Otherwise it
     prints what a stop does to those jobs (running jobs continue in their containers and are
-    checked at the next start; queued and scheduled jobs wait until the next start), and a
+    checked at the next start; running jobs on the demonstration target end with the service;
+    queued and scheduled jobs wait until the next start), and a
     second Ctrl+C within CONFIRM_SECONDS stops the service. A second Ctrl+C is the
     confirmation, rather than a typed answer, for three reasons: the researcher's hand is
-    already on the key; no qcw command waits for terminal input (the invariant
-    test_no_command_waits_for_terminal_input), and reading the terminal while the service
-    prints its activity would mix the two; and a stop never cancels a job, so a light
-    confirmation is enough. When the jobs cannot be listed, the guard says so and asks for the
-    second Ctrl+C too, because it cannot rule out pending jobs.
+    already on the key; a Ctrl+C works the same in both of the command line's modes
+    (cli/interaction.py), and reading the terminal while the service prints its activity would
+    mix the two; and a stop never cancels a job, so a light confirmation is enough. When the
+    jobs cannot be listed, the guard says so and asks for the second Ctrl+C too, because it
+    cannot rule out pending jobs.
 
     on_sigint is what the service's Ctrl+C handler calls (service/host.py, _Server). It runs in
     the signal handler, so it hands the check to a thread and returns at once. Until the guard

@@ -10,6 +10,18 @@ from .builtin.scene import SCENE
 from .builtin.view import VIEW_COMMANDS
 from .commands import Registry
 
+# The hotkey list's words for the default hotkeys' command lines that are not a command alone
+# (web/editor/src/ui/keymap.ts, DEFAULT_BINDINGS); a line that names one command alone is
+# described by that command's summary.
+KEY_DESCRIPTIONS: dict[str, str] = {
+    ":keys": "Show the keys",
+    ":focus-command-line": "Go to the command line",
+    ":cancel": "Cancel the current command",
+    "delete sele": "Delete the selected atoms",
+    "select all": "Select every atom",
+    "select none": "Clear the selection",
+}
+
 STRUCTURE_COMMANDS = (SELECT, DELETE, UNDO, REDO, ADD, ELEMENT, BOND, UNBOND, CHARGE, DISTANCE,
                       ANGLE, DIHEDRAL, ROTATE, MOVE, FRAGMENT, SCENE)
 

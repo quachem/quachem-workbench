@@ -175,6 +175,7 @@ class FakeCluster:
         self.ws_slow_start = False  # the helper's start gives up (exit 70); the job starts late
         self.probe_extra: list[str] = []
         self.sbatch_error: str | None = None  # set to make sbatch refuse every job
+        self.squeue_error: str | None = None  # set to make squeue fail with this message
         # A command prefix: the next command that starts with it sends half its output, then
         # every connection breaks, as when the network drops during a copy.
         self.drop_during: str | None = None
@@ -494,6 +495,8 @@ class FakeCluster:
             case ["sbatch", "--parsable", option, script] if option.startswith("--begin="):
                 return self._sbatch(script, {"--begin": option.removeprefix("--begin=")})
             case ["squeue", "-u", user, "-h", "-o", fmt] if fmt == SQUEUE_FORMAT:
+                if self.squeue_error is not None:
+                    return b"", self.squeue_error, 1
                 lines = [f"{j.slurm_id}:{j.name}:{j.state}:{j.reason}\n"
                          for j in self.jobs.values()
                          if j.in_controller and j.state in _LISTED and user == self.user]

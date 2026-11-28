@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { MockWorkbench } from "../api/mock/mockApi";
@@ -9,22 +10,30 @@ import { ApiProvider } from "../app/api-context";
 import { emptyMolecule, type DraftMolecule } from "./draft";
 import { compoundPage, LOOKUP_NOTICE, LOOKUP_OFF_NOTICE, lookupProblem, MoleculeSources } from "./MoleculeSources";
 
-const ACETALDEHYDE: NameLookupOut = { query: "acetaldehyde", cid: 177, title: "Acetaldehyde", smiles: "CC=O",
-  formula: "C2H4O", charge: 0, url: "https://pubchem.ncbi.nlm.nih.gov/compound/177",
+const ACETALDEHYDE_MATCH = { cid: 177, title: "Acetaldehyde", smiles: "CC=O", formula: "C2H4O", charge: 0,
+  url: "https://pubchem.ncbi.nlm.nih.gov/compound/177",
   attribution: "Structure from PubChem (National Library of Medicine), compound 177" };
+const ACETALDEHYDE: NameLookupOut = { query: "acetaldehyde", ...ACETALDEHYDE_MATCH, matches: [ACETALDEHYDE_MATCH] };
+/** A lookup answer whose only match is `match`. */
+const answerWith = (match: typeof ACETALDEHYDE_MATCH): NameLookupOut => ({ query: match.title, ...match, matches: [match] });
+const useThisCompound = async () => userEvent.setup().click(await screen.findByRole("button", { name: "Use this compound" }));
 
 function setup(options: { lookupOn?: boolean } = {}) {
   const api = new MockWorkbench({ clock: { now: () => Date.parse("2026-11-24T09:00:00Z") } });
   if (options.lookupOn === false) void api.patchSettings({ name_lookup: false });
   const changes: DraftMolecule[] = [];
+  const replaced: DraftMolecule[][] = [];
   const submitted = vi.fn((e: Event) => e.preventDefault());
+  // The molecule is kept here, as the form keeps it, so what the sources show under it appears.
+  function Host() {
+    const [m, setM] = useState(emptyMolecule());
+    return <MoleculeSources m={m} onChange={(x) => { changes.push(x); setM(x); }} onReplace={(ms) => replaced.push(ms)} />;
+  }
   const view = () => (
     <ApiProvider api={api}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <form onSubmit={(e) => submitted(e.nativeEvent)}>
-        <MoleculeSources m={emptyMolecule()} onChange={(m) => changes.push(m)} />
-      </form></QueryClientProvider></ApiProvider>);
+      <form onSubmit={(e) => submitted(e.nativeEvent)}><Host /></form></QueryClientProvider></ApiProvider>);
   render(view());
-  return { api, changes, submitted };
+  return { api, changes, submitted, replaced };
 }
 
 /** The lookup field once the settings have said that lookup is on. */
@@ -62,6 +71,7 @@ describe("the name lookup", () => {
     await enabled();
     await user.tab(); // the file input
     await user.tab(); // Draw it
+    await user.tab(); // Open in the 3D editor
     await user.tab(); // the name field
     expect(document.activeElement).toBe(screen.getByLabelText("Look up a name"));
     await user.keyboard("acetaldehyde{Enter}{Enter}{Enter}");
@@ -72,6 +82,7 @@ describe("the name lookup", () => {
     expect(spy).toHaveBeenCalledWith("acetaldehyde");
     expect(submitted).not.toHaveBeenCalled();
     finish(ACETALDEHYDE);
+    await useThisCompound();
     await waitFor(() => expect(changes.at(-1)).toMatchObject({ kind: "smiles", text: "CC=O", name: "Acetaldehyde" }));
     expect(await screen.findByText(/Structure from PubChem \(National Library of Medicine\), compound 177/)).toBeTruthy();
   });
@@ -103,15 +114,16 @@ describe("the name lookup", () => {
 
   it("shows every PubChem field as text, never as HTML, and links only PubChem's own compound pages", async () => {
     const { api } = setup();
-    const hostile = { ...ACETALDEHYDE, title: "<img src=x onerror=alert(1)>", formula: "<b>C2H4O</b>",
+    const hostile = { ...ACETALDEHYDE_MATCH, title: "<img src=x onerror=alert(1)>", formula: "<b>C2H4O</b>",
       attribution: "<script>alert(2)</script>", url: "javascript:alert(3)" };
-    vi.spyOn(api, "lookupName").mockResolvedValue(hostile);
+    vi.spyOn(api, "lookupName").mockResolvedValue(answerWith(hostile));
     const user = userEvent.setup();
     await user.type(await enabled(), "x");
     await user.click(screen.getByRole("button", { name: "Look up in PubChem" }));
-    const shown = await screen.findByText(/<img src=x onerror=alert\(1\)>/);
-    expect(shown.textContent).toContain("<b>C2H4O</b>");
-    expect(shown.textContent).toContain("<script>alert(2)</script>");
+    await useThisCompound();
+    const shown = await screen.findByText(/^From PubChem: <img src=x onerror=alert\(1\)> \(<b>C2H4O<\/b>\)$/);
+    expect(shown.textContent).toBe("From PubChem: <img src=x onerror=alert(1)> (<b>C2H4O</b>)");
+    expect(screen.getByText("<script>alert(2)</script>")).toBeTruthy();
     expect(document.querySelector("img, script, b")).toBeNull();
     expect(document.querySelector("a[href^='javascript']")).toBeNull();
     expect(screen.queryByRole("link", { name: /javascript/ })).toBeNull();
@@ -164,5 +176,212 @@ describe("structure files", () => {
     await user.upload(input, file("big.sdf", "x".repeat(1_000_001)));
     expect((await screen.findByRole("alert")).textContent).toBe("big.sdf is larger than 1 MB, more than a structure file needs.");
     expect(spy).not.toHaveBeenCalled();
+  });
+});
+
+describe("a name whose structure has several molecules", () => {
+  it("opens the choice by itself when PubChem's SMILES string has a dot", async () => {
+    const { api, replaced } = setup();
+    vi.spyOn(api, "lookupName").mockResolvedValue(answerWith({ ...ACETALDEHYDE_MATCH, title: "water methane", smiles: "O.C" }));
+    const user = userEvent.setup();
+    await user.type(await enabled(), "water methane");
+    await user.click(screen.getByRole("button", { name: "Look up in PubChem" }));
+    await user.click(await screen.findByRole("button", { name: "Use this compound" }));
+    expect((await screen.findByRole("dialog")).textContent).toContain("The structure holds 2 separate molecules: H2O and CH4.");
+    expect(screen.queryByRole("button", { name: "Keep them together as one structure" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Add each as its own molecule" }));
+    expect(replaced[0]!.map((r) => r.name)).toEqual(["H2O", "CH4"]);
+  });
+});
+
+describe("choosing among the matches", () => {
+  function withStructure(text: string) {
+    const api = new MockWorkbench({ clock: { now: () => Date.parse("2026-11-24T09:00:00Z") } });
+    const changes: DraftMolecule[] = [];
+    render(<ApiProvider api={api}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MoleculeSources m={{ ...emptyMolecule(), text }} onChange={(m) => changes.push(m)} onReplace={() => {}} /></QueryClientProvider></ApiProvider>);
+    return { changes };
+  }
+
+  it("asks before a lookup replaces a structure already in the field", async () => {
+    const { changes } = withStructure("CCO");
+    const user = userEvent.setup();
+    await user.type(await enabled(), "acetaldehyde");
+    await user.click(screen.getByRole("button", { name: "Look up in PubChem" }));
+    await user.click(await screen.findByRole("button", { name: "Use this compound" }));
+    expect((await screen.findByRole("dialog", { name: "Replace the structure in molecule 1?" })).textContent).toContain("already holds a structure");
+    expect(changes).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "Replace it" }));
+    await waitFor(() => expect(changes.at(-1)).toMatchObject({ kind: "smiles", text: "CC=O", name: "Acetaldehyde" }));
+  });
+
+  it("keeps the structure in the field when the researcher answers Keep it", async () => {
+    const { changes } = withStructure("CCO");
+    const user = userEvent.setup();
+    await user.type(await enabled(), "acetaldehyde");
+    await user.click(screen.getByRole("button", { name: "Look up in PubChem" }));
+    await user.click(await screen.findByRole("button", { name: "Use this compound" }));
+    await user.click(await screen.findByRole("button", { name: "Keep it" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(changes).toEqual([]);
+  });
+
+  it("replaces an empty field without asking", async () => {
+    const { changes } = withStructure("");
+    const user = userEvent.setup();
+    await user.type(await enabled(), "acetaldehyde");
+    await user.click(screen.getByRole("button", { name: "Look up in PubChem" }));
+    await user.click(await screen.findByRole("button", { name: "Use this compound" }));
+    await waitFor(() => expect(changes.at(-1)).toMatchObject({ text: "CC=O" }));
+    expect(screen.queryByRole("button", { name: "Replace it" })).toBeNull();
+  });
+
+  it("changes nothing when the researcher cancels the choice of compounds", async () => {
+    const { changes } = withStructure("");
+    const user = userEvent.setup();
+    await user.type(await enabled(), "ethanol");
+    await user.click(screen.getByRole("button", { name: "Look up in PubChem" }));
+    expect((await screen.findAllByRole("radio")).map((r) => r.getAttribute("aria-label"))).toEqual([
+      "Ethanol, C2H6O, CID 702", "Ethanol-d, C2H6O, CID 6432036"]);
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(changes).toEqual([]);
+  });
+});
+
+describe("drawing from the structure already in the field", () => {
+  // jsdom has no modal dialogs; a browser's showModal opens the dialog.
+  HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
+  HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.removeAttribute("open"); };
+
+  it("opens the sketcher with the 2D MOL block of the SMILES string in the field", async () => {
+    const api = new MockWorkbench({ clock: { now: () => Date.parse("2026-11-24T09:00:00Z") } });
+    const depict = vi.spyOn(api, "depictMolblock");
+    render(<ApiProvider api={api}><QueryClientProvider client={new QueryClient()}>
+      <MoleculeSources m={{ ...emptyMolecule(), text: "CCO" }} onChange={() => {}} onReplace={() => {}} /></QueryClientProvider></ApiProvider>);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Draw it" }));
+    const frame = (await screen.findByTitle("2D sketcher")) as HTMLIFrameElement;
+    expect(depict).toHaveBeenCalledWith({ format: "smiles", text: "CCO", theme: "light" });
+    const post = vi.spyOn(frame.contentWindow!, "postMessage");
+    window.dispatchEvent(new MessageEvent("message", { data: { type: "qcw:ready" }, source: frame.contentWindow }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith(expect.objectContaining({ type: "qcw:load" }), "*"));
+  });
+
+  it("opens an empty sketcher when the field is empty, without asking the service to draw", async () => {
+    const api = new MockWorkbench({ clock: { now: () => Date.parse("2026-11-24T09:00:00Z") } });
+    const depict = vi.spyOn(api, "depictMolblock");
+    render(<ApiProvider api={api}><QueryClientProvider client={new QueryClient()}>
+      <MoleculeSources m={emptyMolecule()} onChange={() => {}} onReplace={() => {}} /></QueryClientProvider></ApiProvider>);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Draw it" }));
+    await screen.findByTitle("2D sketcher");
+    expect(depict).not.toHaveBeenCalled();
+  });
+});
+
+describe("editing the structure in the 3D editor", () => {
+  HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
+  HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.removeAttribute("open"); };
+  const WATER = { schema_version: 1 as const, name: "water", elements: ["O", "H", "H"],
+    coordinates_angstrom: [[0, 0, 0.1173], [0, 0.7572, -0.4692], [0, -0.7572, -0.4692]] as [number, number, number][],
+    charge: 0, multiplicity: 1, bonds: null, parent_hash: null };
+  const PREPARED = { molecule: WATER, formula: "H2O", xyz: "3\nwater\nO 0 0 0.1173\n", warnings: [], fragments: null, together_geometry: null };
+
+  function open(m: DraftMolecule) {
+    const api = new MockWorkbench({ clock: { now: () => Date.parse("2026-11-24T09:00:00Z") } });
+    const prepare = vi.spyOn(api, "prepareMolecule").mockResolvedValue(PREPARED as never);
+    const opened = vi.spyOn(api, "openEditorSession");
+    const changes: DraftMolecule[] = [];
+    render(<ApiProvider api={api}><QueryClientProvider client={new QueryClient()}>
+      <MoleculeSources m={m} onChange={(x) => changes.push(x)} onReplace={() => {}} /></QueryClientProvider></ApiProvider>);
+    return { prepare, opened, changes };
+  }
+  const message = (frame: HTMLIFrameElement, data: unknown) =>
+    window.dispatchEvent(new MessageEvent("message", { data, origin: location.origin, source: frame.contentWindow }));
+
+  it("opens the structure the service builds from the SMILES string, with the charge typed in the form", async () => {
+    const { prepare, opened } = open({ ...emptyMolecule(), name: "water", text: "O", charge: "1" });
+    await userEvent.setup().click(screen.getByRole("button", { name: "Open in the 3D editor" }));
+    await screen.findByTitle("3D editor");
+    expect(prepare).toHaveBeenCalledWith({ format: "smiles", text: "O", name: "water" });
+    expect(opened).toHaveBeenCalledWith({ structures: [{ ...WATER, charge: 1, name_chosen: false }] });
+  });
+
+  it("marks a name the researcher typed as chosen, so the editor keeps it", async () => {
+    const { opened } = open({ ...emptyMolecule(), name: "my water", nameTyped: true, text: "O" });
+    await userEvent.setup().click(screen.getByRole("button", { name: "Open in the 3D editor" }));
+    await screen.findByTitle("3D editor");
+    expect(opened).toHaveBeenCalledWith({ structures: [{ ...WATER, charge: 0, name_chosen: true }] });
+  });
+
+  it("asks for a whole-number charge before it opens the editor", async () => {
+    const { prepare } = open({ ...emptyMolecule(), name: "water", text: "O", charge: "one" });
+    await userEvent.setup().click(screen.getByRole("button", { name: "Open in the 3D editor" }));
+    expect(screen.getByRole("alert").textContent).toBe("The charge must be a whole number before the 3D editor can open this structure.");
+    expect(prepare).not.toHaveBeenCalled();
+    expect(screen.queryByTitle("3D editor")).toBeNull();
+  });
+
+  it("opens an empty structure when the field is empty, without asking the service", async () => {
+    const { prepare } = open(emptyMolecule());
+    await userEvent.setup().click(screen.getByRole("button", { name: "Open in the 3D editor" }));
+    await screen.findByTitle("3D editor");
+    expect(prepare).not.toHaveBeenCalled();
+  });
+
+  it("puts the edited structure in the XYZ field, says it was edited, and keeps its history", async () => {
+    const { changes } = open({ ...emptyMolecule(), name: "water", nameTyped: true, text: "O" });
+    await userEvent.setup().click(screen.getByRole("button", { name: "Open in the 3D editor" }));
+    const frame = (await screen.findByTitle("3D editor")) as HTMLIFrameElement;
+    const log = "# qcw editor log 1\ndistance 1, 2, 1.0  # typed\n";
+    message(frame, { type: "qcw:editor-session", session_id: "editor-session-1" });
+    await userEvent.setup().click(screen.getByRole("button", { name: "Use this structure" }));
+    message(frame, { type: "qcw:editor-use", molecule: { ...WATER, charge: 0 }, xyz: "3\nwater\nO 0 0 0\n", log, name: "water",
+      start: WATER, start_charge: 0 });
+    await waitFor(() => expect(changes).toHaveLength(1));
+    expect(changes[0]).toMatchObject({ name: "water", kind: "xyz", text: "3\nwater\nO 0 0 0\n", charge: "0",
+      origin: "Edited in the 3D editor (1 command).",
+      edit: { log, start: WATER, startCharge: 0, endCharge: 0 } });
+    expect(screen.queryByTitle("3D editor")).toBeNull();
+  });
+});
+
+describe("where the structure came from", () => {
+  const file = (name: string, text: string) => new File([text], name, { type: "chemical/x-xyz" });
+
+  it("says which file a structure came from, with its formula", async () => {
+    const { api } = setup();
+    const water = await api.prepareMolecule({ format: "smiles", text: "O" });
+    vi.spyOn(api, "prepareMolecule").mockResolvedValue(water);
+    await userEvent.setup().upload(await screen.findByLabelText(/Read a structure file/), file("w.xyz", "3\nw\nO 0 0 0\nH 0 0 1\nH 0 1 0\n"));
+    // The service's own warnings follow the formula in the same line.
+    expect((await screen.findByText(/^From the file w\.xyz: H2O/)).textContent).toMatch(/^From the file w\.xyz: H2O(\. .+)?$/);
+  });
+
+  it("clears the chosen file's name when a lookup replaces the structure", async () => {
+    const { api } = setup();
+    const water = await api.prepareMolecule({ format: "smiles", text: "O" });
+    vi.spyOn(api, "prepareMolecule").mockResolvedValue(water);
+    const user = userEvent.setup();
+    const input = (await screen.findByLabelText(/Read a structure file/)) as HTMLInputElement;
+    await user.upload(input, file("w.xyz", "3\nw\nO 0 0 0\nH 0 0 1\nH 0 1 0\n"));
+    await screen.findByText(/^From the file w\.xyz/);
+    expect(input.files?.length).toBe(1);
+    await user.type(await enabled(), "acetaldehyde");
+    await user.click(screen.getByRole("button", { name: "Look up in PubChem" }));
+    await user.click(await screen.findByRole("button", { name: "Use this compound" }));
+    await user.click(await screen.findByRole("button", { name: "Replace it" }));
+    expect((await screen.findByText(/^From PubChem: /)).textContent).toBe("From PubChem: Acetaldehyde (C2H4O)");
+    expect([input.value, input.files?.length]).toEqual(["", 0]);
+    expect(screen.queryByText(/^From the file/)).toBeNull();
+  });
+
+  it("links the PubChem compound page under a structure that came from a lookup", async () => {
+    setup();
+    const user = userEvent.setup();
+    await user.type(await enabled(), "acetaldehyde");
+    await user.click(screen.getByRole("button", { name: "Look up in PubChem" }));
+    await useThisCompound();
+    expect((await screen.findByRole("link", { name: "https://pubchem.ncbi.nlm.nih.gov/compound/177" })).getAttribute("href"))
+      .toBe("https://pubchem.ncbi.nlm.nih.gov/compound/177");
+    expect(screen.getByText(/Structure from PubChem \(National Library of Medicine\), compound 177/)).toBeTruthy();
   });
 });

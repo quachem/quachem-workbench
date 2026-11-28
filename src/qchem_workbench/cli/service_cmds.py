@@ -21,9 +21,8 @@ from ..service.autostart import (
 from ..service.home import APP_NAME, Home, resolve_home
 from ..service.settings import SettingsStore
 from . import common
-from .client import ServiceUnavailable, wait_until_stopped
+from .client import ApiError, ServiceTimeout, ServiceUnavailable, wait_until_stopped
 from .common import (
-    EXIT_HELP,
     EXIT_INPUT,
     EXIT_SERVICE,
     EXIT_TIMEOUT,
@@ -44,7 +43,7 @@ MANAGED_START_SECONDS = 30.0
 DEMO_KIND = "stub"
 
 service_app = typer.Typer(no_args_is_help=True,
-                          help="Run, start, stop and install the background service. " + EXIT_HELP)
+                          help="Run, start, stop and install the background service.")
 
 DemoOption = Annotated[bool, typer.Option(
     "--demo", help="Also offer the stub demonstration target, which writes labelled stand-in "
@@ -109,12 +108,41 @@ def start(demo: DemoOption = False, as_json: JsonOption = False) -> None:
     _start(as_json, demo)
 
 
-def _stop(as_json: bool) -> bool:
-    """Ask the service to stop and wait for its process to end. False when none was running."""
+def stop_warning(client) -> str | None:
+    """What a stop does to the service's queued, scheduled and running jobs, or None when it
+    has none. When the jobs cannot be listed within PENDING_WAIT_SECONDS (the service may be
+    rebuilding its index), it says so and what a stop does to each kind of job."""
+    from .activity import (
+        PENDING_WAIT_SECONDS,
+        fetch_stop_pending,
+        first_line,
+        stop_effect,
+        unknown_stop_effect,
+    )
+
+    previous = getattr(client, "deadline", None)
+    client.deadline = time.monotonic() + PENDING_WAIT_SECONDS
+    try:
+        return stop_effect(fetch_stop_pending(client))
+    except ServiceTimeout:
+        return unknown_stop_effect(f"the service did not answer within "
+                                   f"{PENDING_WAIT_SECONDS:g} s")
+    except (ApiError, ServiceUnavailable) as exc:
+        return unknown_stop_effect(first_line(str(exc)) or type(exc).__name__)
+    finally:
+        client.deadline = previous
+
+
+def _stop(as_json: bool, *, warn: bool = True) -> bool:
+    """Ask the service to stop and wait for its process to end. False when none was running.
+    In text output with warn set, it first prints what the stop does to pending jobs; a caller
+    that printed that already passes warn=False."""
     try:
         client = common.CLIENT_FACTORY(None, False)
     except ServiceUnavailable:
         return False
+    if warn and not as_json and (effect := stop_warning(client)) is not None:
+        typer.echo(effect)
     api(as_json, lambda: client.post("/service/stop"))
     if client.home is not None and not wait_until_stopped(client.home, STOP_WAIT_SECONDS):
         fail(f"the workbench service was asked to stop but still runs after "
@@ -123,9 +151,11 @@ def _stop(as_json: bool) -> bool:
     return True
 
 
-@service_app.command("stop", help="Stop the service and wait for it to end. Running jobs "
-                     "continue in their containers and are checked at the next start. Example: "
-                     "qcw service stop")
+@service_app.command("stop", help="Stop the service and wait for it to end. It first says how "
+                     "many jobs are running, queued or scheduled. Running jobs continue in their "
+                     "containers and are checked at the next start, and running jobs on "
+                     "the demonstration target end with the service. Example: qcw service "
+                     "stop")
 def stop(as_json: JsonOption = False) -> None:
     was_running = _stop(as_json)
     doc = document("qcw.service.v1", running=False, service=None)
@@ -138,6 +168,20 @@ def stop(as_json: JsonOption = False) -> None:
 def restart(demo: DemoOption = False, as_json: JsonOption = False) -> None:
     _stop(as_json)
     _start(as_json, demo)
+
+
+def has_demo_target(client) -> bool:
+    return any(t["config"]["kind"] == DEMO_KIND for t in client.get("/targets"))
+
+
+def restart_in_background(client, as_json: bool):
+    """The steps of qcw service restart, for qcw open, whose caller has already printed the
+    pending-jobs warning: stop the running service, start it again in the background, with the
+    demonstration target when the stopped one had it, and return a client for the new
+    service."""
+    demo = api(as_json, lambda: has_demo_target(client))
+    _stop(as_json, warn=False)
+    return common.service(None, as_json, autostart=True, demo=demo)
 
 
 @service_app.command("run", help="Run the service in the foreground until it is stopped; "

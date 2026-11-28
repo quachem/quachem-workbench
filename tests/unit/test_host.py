@@ -361,7 +361,7 @@ def test_a_second_service_on_the_same_data_folder_exits_with_code_3(tmp_path):
         lock.release()
 
 
-def test_the_service_file_holds_the_url_port_pid_and_version(tmp_path):
+def test_the_service_file_holds_the_url_port_pid_version_and_code_folder(tmp_path):
     from datetime import UTC, datetime
 
     from qchem_workbench.api.context import ServiceInfo
@@ -371,10 +371,12 @@ def test_the_service_file_holds_the_url_port_pid_and_version(tmp_path):
     home.ensure()
     write_service_file(home, ServiceInfo(version="9.9", pid=77, port=48211,
                                          started_at=datetime(2026, 11, 24, tzinfo=UTC),
-                                         instance="5f3a9c"))
+                                         instance="5f3a9c",
+                                         code_dir=r"C:\work\qcw\src\qchem_workbench"))
     assert json.loads(home.service_file.read_text()) == {
         "schema_version": 1, "url": "http://127.0.0.1:48211", "port": 48211, "pid": 77,
-        "version": "9.9", "instance": "5f3a9c", "started_at": "2026-11-24T00:00:00+00:00"}
+        "version": "9.9", "instance": "5f3a9c", "code_dir": r"C:\work\qcw\src\qchem_workbench",
+        "started_at": "2026-11-24T00:00:00+00:00"}
 
 
 def test_the_run_command_passes_the_data_folder_and_the_demo_option(tmp_path, monkeypatch):
@@ -711,3 +713,56 @@ def test_a_ctrl_c_that_the_interrupt_hook_leaves_stops_the_service():
     left = _Server(uvicorn.Config(lambda scope, receive, send: None), on_interrupt=lambda: False)
     left.handle_exit(signal.SIGINT, None)
     assert left.should_exit is True
+
+
+def _route_rdkit_to_a_fresh_logger():
+    import logging
+
+    from qchem_workbench.service.host import route_rdkit_log
+    route_rdkit_log()
+    return logging.getLogger("rdkit")
+
+
+def test_an_rdkit_parse_error_goes_to_the_log_and_not_the_terminal(capfd, caplog):
+    from rdkit import Chem
+    _route_rdkit_to_a_fresh_logger()
+    with caplog.at_level("INFO"):
+        assert Chem.MolFromSmiles("O2") is None
+    out, err = capfd.readouterr()
+    assert "SMILES Parse Error" not in out + err
+    assert any("SMILES Parse Error" in r.getMessage() for r in caplog.records)
+
+
+def test_an_rdkit_sanitisation_message_goes_to_the_log_and_not_the_terminal(capfd, caplog):
+    from rdkit import Chem
+    _route_rdkit_to_a_fresh_logger()
+    with caplog.at_level("INFO"):
+        assert Chem.MolFromSmiles("C(C)(C)(C)(C)C") is None
+    out, err = capfd.readouterr()
+    assert "Explicit valence" not in out + err
+    assert any("Explicit valence" in r.getMessage() for r in caplog.records)
+
+
+def test_with_the_service_log_configured_an_rdkit_error_is_written_to_service_log_only(
+        tmp_path, capfd):
+    import logging
+
+    from rdkit import Chem
+
+    from qchem_workbench.service.host import _configure_logging
+    home = Home(tmp_path / "home")
+    home.ensure()
+    handler = _configure_logging(home)
+    root_handlers = logging.getLogger().handlers[:]
+    logging.getLogger().handlers.clear()  # the service's root has none; pytest's own are removed
+    try:
+        assert Chem.MolFromSmiles("O2") is None
+        handler.flush()
+    finally:
+        logging.getLogger().handlers[:] = root_handlers
+        for name in ("qchem_workbench", "uvicorn", "rdkit"):
+            logging.getLogger(name).removeHandler(handler)
+        handler.close()
+    out, err = capfd.readouterr()
+    assert "SMILES Parse Error" not in out + err
+    assert "SMILES Parse Error" in (home.logs / "service.log").read_text(encoding="utf-8")

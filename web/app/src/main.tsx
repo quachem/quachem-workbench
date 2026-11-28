@@ -7,6 +7,7 @@ import { ApiProvider } from "./app/api-context";
 import { makeRouter } from "./app/router";
 import { selectApi } from "./app/select-api";
 import { LiveProvider } from "./live/LiveProvider";
+import { PromptHostProvider } from "./live/prompt-host";
 import "./styles/theme.css";
 
 const api = selectApi();
@@ -26,7 +27,7 @@ createRoot(document.getElementById("root")!).render(
     <ApiProvider api={api}>
       <QueryClientProvider client={queryClient}>
         <LiveProvider api={api}>
-          <RouterProvider router={makeRouter()} />
+          <PromptHostProvider><RouterProvider router={makeRouter()} /></PromptHostProvider>
         </LiveProvider>
       </QueryClientProvider>
     </ApiProvider>

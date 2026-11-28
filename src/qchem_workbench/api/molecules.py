@@ -5,10 +5,8 @@ credentials and error documents as every other route. The PubChem name lookup us
 own client (chem/pubchem.py).
 """
 
-import re
 import threading
-from typing import Annotated, Literal
-from urllib.parse import quote
+from typing import Annotated, Any, Literal
 
 import anyio.to_thread
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
@@ -16,7 +14,8 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 from fastapi.security import APIKeyQuery
 from pydantic import BaseModel, ConfigDict, Field
 
-from ..chem.prepare import MAX_SMILES_CHARS, prepare_molecule
+from ..chem.depict import depiction_svg, molblock_2d, rdkit_molecule
+from ..chem.prepare import MAX_ATOMS, MAX_SMILES_CHARS, prepare_molecule
 from ..chem.pubchem import (
     MAX_NAME_CHARS,
     LookupNotFound,
@@ -24,7 +23,16 @@ from ..chem.pubchem import (
     LookupUnavailable,
     NameLookup,
 )
-from ..core.defaults import DEFAULTS
+from ..chem.smiles_help import explain_smiles, looks_like_name
+from ..core.basis import (
+    UnknownBasisError,
+    basis_elements,
+    check_basis_covers,
+    display_name,
+    search_basis_names,
+)
+from ..core.defaults import DEFAULTS, FORM_SETTINGS, setting_label
+from ..core.errors import InputError, SettingError
 from ..core.methods import BASIS_DISPLAY, METHODS
 from ..core.molecule import Molecule
 from ..storage.archive import (
@@ -35,6 +43,7 @@ from ..storage.archive import (
     stream_export,
 )
 from .app import Ctx, Who, errors
+from .downloads import ZipDownload, disposition, zip_response
 
 router = APIRouter(prefix="/api/v1")
 MAX_STRUCTURE_CHARS = 1_000_000
@@ -63,6 +72,10 @@ class MethodOut(BaseModel):
     gpu_enabled: bool
     cpu_gradients: bool = Field(
         description="False when optimisations and frequencies need the GPU.")
+    density_fitting: bool = Field(description="True when the method runs with density fitting.")
+    density_fitting_provisional: bool = Field(description=(
+        "True when the density-fitting choice is a provisional default of the workbench."))
+    density_fitting_source: str
     notes: str = Field(description="Plain-language caveats, shown wherever a researcher chooses "
                                    "a method.")
     source: str
@@ -73,9 +86,41 @@ class BasisOut(BaseModel):
     display: str
 
 
+class DefaultOut(BaseModel):
+    key: str = Field(description="The setting's name in a job input.")
+    label: str = Field(description="The setting's plain name, as the interface prints it.")
+    value: Any = Field(description="The value the workbench uses when the researcher leaves "
+                                   "the setting alone.")
+    provisional: bool = Field(description="True until a chemist has reviewed the default.")
+    source: str
+    tasks: list[str] = Field(description="The tasks the setting applies to.")
+
+
+class BasisListOut(BaseModel):
+    curated: list[BasisOut] = Field(description="The basis sets the workbench offers first.")
+    matches: list[BasisOut] = Field(description="Every basis set whose name contains the "
+                                                "search text, best match first.")
+
+
+class BasisCheckIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=100)
+    elements: list[str] = Field(max_length=120, description=(
+        "The element symbols of the molecules the basis set is for."))
+
+
+class BasisCheckOut(BaseModel):
+    ok: bool
+    message: str = Field(description="What the check found, in plain words.")
+    suggestions: list[str] = Field(description="Close basis set names when the name is unknown.")
+
+
 class MethodsOut(BaseModel):
     methods: list[MethodOut]
     bases: list[BasisOut]
+    defaults: list[DefaultOut] = Field(description=(
+        "Every setting a job leaves at its default, in the order a researcher meets them."))
     default_method: str
     default_method_source: str
     default_method_provisional: bool
@@ -92,11 +137,31 @@ class PrepareIn(BaseModel):
         "The charge the researcher expects; refused when it contradicts the structure."))
 
 
-class PreparedOut(BaseModel):
-    molecule: Molecule
+class FragmentOut(BaseModel):
     formula: str
-    xyz: str = Field(description="The structure as XYZ text, which the job input then carries.")
+    smiles: str
+    xyz: str = Field(description="This molecule alone as XYZ text.")
+    molecule: Molecule
+
+
+class PreparedOut(BaseModel):
+    molecule: Molecule | None = Field(description=(
+        "The whole structure, or null when `fragments` share no 3D frame "
+        "(`together_geometry` false): read `fragments` then."))
+    formula: str = Field(description="The formula of the whole structure, all molecules together.")
+    xyz: str | None = Field(description=(
+        "The structure as XYZ text, which the job input then carries; null when `molecule` is."))
     warnings: list[str]
+    together_geometry: bool = Field(default=False, description=(
+        "Meaningful when `fragments` is not empty. True when the molecules share a real 3D "
+        "frame (a MOL or SDF record with 3D coordinates, a PDB file), so `molecule` is the whole "
+        "structure and can be kept as a complex. False for a SMILES string, a flat sketch and "
+        "an SDF file of several records: `molecule` and `xyz` are then null and the molecules "
+        "can only be added one by one."))
+    fragments: list[FragmentOut] = Field(default_factory=list, description=(
+        "Empty for one molecule. For a structure of two or more separate molecules (a sketch "
+        "of several, a SMILES string with a dot, an SDF file with several records), every "
+        "molecule, largest first, so the researcher can add each as its own molecule."))
 
 
 class NameLookupOut(NameLookup):
@@ -104,17 +169,69 @@ class NameLookupOut(NameLookup):
     them as text, never as HTML."""
 
 
-@router.get("/methods", response_model=MethodsOut, responses=errors(validates=False))
-def list_methods(ctx: Ctx, who: Who) -> MethodsOut:
+def methods_out() -> MethodsOut:
     default = DEFAULTS["method"]
     return MethodsOut(
         methods=[MethodOut(name=m.name, display=m.display, default_basis=m.default_basis,
                            basis_fixed=m.basis_fixed, gpu_enabled=m.gpu_enabled,
-                           cpu_gradients=m.cpu_gradients, notes=m.notes, source=m.source)
+                           cpu_gradients=m.cpu_gradients, notes=m.notes, source=m.source,
+                           density_fitting=m.density_fitting,
+                           density_fitting_provisional=m.density_fitting_provisional,
+                           density_fitting_source=m.density_fitting_source)
                  for m in METHODS.values()],
         bases=[BasisOut(name=k, display=v) for k, v in sorted(BASIS_DISPLAY.items())],
+        defaults=[DefaultOut(key=k, label=setting_label(k), value=DEFAULTS[k].value,
+                             provisional=DEFAULTS[k].provisional, source=DEFAULTS[k].source,
+                             tasks=list(FORM_SETTINGS[k]))
+                  for k in FORM_SETTINGS],
         default_method=default.value, default_method_source=default.source,
         default_method_provisional=default.provisional)
+
+
+@router.get("/methods", response_model=MethodsOut, responses=errors(validates=False))
+def list_methods(ctx: Ctx, who: Who) -> MethodsOut:
+    return methods_out()
+
+
+@router.get("/basis-sets", response_model=BasisListOut, responses=errors())
+def list_basis_sets(ctx: Ctx, who: Who, q: Annotated[str, Query(max_length=100)] = "",
+                    limit: Annotated[int, Query(ge=1, le=100)] = 20) -> BasisListOut:
+    """The curated basis sets, and every basis set whose name contains `q`, ignoring case,
+    hyphens, underscores and spaces."""
+    return BasisListOut(
+        curated=[BasisOut(name=k, display=v) for k, v in sorted(BASIS_DISPLAY.items())],
+        matches=[BasisOut(name=n, display=d) for n, d in search_basis_names(q, limit)])
+
+
+@router.post("/basis-sets/check", response_model=BasisCheckOut, responses=errors(403))
+def check_basis_set(body: BasisCheckIn, ctx: Ctx, who: Who) -> BasisCheckOut:
+    """Check a basis set name against the elements of the molecules it is for, as the job
+    would when it is submitted. A refused name answers 200 with `ok` false."""
+    try:
+        covered = basis_elements(body.name)
+        check_basis_covers(body.name, body.elements)
+    except UnknownBasisError as exc:
+        return BasisCheckOut(ok=False, message=str(exc), suggestions=exc.suggestions)
+    except SettingError as exc:
+        return BasisCheckOut(ok=False, message=str(exc), suggestions=[])
+    if covered is None:
+        message = (f"{display_name(body.name)} is a valid basis set name; the engine checks which "
+                   "elements it "
+                   "defines when the job starts.")
+    else:
+        message = (f"{display_name(body.name)} covers "
+                   f"{', '.join(body.elements) or 'every element'}.")
+    return BasisCheckOut(ok=True, message=message, suggestions=[])
+
+
+def prepared_out(prepared) -> PreparedOut:
+    apart = bool(prepared.fragments) and not prepared.together_geometry
+    return PreparedOut(
+        molecule=None if apart else prepared.molecule, formula=prepared.formula,
+        xyz=None if apart else prepared.molecule.to_xyz(),
+        warnings=prepared.warnings, together_geometry=prepared.together_geometry,
+        fragments=[FragmentOut(formula=f.formula, smiles=f.smiles, xyz=f.molecule.to_xyz(),
+                               molecule=f.molecule) for f in prepared.fragments])
 
 
 @router.post("/molecules/prepare", response_model=PreparedOut, responses=errors(403))
@@ -129,8 +246,108 @@ def prepare(body: PrepareIn, ctx: Ctx, who: Who) -> PreparedOut:
         prepared = prepare_molecule(body.format, body.text, name=body.name, charge=body.charge)
     finally:
         _PREPARING.release()
-    return PreparedOut(molecule=prepared.molecule, formula=prepared.formula,
-                       xyz=prepared.molecule.to_xyz(), warnings=prepared.warnings)
+    return prepared_out(prepared)
+
+
+class CheckIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    text: str = Field(min_length=1, max_length=MAX_SMILES_CHARS, description=(
+        "The SMILES string to check, as typed."))
+
+
+class SmilesProblemOut(BaseModel):
+    message: str = Field(description="What is wrong, in plain words.")
+    fix: str | None = Field(description="What to type instead, when there is a likely fix.")
+    position: int | None = Field(description="The 0-based index of the character at fault.")
+
+
+class CheckOut(BaseModel):
+    ok: bool = Field(description="True when RDKit reads the string, several molecules included.")
+    formula: str | None = Field(description="The formula with hydrogens, all molecules together.")
+    atoms: int | None = Field(description="The atom count with hydrogens.")
+    fragments: int = Field(description="How many separate molecules the string holds; 0 when it "
+                                       "cannot be read.")
+    problems: list[SmilesProblemOut]
+    looks_like_name: bool = Field(description="True when the text reads as a molecule name.")
+
+
+class DepictIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    format: Literal["smiles", "xyz", "mol"]
+    text: str = Field(min_length=1, max_length=MAX_STRUCTURE_CHARS)
+    theme: Literal["light", "dark"] = "light"
+
+
+class DepictOut(BaseModel):
+    molblock: str = Field(description="The structure as a MOL block with 2D coordinates, for "
+                                      "the sketcher.")
+
+
+@router.post("/molecules/check", response_model=CheckOut, responses=errors(403))
+def check_smiles(body: CheckIn, ctx: Ctx, who: Who) -> CheckOut:
+    """Check a SMILES string without preparing it: no 3D coordinates are made, so the answer
+    takes milliseconds and the form can ask as the researcher types. A string with a dot is
+    several molecules and is `ok`; `problems` holds plain-language explanations otherwise."""
+    from rdkit import Chem
+    from rdkit.Chem import rdMolDescriptors
+
+    text = body.text.strip()
+    name = looks_like_name(text)
+    if not _PREPARING.acquire(timeout=WAIT_FOR_TURN_S):
+        raise Busy("the service is checking other structures; try again in a moment")
+    try:
+        mol = None if any(c.isspace() for c in text) else Chem.MolFromSmiles(text)
+        if mol is None:
+            return CheckOut(ok=False, formula=None, atoms=None, fragments=0, looks_like_name=name,
+                            problems=[SmilesProblemOut(message=p.message, fix=p.fix,
+                                                       position=p.position)
+                                      for p in explain_smiles(text)])
+        with_hydrogens = Chem.AddHs(mol)
+        if with_hydrogens.GetNumAtoms() > MAX_ATOMS:
+            return CheckOut(ok=False, formula=None, atoms=None, fragments=0, looks_like_name=False,
+                            problems=[SmilesProblemOut(
+                                message=f"This molecule has {with_hydrogens.GetNumAtoms()} atoms "
+                                        f"with its hydrogens; the workbench handles at most "
+                                        f"{MAX_ATOMS}.",
+                                fix="Draw a smaller molecule or a fragment of it.", position=None)])
+        return CheckOut(ok=True, formula=rdMolDescriptors.CalcMolFormula(with_hydrogens),
+                        atoms=with_hydrogens.GetNumAtoms(),
+                        fragments=len(Chem.GetMolFrags(mol)), problems=[], looks_like_name=name)
+    finally:
+        _PREPARING.release()
+
+
+@router.post("/molecules/depict", response_model=DepictOut, responses={
+    **errors(403),
+    200: {"description": "The 2D drawing as image/svg+xml, or with ?molblock=1 a JSON document "
+                         "with the MOL block.",
+          "content": {"image/svg+xml": {"schema": {"type": "string"}},
+                      "application/json": {"schema": {"$ref": "#/components/schemas/DepictOut"}}}}})
+def depict(body: DepictIn, ctx: Ctx, who: Who,
+           molblock: Annotated[bool, Query(description="Answer with the MOL block as JSON "
+                                                         "instead of the image.")] = False):
+    """Draw a structure in 2D with RDKit, from a SMILES string, an XYZ file (bonds are found
+    from the distances) or a MOL block. A structure of more than 300 atoms is refused with 422.
+    The image has no script and is meant for an <img> element."""
+    if not _PREPARING.acquire(timeout=WAIT_FOR_TURN_S):
+        raise Busy("the service is drawing other structures; try again in a moment")
+    try:
+        try:
+            mol = rdkit_molecule(body.format, body.text)
+        except ValueError as exc:
+            raise InputError(str(exc)) from exc
+        if mol.GetNumAtoms() > MAX_ATOMS:
+            raise InputError(f"this structure has {mol.GetNumAtoms()} atoms; the service draws "
+                             f"at most {MAX_ATOMS}")
+        if molblock:
+            return DepictOut(molblock=molblock_2d(mol))
+        svg = depiction_svg(mol, dark=body.theme == "dark")
+    finally:
+        _PREPARING.release()
+    return Response(svg, media_type="image/svg+xml", headers={
+        "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
 
 
 @router.get("/lookup/name", response_model=NameLookupOut, responses=errors(404, 409))
@@ -146,12 +363,6 @@ def lookup_name(q: Annotated[str, Query(min_length=1, max_length=MAX_NAME_CHARS,
         raise LookupTurnedOff("name lookup is turned off in the settings, so no name is sent "
                               "to PubChem; turn it on in the settings to look names up")
     return NameLookupOut(**ctx.pubchem.lookup(q).model_dump())
-
-
-def _disposition(folder: str) -> str:
-    safe = re.sub(r"[^A-Za-z0-9._-]", "_", folder)
-    header = f'attachment; filename="{safe}.zip"'
-    return header if safe == folder else f"{header}; filename*=UTF-8''{quote(folder)}.zip"
 
 
 def _reserve_archive(key: str) -> None:
@@ -210,7 +421,7 @@ def _archive_response(ctx, info, plan=None) -> Response:
         _release_archive(key)
         raise
     return _ArchiveResponse(stream, media_type="application/zip", headers={
-        "Content-Disposition": _disposition(info.path.name), "Cache-Control": "no-store",
+        "Content-Disposition": disposition(info.path.name), "Cache-Control": "no-store",
         "X-QCW-Archive-Files": str(plan.files), "X-QCW-Archive-Skipped": str(len(plan.skipped)),
         "X-Accel-Buffering": "no"})
 
@@ -266,11 +477,13 @@ _DOWNLOAD_TOKEN = APIKeyQuery(name="token", scheme_name="downloadToken", auto_er
 @router.get("/downloads/archive", response_class=Response, responses={
     **errors(409, 507, validates=False),
     200: {"description": "The archive the token was issued for, streamed as in "
-                        "GET /projects/{project}/archive.",
+                        "GET /projects/{project}/archive, or the download for a paper it was "
+                        "issued for, as in GET /jobs/{job_id}/paper or GET /sets/{set_id}/paper.",
           "content": {"application/zip": {"schema": {"type": "string", "format": "binary"}}}}})
 def download_archive(ctx: Ctx, token: Annotated[str | None, Depends(_DOWNLOAD_TOKEN)]) -> Response:
     """Fetch an archive with a single-use token, as a browser does when it follows the link from
-    POST /projects/{project}/archive-link. The token is not a session: it opens this one
+    POST /projects/{project}/archive-link, POST /jobs/{job_id}/paper-link or
+    POST /sets/{set_id}/paper-link. The token is not a session: it opens this one
     download and is gone, whether or not the download succeeds. 401 for a token that is unknown,
     used or older than 60 seconds."""
     taken = ctx.downloads.take(token)
@@ -278,6 +491,8 @@ def download_archive(ctx: Ctx, token: Annotated[str | None, Depends(_DOWNLOAD_TO
         raise HTTPException(401, "this download link is not valid: it works once, for 60 seconds; "
                                  "ask for a new one")
     project_id, plan = taken
+    if isinstance(plan, ZipDownload):
+        return zip_response(plan)
     return _archive_response(ctx, ctx.storage.project(project_id), plan)
 
 

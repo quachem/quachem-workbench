@@ -27,7 +27,17 @@ from ..core.bundle import OUTPUT_DIR, RESULT_FILE
 from ..core.calculation import Device, Task
 from ..core.citations import Citation
 from ..core.ids import ID_PATTERN
-from ..core.progress import OptimisationThresholds, ProgressRecord, Stage, summary
+from ..core.isomers import IsomerGroup
+from ..core.methods import method_display
+from ..core.progress import (
+    TRAIL_ENERGIES,
+    OptimisationThresholds,
+    ProgressRecord,
+    ProgressTrail,
+    Stage,
+    planned_stages,
+    summary,
+)
 from ..core.result import Failure, Result, Thermochemistry, read_result
 from ..jobs.approval import ApprovalLimits as ApprovalLimits  # re-exported for the contract tests
 from ..jobs.manager import Confirmation, JobView
@@ -36,6 +46,8 @@ from ..jobs.scheduler import HoldCode
 from ..jobs.targets import LOCAL_IMAGE_PATTERN, RemoteConfig, TargetConfig
 from ..service.settings import NotificationSettings
 from ..service.settings import Settings as Settings  # re-exported for the contract tests
+from ..storage.annotations import Peak as IrPeak
+from ..storage.base import NotFound
 from ..storage.folders import FolderStorage
 from ..storage.layout import BUNDLE_DIR, job_dir
 from ..storage.records import ProjectInfo
@@ -157,16 +169,60 @@ class ProgressOut(BaseModel):
     summary: str = Field(description=(
         "The progress as one plain line, for example 'optimisation step 12: energy "
         "-154.0731 hartree, down 2.1e-5; max gradient 3.4e-4'."))
+    stage_index: int | None = Field(description=(
+        "Which of the task's stages this is, counting from 1, in the order the engine runs "
+        "them; null for a stage the task does not plan. The engine reports no fraction of a "
+        "stage, so the stage, the step and the elapsed times are the whole of the progress."))
+    stage_count: int = Field(description=(
+        "How many stages the task runs: 1 for a single point, 2 for an optimisation, 3 for a "
+        "frequency calculation and 4 for an optimisation then frequencies."))
+    stage_started_at: datetime = Field(description=(
+        "When the engine reported the start of this stage, on the service's clock (UTC). The "
+        "engine's own record times are moved onto that clock when the service reads them, so "
+        "this time is late by at most one status check."))
+    job_started_at: datetime = Field(description=(
+        "When the job started running on its target, on the service's clock; the time of its "
+        "first progress record when the service has not recorded that (UTC)."))
+    measured_at: datetime = Field(description=(
+        "When the service gave this reading, on its own clock (UTC). The elapsed times are "
+        "measured_at minus job_started_at and minus stage_started_at, plus the time since the "
+        "reading arrived, so a difference between the service's clock and the reader's never "
+        "enters them."))
+    energies_hartree: list[float] = Field(description=(
+        f"The SCF energy at each optimisation step, oldest first: the last {TRAIL_ENERGIES} "
+        "steps the service has read. Empty before the optimisation and for a task without "
+        "one."))
 
 
-def progress_out(record: ProgressRecord) -> ProgressOut:
-    return ProgressOut(**record.model_dump(exclude={"schema_version"}), summary=summary(record))
+def progress_out(record: ProgressRecord, trail: ProgressTrail, task: str,
+                 history: Sequence[StateEntry], measured_at: datetime) -> ProgressOut:
+    """The latest progress of a running job, with its place among the task's stages, from the
+    trail the job manager keeps."""
+    stages = planned_stages(task)
+    started = [h.at for h in history if h.state == JobState.RUNNING]
+    return ProgressOut(**record.model_dump(exclude={"schema_version"}), summary=summary(record),
+                       stage_index=(stages.index(record.stage) + 1 if record.stage in stages
+                                    else None),
+                       stage_count=len(stages), stage_started_at=trail.stage_started_at,
+                       job_started_at=started[-1] if started else trail.first_at,
+                       measured_at=measured_at,
+                       energies_hartree=list(trail.energies_hartree))
+
+
+def view_progress(view: JobView) -> ProgressOut | None:
+    if view.progress is None or view.trail is None or view.viewed_at is None:
+        return None
+    return progress_out(view.progress, view.trail, view.spec.calculation.task,
+                        view.status.history, view.viewed_at)
 
 
 class JobOut(BaseModel):
     job_id: str
     project_id: str
+    project_name: str = Field(description="The name of the job's project.")
     set_id: str | None
+    set_name: str | None = Field(description=(
+        "The name of the job's set; null for a job outside a set."))
     name: str
     target: str
     task: Task
@@ -181,10 +237,24 @@ class JobOut(BaseModel):
     priority: int
     position: float
     not_before: datetime | None
+    method_display: str = Field(description=(
+        "The method and basis set as researchers write them: r2SCAN-3c for a composite method, "
+        "B3LYP-D3(BJ)/def2-TZVP otherwise."))
     approval: Approval
-    approval_reasons: list[str]
+    approval_reasons: list[str] = Field(description=(
+        "Why this job waits for approval: its own molecule and target. The submission's reason "
+        "is in submission_reasons."))
+    submission_id: str | None = Field(description=(
+        "The submission the job came in with; null for a job recorded before submissions had an "
+        "ID. POST /approvals/submissions/{submission_id}/approve approves the whole submission."))
+    submission_reasons: list[str] = Field(description=(
+        "Why the job's submission waits as a whole, such as how many jobs it holds; the same on "
+        "every job of the submission."))
     cancel_requested: bool
     depends_on: list[str]
+    depends_on_names: list[str] = Field(description=(
+        "The name of each job in depends_on, in the same order. A job that is no longer "
+        "readable shows its ID."))
     rerun_of: str | None
     holds: list[HoldOut]
     late_start: LateStart | None
@@ -204,6 +274,12 @@ class JobOut(BaseModel):
     begin_at: datetime | None
     provisional_defaults: list[str]
     bundle_dir: str
+    remote_folder: str | None = Field(description=(
+        "The job's folder on the host of a remote target (SSH or Slurm), "
+        "<remote_root>/jobs/<job_id>, as recorded when the job was handed to the target; a "
+        "later change of the target's root or the target's removal leaves it as it was. Null "
+        "for a job on a local target, a job not yet handed over, and a job handed over before "
+        "the workbench recorded the folder."))
     result_available: bool
     is_minimum: bool | None = Field(description=(
         "For a finished job whose result has frequencies: false when the structure is not a "
@@ -244,41 +320,72 @@ def _minimum(status, result_file: Path) -> tuple[bool | None, int | None]:
 
 
 def job_out(view: JobView, storage: FolderStorage,
-            project_paths: Mapping[str, Path] | None = None) -> JobOut:
-    """A job as the API shows it. Pass project_paths (FolderStorage.project_paths()) when
-    building many, so the project folders are looked up once rather than once per job."""
+            project_paths: Mapping[str, Path] | None = None,
+            project_names: Mapping[str, str] | None = None,
+            set_names: Mapping[str, str] | None = None,
+            job_names: dict[str, str] | None = None) -> JobOut:
+    """A job as the API shows it. Pass project_paths (FolderStorage.project_paths()),
+    project_names (FolderStorage.project_names()) and set_names (FolderStorage.set_names())
+    when building many, so each is looked up once rather than once per job; job_names is a
+    dictionary that collects the names of dependencies across calls."""
     spec, status = view.spec, view.status
+    job_names = job_names if job_names is not None else {}
+    for dep in spec.depends_on:
+        if dep not in job_names:
+            try:
+                job_names[dep] = storage.spec(dep).name
+            except NotFound:
+                job_names[dep] = dep
     project_path = (project_paths[spec.project_id] if project_paths is not None
                     and spec.project_id in project_paths
                     else storage.project_path(spec.project_id))
     bundle = job_dir(project_path, spec.job_id) / BUNDLE_DIR
+    project_name = (project_names[spec.project_id] if project_names is not None
+                    and spec.project_id in project_names
+                    else storage.project(spec.project_id).record.name)
+    set_name = None
+    if spec.set_id is not None:
+        set_name = (set_names[spec.set_id] if set_names is not None and spec.set_id in set_names
+                    else storage.job_set(spec.set_id).name)
     calc = spec.calculation
     result_file = bundle / OUTPUT_DIR / RESULT_FILE
     is_minimum, imaginary_count = _minimum(status, result_file)
     return JobOut(
-        job_id=spec.job_id, project_id=spec.project_id, set_id=spec.set_id, name=spec.name,
+        job_id=spec.job_id, project_id=spec.project_id, project_name=project_name,
+        set_id=spec.set_id, set_name=set_name, name=spec.name,
         target=spec.target, task=calc.task, method=calc.value("method"),
-        basis=calc.value("basis"), route=spec.route, actor=spec.actor,
+        basis=calc.value("basis"),
+        method_display=method_display(calc.value("method"), calc.value("basis")),
+        route=spec.route, actor=spec.actor,
         created_at=spec.created_at, state=status.state, outcome=status.outcome,
         failure=status.failure, priority=status.priority, position=status.position,
         not_before=status.not_before, approval=status.approval,
-        approval_reasons=list(spec.approval_reasons), cancel_requested=status.cancel_requested,
-        depends_on=list(spec.depends_on), rerun_of=spec.rerun_of,
+        approval_reasons=list(spec.approval_reasons), submission_id=spec.submission_id,
+        submission_reasons=list(spec.submission_reasons), cancel_requested=status.cancel_requested,
+        depends_on=list(spec.depends_on), depends_on_names=[job_names[d] for d in spec.depends_on],
+        rerun_of=spec.rerun_of,
         holds=[HoldOut(code=h.code, message=h.message) for h in view.holds],
         late_start=status.late_start, history=list(status.history),
         confirmed_current=view.confirmed_current, confirmation=view.confirmation,
         last_confirmed_at=view.last_confirmed_at,
         unconfirmed_reason=view.unconfirmed_reason, begin_at=status.begin_at,
         provisional_defaults=calc.provisional_defaults(), bundle_dir=str(bundle),
+        remote_folder=status.remote_folder,
         result_available=result_file.is_file(), is_minimum=is_minimum,
         imaginary_count=imaginary_count,
-        progress=progress_out(view.progress) if view.progress is not None else None,
+        progress=view_progress(view),
     )
 
 
 def job_outs(views: Sequence[JobView], storage: FolderStorage) -> list[JobOut]:
-    paths = storage.project_paths() if views else {}
-    return [job_out(v, storage, paths) for v in views]
+    if not views:
+        return []
+    projects = storage.projects()
+    paths = {p.record.project_id: p.path for p in projects}
+    names = {p.record.project_id: p.record.name for p in projects}
+    sets = storage.set_names({v.spec.set_id for v in views if v.spec.set_id is not None})
+    job_names: dict[str, str] = {}
+    return [job_out(v, storage, paths, names, sets, job_names) for v in views]
 
 
 class JobPage(BaseModel):
@@ -302,13 +409,24 @@ class ProjectOut(BaseModel):
     route: Route
     actor: str | None
     available: bool
+    job_count: int = Field(description="How many jobs the project holds.")
+    set_count: int = Field(description="How many job sets the project holds.")
 
 
-def project_out(info: ProjectInfo) -> ProjectOut:
+def project_out(info: ProjectInfo, storage: FolderStorage) -> ProjectOut:
     r = info.record
     return ProjectOut(project_id=r.project_id, name=r.name, path=str(info.path),
                       created_at=r.created_at, route=r.route, actor=r.actor,
-                      available=info.available)
+                      available=info.available,
+                      job_count=storage.job_count(project_id=r.project_id),
+                      set_count=storage.set_count(r.project_id))
+
+
+class ProjectPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=MAX_NAME_CHARS,
+                      description="The new name. 409 when another project has it.")
 
 
 class ProjectIn(BaseModel):
@@ -341,8 +459,19 @@ class SubmissionIn(BaseModel):
 class SubmissionOut(BaseModel):
     jobs: list[JobOut]
     set_id: str | None
-    approval_required: bool
-    approval_reasons: list[str]
+    submission_id: str = Field(description=(
+        "The submission's ID, which every job of it carries. POST "
+        "/submissions/{submission_id}/cancel-waiting cancels the jobs that still wait for "
+        "approval."))
+    approval_required: bool = Field(description=(
+        "True when at least one job of the submission waits for the researcher's approval; "
+        "waiting_job_ids names them."))
+    waiting_job_ids: list[str] = Field(description=(
+        "The jobs that wait for approval, in submission order. A job waits for its own reasons "
+        "or for the submission's; the other jobs start without approval."))
+    approval_reasons: list[str] = Field(description=(
+        "Why the waiting jobs wait, each reason once: the submission's reasons, then each "
+        "waiting job's own reasons."))
 
 
 class SetOut(BaseModel):
@@ -365,6 +494,70 @@ class SetPage(BaseModel):
     offset: int
 
 
+class StateCounts(BaseModel):
+    """How many of a set's jobs are in each state."""
+
+    queued: int = 0
+    submitted: int = 0
+    running: int = 0
+    finished: int = 0
+    failed: int = 0
+    cancelled: int = 0
+
+
+class SetCalculation(BaseModel):
+    task: Task
+    method: str
+    basis: str
+    method_display: str = Field(description=(
+        "The method and basis set as researchers write them, such as r2SCAN-3c or "
+        "B3LYP-D3(BJ)/def2-TZVP."))
+
+
+class SetSummaryOut(BaseModel):
+    set_id: str
+    project_id: str
+    name: str
+    created_at: datetime
+    route: Route
+    actor: str | None
+    job_count: int = Field(description="How many jobs the set holds, matching or not.")
+    state_counts: StateCounts = Field(description=(
+        "How many of the set's jobs are in each state, counted over every job of the set."))
+    not_minimum: int = Field(description=(
+        "How many of the set's finished jobs have a structure that is not a minimum "
+        "(is_minimum false, as recorded when each job finished)."))
+    targets: list[str] = Field(description=(
+        "The targets of the set's jobs, every job counted, in the order of submission."))
+    calculations: list[SetCalculation] = Field(description=(
+        "The different calculations of the set's jobs, every job counted, in the order of "
+        "submission."))
+    members: list[JobOut] | None = Field(description=(
+        "With a state filter or a search: the set's jobs that match, in the order of their "
+        "submission. Null without either, so the listing stays small; GET /sets/{set_id} "
+        "gives every job of the set."))
+
+
+class JobEntry(BaseModel):
+    """One entry of the grouped job listing: a job outside a set (kind job, set null) or a job
+    set (kind set, job null)."""
+
+    kind: Literal["job", "set"]
+    job: JobOut | None
+    set: SetSummaryOut | None
+
+
+class EntryPage(BaseModel):
+    """One page of the grouped job listing, newest first. Each job outside a set is one entry
+    and each job set with at least one matching job is one entry, placed by its newest matching
+    job's created_at. total counts the matching entries, across all pages."""
+
+    items: list[JobEntry]
+    total: int
+    limit: int
+    offset: int
+
+
 class ResultSummary(BaseModel):
     """A result's summary, with the same chemistry warnings, minimum markings and gas-phase
     label as the interface (spec section 4, "Same chemistry checks")."""
@@ -374,6 +567,9 @@ class ResultSummary(BaseModel):
     energy_hartree: float | None
     is_minimum: bool | None
     imaginary_count: int | None
+    not_minimum_cause: str | None = Field(description=(
+        "What makes the structure not a minimum, for example \"1 imaginary frequency (845i "
+        "cm⁻¹)\"; null for a minimum or a result without frequencies."))
     warnings: list[str]
     device: Literal["cpu", "gpu"] | None
     # enthalpy_hartree and gibbs_hartree are absolute totals that include E0.
@@ -473,6 +669,17 @@ class RemoteFactsOut(BaseModel):
     gpus: list[str]
 
 
+class AutomationCheckOut(BaseModel):
+    """One check of the automation host. A new check replaces the last one's outcome."""
+
+    started_at: datetime
+    finished_at: datetime | None = Field(description=(
+        "Null while the check runs, which includes the wait for an answer to a host key prompt."))
+    ok: bool | None = Field(description="True when the host answered the login and one squeue; "
+                                        "null while the check runs.")
+    error: str | None = Field(description="Why the host did not answer; null otherwise.")
+
+
 class ConnectionOut(BaseModel):
     """The connection state of a remote target (spec section 3, interface requirements). The
     interface shows summary with a colour, an icon and a label, and message as the tooltip
@@ -493,6 +700,9 @@ class ConnectionOut(BaseModel):
                                              "is read with GET /api/v1/auth/prompts")
     facts: RemoteFactsOut | None
     host_key_fingerprints: list[str]
+    automation_check: AutomationCheckOut | None = Field(default=None, description=(
+        "The last check of the automation host, or the one under way; null before any check "
+        "since the service started."))
     login_pod: Literal["waiting", "unavailable"] | None = Field(
         default=None, description=(
             "A login pod that the cluster's Slurm starts after the sign-in: waiting while it "
@@ -539,6 +749,9 @@ class AutomationSetupOut(BaseModel):
                                                   "command=")
     guard_path: str
     guard_installed: bool
+    guard_version: int | None = Field(description=(
+        "The version of qcw-remote-guard that this call installed; null when it installed "
+        "nothing."))
 
 
 class ImageBuildIn(BaseModel):
@@ -629,6 +842,9 @@ class ServiceOut(BaseModel):
     port: int
     url: str
     started_at: datetime
+    code_dir: str = Field(description=(
+        "The folder of the qchem_workbench package this service runs; the command line "
+        "compares it with its own to notice a service started from another install."))
     reconciled: bool
     sleep: str
     notifications: str
@@ -637,6 +853,9 @@ class ServiceOut(BaseModel):
     # answer 503 with reason not_ready.
     rebuilding_index: bool
     unavailable_targets: dict[str, str]
+    default_projects_folder: str = Field(description=(
+        "The folder the service puts a new project in when neither the request nor the "
+        "projects_root setting names one."))
 
 
 class StopOut(BaseModel):
@@ -722,6 +941,16 @@ class ProgressMessage(BaseModel):
     data: ProgressData
 
 
+class ProjectMessage(BaseModel):
+    """An "event: project" message, sent when a project is created, renamed or registered. Its
+    data line holds a ProjectOut as JSON; the jobs and job sets of the project carry the new name
+    when they are read again."""
+
+    event: Literal["project"]
+    id: str = Field(description="The event ID, '<epoch>:<sequence>', as for job messages.")
+    data: ProjectOut
+
+
 class ResyncMessage(BaseModel):
     """An "event: resync" message, without an ID. The service sends it when a client's
     Last-Event-ID comes from an earlier service run or from before the 1,000-event buffer; the
@@ -732,8 +961,152 @@ class ResyncMessage(BaseModel):
 
 
 class EventMessage(RootModel[Annotated[JobMessage | TargetMessage | ProgressMessage
-                                       | ResyncMessage,
+                                       | ProjectMessage | ResyncMessage,
                                        Field(discriminator="event")]]):
     """One Server-Sent Events message. Each message is the lines "id: <id>" (job, target and
     progress messages), "event: <event>" and "data: <data as compact JSON>", followed by a
     blank line. The stream also sends ": keep-alive" comment lines, which carry no message."""
+
+
+GAS_PHASE = "All results are gas-phase values."
+
+
+class ComparisonOut(BaseModel):
+    """The comparison of a job set's energies, one group per method and basis set (core/
+    isomers.py). The chemistry choices it makes are provisional until the chemist collaborator's
+    review (docs/decisions.md, "Job-set comparison (provisional)")."""
+
+    groups: list[IsomerGroup]
+    gas_phase: Literal["All results are gas-phase values."]
+    stand_in: bool = Field(description="True when the stub engine wrote any of the results: "
+                                       "their values are stand-ins and no calculation was run.")
+    methods_paragraph: str | None = Field(description=(
+        "The methods text of the set's completed results: one paragraph per level of theory, "
+        "each naming its molecules, separated by a blank line; null before any job of the set "
+        "has a completed result."))
+    citations: list[Citation] = Field(description=(
+        "The references the methods text cites, in the order it first cites them; empty for "
+        "stand-in results."))
+
+
+# The largest measured spectrum and peak list the spectrum match reads; an instrument's export
+# at 0.5 cm-1 over 400 to 4000 cm-1 has about 7,200 points.
+MAX_TRACE_POINTS = 100_000
+MAX_MEASURED_PEAKS = 1000
+FiniteFloat = Annotated[float, Field(allow_inf_nan=False)]
+
+
+class TraceIn(BaseModel):
+    """A measured spectrum as two columns of the same length: wavenumbers in cm-1 and the
+    instrument's absorbance or transmittance values, in any units."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    x: list[FiniteFloat] = Field(min_length=2, max_length=MAX_TRACE_POINTS)
+    y: list[FiniteFloat] = Field(min_length=2, max_length=MAX_TRACE_POINTS)
+    kind: Literal["absorbance", "transmittance"]
+
+
+class SpectrumMatchIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    factor: FiniteFloat = Field(gt=0, le=2, description="Frequency scale factor.")
+    fwhm: FiniteFloat = Field(gt=0, le=500, description=(
+        "Line width (full width at half maximum, cm-1) of the predicted spectrum."))
+    trace: TraceIn | None = None
+    peaks: list[Annotated[float, Field(gt=0, lt=10000)]] | None = Field(
+        default=None, min_length=1, max_length=MAX_MEASURED_PEAKS,
+        description="Measured peak positions in cm-1.")
+
+
+class SpectrumMatchRow(BaseModel):
+    job_id: str
+    name: str
+    score: float | None = Field(description=(
+        "0 to 1; null when the job has no frequencies to compare (see reason)."))
+    reason: str | None
+
+
+SPECTRUM_MATCH_NOTE = (
+    "A match score compares the shapes of the predicted and measured spectra; it suggests which "
+    "candidate fits best and does not prove the structure. The method is provisional.")
+
+
+class SpectrumMatchOut(BaseModel):
+    """The set's jobs ranked by how well their predicted IR spectra match the measured one,
+    highest score first; jobs without frequencies come last."""
+
+    rows: list[SpectrumMatchRow]
+    kind: Literal["peaks", "trace"] = Field(description="What the scores compare against.")
+    explanation: str = Field(description="What a score of this kind means, in plain words.")
+    best_job_id: str | None = Field(description=(
+        "The best match, named only when its score leads the next by 0.10 or more "
+        "(provisional)."))
+    best_note: str | None = Field(description="Why no best match is named, when none is.")
+    note: Literal[
+        "A match score compares the shapes of the predicted and measured spectra; it suggests "
+        "which candidate fits best and does not prove the structure. The method is provisional."]
+
+
+class ScaleFactorOut(BaseModel):
+    factor: float = Field(description="The frequency scale factor.")
+    label: str = Field(description="The model chemistry as the source labels it.")
+    source: str = Field(description=(
+        "Where the factor comes from: the validation report and engine image for a fitted "
+        "factor, or the publication and the program its authors used for a published one."))
+    citation: str = Field(description=(
+        "A short citation for the button that applies the factor, such as "
+        "\"Tikhonov et al. 2024\"."))
+    provisional: bool = Field(description=(
+        "True until the chemist collaborator reviews the factor."))
+    kind: Literal["fitted", "published"]
+
+
+class PaperLinkOut(BaseModel):
+    url: str = Field(description="The address of the download, relative to the service; it works "
+                                 "once, within `expires_in_seconds`.")
+    filename: str
+    expires_in_seconds: int
+    files: int = Field(description="How many files the ZIP holds.")
+    bytes: int = Field(description="The size of the ZIP in bytes.")
+
+
+class ScaleFactorsOut(BaseModel):
+    """The scale factors the job page offers for a finished job."""
+
+    fitted: ScaleFactorOut | None = Field(description=(
+        "The workbench's own factor for the job's method and basis set, fitted by the validation "
+        "suite on the engine image that computed this result; null when there is none."))
+    fitted_note: str | None = Field(description=(
+        "Why fitted is null, in plain words; null when fitted is given."))
+    published: list[ScaleFactorOut] = Field(description=(
+        "Published factors for the job's method and basis set, each with its source."))
+
+
+
+class IrTraceIn(BaseModel):
+    """A measured spectrum to save with a job: wavenumbers in cm-1 and the file's own values."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(max_length=200, description="The file the trace came from.")
+    kind: Literal["absorbance", "transmittance"]
+    # The service refuses more than 20,000 points with 413 (storage/annotations.py).
+    x: list[FiniteFloat]
+    y: list[FiniteFloat]
+
+
+class IrAnnotationsIn(BaseModel):
+    """The researcher's IR data for a job, saved in place of what the job had."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    peaks: list[IrPeak] = Field(description=(
+        "Measured peaks; the service refuses more than 2,000 with 413."))
+    trace: IrTraceIn | None = None
+    scale_factor: FiniteFloat | None = Field(default=None, gt=0, le=2)
+    fwhm: FiniteFloat | None = Field(default=None, gt=0, le=500, description=(
+        "Line width (full width at half maximum) in cm-1."))
+    base_updated_at: datetime | None = Field(description=(
+        "The updated_at of the record this change was based on, or null when it was based on "
+        "no saved record. The service answers 409 when the saved record has changed since."))

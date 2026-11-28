@@ -122,4 +122,29 @@ describe("remote targets in the connection-state display", () => {
     expect(view.tooltip.startsWith("M. Jobs were last checked at ")).toBe(true);
     expect(view.tooltip.endsWith("No job is marked failed because a connection dropped.")).toBe(true);
   });
+
+  it("shows a target that has never connected as Disconnected at once, even before its first check", () => {
+    const fresh = { ...remote("disconnected"), available: null, checked_at: null, checking: true };
+    const view = targetView(fresh, "open", null);
+    expect([view.tone, view.label]).toEqual(["error", "Disconnected"]);
+  });
+
+  it("adds one sentence about an outdated guard script to the tooltip, naming the automation host", () => {
+    const base = remote("automation_only");
+    const outdated: TargetOut = { ...base, config: { ...base.config, remote: { host: "login.hpc.example",
+      automation: { host: "robot.hpc.example" } } as unknown as NonNullable<TargetOut["config"]["remote"]> },
+      automation_guard: { installed_version: 1, required_version: 2, outdated: true, message: "M." } };
+    const view = targetView(outdated, "open", null);
+    expect(view.tooltip).toContain("The guard script on robot.hpc.example is outdated, so the workbench cannot read progress there; see Targets and queues.");
+    expect(targetView(base, "open", null).tooltip).not.toContain("guard script");
+  });
+});
+
+describe("the demonstration target's chip", () => {
+  it("reads Target stub · stand-in values and says the results are stand-in values", () => {
+    const stub = { ...local, name: "stub", running: 0, config: { ...local.config, name: "stub", kind: "stub" as const } };
+    const view = targetView(stub, "open", Date.parse("2026-11-24T20:00:00Z"));
+    expect([view.name, view.label]).toEqual(["Target stub", "stand-in values"]);
+    expect(view.tooltip).toMatch(/^This service runs with the demonstration target, whose results are stand-in values\. /);
+  });
 });

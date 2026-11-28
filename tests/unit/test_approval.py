@@ -1,5 +1,10 @@
 from qchem_workbench.core.molecule import Molecule
-from qchem_workbench.jobs.approval import ApprovalLimits, approval_reasons
+from qchem_workbench.jobs.approval import (
+    ApprovalLimits,
+    approval_reasons,
+    job_reasons,
+    submission_reasons,
+)
 
 H2 = Molecule.from_xyz("H 0 0 0\nH 0 0 0.74", name="h2")
 LIMITS = ApprovalLimits(max_jobs_per_submission=2, max_atoms=1,
@@ -52,3 +57,21 @@ def test_21_jobs_and_51_atoms_each_give_their_reason_by_default():
     assert approval_reasons("cli", [fifty_one], "local", ApprovalLimits()) == (
         "a molecule with 51 atoms is above the limit of 50 atoms",
     )
+
+
+def molecule_with_atoms(n: int) -> Molecule:
+    """n hydrogen atoms 1 Å apart on a line."""
+    return Molecule.from_xyz("\n".join(f"H 0 0 {i:.1f}" for i in range(n)), name=f"h{n}",
+                             multiplicity=1 if n % 2 == 0 else 2)
+
+
+def test_each_job_carries_only_its_own_atom_reason():
+    limits = ApprovalLimits(max_jobs_per_submission=10, max_atoms=5, targets_requiring_approval=[])
+    assert job_reasons(molecule_with_atoms(4), "local", limits) == ()
+    assert job_reasons(molecule_with_atoms(10), "local", limits) == (
+        "a molecule with 10 atoms is above the limit of 5 atoms",)
+
+
+def test_the_submission_reason_is_given_once_for_the_submission():
+    limits = ApprovalLimits(max_jobs_per_submission=2, max_atoms=50, targets_requiring_approval=[])
+    assert submission_reasons(3, limits) == ("3 jobs in one submission is above the limit of 2",)

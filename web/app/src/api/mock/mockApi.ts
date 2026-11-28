@@ -4,24 +4,97 @@
 // on their target, and every change is pushed to subscribers as a job event. It computes
 // nothing: a finished job returns one of the stored demonstration results in results.json.
 import { ApiError, JOB_PAGE_SIZE, REASON_MESSAGE, ServiceUnreachable, SET_PAGE_SIZE } from "../port";
-import type { JobQuery, LinkState, LiveEvent, SetQuery, WorkbenchApi } from "../port";
+import type { EntryQuery, JobQuery, LinkState, LiveEvent, SetQuery, WorkbenchApi } from "../port";
 import type {
-  ApprovalLimits, HealthOut, HoldOut, JobOut, JobPage, JobState, ArchiveLinkOut, MethodsOut, NameLookupOut, PrepareIn, PreparedOut, SetPage,
-  MoveIn, ProjectIn, ProjectOut, RebuildOut, RegisterIn, ResultOut, StartMode, StartModeOut, ServiceOut, SetOut, Settings, SettingsPatch, SubmissionIn,
+  ApprovalLimits, EntryPage, HealthOut, HoldOut, JobEntry, SetSummaryOut, JobOut, JobPage, JobState, ArchiveLinkOut, PaperLinkOut, MethodsOut, BasisListOut, BasisCheckOut, NameLookupOut, NameMatch, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut, SetPage,
+  MoveIn, ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, ScaleFactorOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, StartMode, StartModeOut, ServiceOut, SetOut, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetConfig, TargetOut, TargetPatch, Task, AuthAnswerIn, AuthPromptOut, AutomationKeyIn,
   AutomationSetupOut, ConnectionOut, ImageBuildIn, ImageStateOut, RemoteConfig, SlurmConfig,
 } from "../types";
 import { nextOpening, parseWindow, windowOpen } from "../../schedule/windows";
+import basisJson from "./basis.json";
 import methodsJson from "./methods.json";
+import { methodDisplay } from "./methodDisplay";
+import depictionSvg from "./depiction.svg?raw";
 import preparedJson from "./prepared.json";
 import { zipFiles } from "./zip";
+import { frequenciesCsv, moleculeXyz, resultSummaryText, setEnergiesCsv, setSpectraCsv, structuresXyz } from "../../chem/export";
+import { scaleModes } from "../../chem/spectrum";
+import { commonFactor, startingFactorFor } from "../../chem/startingFactor";
+import { compareIsomers, hillFormula, type IsomerInput } from "./isomers";
+import { BEST_MARGIN, bestMatch, COMMON_EXPLANATION, matchScore, PEAK_EXPLANATION, SPECTRUM_MATCH_NOTE, TRACE_EXPLANATION,
+  type MeasuredInput } from "./spectrumMatch";
 import resultsJson from "./results.json";
 import { SEED_JOBS, SEED_PROJECTS, SEED_SETS, START } from "./seed";
 
+export { hillFormula };
+
 const RESULTS = resultsJson as unknown as Record<string, ResultOut>;
 const METHODS = methodsJson as unknown as MethodsOut;
+const BASIS_NAMES = basisJson as unknown as [string, string, string][];
+
+const TIKHONOV = "D. S. Tikhonov et al., ChemPhysChem 2024, 25, e202400547, Table 1 (s_abs and s_rel), " +
+  "https://doi.org/10.1002/cphc.202400547 (CC BY 4.0); fitted against CCCBDB experimental fundamentals; " +
+  "computed with ORCA 5 (Tikhonov et al. 2024, Methods)";
+/**
+ * The published factors the service offers, keyed by method and basis set: a copy of the entries of
+ * src/qchem_workbench/core/data/published_scale_factors.toml.
+ */
+export const PUBLISHED_FACTORS: Record<string, ScaleFactorOut[]> = {
+  "r2scan-3c/def2-mtzvpp": [{ factor: 0.9688, label: "r2SCAN-3c", source: TIKHONOV,
+    citation: "Tikhonov et al. 2024", provisional: true, kind: "published" }],
+  "b3lyp-d3bj/def2-tzvp": [{ factor: 0.9671, label: "B3LYP, D3BJ, def2-TZVP", source: `${TIKHONOV} (ORCA B3LYP, VWN5 correlation)`,
+    citation: "Tikhonov et al. 2024", provisional: true, kind: "published" }],
+  "pbe0-d3bj/def2-tzvp": [{ factor: 0.9591, label: "PBE0, D3BJ, def2-TZVP", source: TIKHONOV,
+    citation: "Tikhonov et al. 2024", provisional: true, kind: "published" }],
+};
+/** The service's loose name match (core/basis.py): no case, hyphens, underscores or spaces. */
+const basisKey = (name: string) => name.toLowerCase().replace(/[-_ ]/g, "");
+const rank = (key: string, wanted: string) => (key === wanted ? 0 : key.startsWith(wanted) ? 1 : 2);
 /** The structures the service prepared for these SMILES strings (scripts/make_mock_molecules.py). */
 const PREPARED = preparedJson as unknown as Record<string, PreparedOut>;
+
+
+/** The service's methods text for stand-in results of a set (core/methods_text.py). */
+function standInMethods(names: readonly string[]): string {
+  const words = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+  const list = names.length === 1 ? names[0]! : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+  const subject = names.length === 1 ? `the molecule ${list}` : `the ${words[names.length] ?? names.length} molecules ${list}`;
+  return `The values for ${subject} are stand-in values from the workbench's stub engine. No calculation was run, ` +
+    "so they must not be reported as results.";
+}
+
+function readme(what: string, files: Record<string, string>): string {
+  return [`This archive holds ${what} for a paper, from the demonstration.`, "", "All results are gas-phase values.", "",
+    "Every result here holds stand-in values from the workbench's stub engine: no calculation was run, so they must " +
+    "not be reported as results.", "", "Files:", "", ...Object.keys(files).sort(), "README.txt"].join("\n") + "\n";
+}
+
+/** A ZIP of `files` as a data: link, as the mock's project archive is. */
+function paperLink(stem: string, files: Record<string, string>): PaperLinkOut {
+  const zip = zipFiles(files);
+  let binary = "";
+  for (const byte of zip) binary += String.fromCharCode(byte);
+  return { url: `data:application/zip;base64,${btoa(binary)}`, filename: `${stem}.zip`, expires_in_seconds: 60,
+    files: Object.keys(files).length, bytes: zip.length };
+}
+
+/** What the service answers for the SMILES mistakes it explains (chem/smiles_help.py); the browser has no RDKit. */
+const NO_FORMULA = { ok: false, formula: null, atoms: null, fragments: 0, looks_like_name: false } as const;
+const MOCK_CHECKS: Record<string, CheckOut> = {
+  "0": { ...NO_FORMULA, problems: [{ message: "0 is the digit zero, which SMILES reads as a ring number.",
+    fix: "For oxygen, type the capital letter O; water is O.", position: 0 }] },
+  o: { ...NO_FORMULA, problems: [{ message: "Lowercase o is an oxygen in an aromatic ring, and it has no ring here.",
+    fix: "For water, type the capital letter O.", position: 0 }] },
+  O2: { ...NO_FORMULA, problems: [{ message: "The 2 after O opens a ring that never closes.",
+    fix: "Remove the 2, or add a second 2 where the ring closes, as in C1CCCCC1.", position: 1 }] },
+  CCO: { ok: true, formula: "C2H6O", atoms: 9, fragments: 1, problems: [], looks_like_name: false },
+  O: { ok: true, formula: "H2O", atoms: 3, fragments: 1, problems: [], looks_like_name: false },
+  water: { ...NO_FORMULA, looks_like_name: true, problems: [{
+    message: "water reads as a name, and a SMILES string is a line of element symbols.",
+    fix: "Look the name up, or type the SMILES string; water is O.", position: 0 }] },
+};
+
 const VERSION = "0.1.0";
 /** The service's own wording for each start mode, as it gives it on Linux (api/admin.py). */
 const START_MODE_HELP: Record<string, string> = {
@@ -72,6 +145,7 @@ interface MockRemote {
   flow: DemoLoginFlow;
   capacity: DemoPodCapacity;
   pod: ConnectionOut["login_pod"];
+  automationCheck: ConnectionOut["automation_check"];
 }
 
 export function slurmSettings(): SlurmConfig {
@@ -146,7 +220,7 @@ export function readSubmittedInput(text: string): { task: Task; method: string |
     }
   }
   if (molecules.length === 0) {
-    throw new ApiError(422, "submitted input: the input needs at least one [[molecule]] entry");
+    throw new ApiError(422, "the job input needs at least one [[molecule]] entry");
   }
   return { task, method, basis, molecules };
 }
@@ -166,21 +240,35 @@ const STAGE_SUMMARY: Record<ProgressOut["stage"], string> = { scf: "SCF on the s
   hessian: "frequencies (Hessian)", ir_intensities: "IR intensities" };
 const OPT_STEPS = 6;
 
-/** The progress a running job reports after `elapsed` ms, as the service's runner would: each
- *  stage of its task in turn, with six optimisation steps whose energy and gradient fall towards
- *  the stored result. The summary follows core/progress.py's wording. */
-function mockProgress(task: Task, elapsed: number, finalEnergy: number, at: string): ProgressOut {
+/** The stages each task runs, in the runner's order (core/progress.py, planned_stages). */
+const PLANNED: Record<Task, ProgressOut["stage"][]> = { "single-point": ["scf"], opt: ["optimisation", "final_scf"],
+  freq: ["scf", "hessian", "ir_intensities"], "opt-freq": ["optimisation", "final_scf", "hessian", "ir_intensities"] };
+
+/** The progress a running job reports `elapsed` ms after it started running at `startedMs`, as
+ *  the service's runner would: each stage of its task in turn, with six optimisation steps whose
+ *  energy and gradient fall towards the stored result. The summary follows core/progress.py's
+ *  wording, and the stage times and energies follow the trail the service keeps. */
+function mockProgress(task: Task, elapsed: number, finalEnergy: number, startedMs: number): ProgressOut {
   const stages: { stage: ProgressOut["stage"]; step: number | null }[] = [];
   if (task === "opt" || task === "opt-freq") {
     stages.push({ stage: "optimisation", step: null }, ...Array.from({ length: OPT_STEPS }, (_, i) =>
       ({ stage: "optimisation" as const, step: i + 1 })), { stage: "final_scf", step: null });
   } else stages.push({ stage: "scf", step: null });
   if (task === "freq" || task === "opt-freq") stages.push({ stage: "hessian", step: null }, { stage: "ir_intensities", step: null });
-  const { stage, step } = stages[Math.min(stages.length - 1, Math.floor(elapsed / (RUN_SECONDS[task] * 1000) * stages.length))]!;
+  const slot = (RUN_SECONDS[task] * 1000) / stages.length;
+  const index = Math.min(stages.length - 1, Math.floor(elapsed / slot));
+  const { stage, step } = stages[index]!;
+  const first = stages.findIndex((s) => s.stage === stage);
+  const energyAt = (n: number) => finalEnergy + 0.02 * 0.25 ** (n - 1);
+  const stepsDone = stages.slice(0, index + 1).filter((s) => s.step !== null).length;
+  const trail = { stage_index: PLANNED[task].indexOf(stage) + 1, stage_count: PLANNED[task].length,
+    stage_started_at: iso(startedMs + first * slot), job_started_at: iso(startedMs),
+    measured_at: iso(startedMs + elapsed),
+    energies_hartree: Array.from({ length: stepsDone }, (_, i) => energyAt(i + 1)) };
+  const at = iso(startedMs + index * slot);
   const none = { step, energy_hartree: null, energy_change_hartree: null, max_gradient_hartree_per_bohr: null,
     rms_gradient_hartree_per_bohr: null, thresholds: null };
-  if (step === null) return { stage, ...none, at, summary: STAGE_SUMMARY[stage] };
-  const energyAt = (n: number) => finalEnergy + 0.02 * 0.25 ** (n - 1);
+  if (step === null) return { stage, ...none, at, summary: STAGE_SUMMARY[stage], ...trail };
   const energy = energyAt(step);
   const change = step > 1 ? energy - energyAt(step - 1) : null;
   const gmax = 0.05 * 0.3 ** (step - 1);
@@ -188,7 +276,7 @@ function mockProgress(task: Task, elapsed: number, finalEnergy: number, at: stri
   const summary = `optimisation step ${step}: energy ${energy.toFixed(4)} hartree` +
     (change === null ? "" : `, ${change < 0 ? "down" : "up"} ${sci(change)}`) + `; max gradient ${sci(gmax)}`;
   return { stage, step, energy_hartree: energy, energy_change_hartree: change, max_gradient_hartree_per_bohr: gmax,
-    rms_gradient_hartree_per_bohr: gmax * 0.6, thresholds: THRESHOLDS, at, summary };
+    rms_gradient_hartree_per_bohr: gmax * 0.6, thresholds: THRESHOLDS, at, summary, ...trail };
 }
 
 function minimumMarking(out: ResultOut): Pick<JobOut, "is_minimum" | "imaginary_count"> {
@@ -197,16 +285,29 @@ function minimumMarking(out: ResultOut): Pick<JobOut, "is_minimum" | "imaginary_
     : { is_minimum: null, imaginary_count: null };
 }
 
+const pubchemMatch = (cid: number, title: string, smiles: string, formula: string): NameMatch => ({
+  cid, title, smiles, formula, charge: 0, url: `https://pubchem.ncbi.nlm.nih.gov/compound/${cid}`,
+  attribution: `Structure from PubChem (National Library of Medicine), compound ${cid}` });
+
+/** What the demonstration's name lookup answers, in PubChem's order; "ethanol" has two compounds. */
+const MOCK_COMPOUNDS: Record<string, NameMatch[]> = {
+  acetaldehyde: [pubchemMatch(177, "Acetaldehyde", "CC=O", "C2H4O")],
+  ethanol: [pubchemMatch(702, "Ethanol", "CCO", "C2H6O"), pubchemMatch(6432036, "Ethanol-d", "[2H]OCC", "C2H6O")],
+};
+
 export class MockWorkbench implements WorkbenchApi {
   readonly kind = "mock" as const;
   private readonly clock: Clock;
   private projectList: ProjectOut[] = [];
   private jobsById = new Map<string, MockJob>();
+  /** The researcher's IR data saved with each job, as researcher/ir.json holds it in the service. */
+  private irRecords = new Map<string, IrAnnotations>();
   private setsById = new Map<string, MockSet>();
   private targetConfigs = new Map<string, TargetConfig>();
   private unavailable = new Map<string, string>();
   private unchecked = new Set<string>();
   private rebuilding = false;
+  private editorSessions = 0;
   /** When each target was last asked (ms), and which targets have a check under way. */
   private checkedAt = new Map<string, number>();
   private checking = new Set<string>();
@@ -287,7 +388,7 @@ export class MockWorkbench implements WorkbenchApi {
       } else if (o.state === "running") {
         // Like the service: new progress goes out as a progress event, with no job event.
         const progress = mockProgress(o.task, now - job.phaseSince,
-          RESULTS[job.result]!.result.energy_hartree ?? -76.0, iso(now));
+          RESULTS[job.result]!.result.energy_hartree ?? -76.0, job.phaseSince);
         if (progress.summary !== o.progress?.summary) {
           job.out = { ...o, progress };
           this.seq += 1;
@@ -300,20 +401,17 @@ export class MockWorkbench implements WorkbenchApi {
   /** Simulate the command line (an agent) submitting jobs, held when they exceed the limits. */
   submitFromCommandLine(actor: string, molecules: { name: string; atoms: number }[],
                         project = "prj-teaching"): SubmissionOut {
+    // As the service does (jobs/approval.py): each job names only its own reason, and the
+    // submission's reason is given once for the submission.
     const limits = this.currentSettings.approval;
-    const reasons: string[] = [];
-    if (molecules.length > limits.max_jobs_per_submission) {
-      reasons.push(`${molecules.length} jobs in one submission is above the limit of ` +
-        `${limits.max_jobs_per_submission}`);
-    }
-    const largest = Math.max(...molecules.map((m) => m.atoms));
-    if (largest > limits.max_atoms) {
-      reasons.push(`a molecule with ${largest} atoms is above the limit of ${limits.max_atoms} atoms`);
-    }
+    const submission: string[] = molecules.length > limits.max_jobs_per_submission
+      ? [`${molecules.length} jobs in one submission is above the limit of ${limits.max_jobs_per_submission}`] : [];
+    const unit = limits.max_atoms === 1 ? "atom" : "atoms";
     const out = this.create({ project_id: project, molecules: molecules.map((m) => ({
-      name: m.name, result: "job-water", atoms: m.atoms })), task: "opt", route: "cli", actor,
-      approval_reasons: reasons, target: "local", not_before: null, after: [], priority: 0,
-      set_name: null });
+      name: m.name, result: "job-water", atoms: m.atoms,
+      reasons: m.atoms > limits.max_atoms ? [`a molecule with ${m.atoms} atoms is above the limit of ${limits.max_atoms} ${unit}`] : [] })),
+      task: "opt", route: "cli", actor, approval_reasons: [], submission_reasons: submission, target: "local",
+      not_before: null, after: [], priority: 0, set_name: null });
     this.tick();
     return out;
   }
@@ -369,16 +467,18 @@ export class MockWorkbench implements WorkbenchApi {
     const busy = [...this.jobsById.values()].some((j) =>
       j.out.state === "queued" || ACTIVE.includes(j.out.state));
     return { version: VERSION, pid: 4242, port: 8765, url: "http://127.0.0.1:8765",
-      started_at: iso(this.startedAt), reconciled: true, rebuilding_index: this.rebuilding,
+      started_at: iso(this.startedAt), code_dir: "~/qchem-workbench-src/src/qchem_workbench",
+      reconciled: true, rebuilding_index: this.rebuilding,
       sleep: busy ? "sleep is prevented while jobs are queued or running"
         : "sleep is allowed: no job is queued or running",
       notifications: "desktop notifications are on", storage_problem: null,
-      unavailable_targets: Object.fromEntries(this.unavailable) };
+      unavailable_targets: Object.fromEntries(this.unavailable),
+      default_projects_folder: "~/qchem-workbench" };
   }
 
   async projects(): Promise<ProjectOut[]> {
     this.ready();
-    return structuredClone(this.projectList);
+    return this.projectList.map((p) => this.withCounts(p));
   }
 
   async createProject(body: ProjectIn): Promise<ProjectOut> {
@@ -388,8 +488,10 @@ export class MockWorkbench implements WorkbenchApi {
     }
     const project: ProjectOut = { project_id: this.id("prj"), name: body.name,
       path: body.path ?? `~/qchem-workbench/${slug(body.name)}`, created_at: iso(this.clock.now()),
-      route: "interface", actor: null, available: true };
+      route: "interface", actor: null, available: true, job_count: 0, set_count: 0 };
     this.projectList.push(project);
+    this.seq += 1;
+    this.emit({ kind: "project", id: `mock:${this.seq}`, project: structuredClone(project) });
     return structuredClone(project);
   }
 
@@ -401,7 +503,23 @@ export class MockWorkbench implements WorkbenchApi {
 
   async project(project: string): Promise<ProjectOut> {
     this.ready();
-    return structuredClone(this.findProject(project));
+    return this.withCounts(this.findProject(project));
+  }
+
+  async renameProject(project: string, body: ProjectPatch): Promise<ProjectOut> {
+    this.ready();
+    const found = this.findProject(project);
+    if (this.projectList.some((p) => p.project_id !== found.project_id && p.name.toLowerCase() === body.name.toLowerCase())) {
+      throw new ApiError(409, `a project named ${body.name} already exists`);
+    }
+    found.name = body.name;
+    for (const job of this.jobsById.values()) {
+      if (job.out.project_id === found.project_id) job.out = { ...job.out, project_name: body.name };
+    }
+    this.seq += 1;
+    const out = this.withCounts(found);
+    this.emit({ kind: "project", id: `mock:${this.seq}`, project: out });
+    return out;
   }
 
   async submit(body: SubmissionIn): Promise<SubmissionOut> {
@@ -457,9 +575,97 @@ export class MockWorkbench implements WorkbenchApi {
     return { items: structuredClone(rows.slice(offset, offset + limit)), total: rows.length, limit, offset };
   }
 
+  /**
+   * The job listing with each job set as one entry, as GET /job-entries groups it: newest first,
+   * a set placed by its newest matching job, its members the matching jobs in submission order,
+   * and its counts over every job of the set.
+   */
+  async jobEntries(query: EntryQuery = {}): Promise<EntryPage> {
+    const { items: matching } = await this.jobs({ ...query, limit: Number.MAX_SAFE_INTEGER, offset: 0 });
+    const entries: JobEntry[] = [];
+    const seen = new Set<string>();
+    for (const job of matching) {
+      if (job.set_id === null) {
+        entries.push({ kind: "job", job, set: null });
+      } else if (!seen.has(job.set_id)) {
+        seen.add(job.set_id);
+        const set = this.findSet(job.set_id);
+        const all = set.job_ids.map((id) => this.jobsById.get(id)!.out);
+        const state_counts = { queued: 0, submitted: 0, running: 0, finished: 0, failed: 0, cancelled: 0 };
+        for (const member of all) state_counts[member.state] += 1;
+        const ids = new Set(matching.filter((j) => j.set_id === set.set_id).map((j) => j.job_id));
+        const calculations: SetSummaryOut["calculations"] = [];
+        for (const j of all) {
+          if (!calculations.some((c) => c.task === j.task && c.method === j.method && c.basis === j.basis)) {
+            calculations.push({ task: j.task, method: j.method, basis: j.basis, method_display: j.method_display });
+          }
+        }
+        // As the service does: members only with a state filter or a search; GET /sets/{id} lists them otherwise.
+        const filtered = (query.state?.length ?? 0) > 0 || query.q !== undefined;
+        entries.push({ kind: "set", job: null, set: {
+          set_id: set.set_id, project_id: set.project_id, name: set.name, created_at: set.created_at,
+          route: set.route, actor: set.actor, job_count: all.length, state_counts,
+          not_minimum: all.filter((j) => j.state === "finished" && j.outcome === "completed" && j.is_minimum === false).length,
+          targets: [...new Set(all.map((j) => j.target))], calculations,
+          members: filtered ? structuredClone(all.filter((j) => ids.has(j.job_id))) : null } });
+      }
+    }
+    const limit = query.limit ?? JOB_PAGE_SIZE;
+    const offset = query.offset ?? 0;
+    return { items: entries.slice(offset, offset + limit), total: entries.length, limit, offset };
+  }
+
   async job(jobId: string): Promise<JobOut> {
     this.ready();
     return structuredClone(this.findJob(jobId).out);
+  }
+
+  /**
+   * The service's scale factors (core/scale_factors.py). The demonstration results come from the
+   * stand-in engine, for which the workbench has fitted no factor.
+   */
+  async scaleFactors(jobId: string): Promise<ScaleFactorsOut> {
+    await this.result(jobId);
+    const { method, basis } = this.findJob(jobId).out;
+    const display = METHODS.methods.find((m) => m.name === method)?.display ?? method;
+    return { fitted: null, fitted_note: `The workbench has not fitted a factor for ${display} yet.`,
+      published: structuredClone(PUBLISHED_FACTORS[`${method}/${basis}`] ?? []) };
+  }
+
+  async irAnnotations(jobId: string): Promise<IrAnnotations> {
+    this.ready();
+    this.findJob(jobId);
+    return structuredClone(this.irRecords.get(jobId) ?? { schema_version: 1, peaks: [], trace: null, scale_factor: null,
+      fwhm: null, updated_at: null, route: null, actor: null });
+  }
+
+  /** A save time later than the last one, even when the mock's clock stands still. */
+  private nextSaveTime(last: string | null): string {
+    const now = this.clock.now();
+    return iso(last !== null && Date.parse(last) >= now ? Date.parse(last) + 1 : now);
+  }
+
+  /** The service's limits (storage/annotations.py): 2,000 peaks and a trace of 20,000 points. */
+  async saveIrAnnotations(jobId: string, body: IrAnnotationsIn): Promise<IrAnnotations> {
+    this.ready();
+    this.findJob(jobId);
+    if (body.peaks.length > 2000) {
+      throw new ApiError(413, `the record has ${body.peaks.length} measured peaks; a job may save at most 2000 peaks`);
+    }
+    const savedAt = this.irRecords.get(jobId)?.updated_at ?? null;
+    if (savedAt !== (body.base_updated_at ?? null)) {
+      throw new ApiError(409, "another window or the command line saved this job's IR data after it was read; " +
+        "read it again and repeat the change");
+    }
+    if (body.trace && body.trace.x.length > 20000) {
+      throw new ApiError(413, `the measured trace has ${body.trace.x.length} points; a job may save a trace of at most ` +
+        "20000 points, so thin it or cut it to 400-4000 cm-1 first");
+    }
+    const record: IrAnnotations = { schema_version: 1, peaks: body.peaks.map((p) => ({ wavenumber: p.wavenumber, label: p.label ?? "",
+      intensity: p.intensity ?? null })), trace: body.trace ?? null, scale_factor: body.scale_factor ?? null, fwhm: body.fwhm ?? null,
+      updated_at: this.nextSaveTime(savedAt), route: "interface", actor: null };
+    this.irRecords.set(jobId, record);
+    return structuredClone(record);
   }
 
   async result(jobId: string): Promise<ResultOut> {
@@ -555,6 +761,133 @@ export class MockWorkbench implements WorkbenchApi {
   async set(setId: string): Promise<SetOut> {
     this.ready();
     return this.setOut(this.findSet(setId));
+  }
+
+  /** The service's comparison (core/isomers.py) through its TypeScript copy, mock/isomers.ts. */
+  async setComparison(setId: string): Promise<ComparisonOut> {
+    this.ready();
+    const set = this.findSet(setId);
+    const results = set.job_ids.map((id) => {
+      const job = this.jobsById.get(id)!;
+      return { job, result: job.out.state === "finished" ? RESULTS[job.result] : undefined };
+    });
+    const inputs = results.map(({ job, result }): IsomerInput => {
+      const done = result?.summary.status === "completed";
+      const r = result?.result;
+      const t = done ? r!.thermochemistry ?? null : null;
+      const grid = done ? r!.provenance.settings.grid_level?.value : undefined;
+      return { job_id: job.out.job_id, name: job.out.name, method: job.out.method, basis: job.out.basis,
+        elements: done ? [...(r!.final_molecule?.elements ?? [])] : null,
+        energy_hartree: done ? r!.energy_hartree ?? null : null,
+        charge: done ? r!.final_molecule?.charge ?? 0 : 0,
+        multiplicity: done ? r!.final_molecule?.multiplicity ?? 1 : 1,
+        pending: !TERMINAL.includes(job.out.state),
+        grid_level: typeof grid === "number" ? grid : null,
+        ecp: done ? r!.provenance.ecp ?? null : null,
+        stand_in: done && result!.summary.stand_in,
+        gibbs_hartree: t?.gibbs_hartree ?? null, zpe_hartree: t?.zpe_hartree ?? null,
+        enthalpy_hartree: t?.enthalpy_hartree ?? null,
+        conditions: t ? { temperature_k: t.temperature_k, pressure_pa: t.pressure_pa } : null,
+        is_minimum: done ? r!.vibrations?.is_minimum ?? null : null,
+        imaginary_frequencies_cm1: done ? (r!.vibrations?.frequencies_cm1 ?? []).filter((f) => f < 0) : [] };
+    });
+    // Every mock result comes from the stub engine, so the methods text is the service's stand-in
+    // notice for the set (core/methods_text.py, set_methods_paragraph).
+    const done = results.filter(({ result }) => result?.summary.status === "completed").map(({ job }) => job.out.name);
+    return { groups: compareIsomers(inputs), gas_phase: "All results are gas-phase values.",
+      stand_in: results.some(({ result }) => result?.summary.stand_in === true),
+      methods_paragraph: done.length ? standInMethods(done) : null, citations: [] };
+  }
+
+  /** The job's ZIP for a paper, built from the stored result as the service builds it (storage/paper.py). */
+  async jobPaper(jobId: string): Promise<PaperLinkOut> {
+    const out = await this.result(jobId);
+    if (out.summary.status !== "completed") {
+      throw new ApiError(409, `the calculation of job ${jobId} failed, so there is nothing to download for a paper`);
+    }
+    const job = this.findJob(jobId).out;
+    const files = await this.paperFiles(job, out, "");
+    files["METHODS.md"] = `# Methods: ${job.name}\n\nAll results are gas-phase values.\n\n${out.summary.methods_paragraph}\n`;
+    files["README.txt"] = readme(`the job ${job.name}`, files);
+    return paperLink(`${job.name}-for-paper`, files);
+  }
+
+  async setPaper(setId: string): Promise<PaperLinkOut> {
+    const set = this.findSet(setId);
+    const comparison = await this.setComparison(setId);
+    const results: { job: JobOut; out: ResultOut }[] = [];
+    for (const id of set.job_ids) {
+      const job = this.findJob(id).out;
+      if (job.state !== "finished") continue;
+      const out = await this.result(id);
+      if (out.summary.status === "completed") results.push({ job, out });
+    }
+    if (results.length === 0) {
+      throw new ApiError(409, `no job of the job set ${set.name} has a completed result, so there is nothing to download for a paper`);
+    }
+    const files: Record<string, string> = {};
+    for (const { job, out } of results) Object.assign(files, await this.paperFiles(job, out, `${job.name}/`));
+    files["structures.xyz"] = structuresXyz(results);
+    files["comparison.csv"] = setEnergiesCsv(comparison.groups, comparison.stand_in);
+    // One factor for the set's spectra when every job starts with the same one, as the set page and
+    // the service (storage/paper.py, level_spectra) choose it; the mock's sets have one level of theory.
+    const starts = await Promise.all(results.map(async ({ job }) =>
+      startingFactorFor(this.irRecords.get(job.job_id)?.scale_factor, await this.scaleFactors(job.job_id))));
+    files["spectra.csv"] = setSpectraCsv(results, commonFactor(starts) ?? 1, 10);
+    files["METHODS.md"] = `# Methods: ${set.name}\n\nAll results are gas-phase values.\n\n${comparison.methods_paragraph}\n`;
+    files["README.txt"] = readme(`the job set ${set.name}`, files);
+    return paperLink(`${set.name}-for-paper`, files);
+  }
+
+  private async paperFiles(job: JobOut, out: ResultOut, prefix: string): Promise<Record<string, string>> {
+    const stem = prefix + job.name;
+    const stub = out.summary.stand_in;
+    const files: Record<string, string> = {};
+    const m = out.result.final_molecule;
+    if (m) files[`${stem}.xyz`] = moleculeXyz(m, `${job.name} ${job.method}/${job.basis} job ${job.job_id} (gas phase)`, stub);
+    files[`${stem}-summary.txt`] = resultSummaryText(job, out);
+    files[`${stem}-result.json`] = JSON.stringify(out.result, null, 1) + "\n";
+    const vib = out.result.vibrations;
+    const saved = this.irRecords.get(job.job_id);
+    if (vib) {
+      // The factor the IR tab starts with, as the service chooses it (storage/paper.py, job_factor).
+      const start = startingFactorFor(saved?.scale_factor, await this.scaleFactors(job.job_id));
+      files[`${stem}-frequencies.csv`] = frequenciesCsv(scaleModes(vib.frequencies_cm1, vib.ir_intensities_km_mol, start.factor),
+        start.factor, saved?.fwhm ?? 10, stub, start.source);
+    }
+    if (saved?.peaks?.length) files[`${stem}-measured-peaks.json`] = JSON.stringify(saved, null, 1) + "\n";
+    return files;
+  }
+
+  /** The service's spectrum match (core/spectrum_match.py) through its copy, mock/spectrumMatch.ts. */
+  async spectrumMatch(setId: string, body: SpectrumMatchIn): Promise<SpectrumMatchOut> {
+    this.ready();
+    if ((body.trace == null) === (body.peaks == null)) throw new ApiError(422, "give exactly one of trace and peaks");
+    const measured: MeasuredInput = body.trace ? { trace: body.trace } : { peaks: body.peaks! };
+    const rows = this.findSet(setId).job_ids.map((id) => {
+      const job = this.jobsById.get(id)!;
+      const result = job.out.state === "finished" ? RESULTS[job.result] : undefined;
+      const vib = result?.summary.status === "completed" ? result.result.vibrations : null;
+      if (!vib) {
+        return { job_id: id, name: job.out.name, score: null, reason: result ? "no frequencies" : "no result yet" };
+      }
+      const modes = vib.frequencies_cm1.map((f, i) => [f, vib.ir_intensities_km_mol[i]!] as [number, number]);
+      try {
+        return { job_id: id, name: job.out.name, score: matchScore(modes, body.factor, body.fwhm, measured), reason: null };
+      } catch (error) {
+        throw new ApiError(422, (error as Error).message);
+      }
+    });
+    const order = rows.map((r, i) => [r, i] as const).sort(([a, i], [b, j]) =>
+      (a.score === null ? 1 : 0) - (b.score === null ? 1 : 0) || (b.score ?? 0) - (a.score ?? 0) || i - j);
+    const sorted = order.map(([r]) => r);
+    const best = bestMatch(sorted.map((r) => [r.job_id, r.score]));
+    const kind = body.trace ? "trace" as const : "peaks" as const;
+    return { rows: sorted, kind, best_job_id: best, note: SPECTRUM_MATCH_NOTE,
+      best_note: best !== null ? null : sorted.some((r) => r.score)
+        ? `No molecule's score leads the next by ${BEST_MARGIN.toFixed(2)} or more, so the workbench names no best match.`
+        : "Every score is 0, so no molecule matches the measured spectrum.",
+      explanation: `${kind === "trace" ? TRACE_EXPLANATION : PEAK_EXPLANATION} ${COMMON_EXPLANATION}` };
   }
 
   async cancelSet(setId: string): Promise<SetOut> {
@@ -728,7 +1061,10 @@ export class MockWorkbench implements WorkbenchApi {
   async checkAutomation(name: string): Promise<TargetOut> {
     const r = this.remote(name);
     if (!this.config(name).remote!.automation) throw new ApiError(409, `target ${name} has no automation host; create its key first`);
+    // The demonstration host answers at once; the service's check ends after the login and one squeue.
+    const now = iso(this.clock.now());
     r.automation = "open";
+    r.automationCheck = { started_at: now, finished_at: now, ok: true, error: null };
     this.emitTarget(name);
     return this.targetOut(name);
   }
@@ -785,7 +1121,7 @@ export class MockWorkbench implements WorkbenchApi {
   async approvals(): Promise<JobOut[]> {
     this.ready();
     return [...this.jobsById.values()].map((j) => j.out)
-      .filter((j) => j.state === "queued" && j.approval === "pending")
+      .filter((j) => j.state === "queued" && j.approval === "pending" && !j.cancel_requested)
       .sort((a, b) => b.created_at.localeCompare(a.created_at))
       .map((j) => structuredClone(j));
   }
@@ -796,6 +1132,17 @@ export class MockWorkbench implements WorkbenchApi {
     this.update(job, { approval: "approved" });
     this.tick();
     return structuredClone(job.out);
+  }
+
+  /** Approve every job of the submission that still waits, as POST /approvals/submissions/{id}/approve does. */
+  async approveSubmission(submissionId: string): Promise<JobOut[]> {
+    this.ready();
+    const waiting = [...this.jobsById.values()].filter((j) => j.out.submission_id === submissionId &&
+      j.out.state === "queued" && j.out.approval === "pending" && !j.out.cancel_requested);
+    if (waiting.length === 0) throw new ApiError(404, `no job of submission ${submissionId} waits for approval`);
+    for (const job of waiting) this.update(job, { approval: "approved" });
+    this.tick();
+    return waiting.map((j) => structuredClone(j.out));
   }
 
   async reject(jobId: string): Promise<JobOut> {
@@ -818,6 +1165,31 @@ export class MockWorkbench implements WorkbenchApi {
     return structuredClone(METHODS);
   }
 
+  /** The mock searches the same names as the service, from basis.json (name, display, elements). */
+  async basisSets(q: string, limit = 20): Promise<BasisListOut> {
+    this.ready();
+    const wanted = basisKey(q);
+    const hits = wanted === "" ? [] : BASIS_NAMES.filter(([, display]) => basisKey(display).includes(wanted))
+      .sort(([, a], [, b]) => rank(basisKey(a), wanted) - rank(basisKey(b), wanted) || basisKey(a).length - basisKey(b).length
+        || basisKey(a).localeCompare(basisKey(b)));
+    return { curated: structuredClone(METHODS.bases), matches: hits.slice(0, limit).map(([name, display]) => ({ name, display })) };
+  }
+
+  async checkBasis(name: string, elements: string[]): Promise<BasisCheckOut> {
+    this.ready();
+    const entry = BASIS_NAMES.find(([, display]) => basisKey(display) === basisKey(name));
+    if (entry === undefined) {
+      const close = BASIS_NAMES.filter(([, display]) => basisKey(display).includes(basisKey(name))).slice(0, 3).map(([, d]) => d);
+      return { ok: false, message: `unknown basis set '${name}'${close.length ? `; close matches: ${close.join(", ")}` : ""}`, suggestions: close };
+    }
+    const covered = new Set(entry[2].split(" ").filter(Boolean));
+    const missing = covered.size === 0 ? [] : [...new Set(elements)].filter((e) => !covered.has(e)).sort();
+    if (missing.length > 0) {
+      return { ok: false, suggestions: [], message: `${entry[1]} does not cover ${missing.join(", ")}; choose a basis set that defines every element in the molecule` };
+    }
+    return { ok: true, message: `${entry[1]} covers ${elements.join(", ") || "every element"}.`, suggestions: [] };
+  }
+
   /** The browser has no RDKit, so the mock prepares only the SMILES strings in prepared.json. */
   async prepareMolecule(body: PrepareIn): Promise<PreparedOut> {
     this.ready();
@@ -827,10 +1199,10 @@ export class MockWorkbench implements WorkbenchApi {
         `${Object.keys(PREPARED).join(", ")}; the real service prepares any structure`);
     }
     const prepared = structuredClone(known);
-    if (body.charge !== undefined && body.charge !== null && body.charge !== prepared.molecule.charge) {
-      throw new ApiError(422, `charge ${body.charge} contradicts the SMILES formal charge ${prepared.molecule.charge}`);
+    if (body.charge !== undefined && body.charge !== null && prepared.molecule !== null && body.charge !== prepared.molecule.charge) {
+      throw new ApiError(422, `charge ${body.charge} contradicts the SMILES formal charge ${prepared.molecule?.charge}`);
     }
-    if (body.name) {
+    if (body.name && prepared.molecule !== null && prepared.xyz !== null) {
       prepared.molecule.name = body.name;
       prepared.xyz = prepared.xyz.split("\n").map((line, i) => (i === 1 ? body.name : line)).join("\n");
     }
@@ -838,7 +1210,39 @@ export class MockWorkbench implements WorkbenchApi {
   }
 
   /**
-   * The mock knows one name, the one PubChem answered for when this was written (2026-11-25);
+   * The browser has no RDKit, so the mock explains only the mistakes the service's explanations
+   * were written for (chem/smiles_help.py) and reads the strings in prepared.json.
+   */
+  async checkSmiles(text: string, signal?: AbortSignal): Promise<CheckOut> {
+    this.ready();
+    signal?.throwIfAborted();
+    const t = text.trim();
+    const explained = MOCK_CHECKS[t];
+    if (explained !== undefined) return structuredClone(explained);
+    const known = PREPARED[t];
+    const fragments = t.split(".").length;
+    return { ok: true, formula: known?.formula ?? null, atoms: known?.molecule?.elements.length ?? null,
+      fragments, problems: [], looks_like_name: false };
+  }
+
+  /** The mock draws one fixed picture; the service draws the structure it is given. */
+  async depict(body: DepictIn, signal?: AbortSignal): Promise<Blob> {
+    this.ready();
+    signal?.throwIfAborted();
+    if (body.text.trim() === "") throw new ApiError(422, "RDKit could not read this structure");
+    return new Blob([depictionSvg], { type: "image/svg+xml" });
+  }
+
+  async depictMolblock(body: DepictIn): Promise<DepictOut> {
+    this.ready();
+    if (body.text.trim() === "") throw new ApiError(422, "RDKit could not read this structure");
+    return { molblock: ["", "     Mock          2D", "", "  2  1  0  0  0  0  0  0  0  0999 V2000",
+      "    0.0000    0.0000    0.0000 C   0  0", "    1.2500    0.0000    0.0000 O   0  0",
+      "  1  2  1  0", "M  END", ""].join("\n") };
+  }
+
+  /**
+   * The mock knows two names, the ones PubChem answered for when this was written (2026-11-25);
    * it sends nothing anywhere. Like the service, it answers 409 while name lookup is off.
    */
   async lookupName(name: string): Promise<NameLookupOut> {
@@ -854,12 +1258,11 @@ export class MockWorkbench implements WorkbenchApi {
     const query = name.trim().replace(/\s+/g, " ");
     if (query.length === 0) throw new ApiError(422, "type a molecule name to look up");
     if (query.length > 200) throw new ApiError(422, "a molecule name has at most 200 characters");
-    if (query.toLowerCase() !== "acetaldehyde") {
-      throw new ApiError(404, `the demonstration knows only the name acetaldehyde; the real service asks PubChem for ${JSON.stringify(query)}`);
+    const matches = MOCK_COMPOUNDS[query.toLowerCase()];
+    if (matches === undefined) {
+      throw new ApiError(404, `the demonstration knows only the names ${Object.keys(MOCK_COMPOUNDS).join(" and ")}; the real service asks PubChem for ${JSON.stringify(query)}`);
     }
-    return { query, cid: 177, title: "Acetaldehyde", smiles: "CC=O", formula: "C2H4O", charge: 0,
-      url: "https://pubchem.ncbi.nlm.nih.gov/compound/177",
-      attribution: "Structure from PubChem (National Library of Medicine), compound 177" };
+    return { query, matches, ...matches[0]! };
   }
 
   async startMode(): Promise<StartModeOut> {
@@ -906,6 +1309,19 @@ export class MockWorkbench implements WorkbenchApi {
     for (const byte of zip) binary += String.fromCharCode(byte);
     return { url: `data:application/zip;base64,${btoa(binary)}`, filename: `${folder}.zip`, expires_in_seconds: 60,
       files: Object.keys(files).length, skipped: skipped.length };
+  }
+
+  /** The mock has no editor service: a session it opens holds no structure, and its editor page
+   *  shows the sign-in message. Closing a session changes nothing. */
+  async openEditorSession(_body: EditorSessionIn): Promise<EditorStateOut> {
+    this.ready();
+    this.editorSessions += 1;
+    return { session_id: `mock-editor-${this.editorSessions}`, revision: 0, structures: [], active: 0, selection: [],
+      can_undo: false, can_redo: false, log_lines: 0 };
+  }
+
+  async closeEditorSession(_sessionId: string): Promise<void> {
+    this.ready();
   }
 
   async setEmailPassword(password: string): Promise<void> {
@@ -972,6 +1388,10 @@ export class MockWorkbench implements WorkbenchApi {
       throw new Error(`a job's state only moves forward: ${job.out.state} to ${state}`);
     }
     job.phaseSince = now;
+    // As the service records it when the job is handed over: <remote_root>/jobs/<job id> on the
+    // host of a remote target, kept from then on whatever happens to the target.
+    const remote = this.targetConfigs.get(job.out.target)?.remote;
+    if (state === "submitted" && remote) extra = { ...extra, remote_folder: `${remote.remote_root}/jobs/${job.out.job_id}` };
     // An ended job's result says how it ended, so its progress is cleared, as the service does.
     this.update(job, { ...extra, state, holds: [], ...(TERMINAL.includes(state) ? { progress: null } : {}),
       history: [...job.out.history, { state, at: iso(now) }],
@@ -1019,6 +1439,10 @@ export class MockWorkbench implements WorkbenchApi {
     return holds;
   }
 
+  private dependencyNames(ids: string[]): string[] {
+    return ids.map((id) => this.jobsById.get(id)?.out.name ?? SEED_JOBS.find((j) => j.job_id === id)?.name ?? id);
+  }
+
   private decide(job: MockJob, now: number): void {
     const failedDep = job.out.depends_on.flatMap((d) => this.setsById.get(d)?.job_ids ?? [d])
       .map((id) => this.jobsById.get(id)?.out)
@@ -1047,24 +1471,35 @@ export class MockWorkbench implements WorkbenchApi {
   }
 
   private create(spec: { project_id: string; task: Task; route: "cli" | "interface";
-    actor: string | null; molecules: { name: string; result: string; atoms: number }[];
-    approval_reasons: string[]; target: string; not_before: string | null; after: string[];
+    actor: string | null; molecules: { name: string; result: string; atoms: number; reasons?: string[] }[];
+    approval_reasons: string[]; submission_reasons?: string[]; target: string; not_before: string | null; after: string[];
     priority: number; set_name: string | null; rerun_of?: string; method?: string | null;
     basis?: string | null }): SubmissionOut {
     const now = this.clock.now();
     const setId = spec.molecules.length > 1 || spec.set_name ? this.id("set") : null;
+    const projectName = this.findProject(spec.project_id).name;
+    const setName = setId === null ? null : spec.set_name ?? `${spec.molecules.length} molecules`;
     const lastPosition = Math.max(0, ...[...this.jobsById.values()].map((j) => j.out.position));
+    // As the service does, a job set in `after` stands for each of its jobs.
+    const after = [...new Set(spec.after.flatMap((a) => this.setsById.get(a)?.job_ids ?? [a]))];
+    const submissionId = this.id("sub");
+    const submissionReasons = spec.submission_reasons ?? [];
     const jobs = spec.molecules.map((m, i) => {
       const method = spec.method ?? "r2scan-3c";
+      const own = [...spec.approval_reasons, ...(m.reasons ?? [])];
       const out: JobOut = {
-        job_id: this.id("job"), project_id: spec.project_id, set_id: setId, name: m.name,
+        job_id: this.id("job"), project_id: spec.project_id, project_name: projectName, set_id: setId,
+        set_name: setName, name: m.name,
         target: spec.target, task: spec.task, method,
         basis: spec.basis ?? (method === "r2scan-3c" ? "def2-mtzvpp" : "def2-tzvp"),
+        method_display: methodDisplay(method, spec.basis ?? (method === "r2scan-3c" ? "def2-mtzvpp" : "def2-tzvp")),
         route: spec.route, actor: spec.actor, created_at: iso(now), state: "queued",
         outcome: null, failure: null, priority: spec.priority, position: lastPosition + i + 1,
-        not_before: spec.not_before, approval: spec.approval_reasons.length ? "pending" : "not_required",
-        approval_reasons: spec.approval_reasons, cancel_requested: false, depends_on: spec.after,
-        rerun_of: spec.rerun_of ?? null, holds: [], late_start: null,
+        not_before: spec.not_before, approval: own.length || submissionReasons.length ? "pending" : "not_required",
+        approval_reasons: own, submission_id: submissionId, submission_reasons: submissionReasons,
+        cancel_requested: false, depends_on: after,
+        depends_on_names: this.dependencyNames(after),
+        rerun_of: spec.rerun_of ?? null, holds: [], late_start: null, remote_folder: null,
         history: [{ state: "queued", at: iso(now) }], confirmed_current: true, confirmation: "current",
         last_confirmed_at: iso(now),
         provisional_defaults: spec.method ? PROVISIONAL.filter((k) => k !== "method") : PROVISIONAL,
@@ -1078,11 +1513,15 @@ export class MockWorkbench implements WorkbenchApi {
     });
     if (setId) {
       this.setsById.set(setId, { set_id: setId, project_id: spec.project_id,
-        name: spec.set_name ?? `${spec.molecules.length} molecules`, created_at: iso(now),
+        name: setName!, created_at: iso(now),
         route: spec.route, actor: spec.actor, job_ids: jobs.map((j) => j.job_id) });
     }
-    return { jobs: structuredClone(jobs), set_id: setId,
-      approval_required: spec.approval_reasons.length > 0, approval_reasons: spec.approval_reasons };
+    // As the service does (api/app.py, _submit): a job waits for its own reasons or for the
+    // submission's, and the answer names the waiting jobs and their reasons.
+    const waiting = jobs.filter((j) => j.approval === "pending");
+    const all = [...new Set(waiting.flatMap((j) => [...j.submission_reasons, ...j.approval_reasons]))];
+    return { jobs: structuredClone(jobs), set_id: setId, submission_id: submissionId,
+      approval_required: waiting.length > 0, waiting_job_ids: waiting.map((j) => j.job_id), approval_reasons: all };
   }
 
   private seedDemo(): void {
@@ -1104,15 +1543,18 @@ export class MockWorkbench implements WorkbenchApi {
       }
       if (seed.state === "finished") history.push({ state: "finished", at: at(seed.created + 3) });
       const out: JobOut = {
-        job_id: seed.job_id, project_id: seed.project_id, set_id: seed.set_id, name: seed.name,
-        target: seed.target, task: seed.task, method: "r2scan-3c", basis: "def2-mtzvpp",
+        job_id: seed.job_id, project_id: seed.project_id, project_name: this.findProject(seed.project_id).name,
+        set_id: seed.set_id, set_name: seed.set_id === null ? null : this.setsById.get(seed.set_id)!.name,
+        name: seed.name,
+        target: seed.target, task: seed.task, method: "r2scan-3c", basis: "def2-mtzvpp", method_display: "r2SCAN-3c",
         route: seed.route, actor: seed.actor, created_at: created, state: seed.state,
         outcome: seed.state === "finished" ? stored.result.status : null, failure: null,
         priority: 0, position: index + 1,
         not_before: seed.not_before !== undefined ? at(seed.not_before) : null,
         approval: seed.approval_reasons ? "pending" : "not_required",
-        approval_reasons: seed.approval_reasons ?? [], cancel_requested: false,
-        depends_on: seed.depends_on ?? [], rerun_of: null, holds: [], late_start: null, history,
+        approval_reasons: seed.approval_reasons ?? [], submission_id: `sub-${seed.job_id}`, submission_reasons: [],
+        cancel_requested: false,
+        depends_on: seed.depends_on ?? [], depends_on_names: this.dependencyNames(seed.depends_on ?? []), rerun_of: null, holds: [], late_start: null, remote_folder: null, history,
         confirmed_current: true, confirmation: "current", last_confirmed_at: history[history.length - 1]!.at,
         provisional_defaults: PROVISIONAL, bundle_dir: `~/qchem-workbench/jobs/${seed.job_id}`,
         begin_at: null, unconfirmed_reason: null, result_available: seed.state === "finished",
@@ -1124,6 +1566,12 @@ export class MockWorkbench implements WorkbenchApi {
     });
     this.counter = 100;
     this.tick();
+  }
+
+  private withCounts(project: ProjectOut): ProjectOut {
+    return { ...structuredClone(project),
+      job_count: [...this.jobsById.values()].filter((j) => j.out.project_id === project.project_id).length,
+      set_count: [...this.setsById.values()].filter((s) => s.project_id === project.project_id).length };
   }
 
   private findProject(project: string): ProjectOut {
@@ -1195,7 +1643,7 @@ export class MockWorkbench implements WorkbenchApi {
     return { interactive: "closed", automation: "not_configured", steps: [], prompt: null,
       trusted: false, connectedSince: null, lastChecked: null, lastError: null,
       image: this.newImage(config),
-      flow: "password", capacity: "granted", pod: null };
+      flow: "password", capacity: "granted", pod: null, automationCheck: null };
   }
 
   private config(name: string): TargetConfig {
@@ -1278,7 +1726,8 @@ export class MockWorkbench implements WorkbenchApi {
       waiting_prompts: waiting,
       facts: r.interactive === "open" ? { user: config.remote.username, cpus: 32,
         tools: ["apptainer", "sacct", "sbatch", "scancel", "scontrol", "squeue", "tar"], gpus: [] } : null,
-      host_key_fingerprints: r.trusted ? [DEMO_FINGERPRINT] : [], login_pod: r.pod };
+      host_key_fingerprints: r.trusted ? [DEMO_FINGERPRINT] : [], login_pod: r.pod,
+      automation_check: r.automationCheck ?? null };
   }
 
   private automationOut(name: string, installed: boolean): AutomationSetupOut {
@@ -1286,7 +1735,8 @@ export class MockWorkbench implements WorkbenchApi {
     const auto = remote.automation!;
     return { key_path: auto.identity_file, public_key: DEMO_KEY, fingerprint: "SHA256:demonstration-key",
       authorized_keys_line: `restrict,from="${auto.source_addresses.join(",")}",command="${remote.remote_root}/bin/qcw-remote-guard ${remote.remote_root} ${auto.username ?? remote.username}" ${DEMO_KEY}`,
-      guard_path: `${remote.remote_root}/bin/qcw-remote-guard`, guard_installed: installed };
+      guard_path: `${remote.remote_root}/bin/qcw-remote-guard`, guard_installed: installed,
+      guard_version: installed ? 2 : null };
   }
 
   private targetOut(name: string): TargetOut {
@@ -1299,17 +1749,6 @@ export class MockWorkbench implements WorkbenchApi {
       connection: this.connectionOut(name), automation_guard: null,
       image: this.remotes.has(name) ? structuredClone(this.remotes.get(name)!.image) : null };
   }
-}
-
-/** The Hill formula of a list of element symbols: carbon, hydrogen, then the rest alphabetically. */
-export function hillFormula(elements: readonly string[]): string {
-  const counts = new Map<string, number>();
-  for (const e of elements) counts.set(e, (counts.get(e) ?? 0) + 1);
-  const symbols = [...counts.keys()].sort();
-  const ordered = counts.has("C")
-    ? ["C", ...(counts.has("H") ? ["H"] : []), ...symbols.filter((s) => s !== "C" && s !== "H")]
-    : symbols;
-  return ordered.map((s) => `${s}${counts.get(s) === 1 ? "" : counts.get(s)}`).join("");
 }
 
 /** The service's own form for local times in hold messages, for example "2026-11-24 20:00". */

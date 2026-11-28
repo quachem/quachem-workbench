@@ -41,7 +41,12 @@ def test_get_job_returns_the_latest_progress_of_a_running_job(api_env):
                        "max_displacement_angstrom": 1.8e-3},
         "at": "2026-11-23T12:00:05Z",
         "summary": "optimisation step 12: energy -154.0731 hartree, down 2.1e-5; "
-                   "max gradient 3.4e-4"}
+                   "max gradient 3.4e-4",
+        # The job is a single point, which plans no optimisation, so the stage has no number.
+        # The service read the record at 12:00:16 on its clock, the time the stage is dated.
+        "stage_index": None, "stage_count": 1, "stage_started_at": "2026-11-23T12:00:16Z",
+        "job_started_at": "2026-11-23T12:00:11Z", "measured_at": "2026-11-23T12:00:16Z",
+        "energies_hartree": [-154.07312]}
 
 
 def test_a_queued_job_has_no_progress(api_env):

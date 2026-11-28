@@ -125,6 +125,20 @@ def test_a_job_whose_dependency_failed_is_failed_naming_that_dependency(manager_
                                       "(engine_crashed), so this job did not start.")
 
 
+def test_a_job_that_waits_for_a_finished_job_starts_without_waiting(manager_env, completed_result):
+    manager = manager_env.manager()
+    first = _one(manager_env, manager)
+    manager_env.tick(manager)
+    manager_env.tick(manager)
+    manager_env.executor.finish(first, completed_result)
+    manager_env.tick(manager)
+    assert manager.view(first).status.state == JobState.FINISHED
+    second = _one(manager_env, manager, after=(first,))
+    manager_env.tick(manager)
+    view = manager.view(second)
+    assert (view.status.state, view.holds) == (JobState.SUBMITTED, ())
+
+
 def test_a_refused_submission_fails_the_job_with_the_reason(manager_env):
     manager = manager_env.manager()
     job_id = _one(manager_env, manager)
@@ -696,8 +710,8 @@ def test_the_notice_of_a_finished_job_that_is_not_a_minimum_says_so(manager_env,
     manager_env.tick(manager)
     assert [(n.kind, n.title, n.message) for n in notices] == [
         ("job_finished", "Job finished, NOT A MINIMUM: water-1",
-         "water-1 in project Test finished, but its structure is NOT A MINIMUM: imaginary "
-         "frequencies present. It must not be reported as an optimised structure.")]
+         "water-1 in project Test finished, but its structure is not a minimum: it has 1 "
+         "imaginary frequency. It must not be reported as an optimised structure.")]
 
 
 def test_the_notice_of_a_set_counts_the_completed_jobs_that_are_not_minima(manager_env,
@@ -713,3 +727,40 @@ def test_the_notice_of_a_set_counts_the_completed_jobs_that_are_not_minima(manag
     assert [(n.kind, n.message) for n in notices] == [
         ("set_ended", "Job set water-1 in project Test ended: 2 completed (1 NOT A MINIMUM), "
                       "0 failed, 0 cancelled.")]
+
+
+def test_a_job_that_starts_to_wait_for_a_run_window_is_announced_with_that_hold(manager_env):
+    # The clock starts at 05:00 MST; the window 22:00-23:00 is closed then.
+    manager = manager_env.manager(run_windows=("daily 22:00-23:00",))
+    job_id = _one(manager_env, manager)
+    announced = []
+    manager.job_listeners.append(announced.append)
+    manager_env.tick(manager)
+    assert [[h.code for h in v.holds] for v in announced if v.spec.job_id == job_id] == [
+        ["run_window"]]
+
+
+def test_a_job_whose_holds_stay_the_same_is_not_announced_again(manager_env):
+    manager = manager_env.manager(run_windows=("daily 22:00-23:00",))
+    _one(manager_env, manager)
+    manager_env.tick(manager)
+    announced = []
+    manager.job_listeners.append(announced.append)
+    manager_env.tick(manager)
+    assert announced == []
+
+
+def test_a_job_that_stops_waiting_and_starts_in_one_pass_is_announced_only_for_its_events(
+        manager_env):
+    # The clock starts at 05:00 MST: outside 22:00-23:00, inside 04:00-23:00.
+    manager = manager_env.manager(run_windows=("daily 22:00-23:00",))
+    job_id = _one(manager_env, manager)
+    manager_env.tick(manager)  # held by the run window
+    manager.targets["local"] = manager.targets["local"].model_copy(
+        update={"run_windows": ("daily 04:00-23:00",)})
+    announced = []
+    manager.job_listeners.append(announced.append)
+    manager_env.tick(manager)
+    # Its submit_started and submitted events, and no announcement of its cleared hold.
+    assert [(v.status.state, v.status.submit_started) for v in announced
+            if v.spec.job_id == job_id] == [(JobState.QUEUED, True), (JobState.SUBMITTED, True)]

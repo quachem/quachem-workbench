@@ -157,6 +157,63 @@ def test_thermochemistry_is_reported_only_for_a_result_that_is_a_minimum(
             Result.model_validate(data)
 
 
+def _isomer(job_id, energy, gibbs=None, minimum=True, imaginary=()):
+    from qchem_workbench.core.isomers import IsomerInput
+
+    return IsomerInput(job_id=job_id, name=job_id, method="m", basis="b", elements=["H", "H"],
+                       energy_hartree=energy, gibbs_hartree=gibbs, zpe_hartree=0.01,
+                       enthalpy_hartree=None if gibbs is None else gibbs + 0.01,
+                       conditions=None if gibbs is None else {"temperature_k": 298.15,
+                                                              "pressure_pa": 101325.0},
+                       is_minimum=minimum, imaginary_frequencies_cm1=list(imaginary))
+
+
+def test_a_set_comparison_never_gives_a_gibbs_energy_to_a_structure_that_is_not_a_minimum():
+    from qchem_workbench.core.isomers import compare
+
+    [group] = compare([_isomer("a", -1.0, -0.99), _isomer("b", -1.01, -1.0, minimum=False,
+                                                          imaginary=[-300.0])])
+    saddle = next(r for r in group.rows if r.job_id == "b")
+    assert (saddle.delta_g_kj, saddle.delta_h_kj, saddle.population) == (None, None, None)
+
+
+def test_a_set_comparison_warns_whenever_its_lowest_structure_is_not_a_minimum():
+    from qchem_workbench.core.isomers import compare
+
+    [group] = compare([_isomer("a", -1.0), _isomer("b", -1.01, minimum=False,
+                                                    imaginary=[-300.0])])
+    assert any("is not a minimum, so this ranking may be wrong" in w for w in group.warnings)
+
+
+def test_a_ranking_led_by_an_unchecked_structure_always_says_it_assumes_a_minimum():
+    from qchem_workbench.core.isomers import UNCHECKED_CAUTION, compare
+
+    [group] = compare([_isomer("a", -1.0, minimum=None), _isomer("b", -1.01, minimum=None)])
+    assert UNCHECKED_CAUTION in group.warnings
+
+
+def test_a_set_comparison_never_ranks_structures_of_different_charge_together():
+    from qchem_workbench.core.isomers import compare
+
+    [group] = compare([_isomer("a", -1.0), _isomer("b", -1.01).model_copy(update={"charge": 1})])
+    assert (group.lowest, [r.delta_e_kj for r in group.rows]) == (None, [None, None])
+
+
+def test_boltzmann_populations_are_given_only_when_every_structure_has_a_gibbs_energy():
+    from qchem_workbench.core.isomers import compare
+
+    [group] = compare([_isomer("a", -1.0, -0.99), _isomer("b", -1.001, -0.991),
+                       _isomer("c", -1.002, minimum=None)])
+    assert [r.population for r in group.rows] == [None, None, None]
+
+
+def test_every_spectrum_match_says_that_a_score_does_not_prove_a_structure():
+    from qchem_workbench.api.models import SpectrumMatchOut
+
+    [note] = SpectrumMatchOut.model_fields["note"].annotation.__args__
+    assert "does not prove the structure" in note
+
+
 def _image_inspect(args):
     return subprocess.CompletedProcess(args, 0, stdout="sha256:" + "b" * 64, stderr="")
 
@@ -169,6 +226,7 @@ def test_the_runner_container_never_has_network_access(tmp_path):
 
 
 BROWSER_ONLY_ROUTES = {("post", "/api/v1/approvals/{job_id}/approve"),
+                       ("post", "/api/v1/approvals/submissions/{submission_id}/approve"),
                        ("post", "/api/v1/approvals/{job_id}/reject"),
                        ("put", "/api/v1/settings/approval"),
                        ("put", "/api/v1/service/start-mode")}
@@ -617,7 +675,10 @@ def test_every_api_operation_except_browser_approval_and_the_editor_window_has_a
         assert CliRunner().invoke(app, [*command.split()[1:], "--help"]).exit_code == 0, operation
 
 
-def test_no_command_waits_for_terminal_input():
+def test_only_the_mode_decision_reads_standard_input_and_no_option_prompts():
+    """The one call that reads standard input is in interaction.ask, which asks only in
+    interactive mode, and no option prompts. What every route into non-interactive mode does
+    with a real command is the next test's guarantee."""
     import ast
     from pathlib import Path
 
@@ -625,14 +686,102 @@ def test_no_command_waits_for_terminal_input():
 
     banned = {"input", "prompt", "confirm", "getpass", "pause"}
     for path in Path(cli_package.__file__).parent.glob("*.py"):
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            if isinstance(node, ast.Call):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        allowed = {id(node) for fn in ast.walk(tree) if isinstance(fn, ast.FunctionDef)
+                   and path.name == "interaction.py" and fn.name == "ask"
+                   for node in ast.walk(fn)}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and id(node) not in allowed:
                 name = getattr(node.func, "attr", getattr(node.func, "id", ""))
                 assert name not in banned, f"{path.name} calls {name}"
                 assert not any(k.arg == "prompt" for k in node.keywords), path.name
     for name, command in _leaf_commands().items():
         for param in command.params:
             assert not getattr(param, "prompt", None), f"{name} --{param.name} prompts"
+
+
+def test_every_command_and_group_accepts_actor_and_no_input_from_one_definition():
+    """Every command, and every group, takes --actor and --no-input, so an agent can give
+    either before or after any command's name; each has the one help text in common.py."""
+    import typer.main
+
+    from qchem_workbench.cli.common import ACTOR_HELP, NO_INPUT_HELP
+    from qchem_workbench.cli.main import app
+
+    def walk(command, path):
+        yield path, command
+        for name, sub in getattr(command, "commands", {}).items():
+            yield from walk(sub, f"{path} {name}")
+
+    for path, command in walk(typer.main.get_command(app), "qcw"):
+        options = {name: param for param in command.params
+                   for name in getattr(param, "opts", ())}
+        assert options["--actor"].help == ACTOR_HELP, path
+        assert options["--no-input"].help == NO_INPUT_HELP, path
+        assert options["--actor"].envvar == "QCW_ACTOR", path
+
+
+def test_no_command_waits_for_input_when_run_by_an_agent_a_script_or_without_a_console(
+        tmp_path):
+    """The real qcw open, run in its own process against a real service that runs other code,
+    meets the one question the command line has. Without a console (standard input from the
+    null device or a closed pipe), and in a console (a new Windows console, or a POSIX
+    pseudo-terminal) with QCW_ACTOR set, with --actor or --no-input before or after the
+    command's name, with QCW_NO_INPUT=1 or with
+    --json, it never reads standard input, prints the restart commands and exits 0 within the
+    60 s each run has. The test that follows shows that the same console run without any of
+    them asks, so these runs reach the question."""
+    import subprocess
+
+    from helpers import in_a_console, piped, run_qcw_against_a_stale_service
+
+    hints = ["Restart it with: qcw service restart",
+             "qcw start --restart-if-stale restarts it without asking and runs this install's "
+             "service in the terminal."]
+    without_a_console = [piped(["open", "--print-url"], subprocess.DEVNULL),
+                         piped(["open", "--print-url"], subprocess.PIPE)]
+    in_console = {
+        "QCW_ACTOR": in_a_console(["open", "--print-url"], tmp_path / "actor.txt",
+                                  {"QCW_ACTOR": "claude-code"}),
+        "--actor before": in_a_console(["--actor", "claude-code", "open", "--print-url"],
+                                       tmp_path / "actor-before.txt"),
+        "--actor after": in_a_console(["open", "--print-url", "--actor", "claude-code"],
+                                      tmp_path / "actor-after.txt"),
+        "--no-input before": in_a_console(["--no-input", "open", "--print-url"],
+                                          tmp_path / "no-input.txt"),
+        "--no-input after": in_a_console(["open", "--print-url", "--no-input"],
+                                         tmp_path / "no-input-after.txt"),
+        "QCW_NO_INPUT": in_a_console(["open", "--print-url"], tmp_path / "env.txt",
+                                     {"QCW_NO_INPUT": "1"}),
+        "--json": in_a_console(["open", "--print-url", "--json"], tmp_path / "json.txt")}
+    runs = run_qcw_against_a_stale_service(tmp_path, [*without_a_console, *in_console.values()])
+    for run in runs[:2]:
+        lines = run.stdout.splitlines()
+        assert run.returncode == 0, run.stderr
+        assert "Restart the service with this install's code?" not in run.stdout
+        assert lines[0].startswith("The running workbench service runs the code in ")
+        assert lines[1:3] == hints
+        assert lines[3].startswith("file:")
+    for route, run in zip(in_console, runs[2:], strict=True):
+        assert (route, run.returncode, run.asked) == (route, 0, False)
+        if run.output is not None:  # POSIX: the pseudo-terminal's text
+            assert "Restart the service with this install's code?" not in run.output, route
+            if route != "--json":
+                assert all(hint in run.output for hint in hints), route
+
+
+def test_a_person_at_a_console_is_asked_whether_to_restart_a_service_from_another_folder(
+        tmp_path):
+    """The same real qcw open in a console with no actor label, no --no-input, no QCW_NO_INPUT
+    and text output runs in interactive mode and asks the question; the recorded answer ends
+    the input, which counts as no, so it exits 0."""
+    from helpers import in_a_console, run_qcw_against_a_stale_service
+
+    [run] = run_qcw_against_a_stale_service(tmp_path, [
+        in_a_console(["open", "--print-url"], tmp_path / "person.txt")])
+    assert (run.returncode, run.asked) == (0, True)
+    if run.output is not None:
+        assert "Restart the service with this install's code? [y/N]: " in run.output
 
 
 def test_authentication_prompts_never_appear_on_the_command_line():
@@ -1323,7 +1472,7 @@ def test_every_decisions_md_section_that_the_code_cites_exists_as_a_heading():
 def test_no_api_operation_is_both_browser_only_and_editor_window_only():
     from qchem_workbench.cli.coverage import BROWSER_ONLY, WINDOW_ONLY
 
-    assert (len(BROWSER_ONLY), len(WINDOW_ONLY), BROWSER_ONLY & WINDOW_ONLY) == (9, 4, set())
+    assert (len(BROWSER_ONLY), len(WINDOW_ONLY), BROWSER_ONLY & WINDOW_ONLY) == (12, 4, set())
 
 
 # Launches that may start a child without hidden_window_options, each with its reason.
@@ -1595,3 +1744,72 @@ def test_the_engine_skips_launch_blocking_only_when_the_libxc_host_memory_patch_
         for patches in ((), other, patched):
             expected = "normal" if concurrent or patches == patched else "synchronous"
             assert launch_mode(gpu, patches) == expected, (concurrent, patches)
+
+
+def test_a_structure_with_overlapping_atoms_is_never_prepared_or_run():
+    from qchem_workbench.chem.prepare import prepare_molecule
+    from qchem_workbench.core.errors import InputError
+
+    overlapping = "2\nsquashed\nO 0 0 0\nC 0.4 0 0\n"
+    with pytest.raises(InputError, match="atom 1 .O. and atom 2 .C. are 0.40 angstrom apart"):
+        prepare_molecule("xyz", overlapping)
+
+
+def test_separate_molecules_without_a_shared_3d_frame_are_never_reported_as_one_structure():
+    from qchem_workbench.chem.prepare import prepare_molecule
+
+    for fmt, text in (("smiles", "O.C"), ("smiles", "[Na+].[Cl-]"), ("smiles", "CCO.CCO")):
+        prepared = prepare_molecule(fmt, text)
+        assert prepared.together_geometry is False, text
+        assert len(prepared.fragments) == 2, text
+
+
+def test_a_job_input_never_runs_a_smiles_string_of_several_molecules(tmp_path):
+    from qchem_workbench.chem.materialise import build_molecules
+    from qchem_workbench.core.errors import InputError
+    from qchem_workbench.core.inputfile import load_job_input
+
+    for smiles in ("O.C", "c1ccccc1.O", "CC(=O)[O-].[NH4+]"):
+        path = tmp_path / "job.toml"
+        path.write_text('[calculation]\ntask = "opt"\n[[molecule]]\nname = "x"\n'
+                        f'smiles = "{smiles}"\n', encoding="utf-8")
+        with pytest.raises(InputError, match="several molecules"):
+            build_molecules(load_job_input(path))
+
+
+def test_a_rerun_job_never_carries_the_researchers_measured_peaks_or_factor(api_env):
+    job_id = api_env.submit(1)["jobs"][0]["job_id"]
+    body = {"peaks": [{"wavenumber": 1715, "label": "C=O", "intensity": "s"}], "trace": None,
+            "scale_factor": 0.95, "fwhm": 12.0, "base_updated_at": None}
+    api_env.client.put(f"/api/v1/jobs/{job_id}/ir-annotations", json=body, headers=api_env.auth())
+    rerun = api_env.client.post(f"/api/v1/jobs/{job_id}/rerun", json={},
+                                headers=api_env.auth()).json()["jobs"][0]["job_id"]
+    record = api_env.client.get(f"/api/v1/jobs/{rerun}/ir-annotations",
+                                headers=api_env.auth()).json()
+    assert (record["peaks"], record["scale_factor"], record["updated_at"]) == ([], None, None)
+
+
+def test_no_published_scale_factor_is_used_without_the_program_its_authors_used():
+    import tomllib
+
+    from qchem_workbench.core.scale_factors import PUBLISHED_FACTORS_FILE, published_factors
+
+    rows = tomllib.loads(PUBLISHED_FACTORS_FILE.read_text("utf-8"))["factor"]
+    offered = [f for r in {(r["method"], r["basis"]) for r in rows} for f in published_factors(*r)]
+    assert offered and all(f.program and "not stated" not in f.program
+                           and "gaussian" not in f.program.lower() for f in offered)
+
+
+def test_a_save_of_ir_data_never_overwrites_a_later_save_it_did_not_see(tmp_path):
+    from datetime import UTC, datetime
+
+    import pytest
+
+    from qchem_workbench.storage.annotations import IrAnnotations, IrAnnotationStore, StaleRecord
+
+    store = IrAnnotationStore(tmp_path)
+    store.save(IrAnnotations(scale_factor=0.95, updated_at=datetime(2026, 11, 28, 9, tzinfo=UTC)),
+               base=None)
+    with pytest.raises(StaleRecord):
+        store.save(IrAnnotations(scale_factor=0.9), base=None)
+    assert store.load().scale_factor == 0.95

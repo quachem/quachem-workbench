@@ -1,0 +1,1743 @@
+{
+ "about": "Shared by tests/unit/test_isomers.py and web/app/src/api/mock/isomers.test.ts. The energies are test data: stand-in values in hartree chosen for round differences, not computed energies. Relative energies are in kJ/mol at 2625.499639479 kJ/mol per hartree (CODATA 2022), and populations use R = 8.314462618 J/(mol K) at 298.15 K.",
+ "cases": [
+  {
+   "name": "three C2H4O isomers",
+   "inputs": [
+    {
+     "job_id": "job-vinyl-alcohol",
+     "name": "vinyl alcohol",
+     "method": "r2scan-3c",
+     "basis": "def2-mtzvpp",
+     "elements": [
+      "C",
+      "C",
+      "O",
+      "H",
+      "H",
+      "H",
+      "H"
+     ],
+     "energy_hartree": -153.884,
+     "charge": 0,
+     "multiplicity": 1,
+     "pending": false,
+     "gibbs_hartree": -153.864,
+     "zpe_hartree": 0.0545,
+     "enthalpy_hartree": -153.8245,
+     "conditions": {
+      "temperature_k": 298.15,
+      "pressure_pa": 101325.0
+     },
+     "is_minimum": true,
+     "imaginary_frequencies_cm1": [],
+     "grid_level": null,
+     "ecp": null,
+     "stand_in": false
+    },
+    {
+     "job_id": "job-oxirane",
+     "name": "oxirane",
+     "method": "r2scan-3c",
+     "basis": "def2-mtzvpp",
+     "elements": [
+      "C",
+      "C",
+      "O",
+      "H",
+      "H",
+      "H",
+      "H"
+     ],
+     "energy_hartree": -153.857,
+     "charge": 0,
+     "multiplicity": 1,
+     "pending": false,
+     "gibbs_hartree": -153.837,
+     "zpe_hartree": 0.056,
+     "enthalpy_hartree": -153.797,
+     "conditions": {
+      "temperature_k": 298.15,
+      "pressure_pa": 101325.0
+     },
+     "is_minimum": true,
+     "imaginary_frequencies_cm1": [],
+     "grid_level": null,
+     "ecp": null,
+     "stand_in": false
+    },
+    {
+     "job_id": "job-acetaldehyde",
+     "name": "acetaldehyde",
+     "method": "r2scan-3c",
+     "basis": "def2-mtzvpp",
+     "elements": [
+      "C",
+      "C",
+      "O",
+      "H",
+      "H",
+      "H",
+      "H"
+     ],
+     "energy_hartree": -153.9,
+     "charge": 0,
+     "multiplicity": 1,
+     "pending": false,
+     "gibbs_hartree": -153.88,
+     "zpe_hartree": 0.055,
+     "enthalpy_hartree": -153.84,
+     "conditions": {
+      "temperature_k": 298.15,
+      "pressure_pa": 101325.0
+     },
+     "is_minimum": true,
+     "imaginary_frequencies_cm1": [],
+     "grid_level": null,
+     "ecp": null,
+     "stand_in": false
+    }
+   ],
+   "expected": [
+    {
+     "level": "r2scan-3c/def2-mtzvpp",
+     "level_display": "r2SCAN-3c",
+     "rows": [
+      {
+       "job_id": "job-acetaldehyde",
+       "name": "acetaldehyde",
+       "formula": "C2H4O",
+       "spin_state": "singlet",
+       "energy_hartree": -153.9,
+       "gibbs_hartree": -153.88,
+       "rank": 1,
+       "delta_e_kj": 0.0,
+       "delta_e_zpe_kj": 0.0,
+       "delta_g_kj": 0.0,
+       "delta_h_kj": 0.0,
+       "population": 0.999999956,
+       "minimum_check": "minimum",
+       "note": null,
+       "stand_in": false
+      },
+      {
+       "job_id": "job-vinyl-alcohol",
+       "name": "vinyl alcohol",
+       "formula": "C2H4O",
+       "spin_state": "singlet",
+       "energy_hartree": -153.884,
+       "gibbs_hartree": -153.864,
+       "rank": 2,
+       "delta_e_kj": 42.0079942,
+       "delta_e_zpe_kj": 40.6952444,
+       "delta_g_kj": 42.0079942,
+       "delta_h_kj": 40.6952444,
+       "population": 4.37036589e-08,
+       "minimum_check": "minimum",
+       "note": null,
+       "stand_in": false
+      },
+      {
+       "job_id": "job-oxirane",
+       "name": "oxirane",
+       "formula": "C2H4O",
+       "spin_state": "singlet",
+       "energy_hartree": -153.857,
+       "gibbs_hartree": -153.837,
+       "rank": 3,
+       "delta_e_kj": 112.896484,
+       "delta_e_zpe_kj": 115.521984,
+       "delta_g_kj": 112.896484,
+       "delta_h_kj": 112.896484,
+       "population": 1.66491327e-20,
+       "minimum_check": "minimum",
+       "note": null,
+       "stand_in": false
+      }
+     ],
+     "warnings": [],
+     "rank_by": "dG",
+     "rank_by_reason": null,
+     "conditions": {
+      "temperature_k": 298.15,
+      "pressure_pa": 101325.0
+     },
+     "lowest": "acetaldehyde",
+     "sentences": {
+      "kJ/mol": "Acetaldehyde is lowest in G; vinyl alcohol is 42.01 kJ/mol higher and oxirane is 112.90 kJ/mol higher.",
+      "kcal/mol": "Acetaldehyde is lowest in G; vinyl alcohol is 10.04 kcal/mol higher and oxirane is 26.98 kcal/mol higher.",
+      "eV": "Acetaldehyde is lowest in G; vinyl alcohol is 0.44 eV higher and oxirane is 1.17 eV higher."
+     },
+     "sentences_e": {
+      "kJ/mol": "Acetaldehyde is lowest in E; vinyl alcohol is 42.01 kJ/mol higher and oxirane is 112.90 kJ/mol higher.",
+      "kcal/mol": "Acetaldehyde is lowest in E; vinyl alcohol is 10.04 kcal/mol higher and oxirane is 26.98 kcal/mol higher.",
+      "eV": "Acetaldehyde is lowest in E; vinyl alcohol is 0.44 eV higher and oxirane is 1.17 eV higher."
+     },
+     "summary_note": null,
+     "population_note": "Boltzmann populations at 298.15 K from ΔG; they assume the isomers interconvert and reach equilibrium."
+    }
+   ]
+  },
+  {
+   "name": "E and G disagree",
+   "inputs": [
+    {
+     "job_id": "job-acetaldehyde",
+     "name": "acetaldehyde",
+     "method": "r2scan-3c",
+     "basis": "def2-mtzvpp",
+     "elements": [
+      "C",
+      "C",
+      "O",
+      "H",
+      "H",
+      "H",
+      "H"
+     ],
+     "energy_hartree": -153.9,
+     "charge": 0,
+     "multiplicity": 1,
+     "pending": false,
+     "gibbs_hartree": -153.87,
+     "zpe_hartree": 0.055,
+     "enthalpy_hartree": -153.84,
+     "conditions": {
+      "temperature_k": 298.15,
+      "pressure_pa": 101325.0
+     },
+     "is_minimum": true,
+     "imaginary_frequencies_cm1": [],
+     "grid_level": null,
+     "ecp": null,
+     "stand_in": false
+    },
+    {
+     "job_id": "job-vinyl-alcohol",
+     "name": "vinyl alcohol",
+     "method": "r2scan-3c",
+     "basis": "def2-mtzvpp",
+     "elements": [
+      "C",
+      "C",
+      "O",
+      "H",
+      "H",
+      "H",
+      "H"
+     ],
+     "energy_hartree": -153.89,
+     "charge": 0,
+     "multiplicity": 1,
+     "pending": false,
+     "gibbs_hartree": -153.88,
+     "zpe_hartree": 0.0545,
+     "enthalpy_hartree": -153.835,
+     "conditions": {
+      "temperature_k": 298.15,
+      "pressure_pa": 101325.0
+     },
+     "is_minimum": true,
+     "imaginary_frequencies_cm1": [],
+     "grid_level": null,
+     "ecp": null,
+     "stand_in": false
+    }
+   ],
+   "expected": [
+    {
+     "level": "r2scan-3c/def2-mtzvpp",
+     "level_display": "r2SCAN-3c",
+     "rows": [
+      {
+       "job_id": "job-vinyl-alcohol",
+       "name": "vinyl alcohol",
+       "formula": "C2H4O",
+       "spin_state": "singlet",
+       "energy_hartree": -153.89,
+       "gibbs_hartree": -153.88,
+       "rank": 1,
+       "delta_e_kj": 26.2549964,
+       "delta_e_zpe_kj": 24.9422466,
+       "delta_g_kj": 0.0,
+       "delta_h_kj": 13.1274982,
+       "population": 0.999974863,
+       "minimum_check": "minimum",
+       "note": null,
+       "stand_in": false
+      },
+      {
+       "job_id": "job-acetaldehyde",
+       "name": "acetaldehyde",
+       "formula": "C2H4O",
+       "spin_state": "singlet",
+       "energy_hartree": -153.9,
+       "gibbs_hartree": -153.87,
+       "rank": 2,
+       "delta_e_kj": 0.0,
+       "delta_e_zpe_kj": 0.0,
+       "delta_g_kj": 26.2549964,
+       "delta_h_kj": 0.0,
+       "population": 2.5136958e-05,
+       "minimum_check": "minimum",
+       "note": null,
+       "stand_in": false
+      }
+     ],
+     "warnings": [],
+     "rank_by": "dG",
+     "rank_by_reason": null,
+     "conditions": {
+      "temperature_k": 298.15,
+      "pressure_pa": 101325.0
+     },
+     "lowest": "vinyl alcohol",
+     "sentences": {
+      "kJ/mol": "Vinyl alcohol is lowest in G; acetaldehyde is 26.25 kJ/mol higher.",
+      "kcal/mol": "Vinyl alcohol is lowest in G; acetaldehyde is 6.28 kcal/mol higher.",
+      "eV": "Vinyl alcohol is lowest in G; acetaldehyde is 0.27 eV higher."
+     },
+     "sentences_e": {
+      "kJ/mol": "Acetaldehyde is lowest in E; vinyl alcohol is 26.25 kJ/mol higher.",
+      "kcal/mol": "Acetaldehyde is lowest in E; vinyl alcohol is 6.28 kcal/mol higher.",
+      "eV": "Acetaldehyde is lowest in E; vinyl alcohol is 0.27 eV higher."
+     },
+     "summary_note": null,
+     "population_note": "Boltzmann populations at 298.15 K from ΔG; they assume the isomers interconvert and reach equilibrium."
+    }
+   ]
+  },
+  {
+   "name": "different formulas",
+   "inputs": [
+    {
+     "job_id": "job-acetaldehyde",
+     "name": "acetaldehyde",
+     "method": "r2scan-3c",
+     "basis": "def2-mtzvpp",
+     "elements": [
+      "C",
+      "C",
+      "O",
+      "H",
+      "H",
+      "H",
+      "H"
+     ],
+     "energy_hartree": -153.9,
+     "charge": 0,
+     "multiplicity": 1,
+     "pending": false,
+     "gibbs_hartree": null,
+     "zpe_hartree": null,
+     "enthalpy_hartree": null,
+     "conditions": null,
+     "is_minimum": true,
+     "imaginary_frequencies_cm1": [],
+     "grid_level": null,
+     "ecp": null,
+     "stand_in": false
+    },
+    {
+     "job_id": "job-water",
+     "name": "water",
+     "method": "r2scan-3c",
+     "basis": "def2-mtzvpp",
+     "elements": [
+      "O",
+      "H",
+      "H"
+     ],
+     "energy_hartree": -76.4,
+     "charge": 0,
+     "multiplicity": 1,
+     "pending": false,
+     "gibbs_hartree": null,
+     "zpe_hartree": null,
+     "enthalpy_hartree": null,
+     "conditions": null,
+     "is_minimum": true,
+     "imaginary_frequencies_cm1": [],
+     "grid_level": null,
+     "ecp": null,
+     "stand_in": false
+    }
+   ],
+   "expected": [
+    {
+     "level": "r2scan-3c/def2-mtzvpp",
+     "level_display": "r2SCAN-3c",
+     "rows": [
+      {
+       "job_id": "job-acetaldehyde",
+       "name": "acetaldehyde",
+       "formula": "C2H4O",
+       "spin_state": "singlet",
+       "energy_hartree": -153.9,
+       "gibbs_hartree": null,
+       "rank": null,
+       "delta_e_kj": null,
+       "delta_e_zpe_kj": null,
+       "delta_g_kj": null,
+       "delta_h_kj": null,
+       "population": null,
+       "minimum_check": "minimum",
+       "note": "no thermochemistry",
+       "stand_in": false
+      },
+      {
+       "job_id": "job-water",
+       "name": "water",
+       "formula": "H2O",
+       "spin_state": "singlet",
+       "energy_hartree": -76.4,
+       "gibbs_hartree": null,
+       "rank": null,
+       "delta_e_kj": null,
+       "delta_e_zpe_kj": null,
+       "delta_g_kj": null,
+       "delta_h_kj": null,
+       "population": null,
+       "minimum_check": "minimum",
+       "note": "no thermochemistry",
+       "stand_in": false
+      }
+     ],
+     "warnings": [
+      "The structures have different formulas or charges (C2H4O, H2O), so they are not isomers and their energies are not compared."
+     ],
+     "rank_by": "dE",
+     "rank_by_reason": null,
+     "conditions": null,
+     "lowest": null,
+     "sentences": null,
+     "sentences_e": null,
+     "summary_note": null,
+     "population_note": null
+    }
+   ]
+  },
+  {
+   "name": "different charges",
+   "inputs": [
+    {
+     "job_id": "job-acetaldehyde",
+     "name": "acetaldehyde",
+     "method": "r2scan-3c",
+     "basis": "def2-mtzvpp",
+     "elements": [
+      "C",
+      "C",
+      "O",
+      "H",
+      "H",
+      "H",
+      "H"
+     ],
+     "energy_hartree": -153.9,
+     "charge": 0,
+     "multiplicity": 1,
+     "pending": false,
+     "gibbs_hartree": -153.88,
+     "zpe_hartree": 0.055,
+     "enthalpy_hartree": -153.84,
+     "conditions": {
+      "temperature_k": 298.15,
+      "pressure_pa": 101325.0
+     },
+     "is_minimum": true,
+     "imaginary_frequencies_cm1": [],
+     "grid_level": null,
+     "ecp": null,
+     "stand_in": false
+    },
+    {
+     "job_id": "job-cation",
+     "name": "acetaldehyde radical cation",
+     "method": "r2scan-3c",
+     "basis": "def2-mtzvpp",
+     "elements": [
+      "C",
+      "C",
+      "O",
+      "H",
+      "H",
+      "H",
+      "H"
+     ],
+     "energy_hartree": -153.5,
+     "charge": 1,
+     "multiplicity": 2,
+     "pending": false,
+     "gibbs_hartree": null,
+     "zpe_hartree": null,
+     "enthalpy_hartree": null,
+     "conditions": null,
+     "is_minimum": true,
+     "imaginary_frequencies_cm1": [],
+     "grid_level": null,
+     "ecp": null,
+     "stand_in": false
+    }
+   ],
+   "expected": [
+    {
+     "level": "r2scan-3c/def2-mtzvpp",
+     "level_display": "r2SCAN-3c",
+     "rows": [
+      {
+       "job_id": "job-acetaldehyde",
+       "name": "acetaldehyde",
+       "formula": "C2H4O",
+       "spin_state": "singlet",
+       "energy_hartree": -153.9,
+       "gibbs_hartree": -153.88,
+       "rank": null,
+       "delta_e_kj": null,
+       "delta_e_zpe_kj": null,
+       "delta_g_kj": null,
+       "delta_h_kj": null,
+       "population": null,
+       "minimum_check": "minimum",
+       "note": null,
+       "stand_in": false
+      },
+      {
+       "job_id": "job-cation",
+       "name": "acetaldehyde radical cation",
+       "formula": "C2H4O+",
+       "spin_state": "doublet",
+       "energy_hartree": -153.5,
+       "gibbs_hartree": null,
+       "rank": null,
+       "delta_e_kj": null,
+       "delta_e_zpe_kj": null,
+       "delta_g_kj": null,
+       "delta_h_kj": null,
+       "population": null,
+       "minimum_check": "minimum",
+       "note": "no thermochemistry",
+       "stand_in": false
+      }
+     ],
+     "warnings": [
+      "The structures have different formulas or charges (C2H4O, C2H4O+), so they are not isomers and their energies are not compared."
+     ],
+     "rank_by": "dE",
+     "rank_by_reason": null,
+     "conditions": null,
+     "lowest": null,
+     "sentences": null,
+     "sentences_e": null,
+     "summary_note": null,
+     "population_note": null
+    }
+   ]
+  },
+  {
+   "name": "different spin states",
+   "inputs": [
+    {
+     "job_id": "job-acetaldehyde",
+     "name": "acetaldehyde",
+     "method": "r2scan-3c",
+     "basis": "def2-mtzvpp",
+     "elements": [
+      "C",
+      "C",
+      "O",
+      "H",
+      "H",
+      "H",
+      "H"
+     ],
+     "energy_hartree": -153.9,
+     "charge": 0,
+     "multiplicity": 1,
+     "pending": false,
+     "gibbs_hartree": -153.88,
+     "zpe_hartree": 0.055,
+     "enthalpy_hartree": -153.84,
+     "conditions": {
+      "temperature_k": 298.15,
+      "pressure_pa": 101325.0
+     },
+     "is_minimum": true,
+     "imaginary_frequencies_cm1": [],
+     "grid_level": null,
+     "ecp": null,
+     "stand_in": false
+    },
+    {
+     "job_id": "job-triplet",
+     "name": "acetaldehyde, triplet",
+     "method": "r2scan-3c",
+     "basis": "def2-mtzvpp",
+     "elements": [
+      "C",
+      "C",
+      "O",
+      "H",
+      "H",
+      "H",
+      "H"
+     ],
+     "energy_hartree": -153.85,
+     "charge": 0,
+     "multiplicity": 3,
+     "pending": false,
+     "gibbs_hartree": null,
+     "zpe_hartree": null,
+     "enthalpy_hartree": null,
+     "conditions": null,
+     "is_minimum": true,
+     "imaginary_frequencies_cm1": [],
+     "grid_level": null,
+     "ecp": null,
+     "stand_in": false
+    }
+   ],
+   "expected": [
+    {
+     "level": "r2scan-3c/def2-mtzvpp",
+     "level_display": "r2SCAN-3c",
+     "rows": [
+      {
+       "job_id": "job-acetaldehyde",
+       "name": "acetaldehyde",
+       "formula": "C2H4O",
+       "spin_state": "singlet",
+       "energy_hartree": -153.9,
+       "gibbs_hartree": -153.88,
+       "rank": 1,
+       "delta_e_kj": 0.0,
+       "delta_e_zpe_kj": null,
+       "delta_g_kj": null,
+       "delta_h_kj": null,
+       "population": null,
+       "minimum_check": "minimum",
+       "note": null,
+       "stand_in": false
+      },
+      {
+       "job_id": "job-triplet",
+       "name": "acetaldehyde, triplet",
+       "formula": "C2H4O",
+       "spin_state": "triplet",
+       "energy_hartree": -153.85,
+       "gibbs_hartree": null,
+       "rank": 2,
+       "delta_e_kj": 131.274982,
+       "delta_e_zpe_kj": null,
+       "delta_g_kj": null,
+       "delta_h_kj": null,
+       "population": null,
+       "minimum_check": "minimum",
+       "note": "no thermochemistry",
+       "stand_in": false
+      }
+     ],
+     "warnings": [
+      "These structures have different spin states (singlet, triplet), so the ranking compares spin states as well as structures; check that the method describes each spin state reliably."
+     ],
+     "rank_by": "dE",
+     "rank_by_reason": "This group is ranked by E because a Gibbs energy needs a frequency calculation at a minimum, and acetaldehyde, triplet has no thermochemistry.",
+     "conditions": null,
+     "lowest": "acetaldehyde",
+     "sentences": {
+      "kJ/mol": "Acetaldehyde is lowest in E; acetaldehyde, triplet is 131.27 kJ/mol higher.",
+      "kcal/mol": "Acetaldehyde is lowest in E; acetaldehyde, triplet is 31.38 kcal/mol higher.",
+      "eV": "Acetaldehyde is lowest in E; acetaldehyde, triplet is 1.36 eV higher."
+     },
+     "sentences_e": {
+      "kJ/mol": "Acetaldehyde is lowest in E; acetaldehyde, triplet is 131.27 kJ/mol higher.",
+      "kcal/mol": "Acetaldehyde is lowest in E; acetaldehyde, triplet is 31.38 kcal/mol higher.",
+      "eV": "Acetaldehyde is lowest in E; acetaldehyde, triplet is 1.36 eV higher."
+     },
+     "summary_note": null,
+     "population_note": "Populations appear when every structure has a Gibbs energy; acetaldehyde, triplet has none."
+    }
+   ]
+  },
+  {
+   "name": "different integration grids",
+   "inputs": [
+    {
+     "job_id": "job-acetaldehyde",
+     "name": "acetaldehyde",
+     "method": "r2scan-3c",
+     "basis": "def2-mtzvpp",
+     "elements": [
+      "C",
+      "C",
+      "O",
+      "H",
+      "H",
+      "H",
+      "H"
+     ],
+     "energy_hartree": -153.9,
+     "charge": 0,
+     "multiplicity": 1,
+     "pending": false,
+     "gibbs_hartree": null,
+     "zpe_hartree": null,
+     "enthalpy_hartree": null,
+     "conditions": null,
+     "is_minimum": true,
+     "imaginary_frequencies_cm1": [],
+     "grid_level": 5,
+     "ecp": null,
+     "stand_in": false
+    },
+    {
+     "job_id": "job-oxirane",
+     "name": "oxirane",
+     "method": "r2scan-3c",
+     "basis": "def2-mtzvpp",
+     "elements": [
+      "C",
+      "C",
+      "O",
+      "H",
+      "H",
+      "H",
+      "H"
+     ],
+     "energy_hartree": -153.857,
+     "charge": 0,
+     "multiplicity": 1,
+     "pending": false,
+     "gibbs_hartree": null,
+     "zpe_hartree": null,
+     "enthalpy_hartree": null,
+     "conditions": null,
+     "is_minimum": true,
+     "imaginary_frequencies_cm1": [],
+     "grid_level": 3,
+     "ecp": null,
+     "stand_in": false
+    }
+   ],
+   "expected": [
+    {
+     "level": "r2scan-3c/def2-mtzvpp",
+     "level_display": "r2SCAN-3c",
+     "rows": [
+      {
+       "job_id": "job-acetaldehyde",
+       "name": "acetaldehyde",
+       "formula": "C2H4O",
+       "spin_state": "singlet",
+       "energy_hartree": -153.9,
+       "gibbs_hartree": null,
+       "rank": 1,
+       "delta_e_kj": 0.0,
+       "delta_e_zpe_kj": null,
+       "delta_g_kj": null,
+       "delta_h_kj": null,
+       "population": null,
+       "minimum_check": "minimum",
+       "note": "no thermochemistry",
+       "stand_in": false
+      },
+      {
+       "job_id": "job-oxirane",
+       "name": "oxirane",
+       "formula": "C2H4O",
+       "spin_state": "singlet",
+       "energy_hartree": -153.857,
+       "gibbs_hartree": null,
+       "rank": 2,
+       "delta_e_kj": 112.896484,
+       "delta_e_zpe_kj": null,
+       "delta_g_kj": null,
+       "delta_h_kj": null,
+       "population": null,
+       "minimum_check": "minimum",
+       "note": "no thermochemistry",
+       "stand_in": false
+      }
+     ],
+     "warnings": [
+      "These jobs used different integration grids (levels 3 and 5), so part of each energy difference may come from the grids rather than the structures."
+     ],
+     "rank_by": "dE",
+     "rank_by_reason": "This group is ranked by E because a Gibbs energy needs a frequency calculation at a minimum, and acetaldehyde and oxirane have no thermochemistry.",
+     "conditions": null,
+     "lowest": "acetaldehyde",
+     "sentences": {
+      "kJ/mol": "Acetaldehyde is lowest in E; oxirane is 112.90 kJ/mol higher.",
+      "kcal/mol": "Acetaldehyde is lowest in E; oxirane is 26.98 kcal/mol higher.",
+      "eV": "Acetaldehyde is lowest in E; oxirane is 1.17 eV higher."
+     },
+     "sentences_e": {
+      "kJ/mol": "Acetaldehyde is lowest in E; oxirane is 112.90 kJ/mol higher.",
+      "kcal/mol": "Acetaldehyde is lowest in E; oxirane is 26.98 kcal/mol higher.",
+      "eV": "Acetaldehyde is lowest in E; oxirane is 1.17 eV higher."
+     },
+     "summary_note": null,
+     "population_note": "Populations appear when every structure has a Gibbs energy; acetaldehyde and oxirane have none."
+    }
+   ]
+  },
+  {
+   "name": "different effective core potentials",
+   "inputs": [
+    {
+     "job_id": "job-a",
+     "name": "iodomethane, def2 ECP",
+     "method": "r2scan-3c",
+     "basis": "def2-mtzvpp",
+     "elements": [
+      "C",
+      "H",
+      "H",
+      "H",
+      "I"
+     ],
+     "energy_hartree": -54.1,
+     "charge": 0,
+     "multiplicity": 1,
+     "pending": false,
+     "gibbs_hartree": null,
+     "zpe_hartree": null,
+     "enthalpy_hartree": null,
+     "conditions": null,
+     "is_minimum": true,
+     "imaginary_frequencies_cm1": [],
+     "grid_level": null,
+     "ecp": {
+      "I": "def2-svp"
+     },
+     "stand_in": false
+    },
+    {
+     "job_id": "job-b",
+     "name": "iodomethane, all-electron",
+     "method": "r2scan-3c",
+     "basis": "def2-mtzvpp",
+     "elements": [
+      "C",
+      "H",
+      "H",
+      "H",
+      "I"
+     ],
+     "energy_hartree": -7114.1,
+     "charge": 0,
+     "multiplicity": 1,
+     "pending": false,
+     "gibbs_hartree": null,
+     "zpe_hartree": null,
+     "enthalpy_hartree": null,
+     "conditions": null,
+     "is_minimum": true,
+     "imaginary_frequencies_cm1": [],
+     "grid_level": null,
+     "ecp": {},
+     "stand_in": false
+    }
+   ],
+   "expected": [
+    {
+     "level": "r2scan-3c/def2-mtzvpp",
+     "level_display": "r2SCAN-3c",
+     "rows": [
+      {
+       "job_id": "job-b",
+       "name": "iodomethane, all-electron",
+       "formula": "CH3I",
+       "spin_state": "singlet",
+       "energy_hartree": -7114.1,
+       "gibbs_hartree": null,
+       "rank": 1,
+       "delta_e_kj": 0.0,
+       "delta_e_zpe_kj": null,
+       "delta_g_kj": null,
+       "delta_h_kj": null,
+       "population": null,
+       "minimum_check": "minimum",
+       "note": "no thermochemistry",
+       "stand_in": false
+      },
+      {
+       "job_id": "job-a",
+       "name": "iodomethane, def2 ECP",
+       "formula": "CH3I",
+       "spin_state": "singlet",
+       "energy_hartree": -54.1,
+       "gibbs_hartree": null,
+       "rank": 2,
+       "delta_e_kj": 18536027.5,
+       "delta_e_zpe_kj": null,
+       "delta_g_kj": null,
+       "delta_h_kj": null,
+       "population": null,
+       "minimum_check": "minimum",
+       "note": "no thermochemistry",
+       "stand_in": false
+      }
+     ],
+     "warnings": [
+      "These jobs assigned effective core potentials differently (I: def2-svp; none), so their energies may not be comparable."
+     ],
+     "rank_by": "dE",
+     "rank_by_reason": "This group is ranked by E because a Gibbs energy needs a frequency calculation at a minimum, and iodomethane, def2 ECP and iodomethane, all-electron have no thermochemistry.",
+     "conditions": null,
+     "lowest": "iodomethane, all-electron",
+     "sentences": {
+      "kJ/mol": "Iodomethane, all-electron is lowest in E; iodomethane, def2 ECP is 18536027.45 kJ/mol higher.",
+      "kcal/mol": "Iodomethane, all-electron is lowest in E; iodomethane, def2 ECP is 4430216.89 kcal/mol higher.",
+      "eV": "Iodomethane, all-electron is lowest in E; iodomethane, def2 ECP is 192112.39 eV higher."
+     },
+     "sentences_e": {
+      "kJ/mol": "Iodomethane, all-electron is lowest in E; iodomethane, def2 ECP is 18536027.45 kJ/mol higher.",
+      "kcal/mol": "Iodomethane, all-electron is lowest in E; iodomethane, def2 ECP is 4430216.89 kcal/mol higher.",
+      "eV": "Iodomethane, all-electron is lowest in E; iodomethane, def2 ECP is 192112.39 eV higher."
+     },
+     "summary_note": null,
+     "population_note": "Populations appear when every structure has a Gibbs energy; iodomethane, def2 ECP and iodomethane, all-electron have none."
+    }
+   ]
+  },
+  {
+   "name": "different levels of theory",
+   "inputs": [
+    {
+     "job_id": "job-acetaldehyde",
+     "name": "acetaldehyde",
+     "method": "r2scan-3c",
+     "basis": "def2-mtzvpp",
+     "elements": [
+      "C",
+      "C",
+      "O",
+      "H",
+      "H",
+      "H",
+      "H"
+     ],
+     "energy_hartree": -153.9,
+     "charge": 0,
+     "multiplicity": 1,
+     "pending": false,
+     "gibbs_hartree": -153.88,
+     "zpe_hartree": 0.055,
+     "enthalpy_hartree": -153.84,
+     "conditions": {
+      "temperature_k": 298.15,
+      "pressure_pa": 101325.0
+     },
+     "is_minimum": true,
+     "imaginary_frequencies_cm1": [],
+     "grid_level": null,
+     "ecp": null,
+     "stand_in": false
+    },
+    {
+     "job_id": "job-vinyl-b3lyp",
+     "name": "vinyl alcohol",
+     "method": "b3lyp-d3bj",
+     "basis": "def2-tzvp",
+     "elements": [
+      "C",
+      "C",
+      "O",
+      "H",
+      "H",
+      "H",
+      "H"
+     ],
+     "energy_hartree": -153.95,
+     "charge": 0,
+     "multiplicity": 1,
+     "pending": false,
+     "gibbs_hartree": null,
+     "zpe_hartree": null,
+     "enthalpy_hartree": null,
+     "conditions": null,
+     "is_minimum": true,
+     "imaginary_frequencies_cm1": [],
+     "grid_level": null,
+     "ecp": null,
+     "stand_in": false
+    }
+   ],
+   "expected": [
+    {
+     "level": "r2scan-3c/def2-mtzvpp",
+     "level_display": "r2SCAN-3c",
+     "rows": [
+      {
+       "job_id": "job-acetaldehyde",
+       "name": "acetaldehyde",
+       "formula": "C2H4O",
+       "spin_state": "singlet",
+       "energy_hartree": -153.9,
+       "gibbs_hartree": -153.88,
+       "rank": null,
+       "delta_e_kj": null,
+       "delta_e_zpe_kj": null,
+       "delta_g_kj": null,
+       "delta_h_kj": null,
+       "population": null,
+       "minimum_check": "minimum",
+       "note": null,
+       "stand_in": false
+      }
+     ],
+     "warnings": [
+      "These jobs used different methods or basis sets, so energies are compared only within each level of theory."
+     ],
+     "rank_by": "dE",
+     "rank_by_reason": null,
+     "conditions": null,
+     "lowest": null,
+     "sentences": null,
+     "sentences_e": null,
+     "summary_note": "Only acetaldehyde has a result at r2SCAN-3c, so there is nothing to compare at this level.",
+     "population_note": null
+    },
+    {
+     "level": "b3lyp-d3bj/def2-tzvp",
+     "level_display": "B3LYP-D3(BJ)/def2-TZVP",
+     "rows": [
+      {
+       "job_id": "job-vinyl-b3lyp",
+       "name": "vinyl alcohol",
+       "formula": "C2H4O",
+       "spin_state": "singlet",
+       "energy_hartree": -153.95,
+       "gibbs_hartree": null,
+       "rank": null,
+       "delta_e_kj": null,
+       "delta_e_zpe_kj": null,
+       "delta_g_kj": null,
+       "delta_h_kj": null,
+       "population": null,
+       "minimum_check": "minimum",
+       "note": "no thermochemistry",
+       "stand_in": false
+      }
+     ],
+     "warnings": [
+      "These jobs used different methods or basis sets, so energies are compared only within each level of theory."
+     ],
+     "rank_by": "dE",
+     "rank_by_reason": null,
+     "conditions": null,
+     "lowest": null,
+     "sentences": null,
+     "sentences_e": null,
+     "summary_note": "Only vinyl alcohol has a result at B3LYP-D3(BJ)/def2-TZVP, so there is nothing to compare at this level.",
+     "population_note": null
+    }
+   ]
+  },
+  {
+   "name": "a saddle point lowest",
+   "inputs": [
+    {
+     "job_id": "job-pyramidal",
+     "name": "pyramidal ammonia",
+     "method": "r2scan-3c",
+     "basis": "def2-mtzvpp",
+     "elements": [
+      "N",
+      "H",
+      "H",
+      "H"
+     ],
+     "energy_hartree": -56.49,
+     "charge": 0,
+     "multiplicity": 1,
+     "pending": false,
+     "gibbs_hartree": -56.48,
+     "zpe_hartree": 0.034,
+     "enthalpy_hartree": -56.452,
+     "conditions": {
+      "temperature_k": 298.15,
+      "pressure_pa": 101325.0
+     },
+     "is_minimum": true,
+     "imaginary_frequencies_cm1": [],
+     "grid_level": null,
+     "ecp": null,
+     "stand_in": false
+    },
+    {
+     "job_id": "job-planar",
+     "name": "planar ammonia",
+     "method": "r2scan-3c",
+     "basis": "def2-mtzvpp",
+     "elements": [
+      "N",
+      "H",
+      "H",
+      "H"
+     ],
+     "energy_hartree": -56.5,
+     "charge": 0,
+     "multiplicity": 1,
+     "pending": false,
+     "gibbs_hartree": null,
+     "zpe_hartree": null,
+     "enthalpy_hartree": null,
+     "conditions": null,
+     "is_minimum": false,
+     "imaginary_frequencies_cm1": [
+      -845.0
+     ],
+     "grid_level": null,
+     "ecp": null,
+     "stand_in": false
+    }
+   ],
+   "expected": [
+    {
+     "level": "r2scan-3c/def2-mtzvpp",
+     "level_display": "r2SCAN-3c",
+     "rows": [
+      {
+       "job_id": "job-planar",
+       "name": "planar ammonia",
+       "formula": "H3N",
+       "spin_state": "singlet",
+       "energy_hartree": -56.5,
+       "gibbs_hartree": null,
+       "rank": 1,
+       "delta_e_kj": 0.0,
+       "delta_e_zpe_kj": null,
+       "delta_g_kj": null,
+       "delta_h_kj": null,
+       "population": null,
+       "minimum_check": "not a minimum (1 imaginary frequency, 845i cm⁻¹)",
+       "note": "not a minimum, so no Gibbs energy",
+       "stand_in": false
+      },
+      {
+       "job_id": "job-pyramidal",
+       "name": "pyramidal ammonia",
+       "formula": "H3N",
+       "spin_state": "singlet",
+       "energy_hartree": -56.49,
+       "gibbs_hartree": -56.48,
+       "rank": 2,
+       "delta_e_kj": 26.2549964,
+       "delta_e_zpe_kj": null,
+       "delta_g_kj": null,
+       "delta_h_kj": null,
+       "population": null,
+       "minimum_check": "minimum",
+       "note": null,
+       "stand_in": false
+      }
+     ],
+     "warnings": [
+      "The lowest structure, planar ammonia, is not a minimum, so this ranking may be wrong; re-optimise it before you rely on the order."
+     ],
+     "rank_by": "dE",
+     "rank_by_reason": "This group is ranked by E because a Gibbs energy needs a frequency calculation at a minimum, and planar ammonia is not a minimum.",
+     "conditions": null,
+     "lowest": "planar ammonia",
+     "sentences": {
+      "kJ/mol": "Planar ammonia is lowest in E; pyramidal ammonia is 26.25 kJ/mol higher.",
+      "kcal/mol": "Planar ammonia is lowest in E; pyramidal ammonia is 6.28 kcal/mol higher.",
+      "eV": "Planar ammonia is lowest in E; pyramidal ammonia is 0.27 eV higher."
+     },
+     "sentences_e": {
+      "kJ/mol": "Planar ammonia is lowest in E; pyramidal ammonia is 26.25 kJ/mol higher.",
+      "kcal/mol": "Planar ammonia is lowest in E; pyramidal ammonia is 6.28 kcal/mol higher.",
+      "eV": "Planar ammonia is lowest in E; pyramidal ammonia is 0.27 eV higher."
+     },
+     "summary_note": null,
+     "population_note": "Populations appear when every structure has a Gibbs energy; planar ammonia has none."
+    }
+   ]
+  },
+  {
+   "name": "one job without a result",
+   "inputs": [
+    {
+     "job_id": "job-acetaldehyde",
+     "name": "acetaldehyde",
+     "method": "r2scan-3c",
+     "basis": "def2-mtzvpp",
+     "elements": [
+      "C",
+      "C",
+      "O",
+      "H",
+      "H",
+      "H",
+      "H"
+     ],
+     "energy_hartree": -153.9,
+     "charge": 0,
+     "multiplicity": 1,
+     "pending": false,
+     "gibbs_hartree": -153.88,
+     "zpe_hartree": 0.055,
+     "enthalpy_hartree": -153.84,
+     "conditions": {
+      "temperature_k": 298.15,
+      "pressure_pa": 101325.0
+     },
+     "is_minimum": true,
+     "imaginary_frequencies_cm1": [],
+     "grid_level": null,
+     "ecp": null,
+     "stand_in": false
+    },
+    {
+     "job_id": "job-vinyl-alcohol",
+     "name": "vinyl alcohol",
+     "method": "r2scan-3c",
+     "basis": "def2-mtzvpp",
+     "elements": [
+      "C",
+      "C",
+      "O",
+      "H",
+      "H",
+      "H",
+      "H"
+     ],
+     "energy_hartree": -153.884,
+     "charge": 0,
+     "multiplicity": 1,
+     "pending": false,
+     "gibbs_hartree": -153.864,
+     "zpe_hartree": 0.0545,
+     "enthalpy_hartree": -153.8245,
+     "conditions": {
+      "temperature_k": 298.15,
+      "pressure_pa": 101325.0
+     },
+     "is_minimum": true,
+     "imaginary_frequencies_cm1": [],
+     "grid_level": null,
+     "ecp": null,
+     "stand_in": false
+    },
+    {
+     "job_id": "job-oxirane",
+     "name": "oxirane",
+     "method": "r2scan-3c",
+     "basis": "def2-mtzvpp",
+     "elements": null,
+     "energy_hartree": null,
+     "charge": 0,
+     "multiplicity": 1,
+     "pending": true,
+     "gibbs_hartree": null,
+     "zpe_hartree": null,
+     "enthalpy_hartree": null,
+     "conditions": null,
+     "is_minimum": null,
+     "imaginary_frequencies_cm1": [],
+     "grid_level": null,
+     "ecp": null,
+     "stand_in": false
+    }
+   ],
+   "expected": [
+    {
+     "level": "r2scan-3c/def2-mtzvpp",
+     "level_display": "r2SCAN-3c",
+     "rows": [
+      {
+       "job_id": "job-acetaldehyde",
+       "name": "acetaldehyde",
+       "formula": "C2H4O",
+       "spin_state": "singlet",
+       "energy_hartree": -153.9,
+       "gibbs_hartree": -153.88,
+       "rank": 1,
+       "delta_e_kj": 0.0,
+       "delta_e_zpe_kj": 0.0,
+       "delta_g_kj": 0.0,
+       "delta_h_kj": 0.0,
+       "population": null,
+       "minimum_check": "minimum",
+       "note": null,
+       "stand_in": false
+      },
+      {
+       "job_id": "job-vinyl-alcohol",
+       "name": "vinyl alcohol",
+       "formula": "C2H4O",
+       "spin_state": "singlet",
+       "energy_hartree": -153.884,
+       "gibbs_hartree": -153.864,
+       "rank": 2,
+       "delta_e_kj": 42.0079942,
+       "delta_e_zpe_kj": 40.6952444,
+       "delta_g_kj": 42.0079942,
+       "delta_h_kj": 40.6952444,
+       "population": null,
+       "minimum_check": "minimum",
+       "note": null,
+       "stand_in": false
+      },
+      {
+       "job_id": "job-oxirane",
+       "name": "oxirane",
+       "formula": null,
+       "spin_state": null,
+       "energy_hartree": null,
+       "gibbs_hartree": null,
+       "rank": null,
+       "delta_e_kj": null,
+       "delta_e_zpe_kj": null,
+       "delta_g_kj": null,
+       "delta_h_kj": null,
+       "population": null,
+       "minimum_check": "not checked (no result yet)",
+       "note": "no result yet",
+       "stand_in": false
+      }
+     ],
+     "warnings": [],
+     "rank_by": "dG",
+     "rank_by_reason": null,
+     "conditions": {
+      "temperature_k": 298.15,
+      "pressure_pa": 101325.0
+     },
+     "lowest": "acetaldehyde",
+     "sentences": {
+      "kJ/mol": "Acetaldehyde is lowest in G; vinyl alcohol is 42.01 kJ/mol higher.",
+      "kcal/mol": "Acetaldehyde is lowest in G; vinyl alcohol is 10.04 kcal/mol higher.",
+      "eV": "Acetaldehyde is lowest in G; vinyl alcohol is 0.44 eV higher."
+     },
+     "sentences_e": {
+      "kJ/mol": "Acetaldehyde is lowest in E; vinyl alcohol is 42.01 kJ/mol higher.",
+      "kcal/mol": "Acetaldehyde is lowest in E; vinyl alcohol is 10.04 kcal/mol higher.",
+      "eV": "Acetaldehyde is lowest in E; vinyl alcohol is 0.44 eV higher."
+     },
+     "summary_note": null,
+     "population_note": "Populations appear when every structure has a Gibbs energy; oxirane has none yet."
+    }
+   ]
+  },
+  {
+   "name": "a failed job left out of the populations",
+   "inputs": [
+    {
+     "job_id": "job-acetaldehyde",
+     "name": "acetaldehyde",
+     "method": "r2scan-3c",
+     "basis": "def2-mtzvpp",
+     "elements": [
+      "C",
+      "C",
+      "O",
+      "H",
+      "H",
+      "H",
+      "H"
+     ],
+     "energy_hartree": -153.9,
+     "charge": 0,
+     "multiplicity": 1,
+     "pending": false,
+     "gibbs_hartree": -153.88,
+     "zpe_hartree": 0.055,
+     "enthalpy_hartree": -153.84,
+     "conditions": {
+      "temperature_k": 298.15,
+      "pressure_pa": 101325.0
+     },
+     "is_minimum": true,
+     "imaginary_frequencies_cm1": [],
+     "grid_level": null,
+     "ecp": null,
+     "stand_in": false
+    },
+    {
+     "job_id": "job-vinyl-alcohol",
+     "name": "vinyl alcohol",
+     "method": "r2scan-3c",
+     "basis": "def2-mtzvpp",
+     "elements": [
+      "C",
+      "C",
+      "O",
+      "H",
+      "H",
+      "H",
+      "H"
+     ],
+     "energy_hartree": -153.884,
+     "charge": 0,
+     "multiplicity": 1,
+     "pending": false,
+     "gibbs_hartree": -153.864,
+     "zpe_hartree": 0.0545,
+     "enthalpy_hartree": -153.8245,
+     "conditions": {
+      "temperature_k": 298.15,
+      "pressure_pa": 101325.0
+     },
+     "is_minimum": true,
+     "imaginary_frequencies_cm1": [],
+     "grid_level": null,
+     "ecp": null,
+     "stand_in": false
+    },
+    {
+     "job_id": "job-oxirane",
+     "name": "oxirane",
+     "method": "r2scan-3c",
+     "basis": "def2-mtzvpp",
+     "elements": null,
+     "energy_hartree": null,
+     "charge": 0,
+     "multiplicity": 1,
+     "pending": false,
+     "gibbs_hartree": null,
+     "zpe_hartree": null,
+     "enthalpy_hartree": null,
+     "conditions": null,
+     "is_minimum": null,
+     "imaginary_frequencies_cm1": [],
+     "grid_level": null,
+     "ecp": null,
+     "stand_in": false
+    }
+   ],
+   "expected": [
+    {
+     "level": "r2scan-3c/def2-mtzvpp",
+     "level_display": "r2SCAN-3c",
+     "rows": [
+      {
+       "job_id": "job-acetaldehyde",
+       "name": "acetaldehyde",
+       "formula": "C2H4O",
+       "spin_state": "singlet",
+       "energy_hartree": -153.9,
+       "gibbs_hartree": -153.88,
+       "rank": 1,
+       "delta_e_kj": 0.0,
+       "delta_e_zpe_kj": 0.0,
+       "delta_g_kj": 0.0,
+       "delta_h_kj": 0.0,
+       "population": 0.999999956,
+       "minimum_check": "minimum",
+       "note": null,
+       "stand_in": false
+      },
+      {
+       "job_id": "job-vinyl-alcohol",
+       "name": "vinyl alcohol",
+       "formula": "C2H4O",
+       "spin_state": "singlet",
+       "energy_hartree": -153.884,
+       "gibbs_hartree": -153.864,
+       "rank": 2,
+       "delta_e_kj": 42.0079942,
+       "delta_e_zpe_kj": 40.6952444,
+       "delta_g_kj": 42.0079942,
+       "delta_h_kj": 40.6952444,
+       "population": 4.37036589e-08,
+       "minimum_check": "minimum",
+       "note": null,
+       "stand_in": false
+      },
+      {
+       "job_id": "job-oxirane",
+       "name": "oxirane",
+       "formula": null,
+       "spin_state": null,
+       "energy_hartree": null,
+       "gibbs_hartree": null,
+       "rank": null,
+       "delta_e_kj": null,
+       "delta_e_zpe_kj": null,
+       "delta_g_kj": null,
+       "delta_h_kj": null,
+       "population": null,
+       "minimum_check": "not checked (no result)",
+       "note": "no result: the job ended without one",
+       "stand_in": false
+      }
+     ],
+     "warnings": [],
+     "rank_by": "dG",
+     "rank_by_reason": null,
+     "conditions": {
+      "temperature_k": 298.15,
+      "pressure_pa": 101325.0
+     },
+     "lowest": "acetaldehyde",
+     "sentences": {
+      "kJ/mol": "Acetaldehyde is lowest in G; vinyl alcohol is 42.01 kJ/mol higher.",
+      "kcal/mol": "Acetaldehyde is lowest in G; vinyl alcohol is 10.04 kcal/mol higher.",
+      "eV": "Acetaldehyde is lowest in G; vinyl alcohol is 0.44 eV higher."
+     },
+     "sentences_e": {
+      "kJ/mol": "Acetaldehyde is lowest in E; vinyl alcohol is 42.01 kJ/mol higher.",
+      "kcal/mol": "Acetaldehyde is lowest in E; vinyl alcohol is 10.04 kcal/mol higher.",
+      "eV": "Acetaldehyde is lowest in E; vinyl alcohol is 0.44 eV higher."
+     },
+     "summary_note": null,
+     "population_note": "Boltzmann populations at 298.15 K from ΔG; they assume the isomers interconvert and reach equilibrium. They leave out oxirane, which ended without a result."
+    }
+   ]
+  },
+  {
+   "name": "single points without frequencies",
+   "inputs": [
+    {
+     "job_id": "job-acetaldehyde",
+     "name": "acetaldehyde",
+     "method": "r2scan-3c",
+     "basis": "def2-mtzvpp",
+     "elements": [
+      "C",
+      "C",
+      "O",
+      "H",
+      "H",
+      "H",
+      "H"
+     ],
+     "energy_hartree": -153.9,
+     "charge": 0,
+     "multiplicity": 1,
+     "pending": false,
+     "gibbs_hartree": null,
+     "zpe_hartree": null,
+     "enthalpy_hartree": null,
+     "conditions": null,
+     "is_minimum": null,
+     "imaginary_frequencies_cm1": [],
+     "grid_level": null,
+     "ecp": null,
+     "stand_in": false
+    },
+    {
+     "job_id": "job-oxirane",
+     "name": "oxirane",
+     "method": "r2scan-3c",
+     "basis": "def2-mtzvpp",
+     "elements": [
+      "C",
+      "C",
+      "O",
+      "H",
+      "H",
+      "H",
+      "H"
+     ],
+     "energy_hartree": -153.857,
+     "charge": 0,
+     "multiplicity": 1,
+     "pending": false,
+     "gibbs_hartree": null,
+     "zpe_hartree": null,
+     "enthalpy_hartree": null,
+     "conditions": null,
+     "is_minimum": null,
+     "imaginary_frequencies_cm1": [],
+     "grid_level": null,
+     "ecp": null,
+     "stand_in": false
+    }
+   ],
+   "expected": [
+    {
+     "level": "r2scan-3c/def2-mtzvpp",
+     "level_display": "r2SCAN-3c",
+     "rows": [
+      {
+       "job_id": "job-acetaldehyde",
+       "name": "acetaldehyde",
+       "formula": "C2H4O",
+       "spin_state": "singlet",
+       "energy_hartree": -153.9,
+       "gibbs_hartree": null,
+       "rank": 1,
+       "delta_e_kj": 0.0,
+       "delta_e_zpe_kj": null,
+       "delta_g_kj": null,
+       "delta_h_kj": null,
+       "population": null,
+       "minimum_check": "not checked (no frequencies)",
+       "note": "no frequencies, so no Gibbs energy",
+       "stand_in": false
+      },
+      {
+       "job_id": "job-oxirane",
+       "name": "oxirane",
+       "formula": "C2H4O",
+       "spin_state": "singlet",
+       "energy_hartree": -153.857,
+       "gibbs_hartree": null,
+       "rank": 2,
+       "delta_e_kj": 112.896484,
+       "delta_e_zpe_kj": null,
+       "delta_g_kj": null,
+       "delta_h_kj": null,
+       "population": null,
+       "minimum_check": "not checked (no frequencies)",
+       "note": "no frequencies, so no Gibbs energy",
+       "stand_in": false
+      }
+     ],
+     "warnings": [
+      "These structures were not checked with a frequency calculation, so the workbench cannot tell whether each is a minimum; the ranking assumes they are."
+     ],
+     "rank_by": "dE",
+     "rank_by_reason": "This group is ranked by E because a Gibbs energy needs a frequency calculation at a minimum, and acetaldehyde and oxirane had no frequency calculation.",
+     "conditions": null,
+     "lowest": "acetaldehyde",
+     "sentences": {
+      "kJ/mol": "Acetaldehyde is lowest in E; oxirane is 112.90 kJ/mol higher.",
+      "kcal/mol": "Acetaldehyde is lowest in E; oxirane is 26.98 kcal/mol higher.",
+      "eV": "Acetaldehyde is lowest in E; oxirane is 1.17 eV higher."
+     },
+     "sentences_e": {
+      "kJ/mol": "Acetaldehyde is lowest in E; oxirane is 112.90 kJ/mol higher.",
+      "kcal/mol": "Acetaldehyde is lowest in E; oxirane is 26.98 kcal/mol higher.",
+      "eV": "Acetaldehyde is lowest in E; oxirane is 1.17 eV higher."
+     },
+     "summary_note": null,
+     "population_note": "Populations appear when every structure has a Gibbs energy; acetaldehyde and oxirane have none."
+    }
+   ]
+  },
+  {
+   "name": "a stand-in result beside a real one",
+   "inputs": [
+    {
+     "job_id": "job-acetaldehyde",
+     "name": "acetaldehyde",
+     "method": "r2scan-3c",
+     "basis": "def2-mtzvpp",
+     "elements": [
+      "C",
+      "C",
+      "O",
+      "H",
+      "H",
+      "H",
+      "H"
+     ],
+     "energy_hartree": -153.9,
+     "charge": 0,
+     "multiplicity": 1,
+     "pending": false,
+     "gibbs_hartree": -153.88,
+     "zpe_hartree": 0.055,
+     "enthalpy_hartree": -153.84,
+     "conditions": {
+      "temperature_k": 298.15,
+      "pressure_pa": 101325.0
+     },
+     "is_minimum": true,
+     "imaginary_frequencies_cm1": [],
+     "grid_level": null,
+     "ecp": null,
+     "stand_in": false
+    },
+    {
+     "job_id": "job-vinyl-alcohol",
+     "name": "vinyl alcohol",
+     "method": "r2scan-3c",
+     "basis": "def2-mtzvpp",
+     "elements": [
+      "C",
+      "C",
+      "O",
+      "H",
+      "H",
+      "H",
+      "H"
+     ],
+     "energy_hartree": -153.884,
+     "charge": 0,
+     "multiplicity": 1,
+     "pending": false,
+     "gibbs_hartree": -153.864,
+     "zpe_hartree": 0.0545,
+     "enthalpy_hartree": -153.8245,
+     "conditions": {
+      "temperature_k": 298.15,
+      "pressure_pa": 101325.0
+     },
+     "is_minimum": true,
+     "imaginary_frequencies_cm1": [],
+     "grid_level": null,
+     "ecp": null,
+     "stand_in": true
+    }
+   ],
+   "expected": [
+    {
+     "level": "r2scan-3c/def2-mtzvpp",
+     "level_display": "r2SCAN-3c",
+     "rows": [
+      {
+       "job_id": "job-acetaldehyde",
+       "name": "acetaldehyde",
+       "formula": "C2H4O",
+       "spin_state": "singlet",
+       "energy_hartree": -153.9,
+       "gibbs_hartree": -153.88,
+       "rank": 1,
+       "delta_e_kj": 0.0,
+       "delta_e_zpe_kj": 0.0,
+       "delta_g_kj": 0.0,
+       "delta_h_kj": 0.0,
+       "population": 0.999999956,
+       "minimum_check": "minimum",
+       "note": null,
+       "stand_in": false
+      },
+      {
+       "job_id": "job-vinyl-alcohol",
+       "name": "vinyl alcohol",
+       "formula": "C2H4O",
+       "spin_state": "singlet",
+       "energy_hartree": -153.884,
+       "gibbs_hartree": -153.864,
+       "rank": 2,
+       "delta_e_kj": 42.0079942,
+       "delta_e_zpe_kj": 40.6952444,
+       "delta_g_kj": 42.0079942,
+       "delta_h_kj": 40.6952444,
+       "population": 4.37036589e-08,
+       "minimum_check": "minimum",
+       "note": null,
+       "stand_in": true
+      }
+     ],
+     "warnings": [],
+     "rank_by": "dG",
+     "rank_by_reason": null,
+     "conditions": {
+      "temperature_k": 298.15,
+      "pressure_pa": 101325.0
+     },
+     "lowest": "acetaldehyde",
+     "sentences": {
+      "kJ/mol": "Acetaldehyde is lowest in G; vinyl alcohol is 42.01 kJ/mol higher.",
+      "kcal/mol": "Acetaldehyde is lowest in G; vinyl alcohol is 10.04 kcal/mol higher.",
+      "eV": "Acetaldehyde is lowest in G; vinyl alcohol is 0.44 eV higher."
+     },
+     "sentences_e": {
+      "kJ/mol": "Acetaldehyde is lowest in E; vinyl alcohol is 42.01 kJ/mol higher.",
+      "kcal/mol": "Acetaldehyde is lowest in E; vinyl alcohol is 10.04 kcal/mol higher.",
+      "eV": "Acetaldehyde is lowest in E; vinyl alcohol is 0.44 eV higher."
+     },
+     "summary_note": null,
+     "population_note": "Boltzmann populations at 298.15 K from ΔG; they assume the isomers interconvert and reach equilibrium."
+    }
+   ]
+  }
+ ]
+}

@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { JobOut, TargetOut } from "../api/types";
 import { JOB_PAGE_SIZE } from "../api/port";
 import { useApi } from "../app/api-context";
-import { jobStatusText } from "../format/labels";
+import { holdText, jobStatusText } from "../format/labels";
 import { TASK_LABEL } from "../format/labels";
 import { formatLocal } from "../format/time";
 import { targetView } from "../live/connection";
@@ -27,7 +27,12 @@ import { AddRemoteTarget, GuardWarning, RemotePanel } from "./RemoteTargets";
 
 /** What a queued job waits for, in words: its holds' messages, or its state when nothing holds it. */
 export function waitsFor(job: JobOut): string {
-  return job.holds.map((h) => h.message).join("; ") || jobStatusText(job);
+  return holdTexts(job).join("; ") || jobStatusText(job);
+}
+
+/** The holds of a job in words; the dependency hold names the jobs it waits for, not their IDs. */
+export function holdTexts(job: JobOut): string[] {
+  return job.holds.map((h) => holdText(job, h));
 }
 
 function Queue({ target }: { target: string }) {
@@ -49,6 +54,7 @@ function Queue({ target }: { target: string }) {
     <>
       <RowTable rows={rows} rowKey={(j) => j.job_id} label={`Queue of target ${target}`}
         empty="No job is queued on this target."
+        rowHref={(j) => `#/jobs/${j.job_id}`}
         onOpen={(j) => void navigate({ to: "/jobs/$jobId", params: { jobId: j.job_id } })}
         onKey={(j, e) => {
           if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) { shift(j, e.key === "ArrowUp"); return true; }
@@ -59,7 +65,7 @@ function Queue({ target }: { target: string }) {
           { header: "Molecule", cell: (j) => j.name, fullText: (j) => j.name, className: "w-1/4" },
           { header: "Calculation", cell: (j) => TASK_LABEL[j.task] },
           { header: "Priority", cell: (j) => j.priority, className: "num" },
-          { header: "Waits for", cell: (j) => <><StateBadge job={j} /> <span className="ml-1">{j.holds.map((h) => h.message).join("; ")}</span></>,
+          { header: "Waits for", cell: (j) => <><StateBadge job={j} /> <span className="ml-1">{holdTexts(j).join("; ")}</span></>,
             fullText: waitsFor, className: "w-1/4" },
           { header: "Start time", cell: (j) => j.not_before ? formatLocal(j.not_before) : "as soon as possible" },
           { header: "Move", cell: (j) => (

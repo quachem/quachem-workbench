@@ -7,7 +7,10 @@ service's event stream (cli/activity.py). Ctrl+C stops the service, after a warn
 are pending (activity.StopGuard).
 
 When a service already runs for this data folder, qcw start opens the browser and follows that
-service's activity instead of starting a second one, and Ctrl+C then only stops following.
+service's activity instead of starting a second one, and Ctrl+C then only stops following. If
+that service runs code from another folder than this command line (cli/stale.py), qcw start
+says so, prints what a stop would do to the pending jobs, and offers to restart it; a restart
+stops the running service and runs this install's service in this terminal.
 
 The service's console children (docker and the other commands it runs) start with
 hidden_window_options (core/processes.py) as they do under autostart, so each gets a console
@@ -30,11 +33,10 @@ from .activity import (
     PENDING_WAIT_SECONDS,
     Pending,
     StopGuard,
+    fetch_stop_pending,
     first_line,
     follow_activity,
     log,
-    open_jobs,
-    pending_jobs,
     service_line,
 )
 from .activity import _now as now
@@ -47,8 +49,9 @@ from .client import (
     connect,
     service_running,
 )
-from .common import EXIT_HELP, EXIT_SERVICE, fail
-from .service_cmds import DEMO_KIND, DemoOption
+from .common import EXIT_SERVICE, fail
+from .service_cmds import DemoOption, _stop, has_demo_target, stop_warning
+from .stale import offer_restart
 
 # How long qcw start waits for a service that holds the data folder but does not answer yet,
 # such as one that autostart has just started.
@@ -108,7 +111,7 @@ def fetch_pending(client: ServiceClient) -> Pending:
     for a service that answers not ready, such as one that rebuilds its index."""
     client.deadline = time.monotonic() + PENDING_WAIT_SECONDS
     try:
-        return pending_jobs(open_jobs(client), now())
+        return fetch_stop_pending(client)
     finally:
         client.deadline = None
 
@@ -128,15 +131,11 @@ def _open_browser(client: ServiceClient, no_browser: bool) -> None:
         echo(NO_BROWSER)
 
 
-def _has_demo_target(client: ServiceClient) -> bool:
-    return any(t["config"]["kind"] == DEMO_KIND for t in client.get("/targets"))
-
-
 def _attach(client: ServiceClient, no_browser: bool, demo: bool) -> None:
     url = client.get("/service")["url"]
     echo(f"the workbench service is already running at {url}, so this command follows its "
          "activity. Ctrl+C stops following and leaves the service running.")
-    if demo and not _has_demo_target(client):
+    if demo and not has_demo_target(client):
         echo("this service runs without the demonstration target; to add it, stop the service "
              "with qcw service stop and run qcw start --demo")
     _open_browser(client, no_browser)
@@ -194,24 +193,62 @@ def _foreground(home: Home, no_browser: bool, demo: bool) -> int:
     return code
 
 
+def stop_stale_service() -> None:
+    """Stop the running service the way qcw service stop does. The caller has printed the
+    pending-jobs warning already."""
+    _stop(False, warn=False)
+
+
+def _stop_if_stale(client: ServiceClient, restart_if_stale: bool) -> bool | None:
+    """None when the running service stays. When it ran other code and was stopped, so that
+    this command starts this install's service, whether it had the demonstration target.
+    The folders are compared first, so a service that rebuilds its index (and answers its
+    other routes with 503) is still checked."""
+    try:
+        service = client.get("/service")
+    except (ApiError, ServiceUnavailable) as exc:
+        log.warning("the running service's code folder could not be read: %s", exc)
+        return None
+    had_demo: list[bool] = []
+
+    def restart() -> None:
+        try:
+            had_demo.append(has_demo_target(client))
+        except (ApiError, ServiceUnavailable) as exc:
+            log.warning("the running service's targets could not be read: %s", exc)
+            had_demo.append(False)
+        stop_stale_service()
+
+    if not offer_restart(service, echo, restart, warning=lambda: stop_warning(client),
+                         assume_yes=restart_if_stale):
+        return None
+    return had_demo[0]
+
+
 def start(no_browser: Annotated[bool, typer.Option(
               "--no-browser", help="Do not open the browser; open it later with qcw open")
           ] = False,
-          demo: DemoOption = False) -> None:
+          demo: DemoOption = False,
+          restart_if_stale: Annotated[bool, typer.Option(
+              "--restart-if-stale", help="Restart a running service whose code comes from "
+              "a folder other than this command line's, without asking, for scripts")
+          ] = False) -> None:
     home = resolve_home()
     handler = _log_to(home)
     try:
-        _start(home, no_browser, demo)
+        _start(home, no_browser, demo, restart_if_stale)
     finally:
         log.removeHandler(handler)
         handler.close()
 
 
-def _start(home: Home, no_browser: bool, demo: bool) -> None:
+def _start(home: Home, no_browser: bool, demo: bool, restart_if_stale: bool = False) -> None:
     try:
         client = running_client(home)
     except ServiceUnavailable as exc:
         fail(str(exc), EXIT_SERVICE, False)
+    if client is not None and (had_demo := _stop_if_stale(client, restart_if_stale)) is not None:
+        demo, client = demo or had_demo, None
     if client is not None:
         _attach(client, no_browser, demo)
         return
@@ -233,8 +270,11 @@ def register(app: typer.Typer) -> None:
                 "started, finished, failed, cancelled, waiting for approval, approved or "
                 "rejected) and each target connecting or dropping. Ctrl+C stops the service; "
                 "running jobs continue in their containers and are checked at the next start, "
-                "and queued and scheduled jobs wait until then, so when any are pending it says "
+                "running jobs on the demonstration target end with the service, and queued and "
+                "scheduled jobs wait until then, so when any are pending it says "
                 "so and a second Ctrl+C within 5 s stops it. If a service already runs for this "
-                "data folder, it follows that one, and Ctrl+C only stops following. This "
+                "data folder, it follows that one, and Ctrl+C only stops following; when that "
+                "service runs code from another folder, it offers to restart it when a person "
+                "at a console runs it, and otherwise prints the restart commands. This "
                 "command is for people; agents and scripts use qcw service start and the --json "
-                "commands. " + EXIT_HELP + " Example: qcw start")(start)
+                "commands. Example: qcw start")(start)

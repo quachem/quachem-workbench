@@ -6,7 +6,7 @@
   "scripts": {
     "gen:api": "openapi-typescript ../../docs/api/openapi.json -o src/api/schema.d.ts",
     "dev": "vite",
-    "build": "node ../scripts/check-licences.ts && node ../scripts/write-licence-manifest.ts && tsc -p . && vite build && node scripts/check-bundle.mjs dist --interface",
+    "build": "node ../scripts/check-licences.ts && node ../scripts/write-licence-manifest.ts && tsc -p . && vite build && node scripts/check-bundle.mjs dist --interface --editor-budget 900000",
     "tokens": "node scripts/write-tokens-css.mjs",
     "typecheck": "tsc -p .",
     "test": "vitest run",
@@ -16,6 +16,7 @@
     "screens": "playwright test --config playwright.screens.config.ts"
   },
   "dependencies": {
+    "@qcw/editor": "0.1.0",
     "@radix-ui/react-slot": "1.5.0",
     "@radix-ui/react-tooltip": "1.4.1",
     "@tanstack/react-query": "5.108.4",

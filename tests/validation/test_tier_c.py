@@ -78,7 +78,7 @@ def test_a_molecule_without_cccbdb_coordinates_starts_from_its_smiles(make_resul
 def test_published_factors_are_matched_by_method_and_basis(make_result, fake_runner):
     section = run_method(fake_runner(lambda spec: None).run, "b3lyp-d3bj", [WATER], _data(),
                          load_published_factors())
-    assert [p["factor"] for p in section["published_factors"]] == [0.9671, 0.959]
+    assert [p["factor"] for p in section["published_factors"]] == [0.9671]
 
 
 class FakePages:

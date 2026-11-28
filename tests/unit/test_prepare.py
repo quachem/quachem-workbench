@@ -92,7 +92,8 @@ def test_an_open_shell_structure_is_refused_with_the_reason():
 
 def test_every_preparation_default_is_provisional_and_has_a_source():
     assert set(PREPARATION_DEFAULTS) == {"embedding", "force_field_cleanup", "conformer",
-                                         "atom_limit", "embedding_time_limit_seconds"}
+                                         "atom_limit", "embedding_time_limit_seconds",
+                                         "minimum_atom_distance_angstrom"}
     for default in PREPARATION_DEFAULTS.values():
         assert default.provisional is True and len(default.source) > 20
 
@@ -141,3 +142,109 @@ def test_the_timeout_message_appears_only_when_the_embedding_timed_out(monkeypat
     monkeypatch.setattr(prepare, "_monotonic", lambda: next(slow))
     with pytest.raises(InputError, match="within 10 seconds"):
         prepare_molecule("smiles", "CC=O")
+
+
+WATER_AND_METHANE_MOL = """
+  Ketcher 11272612002D 1   1.00000     0.00000     0
+
+  2  0  0  0  0  0  0  0  0  0999 V2000
+    1.0000   -1.0000    0.0000 O   0  0  0  0  0  0  0  0  0  0  0  0
+    4.0000   -1.0000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+M  END
+"""
+
+
+def test_a_drawing_of_two_separate_molecules_is_prepared_as_two_fragments():
+    p = prepare_molecule("mol", WATER_AND_METHANE_MOL)
+    assert [f.formula for f in p.fragments] == ["H2O", "CH4"]
+    assert (p.together_geometry, p.formula) == (False, "CH6O")  # a flat drawing has no shared frame
+
+
+def test_a_smiles_string_with_a_dot_is_prepared_as_two_fragments():
+    p = prepare_molecule("smiles", "O.C")
+    assert [(f.formula, f.smiles) for f in p.fragments] == [("H2O", "O"), ("CH4", "C")]
+
+
+def test_the_larger_molecule_of_a_structure_comes_first():
+    p = prepare_molecule("smiles", "O.CCO")
+    assert [f.formula for f in p.fragments] == ["C2H6O", "H2O"]
+
+
+def test_one_molecule_has_no_fragment_list():
+    assert prepare_molecule("smiles", "CCO").fragments == ()
+
+
+def test_each_record_of_an_sdf_file_becomes_a_fragment():
+    one = (WATER_AND_METHANE_MOL.replace("  2  0", "  1  0").split("    4.0000")[0]
+           + "M  END\n$$$$\n")
+    sdf = one + one.replace(" O ", " N ")
+    p = prepare_molecule("sdf", sdf)
+    assert [f.formula for f in p.fragments] == ["H2O", "H3N"]
+    assert "only the first is used" not in " ".join(p.warnings)
+    assert (p.together_geometry, p.formula) == (False, "H5NO")
+
+
+def test_a_smiles_string_with_a_dot_has_no_shared_3d_frame():
+    assert prepare_molecule("smiles", "O.C").together_geometry is False
+
+
+TWO_MOLECULES_3D_MOL = """two molecules in one frame
+  hand
+
+  7  5  0  0  0  0  0  0  0  0999 V2000
+    0.0000    0.0000    0.1173 O   0  0  0  0  0  0  0  0  0  0  0  0
+    0.0000    0.7572   -0.4692 H   0  0  0  0  0  0  0  0  0  0  0  0
+    0.0000   -0.7572   -0.4692 H   0  0  0  0  0  0  0  0  0  0  0  0
+    5.0000    0.0000    0.0000 N   0  0  0  0  0  0  0  0  0  0  0  0
+    5.0000    0.9400   -0.3300 H   0  0  0  0  0  0  0  0  0  0  0  0
+    5.8100   -0.4700   -0.3300 H   0  0  0  0  0  0  0  0  0  0  0  0
+    4.1900   -0.4700   -0.3300 H   0  0  0  0  0  0  0  0  0  0  0  0
+  1  2  1  0
+  1  3  1  0
+  4  5  1  0
+  4  6  1  0
+  4  7  1  0
+M  END
+"""
+ONE_WATER_RECORD = (WATER_AND_METHANE_MOL.replace("  2  0", "  1  0").split("    4.0000")[0]
+                    + "M  END" + '\n' + "$$$$" + '\n')
+
+
+def test_a_3d_structure_file_of_two_molecules_keeps_its_own_frame_for_keeping_them_together():
+    p = prepare_molecule("sdf", TWO_MOLECULES_3D_MOL + "$$$$" + '\n')
+    assert (p.together_geometry, [f.formula for f in p.fragments]) == (True, ["H2O", "H3N"])
+    assert p.molecule.coordinates_angstrom[3] == (5.0, 0.0, 0.0)
+
+
+def test_a_structure_of_several_sdf_records_has_no_whole_structure_geometry():
+    p = prepare_molecule("sdf", ONE_WATER_RECORD + ONE_WATER_RECORD.replace(" O ", " N "))
+    assert p.together_geometry is False
+
+
+def test_an_unreadable_sdf_record_is_named_by_its_number():
+    with pytest.raises(InputError, match="record 2 of this SDF file"):
+        counts = "  9  9  0  0  0  0  0  0  0  0999 V2000"
+        prepare_molecule("sdf", ONE_WATER_RECORD + "bad" + '\n\n' + counts
+                         + '\n' + "M  END" + '\n' + "$$$$" + '\n')
+
+
+def test_a_structure_with_atoms_on_top_of_each_other_is_refused_naming_both():
+    xyz = "2" + '\n' + "overlap" + '\n' + "O 0 0 0" + '\n' + "C 0.4 0 0" + '\n'
+    with pytest.raises(InputError, match=r"atom 1 \(O\) and atom 2 \(C\) are 0.40 angstrom apart"):
+        prepare_molecule("xyz", xyz)
+
+
+def test_a_charge_cannot_be_given_for_an_sdf_file_of_several_records():
+    with pytest.raises(InputError, match="a charge belongs to one molecule"):
+        prepare_molecule("sdf", ONE_WATER_RECORD + ONE_WATER_RECORD, charge=0)
+
+
+def test_a_bonded_pair_of_atoms_closer_than_half_an_angstrom_is_refused_and_h2_is_accepted():
+    from qchem_workbench.core.spacing import check_atom_spacing
+
+    h2 = prepare_molecule("xyz", "2" + "\n" + "h2" + "\n" + "H 0 0 0" + "\n" + "H 0 0 0.741" + "\n")
+    check_atom_spacing(h2.molecule)
+    squashed = h2.molecule.model_copy(update={
+        "coordinates_angstrom": ((0.0, 0.0, 0.0), (0.0, 0.0, 0.4)), "bonds": ((0, 1, 1.0),)})
+    with pytest.raises(InputError, match="atom 1 .H. and atom 2 .H. are 0.40 angstrom apart"):
+        check_atom_spacing(squashed)

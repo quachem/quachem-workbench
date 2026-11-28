@@ -1,6 +1,7 @@
 // The editor component against a fake client. The 3D viewer needs WebGL, which jsdom lacks, so a
 // stand-in viewer records what it is asked to draw and answers picks.
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { StrictMode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EditorApiError, type EditorClient } from "../api/client";
 import type { CommandOut, EditorStateOut, InputOut, PreviewOut } from "../api/types";
@@ -54,10 +55,11 @@ const H2: EditorStateOut = {
   session_id: SID, revision: 0, active: 0, selection: [], can_undo: false, can_redo: false, log_lines: 0,
   structures: [{
     schema_version: 1, name: "h2", elements: ["H", "H"], coordinates_angstrom: [[0, 0, 0], [0, 0, 0.74]], charge: 0,
-    multiplicity: 1, bonds: [[0, 1, 1]], parent_hash: null, content_hash: "sha256:" + "0".repeat(64), electrons: 2, v1_issues: [],
+    multiplicity: 1, bonds: [[0, 1, 1]], parent_hash: null, name_chosen: false, content_hash: "sha256:" + "0".repeat(64), electrons: 2, v1_issues: [],
     chemistry_problems: [], chemistry_checked: true,
   }],
 };
+const H2_STRUCTURE = H2.structures[0]!;
 const STRETCH: PreviewOut = { kind: "distance", current: 0.74, atoms: [1], origin: [0, 0, 0], axis: [0, 0, 1], sign: 1 };
 const LENGTH_ARG = { name: "length", kind: "number", prompt: "type a length in Å, or press Enter to measure", optional: true, selection_default: false, choices: [] };
 const ATOM_ARG = { name: "atom", kind: "atom", prompt: "pick the first atom or type its index", optional: false, selection_default: false, choices: [] };
@@ -69,9 +71,21 @@ const outcome = (over: Partial<CommandOut>): CommandOut => ({
   ok: true, line: "", kind: "edit", message: null, error: null, action: null, state: H2, ...over,
 });
 
+// The service's plain words for the default hotkeys' lines (editor/vocabulary.py) and the two
+// commands the toolbar and the key list read from the vocabulary.
+const KEY_DESCRIPTIONS = { ":keys": "Show the keys", ":focus-command-line": "Go to the command line", ":cancel": "Cancel the current command",
+  "delete sele": "Delete the selected atoms" };
+const VOCABULARY_COMMANDS = [
+  { name: "undo", aliases: ["u"], kind: "history" as const, summary: "Undo the last edit.", usage: "undo", example: "undo", args: [] },
+  { name: "fragment", aliases: ["frag"], kind: "edit" as const, summary: "Attach a common group at an atom.", usage: "fragment <group>, <atom>",
+    example: "fragment methyl, 5", args: [{ name: "group", kind: "choice", prompt: "type a group", optional: false, selection_default: false,
+      choices: ["methyl", "hydroxyl"] }] },
+];
+
 function fakeClient() {
   return {
-    vocabulary: vi.fn(async () => ({ commands: [], selection_keywords: [], elements: [{ symbol: "H", covalent_radius_angstrom: 0.32, colour: "#ffffff" }], palette: {} })),
+    vocabulary: vi.fn(async () => ({ commands: VOCABULARY_COMMANDS, selection_keywords: [], elements: [{ symbol: "H", covalent_radius_angstrom: 0.32, colour: "#ffffff" }], palette: {},
+      key_descriptions: KEY_DESCRIPTIONS })),
     open: vi.fn(async () => H2),
     close: vi.fn(async () => undefined),
     command: vi.fn(async (_s: string, line: string, _source?: string) => outcome({ line })),
@@ -128,6 +142,26 @@ async function gesture(from: number, to: number, button = 0) {
 }
 
 describe("MoleculeEditor", () => {
+  it("shows a session the host opened without opening another", async () => {
+    render(<MoleculeEditor client={client as unknown as EditorClient} open={{ session_id: SID }} />);
+    await opened("2 atoms");
+    expect([client.state.mock.calls[0], client.open.mock.calls.length]).toEqual([[SID], 0]);
+  });
+
+  it("keeps a session the host opened open under React's StrictMode", async () => {
+    render(<StrictMode><MoleculeEditor client={client as unknown as EditorClient} open={{ session_id: SID }} /></StrictMode>);
+    await opened("2 atoms");
+    await act(async () => { await Promise.resolve(); });
+    expect(client.close).not.toHaveBeenCalled();
+  });
+
+  it("leaves closing a session the host opened to the host when the editor closes", async () => {
+    const { unmount } = render(<MoleculeEditor client={client as unknown as EditorClient} open={{ session_id: SID }} />);
+    await opened("2 atoms");
+    unmount();
+    expect(client.close).not.toHaveBeenCalled();
+  });
+
   it("shows the service's prompt for a command that needs an argument", async () => {
     client.input.mockResolvedValueOnce(reply({ prompt: "distance: pick the first atom or type its index", expects: ATOM_ARG, command: "distance" }));
     await mount();
@@ -294,7 +328,7 @@ describe("MoleculeEditor", () => {
     const atoms = Array.from({ length: 1000 }, (_, i) => i);
     const big: EditorStateOut = {
       ...H2, selection: atoms,
-      structures: [{ ...H2.structures[0], elements: atoms.map(() => "H"), coordinates_angstrom: atoms.map((i) => [i, 0, 0] as [number, number, number]), bonds: [] }],
+      structures: [{ ...H2_STRUCTURE, elements: atoms.map(() => "H"), coordinates_angstrom: atoms.map((i) => [i, 0, 0] as [number, number, number]), bonds: [] }],
     };
     client.open.mockResolvedValueOnce(big);
     render(<MoleculeEditor client={client as unknown as EditorClient} open={{}} />);
@@ -312,7 +346,7 @@ describe("MoleculeEditor", () => {
   });
 
   it("drops the keyboard focus from an atom that a delete removed", async () => {
-    const one: EditorStateOut = { ...H2, revision: 1, structures: [{ ...H2.structures[0], elements: ["H"], coordinates_angstrom: [[0, 0, 0]], bonds: [] }] };
+    const one: EditorStateOut = { ...H2, revision: 1, structures: [{ ...H2_STRUCTURE, elements: ["H"], coordinates_angstrom: [[0, 0, 0]], bonds: [] }] };
     client.command.mockResolvedValueOnce(outcome({ line: "delete 2", message: "1 atom deleted", state: one }));
     await mount();
     const view = screen.getByTestId("viewer");
@@ -338,7 +372,7 @@ describe("MoleculeEditor", () => {
     await mount();
     const view = screen.getByTestId("viewer");
     fireEvent.keyDown(view, { key: "?", shiftKey: true });
-    expect(screen.getByTestId("keys").textContent).toContain("ctrl+zundo");
+    expect(screen.getByTestId("keys").textContent).toContain("ctrl+zUndo the last edit");
     fireEvent.keyDown(view, { key: "Escape" });
     await waitFor(() => expect(screen.queryByTestId("keys")).toBeNull());
   });
@@ -379,7 +413,7 @@ describe("MoleculeEditor", () => {
   });
 
   it("shows RDKit's chemistry problems as text and never as markup", async () => {
-    const bad: EditorStateOut = { ...H2, revision: 1, structures: [{ ...H2.structures[0], chemistry_problems: [{ atoms: [0], message: "atom 1 (H) has a valence of 2 <b>bold</b>" }] }] };
+    const bad: EditorStateOut = { ...H2, revision: 1, structures: [{ ...H2_STRUCTURE, chemistry_problems: [{ atoms: [0], message: "atom 1 (H) has a valence of 2 <b>bold</b>" }] }] };
     client.command.mockResolvedValueOnce(outcome({ line: "bond 1, 2", state: bad }));
     await mount();
     expect(screen.queryByTestId("problems")).toBeNull();
@@ -391,8 +425,8 @@ describe("MoleculeEditor", () => {
   });
 
   it("names the structure of a scene and says plainly which ones are not checked yet", async () => {
-    const two = { ...H2.structures[0], name: "second", chemistry_checked: false };
-    const scene: EditorStateOut = { ...H2, revision: 1, active: 0, structures: [H2.structures[0], two] };
+    const two = { ...H2_STRUCTURE, name: "second", chemistry_checked: false };
+    const scene: EditorStateOut = { ...H2, revision: 1, active: 0, structures: [H2_STRUCTURE, two] };
     client.open.mockResolvedValueOnce(scene);
     await mount();
     expect(screen.getByTestId("status").textContent).toContain("structure 1 of 2");
@@ -401,7 +435,7 @@ describe("MoleculeEditor", () => {
 
   it("asks the service for one follow-up answer by itself while structures are pending, and stops when it makes no progress", async () => {
     const pending = (n: number): EditorStateOut => ({
-      ...H2, revision: 1, structures: [H2.structures[0], ...Array.from({ length: n }, () => ({ ...H2.structures[0], chemistry_checked: false }))],
+      ...H2, revision: 1, structures: [H2_STRUCTURE, ...Array.from({ length: n }, () => ({ ...H2_STRUCTURE, chemistry_checked: false }))],
     });
     client.open.mockResolvedValueOnce(pending(2));
     const states = vi.fn()
@@ -418,7 +452,7 @@ describe("MoleculeEditor", () => {
 
   it("shows a count instead of a list when more than three structures are pending", async () => {
     const many: EditorStateOut = {
-      ...H2, revision: 1, structures: [H2.structures[0], ...Array.from({ length: 5 }, () => ({ ...H2.structures[0], chemistry_checked: false }))],
+      ...H2, revision: 1, structures: [H2_STRUCTURE, ...Array.from({ length: 5 }, () => ({ ...H2_STRUCTURE, chemistry_checked: false }))],
     };
     client.open.mockResolvedValueOnce(many);
     (client as unknown as { state: unknown }).state = vi.fn(async () => many);
@@ -427,7 +461,7 @@ describe("MoleculeEditor", () => {
   });
 
   it("keeps each structure's own colours when the scene switches between them", async () => {
-    const two: EditorStateOut = { ...H2, revision: 1, structures: [H2.structures[0], { ...H2.structures[0], name: "second" }] };
+    const two: EditorStateOut = { ...H2, revision: 1, structures: [H2_STRUCTURE, { ...H2_STRUCTURE, name: "second" }] };
     const switched: EditorStateOut = { ...two, revision: 2, active: 1 };
     const back: EditorStateOut = { ...two, revision: 3, active: 0 };
     client.open.mockResolvedValueOnce(two);
@@ -440,5 +474,83 @@ describe("MoleculeEditor", () => {
     client.input.mockResolvedValueOnce(reply({ state: back }));
     await typeLine("scene switch, 1");
     expect([...(viewer.display.colours as Map<number, string>)]).toEqual([[0, "#4de1ff"]]);
+  });
+});
+
+describe("the editor's keys and toolbar", () => {
+  const typeLine = async (text: string) => {
+    const line = screen.getByTestId("command-input");
+    fireEvent.change(line, { target: { value: text } });
+    await act(async () => { fireEvent.keyDown(line, { key: "Enter" }); });
+  };
+
+  it("shows the key list when ? is typed in an empty command line", async () => {
+    await mount();
+    const line = screen.getByTestId("command-input") as HTMLInputElement;
+    line.focus();
+    fireEvent.keyDown(line, { key: "?", shiftKey: true });
+    expect(await screen.findByRole("dialog", { name: "Editor keys" })).toBeTruthy();
+    expect(line.value).toBe("");
+  });
+
+  it("types ? into a command line that already holds text", async () => {
+    await mount();
+    const line = screen.getByTestId("command-input") as HTMLInputElement;
+    fireEvent.change(line, { target: { value: "help" } });
+    const typed = fireEvent.keyDown(line, { key: "?", shiftKey: true });
+    expect(typed).toBe(true); // not prevented, so the browser types the character
+    expect(screen.queryByRole("dialog", { name: "Editor keys" })).toBeNull();
+  });
+
+  it("describes each hotkey in plain words from the vocabulary rather than by its command line", async () => {
+    await mount();
+    fireEvent.keyDown(screen.getByTestId("viewer"), { key: "?", shiftKey: true });
+    const rows = within(await screen.findByRole("dialog", { name: "Editor keys" })).getAllByRole("row").map((r) => r.textContent);
+    expect(rows).toEqual(expect.arrayContaining(["?Show the keys", "/Go to the command line", "escapeCancel the current command",
+      "deleteDelete the selected atoms", "ctrl+zUndo the last edit"]));
+    expect(rows.join(" ")).not.toMatch(/:keys|:cancel|:focus-command-line|delete sele/);
+  });
+
+  it("accepts a prompt's default with Enter in the 3D view", async () => {
+    // distance asks for two atoms, picked here with ] and Enter, and then for a length, whose
+    // default is to measure.
+    client.input
+      .mockResolvedValueOnce(reply({ prompt: "distance: pick the first atom or type its index", expects: ATOM_ARG, command: "distance" }))
+      .mockResolvedValueOnce(reply({ prompt: "distance: pick the second atom or type its index", expects: ATOM_ARG, command: "distance", collected: ["1"] }))
+      .mockResolvedValueOnce(reply({ prompt: "distance: type a length in Å, or press Enter to measure", expects: LENGTH_ARG, command: "distance",
+        collected: ["1", "2"], preview: STRETCH }))
+      .mockResolvedValueOnce(reply({ feedback: [{ kind: "echo", text: "distance 1, 2" }, { kind: "message", text: "distance 1-2: 0.7400 Å" }] }));
+    await mount();
+    await typeLine("distance");
+    await screen.findByText("distance: pick the first atom or type its index:");
+    const view = screen.getByTestId("viewer");
+    fireEvent.keyDown(view, { key: "]" });
+    fireEvent.keyDown(view, { key: "Enter" });
+    await screen.findByText("distance: pick the second atom or type its index:");
+    fireEvent.keyDown(view, { key: "]" });
+    fireEvent.keyDown(view, { key: "Enter" });
+    await screen.findByText("distance: type a length in Å, or press Enter to measure:");
+    fireEvent.keyDown(view, { key: "Enter" });
+    expect(await screen.findByText(/^distance 1-2: \d+\.\d{4} Å$/)).toBeTruthy();
+    expect(client.input.mock.calls.map((c) => c.slice(1))).toEqual([["distance", "typed"], ["1", "hotkey"], ["2", "hotkey"], ["", "hotkey"]]);
+  });
+
+  it("switches tools from the toolbar with the same command the keys and the command line send", async () => {
+    client.command.mockResolvedValueOnce(outcome({ line: "tool draw", kind: "interface", action: { name: "tool", args: { tool: "draw" } } }));
+    await mount();
+    fireEvent.click(screen.getByRole("button", { name: "Draw" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Draw" }).getAttribute("aria-pressed")).toBe("true"));
+    expect(client.command).toHaveBeenCalledWith(SID, "tool draw", "mouse");
+  });
+
+  it("lists the vocabulary's groups in the fragment menu and starts the fragment command for the one chosen", async () => {
+    client.input.mockResolvedValueOnce(reply({ prompt: "fragment: pick the atom to attach to, or a hydrogen to replace", expects: ATOM_ARG, command: "fragment" }));
+    await mount();
+    const menu = screen.getByRole("combobox", { name: /Attach a group/ }) as HTMLSelectElement;
+    await waitFor(() => expect(menu.disabled).toBe(false));
+    expect([...menu.options].map((o) => o.value)).toEqual(["", "methyl", "hydroxyl"]);
+    fireEvent.change(menu, { target: { value: "methyl" } });
+    await screen.findByText("fragment: pick the atom to attach to, or a hydrogen to replace:");
+    expect(client.input).toHaveBeenCalledWith(SID, "fragment methyl", "mouse");
   });
 });

@@ -1,17 +1,30 @@
 // The result of one job: its summary with the chemistry markings, the export for a paper
 // (spec section 2, job 3) and its provenance (spec section 4).
+import { Download } from "lucide-react";
 import type { JobOut, ResultOut } from "../api/types";
-import { Facts } from "@/components/app/layout";
+import { Facts, Hint } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
+import { CopyBlock } from "../ui/CopyBlock";
 import { moleculeXyz, resultSummaryText } from "../chem/export";
 import { downloadText } from "../ui/download";
 import { dipoleMagnitude, formatHartree, fromHartree } from "../chem/units";
+import { plainSetting, type SettingLabels } from "../format/labels";
 import { formatDuration, formatLocal } from "../format/time";
-import { GasPhaseNote, Marking, NotMinimum, ProvisionalNote } from "../ui/Badges";
+import { GasPhaseNote, Marking, NotMinimum } from "../ui/Badges";
 import { isStub } from "../chem/stub";
 import { StructureSlot } from "../structure/StructureSlot";
+import { useApi } from "../app/api-context";
+import { PaperDownload } from "../ui/PaperDownload";
+import { useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
+import type { StructureIn } from "@qcw/editor";
+import { editedOrigin, EditorDialog } from "../editor/EditorDialog";
+import { repeatFiles } from "../editor/startFile";
+import { emptyMolecule, withEditedStructure } from "../submit/draft";
+import { handToNewJob } from "../submit/handoff";
 
-export function ResultSummaryPanel({ job, out }: { job: JobOut; out: ResultOut }) {
+/** `onShowMode` opens the IR tab with the given modes' rows highlighted. */
+export function ResultSummaryPanel({ out, onShowMode }: { out: ResultOut; onShowMode?: (modes: number[]) => void }) {
   const s = out.summary;
   const r = out.result;
   if (s.status === "failed" && s.failure) {
@@ -28,14 +41,17 @@ export function ResultSummaryPanel({ job, out }: { job: JobOut; out: ResultOut }
   return (
     <>
       <GasPhaseNote />
-      {s.is_minimum === false && <NotMinimum count={s.imaginary_count} />}
+      {s.is_minimum === false && <NotMinimum count={s.imaginary_count} frequencies={r.vibrations?.frequencies_cm1}
+        residualGradient={r.vibrations?.residual_gradient} onShowMode={onShowMode} />}
       {s.warnings.map((w) => <Marking as="p" key={w} tone="warning" role="note">{w}</Marking>)}
       <dl className="my-3 grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-x-4 gap-y-3">
         {s.energy_hartree !== null && <div><dt className="text-[11px] text-muted-foreground">Electronic energy</dt><dd className="m-0 font-mono text-[15px] font-medium text-foreground">{formatHartree(s.energy_hartree)}</dd></div>}
         {s.is_minimum === true && <div><dt className="text-[11px] text-muted-foreground">Stationary point</dt><dd className="m-0">A minimum: no imaginary frequencies, residual gradient below the thresholds</dd></div>}
-        {r.dipole_debye && <div><dt className="text-[11px] text-muted-foreground">Dipole moment</dt><dd className="m-0">{dipoleMagnitude(r.dipole_debye).toFixed(4)} D about the centre of mass</dd></div>}
+        {r.dipole_debye && <div><dt className="text-[11px] text-muted-foreground">Dipole moment</dt><dd className="m-0">{dipoleMagnitude(r.dipole_debye).toFixed(4)} D about the centre of mass
+          <span className="block text-xs text-muted-foreground">x {r.dipole_debye[0].toFixed(4)}, y {r.dipole_debye[1].toFixed(4)}, z {r.dipole_debye[2].toFixed(4)} D</span></dd></div>}
         {r.orbitals && <div><dt className="text-[11px] text-muted-foreground">HOMO</dt><dd className="m-0">{r.orbitals.homo_hartree.toFixed(6)} hartree ({fromHartree(r.orbitals.homo_hartree, "eV").toFixed(3)} eV)</dd></div>}
         {r.orbitals?.lumo_hartree != null && <div><dt className="text-[11px] text-muted-foreground">LUMO</dt><dd className="m-0">{r.orbitals.lumo_hartree.toFixed(6)} hartree ({fromHartree(r.orbitals.lumo_hartree, "eV").toFixed(3)} eV)</dd></div>}
+        {r.orbitals?.lumo_hartree != null && <div><dt className="text-[11px] text-muted-foreground">HOMO-LUMO gap</dt><dd className="m-0">{fromHartree(r.orbitals.lumo_hartree - r.orbitals.homo_hartree, "eV").toFixed(3)} eV</dd></div>}
         {s.thermochemistry && out.result.vibrations?.is_minimum === true && (
           <>
             <div><dt className="text-[11px] text-muted-foreground">Conditions</dt><dd className="m-0">{s.thermochemistry.temperature_k} K, {s.thermochemistry.pressure_pa} Pa; point group {s.thermochemistry.point_group}, symmetry number {s.thermochemistry.symmetry_number}</dd></div>
@@ -46,28 +62,34 @@ export function ResultSummaryPanel({ job, out }: { job: JobOut; out: ResultOut }
         )}
         <div><dt className="text-[11px] text-muted-foreground">Device</dt><dd className="m-0">{s.device === "gpu" ? "GPU" : s.device === "cpu" ? "CPU" : "none"}</dd></div>
       </dl>
-      <ProvisionalNote keys={job.provisional_defaults} />
     </>
   );
 }
 
-export function ExportPanel({ job, out }: { job: JobOut; out: ResultOut }) {
+export function ExportPanel({ job, out, labels = {} }: { job: JobOut; out: ResultOut; labels?: SettingLabels }) {
   const s = out.summary;
   const molecule = out.result.final_molecule;
-  const text = resultSummaryText(job, out);
-  const copy = (value: string) => void navigator.clipboard.writeText(value);
+  const text = resultSummaryText(job, out, labels);
+  const api = useApi();
   return (
     <>
       <GasPhaseNote />
+      <div className="my-2">
+        <PaperDownload fetchLink={() => api.jobPaper(job.job_id)}>Download for a paper (ZIP)</PaperDownload>
+        <Hint>One ZIP with the structure, the summary, the full result, the frequencies scaled by the factor
+          saved on the IR tab, your measured peaks, the methods paragraph with its references, and a README
+          that says what each file holds.</Hint>
+      </div>
       {s.methods_paragraph && (
         <>
           <h2>Methods paragraph</h2>
-          <p className="methods rounded-md bg-head px-3 py-2 leading-relaxed" data-testid="methods-paragraph">{s.methods_paragraph}</p>
-          <Button type="button" variant="outline" className="mt-2" onClick={() => copy(s.methods_paragraph!)}>Copy the methods paragraph</Button>
+          <CopyBlock label="methods paragraph" text={s.methods_paragraph} testId="methods-paragraph"
+            className="methods rounded-md bg-head px-3 py-2 leading-relaxed">{s.methods_paragraph}</CopyBlock>
           {!isStub(out) && s.citations.length > 0 && (
             <>
               <h2>References</h2>
-              <ol className="list-decimal pl-5">{s.citations.map((c) => <li key={c.key}>{c.full}</li>)}</ol>
+              <CopyBlock as="ol" label="references" text={s.citations.map((c, i) => `${i + 1}. ${c.full}`).join("\n")}
+                className="list-decimal pl-5">{s.citations.map((c) => <li key={c.key}>{c.full}</li>)}</CopyBlock>
             </>
           )}
         </>
@@ -76,23 +98,41 @@ export function ExportPanel({ job, out }: { job: JobOut; out: ResultOut }) {
       <div className="flex flex-wrap gap-2">
         {molecule && <Button type="button" variant="outline" onClick={() => downloadText(`${job.name}.xyz`,
           moleculeXyz(molecule, `${job.name} ${job.method}/${job.basis} job ${job.job_id} (gas phase)`, isStub(out)))}>
-          Download the structure (XYZ)</Button>}
-        <Button type="button" variant="outline" onClick={() => downloadText(`${job.name}-summary.txt`, text)}>Download the summary (text)</Button>
+          <Download />Download the structure (XYZ)</Button>}
+        <Button type="button" variant="outline" onClick={() => downloadText(`${job.name}-summary.txt`, text)}><Download />Download the summary (text)</Button>
         <Button type="button" variant="outline" onClick={() => downloadText(`${job.name}-result.json`,
-          JSON.stringify(out, null, 2) + "\n", "application/json")}>Download the full result (JSON)</Button>
+          JSON.stringify(out, null, 2) + "\n", "application/json")}><Download />Download the full result (JSON)</Button>
       </div>
       <h2>Summary</h2>
-      <pre className="mono overflow-auto rounded-md bg-head p-3 whitespace-pre-wrap">{text}</pre>
+      <CopyBlock as="pre" label="summary" text={text} className="mono overflow-auto rounded-md bg-head p-3 whitespace-pre-wrap">{text}</CopyBlock>
     </>
   );
 }
 
 export function StructurePanel({ job, out }: { job: JobOut; out: ResultOut }) {
+  const navigate = useNavigate();
+  const [editing, setEditing] = useState(false);
   const m = out.result.final_molecule;
   if (!m) return <p className="text-muted-foreground">This result has no structure.</p>;
+  const which = job.task === "opt" || job.task === "opt-freq" ? "optimised" : "final";
+  // The edited structure becomes the first molecule of a new job in the same project; this
+  // result stays as it is.
+  const useEdited = (edited: Parameters<typeof withEditedStructure>[1]) => {
+    setEditing(false);
+    const origin = `${editedOrigin(edited.log).replace(/\.$/, "")}, starting from the ${which} structure of ${job.name}.`;
+    handToNewJob(withEditedStructure({ ...emptyMolecule(), name: job.name }, { ...edited, name: edited.name ?? job.name }, origin));
+    void navigate({ to: "/submit", search: { project: job.project_id } });
+  };
   return (
     <div className="grid grid-cols-[repeat(auto-fit,minmax(340px,1fr))] gap-4">
-      <StructureSlot molecule={m} label={`${job.task === "opt" || job.task === "opt-freq" ? "Optimised" : "Final"} structure of ${job.name}`} />
+      <div>
+        <StructureSlot molecule={m} label={`${which[0]!.toUpperCase()}${which.slice(1)} structure of ${job.name}`} />
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <Button type="button" variant="outline" onClick={() => setEditing(true)}>Edit as a new structure</Button>
+          <Hint>The workbench opens New job with the edited structure and leaves this result unchanged.</Hint>
+        </div>
+        {editing && <EditorDialog open={{ structures: [{ ...m, name: m.name ?? job.name, name_chosen: false } as StructureIn] }} onClose={() => setEditing(false)} onUse={useEdited} />}
+      </div>
       <table className="rows self-start" aria-label="Coordinates in ångström">
         <thead><tr><th className="num">Atom</th><th>Element</th><th className="num">x (Å)</th><th className="num">y (Å)</th><th className="num">z (Å)</th></tr></thead>
         <tbody>
@@ -106,7 +146,46 @@ export function StructurePanel({ job, out }: { job: JobOut; out: ResultOut }) {
   );
 }
 
-export function ProvenancePanel({ job, out }: { job: JobOut; out: ResultOut }) {
+const ORIGIN_TEXT = { user: "set in the input", default: "the workbench's default", method: "set by the method" } as const;
+
+type EditHistory = NonNullable<ResultOut["result"]["provenance"]["edit"]>;
+
+/** The input structure's history in the 3D editor, which the service keeps with the job: the
+ *  structure the editor started from and the commands. At submission the service checked the
+ *  log's first and last hash lines against that structure and the job's atoms and coordinates;
+ *  it did not run the commands. The files and the command repeat them. */
+function EditHistoryFacts({ edit, jobCharge }: { edit: EditHistory; jobCharge: number | null }) {
+  const block = "mono max-h-80 overflow-auto rounded-md bg-head p-3 whitespace-pre-wrap";
+  const start = repeatFiles(edit);
+  return (
+    <>
+      <h2>Edited in the 3D editor</h2>
+      <Hint>When the job was submitted, the workbench checked that the command log starts on the starting structure below
+        and ends on this job's input atoms and coordinates with charge {edit.end_charge}. The workbench did not run the
+        commands at submission. To repeat them, save {start.name} and edits.log below into one folder and run{" "}
+        <span className="mono">{start.command}</span> there.</Hint>
+      {!start.hasBondOrders && (
+        <Hint>This job keeps its starting structure as XYZ text, which has no bond orders. When the commands are
+          repeated on it, every bond is single, so a command that reads bond orders, such as addh, can end on another
+          structure.</Hint>
+      )}
+      {jobCharge !== null && jobCharge !== edit.end_charge && (
+        <Hint>The edits ended with charge {edit.end_charge}, and the job's input sets charge {jobCharge}.</Hint>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" onClick={() => downloadText(start.name, start.text,
+          start.hasBondOrders ? "application/json" : "text/plain")}><Download />Save {start.name}</Button>
+        <Button type="button" variant="outline" onClick={() => downloadText("edits.log", edit.log)}><Download />Save edits.log</Button>
+      </div>
+      <h3>Command log</h3>
+      <CopyBlock as="pre" label="command log" text={edit.log} testId="edit-log" className={block}>{edit.log}</CopyBlock>
+      <h3>Starting structure (charge {edit.start_charge})</h3>
+      <CopyBlock as="pre" label="starting structure" text={start.text} testId="edit-start" className={block}>{start.text}</CopyBlock>
+    </>
+  );
+}
+
+export function ProvenancePanel({ job, out, labels = {} }: { job: JobOut; out: ResultOut; labels?: SettingLabels }) {
   const p = out.result.provenance;
   return (
     <>
@@ -121,13 +200,15 @@ export function ProvenancePanel({ job, out }: { job: JobOut; out: ResultOut }) {
         <dt>Ran</dt><dd>{formatLocal(p.started_at)} to {formatLocal(p.finished_at)} ({formatDuration(p.started_at, p.finished_at)})</dd>
         <dt>Job</dt><dd className="mono">{job.job_id}; result {out.result.result_id}</dd>
       </Facts>
+      {p.edit && <EditHistoryFacts edit={p.edit} jobCharge={out.result.final_molecule?.charge ?? null} />}
       <h2>Resolved settings</h2>
       <table className="rows">
         <thead><tr><th>Setting</th><th>Value</th><th>Origin</th><th>Source</th></tr></thead>
         <tbody>
           {Object.entries(p.settings).sort(([a], [b]) => a.localeCompare(b)).map(([key, s]) => (
-            <tr key={key}><td className="mono">{key}</td><td className="mono break-all">{JSON.stringify(s.value)}</td>
-              <td>{s.origin === "user" ? "set in the input" : s.origin}{s.provisional ? ", provisional" : ""}</td><td>{s.source}</td></tr>
+            <tr key={key}><td>{plainSetting(key, labels)}<span className="block font-mono text-xs text-muted-foreground">{key} in the input</span></td>
+              <td className="mono break-all">{JSON.stringify(s.value)}</td>
+              <td>{ORIGIN_TEXT[s.origin]}{s.provisional ? ", provisional" : ""}</td><td>{s.source}</td></tr>
           ))}
         </tbody>
       </table>

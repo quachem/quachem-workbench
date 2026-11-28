@@ -8,7 +8,7 @@ import { serviceUrl, signInLink } from "./service";
 
 async function openSketcher(page: Page): Promise<Frame> {
   await page.goto(signInLink("/#/submit"));
-  await expect(page.getByRole("heading", { name: "New job" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "New job", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Draw it" }).click();
   const use = page.getByRole("button", { name: "Use this structure" });
   await expect(use).toBeEnabled({ timeout: 90_000 }); // the sketcher page is a large file
@@ -38,16 +38,104 @@ test("draw ethanol, insert it, and see the structure the service prepared", asyn
   const frame = await openSketcher(page);
   await drawEthanol(page, frame);
   await page.getByRole("button", { name: "Use this structure" }).click();
-  await expect(page.getByText(/^C2H6O\./)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/^From the drawing: C2H6O\./)).toBeVisible({ timeout: 30_000 });
   const xyz = page.getByRole("textbox", { name: "XYZ structure" });
   await expect(xyz).toHaveValue(/^9\r?\n/); // ethanol: 2 C, 1 O and 6 H
   expect(((await xyz.inputValue()).match(/^ *(C|O|H) /gm) ?? []).length).toBe(9);
+});
+
+test("a drawing of two molecules becomes two molecules in the form", async ({ page }) => {
+  const frame = await openSketcher(page);
+  const box = (await page.locator("iframe[title='2D sketcher']").boundingBox())!;
+  const x0 = box.x + box.width / 2;
+  const y0 = box.y + box.height / 2;
+  await frame.getByRole("button", { name: "O", exact: true }).click();
+  await page.mouse.click(x0 - 120, y0); // an oxygen atom on its own
+  await frame.getByRole("button", { name: "C", exact: true }).click();
+  await page.mouse.click(x0 + 120, y0); // a carbon atom, separate from the oxygen
+  await page.getByRole("button", { name: "Use this structure" }).click();
+  await page.getByRole("button", { name: "Add each as its own molecule" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0); // the choice and the sketcher have closed
+  await expect(page.getByRole("group", { name: "Molecule 1" }).getByLabel("Name", { exact: true })).toHaveValue("H2O");
+  await expect(page.getByRole("group", { name: "Molecule 2" }).getByLabel("Name", { exact: true })).toHaveValue("CH4");
 });
 
 test("an empty drawing is refused in the dialog and nothing is prepared", async ({ page }) => {
   await openSketcher(page);
   await page.getByRole("button", { name: "Use this structure" }).click();
   await expect(page.getByRole("alert")).toHaveText("The drawing is empty. Draw a molecule, then choose Use this structure.");
+});
+
+// Ketcher 3.21's own toolbar titles, read from a service run (the hotkey is part of the title).
+const SELECT = "Rectangle Selection (Shift+Tab)";
+const HAND = "Hand tool (Ctrl+Alt+H)";
+
+/** Ketcher marks the active tool's button with a "selected" class from its CSS module. */
+async function isActive(frame: Frame, title: string): Promise<boolean> {
+  return frame.getByRole("button", { name: title, exact: true }).evaluate((b) => /_selected_/.test(b.className));
+}
+
+test("the sketcher opens with the select tool active", async ({ page }) => {
+  const frame = await openSketcher(page);
+  expect([await isActive(frame, SELECT), await isActive(frame, HAND)]).toEqual([true, false]);
+});
+
+test("the sketcher opens with the select tool active when it starts from the structure in the form", async ({ page }) => {
+  await page.goto(signInLink("/#/submit"));
+  await page.getByRole("textbox", { name: "SMILES" }).fill("CCO");
+  await page.getByRole("button", { name: "Draw it" }).click();
+  await expect(page.getByRole("button", { name: "Use this structure" })).toBeEnabled({ timeout: 90_000 });
+  const frame = page.frames().find((f) => f.url().endsWith("/sketcher.html"))!;
+  await expect(frame.locator("svg text", { hasText: "O" }).first()).toBeVisible({ timeout: 15_000 }); // ethanol's oxygen is drawn
+  expect([await isActive(frame, SELECT), await isActive(frame, HAND)]).toEqual([true, false]);
+});
+
+test("holding the middle button pans the drawing without changing the tool", async ({ page }) => {
+  const frame = await openSketcher(page);
+  await drawEthanol(page, frame);
+  await frame.getByRole("button", { name: SELECT, exact: true }).click();
+  const atom = frame.locator("svg text", { hasText: "O" }).first(); // the oxygen's label
+  const before = (await atom.boundingBox())!;
+  const box = (await page.locator("iframe[title='2D sketcher']").boundingBox())!;
+  await page.mouse.move(box.x + 60, box.y + box.height - 60);
+  await page.mouse.down({ button: "middle" });
+  await page.mouse.move(box.x + 140, box.y + box.height - 60, { steps: 8 });
+  await page.mouse.up({ button: "middle" });
+  const after = (await atom.boundingBox())!;
+  expect(Math.round(after.x - before.x)).toBe(80);
+  expect(await isActive(frame, SELECT)).toBe(true);
+});
+
+test("a middle press on a toolbar button or in a text field is left alone, and on the canvas it is taken for panning", async ({ page }) => {
+  const frame = await openSketcher(page);
+  const prevented = await frame.evaluate(() => {
+    const field = document.createElement("textarea");
+    document.getElementById("sketcher")!.append(field);
+    const press = (target: Element) => {
+      const down = new MouseEvent("mousedown", { button: 1, buttons: 4, bubbles: true, cancelable: true });
+      target.dispatchEvent(down);
+      target.dispatchEvent(new MouseEvent("mouseup", { button: 1, bubbles: true, cancelable: true }));
+      return down.defaultPrevented;
+    };
+    const button = document.querySelector("button[title^='Hand tool']")!;
+    const canvas = document.querySelector("[data-testid='ketcher-canvas'] svg")!;
+    return { button: press(button), field: press(field), canvas: press(canvas) };
+  });
+  expect(prevented).toEqual({ button: false, field: false, canvas: true });
+});
+
+test("Ketcher's own full-screen button takes the sketcher full screen", async ({ page }) => {
+  const frame = await openSketcher(page);
+  await frame.getByRole("button", { name: /^Fullscreen mode/ }).click();
+  await expect.poll(() => frame.evaluate(() => document.fullscreenElement !== null)).toBe(true);
+});
+
+test("the dialog fills the window after Maximise", async ({ page }) => {
+  await openSketcher(page);
+  await page.getByRole("button", { name: "Maximise" }).click();
+  const box = (await page.getByRole("dialog", { name: "Draw the molecule" }).boundingBox())!;
+  const size = page.viewportSize()!;
+  expect([Math.round(box.width), Math.round(box.height)]).toEqual([size.width, size.height]);
 });
 
 test("the sketcher frame has an opaque origin and cannot reach the cookie, the session key, storage or the API", async ({ page }) => {
@@ -87,7 +175,7 @@ test("opened on its own, the sketcher page is sandboxed by the server, not only 
   expect(seen).toEqual({ origin: "null", cookie: "SecurityError" });
   const main = await request.get(`${serviceUrl()}/`);
   expect(main.headers()["content-security-policy"]).toBe("default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; " +
-    "connect-src 'self'; img-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+    "connect-src 'self'; img-src 'self' blob:; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
 });
 
 test("the interface page and the sketcher raise no policy violations", async ({ page }) => {

@@ -1,0 +1,135 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from "@tanstack/react-router";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { MockWorkbench } from "../api/mock/mockApi";
+import type { WorkbenchApi } from "../api/port";
+import { ApiProvider } from "../app/api-context";
+import { LinkStore, LiveProvider } from "../live/LiveProvider";
+import { LOOKUP_NOTICE } from "../submit/MoleculeSources";
+import type { TargetOut } from "../api/types";
+import { SubmitScreen, targetLabel } from "./SubmitScreen";
+
+function show(live = false) {
+  const api = new MockWorkbench({ clock: { now: () => Date.parse("2026-11-24T09:00:00Z") } });
+  const root = createRootRoute({ component: Outlet });
+  const page = createRoute({ getParentRoute: () => root, path: "/submit", component: () => <SubmitScreen /> });
+  const after = [createRoute({ getParentRoute: () => root, path: "/jobs/$jobId", component: () => null }),
+    createRoute({ getParentRoute: () => root, path: "/sets/$setId", component: () => null })];
+  const router = createRouter({ routeTree: root.addChildren([page, ...after]), history: createMemoryHistory({ initialEntries: ["/submit"] }) });
+  render(<ApiProvider api={api}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <LiveProvider api={live ? api : { subscribe: () => () => {} } as unknown as WorkbenchApi} store={new LinkStore()}>
+      <RouterProvider router={router} /></LiveProvider></QueryClientProvider></ApiProvider>);
+  return { api };
+}
+
+describe("the molecules of a new job", () => {
+  it("shows the PubChem notice once above the molecules, however many there are", async () => {
+    show();
+    const user = userEvent.setup();
+    await screen.findByRole("textbox", { name: "SMILES" });
+    await user.click(screen.getByRole("button", { name: "Add another molecule" }));
+    await waitFor(() => expect(screen.getAllByRole("textbox", { name: "SMILES" })).toHaveLength(2));
+    expect(screen.getAllByText(LOOKUP_NOTICE)).toHaveLength(1);
+  });
+
+  it("keeps every molecule when the researcher switches to the list and back", async () => {
+    const { api } = show();
+    const submit = vi.spyOn(api, "submit");
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole("textbox", { name: "SMILES" }), "CCO");
+    await user.type(screen.getByLabelText(/^Name$/), "ethanol");
+    await user.click(screen.getByRole("radio", { name: "List of molecules" }));
+    const list = (await screen.findByRole("textbox", { name: "Molecules, one per line" })) as HTMLTextAreaElement;
+    expect(list.value).toBe("ethanol, CCO");
+    await user.click(list);
+    await user.paste("\nvinyl alcohol, C=CO");
+    await user.click(screen.getByRole("radio", { name: "One molecule per row" }));
+    await waitFor(() => expect(screen.getAllByRole("textbox", { name: "SMILES" }).map((t) => (t as HTMLInputElement).value)).toEqual(["CCO", "C=CO"]));
+    expect(screen.getAllByLabelText(/^Name$/).map((t) => (t as HTMLInputElement).value)).toEqual(["ethanol", "vinyl alcohol"]);
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it("does not send the job while a line of the list has no SMILES string, and shows that problem once", async () => {
+    const { api } = show();
+    const submit = vi.spyOn(api, "submit");
+    const user = userEvent.setup();
+    await screen.findByRole("textbox", { name: "SMILES" });
+    await user.click(screen.getByRole("radio", { name: "List of molecules" }));
+    const list = await screen.findByRole("textbox", { name: "Molecules, one per line" });
+    await user.click(list);
+    await user.paste("water,");
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+    await screen.findByText(/Line 1 has no SMILES string/);
+    expect(screen.getAllByText(/Line 1 has no SMILES string/)).toHaveLength(1);
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it("names the line of the list when the service refuses a molecule", async () => {
+    const { api } = show();
+    vi.spyOn(api, "submit").mockRejectedValue(new Error("molecule 'water': RDKit cannot read this SMILES string"));
+    const user = userEvent.setup();
+    await screen.findByRole("textbox", { name: "SMILES" });
+    await user.click(screen.getByRole("radio", { name: "List of molecules" }));
+    const list = await screen.findByRole("textbox", { name: "Molecules, one per line" });
+    await user.click(list);
+    await user.paste("\nethanol, CCO\n\nwater, O");
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+    expect((await screen.findAllByRole("alert")).map((a) => a.textContent)).toContain("Line 4 of the list has a problem.");
+  });
+
+  it("does not send a SMILES string whose mistake its field has explained", async () => {
+    const { api } = show();
+    const submit = vi.spyOn(api, "submit");
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole("textbox", { name: "SMILES" }), "O2");
+    await user.type(screen.getByLabelText(/^Name$/), "oxygen");
+    await screen.findByText("The 2 after O opens a ring that never closes.");
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+    expect((await screen.findAllByRole("alert")).map((a) => a.textContent))
+      .toContain("Molecule 1: the SMILES string has a mistake, which its SMILES field explains.");
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it("points to the XYZ structure when the service refuses a molecule given as coordinates", async () => {
+    const { api } = show();
+    vi.spyOn(api, "submit").mockRejectedValue(new Error("molecule 'pair': atoms 1 and 2 are 0.10 Å apart"));
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText(/^Name$/), "pair");
+    await user.click(screen.getByRole("radio", { name: "XYZ coordinates (ångström)" }));
+    await user.click(screen.getByRole("textbox", { name: "XYZ structure" }));
+    await user.paste("H 0 0 0\nH 0 0 0.1");
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+    const alerts = (await screen.findAllByRole("alert")).map((a) => a.textContent);
+    expect([alerts.includes("Molecule 1 has a problem; see the message under its XYZ structure."),
+      alerts.some((a) => a?.includes("0.10 Å apart"))]).toEqual([true, true]);
+  });
+
+  it("points to the one-molecule-per-row mode for name lookup while the list is shown", async () => {
+    show();
+    const user = userEvent.setup();
+    await screen.findByRole("textbox", { name: "SMILES" });
+    await user.click(screen.getByRole("radio", { name: "List of molecules" }));
+    expect(screen.getByText("Name lookup is available in the One molecule per row mode.")).toBeTruthy();
+    expect(screen.queryByText(LOOKUP_NOTICE)).toBeNull();
+  });
+});
+
+describe("the Target list", () => {
+  it("labels a Slurm target with the stub engine as stand-in values", () => {
+    expect(targetLabel({ name: "cluster-a", config: { kind: "slurm", engine: "stub" } } as TargetOut))
+      .toBe("cluster-a (stand-in values, no calculation)");
+  });
+
+  it("leaves a real target's name as it is", () => {
+    expect(targetLabel({ name: "cluster-a", config: { kind: "slurm", engine: "real" } } as TargetOut)).toBe("cluster-a");
+  });
+
+  it("shows a project created elsewhere in the open form's Project list", async () => {
+    const { api } = show(true);
+    await screen.findByRole("textbox", { name: "SMILES" });
+    await api.createProject({ name: "Made elsewhere" });
+    expect(await screen.findByRole("option", { name: "Made elsewhere" })).toBeTruthy();
+  });
+});

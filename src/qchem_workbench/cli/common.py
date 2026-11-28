@@ -1,10 +1,12 @@
 """What every qcw command shares: exit codes, --json output, errors, paging and the service
 client."""
 
+import errno
 import json
 import re
 from collections.abc import Callable
 from enum import StrEnum
+from pathlib import Path
 from typing import Annotated, Any, NoReturn
 
 import typer
@@ -20,6 +22,7 @@ from .client import (
     ServiceUnavailable,
     connect,
 )
+from .interaction import record_no_input, resolve_actor
 
 EXIT_OK, EXIT_INTERNAL, EXIT_INPUT, EXIT_FAILED, EXIT_ENGINE = 0, 1, 2, 3, 4
 EXIT_SERVICE, EXIT_TIMEOUT, EXIT_STORAGE_FULL, EXIT_SETUP = 5, 6, 7, 8
@@ -46,11 +49,39 @@ def exit_code(error: ApiError) -> int:
 DeviceChoice = StrEnum("DeviceChoice", {d.upper(): d for d in DEVICES})
 JsonOption = Annotated[bool, typer.Option("--json", help="Print one JSON document (its schema "
                                                          "is listed by qcw schemas)")]
+ACTOR_HELP = ("Label for who made this request, for example an agent's name (also QCW_ACTOR). "
+              "Every command accepts it, before or after the command's name. An --actor after "
+              "the name wins over one before it (qcw --actor x open), and either wins over "
+              "QCW_ACTOR. A job or edit records the label, and a job with an actor label never "
+              "uses a cluster's automation host; it starts and is checked only while the "
+              "researcher's own login is open. With a label set, no command asks a question. "
+              "Agents should set it.")
+NO_INPUT_HELP = ("Run in non-interactive mode: no command asks a question (also "
+                 "QCW_NO_INPUT=1). Every command accepts it, before or after the command's "
+                 "name, for example qcw --no-input start or qcw start --no-input")
 ActorOption = Annotated[str | None, typer.Option(
-    "--actor", envvar="QCW_ACTOR",
-    help="Label for who made this request, for example an agent's name (also QCW_ACTOR). A "
-         "job with an actor label never uses a cluster's automation host; it starts and is "
-         "checked only while the researcher's own login is open. Agents should set it.")]
+    "--actor", envvar="QCW_ACTOR", callback=resolve_actor, help=ACTOR_HELP)]
+NoInputOption = Annotated[bool, typer.Option(
+    "--no-input", callback=record_no_input, help=NO_INPUT_HELP)]
+
+
+def _shared(actor: ActorOption = None, no_input: NoInputOption = False) -> None:
+    """Only its options are used: shared_options() takes them from it."""
+
+
+def shared_options() -> list:
+    """The --actor and --no-input options that main.QcwGroup gives every command and group
+    which lacks them, built once from the same definitions a command declares. They pass no
+    value to the command's function (expose_value is false); their callbacks record what was
+    given for the mode decision (cli/interaction.py)."""
+    import typer.main
+
+    shared = typer.Typer(add_completion=False)
+    shared.command()(_shared)
+    params = list(typer.main.get_command(shared).params)
+    for param in params:
+        param.expose_value = False
+    return params
 LimitOption = Annotated[int, typer.Option("--limit", min=1, help="Show at most this many")]
 OffsetOption = Annotated[int, typer.Option("--offset", min=0, help="Skip this many first")]
 AllOption = Annotated[bool, typer.Option("--all", help="Show every one, fetching page after "
@@ -139,3 +170,28 @@ def count_line(shown: int, total: int, offset: int, noun: str) -> str:
     if offset and shown:
         text += f", from number {offset + 1}"
     return text
+
+
+def write_download(client, path: str, out: Path, force: bool, as_json: bool):
+    """Write the ZIP the service sends for `path` to `out`, through a .part file so that a
+    refusal, a stop part way or Ctrl+C leaves no short file. Returns the size in bytes and the
+    response headers."""
+    out = out.resolve()
+    if out.exists() and not force:
+        fail(f"{out} exists; give --force to replace it", EXIT_INPUT, as_json)
+    if not out.parent.is_dir():
+        fail(f"the folder {out.parent} does not exist", EXIT_INPUT, as_json)
+    partial = out.with_name(out.name + ".part")
+    try:
+        with partial.open("wb") as sink:
+            headers = api(as_json, lambda: client.download(path, sink))
+        size = partial.stat().st_size
+        partial.replace(out)
+    except (typer.Exit, KeyboardInterrupt):
+        partial.unlink(missing_ok=True)
+        raise
+    except OSError as exc:
+        partial.unlink(missing_ok=True)
+        fail(f"could not write {out}: {exc.strerror or exc}",
+             EXIT_STORAGE_FULL if exc.errno == errno.ENOSPC else EXIT_INPUT, as_json)
+    return size, headers

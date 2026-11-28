@@ -15,7 +15,17 @@ same for every command:
   130  interrupted (SIGINT, SIGTERM, or SIGBREAK on Windows)
 An error is printed as qcw.error.v1 {"schema", "error", "code"}, where "code" equals the exit
 code; an unexpected exception also carries "reason": "internal_error". The same applies to usage
-errors such as a missing argument or an unknown option. No command waits for terminal input.
+errors such as a missing argument or an unknown option.
+
+The command line has an interactive and a non-interactive mode, with the same commands, options
+and JSON output (cli/interaction.py). A command runs in non-interactive mode when an actor label
+is set (QCW_ACTOR or --actor), when --no-input is given or QCW_NO_INPUT is true, when the output
+is JSON, or when standard input or standard output is not an interactive console. It then never
+asks a question: it uses the safe default or stops with a message that names the option to pass.
+Only in interactive mode, with a person at a console, may a command ask before a consequential
+action, as qcw start and qcw open do before they restart a service whose code comes from another
+folder (cli/stale.py). Every command accepts --actor and --no-input, before or after its name
+(QcwGroup).
 """
 
 import json
@@ -37,15 +47,17 @@ from typer.exceptions import Abort
 
 from .. import __version__
 from ..core.calculation import DEVICES
-from ..core.defaults import DEFAULTS
+from ..core.defaults import DEFAULTS, setting_label
 from ..core.gpu import cuda_version_text, gpu_is_usable, launch_mode, no_gpu_reason
 from ..core.methods import METHODS
+from ..core.minimum import not_minimum_label
 from ..executors.base import EngineUnavailable
 from ..executors.local import LocalDockerExecutor
 from . import (
     admin_cmds,
     common,
     edit_cmds,
+    interaction,
     job_cmds,
     molecule_cmds,
     project_cmds,
@@ -88,14 +100,34 @@ def use_utf8_output(streams=None) -> None:
             reconfigure(encoding="utf-8", errors="replace")
 
 
+def add_shared_options(command, shared: list) -> None:
+    """Give command, and every command and group under it, the shared --actor and --no-input
+    options (common.shared_options) that it does not declare itself."""
+    names = {name for param in command.params for name in getattr(param, "opts", ())}
+    command.params.extend(p for p in shared if not names & set(p.opts))
+    for sub in getattr(command, "commands", {}).values():
+        add_shared_options(sub, shared)
+
+
 class QcwGroup(TyperGroup):
-    """Turns usage errors and unexpected exceptions into qcw.error.v1 under --json."""
+    """Turns usage errors and unexpected exceptions into qcw.error.v1 under --json, and gives
+    every command the shared --actor and --no-input options."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        add_shared_options(self, common.shared_options())
 
     def main(self, args=None, prog_name=None, complete_var=None, standalone_mode=True,
              **extra):
         use_utf8_output()
         argv = list(sys.argv[1:] if args is None else args)
         as_json = "--json" in argv
+        try:
+            return self._main(args, prog_name, complete_var, standalone_mode, as_json, **extra)
+        finally:
+            interaction.clear_given()  # the next command, in a test's CliRunner, starts afresh
+
+    def _main(self, args, prog_name, complete_var, standalone_mode, as_json, **extra):
         try:
             if not as_json:
                 return super().main(args=args, prog_name=prog_name, complete_var=complete_var,
@@ -127,9 +159,17 @@ class QcwGroup(TyperGroup):
             sys.exit(EXIT_INTERNAL)
 
 
+MODES_HELP = ("A command never asks a question when an actor label is set (QCW_ACTOR or "
+              "--actor), when --no-input is given or QCW_NO_INPUT=1 is set, when the output is "
+              "JSON, or when standard input or standard output is not an interactive console. "
+              "It then uses the safe default or stops with an error that names the option to "
+              "pass. Only a person at a console is asked, and only before a consequential "
+              "action.")
 app = typer.Typer(cls=QcwGroup, no_args_is_help=True, add_completion=False,
                   help="qchem-workbench: run quantum-chemistry jobs (working name). "
-                  + EXIT_HELP)
+                  + MODES_HELP + " " + EXIT_HELP)
+
+
 engine_app = typer.Typer(no_args_is_help=True, help="Build and inspect the engine image.")
 app.add_typer(engine_app, name="engine")
 start_cmd.register(app)
@@ -186,15 +226,39 @@ def _cancel_submission(client, sub: dict, ids: list[str]) -> None:
             pass  # the job ended meanwhile, or the service went away; its state is read next
 
 
+def _cancel_waiting(client, sub: dict, as_json: bool) -> tuple[str, int] | None:
+    """For --no-approval-wait: cancel the submission's jobs that still wait for the researcher's
+    approval. The service cancels only those, so a job approved in the meantime keeps its place.
+    When every job of the submission was cancelled the command ends here with exit 2; otherwise
+    it names the cancelled jobs, and the run waits for the others and exits 2 at the end."""
+    cancelled = common.api(as_json, lambda: client.post(
+        f"/submissions/{sub['submission_id']}/cancel-waiting"))
+    if not cancelled:
+        return None
+    reasons = "; ".join(dict.fromkeys(r for j in cancelled
+                                      for r in (*j["submission_reasons"], *j["approval_reasons"])))
+    if len(cancelled) == len(sub["jobs"]):
+        _fail(f"the jobs need the researcher's approval ({reasons}) and were cancelled because "
+              "of --no-approval-wait", EXIT_INPUT, as_json)
+    names = ", ".join(j["name"] for j in cancelled)
+    verb = "needs" if len(cancelled) == 1 else "need"
+    message = (f"{len(cancelled)} of the {len(sub['jobs'])} jobs ({names}) {verb} the "
+               f"researcher's approval ({reasons}) and {'was' if len(cancelled) == 1 else 'were'} "
+               "cancelled because of --no-approval-wait")
+    typer.echo(f"qcw: {message}; the other jobs run as usual", err=True)
+    return (f"{message}.", EXIT_INPUT)
+
+
 @app.command(help=(
     "Submit every molecule in INPUT_FILE through the workbench service, wait for the jobs and "
     "print their results. Jobs go to the project in --out (created and registered when new) or "
     "to --project. Each job gets a new folder, so an earlier result is never overwritten. "
     "Jobs above the approval limits wait for the researcher's approval in the workbench window; "
-    "with --no-approval-wait they are cancelled instead and the command exits 2. "
+    "with --no-approval-wait the jobs that wait are cancelled instead, the others run, and the "
+    "command exits 2. "
     "With --target stub, on a service started with qcw service start --demo, the jobs get "
     "labelled stand-in results and no calculation is run. "
-    + EXIT_HELP + " Example: qcw run examples/water-opt-freq.toml --out results --json"))
+    "Example: qcw run examples/water-opt-freq.toml --out results --json"))
 def run(
     input_file: Annotated[Path, typer.Argument(help="TOML job input, for example "
                                                "examples/water-opt-freq.toml")],
@@ -208,8 +272,8 @@ def run(
     timeout: Annotated[float | None, typer.Option(help="Stop waiting after this many seconds; "
                                                        "the jobs stay queued")] = None,
     no_approval_wait: Annotated[bool, typer.Option(
-        "--no-approval-wait", help="When the jobs need the researcher's approval, cancel them "
-        "and exit 2 instead of waiting, for unattended runs")] = False,
+        "--no-approval-wait", help="Cancel the jobs that need the researcher's approval and "
+        "exit 2 instead of waiting for them, for unattended runs")] = False,
     actor: ActorOption = None,
     as_json: Annotated[bool, typer.Option("--json", help="Print JSON (schema qcw.run.v1)")] = False,
 ) -> None:
@@ -226,14 +290,12 @@ def run(
     if not as_json:
         typer.echo(f"qcw: submitted {len(ids)} job(s) to target {target}; waiting for them to "
                    "finish", err=True)
-    if sub["approval_required"] and no_approval_wait:
-        _cancel_submission(client, sub, ids)
-        _fail(f"the jobs need the researcher's approval ({'; '.join(sub['approval_reasons'])}) "
-              "and were cancelled because of --no-approval-wait", EXIT_INPUT, as_json)
-    if sub["approval_required"]:
-        typer.echo("qcw: these jobs wait for the researcher's approval in the workbench window "
-                   f"(open it with qcw open): {'; '.join(sub['approval_reasons'])}", err=True)
     error: tuple[str, int] | None = None
+    if sub["waiting_job_ids"] and no_approval_wait:
+        error = _cancel_waiting(client, sub, as_json)
+    elif sub["waiting_job_ids"]:
+        text = job_cmds.waiting_text(sub) or ""
+        typer.echo(f"qcw: {text[:1].lower()}{text[1:]}", err=True)
     with _signals_as_interrupt():
         try:
             jobs, outcome = common.api(as_json, lambda: job_cmds.wait_for(
@@ -270,8 +332,9 @@ def run(
         if error is not None:
             typer.echo(f"error: {error[0]}", err=True)
         if entries:
-            typer.echo("All results are gas-phase values. Provisional defaults (pending expert "
-                       f"review): {', '.join(entries[0]['provisional_defaults'])}.")
+            plain = ", ".join(setting_label(k) for k in entries[0]["provisional_defaults"])
+            typer.echo("All results are gas-phase values. Provisional defaults, pending a "
+                       f"chemist's review: {plain}.")
     if error is not None:
         raise typer.Exit(error[1])
     raise typer.Exit(EXIT_FAILED if any(e["status"] != "completed" for e in entries)
@@ -282,9 +345,9 @@ def _print_job(entry: dict) -> None:
     if entry["status"] == "completed":
         line = f"  completed: E = {entry['energy_hartree']:.10f} hartree"
         if entry["is_minimum"] is False:
-            line += "  NOT A MINIMUM"
-            if entry["imaginary_count"]:
-                line += ": imaginary frequencies present"
+            cause = entry.get("not_minimum_cause")
+            line += (f"  NOT A MINIMUM: {cause}" if cause
+                     else "  " + not_minimum_label(entry["imaginary_count"]))
         typer.echo(line)
         if entry.get("stand_in"):
             typer.echo("  STAND-IN VALUES from the stub engine: no calculation was run, so they "
@@ -312,8 +375,7 @@ def _print_job(entry: dict) -> None:
         typer.echo(f"    - {suggestion}")
 
 
-@app.command(help="List the offered methods and the chemistry defaults with their sources. "
-            + EXIT_HELP)
+@app.command(help="List the offered methods and the chemistry defaults with their sources.")
 def methods(as_json: Annotated[bool, typer.Option("--json", help="Print JSON (schema "
                                                   "qcw.methods.v1)")] = False) -> None:
     data = {
@@ -322,7 +384,7 @@ def methods(as_json: Annotated[bool, typer.Option("--json", help="Print JSON (sc
                      "gpu_enabled": m.gpu_enabled, "cpu_gradients": m.cpu_gradients,
                      "notes": m.notes, "source": m.source}
                     for m in METHODS.values()],
-        "defaults": {k: asdict(d) for k, d in DEFAULTS.items()},
+        "defaults": {k: asdict(d) | {"label": setting_label(k)} for k, d in DEFAULTS.items()},
     }
     if as_json:
         typer.echo(json.dumps(data, indent=2))
@@ -339,7 +401,7 @@ def methods(as_json: Annotated[bool, typer.Option("--json", help="Print JSON (sc
 
 
 @engine_app.command("build", help="Build the engine image from this source checkout. "
-                    "Docker's build output goes to stderr. " + EXIT_HELP)
+                    "Docker's build output goes to stderr.")
 def engine_build(
     tag: Annotated[str, typer.Option()] = DEFAULT_IMAGE,
     as_json: Annotated[bool, typer.Option("--json", help="Print JSON (schema "
@@ -381,7 +443,7 @@ def engine_build(
 @engine_app.command("info", help="Show the engine image this version uses, whether it is built, "
                     "and the GPU that the engine container sees, with the launch mode the "
                     "runner would use. The GPU probe runs inside the engine container with no "
-                    "network. " + EXIT_HELP)
+                    "network.")
 def engine_info(
     image: Annotated[str, typer.Option()] = DEFAULT_IMAGE,
     as_json: Annotated[bool, typer.Option("--json", help="Print JSON (schema "

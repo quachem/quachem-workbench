@@ -187,3 +187,32 @@ def test_def2_svp_is_accepted_for_hydrogen_iodide():
 def test_every_aug_cc_pvnz_pp_set_covers_iodine_in_the_shipped_coverage():
     for n in "dtq5":
         check_basis_covers(f"aug-cc-pV{n}Z-PP", ["I"])
+
+
+def test_auxiliary_fitting_sets_are_recognised_by_name():
+    from qchem_workbench.core.basis import is_auxiliary
+    named = ["def2-TZVPP-JKFIT", "def2tzvppjfit", "cc-pVTZ-RIFIT", "def2-SVP-RI",
+             "cc-pVDZ-F12-OPTRI",
+             "def2-universal-jkfit", "def2-mTZVPP-RIJ"]
+    assert all(is_auxiliary(n) for n in named)
+    pyscf_own = ["ahlrichscfit", "ccpvdzfit", "ccpvtzfit", "demoncfit", "dgaussa1cfit",
+                 "dgaussa2cfit", "weigendcfit"]
+    assert [n for n in pyscf_own if not is_auxiliary(n)] == []
+    orbital = ["def2-TZVPP", "cc-pVDZ", "6-31G*", "def2-mTZVPP", "vDZP"]
+    assert not any(is_auxiliary(n) for n in orbital)
+
+
+def test_the_basis_search_leaves_out_auxiliary_sets_and_names_6_31g_star_once():
+    from qchem_workbench.core.basis import search_basis_names
+    found = search_basis_names("def2 tzvpp", 50)
+    assert ("def2-tzvpp", "def2-TZVPP") in found
+    assert not [d for _, d in found if "fit" in d.lower() or d.lower().endswith("ri")]
+    star = [d for q in ("631g*", "631gs") for _, d in search_basis_names(q, 50)]
+    assert "6-31G*" in star and "631gs" not in star
+
+
+def test_an_auxiliary_set_is_refused_as_an_orbital_basis_with_a_plain_message():
+    message = (r"^def2-tzvpp-jkfit is an auxiliary \(fitting\) basis set; "
+               r"choose an orbital basis set such as def2-TZVPP$")
+    with pytest.raises(SettingError, match=message):
+        check_basis_covers("def2-tzvpp-jkfit", ["C", "H"])

@@ -1,8 +1,8 @@
 // The one interface every screen uses to reach the workbench. Two adapters implement it:
 // http.ts talks to the service, and mock/mockApi.ts simulates it for development and tests.
 import type {
-  ApprovalLimits, ErrorOut, HealthOut, JobOut, JobPage, ArchiveLinkOut, JobState, MethodsOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut,
-  ProjectIn, ProjectOut, RebuildOut, RegisterIn, ResultOut, StartMode, StartModeOut, ServiceOut, SetOut, SetPage, Settings, SettingsPatch, SubmissionIn,
+  ApprovalLimits, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, ArchiveLinkOut, PaperLinkOut, JobState, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut,
+  ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, StartMode, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, StartModeOut, ServiceOut, SetOut, SetPage, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn,
   TargetConfig,
 } from "./types";
@@ -20,6 +20,9 @@ export interface JobQuery {
   offset?: number;
 }
 
+/** The filters of the grouped job listing, in which each job set is one entry. */
+export type EntryQuery = Pick<JobQuery, "project" | "state" | "q" | "limit" | "offset">;
+
 /** The page sizes the interface asks for; the service allows up to 1000 jobs and 200 sets. */
 export const JOB_PAGE_SIZE = 200;
 export const SET_PAGE_SIZE = 50;
@@ -35,6 +38,8 @@ export type LinkState = "open" | "retrying" | "signed-out";
 export type LiveEvent =
   | { kind: "job"; id: string; job: JobOut }
   | { kind: "target"; id: string; target: TargetOut }
+  /** A project was renamed; its jobs and job sets carry the new name when read again. */
+  | { kind: "project"; id: string; project: ProjectOut }
   /** A running job's latest progress; the service sends no job event with it. */
   | { kind: "progress"; id: string; jobId: string; progress: ProgressOut }
   | { kind: "resync" }
@@ -92,11 +97,25 @@ export interface WorkbenchApi {
   createProject(body: ProjectIn): Promise<ProjectOut>;
   registerProject(body: RegisterIn): Promise<ProjectOut>;
   project(project: string): Promise<ProjectOut>;
+  /** Rename a project; the service answers 409 when another project has the name. */
+  renameProject(project: string, body: ProjectPatch): Promise<ProjectOut>;
   submit(body: SubmissionIn): Promise<SubmissionOut>;
   /** One page of jobs, newest first unless the query asks for queue order, with the total that match. */
   jobs(query?: JobQuery): Promise<JobPage>;
+  /** One page of the job listing with each job set as one entry, newest first, with the total of entries. */
+  jobEntries(query?: EntryQuery): Promise<EntryPage>;
   job(jobId: string): Promise<JobOut>;
   result(jobId: string): Promise<ResultOut>;
+  /** The scale factors on offer for a finished job: the workbench's fitted factor when it applies to the result's engine image, and published factors with their sources. */
+  scaleFactors(jobId: string): Promise<ScaleFactorsOut>;
+  /** The researcher's IR data saved with the job; an empty record (updated_at null) when none is saved. */
+  irAnnotations(jobId: string): Promise<IrAnnotations>;
+  /**
+   * Save the researcher's IR data with the job, in place of what it had. The body names the updated_at it was
+   * based on; the service answers 409 when the saved record changed since, and 413 above 2,000 peaks or 20,000
+   * trace points. `keepalive` lets the request finish while the page closes.
+   */
+  saveIrAnnotations(jobId: string, body: IrAnnotationsIn, options?: { keepalive?: boolean }): Promise<IrAnnotations>;
   cancel(jobId: string): Promise<JobOut>;
   setPriority(jobId: string, priority: number): Promise<JobOut>;
   move(jobId: string, body: MoveIn): Promise<JobOut>;
@@ -105,6 +124,10 @@ export interface WorkbenchApi {
   /** One page of a project's job sets, newest first. */
   sets(project: string, query?: SetQuery): Promise<SetPage>;
   set(setId: string): Promise<SetOut>;
+  /** The set's energies compared: each level of theory ranked lowest first, with its sentence. */
+  setComparison(setId: string): Promise<ComparisonOut>;
+  /** The set's molecules ranked by how well each predicted IR spectrum matches a measured one. */
+  spectrumMatch(setId: string, body: SpectrumMatchIn): Promise<SpectrumMatchOut>;
   cancelSet(setId: string): Promise<SetOut>;
   rescheduleSet(setId: string, notBefore: string | null): Promise<SetOut>;
   targets(): Promise<TargetOut[]>;
@@ -129,12 +152,28 @@ export interface WorkbenchApi {
   setApprovalLimits(body: ApprovalLimits): Promise<Settings>;
   approvals(): Promise<JobOut[]>;
   approve(jobId: string): Promise<JobOut>;
+  /** Approve every job of one submission that still waits; only a browser session may. */
+  approveSubmission(submissionId: string): Promise<JobOut[]>;
   reject(jobId: string): Promise<JobOut>;
   rebuildIndex(): Promise<RebuildOut>;
   /** The methods and basis sets on offer, with each method's caveat notes. */
   methods(): Promise<MethodsOut>;
+  /** The curated basis sets, and the basis sets whose name contains `q`, ignoring case, hyphens and spaces. */
+  basisSets(q: string, limit?: number): Promise<BasisListOut>;
+  /** Check a basis set name against the elements of the molecules it is for. */
+  checkBasis(name: string, elements: string[]): Promise<BasisCheckOut>;
   /** Build the 3D structure of a SMILES string, a sketch or a structure file, on the researcher's computer. */
   prepareMolecule(body: PrepareIn): Promise<PreparedOut>;
+  /** Open a 3D editor session on a structure file or structure records, which the editor page then shows. */
+  openEditorSession(body: EditorSessionIn): Promise<EditorStateOut>;
+  /** Close a 3D editor session; `keepalive` lets the request finish while the page closes. */
+  closeEditorSession(sessionId: string, options?: { keepalive?: boolean }): Promise<void>;
+  /** Check a SMILES string as the researcher types: its formula, or a plain-language explanation of what is wrong. Nothing is prepared. */
+  checkSmiles(text: string, signal?: AbortSignal): Promise<CheckOut>;
+  /** A 2D drawing of a structure as an SVG image, to show in an img element. */
+  depict(body: DepictIn, signal?: AbortSignal): Promise<Blob>;
+  /** The same structure as a MOL block with 2D coordinates, to reopen it in the sketcher. */
+  depictMolblock(body: DepictIn): Promise<DepictOut>;
   /**
    * Look a molecule name up in PubChem. The service sends the name, and only the name, to PubChem
    * (NCBI) over HTTPS; it answers 409 without sending anything while the researcher has turned
@@ -156,6 +195,14 @@ export interface WorkbenchApi {
    * for 60 seconds. `url` is absolute.
    */
   projectArchive(project: string): Promise<ArchiveLinkOut>;
+  /**
+   * A single-use link to one job's ZIP for a paper: structure, summary, full result, frequencies,
+   * saved peaks, METHODS.md and README.txt. The service builds the ZIP when it answers, so a job
+   * without a completed result is refused here. `url` is absolute.
+   */
+  jobPaper(jobId: string): Promise<PaperLinkOut>;
+  /** A single-use link to a job set's ZIP for a paper, with one methods paragraph for the whole set. */
+  setPaper(setId: string): Promise<PaperLinkOut>;
   /** Keep the SMTP password in the system keyring through the service; it is never stored here. */
   setEmailPassword(password: string): Promise<void>;
   /** Receive job changes, resync requests and link changes until the returned function runs. */
@@ -173,10 +220,15 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
   createProject: { method: "post", path: "/api/v1/projects", status: 201 },
   registerProject: { method: "post", path: "/api/v1/projects/register", status: 200 },
   project: { method: "get", path: "/api/v1/projects/{project}", status: 200 },
+  renameProject: { method: "patch", path: "/api/v1/projects/{project}", status: 200 },
   submit: { method: "post", path: "/api/v1/submissions", status: 201 },
   jobs: { method: "get", path: "/api/v1/jobs", status: 200 },
+  jobEntries: { method: "get", path: "/api/v1/job-entries", status: 200 },
   job: { method: "get", path: "/api/v1/jobs/{job_id}", status: 200 },
   result: { method: "get", path: "/api/v1/jobs/{job_id}/result", status: 200 },
+  scaleFactors: { method: "get", path: "/api/v1/jobs/{job_id}/scale-factors", status: 200 },
+  irAnnotations: { method: "get", path: "/api/v1/jobs/{job_id}/ir-annotations", status: 200 },
+  saveIrAnnotations: { method: "put", path: "/api/v1/jobs/{job_id}/ir-annotations", status: 200 },
   cancel: { method: "post", path: "/api/v1/jobs/{job_id}/cancel", status: 200 },
   setPriority: { method: "post", path: "/api/v1/jobs/{job_id}/priority", status: 200 },
   move: { method: "post", path: "/api/v1/jobs/{job_id}/move", status: 200 },
@@ -184,6 +236,8 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
   rerun: { method: "post", path: "/api/v1/jobs/{job_id}/rerun", status: 201 },
   sets: { method: "get", path: "/api/v1/sets", status: 200 },
   set: { method: "get", path: "/api/v1/sets/{set_id}", status: 200 },
+  setComparison: { method: "get", path: "/api/v1/sets/{set_id}/comparison", status: 200 },
+  spectrumMatch: { method: "post", path: "/api/v1/sets/{set_id}/spectrum-match", status: 200 },
   cancelSet: { method: "post", path: "/api/v1/sets/{set_id}/cancel", status: 200 },
   rescheduleSet: { method: "post", path: "/api/v1/sets/{set_id}/reschedule", status: 200 },
   targets: { method: "get", path: "/api/v1/targets", status: 200 },
@@ -206,14 +260,24 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
   setApprovalLimits: { method: "put", path: "/api/v1/settings/approval", status: 200 },
   approvals: { method: "get", path: "/api/v1/approvals", status: 200 },
   approve: { method: "post", path: "/api/v1/approvals/{job_id}/approve", status: 200 },
+  approveSubmission: { method: "post", path: "/api/v1/approvals/submissions/{submission_id}/approve", status: 200 },
   reject: { method: "post", path: "/api/v1/approvals/{job_id}/reject", status: 200 },
   rebuildIndex: { method: "post", path: "/api/v1/index/rebuild", status: 200 },
   methods: { method: "get", path: "/api/v1/methods", status: 200 },
+  basisSets: { method: "get", path: "/api/v1/basis-sets", status: 200 },
+  checkBasis: { method: "post", path: "/api/v1/basis-sets/check", status: 200 },
   prepareMolecule: { method: "post", path: "/api/v1/molecules/prepare", status: 200 },
+  openEditorSession: { method: "post", path: "/api/v1/editor/sessions", status: 201 },
+  closeEditorSession: { method: "delete", path: "/api/v1/editor/sessions/{session_id}", status: 204 },
+  checkSmiles: { method: "post", path: "/api/v1/molecules/check", status: 200 },
+  depict: { method: "post", path: "/api/v1/molecules/depict", status: 200 },
+  depictMolblock: { method: "post", path: "/api/v1/molecules/depict", status: 200 },
   lookupName: { method: "get", path: "/api/v1/lookup/name", status: 200 },
   startMode: { method: "get", path: "/api/v1/service/start-mode", status: 200 },
   setStartMode: { method: "put", path: "/api/v1/service/start-mode", status: 200 },
   projectArchive: { method: "post", path: "/api/v1/projects/{project}/archive-link", status: 200 },
+  jobPaper: { method: "post", path: "/api/v1/jobs/{job_id}/paper-link", status: 200 },
+  setPaper: { method: "post", path: "/api/v1/sets/{set_id}/paper-link", status: 200 },
   setEmailPassword: { method: "put", path: "/api/v1/settings/email-password", status: 204 },
 };
 
@@ -221,13 +285,14 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
 export const NOT_USED: Record<string, string> = {
   "post /api/v1/service/stop": "stopping the service is a command-line action (qcw service stop)",
   "post /api/v1/auth/browser-code": "qcw open requests sign-in codes with the command-line token",
+  "post /api/v1/submissions/{submission_id}/cancel-waiting": "qcw run --no-approval-wait cancels the jobs that still wait for approval; in the interface the researcher rejects a waiting job on the Approvals page",
   "get /api/v1/projects/{project}/archive": "the interface downloads through a single-use link (archive-link); this route streams the same archive to the command line, which sends its token",
+  "get /api/v1/jobs/{job_id}/paper": "the interface downloads through a single-use link (paper-link); this route sends the same ZIP to the command line, which sends its token",
+  "get /api/v1/sets/{set_id}/paper": "the interface downloads through a single-use link (paper-link); this route sends the same ZIP to the command line, which sends its token",
   "get /api/v1/downloads/archive": "a browser follows this link itself, with the single-use token the link carries, so no call of the interface reaches it",
-  "get /api/v1/events": "subscribe() reads it as Server-Sent Events; its data is a JobOut or, for event: target, a TargetOut",
+  "get /api/v1/events": "subscribe() reads it as Server-Sent Events; its data is a JobOut or, for event: target, a TargetOut, for event: project, a ProjectOut",
   "get /api/v1/editor/vocabulary": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
-  "post /api/v1/editor/sessions": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
   "get /api/v1/editor/sessions/{session_id}": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
-  "delete /api/v1/editor/sessions/{session_id}": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
   "post /api/v1/editor/sessions/{session_id}/commands": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
   "post /api/v1/editor/sessions/{session_id}/input": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
   "post /api/v1/editor/sessions/{session_id}/cancel": "the 3D editor (@qcw/editor) calls the editor routes through its own client",

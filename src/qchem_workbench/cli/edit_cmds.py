@@ -11,7 +11,6 @@ import typer
 from . import common
 from .client import ApiError, ServiceUnavailable
 from .common import (
-    EXIT_HELP,
     EXIT_INPUT,
     EXIT_STORAGE_FULL,
     ActorOption,
@@ -24,10 +23,11 @@ from .documents import document
 
 edit_app = typer.Typer(no_args_is_help=True, help=(
     "Edit structures with the 3D editor's command language: the same commands, selections "
-    "and log as the editor window. " + EXIT_HELP))
+    "and log as the editor window."))
 
 FileArgument = Annotated[Path, typer.Argument(
-    exists=True, dir_okay=False, help="The structure to edit: an .xyz, .sdf or .mol file")]
+    exists=True, dir_okay=False,
+    help="The structure to edit: an .xyz, .sdf or .mol file, or a molecule record in .json")]
 
 
 def _read(path: Path, what: str, as_json: bool) -> str:
@@ -86,10 +86,11 @@ def _print_result(doc: dict) -> None:
     "Open a structure file, run command lines on it in order, and print the result. Each "
     "--command is one line of the editor's language; --script reads one line per row (rows "
     "starting with # are comments); --replay runs a saved editor log first, which must start "
-    "from this structure. The run stops at the first line that fails and exits 2 without "
-    "writing files. Window commands (tool, bind, keys, and the view and display commands) are "
-    "refused, because the command line has no window. Example: qcw edit run water.xyz -c "
-    "\"distance 1, 2, 0.96\" -c \"angle 2, 1, 3, 104.5\" --out water-edited.xyz --json"))
+    "from this structure with its charge (--charge gives it). The run stops at the first line "
+    "that fails and exits 2 without writing files. Window commands (tool, bind, keys, and the "
+    "view and display commands) are refused, because the command line has no window. Example: "
+    "qcw edit run water.xyz -c \"distance 1, 2, 0.96\" -c \"angle 2, 1, 3, 104.5\" "
+    "--out water-edited.xyz --json"))
 def run(file: FileArgument,
         commands: Annotated[list[str] | None, typer.Option(
             "--command", "-c", help="One command line; repeat for more")] = None,
@@ -97,6 +98,9 @@ def run(file: FileArgument,
             exists=True, dir_okay=False, help="A file of command lines, one per row")] = None,
         replay: Annotated[Path | None, typer.Option(
             exists=True, dir_okay=False, help="An editor log to replay first")] = None,
+        charge: Annotated[int | None, typer.Option(
+            help="The structure's charge; without it, a molecule record's charge or an SDF "
+                 "or MOL file's formal charges give it, and an XYZ file has charge 0")] = None,
         out: Annotated[Path | None, typer.Option(
             help="Write the active structure here as XYZ")] = None,
         log_out: Annotated[Path | None, typer.Option(
@@ -108,8 +112,10 @@ def run(file: FileArgument,
                                     if script else [])
     log_text = _read(replay, "editor log", as_json) if replay is not None else None
     client = common.service(actor, as_json)
-    state = api(as_json, lambda: client.post("/editor/sessions",
-                                             {"file": {"name": file.name, "text": text}}))
+    opened = {"name": file.name, "text": text}
+    if charge is not None:
+        opened["charge"] = charge
+    state = api(as_json, lambda: client.post("/editor/sessions", {"file": opened}))
     session = f"/editor/sessions/{state['session_id']}"
     results, error = [], None
     try:

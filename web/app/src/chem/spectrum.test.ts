@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { broadened, matchPeaks, parsePeakList, parseSpectrum, scaleModes } from "./spectrum";
+import fixture from "../../../../tests/fixtures/measured-peaks.json";
+import { broadened, matchPeaks, parsePeakList, parseSpectrum, scaleModes, type MeasuredPeak, type Mode } from "./spectrum";
 
 // The water fixture of tests/conftest.py.
 const FREQS = [1636.55, 3869.16, 3990.46];
@@ -35,11 +36,22 @@ describe("the predicted IR spectrum", () => {
 });
 
 describe("measured peaks", () => {
-  it("reads one peak per line with an optional label, and reports lines it cannot read", () => {
+  it("reads one peak per line with an optional intensity letter and label, and reports lines it cannot read", () => {
     expect(parsePeakList("# from the FTIR report\n1595 m\n3657, s, O-H stretch\n3756\tw\nabout 1700\n"))
-      .toEqual({ peaks: [{ wavenumber: 1595, label: "m" },
-        { wavenumber: 3657, label: "s, O-H stretch" }, { wavenumber: 3756, label: "w" }],
+      .toEqual({ peaks: [{ wavenumber: 1595, intensity: "m", label: "" },
+        { wavenumber: 3657, intensity: "s", label: "O-H stretch" }, { wavenumber: 3756, intensity: "w", label: "" }],
       problems: ['line 5: "about 1700" does not start with a wavenumber in cm-1'] });
+  });
+
+  it("reads an intensity letter after the wavenumber into its own field", () => {
+    expect(parsePeakList("1715 s C=O\n2970 m\n3400 br O-H").peaks).toEqual([
+      { wavenumber: 1715, intensity: "s", label: "C=O" }, { wavenumber: 2970, intensity: "m", label: "" },
+      { wavenumber: 3400, intensity: "br", label: "O-H" }]);
+  });
+
+  type ParseCase = { name: string; text: string; peaks: MeasuredPeak[] };
+  it.each((fixture.parse as ParseCase[]).map((c) => [c.name, c] as const))("reads the shared case: %s", (_name, c) => {
+    expect(parsePeakList(c.text)).toEqual({ peaks: c.peaks, problems: [] });
   });
 
   it("pairs each measured peak with the nearest scaled mode and gives the difference", () => {
@@ -49,9 +61,27 @@ describe("measured peaks", () => {
       .toEqual([[1, -23.912], [2, -41.6064]]);
   });
 
-  it("skips modes weaker than the intensity threshold when pairing", () => {
-    const modes = scaleModes(FREQS, INTS, 1);
-    expect(matchPeaks([{ wavenumber: 3870, label: "" }], modes, 10)[0]!.mode?.number).toBe(3);
+  /** A real mode at `scaled` cm-1 with intensity 50 km/mol. */
+  const mode = (n: number, scaled: number): Mode => ({ number: n, harmonic: scaled, scaled, intensity: 50, imaginary: false });
+
+  it("pairs each predicted mode with at most one measured peak", () => {
+    const modes = [mode(2, 3657), mode(3, 3756)];
+    const pairs = matchPeaks([{ wavenumber: 3652, label: "" }, { wavenumber: 3700, label: "" }], modes);
+    expect(pairs.map((p) => p.mode?.number ?? null)).toEqual([2, 3]);
+  });
+
+  type PairCase = { name: string; modes: [number, number][]; factor: number; peaks: number[]; paired: (number | null)[] };
+  it.each((fixture.pairs as PairCase[]).map((c) => [c.name, c] as const))("pairs the shared case: %s", (_name, c) => {
+    const modes = scaleModes(c.modes.map((m) => m[0]), c.modes.map((m) => m[1]), c.factor);
+    const pairs = matchPeaks(c.peaks.map((wavenumber) => ({ wavenumber, label: "" })), modes);
+    expect(pairs.map((p) => p.kind === "paired" ? p.mode!.number : null)).toEqual(c.paired);
+  });
+
+  type NearbyCase = { name: string; modes: [number, number][]; factor: number; peaks: number[]; rows: ([number, string] | null)[] };
+  it.each((fixture.nearby as NearbyCase[]).map((c) => [c.name, c] as const))("names the paired or nearby mode for the shared case: %s", (_name, c) => {
+    const modes = scaleModes(c.modes.map((m) => m[0]), c.modes.map((m) => m[1]), c.factor);
+    const rows = matchPeaks(c.peaks.map((wavenumber) => ({ wavenumber, label: "" })), modes);
+    expect(rows.map((r) => r.mode ? [r.mode.number, r.kind] : null)).toEqual(c.rows);
   });
 });
 
@@ -68,5 +98,16 @@ describe("a measured spectrum file", () => {
   it("refuses a file without two rows of numbers", () => {
     expect(() => parseSpectrum("wavenumber;T\n", "transmittance")).toThrow(
       "the file has fewer than two rows of two numbers (wavenumber, value)");
+  });
+});
+
+describe("two bands 15 cm-1 apart at the default line width", () => {
+  it("show as two separate maxima with a dip between them below 60% of the peaks", () => {
+    const modes = scaleModes([3700, 3715], [100, 100], 1);
+    const { x, y } = broadened(modes, 10, 3650, 3765, 1);
+    const at = (v: number) => y[x.indexOf(v)]!;
+    const maxima = x.filter((_, i) => i > 0 && i < y.length - 1 && y[i]! > y[i - 1]! && y[i]! >= y[i + 1]!);
+    const dip = Math.min(...x.filter((v) => v > 3703 && v < 3712).map(at));
+    expect([maxima, dip / Math.max(...y) < 0.6]).toEqual([[3700, 3715], true]);
   });
 });

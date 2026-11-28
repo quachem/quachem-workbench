@@ -14,12 +14,25 @@ export type Thermochemistry = Schemas["Thermochemistry"];
 export type Citation = Schemas["Citation"];
 export type ProjectOut = Schemas["ProjectOut"];
 export type ProjectIn = Schemas["ProjectIn"];
+export type ProjectPatch = Schemas["ProjectPatch"];
 export type RegisterIn = Schemas["RegisterIn"];
 export type SubmissionIn = Schemas["SubmissionIn"];
 export type SubmissionOut = Schemas["SubmissionOut"];
 export type SetOut = Schemas["SetOut"];
+export type ComparisonOut = Schemas["ComparisonOut"];
+export type IsomerGroup = Schemas["IsomerGroup"];
+export type IsomerRow = Schemas["IsomerRow"];
+export type SpectrumMatchIn = Schemas["SpectrumMatchIn"];
+export type SpectrumMatchOut = Schemas["SpectrumMatchOut"];
+export type ScaleFactorOut = Schemas["ScaleFactorOut"];
+export type ScaleFactorsOut = Schemas["ScaleFactorsOut"];
+export type IrAnnotations = Schemas["IrAnnotations"];
+export type IrAnnotationsIn = Schemas["IrAnnotationsIn"];
 export type JobPage = Schemas["JobPage"];
 export type SetPage = Schemas["SetPage"];
+export type JobEntry = Schemas["JobEntry"];
+export type SetSummaryOut = Schemas["SetSummaryOut"];
+export type EntryPage = Schemas["EntryPage"];
 export type ErrorOut = Schemas["ErrorOut"];
 export type ResultOut = Schemas["ResultOut"];
 export type ResultSummary = Schemas["ResultSummary"];
@@ -39,13 +52,27 @@ export type ServiceOut = Schemas["ServiceOut"];
 export type HealthOut = Schemas["HealthOut"];
 export type RebuildOut = Schemas["RebuildOut"];
 export type NameLookupOut = Schemas["NameLookupOut"];
+export type NameMatch = Schemas["NameMatch"];
 export type StartModeOut = Schemas["StartModeOut"];
 export type StartMode = StartModeOut["mode"];
 export type ArchiveLinkOut = Schemas["ArchiveLinkOut"];
+export type PaperLinkOut = Schemas["PaperLinkOut"];
 export type MethodOut = Schemas["MethodOut"];
 export type MethodsOut = Schemas["MethodsOut"];
 export type PrepareIn = Schemas["PrepareIn"];
+export type CheckOut = Schemas["CheckOut"];
+export type BasisListOut = Schemas["BasisListOut"];
+export type BasisCheckOut = Schemas["BasisCheckOut"];
+export type BasisOut = Schemas["BasisOut"];
+export type DefaultOut = Schemas["DefaultOut"];
+export type SmilesProblemOut = Schemas["SmilesProblemOut"];
+export type DepictIn = Schemas["DepictIn"];
+export type DepictOut = Schemas["DepictOut"];
 export type PreparedOut = Schemas["PreparedOut"];
+export type EditorSessionIn = Schemas["EditorSessionIn"];
+export type EditorStateOut = Schemas["EditorStateOut"];
+export type StructureRecord = Schemas["StructureRecord"];
+export type FragmentOut = Schemas["FragmentOut"];
 export type ConnectionOut = Schemas["ConnectionOut"];
 export type AuthPromptOut = Schemas["AuthPromptOut"];
 export type AuthAnswerIn = Schemas["AuthAnswerIn"];
@@ -58,11 +85,11 @@ export type SlurmConfig = Schemas["SlurmConfig"];
 
 /** The schemas the interface relies on; contract.test.ts checks that the document has each. */
 export const REQUIRED_SCHEMAS = [
-  "JobOut", "ProgressOut", "JobState", "HoldOut", "Task", "Thermochemistry", "Citation", "PasswordIn", "ProjectOut", "ProjectIn", "RegisterIn", "SubmissionIn",
-  "SubmissionOut", "SetOut", "ResultOut", "ResultSummary", "Result", "Molecule", "Provenance",
+  "JobOut", "ProgressOut", "JobState", "HoldOut", "Task", "Thermochemistry", "Citation", "PasswordIn", "ProjectOut", "ProjectIn", "ProjectPatch", "RegisterIn", "SubmissionIn",
+  "SubmissionOut", "SetOut", "ResultOut", "ScaleFactorsOut", "ScaleFactorOut", "IrAnnotations", "IrAnnotationsIn", "ResultSummary", "Result", "Molecule", "Provenance",
   "ResolvedSetting", "MoveIn", "TargetOut", "TargetConfig", "TargetPatch", "Settings",
   "SettingsPatch", "ApprovalLimits", "NotificationSettings", "ServiceOut", "HealthOut",
-  "RebuildOut", "JobPage", "SetPage", "ErrorOut", "MethodsOut", "PrepareIn", "PreparedOut", "NameLookupOut", "StartModeOut", "ArchiveLinkOut",
+  "RebuildOut", "JobPage", "SetPage", "ErrorOut", "MethodsOut", "BasisListOut", "BasisCheckIn", "BasisCheckOut", "DefaultOut", "PrepareIn", "PreparedOut", "EditorSessionIn", "EditorStateOut", "StructureRecord", "CheckOut", "DepictIn", "DepictOut", "FragmentOut", "NameLookupOut", "NameMatch", "StartModeOut", "ArchiveLinkOut", "PaperLinkOut",
   "ConnectionOut", "AuthPromptOut", "AuthAnswerIn", "AutomationKeyIn", "AutomationSetupOut", "ImageBuildIn",
-  "ImageStateOut", "RemoteConfig", "SlurmConfig", "TargetMessage",
+  "ImageStateOut", "RemoteConfig", "SlurmConfig", "TargetMessage", "ProjectMessage",
 ] as const;

@@ -23,7 +23,7 @@ describe("the job-state tone", () => {
   it("shows a finished job whose structure is not a minimum as NOT A MINIMUM in the error tone, never as plain Finished", () => {
     render(<StateBadge job={job("finished", { outcome: "completed", is_minimum: false, imaginary_count: 1 })} />);
     const badge = screen.getByTestId("state-badge");
-    expect([badge.textContent, badge.dataset.tone]).toEqual(["NOT A MINIMUM: imaginary frequencies present", "error"]);
+    expect([badge.textContent, badge.dataset.tone]).toEqual(["NOT A MINIMUM: 1 imaginary frequency", "error"]);
     expect(badge.getAttribute("title")).toBe("The calculation finished, but the structure is not a minimum, so it must " +
       "not be reported as an optimised structure. Open the job for what that means.");
   });

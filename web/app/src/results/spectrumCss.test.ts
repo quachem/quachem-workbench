@@ -28,4 +28,29 @@ describe("the IR spectrum's lines", () => {
       expect(rule(s)).toMatch(/stroke-dasharray: \d/);
     }
   });
+
+  it("draws the predicted line thin and at the same width at any size of the chart", () => {
+    for (const s of [".spectrum .curve", ".spectrum .stick"]) {
+      expect(rule(s)).toContain("stroke-width: 1.25");
+      expect(rule(s)).toContain("vector-effect: non-scaling-stroke");
+    }
+  });
+
+  it("draws the measured marks at 1 px at any size of the chart", () => {
+    for (const s of [".spectrum .measured", ".spectrum .trace"]) {
+      expect(rule(s)).toContain("stroke-width: 1;");
+      expect(rule(s)).toContain("vector-effect: non-scaling-stroke");
+    }
+  });
+
+  it("draws every line of a job set's comparison chart at 1.25 px at any size of the chart", () => {
+    for (const s of [".spectrum .line", ".spectrum .series-0", ".spectrum .series-1", ".spectrum .series-2", ".spectrum .series-3"]) {
+      expect(rule(s)).toContain("stroke-width: 1.25");
+      expect(rule(s)).toContain("vector-effect: non-scaling-stroke");
+    }
+  });
+
+  it("draws the legend's line samples at the same width as the chart's lines", () => {
+    expect(rule(".legend line")).toContain("vector-effect: non-scaling-stroke");
+  });
 });

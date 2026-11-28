@@ -47,7 +47,7 @@ def initial_status(spec: JobSpec, event: JobEvent) -> JobStatus:
         job_id=spec.job_id, state=JobState.QUEUED,
         history=(StateEntry(state=JobState.QUEUED, at=event.at),),
         priority=spec.priority, position=spec.position, not_before=spec.not_before,
-        approval="pending" if spec.approval_reasons else "not_required",
+        approval="pending" if spec.approval_reasons or spec.submission_reasons else "not_required",
         updated_at=event.at, last_seq=0,
     )
 
@@ -97,7 +97,8 @@ def _apply(status: JobStatus, event: JobEvent) -> JobStatus:
         changes["history"] = status.history + (StateEntry(state=new, at=event.at),)
         if new == JobState.SUBMITTED:
             changes.update(handle=data["handle"], cpus=data.get("cpus"),
-                           gpu_device=data.get("gpu_device"))
+                           gpu_device=data.get("gpu_device"),
+                           remote_folder=data.get("remote_folder"))
             begin = data.get("begin_at")
             changes["begin_at"] = datetime.fromisoformat(begin) if begin else None
         elif new == JobState.FINISHED:

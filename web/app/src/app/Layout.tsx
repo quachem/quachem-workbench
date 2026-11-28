@@ -1,9 +1,11 @@
 import { LoginPrompts } from "../live/LoginPrompts";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useNavigate } from "@tanstack/react-router";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { ConnectionBar, useConnectionViews, worstTone } from "../ui/ConnectionBar";
-import { SHORTCUTS, shortcutHandler, TABLE_KEYS } from "../ui/shortcuts";
+import { CopyBlock } from "../ui/CopyBlock";
+import { Dialog } from "../ui/Dialog";
+import { SHORTCUTS, shortcutHandler, SKETCHER_KEYS, TABLE_KEYS } from "../ui/shortcuts";
 import { useLink } from "../live/LiveProvider";
 import { useApi } from "./api-context";
 import { FolderOpen, Keyboard, ListChecks, Moon, Plus, Server, Settings, ShieldCheck, Sun, type LucideIcon } from "lucide-react";
@@ -11,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
 import { useAppearance } from "./appearance";
+import { CurrentProjectProvider, useCurrentProject } from "./current-project";
 import { TONE_EDGE } from "../ui/icons";
 
 // Development only: the shipped bundle has no mock API, so it leaves the demo controls out.
@@ -56,41 +59,24 @@ function ThemeButton() {
   );
 }
 
-function ShortcutHelp({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    if (open && !ref.current?.open) ref.current?.showModal();
-    if (!open && ref.current?.open) ref.current.close();
-  }, [open]);
-  return (
-    <dialog ref={ref} onClose={onClose} aria-labelledby="shortcut-title"
-      className="m-auto w-[min(92vw,520px)] rounded-lg border border-input bg-surface p-5 text-foreground shadow-xl backdrop:bg-[rgb(0_0_0/0.45)]">
-      <h2 id="shortcut-title" className="mb-3">Keyboard shortcuts</h2>
-      <table className="rows">
-        <tbody>
-          {[...SHORTCUTS, ...TABLE_KEYS].map((s) => (
-            <tr key={s.keys}><td><Kbd>{s.keys}</Kbd></td><td>{s.description}</td></tr>
-          ))}
-        </tbody>
-      </table>
-      <form method="dialog" className="mt-4 flex justify-end"><Button autoFocus variant="outline">Close</Button></form>
-    </dialog>
-  );
-}
-
 function SignedOut() {
   return (
     <section className="max-w-2xl rounded-lg border border-border bg-surface p-4" aria-labelledby="signed-out-title">
       <h1 id="signed-out-title" className="mb-2">Sign this browser in</h1>
       <p>This browser is not signed in to the workbench running on this computer. Open a terminal and run:</p>
-      <pre className="my-3 rounded-md bg-head px-3 py-2"><code>qcw open</code></pre>
+      <div className="my-3"><CopyBlock as="pre" label="command" text="qcw open" className="rounded-md bg-head px-3 py-2"><code>qcw open</code></CopyBlock></div>
       <p>Run qcw open in a terminal. It opens a new tab that is signed in. Each tab has its own session key, so this tab stays signed out. Jobs keep running while a window is signed out.</p>
     </section>
   );
 }
 
 export function Layout() {
+  return <CurrentProjectProvider><LayoutFrame /></CurrentProjectProvider>;
+}
+
+function LayoutFrame() {
   const api = useApi();
+  const { projectId } = useCurrentProject();
   const navigate = useNavigate();
   const { link } = useLink();
   const views = useConnectionViews();
@@ -128,7 +114,7 @@ export function Layout() {
           <ul className="flex flex-col gap-0.5">
             {NAV.map((n) => (
               <li key={n.to}>
-                <Link to={n.to} activeProps={{ "aria-current": "page" }}
+                <Link to={n.to} search={n.to === "/submit" && projectId ? { project: projectId } : undefined} activeProps={{ "aria-current": "page" }}
                   className="flex h-8 items-center gap-2 rounded-md px-2.5 text-text2 no-underline hover:bg-head data-[status=active]:bg-brand-tint data-[status=active]:font-semibold data-[status=active]:text-brand">
                   <n.icon aria-hidden="true" className="size-4" />
                   <span className="flex-1">{n.label}</span>
@@ -150,7 +136,25 @@ export function Layout() {
           {link === "signed-out" ? <SignedOut /> : <Outlet />}
         </main>
       </div>
-      <ShortcutHelp open={help} onClose={() => setHelp(false)} />
+      {help && (
+        <Dialog title="Keyboard shortcuts" size="sm" onClose={() => setHelp(false)}>
+          <table className="rows">
+            <tbody>
+              {[...SHORTCUTS, ...TABLE_KEYS].map((s) => (
+                <tr key={s.keys}><td><Kbd>{s.keys}</Kbd></td><td>{s.description}</td></tr>
+              ))}
+            </tbody>
+          </table>
+          <h3 className="mb-1 mt-4 text-sm font-semibold">In the 2D sketcher</h3>
+          <table className="rows">
+            <tbody>
+              {SKETCHER_KEYS.map((s) => (
+                <tr key={s.keys}><td><Kbd>{s.keys}</Kbd></td><td>{s.description}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </Dialog>
+      )}
     </div>
   );
 }

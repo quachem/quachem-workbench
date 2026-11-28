@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MockWorkbench } from "../api/mock/mockApi";
 import type { JobOut, ProgressOut } from "../api/types";
 import { formatLocal } from "../format/time";
@@ -13,10 +13,17 @@ const THRESHOLDS = { energy_hartree: 1e-6, rms_gradient_hartree_per_bohr: 3e-4, 
 const STEP_12: ProgressOut = { stage: "optimisation", step: 12, energy_hartree: -154.07312,
   energy_change_hartree: -2.1e-5, max_gradient_hartree_per_bohr: 3.4e-4, rms_gradient_hartree_per_bohr: 3.6e-4,
   thresholds: THRESHOLDS, at: "2026-11-24T08:59:30Z",
-  summary: "optimisation step 12: energy -154.0731 hartree, down 2.1e-5; max gradient 3.4e-4" };
+  summary: "optimisation step 12: energy -154.0731 hartree, down 2.1e-5; max gradient 3.4e-4",
+  stage_index: 1, stage_count: 4, stage_started_at: "2026-11-24T08:58:57Z", job_started_at: "2026-11-24T08:58:57Z",
+  energies_hartree: [-154.0702, -154.0729, -154.0731], measured_at: "2026-11-24T09:00:00Z" };
 const HESSIAN: ProgressOut = { stage: "hessian", step: null, energy_hartree: null, energy_change_hartree: null,
   max_gradient_hartree_per_bohr: null, rms_gradient_hartree_per_bohr: null, thresholds: null,
-  at: "2026-11-24T09:00:00Z", summary: "frequencies (Hessian)" };
+  at: "2026-11-24T09:00:00Z", summary: "frequencies (Hessian)",
+  stage_index: 3, stage_count: 4, stage_started_at: "2026-11-24T09:00:00Z", job_started_at: "2026-11-24T08:50:00Z",
+  energies_hartree: [-154.0702, -154.0729, -154.0731], measured_at: "2026-11-24T09:00:00Z" };
+
+/** 09:00:00 UTC, when the jobs below are read. */
+const NOW = Date.parse("2026-11-24T09:00:00Z");
 
 async function runningJob(progress: ProgressOut | null) {
   const mock = new MockWorkbench({ clock: { now: () => Date.parse("2026-11-24T09:00:00Z") } });
@@ -29,18 +36,44 @@ function show(mock: MockWorkbench, ui: React.ReactNode) {
 }
 
 describe("live progress", () => {
-  it("shortens an optimisation step for the jobs list and keeps a stage as it is", () => {
-    expect(compactProgress(STEP_12)).toBe("step 12: -154.0731 hartree, down 2.1e-5");
-    expect(compactProgress(HESSIAN)).toBe("frequencies (Hessian)");
-    expect(compactProgress({ ...STEP_12, step: 1, energy_change_hartree: null })).toBe("step 1: -154.0731 hartree");
+  // The elapsed times are counted to the computer's clock, which these tests set to NOW.
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(NOW); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it("reads stage 3 of 4 with the elapsed time and no percentage", () => {
+    const p = { ...HESSIAN, stage_index: 3, stage_count: 4, job_started_at: "2026-11-27T10:00:00Z" } as ProgressOut;
+    expect(compactProgress(p, Date.parse("2026-11-27T10:04:10Z"))).toBe("Stage 3 of 4, frequencies (Hessian), 4 min 10 s");
+  });
+
+  it("reads an optimisation step with its energy change and the elapsed time", () => {
+    expect(compactProgress(STEP_12, NOW)).toBe("Stage 1 of 4, optimisation step 12, energy down 2.1e-5 hartree, 1 min 3 s");
+    expect(compactProgress({ ...STEP_12, step: 1, energy_change_hartree: null }, NOW))
+      .toBe("Stage 1 of 4, optimisation step 1, 1 min 3 s");
+  });
+
+  it("names a stage the task does not plan without a stage number", () => {
+    expect(compactProgress({ ...HESSIAN, stage_index: null }, NOW)).toBe("frequencies (Hessian), 10 min 0 s");
+  });
+
+  it("draws the energy line beside an optimisation step and none during the Hessian", async () => {
+    const { mock, job } = await runningJob(STEP_12);
+    show(mock, <><ProgressLine job={job} /><ProgressLine job={{ ...job, job_id: "other", progress: HESSIAN }} /></>);
+    expect(screen.getAllByRole("img", { name: "Energy at each optimisation step" })).toHaveLength(1);
   });
 
   it("shows the short line in a running job's row, with the full line as its title", async () => {
     const { mock, job } = await runningJob(STEP_12);
     show(mock, <ProgressLine job={job} />);
     const line = screen.getByTestId("progress-line");
-    expect(line.textContent).toBe("step 12: -154.0731 hartree, down 2.1e-5");
+    expect(line.textContent).toBe("Stage 1 of 4, optimisation step 12, energy down 2.1e-5 hartree, 1 min 3 s");
     expect(line.getAttribute("title")).toBe(STEP_12.summary);
+  });
+
+  it("measures the elapsed time on the service's clock when this computer's clock is three hours ahead", async () => {
+    const { mock, job } = await runningJob(STEP_12);
+    vi.setSystemTime(NOW + 3 * 3600_000);
+    show(mock, <ProgressLine job={job} />);
+    expect(screen.getByTestId("progress-line").textContent).toMatch(/, 1 min 3 s$/);
   });
 
   it("shows no progress for a job that has ended", async () => {
@@ -56,10 +89,12 @@ describe("live progress", () => {
     const panel = await screen.findByRole("group", { name: "Progress" });
     const facts = Object.fromEntries(within(panel).getAllByRole("term").map((dt) => [dt.textContent, dt.nextElementSibling!.textContent]));
     expect(facts).toEqual({
-      Stage: "Geometry optimisation", Step: "12", Energy: "-154.073120 hartree",
+      Stage: "Geometry optimisation (stage 1 of 4)", "Running for": "1 min 3 s", "In this stage for": "1 min 3 s",
+      Step: "12", Energy: "-154.073120 hartree",
       "Energy change": "down 2.1e-5 hartree (converged below 1.0e-6)",
       "Max gradient": "3.4e-4 hartree/bohr, below the threshold of 4.5e-4",
       "RMS gradient": "3.6e-4 hartree/bohr, above the threshold of 3.0e-4",
+      "Energy at each optimisation step": "",
       Reported: formatLocal(STEP_12.at),
     });
   });

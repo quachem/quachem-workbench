@@ -19,18 +19,28 @@ function answering(status: number, body: unknown, key: string | null = KEY) {
 const CALLS: Record<Operation, (api: WorkbenchApi) => Promise<unknown>> = {
   health: (a) => a.health(), service: (a) => a.service(), projects: (a) => a.projects(),
   createProject: (a) => a.createProject({ name: "p" }), registerProject: (a) => a.registerProject({ path: "/p" }),
-  project: (a) => a.project("p"), submit: (a) => a.submit({ project: "p", input_toml: "x", target: "local", priority: 0 }),
-  jobs: (a) => a.jobs(), job: (a) => a.job("j"), result: (a) => a.result("j"), cancel: (a) => a.cancel("j"),
+  project: (a) => a.project("p"), renameProject: (a) => a.renameProject("p", { name: "q" }), submit: (a) => a.submit({ project: "p", input_toml: "x", target: "local", priority: 0 }),
+  jobs: (a) => a.jobs(), jobEntries: (a) => a.jobEntries(), job: (a) => a.job("j"), result: (a) => a.result("j"), scaleFactors: (a) => a.scaleFactors("j"), irAnnotations: (a) => a.irAnnotations("j"), saveIrAnnotations: (a) => a.saveIrAnnotations("j", { peaks: [], base_updated_at: null }), cancel: (a) => a.cancel("j"),
   setPriority: (a) => a.setPriority("j", 1), move: (a) => a.move("j", { to: "top" }),
   reschedule: (a) => a.reschedule("j", null), rerun: (a) => a.rerun("j"), sets: (a) => a.sets("p"),
-  set: (a) => a.set("s"), cancelSet: (a) => a.cancelSet("s"), rescheduleSet: (a) => a.rescheduleSet("s", null),
+  set: (a) => a.set("s"), setComparison: (a) => a.setComparison("s"), spectrumMatch: (a) => a.spectrumMatch("s", { factor: 1, fwhm: 10, peaks: [1748] }), cancelSet: (a) => a.cancelSet("s"), rescheduleSet: (a) => a.rescheduleSet("s", null),
   targets: (a) => a.targets(), patchTarget: (a) => a.patchTarget("local", {}), settings: (a) => a.settings(),
   patchSettings: (a) => a.patchSettings({}), setApprovalLimits: (a) => a.setApprovalLimits({ max_atoms: 50, max_jobs_per_submission: 20, targets_requiring_approval: [] }),
-  approvals: (a) => a.approvals(), approve: (a) => a.approve("j"), reject: (a) => a.reject("j"),
+  approvals: (a) => a.approvals(), approve: (a) => a.approve("j"), approveSubmission: (a) => a.approveSubmission("s"), reject: (a) => a.reject("j"),
   rebuildIndex: (a) => a.rebuildIndex(), setEmailPassword: (a) => a.setEmailPassword("pw"),
   methods: (a) => a.methods(), prepareMolecule: (a) => a.prepareMolecule({ format: "smiles", text: "O" }),
+  openEditorSession: (a) => a.openEditorSession({ structures: [] }),
+  closeEditorSession: (a) => a.closeEditorSession("s"),
   startMode: (a) => a.startMode(), setStartMode: (a) => a.setStartMode("login"),
-  lookupName: (a) => a.lookupName("water"), projectArchive: (a) => a.projectArchive("p"),
+  lookupName: (a) => a.lookupName("water"),
+  basisSets: (a) => a.basisSets("def2"),
+  checkBasis: (a) => a.checkBasis("def2-tzvp", ["C", "H"]),
+  checkSmiles: (a) => a.checkSmiles("CCO"),
+  depict: (a) => a.depict({ format: "smiles", text: "CCO", theme: "light" }),
+  depictMolblock: (a) => a.depictMolblock({ format: "smiles", text: "CCO", theme: "light" }),
+  projectArchive: (a) => a.projectArchive("p"),
+  jobPaper: (a) => a.jobPaper("j"),
+  setPaper: (a) => a.setPaper("s"),
   createTarget: (a) => a.createTarget({ name: "ws", kind: "ssh", engine: "stub", max_concurrent: 1, cpus_per_job: null,
     gpu_devices: null, run_windows: [], min_free_disk_mb: 1024, remote: null }),
   deleteTarget: (a) => a.deleteTarget("ws"), connectTarget: (a) => a.connectTarget("ws"),
@@ -85,6 +95,21 @@ describe("the service adapter", () => {
     const { api, seen } = answering(200, {});
     await api.lookupName("vinyl alcohol");
     expect(seen[0]!.url).toBe("http://127.0.0.1:8765/api/v1/lookup/name?q=vinyl%20alcohol");
+  });
+
+  it("hands the caller's abort signal to the request, as a real fetch does, so a superseded check is cancelled", async () => {
+    const signals: AbortSignal[] = [];
+    const fetchImpl = vi.fn(async (input: Request) => {
+      signals.push(input.signal);
+      if (input.signal.aborted) throw new DOMException("aborted", "AbortError");
+      return new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } });
+    });
+    const api = new HttpWorkbench({ baseUrl: "http://127.0.0.1:8765", fetch: fetchImpl as unknown as typeof fetch, sessionKey: () => KEY });
+    const stop = new AbortController();
+    stop.abort();
+    await expect(api.checkSmiles("CCO", stop.signal)).rejects.toBeDefined();
+    await expect(api.depict({ format: "smiles", text: "CCO", theme: "light" }, stop.signal)).rejects.toBeDefined();
+    expect(signals.map((s) => s.aborted)).toEqual([true, true]);
   });
 
   it("sends no session key when this tab has none", async () => {

@@ -1,5 +1,33 @@
 {
   "$defs": {
+    "FragmentOut": {
+      "properties": {
+        "formula": {
+          "title": "Formula",
+          "type": "string"
+        },
+        "molecule": {
+          "$ref": "#/$defs/Molecule"
+        },
+        "smiles": {
+          "title": "Smiles",
+          "type": "string"
+        },
+        "xyz": {
+          "description": "This molecule alone as XYZ text.",
+          "title": "Xyz",
+          "type": "string"
+        }
+      },
+      "required": [
+        "formula",
+        "smiles",
+        "xyz",
+        "molecule"
+      ],
+      "title": "FragmentOut",
+      "type": "object"
+    },
     "Molecule": {
       "additionalProperties": false,
       "description": "An immutable molecular structure. Editing produces a new Molecule with parent_hash set.",
@@ -110,12 +138,33 @@
   },
   "additionalProperties": false,
   "properties": {
+    "files": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Files",
+      "type": "array"
+    },
     "formula": {
       "title": "Formula",
       "type": "string"
     },
+    "fragments": {
+      "items": {
+        "$ref": "#/$defs/FragmentOut"
+      },
+      "title": "Fragments",
+      "type": "array"
+    },
     "molecule": {
-      "$ref": "#/$defs/Molecule"
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Molecule"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "out": {
       "anyOf": [
@@ -133,6 +182,10 @@
       "title": "Schema",
       "type": "string"
     },
+    "together_geometry": {
+      "title": "Together Geometry",
+      "type": "boolean"
+    },
     "warnings": {
       "items": {
         "type": "string"
@@ -141,8 +194,15 @@
       "type": "array"
     },
     "xyz": {
-      "title": "Xyz",
-      "type": "string"
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Xyz"
     }
   },
   "required": [
@@ -151,7 +211,10 @@
     "formula",
     "xyz",
     "warnings",
-    "out"
+    "fragments",
+    "together_geometry",
+    "out",
+    "files"
   ],
   "title": "MoleculeDocument",
   "type": "object"

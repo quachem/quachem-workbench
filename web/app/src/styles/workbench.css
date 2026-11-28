@@ -3,6 +3,8 @@
    here is the code type, the static tables of results, and the IR spectrum and structure figures.
    src/test/workbenchCss.test.ts fails on a rule whose class no screen uses. */
 .mono { font-family: var(--font-code); font-size: 12px; }
+/* The methods paragraph wraps inside its panel at any width, even around a long unbroken name. */
+.methods { overflow-wrap: anywhere; white-space: normal; max-width: 100%; }
 
 /* Static tables of results; the keyboard tables (RowTable) carry their own classes. */
 table.rows { border-collapse: collapse; width: 100%; font-size: 13px; }
@@ -12,16 +14,38 @@ table.rows td { height: 36px; padding: 4px 12px; border-top: 1px solid var(--row
 td.num, th.num, table.rows th.num { text-align: right; font-variant-numeric: tabular-nums; }
 td.num { font-family: var(--font-code); font-size: 12px; }
 
-.spectrum > svg { width: 100%; height: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+.spectrum > svg, .spectrum-chart > svg:not(.crosshair-layer) { width: 100%; height: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+/* The job page's IR chart: a crosshair and a tooltip over the chart (results/SpectrumHover.tsx). */
+.spectrum-chart { position: relative; border-radius: 8px; }
+.spectrum-chart > svg:not(.crosshair-layer) { display: block; }
+.spectrum-chart .crosshair-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.spectrum-chart .crosshair { stroke: var(--text2); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.spectrum-tooltip { position: absolute; margin-top: 4px; pointer-events: none; white-space: nowrap; margin: 0 8px;
+  padding: 4px 8px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text); background: var(--surface);
+  border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 1px 4px rgb(0 0 0 / 0.12); }
+.spectrum .measured-label { fill: var(--measured); font-size: 10px; font-family: var(--font-ui); }
 .spectrum .axis { stroke: var(--control); }
 .spectrum .tick { fill: var(--muted); font-size: 11px; font-family: var(--font-ui); }
 /* Predicted: solid, in the accent. Measured: dashed, in the measured colour, which differs from
    every accent in lightness too (tokens.test.ts), so the two never differ by hue alone. */
-.spectrum .curve { stroke: var(--accent); fill: none; stroke-width: 2; }
-.spectrum .stick { stroke: var(--accent); stroke-width: 2; }
-.spectrum .measured { stroke: var(--measured); stroke-width: 1.5; stroke-dasharray: 4 3; }
-.spectrum .trace { stroke: var(--measured); fill: none; stroke-width: 1.5; stroke-dasharray: 7 3; }
+.spectrum .curve { stroke: var(--accent); fill: none; stroke-width: 1.25; vector-effect: non-scaling-stroke; }
+.spectrum .stick { stroke: var(--accent); stroke-width: 1.25; vector-effect: non-scaling-stroke; }
+.spectrum .measured { stroke: var(--measured); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+.spectrum .trace { stroke: var(--measured); fill: none; stroke-width: 1; stroke-dasharray: 7 3; vector-effect: non-scaling-stroke; }
+/* The set page's energy-level chart: one bar per structure, lowest first. */
+.energy-chart { width: 100%; max-width: 640px; height: auto; margin: 8px 0; }
+.energy-chart .axis { stroke: var(--control); }
+.energy-chart .bar { fill: var(--accent); }
+.energy-chart .label, .energy-chart .value { fill: var(--text2); font-size: 12px; font-family: var(--font-ui); }
+/* A job set's spectra: four series, each with its own colour and dash, so two never differ by
+   hue alone. */
+.spectrum .line { fill: none; stroke-width: 1.25; vector-effect: non-scaling-stroke; }
+.spectrum .series-0 { stroke: var(--accent); stroke-width: 1.25; vector-effect: non-scaling-stroke; }
+.spectrum .series-1 { stroke: var(--dot-busy); stroke-width: 1.25; vector-effect: non-scaling-stroke; stroke-dasharray: 8 3; }
+.spectrum .series-2 { stroke: var(--dot-warning); stroke-width: 1.25; vector-effect: non-scaling-stroke; stroke-dasharray: 2 3; }
+.spectrum .series-3 { stroke: var(--review); stroke-width: 1.25; vector-effect: non-scaling-stroke; stroke-dasharray: 10 3 2 3; }
 .legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin: 6px 0; flex-wrap: wrap; }
+.legend line { vector-effect: non-scaling-stroke; }
 .legend svg { display: inline-block; vertical-align: middle; margin-right: 6px; }
 
 .structure svg { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; touch-action: none; cursor: grab; max-width: 100%; height: auto; }
@@ -29,3 +53,6 @@ td.num { font-family: var(--font-code); font-size: 12px; }
 .structure .atom { stroke: var(--text); stroke-width: 1; }
 .structure .atom-label { font-size: 11px; fill: var(--atom-label); font-weight: 600; pointer-events: none; font-family: var(--font-ui); }
 .structure .atom-label.dark { fill: var(--atom-label-dark); }
+
+.qcw-dialog-max { width: 100vw; height: 100vh; max-width: 100vw; max-height: 100vh; margin: 0; border-radius: 0; }
+.qcw-dialog-resizable { resize: both; overflow: auto; min-width: 360px; min-height: 280px; }

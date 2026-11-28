@@ -12,7 +12,7 @@ import os
 import shutil
 import sqlite3
 import threading
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -25,7 +25,7 @@ from ..jobs.statemachine import CorruptJobHistory, IllegalTransition, apply_even
 from .base import CorruptRecord, NotFound, ProjectExists, RebuildReport, StorageFull
 from .eventlog import append_event, read_events
 from .files import replace_text, write_new_text
-from .index import Index
+from .index import Index, SetFacts
 from .layout import (
     BUNDLE_DIR,
     EVENTS_FILE,
@@ -129,6 +129,28 @@ class FolderStorage:
             self._index_project(record, path, [])
             return ProjectInfo(record=record, path=path, available=True)
 
+    def rename_project(self, name_or_id: str, new_name: str) -> ProjectInfo:
+        """Change a project's name in its record (project.json) and in the index. The folder
+        keeps its name. Another project's name, in any letter case, refuses the change."""
+        with self._lock:
+            info = self.find_project(name_or_id)
+            for other in self.projects():
+                if (other.record.project_id != info.record.project_id
+                        and other.record.name.lower() == new_name.lower()):
+                    raise ProjectExists(f"a project named {new_name} already exists")
+            if not info.available:
+                raise NotFound(f"the folder of project {info.record.name}, {info.path}, cannot "
+                               "be found; register its new path first")
+            record = info.record.model_copy(update={"name": new_name})
+            replace_text(info.path / PROJECT_FILE, record.model_dump_json(indent=2))
+            try:
+                with self.index.transaction():
+                    self.index.upsert_project(record, info.path)
+            except sqlite3.Error as exc:
+                self.index_stale = True
+                log.warning("the search index could not be updated (%s); it will be rebuilt", exc)
+            return ProjectInfo(record=record, path=info.path, available=True)
+
     def registered_projects(self) -> int:
         """How many project folders the registry lists, read without the index."""
         with self._lock:
@@ -170,6 +192,10 @@ class FolderStorage:
     def project_paths(self) -> dict[str, Path]:
         """Every registered project's folder by project ID, read once."""
         return {info.record.project_id: info.path for info in self.projects()}
+
+    def project_names(self) -> dict[str, str]:
+        """Every registered project's name by project ID, read once."""
+        return {info.record.project_id: info.record.name for info in self.projects()}
 
     # Jobs and sets --------------------------------------------------------------------------
 
@@ -261,6 +287,28 @@ class FolderStorage:
             self._refresh()
             return self.index.job_count(**filters)
 
+    def entries(self, **filters) -> list[tuple[str, str]]:
+        """The grouped listing's entries (Index.entries)."""
+        with self._lock:
+            self._refresh()
+            return self.index.entries(**filters)
+
+    def entry_count(self, **filters) -> int:
+        with self._lock:
+            self._refresh()
+            return self.index.entry_count(**filters)
+
+    def set_facts(self, set_ids: Iterable[str]) -> dict[str, SetFacts]:
+        """State counts, non-minima, targets and calculations of the given sets (Index)."""
+        with self._lock:
+            self._refresh()
+            return self.index.set_facts(set_ids)
+
+    def job_sets(self, set_ids: Iterable[str]) -> dict[str, JobSetRecord]:
+        with self._lock:
+            self._refresh()
+            return self.index.job_sets(set_ids)
+
     def job_set(self, set_id: str) -> JobSetRecord:
         with self._lock:
             self._refresh()
@@ -268,6 +316,12 @@ class FolderStorage:
             if record is None:
                 raise NotFound(f"no job set has the identifier {set_id}")
             return record
+
+    def set_names(self, set_ids: Iterable[str]) -> dict[str, str]:
+        """The names of the given job sets by set ID, read in one pass."""
+        with self._lock:
+            self._refresh()
+            return self.index.set_names(set_ids)
 
     def sets(self, project_id: str, **options) -> list[JobSetRecord]:
         with self._lock:

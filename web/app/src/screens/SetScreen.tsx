@@ -1,83 +1,105 @@
-// A job set and, when its jobs are isomers, their relative energies (spec section 2, job 2).
+// A job set and, when its jobs are isomers, which of them is most stable (spec section 2, job 2).
 import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { Download, Plus } from "lucide-react";
 import { useState } from "react";
 import { Fieldset, Hint, Panel, PanelActions, PanelHead } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import type { ResultOut } from "../api/types";
 import { useApi } from "../app/api-context";
-import { isomerTable, type IsomerInput } from "../chem/isomers";
+import { useRememberProject } from "../app/current-project";
+import { Breadcrumbs } from "../ui/Breadcrumbs";
 import { downloadText } from "../ui/download";
-import { formatHartree, formatRelative, fromHartree, HARTREE_TO_KJ_PER_MOL, type EnergyUnit } from "../chem/units";
+import type { EnergyUnit } from "../chem/units";
+import { Ranking, type RankBy } from "../sets/Ranking";
+import { SetSpectra, type SetResult } from "../sets/SetSpectra";
+import { SideBySide } from "../sets/SideBySide";
 import { GAS_PHASE } from "../format/labels";
 import { fromLocalInput } from "../format/time";
-import { ErrorNote, Marking, StateBadge, StubNotice } from "../ui/Badges";
-import { isStub } from "../chem/stub";
-import { setEnergiesCsv } from "../chem/export";
+import { ErrorNote, StateBadge, StubNotice } from "../ui/Badges";
+import { ConfirmDialog } from "../ui/Dialog";
+import { resultSummaryText, setEnergiesCsv, structuresXyz } from "../chem/export";
+import { CopyBlock } from "../ui/CopyBlock";
+import { PaperDownload } from "../ui/PaperDownload";
 
 export function SetScreen({ setId }: { setId: string }) {
   const api = useApi();
   const [unit, setUnit] = useState<EnergyUnit>("kJ/mol");
+  const [by, setBy] = useState<RankBy>("dG");
   const [when, setWhen] = useState("");
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const set = useQuery({ queryKey: ["set", setId], queryFn: () => api.set(setId) });
   const jobs = set.data?.jobs ?? [];
-  const results = useQueries({ queries: jobs.map((j) => ({ queryKey: ["result", j.job_id],
+  const projectId = set.data?.project_id;
+  const project = useQuery({ queryKey: ["project", projectId], queryFn: () => api.project(projectId!), enabled: !!projectId });
+  useRememberProject(projectId);
+  // The comparison is the service's (GET /sets/{set_id}/comparison); its key starts with "set", so
+  // the live events that refresh the set refresh it too.
+  const comparison = useQuery({ queryKey: ["set", setId, "comparison"], queryFn: () => api.setComparison(setId) });
+  const outs = useQueries({ queries: jobs.map((j) => ({ queryKey: ["result", j.job_id],
     queryFn: () => api.result(j.job_id), enabled: j.state === "finished" && j.result_available })) });
   const cancel = useMutation({ mutationFn: () => api.cancelSet(setId) });
   const reschedule = useMutation({ mutationFn: (v: string | null) => api.rescheduleSet(setId, v) });
   if (set.error) return <ErrorNote error={set.error} />;
-  const inputs: IsomerInput[] = jobs.map((j, i) => {
-    const out: ResultOut | undefined = results[i]?.data;
-    const done = out?.summary.status === "completed";
-    return { jobId: j.job_id, name: j.name, method: j.method, basis: j.basis,
-      elements: done ? out!.result.final_molecule?.elements ?? null : null,
-      energy: done ? out!.summary.energy_hartree : null,
-      gibbs: done ? out!.summary.thermochemistry?.gibbs_hartree ?? null : null,
-      conditions: out?.summary.thermochemistry ? { temperature_k: out.summary.thermochemistry.temperature_k,
-        pressure_pa: out.summary.thermochemistry.pressure_pa } : null,
-      isMinimum: done ? out!.summary.is_minimum : null };
-  });
-  const groups = isomerTable(inputs);
-  const show = (kj: number | null) => kj === null ? "" : formatRelative(fromHartree(kj / HARTREE_TO_KJ_PER_MOL, unit), unit);
-  const standIn = results.some((r) => r.data && isStub(r.data));
+  const groups = comparison.data?.groups ?? [];
+  const standIn = comparison.data?.stand_in ?? false;
   const csv = () => setEnergiesCsv(groups, standIn);
+  const name = set.data?.name ?? setId;
+  const results: SetResult[] = jobs.flatMap((job, i) => {
+    const out = outs[i]?.data;
+    return out && out.summary.status === "completed" ? [{ job, out }] : [];
+  });
   return (
+    <>
+    <Breadcrumbs items={[{ label: "Projects", to: "#/projects" },
+      ...(projectId ? [{ label: project.data?.name ?? "Project", to: `#/projects/${projectId}` }] : []),
+      { label: set.data?.name ?? "Job set" }]} />
     <Panel aria-labelledby="set-title">
       <PanelHead>
         <h1 id="set-title">{set.data?.name ?? "Job set"}</h1>
         <PanelActions>
           <label className="flex items-center gap-2">Units <span className="w-32"><NativeSelect value={unit} onChange={(e) => setUnit(e.target.value as EnergyUnit)}>
             <NativeSelectOption>kJ/mol</NativeSelectOption><NativeSelectOption>kcal/mol</NativeSelectOption><NativeSelectOption>eV</NativeSelectOption></NativeSelect></span></label>
-          <Button type="button" variant="outline" onClick={() => downloadText(`${set.data?.name ?? setId}-energies.csv`, csv(), "text/csv")}>Download the table (CSV)</Button>
+          {projectId && <Button asChild variant="outline"><Link to="/submit" search={{ project: projectId }}><Plus />New job in this project</Link></Button>}
         </PanelActions>
       </PanelHead>
-      {results.some((r) => r.data && isStub(r.data)) && <StubNotice />}
+      {standIn && <StubNotice />}
+      <ErrorNote error={comparison.error} />
       <Hint>{GAS_PHASE} Relative energies of tautomers can change between the gas phase and solution.</Hint>
-      {groups.map((g) => (
-        <div key={g.level}>
-          <h2>{g.level}</h2>
-          {g.warnings.map((w) => <Marking as="p" key={w} tone="warning" role="note">{w}</Marking>)}
-          <table className="rows" aria-label={`Relative energies, ${g.level}`}>
-            <thead><tr><th>Molecule</th><th>Formula</th><th className="num">E (hartree)</th><th className="num">ΔE</th>
-              <th className="num">G (hartree)</th><th className="num">ΔG</th><th>Note</th></tr></thead>
-            <tbody>
-              {g.rows.map((r) => (
-                <tr key={r.jobId}>
-                  <td><Link to="/jobs/$jobId" params={{ jobId: r.jobId }}>{r.name}</Link></td>
-                  <td>{r.formula}</td>
-                  <td className="num mono">{r.energy === null ? "" : formatHartree(r.energy).replace(" hartree", "")}</td>
-                  <td className="num">{show(r.deltaE)}</td>
-                  <td className="num mono">{r.gibbs === null ? "" : formatHartree(r.gibbs).replace(" hartree", "")}</td>
-                  <td className="num">{show(r.deltaG)}</td>
-                  <td className={r.note?.startsWith("NOT A MINIMUM") ? "text-error" : undefined}>{r.note}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ))}
+      {groups.map((g) => <Ranking key={g.level} group={g} unit={unit} by={by} onBy={setBy} />)}
+      <SideBySide results={results} groups={groups} unit={unit} />
+      <SetSpectra setId={setId} results={results} />
+      <h2>Export</h2>
+      <div className="my-2 flex flex-wrap gap-2">
+        <PaperDownload fetchLink={() => api.setPaper(setId)}>Download for a paper (ZIP)</PaperDownload>
+      </div>
+      <Hint>One ZIP with a folder per molecule (structure, summary, full result, frequencies and measured peaks),
+        every structure in one XYZ file, the energy table, the predicted spectra on one grid, and one methods
+        paragraph for the whole set with its references.</Hint>
+      {comparison.data?.methods_paragraph && (
+        <>
+          <h3>Methods paragraph</h3>
+          <CopyBlock label="methods paragraph" text={comparison.data.methods_paragraph} testId="set-methods-paragraph"
+            className="methods rounded-md bg-head px-3 py-2 leading-relaxed whitespace-pre-line">{comparison.data.methods_paragraph}</CopyBlock>
+          {!standIn && comparison.data.citations.length > 0 && (
+            <>
+              <h3>References</h3>
+              <CopyBlock as="ol" label="references" text={comparison.data.citations.map((c, i) => `${i + 1}. ${c.full}`).join("\n")}
+                className="list-decimal pl-5">{comparison.data.citations.map((c) => <li key={c.key}>{c.full}</li>)}</CopyBlock>
+            </>
+          )}
+        </>
+      )}
+      <div className="my-2 flex flex-wrap gap-2">
+        <Button type="button" variant="outline" disabled={results.length === 0} onClick={() => downloadText(`${name}-structures.xyz`,
+          structuresXyz(results))}><Download />Download every structure (XYZ)</Button>
+        <Button type="button" variant="outline" disabled={results.length === 0} onClick={() => downloadText(`${name}-summaries.txt`,
+          results.map(({ job, out }) => resultSummaryText(job, out)).join("\n"))}><Download />Download the summaries (text)</Button>
+        <Button type="button" variant="outline" disabled={results.length === 0} onClick={() => downloadText(`${name}-results.json`,
+          JSON.stringify(results.map(({ out }) => out), null, 2) + "\n", "application/json")}><Download />Download the full results (JSON)</Button>
+        <Button type="button" variant="outline" onClick={() => downloadText(`${name}-energies.csv`, csv(), "text/csv")}><Download />Download the energy table (CSV)</Button>
+      </div>
       <h2>Jobs</h2>
       <ul className="my-2 flex flex-col gap-1.5">{jobs.map((j) => <li key={j.job_id} className="flex items-center gap-2"><Link to="/jobs/$jobId" params={{ jobId: j.job_id }}>{j.name}</Link> <StateBadge job={j} /></li>)}</ul>
       {jobs.some((j) => j.state === "queued") && (
@@ -86,11 +108,19 @@ export function SetScreen({ setId }: { setId: string }) {
             <label className="flex items-center gap-2">Start at <Input type="datetime-local" className="w-auto" value={when} onChange={(e) => setWhen(e.target.value)} /></label>
             <Button type="button" variant="outline" disabled={when === ""} onClick={() => reschedule.mutate(fromLocalInput(when))}>Set start time</Button>
             <Button type="button" variant="outline" onClick={() => reschedule.mutate(null)}>Start as soon as possible</Button>
-            <Button type="button" variant="destructive" onClick={() => cancel.mutate()}>Cancel the set</Button>
           </div>
         </Fieldset>
       )}
+      {jobs.some((j) => !["finished", "failed", "cancelled"].includes(j.state)) && (
+        <p className="my-2"><Button type="button" variant="destructive" onClick={() => setConfirmCancel(true)}>Cancel the set</Button></p>
+      )}
+      {confirmCancel && (
+        <ConfirmDialog title="Cancel every unfinished job in this set?"
+          body="The unfinished jobs stop, and any result they have not written is lost. Jobs that have not started are removed from the queue. Finished jobs keep their results."
+          confirm="Cancel the set" cancel="Keep the set" onConfirm={() => cancel.mutate()} onClose={() => setConfirmCancel(false)} />
+      )}
       <ErrorNote error={cancel.error ?? reschedule.error} />
     </Panel>
+    </>
   );
 }

@@ -1,0 +1,46 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "elements": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Elements",
+      "type": "array"
+    },
+    "message": {
+      "title": "Message",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "ok": {
+      "title": "Ok",
+      "type": "boolean"
+    },
+    "schema": {
+      "const": "qcw.basis-check.v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "suggestions": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Suggestions",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "name",
+    "elements",
+    "ok",
+    "message",
+    "suggestions"
+  ],
+  "title": "BasisCheckDocument",
+  "type": "object"
+}

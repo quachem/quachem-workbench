@@ -2,14 +2,19 @@
 import { test, type Page } from "@playwright/test";
 
 const SCREENS: [string, string, (page: Page) => Promise<void>][] = [
-  ["jobs", "#/jobs", async (p) => { await p.getByRole("table", { name: "Jobs" }).waitFor(); }],
+  ["jobs", "#/jobs", async (p) => { await p.getByRole("treegrid", { name: "Jobs" }).waitFor(); }],
   ["job-summary", "#/jobs/job-water", async (p) => { await p.getByTestId("stub-notice").waitFor(); }],
   ["job-spectrum", "#/jobs/job-water", async (p) => { await p.getByRole("tab", { name: "IR spectrum" }).click(); }],
+  // Acetaldehyde's C-H stretches lie 8 and 16 cm-1 apart: at the default 10 cm-1 line width they must read as separate bands.
+  ["job-spectrum-close-bands", "#/jobs/job-acetaldehyde", async (p) => { await p.getByRole("tab", { name: "IR spectrum" }).click(); await p.locator(".spectrum input[type=number]").first().fill("2700"); await p.locator(".spectrum input[type=number]").nth(1).fill("2900"); }],
+  // The crosshair at the strongest band after the keyboard reaches the chart, with two measured peaks.
+  ["job-spectrum-hover", "#/jobs/job-water", async (p) => { await p.getByRole("tab", { name: "IR spectrum" }).click(); await p.getByLabel("Measured peaks").fill("1595 m H-O-H bend\n3657 s O-H"); await p.getByText("Saved with the job").waitFor(); await p.getByRole("group", { name: /IR spectrum chart/ }).focus(); await p.locator(".spectrum-tooltip").waitFor(); }],
+  ["job-structure", "#/jobs/job-water", async (p) => { await p.getByRole("tab", { name: "Structure" }).click(); await p.getByRole("button", { name: "Reset view" }).waitFor(); }],
   ["job-running", "#/jobs/job-running", async (p) => { await p.getByRole("heading").first().waitFor(); }],
   ["new-job", "#/submit", async (p) => { await p.getByRole("button", { name: "Submit" }).waitFor(); }],
   ["projects", "#/projects", async (p) => { await p.getByRole("table", { name: "Projects" }).waitFor(); }],
   ["project", "#/projects/prj-thesis", async (p) => { await p.getByRole("heading", { name: "Thesis chapter 3" }).waitFor(); }],
-  ["job-set", "#/sets/set-c2h4o", async (p) => { await p.getByRole("heading").first().waitFor(); }],
+  ["job-set", "#/sets/set-c2h4o", async (p) => { await p.getByRole("region", { name: "Side by side" }).waitFor(); }],
   ["approvals", "#/approvals", async (p) => { await p.getByRole("heading", { name: /Approvals|waiting/i }).first().waitFor(); }],
   ["targets", "#/targets", async (p) => { await p.getByRole("heading").first().waitFor(); }],
   ["settings", "#/settings", async (p) => { await p.getByRole("heading", { name: "Appearance" }).waitFor(); }],
@@ -59,8 +64,8 @@ test("the job list with each accent in both themes", async ({ page }) => {
       // Going to the same address again only changes the hash, so the page reloads to run the
       // start-up script with the new cookie.
       await page.reload();
-      await page.getByRole("table", { name: "Jobs" }).waitFor();
-      await page.getByRole("table", { name: "Jobs" }).getByRole("row").nth(1).focus(); // shows the selected row
+      await page.getByRole("treegrid", { name: "Jobs" }).waitFor();
+      await page.getByRole("treegrid", { name: "Jobs" }).getByRole("row").nth(1).focus(); // shows the selected row
       await page.screenshot({ path: `screenshots/${theme}-${accent}/jobs-selected.png` });
     }
   }

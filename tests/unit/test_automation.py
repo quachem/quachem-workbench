@@ -1,4 +1,5 @@
 import time
+from datetime import timedelta
 
 import asyncssh
 import pytest
@@ -154,3 +155,60 @@ def test_an_upload_that_stalls_raises_engine_unavailable_and_keeps_the_login(hub
     with pytest.raises(EngineUnavailable, match="made no progress for 120 s"):
         hub.upload("hpc", untar_into(folder), _big_archive(), agent=False, idle_seconds=120)
     assert hub.interactive_open("hpc")
+
+
+def _until_finished(hub):
+    for _ in range(1000):
+        outcome = hub.snapshot("hpc").automation_check
+        if outcome is not None and outcome.finished_at is not None:
+            return outcome
+        time.sleep(0.01)
+    raise AssertionError("the check did not finish")
+
+
+def test_a_check_waits_for_the_host_key_answer_and_then_reports_that_the_host_answered(
+        hub, cluster, tmp_path, remote_clock):
+    generate_automation_key(tmp_path / "automation_ed25519")
+    cluster.automation_keys.append(
+        asyncssh.read_private_key(tmp_path / "automation_ed25519").convert_to_public())
+    hub.set_config(slurm_target(cluster, remote_fields={"automation": AutomationConfig(
+        host="127.0.0.1", port=cluster.port, identity_file=str(tmp_path / "automation_ed25519"),
+        source_addresses=("127.0.0.1",))}))
+    started = remote_clock.now
+    hub.check_automation("hpc", requested_by="interface")
+    waiting = hub.snapshot("hpc").automation_check
+    assert (waiting.started_at, waiting.finished_at, waiting.ok) == (started, None, None)
+    for _ in range(500):  # the host key prompt is open, so the check has not ended
+        if hub.broker.pending():
+            break
+        time.sleep(0.01)
+    assert hub.snapshot("hpc").automation_check.finished_at is None
+    remote_clock.advance(seconds=7)
+    hub.broker.answer_host_key(hub.broker.pending()[0].prompt_id, True)
+    done = _until_finished(hub)
+    assert (done.ok, done.error, done.started_at, done.finished_at) == (
+        True, None, started, started + timedelta(seconds=7))
+
+
+def test_an_earlier_open_session_no_longer_reports_a_new_failed_check_as_a_success(
+        hub, cluster, tmp_path):
+    _automation_target(hub, cluster, tmp_path)
+    hub.check_automation("hpc", requested_by="interface")
+    assert _until_finished(hub).ok is True
+    assert hub.snapshot("hpc").automation == "open"
+    cluster.automation_keys.clear()  # the cluster now refuses the key
+    hub.check_automation("hpc", requested_by="interface")
+    assert hub.snapshot("hpc").automation_check.finished_at is None  # the last outcome is cleared
+    failed = _until_finished(hub)
+    assert failed.ok is False and failed.error
+
+
+def test_a_squeue_that_fails_on_the_automation_host_is_reported_as_a_failed_check(
+        hub, cluster, tmp_path):
+    _automation_target(hub, cluster, tmp_path)
+    cluster.squeue_error = "squeue: error: Unable to contact slurm controller\n"
+    hub.check_automation("hpc", requested_by="interface")
+    failed = _until_finished(hub)
+    assert (failed.ok, failed.error) == (
+        False, "squeue on the automation host 127.0.0.1 failed (exit 1): "
+               "squeue: error: Unable to contact slurm controller")

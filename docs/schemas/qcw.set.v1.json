@@ -1,5 +1,97 @@
 {
   "$defs": {
+    "Citation": {
+      "properties": {
+        "full": {
+          "title": "Full",
+          "type": "string"
+        },
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "short": {
+          "title": "Short",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "short",
+        "full"
+      ],
+      "title": "Citation",
+      "type": "object"
+    },
+    "ComparisonOut": {
+      "description": "The comparison of a job set's energies, one group per method and basis set (core/\nisomers.py). The chemistry choices it makes are provisional until the chemist collaborator's\nreview (docs/decisions.md, \"Job-set comparison (provisional)\").",
+      "properties": {
+        "citations": {
+          "description": "The references the methods text cites, in the order it first cites them; empty for stand-in results.",
+          "items": {
+            "$ref": "#/$defs/Citation"
+          },
+          "title": "Citations",
+          "type": "array"
+        },
+        "gas_phase": {
+          "const": "All results are gas-phase values.",
+          "title": "Gas Phase",
+          "type": "string"
+        },
+        "groups": {
+          "items": {
+            "$ref": "#/$defs/IsomerGroup"
+          },
+          "title": "Groups",
+          "type": "array"
+        },
+        "methods_paragraph": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The methods text of the set's completed results: one paragraph per level of theory, each naming its molecules, separated by a blank line; null before any job of the set has a completed result.",
+          "title": "Methods Paragraph"
+        },
+        "stand_in": {
+          "description": "True when the stub engine wrote any of the results: their values are stand-ins and no calculation was run.",
+          "title": "Stand In",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "groups",
+        "gas_phase",
+        "stand_in",
+        "methods_paragraph",
+        "citations"
+      ],
+      "title": "ComparisonOut",
+      "type": "object"
+    },
+    "Conditions": {
+      "properties": {
+        "pressure_pa": {
+          "title": "Pressure Pa",
+          "type": "number"
+        },
+        "temperature_k": {
+          "title": "Temperature K",
+          "type": "number"
+        }
+      },
+      "required": [
+        "temperature_k",
+        "pressure_pa"
+      ],
+      "title": "Conditions",
+      "type": "object"
+    },
     "HoldOut": {
       "properties": {
         "code": {
@@ -29,6 +121,330 @@
         "message"
       ],
       "title": "HoldOut",
+      "type": "object"
+    },
+    "IsomerGroup": {
+      "properties": {
+        "conditions": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Conditions"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The temperature and pressure of the Gibbs energies, when the group's are compared."
+        },
+        "level": {
+          "description": "method/basis of the group's jobs as the input spells them, such as r2scan-3c/def2-mtzvpp; the comparison's key.",
+          "title": "Level",
+          "type": "string"
+        },
+        "level_display": {
+          "description": "The level of theory as researchers write it, such as r2SCAN-3c or B3LYP-D3(BJ)/def2-TZVP, for headings and labels.",
+          "title": "Level Display",
+          "type": "string"
+        },
+        "lowest": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The name of the lowest structure in the ranking; null when there is nothing to rank.",
+          "title": "Lowest"
+        },
+        "population_note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the populations assume, or why there are none.",
+          "title": "Population Note"
+        },
+        "rank_by": {
+          "enum": [
+            "dG",
+            "dE"
+          ],
+          "title": "Rank By",
+          "type": "string"
+        },
+        "rank_by_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the group is ranked by E, when it is.",
+          "title": "Rank By Reason"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/IsomerRow"
+          },
+          "title": "Rows",
+          "type": "array"
+        },
+        "sentences": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "propertyNames": {
+                "enum": [
+                  "kJ/mol",
+                  "kcal/mol",
+                  "eV"
+                ]
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The ranking in one sentence, by rank_by, in each unit.",
+          "title": "Sentences"
+        },
+        "sentences_e": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "propertyNames": {
+                "enum": [
+                  "kJ/mol",
+                  "kcal/mol",
+                  "eV"
+                ]
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The ranking in one sentence, by E, in each unit.",
+          "title": "Sentences E"
+        },
+        "summary_note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why a group has no ranking, when it has none.",
+          "title": "Summary Note"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "level",
+        "level_display",
+        "rows",
+        "warnings",
+        "rank_by",
+        "rank_by_reason",
+        "conditions",
+        "lowest",
+        "sentences",
+        "sentences_e",
+        "summary_note",
+        "population_note"
+      ],
+      "title": "IsomerGroup",
+      "type": "object"
+    },
+    "IsomerRow": {
+      "properties": {
+        "delta_e_kj": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "E relative to the lowest E, in kJ/mol.",
+          "title": "Delta E Kj"
+        },
+        "delta_e_zpe_kj": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "E + ZPE relative to the lowest, in kJ/mol, for minima with thermochemistry (provisional).",
+          "title": "Delta E Zpe Kj"
+        },
+        "delta_g_kj": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "G relative to the lowest G, in kJ/mol.",
+          "title": "Delta G Kj"
+        },
+        "delta_h_kj": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "H relative to the lowest H, in kJ/mol, for minima with thermochemistry at the same conditions (provisional).",
+          "title": "Delta H Kj"
+        },
+        "energy_hartree": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Energy Hartree"
+        },
+        "formula": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Hill formula with the charge, such as C2H4O+.",
+          "title": "Formula"
+        },
+        "gibbs_hartree": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Gibbs Hartree"
+        },
+        "job_id": {
+          "title": "Job Id",
+          "type": "string"
+        },
+        "minimum_check": {
+          "title": "Minimum Check",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Note"
+        },
+        "population": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Boltzmann population (0..1) from \u0394G at the Gibbs energies' temperature (provisional).",
+          "title": "Population"
+        },
+        "rank": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "1 for the lowest structure in the group's ranking; null for a row without the ranked energy, or a group with one row.",
+          "title": "Rank"
+        },
+        "spin_state": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "singlet, doublet, triplet, ...",
+          "title": "Spin State"
+        },
+        "stand_in": {
+          "description": "The stub engine wrote this row's result.",
+          "title": "Stand In",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "job_id",
+        "name",
+        "formula",
+        "spin_state",
+        "energy_hartree",
+        "gibbs_hartree",
+        "rank",
+        "delta_e_kj",
+        "delta_e_zpe_kj",
+        "delta_g_kj",
+        "delta_h_kj",
+        "population",
+        "minimum_check",
+        "note",
+        "stand_in"
+      ],
+      "title": "IsomerRow",
       "type": "object"
     },
     "JobFailure": {
@@ -103,6 +519,7 @@
           "type": "string"
         },
         "approval_reasons": {
+          "description": "Why this job waits for approval: its own molecule and target. The submission's reason is in submission_reasons.",
           "items": {
             "type": "string"
           },
@@ -158,6 +575,14 @@
             "type": "string"
           },
           "title": "Depends On",
+          "type": "array"
+        },
+        "depends_on_names": {
+          "description": "The name of each job in depends_on, in the same order. A job that is no longer readable shows its ID.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Depends On Names",
           "type": "array"
         },
         "failure": {
@@ -231,6 +656,11 @@
           "title": "Method",
           "type": "string"
         },
+        "method_display": {
+          "description": "The method and basis set as researchers write them: r2SCAN-3c for a composite method, B3LYP-D3(BJ)/def2-TZVP otherwise.",
+          "title": "Method Display",
+          "type": "string"
+        },
         "name": {
           "title": "Name",
           "type": "string"
@@ -285,12 +715,29 @@
           "title": "Project Id",
           "type": "string"
         },
+        "project_name": {
+          "description": "The name of the job's project.",
+          "title": "Project Name",
+          "type": "string"
+        },
         "provisional_defaults": {
           "items": {
             "type": "string"
           },
           "title": "Provisional Defaults",
           "type": "array"
+        },
+        "remote_folder": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The job's folder on the host of a remote target (SSH or Slurm), <remote_root>/jobs/<job_id>, as recorded when the job was handed to the target; a later change of the target's root or the target's removal leaves it as it was. Null for a job on a local target, a job not yet handed over, and a job handed over before the workbench recorded the folder.",
+          "title": "Remote Folder"
         },
         "rerun_of": {
           "anyOf": [
@@ -326,8 +773,40 @@
           ],
           "title": "Set Id"
         },
+        "set_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The name of the job's set; null for a job outside a set.",
+          "title": "Set Name"
+        },
         "state": {
           "$ref": "#/$defs/JobState"
+        },
+        "submission_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The submission the job came in with; null for a job recorded before submissions had an ID. POST /approvals/submissions/{submission_id}/approve approves the whole submission.",
+          "title": "Submission Id"
+        },
+        "submission_reasons": {
+          "description": "Why the job's submission waits as a whole, such as how many jobs it holds; the same on every job of the submission.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Submission Reasons",
+          "type": "array"
         },
         "target": {
           "title": "Target",
@@ -351,7 +830,9 @@
       "required": [
         "job_id",
         "project_id",
+        "project_name",
         "set_id",
+        "set_name",
         "name",
         "target",
         "task",
@@ -366,10 +847,14 @@
         "priority",
         "position",
         "not_before",
+        "method_display",
         "approval",
         "approval_reasons",
+        "submission_id",
+        "submission_reasons",
         "cancel_requested",
         "depends_on",
+        "depends_on_names",
         "rerun_of",
         "holds",
         "late_start",
@@ -381,6 +866,7 @@
         "begin_at",
         "provisional_defaults",
         "bundle_dir",
+        "remote_folder",
         "result_available",
         "is_minimum",
         "imaginary_count",
@@ -464,6 +950,14 @@
           "title": "At",
           "type": "string"
         },
+        "energies_hartree": {
+          "description": "The SCF energy at each optimisation step, oldest first: the last 200 steps the service has read. Empty before the optimisation and for a task without one.",
+          "items": {
+            "type": "number"
+          },
+          "title": "Energies Hartree",
+          "type": "array"
+        },
         "energy_change_hartree": {
           "anyOf": [
             {
@@ -488,6 +982,12 @@
           "description": "The SCF energy at this step's structure.",
           "title": "Energy Hartree"
         },
+        "job_started_at": {
+          "description": "When the job started running on its target, on the service's clock; the time of its first progress record when the service has not recorded that (UTC).",
+          "format": "date-time",
+          "title": "Job Started At",
+          "type": "string"
+        },
         "max_gradient_hartree_per_bohr": {
           "anyOf": [
             {
@@ -499,6 +999,12 @@
           ],
           "description": "The largest per-atom gradient norm, as the optimiser's convergence test takes it.",
           "title": "Max Gradient Hartree Per Bohr"
+        },
+        "measured_at": {
+          "description": "When the service gave this reading, on its own clock (UTC). The elapsed times are measured_at minus job_started_at and minus stage_started_at, plus the time since the reading arrived, so a difference between the service's clock and the reader's never enters them.",
+          "format": "date-time",
+          "title": "Measured At",
+          "type": "string"
         },
         "rms_gradient_hartree_per_bohr": {
           "anyOf": [
@@ -522,6 +1028,29 @@
             "ir_intensities"
           ],
           "title": "Stage",
+          "type": "string"
+        },
+        "stage_count": {
+          "description": "How many stages the task runs: 1 for a single point, 2 for an optimisation, 3 for a frequency calculation and 4 for an optimisation then frequencies.",
+          "title": "Stage Count",
+          "type": "integer"
+        },
+        "stage_index": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Which of the task's stages this is, counting from 1, in the order the engine runs them; null for a stage the task does not plan. The engine reports no fraction of a stage, so the stage, the step and the elapsed times are the whole of the progress.",
+          "title": "Stage Index"
+        },
+        "stage_started_at": {
+          "description": "When the engine reported the start of this stage, on the service's clock (UTC). The engine's own record times are moved onto that clock when the service reads them, so this time is late by at most one status check.",
+          "format": "date-time",
+          "title": "Stage Started At",
           "type": "string"
         },
         "step": {
@@ -562,7 +1091,13 @@
         "rms_gradient_hartree_per_bohr",
         "thresholds",
         "at",
-        "summary"
+        "summary",
+        "stage_index",
+        "stage_count",
+        "stage_started_at",
+        "job_started_at",
+        "measured_at",
+        "energies_hartree"
       ],
       "title": "ProgressOut",
       "type": "object"
@@ -656,6 +1191,17 @@
   },
   "additionalProperties": false,
   "properties": {
+    "comparison": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ComparisonOut"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "schema": {
       "const": "qcw.set.v1",
       "title": "Schema",

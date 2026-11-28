@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LiveEvent } from "../port";
-import { hillFormula, MockWorkbench, readSubmittedInput } from "./mockApi";
+import { hillFormula, MockWorkbench, PUBLISHED_FACTORS, readSubmittedInput } from "./mockApi";
 
 const NINE = Date.parse("2026-11-24T09:00:00Z");
 
@@ -27,6 +27,26 @@ describe("the mock API", () => {
       'name = "a"\nsmiles = "CC=O"\n\n[[molecule]]\nname = "b"\nxyz = "O 0 0 0\\nH 0 0 1"\n'))
       .toEqual({ task: "opt", method: "hf", basis: null, molecules: [
         { name: "a", smiles: "CC=O", atoms: 1 }, { name: "b", smiles: null, atoms: 2 }] });
+  });
+
+  it("lists the C2H4O isomers as one entry counting three finished jobs when grouped", async () => {
+    const { api } = setup();
+    const page = await api.jobEntries({ project: "prj-thesis" });
+    const entry = page.items.find((e) => e.set?.name === "C2H4O isomers")!;
+    expect([entry.set!.job_count, entry.set!.state_counts.finished]).toEqual([3, 3]);
+  });
+
+  it("leaves a grouped set's members out when no state filter or search is set", async () => {
+    const { api } = setup();
+    const page = await api.jobEntries({ project: "prj-thesis" });
+    expect(page.items.find((e) => e.set?.name === "C2H4O isomers")!.set!.members).toBeNull();
+  });
+
+  it("keeps a set with only the matching member when a grouped search names one", async () => {
+    const { api } = setup();
+    const page = await api.jobEntries({ q: "oxirane" });
+    expect(page.items.map((e) => [e.kind, e.set?.members?.map((m) => m.name)]))
+      .toEqual([["set", ["oxirane"]]]);
   });
 
   it("runs a submitted job through submitted and running to finished", async () => {
@@ -279,7 +299,7 @@ describe("the demonstration's molecule services", () => {
   it("prepares a known SMILES string under the name it is given", async () => {
     const { api } = setup();
     const prepared = await api.prepareMolecule({ format: "smiles", text: "CC=O", name: "my aldehyde" });
-    expect([prepared.formula, prepared.molecule.name, prepared.xyz.split("\n")[1]]).toEqual(
+    expect([prepared.formula, prepared.molecule?.name, prepared.xyz?.split("\n")[1]]).toEqual(
       ["C2H4O", "my aldehyde", "my aldehyde"]);
   });
 
@@ -364,5 +384,36 @@ describe("the demonstration's start mode", () => {
     await api.patchSettings({ start_mode: "boot" });
     await expect(api.setStartMode("login")).rejects.toMatchObject({
       status: 409, detail: expect.stringContaining("sudo qcw service uninstall --at-boot") });
+  });
+});
+
+describe("the mock's published scale factors", () => {
+  it("are the factors of the service's published_scale_factors.toml, with their citations", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    // Vitest runs in web/app.
+    const toml = readFileSync(join(process.cwd(), "../../src/qchem_workbench/core/data/published_scale_factors.toml"), "utf8");
+    const field = (block: string, name: string) => new RegExp(`^${name} = "?([^"\r\n]*)"?\r?$`, "m").exec(block)?.[1];
+    const offered = toml.split("[[factor]]").slice(1)
+      .map((b) => [`${field(b, "method")}/${field(b, "basis")}`, Number(field(b, "factor")), field(b, "label"), field(b, "citation")]);
+    const mock = Object.entries(PUBLISHED_FACTORS).flatMap(([key, list]) => list.map((f) => [key, f.factor, f.label, f.citation]));
+    expect(mock).toEqual(offered);
+  });
+});
+
+describe("the mock's download for a paper", () => {
+  // The mock writes stored ZIP entries, so each file's text appears in the archive as it is.
+  const zipText = (url: string) => atob(url.slice(url.indexOf(",") + 1));
+
+  it("scales a job's frequencies by the published factor when none is saved, and names it", async () => {
+    const api = new MockWorkbench();
+    const link = await api.jobPaper("job-acetaldehyde");
+    expect(zipText(link.url)).toContain("# Scale factor 0.9688 (published by Tikhonov et al. 2024 for r2SCAN-3c, provisional); ");
+  });
+
+  it("draws the set's spectra with the factor every job starts with", async () => {
+    const api = new MockWorkbench();
+    const link = await api.setPaper("set-c2h4o");
+    expect(zipText(link.url)).toContain("# Scale factor 0.9688; line width 10 cm-1");
   });
 });

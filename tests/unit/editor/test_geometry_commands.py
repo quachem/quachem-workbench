@@ -78,3 +78,18 @@ def test_help_distance_shows_the_syntax_aliases_and_an_example(water):
         "distance: Measure the distance between two atoms, or set it by moving the smaller "
         "side.\nusage: distance <atom>, <atom>[, <length in Å>]\naliases: dist\n"
         "example: distance 1, 2, 1.09")
+
+
+def test_rotate_prints_how_many_atoms_turned_by_how_much_about_which_bond(ethanol):
+    # About the C-C bond the smaller side is the methyl group: its three hydrogens turn, and the
+    # carbon on the axis stays.
+    assert session(ethanol).run("rotate 1, 2, 60").message == (
+        "rotated 3 atoms by 60.00° about the bond 1-2")
+
+
+def test_move_prints_how_many_atoms_moved_and_how_far(ethanol):
+    assert session(ethanol).run("move index 4-6, 0 0.72 0.96").message == "moved 3 atoms by 1.200 Å"
+
+
+def test_move_of_one_atom_says_atom(water):
+    assert session(water).run("move 1, 0 0 0.5").message == "moved 1 atom by 0.500 Å"

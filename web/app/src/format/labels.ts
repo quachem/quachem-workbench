@@ -1,7 +1,7 @@
 // The words the interface uses for job states, holds, routes and chemistry markings. Where the
 // command line prints a marking, the interface prints the same words (spec section 4, "Same
 // chemistry checks").
-import type { HoldCode, JobOut, JobState } from "../api/types";
+import type { HoldCode, JobOut, JobState, SetSummaryOut } from "../api/types";
 
 export const STATE_LABEL: Record<JobState, string> = {
   queued: "Queued",
@@ -21,6 +21,25 @@ export const STATE_HELP: Record<JobState, string> = {
   cancelled: "The job was cancelled.",
 };
 
+/** One hold of a job in words. The dependency hold names the jobs the job waits for, because the
+ *  service's message names them by ID; every other hold reads as the service wrote it. */
+export function holdText(job: JobOut, hold: JobOut["holds"][number]): string {
+  if (hold.code !== "dependency") return hold.message;
+  // The service's message names the unfinished jobs by ID; the others it waits for no longer.
+  const pending = job.depends_on.flatMap((id, i) => hold.message.includes(id) ? [job.depends_on_names[i] ?? id] : []);
+  const names = pending.length > 0 ? pending : job.depends_on_names;
+  const shown = names.length > 3 ? [...names.slice(0, 3), `${names.length - 3} more`] : names;
+  const list = shown.length > 1 ? `${shown.slice(0, -1).join(", ")} and ${shown[shown.length - 1]}` : shown[0] ?? "other jobs";
+  return `Waiting for ${list} to finish`;
+}
+
+/** One hold as a sentence for the job page, where the state badge already gives the hold's label. */
+export function holdSentence(job: JobOut, hold: JobOut["holds"][number]): string {
+  const text = holdText(job, hold).trim();
+  const capital = text.charAt(0).toUpperCase() + text.slice(1);
+  return /[.!?]$/.test(capital) ? capital : `${capital}.`;
+}
+
 export const HOLD_LABEL: Record<HoldCode, string> = {
   awaiting_approval: "Waiting for approval",
   rejected: "Rejected",
@@ -35,24 +54,54 @@ export const HOLD_LABEL: Record<HoldCode, string> = {
   interactive_login: "Waiting for your login",
 };
 
-/** The command line's own sentence (cli/main.py) for the defaults a job did not set. */
-export function provisionalLine(keys: readonly string[]): string {
-  return `Provisional defaults (pending expert review): ${keys.join(", ")}.`;
+/** The plain name of each setting, as the service gives it (GET /api/v1/methods, `defaults`). */
+export type SettingLabels = Readonly<Record<string, string>>;
+
+/** A setting's plain name; a setting the service has no name for is shown with spaces for underscores. */
+export function plainSetting(key: string, labels: SettingLabels = {}): string {
+  return labels[key] ?? key.replaceAll("_", " ");
+}
+
+/** The command line's own sentence (cli/main.py) for the settings left at their provisional defaults. */
+export function provisionalSentence(names: readonly string[]): string {
+  return `Provisional defaults, pending a chemist's review: ${names.join(", ")}.`;
+}
+
+export function provisionalLine(keys: readonly string[], labels: SettingLabels = {}): string {
+  return provisionalSentence(keys.map((k) => plainSetting(k, labels)));
 }
 
 export const GAS_PHASE = "All results are gas-phase values.";
 
-/** The command line's marking for a structure that is not a minimum (cli/main.py). */
+/** The short marking in job lists, which know only how many imaginary frequencies a result has
+ *  (core/minimum.py, not_minimum_label). */
 export function notMinimumLabel(imaginaryCount: number | null): string {
-  return "NOT A MINIMUM" + (imaginaryCount ? ": imaginary frequencies present" : "");
+  if (!imaginaryCount) return "NOT A MINIMUM";
+  return `NOT A MINIMUM: ${imaginaryCount} imaginary frequenc${imaginaryCount === 1 ? "y" : "ies"}`;
+}
+
+function joined(parts: readonly string[]): string {
+  return parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+}
+
+/**
+ * What makes a structure not a minimum, as the command line names it (core/minimum.py,
+ * not_minimum_cause): "1 imaginary frequency (845i cm⁻¹)", the residual gradient, or both.
+ */
+export function notMinimumCause({ imaginary, gradientAbove }: { imaginary: readonly number[]; gradientAbove: boolean }): string {
+  const parts: string[] = [];
+  if (imaginary.length > 0) {
+    const n = imaginary.length;
+    parts.push(`${n} imaginary frequenc${n === 1 ? "y" : "ies"} (${joined(imaginary.map((f) => `${Math.round(Math.abs(f))}i`))} cm⁻¹)`);
+  }
+  if (gradientAbove) parts.push("the residual gradient is above the optimiser's thresholds");
+  return parts.join(" and ");
 }
 
 export const NOT_MINIMUM_HELP =
-  "This structure is not a minimum on the potential-energy surface: it has imaginary " +
-  "frequencies or a residual gradient above the optimiser's thresholds. Its frequencies may " +
-  "be unreliable, it has no thermochemistry, and it should not be reported as an optimised " +
-  "structure. Re-optimise it, for example from a slightly displaced geometry, and repeat the " +
-  "frequency calculation.";
+  "Its frequencies may be unreliable, the workbench computed no thermochemistry for it, and it " +
+  "should not be reported as an optimised structure. Re-optimise it, for example from a slightly " +
+  "displaced geometry, and repeat the frequency calculation.";
 
 export function submittedBy(job: Pick<JobOut, "route" | "actor">): string {
   const where = job.route === "cli" ? "the command line" : "the interface";
@@ -81,4 +130,27 @@ export function jobStatusText(job: JobOut): string {
   if (job.state === "finished") return job.outcome === "failed" ? "Finished: calculation failed" : "Finished";
   if (job.state === "queued" && job.holds.length > 0) return HOLD_LABEL[job.holds[0]!.code];
   return STATE_LABEL[job.state];
+}
+
+/** The order in which a job set's line names the states other than finished. */
+const SET_STATE_ORDER: readonly JobState[] = ["running", "submitted", "queued", "failed", "cancelled"];
+
+/**
+ * A job set's state in one line, as the command line prints it (qcw jobs grouped): "3 queued",
+ * "1 running, 2 queued", "2 of 3 finished, 1 failed", with "1 not a minimum" added when a
+ * finished structure is not one.
+ */
+export function setStateText(s: Pick<SetSummaryOut, "job_count" | "state_counts" | "not_minimum">): string {
+  const counts = s.state_counts;
+  const parts: string[] = [];
+  if (counts.finished) parts.push(`${counts.finished} of ${s.job_count} finished`);
+  for (const state of SET_STATE_ORDER) if (counts[state]) parts.push(`${counts[state]} ${state}`);
+  if (s.not_minimum) parts.push(`${s.not_minimum} not a minimum`);
+  return parts.join(", ") || "no jobs";
+}
+
+/** Where a job came from, after its submission time: " (command line, claude-code)", or nothing from the interface. */
+export function submittedFrom(job: Pick<JobOut, "route" | "actor">): string {
+  const parts = [...(job.route === "cli" ? ["command line"] : []), ...(job.actor ? [job.actor] : [])];
+  return parts.length ? ` (${parts.join(", ")})` : "";
 }

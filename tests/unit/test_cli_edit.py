@@ -32,7 +32,8 @@ def test_edit_run_applies_each_command_and_writes_the_structure_and_its_log(cli_
     assert (code, body["schema"], body["error"]) == (0, "qcw.edit.v1", None)
     assert [line["line"] for line in body["lines"]] == ["delete 3", "charge -1"]
     assert body["molecule"]["elements"] == ["O", "H"] and body["molecule"]["charge"] == -1
-    assert out.read_text(encoding="utf-8").startswith("2\nwater\nO ")
+    # Deleting a hydrogen changes the formula, so the structure is named by its new one.
+    assert out.read_text(encoding="utf-8").startswith("2\nHO\nO ")
     assert log.read_text(encoding="utf-8") == (
         f"# qcw editor log 1\n# start {WATER_HASH}\n"
         "delete 3  # script cli\ncharge -1  # script cli\n"
@@ -143,3 +144,28 @@ def test_edit_run_reports_what_undo_reverses(cli_client, water_file):
     code, output = _invoke("run", str(water_file), "-c", "del 3", "-c", "undo", "--json")
     assert (code, [line["message"] for line in json.loads(output)["lines"]]) == (
         0, ["1 atom deleted", "undid: delete 3"])
+
+
+def test_edit_run_with_charge_replays_a_log_that_started_from_a_charged_structure(
+        cli_client, water_file, tmp_path):
+    first = json.loads(_invoke("run", str(water_file), "--charge", "2", "-c",
+                               "distance 1, 2, 0.96", "--json")[1])
+    log = tmp_path / "edits.log"
+    log.write_text(first["log"], encoding="utf-8")
+    code, output = _invoke("run", str(water_file), "--charge", "2", "--replay", str(log),
+                           "--json")
+    body = json.loads(output)
+    assert (code, body["error"], body["molecule"]["charge"]) == (0, None, 2)
+    assert body["structures"][0]["content_hash"] == first["structures"][0]["content_hash"]
+
+
+def test_edit_run_opens_a_molecule_record_with_its_charge_and_bond_orders(cli_client, tmp_path):
+    record = tmp_path / "start.json"
+    record.write_text(json.dumps({
+        "elements": ["C", "O", "H", "H"],
+        "coordinates_angstrom": [[0, 0, 0], [0, 0, 1.21], [0, 0.94, -0.59], [0, -0.94, -0.59]],
+        "bonds": [[0, 1, 2.0], [0, 2, 1.0], [0, 3, 1.0]], "charge": 1}), encoding="utf-8")
+    code, output = _invoke("run", str(record), "--json")
+    active = json.loads(output)["structures"][0]
+    assert (code, active["charge"], active["bonds"]) == (
+        0, 1, [[0, 1, 2.0], [0, 2, 1.0], [0, 3, 1.0]])

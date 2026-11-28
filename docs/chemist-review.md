@@ -117,6 +117,15 @@ Two scope notes apply throughout. The validation suite is built (`src/qchem_work
 - Question: Should version 1 accept Zn, Cd and Hg, and with which methods and basis sets (the def2 sets use ECPs for Cd and Hg)? Is the gas-phase label sufficient for tautomer and isomer rankings, where solvent can change the order?
 - Answer:
 
+### A12. The basis sets offered first, and which names count as auxiliary sets
+
+- Now: the New job form offers six basis sets first (def2-TZVP, def2-mTZVPP, def2-QZVP, def2-SVP, def2-TZVPP and vDZP), with the method's default first and marked "(default, provisional)", and "Other basis set..." searches every name the engine accepts: the 367 PySCF names and the basis-set-exchange names recorded from the engine image. The chosen set is checked against the molecules' elements before submission. The search leaves out auxiliary (fitting) basis sets, which it recognises by name: FIT anywhere in the name (JFIT, JKFIT, XFIT, MP2FIT, RIFIT, and PySCF's own CFIT and FIT sets such as weigendcfit and ccpvdzfit), a trailing RI or RIJ, OPTRI and CABS; choosing one is refused with "X is an auxiliary (fitting) basis set; choose an orbital basis set such as def2-TZVPP". Every setting left at its default is listed by a plain name as provisional on the form, the job page and the command line.
+- Set in: `src/qchem_workbench/core/methods.py:216` (`BASIS_DISPLAY`, the curated list); `src/qchem_workbench/core/basis.py` (`is_auxiliary`, `check_basis_covers`); `src/qchem_workbench/core/basis_coverage.json` (written by `scripts/basis-coverage.sh` in the engine image); `src/qchem_workbench/core/defaults.py` (`SETTING_LABEL`, the plain names).
+- Source recorded: `docs/decisions.md`, "The basis set list and the provisional marks on the New job form" and "Auxiliary basis sets are left out of the basis set list". The curated list and the name rule are the workbench's choices; the rule was read against the names in `basis_coverage.json` and against PySCF 2.15.1's alias table, where weigendcfit maps to def2-universal-jfit and ccpvdzfit to the cc-pVDZ fitting set of Bernholdt and Harrison (J. Chem. Phys. 1998, 109, 1593).
+- Why it matters: the sets offered first are the ones occasional users will choose, and a fitting set chosen as an orbital basis would give meaningless results.
+- Question: Are these six the right basis sets to offer first for closed-shell organic molecules, and is any of them unsuitable for a method on the list? Does the name rule leave out every auxiliary set and no orbital set you know of?
+- Answer:
+
 ## B. Numerical settings
 
 ### B1. DFT integration grid for r2SCAN-3c frequency jobs: level 5
@@ -274,11 +283,11 @@ Two scope notes apply throughout. The validation suite is built (`src/qchem_work
 
 ### C11. `symmetrize` with a named group: the tolerance-widening policy
 
-- Now: `symmetrize` without a group symmetrises to the group found within the tolerance. With a named group it tries the given tolerance (0.01 bohr when none is given), then doubles it, at most 30 times and up to 1 bohr, and stops at the first tolerance at which the structure has that group. It reports the tolerance and the largest atom displacement. A tolerance outside 1e-6 to 1 bohr is refused.
+- Now: `symmetrize` without a group symmetrises to the group found within the tolerance, and either way names a larger group to try, for example "already Cs; name a higher group to try, for example symmetrize C2v"; the suggestion follows the subgroup relations tabulated by Altmann and Herzig, Point-Group Theory Tables (Clarendon Press, Oxford, 1994), and names none for the highest groups (Dnh for n of 4 or more, Oh, Ih, D∞h) (`higher_group` in `src/qchem_workbench/editor/builtin/chemistry.py`; `docs/decisions.md`, "The 3D editor's own gaps"). With a named group it tries the given tolerance (0.01 bohr when none is given), then doubles it, at most 30 times and up to 1 bohr, and stops at the first tolerance at which the structure has that group. It reports the tolerance and the largest atom displacement. A tolerance outside 1e-6 to 1 bohr is refused.
 - Set in: `src/qchem_workbench/chem/symmetry.py:37-42` (limits) and `:170-200` (the policy); `docs/decisions.md:863`.
 - Source recorded: "this project's own and provisional until the chemist collaborator reviews it; no program's behaviour was copied". The 1 bohr upper bound is a workbench choice, "about the length of the shortest bonds".
 - Why it matters: widening can move atoms by up to the final tolerance to force a requested symmetry onto a structure that does not have it, which silently changes a chemically meaningful geometry.
-- Question: Is doubling the tolerance up to 1 bohr a sensible policy? Is 1 bohr too large a distortion to apply silently, and should the editor ask for confirmation above some displacement?
+- Question: Is doubling the tolerance up to 1 bohr a sensible policy? Is 1 bohr too large a distortion to apply silently, and should the editor ask for confirmation above some displacement? Is the larger group the editor suggests after a plain `symmetrize` a sensible next try for each group?
 - Answer:
 
 ### C12. Point-group naming and symmetry number in the editor
@@ -328,22 +337,22 @@ Two scope notes apply throughout. The validation suite is built (`src/qchem_work
 - Question: Should the workbench apply a quasi-harmonic or low-frequency correction by default (and which, with which cut-off), or leave pure RRHO with a documented limit? Should the zero-point energy and thermal terms use scaled frequencies?
 - Answer:
 
-### D3. IR frequency scale factor: default 1 (unscaled)
+### D3. IR frequency scale factor: a published factor as the starting value
 
-- Now: the interface applies a scale factor of 1 to the predicted frequencies by default and states "unscaled" on the plot and in exports. The researcher can type a published factor, and the export records which factor was used. The spec intends to show the workbench's own fitted factor for each method beside the published ones once validation tier C has run.
-- Set in: `web/app/src/chem/spectrum.ts:3-14` (`DEFAULT_SCALE_FACTOR`); `web/app/src/results/SpectrumView.tsx:72-77`; `docs/spec.md:216`.
-- Source recorded: "Workbench display choice, provisional until the chemist collaborator's review; the fitted scale factor of each method comes from validation tier C". No factor is stored in the app yet. The spec's chemistry defaults table lists the fitted factor as the default, whereas the interface currently defaults to 1, so the two differ until tier C runs.
-- Why it matters: harmonic frequencies from these methods run several per cent above experiment, so an unscaled spectrum compared with a measured one misleads a researcher on peak positions.
-- Question: Should the interface default to a published factor for each method (see E3) until the workbench's own factors exist, and which factors, with what warning about the method and basis they apply to?
+- Now: the IR tab starts with the workbench's own fitted factor for the job's method and basis set when the validation suite fitted one on the engine image that computed the result, otherwise with the first published factor for that method and basis set (see E3), and otherwise with 1 (unscaled). Each offered factor is a button with its source, the researcher can type any factor, and the tab says where the factor in use comes from, for example "Scale factor 0.9688, published by Tikhonov et al. 2024 for r2SCAN-3c (provisional)." The job set page offers the same factors and starts with the same one when every molecule of the set was computed at one level of theory, because it draws every spectrum with one factor; a set at several levels starts at 1. The factor a researcher chooses is saved with the job and used in the paper download's frequencies. The workbench has fitted no factor yet, because validation tier C has not run.
+- Set in: `src/qchem_workbench/core/data/published_scale_factors.toml` (the published factors); `GET /api/v1/jobs/{job_id}/scale-factors` in `src/qchem_workbench/api/app.py`; `web/app/src/results/ScaleFactorChoice.tsx` (`startingFactor`); `web/app/src/sets/SetSpectra.tsx`; `web/app/src/chem/spectrum.ts:12` (`DEFAULT_SCALE_FACTOR = 1`, the fallback).
+- Source recorded: the published factors' sources (E3), and `docs/decisions.md`, "Scale factors on the IR tab (provisional)". Starting from a published factor, ahead of the workbench's own fit, was decided for the UX pass on 2026-11-28.
+- Why it matters: harmonic frequencies from these methods run several per cent above experiment, so the starting factor decides how close a researcher's first view of the spectrum is to the measured one.
+- Question: Is it right to start from a published factor fitted with another program (ORCA 5 for all three offered factors) until the workbench's own factors exist? Should the tab start unscaled instead, or show a stronger warning when the factor comes from another program?
 - Answer:
 
-### D4. Spectrum line shape and the measured-peak matching rule
+### D4. Spectrum line shape and how measured peaks pair with predicted modes
 
-- Now: the predicted spectrum broadens each mode with a Lorentzian of 10 cm⁻¹ full width at half maximum, with peak heights equal to the computed intensities. To compare with measured peaks, the interface pairs each measured peak with the nearest scaled real mode whose intensity is at least 1 km/mol, and treats the pairing as a reading aid that makes no assignment.
-- Set in: `web/app/src/chem/spectrum.ts:7-11` (`DEFAULT_FWHM_CM1`), `:38-55` (broadening) and `:91-107` (`matchPeaks`).
-- Source recorded: "Workbench display choice, provisional until the chemist collaborator's review". No source is recorded for the 10 cm⁻¹ width or the 1 km/mol cut-off.
-- Why it matters: the line shape and the cut-off decide how a predicted spectrum looks next to an experimental one, and which modes a researcher sees as matched.
-- Question: Are a Lorentzian of 10 cm⁻¹ FWHM and a 1 km/mol matching cut-off sensible defaults for comparing a computed gas-phase spectrum with a measured IR spectrum? Should the line shape be Gaussian, or the width differ for condensed-phase work?
+- Now: the predicted spectrum broadens each mode with a Lorentzian of 10 cm⁻¹ full width at half maximum, with peak heights equal to the computed intensities; the tab says that 10 cm⁻¹ is the workbench's provisional starting value, and the researcher can change it. Measured peaks pair with predicted modes one to one, closest pair first, within 60 cm⁻¹, and only with strong bands: scaled real modes between 400 and 4000 cm⁻¹ with at least 5% of the intensity of the strongest band in that range. A peak the rule leaves unpaired names the nearest real mode within 15 cm⁻¹, marked "weak". The tab presents the pairing as a reading aid and says that the researcher assigns the bands. A peak line may carry an intensity letter (vs, s, m, w, vw or br), which the workbench reads into its own column.
+- Set in: `web/app/src/chem/spectrum.ts:13` (`DEFAULT_FWHM_CM1`), `:40` (`broadened`), `:148-149` (`PAIR_WINDOW_CM1`, `STRONG_FRACTION`), `:168` (`pairPeakIndices`); `src/qchem_workbench/core/spectrum_match.py` (`strong_bands`, `pair_peaks`, `peak_rows`), the service's copy of the same rule.
+- Source recorded: `docs/decisions.md`, "Measured peaks saved with each job, paired one to one (provisional)". The 10 cm⁻¹ width, the 60 cm⁻¹ window, the 5% threshold and the 15 cm⁻¹ weak-row window are workbench choices with no literature source; the project lead chose 60 cm⁻¹ so that the job page and the job set's spectrum match (D8) pair the same way.
+- Why it matters: the line shape decides how a predicted spectrum looks next to a measured one, and the pairing rule decides which modes a researcher sees as matched.
+- Question: Are a Lorentzian of 10 cm⁻¹ FWHM, a one-to-one pairing within 60 cm⁻¹ and a 5% intensity threshold for strong bands sensible for comparing a computed gas-phase spectrum with a measured IR spectrum? Should the line shape be Gaussian, or the width differ for condensed-phase work?
 - Answer:
 
 ### D5. IR intensities: method and the integration-grid limit
@@ -364,13 +373,22 @@ Two scope notes apply throughout. The validation suite is built (`src/qchem_work
 - Question: Is the centre of mass the right origin for ions, or should the workbench report the dipole about the centre of charge, or not report a dipole for ions?
 - Answer:
 
-### D7. Relative energies of isomers and conformers
+### D7. Relative energies of isomers and conformers in a job set
 
-- Now: the isomer table ranks structures by electronic energy ΔE and, for minima, by Gibbs energy ΔG, in kJ/mol. It compares energies only within one method and basis set, only for the same molecular formula, and compares Gibbs energies only at the same temperature and pressure. It applies no zero-point correction to ΔE and no Boltzmann weighting of conformers.
-- Set in: `web/app/src/chem/isomers.ts:43-82`; `docs/spec.md:24`.
-- Source recorded: no source recorded for these conventions.
-- Why it matters: researchers use this table to decide which isomer or tautomer is most stable, and the choices above can change the order of close pairs.
-- Question: Should the table also show a zero-point-corrected energy, and should it offer Boltzmann-weighted populations for conformers? Are the comparison rules (same formula, same level, same conditions) the right ones?
+- Now: the service compares a job set's energies, and the set page and `qcw sets show` print the same comparison. Energies are compared only within one method and basis set, between structures of one formula and charge, and Gibbs energies and enthalpies only between minima at the same temperature and pressure. The rows are ranked by ΔG when every job with a result has one, and otherwise by ΔE; the researcher can rank by E. The table gives ΔE, ΔE+ZPE, ΔG and ΔH, and Boltzmann populations at the temperature of the calculation, computed from ΔG as exp(−ΔG/RT) / Σ exp(−ΔG/RT) with R = 8.314462618 J/(mol K), with the note that they assume the isomers interconvert and reach equilibrium. Each row carries a minimum check; a lowest structure that is not a minimum is marked "lowest E (not a minimum)" and never "most stable", and a group warns when its jobs used different integration grids or effective core potentials. Structures of different multiplicity are compared, with each row naming its spin state and a warning to check that the method describes each spin state reliably.
+- Set in: `src/qchem_workbench/core/isomers.py` (`compare`, `GAS_CONSTANT_J_PER_MOL_K` at `:37`); `web/app/src/sets/Ranking.tsx`; `web/app/src/api/mock/isomers.ts`, the mock's copy, tested against `tests/fixtures/isomer-comparison.json`.
+- Source recorded: `docs/decisions.md`, "Job-set comparison (provisional)"; R from CODATA 2022. The ranking rules, the ΔE+ZPE and ΔH columns and the populations were set by the project lead for the UX pass, provisional until this review.
+- Why it matters: researchers use this table to decide which isomer or tautomer is most stable, and the choices above can change the order of close pairs. The comparison leaves out the RT ln 2 of a chiral structure whose mirror image is a distinct isomer, the sum over conformers of one molecule (each job is one structure) and any error in the detected point group's symmetry number (RT ln σ).
+- Question: Are the comparison rules (same formula and charge, same level, same conditions) and the ranking by ΔG, falling back to ΔE, the right ones? Should spin-state gaps from the offered DFT methods be shown at all without a stronger caution? Should the populations wait until conformers are summed?
+- Answer:
+
+### D8. The spectrum match score for a job set
+
+- Now: the set page and `qcw sets match` rank a job set's molecules by how well each predicted IR spectrum matches a measured one, with a score from 0 to 1. For a measured spectrum, both spectra are put on a 2 cm⁻¹ grid from 400 to 4000 cm⁻¹ over the range the measured trace covers, the predicted one broadened with the chosen line width (D4), both scaled to 0..1 (a transmittance trace turned over as 1 − T), and the score is their cosine similarity. For a peak list, the score is the fraction of measured peaks paired with a strong band (D4's rule, within 60 cm⁻¹), times the fraction of strong bands paired, times exp(−mean |difference| / 30 cm⁻¹). The best match is named only when its score leads the next by 0.10 or more. Every ranking says that it suggests which candidate fits best and does not prove the structure, that scores from a peak list and from a spectrum file are not on one scale, and that unscaled harmonic frequencies lower the score.
+- Set in: `src/qchem_workbench/core/spectrum_match.py` (`STRONG_FRACTION` at `:30`, `BEST_MARGIN` at `:31`, `match_score` at `:173`); `POST /api/v1/sets/{set_id}/spectrum-match`; `web/app/src/sets/SetSpectra.tsx`.
+- Source recorded: `docs/decisions.md`, "Spectrum match score (provisional)". The cosine score, the 60 and 30 cm⁻¹ and the 0.10 margin are workbench choices with no literature source, picked so that a peak a typical scaled harmonic error away still counts.
+- Why it matters: a researcher who asks "which isomer did I make?" reads this ranking, and a score that favours the wrong candidate could mislead them even with the caution.
+- Question: Is a cosine similarity of broadened spectra, and a precision-times-recall score for peak lists, a reasonable aid for choosing between candidate structures? Are the 60 cm⁻¹ window, the 30 cm⁻¹ decay and the 0.10 margin sensible, and should band intensities weigh in the peak-list score?
 - Answer:
 
 ## E. Reference data and validation settings
@@ -397,9 +415,10 @@ These items describe the validation suite in `src/qchem_workbench/validation`, w
 
 ### E3. Published frequency scale factors shown beside the workbench's own
 
-- Now: the validation report shows these published factors, with the method labelled as the source labels it: r2SCAN-3c 0.9688 (relative 0.982); B3LYP with D3(BJ) in def2-TZVP 0.9671 (relative 0.979); PBE0 with D3(BJ) in def2-TZVP 0.9591 (relative 0.967); and B3LYP/def2-TZVP without dispersion 0.959. The project found no published factor for ωB97X-3c, ωB97X-V/def2-TZVP or HF/def2-TZVP, and the report says so.
-- Set in: `src/qchem_workbench/validation/data/published_scale_factors.toml`.
-- Source recorded: D. S. Tikhonov et al., ChemPhysChem 2024, 25, e202400547, Table 1 (fundamentals, fitted against CCCBDB experimental values), and the Truhlar group's Database of Frequency Scale Factors, Version 5 (Kanchanakungwankul et al., 2021). Both were read on 2026-11-24, and the decision record notes that values extracted from the PDF "need checking by eye" (`docs/decisions.md`). No chemist has checked the numbers.
+- Now: the validation report shows these published factors, with the method labelled as the source labels it: r2SCAN-3c 0.9688 (relative 0.982); B3LYP with D3(BJ) in def2-TZVP 0.9671 (relative 0.979); and PBE0 with D3(BJ) in def2-TZVP 0.9591 (relative 0.967). The IR tab offers the same three. The Database v5 B3LYP/def2-TZVP factor (0.959) was removed on 2026-11-28 because its source is unpublished and names no program. The project found no published factor for ωB97X-3c, ωB97X-V/def2-TZVP or HF/def2-TZVP, and the report says so.
+- Set in: `src/qchem_workbench/core/data/published_scale_factors.toml`. The job page offers the three factors from Tikhonov et al. 2024 (computed with ORCA 5) as starting values on the IR tab (`docs/decisions.md`, "Scale factors on the IR tab (provisional)").
+- Source recorded: D. S. Tikhonov et al., ChemPhysChem 2024, 25, e202400547, Table 1 (fundamentals, fitted against CCCBDB experimental values), computed with ORCA 5. It was read on 2026-11-24, and the decision record notes that values extracted from the PDF "need checking by eye" (`docs/decisions.md`). No chemist has checked the numbers.
+- Differences from the workbench's calculations: ORCA's B3LYP uses VWN5 local correlation and the workbench's b3lyp uses VWN-RPA (VWN3), an expected effect of about 1 cm⁻¹ or less on fundamentals, below the fit's spread (aRMSD 32 cm⁻¹); the source's D4 and D3BJ rows (0.9673 and 0.9671) show that the dispersion model does not matter at this level. The paper does not state its integration grids, RI approximations (RI-J or RIJCOSX), convergence settings, or whether the Hessians were analytic or numerical; the workbench computes B3LYP and PBE0 with exact Coulomb and exchange (no RI) on PySCF's grids, and r2SCAN-3c with RI-J as its definition requires.
 - Why it matters: researchers will multiply computed frequencies by these factors to compare with experiment.
 - Question: Please check each factor against its source table and confirm that the method and basis label matches what the workbench computes (for example whether a factor for "D3BJ" refers to the same dispersion model as the workbench's). Are any of these factors unsuitable to recommend?
 - Answer:

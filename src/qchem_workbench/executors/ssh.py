@@ -90,10 +90,10 @@ class SshWorkstationExecutor(RemoteJobFolders, ExecutorDefaults):
         return self.config.remote.max_poll_seconds
 
     def _dir(self, job_id: str) -> str:
-        return rc.job_dir(self.config.remote.remote_root, job_id)
+        return rc.job_dir(self._root_of(job_id), job_id)
 
     def _helper(self, job_id: str, verb: str) -> list[str]:
-        return rc.ws(self.config.remote.remote_root, job_id, verb)
+        return rc.ws(self._root_of(job_id), job_id, verb)
 
     def _agent(self, job_id: str) -> bool:
         with self._lock:
@@ -171,7 +171,8 @@ class SshWorkstationExecutor(RemoteJobFolders, ExecutorDefaults):
             self._seen[bundle.job_id] = _Seen("submitted", "")
             self._confirmed[bundle.job_id] = now
         self.gate.nudge()
-        return Submission(job_id=bundle.job_id, handle=f"ws:{bundle.job_id}")
+        return Submission(job_id=bundle.job_id, handle=f"ws:{bundle.job_id}",
+                          remote_folder=directory)
 
     def _check(self, job_id: str, agent: bool) -> _Seen:
         result = self._run(self._helper(job_id, "status"), agent=agent)
@@ -223,6 +224,7 @@ class SshWorkstationExecutor(RemoteJobFolders, ExecutorDefaults):
         self.hub.record_check(self.name, now, self.gate.next_at_for())
 
     def status(self, submission: Submission) -> ExecutionState:
+        self._remember(submission)
         self._agent(submission.job_id)
         self._refresh()
         with self._lock:
@@ -278,11 +280,12 @@ class SshWorkstationExecutor(RemoteJobFolders, ExecutorDefaults):
         state = self._remote_state(job_id, agent)
         if state is None or "pid" not in state:
             return None
-        return Submission(job_id=job_id, handle=f"ws:{job_id}")
+        return Submission(job_id=job_id, handle=f"ws:{job_id}", remote_folder=self._dir(job_id))
 
     def cancel(self, submission: Submission, actor: str | None = None) -> None:
         """Run the helper's cancel. A job that has already finished stays finished, and a job
         whose folder is gone has nothing left to stop, so both succeed."""
+        self._remember(submission)
         result = self._run(self._helper(submission.job_id, "cancel"),
                            agent=self._agent(submission.job_id) or agent_labelled(actor))
         if result.exit_status != 0 and not any(t in result.stderr for t in _NO_FOLDER):
@@ -295,6 +298,7 @@ class SshWorkstationExecutor(RemoteJobFolders, ExecutorDefaults):
         folder that is missing or holds something the workbench does not copy raises
         SubmissionFailed."""
         bundle_dir = Path(bundle_dir)
+        self._remember(submission)
         if not self._read_folder(submission.job_id, self._agent(submission.job_id), bundle_dir):
             raise SubmissionFailed(f"the job folder {self._dir(submission.job_id)} on "
                                    f"{self.config.remote.host} could not be read")

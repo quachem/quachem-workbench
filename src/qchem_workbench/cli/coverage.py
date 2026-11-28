@@ -11,10 +11,16 @@ CLI_FOR = {
     "POST /api/v1/projects": "qcw project create",
     "POST /api/v1/projects/register": "qcw project register",
     "GET /api/v1/projects/{project}": "qcw project show",
+    "PATCH /api/v1/projects/{project}": "qcw project rename",
     "POST /api/v1/submissions": "qcw submit",
+    "POST /api/v1/submissions/{submission_id}/cancel-waiting": "qcw run",
     "GET /api/v1/jobs": "qcw jobs list",
+    "GET /api/v1/job-entries": "qcw jobs grouped",
     "GET /api/v1/jobs/{job_id}": "qcw jobs show",
     "GET /api/v1/jobs/{job_id}/result": "qcw jobs result",
+    "GET /api/v1/jobs/{job_id}/scale-factors": "qcw jobs scale-factors",
+    "GET /api/v1/jobs/{job_id}/ir-annotations": "qcw jobs result",
+    "PUT /api/v1/jobs/{job_id}/ir-annotations": "qcw jobs peaks",
     "POST /api/v1/jobs/{job_id}/cancel": "qcw jobs cancel",
     "POST /api/v1/jobs/{job_id}/priority": "qcw jobs priority",
     "POST /api/v1/jobs/{job_id}/move": "qcw jobs move",
@@ -22,6 +28,8 @@ CLI_FOR = {
     "POST /api/v1/jobs/{job_id}/rerun": "qcw jobs rerun",
     "GET /api/v1/sets": "qcw sets list",
     "GET /api/v1/sets/{set_id}": "qcw sets show",
+    "GET /api/v1/sets/{set_id}/comparison": "qcw sets show",
+    "POST /api/v1/sets/{set_id}/spectrum-match": "qcw sets match",
     "POST /api/v1/sets/{set_id}/cancel": "qcw sets cancel",
     "POST /api/v1/sets/{set_id}/reschedule": "qcw sets reschedule",
     "GET /api/v1/targets": "qcw targets list",
@@ -35,9 +43,15 @@ CLI_FOR = {
     "GET /api/v1/methods": "qcw methods",
     "POST /api/v1/molecules/prepare": "qcw molecule prepare",
     "GET /api/v1/lookup/name": "qcw molecule lookup",
+    "POST /api/v1/molecules/check": "qcw molecule check",
+    "GET /api/v1/basis-sets": "qcw basis list",
+    "POST /api/v1/basis-sets/check": "qcw basis check",
+    "POST /api/v1/molecules/depict": "qcw molecule draw",
     "GET /api/v1/service/start-mode": "qcw settings show",
     "PUT /api/v1/service/start-mode": "qcw service install",
     "GET /api/v1/projects/{project}/archive": "qcw project export",
+    "GET /api/v1/jobs/{job_id}/paper": "qcw jobs export",
+    "GET /api/v1/sets/{set_id}/paper": "qcw sets export",
     "GET /api/v1/editor/vocabulary": "qcw edit commands",
     "POST /api/v1/editor/sessions": "qcw edit run",
     "DELETE /api/v1/editor/sessions/{session_id}": "qcw edit run",
@@ -62,9 +76,11 @@ CLI_FOR = {
 # The two download-link operations exist for the same reason in a different form: a browser starts a
 # download by following a link, which cannot send the session key header, so the interface asks for
 # a single-use link first. The command line sends its own header and downloads with
-# GET /projects/{project}/archive (qcw project export), so it has no use for a link.
+# GET /projects/{project}/archive (qcw project export), GET /jobs/{job_id}/paper (qcw jobs
+# export) and GET /sets/{set_id}/paper (qcw sets export), so it has no use for a link.
 BROWSER_ONLY = {
     "POST /api/v1/approvals/{job_id}/approve",
+    "POST /api/v1/approvals/submissions/{submission_id}/approve",
     "POST /api/v1/approvals/{job_id}/reject",
     "PUT /api/v1/settings/approval",
     # Spec section 4: login prompts appear only in the workbench window, and trusting or
@@ -74,6 +90,8 @@ BROWSER_ONLY = {
     "POST /api/v1/auth/prompts/{prompt_id}/cancel",
     "DELETE /api/v1/targets/{name}/host-key",
     "POST /api/v1/projects/{project}/archive-link",
+    "POST /api/v1/jobs/{job_id}/paper-link",
+    "POST /api/v1/sets/{set_id}/paper-link",
     "GET /api/v1/downloads/archive",
 }
 

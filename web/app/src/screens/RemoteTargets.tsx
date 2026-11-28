@@ -7,10 +7,12 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Facts, Field, Fieldset, Hint, PanelForm } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import type { WorkbenchApi } from "../api/port";
 import type { AutomationSetupOut, TargetConfig, TargetOut } from "../api/types";
 import { useApi } from "../app/api-context";
 import { formatLocal } from "../format/time";
 import { ErrorNote, Marking } from "../ui/Badges";
+import { CopyBlock } from "../ui/CopyBlock";
 
 /** The words of DELAYED_HANDOVER_CAVEATS in jobs/targets.py (RemoteTargets.test.tsx). */
 export const DELAYED_HANDOVER_CAVEATS = {
@@ -56,6 +58,7 @@ export function remoteProblems(f: RemoteForm): string[] {
   const p: string[] = [];
   if (!/^[a-z0-9][a-z0-9_-]*$/.test(f.name)) p.push("The name uses lower-case letters, digits, - and _, and starts with a letter or digit.");
   if (!/^[A-Za-z0-9.:-]+$/.test(f.host)) p.push("The host is a name or an address, without spaces or a user part.");
+  if (!Number.isInteger(f.port) || f.port < 1 || f.port > 65535) p.push("The port is a whole number from 1 to 65535; SSH uses 22.");
   if (!/^[A-Za-z_][A-Za-z0-9_.-]{0,63}$/.test(f.username)) p.push("Give your user name on the remote machine.");
   if (!/^\/(?:[A-Za-z0-9_.+-]+\/)*[A-Za-z0-9_.+-]+$/.test(f.remote_root) || f.remote_root.split("/").some((x) => x === "." || x === "..")) {
     p.push("Give the workbench's folder on the remote machine as an absolute path of plain names, for example /home/you/scratch/qcw.");
@@ -97,13 +100,16 @@ function Choice({ name, checked, onChange, children }: {
   );
 }
 
-export function AddRemoteTarget({ initial }: { initial?: Partial<RemoteForm> } = {}) {
+/** `onSaved` receives the created target; `framed` leaves out the form's own frame and heading, for a dialog. */
+export function AddRemoteTarget({ initial, onSaved, framed }: {
+  initial?: Partial<RemoteForm>; onSaved?: (t: TargetOut) => void; framed?: boolean;
+} = {}) {
   const api = useApi();
   const client = useQueryClient();
   const [f, setF] = useState<RemoteForm>({ ...emptyRemote("slurm"), ...initial });
   const [tried, setTried] = useState(false);
   const save = useMutation({ mutationFn: () => api.createTarget(toConfig(f)),
-    onSuccess: () => { void client.invalidateQueries({ queryKey: ["targets"] }); setF(emptyRemote(f.kind)); setTried(false); } });
+    onSuccess: (t) => { void client.invalidateQueries({ queryKey: ["targets"] }); setF(emptyRemote(f.kind)); setTried(false); onSaved?.(t); } });
   const problems = remoteProblems(f);
   const set = <K extends keyof RemoteForm>(k: K, v: RemoteForm[K]) => setF({ ...f, [k]: v });
   const text = (k: keyof RemoteForm, label: string, hint?: string) => (
@@ -116,14 +122,15 @@ export function AddRemoteTarget({ initial }: { initial?: Partial<RemoteForm> } =
     setF({ ...emptyRemote(k), name: f.name, host: f.host, username: f.username, remote_root: f.remote_root });
   const submit = (e: FormEvent) => { e.preventDefault(); setTried(true); if (problems.length === 0) save.mutate(); };
   return (
-    <PanelForm onSubmit={submit} aria-labelledby="add-remote-title">
-      <h2 id="add-remote-title">Add a remote target</h2>
+    <Wrapper framed={framed} onSubmit={submit}>
+      {!framed && <h2 id="add-remote-title">Add a remote target</h2>}
       <Fieldset legend="Kind">
         <Choice name="kind" checked={f.kind === "slurm"} onChange={() => kind("slurm")}>Slurm cluster over SSH</Choice>
         <Choice name="kind" checked={f.kind === "ssh"} onChange={() => kind("ssh")}>Linux workstation over SSH</Choice>
       </Fieldset>
       {text("name", "Name")}
       {text("host", "Host", "The machine's name or address, for example hpc.example.org.")}
+      {text("port", "Port", "SSH uses 22 unless your site says otherwise.")}
       {text("username", "Your user name there")}
       {text("remote_root", "The workbench's folder there", "An absolute path, for example /home/you/scratch/qcw. Job folders go in its jobs folder, and the workbench does not delete them.")}
       {text("identity_file", "Key file (optional)", "A private key on this computer. Without one, the workbench uses your SSH agent and your usual keys. Passwords, Duo codes and sign-ins are asked in this window at each login and never stored.")}
@@ -164,8 +171,14 @@ export function AddRemoteTarget({ initial }: { initial?: Partial<RemoteForm> } =
       {tried && problems.map((p) => <Hint key={p} className="text-error" role="alert">{p}</Hint>)}
       <div className="mt-3"><Button disabled={save.isPending}>Add target</Button></div>
       <ErrorNote error={save.error} />
-    </PanelForm>
+    </Wrapper>
   );
+}
+
+function Wrapper({ framed, onSubmit, children }: { framed?: boolean; onSubmit: (e: FormEvent) => void; children: ReactNode }) {
+  return framed
+    ? <form onSubmit={onSubmit} aria-label="Add a remote target">{children}</form>
+    : <PanelForm onSubmit={onSubmit} aria-labelledby="add-remote-title">{children}</PanelForm>;
 }
 
 /** The connection, automation host and engine image of one SSH or Slurm target. */
@@ -173,13 +186,13 @@ export function AddRemoteTarget({ initial }: { initial?: Partial<RemoteForm> } =
 export function GuardWarning({ name, host, guard }: { name: string; host: string; guard: TargetOut["automation_guard"] }) {
   if (!guard?.outdated) return null;
   return (
-    <Marking as="p" tone="warning" role="status">
-      The automation guard on {host} is out of date: version {guard.installed_version} is installed and this
-      workbench needs version {guard.required_version}. It refused the progress read, so job progress shows only
-      while you are logged in; jobs are not affected. While logged in, reinstall it
-      with <code>qcw targets automation guard {name}</code> (see docs/guides/alliance-automation-node.md). If the
-      cluster&apos;s support reviewed the script, send them the new copy.
-    </Marking>
+    <>
+      <Marking as="p" tone="warning" role="status">
+        The guard script on {host} is outdated, so the workbench cannot read progress there. Connect, then choose
+        Install the guard script in the Automation host section, or run <code>qcw targets automation guard {name}</code>.
+      </Marking>
+      <Hint>Jobs are not affected. If the cluster&apos;s support reviewed the script, send them the new copy (docs/guides/alliance-automation-node.md).</Hint>
+    </>
   );
 }
 
@@ -189,13 +202,7 @@ export function RemotePanel({ t }: { t: TargetOut }) {
   const refresh = () => void client.invalidateQueries({ queryKey: ["targets"] });
   const c = t.connection!;
   const remote = t.config.remote!;
-  const [autoHost, setAutoHost] = useState(remote.automation?.host ?? "");
-  const [sources, setSources] = useState((remote.automation?.source_addresses ?? []).join(" "));
-  const [setup, setSetup] = useState<AutomationSetupOut | null>(null);
   const act = useMutation({ mutationFn: (f: () => Promise<unknown>) => f(), onSettled: refresh });
-  const key = useMutation({ mutationFn: () => api.automationKey(t.name, { host: autoHost, port: 22, username: null,
-    source_addresses: sources.split(/\s+/).filter(Boolean), address_family: "any", regenerate: false }),
-    onSuccess: setSetup, onSettled: refresh });
   const open = c.interactive === "open";
   const busy = c.interactive === "connecting" || c.interactive === "waiting_for_answer";
   const image = t.image;
@@ -236,23 +243,106 @@ export function RemotePanel({ t }: { t: TargetOut }) {
               {image?.state === "failed" || image?.state === "cancelled" ? "Build the image again" : "Put the engine image on this target"}</Button>)}
         <Button type="button" variant="destructive" onClick={() => act.mutate(() => api.deleteTarget(t.name))}>Remove target</Button>
       </div>
-      {t.config.kind === "slurm" && (
-        <details className="mt-3">
-          <summary className="cursor-pointer font-medium">Automation host (unattended checks for jobs without an actor label)</summary>
-          <Hint>Jobs and requests with an actor label, such as those from an agent, never use the automation host. See the guide docs/guides/alliance-automation-node.md.</Hint>
-          <Field label="Automation host"><Input className="max-w-md" value={autoHost} onChange={(e) => setAutoHost(e.target.value)} /></Field>
-          <Field label="Your fixed public addresses for from=, separated by spaces" hint="Each no wider than x.y.z.*, as the Alliance asks.">
-            <Input className="max-w-md" value={sources} onChange={(e) => setSources(e.target.value)} /></Field>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <Button type="button" variant="outline" onClick={() => key.mutate()}>Create the key</Button>
-            <Button type="button" variant="outline" disabled={!open} onClick={() => act.mutate(async () => setSetup(await api.installGuard(t.name)))}>Install the guard script</Button>
-            <Button type="button" variant="outline" onClick={() => act.mutate(() => api.checkAutomation(t.name))}>Check the automation host</Button>
-          </div>
-          {setup && <><p className="mt-2">Add this line to ~/.ssh/authorized_keys on the cluster, as your site's automation page describes:</p>
-            <pre className="overflow-x-auto rounded-md bg-head p-2 text-xs whitespace-pre-wrap break-all">{setup.authorized_keys_line}</pre></>}
-        </details>
-      )}
-      <ErrorNote error={act.error ?? key.error} />
+      {t.config.kind === "slurm" && <AutomationSection t={t} />}
+      <ErrorNote error={act.error} />
     </section>
+  );
+}
+
+export const GUIDE_URL = "https://github.com/quachem/quachem-workbench/blob/main/docs/guides/alliance-automation-node.md";
+
+export const REPOSITORY = "https://github.com/quachem/quachem-workbench";
+export const AUTOMATION_HOST_HINT = "robot.<cluster>";
+
+/** The request to send to the cluster's support for an automation host: the text of the guide's
+ *  "Ask support" section (docs/guides/alliance-automation-node.md), with the researcher's host,
+ *  folder, user name, addresses and key line filled in and nothing else added. */
+export function supportRequestText(t: TargetOut, setup: AutomationSetupOut): string {
+  const remote = t.config.remote!;
+  const host = remote.automation?.host || AUTOMATION_HOST_HINT;
+  const addresses = remote.automation?.source_addresses ?? [];
+  const sources = addresses.length ? addresses.join(" ") : "<address or range>";
+  const root = remote.remote_root;
+  const user = remote.username;
+  const keyLine = setup.authorized_keys_line;
+  return `I would like access to ${host} for unattended job management by qchem-workbench, an open-source quantum-chemistry workbench (${REPOSITORY}). It runs on my workstation at ${sources}, which has a fixed public address, and uses the Python SSH library asyncssh. The key below carries restrict, from="${sources}" and command="${root}/bin/qcw-remote-guard ${root} ${user}". I attach qcw-remote-guard, a POSIX sh script that runs only the following commands and refuses every other one. To copy a job's input in, it runs mkdir -p and tar -xf - -C on a job folder ${root}/jobs/<job id>. To copy a job's results out, it runs tar -cf - -C ${root}/jobs/<job id> output qcw-state. To submit a job, it runs sbatch --parsable ${root}/jobs/<job id>/job.sh, or sbatch --parsable --begin=now+<seconds> ${root}/jobs/<job id>/job.sh for a job with a later start time. To follow my jobs, it runs squeue -u ${user} -h -o %i:%j:%T:%r, sacct -j <ids> -X -n -P -o JobID,JobName,State,ExitCode,Reason and scontrol -o show job <id>. To change a waiting job, it runs scontrol update JobId=<id> StartTime=now, scontrol update JobId=<id> StartTime=now+<seconds> and scontrol update JobId=<id> Nice=<0 to 10000>. To cancel a job, it runs scancel <id>. To show a running job's progress, it runs tail -c +<byte offset> ${root}/jobs/<job id>/output/progress.jsonl. Alliance's Slurm wrapper does not allow tar or sacct, which is why I ask you to accept this script. The workbench checks my jobs no more often than every two minutes. Jobs and requests that carry an agent's actor label never use the automation node, and I run agents only with their label set. Public key: ${keyLine}`;
+}
+
+/** The two steps that happen outside the workbench, as the exact text to send or run. */
+export function ExternalSteps({ t, setup }: { t: TargetOut; setup: AutomationSetupOut }) {
+  const request = supportRequestText(t, setup);
+  return (
+    <div className="mt-2">
+      <p>The workbench cannot do these two steps for you. The <a href={GUIDE_URL} target="_blank" rel="noopener noreferrer">automation host setup guide</a> explains each one.</p>
+      <h4 className="mt-2 font-semibold">1. Ask the cluster&apos;s support for an automation host</h4>
+      <p>Send this text, and attach the script <code>{remote_guard_path(t)}</code>.
+        {request.includes(AUTOMATION_HOST_HINT) && <> Replace <code>{AUTOMATION_HOST_HINT}</code> with the automation host your cluster names.</>}
+        {request.includes("<address or range>") && <> Replace <code>&lt;address or range&gt;</code> with your workstation&apos;s fixed public address or range.</>}</p>
+      <CopyBlock as="pre" label="support request" text={request} className="overflow-x-auto rounded-md bg-head p-2 text-xs whitespace-pre-wrap break-all">{request}</CopyBlock>
+      <h4 className="mt-2 font-semibold">2. Add this line to ~/.ssh/authorized_keys on the automation host</h4>
+      <CopyBlock as="pre" label="authorized_keys line" text={setup.authorized_keys_line} className="overflow-x-auto rounded-md bg-head p-2 text-xs whitespace-pre-wrap break-all">{setup.authorized_keys_line}</CopyBlock>
+    </div>
+  );
+}
+
+const remote_guard_path = (t: TargetOut) => `${t.config.remote!.remote_root}/bin/qcw-remote-guard`;
+
+/** Start the check of the automation host and wait for its answer, which the service reaches in the
+ *  background, then say in words what the host did. */
+export async function checkAutomationHost(api: WorkbenchApi, name: string, waitMs = 1000, tries = 60): Promise<{ ok: boolean; text: string }> {
+  // The service clears the last outcome when it starts this check and answers with the new one, so
+  // an outcome with this check's start time is this check's, and an earlier result is never taken for it.
+  let target = await api.checkAutomation(name);
+  const started = target.connection?.automation_check?.started_at;
+  const host = target.config.remote?.automation?.host ?? "";
+  for (let i = 0; i < tries; i++) {
+    const outcome = target.connection?.automation_check;
+    if (outcome && outcome.started_at === started && outcome.finished_at !== null) {
+      return outcome.ok
+        ? { ok: true, text: `The automation host ${host} answered.` }
+        : { ok: false, text: `The automation host ${host} did not answer: ${outcome.error ?? "no reason was given"}` };
+    }
+    await new Promise((resolve) => setTimeout(resolve, waitMs));
+    target = (await api.targets()).find((x) => x.name === name) ?? target;
+  }
+  return { ok: false, text: "The automation host has not answered yet. The check goes on in the background, and the state of the automation host in this section shows its result." };
+}
+
+/** The automation host of a Slurm target: create its key, install the guard, check the host. */
+export function AutomationSection({ t }: { t: TargetOut }) {
+  const api = useApi();
+  const client = useQueryClient();
+  const refresh = () => void client.invalidateQueries({ queryKey: ["targets"] });
+  const remote = t.config.remote!;
+  const open = t.connection!.interactive === "open";
+  const [autoHost, setAutoHost] = useState(remote.automation?.host ?? "");
+  const [sources, setSources] = useState((remote.automation?.source_addresses ?? []).join(" "));
+  const [setup, setSetup] = useState<AutomationSetupOut | null>(null);
+  // What the last button did, in words: the guard version installed, or the answer of the automation host.
+  const [outcome, setOutcome] = useState<{ ok: boolean; text: string } | null>(null);
+  const install = useMutation({ mutationFn: () => api.installGuard(t.name), onMutate: () => setOutcome(null),
+    onSuccess: (out) => { setSetup(out); setOutcome({ ok: true, text: `Guard version ${out.guard_version} installed on ${remote.host}.` }); }, onSettled: refresh });
+  const check = useMutation({ mutationFn: () => checkAutomationHost(api, t.name), onMutate: () => setOutcome(null),
+    onSuccess: setOutcome, onSettled: refresh });
+  const key = useMutation({ mutationFn: () => api.automationKey(t.name, { host: autoHost, port: 22, username: null,
+    source_addresses: sources.split(/\s+/).filter(Boolean), address_family: "any", regenerate: false }),
+    onSuccess: setSetup, onSettled: refresh });
+  return (
+    <details className="mt-3">
+      <summary className="cursor-pointer font-medium">Automation host (unattended checks for jobs without an actor label)</summary>
+      <Hint>Jobs and requests with an actor label, such as those from an agent, never use the automation host. See the guide docs/guides/alliance-automation-node.md.</Hint>
+      <Field label="Automation host"><Input className="max-w-md" value={autoHost} onChange={(e) => setAutoHost(e.target.value)} /></Field>
+      <Field label="Your fixed public addresses for from=, separated by spaces" hint="Each no wider than x.y.z.*, as the Alliance asks.">
+        <Input className="max-w-md" value={sources} onChange={(e) => setSources(e.target.value)} /></Field>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Button type="button" variant="outline" onClick={() => key.mutate()}>Create the key</Button>
+        <Button type="button" variant="outline" disabled={!open} onClick={() => install.mutate()}>Install the guard script</Button>
+        <Button type="button" variant="outline" disabled={check.isPending} onClick={() => check.mutate()}>Check the automation host</Button>
+      </div>
+      {check.isPending && <Hint role="status">Checking the automation host. A key the workbench has not seen asks for your answer first.</Hint>}
+      {outcome && <Marking as="p" tone={outcome.ok ? "ok" : "warning"} role="status" aria-label="Result of the last action">{outcome.text}</Marking>}
+      {setup && <ExternalSteps t={t} setup={setup} />}
+      <ErrorNote error={key.error ?? install.error ?? check.error} />
+    </details>
   );
 }

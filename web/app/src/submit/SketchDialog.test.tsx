@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { isMolfile, MAX_MOLFILE_CHARS, SketchDialog } from "./SketchDialog";
 
@@ -9,6 +9,7 @@ HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { 
 afterEach(() => vi.useRealTimers());
 
 const THREE = "\n  Ketcher\n\n  3  2  0  0  0  0  0  0  0  0999 V2000\nM  END\n";
+const ETHANOL_MOL = "\n  Ketcher\n\n  3  2  0  0  0  0  0  0  0  0999 V2000\n    0.0000    0.0000    0.0000 C   0  0\n    1.2500    0.0000    0.0000 C   0  0\n    2.5000    0.0000    0.0000 O   0  0\n  1  2  1  0\n  2  3  1  0\nM  END\n";
 const EMPTY = "\n  Ketcher\n\n  0  0  0  0  0  0  0  0  0  0999 V2000\nM  END\n";
 
 function open() {
@@ -118,7 +119,11 @@ describe("the sketcher dialog", () => {
   it("stops the load timer when the dialog closes, so no warning appears after the ten seconds", () => {
     vi.useFakeTimers();
     open();
-    act(() => { screen.getByRole("dialog", { hidden: true }).dispatchEvent(new Event("close")); });
+    act(() => {
+      const dialog = screen.getByRole("dialog", { hidden: true });
+      dialog.removeAttribute("open"); // what the browser does before it sends the close event
+      dialog.dispatchEvent(new Event("close"));
+    });
     expect(vi.getTimerCount()).toBe(0);
     act(() => { vi.advanceTimersByTime(10_000); });
     expect(screen.queryByRole("alert")).toBeNull();
@@ -142,5 +147,50 @@ describe("the sketcher dialog", () => {
     const post = vi.spyOn(frame.contentWindow!, "postMessage");
     fireEvent.click(use);
     expect(post).toHaveBeenCalledWith({ type: "qcw:get" }, "*");
+  });
+
+  it("lists Ketcher's own keys beside the sketcher", () => {
+    render(<SketchDialog onUse={() => {}} onClose={() => {}} />);
+    const list = screen.getByRole("list", { name: "Sketcher keys" });
+    expect(within(list).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "Escape or Shift+Tab: select tool", "Delete or Backspace: erase", "Ctrl+Alt+H: hand tool (pan)",
+      "Middle mouse button: pan without changing tool", "Ctrl+Z and Ctrl+Y: undo and redo"]);
+  });
+
+  it("lets the frame use full screen, so Ketcher's full-screen button works", () => {
+    render(<SketchDialog onUse={() => {}} onClose={() => {}} />);
+    expect(screen.getByTitle("2D sketcher").getAttribute("allow")).toBe("fullscreen");
+  });
+
+  it("offers Maximise and Restore for the dialog", () => {
+    render(<SketchDialog onUse={() => {}} onClose={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Maximise" }));
+    expect(screen.getByRole("dialog", { hidden: true }).getAttribute("data-maximised")).toBe("true");
+    expect(screen.getByRole("button", { name: "Restore" })).toBeTruthy();
+  });
+
+  it("sends the current structure to the sketcher once it is ready", () => {
+    render(<SketchDialog onUse={() => {}} onClose={() => {}} initial={ETHANOL_MOL} />);
+    const frame = screen.getByTitle("2D sketcher") as HTMLIFrameElement;
+    const post = vi.spyOn(frame.contentWindow!, "postMessage");
+    expect(post).not.toHaveBeenCalled();
+    act(() => { window.dispatchEvent(new MessageEvent("message", { data: { type: "qcw:ready" }, source: frame.contentWindow })); });
+    expect(post).toHaveBeenCalledWith({ type: "qcw:load", molfile: ETHANOL_MOL }, "*");
+  });
+
+  it("sends nothing to open when the form holds no structure", () => {
+    const { frame, from } = open();
+    const post = vi.spyOn(frame.contentWindow!, "postMessage");
+    from(frame.contentWindow, { type: "qcw:ready" });
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it("says so when the sketcher cannot open the current structure", () => {
+    render(<SketchDialog onUse={() => {}} onClose={() => {}} initial={ETHANOL_MOL} />);
+    const frame = screen.getByTitle("2D sketcher") as HTMLIFrameElement;
+    const from = (data: unknown) => act(() => { window.dispatchEvent(new MessageEvent("message", { data, source: frame.contentWindow })); });
+    from({ type: "qcw:ready" });
+    from({ type: "qcw:error", message: "bad molfile" });
+    expect(screen.getByRole("alert").textContent).toBe("The sketcher could not open the current structure: bad molfile");
   });
 });

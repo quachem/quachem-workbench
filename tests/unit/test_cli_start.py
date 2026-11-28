@@ -397,8 +397,10 @@ def test_ctrl_c_when_the_jobs_cannot_be_listed_warns_and_waits_for_a_second_ctrl
     assert printed == [
         "12:00:00  The workbench service could not list its jobs (the service did not answer "
         "within 3 s). If it stops now, running jobs continue in their containers and are "
-        "checked at the next start, and queued and scheduled jobs wait until the next start. "
-        "Press Ctrl+C again within 5 seconds to stop the service; otherwise it keeps running."]
+        "checked at the next start, running jobs on the demonstration target end with the "
+        "service and are recorded as failed at the next start, and queued and scheduled jobs "
+        "wait until the next start. Press Ctrl+C again within 5 seconds to stop the service; "
+        "otherwise it keeps running."]
 
 
 def test_ctrl_c_before_the_service_answers_is_left_to_the_service_to_stop_at_once():
@@ -568,3 +570,376 @@ def test_a_job_that_finished_before_it_was_seen_running_still_prints_started():
     before = job()
     after = job(state="submitted", history=entries(("queued", 0), ("submitted", 2)))
     assert lines_for(before, after) == ["12:02:00  water: started on target local"]
+
+
+# A running service from another code folder ---------------------------------------------------
+
+def _stale(api_env, tmp_path):
+    """Make api_env's service say that it runs the code in another, existing folder."""
+    from dataclasses import replace
+
+    other = tmp_path / "other-install" / "src" / "qchem_workbench"
+    other.mkdir(parents=True)
+    api_env.ctx.info = replace(api_env.ctx.info, code_dir=str(other))
+    return other
+
+
+def _mismatch(other) -> str:
+    from qchem_workbench.cli.client import CODE_DIR
+
+    return (f"The running workbench service runs the code in {other}, and this command line "
+            f"runs the code in {CODE_DIR}.")
+
+
+def _restart_fake(monkeypatch):
+    stops = []
+    monkeypatch.setattr(start_cmd, "stop_stale_service", lambda: stops.append(True))
+    return stops
+
+
+def _attached(api_env, monkeypatch) -> list:
+    """Point qcw start at api_env as a service that already runs, and record what it follows."""
+    followed = []
+    monkeypatch.setattr(start_cmd, "running_client", lambda home: _test_client(api_env))
+    monkeypatch.setattr(start_cmd, "follow_activity",
+                        lambda client, echo, **options: followed.append(options))
+    return followed
+
+
+def _at_a_terminal(monkeypatch):
+    """A person at an interactive console: standard input and standard output are consoles, and
+    neither QCW_ACTOR nor QCW_NO_INPUT is set."""
+    from qchem_workbench.cli import interaction
+
+    monkeypatch.setattr(interaction, "stdin_is_terminal", lambda: True)
+    monkeypatch.setattr(interaction, "stdout_is_terminal", lambda: True)
+    monkeypatch.delenv("QCW_ACTOR", raising=False)
+    monkeypatch.delenv("QCW_NO_INPUT", raising=False)
+
+
+QUESTION = "Restart the service with this install's code? [y/N]: "
+HINTS = ["Restart it with: qcw service restart",
+         "qcw start --restart-if-stale restarts it without asking and runs this install's "
+         "service in the terminal."]
+ATTACHED = ("the workbench service is already running at http://127.0.0.1:8765, so this command "
+            "follows its activity. Ctrl+C stops following and leaves the service running.")
+ONE_RUNNING = ("1 job is running. If the service stops now, running jobs continue in their "
+               "containers and are checked at the next start.")
+
+
+def test_qcw_start_prints_the_restart_commands_when_it_cannot_ask(api_env, tmp_path,
+                                                                  monkeypatch):
+    other = _stale(api_env, tmp_path)
+    stops = _restart_fake(monkeypatch)
+    followed = _attached(api_env, monkeypatch)
+    result = runner.invoke(cli.app, ["start", "--no-browser"])
+    assert result.exit_code == 0, result.output
+    assert result.stdout.splitlines() == [_mismatch(other), *HINTS, ATTACHED]
+    assert stops == [] and followed == [{"announce_stop": True}]
+
+
+def test_qcw_start_with_its_output_redirected_never_asks_even_with_a_terminal_on_stdin(
+        api_env, tmp_path, monkeypatch):
+    from qchem_workbench.cli import interaction
+
+    other = _stale(api_env, tmp_path)
+    stops = _restart_fake(monkeypatch)
+    followed = _attached(api_env, monkeypatch)
+    # qcw start > start.log: standard input is the terminal, and standard output is the
+    # CliRunner's buffer, which the real check reports as no terminal.
+    monkeypatch.setattr(interaction, "stdin_is_terminal", lambda: True)
+    result = runner.invoke(cli.app, ["start", "--no-browser"], input="y\n")
+    assert result.exit_code == 0, result.output
+    assert result.stdout.splitlines() == [_mismatch(other), *HINTS, ATTACHED]
+    assert stops == [] and followed == [{"announce_stop": True}]
+
+
+@pytest.mark.parametrize("args, env", [
+    (["start", "--no-browser"], {"QCW_ACTOR": "claude-code"}),
+    (["--actor", "claude-code", "start", "--no-browser"], {}),
+    (["start", "--no-browser", "--actor", "claude-code"], {}),
+    (["--no-input", "start", "--no-browser"], {}),
+    (["start", "--no-input", "--no-browser"], {}),
+    (["start", "--no-browser"], {"QCW_NO_INPUT": "1"}),
+    (["start", "--no-browser"], {"QCW_NO_INPUT": "true"}),
+    (["start", "--no-browser"], {"QCW_NO_INPUT": "YES"}),
+    (["start", "--no-browser"], {"QCW_NO_INPUT": "on"}),
+], ids=["QCW_ACTOR", "qcw --actor start", "qcw start --actor", "qcw --no-input start",
+        "qcw start --no-input", "QCW_NO_INPUT=1", "QCW_NO_INPUT=true", "QCW_NO_INPUT=YES",
+        "QCW_NO_INPUT=on"])
+def test_qcw_start_at_a_console_in_non_interactive_mode_prints_the_restart_commands_and_never_asks(
+        api_env, tmp_path, monkeypatch, args, env):
+    other = _stale(api_env, tmp_path)
+    stops = _restart_fake(monkeypatch)
+    followed = _attached(api_env, monkeypatch)
+    _at_a_terminal(monkeypatch)
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    result = runner.invoke(cli.app, args, input="y\n")
+    assert result.exit_code == 0, result.output
+    assert result.stdout.splitlines() == [_mismatch(other), *HINTS, ATTACHED]
+    assert stops == [] and followed == [{"announce_stop": True}]
+
+
+@pytest.mark.parametrize("value", ["", "0", "false", "no", "maybe"])
+def test_qcw_start_at_a_console_asks_when_qcw_no_input_holds_no_true_value(
+        api_env, tmp_path, monkeypatch, value):
+    _stale(api_env, tmp_path)
+    _restart_fake(monkeypatch)
+    _attached(api_env, monkeypatch)
+    _at_a_terminal(monkeypatch)
+    monkeypatch.setenv("QCW_NO_INPUT", value)
+    result = runner.invoke(cli.app, ["start", "--no-browser"], input="n\n")
+    assert result.exit_code == 0, result.output
+    assert QUESTION in result.stdout
+
+
+def test_qcw_no_input_applies_only_to_the_command_it_is_given_with(api_env, tmp_path,
+                                                                   monkeypatch):
+    _stale(api_env, tmp_path)
+    _restart_fake(monkeypatch)
+    _attached(api_env, monkeypatch)
+    _at_a_terminal(monkeypatch)
+    first = runner.invoke(cli.app, ["--no-input", "start", "--no-browser"], input="y\n")
+    second = runner.invoke(cli.app, ["start", "--no-browser"], input="n\n")
+    assert (first.exit_code, second.exit_code) == (0, 0)
+    assert QUESTION not in first.stdout and QUESTION in second.stdout
+
+
+def test_qcw_start_restarts_a_stale_service_when_the_researcher_says_yes(api_env, tmp_path,
+                                                                         monkeypatch):
+    _stale(api_env, tmp_path)
+    calls = _foreground(api_env, monkeypatch, [])
+    stops = _restart_fake(monkeypatch)
+    monkeypatch.setattr(start_cmd, "running_client", lambda home: _test_client(api_env))
+    _at_a_terminal(monkeypatch)
+    result = runner.invoke(cli.app, ["start", "--no-browser"], input="y\n")
+    assert result.exit_code == 0, result.output
+    assert QUESTION in result.stdout
+    assert stops == [True]
+    assert len(calls) == 1 and calls[0]["demo"] is False
+    assert "starting the workbench service in this terminal" in result.stdout
+
+
+def test_qcw_start_keeps_the_demonstration_target_through_a_restart(api_env_factory, tmp_path,
+                                                                    monkeypatch):
+    from qchem_workbench.executors.stub import StubExecutor
+    from qchem_workbench.jobs.targets import DEMO_TARGET
+
+    env = api_env_factory(targets={"stub": DEMO_TARGET},
+                          executors={"stub": StubExecutor(run_seconds=0)})
+    _stale(env, tmp_path)
+    calls = _foreground(env, monkeypatch, [])
+    stops = _restart_fake(monkeypatch)
+    monkeypatch.setattr(start_cmd, "running_client", lambda home: _test_client(env))
+    result = runner.invoke(cli.app, ["start", "--no-browser", "--restart-if-stale"])
+    assert result.exit_code == 0, result.output
+    assert stops == [True] and [c["demo"] for c in calls] == [True]
+
+
+def test_qcw_start_keeps_a_stale_service_when_the_researcher_says_no(api_env, tmp_path,
+                                                                     monkeypatch):
+    other = _stale(api_env, tmp_path)
+    stops = _restart_fake(monkeypatch)
+    followed = _attached(api_env, monkeypatch)
+    _at_a_terminal(monkeypatch)
+    result = runner.invoke(cli.app, ["start", "--no-browser"], input="n\n")
+    assert result.exit_code == 0, result.output
+    assert result.stdout.splitlines() == [_mismatch(other), QUESTION + ATTACHED]
+    assert stops == [] and followed == [{"announce_stop": True}]
+
+
+def test_qcw_start_treats_the_end_of_input_at_the_question_as_no_and_exits_0(
+        api_env, tmp_path, monkeypatch):
+    other = _stale(api_env, tmp_path)
+    stops = _restart_fake(monkeypatch)
+    followed = _attached(api_env, monkeypatch)
+    _at_a_terminal(monkeypatch)
+    result = runner.invoke(cli.app, ["start", "--no-browser"], input="")
+    assert result.exit_code == 0, result.output
+    assert result.stdout.splitlines() == [_mismatch(other), QUESTION, *HINTS, ATTACHED]
+    assert stops == [] and followed == [{"announce_stop": True}]
+
+
+def test_ctrl_c_at_the_restart_question_exits_130(api_env, tmp_path, monkeypatch):
+    _stale(api_env, tmp_path)
+    stops = _restart_fake(monkeypatch)
+    followed = _attached(api_env, monkeypatch)
+    _at_a_terminal(monkeypatch)
+
+    def interrupted():
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr("builtins.input", interrupted)
+    result = runner.invoke(cli.app, ["start", "--no-browser"])
+    assert result.exit_code == 130, result.output
+    assert stops == [] and followed == []
+
+
+def test_qcw_start_warns_about_a_running_job_before_the_restart_question(api_env, tmp_path,
+                                                                         monkeypatch):
+    other = _stale(api_env, tmp_path)
+    _restart_fake(monkeypatch)
+    _attached(api_env, monkeypatch)
+    api_env.submit(1)
+    api_env.tick()  # the job is handed to the fake executor
+    _at_a_terminal(monkeypatch)
+    result = runner.invoke(cli.app, ["start", "--no-browser"], input="n\n")
+    assert result.exit_code == 0, result.output
+    assert result.stdout.splitlines()[:3] == [_mismatch(other), ONE_RUNNING,
+                                              QUESTION + ATTACHED]
+
+
+def test_qcw_start_prints_the_running_job_warning_with_the_restart_commands(api_env, tmp_path,
+                                                                            monkeypatch):
+    other = _stale(api_env, tmp_path)
+    _restart_fake(monkeypatch)
+    _attached(api_env, monkeypatch)
+    api_env.submit(1)
+    api_env.tick()
+    result = runner.invoke(cli.app, ["start", "--no-browser"])
+    assert result.exit_code == 0, result.output
+    assert result.stdout.splitlines() == [_mismatch(other), ONE_RUNNING, *HINTS, ATTACHED]
+
+
+def test_qcw_start_with_restart_if_stale_restarts_without_asking(api_env, tmp_path, monkeypatch):
+    other = _stale(api_env, tmp_path)
+    calls = _foreground(api_env, monkeypatch, [])
+    stops = _restart_fake(monkeypatch)
+    monkeypatch.setattr(start_cmd, "running_client", lambda home: _test_client(api_env))
+    result = runner.invoke(cli.app, ["start", "--no-browser", "--restart-if-stale"])
+    assert result.exit_code == 0, result.output
+    assert result.stdout.splitlines()[0] == _mismatch(other)
+    assert "Restart the service with this install's code?" not in result.stdout
+    assert stops == [True] and len(calls) == 1
+
+
+def test_qcw_start_compares_the_code_folders_while_the_service_rebuilds_its_index(
+        api_env, tmp_path, monkeypatch):
+    other = _stale(api_env, tmp_path)
+    stops = _restart_fake(monkeypatch)
+    _attached(api_env, monkeypatch)
+    monkeypatch.setattr(start_cmd, "_attach", lambda *args: None)
+    # The service answers GET /service and 503 not_ready to /jobs and /targets.
+    api_env.ctx.rebuilding_index = True
+    result = runner.invoke(cli.app, ["start", "--no-browser"])
+    assert result.exit_code == 0, result.output
+    assert result.stdout.splitlines() == [
+        _mismatch(other),
+        "The workbench service could not list its jobs (the service did not answer within "
+        "3 s). If it stops now, running jobs continue in their containers and are checked at "
+        "the next start, running jobs on the demonstration target end with the service and are "
+        "recorded as failed at the next start, and queued and scheduled jobs wait until the "
+        "next start.", *HINTS]
+    assert stops == []
+
+
+def test_qcw_start_leaves_a_service_running_this_installs_code_alone(api_env, monkeypatch):
+    stops = _restart_fake(monkeypatch)
+    _attached(api_env, monkeypatch)
+    result = runner.invoke(cli.app, ["start", "--no-browser", "--restart-if-stale"])
+    assert result.exit_code == 0, result.output
+    assert result.stdout.splitlines() == [ATTACHED] and stops == []
+
+
+def test_qcw_open_prints_the_restart_commands_for_a_stale_service_and_opens_the_window(
+        cli_client, tmp_path, monkeypatch):
+    other = _stale(cli_client, tmp_path)
+    monkeypatch.setattr(admin_cmds.webbrowser, "open", lambda url: True)
+    result = runner.invoke(cli.app, ["open"])
+    assert result.exit_code == 0, result.output
+    assert result.stdout.splitlines() == [_mismatch(other), *HINTS,
+                                          "opened the workbench window"]
+
+
+def test_qcw_open_json_with_a_stale_service_writes_the_message_to_stderr_and_one_document(
+        cli_client, tmp_path, monkeypatch):
+    other = _stale(cli_client, tmp_path)
+    _at_a_terminal(monkeypatch)  # JSON output never asks, even at a terminal
+    monkeypatch.setattr(admin_cmds.webbrowser, "open", lambda url: True)
+    result = runner.invoke(cli.app, ["open", "--json"])
+    assert result.exit_code == 0, result.output
+    assert result.stderr.splitlines() == [_mismatch(other), *HINTS]
+    document = json.loads(result.stdout)
+    assert (document["schema"], document["opened"], document["started_service"]) == (
+        "qcw.open.v1", True, False)
+
+
+@pytest.mark.parametrize("args, env", [
+    (["open"], {"QCW_ACTOR": "claude-code"}),
+    (["--actor", "claude-code", "open"], {}),
+    (["open", "--actor", "claude-code"], {}),
+    (["--no-input", "open"], {}),
+    (["open", "--no-input"], {}),
+    (["open"], {"QCW_NO_INPUT": "1"}),
+], ids=["QCW_ACTOR", "qcw --actor open", "qcw open --actor", "qcw --no-input open",
+        "qcw open --no-input", "QCW_NO_INPUT"])
+def test_qcw_open_at_a_console_in_non_interactive_mode_prints_the_restart_commands_and_never_asks(
+        cli_client, tmp_path, monkeypatch, args, env):
+    other = _stale(cli_client, tmp_path)
+    _at_a_terminal(monkeypatch)
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr(admin_cmds.webbrowser, "open", lambda url: True)
+    result = runner.invoke(cli.app, args, input="y\n")
+    assert result.exit_code == 0, result.output
+    assert result.stdout.splitlines() == [_mismatch(other), *HINTS,
+                                          "opened the workbench window"]
+
+
+def test_qcw_open_at_a_console_asks_when_no_condition_for_non_interactive_mode_holds(
+        cli_client, tmp_path, monkeypatch):
+    other = _stale(cli_client, tmp_path)
+    _at_a_terminal(monkeypatch)
+    monkeypatch.setattr(admin_cmds.webbrowser, "open", lambda url: True)
+    result = runner.invoke(cli.app, ["open"], input="n\n")
+    assert result.exit_code == 0, result.output
+    assert result.stdout.splitlines() == [_mismatch(other),
+                                          QUESTION + "opened the workbench window"]
+
+
+def test_qcw_open_restarts_a_stale_service_in_the_background_when_the_researcher_says_yes(
+        cli_client, tmp_path, monkeypatch):
+    from qchem_workbench.cli import service_cmds
+
+    _stale(cli_client, tmp_path)
+    restarts = []
+
+    def restart_in_background(client, as_json):
+        restarts.append(as_json)
+        return client
+
+    monkeypatch.setattr(service_cmds, "restart_in_background", restart_in_background)
+    _at_a_terminal(monkeypatch)
+    monkeypatch.setattr(admin_cmds.webbrowser, "open", lambda url: True)
+    result = runner.invoke(cli.app, ["open"], input="y\n")
+    assert result.exit_code == 0, result.output
+    assert restarts == [False]
+    assert result.stdout.splitlines()[-2:] == [
+        QUESTION + "started the workbench service in the background at http://127.0.0.1:8765",
+        "opened the workbench window"]
+
+
+def test_a_stop_says_running_jobs_on_the_demonstration_target_end_with_the_service():
+    from qchem_workbench.cli.activity import stop_effect
+
+    assert stop_effect(Pending(running=2, queued=1, scheduled=0, demo_running=1)) == (
+        "2 jobs are running and 1 job is queued. If the service stops now, running jobs "
+        "continue in their containers and are checked at the next start, running jobs on the "
+        "demonstration target end with the service and are recorded as failed at the next "
+        "start, and queued jobs wait until the next start.")
+
+
+def test_a_stop_of_only_demonstration_jobs_says_they_end_with_the_service():
+    from qchem_workbench.cli.activity import stop_effect
+
+    assert stop_effect(Pending(running=1, queued=0, scheduled=0, demo_running=1)) == (
+        "1 job is running. If the service stops now, running jobs on the demonstration target "
+        "end with the service and are recorded as failed at the next start.")
+
+
+def test_pending_jobs_counts_the_running_jobs_on_the_demonstration_target():
+    jobs = [job(state="running", target="stub"), job(state="submitted", target="local"),
+            job(state="queued", target="stub")]
+    assert pending_jobs(jobs, now=T0, demo_targets=frozenset({"stub"})) == Pending(
+        running=2, queued=1, scheduled=0, demo_running=1)
