@@ -201,9 +201,9 @@ UNSCALED_SOURCE = "unscaled; no factor is saved with the job or offered for its 
 
 def starting_factor(saved: float | None, offers: JobScaleFactors | None) -> StartingFactor:
     """The factor of one job by the rule the IR tab, the job set page and the download for a
-    paper share (docs/decisions.md, "Scale factors on the IR tab"): the factor saved with the
-    job, otherwise the workbench's factor fitted on the job's engine image, otherwise the first
-    published factor for its method and basis set, otherwise 1 (unscaled).
+    paper share (docs/decisions.md, "Scale factors on the IR tab (provisional)"): the factor
+    saved with the job, otherwise the workbench's factor fitted on the job's engine image,
+    otherwise the first published factor for its method and basis set, otherwise 1 (unscaled).
     startingFactorFor in web/app/src/chem/startingFactor.ts applies the same rule, and tests
     check both against tests/fixtures/starting-factor.json."""
     if saved is not None:

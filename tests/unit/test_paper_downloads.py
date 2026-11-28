@@ -1,5 +1,6 @@
 """The temporary file of a ZIP for a paper is closed, and so deleted, in every way its download
-can end (api/downloads.py, storage/paper.py; docs/decisions.md, "The download for a paper")."""
+can end (api/downloads.py, storage/paper.py; docs/decisions.md, "The download for a paper
+(provisional)")."""
 
 import anyio
 import pytest

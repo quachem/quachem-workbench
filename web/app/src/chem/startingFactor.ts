@@ -10,7 +10,7 @@ export const UNSCALED_SOURCE = "unscaled; no factor is saved with the job or off
 
 /**
  * The factor of one job by the rule the IR tab, the job set page and the download for a paper share
- * (docs/decisions.md, "Scale factors on the IR tab"): the factor saved with the job, otherwise the
+ * (docs/decisions.md, "Scale factors on the IR tab (provisional)"): the factor saved with the job, otherwise the
  * fitted factor for the job's engine image, otherwise the first published factor, otherwise 1. The
  * service applies the same rule (core/scale_factors.py, starting_factor), and tests check both
  * against tests/fixtures/starting-factor.json.
