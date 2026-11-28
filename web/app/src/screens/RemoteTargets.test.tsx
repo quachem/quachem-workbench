@@ -1,12 +1,32 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { MockWorkbench, podMessage } from "../api/mock/mockApi";
 import type { TargetOut } from "../api/types";
 import { ApiProvider } from "../app/api-context";
-import { DELAYED_HANDOVER_CAVEATS, emptyRemote, GuardWarning, remoteProblems, RemotePanel, toConfig } from "./RemoteTargets";
+import { AddRemoteTarget, DELAYED_HANDOVER_CAVEATS, emptyRemote, GuardWarning, remoteProblems, RemotePanel, toConfig } from "./RemoteTargets";
 
 describe("the remote-target form", () => {
+  it("names a port outside 1 to 65535 as a problem", () => {
+    expect(remoteProblems({ ...emptyRemote("ssh"), name: "w", host: "h", username: "u", remote_root: "/a", port: 70000 }))
+      .toContain("The port is a whole number from 1 to 65535; SSH uses 22.");
+  });
+
+  it("passes the saved target to onSaved", async () => {
+    const onSaved = vi.fn();
+    const user = userEvent.setup();
+    render(<ApiProvider api={new MockWorkbench()}><QueryClientProvider client={new QueryClient()}>
+      <AddRemoteTarget framed onSaved={onSaved} /></QueryClientProvider></ApiProvider>);
+    await user.type(screen.getByLabelText(/^Name/), "cluster-b");
+    await user.type(screen.getByLabelText(/^Host/), "login.example.org");
+    await user.type(screen.getByLabelText(/^Your user name there/), "you");
+    await user.type(screen.getByLabelText(/^The workbench's folder there/), "/home/you/qcw");
+    await user.click(screen.getByRole("button", { name: "Add target" }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ name: "cluster-b" })));
+    expect(screen.queryByRole("heading", { name: "Add a remote target" })).toBeNull();
+  });
+
   it("accepts a complete Slurm target", () => {
     expect(remoteProblems({ ...emptyRemote("slurm"), name: "hpc", host: "hpc.example.org",
       username: "clg_x", remote_root: "/home/clg_x/scratch/qcw", time_limit: "24:00:00" })).toEqual([]);

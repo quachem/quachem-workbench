@@ -56,6 +56,7 @@ export function remoteProblems(f: RemoteForm): string[] {
   const p: string[] = [];
   if (!/^[a-z0-9][a-z0-9_-]*$/.test(f.name)) p.push("The name uses lower-case letters, digits, - and _, and starts with a letter or digit.");
   if (!/^[A-Za-z0-9.:-]+$/.test(f.host)) p.push("The host is a name or an address, without spaces or a user part.");
+  if (!Number.isInteger(f.port) || f.port < 1 || f.port > 65535) p.push("The port is a whole number from 1 to 65535; SSH uses 22.");
   if (!/^[A-Za-z_][A-Za-z0-9_.-]{0,63}$/.test(f.username)) p.push("Give your user name on the remote machine.");
   if (!/^\/(?:[A-Za-z0-9_.+-]+\/)*[A-Za-z0-9_.+-]+$/.test(f.remote_root) || f.remote_root.split("/").some((x) => x === "." || x === "..")) {
     p.push("Give the workbench's folder on the remote machine as an absolute path of plain names, for example /home/you/scratch/qcw.");
@@ -97,13 +98,16 @@ function Choice({ name, checked, onChange, children }: {
   );
 }
 
-export function AddRemoteTarget({ initial }: { initial?: Partial<RemoteForm> } = {}) {
+/** `onSaved` receives the created target; `framed` leaves out the form's own frame and heading, for a dialog. */
+export function AddRemoteTarget({ initial, onSaved, framed }: {
+  initial?: Partial<RemoteForm>; onSaved?: (t: TargetOut) => void; framed?: boolean;
+} = {}) {
   const api = useApi();
   const client = useQueryClient();
   const [f, setF] = useState<RemoteForm>({ ...emptyRemote("slurm"), ...initial });
   const [tried, setTried] = useState(false);
   const save = useMutation({ mutationFn: () => api.createTarget(toConfig(f)),
-    onSuccess: () => { void client.invalidateQueries({ queryKey: ["targets"] }); setF(emptyRemote(f.kind)); setTried(false); } });
+    onSuccess: (t) => { void client.invalidateQueries({ queryKey: ["targets"] }); setF(emptyRemote(f.kind)); setTried(false); onSaved?.(t); } });
   const problems = remoteProblems(f);
   const set = <K extends keyof RemoteForm>(k: K, v: RemoteForm[K]) => setF({ ...f, [k]: v });
   const text = (k: keyof RemoteForm, label: string, hint?: string) => (
@@ -116,14 +120,15 @@ export function AddRemoteTarget({ initial }: { initial?: Partial<RemoteForm> } =
     setF({ ...emptyRemote(k), name: f.name, host: f.host, username: f.username, remote_root: f.remote_root });
   const submit = (e: FormEvent) => { e.preventDefault(); setTried(true); if (problems.length === 0) save.mutate(); };
   return (
-    <PanelForm onSubmit={submit} aria-labelledby="add-remote-title">
-      <h2 id="add-remote-title">Add a remote target</h2>
+    <Wrapper framed={framed} onSubmit={submit}>
+      {!framed && <h2 id="add-remote-title">Add a remote target</h2>}
       <Fieldset legend="Kind">
         <Choice name="kind" checked={f.kind === "slurm"} onChange={() => kind("slurm")}>Slurm cluster over SSH</Choice>
         <Choice name="kind" checked={f.kind === "ssh"} onChange={() => kind("ssh")}>Linux workstation over SSH</Choice>
       </Fieldset>
       {text("name", "Name")}
       {text("host", "Host", "The machine's name or address, for example hpc.example.org.")}
+      {text("port", "Port", "SSH uses 22 unless your site says otherwise.")}
       {text("username", "Your user name there")}
       {text("remote_root", "The workbench's folder there", "An absolute path, for example /home/you/scratch/qcw. Job folders go in its jobs folder, and the workbench does not delete them.")}
       {text("identity_file", "Key file (optional)", "A private key on this computer. Without one, the workbench uses your SSH agent and your usual keys. Passwords, Duo codes and sign-ins are asked in this window at each login and never stored.")}
@@ -164,8 +169,14 @@ export function AddRemoteTarget({ initial }: { initial?: Partial<RemoteForm> } =
       {tried && problems.map((p) => <Hint key={p} className="text-error" role="alert">{p}</Hint>)}
       <div className="mt-3"><Button disabled={save.isPending}>Add target</Button></div>
       <ErrorNote error={save.error} />
-    </PanelForm>
+    </Wrapper>
   );
+}
+
+function Wrapper({ framed, onSubmit, children }: { framed?: boolean; onSubmit: (e: FormEvent) => void; children: ReactNode }) {
+  return framed
+    ? <form onSubmit={onSubmit} aria-label="Add a remote target">{children}</form>
+    : <PanelForm onSubmit={onSubmit} aria-labelledby="add-remote-title">{children}</PanelForm>;
 }
 
 /** The connection, automation host and engine image of one SSH or Slurm target. */
