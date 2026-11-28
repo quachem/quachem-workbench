@@ -55,9 +55,9 @@ export function ProgressLine({ job }: { job: JobOut }) {
   if (p === null) return null;
   const energies = energyLine(p);
   return (
-    <span className="mt-0.5 flex items-center gap-2">
-      <span data-testid="progress-line" title={p.summary} className="text-xs text-muted-foreground">{compactProgress(p, now)}</span>
-      {energies && <Sparkline values={energies} label={ENERGY_LINE} />}
+    <span className="mt-0.5 flex max-w-72 items-center gap-2 whitespace-normal">
+      <span data-testid="progress-line" title={p.summary} className="min-w-0 text-xs text-muted-foreground">{compactProgress(p, now)}</span>
+      {energies && <span className="shrink-0"><Sparkline values={energies} label={ENERGY_LINE} width={64} height={20} /></span>}
     </span>
   );
 }
