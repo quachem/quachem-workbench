@@ -23,7 +23,7 @@ const START_MODE: Record<NonNullable<Settings["start_mode"]>, string> = {
   boot: "The service starts when the computer starts, before anyone logs in.",
 };
 
-function SettingsForm({ s }: { s: Settings }) {
+function SettingsForm({ s, defaultRoot }: { s: Settings; defaultRoot: string }) {
   const api = useApi();
   const client = useQueryClient();
   const n = s.notifications!;
@@ -46,7 +46,7 @@ function SettingsForm({ s }: { s: Settings }) {
       <Field label="Engine image">
         <Input className="font-mono" value={image} onChange={(e) => setImage(e.target.value)} /></Field>
       <Field label="Folder for new projects">
-        <Input className="font-mono" value={root} onChange={(e) => setRoot(e.target.value)} placeholder="~/qchem-workbench" /></Field>
+        <Input className="font-mono" value={root} onChange={(e) => setRoot(e.target.value)} placeholder={defaultRoot === "" ? "" : `${defaultRoot} (the default)`} /></Field>
       <Fieldset legend="Molecule name lookup">
         <label className="flex items-center gap-2"><input type="checkbox" checked={lookup} onChange={(e) => setLookup(e.target.checked)} /> Look molecule
           names up in PubChem</label>
@@ -111,7 +111,7 @@ export function SettingsScreen() {
   return (
     <>
       <ErrorNote error={settings.error} />
-      {settings.data && <SettingsForm s={settings.data} />}
+      {settings.data && <SettingsForm s={settings.data} defaultRoot={service.data?.default_projects_folder ?? ""} />}
       {/* After the form, whose heading is the page's title; it works whether or not the service answers. */}
       <AppearanceSettings />
       {service.data && (

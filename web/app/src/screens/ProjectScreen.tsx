@@ -1,23 +1,58 @@
-import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Hint, Panel, PanelActions, PanelHead } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import type { ProjectOut } from "../api/types";
 import { JOB_PAGE_SIZE, SET_PAGE_SIZE } from "../api/port";
 import { useApi } from "../app/api-context";
 import { useRememberProject } from "../app/current-project";
 import { Breadcrumbs } from "../ui/Breadcrumbs";
 import { formatLocal } from "../format/time";
 import { ErrorNote, Marking } from "../ui/Badges";
+import { Dialog } from "../ui/Dialog";
 import { downloadUrl } from "../ui/download";
 import { Pager } from "../ui/Pager";
 import { RowTable } from "../ui/RowTable";
 import { JobTable } from "./JobsScreen";
 
+function RenameDialog({ project, onClose }: { project: ProjectOut; onClose: () => void }) {
+  const api = useApi();
+  const client = useQueryClient();
+  const [name, setName] = useState(project.name);
+  const field = useRef<HTMLInputElement>(null);
+  const rename = useMutation({ mutationFn: () => api.renameProject(project.project_id, { name: name.trim() }),
+    onSuccess: (out) => {
+      client.setQueryData(["project", project.project_id], out);
+      for (const key of ["projects", "jobs", "job", "sets", "set"]) void client.invalidateQueries({ queryKey: [key] });
+      onClose();
+    } });
+  const unchanged = name.trim() === "" || name.trim() === project.name;
+  const submit = (e: FormEvent) => { e.preventDefault(); if (!unchanged && !rename.isPending) rename.mutate(); };
+  return (
+    <Dialog title="Rename the project" size="sm" onClose={onClose} initialFocus={field}
+      actions={(close) => (
+        <>
+          <Button type="submit" form="rename-project" disabled={unchanged || rename.isPending}>Save the name</Button>
+          <Button type="button" variant="outline" onClick={close}>Cancel</Button>
+        </>
+      )}>
+      <form id="rename-project" onSubmit={submit}>
+        <label className="flex flex-col gap-1">Name
+          <Input ref={field} value={name} maxLength={200} onChange={(e) => setName(e.target.value)} /></label>
+        <Hint className="mt-2">The project's folder keeps its name: {project.path}</Hint>
+        <ErrorNote error={rename.error} />
+      </form>
+    </Dialog>
+  );
+}
+
 export function ProjectScreen({ projectId }: { projectId: string }) {
   const api = useApi();
   const navigate = useNavigate();
   const project = useQuery({ queryKey: ["project", projectId], queryFn: () => api.project(projectId) });
+  const [renaming, setRenaming] = useState(false);
   const [jobOffset, setJobOffset] = useState(0);
   const [setOffset, setSetOffset] = useState(0);
   const jobs = useQuery({ queryKey: ["jobs", { project: projectId, offset: jobOffset }], placeholderData: keepPreviousData,
@@ -36,6 +71,7 @@ export function ProjectScreen({ projectId }: { projectId: string }) {
         <PanelHead>
           <h1 id="project-title">{p?.name ?? "Project"}</h1>
           <PanelActions>
+            {p && <Button type="button" variant="outline" onClick={() => setRenaming(true)}>Rename</Button>}
             <Button asChild variant="outline"><Link to="/submit" search={{ project: projectId }}>New job in this project</Link></Button>
             <Button type="button" variant="outline" onClick={() => archive.mutate()} disabled={archive.isPending}>Export the project (ZIP)</Button>
           </PanelActions>
@@ -57,6 +93,7 @@ export function ProjectScreen({ projectId }: { projectId: string }) {
         )}
         <ErrorNote error={archive.error} />
       </Panel>
+      {renaming && p && <RenameDialog project={p} onClose={() => setRenaming(false)} />}
       <Panel aria-labelledby="sets-title">
         <h2 id="sets-title">Job sets</h2>
         <Hint className="mb-3">A job set groups related jobs, such as isomers to rank by energy.</Hint>

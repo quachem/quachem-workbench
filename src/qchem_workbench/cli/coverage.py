@@ -11,6 +11,7 @@ CLI_FOR = {
     "POST /api/v1/projects": "qcw project create",
     "POST /api/v1/projects/register": "qcw project register",
     "GET /api/v1/projects/{project}": "qcw project show",
+    "PATCH /api/v1/projects/{project}": "qcw project rename",
     "POST /api/v1/submissions": "qcw submit",
     "GET /api/v1/jobs": "qcw jobs list",
     "GET /api/v1/jobs/{job_id}": "qcw jobs show",

@@ -325,3 +325,15 @@ def test_service_client_turns_an_error_response_into_api_error_with_its_detail(c
         assert exc.status == 404 and "nobody" in exc.message
     else:
         raise AssertionError("a 404 was not raised")
+
+
+def test_qcw_project_rename_prints_the_new_name(cli_client):
+    result = runner.invoke(cli.app, ["project", "rename", "Test", "Thesis"])
+    assert (result.exit_code, result.output.strip()) == (0, "project Test is now named Thesis")
+
+
+def test_qcw_project_rename_to_a_name_in_use_exits_2(cli_client, tmp_path):
+    runner.invoke(cli.app, ["project", "create", "Other", "--path", str(tmp_path / "o")])
+    result = runner.invoke(cli.app, ["project", "rename", "Test", "Other", "--json"])
+    assert result.exit_code == 2
+    assert "a project named Other already exists" in _json(result)["error"]

@@ -11,7 +11,7 @@ import type { JobQuery, LinkState, SetQuery, LiveEvent, WorkbenchApi } from "./p
 import type { paths } from "./schema";
 import { readSse } from "./sse";
 import type {
-  ApprovalLimits, ArchiveLinkOut, ErrorOut, HealthOut, JobOut, JobPage, MethodsOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, CheckOut, DepictIn, DepictOut, ProjectIn,
+  ApprovalLimits, ArchiveLinkOut, ErrorOut, HealthOut, JobOut, JobPage, MethodsOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, CheckOut, DepictIn, DepictOut, ProjectIn, ProjectPatch,
   ProjectOut, RebuildOut, RegisterIn, ResultOut, StartMode, StartModeOut, ServiceOut, SetOut, SetPage, Settings, SettingsPatch, SubmissionIn, SubmissionOut, TargetOut,
   ProgressOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn, TargetConfig,
 } from "./types";
@@ -121,6 +121,9 @@ export class HttpWorkbench implements WorkbenchApi {
   }
   registerProject(body: RegisterIn): Promise<ProjectOut> {
     return this.call(() => this.client.POST("/api/v1/projects/register", { body }));
+  }
+  renameProject(project: string, body: ProjectPatch): Promise<ProjectOut> {
+    return this.call(() => this.client.PATCH("/api/v1/projects/{project}", { params: { path: { project } }, body }));
   }
   project(project: string): Promise<ProjectOut> {
     return this.call(() => this.client.GET("/api/v1/projects/{project}", { params: { path: { project } } }));
@@ -305,6 +308,9 @@ export class HttpWorkbench implements WorkbenchApi {
               } else if (m.event === "job") {
                 if (m.id !== null) lastId = m.id;
                 listener({ kind: "job", id: m.id ?? "", job: JSON.parse(m.data) as JobOut });
+              } else if (m.event === "project") {
+                if (m.id !== null) lastId = m.id;
+                listener({ kind: "project", id: m.id ?? "", project: JSON.parse(m.data) as ProjectOut });
               } else if (m.event === "progress") {
                 if (m.id !== null) lastId = m.id;
                 const data = JSON.parse(m.data) as { job_id: string; progress: ProgressOut };

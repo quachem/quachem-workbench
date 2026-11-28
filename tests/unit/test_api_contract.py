@@ -86,6 +86,7 @@ ROUTES = {
     "POST /api/v1/projects": WITH_BODY | {409, 507},
     "POST /api/v1/projects/register": WITH_BODY | {404, 409, 507},
     "GET /api/v1/projects/{project}": NO_INPUT | {404},
+    "PATCH /api/v1/projects/{project}": WITH_BODY | {404, 409, 507},
     "POST /api/v1/submissions": WITH_BODY | {404, 409, 507},
     "GET /api/v1/jobs": BASE | {404},
     "GET /api/v1/jobs/{job_id}": NO_INPUT | {404},
@@ -234,8 +235,8 @@ def test_the_event_stream_is_declared_as_server_sent_event_messages(document):
         "schema": {"$ref": "#/components/schemas/EventMessage"}}}
     message = document["components"]["schemas"]["EventMessage"]
     assert message["discriminator"]["propertyName"] == "event"
-    assert sorted(message["discriminator"]["mapping"]) == ["job", "progress", "resync",
-                                                           "target"]
+    assert sorted(message["discriminator"]["mapping"]) == ["job", "progress", "project",
+                                                           "resync", "target"]
 
 
 def test_the_command_line_settings_patch_has_no_approval_limits(document):
@@ -430,7 +431,7 @@ RUNNING_JOB = {**JOB, "task": "opt", "state": "running", "approval": "not_requir
 PROJECT = {"project_id": "44444444-4444-4444-8444-444444444444", "name": "Tautomers",
            "path": "/home/researcher/qchem-workbench/tautomers",
            "created_at": "2026-11-24T12:00:00Z", "route": "interface", "actor": None,
-           "available": True}
+           "available": True, "job_count": 3, "set_count": 1}
 TARGET_CONFIG = {"name": "local", "kind": "local-docker", "engine": "real", "max_concurrent": 2,
                  "cpus_per_job": None, "gpu_devices": ["0"],
                  "run_windows": ["daily 20:00-07:00"], "min_free_disk_mb": 1024,
@@ -573,7 +574,8 @@ EXAMPLES = [
                     "url": "http://127.0.0.1:8765", "started_at": "2026-11-24T12:00:00Z",
                     "reconciled": True, "sleep": "sleep is allowed: no job is queued or running",
                     "notifications": "desktop notifications are on", "storage_problem": None,
-                    "rebuilding_index": False, "unavailable_targets": {}}),
+                    "rebuilding_index": False, "unavailable_targets": {},
+                    "default_projects_folder": "/home/ada/qchem-workbench"}),
     ("StopOut", {"stopping": True}),
     ("BrowserCodeOut", {"path": "/home/ada/.local/share/qchem-workbench/signin-3f9c2a.html"}),
     ("RebuildOut", {"projects": 1, "jobs": 2, "sets": 1, "problems": []}),
@@ -582,6 +584,8 @@ EXAMPLES = [
     ("EventMessage", {"event": "target", "id": "e1:8", "data": REMOTE_TARGET}),
     ("EventMessage", {"event": "progress", "id": "e1:9",
                       "data": {"job_id": RUNNING_JOB["job_id"], "progress": PROGRESS}}),
+    ("EventMessage", {"event": "project", "id": "e1:10", "data": PROJECT}),
+    ("ProjectPatch", {"name": "Tautomers, round 2"}),
     ("PasswordIn", {"password": "s3cret-pass"}),
     ("ApprovalLimits", {"max_jobs_per_submission": 5, "max_atoms": 80,
                         "targets_requiring_approval": ["cluster"]}),

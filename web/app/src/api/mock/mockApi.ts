@@ -7,7 +7,7 @@ import { ApiError, JOB_PAGE_SIZE, REASON_MESSAGE, ServiceUnreachable, SET_PAGE_S
 import type { JobQuery, LinkState, LiveEvent, SetQuery, WorkbenchApi } from "../port";
 import type {
   ApprovalLimits, HealthOut, HoldOut, JobOut, JobPage, JobState, ArchiveLinkOut, MethodsOut, NameLookupOut, NameMatch, PrepareIn, PreparedOut, CheckOut, DepictIn, DepictOut, SetPage,
-  MoveIn, ProjectIn, ProjectOut, RebuildOut, RegisterIn, ResultOut, StartMode, StartModeOut, ServiceOut, SetOut, Settings, SettingsPatch, SubmissionIn,
+  MoveIn, ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, StartMode, StartModeOut, ServiceOut, SetOut, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetConfig, TargetOut, TargetPatch, Task, AuthAnswerIn, AuthPromptOut, AutomationKeyIn,
   AutomationSetupOut, ConnectionOut, ImageBuildIn, ImageStateOut, RemoteConfig, SlurmConfig,
 } from "../types";
@@ -401,12 +401,13 @@ export class MockWorkbench implements WorkbenchApi {
       sleep: busy ? "sleep is prevented while jobs are queued or running"
         : "sleep is allowed: no job is queued or running",
       notifications: "desktop notifications are on", storage_problem: null,
-      unavailable_targets: Object.fromEntries(this.unavailable) };
+      unavailable_targets: Object.fromEntries(this.unavailable),
+      default_projects_folder: "~/qchem-workbench" };
   }
 
   async projects(): Promise<ProjectOut[]> {
     this.ready();
-    return structuredClone(this.projectList);
+    return this.projectList.map((p) => this.withCounts(p));
   }
 
   async createProject(body: ProjectIn): Promise<ProjectOut> {
@@ -416,7 +417,7 @@ export class MockWorkbench implements WorkbenchApi {
     }
     const project: ProjectOut = { project_id: this.id("prj"), name: body.name,
       path: body.path ?? `~/qchem-workbench/${slug(body.name)}`, created_at: iso(this.clock.now()),
-      route: "interface", actor: null, available: true };
+      route: "interface", actor: null, available: true, job_count: 0, set_count: 0 };
     this.projectList.push(project);
     return structuredClone(project);
   }
@@ -429,7 +430,23 @@ export class MockWorkbench implements WorkbenchApi {
 
   async project(project: string): Promise<ProjectOut> {
     this.ready();
-    return structuredClone(this.findProject(project));
+    return this.withCounts(this.findProject(project));
+  }
+
+  async renameProject(project: string, body: ProjectPatch): Promise<ProjectOut> {
+    this.ready();
+    const found = this.findProject(project);
+    if (this.projectList.some((p) => p.project_id !== found.project_id && p.name.toLowerCase() === body.name.toLowerCase())) {
+      throw new ApiError(409, `a project named ${body.name} already exists`);
+    }
+    found.name = body.name;
+    for (const job of this.jobsById.values()) {
+      if (job.out.project_id === found.project_id) job.out = { ...job.out, project_name: body.name };
+    }
+    this.seq += 1;
+    const out = this.withCounts(found);
+    this.emit({ kind: "project", id: `mock:${this.seq}`, project: out });
+    return out;
   }
 
   async submit(body: SubmissionIn): Promise<SubmissionOut> {
@@ -1188,6 +1205,12 @@ export class MockWorkbench implements WorkbenchApi {
     });
     this.counter = 100;
     this.tick();
+  }
+
+  private withCounts(project: ProjectOut): ProjectOut {
+    return { ...structuredClone(project),
+      job_count: [...this.jobsById.values()].filter((j) => j.out.project_id === project.project_id).length,
+      set_count: [...this.setsById.values()].filter((s) => s.project_id === project.project_id).length };
   }
 
   private findProject(project: string): ProjectOut {

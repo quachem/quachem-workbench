@@ -129,6 +129,28 @@ class FolderStorage:
             self._index_project(record, path, [])
             return ProjectInfo(record=record, path=path, available=True)
 
+    def rename_project(self, name_or_id: str, new_name: str) -> ProjectInfo:
+        """Change a project's name in its record (project.json) and in the index. The folder
+        keeps its name. Another project's name, in any letter case, refuses the change."""
+        with self._lock:
+            info = self.find_project(name_or_id)
+            for other in self.projects():
+                if (other.record.project_id != info.record.project_id
+                        and other.record.name.lower() == new_name.lower()):
+                    raise ProjectExists(f"a project named {new_name} already exists")
+            if not info.available:
+                raise NotFound(f"the folder of project {info.record.name}, {info.path}, cannot "
+                               "be found; register its new path first")
+            record = info.record.model_copy(update={"name": new_name})
+            replace_text(info.path / PROJECT_FILE, record.model_dump_json(indent=2))
+            try:
+                with self.index.transaction():
+                    self.index.upsert_project(record, info.path)
+            except sqlite3.Error as exc:
+                self.index_stale = True
+                log.warning("the search index could not be updated (%s); it will be rebuilt", exc)
+            return ProjectInfo(record=record, path=info.path, available=True)
+
     def registered_projects(self) -> int:
         """How many project folders the registry lists, read without the index."""
         with self._lock:

@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from "@tanstack/react-router";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { MockWorkbench } from "../api/mock/mockApi";
 import { ApiProvider } from "../app/api-context";
 import { ProjectsScreen } from "./ProjectsScreen";
@@ -30,6 +30,26 @@ describe("the projects page", () => {
     const created = (await api.projects()).find((p) => p.name === "Keto-enol tautomers")!;
     expect(created.path).toBe("~/qchem-workbench/keto-enol-tautomers");
     expect(await screen.findByText(`opened ${created.project_id}`)).toBeTruthy();
+  });
+
+  it("opens a project with one click on its row", async () => {
+    setup();
+    const user = userEvent.setup();
+    await user.click((await screen.findByText("Teaching examples")).closest("tr")!);
+    expect(await screen.findByText("opened prj-teaching")).toBeTruthy();
+  });
+
+  it("counts each project's jobs and job sets", async () => {
+    setup();
+    const row = (await screen.findByText("Thesis chapter 3")).closest("tr")!;
+    const cells = [...row.querySelectorAll("td")].map((c) => c.textContent);
+    expect(cells.slice(2, 4)).toEqual(["8", "2"]);
+  });
+
+  it("shows the folder a new project goes in as the Folder field's placeholder", async () => {
+    setup();
+    const field = await screen.findByLabelText("Folder (optional)");
+    await vi.waitFor(() => expect(field.getAttribute("placeholder")).toBe("~/qchem-workbench (the default)"));
   });
 
   it("keeps a project's folder on one line, with the whole path in the cell's text and its title", async () => {

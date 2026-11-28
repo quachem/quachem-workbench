@@ -15,6 +15,12 @@ export function ProjectsScreen() {
   const client = useQueryClient();
   const navigate = useNavigate();
   const projects = useQuery({ queryKey: ["projects"], queryFn: () => api.projects() });
+  const service = useQuery({ queryKey: ["service"], queryFn: () => api.service() });
+  const settings = useQuery({ queryKey: ["settings"], queryFn: () => api.settings() });
+  // Where the service puts a new project's folder when this field is empty.
+  const placeholder = settings.data && service.data
+    ? `${settings.data.projects_root ?? service.data.default_projects_folder}${settings.data.projects_root ? "" : " (the default)"}`
+    : "";
   const [name, setName] = useState("");
   const [path, setPath] = useState("");
   const [existing, setExisting] = useState("");
@@ -40,6 +46,8 @@ export function ProjectsScreen() {
           columns={[
             { header: "Name", cell: (p) => p.name, fullText: (p) => p.name, className: "w-1/4" },
             { header: "Folder", cell: (p) => <span className="font-mono text-xs">{p.path}</span>, fullText: (p) => p.path, className: "w-2/5" },
+            { header: "Jobs", cell: (p) => p.job_count, className: "num" },
+            { header: "Job sets", cell: (p) => p.set_count, className: "num" },
             { header: "Created", cell: (p) => formatLocal(p.created_at) },
             { header: "Available", cell: (p) => p.available ? "yes" : "the folder cannot be found" },
           ]} />
@@ -50,7 +58,7 @@ export function ProjectsScreen() {
           <Field label="Name">
             <Input value={name} onChange={(e) => setName(e.target.value)} required maxLength={200} /></Field>
           <Field label="Folder (optional)">
-            <Input className="font-mono placeholder:font-sans" value={path} onChange={(e) => setPath(e.target.value)} placeholder="the projects folder in settings" /></Field>
+            <Input className="font-mono placeholder:font-sans" value={path} onChange={(e) => setPath(e.target.value)} placeholder={placeholder} /></Field>
           <Button className="mt-2" disabled={name.trim() === "" || create.isPending}>Create the project</Button>
           <ErrorNote error={create.error} />
         </PanelForm>

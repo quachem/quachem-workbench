@@ -2,7 +2,7 @@
 // http.ts talks to the service, and mock/mockApi.ts simulates it for development and tests.
 import type {
   ApprovalLimits, ErrorOut, HealthOut, JobOut, JobPage, ArchiveLinkOut, JobState, MethodsOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, CheckOut, DepictIn, DepictOut,
-  ProjectIn, ProjectOut, RebuildOut, RegisterIn, ResultOut, StartMode, StartModeOut, ServiceOut, SetOut, SetPage, Settings, SettingsPatch, SubmissionIn,
+  ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, StartMode, StartModeOut, ServiceOut, SetOut, SetPage, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn,
   TargetConfig,
 } from "./types";
@@ -35,6 +35,8 @@ export type LinkState = "open" | "retrying" | "signed-out";
 export type LiveEvent =
   | { kind: "job"; id: string; job: JobOut }
   | { kind: "target"; id: string; target: TargetOut }
+  /** A project was renamed; its jobs and job sets carry the new name when read again. */
+  | { kind: "project"; id: string; project: ProjectOut }
   /** A running job's latest progress; the service sends no job event with it. */
   | { kind: "progress"; id: string; jobId: string; progress: ProgressOut }
   | { kind: "resync" }
@@ -92,6 +94,8 @@ export interface WorkbenchApi {
   createProject(body: ProjectIn): Promise<ProjectOut>;
   registerProject(body: RegisterIn): Promise<ProjectOut>;
   project(project: string): Promise<ProjectOut>;
+  /** Rename a project; the service answers 409 when another project has the name. */
+  renameProject(project: string, body: ProjectPatch): Promise<ProjectOut>;
   submit(body: SubmissionIn): Promise<SubmissionOut>;
   /** One page of jobs, newest first unless the query asks for queue order, with the total that match. */
   jobs(query?: JobQuery): Promise<JobPage>;
@@ -179,6 +183,7 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
   createProject: { method: "post", path: "/api/v1/projects", status: 201 },
   registerProject: { method: "post", path: "/api/v1/projects/register", status: 200 },
   project: { method: "get", path: "/api/v1/projects/{project}", status: 200 },
+  renameProject: { method: "patch", path: "/api/v1/projects/{project}", status: 200 },
   submit: { method: "post", path: "/api/v1/submissions", status: 201 },
   jobs: { method: "get", path: "/api/v1/jobs", status: 200 },
   job: { method: "get", path: "/api/v1/jobs/{job_id}", status: 200 },
@@ -232,7 +237,7 @@ export const NOT_USED: Record<string, string> = {
   "post /api/v1/auth/browser-code": "qcw open requests sign-in codes with the command-line token",
   "get /api/v1/projects/{project}/archive": "the interface downloads through a single-use link (archive-link); this route streams the same archive to the command line, which sends its token",
   "get /api/v1/downloads/archive": "a browser follows this link itself, with the single-use token the link carries, so no call of the interface reaches it",
-  "get /api/v1/events": "subscribe() reads it as Server-Sent Events; its data is a JobOut or, for event: target, a TargetOut",
+  "get /api/v1/events": "subscribe() reads it as Server-Sent Events; its data is a JobOut or, for event: target, a TargetOut, for event: project, a ProjectOut",
   "get /api/v1/editor/vocabulary": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
   "post /api/v1/editor/sessions": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
   "get /api/v1/editor/sessions/{session_id}": "the 3D editor (@qcw/editor) calls the editor routes through its own client",

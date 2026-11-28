@@ -14,6 +14,7 @@ export type Thermochemistry = Schemas["Thermochemistry"];
 export type Citation = Schemas["Citation"];
 export type ProjectOut = Schemas["ProjectOut"];
 export type ProjectIn = Schemas["ProjectIn"];
+export type ProjectPatch = Schemas["ProjectPatch"];
 export type RegisterIn = Schemas["RegisterIn"];
 export type SubmissionIn = Schemas["SubmissionIn"];
 export type SubmissionOut = Schemas["SubmissionOut"];
@@ -64,11 +65,11 @@ export type SlurmConfig = Schemas["SlurmConfig"];
 
 /** The schemas the interface relies on; contract.test.ts checks that the document has each. */
 export const REQUIRED_SCHEMAS = [
-  "JobOut", "ProgressOut", "JobState", "HoldOut", "Task", "Thermochemistry", "Citation", "PasswordIn", "ProjectOut", "ProjectIn", "RegisterIn", "SubmissionIn",
+  "JobOut", "ProgressOut", "JobState", "HoldOut", "Task", "Thermochemistry", "Citation", "PasswordIn", "ProjectOut", "ProjectIn", "ProjectPatch", "RegisterIn", "SubmissionIn",
   "SubmissionOut", "SetOut", "ResultOut", "ResultSummary", "Result", "Molecule", "Provenance",
   "ResolvedSetting", "MoveIn", "TargetOut", "TargetConfig", "TargetPatch", "Settings",
   "SettingsPatch", "ApprovalLimits", "NotificationSettings", "ServiceOut", "HealthOut",
   "RebuildOut", "JobPage", "SetPage", "ErrorOut", "MethodsOut", "PrepareIn", "PreparedOut", "CheckOut", "DepictIn", "DepictOut", "FragmentOut", "NameLookupOut", "NameMatch", "StartModeOut", "ArchiveLinkOut",
   "ConnectionOut", "AuthPromptOut", "AuthAnswerIn", "AutomationKeyIn", "AutomationSetupOut", "ImageBuildIn",
-  "ImageStateOut", "RemoteConfig", "SlurmConfig", "TargetMessage",
+  "ImageStateOut", "RemoteConfig", "SlurmConfig", "TargetMessage", "ProjectMessage",
 ] as const;

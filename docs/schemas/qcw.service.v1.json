@@ -2,6 +2,11 @@
   "$defs": {
     "ServiceOut": {
       "properties": {
+        "default_projects_folder": {
+          "description": "The folder the service puts a new project in when neither the request nor the projects_root setting names one.",
+          "title": "Default Projects Folder",
+          "type": "string"
+        },
         "notifications": {
           "title": "Notifications",
           "type": "string"
@@ -69,7 +74,8 @@
         "notifications",
         "storage_problem",
         "rebuilding_index",
-        "unavailable_targets"
+        "unavailable_targets",
+        "default_projects_folder"
       ],
       "title": "ServiceOut",
       "type": "object"

@@ -321,13 +321,24 @@ class ProjectOut(BaseModel):
     route: Route
     actor: str | None
     available: bool
+    job_count: int = Field(description="How many jobs the project holds.")
+    set_count: int = Field(description="How many job sets the project holds.")
 
 
-def project_out(info: ProjectInfo) -> ProjectOut:
+def project_out(info: ProjectInfo, storage: FolderStorage) -> ProjectOut:
     r = info.record
     return ProjectOut(project_id=r.project_id, name=r.name, path=str(info.path),
                       created_at=r.created_at, route=r.route, actor=r.actor,
-                      available=info.available)
+                      available=info.available,
+                      job_count=storage.job_count(project_id=r.project_id),
+                      set_count=storage.set_count(r.project_id))
+
+
+class ProjectPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=MAX_NAME_CHARS,
+                      description="The new name. 409 when another project has it.")
 
 
 class ProjectIn(BaseModel):
@@ -656,6 +667,9 @@ class ServiceOut(BaseModel):
     # answer 503 with reason not_ready.
     rebuilding_index: bool
     unavailable_targets: dict[str, str]
+    default_projects_folder: str = Field(description=(
+        "The folder the service puts a new project in when neither the request nor the "
+        "projects_root setting names one."))
 
 
 class StopOut(BaseModel):
@@ -741,6 +755,16 @@ class ProgressMessage(BaseModel):
     data: ProgressData
 
 
+class ProjectMessage(BaseModel):
+    """An "event: project" message, sent when a project is renamed. Its data line holds a
+    ProjectOut as JSON; the jobs and job sets of the project carry the new name when they are
+    read again."""
+
+    event: Literal["project"]
+    id: str = Field(description="The event ID, '<epoch>:<sequence>', as for job messages.")
+    data: ProjectOut
+
+
 class ResyncMessage(BaseModel):
     """An "event: resync" message, without an ID. The service sends it when a client's
     Last-Event-ID comes from an earlier service run or from before the 1,000-event buffer; the
@@ -751,7 +775,7 @@ class ResyncMessage(BaseModel):
 
 
 class EventMessage(RootModel[Annotated[JobMessage | TargetMessage | ProgressMessage
-                                       | ResyncMessage,
+                                       | ProjectMessage | ResyncMessage,
                                        Field(discriminator="event")]]):
     """One Server-Sent Events message. Each message is the lines "id: <id>" (job, target and
     progress messages), "event: <event>" and "data: <data as compact JSON>", followed by a

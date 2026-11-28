@@ -715,7 +715,13 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Rename Project
+         * @description Rename a project. The name is written to the project's record and to the index; the
+         *     project's folder keeps its name. 409 when another project has the name, in any letter
+         *     case, and 404 when the project's folder cannot be found.
+         */
+        patch: operations["rename_project"];
         trace?: never;
     };
     "/api/v1/projects/{project}/archive": {
@@ -1771,7 +1777,7 @@ export interface components {
          *     progress messages), "event: <event>" and "data: <data as compact JSON>", followed by a
          *     blank line. The stream also sends ": keep-alive" comment lines, which carry no message.
          */
-        EventMessage: components["schemas"]["JobMessage"] | components["schemas"]["TargetMessage"] | components["schemas"]["ProgressMessage"] | components["schemas"]["ResyncMessage"];
+        EventMessage: components["schemas"]["JobMessage"] | components["schemas"]["TargetMessage"] | components["schemas"]["ProgressMessage"] | components["schemas"]["ProjectMessage"] | components["schemas"]["ResyncMessage"];
         /** ExportOut */
         ExportOut: {
             /** Active */
@@ -2518,6 +2524,25 @@ export interface components {
             /** Path */
             path?: string | null;
         };
+        /**
+         * ProjectMessage
+         * @description An "event: project" message, sent when a project is renamed. Its data line holds a
+         *     ProjectOut as JSON; the jobs and job sets of the project carry the new name when they are
+         *     read again.
+         */
+        ProjectMessage: {
+            data: components["schemas"]["ProjectOut"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            event: "project";
+            /**
+             * Id
+             * @description The event ID, '<epoch>:<sequence>', as for job messages.
+             */
+            id: string;
+        };
         /** ProjectOut */
         ProjectOut: {
             /** Actor */
@@ -2529,6 +2554,11 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Job Count
+             * @description How many jobs the project holds.
+             */
+            job_count: number;
             /** Name */
             name: string;
             /** Path */
@@ -2540,6 +2570,19 @@ export interface components {
              * @enum {string}
              */
             route: "cli" | "interface";
+            /**
+             * Set Count
+             * @description How many job sets the project holds.
+             */
+            set_count: number;
+        };
+        /** ProjectPatch */
+        ProjectPatch: {
+            /**
+             * Name
+             * @description The new name. 409 when another project has it.
+             */
+            name: string;
         };
         /** PromptFieldOut */
         PromptFieldOut: {
@@ -2896,6 +2939,11 @@ export interface components {
         };
         /** ServiceOut */
         ServiceOut: {
+            /**
+             * Default Projects Folder
+             * @description The folder the service puts a new project in when neither the request nor the projects_root setting names one.
+             */
+            default_projects_folder: string;
             /** Notifications */
             notifications: string;
             /** Pid */
@@ -7010,6 +7058,127 @@ export interface operations {
             };
             /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    rename_project: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectOut"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request is refused: a browser change without this service's Origin, or an operation the credential may not perform. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description A project, job, job set, target or editor session named in the request does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The operation is not possible in the current state, or the project already exists. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request, its job input, a structure or a setting is not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The storage holding the project is full. */
+            507: {
                 headers: {
                     [name: string]: unknown;
                 };

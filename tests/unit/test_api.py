@@ -769,3 +769,55 @@ def test_a_job_record_names_its_project_and_its_set(api_env):
 def test_a_job_outside_a_set_has_no_set_name(api_env):
     body = api_env.submit(1)
     assert (body["jobs"][0]["set_id"], body["jobs"][0]["set_name"]) == (None, None)
+
+
+def test_renaming_a_project_changes_its_name_and_keeps_its_folder(api_env):
+    before = api_env.client.get("/api/v1/projects/Test", headers=api_env.auth()).json()
+    after = api_env.client.patch("/api/v1/projects/Test", headers=api_env.auth(),
+                                 json={"name": "Thesis"}).json()
+    assert (after["name"], after["path"]) == ("Thesis", before["path"])
+    on_disk = json.loads((Path(before["path"]) / "project.json").read_text(encoding="utf-8"))
+    assert on_disk["name"] == "Thesis"
+
+
+def test_renaming_a_project_to_a_name_in_use_is_refused_with_409(api_env, tmp_path):
+    api_env.client.post("/api/v1/projects", headers=api_env.auth(),
+                        json={"name": "Other", "path": str(tmp_path / "other")})
+    r = api_env.client.patch("/api/v1/projects/Test", headers=api_env.auth(),
+                             json={"name": "other"})
+    assert r.status_code == 409 and r.json()["detail"] == "a project named other already exists"
+
+
+def test_renaming_a_project_to_its_own_name_in_another_letter_case_is_allowed(api_env):
+    r = api_env.client.patch("/api/v1/projects/Test", headers=api_env.auth(),
+                             json={"name": "TEST"})
+    assert (r.status_code, r.json()["name"]) == (200, "TEST")
+
+
+def test_a_renamed_project_keeps_its_jobs_and_names_it_on_them(api_env):
+    api_env.submit(2, set_name="pair")
+    api_env.client.patch("/api/v1/projects/Test", headers=api_env.auth(), json={"name": "Thesis"})
+    listed = api_env.client.get("/api/v1/jobs", headers=api_env.auth(),
+                                params={"project": "Thesis"}).json()
+    assert (listed["total"], {j["project_name"] for j in listed["items"]}) == (2, {"Thesis"})
+
+
+def test_a_project_counts_its_jobs_and_its_sets(api_env):
+    api_env.submit(2, set_name="pair")
+    project = api_env.client.get("/api/v1/projects/Test", headers=api_env.auth()).json()
+    assert (project["job_count"], project["set_count"]) == (2, 1)
+
+
+def test_renaming_a_project_announces_a_project_event(api_env):
+    seq_before = api_env.ctx.bus.publish("job", {})  # a marker: events after it are the rename's
+    api_env.client.patch("/api/v1/projects/Test", headers=api_env.auth(), json={"name": "Thesis"})
+    kinds = [kind for seq, kind, _ in api_env.ctx.bus._backlog
+             if seq > int(seq_before.split(":")[1])]
+    assert kinds == ["project"]
+
+
+def test_the_service_names_the_folder_new_projects_go_in(api_env):
+    from qchem_workbench.service.home import default_projects_root
+
+    service = api_env.client.get("/api/v1/service", headers=api_env.auth()).json()
+    assert service["default_projects_folder"] == str(default_projects_root())

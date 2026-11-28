@@ -101,6 +101,7 @@ describe("the mock API answers as the contract says", () => {
     setStartMode: () => api.setStartMode("login"),
     projectArchive: () => api.projectArchive("prj-thesis"),
     project: () => api.project("prj-thesis"),
+    renameProject: () => api.renameProject("prj-teaching", { name: "Teaching, renamed" }),
     submit: () => api.submit({ project: "prj-thesis", input_toml:
       '[calculation]\ntask = "opt-freq"\n\n[[molecule]]\nname = "water"\nsmiles = "O"\n',
       files: {}, target: "local", device: null, not_before: null, after: [], priority: 0,

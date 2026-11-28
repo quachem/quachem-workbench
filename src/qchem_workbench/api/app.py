@@ -118,6 +118,7 @@ from .models import (
     ProgressData,
     ProjectIn,
     ProjectOut,
+    ProjectPatch,
     PromptFieldOut,
     RebuildOut,
     RegisterIn,
@@ -574,7 +575,8 @@ def service_status(ctx: Ctx, who: Who) -> ServiceOut:
                       sleep=ctx.inhibitor.status(), notifications=ctx.notifier.status(),
                       storage_problem=ctx.manager.storage_problem,
                       rebuilding_index=ctx.rebuilding_index,
-                      unavailable_targets=ctx.manager.unavailable_targets())
+                      unavailable_targets=ctx.manager.unavailable_targets(),
+                      default_projects_folder=str(default_projects_root()))
 
 
 @router.post("/service/stop", response_model=StopOut, status_code=202,
@@ -604,7 +606,7 @@ def browser_code(ctx: Ctx, who: Who,
 
 @router.get("/projects", response_model=list[ProjectOut], responses=errors(validates=False))
 def list_projects(ctx: Ctx, who: Who) -> list[ProjectOut]:
-    return [project_out(p) for p in ctx.storage.projects()]
+    return [project_out(p, ctx.storage) for p in ctx.storage.projects()]
 
 
 @router.post("/projects", response_model=ProjectOut, status_code=201,
@@ -624,7 +626,7 @@ def create_project(body: ProjectIn, ctx: Ctx, who: Who) -> ProjectOut:
                               "space and create the project again") from exc
         raise InputError(f"the project folder {path} cannot be created: "
                          f"{exc.strerror or exc}") from exc
-    return project_out(info)
+    return project_out(info, ctx.storage)
 
 
 @router.post("/projects/register", response_model=ProjectOut,
@@ -644,13 +646,36 @@ def register_project(body: RegisterIn, ctx: Ctx, who: Who) -> ProjectOut:
                          f"({exc.error_count()} errors)") from exc
     record_change(ctx.home.changes, route=who.route, actor=who.actor, kind="project-register",
                   data={"project_id": info.record.project_id, "path": str(info.path)})
-    return project_out(info)
+    return project_out(info, ctx.storage)
 
 
 @router.get("/projects/{project}", response_model=ProjectOut,
             responses=errors(404, validates=False))
 def show_project(project: str, ctx: Ctx, who: Who) -> ProjectOut:
-    return project_out(ctx.storage.find_project(project))
+    return project_out(ctx.storage.find_project(project), ctx.storage)
+
+
+@router.patch("/projects/{project}", response_model=ProjectOut,
+              responses=errors(403, 404, 409, 413, 507))
+def rename_project(project: str, body: ProjectPatch, ctx: Ctx, who: Who) -> ProjectOut:
+    """Rename a project. The name is written to the project's record and to the index; the
+    project's folder keeps its name. 409 when another project has the name, in any letter
+    case, and 404 when the project's folder cannot be found."""
+    before = ctx.storage.find_project(project)
+    try:
+        info = ctx.storage.rename_project(before.record.project_id, body.name)
+    except OSError as exc:
+        if exc.errno == errno.ENOSPC:
+            raise StorageFull(f"the disk that holds {before.path} is full ({exc.strerror}); free "
+                              "some space and rename the project again") from exc
+        raise InputError(f"the project's record in {before.path} cannot be written: "
+                         f"{exc.strerror or exc}") from exc
+    record_change(ctx.home.changes, route=who.route, actor=who.actor, kind="project-rename",
+                  data={"project_id": info.record.project_id, "from": before.record.name,
+                        "to": info.record.name})
+    out = project_out(info, ctx.storage)
+    ctx.bus.publish("project", out.model_dump(mode="json"))
+    return out
 
 
 # Jobs ---------------------------------------------------------------------------------------

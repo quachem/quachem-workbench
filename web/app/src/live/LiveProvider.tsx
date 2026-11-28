@@ -34,7 +34,7 @@ export class LinkStore {
 const ENDED: readonly JobOut["state"][] = ["finished", "failed", "cancelled"];
 
 /** Lists whose contents change when any job changes. */
-export const LIST_KEYS = [["jobs"], ["approvals"], ["targets"], ["sets"], ["set"], ["service"]] as const;
+export const LIST_KEYS = [["jobs"], ["approvals"], ["targets"], ["sets"], ["set"], ["service"], ["projects"], ["project"]] as const;
 
 export function applyEvent(event: LiveEvent, client: QueryClient, store: LinkStore,
                            refreshLists: () => void): void {
@@ -64,6 +64,13 @@ export function applyEvent(event: LiveEvent, client: QueryClient, store: LinkSto
     void client.invalidateQueries({ queryKey: ["service"] });
     // A target event follows every change of a remote login, so its prompts are read again.
     void client.invalidateQueries({ queryKey: ["auth-prompts"] });
+    return;
+  }
+  if (event.kind === "project") {
+    // A rename changes the project's name on its jobs and job sets, so each cached job is read again.
+    client.setQueryData(["project", event.project.project_id], event.project);
+    void client.invalidateQueries({ queryKey: ["job"] });
+    refreshLists();
     return;
   }
   if (event.kind === "progress") {

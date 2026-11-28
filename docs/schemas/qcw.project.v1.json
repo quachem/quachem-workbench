@@ -22,6 +22,11 @@
           "title": "Created At",
           "type": "string"
         },
+        "job_count": {
+          "description": "How many jobs the project holds.",
+          "title": "Job Count",
+          "type": "integer"
+        },
         "name": {
           "title": "Name",
           "type": "string"
@@ -41,6 +46,11 @@
           ],
           "title": "Route",
           "type": "string"
+        },
+        "set_count": {
+          "description": "How many job sets the project holds.",
+          "title": "Set Count",
+          "type": "integer"
         }
       },
       "required": [
@@ -50,7 +60,9 @@
         "created_at",
         "route",
         "actor",
-        "available"
+        "available",
+        "job_count",
+        "set_count"
       ],
       "title": "ProjectOut",
       "type": "object"
