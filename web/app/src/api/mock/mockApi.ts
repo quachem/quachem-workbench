@@ -1097,6 +1097,10 @@ export class MockWorkbench implements WorkbenchApi {
     return holds;
   }
 
+  private dependencyNames(ids: string[]): string[] {
+    return ids.map((id) => this.jobsById.get(id)?.out.name ?? SEED_JOBS.find((j) => j.job_id === id)?.name ?? id);
+  }
+
   private decide(job: MockJob, now: number): void {
     const failedDep = job.out.depends_on.flatMap((d) => this.setsById.get(d)?.job_ids ?? [d])
       .map((id) => this.jobsById.get(id)?.out)
@@ -1134,6 +1138,8 @@ export class MockWorkbench implements WorkbenchApi {
     const projectName = this.findProject(spec.project_id).name;
     const setName = setId === null ? null : spec.set_name ?? `${spec.molecules.length} molecules`;
     const lastPosition = Math.max(0, ...[...this.jobsById.values()].map((j) => j.out.position));
+    // As the service does, a job set in `after` stands for each of its jobs.
+    const after = [...new Set(spec.after.flatMap((a) => this.setsById.get(a)?.job_ids ?? [a]))];
     const jobs = spec.molecules.map((m, i) => {
       const method = spec.method ?? "r2scan-3c";
       const out: JobOut = {
@@ -1144,7 +1150,8 @@ export class MockWorkbench implements WorkbenchApi {
         route: spec.route, actor: spec.actor, created_at: iso(now), state: "queued",
         outcome: null, failure: null, priority: spec.priority, position: lastPosition + i + 1,
         not_before: spec.not_before, approval: spec.approval_reasons.length ? "pending" : "not_required",
-        approval_reasons: spec.approval_reasons, cancel_requested: false, depends_on: spec.after,
+        approval_reasons: spec.approval_reasons, cancel_requested: false, depends_on: after,
+        depends_on_names: this.dependencyNames(after),
         rerun_of: spec.rerun_of ?? null, holds: [], late_start: null,
         history: [{ state: "queued", at: iso(now) }], confirmed_current: true, confirmation: "current",
         last_confirmed_at: iso(now),
@@ -1195,7 +1202,7 @@ export class MockWorkbench implements WorkbenchApi {
         not_before: seed.not_before !== undefined ? at(seed.not_before) : null,
         approval: seed.approval_reasons ? "pending" : "not_required",
         approval_reasons: seed.approval_reasons ?? [], cancel_requested: false,
-        depends_on: seed.depends_on ?? [], rerun_of: null, holds: [], late_start: null, history,
+        depends_on: seed.depends_on ?? [], depends_on_names: this.dependencyNames(seed.depends_on ?? []), rerun_of: null, holds: [], late_start: null, history,
         confirmed_current: true, confirmation: "current", last_confirmed_at: history[history.length - 1]!.at,
         provisional_defaults: PROVISIONAL, bundle_dir: `~/qchem-workbench/jobs/${seed.job_id}`,
         begin_at: null, unconfirmed_reason: null, result_available: seed.state === "finished",

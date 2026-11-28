@@ -816,12 +816,21 @@ def test_renaming_a_project_announces_a_project_event(api_env):
     assert kinds == ["project"]
 
 
+def test_a_job_names_the_jobs_it_waits_for_in_the_order_of_depends_on(api_env):
+    first, second = (j["job_id"] for j in api_env.submit(2, set_name="pair")["jobs"])
+    after = api_env.submit(1, after=[second, first])["jobs"][0]
+    shown = api_env.client.get(f"/api/v1/jobs/{after['job_id']}", headers=api_env.auth()).json()
+    assert (shown["depends_on"], shown["depends_on_names"]) == (
+        [second, first], ["water-2", "water-1"])
+
+
 def test_creating_a_project_sends_a_project_event(api_env):
     seq_before = api_env.ctx.bus.publish("job", {})
     r = api_env.client.post("/api/v1/projects", headers=api_env.auth(), json={"name": "New"})
     events = [(kind, data) for seq, kind, data in api_env.ctx.bus._backlog
               if seq > int(seq_before.split(":")[1])]
-    assert (r.status_code, [(kind, data["name"]) for kind, data in events]) == (201, [("project", "New")])
+    assert (r.status_code, [(kind, data["name"]) for kind, data in events]) == (
+        201, [("project", "New")])
 
 
 def test_the_service_names_the_folder_new_projects_go_in(api_env):

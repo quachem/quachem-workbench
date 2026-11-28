@@ -1912,6 +1912,14 @@
             "title": "Depends On",
             "type": "array"
           },
+          "depends_on_names": {
+            "description": "The name of each job in depends_on, in the same order. A job that is no longer readable shows its ID.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Depends On Names",
+            "type": "array"
+          },
           "failure": {
             "anyOf": [
               {
@@ -2141,6 +2149,7 @@
           "approval_reasons",
           "cancel_requested",
           "depends_on",
+          "depends_on_names",
           "rerun_of",
           "holds",
           "late_start",
@@ -3165,7 +3174,7 @@
         "type": "object"
       },
       "ProjectMessage": {
-        "description": "An \"event: project\" message, sent when a project is created, renamed or registered. Its data line holds a\nProjectOut as JSON; the jobs and job sets of the project carry the new name when they are\nread again.",
+        "description": "An \"event: project\" message, sent when a project is created, renamed or registered. Its\ndata line holds a ProjectOut as JSON; the jobs and job sets of the project carry the new name\nwhen they are read again.",
         "properties": {
           "data": {
             "$ref": "#/components/schemas/ProjectOut"

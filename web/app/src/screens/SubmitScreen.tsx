@@ -1,14 +1,13 @@
 // New job (spec section 2, jobs 1 to 3; molecule input and scheduling in section 4). Molecules
 // come in as SMILES or XYZ text, a structure file, a sketch or a PubChem name lookup; the service
 // builds 3D structures with RDKit. The method list and its caveat notes come from the service.
-import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { Field, Fieldset, Hint, PanelForm } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { JOB_PAGE_SIZE } from "../api/port";
 import type { TargetOut } from "../api/types";
 import { useApi } from "../app/api-context";
 import { TASK_LABEL } from "../format/labels";
@@ -16,8 +15,8 @@ import { fromLocalInput } from "../format/time";
 import { draftProblems, emptyMolecule, moleculeProblem, toSubmission, type Draft, type DraftMolecule } from "../submit/draft";
 import type { Task } from "../submit/jobInput";
 import { ErrorNote, Marking } from "../ui/Badges";
-import { Pager } from "../ui/Pager";
 import { AddTargetDialog } from "./AddTargetDialog";
+import { AfterPicker } from "../submit/AfterPicker";
 import { MethodPicker } from "../submit/MethodPicker";
 import { MoleculeList } from "../submit/MoleculeList";
 import { LookupNotice } from "../submit/MoleculeSources";
@@ -60,11 +59,6 @@ export function SubmitScreen({ project }: { project?: string }) {
   // The stub target writes stand-in results within seconds, so a demonstration starts there.
   const target = d.target || (targets.data?.find((t) => t.config.kind === "stub") ?? targets.data?.[0])?.name || "local";
   const draft = { ...d, project: chosen, target, startAt: startText ? fromLocalInput(startText) : null };
-  const [openOffset, setOpenOffset] = useState(0);
-  const open = useQuery({ queryKey: ["jobs", { project: chosen, open: true, offset: openOffset }],
-    enabled: chosen !== "", placeholderData: keepPreviousData,
-    queryFn: () => api.jobs({ project: chosen, state: ["queued", "submitted", "running"],
-      limit: JOB_PAGE_SIZE, offset: openOffset }) });
   const submit = useMutation({ mutationFn: () => api.submit(toSubmission(draft)),
     onSuccess: (out) => void navigate(out.set_id
       ? { to: "/sets/$setId", params: { setId: out.set_id } }
@@ -87,7 +81,7 @@ export function SubmitScreen({ project }: { project?: string }) {
       <div className="grid grid-cols-[repeat(auto-fit,minmax(340px,1fr))] gap-4">
         <div>
           <Field label="Project">
-            <NativeSelect value={chosen} onChange={(e) => { setOpenOffset(0); setD({ ...d, project: e.target.value }); }}>
+            <NativeSelect value={chosen} onChange={(e) => { setD({ ...d, project: e.target.value, after: [] }); }}>
               {(projects.data ?? []).map((p) => <NativeSelectOption key={p.project_id} value={p.project_id}>{p.name}</NativeSelectOption>)}
             </NativeSelect></Field>
           <div className="my-2 inline-flex rounded-md border border-input p-0.5" role="radiogroup" aria-label="How to enter the molecules">
@@ -147,13 +141,7 @@ export function SubmitScreen({ project }: { project?: string }) {
               <Input type="datetime-local" className="w-auto" value={startText} onChange={(e) => setStartText(e.target.value)} /></Field>
             <Field label="Priority" hint="Higher numbers start first within a target's queue.">
               <Input value={d.priority} onChange={(e) => setD({ ...d, priority: e.target.value })} inputMode="numeric" className="w-24" /></Field>
-            <Field label="Start after these jobs finish" hint="If one of them fails, this job does not start, and it shows which one failed.">
-              <select multiple value={d.after} size={Math.min(6, Math.max(2, open.data?.items.length ?? 2))}
-                className="w-full rounded-md border border-input bg-surface p-1"
-                onChange={(e) => setD({ ...d, after: [...e.target.selectedOptions].map((o) => o.value) })}>
-                {(open.data?.items ?? []).map((j) => <option key={j.job_id} value={j.job_id}>{j.name} ({j.state})</option>)}
-              </select></Field>
-            <Pager page={open.data} noun="open jobs" label="Pages of open jobs" onOffset={setOpenOffset} />
+            <AfterPicker project={chosen} value={d.after} onChange={(after) => setD({ ...d, after })} />
           </Fieldset>
         </div>
       </div>

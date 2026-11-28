@@ -27,7 +27,20 @@ import { AddRemoteTarget, GuardWarning, RemotePanel } from "./RemoteTargets";
 
 /** What a queued job waits for, in words: its holds' messages, or its state when nothing holds it. */
 export function waitsFor(job: JobOut): string {
-  return job.holds.map((h) => h.message).join("; ") || jobStatusText(job);
+  return holdTexts(job).join("; ") || jobStatusText(job);
+}
+
+/** The holds of a job in words; the dependency hold names the jobs it waits for, not their IDs. */
+export function holdTexts(job: JobOut): string[] {
+  return job.holds.map((h) => {
+    if (h.code !== "dependency") return h.message;
+    // The service's message names the unfinished jobs by ID; the others it waits for no longer.
+    const pending = job.depends_on.flatMap((id, i) => h.message.includes(id) ? [job.depends_on_names[i] ?? id] : []);
+    const names = pending.length > 0 ? pending : job.depends_on_names;
+    const shown = names.length > 3 ? [...names.slice(0, 3), `${names.length - 3} more`] : names;
+    const list = shown.length > 1 ? `${shown.slice(0, -1).join(", ")} and ${shown[shown.length - 1]}` : shown[0] ?? "other jobs";
+    return `Waiting for ${list} to finish`;
+  });
 }
 
 function Queue({ target }: { target: string }) {
@@ -60,7 +73,7 @@ function Queue({ target }: { target: string }) {
           { header: "Molecule", cell: (j) => j.name, fullText: (j) => j.name, className: "w-1/4" },
           { header: "Calculation", cell: (j) => TASK_LABEL[j.task] },
           { header: "Priority", cell: (j) => j.priority, className: "num" },
-          { header: "Waits for", cell: (j) => <><StateBadge job={j} /> <span className="ml-1">{j.holds.map((h) => h.message).join("; ")}</span></>,
+          { header: "Waits for", cell: (j) => <><StateBadge job={j} /> <span className="ml-1">{holdTexts(j).join("; ")}</span></>,
             fullText: waitsFor, className: "w-1/4" },
           { header: "Start time", cell: (j) => j.not_before ? formatLocal(j.not_before) : "as soon as possible" },
           { header: "Move", cell: (j) => (

@@ -160,6 +160,14 @@
           "title": "Depends On",
           "type": "array"
         },
+        "depends_on_names": {
+          "description": "The name of each job in depends_on, in the same order. A job that is no longer readable shows its ID.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Depends On Names",
+          "type": "array"
+        },
         "failure": {
           "anyOf": [
             {
@@ -389,6 +397,7 @@
         "approval_reasons",
         "cancel_requested",
         "depends_on",
+        "depends_on_names",
         "rerun_of",
         "holds",
         "late_start",

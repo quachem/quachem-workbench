@@ -121,7 +121,7 @@ export function JobScreen({ jobId }: { jobId: string }) {
           <dt>Target</dt><dd>{j.target}</dd>
           <dt>Submitted</dt><dd>{formatLocal(j.created_at)}; {submittedBy(j)}</dd>
           {j.approval !== "not_required" && <><dt>Approval</dt><dd>{j.approval}{j.approval_reasons.length ? `: ${j.approval_reasons.join("; ")}` : ""}</dd></>}
-          {j.depends_on.length > 0 && <><dt>Starts after</dt><dd>{j.depends_on.join(", ")}</dd></>}
+          {j.depends_on.length > 0 && <><dt>Starts after</dt><dd>{j.depends_on.map((id, i) => <span key={id}>{i > 0 && ", "}<Link to="/jobs/$jobId" params={{ jobId: id }}>{j.depends_on_names[i] ?? id}</Link></span>)}</dd></>}
           {j.not_before && <><dt>Start time</dt><dd>{formatLocal(j.not_before)}</dd></>}
           {j.rerun_of && <><dt>Re-run of</dt><dd><Link to="/jobs/$jobId" params={{ jobId: j.rerun_of }}>{j.rerun_of}</Link></dd></>}
           <dt>History</dt><dd>{j.history.map((h) => `${STATE_LABEL[h.state]} ${formatLocal(h.at)}`).join(" → ")}</dd>

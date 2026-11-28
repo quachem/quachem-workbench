@@ -125,6 +125,20 @@ def test_a_job_whose_dependency_failed_is_failed_naming_that_dependency(manager_
                                       "(engine_crashed), so this job did not start.")
 
 
+def test_a_job_that_waits_for_a_finished_job_starts_without_waiting(manager_env, completed_result):
+    manager = manager_env.manager()
+    first = _one(manager_env, manager)
+    manager_env.tick(manager)
+    manager_env.tick(manager)
+    manager_env.executor.finish(first, completed_result)
+    manager_env.tick(manager)
+    assert manager.view(first).status.state == JobState.FINISHED
+    second = _one(manager_env, manager, after=(first,))
+    manager_env.tick(manager)
+    view = manager.view(second)
+    assert (view.status.state, view.holds) == (JobState.SUBMITTED, ())
+
+
 def test_a_refused_submission_fails_the_job_with_the_reason(manager_env):
     manager = manager_env.manager()
     job_id = _one(manager_env, manager)

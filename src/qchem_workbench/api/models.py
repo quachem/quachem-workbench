@@ -36,6 +36,7 @@ from ..jobs.scheduler import HoldCode
 from ..jobs.targets import LOCAL_IMAGE_PATTERN, RemoteConfig, TargetConfig
 from ..service.settings import NotificationSettings
 from ..service.settings import Settings as Settings  # re-exported for the contract tests
+from ..storage.base import NotFound
 from ..storage.folders import FolderStorage
 from ..storage.layout import BUNDLE_DIR, job_dir
 from ..storage.records import ProjectInfo
@@ -188,6 +189,9 @@ class JobOut(BaseModel):
     approval_reasons: list[str]
     cancel_requested: bool
     depends_on: list[str]
+    depends_on_names: list[str] = Field(description=(
+        "The name of each job in depends_on, in the same order. A job that is no longer "
+        "readable shows its ID."))
     rerun_of: str | None
     holds: list[HoldOut]
     late_start: LateStart | None
@@ -249,11 +253,20 @@ def _minimum(status, result_file: Path) -> tuple[bool | None, int | None]:
 def job_out(view: JobView, storage: FolderStorage,
             project_paths: Mapping[str, Path] | None = None,
             project_names: Mapping[str, str] | None = None,
-            set_names: Mapping[str, str] | None = None) -> JobOut:
+            set_names: Mapping[str, str] | None = None,
+            job_names: dict[str, str] | None = None) -> JobOut:
     """A job as the API shows it. Pass project_paths (FolderStorage.project_paths()),
     project_names (FolderStorage.project_names()) and set_names (FolderStorage.set_names())
-    when building many, so each is looked up once rather than once per job."""
+    when building many, so each is looked up once rather than once per job; job_names is a
+    dictionary that collects the names of dependencies across calls."""
     spec, status = view.spec, view.status
+    job_names = job_names if job_names is not None else {}
+    for dep in spec.depends_on:
+        if dep not in job_names:
+            try:
+                job_names[dep] = storage.spec(dep).name
+            except NotFound:
+                job_names[dep] = dep
     project_path = (project_paths[spec.project_id] if project_paths is not None
                     and spec.project_id in project_paths
                     else storage.project_path(spec.project_id))
@@ -277,7 +290,8 @@ def job_out(view: JobView, storage: FolderStorage,
         failure=status.failure, priority=status.priority, position=status.position,
         not_before=status.not_before, approval=status.approval,
         approval_reasons=list(spec.approval_reasons), cancel_requested=status.cancel_requested,
-        depends_on=list(spec.depends_on), rerun_of=spec.rerun_of,
+        depends_on=list(spec.depends_on), depends_on_names=[job_names[d] for d in spec.depends_on],
+        rerun_of=spec.rerun_of,
         holds=[HoldOut(code=h.code, message=h.message) for h in view.holds],
         late_start=status.late_start, history=list(status.history),
         confirmed_current=view.confirmed_current, confirmation=view.confirmation,
@@ -297,7 +311,8 @@ def job_outs(views: Sequence[JobView], storage: FolderStorage) -> list[JobOut]:
     paths = {p.record.project_id: p.path for p in projects}
     names = {p.record.project_id: p.record.name for p in projects}
     sets = storage.set_names({v.spec.set_id for v in views if v.spec.set_id is not None})
-    return [job_out(v, storage, paths, names, sets) for v in views]
+    job_names: dict[str, str] = {}
+    return [job_out(v, storage, paths, names, sets, job_names) for v in views]
 
 
 class JobPage(BaseModel):
@@ -756,9 +771,9 @@ class ProgressMessage(BaseModel):
 
 
 class ProjectMessage(BaseModel):
-    """An "event: project" message, sent when a project is created, renamed or registered. Its data line holds a
-    ProjectOut as JSON; the jobs and job sets of the project carry the new name when they are
-    read again."""
+    """An "event: project" message, sent when a project is created, renamed or registered. Its
+    data line holds a ProjectOut as JSON; the jobs and job sets of the project carry the new name
+    when they are read again."""
 
     event: Literal["project"]
     id: str = Field(description="The event ID, '<epoch>:<sequence>', as for job messages.")

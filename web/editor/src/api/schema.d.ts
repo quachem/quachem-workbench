@@ -2024,6 +2024,11 @@ export interface components {
             created_at: string;
             /** Depends On */
             depends_on: string[];
+            /**
+             * Depends On Names
+             * @description The name of each job in depends_on, in the same order. A job that is no longer readable shows its ID.
+             */
+            depends_on_names: string[];
             failure: components["schemas"]["JobFailure"] | null;
             /** History */
             history: components["schemas"]["StateEntry"][];
@@ -2526,9 +2531,9 @@ export interface components {
         };
         /**
          * ProjectMessage
-         * @description An "event: project" message, sent when a project is created, renamed or registered. Its data line holds a
-         *     ProjectOut as JSON; the jobs and job sets of the project carry the new name when they are
-         *     read again.
+         * @description An "event: project" message, sent when a project is created, renamed or registered. Its
+         *     data line holds a ProjectOut as JSON; the jobs and job sets of the project carry the new name
+         *     when they are read again.
          */
         ProjectMessage: {
             data: components["schemas"]["ProjectOut"];

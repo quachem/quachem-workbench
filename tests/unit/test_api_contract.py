@@ -390,7 +390,7 @@ JOB = {
     "priority": 0, "position": 1795521600.0, "not_before": "2026-11-24T20:00:00Z",
     "approval": "pending",
     "approval_reasons": ["2 jobs in one submission is above the limit of 1"],
-    "cancel_requested": False, "depends_on": [], "rerun_of": None,
+    "cancel_requested": False, "depends_on": [], "depends_on_names": [], "rerun_of": None,
     "holds": [{"code": "awaiting_approval",
                "message": "waiting for the researcher's approval in the workbench window"}],
     "late_start": None,
