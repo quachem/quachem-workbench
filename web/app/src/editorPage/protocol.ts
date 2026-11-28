@@ -8,8 +8,8 @@
 //   session when the dialog or the page closes;
 // - the editor sends "qcw:editor-use" with the edited structure, its XYZ text, its command log and
 //   the structure the log starts from (a molecule record with its bonds, and its charge, as the
-//   service exported them) when the researcher chooses Use this structure, and
-//   "qcw:editor-error" when it cannot.
+//   service exported them) when the interface sends "qcw:editor-export" because the researcher
+//   chose Use this structure in the dialog, and "qcw:editor-error" when it cannot.
 // The editor page takes a message only from its parent window with the page's own origin, and the
 // interface takes one only from the frame's window with the same origin.
 import type { ExportOut } from "@qcw/editor";
@@ -19,6 +19,8 @@ export type Molecule = NonNullable<ExportOut["molecule"]>;
 export type StructureRecord = ExportOut["start"];
 
 export type EditorOpenMessage = { type: "qcw:editor-open"; session_id: string };
+/** The interface's request to export the structure the editor shows, sent by Use this structure. */
+export type EditorExportMessage = { type: "qcw:editor-export" };
 
 export type EditorMessage =
   | { type: "qcw:editor-ready" }
@@ -56,6 +58,11 @@ export function isEditorMessage(data: unknown): data is EditorMessage {
     default:
       return false;
   }
+}
+
+/** True for the interface's request to export the structure the editor shows. */
+export function isEditorExportMessage(data: unknown): data is EditorExportMessage {
+  return typeof data === "object" && data !== null && (data as Loose & object).type === "qcw:editor-export";
 }
 
 /** True for the interface's request to show the service session it opened. */

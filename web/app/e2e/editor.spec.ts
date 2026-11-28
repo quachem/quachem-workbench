@@ -24,7 +24,7 @@ test("edit water in the 3D editor from New job, use it, and run it with its edit
   await line.fill("distance 1, 2, 1.0");
   await line.press("Enter");
   await expect(editor.getByTestId("output")).toContainText("distance 1-2 set to 1.0000 Å");
-  await editor.getByRole("button", { name: "Use this structure" }).click();
+  await page.getByRole("dialog", { name: "Edit in 3D" }).getByRole("button", { name: "Use this structure" }).click();
   await expect(page.getByRole("dialog", { name: "Edit in 3D" })).toHaveCount(0);
   const xyz = page.getByRole("textbox", { name: "XYZ structure" });
   await expect(xyz).toHaveValue(/^3\r?\n/);

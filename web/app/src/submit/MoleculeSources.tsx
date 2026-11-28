@@ -262,7 +262,7 @@ export function MoleculeSources({ m, position = 1, onChange, onReplace, lookupRe
       <div className="my-2 flex flex-wrap items-center gap-2">
         <label htmlFor={ids.name} className="font-medium">Look up a name</label>
         <Input id={ids.name} value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={onKey}
-          disabled={!lookupOn} maxLength={200} placeholder="for example, acetaldehyde" className="w-56 flex-1"
+          disabled={!lookupOn} maxLength={200} placeholder="acetaldehyde" className="w-56 flex-1"
           aria-describedby={noticeId ?? `${ids.name}-notice`} />
         <Button type="button" variant="outline" disabled={!lookupOn || query.trim() === "" || lookup.isPending} onClick={startLookup}
           aria-busy={lookup.isPending}>{lookup.isPending ? "Looking up..." : "Look up in PubChem"}</Button>

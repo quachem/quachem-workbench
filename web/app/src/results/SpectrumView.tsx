@@ -211,9 +211,10 @@ export function SpectrumView({ job, out, highlightModes = [] }: { job: JobOut; o
         <span><LineSample className="measured" />Dashed lines: your measured peaks</span>
         {trace && <span><LineSample className="trace" />Dashed curve: {trace.name}</span>}
       </div>
-      <Hint>The solid line is the spectrum the calculation predicts; the dashed lines are what you
-        measured. Predicted bands sit at higher wavenumbers than measured ones because the calculation
-        treats each vibration as harmonic, which overestimates the frequency.</Hint>
+      <Hint>The solid line is the spectrum the calculation predicts, and the dashed lines are the peaks you
+        measured. The calculation treats each vibration as harmonic, which overestimates the frequency, so
+        unscaled predicted bands appear at higher wavenumbers than the measured ones; the scale factor
+        corrects most of that difference.</Hint>
       {imaginary.length > 0 && (
         <Marking as="p" tone="error">The spectrum leaves out {imaginary.length} imaginary
           mode{imaginary.length > 1 ? "s" : ""} ({imaginary.map((m) => `${Math.abs(m.harmonic).toFixed(1)}i cm⁻¹`).join(", ")}),

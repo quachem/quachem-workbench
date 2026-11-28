@@ -79,6 +79,33 @@ describe("the molecules of a new job", () => {
     expect((await screen.findAllByRole("alert")).map((a) => a.textContent)).toContain("Line 4 of the list has a problem.");
   });
 
+  it("does not send a SMILES string whose mistake its field has explained", async () => {
+    const { api } = show();
+    const submit = vi.spyOn(api, "submit");
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole("textbox", { name: "SMILES" }), "O2");
+    await user.type(screen.getByLabelText(/^Name$/), "oxygen");
+    await screen.findByText("The 2 after O opens a ring that never closes.");
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+    expect((await screen.findAllByRole("alert")).map((a) => a.textContent))
+      .toContain("Molecule 1: the SMILES string has a mistake, which its SMILES field explains.");
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it("points to the XYZ structure when the service refuses a molecule given as coordinates", async () => {
+    const { api } = show();
+    vi.spyOn(api, "submit").mockRejectedValue(new Error("molecule 'pair': atoms 1 and 2 are 0.10 Å apart"));
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText(/^Name$/), "pair");
+    await user.click(screen.getByRole("radio", { name: "XYZ coordinates (ångström)" }));
+    await user.click(screen.getByRole("textbox", { name: "XYZ structure" }));
+    await user.paste("H 0 0 0\nH 0 0 0.1");
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+    const alerts = (await screen.findAllByRole("alert")).map((a) => a.textContent);
+    expect([alerts.includes("Molecule 1 has a problem; see the message under its XYZ structure."),
+      alerts.some((a) => a?.includes("0.10 Å apart"))]).toEqual([true, true]);
+  });
+
   it("points to the one-molecule-per-row mode for name lookup while the list is shown", async () => {
     show();
     const user = userEvent.setup();

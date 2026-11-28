@@ -70,7 +70,9 @@ export function JobList({ entries, label, empty, expandFirst = false }: {
     }
   }
   const columns: Column<ListRow>[] = [
-    { header: "Molecule", className: "w-1/5",
+    // The molecule's name keeps room to be read beside a running job's progress line, and the
+    // submission's route and actor wrap under its time.
+    { header: "Molecule", className: "w-1/5 min-w-40",
       cell: (r) => (r.kind === "set" ? r.set.name : r.job.name),
       fullText: (r) => (r.kind === "set" ? r.set.name : r.job.name) },
     { header: "Calculation", className: "w-2/5",
@@ -81,7 +83,7 @@ export function JobList({ entries, label, empty, expandFirst = false }: {
       : <><StateBadge job={r.job} /><ProgressLine job={r.job} /></>) },
     { header: "Last checked", cell: (r) => (r.kind === "set" ? null : <LastChecked job={r.job} now={now} />) },
     { header: "Target", cell: (r) => (r.kind === "set" ? r.set.targets.join(", ") : r.job.target) },
-    { header: "Submitted", cell: (r) => (r.kind === "set" ? submitted(r.set.created_at, r.set)
+    { header: "Submitted", className: "min-w-36 whitespace-normal", cell: (r) => (r.kind === "set" ? submitted(r.set.created_at, r.set)
       : submitted(r.job.created_at, r.job)) },
   ];
   const toggle = (setId: string) => setChoice((cur) => new Map(cur).set(setId, !isOpen(setId)));

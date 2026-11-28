@@ -3,9 +3,10 @@
 // browser session's key, as this page does. This dialog opens the service session on what the
 // editor shows, and the two windows talk by postMessage (src/editorPage/protocol.ts): the frame
 // says "qcw:editor-ready", this dialog answers "qcw:editor-open" with the session's ID, the frame
-// sends "qcw:editor-session" with the ID of each session it shows, and "qcw:editor-use" with the
-// edited structure and its command log when the researcher chooses Use this structure. Only the
-// frame's own window, with this page's origin, is heard.
+// sends "qcw:editor-session" with the ID of each session it shows, and when the researcher chooses
+// the dialog's Use this structure, this dialog sends "qcw:editor-export" and the frame answers
+// "qcw:editor-use" with the edited structure and its command log. Only the frame's own window, with
+// this page's origin, is heard.
 //
 // The dialog closes the sessions when it closes, because a frame that is removed ends without
 // running its own clean-up, and the service keeps at most 32 sessions open. A session the service
@@ -18,7 +19,7 @@ import type { EditorSessionIn } from "@qcw/editor";
 import { Hint } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
 import { useApi } from "../app/api-context";
-import { isEditorMessage, type EditorOpenMessage, type StructureRecord } from "../editorPage/protocol";
+import { isEditorMessage, type EditorExportMessage, type EditorOpenMessage, type StructureRecord } from "../editorPage/protocol";
 import { Marking } from "../ui/Badges";
 import { Dialog } from "../ui/Dialog";
 
@@ -48,6 +49,17 @@ export function EditorDialog({ open, onUse, onClose }: { open: EditorSessionIn; 
   const [session, setSession] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // Use this structure waits until the editor shows a session, and while an export is under way.
+  const [showing, setShowing] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const exportStructure = () => {
+    const own = frame.current?.contentWindow;
+    if (!own) return;
+    setProblem(null);
+    setExporting(true);
+    const message: EditorExportMessage = { type: "qcw:editor-export" };
+    own.postMessage(message, location.origin);
+  };
   useEffect(() => {
     const opened = sessions.current;
     const closeAll = (keepalive: boolean) => {
@@ -106,9 +118,12 @@ export function EditorDialog({ open, onUse, onClose }: { open: EditorSessionIn; 
         setReady(true);
       } else if (data.type === "qcw:editor-session") {
         sessions.current.add(data.session_id);
+        setShowing(true);
       } else if (data.type === "qcw:editor-error") {
+        setExporting(false);
         setProblem(data.message);
       } else {
+        setExporting(false);
         setProblem(null);
         onUse({ xyz: data.xyz, log: data.log, name: data.name, charge: data.molecule.charge ?? 0,
           start: { record: data.start, charge: data.start_charge } });
@@ -127,13 +142,17 @@ export function EditorDialog({ open, onUse, onClose }: { open: EditorSessionIn; 
   return (
     <Dialog title="Edit in 3D" size="lg" maximisable resizable className="group/editor" initialFocus={frame}
       onClose={() => { stopLoadTimer(); onClose(); }}
-      actions={(close) => <Button type="button" variant="outline" onClick={() => close()}>Cancel</Button>}>
+      actions={(close) => <>
+        <Button type="button" disabled={!showing || exporting} onClick={exportStructure}>Use this structure</Button>
+        <Button type="button" variant="outline" onClick={() => close()}>Cancel</Button>
+      </>}>
       <div className="flex h-full flex-col">
         <Hint className="mb-2">The workbench service applies each edit, keeps a log of the commands, and stores the log
           in the job's provenance. Type help in the editor's command line for the list of commands.</Hint>
         <iframe ref={frame} title="3D editor" src="editor.html"
           className="block h-[70vh] w-full rounded-md border border-input bg-surface group-data-[maximised=true]/editor:h-auto group-data-[maximised=true]/editor:min-h-0 group-data-[maximised=true]/editor:flex-1" />
         {!ready && !problem && <p role="status" className="mt-2">Loading the 3D editor...</p>}
+        {ready && !showing && !problem && <p role="status" className="mt-2">Opening the structure...</p>}
         {problem && <Marking as="p" tone="warning" role="alert">{problem}</Marking>}
       </div>
     </Dialog>

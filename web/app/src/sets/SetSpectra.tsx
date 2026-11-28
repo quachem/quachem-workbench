@@ -2,9 +2,9 @@
 // measured spectrum best (spec section 2, job 1, for a set). The curves use the job page's
 // broadening (chem/spectrum.ts), and the service scores the match (core/spectrum_match.py); the
 // score is provisional (docs/decisions.md, "Spectrum match score (provisional)").
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Download } from "lucide-react";
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Field, Fieldset, Hint } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,6 +14,7 @@ import { useApi } from "../app/api-context";
 import { parseJcamp } from "../chem/jcamp";
 import { broadened, DEFAULT_FWHM_CM1, DEFAULT_SCALE_FACTOR, parsePeakList, readSpectrumRows, scaledTrace,
   scaleModes, type TraceKind } from "../chem/spectrum";
+import { ScaleFactorChoice, startingFactor } from "../results/ScaleFactorChoice";
 import { ErrorNote, Marking } from "../ui/Badges";
 import { downloadText } from "../ui/download";
 import { setSpectraCsv } from "../chem/export";
@@ -49,6 +50,19 @@ export function SetSpectra({ setId, results }: { setId: string; results: readonl
     return { id: r.job.job_id, name: r.job.name, series: SERIES[i % SERIES.length]!,
       ...broadened(scaleModes(vib.frequencies_cm1, vib.ir_intensities_km_mol, factor), fwhm, FROM, TO, 4) };
   }) : [], [molecules, factor, fwhm, valid]);
+  // The page draws every curve with one factor, so it offers the factors of a level of theory only
+  // when every molecule was computed at that one level; the job page offers each job its own.
+  const levels = new Set(molecules.map((r) => r.job.method_display));
+  const levelJob = levels.size === 1 ? molecules[0]?.job.job_id : undefined;
+  const offers = useQuery({ queryKey: ["scale-factors", levelJob], queryFn: () => api.scaleFactors(levelJob!),
+    enabled: levelJob !== undefined }).data;
+  // The factor starts as the service's offer until the researcher sets one, as on the job page.
+  const factorSet = useRef(false);
+  useEffect(() => {
+    const start = startingFactor(offers);
+    if (start && !factorSet.current) setFactorText(String(start.factor));
+  }, [offers]);
+  const chooseFactor = (text: string) => { factorSet.current = true; setFactorText(text); match.reset(); };
   const shown = curves.filter((c) => !hidden.has(c.id));
   const { peaks, problems } = parsePeakList(peakText);
   const match = useMutation({ mutationFn: ({ body }: { body: SpectrumMatchIn; label: string }) => api.spectrumMatch(setId, body) });
@@ -93,7 +107,7 @@ export function SetSpectra({ setId, results }: { setId: string; results: readonl
       <div className="flex flex-wrap items-end gap-4">
         <Field label="Frequency scale factor" htmlFor={ids.factor}>
           <Input id={ids.factor} className="w-28" inputMode="decimal" value={factorText}
-            onChange={(e) => { setFactorText(e.target.value); match.reset(); }} /></Field>
+            onChange={(e) => chooseFactor(e.target.value)} /></Field>
         <Field label="Line width (FWHM, cm⁻¹)" htmlFor={ids.fwhm}>
           <Input id={ids.fwhm} className="w-28" inputMode="decimal" value={fwhmText}
             onChange={(e) => { setFwhmText(e.target.value); match.reset(); }} /></Field>
@@ -103,6 +117,10 @@ export function SetSpectra({ setId, results }: { setId: string; results: readonl
           <label className="flex items-center gap-2"><input type="radio" name={ids.layout} checked={stacked} onChange={() => setStacked(true)} /> Stacked</label>
         </fieldset>
       </div>
+      {levelJob !== undefined
+        ? <ScaleFactorChoice factor={factor} offers={offers} onChoose={(f) => chooseFactor(String(f))} />
+        : levels.size > 1 && <Hint>The molecules were computed at {levels.size} levels of theory, and the page draws every spectrum with one
+            scale factor, so it offers none; each job's IR tab offers the factors for its own level.</Hint>}
       {!valid && <Marking as="p" tone="error" role="alert">The scale factor and line width must be positive numbers.</Marking>}
       <fieldset className="my-2 flex flex-wrap gap-4">
         <legend className="sr-only">Molecules shown</legend>
@@ -161,7 +179,7 @@ export function SetSpectra({ setId, results }: { setId: string; results: readonl
         <div>
           <Field label="Measured peaks" htmlFor={ids.peaks}>
             <Textarea id={ids.peaks} rows={4} value={peakText} onChange={(e) => { setPeakText(e.target.value); match.reset(); }}
-              placeholder={"One peak per line: wavenumber in cm-1, then an optional label\n1715 s C=O\n2970 m"} /></Field>
+              placeholder={"One peak per line: wavenumber in cm-1, then an optional intensity (vs, s, m, w, vw, br) and label\n1715 s C=O\n2970 m"} /></Field>
           {problems.map((p) => <Hint key={p} className="text-warning">{p}</Hint>)}
           <Button type="button" variant="outline" disabled={!valid || peaks.length === 0}
             onClick={() => compare({ factor, fwhm, peaks: peaks.map((p) => p.wavenumber) }, `${peaks.length} measured peak${peaks.length === 1 ? "" : "s"}`)}>

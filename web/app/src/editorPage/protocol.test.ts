@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isEditorMessage, isEditorOpenMessage } from "./protocol";
+import { isEditorExportMessage, isEditorMessage, isEditorOpenMessage } from "./protocol";
 
 const START = { elements: ["O"], coordinates_angstrom: [[0, 0, 0]], bonds: [] };
 
@@ -35,5 +35,16 @@ describe("isEditorOpenMessage", () => {
     [{ type: "qcw:editor-ready" }, false],
   ])("reads %j as a request to show a session: %s", (data, ok) => {
     expect(isEditorOpenMessage(data)).toBe(ok);
+  });
+});
+
+describe("isEditorExportMessage", () => {
+  it.each([
+    [{ type: "qcw:editor-export" }, true],
+    [{ type: "qcw:editor-open", session_id: "editor-session-1" }, false],
+    [null, false],
+    ["qcw:editor-export", false],
+  ])("reads %j as a request to export the structure: %s", (data, ok) => {
+    expect(isEditorExportMessage(data)).toBe(ok);
   });
 });

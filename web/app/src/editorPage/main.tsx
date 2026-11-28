@@ -2,8 +2,8 @@
 // (src/editor/EditorDialog.tsx). The page says "qcw:editor-ready" to its parent, shows the
 // service session whose ID the parent sends with "qcw:editor-open", posts "qcw:editor-session"
 // with the ID of each session it shows so the parent can close it, and posts "qcw:editor-use"
-// with the edited structure and its command log when the researcher chooses Use this structure
-// (protocol.ts). The parent opens the first session itself, so a session the service creates
+// with the edited structure and its command log when the parent sends "qcw:editor-export", which it
+// does when the researcher chooses Use this structure in the dialog (protocol.ts). The parent opens the first session itself, so a session the service creates
 // after the researcher has closed the dialog still reaches the parent, which closes it. The
 // workbench service edits the structure; this page draws it. The parent closes the sessions,
 // because a frame that the parent removes ends without running React's clean-up. The page has
@@ -14,7 +14,7 @@ import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from "r
 import { createRoot } from "react-dom/client";
 import "../styles/tokens.css";
 import "./editorPage.css";
-import { isEditorOpenMessage, type EditorMessage } from "./protocol";
+import { isEditorExportMessage, isEditorOpenMessage, type EditorMessage } from "./protocol";
 import { editorTransport, signedIn } from "./transport";
 
 const framed = window.parent !== window;
@@ -26,54 +26,48 @@ function post(message: EditorMessage): void {
 function EditorPage() {
   const client = useMemo(() => new EditorClient(editorTransport), []);
   const [open, setOpen] = useState<{ session_id: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
   const state = useRef<EditorStateOut | null>(null);
-  // Use this structure waits until the page shows the service session the parent sent.
-  const [sessionReady, setSessionReady] = useState(false);
+  const busy = useRef(false);
 
-  useEffect(() => {
-    const listen = (event: MessageEvent) => {
-      if (event.origin !== location.origin || event.source !== window.parent || !isEditorOpenMessage(event.data)) return;
-      setProblem(null);
-      setOpen({ session_id: event.data.session_id });
-    };
-    window.addEventListener("message", listen);
-    if (framed) post({ type: "qcw:editor-ready" });
-    return () => window.removeEventListener("message", listen);
-  }, []);
-
-  const onChange = useCallback((next: EditorStateOut) => {
-    if (state.current?.session_id !== next.session_id) post({ type: "qcw:editor-session", session_id: next.session_id });
-    state.current = next;
-    setSessionReady(true);
-  }, []);
-
-  const use = async () => {
+  const use = useCallback(async () => {
     const current = state.current;
-    if (!current) return;
-    setBusy(true);
-    setProblem(null);
+    if (!current || busy.current) return;
+    busy.current = true;
     try {
       const exported = await client.exportSession(current.session_id);
       const active = exported.structures[exported.active];
       if (exported.molecule === null || exported.xyz === null) {
         const why = active && active.v1_issues.length > 0 ? active.v1_issues.join("; ") : "the structure has no atoms";
-        const message = `The workbench cannot use this structure in a job: ${why}.`;
-        setProblem(message);
-        post({ type: "qcw:editor-error", message });
+        post({ type: "qcw:editor-error", message: `The workbench cannot use this structure in a job: ${why}.` });
         return;
       }
       post({ type: "qcw:editor-use", molecule: exported.molecule, xyz: exported.xyz, log: exported.log, name: active?.name ?? null,
         start: exported.start, start_charge: exported.start_charge });
     } catch (error) {
-      const message = `The workbench service could not export the structure: ${error instanceof Error ? error.message : String(error)}`;
-      setProblem(message);
-      post({ type: "qcw:editor-error", message });
+      post({ type: "qcw:editor-error",
+        message: `The workbench service could not export the structure: ${error instanceof Error ? error.message : String(error)}` });
     } finally {
-      setBusy(false);
+      busy.current = false;
     }
-  };
+  }, [client]);
+
+  useEffect(() => {
+    const listen = (event: MessageEvent) => {
+      if (event.origin !== location.origin || event.source !== window.parent) return;
+      if (isEditorOpenMessage(event.data)) setOpen({ session_id: event.data.session_id });
+      else if (isEditorExportMessage(event.data)) void use();
+    };
+    window.addEventListener("message", listen);
+    if (framed) post({ type: "qcw:editor-ready" });
+    return () => window.removeEventListener("message", listen);
+  }, [use]);
+
+  // Each session the page shows is reported once, which also tells the dialog that Use this
+  // structure can export it.
+  const onChange = useCallback((next: EditorStateOut) => {
+    if (state.current?.session_id !== next.session_id) post({ type: "qcw:editor-session", session_id: next.session_id });
+    state.current = next;
+  }, []);
 
   if (!signedIn()) {
     return <p className="qcw-editor-page-message">This tab is not signed in to the workbench. Open the workbench from the command line with qcw open, then open the editor from New job.</p>;
@@ -83,11 +77,6 @@ function EditorPage() {
   }
   return (
     <div className="qcw-editor-page">
-      <div className="qcw-editor-page-bar">
-        <button type="button" className="qcw-editor-page-use" disabled={!sessionReady || busy} onClick={() => void use()}>Use this structure</button>
-        {problem && <span role="alert" className="qcw-editor-page-problem">{problem}</span>}
-        {!sessionReady && <span role="status">Opening the structure...</span>}
-      </div>
       {open !== null && <MoleculeEditor client={client} open={open} onChange={onChange} />}
     </div>
   );

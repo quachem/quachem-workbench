@@ -40,8 +40,8 @@ export function MoleculeRow({ m, index, onChange, onRemove, onReplace, problem, 
               placeholder={"O 0.0000 0.0000 0.1173\nH 0.0000 0.7572 -0.4692\nH 0.0000 -0.7572 -0.4692"} /></Field>
         </>
       )}
-      <MoleculeSources m={m} position={index + 1} onChange={onChange} onReplace={onReplace} lookupRequest={lookup} noticeId={noticeId} />
       {problem && <Marking as="p" tone="error" role="alert">{problem}</Marking>}
+      <MoleculeSources m={m} position={index + 1} onChange={onChange} onReplace={onReplace} lookupRequest={lookup} noticeId={noticeId} />
       <Field label="Charge (optional)">
         <Input value={m.charge} onChange={(e) => onChange({ ...m, charge: e.target.value })} inputMode="numeric" className="w-24" /></Field>
       <Hint>Version 1 runs closed-shell molecules only (spin multiplicity 1).</Hint>

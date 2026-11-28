@@ -55,6 +55,28 @@ describe("the 3D editor dialog", () => {
       start: { record: OXYGEN, charge: 0 } });
   });
 
+  it("keeps Use this structure disabled until the editor shows a session, then asks the frame to export it", async () => {
+    withApi(<EditorDialog open={{ structures: [] }} onUse={() => {}} onClose={() => {}} />);
+    const frame = screen.getByTitle("3D editor") as HTMLIFrameElement;
+    const post = vi.spyOn(frame.contentWindow!, "postMessage");
+    const use = screen.getByRole("button", { name: "Use this structure" }) as HTMLButtonElement;
+    const before = use.disabled;
+    send(frame.contentWindow, { type: "qcw:editor-session", session_id: "editor-session-1" });
+    act(() => { use.click(); });
+    expect([before, post.mock.calls.at(-1), use.disabled]).toEqual([true, [{ type: "qcw:editor-export" }, location.origin], true]);
+  });
+
+  it("shows the editor's reason and offers Use this structure again when the export fails", () => {
+    withApi(<EditorDialog open={{ structures: [] }} onUse={() => {}} onClose={() => {}} />);
+    const frame = screen.getByTitle("3D editor") as HTMLIFrameElement;
+    send(frame.contentWindow, { type: "qcw:editor-session", session_id: "editor-session-1" });
+    const use = screen.getByRole("button", { name: "Use this structure" }) as HTMLButtonElement;
+    act(() => { use.click(); });
+    send(frame.contentWindow, { type: "qcw:editor-error", message: "The workbench cannot use this structure in a job: the structure has no atoms." });
+    expect([screen.getByRole("alert").textContent, use.disabled])
+      .toEqual(["The workbench cannot use this structure in a job: the structure has no atoms.", false]);
+  });
+
   it("ignores a message from another window", () => {
     const onUse = vi.fn();
     withApi(<EditorDialog open={{ structures: [] }} onUse={onUse} onClose={() => {}} />);

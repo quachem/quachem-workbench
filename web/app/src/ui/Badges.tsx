@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import type { JobOut } from "../api/types";
 import { formatAgo, formatLocal } from "../format/time";
-import { finishedNotMinimum, GAS_PHASE, HOLD_LABEL, jobStatusText, notMinimumCause, notMinimumLabel, NOT_MINIMUM_HELP,
+import { finishedNotMinimum, GAS_PHASE, holdSentence, jobStatusText, notMinimumCause, notMinimumLabel, NOT_MINIMUM_HELP,
   NOT_MINIMUM_STATE_HELP, provisionalLine, STATE_HELP } from "../format/labels";
 import { useLink } from "../live/LiveProvider";
 import { STUB_NOTICE } from "../chem/stub";
@@ -157,7 +157,7 @@ export function HoldList({ job }: { job: JobOut }) {
   return (
     <ul className="my-2 list-disc pl-5" aria-label="Why the job waits">
       {job.holds.map((h) => (
-        <li key={h.code}><strong>{HOLD_LABEL[h.code]}:</strong> {h.message}</li>
+        <li key={h.code}>{holdSentence(job, h)}</li>
       ))}
     </ul>
   );

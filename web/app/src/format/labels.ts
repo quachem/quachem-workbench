@@ -21,6 +21,25 @@ export const STATE_HELP: Record<JobState, string> = {
   cancelled: "The job was cancelled.",
 };
 
+/** One hold of a job in words. The dependency hold names the jobs the job waits for, because the
+ *  service's message names them by ID; every other hold reads as the service wrote it. */
+export function holdText(job: JobOut, hold: JobOut["holds"][number]): string {
+  if (hold.code !== "dependency") return hold.message;
+  // The service's message names the unfinished jobs by ID; the others it waits for no longer.
+  const pending = job.depends_on.flatMap((id, i) => hold.message.includes(id) ? [job.depends_on_names[i] ?? id] : []);
+  const names = pending.length > 0 ? pending : job.depends_on_names;
+  const shown = names.length > 3 ? [...names.slice(0, 3), `${names.length - 3} more`] : names;
+  const list = shown.length > 1 ? `${shown.slice(0, -1).join(", ")} and ${shown[shown.length - 1]}` : shown[0] ?? "other jobs";
+  return `Waiting for ${list} to finish`;
+}
+
+/** One hold as a sentence for the job page, where the state badge already gives the hold's label. */
+export function holdSentence(job: JobOut, hold: JobOut["holds"][number]): string {
+  const text = holdText(job, hold).trim();
+  const capital = text.charAt(0).toUpperCase() + text.slice(1);
+  return /[.!?]$/.test(capital) ? capital : `${capital}.`;
+}
+
 export const HOLD_LABEL: Record<HoldCode, string> = {
   awaiting_approval: "Waiting for approval",
   rejected: "Rejected",

@@ -99,7 +99,17 @@ describe("why a job waits", () => {
     await mock.patchTarget("stub", { run_windows: [`daily ${pad(hour)}:00-${pad((hour + 1) % 24)}:00`] });
     const [job] = (await mock.submit({ ...ONE_JOB("methane"), target: "stub" })).jobs;
     setup(job!.job_id, mock);
-    expect(await screen.findByText("Outside the run window:", { exact: false })).toBeTruthy();
+    const reasons = await screen.findByRole("list", { name: "Why the job waits" });
+    expect(reasons.textContent).toMatch(/^Outside the run windows of target stub \(daily \d\d:00-\d\d:00\)/);
+  });
+
+  it("names the job it waits for in one sentence, without its ID", async () => {
+    const mock = new MockWorkbench({ clock: { now: () => NINE } });
+    const [first] = (await mock.submit({ ...ONE_JOB("methane"), target: "stub", not_before: "2026-11-25T20:00:00Z" })).jobs;
+    const [second] = (await mock.submit({ ...ONE_JOB("propane"), target: "stub", after: [first!.job_id] })).jobs;
+    setup(second!.job_id, mock);
+    const reasons = await screen.findByRole("list", { name: "Why the job waits" });
+    expect(within(reasons).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Waiting for methane to finish."]);
   });
 });
 

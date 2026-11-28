@@ -10,7 +10,8 @@ export const COPIED_MS = 2000;
 export const REFUSED_MS = 8000;
 export const REFUSED_MESSAGE = "The browser did not allow copying. Select the text and press Ctrl+C.";
 
-/** `display` "text" shows the label in the button; "icon" shows only the icon, and the message
+/** A position class in `className` (such as CopyBlock's `absolute`) replaces the button's own `relative`.
+ *  `display` "text" shows the label in the button; "icon" shows only the icon, and the message
  *  (Copied, or how to copy by hand) appears below the button so the button never grows. */
 export function CopyButton({ text, label, display = "text", className }:
   { text: string; label: string; display?: "text" | "icon"; className?: string }) {
@@ -30,7 +31,7 @@ export function CopyButton({ text, label, display = "text", className }:
   const copied = state === "copied";
   const Icon = copied ? Check : Copy;
   return (
-    <span data-state={state} className={`relative inline-flex items-center gap-2 ${className ?? ""}`}>
+    <span data-state={state} className={cn("relative inline-flex items-center gap-2", className)}>
       <Button type="button" variant="outline" size={display === "icon" ? "icon" : "sm"}
         aria-label={`Copy the ${label}`} title={`Copy the ${label}`} onClick={copy}>
         <Icon aria-hidden="true" />

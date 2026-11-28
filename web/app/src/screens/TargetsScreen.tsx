@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { JobOut, TargetOut } from "../api/types";
 import { JOB_PAGE_SIZE } from "../api/port";
 import { useApi } from "../app/api-context";
-import { jobStatusText } from "../format/labels";
+import { holdText, jobStatusText } from "../format/labels";
 import { TASK_LABEL } from "../format/labels";
 import { formatLocal } from "../format/time";
 import { targetView } from "../live/connection";
@@ -32,15 +32,7 @@ export function waitsFor(job: JobOut): string {
 
 /** The holds of a job in words; the dependency hold names the jobs it waits for, not their IDs. */
 export function holdTexts(job: JobOut): string[] {
-  return job.holds.map((h) => {
-    if (h.code !== "dependency") return h.message;
-    // The service's message names the unfinished jobs by ID; the others it waits for no longer.
-    const pending = job.depends_on.flatMap((id, i) => h.message.includes(id) ? [job.depends_on_names[i] ?? id] : []);
-    const names = pending.length > 0 ? pending : job.depends_on_names;
-    const shown = names.length > 3 ? [...names.slice(0, 3), `${names.length - 3} more`] : names;
-    const list = shown.length > 1 ? `${shown.slice(0, -1).join(", ")} and ${shown[shown.length - 1]}` : shown[0] ?? "other jobs";
-    return `Waiting for ${list} to finish`;
-  });
+  return job.holds.map((h) => holdText(job, h));
 }
 
 function Queue({ target }: { target: string }) {

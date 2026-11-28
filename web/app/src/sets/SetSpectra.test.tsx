@@ -28,6 +28,22 @@ describe("a set's IR spectra", () => {
     expect(screen.getByRole("img", { name: /IR spectra of 2 molecules/ })).toBeTruthy();
   });
 
+  it("starts with the published factor of the set's one level of theory and names its source", async () => {
+    await setup();
+    expect(await screen.findByText("Scale factor 0.9688, published by Tikhonov et al. 2024 for r2SCAN-3c (provisional).")).toBeTruthy();
+    expect((screen.getByLabelText("Frequency scale factor") as HTMLInputElement).value).toBe("0.9688");
+  });
+
+  it("keeps a factor the researcher typed when the offers arrive", async () => {
+    await setup();
+    const box = screen.getByLabelText("Frequency scale factor");
+    const user = userEvent.setup();
+    await user.clear(box);
+    await user.type(box, "0.95");
+    await screen.findByText("Scale factor 0.95, your own value.");
+    expect((box as HTMLInputElement).value).toBe("0.95");
+  });
+
   it("stacks the curves when the researcher chooses Stacked", async () => {
     await setup();
     await userEvent.setup().click(screen.getByRole("radio", { name: "Stacked" }));

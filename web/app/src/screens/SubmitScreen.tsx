@@ -1,7 +1,7 @@
 // New job (spec section 2, jobs 1 to 3; molecule input and scheduling in section 4). Molecules
 // come in as SMILES or XYZ text, a structure file, a sketch or a PubChem name lookup; the service
 // builds 3D structures with RDKit. The method list and its caveat notes come from the service.
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { Field, Fieldset, Hint, PanelForm } from "@/components/app/layout";
@@ -69,7 +69,21 @@ export function SubmitScreen({ project }: { project?: string }) {
       ? { to: "/sets/$setId", params: { setId: out.set_id } }
       : { to: "/jobs/$jobId", params: { jobId: out.jobs[0]!.job_id } }) });
   // The list shows its own problems beside its text, so the summary below the form leaves them out.
-  const formProblems = draftProblems(draft);
+  // The SMILES field checks its string as the researcher types and explains a mistake under the
+  // field (SmilesField, query key ["smiles-check", text]). The form reads the same answers, so it
+  // does not send a string the field has already explained, and the service never refuses it again
+  // in its own words.
+  const smilesChecks = useQueries({ queries: (listMode ? [] : d.molecules).map((m) => {
+    const text = m.kind === "smiles" ? m.text.trim() : "";
+    return { queryKey: ["smiles-check", text], queryFn: ({ signal }: { signal: AbortSignal }) => api.checkSmiles(text, signal),
+      enabled: false, staleTime: Infinity, retry: false };
+  }) });
+  const smilesProblems = smilesChecks.flatMap((c, i) => {
+    const m = d.molecules[i];
+    return m?.kind === "smiles" && m.text.trim() !== "" && !m.text.includes(".") && c.data && !c.data.ok && c.data.problems.length > 0
+      ? [`Molecule ${i + 1}: the SMILES string has a mistake, which its SMILES field explains.`] : [];
+  });
+  const formProblems = [...draftProblems(draft), ...smilesProblems];
   const problems = [...formProblems, ...(listMode ? listProblems : []), ...(basisProblem ? [basisProblem] : [])];
   // A refusal that names a molecule is shown under that molecule.
   const refused = submit.error ? moleculeProblem(d, (submit.error as Error).message) : null;
@@ -155,7 +169,7 @@ export function SubmitScreen({ project }: { project?: string }) {
       )}
       {refused ? <Marking as="p" tone="error" role="alert">{listMode ? (listLines[refused.index] !== undefined ? `Line ${listLines[refused.index]} of the list has a problem.`
             : `Molecule ${refused.index + 1}, a 3D structure kept below the list, has a problem.`)
-          : `Molecule ${refused.index + 1} has a problem; see its SMILES field.`}</Marking>
+          : `Molecule ${refused.index + 1} has a problem; see the message under its ${d.molecules[refused.index]?.kind === "xyz" ? "XYZ structure" : "SMILES field"}.`}</Marking>
         : <ErrorNote error={submit.error} />}
       <div className="mt-4 flex items-center gap-3 border-t border-border pt-4"><Button disabled={submit.isPending}>Submit</Button></div>
     </PanelForm>

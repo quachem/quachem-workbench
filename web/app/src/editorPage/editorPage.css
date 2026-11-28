@@ -17,39 +17,8 @@ body,
 }
 .qcw-editor-page {
   display: grid;
-  grid-template-rows: auto 1fr;
+  grid-template-rows: 1fr;
   height: 100%;
-}
-.qcw-editor-page-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 8px;
-  border-bottom: 1px solid var(--border);
-  font-size: 13px;
-}
-.qcw-editor-page-use {
-  height: 32px;
-  padding: 0 12px;
-  border: 1px solid var(--accent-solid);
-  border-radius: 6px;
-  background: var(--accent-solid);
-  color: var(--accent-on);
-  font: 500 13px var(--font-ui);
-  cursor: pointer;
-}
-.qcw-editor-page-use:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.qcw-editor-page-use:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-.qcw-editor-page-problem {
-  color: var(--error);
 }
 .qcw-editor-page-message {
   padding: 16px;
