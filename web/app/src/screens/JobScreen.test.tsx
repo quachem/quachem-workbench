@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from "@tanstack/react-router";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { MockWorkbench } from "../api/mock/mockApi";
@@ -10,7 +10,7 @@ import { JobScreen } from "./JobScreen";
 
 const NINE = Date.parse("2026-11-24T09:00:00Z");
 
-function setup(jobId: string, mock = new MockWorkbench({ clock: { now: () => NINE } })) {
+function setup(jobId: string, mock = new MockWorkbench({ clock: { now: () => NINE } }), routerOut: { router?: { navigate: (o: { to: string }) => Promise<void> } } = {}) {
   const root = createRootRoute({ component: Outlet });
   const job = createRoute({ getParentRoute: () => root, path: "/jobs/$jobId",
     component: function Route() { return <JobScreen jobId={job.useParams().jobId} />; } });
@@ -18,6 +18,7 @@ function setup(jobId: string, mock = new MockWorkbench({ clock: { now: () => NIN
     createRoute({ getParentRoute: () => root, path, component: () => null }));
   const router = createRouter({ routeTree: root.addChildren([job, ...others]),
     history: createMemoryHistory({ initialEntries: [`/jobs/${jobId}`] }) });
+  routerOut.router = router as unknown as { navigate: (o: { to: string }) => Promise<void> };
   render(<ApiProvider api={mock}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <LiveProvider api={mock}><RouterProvider router={router} /></LiveProvider></QueryClientProvider></ApiProvider>);
   return mock;
@@ -106,5 +107,20 @@ describe("a job on a remote target", () => {
     setup(job!.job_id, mock);
     expect((await screen.findByText("Job folder on hpc.example.org")).nextElementSibling!.textContent)
       .toBe(`/home/clg_demo/scratch/qcw/jobs/${job!.job_id}`);
+  });
+});
+
+describe("moving from one job's page to another's", () => {
+  it("shows the second job's IR tab without the first job's measured peaks, even when the second job is already read", async () => {
+    const out: Parameters<typeof setup>[2] = {};
+    setup("job-water", undefined, out);
+    const user = userEvent.setup();
+    await screen.findByRole("tab", { name: "IR spectrum" });
+    await act(() => out.router!.navigate({ to: "/jobs/job-acetaldehyde" }));
+    await user.click(await screen.findByRole("tab", { name: "IR spectrum" }));
+    await user.type(screen.getByLabelText("Measured peaks"), "1748 s");
+    await act(() => out.router!.navigate({ to: "/jobs/job-water" }));
+    await screen.findByRole("img", { name: /Predicted IR spectrum of water/ });
+    expect((screen.getByLabelText("Measured peaks") as HTMLTextAreaElement).value).toBe("");
   });
 });

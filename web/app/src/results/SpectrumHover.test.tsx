@@ -1,5 +1,5 @@
 // The IR chart's crosshair: what it reads at the cursor, and how the keyboard moves it.
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { nearestAt, type MeasuredPeak, type Mode } from "../chem/spectrum";
 import { hoverLines, SpectrumHover } from "./SpectrumHover";
@@ -54,6 +54,16 @@ describe("the crosshair from the keyboard", () => {
     expect(said()).toMatch(/^1716 cm⁻¹/);
     fireEvent.keyDown(chart, { key: "ArrowRight", shiftKey: true });
     expect(said()).toMatch(/^1696 cm⁻¹/);
+  });
+
+  it("keeps the crosshair of a keyboard user when the pointer leaves the chart, and removes it when the chart loses focus", () => {
+    const chart = setup();
+    act(() => chart.focus());
+    fireEvent.pointerLeave(chart);
+    const kept = said();
+    act(() => chart.blur());
+    expect([document.activeElement === document.body, kept, said()])
+      .toEqual([true, "1718 cm⁻¹, 184 km/mol. Mode 5: 1718.2 cm⁻¹, 210.4 km/mol. Measured: 1715 cm⁻¹, C=O", ""]);
   });
 
   it("jumps to the ends of the axis with the Home and End keys", () => {

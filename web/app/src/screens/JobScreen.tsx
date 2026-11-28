@@ -155,8 +155,9 @@ export function JobScreen({ jobId }: { jobId: string }) {
           <Tabs tabs={tabs} current={shown} onChange={setTab} />
           <div role="tabpanel" id={`panel-${shown}`} aria-labelledby={`tab-${shown}`}>
             {shown === "summary" && <><ResultSummaryPanel out={out} /><OptimisationSteps result={out.result} /></>}
-            {shown === "structure" && <StructurePanel job={j} out={out} />}
-            {shown === "spectrum" && <SpectrumView job={j} out={out} />}
+            {shown === "structure" && <StructurePanel key={j.job_id} job={j} out={out} />}
+            {/* Keyed by job, so another job's page never shows or saves this job's peaks. */}
+            {shown === "spectrum" && <SpectrumView key={j.job_id} job={j} out={out} />}
             {shown === "export" && <ExportPanel job={j} out={out} labels={labels} />}
             {shown === "provenance" && <ProvenancePanel job={j} out={out} />}
           </div>

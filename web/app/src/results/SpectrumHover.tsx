@@ -62,7 +62,9 @@ export function SpectrumHover({ from, to, modes, peaks, curve, plot, children }:
   return (
     <div role="group" tabIndex={0} className="spectrum-chart"
       aria-label="IR spectrum chart. Move the pointer over the chart, or use the Left and Right arrow keys (hold Shift for larger steps), to read the wavenumber and intensity; the Home and End keys go to the ends of the axis."
-      onPointerMove={pointer} onPointerLeave={() => setCursor(null)} onFocus={focus} onKeyDown={keys}>
+      onPointerMove={pointer} onFocus={focus} onKeyDown={keys} onBlur={() => setCursor(null)}
+      // A keyboard user keeps the crosshair when the pointer passes over the chart and leaves it.
+      onPointerLeave={(e) => { if (document.activeElement !== e.currentTarget) setCursor(null); }}>
       {children}
       {cursor !== null && (
         <>
