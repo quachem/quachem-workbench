@@ -12,6 +12,7 @@ import type { AutomationSetupOut, TargetConfig, TargetOut } from "../api/types";
 import { useApi } from "../app/api-context";
 import { formatLocal } from "../format/time";
 import { ErrorNote, Marking } from "../ui/Badges";
+import { CopyBlock } from "../ui/CopyBlock";
 
 /** The words of DELAYED_HANDOVER_CAVEATS in jobs/targets.py (RemoteTargets.test.tsx). */
 export const DELAYED_HANDOVER_CAVEATS = {
@@ -250,18 +251,6 @@ export function RemotePanel({ t }: { t: TargetOut }) {
 
 export const GUIDE_URL = "https://github.com/quachem/quachem-workbench/blob/main/docs/guides/alliance-automation-node.md";
 
-function CopyText({ text, label }: { text: string; label: string }) {
-  const [state, setState] = useState<"idle" | "copied" | "refused">("idle");
-  return (
-    <>
-      <Button type="button" variant="outline" size="sm" aria-label={label}
-        onClick={() => navigator.clipboard.writeText(text).then(() => setState("copied"), () => setState("refused"))}>Copy</Button>
-      <span aria-live="polite" className="ml-2 text-sm text-muted-foreground">{state === "copied" ? "Copied"
-        : state === "refused" ? "The browser did not allow copying; select the text and copy it." : ""}</span>
-    </>
-  );
-}
-
 export const REPOSITORY = "https://github.com/quachem/quachem-workbench";
 export const AUTOMATION_HOST_HINT = "robot.<cluster>";
 
@@ -289,11 +278,9 @@ export function ExternalSteps({ t, setup }: { t: TargetOut; setup: AutomationSet
       <p>Send this text, and attach the script <code>{remote_guard_path(t)}</code>.
         {request.includes(AUTOMATION_HOST_HINT) && <> Replace <code>{AUTOMATION_HOST_HINT}</code> with the automation host your cluster names.</>}
         {request.includes("<address or range>") && <> Replace <code>&lt;address or range&gt;</code> with your workstation&apos;s fixed public address or range.</>}</p>
-      <pre className="overflow-x-auto rounded-md bg-head p-2 text-xs whitespace-pre-wrap break-all">{request}</pre>
-      <CopyText text={request} label="Copy the support request" />
+      <CopyBlock as="pre" label="support request" text={request} className="overflow-x-auto rounded-md bg-head p-2 text-xs whitespace-pre-wrap break-all">{request}</CopyBlock>
       <h4 className="mt-2 font-semibold">2. Add this line to ~/.ssh/authorized_keys on the automation host</h4>
-      <pre className="overflow-x-auto rounded-md bg-head p-2 text-xs whitespace-pre-wrap break-all">{setup.authorized_keys_line}</pre>
-      <CopyText text={setup.authorized_keys_line} label="Copy the authorized_keys line" />
+      <CopyBlock as="pre" label="authorized_keys line" text={setup.authorized_keys_line} className="overflow-x-auto rounded-md bg-head p-2 text-xs whitespace-pre-wrap break-all">{setup.authorized_keys_line}</CopyBlock>
     </div>
   );
 }

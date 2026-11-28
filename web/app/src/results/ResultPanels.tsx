@@ -4,6 +4,7 @@ import { Download } from "lucide-react";
 import type { JobOut, ResultOut } from "../api/types";
 import { Facts } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
+import { CopyBlock } from "../ui/CopyBlock";
 import { moleculeXyz, resultSummaryText } from "../chem/export";
 import { downloadText } from "../ui/download";
 import { dipoleMagnitude, formatHartree, fromHartree } from "../chem/units";
@@ -56,19 +57,19 @@ export function ExportPanel({ job, out, labels = {} }: { job: JobOut; out: Resul
   const s = out.summary;
   const molecule = out.result.final_molecule;
   const text = resultSummaryText(job, out, labels);
-  const copy = (value: string) => void navigator.clipboard.writeText(value);
   return (
     <>
       <GasPhaseNote />
       {s.methods_paragraph && (
         <>
           <h2>Methods paragraph</h2>
-          <p className="methods rounded-md bg-head px-3 py-2 leading-relaxed" data-testid="methods-paragraph">{s.methods_paragraph}</p>
-          <Button type="button" variant="outline" className="mt-2" onClick={() => copy(s.methods_paragraph!)}>Copy the methods paragraph</Button>
+          <CopyBlock label="methods paragraph" text={s.methods_paragraph} testId="methods-paragraph"
+            className="methods rounded-md bg-head px-3 py-2 leading-relaxed">{s.methods_paragraph}</CopyBlock>
           {!isStub(out) && s.citations.length > 0 && (
             <>
               <h2>References</h2>
-              <ol className="list-decimal pl-5">{s.citations.map((c) => <li key={c.key}>{c.full}</li>)}</ol>
+              <CopyBlock as="ol" label="references" text={s.citations.map((c, i) => `${i + 1}. ${c.full}`).join("\n")}
+                className="list-decimal pl-5">{s.citations.map((c) => <li key={c.key}>{c.full}</li>)}</CopyBlock>
             </>
           )}
         </>
@@ -83,7 +84,7 @@ export function ExportPanel({ job, out, labels = {} }: { job: JobOut; out: Resul
           JSON.stringify(out, null, 2) + "\n", "application/json")}><Download />Download the full result (JSON)</Button>
       </div>
       <h2>Summary</h2>
-      <pre className="mono overflow-auto rounded-md bg-head p-3 whitespace-pre-wrap">{text}</pre>
+      <CopyBlock as="pre" label="summary" text={text} className="mono overflow-auto rounded-md bg-head p-3 whitespace-pre-wrap">{text}</CopyBlock>
     </>
   );
 }

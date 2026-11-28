@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useNavigate } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { ConnectionBar, useConnectionViews, worstTone } from "../ui/ConnectionBar";
+import { CopyBlock } from "../ui/CopyBlock";
 import { Dialog } from "../ui/Dialog";
 import { SHORTCUTS, shortcutHandler, SKETCHER_KEYS, TABLE_KEYS } from "../ui/shortcuts";
 import { useLink } from "../live/LiveProvider";
@@ -63,7 +64,7 @@ function SignedOut() {
     <section className="max-w-2xl rounded-lg border border-border bg-surface p-4" aria-labelledby="signed-out-title">
       <h1 id="signed-out-title" className="mb-2">Sign this browser in</h1>
       <p>This browser is not signed in to the workbench running on this computer. Open a terminal and run:</p>
-      <pre className="my-3 rounded-md bg-head px-3 py-2"><code>qcw open</code></pre>
+      <div className="my-3"><CopyBlock as="pre" label="command" text="qcw open" className="rounded-md bg-head px-3 py-2"><code>qcw open</code></CopyBlock></div>
       <p>Run qcw open in a terminal. It opens a new tab that is signed in. Each tab has its own session key, so this tab stays signed out. Jobs keep running while a window is signed out.</p>
     </section>
   );

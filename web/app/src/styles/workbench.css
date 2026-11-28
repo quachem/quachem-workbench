@@ -3,6 +3,8 @@
    here is the code type, the static tables of results, and the IR spectrum and structure figures.
    src/test/workbenchCss.test.ts fails on a rule whose class no screen uses. */
 .mono { font-family: var(--font-code); font-size: 12px; }
+/* The methods paragraph wraps inside its panel at any width, even around a long unbroken name. */
+.methods { overflow-wrap: anywhere; white-space: normal; max-width: 100%; }
 
 /* Static tables of results; the keyboard tables (RowTable) carry their own classes. */
 table.rows { border-collapse: collapse; width: 100%; font-size: 13px; }
@@ -17,10 +19,10 @@ td.num { font-family: var(--font-code); font-size: 12px; }
 .spectrum .tick { fill: var(--muted); font-size: 11px; font-family: var(--font-ui); }
 /* Predicted: solid, in the accent. Measured: dashed, in the measured colour, which differs from
    every accent in lightness too (tokens.test.ts), so the two never differ by hue alone. */
-.spectrum .curve { stroke: var(--accent); fill: none; stroke-width: 2; }
-.spectrum .stick { stroke: var(--accent); stroke-width: 2; }
-.spectrum .measured { stroke: var(--measured); stroke-width: 1.5; stroke-dasharray: 4 3; }
-.spectrum .trace { stroke: var(--measured); fill: none; stroke-width: 1.5; stroke-dasharray: 7 3; }
+.spectrum .curve { stroke: var(--accent); fill: none; stroke-width: 1.25; vector-effect: non-scaling-stroke; }
+.spectrum .stick { stroke: var(--accent); stroke-width: 1.25; vector-effect: non-scaling-stroke; }
+.spectrum .measured { stroke: var(--measured); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+.spectrum .trace { stroke: var(--measured); fill: none; stroke-width: 1; stroke-dasharray: 7 3; vector-effect: non-scaling-stroke; }
 /* The set page's energy-level chart: one bar per structure, lowest first. */
 .energy-chart { width: 100%; max-width: 640px; height: auto; margin: 8px 0; }
 .energy-chart .axis { stroke: var(--control); }
