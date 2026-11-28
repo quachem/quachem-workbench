@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -348,12 +349,18 @@ def test_methods_json_gives_each_default_a_plain_label():
     assert data["defaults"]["grid_level"]["label"] == "integration grid"
 
 
+def _help_text(args: list[str]) -> str:
+    """The help output as plain words: Rich colours it and wraps it at the terminal's width,
+    which differs between a developer's console and CI, so a phrase can break across lines."""
+    output = runner.invoke(cli.app, args).output
+    return " ".join(re.sub(r"\[[0-9;]*m", "", output).replace("│", " ").split())
+
+
 def test_the_exit_codes_are_listed_once_in_the_top_level_help():
-    out = runner.invoke(cli.app, ["--help"]).output
-    assert out.count("Exit codes:") == 1
+    assert _help_text(["--help"]).count("Exit codes:") == 1
 
 
 @pytest.mark.parametrize("args", [["jobs", "--help"], ["service", "--help"], ["run", "--help"],
                                   ["start", "--help"], ["submit", "--help"]])
 def test_a_command_help_leaves_the_exit_codes_to_the_top_level_help(args):
-    assert "Exit codes:" not in runner.invoke(cli.app, args).output
+    assert "Exit codes:" not in _help_text(args)
