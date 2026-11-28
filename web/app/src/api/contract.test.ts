@@ -93,6 +93,7 @@ describe("the mock API answers as the contract says", () => {
     registerProject: () => api.registerProject({ path: "~/elsewhere/old-project" }),
     methods: () => api.methods(),
     prepareMolecule: () => api.prepareMolecule({ format: "smiles", text: "CC=O", name: "acetaldehyde" }),
+    openEditorSession: () => api.openEditorSession({ structures: [] }),
     closeEditorSession: () => api.closeEditorSession("editor-session-1"),
     lookupName: () => api.lookupName("acetaldehyde"),
     basisSets: () => api.basisSets("def2"),

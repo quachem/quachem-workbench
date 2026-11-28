@@ -15,8 +15,10 @@ import "./editor.css";
 export interface MoleculeEditorProps {
   /** The client for the service's editor routes, built on the host's authenticated fetch. */
   readonly client: EditorClient;
-  /** What the editor opens. A new value opens a new editing session. */
-  readonly open: EditorSessionIn;
+  /** What the editor opens: a new session on a file or structure records, or a session the host
+   *  already opened, by its ID. A new value shows a new session; the editor closes the session it
+   *  showed before, and the one it shows when it unmounts. */
+  readonly open: EditorSessionIn | { readonly session_id: string };
   /** Hotkey changes from the defaults, as Keymap.overrides() returns them. */
   readonly keymapOverrides?: Readonly<Record<string, string | null>>;
   /** Called after every answer from the service with the session's state. */
@@ -118,11 +120,13 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
     }, failed);
   }, [client, failed]);
 
-  // Each value of `open` starts a session on the service, which ends when the editor closes.
-  const openSession = useCallback((body: EditorSessionIn) => {
+  // Each value of `open` starts a session on the service, or shows one the host opened; the
+  // session ends when the editor closes.
+  const openSession = useCallback((body: MoleculeEditorProps["open"]) => {
     let session: string | null = null;
     let current = true;
-    client.open(body).then((s) => {
+    const opened = "session_id" in body ? client.state(body.session_id) : client.open(body);
+    opened.then((s) => {
       session = s.session_id;
       if (current) {
         setLost(null);

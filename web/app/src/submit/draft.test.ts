@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { draftProblems, emptyMolecule, fromFragments, moleculeProblem, toSubmission, withArrivingName, withKind, withTypedName, withEditedStructure, withTypedText, xyzAtomCount, type Draft } from "./draft";
 
-const HISTORY = { log: "element O, 1  # typed\n", startXyz: "1\n\nN 0 0 0\n", startCharge: 0, endCharge: 0 };
+const NITROGEN = { schema_version: 1 as const, elements: ["N"], coordinates_angstrom: [[0, 0, 0]] as [number, number, number][], charge: 0, multiplicity: 1, bonds: [] };
+const HISTORY = { log: "element O, 1  # typed\n", start: NITROGEN, startCharge: 0, endCharge: 0 };
+// A starting structure as the service exports it: a molecule record with its bonds.
+const ETHANOL_START = { schema_version: 1 as const, name: "ethanol", elements: ["O", "H"],
+  coordinates_angstrom: [[0, 0, 0], [0, 0.75720000045, -0.4692]] as [number, number, number][], charge: 0, multiplicity: 1,
+  bonds: [[0, 1, 1]] as [number, number, number][], parent_hash: null };
 
 const draft = (fields: Partial<Draft> = {}): Draft => ({ project: "prj-thesis", task: "opt-freq", method: null, basis: null,
   target: "local", device: "auto", startAt: null, priority: "0", after: [], setName: "",
@@ -134,13 +139,13 @@ describe("where typed text came from", () => {
 
 describe("a structure from the 3D editor", () => {
   const EDITED = { xyz: "3\nC3H8O\nO 0 0 0\n", log: "fragment methyl, 9  # typed\n", name: "C3H8O", charge: 0,
-    start: { xyz: "3\nethanol\nO 0.0 0.0 0.0\n", charge: 0 } };
+    start: { record: ETHANOL_START, charge: 0 } };
   const edited = () => withEditedStructure(emptyMolecule(), EDITED, "Edited in the 3D editor (1 command).");
 
   it("fills the XYZ field, the charge and the history, and names the row by the editor's name", () => {
     expect(edited()).toMatchObject({
       name: "C3H8O", kind: "xyz", text: "3\nC3H8O\nO 0 0 0\n", charge: "0", origin: "Edited in the 3D editor (1 command).",
-      edit: { log: "fragment methyl, 9  # typed\n", startXyz: "3\nethanol\nO 0.0 0.0 0.0\n", startCharge: 0, endCharge: 0 } });
+      edit: { log: "fragment methyl, 9  # typed\n", start: ETHANOL_START, startCharge: 0, endCharge: 0 } });
   });
 
   it("keeps no history for a session without commands", () => {
@@ -169,6 +174,8 @@ describe("a structure from the 3D editor", () => {
     const draft: Draft = { project: "p", molecules: [edited()], task: "opt", method: null, basis: null, target: "local", device: "auto",
       startAt: null, priority: "0", after: [], setName: "" };
     expect(toSubmission(draft).input_toml).toContain('edit_log = "fragment methyl, 9  # typed\\n"\n'
-      + 'edit_start = "3\\nethanol\\nO 0.0 0.0 0.0\\n"\nedit_start_charge = 0\nedit_end_charge = 0\n');
+      + 'edit_start = { schema_version = 1, name = "ethanol", elements = ["O", "H"], '
+      + "coordinates_angstrom = [[0, 0, 0], [0, 0.75720000045, -0.4692]], charge = 0, multiplicity = 1, bonds = [[0, 1, 1]] }\n"
+      + "edit_start_charge = 0\nedit_end_charge = 0\n");
   });
 });

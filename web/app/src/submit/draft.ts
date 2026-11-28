@@ -1,6 +1,6 @@
 // The new-job form's state, checked before it is sent. The service checks everything again;
 // these checks give the researcher feedback before a round trip.
-import type { FragmentOut, SubmissionIn } from "../api/types";
+import type { FragmentOut, StructureRecord, SubmissionIn } from "../api/types";
 import { logCommands } from "../editor/editLog";
 import { buildJobInput, type EditRecord, type MoleculeEntry, type Task } from "./jobInput";
 
@@ -76,11 +76,11 @@ export function withArrivingName(m: DraftMolecule, name: string, from: string): 
  *  name rule (withArrivingName) when the editor named it. A session without commands keeps no
  *  history, since nothing was edited. */
 export function withEditedStructure(m: DraftMolecule,
-  e: { xyz: string; log: string; name: string | null; charge: number; start: { xyz: string; charge: number } },
+  e: { xyz: string; log: string; name: string | null; charge: number; start: { record: StructureRecord; charge: number } },
   origin: string): DraftMolecule {
   const named = e.name !== null && e.name.trim() !== "" ? withArrivingName(m, e.name, "the 3D editor") : m;
   const edit = logCommands(e.log) === 0 ? undefined
-    : { log: e.log, startXyz: e.start.xyz, startCharge: e.start.charge, endCharge: e.charge };
+    : { log: e.log, start: e.start.record, startCharge: e.start.charge, endCharge: e.charge };
   return { ...named, kind: "xyz", text: e.xyz, charge: String(e.charge), origin, credit: undefined, edit };
 }
 

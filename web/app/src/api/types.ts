@@ -69,6 +69,9 @@ export type SmilesProblemOut = Schemas["SmilesProblemOut"];
 export type DepictIn = Schemas["DepictIn"];
 export type DepictOut = Schemas["DepictOut"];
 export type PreparedOut = Schemas["PreparedOut"];
+export type EditorSessionIn = Schemas["EditorSessionIn"];
+export type EditorStateOut = Schemas["EditorStateOut"];
+export type StructureRecord = Schemas["StructureRecord"];
 export type FragmentOut = Schemas["FragmentOut"];
 export type ConnectionOut = Schemas["ConnectionOut"];
 export type AuthPromptOut = Schemas["AuthPromptOut"];
@@ -86,7 +89,7 @@ export const REQUIRED_SCHEMAS = [
   "SubmissionOut", "SetOut", "ResultOut", "ScaleFactorsOut", "ScaleFactorOut", "IrAnnotations", "IrAnnotationsIn", "ResultSummary", "Result", "Molecule", "Provenance",
   "ResolvedSetting", "MoveIn", "TargetOut", "TargetConfig", "TargetPatch", "Settings",
   "SettingsPatch", "ApprovalLimits", "NotificationSettings", "ServiceOut", "HealthOut",
-  "RebuildOut", "JobPage", "SetPage", "ErrorOut", "MethodsOut", "BasisListOut", "BasisCheckIn", "BasisCheckOut", "DefaultOut", "PrepareIn", "PreparedOut", "CheckOut", "DepictIn", "DepictOut", "FragmentOut", "NameLookupOut", "NameMatch", "StartModeOut", "ArchiveLinkOut", "PaperLinkOut",
+  "RebuildOut", "JobPage", "SetPage", "ErrorOut", "MethodsOut", "BasisListOut", "BasisCheckIn", "BasisCheckOut", "DefaultOut", "PrepareIn", "PreparedOut", "EditorSessionIn", "EditorStateOut", "StructureRecord", "CheckOut", "DepictIn", "DepictOut", "FragmentOut", "NameLookupOut", "NameMatch", "StartModeOut", "ArchiveLinkOut", "PaperLinkOut",
   "ConnectionOut", "AuthPromptOut", "AuthAnswerIn", "AutomationKeyIn", "AutomationSetupOut", "ImageBuildIn",
   "ImageStateOut", "RemoteConfig", "SlurmConfig", "TargetMessage", "ProjectMessage",
 ] as const;

@@ -1,13 +1,23 @@
 import tomllib
 from collections.abc import Mapping
 from pathlib import Path
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from .calculation import CalculationRequest
-from .edit_history import MAX_EDIT_LOG_CHARS, MAX_EDIT_START_CHARS, EditHistory
+from .edit_history import (
+    MAX_CHARGE,
+    MAX_EDIT_LOG_CHARS,
+    MAX_EDIT_START_CHARS,
+    MIN_CHARGE,
+    EditHistory,
+)
 from .errors import InputError
+from .molecule import StructureRecord
 
+# A starting structure as XYZ text.
+_StartXyz = Annotated[str, Field(max_length=MAX_EDIT_START_CHARS)]
 _EDIT_FIELDS = ("edit_log", "edit_start", "edit_start_charge", "edit_end_charge")
 
 
@@ -21,12 +31,14 @@ class MoleculeSpec(BaseModel):
     charge: int | None = None
     multiplicity: int | None = None
     # The structure's history in the 3D editor, when it was edited there (core/edit_history.py):
-    # the command log, the structure the editor started from as XYZ text, and the charge at each
-    # end. The four come together; the service checks them against the molecule.
+    # the command log, the structure the editor started from, and the charge at each end. The
+    # four come together; the service checks the log's start and end against them and the
+    # molecule. edit_start is a molecule record (a TOML table) with the bonds and their orders;
+    # XYZ text, the form the interface wrote before the record, is still read.
     edit_log: str | None = Field(default=None, max_length=MAX_EDIT_LOG_CHARS)
-    edit_start: str | None = Field(default=None, max_length=MAX_EDIT_START_CHARS)
-    edit_start_charge: int | None = None
-    edit_end_charge: int | None = None
+    edit_start: StructureRecord | _StartXyz | None = None
+    edit_start_charge: int | None = Field(default=None, ge=MIN_CHARGE, le=MAX_CHARGE)
+    edit_end_charge: int | None = Field(default=None, ge=MIN_CHARGE, le=MAX_CHARGE)
 
     @model_validator(mode="after")
     def _one_source(self) -> "MoleculeSpec":
@@ -47,7 +59,9 @@ class MoleculeSpec(BaseModel):
         """The structure's history in the 3D editor, or None when it was not edited there."""
         if self.edit_log is None:
             return None
-        return EditHistory(log=self.edit_log, start_xyz=self.edit_start or "",
+        record = self.edit_start if isinstance(self.edit_start, StructureRecord) else None
+        xyz = self.edit_start if isinstance(self.edit_start, str) else None
+        return EditHistory(log=self.edit_log, start=record, start_xyz=xyz,
                            start_charge=self.edit_start_charge or 0,
                            end_charge=self.edit_end_charge or 0)
 

@@ -38,7 +38,8 @@ test("edit water in the 3D editor from New job, use it, and run it with its edit
   await page.getByRole("tab", { name: "Provenance" }).click();
   await expect(page.getByRole("heading", { name: "Edited in the 3D editor" })).toBeVisible();
   await expect(page.getByTestId("edit-log")).toContainText("distance 1, 2, 1.0");
-  await expect(page.getByTestId("edit-start")).toContainText(/^3\r?\n/);
+  await expect(page.getByTestId("edit-start")).toContainText('"elements": ["O","H","H"]');
+  await expect(page.getByText(/qcw edit run start\.json --replay edits\.log/)).toBeVisible();
 });
 
 test("open and close the 3D editor 33 times in a row without a 503 from the service", async ({ page }) => {

@@ -1,30 +1,36 @@
 // The 3D editor in a frame. The editor page (editor.html, src/editorPage/main.tsx) has the
 // interface's own origin and policy, and it sends every edit to the workbench service with the
-// browser session's key, as this page does. The two windows talk by postMessage
-// (src/editorPage/protocol.ts): the frame says "qcw:editor-ready", this dialog answers
-// "qcw:editor-open" with what to open, the frame sends "qcw:editor-session" with the ID of each
-// service session it opens, and "qcw:editor-use" with the edited structure and its command log
-// when the researcher chooses Use this structure. Only the frame's own window, with this page's
-// origin, is heard. The dialog closes the frame's service sessions when it closes, and the page
-// closes them with a keepalive request when it unloads: a frame that is removed ends without
-// running its own clean-up, and the service keeps at most 32 sessions open.
+// browser session's key, as this page does. This dialog opens the service session on what the
+// editor shows, and the two windows talk by postMessage (src/editorPage/protocol.ts): the frame
+// says "qcw:editor-ready", this dialog answers "qcw:editor-open" with the session's ID, the frame
+// sends "qcw:editor-session" with the ID of each session it shows, and "qcw:editor-use" with the
+// edited structure and its command log when the researcher chooses Use this structure. Only the
+// frame's own window, with this page's origin, is heard.
+//
+// The dialog closes the sessions when it closes, because a frame that is removed ends without
+// running its own clean-up, and the service keeps at most 32 sessions open. A session the service
+// creates after the researcher has closed the dialog is closed when it arrives. When the page is
+// discarded, the dialog closes the sessions with a keepalive request; when the browser keeps the
+// page in its back-forward cache, the sessions stay open, so the editor works again when the
+// researcher comes back.
 import { useEffect, useRef, useState } from "react";
 import type { EditorSessionIn } from "@qcw/editor";
 import { Hint } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
 import { useApi } from "../app/api-context";
-import { isEditorMessage, type EditorOpenMessage } from "../editorPage/protocol";
+import { isEditorMessage, type EditorOpenMessage, type StructureRecord } from "../editorPage/protocol";
 import { Marking } from "../ui/Badges";
 import { Dialog } from "../ui/Dialog";
 
 /** What the editor hands back: the structure as XYZ text, its command log, its name and charge,
- *  and the structure the log starts from, as the service exported it. */
+ *  and the structure the log starts from, as the service exported it: a molecule record with its
+ *  bonds and bond orders, and its charge. */
 export interface EditedStructure {
   xyz: string;
   log: string;
   name: string | null;
   charge: number;
-  start: { xyz: string; charge: number };
+  start: { record: StructureRecord; charge: number };
 }
 
 const LOAD_TIMEOUT_MS = 15_000;
@@ -34,28 +40,53 @@ export { editedOrigin, logCommands } from "./editLog";
 export function EditorDialog({ open, onUse, onClose }: { open: EditorSessionIn; onUse: (m: EditedStructure) => void; onClose: () => void }) {
   const api = useApi();
   const frame = useRef<HTMLIFrameElement>(null);
-  // The service sessions the frame opened, which this dialog closes.
+  // What the dialog opens, as it was when the dialog opened; a host that renders a new object
+  // with the same content does not open another session.
+  const opening = useRef(open);
+  // The service sessions the dialog and the frame opened, which this dialog closes.
   const sessions = useRef(new Set<string>());
+  const [session, setSession] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => {
     const opened = sessions.current;
     const closeAll = (keepalive: boolean) => {
       for (const id of opened) void api.closeEditorSession(id, { keepalive }).catch(() => undefined);
       opened.clear();
     };
-    const unload = () => closeAll(true);
+    // persisted is true when the browser keeps the page in its back-forward cache.
+    const unload = (event: PageTransitionEvent) => { if (!event.persisted) closeAll(true); };
     window.addEventListener("pagehide", unload);
     return () => {
       window.removeEventListener("pagehide", unload);
       closeAll(false);
     };
   }, [api]);
-  const [ready, setReady] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  useEffect(() => {
+    let mounted = true;
+    api.openEditorSession(opening.current).then((state) => {
+      if (!mounted) {
+        void api.closeEditorSession(state.session_id).catch(() => undefined);
+        return;
+      }
+      sessions.current.add(state.session_id);
+      setSession(state.session_id);
+    }, (error: unknown) => {
+      if (mounted) setProblem(`The workbench service could not open the structure in the 3D editor: ${error instanceof Error ? error.message : String(error)}`);
+    });
+    return () => { mounted = false; };
+  }, [api]);
   const loadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stopLoadTimer = () => {
     if (loadTimer.current !== null) clearTimeout(loadTimer.current);
     loadTimer.current = null;
   };
+  useEffect(() => {
+    const own = frame.current?.contentWindow;
+    if (!ready || session === null || !own) return;
+    const message: EditorOpenMessage = { type: "qcw:editor-open", session_id: session };
+    own.postMessage(message, location.origin);
+  }, [ready, session]);
   useEffect(() => {
     const listen = (event: MessageEvent) => {
       const own = frame.current?.contentWindow;
@@ -64,8 +95,6 @@ export function EditorDialog({ open, onUse, onClose }: { open: EditorSessionIn; 
       if (data.type === "qcw:editor-ready") {
         stopLoadTimer();
         setReady(true);
-        const message: EditorOpenMessage = { type: "qcw:editor-open", ...open };
-        own.postMessage(message, location.origin);
       } else if (data.type === "qcw:editor-session") {
         sessions.current.add(data.session_id);
       } else if (data.type === "qcw:editor-error") {
@@ -73,12 +102,12 @@ export function EditorDialog({ open, onUse, onClose }: { open: EditorSessionIn; 
       } else {
         setProblem(null);
         onUse({ xyz: data.xyz, log: data.log, name: data.name, charge: data.molecule.charge ?? 0,
-          start: { xyz: data.start_xyz, charge: data.start_charge } });
+          start: { record: data.start, charge: data.start_charge } });
       }
     };
     window.addEventListener("message", listen);
     return () => window.removeEventListener("message", listen);
-  }, [open, onUse]);
+  }, [onUse]);
   useEffect(() => {
     loadTimer.current = setTimeout(() => {
       loadTimer.current = null;

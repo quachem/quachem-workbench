@@ -1,22 +1,38 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { MockWorkbench } from "../api/mock/mockApi";
+import type { EditorStateOut } from "../api/types";
 import { ApiProvider } from "../app/api-context";
 import { editedOrigin, EditorDialog, logCommands } from "./EditorDialog";
 
 const LOG = "# qcw editor log 1\n# start sha256:" + "0".repeat(64) + "\nelement O, 1  # typed\ndistance 1, 2, 1.0  # typed\n# end sha256:" + "1".repeat(64) + "\n";
-const START = { start_xyz: "1\nwater\nO 0.0 0.0 0.0\n", start_charge: 0 };
+const OXYGEN = { schema_version: 1 as const, name: "water", elements: ["O"], coordinates_angstrom: [[0, 0, 0]] as [number, number, number][],
+  charge: 0, multiplicity: 1, bonds: [] as [number, number, number][], parent_hash: null };
+const START = { start: OXYGEN, start_charge: 0 };
+const state = (session_id: string): EditorStateOut => ({ session_id, revision: 0, structures: [], active: 0, selection: [],
+  can_undo: false, can_redo: false, log_lines: 0 });
 
 function send(source: Window | null, data: unknown, origin = location.origin) {
   act(() => { window.dispatchEvent(new MessageEvent("message", { origin, source, data })); });
 }
 
-function withApi(ui: ReactElement) {
+function pagehide(persisted: boolean) {
+  const event = new Event("pagehide");
+  Object.defineProperty(event, "persisted", { value: persisted });
+  act(() => { window.dispatchEvent(event); });
+}
+
+/** Renders with a mock API whose editor sessions are opened by `opening`, by default at once. */
+function withApi(ui: ReactElement, opening?: () => Promise<EditorStateOut>) {
   const api = new MockWorkbench({ clock: { now: () => Date.parse("2026-11-28T09:00:00Z") } });
   const closed = vi.spyOn(api, "closeEditorSession");
-  return { closed, ...render(<ApiProvider api={api}>{ui}</ApiProvider>) };
+  const opened = vi.spyOn(api, "openEditorSession").mockImplementation(opening ?? (async () => state("editor-session-1")));
+  return { api, closed, opened, ...render(<ApiProvider api={api}>{ui}</ApiProvider>) };
 }
+
+/** Lets the mock's session answer arrive. */
+const settle = () => act(async () => { await Promise.resolve(); });
 
 describe("the 3D editor dialog", () => {
   it("hands the edited structure, its log and its starting structure to the form when the editor says use", () => {
@@ -25,7 +41,7 @@ describe("the 3D editor dialog", () => {
     const frame = screen.getByTitle("3D editor") as HTMLIFrameElement;
     send(frame.contentWindow, { type: "qcw:editor-use", molecule: { charge: 0 }, xyz: "1\n\nO 0 0 0\n", log: "element O\n", name: null, ...START });
     expect(onUse).toHaveBeenCalledWith({ xyz: "1\n\nO 0 0 0\n", log: "element O\n", name: null, charge: 0,
-      start: { xyz: "1\nwater\nO 0.0 0.0 0.0\n", charge: 0 } });
+      start: { record: OXYGEN, charge: 0 } });
   });
 
   it("hands the charge the researcher set in the editor to the form", () => {
@@ -34,7 +50,7 @@ describe("the 3D editor dialog", () => {
     const frame = screen.getByTitle("3D editor") as HTMLIFrameElement;
     send(frame.contentWindow, { type: "qcw:editor-use", molecule: { charge: -1 }, xyz: "2\n\nO 0 0 0\nH 0 0 0.97\n", log: "charge -1\n", name: "hydroxide", ...START });
     expect(onUse).toHaveBeenCalledWith({ xyz: "2\n\nO 0 0 0\nH 0 0 0.97\n", log: "charge -1\n", name: "hydroxide", charge: -1,
-      start: { xyz: "1\nwater\nO 0.0 0.0 0.0\n", charge: 0 } });
+      start: { record: OXYGEN, charge: 0 } });
   });
 
   it("ignores a message from another window", () => {
@@ -52,14 +68,31 @@ describe("the 3D editor dialog", () => {
     expect(onUse).not.toHaveBeenCalled();
   });
 
-  it("sends the structures to open once the editor says it is ready", () => {
+  it("opens the service session on the structures and sends its ID once the editor says it is ready", async () => {
     const water = { schema_version: 1 as const, elements: ["O"], coordinates_angstrom: [[0, 0, 0]] as [number, number, number][], charge: 0, multiplicity: 1, name_chosen: false };
-    withApi(<EditorDialog open={{ structures: [water] }} onUse={() => {}} onClose={() => {}} />);
+    const { opened } = withApi(<EditorDialog open={{ structures: [water] }} onUse={() => {}} onClose={() => {}} />);
     const frame = screen.getByTitle("3D editor") as HTMLIFrameElement;
     const post = vi.spyOn(frame.contentWindow!, "postMessage");
+    await settle();
     send(frame.contentWindow, { type: "qcw:editor-ready" });
-    expect(post).toHaveBeenCalledWith({ type: "qcw:editor-open", structures: [water] }, location.origin);
+    expect(opened.mock.calls).toEqual([[{ structures: [water] }]]);
+    expect(post).toHaveBeenCalledWith({ type: "qcw:editor-open", session_id: "editor-session-1" }, location.origin);
     expect(screen.queryByText("Loading the 3D editor...")).toBeNull();
+  });
+
+  it("opens one session when the host renders the dialog again with a new object of the same structures", async () => {
+    const { api, opened, rerender } = withApi(<EditorDialog open={{ structures: [] }} onUse={() => {}} onClose={() => {}} />);
+    await settle();
+    rerender(<ApiProvider api={api}><EditorDialog open={{ structures: [] }} onUse={() => {}} onClose={() => {}} /></ApiProvider>);
+    await settle();
+    expect(opened).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the service's reason when it cannot open the structure", async () => {
+    withApi(<EditorDialog open={{ structures: [] }} onUse={() => {}} onClose={() => {}} />,
+      () => Promise.reject(new Error("the file holds no structure")));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toBe(
+      "The workbench service could not open the structure in the 3D editor: the file holds no structure"));
   });
 
   it("shows the editor's reason when it cannot hand the structure over", () => {
@@ -71,37 +104,56 @@ describe("the 3D editor dialog", () => {
 });
 
 describe("the editor's service session", () => {
-  it("closes the session the editor opened when the dialog closes", () => {
+  it("closes the session it opened when the dialog closes", async () => {
     const { closed, unmount } = withApi(<EditorDialog open={{ structures: [] }} onUse={() => {}} onClose={() => {}} />);
-    const frame = screen.getByTitle("3D editor") as HTMLIFrameElement;
-    send(frame.contentWindow, { type: "qcw:editor-session", session_id: "editor-session-7" });
+    await settle();
     unmount();
-    expect(closed.mock.calls).toEqual([["editor-session-7", { keepalive: false }]]);
+    expect(closed.mock.calls).toEqual([["editor-session-1", { keepalive: false }]]);
   });
 
-  it("closes the session with a keepalive request when the page unloads", () => {
-    const { closed } = withApi(<EditorDialog open={{ structures: [] }} onUse={() => {}} onClose={() => {}} />);
-    const frame = screen.getByTitle("3D editor") as HTMLIFrameElement;
-    send(frame.contentWindow, { type: "qcw:editor-session", session_id: "editor-session-8" });
-    act(() => { window.dispatchEvent(new Event("pagehide")); });
-    expect(closed.mock.calls).toEqual([["editor-session-8", { keepalive: true }]]);
-  });
-
-  it("closes each session the editor opened once", () => {
-    const { closed, unmount } = withApi(<EditorDialog open={{ structures: [] }} onUse={() => {}} onClose={() => {}} />);
-    const frame = screen.getByTitle("3D editor") as HTMLIFrameElement;
-    send(frame.contentWindow, { type: "qcw:editor-session", session_id: "s1" });
-    send(frame.contentWindow, { type: "qcw:editor-session", session_id: "s2" });
-    send(frame.contentWindow, { type: "qcw:editor-session", session_id: "s1" });
-    unmount();
-    expect(closed.mock.calls).toEqual([["s1", { keepalive: false }], ["s2", { keepalive: false }]]);
-  });
-
-  it("closes no session that another window names", () => {
-    const { closed, unmount } = withApi(<EditorDialog open={{ structures: [] }} onUse={() => {}} onClose={() => {}} />);
-    send(window, { type: "qcw:editor-session", session_id: "someone-elses" });
+  it("closes a session the service opens after the researcher closed the dialog, once it arrives", async () => {
+    let answer: (s: EditorStateOut) => void = () => {};
+    const { closed, unmount } = withApi(<EditorDialog open={{ structures: [] }} onUse={() => {}} onClose={() => {}} />,
+      () => new Promise((resolve) => { answer = resolve; }));
     unmount();
     expect(closed).not.toHaveBeenCalled();
+    await act(async () => { answer(state("editor-session-late")); await Promise.resolve(); });
+    expect(closed.mock.calls).toEqual([["editor-session-late"]]);
+  });
+
+  it("closes the sessions with a keepalive request when the page is discarded", async () => {
+    const { closed } = withApi(<EditorDialog open={{ structures: [] }} onUse={() => {}} onClose={() => {}} />);
+    await settle();
+    const frame = screen.getByTitle("3D editor") as HTMLIFrameElement;
+    send(frame.contentWindow, { type: "qcw:editor-session", session_id: "editor-session-8" });
+    pagehide(false);
+    expect(closed.mock.calls).toEqual([["editor-session-1", { keepalive: true }], ["editor-session-8", { keepalive: true }]]);
+  });
+
+  it("keeps the sessions open when the browser keeps the page in its back-forward cache", async () => {
+    const { closed } = withApi(<EditorDialog open={{ structures: [] }} onUse={() => {}} onClose={() => {}} />);
+    await settle();
+    pagehide(true);
+    expect(closed).not.toHaveBeenCalled();
+  });
+
+  it("closes each session once", async () => {
+    const { closed, unmount } = withApi(<EditorDialog open={{ structures: [] }} onUse={() => {}} onClose={() => {}} />);
+    await settle();
+    const frame = screen.getByTitle("3D editor") as HTMLIFrameElement;
+    send(frame.contentWindow, { type: "qcw:editor-session", session_id: "editor-session-1" });
+    send(frame.contentWindow, { type: "qcw:editor-session", session_id: "s2" });
+    send(frame.contentWindow, { type: "qcw:editor-session", session_id: "s2" });
+    unmount();
+    expect(closed.mock.calls).toEqual([["editor-session-1", { keepalive: false }], ["s2", { keepalive: false }]]);
+  });
+
+  it("closes no session that another window names", async () => {
+    const { closed, unmount } = withApi(<EditorDialog open={{ structures: [] }} onUse={() => {}} onClose={() => {}} />);
+    await settle();
+    send(window, { type: "qcw:editor-session", session_id: "someone-elses" });
+    unmount();
+    expect(closed.mock.calls).toEqual([["editor-session-1", { keepalive: false }]]);
   });
 });
 

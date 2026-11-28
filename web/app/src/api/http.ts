@@ -11,7 +11,7 @@ import type { EntryQuery, JobQuery, LinkState, SetQuery, LiveEvent, WorkbenchApi
 import type { paths } from "./schema";
 import { readSse } from "./sse";
 import type {
-  ApprovalLimits, ArchiveLinkOut, PaperLinkOut, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, CheckOut, DepictIn, DepictOut, ProjectIn, ProjectPatch,
+  ApprovalLimits, ArchiveLinkOut, PaperLinkOut, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut, ProjectIn, ProjectPatch,
   ProjectOut, RebuildOut, RegisterIn, ResultOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, StartMode, StartModeOut, ServiceOut, SetOut, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, SetPage, Settings, SettingsPatch, SubmissionIn, SubmissionOut, TargetOut,
   ProgressOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn, TargetConfig,
 } from "./types";
@@ -262,6 +262,9 @@ export class HttpWorkbench implements WorkbenchApi {
   }
   prepareMolecule(body: PrepareIn): Promise<PreparedOut> {
     return this.call(() => this.client.POST("/api/v1/molecules/prepare", { body }));
+  }
+  openEditorSession(body: EditorSessionIn): Promise<EditorStateOut> {
+    return this.call(() => this.client.POST("/api/v1/editor/sessions", { body }));
   }
   async closeEditorSession(session_id: string, options: { keepalive?: boolean } = {}): Promise<void> {
     await this.call(() => this.client.DELETE("/api/v1/editor/sessions/{session_id}",

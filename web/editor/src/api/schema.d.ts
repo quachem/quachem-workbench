@@ -348,8 +348,9 @@ export interface paths {
          * @description The structures, the active one as a molecule record and XYZ text, and the command log,
          *     for a calculation, a file or the structure's provenance. The XYZ text has 9 decimals, the
          *     precision of the content hash, so a job that runs it has the molecule_hash the log ends on
-         *     (with the same charge). start_xyz and start_charge give the structure the log starts from;
-         *     its coordinates read back exactly, so the log replays on it to the same end.
+         *     (with the same charge). start and start_charge give the structure the log starts from, as a
+         *     molecule record with its bonds and bond orders and coordinates that read back as the same
+         *     floats, so the log replays on it to the same end.
          */
         get: operations["export_editor_session"];
         put?: never;
@@ -2101,21 +2102,22 @@ export interface components {
             end_charge: number;
             /** Log */
             log: string;
+            start?: components["schemas"]["StructureRecord"] | null;
             /** Start Charge */
             start_charge: number;
             /** Start Xyz */
-            start_xyz: string;
+            start_xyz?: string | null;
         };
         /** EditorFileIn */
         EditorFileIn: {
             /**
              * Charge
-             * @description The charge of every structure in the file; without it, an SDF or MOL file's formal charges give it and an XYZ file's structures have charge 0.
+             * @description The charge of every structure in the file; without it, a molecule record's charge or an SDF or MOL file's formal charges give it, and an XYZ file's structures have charge 0.
              */
             charge?: number | null;
             /**
              * Name
-             * @description The file's name; its suffix (.xyz, .sdf or .mol) says how to read it.
+             * @description The file's name; its suffix (.xyz, .json for a molecule record, .sdf or .mol) says how to read it.
              */
             name: string;
             /** Text */
@@ -2270,10 +2272,9 @@ export interface components {
             /** Log */
             log: string;
             molecule: components["schemas"]["Molecule"] | null;
+            start: components["schemas"]["StructureRecord"];
             /** Start Charge */
             start_charge: number;
-            /** Start Xyz */
-            start_xyz: string;
             /** Structures */
             structures: components["schemas"]["StructureOut"][];
             /** Xyz */
@@ -4300,6 +4301,51 @@ export interface components {
             schema_version: 1;
             /** V1 Issues */
             v1_issues: string[];
+        };
+        /**
+         * StructureRecord
+         * @description A structure in the molecule record format (the fields of Molecule, schema_version 1)
+         *     without Molecule's version 1 checks, so it may also hold a structure version 1 cannot compute,
+         *     such as an empty one or one with an odd electron count. It keeps the bonds with their orders,
+         *     and JSON writes and reads its coordinates back as the same floats. A job keeps the structure
+         *     the 3D editor started from in this form (core/edit_history.py), and the editor opens a .json
+         *     file that holds one (editor/files.py).
+         */
+        StructureRecord: {
+            /** Bonds */
+            bonds?: [
+                number,
+                number,
+                number
+            ][] | null;
+            /**
+             * Charge
+             * @default 0
+             */
+            charge: number;
+            /** Coordinates Angstrom */
+            coordinates_angstrom: [
+                number,
+                number,
+                number
+            ][];
+            /** Elements */
+            elements: string[];
+            /**
+             * Multiplicity
+             * @default 1
+             */
+            multiplicity: number;
+            /** Name */
+            name?: string | null;
+            /** Parent Hash */
+            parent_hash?: string | null;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
         };
         /** SubmissionIn */
         SubmissionIn: {

@@ -1,6 +1,7 @@
 // Build the declarative job input (TOML) that the service parses (Plan 1, core/inputfile.py).
 // The interface sends the same input a researcher could write by hand, so a job from the
 // interface and one from `qcw submit` go through the same parsing and checks.
+import type { StructureRecord } from "../api/types";
 
 export type Task = "single-point" | "opt" | "freq" | "opt-freq";
 
@@ -18,10 +19,11 @@ export interface MoleculeEntry {
 }
 
 /** A structure's history in the 3D editor: the command log, the structure the log starts from as
- *  XYZ text, and the charge at each end. The service checks the log's start and end against them. */
+ *  a molecule record with its bonds and bond orders, and the charge at each end. The service
+ *  checks that the log starts on that structure and ends on the job's atoms and coordinates. */
 export interface EditRecord {
   log: string;
-  startXyz: string;
+  start: StructureRecord;
   startCharge: number;
   endCharge: number;
 }
@@ -49,6 +51,31 @@ export function tomlString(value: string): string {
   return out + '"';
 }
 
+/** A TOML number. JavaScript writes the fewest digits that read back to the same float, in a form
+ *  TOML reads (1e-7, 1.5e+21). */
+function tomlNumber(value: number): string {
+  if (!Number.isFinite(value)) throw new Error(`a job input cannot hold the number ${value}`);
+  return String(value);
+}
+
+/** A TOML array of numbers, or of such arrays. */
+function tomlArray(values: readonly (number | readonly number[])[]): string {
+  return `[${values.map((v) => (typeof v === "number" ? tomlNumber(v) : tomlArray(v))).join(", ")}]`;
+}
+
+/** A molecule record as a TOML inline table, its fields in the record's order; a null field is
+ *  left out, as TOML has no null. */
+export function tomlRecord(r: StructureRecord): string {
+  const fields: string[] = [`schema_version = ${r.schema_version ?? 1}`];
+  if (r.name != null) fields.push(`name = ${tomlString(r.name)}`);
+  fields.push(`elements = [${r.elements.map(tomlString).join(", ")}]`,
+    `coordinates_angstrom = ${tomlArray(r.coordinates_angstrom)}`,
+    `charge = ${tomlNumber(r.charge ?? 0)}`, `multiplicity = ${tomlNumber(r.multiplicity ?? 1)}`);
+  if (r.bonds != null) fields.push(`bonds = ${tomlArray(r.bonds)}`);
+  if (r.parent_hash != null) fields.push(`parent_hash = ${tomlString(r.parent_hash)}`);
+  return `{ ${fields.join(", ")} }`;
+}
+
 export function buildJobInput(calc: CalculationChoice, molecules: readonly MoleculeEntry[]): string {
   if (molecules.length === 0) {
     throw new Error("a job input needs at least one molecule");
@@ -65,7 +92,7 @@ export function buildJobInput(calc: CalculationChoice, molecules: readonly Molec
     }
     if (m.charge !== null) lines.push(`charge = ${m.charge}`);
     if (m.edit !== undefined) {
-      lines.push(`edit_log = ${tomlString(m.edit.log)}`, `edit_start = ${tomlString(m.edit.startXyz)}`,
+      lines.push(`edit_log = ${tomlString(m.edit.log)}`, `edit_start = ${tomlRecord(m.edit.start)}`,
         `edit_start_charge = ${m.edit.startCharge}`, `edit_end_charge = ${m.edit.endCharge}`);
     }
   }

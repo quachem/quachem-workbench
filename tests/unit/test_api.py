@@ -683,15 +683,28 @@ def _edited(env, lines, structure=EDGE_WATER) -> dict:
     return env.client.get(f"/api/v1/editor/sessions/{sid}/export", headers=env.auth()).json()
 
 
+def _toml(value) -> str:
+    """A TOML value for a JSON-like value; a None field of a table is left out."""
+    if isinstance(value, dict):
+        return "{ " + ", ".join(f"{k} = {_toml(v)}" for k, v in value.items()
+                                if v is not None) + " }"
+    if isinstance(value, list | tuple):
+        return "[" + ", ".join(_toml(v) for v in value) + "]"
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    return json.dumps(value)  # a JSON string or number is a valid TOML one
+
+
 def _edited_input(exported: dict, *, xyz: str | None = None, charge: int | None = None,
-                  start_xyz: str | None = None) -> str:
-    # A JSON string is a valid TOML basic string.
+                  start: dict | str | None = None, log: str | None = None) -> str:
+    """A job input with the editor's export as the interface writes it: the starting structure
+    as a TOML table, or the XYZ text given as `start`."""
     lines = ['[calculation]', 'task = "single-point"', 'method = "hf"', 'basis = "def2-svp"', '',
              '[[molecule]]', 'name = "water"', f"xyz = {json.dumps(xyz or exported['xyz'])}"]
     if charge is not None:
         lines.append(f"charge = {charge}")
-    lines += [f"edit_log = {json.dumps(exported['log'])}",
-              f"edit_start = {json.dumps(start_xyz or exported['start_xyz'])}",
+    lines += [f"edit_log = {json.dumps(log or exported['log'])}",
+              f"edit_start = {_toml(start or exported['start'])}",
               f"edit_start_charge = {exported['start_charge']}",
               f"edit_end_charge = {exported['molecule']['charge']}"]
     return "\n".join(lines) + "\n"
@@ -728,7 +741,7 @@ def test_a_submission_whose_edit_log_ends_on_another_structure_is_refused(demo_e
 
 def test_a_submission_whose_edit_start_is_another_structure_is_refused(demo_env):
     exported = _edited(demo_env, ["distance 1, 2, 0.96"])
-    r = _submit_edited(demo_env, _edited_input(exported, start_xyz="2\n\nO 0 0 0\nH 0 0 0.96\n"))
+    r = _submit_edited(demo_env, _edited_input(exported, start="2\n\nO 0 0 0\nH 0 0 0.96\n"))
     assert r.status_code == 422
     assert r.json()["detail"].startswith(
         f"the job input: molecule 'water': the edit log starts from {EDGE_WATER_HASH}, but "
@@ -768,8 +781,8 @@ def test_the_served_result_of_an_edited_job_carries_its_history_in_the_provenanc
     job_id, exported = _finished_edited_job(demo_env)
     body = demo_env.client.get(f"/api/v1/jobs/{job_id}/result", headers=demo_env.auth()).json()
     assert body["result"]["provenance"]["edit"] == {
-        "log": exported["log"], "start_xyz": exported["start_xyz"], "start_charge": 0,
-        "end_charge": 0}
+        "log": exported["log"], "start": exported["start"], "start_xyz": None,
+        "start_charge": 0, "end_charge": 0}
 
 
 def test_the_result_file_of_an_edited_job_stays_as_the_engine_wrote_it(demo_env):
@@ -797,16 +810,92 @@ def test_the_paper_download_of_an_edited_job_carries_its_history(demo_env):
     assert json.loads(z.read(name))["provenance"]["edit"]["log"] == exported["log"]
 
 
+def _replay(env, start_json: str, log: str) -> dict:
+    sid = env.client.post("/api/v1/editor/sessions", headers=env.auth(), json={
+        "file": {"name": "start.json", "text": start_json}}).json()["session_id"]
+    return env.client.post(f"/api/v1/editor/sessions/{sid}/replay", json={"log": log},
+                           headers=env.auth()).json()
+
+
+def _replayed_hash(env, spec) -> tuple[bool, str]:
+    """Opens the job's stored starting structure as start.json, as the Provenance tab saves it,
+    replays the job's log on it, and returns whether every line ran and the end hash."""
+    replayed = _replay(env, spec.edit.start.model_dump_json(), spec.edit.log)
+    return replayed["ok"], replayed["state"]["structures"][0]["content_hash"]
+
+
+def _acrolein_edited_job(env):
+    prepared = env.client.post("/api/v1/molecules/prepare", headers=env.auth(), json={
+        "format": "smiles", "text": "C=CC=O", "name": "acrolein"}).json()["molecule"]
+    assert sorted({order for _, _, order in prepared["bonds"]}) == [1.0, 2.0]
+    exported = _edited(env, ["delete 8", "delete 7", "addh"], structure=prepared)
+    r = _submit_edited(env, _edited_input(exported))
+    assert r.status_code == 201, r.text
+    return env.ctx.storage.spec(r.json()["jobs"][0]["job_id"])
+
+
 def test_the_edits_in_a_job_record_replay_to_the_structure_the_job_ran(demo_env):
     job_id, _ = _finished_edited_job(demo_env)
     spec = demo_env.ctx.storage.spec(job_id)
-    sid = demo_env.client.post("/api/v1/editor/sessions", headers=demo_env.auth(), json={
-        "file": {"name": "start.xyz", "text": spec.edit.start_xyz,
-                 "charge": spec.edit.start_charge}}).json()["session_id"]
-    replayed = demo_env.client.post(f"/api/v1/editor/sessions/{sid}/replay",
-                                    json={"log": spec.edit.log}, headers=demo_env.auth()).json()
-    assert (replayed["ok"], replayed["state"]["structures"][0]["content_hash"]) == (
-        True, spec.molecule.content_hash)
+    assert _replayed_hash(demo_env, spec) == (True, spec.molecule.content_hash)
+
+
+def test_the_edits_of_a_structure_from_smiles_with_a_double_bond_replay_from_the_job_record(
+        demo_env):
+    # addh after the two deletions reads the bond orders RDKit gave (C=C and C=O).
+    spec = _acrolein_edited_job(demo_env)
+    assert _replayed_hash(demo_env, spec) == (True, spec.molecule.content_hash)
+
+
+def test_the_edits_of_a_structure_from_smiles_with_a_double_bond_fail_at_addh_without_bond_orders(
+        demo_env):
+    # The start without its bonds gets single bonds from the distances, as XYZ text does.
+    spec = _acrolein_edited_job(demo_env)
+    single = spec.edit.start.model_copy(update={"bonds": None}).model_dump_json()
+    replayed = _replay(demo_env, single, spec.edit.log)
+    assert replayed["ok"] is False
+    assert replayed["error"].startswith('line 3, "addh": the result is now sha256:')
+
+
+def test_a_submission_whose_log_commands_do_not_lead_from_its_start_to_its_end_is_accepted(
+        demo_env):
+    # The service checks the log's "# start" and "# end" lines; it does not run the commands
+    # between them (docs/decisions.md, "A structure's command log in the job record").
+    exported = _edited(demo_env, ["distance 1, 2, 0.96"])
+    lines = exported["log"].rstrip("\n").split("\n")
+    header = "\n".join(line for line in lines[:-1] if line.startswith("#"))
+    log = f"{header}\nthis is not a command\ndelete 1\n{lines[-1]}\n"
+    assert "distance" not in log
+    r = _submit_edited(demo_env, _edited_input(exported, log=log))
+    assert r.status_code == 201, r.text
+    assert demo_env.ctx.storage.spec(r.json()["jobs"][0]["job_id"]).edit.log == log
+
+
+def test_a_submission_with_its_starting_structure_as_xyz_text_is_accepted(demo_env):
+    # The form the interface wrote before the molecule record.
+    exported = _edited(demo_env, ["scene name edited water"])
+    start = "3\nwater\nO 0 0 0.1173\nH 0 0.75720000045 -0.4692\nH 0 -0.7572 -0.4692\n"
+    r = _submit_edited(demo_env, _edited_input(exported, start=start))
+    assert r.status_code == 201, r.text
+    edit = demo_env.ctx.storage.spec(r.json()["jobs"][0]["job_id"]).edit
+    assert (edit.start, edit.start_xyz) == (None, start)
+
+
+def test_a_submission_whose_start_record_and_start_charge_differ_is_refused(demo_env):
+    exported = _edited(demo_env, ["scene name edited water"])
+    r = _submit_edited(demo_env, _edited_input(exported, start={**exported["start"], "charge": 1}))
+    assert (r.status_code, r.json()["detail"]) == (422, (
+        "the job input: molecule 'water': edit_start has charge 1, but edit_start_charge is 0; "
+        "give the same charge in both"))
+
+
+def test_a_submission_with_an_edit_start_charge_beyond_1000_is_refused(demo_env):
+    exported = _edited(demo_env, ["scene name edited water"])
+    text = _edited_input(exported).replace("edit_start_charge = 0", "edit_start_charge = 1001")
+    r = _submit_edited(demo_env, text)
+    assert r.status_code == 422
+    assert "edit_start_charge" in r.json()["detail"]
+    assert "less than or equal to 1000" in r.json()["detail"]
 
 
 def test_a_rerun_keeps_the_edit_history_of_its_structure(demo_env):

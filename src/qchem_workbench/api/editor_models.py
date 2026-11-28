@@ -9,7 +9,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from ..core.molecule import Molecule
+from ..core.molecule import Molecule, StructureRecord
 from ..editor.commands import CommandKind
 from ..editor.parsing import MAX_LINE_LENGTH
 from ..editor.session import Source
@@ -81,14 +81,15 @@ class StructureOut(BaseModel):
 class EditorFileIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    name: str = Field(min_length=1, max_length=255, pattern=r"(?i)^[^/\\]+\.(xyz|sdf|mol)$",
-                      description="The file's name; its suffix (.xyz, .sdf or .mol) says how to "
-                                  "read it.")
+    name: str = Field(min_length=1, max_length=255, pattern=r"(?i)^[^/\\]+\.(xyz|json|sdf|mol)$",
+                      description="The file's name; its suffix (.xyz, .json for a molecule "
+                                  "record, .sdf or .mol) says how to read it.")
     text: str = Field(max_length=MAX_FILE_CHARS)
     charge: int | None = Field(default=None, ge=-1000, le=1000,
                                description="The charge of every structure in the file; "
-                                           "without it, an SDF or MOL file's formal charges "
-                                           "give it and an XYZ file's structures have charge 0.")
+                                           "without it, a molecule record's charge or an SDF "
+                                           "or MOL file's formal charges give it, and an XYZ "
+                                           "file's structures have charge 0.")
 
 
 class EditorSessionIn(BaseModel):
@@ -230,10 +231,10 @@ class ExportOut(BaseModel):
     molecule: Molecule | None
     xyz: str | None
     log: str
-    # The structure the log starts from, as XYZ text that reads back to the same coordinates, and
-    # its charge. A job keeps them with the log (core/edit_history.py), so the edits can be
-    # repeated from the job's record.
-    start_xyz: str
+    # The structure the log starts from, as a molecule record with its bonds and bond orders and
+    # coordinates that read back as the same floats, and its charge. A job keeps them with the log
+    # (core/edit_history.py), so qcw edit run can repeat the edits from the job's record.
+    start: StructureRecord
     start_charge: int
 
 

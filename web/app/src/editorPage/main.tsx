@@ -1,18 +1,20 @@
 // The 3D editor page, editor.html, which the interface opens in a frame of its own origin
-// (src/editor/EditorDialog.tsx). The page says "qcw:editor-ready" to its parent, opens what the
-// parent sends with "qcw:editor-open", posts "qcw:editor-session" with the service session's ID
-// so the parent can close it, and posts "qcw:editor-use" with the edited structure and its
-// command log when the researcher chooses Use this structure (protocol.ts). The workbench
-// service opens and edits the structure; this page draws it. The parent closes the session,
+// (src/editor/EditorDialog.tsx). The page says "qcw:editor-ready" to its parent, shows the
+// service session whose ID the parent sends with "qcw:editor-open", posts "qcw:editor-session"
+// with the ID of each session it shows so the parent can close it, and posts "qcw:editor-use"
+// with the edited structure and its command log when the researcher chooses Use this structure
+// (protocol.ts). The parent opens the first session itself, so a session the service creates
+// after the researcher has closed the dialog still reaches the parent, which closes it. The
+// workbench service edits the structure; this page draws it. The parent closes the sessions,
 // because a frame that the parent removes ends without running React's clean-up. The page has
 // the interface's own policy (style-src 'self'), so its styles come from the bundle's stylesheet
 // only; the viewer and three.js set style properties on elements, which that policy allows.
-import { EditorClient, MoleculeEditor, type EditorSessionIn, type EditorStateOut } from "@qcw/editor";
+import { EditorClient, MoleculeEditor, type EditorStateOut } from "@qcw/editor";
 import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../styles/tokens.css";
 import "./editorPage.css";
-import { isEditorOpenMessage, sessionOf, type EditorMessage } from "./protocol";
+import { isEditorOpenMessage, type EditorMessage } from "./protocol";
 import { editorTransport, signedIn } from "./transport";
 
 const framed = window.parent !== window;
@@ -23,18 +25,18 @@ function post(message: EditorMessage): void {
 
 function EditorPage() {
   const client = useMemo(() => new EditorClient(editorTransport), []);
-  const [open, setOpen] = useState<EditorSessionIn | null>(null);
+  const [open, setOpen] = useState<{ session_id: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const state = useRef<EditorStateOut | null>(null);
-  // Use this structure waits for the service session, which opens after the structure arrives.
+  // Use this structure waits until the page shows the service session the parent sent.
   const [sessionReady, setSessionReady] = useState(false);
 
   useEffect(() => {
     const listen = (event: MessageEvent) => {
       if (event.origin !== location.origin || event.source !== window.parent || !isEditorOpenMessage(event.data)) return;
       setProblem(null);
-      setOpen(sessionOf(event.data));
+      setOpen({ session_id: event.data.session_id });
     };
     window.addEventListener("message", listen);
     if (framed) post({ type: "qcw:editor-ready" });
@@ -63,7 +65,7 @@ function EditorPage() {
         return;
       }
       post({ type: "qcw:editor-use", molecule: exported.molecule, xyz: exported.xyz, log: exported.log, name: active?.name ?? null,
-        start_xyz: exported.start_xyz, start_charge: exported.start_charge });
+        start: exported.start, start_charge: exported.start_charge });
     } catch (error) {
       const message = `The workbench service could not export the structure: ${error instanceof Error ? error.message : String(error)}`;
       setProblem(message);

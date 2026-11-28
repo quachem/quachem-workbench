@@ -1,6 +1,6 @@
 import pytest
 
-from qchem_workbench.core.molecule import Molecule, parse_xyz
+from qchem_workbench.core.molecule import Molecule
 from qchem_workbench.editor.errors import EditError, FileError
 from qchem_workbench.editor.files import read_structures, read_xyz
 from qchem_workbench.editor.palette import DISPLAY_COLOUR, PALETTE, contrast_ratio, display_colour
@@ -128,11 +128,25 @@ def test_xyz_text_read_back_gives_the_structures_content_hash():
     assert Molecule.from_xyz(edge.to_xyz()).content_hash == edge.content_hash
 
 
-def test_exact_xyz_text_reads_back_to_the_same_coordinates():
-    edge = Structure(elements=("O", "H"),
-                     coordinates=((0, 0, 0.00001), (0, 0.75720000045, -0.4692)))
-    assert edge.to_xyz(exact=True) == "2\n\nO 0.0 0.0 0.00001\nH 0.0 0.75720000045 -0.4692\n"
-    assert parse_xyz(edge.to_xyz(exact=True))[1] == edge.coordinates
+def test_a_structure_record_read_back_has_the_same_coordinates_and_bond_orders():
+    structure = Structure(elements=("C", "O"),
+                          coordinates=((0, 0, 0.00001), (0, 0.75720000045, 1.2)),
+                          bonds=(Bond(0, 1, 2.0),), charge=1, name="CO+")
+    back = read_structures("start.json", structure.to_record().model_dump_json())[0]
+    assert (back.coordinates, back.bonds, back.charge, back.name) == (
+        ((0.0, 0.0, 0.00001), (0.0, 0.75720000045, 1.2)), (Bond(0, 1, 2.0),), 1, "CO+")
+
+
+def test_a_structure_record_without_bonds_gets_them_from_the_distances():
+    text = ('{"elements": ["O", "H", "H"], "coordinates_angstrom": [[0, 0, 0.1173], '
+            '[0, 0.7572, -0.4692], [0, -0.7572, -0.4692]]}')
+    assert read_structures("water.json", text)[0].bonds == (Bond(0, 1, 1.0), Bond(0, 2, 1.0))
+
+
+def test_a_json_file_that_is_not_a_molecule_record_is_refused_with_the_field_that_fails():
+    with pytest.raises(FileError,
+                       match="the file is not a molecule record: elements: Field required"):
+        read_structures("start.json", '{"coordinates_angstrom": []}')
 
 
 def test_an_xyz_header_that_disagrees_is_refused_with_the_python_message():
@@ -176,7 +190,7 @@ def test_a_file_that_is_not_a_molfile_is_refused():
 
 
 def test_a_file_with_another_suffix_is_refused():
-    with pytest.raises(FileError, match="the editor opens .xyz, .sdf and .mol files"):
+    with pytest.raises(FileError, match="the editor opens .xyz, .json, .sdf and .mol files"):
         read_structures("water.pdb", "")
 
 

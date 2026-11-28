@@ -141,6 +141,12 @@ async function gesture(from: number, to: number, button = 0) {
 }
 
 describe("MoleculeEditor", () => {
+  it("shows a session the host opened without opening another", async () => {
+    render(<MoleculeEditor client={client as unknown as EditorClient} open={{ session_id: SID }} />);
+    await opened("2 atoms");
+    expect([client.state.mock.calls[0], client.open.mock.calls.length]).toEqual([[SID], 0]);
+  });
+
   it("shows the service's prompt for a command that needs an argument", async () => {
     client.input.mockResolvedValueOnce(reply({ prompt: "distance: pick the first atom or type its index", expects: ATOM_ARG, command: "distance" }));
     await mount();

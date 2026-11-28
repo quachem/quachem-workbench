@@ -361,7 +361,7 @@ def test_a_structure_larger_than_the_budget_is_reported_as_not_checked_unless_it
     assert [s.chemistry_checked for s in answer] == [True, False]
 
 
-def test_export_gives_the_structure_the_log_starts_from_as_xyz_that_reads_back_exactly(api_env):
+def test_export_gives_the_structure_the_log_starts_from_as_a_record_with_its_bonds(api_env):
     record = {"name": "water", "elements": ["O", "H", "H"],
               "coordinates_angstrom": [[0, 0, 0.1173], [0, 0.75720000045, -0.4692],
                                        [0, -0.7572, -0.4692]], "charge": 2}
@@ -371,8 +371,12 @@ def test_export_gives_the_structure_the_log_starts_from_as_xyz_that_reads_back_e
                         json={"line": "distance 1, 2, 0.96"}, headers=api_env.auth())
     body = api_env.client.get(f"/api/v1/editor/sessions/{sid}/export",
                               headers=api_env.auth()).json()
-    assert (body["start_xyz"], body["start_charge"]) == (
-        "3\nwater\nO 0.0 0.0 0.1173\nH 0.0 0.75720000045 -0.4692\nH 0.0 -0.7572 -0.4692\n", 2)
+    assert (body["start"], body["start_charge"]) == ({
+        "schema_version": 1, "name": "water", "elements": ["O", "H", "H"],
+        "coordinates_angstrom": [[0.0, 0.0, 0.1173], [0.0, 0.75720000045, -0.4692],
+                                 [0.0, -0.7572, -0.4692]],
+        "charge": 2, "multiplicity": 1, "bonds": [[0, 1, 1.0], [0, 2, 1.0]],
+        "parent_hash": None}, 2)
 
 
 def test_a_file_opens_with_the_charge_given_for_it(api_env):

@@ -1,7 +1,7 @@
 // The one interface every screen uses to reach the workbench. Two adapters implement it:
 // http.ts talks to the service, and mock/mockApi.ts simulates it for development and tests.
 import type {
-  ApprovalLimits, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, ArchiveLinkOut, PaperLinkOut, JobState, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, CheckOut, DepictIn, DepictOut,
+  ApprovalLimits, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, ArchiveLinkOut, PaperLinkOut, JobState, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut,
   ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, StartMode, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, StartModeOut, ServiceOut, SetOut, SetPage, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn,
   TargetConfig,
@@ -164,7 +164,9 @@ export interface WorkbenchApi {
   checkBasis(name: string, elements: string[]): Promise<BasisCheckOut>;
   /** Build the 3D structure of a SMILES string, a sketch or a structure file, on the researcher's computer. */
   prepareMolecule(body: PrepareIn): Promise<PreparedOut>;
-  /** Close a 3D editor session that the editor page opened; `keepalive` lets the request finish while the page closes. */
+  /** Open a 3D editor session on a structure file or structure records, which the editor page then shows. */
+  openEditorSession(body: EditorSessionIn): Promise<EditorStateOut>;
+  /** Close a 3D editor session; `keepalive` lets the request finish while the page closes. */
   closeEditorSession(sessionId: string, options?: { keepalive?: boolean }): Promise<void>;
   /** Check a SMILES string as the researcher types: its formula, or a plain-language explanation of what is wrong. Nothing is prepared. */
   checkSmiles(text: string, signal?: AbortSignal): Promise<CheckOut>;
@@ -265,6 +267,7 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
   basisSets: { method: "get", path: "/api/v1/basis-sets", status: 200 },
   checkBasis: { method: "post", path: "/api/v1/basis-sets/check", status: 200 },
   prepareMolecule: { method: "post", path: "/api/v1/molecules/prepare", status: 200 },
+  openEditorSession: { method: "post", path: "/api/v1/editor/sessions", status: 201 },
   closeEditorSession: { method: "delete", path: "/api/v1/editor/sessions/{session_id}", status: 204 },
   checkSmiles: { method: "post", path: "/api/v1/molecules/check", status: 200 },
   depict: { method: "post", path: "/api/v1/molecules/depict", status: 200 },
@@ -289,7 +292,6 @@ export const NOT_USED: Record<string, string> = {
   "get /api/v1/downloads/archive": "a browser follows this link itself, with the single-use token the link carries, so no call of the interface reaches it",
   "get /api/v1/events": "subscribe() reads it as Server-Sent Events; its data is a JobOut or, for event: target, a TargetOut, for event: project, a ProjectOut",
   "get /api/v1/editor/vocabulary": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
-  "post /api/v1/editor/sessions": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
   "get /api/v1/editor/sessions/{session_id}": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
   "post /api/v1/editor/sessions/{session_id}/commands": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
   "post /api/v1/editor/sessions/{session_id}/input": "the 3D editor (@qcw/editor) calls the editor routes through its own client",

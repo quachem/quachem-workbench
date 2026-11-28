@@ -6,7 +6,7 @@
 import { ApiError, JOB_PAGE_SIZE, REASON_MESSAGE, ServiceUnreachable, SET_PAGE_SIZE } from "../port";
 import type { EntryQuery, JobQuery, LinkState, LiveEvent, SetQuery, WorkbenchApi } from "../port";
 import type {
-  ApprovalLimits, EntryPage, HealthOut, HoldOut, JobEntry, SetSummaryOut, JobOut, JobPage, JobState, ArchiveLinkOut, PaperLinkOut, MethodsOut, BasisListOut, BasisCheckOut, NameLookupOut, NameMatch, PrepareIn, PreparedOut, CheckOut, DepictIn, DepictOut, SetPage,
+  ApprovalLimits, EntryPage, HealthOut, HoldOut, JobEntry, SetSummaryOut, JobOut, JobPage, JobState, ArchiveLinkOut, PaperLinkOut, MethodsOut, BasisListOut, BasisCheckOut, NameLookupOut, NameMatch, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut, SetPage,
   MoveIn, ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, ScaleFactorOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, StartMode, StartModeOut, ServiceOut, SetOut, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetConfig, TargetOut, TargetPatch, Task, AuthAnswerIn, AuthPromptOut, AutomationKeyIn,
   AutomationSetupOut, ConnectionOut, ImageBuildIn, ImageStateOut, RemoteConfig, SlurmConfig,
@@ -306,6 +306,7 @@ export class MockWorkbench implements WorkbenchApi {
   private unavailable = new Map<string, string>();
   private unchecked = new Set<string>();
   private rebuilding = false;
+  private editorSessions = 0;
   /** When each target was last asked (ms), and which targets have a check under way. */
   private checkedAt = new Map<string, number>();
   private checking = new Set<string>();
@@ -1303,7 +1304,15 @@ export class MockWorkbench implements WorkbenchApi {
       files: Object.keys(files).length, skipped: skipped.length };
   }
 
-  /** The mock has no editor service, so its editor page opens no session; closing one changes nothing. */
+  /** The mock has no editor service: a session it opens holds no structure, and its editor page
+   *  shows the sign-in message. Closing a session changes nothing. */
+  async openEditorSession(_body: EditorSessionIn): Promise<EditorStateOut> {
+    this.ready();
+    this.editorSessions += 1;
+    return { session_id: `mock-editor-${this.editorSessions}`, revision: 0, structures: [], active: 0, selection: [],
+      can_undo: false, can_redo: false, log_lines: 0 };
+  }
+
   async closeEditorSession(_sessionId: string): Promise<void> {
     this.ready();
   }

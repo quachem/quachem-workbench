@@ -296,8 +296,9 @@ def export_editor_session(session_id: str, ctx: Ctx, who: Who) -> ExportOut:
     """The structures, the active one as a molecule record and XYZ text, and the command log,
     for a calculation, a file or the structure's provenance. The XYZ text has 9 decimals, the
     precision of the content hash, so a job that runs it has the molecule_hash the log ends on
-    (with the same charge). start_xyz and start_charge give the structure the log starts from;
-    its coordinates read back exactly, so the log replays on it to the same end."""
+    (with the same charge). start and start_charge give the structure the log starts from, as a
+    molecule record with its bonds and bond orders and coordinates that read back as the same
+    floats, so the log replays on it to the same end."""
     handle = _handle(ctx, session_id)
     with handle.lock:
         session = handle.session
@@ -309,4 +310,4 @@ def export_editor_session(session_id: str, ctx: Ctx, who: Who) -> ExportOut:
             molecule=None if active.v1_issues() else active.to_molecule(),
             xyz=active.to_xyz() if active.elements else None,
             log=format_log(session.initial, session.log),
-            start_xyz=start.to_xyz(exact=True), start_charge=start.charge)
+            start=start.to_record(), start_charge=start.charge)

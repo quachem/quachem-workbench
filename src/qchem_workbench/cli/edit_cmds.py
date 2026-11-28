@@ -27,7 +27,8 @@ edit_app = typer.Typer(no_args_is_help=True, help=(
     "and log as the editor window. " + EXIT_HELP))
 
 FileArgument = Annotated[Path, typer.Argument(
-    exists=True, dir_okay=False, help="The structure to edit: an .xyz, .sdf or .mol file")]
+    exists=True, dir_okay=False,
+    help="The structure to edit: an .xyz, .sdf or .mol file, or a molecule record in .json")]
 
 
 def _read(path: Path, what: str, as_json: bool) -> str:
@@ -99,8 +100,8 @@ def run(file: FileArgument,
         replay: Annotated[Path | None, typer.Option(
             exists=True, dir_okay=False, help="An editor log to replay first")] = None,
         charge: Annotated[int | None, typer.Option(
-            help="The structure's charge; without it, an SDF or MOL file's formal charges "
-                 "give it and an XYZ file has charge 0")] = None,
+            help="The structure's charge; without it, a molecule record's charge or an SDF "
+                 "or MOL file's formal charges give it, and an XYZ file has charge 0")] = None,
         out: Annotated[Path | None, typer.Option(
             help="Write the active structure here as XYZ")] = None,
         log_out: Annotated[Path | None, typer.Option(

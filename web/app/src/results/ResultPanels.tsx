@@ -19,6 +19,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import type { StructureIn } from "@qcw/editor";
 import { editedOrigin, EditorDialog } from "../editor/EditorDialog";
+import { repeatFiles } from "../editor/startFile";
 import { emptyMolecule, withEditedStructure } from "../submit/draft";
 import { handToNewJob } from "../submit/handoff";
 
@@ -150,24 +151,36 @@ const ORIGIN_TEXT = { user: "set in the input", default: "the workbench's defaul
 type EditHistory = NonNullable<ResultOut["result"]["provenance"]["edit"]>;
 
 /** The input structure's history in the 3D editor, which the service keeps with the job: the
- *  structure the editor started from and the commands. The service checked at submission that
- *  the log starts from that structure and ends on the job's atoms and coordinates. */
+ *  structure the editor started from and the commands. At submission the service checked the
+ *  log's first and last hash lines against that structure and the job's atoms and coordinates;
+ *  it did not run the commands. The files and the command repeat them. */
 function EditHistoryFacts({ edit, jobCharge }: { edit: EditHistory; jobCharge: number | null }) {
   const block = "mono max-h-80 overflow-auto rounded-md bg-head p-3 whitespace-pre-wrap";
+  const start = repeatFiles(edit);
   return (
     <>
       <h2>Edited in the 3D editor</h2>
-      <Hint>The workbench checked that these commands, run in order on the starting structure below, end on this job's
-        input atoms and coordinates. To repeat them, save the starting structure as start.xyz and the command log as
-        edits.log, then run qcw edit run start.xyz --charge {edit.start_charge} --replay edits.log.</Hint>
-      {jobCharge !== null && jobCharge !== edit.end_charge && (
-        <Hint>The edits ended with charge {edit.end_charge}, and the job ran with charge {jobCharge}, which the researcher
-          set in the Charge field after editing.</Hint>
+      <Hint>When the job was submitted, the workbench checked that the command log starts on the starting structure below
+        and ends on this job's input atoms and coordinates with charge {edit.end_charge}. The workbench did not run the
+        commands at submission. To repeat them, save {start.name} and edits.log below into one folder and run{" "}
+        <span className="mono">{start.command}</span> there.</Hint>
+      {!start.hasBondOrders && (
+        <Hint>This job keeps its starting structure as XYZ text, which has no bond orders. When the commands are
+          repeated on it, every bond is single, so a command that reads bond orders, such as addh, can end on another
+          structure.</Hint>
       )}
+      {jobCharge !== null && jobCharge !== edit.end_charge && (
+        <Hint>The edits ended with charge {edit.end_charge}, and the job's input sets charge {jobCharge}.</Hint>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" onClick={() => downloadText(start.name, start.text,
+          start.hasBondOrders ? "application/json" : "text/plain")}><Download />Save {start.name}</Button>
+        <Button type="button" variant="outline" onClick={() => downloadText("edits.log", edit.log)}><Download />Save edits.log</Button>
+      </div>
       <h3>Command log</h3>
       <CopyBlock as="pre" label="command log" text={edit.log} testId="edit-log" className={block}>{edit.log}</CopyBlock>
       <h3>Starting structure (charge {edit.start_charge})</h3>
-      <CopyBlock as="pre" label="starting structure" text={edit.start_xyz} testId="edit-start" className={block}>{edit.start_xyz}</CopyBlock>
+      <CopyBlock as="pre" label="starting structure" text={start.text} testId="edit-start" className={block}>{start.text}</CopyBlock>
     </>
   );
 }

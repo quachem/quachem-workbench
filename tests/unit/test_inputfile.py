@@ -160,6 +160,25 @@ def test_a_molecule_entry_keeps_its_edit_history_from_the_3d_editor():
         log="distance 1, 2, 0.96\n", start_xyz="1\n\nO 0 0 0", start_charge=0, end_charge=-2)
 
 
+def test_a_molecule_entry_reads_its_starting_structure_as_a_record_with_bond_orders():
+    job = parse_job_input('[calculation]\ntask = "opt"\n\n[[molecule]]\nname = "w"\n'
+                          'xyz = "1\\n\\nO 0 0 0"\nedit_log = "delete 3\\n"\n'
+                          'edit_start = { elements = ["C", "O"], coordinates_angstrom = '
+                          '[[0, 0, 0], [0, 0, 1.21]], bonds = [[0, 1, 2.0]] }\n'
+                          'edit_start_charge = 0\nedit_end_charge = 0\n', Path("job.toml"))
+    start = job.molecules[0].edit_history().start
+    assert (start.elements, start.coordinates_angstrom, start.bonds) == (
+        ("C", "O"), ((0.0, 0.0, 0.0), (0.0, 0.0, 1.21)), ((0, 1, 2.0),))
+
+
+def test_a_molecule_entry_with_an_edit_end_charge_below_minus_1000_is_refused():
+    text = ('[calculation]\ntask = "opt"\n\n[[molecule]]\nname = "w"\n'
+            'xyz = "1\\n\\nO 0 0 0"\nedit_log = "delete 3\\n"\nedit_start = "1\\n\\nO 0 0 0"\n'
+            'edit_start_charge = 0\nedit_end_charge = -1001\n')
+    with pytest.raises(InputError, match="edit_end_charge"):
+        parse_job_input(text, Path("job.toml"))
+
+
 def test_a_molecule_entry_with_an_edit_log_and_no_starting_structure_is_refused():
     text = ('[calculation]\ntask = "opt"\n\n[[molecule]]\nname = "w"\n'
             'xyz = "1\\n\\nO 0 0 0"\nedit_log = "distance 1, 2, 0.96\\n"\n')
@@ -182,3 +201,10 @@ def test_an_edit_log_longer_than_1000000_characters_is_refused():
     with pytest.raises(InputError, match="molecules.0.edit_log: String should have at most "
                                          "1000000 characters"):
         parse_job_input(text, Path("job.toml"))
+
+
+def test_an_edit_history_stored_before_the_start_record_reads_with_its_xyz_start():
+    stored = ('{"log": "delete 3\\n", "start_xyz": "1\\n\\nO 0 0 0\\n", "start_charge": 0, '
+              '"end_charge": 0}')
+    history = EditHistory.model_validate_json(stored)
+    assert (history.start, history.start_xyz) == (None, "1\n\nO 0 0 0\n")

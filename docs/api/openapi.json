@@ -1256,19 +1256,35 @@
             "title": "Log",
             "type": "string"
           },
+          "start": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StructureRecord"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "start_charge": {
             "title": "Start Charge",
             "type": "integer"
           },
           "start_xyz": {
-            "maxLength": 1000000,
-            "title": "Start Xyz",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 1000000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Xyz"
           }
         },
         "required": [
           "log",
-          "start_xyz",
           "start_charge",
           "end_charge"
         ],
@@ -1289,14 +1305,14 @@
                 "type": "null"
               }
             ],
-            "description": "The charge of every structure in the file; without it, an SDF or MOL file's formal charges give it and an XYZ file's structures have charge 0.",
+            "description": "The charge of every structure in the file; without it, a molecule record's charge or an SDF or MOL file's formal charges give it, and an XYZ file's structures have charge 0.",
             "title": "Charge"
           },
           "name": {
-            "description": "The file's name; its suffix (.xyz, .sdf or .mol) says how to read it.",
+            "description": "The file's name; its suffix (.xyz, .json for a molecule record, .sdf or .mol) says how to read it.",
             "maxLength": 255,
             "minLength": 1,
-            "pattern": "(?i)^[^/\\\\]+\\.(xyz|sdf|mol)$",
+            "pattern": "(?i)^[^/\\\\]+\\.(xyz|json|sdf|mol)$",
             "title": "Name",
             "type": "string"
           },
@@ -1643,13 +1659,12 @@
               }
             ]
           },
+          "start": {
+            "$ref": "#/components/schemas/StructureRecord"
+          },
           "start_charge": {
             "title": "Start Charge",
             "type": "integer"
-          },
-          "start_xyz": {
-            "title": "Start Xyz",
-            "type": "string"
           },
           "structures": {
             "items": {
@@ -1676,7 +1691,7 @@
           "molecule",
           "xyz",
           "log",
-          "start_xyz",
+          "start",
           "start_charge"
         ],
         "title": "ExportOut",
@@ -6654,6 +6669,117 @@
         "title": "StructureOut",
         "type": "object"
       },
+      "StructureRecord": {
+        "additionalProperties": false,
+        "description": "A structure in the molecule record format (the fields of Molecule, schema_version 1)\nwithout Molecule's version 1 checks, so it may also hold a structure version 1 cannot compute,\nsuch as an empty one or one with an odd electron count. It keeps the bonds with their orders,\nand JSON writes and reads its coordinates back as the same floats. A job keeps the structure\nthe 3D editor started from in this form (core/edit_history.py), and the editor opens a .json\nfile that holds one (editor/files.py).",
+        "properties": {
+          "bonds": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "prefixItems": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "maxItems": 80000,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bonds"
+          },
+          "charge": {
+            "default": 0,
+            "maximum": 1000.0,
+            "minimum": -1000.0,
+            "title": "Charge",
+            "type": "integer"
+          },
+          "coordinates_angstrom": {
+            "items": {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            "maxItems": 20000,
+            "title": "Coordinates Angstrom",
+            "type": "array"
+          },
+          "elements": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20000,
+            "title": "Elements",
+            "type": "array"
+          },
+          "multiplicity": {
+            "default": 1,
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Multiplicity",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "parent_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Hash"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "elements",
+          "coordinates_angstrom"
+        ],
+        "title": "StructureRecord",
+        "type": "object"
+      },
       "SubmissionIn": {
         "additionalProperties": false,
         "properties": {
@@ -9902,7 +10028,7 @@
     },
     "/api/v1/editor/sessions/{session_id}/export": {
       "get": {
-        "description": "The structures, the active one as a molecule record and XYZ text, and the command log,\nfor a calculation, a file or the structure's provenance. The XYZ text has 9 decimals, the\nprecision of the content hash, so a job that runs it has the molecule_hash the log ends on\n(with the same charge). start_xyz and start_charge give the structure the log starts from;\nits coordinates read back exactly, so the log replays on it to the same end.",
+        "description": "The structures, the active one as a molecule record and XYZ text, and the command log,\nfor a calculation, a file or the structure's provenance. The XYZ text has 9 decimals, the\nprecision of the content hash, so a job that runs it has the molecule_hash the log ends on\n(with the same charge). start and start_charge give the structure the log starts from, as a\nmolecule record with its bonds and bond orders and coordinates that read back as the same\nfloats, so the log replays on it to the same end.",
         "operationId": "export_editor_session",
         "parameters": [
           {

@@ -157,3 +157,15 @@ def test_edit_run_with_charge_replays_a_log_that_started_from_a_charged_structur
     body = json.loads(output)
     assert (code, body["error"], body["molecule"]["charge"]) == (0, None, 2)
     assert body["structures"][0]["content_hash"] == first["structures"][0]["content_hash"]
+
+
+def test_edit_run_opens_a_molecule_record_with_its_charge_and_bond_orders(cli_client, tmp_path):
+    record = tmp_path / "start.json"
+    record.write_text(json.dumps({
+        "elements": ["C", "O", "H", "H"],
+        "coordinates_angstrom": [[0, 0, 0], [0, 0, 1.21], [0, 0.94, -0.59], [0, -0.94, -0.59]],
+        "bonds": [[0, 1, 2.0], [0, 2, 1.0], [0, 3, 1.0]], "charge": 1}), encoding="utf-8")
+    code, output = _invoke("run", str(record), "--json")
+    active = json.loads(output)["structures"][0]
+    assert (code, active["charge"], active["bonds"]) == (
+        0, 1, [[0, 1, 2.0], [0, 2, 1.0], [0, 3, 1.0]])

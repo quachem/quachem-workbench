@@ -8,7 +8,14 @@ from dataclasses import dataclass, fields
 from functools import cached_property
 
 from ..core.elements import ATOMIC_NUMBER
-from ..core.molecule import HASH_DECIMALS, Molecule, content_hash_of, format_xyz, v1_problems
+from ..core.molecule import (
+    HASH_DECIMALS,
+    Molecule,
+    StructureRecord,
+    content_hash_of,
+    format_xyz,
+    v1_problems,
+)
 from .elements import COVALENT_RADIUS
 from .errors import EditError
 
@@ -182,13 +189,21 @@ class Structure:
                         bonds=tuple((b.a, b.b, b.order) for b in self.bonds),
                         parent_hash=self.parent_hash)
 
-    def to_xyz(self, *, exact: bool = False) -> str:
+    def to_record(self) -> StructureRecord:
+        """The structure as a molecule record that keeps its bonds and bond orders and its exact
+        coordinates, which the editor opens again as the same structure (editor/files.py)."""
+        return StructureRecord(name=self.name, elements=self.elements,
+                               coordinates_angstrom=self.coordinates, charge=self.charge,
+                               multiplicity=self.multiplicity,
+                               bonds=tuple((b.a, b.b, b.order) for b in self.bonds),
+                               parent_hash=self.parent_hash)
+
+    def to_xyz(self) -> str:
         """The structure as XYZ text with 9 decimals, the precision of the content hash, so the
         text read back gives this structure's content hash (and a job's molecule_hash equals the
-        hash its editor log ends on). With exact, the text reads back to the same coordinates,
-        for a log to be replayed on it (core/molecule.py, format_xyz)."""
-        return format_xyz(self.name, self.elements, self.coordinates, decimals=HASH_DECIMALS,
-                          exact=exact)
+        hash its editor log ends on). XYZ text keeps neither the bonds nor the exact floats; the
+        molecule record (to_record) keeps both."""
+        return format_xyz(self.name, self.elements, self.coordinates, decimals=HASH_DECIMALS)
 
 
 def perceive_bonds(elements, coordinates) -> tuple[Bond, ...]:

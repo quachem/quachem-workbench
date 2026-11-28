@@ -6,7 +6,10 @@ import { describe, expect, it, vi } from "vitest";
 import { MockWorkbench } from "../api/mock/mockApi";
 import { ApiProvider } from "../app/api-context";
 import { LiveProvider } from "../live/LiveProvider";
+import { downloadText } from "../ui/download";
 import { JobPage } from "./JobScreen";
+
+vi.mock("../ui/download", async (original) => ({ ...(await original<typeof import("../ui/download")>()), downloadText: vi.fn() }));
 
 const NINE = Date.parse("2026-11-24T09:00:00Z");
 
@@ -193,13 +196,20 @@ describe("a result that is not a minimum", () => {
 
 describe("a structure edited in the 3D editor", () => {
   const LOG = "# qcw editor log 1\nfragment methyl, 9  # typed\n";
-  const START = "3\nwater\nO 0.0 0.0 0.1173\nH 0.0 0.7572 -0.4692\nH 0.0 -0.7572 -0.4692\n";
-  function editedMock(endCharge: number) {
+  const START = { schema_version: 1 as const, name: "water", elements: ["O", "H"],
+    coordinates_angstrom: [[0, 0, 0.1173], [0, 0.7572, -0.4692]] as [number, number, number][], charge: 0, multiplicity: 1,
+    bonds: [[0, 1, 1]] as [number, number, number][], parent_hash: null };
+  const START_JSON = '{\n  "schema_version": 1,\n  "name": "water",\n  "elements": ["O","H"],\n  "coordinates_angstrom": [\n'
+    + '    [0,0,0.1173],\n    [0,0.7572,-0.4692]\n  ],\n  "charge": 0,\n  "multiplicity": 1,\n  "bonds": [\n    [0,1,1]\n  ],\n'
+    + '  "parent_hash": null\n}\n';
+  const START_XYZ = "2\nwater\nO 0.0 0.0 0.1173\nH 0.0 0.7572 -0.4692\n";
+  type Start = { start: typeof START; start_xyz: null } | { start: null; start_xyz: string };
+  function editedMock(endCharge: number, start: Start = { start: START, start_xyz: null }) {
     const mock = new MockWorkbench({ clock: { now: () => NINE } });
     const real = mock.result.bind(mock);
     vi.spyOn(mock, "result").mockImplementation(async (id) => {
       const out = await real(id);
-      const edit = { log: LOG, start_xyz: START, start_charge: 0, end_charge: endCharge };
+      const edit = { log: LOG, ...start, start_charge: 0, end_charge: endCharge };
       return { ...out, result: { ...out.result, provenance: { ...out.result.provenance, edit } } };
     });
     return mock;
@@ -210,23 +220,48 @@ describe("a structure edited in the 3D editor", () => {
     await userEvent.setup().click(await screen.findByRole("tab", { name: "Provenance" }));
     expect(await screen.findByRole("heading", { name: "Edited in the 3D editor" })).toBeTruthy();
     expect(screen.getByTestId("edit-log").textContent).toBe(LOG);
-    expect(screen.getByTestId("edit-start").textContent).toBe(START);
+    expect(screen.getByTestId("edit-start").textContent).toBe(START_JSON);
     expect(screen.getByRole("button", { name: /command log/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: /starting structure/ })).toBeTruthy();
   });
 
-  it("gives the command that repeats the edits with the starting structure's charge", async () => {
+  it("states what the workbench checked at submission and gives the command that repeats the edits", async () => {
     setup("job-vinyl-alcohol", editedMock(0));
     await userEvent.setup().click(await screen.findByRole("tab", { name: "Provenance" }));
-    expect((await screen.findByText(/To repeat them/)).textContent).toContain(
-      "run qcw edit run start.xyz --charge 0 --replay edits.log.");
+    expect((await screen.findByText(/To repeat them/)).textContent).toBe(
+      "When the job was submitted, the workbench checked that the command log starts on the starting structure below and "
+      + "ends on this job's input atoms and coordinates with charge 0. The workbench did not run the commands at submission. "
+      + "To repeat them, save start.json and edits.log below into one folder and run "
+      + "qcw edit run start.json --replay edits.log there.");
   });
 
-  it("says so when the job ran with another charge than the edits ended with", async () => {
+  it("saves the starting structure as start.json and the log as edits.log", async () => {
+    const saved = vi.mocked(downloadText);
+    saved.mockClear();
+    setup("job-vinyl-alcohol", editedMock(0));
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("tab", { name: "Provenance" }));
+    await user.click(await screen.findByRole("button", { name: "Save start.json" }));
+    await user.click(screen.getByRole("button", { name: "Save edits.log" }));
+    expect(saved.mock.calls).toEqual([["start.json", START_JSON, "application/json"], ["edits.log", LOG]]);
+  });
+
+  it("gives an older job's XYZ start the command with its charge and says that its bonds are single", async () => {
+    setup("job-vinyl-alcohol", editedMock(0, { start: null, start_xyz: START_XYZ }));
+    await userEvent.setup().click(await screen.findByRole("tab", { name: "Provenance" }));
+    expect((await screen.findByText(/To repeat them/)).textContent).toContain(
+      "save start.xyz and edits.log below into one folder and run qcw edit run start.xyz --charge 0 --replay edits.log there.");
+    expect(screen.getByTestId("edit-start").textContent).toBe(START_XYZ);
+    expect(screen.getByText(/has no bond orders/).textContent).toBe(
+      "This job keeps its starting structure as XYZ text, which has no bond orders. When the commands are repeated on it, "
+      + "every bond is single, so a command that reads bond orders, such as addh, can end on another structure.");
+  });
+
+  it("says so when the job's input sets another charge than the edits ended with", async () => {
     setup("job-vinyl-alcohol", editedMock(1));
     await userEvent.setup().click(await screen.findByRole("tab", { name: "Provenance" }));
     expect((await screen.findByText(/The edits ended with charge/)).textContent).toBe(
-      "The edits ended with charge 1, and the job ran with charge 0, which the researcher set in the Charge field after editing.");
+      "The edits ended with charge 1, and the job's input sets charge 0.");
   });
 
   it("says nothing about the 3D editor for a structure that was not edited there", async () => {

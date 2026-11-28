@@ -2,14 +2,16 @@ import hashlib
 import json
 import math
 from collections.abc import Iterable, Sequence
-from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .elements import ATOMIC_NUMBER, EXCLUDED_IN_V1, normalise_symbol
 
 Coordinate = tuple[float, float, float]
+
+# The most atoms a StructureRecord holds: the 3D editor's limit (editor/structure.py, MAX_ATOMS).
+MAX_RECORD_ATOMS = 20_000
 
 
 def v1_problems(elements: Sequence[str], coordinates: Sequence[Sequence[float]], charge: int,
@@ -79,26 +81,16 @@ def parse_xyz(text: str) -> tuple[tuple[str, ...], tuple[Coordinate, ...]]:
     return tuple(elements), tuple(coords)
 
 
-def exact_decimal(value: float) -> str:
-    """The fewest decimal digits that read back to exactly this float, without an exponent, for
-    example 0.75720000045 or 0.00001."""
-    text = repr(float(value) + 0.0)  # + 0.0 writes -0.0 as 0.0
-    return format(Decimal(text), "f") if "e" in text else text
-
-
 def format_xyz(name: str | None, elements: Sequence[str],
-               coordinates: Sequence[Sequence[float]], *, decimals: int = 10,
-               exact: bool = False) -> str:
+               coordinates: Sequence[Sequence[float]], *, decimals: int = 10) -> str:
     """XYZ text with `decimals` decimals. With HASH_DECIMALS the text read back gives the same
     content hash; the default of 10 stays, because the validation suite's saved results are keyed
-    by job inputs written with it (validation/jobs.py, JobSpec.key). With exact, each coordinate
-    has the digits that read back to the same float, so commands replayed on the text give the
-    same results as on the structure it was written from."""
+    by job inputs written with it (validation/jobs.py, JobSpec.key)."""
     # The name shares the comment line, so line breaks in it become spaces.
     comment = (name or "").replace("\r", " ").replace("\n", " ")
     lines = [str(len(elements)), comment]
     for symbol, row in zip(elements, coordinates, strict=True):
-        values = [exact_decimal(c) if exact else f"{c:.{decimals}f}" for c in row]
+        values = [f"{c:.{decimals}f}" for c in row]
         lines.append(" ".join([symbol, *values]))
     return "\n".join(lines) + "\n"
 
@@ -114,6 +106,29 @@ def hill_formula(elements: Iterable[str]) -> str:
     else:
         order = sorted(counts)
     return "".join(f"{e}{counts[e] if counts[e] > 1 else ''}" for e in order)
+
+
+class StructureRecord(BaseModel):
+    """A structure in the molecule record format (the fields of Molecule, schema_version 1)
+    without Molecule's version 1 checks, so it may also hold a structure version 1 cannot compute,
+    such as an empty one or one with an odd electron count. It keeps the bonds with their orders,
+    and JSON writes and reads its coordinates back as the same floats. A job keeps the structure
+    the 3D editor started from in this form (core/edit_history.py), and the editor opens a .json
+    file that holds one (editor/files.py)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    schema_version: Literal[1] = 1
+    name: str | None = None
+    elements: tuple[str, ...] = Field(max_length=MAX_RECORD_ATOMS)
+    coordinates_angstrom: tuple[Coordinate, ...] = Field(max_length=MAX_RECORD_ATOMS)
+    charge: int = Field(default=0, ge=-1000, le=1000)
+    multiplicity: int = Field(default=1, ge=1, le=1000)
+    # (atom index, atom index, bond order) with 0-based atoms; None leaves the bonds to the
+    # reader's perception from the distances.
+    bonds: tuple[tuple[int, int, float], ...] | None = Field(default=None,
+                                                               max_length=4 * MAX_RECORD_ATOMS)
+    parent_hash: str | None = None
 
 
 class Molecule(BaseModel):
