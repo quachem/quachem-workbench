@@ -1525,3 +1525,10 @@ Decided by Claude for the project lead on 2026-11-28 (UX pass, group 13 review).
 - The service reads `QCW_STUB_RUN_SECONDS` only when it builds the demonstration target (`demo_run_seconds` in `src/qchem_workbench/executors/stub.py`, called by `build_executor`). It accepts a number of seconds from 0 to 86,400 (a day); anything else keeps 3 s, and the service log says why. `StubExecutor`'s own default is unchanged, so tests that build a stub executor directly are unaffected.
 - `interrupt_a_real_qcw_run` in `tests/helpers.py` starts its service with the variable set to 600 s, so the job is still running when the interrupt arrives. Both tests still check exit code 130 and that the job ends cancelled.
 - The variable is for tests. Researchers have no reason to set it, and the guide does not mention it. `tests/unit/test_stub_engine.py` checks the default, a value from the environment and five invalid values that fall back to 3 s.
+
+## Known flaky tests
+
+Recorded by Claude for the project lead on 2026-11-28 (UX pass, final review). Each of these tests failed once during the UX pass and passed when it ran again. The project fixes a test listed here when it fails again, and removes it from the list then.
+
+- `web/app/src/screens/JobsScreen.test.tsx`, "finds a job on a later page and counts all matches in the pager" (Vitest). It timed out at 5.1 s, past Vitest's 5-second limit, in one full Vitest run of the interface on a loaded machine (group 11 of the UX pass), and passed when its file ran again. The test types two search terms with real timers and waits for 240 jobs to be filtered, so under load it can take longer than the limit.
+- `web/app/e2e/focus.spec.ts`, "each kind of control shows a 2 px solid accent outline when the keyboard reaches it" (Playwright, mock). It failed once in the mock group run with a strict-mode violation, because `getByRole("heading", { name: "New job" })` also matched the After picker's headings once `demo-path.spec.ts` had finished jobs in the mock. Commit 33060b7 added `exact: true` to that selector, and the test has passed in every run since.
