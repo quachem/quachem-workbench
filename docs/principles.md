@@ -1,0 +1,30 @@
+# Project principles
+
+These rules govern how Quachem Workbench is built and what it claims. Every contributor, person or AI coding assistant, follows them, and a change that breaks one is not merged.
+
+## Claims and evidence
+
+- **Correctness claims need evidence.** The project states a capability only after a test or benchmark shows it, and the statement names that test or benchmark. The evidence is kept in `docs/evidence/` and the decision record.
+- **Validation is a deliverable.** The validation suite and its published results matter as much as the application and get the same care. Validation compares the workbench's results with published reference data and cites the source of each reference value.
+- **Chemistry defaults are provisional** until a chemist collaborator reviews them. Each default (method, basis set, grid, convergence setting) is marked as provisional and records its source, and `docs/chemist-review.md` lists them all for review.
+
+## Dependencies and identity
+
+- **Licences are checked before code.** The licence of every dependency is confirmed from its own repository before the project uses it, and each finding is recorded with its source in `docs/decisions.md`.
+- **Independent identity.** The project describes itself in its own name, branding and interface. It mentions commercial chemistry packages only where file formats need it. It never runs Gaussian or uses Gaussian output, because Gaussian's licence restricts competitors and their users.
+
+## Tests
+
+- **Tests cover what looking cannot:** numerical results, data handling, job state and security. Page layout and wording are checked by eye.
+- Each test is named for one behaviour and its outcome, and uses visible fixtures with literal expected values.
+- The invariants suite (`tests/invariants/`) names each guarantee in plain English, for example that the workbench never polls a cluster more often than every two minutes.
+
+## Scope and proportion
+
+- **Usefulness first.** The project judges scope and design by what serves a researcher, and builds a feature properly or not at all.
+- **Proportion.** The workbench handles the failures a real deployment meets. Rare edge cases are listed as documented limits in the decision record.
+- **Constraints first.** Before the project designs storage, hosting or data handling, it asks what rules the deployment imposes, such as privacy, data retention and institutional policy.
+
+## How the code is written
+
+The project lead directs the work, writes the specification and uses the app by hand. An AI coding assistant writes most of the code to written plans in `docs/superpowers/plans/`, and a separate AI review checks each group of changes against its plan before it is merged. The website's [How Quachem is built](https://quachem.org/docs/how-it-is-built/) page describes this for researchers.
