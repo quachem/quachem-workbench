@@ -1,6 +1,9 @@
 // A table whose rows the researcher moves through with the arrow keys, Home and End, and opens
 // with Enter or one click. One row is in the tab order at a time (a roving tab index), so Tab
 // leaves the table in one step. The first cell is a link to the row's page when `rowHref` is given.
+// Rows can form a two-level outline (`level` and `expandable`): a row with rows under it carries a
+// chevron button, Right and Left expand and collapse it, and Left on a row under it moves to it.
+import { ChevronRight } from "lucide-react";
 import { useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
@@ -28,13 +31,24 @@ function openOnClick<T>(row: T, onOpen: ((row: T) => void) | undefined) {
   };
 }
 
-export function RowTable<T>({ rows, columns, rowKey, onOpen, rowHref, onKey, label, empty }: {
+export interface Expansion {
+  open: boolean;
+  toggle: () => void;
+  /** The chevron button's name, such as "Show the jobs of C2H4O isomers". */
+  label: string;
+}
+
+export function RowTable<T>({ rows, columns, rowKey, onOpen, rowHref, level, expandable, onKey, label, empty }: {
   rows: readonly T[];
   columns: Column<T>[];
   rowKey: (row: T) => string;
   onOpen?: (row: T) => void;
   /** The `#/...` address of a row's page: the first cell becomes a link to it (a middle click opens a new tab). */
   rowHref?: (row: T) => string;
+  /** A row's depth, 1 or 2, given to it as aria-level; a row at level 2 is indented. */
+  level?: (row: T) => number;
+  /** For a row with rows under it: whether they show, how to show or hide them, and the chevron's label. */
+  expandable?: (row: T) => Expansion | null;
   /** Extra keys on a row, such as Alt+Up to move a queued job; return true when handled. */
   onKey?: (row: T, event: KeyboardEvent<HTMLTableRowElement>) => boolean;
   label: string;
@@ -52,6 +66,21 @@ export function RowTable<T>({ rows, columns, rowKey, onOpen, rowHref, onKey, lab
     if (event.target !== event.currentTarget && (event.target as Element).closest(INTERACTIVE)) return;
     if (onKey?.(row, event)) {
       event.preventDefault();
+      return;
+    }
+    const expansion = expandable?.(row);
+    if (expansion && !event.altKey && ((event.key === "ArrowRight" && !expansion.open) ||
+        (event.key === "ArrowLeft" && expansion.open))) {
+      event.preventDefault();
+      expansion.toggle();
+      return;
+    }
+    const depth = level?.(row) ?? 1;
+    if (event.key === "ArrowLeft" && depth > 1 && !event.altKey) {
+      event.preventDefault();
+      let parent = index - 1;
+      while (parent > 0 && (level?.(rows[parent]!) ?? 1) >= depth) parent -= 1;
+      focusRow(parent);
       return;
     }
     const moves: Record<string, number> = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0,
@@ -87,12 +116,15 @@ export function RowTable<T>({ rows, columns, rowKey, onOpen, rowHref, onKey, lab
         <tbody ref={body}>
           {rows.map((row, index) => (
             <tr key={rowKey(row)} tabIndex={index === current ? 0 : -1}
-              className={rowClass}
+              className={rowClass} aria-level={level?.(row)}
               onFocus={() => setActive(index)} onKeyDown={(e) => keyDown(row, index, e)}
               onClick={openOnClick(row, onOpen)}>
               {columns.map((c, i) => (
                 <td key={c.header} className={cellClass[i]}>
-                  {cellContent(c, row, i === 0 && rowHref ? rowHref(row) : undefined)}
+                  {i === 0 && (level || expandable)
+                    ? <Outline depth={level?.(row) ?? 1} expansion={expandable?.(row) ?? null}>
+                      {cellContent(c, row, rowHref ? rowHref(row) : undefined)}</Outline>
+                    : cellContent(c, row, i === 0 && rowHref ? rowHref(row) : undefined)}
                 </td>
               ))}
             </tr>
@@ -100,6 +132,22 @@ export function RowTable<T>({ rows, columns, rowKey, onOpen, rowHref, onKey, lab
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** The first cell of an outline row: indented by depth, with the chevron of a row that expands. */
+function Outline({ depth, expansion, children }: { depth: number; expansion: Expansion | null; children: ReactNode }) {
+  return (
+    <span className={cn("flex min-w-0 items-center gap-1", depth > 1 && "pl-7")}>
+      {expansion ? (
+        <button type="button" tabIndex={-1} aria-label={expansion.label} aria-expanded={expansion.open}
+          onClick={expansion.toggle}
+          className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded border-0 bg-transparent p-0 text-muted-foreground hover:bg-brand-tint hover:text-foreground">
+          <ChevronRight aria-hidden="true" className={cn("size-4 transition-transform", expansion.open && "rotate-90")} />
+        </button>
+      ) : depth === 1 && <span aria-hidden="true" className="size-6 shrink-0" />}
+      <span className="min-w-0 flex-1">{children}</span>
+    </span>
   );
 }
 

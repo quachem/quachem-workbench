@@ -12,17 +12,16 @@ import { JobsScreen } from "./JobsScreen";
 function setup(extraJobs: number, failJobsWith?: ApiError) {
   const clock = { t: Date.parse("2026-11-24T09:00:00Z"), now() { return this.t; } };
   const mock = new MockWorkbench({ clock });
-  if (extraJobs > 0) {
-    mock.submitFromCommandLine("claude-code",
-      Array.from({ length: extraJobs }, (_, i) => ({ name: `mol-${i + 1}`, atoms: 3 })));
-  }
+  // Each one submitted alone, so each is its own row: a submission of several is a job set.
+  for (let i = 0; i < extraJobs; i++) mock.submitFromCommandLine("claude-code", [{ name: `mol-${i + 1}`, atoms: 3 }]);
   const api: WorkbenchApi = failJobsWith
-    ? Object.assign(Object.create(mock) as WorkbenchApi, { jobs: async () => { throw failJobsWith; } })
+    ? Object.assign(Object.create(mock) as WorkbenchApi, { jobEntries: async () => { throw failJobsWith; } })
     : mock;
   const root = createRootRoute({ component: Outlet });
   const page = createRoute({ getParentRoute: () => root, path: "/jobs", component: JobsScreen });
   const job = createRoute({ getParentRoute: () => root, path: "/jobs/$jobId", component: () => null });
-  const router = createRouter({ routeTree: root.addChildren([page, job]),
+  const set = createRoute({ getParentRoute: () => root, path: "/sets/$setId", component: () => null });
+  const router = createRouter({ routeTree: root.addChildren([page, job, set]),
     history: createMemoryHistory({ initialEntries: ["/jobs"] }) });
   render(<ApiProvider api={api}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <LiveProvider api={api}><RouterProvider router={router} /></LiveProvider></QueryClientProvider></ApiProvider>);
@@ -34,13 +33,13 @@ const rowCount = () => within(screen.getByRole("table", { name: "Jobs" })).getAl
 describe("the jobs page paging", () => {
   it("shows no paging controls when every job fits on the page", async () => {
     setup(0);
-    expect(await screen.findByText("acetaldehyde")).toBeTruthy();
+    expect(await screen.findByText("C2H4O isomers")).toBeTruthy();
     expect(screen.queryByRole("navigation", { name: "Pages of jobs" })).toBeNull();
   });
 
-  it("says Showing 200 of 250 and lists the newest jobs first", async () => {
+  it("says Showing 200 of 247 and lists the newest jobs first", async () => {
     setup(240);
-    expect(await screen.findByText("Showing 200 of 250")).toBeTruthy();
+    expect(await screen.findByText("Showing 200 of 247")).toBeTruthy();
     expect(rowCount()).toBe(200);
     const firstRow = within(screen.getByRole("table", { name: "Jobs" })).getAllByRole("row")[1]!;
     expect(within(firstRow).getByText("mol-1")).toBeTruthy();
@@ -50,50 +49,50 @@ describe("the jobs page paging", () => {
   it("opens the next page with the Next page button and goes back with Previous page", async () => {
     setup(240);
     const user = userEvent.setup();
-    await screen.findByText("Showing 200 of 250");
+    await screen.findByText("Showing 200 of 247");
     await user.click(screen.getByRole("button", { name: "Next page" }));
-    expect(await screen.findByText("Showing 201 to 250 of 250")).toBeTruthy();
-    expect(rowCount()).toBe(50);
+    expect(await screen.findByText("Showing 201 to 247 of 247")).toBeTruthy();
+    expect(rowCount()).toBe(47);
     expect(screen.getByText("mol-201")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Next page" }) as HTMLButtonElement).disabled).toBe(true);
     await user.click(screen.getByRole("button", { name: "Previous page" }));
-    expect(await screen.findByText("Showing 200 of 250")).toBeTruthy();
+    expect(await screen.findByText("Showing 200 of 247")).toBeTruthy();
   });
 
   it("opens the next page when the focused Next page button is activated with the keyboard", async () => {
     setup(240);
     const user = userEvent.setup();
-    await screen.findByText("Showing 200 of 250");
+    await screen.findByText("Showing 200 of 247");
     screen.getByRole("button", { name: "Next page" }).focus();
     await user.keyboard("{Enter}");
-    expect(await screen.findByText("Showing 201 to 250 of 250")).toBeTruthy();
+    expect(await screen.findByText("Showing 201 to 247 of 247")).toBeTruthy();
   });
 
   it("stays on the page the researcher is reading when a job event arrives, and counts the new job", async () => {
     const { api, clock } = setup(240);
     const user = userEvent.setup();
-    await screen.findByText("Showing 200 of 250");
+    await screen.findByText("Showing 200 of 247");
     await user.click(screen.getByRole("button", { name: "Next page" }));
-    await screen.findByText("Showing 201 to 250 of 250");
+    await screen.findByText("Showing 201 to 247 of 247");
     clock.t += 60_000;
     await act(async () => {
       await api.submit({ project: "prj-thesis", input_toml:
         '[calculation]\ntask = "single-point"\n\n[[molecule]]\nname = "late arrival"\nsmiles = "O"\n',
         files: {}, target: "local", device: null, not_before: null, after: [], priority: 0, set_name: null });
     });
-    expect(await screen.findByText("Showing 201 to 251 of 251")).toBeTruthy();
+    expect(await screen.findByText("Showing 201 to 248 of 248")).toBeTruthy();
     expect(screen.queryByText("late arrival")).toBeNull(); // it is at the top of page 1
   });
 
   it("says how many jobs there are beside the page title, and the pager says which ones are shown", async () => {
     setup(240);
-    expect(await screen.findByText("250 jobs")).toBeTruthy();
-    expect(screen.getAllByText("Showing 200 of 250")).toHaveLength(1);
+    expect(await screen.findByText("247 jobs and job sets")).toBeTruthy();
+    expect(screen.getAllByText("Showing 200 of 247")).toHaveLength(1);
   });
 
   it("gives the calculation cell its full text, which a screen reader reads, and shows it in the title", async () => {
     setup(0);
-    const row = (await screen.findByText("acetaldehyde")).closest("tr")!;
+    const row = (await screen.findByText("C2H4O isomers")).closest("tr")!;
     const cell = within(row).getAllByRole("cell")[1]!;
     const full = "Optimisation then frequencies, r2scan-3c/def2-mtzvpp";
     expect([cell.textContent, cell.querySelector("[title]")?.getAttribute("title")]).toEqual([full, full]);
@@ -108,9 +107,9 @@ describe("the jobs page paging", () => {
 describe("the jobs page search", () => {
   it("sends the text to the service once, after typing pauses, and pages through the matches", async () => {
     const { api } = setup(240);
-    const spy = vi.spyOn(api, "jobs");
+    const spy = vi.spyOn(api, "jobEntries");
     const user = userEvent.setup();
-    await screen.findByText("Showing 200 of 250");
+    await screen.findByText("Showing 200 of 247");
     await user.type(screen.getByRole("searchbox"), "mol-2");
     expect(spy.mock.calls.filter(([q]) => q?.q !== undefined)).toEqual([]); // still inside the 300 ms pause
         // mol-2, mol-20 to mol-29 and mol-200 to mol-240 are 1 + 10 + 41 = 52 matches, all on one page.
@@ -121,7 +120,7 @@ describe("the jobs page search", () => {
   it("finds a job on a later page and counts all matches in the pager", async () => {
     setup(240);
     const user = userEvent.setup();
-    await screen.findByText("Showing 200 of 250");
+    await screen.findByText("Showing 200 of 247");
     await user.type(screen.getByRole("searchbox"), "mol-");
     expect(await screen.findByText("Showing 200 of 240")).toBeTruthy();
     expect(screen.queryByText(/only the jobs on this page/)).toBeNull();
@@ -133,9 +132,10 @@ describe("the jobs page search", () => {
   it("matches a Hill formula", async () => {
     setup(0);
     const user = userEvent.setup();
-    await screen.findByText("acetaldehyde");
+    await screen.findByText("C2H4O isomers");
     await user.type(screen.getByRole("searchbox"), "c2h4o");
-    await vi.waitFor(() => expect(rowCount()).toBe(3));
+    // The C2H4O isomers' set row, with its three jobs shown below it because a search is set.
+    await vi.waitFor(() => expect(rowCount()).toBe(4));
     expect(screen.queryByText("water")).toBeNull();
   });
 });
@@ -146,7 +146,7 @@ describe("the jobs page progress", () => {
     const { api, clock } = setup(0);
     const row = () => within(screen.getByRole("table", { name: "Jobs" })).getByText("water, tight convergence").closest("tr")!;
     await screen.findByText("water, tight convergence");
-    const fetches = vi.spyOn(api, "jobs");
+    const fetches = vi.spyOn(api, "jobEntries");
     clock.t += 30_000;
     act(() => api.tick());
     expect((await within(row()).findByTestId("progress-line")).textContent).toBe("frequencies (Hessian)");

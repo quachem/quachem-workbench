@@ -59,19 +59,31 @@ export function Marking({ as: As = "div", tone, role, className, children, ...re
 
 const ENDED: readonly JobOut["state"][] = ["finished", "failed", "cancelled"];
 
-/** When the job's state was last confirmed. It reads "checking" while the service has not yet
- *  confirmed the state and the target is not known to be unreachable, and is marked as the last
- *  known state when the target or the service cannot be reached. */
-export function Confirmed({ job, now }: { job: JobOut; now: number }) {
+/** "10:42" on the current day, "2026-11-24 10:42" before it, local time. */
+function sinceTime(iso: string, now: number): string {
+  const d = new Date(iso);
+  const today = new Date(now);
+  const sameDay = d.getFullYear() === today.getFullYear() && d.getMonth() === today.getMonth() &&
+    d.getDate() === today.getDate();
+  return sameDay ? formatLocal(iso).slice(11) : formatLocal(iso);
+}
+
+/** When the workbench last checked the job's state: "just now" or "2 min ago". It reads "checking"
+ *  while the service has not yet confirmed the state and the target is not known to be unreachable,
+ *  and "not checked since 10:42", in the warning tone, when the target or the service cannot be
+ *  reached, so the state shown is the last known one. `labelled` starts the text with "last checked"
+ *  where no column heading names it. */
+export function LastChecked({ job, now, labelled = false }: { job: JobOut; now: number; labelled?: boolean }) {
   const { link } = useLink();
   const ended = ENDED.includes(job.state);
   const checking = link === "open" && !ended && job.confirmation === "checking";
   const stale = !checking && (!job.confirmed_current || (link !== "open" && !ended));
   return (
     <span className={cn("inline-flex items-center gap-1 text-xs", stale ? "font-semibold text-warning" : "text-muted-foreground")}
-      title={`Last confirmed ${formatLocal(job.last_confirmed_at)}`}>
-      {stale && <TriangleAlert aria-hidden="true" className="size-3.5" />}{stale ? "last known, " : checking ? "checking, " : ""}
-      {formatAgo(job.last_confirmed_at, now)}
+      title={`Last checked ${formatLocal(job.last_confirmed_at)}`}>
+      {stale && <TriangleAlert aria-hidden="true" className="size-3.5" />}
+      {stale ? `not checked since ${sinceTime(job.last_confirmed_at, now)}`
+        : `${checking ? "checking, " : labelled ? "last checked " : ""}${formatAgo(job.last_confirmed_at, now)}`}
     </span>
   );
 }

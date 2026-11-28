@@ -1,7 +1,7 @@
 // The words the interface uses for job states, holds, routes and chemistry markings. Where the
 // command line prints a marking, the interface prints the same words (spec section 4, "Same
 // chemistry checks").
-import type { HoldCode, JobOut, JobState } from "../api/types";
+import type { HoldCode, JobOut, JobState, SetSummaryOut } from "../api/types";
 
 export const STATE_LABEL: Record<JobState, string> = {
   queued: "Queued",
@@ -93,4 +93,27 @@ export function jobStatusText(job: JobOut): string {
   if (job.state === "finished") return job.outcome === "failed" ? "Finished: calculation failed" : "Finished";
   if (job.state === "queued" && job.holds.length > 0) return HOLD_LABEL[job.holds[0]!.code];
   return STATE_LABEL[job.state];
+}
+
+/** The order in which a job set's line names the states other than finished. */
+const SET_STATE_ORDER: readonly JobState[] = ["running", "submitted", "queued", "failed", "cancelled"];
+
+/**
+ * A job set's state in one line, as the command line prints it (qcw jobs grouped): "3 queued",
+ * "1 running, 2 queued", "2 of 3 finished, 1 failed", with "1 not a minimum" added when a
+ * finished structure is not one.
+ */
+export function setStateText(s: Pick<SetSummaryOut, "job_count" | "state_counts" | "not_minimum">): string {
+  const counts = s.state_counts;
+  const parts: string[] = [];
+  if (counts.finished) parts.push(`${counts.finished} of ${s.job_count} finished`);
+  for (const state of SET_STATE_ORDER) if (counts[state]) parts.push(`${counts[state]} ${state}`);
+  if (s.not_minimum) parts.push(`${s.not_minimum} not a minimum`);
+  return parts.join(", ") || "no jobs";
+}
+
+/** Where a job came from, after its submission time: " (command line, claude-code)", or nothing from the interface. */
+export function submittedFrom(job: Pick<JobOut, "route" | "actor">): string {
+  const parts = [...(job.route === "cli" ? ["command line"] : []), ...(job.actor ? [job.actor] : [])];
+  return parts.length ? ` (${parts.join(", ")})` : "";
 }

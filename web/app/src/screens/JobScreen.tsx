@@ -14,7 +14,7 @@ import { ExportPanel, ProvenancePanel, ResultSummaryPanel, StructurePanel } from
 import { isStub } from "../chem/stub";
 import { OptimisationSteps } from "../results/OptimisationSteps";
 import { SpectrumView } from "../results/SpectrumView";
-import { Confirmed, ErrorNote, HoldList, Marking, ProvisionalNote, StateBadge, StateConfirmation, StubNotice } from "../ui/Badges";
+import { ErrorNote, HoldList, LastChecked, Marking, ProvisionalNote, StateBadge, StateConfirmation, StubNotice } from "../ui/Badges";
 import { ProgressPanel } from "../ui/Progress";
 import { useNow } from "../ui/useNow";
 import { useSettingLabels } from "../ui/useSettingLabels";
@@ -102,7 +102,7 @@ export function JobScreen({ jobId }: { jobId: string }) {
         <PanelHead>
           <h1 id="job-title" className="mr-1">{j.name}</h1>
           <StateBadge job={j} />
-          <Confirmed job={j} now={now} />
+          <LastChecked job={j} now={now} labelled />
           <PanelActions>
             {!["finished", "failed", "cancelled"].includes(j.state) &&
               <Button type="button" variant="destructive" onClick={() => cancel.mutate()}>Cancel the job</Button>}

@@ -5,7 +5,7 @@ import type { WorkbenchApi } from "../api/port";
 import type { JobOut } from "../api/types";
 import { formatLocal } from "../format/time";
 import { LinkStore, LiveProvider } from "../live/LiveProvider";
-import { Confirmed, StateConfirmation } from "./Badges";
+import { LastChecked, StateConfirmation } from "./Badges";
 
 const CONFIRMED = "2026-11-25T21:31:00Z";
 const job = (state: JobOut["state"], confirmation: JobOut["confirmation"]) => ({
@@ -60,9 +60,9 @@ describe("the note on a job whose state is not confirmed", () => {
 
   it("marks the confirmation time as being checked, not as last known, while the target is checked", () => {
     const now = Date.parse(CONFIRMED) + 120_000;
-    show(<><Confirmed job={job("queued", "checking")} now={now} />
-      <Confirmed job={job("running", "target_unreachable")} now={now} /></>);
+    show(<><LastChecked job={job("queued", "checking")} now={now} />
+      <LastChecked job={job("running", "target_unreachable")} now={now} /></>);
     expect(screen.getByText("checking, 2 min ago").className).toContain("text-muted-foreground");
-    expect(screen.getByText("last known, 2 min ago").className).toContain("text-warning");
+    expect(screen.getByText(`not checked since ${formatLocal(CONFIRMED).slice(11)}`).className).toContain("text-warning");
   });
 });

@@ -15,7 +15,7 @@ import { Dialog } from "../ui/Dialog";
 import { downloadUrl } from "../ui/download";
 import { Pager } from "../ui/Pager";
 import { RowTable } from "../ui/RowTable";
-import { JobTable } from "./JobsScreen";
+import { JobList } from "./JobList";
 
 function RenameDialog({ project, onClose }: { project: ProjectOut; onClose: () => void }) {
   const api = useApi();
@@ -55,8 +55,8 @@ export function ProjectScreen({ projectId }: { projectId: string }) {
   const [renaming, setRenaming] = useState(false);
   const [jobOffset, setJobOffset] = useState(0);
   const [setOffset, setSetOffset] = useState(0);
-  const jobs = useQuery({ queryKey: ["jobs", { project: projectId, offset: jobOffset }], placeholderData: keepPreviousData,
-    queryFn: () => api.jobs({ project: projectId, limit: JOB_PAGE_SIZE, offset: jobOffset }) });
+  const jobs = useQuery({ queryKey: ["jobs", "entries", { project: projectId, offset: jobOffset }], placeholderData: keepPreviousData,
+    queryFn: () => api.jobEntries({ project: projectId, limit: JOB_PAGE_SIZE, offset: jobOffset }) });
   const sets = useQuery({ queryKey: ["sets", projectId, { offset: setOffset }], placeholderData: keepPreviousData,
     queryFn: () => api.sets(projectId, { limit: SET_PAGE_SIZE, offset: setOffset }) });
   const archive = useMutation({ mutationFn: () => api.projectArchive(projectId),
@@ -111,8 +111,9 @@ export function ProjectScreen({ projectId }: { projectId: string }) {
       <Panel aria-labelledby="project-jobs">
         <h2 id="project-jobs">Jobs</h2>
         <ErrorNote error={jobs.error} />
-        <JobTable jobs={jobs.data?.items ?? []} label="Jobs in this project" />
-        <Pager page={jobs.data} noun="jobs" label="Pages of jobs in this project" onOffset={setJobOffset} />
+        <JobList entries={jobs.data?.items ?? []} label="Jobs in this project"
+          empty="No jobs in this project yet. Choose New job in this project to start one." />
+        <Pager page={jobs.data} noun="jobs and job sets" label="Pages of jobs in this project" onOffset={setJobOffset} />
       </Panel>
     </>
   );

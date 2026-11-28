@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import type { WorkbenchApi } from "../api/port";
 import { SpectrumView } from "../results/SpectrumView";
-import { Confirmed, StateBadge, StateConfirmation } from "../ui/Badges";
+import { LastChecked, StateBadge, StateConfirmation } from "../ui/Badges";
 import { downloadText } from "../ui/download";
 
 vi.mock("../ui/download", () => ({ downloadText: vi.fn() }));
@@ -63,12 +63,12 @@ describe("invariants", () => {
       <QueryClientProvider client={client}>
         <LiveProvider api={{ subscribe: () => () => {} } as unknown as WorkbenchApi} store={store}>
           <StateBadge job={running} />
-          <Confirmed job={running} now={Date.parse(running.last_confirmed_at) + 60_000} />
+          <LastChecked job={running} now={Date.parse(running.last_confirmed_at) + 60_000} />
         </LiveProvider>
       </QueryClientProvider>);
     expect(screen.getByText("Running")).toBeTruthy();
     expect(screen.queryByText(/failed/i)).toBeNull();
-    expect(screen.getByText(/last known, /)).toBeTruthy();
+    expect(screen.getByText(/^not checked since /)).toBeTruthy();
   });
 
   it("A job whose state the service cannot confirm is shown as its last known state", async () => {
@@ -88,7 +88,7 @@ describe("invariants", () => {
       <QueryClientProvider client={new QueryClient()}>
         <LiveProvider api={{ subscribe: () => () => {} } as unknown as WorkbenchApi} store={store}>
           <StateBadge job={queued} /><StateConfirmation job={queued} />
-          <Confirmed job={queued} now={Date.parse(queued.last_confirmed_at)} />
+          <LastChecked job={queued} now={Date.parse(queued.last_confirmed_at)} />
         </LiveProvider>
       </QueryClientProvider>);
     expect(screen.getByRole("status").textContent).toMatch(/^Checking target local; the job starts when the check ends\./);

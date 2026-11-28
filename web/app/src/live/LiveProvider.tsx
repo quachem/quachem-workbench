@@ -4,7 +4,7 @@
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { ApiError, type LiveEvent, type WorkbenchApi } from "../api/port";
-import type { JobOut, TargetOut } from "../api/types";
+import type { JobEntry, JobOut, TargetOut } from "../api/types";
 import type { ServiceLink } from "./connection";
 
 export interface LinkSnapshot {
@@ -78,10 +78,13 @@ export function applyEvent(event: LiveEvent, client: QueryClient, store: LinkSto
     // holds it take the new progress in place, with no request to the service.
     const withProgress = (job: JobOut): JobOut =>
       job.job_id !== event.jobId || ENDED.includes(job.state) ? job : { ...job, progress: event.progress };
+    // An item of the grouped list (GET /job-entries) holds a job or a set with its member jobs.
+    const item = (x: JobOut | JobEntry): JobOut | JobEntry => !("kind" in x) ? withProgress(x)
+      : { ...x, job: x.job && withProgress(x.job), set: x.set && { ...x.set, members: x.set.members.map(withProgress) } };
     client.setQueryData<JobOut>(["job", event.jobId], (cached) => cached && withProgress(cached));
     for (const key of [["jobs"], ["set"]]) {
-      client.setQueriesData<{ items?: JobOut[]; jobs?: JobOut[] }>({ queryKey: key }, (cached) =>
-        cached?.items ? { ...cached, items: cached.items.map(withProgress) }
+      client.setQueriesData<{ items?: (JobOut | JobEntry)[]; jobs?: JobOut[] }>({ queryKey: key }, (cached) =>
+        cached?.items ? { ...cached, items: cached.items.map(item) }
           : cached?.jobs ? { ...cached, jobs: cached.jobs.map(withProgress) } : cached);
     }
     return;
