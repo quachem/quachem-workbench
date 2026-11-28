@@ -626,7 +626,9 @@ def create_project(body: ProjectIn, ctx: Ctx, who: Who) -> ProjectOut:
                               "space and create the project again") from exc
         raise InputError(f"the project folder {path} cannot be created: "
                          f"{exc.strerror or exc}") from exc
-    return project_out(info, ctx.storage)
+    out = project_out(info, ctx.storage)
+    ctx.bus.publish("project", out.model_dump(mode="json"))
+    return out
 
 
 @router.post("/projects/register", response_model=ProjectOut,
@@ -646,7 +648,9 @@ def register_project(body: RegisterIn, ctx: Ctx, who: Who) -> ProjectOut:
                          f"({exc.error_count()} errors)") from exc
     record_change(ctx.home.changes, route=who.route, actor=who.actor, kind="project-register",
                   data={"project_id": info.record.project_id, "path": str(info.path)})
-    return project_out(info, ctx.storage)
+    out = project_out(info, ctx.storage)
+    ctx.bus.publish("project", out.model_dump(mode="json"))
+    return out
 
 
 @router.get("/projects/{project}", response_model=ProjectOut,

@@ -2526,7 +2526,7 @@ export interface components {
         };
         /**
          * ProjectMessage
-         * @description An "event: project" message, sent when a project is renamed. Its data line holds a
+         * @description An "event: project" message, sent when a project is created, renamed or registered. Its data line holds a
          *     ProjectOut as JSON; the jobs and job sets of the project carry the new name when they are
          *     read again.
          */

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { JOB_PAGE_SIZE } from "../api/port";
+import type { TargetOut } from "../api/types";
 import { useApi } from "../app/api-context";
 import { TASK_LABEL } from "../format/labels";
 import { fromLocalInput } from "../format/time";
@@ -28,6 +29,11 @@ const TASK_HELP: Record<Task, string> = {
   freq: "Vibrational frequencies and IR intensities at the given structure, which should already be optimised with the same method.",
   "opt-freq": "Optimise, then compute frequencies, the IR spectrum and, at a minimum, thermochemistry. Use this to check a structure by IR or rank isomers.",
 };
+
+/** A target that writes stand-in values, whatever its kind, says so in the Target list. */
+export function targetLabel(t: TargetOut): string {
+  return t.config.engine === "stub" || t.config.kind === "stub" ? `${t.name} (stand-in values, no calculation)` : t.name;
+}
 
 export function SubmitScreen({ project }: { project?: string }) {
   const api = useApi();
@@ -128,8 +134,7 @@ export function SubmitScreen({ project }: { project?: string }) {
             <Field label="Target">
               <NativeSelect value={target} onChange={(e) => setD({ ...d, target: e.target.value })}>
                 {targets.data
-                  ? targets.data.map((t) => <NativeSelectOption key={t.name} value={t.name}>
-                    {t.config.kind === "stub" ? `${t.name} (stand-in values, no calculation)` : t.name}</NativeSelectOption>)
+                  ? targets.data.map((t) => <NativeSelectOption key={t.name} value={t.name}>{targetLabel(t)}</NativeSelectOption>)
                   : <NativeSelectOption value="local">local</NativeSelectOption>}
               </NativeSelect></Field>
             <Button type="button" variant="outline" size="sm" className="mb-2" onClick={() => setAddingTarget(true)}>Add a target</Button>

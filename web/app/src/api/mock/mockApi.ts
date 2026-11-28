@@ -419,6 +419,8 @@ export class MockWorkbench implements WorkbenchApi {
       path: body.path ?? `~/qchem-workbench/${slug(body.name)}`, created_at: iso(this.clock.now()),
       route: "interface", actor: null, available: true, job_count: 0, set_count: 0 };
     this.projectList.push(project);
+    this.seq += 1;
+    this.emit({ kind: "project", id: `mock:${this.seq}`, project: structuredClone(project) });
     return structuredClone(project);
   }
 

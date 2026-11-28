@@ -816,6 +816,14 @@ def test_renaming_a_project_announces_a_project_event(api_env):
     assert kinds == ["project"]
 
 
+def test_creating_a_project_sends_a_project_event(api_env):
+    seq_before = api_env.ctx.bus.publish("job", {})
+    r = api_env.client.post("/api/v1/projects", headers=api_env.auth(), json={"name": "New"})
+    events = [(kind, data) for seq, kind, data in api_env.ctx.bus._backlog
+              if seq > int(seq_before.split(":")[1])]
+    assert (r.status_code, [(kind, data["name"]) for kind, data in events]) == (201, [("project", "New")])
+
+
 def test_the_service_names_the_folder_new_projects_go_in(api_env):
     from qchem_workbench.service.home import default_projects_root
 

@@ -62,7 +62,13 @@ def _print_target(t: dict) -> None:
     c = t["config"]
     windows = ", ".join(c["run_windows"]) or "any time"
     cpus = f"{c['cpus_per_job']} CPU threads per job" if c["cpus_per_job"] else "CPUs shared"
-    gpus = ", ".join(c["gpu_devices"]) if c["gpu_devices"] is not None else "every GPU"
+    slurm = ((c.get("remote") or {}).get("slurm") or {})
+    if c["gpu_devices"] is not None:
+        gpus = ", ".join(c["gpu_devices"])
+    elif slurm and not slurm.get("gpus_per_job"):
+        gpus = "none"  # a Slurm job asks for no GPU, so a job on this target runs on CPUs
+    else:
+        gpus = "every GPU"
     typer.echo(f"{t['name']} ({c['kind']}): {target_state(t)}")
     typer.echo(f"  {t['running']} running, {t['queued']} queued; at most {c['max_concurrent']} "
                f"at once; {cpus}; GPUs: {gpus}; starts {windows}; holds new jobs below "

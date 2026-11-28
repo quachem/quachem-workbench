@@ -8,9 +8,10 @@ import type { WorkbenchApi } from "../api/port";
 import { ApiProvider } from "../app/api-context";
 import { LinkStore, LiveProvider } from "../live/LiveProvider";
 import { LOOKUP_NOTICE } from "../submit/MoleculeSources";
-import { SubmitScreen } from "./SubmitScreen";
+import type { TargetOut } from "../api/types";
+import { SubmitScreen, targetLabel } from "./SubmitScreen";
 
-function show() {
+function show(live = false) {
   const api = new MockWorkbench({ clock: { now: () => Date.parse("2026-11-24T09:00:00Z") } });
   const root = createRootRoute({ component: Outlet });
   const page = createRoute({ getParentRoute: () => root, path: "/submit", component: () => <SubmitScreen /> });
@@ -18,7 +19,7 @@ function show() {
     createRoute({ getParentRoute: () => root, path: "/sets/$setId", component: () => null })];
   const router = createRouter({ routeTree: root.addChildren([page, ...after]), history: createMemoryHistory({ initialEntries: ["/submit"] }) });
   render(<ApiProvider api={api}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <LiveProvider api={{ subscribe: () => () => {} } as unknown as WorkbenchApi} store={new LinkStore()}>
+    <LiveProvider api={live ? api : { subscribe: () => () => {} } as unknown as WorkbenchApi} store={new LinkStore()}>
       <RouterProvider router={router} /></LiveProvider></QueryClientProvider></ApiProvider>);
   return { api };
 }
@@ -85,5 +86,23 @@ describe("the molecules of a new job", () => {
     await user.click(screen.getByRole("radio", { name: "List of molecules" }));
     expect(screen.getByText("Name lookup is available in the One molecule per row mode.")).toBeTruthy();
     expect(screen.queryByText(LOOKUP_NOTICE)).toBeNull();
+  });
+});
+
+describe("the Target list", () => {
+  it("labels a Slurm target with the stub engine as stand-in values", () => {
+    expect(targetLabel({ name: "cluster-a", config: { kind: "slurm", engine: "stub" } } as TargetOut))
+      .toBe("cluster-a (stand-in values, no calculation)");
+  });
+
+  it("leaves a real target's name as it is", () => {
+    expect(targetLabel({ name: "cluster-a", config: { kind: "slurm", engine: "real" } } as TargetOut)).toBe("cluster-a");
+  });
+
+  it("shows a project created elsewhere in the open form's Project list", async () => {
+    const { api } = show(true);
+    await screen.findByRole("textbox", { name: "SMILES" });
+    await api.createProject({ name: "Made elsewhere" });
+    expect(await screen.findByRole("option", { name: "Made elsewhere" })).toBeTruthy();
   });
 });

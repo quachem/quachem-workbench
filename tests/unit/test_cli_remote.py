@@ -360,3 +360,17 @@ def test_targets_show_names_an_outdated_automation_guard_and_how_to_reinstall_it
     _print_target(target)
     assert capsys.readouterr().out.splitlines()[-1] == (
         "  automation guard version 1 is outdated (version 2 needed): Reinstall it.")
+
+
+def test_targets_show_says_no_gpus_for_a_slurm_target_whose_jobs_ask_for_none(capsys):
+    from qchem_workbench.cli.admin_cmds import _print_target
+
+    target = {"name": "hpc", "available": True, "unavailable_reason": None,
+              "checking": False, "checked_at": None, "running": 0, "queued": 0,
+              "config": {"kind": "slurm", "max_concurrent": 4, "cpus_per_job": 8,
+                         "gpu_devices": None, "run_windows": [], "min_free_disk_mb": 1024,
+                         "remote": {"slurm": {"gpus_per_job": 0}}},
+              "connection": None, "image": None, "automation_guard": None}
+    _print_target(target)
+    out = capsys.readouterr().out
+    assert "GPUs: none" in out and "every GPU" not in out
