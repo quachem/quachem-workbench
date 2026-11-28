@@ -64,7 +64,8 @@ def test_the_sleep_line_names_no_operating_system_function():
     inhibitor.set_active(True, "jobs are running")
     line = inhibitor.status()
     inhibitor.release()
-    assert line == "the computer is kept awake while jobs are queued or running"
+    assert line == ("the computer is kept from going to sleep on its own while jobs are "
+                    "queued or running")
 
 
 def test_macos_runs_caffeinate_for_the_service_process_only_while_active():
@@ -73,7 +74,8 @@ def test_macos_runs_caffeinate_for_the_service_process_only_while_active():
                                pid=4242)
     inhibitor.set_active(True, "jobs are running")
     assert popen.started[0].args == ["caffeinate", "-i", "-w", "4242"]
-    assert inhibitor.status() == "the computer is kept awake while jobs are queued or running"
+    assert inhibitor.status() == ("the computer is kept from going to sleep on its own while "
+                                  "jobs are queued or running")
     inhibitor.set_active(False, "")
     assert popen.started[0].alive is False
     assert inhibitor.status() == "sleep is allowed: no job is queued or running"

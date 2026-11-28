@@ -58,6 +58,17 @@ describe("a keyboard table", () => {
     expect([press.mock.calls.length, open.mock.calls.length]).toEqual([1, 0]);
   });
 
+  it("runs a button inside a row on Enter and does not open the row", async () => {
+    const open = vi.fn();
+    const press = vi.fn();
+    render(<RowTable rows={rows} rowKey={(r) => r.id} label="Rows" empty="none" onOpen={open}
+      columns={[{ header: "ID", cell: (r) => <button type="button" onClick={press}>{`act ${r.id}`}</button> }]} />);
+    const user = userEvent.setup();
+    screen.getByRole("button", { name: "act a" }).focus();
+    await user.keyboard("{Enter}");
+    expect([press.mock.calls.length, open.mock.calls.length]).toEqual([1, 0]);
+  });
+
   it("does not open a row when the researcher selects text in it", async () => {
     const open = vi.fn();
     render(<RowTable rows={rows} rowKey={(r) => r.id} label="Rows" empty="none" onOpen={open}

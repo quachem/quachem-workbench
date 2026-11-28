@@ -48,6 +48,8 @@ export function RowTable<T>({ rows, columns, rowKey, onOpen, rowHref, onKey, lab
     (body.current?.children[clamped] as HTMLElement | undefined)?.focus();
   };
   const keyDown = (row: T, index: number, event: KeyboardEvent<HTMLTableRowElement>) => {
+    // A key pressed on a control inside the row belongs to that control.
+    if (event.target !== event.currentTarget && (event.target as Element).closest(INTERACTIVE)) return;
     if (onKey?.(row, event)) {
       event.preventDefault();
       return;

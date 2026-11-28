@@ -88,11 +88,12 @@ The workbench checks a remote target's jobs no more often than every two minutes
 qcw jobs rerun JOB_ID --json
 ```
 
-To build the 3D structure a job runs from a SMILES string or a MOL, SDF, PDB or XYZ file, and to take a project out as one ZIP archive with its methods paragraphs:
+To build the 3D structure a job runs from a SMILES string or a MOL, SDF, PDB or XYZ file, to take a project out as one ZIP archive with its methods paragraphs, and to rename a project (its folder keeps its name):
 
 ```
 qcw molecule prepare --smiles "CC=O" --name acetaldehyde --out acetaldehyde.xyz --json
 qcw project export Tautomers --out tautomers.zip --json
+qcw project rename Tautomers "Tautomers, round 2" --json
 ```
 
 To look a name up in PubChem, which sends only that name to PubChem (NCBI) over HTTPS and answers exit code 2 while `qcw settings set --name-lookup off` is in force:

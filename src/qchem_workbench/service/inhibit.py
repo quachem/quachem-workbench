@@ -14,6 +14,7 @@ computer slept is handled when it wakes (jobs/manager.py, late_start).
 """
 
 import ctypes
+import logging
 import os
 import queue
 import shutil
@@ -26,7 +27,11 @@ from ..core.processes import hidden_window_options
 
 _ALLOWED = "sleep is allowed: no job is queued or running"
 # The researcher reads this line in Settings and in qcw service status, so it names no system call.
-_AWAKE = "the computer is kept awake while jobs are queued or running"
+_AWAKE = ("the computer is kept from going to sleep on its own while jobs are queued or "
+          "running")
+_BLOCKED = "sleep is blocked while jobs are queued or running"
+_FAILED = "the computer could not be kept awake, so it may sleep"
+log = logging.getLogger(__name__)
 
 
 class NullInhibitor:
@@ -70,8 +75,10 @@ class WindowsInhibitor:
                 self._kernel32.SetThreadExecutionState(self.ES_CONTINUOUS)
                 return
             flags = self.ES_CONTINUOUS | (self.ES_SYSTEM_REQUIRED if active else 0)
-            self.error = (None if self._kernel32.SetThreadExecutionState(flags)
-                          else "SetThreadExecutionState failed, so the computer may sleep")
+            ok = self._kernel32.SetThreadExecutionState(flags)
+            if not ok:
+                log.warning("SetThreadExecutionState(%#x) failed", flags)
+            self.error = None if ok else _FAILED
 
     def set_active(self, active: bool, reason: str) -> None:
         """After release() this does nothing, so a scheduler pass that ends late never keeps
@@ -101,8 +108,9 @@ class CommandInhibitor:
     """Runs a child command for as long as the computer must stay awake."""
 
     def __init__(self, command: Callable[[str], list[str]], description: str,
-                 popen=subprocess.Popen):
+                 popen=subprocess.Popen, awake: str = _AWAKE):
         self._command, self._description, self._popen = command, description, popen
+        self._awake = awake
         self._proc = None
         self._released = False
         self._lock = threading.Lock()
@@ -126,8 +134,8 @@ class CommandInhibitor:
                                          **hidden_window_options())
                 self.error = None
             except OSError as exc:
-                self.error = f"{self._description} could not start ({exc}), so the computer " \
-                             "may sleep"
+                log.warning("%s could not start: %s", self._description, exc)
+                self.error = _FAILED
         elif not active and self._proc is not None:
             self._stop()
 
@@ -151,7 +159,7 @@ class CommandInhibitor:
         if self.error:
             return self.error
         if self._proc is not None and self._proc.poll() is None:
-            return _AWAKE
+            return self._awake
         return _ALLOWED
 
 
@@ -174,5 +182,5 @@ def make_inhibitor(platform: str = sys.platform, *, popen=subprocess.Popen, whic
             lambda reason: ["systemd-inhibit", "--what=sleep:idle", "--who=qchem-workbench",
                             f"--why={reason}", "--mode=block", sys.executable, "-c",
                             "import sys; sys.stdin.read()"],
-            "systemd-inhibit", popen)
+            "systemd-inhibit", popen, awake=_BLOCKED)
     return NullInhibitor(f"sleep prevention is not available on {platform}")
