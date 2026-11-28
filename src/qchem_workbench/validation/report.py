@@ -7,8 +7,9 @@ labels every tolerance and chemistry choice as provisional where the spec does.
 import json
 from pathlib import Path
 
-from .gmtkn55 import KCAL_TO_KJ
+from .gmtkn55 import ERRATA_FILE, KCAL_TO_KJ, REFERENCE_COLUMN_METHOD_RESULTS
 from .tier_c import CHEMIST_FLAGS
+from .tier_gmtkn import A1_SCORING
 
 SCALE_FACTORS_SCHEMA = "qcw.frequency-scale-factors.v1"
 RESULTS_SCHEMA = "qcw.validation.v1"
@@ -115,10 +116,12 @@ def report_problems(results: dict) -> tuple[list[str], list[str]]:
 
     An error is a tier, section, job or row that could not produce its result: a failed tier,
     ``devices_error``, ``psi4_error``, ``run_failed``, ``load_error``, a failed system, a
-    molecule whose job failed, or a row with a ``problem``. The validation command exits 3 when
-    there is any. A finding is a result that exists and needs review: a structure that is not a
-    minimum, a mode count that differs from Shimanouchi's, an incomplete subset, or a value
-    outside its tolerance. Findings leave the exit code at 0.
+    molecule whose job failed, a row with a ``problem``, or tier A1 results scored by an
+    earlier rule than tier_gmtkn.A1_SCORING. The validation command exits 3 when there is any.
+    A finding is a result that exists and needs review: a structure that is not a minimum, a
+    mode count that differs from Shimanouchi's, an incomplete subset, a reaction that a page
+    erratum leaves out of tier A1, or a value outside its tolerance. Findings leave the exit
+    code at 0.
     """
     errors: list[str] = []
     findings: list[str] = []
@@ -149,6 +152,12 @@ def report_problems(results: dict) -> tuple[list[str], list[str]]:
                 elif not r.get("passed"):
                     findings.append(f"{tier} Psi4 {r['case']}: outside the tolerance")
         elif key == "gmtkn":
+            scored = section.get("a1_scoring", 1)
+            if scored != A1_SCORING and any(p.get("published_page") and not p.get("run_failed")
+                                            for p in section.get("plans", [])):
+                errors.append(f"{tier}: tier A1 was scored by rule {scored}, and the current "
+                              f"rule is {A1_SCORING}; write the report with --rescore-a1 to "
+                              "score it again from the results' reaction energies")
             for plan in section.get("plans", []):
                 where = f"{tier} {_label(plan)}"
                 if plan.get("run_failed"):
@@ -166,6 +175,9 @@ def report_problems(results: dict) -> tuple[list[str], list[str]]:
                                         f"({' and '.join(s['incomplete_because'])}): {note}")
                     if a1 and not a1.get("passed") and "note" not in a1:
                         findings.append(f"{where}, {s['name']}: outside the A1 tolerance")
+                    for x in (a1 or {}).get("reactions_excluded", []):
+                        findings.append(f"{where}, {s['name']}: reaction {x['index']} is left "
+                                        "out of the A1 comparison by a recorded page erratum")
         elif key == "c":
             for m in section.get("methods", []):
                 where = f"{tier} {m['method']}"
@@ -309,26 +321,51 @@ def _gmtkn(section: dict) -> list[str]:
              f"{section['a1_reaction_tolerance_kcal']:g} kcal/mol per reaction, and each "
              f"subset's MAD within {section['a1_mad_tolerance_kcal']:g} kcal/mol of the "
              "published MAD.", ""]
-    rows = []
+    rows, notes = [], []
     for plan in section["plans"]:
         for s in plan["subsets"]:
             a1 = s.get("a1")
             if a1 is None:
                 continue
             compared = a1.get("reactions_compared")
-            rows.append([_label(plan), s["name"],
-                         "n/a" if compared is None
-                         else f"{a1['reactions_within_tolerance']} of {compared}",
+            excluded = a1.get("reactions_excluded", [])
+            within = ("n/a" if compared is None
+                      else f"{a1['reactions_within_tolerance']} of {compared}"
+                      + (f" ({len(excluded)} excluded)" if excluded else ""))
+            where = f"{_label(plan)}, {s['name']}"
+            if a1.get("page_reference_column") == REFERENCE_COLUMN_METHOD_RESULTS:
+                notes.append(
+                    f"- {where}: the results page's \"Ref.\" column differs from the .res "
+                    f"reference values by up to {a1['largest_page_reference_difference']:.3f} "
+                    "kcal/mol, and on every row the difference equals the page's deviation to "
+                    "within 0.01 kcal/mol. The column therefore holds the "
+                    f"{plan['published_column']} results rounded to 0.01 kcal/mol, and the "
+                    "suite does not use it.")
+            for x in excluded:
+                notes.append(
+                    f"- {where}: reaction {x['index']} (page deviation {x['page_deviation']:g} "
+                    "kcal/mol) is left out of the per-reaction comparison and stays in tier B "
+                    f"and in the MAD. {x['reason']} The erratum is recorded in "
+                    f"validation/data/{ERRATA_FILE.name}.")
+            rows.append([_label(plan), s["name"], within,
                          _f(a1.get("published_mad"), ".2f"), _f(a1.get("computed_mad"), ".2f"),
                          _f(a1.get("largest_page_reference_difference"), ".3f"),
                          "incomplete" if "note" in a1 else _verdict(a1["passed"])])
     lines += _table(["Method/basis", "Subset", "Reactions within tolerance",
                      "Published MAD (kcal/mol)", "Workbench MAD (kcal/mol)",
                      "Largest page-reference difference (kcal/mol)", "Result"], rows)
-    lines += ["The published values are GMTKN55's own reference plus its published deviation, "
-              "both from the results page; the last numeric column shows where that page's "
-              "reference values differ from the subset's reference file.", "",
-              "## Tier B: method error against GMTKN55 reference values", "",
+    lines += ["The published value of a reaction is the subset's .res reference value plus the "
+              "results page's deviation, because the pages measure their deviations from the "
+              ".res values, and the workbench MAD is taken against the .res values. The last "
+              "numeric column shows how far the page's \"Ref.\" column is from the .res "
+              "values.", ""]
+    if section.get("a1_rescored"):
+        lines += [f"The suite scored tier A1 (rule {section['a1_scoring']}) when it wrote this "
+                  "report, from the reaction energies in the results file and the reference "
+                  "files in its cache.", ""]
+    if notes:
+        lines += notes + [""]
+    lines += ["## Tier B: method error against GMTKN55 reference values", "",
               "Deviations are the workbench's reaction energy minus the reference, in kcal/mol "
               f"(1 kcal/mol = {KCAL_TO_KJ} kJ/mol). Tier B has no pass or fail threshold.", ""]
     for plan in section["plans"]:
@@ -432,7 +469,9 @@ def _appendix(tiers: dict) -> list[str]:
             for s in plan["subsets"]:
                 rows = [[str(r["index"]), " ".join(r["systems"]), f"{r['reference']:.3f}",
                          _f(r.get("computed"), ".3f"), _f(r.get("deviation"), ".3f"),
-                         _f(r.get("published"), ".2f")] for r in s["reactions"]]
+                         _f(r.get("published"), ".2f")
+                         + (" (excluded from A1)" if "a1_excluded" in r else "")]
+                        for r in s["reactions"]]
                 lines += [f"### {s['name']}, {_label(plan)}", ""]
                 lines += _table(["#", "Systems", "Reference", "Workbench", "Deviation",
                                  "Published"], rows)

@@ -1,3 +1,4 @@
+import hashlib
 import io
 import math
 import tarfile
@@ -5,10 +6,23 @@ import tarfile
 import pytest
 
 from qchem_workbench.core.molecule import Molecule
-from qchem_workbench.validation.gmtkn55 import PublishedResults, Reaction
+from qchem_workbench.validation.gmtkn55 import (
+    HARTREE_TO_KCAL_PER_MOL,
+    PageErratum,
+    PublishedResults,
+    Reaction,
+    load_page_errata,
+)
 from qchem_workbench.validation.profiles import PROFILES, GmtknPlan
-from qchem_workbench.validation.sources import Source
-from qchem_workbench.validation.tier_gmtkn import SubsetData, load_subset, load_subsets, run_plan
+from qchem_workbench.validation.report import report_problems
+from qchem_workbench.validation.sources import Source, load_sources
+from qchem_workbench.validation.tier_gmtkn import (
+    SubsetData,
+    load_subset,
+    load_subsets,
+    rescore_a1,
+    run_plan,
+)
 
 NEON = Molecule.from_xyz("1\n\nNe 0.0 0.0 0.0\n")
 ENERGIES = {"A": -100.0, "B": -99.999, "C": -100.0005}
@@ -106,8 +120,8 @@ def test_load_subset_reads_reactions_charges_geometries_and_published_results(tm
     data = load_subset(FakeFetcher(keys), sources, "SUB", {("r2SCAN-3c", "r2SCAN-3c")})
     assert data.reactions == [Reaction(1, ("A", "B"), (-1, 1), 0.6)]
     assert sorted(data.molecules) == ["A", "B"]
-    assert data.published[("r2SCAN-3c", "r2SCAN-3c")].reaction_energy_kcal_per_mol(1) == \
-        pytest.approx(0.65)
+    assert data.published[("r2SCAN-3c", "r2SCAN-3c")].reaction_energy_kcal_per_mol(
+        data.reactions[0]) == pytest.approx(0.65)
 
 
 # One reaction whose computed energy is near 0.15 kcal/mol against a reference of 0.0, so a
@@ -190,20 +204,169 @@ def test_a_mad_beyond_0_02_from_the_published_mad_fails_the_subset(make_result, 
     assert subset["a1"]["passed"] is False
 
 
-def test_a_published_page_reference_that_differs_from_the_res_value_sets_the_mad_baseline(
-        make_result, fake_runner):
-    # The page lists reference 0.70 where the .res file says 0.60. The published reaction energy
-    # is 0.70 + (-0.08) = 0.62, and the published MAD is taken against the page's 0.70.
-    published = PublishedResults("r2SCAN-3c", {1: 0.70, 2: -0.30}, {1: -0.08, 2: -0.01},
-                                 md=0.0, mad=0.0, rmsd=0.0)
-    subset = _tier_a1_run(fake_runner, REACTIONS, published, _answer(make_result))
-    row = subset["reactions"][0]
-    assert row["published_reference"] == 0.70
-    assert row["published"] == pytest.approx(0.62)
-    assert row["difference_from_published"] == pytest.approx(0.6275094740630558 - 0.62)
-    assert subset["a1"]["largest_page_reference_difference"] == pytest.approx(0.10)
-    assert subset["a1"]["computed_mad"] == pytest.approx(
-        (abs(0.6275094740630558 - 0.70) + abs(-0.3137547370315279 + 0.30)) / 2)
+# Rows copied from the GMTKN55 r2SCAN-3c results pages downloaded on 2026-11-28 (ACONF page
+# SHA-256 329b6aa0...e3a5, Amino20x4 page SHA-256 88c98251...83bf2), with the reference values
+# of the same reactions from the subsets' .res files. Each extract prints the MD, MAD and RMSD
+# of its own rows, rounded as the pages round them.
+ACONF_RES = ("tmer2_GMTKN P_TT P_GG    x   -1 1   $w 0.961\n"
+             "tmer2_GMTKN H_ttt H_x+g-x+ x -1 1   $w 4.925\n")
+ACONF_ROWS = (("3", "P_TT", "P_GG", "0.84", "-0.13"), ("15", "H_ttt", "H_x+g-x+", "5.13", "0.21"))
+AMINO_RES = ("tmer2_GMTKN ALA_xag ALA_xac x -1 1  $1  1.169\n"
+             "tmer2_GMTKN ALA_xag ALA_xak x -1 1  $1  3.049\n")
+AMINO_ROWS = (("1", "ALA_xag", "ALA_xac", "1.169", "-0.92"),
+              ("2", "ALA_xag", "ALA_xak", "3.049", "-0.35"))
+
+
+def _results_page(rows, md, mad, rmsd):
+    cells = "".join(f"<tr align=right><td> {i} </td><td> {a} </td><td> {b} </td><td> -1 </td>"
+                    f"<td>1 </td><td> {ref} </td><td> {dev} </td></tr>"
+                    for i, a, b, ref, dev in rows)
+    summary = "".join(f"<tr align=right><td> {label} </td><td></td><td></td><td></td><td></td>"
+                      f"<td></td><td> {value} </td></tr>"
+                      for label, value in (("MD", md), ("MAD", mad), ("RMSD", rmsd)))
+    return ("<table><tr><th> # </th><th colspan=\"2\"> Systems </th><th colspan=\"2\"> "
+            "Stoichiometry </th><th> Ref. </th><th> r2SCAN-3c</th></tr>"
+            + cells + summary + "</table>")
+
+
+def _page_sources(tmp_path, res, rows, summary):
+    systems = sorted({name for row in rows for name in row[1:3]})
+    archive = tmp_path / "SUB.tar"
+    with tarfile.open(archive, "w") as tar:
+        _add(tar, "SUB/.res", "w=$1\n" + res)
+        for s in systems:
+            _add(tar, f"SUB/{s}/struc.xyz", "1\n\nNe 0.0 0.0 0.0\n")
+    charges = tmp_path / "charges.txt"
+    charges.write_text("".join(f"{s} 0 1\n" for s in systems), encoding="utf-8")
+    page = tmp_path / "page.html"
+    page.write_text(_results_page(rows, *summary), encoding="utf-8")
+    keys = {"gmtkn55/SUB.tar": archive, "gmtkn55/CHARGE_MULTIPLICITY_SUB.txt": charges,
+            "gmtkn55/results/SUB/r2SCAN-3c.html": page}
+    sources = {k: Source(k, "https://example.org/" + k, "0" * 64, "gmtkn55") for k in keys}
+    return FakeFetcher(keys), sources
+
+
+def _kcal_answer(make_result, kcal_by_system):
+    """Energies that put each system kcal_by_system[s] kcal/mol above -100 hartree."""
+    return lambda spec: make_result(
+        -100.0 + kcal_by_system[spec.label.split()[0].split("/")[1]] / HARTREE_TO_KCAL_PER_MOL,
+        method="r2scan-3c")
+
+
+def test_a_ref_column_that_holds_the_method_results_is_recognised_and_the_res_values_are_used(
+        tmp_path, make_result, fake_runner):
+    fetcher, sources = _page_sources(tmp_path, ACONF_RES, ACONF_ROWS, ("0.04", "0.17", "0.17"))
+    data = load_subset(fetcher, sources, "SUB", {("r2SCAN-3c", "r2SCAN-3c")}, errata=[])
+    published = data.published[("r2SCAN-3c", "r2SCAN-3c")]
+    assert published.reference_column == "method-results"
+    # The workbench gives the r2SCAN-3c values the page's "Ref." column shows.
+    answer = _kcal_answer(make_result, {"P_TT": 0.0, "P_GG": 0.84, "H_ttt": 0.0,
+                                        "H_x+g-x+": 5.13})
+    subset = run_plan(fake_runner(answer).run, PLAN, {"SUB": data})["subsets"][0]
+    first, last = subset["reactions"]
+    assert first["published"] == pytest.approx(0.961 - 0.13, abs=1e-12)  # .res + deviation
+    assert last["published"] == pytest.approx(4.925 + 0.21, abs=1e-12)
+    assert (first["page_reference"], last["page_reference"]) == (0.84, 5.13)
+    assert first["difference_from_published"] == pytest.approx(0.84 - 0.831, abs=1e-9)
+    assert last["difference_from_published"] == pytest.approx(5.13 - 5.135, abs=1e-9)
+    a1 = subset["a1"]
+    assert a1["page_reference_column"] == "method-results"
+    assert a1["largest_page_reference_difference"] == pytest.approx(0.205, abs=1e-12)
+    assert a1["computed_mad"] == pytest.approx((0.121 + 0.205) / 2, abs=1e-9)
+    assert (a1["reactions_within_tolerance"], a1["passed"]) == (2, True)
+
+
+def test_a_ref_column_that_fits_no_known_pattern_fails_its_subset_and_names_the_rows(tmp_path):
+    # ACONF reaction 3 differs from .res by its deviation, and Amino20x4 reaction 2 matches .res
+    # with a deviation of -0.35, so neither pattern holds for the whole page.
+    rows = (ACONF_ROWS[0], AMINO_ROWS[1])
+    res = ("tmer2_GMTKN P_TT P_GG    x   -1 1   $w 0.961\n"
+           "tmer2_GMTKN ALA_xag ALA_xak x -1 1  $1  3.049\n")
+    fetcher, sources = _page_sources(tmp_path, res, rows, ("-0.24", "0.24", "0.26"))
+    failure = load_subsets(fetcher, sources, ("SUB",), {("r2SCAN-3c", "r2SCAN-3c")},
+                           errata=[])["SUB"]
+    assert failure.error == (
+        "ValueError: gmtkn55/results/SUB/r2SCAN-3c.html: the \"Ref.\" column differs from the "
+        ".res reference values in a pattern the suite does not know. The column does not match "
+        ".res to within 0.005 kcal/mol, and on 1 of 2 rows the difference is not the page's "
+        "deviation to within 0.01 kcal/mol (reaction 2: Ref. 3.049, .res 3.049, deviation "
+        "-0.35), so the suite cannot tell what the page's deviations are measured from")
+
+
+def _amino_erratum(page_sha256):
+    return PageErratum("SUB", "r2SCAN-3c", "r2SCAN-3c", 1, -0.92, "https://example.org/page",
+                       page_sha256, "The summary rows contradict the cell.", "MAD 0.20")
+
+
+def test_a_reaction_named_by_a_page_erratum_is_left_out_of_a1_and_kept_in_tier_b_and_the_mad(
+        tmp_path, make_result, fake_runner):
+    fetcher, sources = _page_sources(tmp_path, AMINO_RES, AMINO_ROWS, ("-0.18", "0.18", "0.25"))
+    page_sha256 = hashlib.sha256((tmp_path / "page.html").read_bytes()).hexdigest()
+    data = load_subset(fetcher, sources, "SUB", {("r2SCAN-3c", "r2SCAN-3c")},
+                       errata=[_amino_erratum(page_sha256)])
+    # Reaction 1 is the workbench's 1.156 kcal/mol; reaction 2 is 0.02 above the page's value.
+    answer = _kcal_answer(make_result, {"ALA_xag": 0.0, "ALA_xac": 1.156, "ALA_xak": 2.719})
+    plan = run_plan(fake_runner(answer).run, PLAN, {"SUB": data})
+    subset = plan["subsets"][0]
+    first = subset["reactions"][0]
+    assert first["a1_excluded"] == "The summary rows contradict the cell."
+    assert "within_a1_tolerance" not in first and "passed" not in first
+    assert first["deviation"] == pytest.approx(1.156 - 1.169, abs=1e-9)
+    assert subset["b_stats"]["n"] == 2
+    a1 = subset["a1"]
+    assert a1["reactions_excluded"] == [{"index": 1, "page_deviation": -0.92,
+                                         "reason": "The summary rows contradict the cell."}]
+    assert (a1["reactions_compared"], a1["reactions_within_tolerance"]) == (1, 1)
+    assert a1["computed_mad"] == pytest.approx((0.013 + 0.33) / 2, abs=1e-9)
+    assert a1["passed"] is True
+    results = {"tiers": {"gmtkn": {"a1_scoring": 2, "plans": [plan]}}}
+    assert report_problems(results) == ([], [
+        "Tier A1/B r2scan-3c/own basis, SUB: reaction 1 is left out of the A1 comparison by a "
+        "recorded page erratum"])
+
+
+def test_a_page_erratum_for_a_page_with_another_checksum_fails_its_subset(tmp_path):
+    fetcher, sources = _page_sources(tmp_path, AMINO_RES, AMINO_ROWS, ("-0.18", "0.18", "0.25"))
+    page_sha256 = hashlib.sha256((tmp_path / "page.html").read_bytes()).hexdigest()
+    failure = load_subsets(fetcher, sources, ("SUB",), {("r2SCAN-3c", "r2SCAN-3c")},
+                           errata=[_amino_erratum("f" * 64)])["SUB"]
+    assert failure.error == (
+        "ValueError: gmtkn55/results/SUB/r2SCAN-3c.html: the erratum for reaction 1 in "
+        f"gmtkn55_page_errata.toml names page SHA-256 {'f' * 64}, but the page has "
+        f"{page_sha256}; review the erratum against the page")
+
+
+def test_the_committed_errata_name_amino20x4_reaction_1_on_the_checksummed_r2scan_3c_page():
+    errata = load_page_errata()
+    assert [(e.subset, e.page, e.column, e.reaction, e.page_value) for e in errata] == [
+        ("Amino20x4", "r2SCAN-3c", "r2SCAN-3c", 1, -0.92)]
+    page = load_sources()["gmtkn55/results/Amino20x4/r2SCAN-3c.html"]
+    assert (errata[0].page_sha256, errata[0].page_url) == (page.sha256, page.url)
+
+
+def test_results_scored_by_the_page_reference_rule_are_an_error_until_rescored(
+        tmp_path, make_result, fake_runner):
+    fetcher, sources = _page_sources(tmp_path, ACONF_RES, ACONF_ROWS, ("0.04", "0.17", "0.17"))
+    data = load_subset(fetcher, sources, "SUB", {("r2SCAN-3c", "r2SCAN-3c")}, errata=[])
+    answer = _kcal_answer(make_result, {"P_TT": 0.0, "P_GG": 0.84, "H_ttt": 0.0,
+                                        "H_x+g-x+": 5.13})
+    plan = run_plan(fake_runner(answer).run, PLAN, {"SUB": data})
+    # The rows as rule 1 wrote them: the published value was the page's "Ref." plus deviation.
+    old = {"plans": [plan]}
+    for row, value in zip(plan["subsets"][0]["reactions"], (0.71, 5.34), strict=True):
+        row.update(published=value, published_reference=row.pop("page_reference"),
+                   difference_from_published=row["computed"] - value)
+    errors, _ = report_problems({"tiers": {"gmtkn": old}})
+    assert errors == ["Tier A1/B: tier A1 was scored by rule 1, and the current rule is 2; "
+                      "write the report with --rescore-a1 to score it again from the results' "
+                      "reaction energies"]
+    rescored = rescore_a1(old, {"SUB": data})
+    assert report_problems({"tiers": {"gmtkn": rescored}}) == ([], [])
+    assert (rescored["a1_scoring"], rescored["a1_rescored"]) == (2, True)
+    row = rescored["plans"][0]["subsets"][0]["reactions"][0]
+    assert "published_reference" not in row
+    assert row["published"] == pytest.approx(0.831, abs=1e-12)
+    assert rescored["plans"][0]["subsets"][0]["a1"]["passed"] is True
 
 
 def test_a_completed_result_with_an_unconverged_scf_is_a_failed_system(make_result,

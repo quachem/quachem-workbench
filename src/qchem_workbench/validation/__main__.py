@@ -5,7 +5,9 @@ Commands:
   check-shimanouchi  check the Shimanouchi transcription against the PDF's text layer
   run                run a profile's jobs through the workbench service and write
                      results-<profile>.json
-  report             write the report and results into docs/evidence/<date>-validation-<profile>/
+  report             write the report and results into docs/evidence/<date>-validation-<profile>/;
+                     --rescore-a1 scores tier A1 again with the current rule from the results'
+                     reaction energies and the reference files in --cache
 
 Exit codes, following qcw's (0 done, 1 internal error, 2 input error, 3 a job failed, 4 engine
 unavailable or the workbench service could not be used):
@@ -21,7 +23,8 @@ unavailable or the workbench service could not be used):
      workstation or full, or a tier C section that is missing).
   3  run or report found a section that failed with an error: a tier that did not run, an error
      in the CPU against GPU or Psi4 comparison, a method or plan that did not run, a subset that
-     could not be loaded, a system or molecule whose job failed, or a row with a problem. The
+     could not be loaded, a system or molecule whose job failed, a row with a problem, or tier
+     A1 results scored by an earlier rule (report them with --rescore-a1). The
      results and the report are still written, and the report lists each failure first.
      --scale-factors writes nothing in that case.
   4  the engine image is unavailable, or the workbench service could not be started or
@@ -50,7 +53,14 @@ from .report import (
 from .service import ServiceError, ServiceSession
 from .shimanouchi import check_transcription, load_fundamentals, pdf_page_text
 from .sources import load_sources, write_cccbdb_lock
-from .suite import TIERS, ProfileError, fetch_profile, run_profile, write_results
+from .suite import (
+    TIERS,
+    ProfileError,
+    fetch_profile,
+    rescore_results,
+    run_profile,
+    write_results,
+)
 
 DEFAULT_CACHE = Path("validation-cache")
 DEFAULT_RUNS = Path("validation-runs")
@@ -106,6 +116,10 @@ def main(argv: list[str] | None = None) -> int:
     report.add_argument("--evidence", type=Path, default=Path("docs/evidence"))
     report.add_argument("--scale-factors", action="store_true",
                         help="also write the fitted factors to core/data for the app to use")
+    report.add_argument("--rescore-a1", action="store_true",
+                        help="score tier A1 again with the current rule, from the results' "
+                             "reaction energies and the reference files in --cache")
+    report.add_argument("--cache", type=Path, default=DEFAULT_CACHE)
     args = parser.parse_args(argv)
 
     try:
@@ -147,6 +161,8 @@ def main(argv: list[str] | None = None) -> int:
             return _exit_for(results)
         elif args.command == "report":
             results = read_results(args.results)
+            if args.rescore_a1:
+                results = rescore_results(results, Fetcher(args.cache))
             folder = write_report(results, args.evidence)
             print(f"wrote {folder / 'report.md'} and {folder / 'results.json'}")
             blockers = scale_factor_blockers(results) if args.scale_factors else []

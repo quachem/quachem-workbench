@@ -46,7 +46,7 @@ RESULTS = {
                          "energy_tolerance": 1e-6, "dispersion_removed_hartree": 0.0,
                          "passed": True}]},
         "gmtkn": {"a1_reaction_tolerance_kcal": 0.1, "a1_mad_tolerance_kcal": 0.02,
-                  "tolerance_source": "Spec section 6, tier A1",
+                  "tolerance_source": "Spec section 6, tier A1", "a1_scoring": 2,
                   "plans": [{"method": "r2scan-3c", "basis": None,
                              "published_page": "r2SCAN-3c", "published_column": "r2SCAN-3c",
                              "subsets": [{"name": "ACONF", "reactions": [
@@ -134,6 +134,32 @@ def test_write_report_puts_the_report_and_results_in_a_dated_evidence_folder(tmp
     assert (folder / "report.md").read_text(encoding="utf-8").startswith(
         "# Validation report (smoke profile)\n")
     assert json.loads((folder / "results.json").read_text(encoding="utf-8")) == RESULTS
+
+
+def test_the_report_command_with_rescore_a1_writes_the_rescored_results_from_the_cache(
+        tmp_path, monkeypatch):
+    seen = {}
+
+    def rescore(results, fetcher):
+        seen["cache"] = fetcher.cache_dir
+        return _broken(**{"tiers/gmtkn/a1_rescored": True})
+
+    monkeypatch.setattr(cli, "rescore_results", rescore)
+    path = tmp_path / "results.json"
+    path.write_text(json.dumps(_broken(**{"tiers/gmtkn/a1_scoring": 1})), encoding="utf-8")
+    assert cli.main(["report", "--results", str(path), "--evidence", str(tmp_path),
+                     "--rescore-a1", "--cache", str(tmp_path / "cache")]) == 0
+    assert seen["cache"] == tmp_path / "cache"
+    written = json.loads((tmp_path / "2026-11-25-validation-smoke" / "results.json").read_text(
+        encoding="utf-8"))
+    assert written["tiers"]["gmtkn"]["a1_rescored"] is True
+
+
+def test_the_report_command_without_rescore_a1_exits_3_on_results_of_an_earlier_a1_rule(
+        tmp_path):
+    path = tmp_path / "results.json"
+    path.write_text(json.dumps(_broken(**{"tiers/gmtkn/a1_scoring": 1})), encoding="utf-8")
+    assert cli.main(["report", "--results", str(path), "--evidence", str(tmp_path)]) == 3
 
 
 def test_the_report_command_writes_the_report_and_the_fitted_factors(tmp_path, monkeypatch):

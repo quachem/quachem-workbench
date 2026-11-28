@@ -1,0 +1,30 @@
+# Cells of GMTKN55 results pages that the validation suite does not use for the per-reaction
+# tier A1 comparison, each with the evidence that the cell is wrong. The suite keeps the
+# reaction in tier B and in the A1 MAD comparison, and the report shows the reason.
+#
+# An entry applies only to the page whose SHA-256 it names (the checksum recorded for that page
+# in sources.toml), and only while the page shows page_value. When either differs, the subset
+# fails to load and asks for the entry to be reviewed.
+#
+# Fields: subset, page (the results-page folder) and column name the cell; reaction is its
+# 1-based index in the subset's .res file; page_value is the deviation the page prints, in
+# kcal/mol; reason is the sentence the report shows; evidence records the arithmetic.
+#
+# Recorded on 2026-11-28 from the page downloaded that day, whose SHA-256 equals the one in
+# sources.toml. The data set is GMTKN55: L. Goerigk, A. Hansen, C. Bauer, S. Ehrlich,
+# A. Najibi and S. Grimme, Phys. Chem. Chem. Phys. 2017, 19, 32184,
+# https://doi.org/10.1039/C7CP04913G. The r2SCAN-3c results on the page are those of
+# S. Grimme, A. Hansen, S. Ehlert and J.-M. Mewes, J. Chem. Phys. 2021, 154, 064103,
+# https://doi.org/10.1063/5.0040021, whose supporting information could not be read to check
+# the cell. Asking the GMTKN55 maintainers would settle it.
+
+[[erratum]]
+subset = "Amino20x4"
+page = "r2SCAN-3c"
+column = "r2SCAN-3c"
+reaction = 1
+page_value = -0.92
+page_url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/Amino20x4/r2SCAN-3c/result.html"
+page_sha256 = "88c9825154dbdbd5ba323bb76338dcf5b2fc54e9a7877cb51295421b1e083bf2"
+reason = "The page prints a deviation of -0.92 kcal/mol for reaction 1 (ALA_xag to ALA_xac, reference 1.169), and its own summary rows contradict that cell: with -0.92 the page's 80 deviations give an MD of -0.017, an MAD of 0.209 and an RMSD of 0.263 kcal/mol, while the page prints -0.01, 0.20 and 0.24, which match a deviation near zero for that reaction. The suite treats the cell as a transcription error on the page."
+evidence = "Recomputed from the page's 80 deviation cells: with reaction 1 at -0.92, MD -0.0175, MAD 0.2090, RMSD 0.2625 (these would print as -0.02, 0.21 and 0.26); with reaction 1 at 0.00, MD -0.0060, MAD 0.1975, RMSD 0.2416 (printing as -0.01, 0.20 and 0.24, the page's summary rows). The reaction definition on the page matches the .res file (ALA_xag -1, ALA_xac 1, reference 1.169). The other 79 reactions of the workbench's r2SCAN-3c run of 2026-11-27 agree with the page to within 0.055 kcal/mol, and its reaction 1 deviation is -0.013 kcal/mol. The summary rows of some other r2SCAN-3c pages also disagree with their rows by more than rounding (ALKBDE10, BH76, BHROT27 and PArel), so this evidence makes a transcription error likely and does not prove it."

@@ -16,7 +16,9 @@ from .tier_c import load_cccbdb, load_published_factors, run_method
 from .tier_gmtkn import (
     A1_MAD_TOLERANCE_KCAL,
     A1_REACTION_TOLERANCE_KCAL,
+    A1_SCORING,
     load_subsets,
+    rescore_a1,
     run_plan,
 )
 from .tier_gmtkn import TOLERANCE_SOURCE as A1_SOURCE
@@ -126,7 +128,27 @@ def _run_gmtkn(profile, fetcher, runner, sources) -> dict:
                                       "error": _failed(error)["error"]}))
     return {"a1_reaction_tolerance_kcal": A1_REACTION_TOLERANCE_KCAL,
             "a1_mad_tolerance_kcal": A1_MAD_TOLERANCE_KCAL, "tolerance_source": A1_SOURCE,
-            "plans": plans}
+            "a1_scoring": A1_SCORING, "plans": plans}
+
+
+def rescore_results(results: dict, fetcher: Fetcher) -> dict:
+    """Return ``results`` with tier A1 scored again by the current rule (tier_gmtkn.A1_SCORING)
+    from its own reaction energies and the reference files the fetcher provides. Results
+    without a GMTKN55 section, or whose section failed, are returned unchanged."""
+    section = results.get("tiers", {}).get("gmtkn")
+    if not section or section.get("failed"):
+        return results
+    pages: dict[str, set[tuple[str, str]]] = {}
+    for plan in section.get("plans", []):
+        if plan.get("published_page") and not plan.get("run_failed"):
+            for subset in plan["subsets"]:
+                pages.setdefault(subset["name"], set()).add(
+                    (plan["published_page"], plan["published_column"]))
+    sources = load_sources()
+    subsets = {}
+    for name, pairs in sorted(pages.items()):
+        subsets.update(load_subsets(fetcher, sources, [name], pairs))
+    return {**results, "tiers": {**results["tiers"], "gmtkn": rescore_a1(section, subsets)}}
 
 
 def _run_c(profile, fetcher, runner, molecules) -> dict:

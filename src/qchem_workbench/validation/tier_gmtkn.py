@@ -16,17 +16,27 @@ absolute (docs/decisions.md, "Tier A0 comparison rules").
 A subset is incomplete when the profile runs only its first reactions ("sliced") or when a
 system failed. ``b_stats``, ``pooled_b_stats`` and the MAD comparison cover only the computed
 reactions; the MAD is compared against the published MAD only for a complete subset.
+
+The published value of a reaction is the subset's .res reference plus the results page's
+deviation, and the computed MAD is taken against the .res reference values, because the pages
+measure their deviations from the .res values (docs/decisions.md, "Validation reference
+data"). A reaction that a recorded page erratum (data/gmtkn55_page_errata.toml) names is left
+out of the per-reaction comparison with its reason, and stays in tier B and in the MAD.
 """
 
+import copy
 import tarfile
 from collections.abc import Callable
 from dataclasses import dataclass
 
 from ..core.molecule import Molecule
-from .fetch import Fetcher
+from .fetch import Fetcher, sha256_of
 from .gmtkn55 import (
+    PageErratum,
     PublishedResults,
     Reaction,
+    apply_errata,
+    load_page_errata,
     parse_charges,
     parse_res,
     parse_results_page,
@@ -42,6 +52,10 @@ A1_REACTION_TOLERANCE_KCAL = 0.10
 A1_MAD_TOLERANCE_KCAL = 0.02
 TOLERANCE_SOURCE = ("Spec section 6, tier A1 (provisional until a pilot run and a chemist's "
                     "review)")
+# The rule tier A1 is scored by, recorded in the results. Rule 1 (until 2026-11-28) took the
+# published value and the MAD baseline from the page's "Ref." column; rule 2 takes them from the
+# .res reference values and applies the recorded page errata.
+A1_SCORING = 2
 
 
 @dataclass(frozen=True)
@@ -53,7 +67,11 @@ class SubsetData:
 
 
 def load_subset(fetcher: Fetcher, sources: dict[str, Source], name: str,
-                published: set[tuple[str, str]]) -> SubsetData:
+                published: set[tuple[str, str]],
+                errata: list[PageErratum] | None = None) -> SubsetData:
+    """Read a subset's reactions, geometries and results pages. ``errata`` defaults to the
+    recorded page errata (data/gmtkn55_page_errata.toml)."""
+    errata = load_page_errata() if errata is None else errata
     archive = fetcher.file(sources[f"gmtkn55/{name}.tar"])
     with tarfile.open(archive) as tar:
         handle = tar.extractfile(f"{name}/.res")
@@ -65,13 +83,13 @@ def load_subset(fetcher: Fetcher, sources: dict[str, Source], name: str,
     names = sorted({s for r in reactions for s in r.systems})
     molecules = read_systems(archive, name, charges, names)
     pages = {}
-    for page, column in published:
-        html = fetcher.file(sources[f"gmtkn55/results/{name}/{page}.html"]).read_text(
-            encoding="utf-8")
-        pages[(page, column)] = parse_results_page(html, column, reactions)
+    for page, column in sorted(published):
+        key = f"gmtkn55/results/{name}/{page}.html"
+        data = fetcher.file(sources[key]).read_bytes()
+        results = parse_results_page(data.decode("utf-8"), column, reactions, source=key)
+        pages[(page, column)] = apply_errata(results, errata, name, page, sha256_of(data),
+                                             source=key)
     return SubsetData(name, reactions, molecules, pages)
-
-
 
 
 @dataclass(frozen=True)
@@ -86,12 +104,14 @@ _LOAD_ERRORS = (ValueError, KeyError, tarfile.TarError)
 
 
 def load_subsets(fetcher: Fetcher, sources: dict[str, Source], names: tuple[str, ...] | list[str],
-                 published: set[tuple[str, str]]) -> dict[str, SubsetData | SubsetLoadFailure]:
+                 published: set[tuple[str, str]], errata: list[PageErratum] | None = None
+                 ) -> dict[str, SubsetData | SubsetLoadFailure]:
     """Load each subset; one whose files fail to parse becomes a SubsetLoadFailure."""
+    errata = load_page_errata() if errata is None else errata
     loaded: dict[str, SubsetData | SubsetLoadFailure] = {}
     for name in names:
         try:
-            loaded[name] = load_subset(fetcher, sources, name, published)
+            loaded[name] = load_subset(fetcher, sources, name, published, errata)
         except _LOAD_ERRORS as error:
             text = error.args[0] if isinstance(error, KeyError) and error.args else str(error)
             loaded[name] = SubsetLoadFailure(name, f"{type(error).__name__}: {text}")
@@ -146,7 +166,7 @@ def run_plan(run: Callable[[JobSpec], JobOutcome], plan: GmtknPlan,
                 energies[system] = outcome.result.energy_hartree
         published = (data.published[(plan.published_page, plan.published_column)]
                      if plan.published_page else None)
-        rows, deviations, a1_rows = [], [], []
+        rows, deviations = [], []
         for reaction in reactions:
             row = {"index": reaction.index, "systems": list(reaction.systems),
                    "reference": reaction.reference_kcal_per_mol}
@@ -158,15 +178,6 @@ def run_plan(run: Callable[[JobSpec], JobOutcome], plan: GmtknPlan,
                 row.update(computed=computed,
                            deviation=computed - reaction.reference_kcal_per_mol)
                 deviations.append(row["deviation"])
-                if published is not None:
-                    value = published.reaction_energy_kcal_per_mol(reaction.index)
-                    within = abs(computed - value) <= A1_REACTION_TOLERANCE_KCAL
-                    row.update(published=value,
-                               published_reference=published.references_kcal_per_mol[
-                                   reaction.index],
-                               difference_from_published=computed - value,
-                               within_a1_tolerance=within, passed=within)
-                    a1_rows.append(row)
             rows.append(row)
         pooled += deviations
         total = len(data.reactions)
@@ -182,7 +193,7 @@ def run_plan(run: Callable[[JobSpec], JobOutcome], plan: GmtknPlan,
             entry["note"] = (f"Incomplete ({' and '.join(causes)}): the deviation statistics "
                              f"cover only the {len(deviations)} computed reactions of {total}.")
         if published is not None:
-            entry["a1"] = _a1_summary(a1_rows, published, entry["complete"], reactions, total)
+            entry["a1"] = score_a1(rows, reactions, published, entry["complete"], total)
         section["subsets"].append(entry)
     section["pooled_b_stats"] = _stats_dict(pooled)
     section["pooled_note"] = ("The pooled statistics cover only the computed reactions of the "
@@ -190,21 +201,97 @@ def run_plan(run: Callable[[JobSpec], JobOutcome], plan: GmtknPlan,
     return section
 
 
-def _a1_summary(rows: list[dict], published: PublishedResults, complete: bool,
-                reactions: list[Reaction], total: int) -> dict:
-    within = sum(1 for r in rows if r["within_a1_tolerance"])
-    page_ref_gap = max(abs(published.references_kcal_per_mol[r.index]
+# The fields score_a1 writes into a computed reaction row. It removes them first, so that a row
+# scored by an earlier rule keeps none of that rule's values.
+_A1_ROW_FIELDS = ("published", "page_reference", "published_reference",
+                  "difference_from_published", "within_a1_tolerance", "passed", "a1_excluded")
+
+
+def score_a1(rows: list[dict], reactions: list[Reaction], published: PublishedResults,
+             complete: bool, total: int) -> dict:
+    """Score tier A1 for one subset: set each computed row's A1 fields and return the summary.
+
+    ``rows`` are the subset's reaction rows; a row without ``computed`` (its system failed) is
+    left as it is. ``reactions`` are the computed reactions from the .res file.
+    """
+    by_index = {r.index: r for r in reactions}
+    compared: list[dict] = []
+    excluded: list[dict] = []
+    mad_terms: list[float] = []
+    for row in rows:
+        if "computed" not in row:
+            continue
+        reaction = by_index[row["index"]]
+        if list(row["systems"]) != list(reaction.systems):
+            raise ValueError(f"reaction {reaction.index}: the results list {row['systems']}, "
+                             f"but the .res file has {list(reaction.systems)}")
+        for key in _A1_ROW_FIELDS:
+            row.pop(key, None)
+        value = published.reaction_energy_kcal_per_mol(reaction)
+        row.update(published=value,
+                   page_reference=published.page_references_kcal_per_mol[reaction.index])
+        mad_terms.append(abs(row["computed"] - reaction.reference_kcal_per_mol))
+        if reaction.index in published.excluded:
+            row["a1_excluded"] = published.excluded[reaction.index]
+            excluded.append({"index": reaction.index,
+                             "page_deviation": published.deviations_kcal_per_mol[
+                                 reaction.index],
+                             "reason": published.excluded[reaction.index]})
+            continue
+        within = abs(row["computed"] - value) <= A1_REACTION_TOLERANCE_KCAL
+        row.update(difference_from_published=row["computed"] - value,
+                   within_a1_tolerance=within, passed=within)
+        compared.append(row)
+    within = sum(1 for r in compared if r["within_a1_tolerance"])
+    page_ref_gap = max(abs(published.page_references_kcal_per_mol[r.index]
                            - r.reference_kcal_per_mol) for r in reactions)
-    summary = {"reactions_compared": len(rows), "reactions_total": total,
-               "reactions_within_tolerance": within, "published_mad": published.mad,
-               "largest_page_reference_difference": page_ref_gap}
+    summary = {"reactions_compared": len(compared), "reactions_total": total,
+               "reactions_within_tolerance": within, "reactions_excluded": excluded,
+               "published_mad": published.mad,
+               "largest_page_reference_difference": page_ref_gap,
+               "page_reference_column": published.reference_column}
     if complete:
-        # The published MAD is taken against the page's own reference values.
-        mad = sum(abs(r["computed"] - r["published_reference"]) for r in rows) / len(rows)
+        # The page's deviations, and so its MAD, are measured from the .res reference values.
+        mad = sum(mad_terms) / len(mad_terms)
         summary.update(computed_mad=mad, mad_difference=mad - published.mad,
                        mad_within_tolerance=abs(mad - published.mad) <= A1_MAD_TOLERANCE_KCAL)
-        summary["passed"] = within == len(rows) and summary["mad_within_tolerance"]
+        summary["passed"] = within == len(compared) and summary["mad_within_tolerance"]
     else:
         summary["passed"] = False
         summary["note"] = "The subset is incomplete, so its MAD is not compared."
     return summary
+
+
+def rescore_a1(section: dict, subsets: dict[str, SubsetData | SubsetLoadFailure]) -> dict:
+    """Score tier A1 of a results document's GMTKN55 section again with the current rule.
+
+    The reaction energies stay those of the results; the published values, page checks and
+    errata come from ``subsets``. A subset that now fails to load keeps its tier B rows and gets
+    the load error, so the report lists it. Returns a new section with ``a1_scoring`` set to
+    the current rule and ``a1_rescored`` True.
+    """
+    section = copy.deepcopy(section)
+    for plan in section.get("plans", []):
+        if plan.get("run_failed") or not plan.get("published_page"):
+            continue
+        key = (plan["published_page"], plan["published_column"])
+        for subset in plan["subsets"]:
+            if subset.get("load_error"):
+                continue
+            data = subsets[subset["name"]]
+            if isinstance(data, SubsetLoadFailure):
+                subset["load_error"] = data.error
+                subset["a1"] = {"passed": False,
+                                "note": f"The subset could not be loaded: {data.error}"}
+                continue
+            computed = data.reactions[:len(subset["reactions"])]
+            try:
+                subset["a1"] = score_a1(subset["reactions"], computed, data.published[key],
+                                        subset["complete"], subset["reactions_total"])
+            except ValueError as error:
+                subset["load_error"] = f"ValueError: {error}"
+                subset["a1"] = {"passed": False,
+                                "note": f"The results do not match the .res file: {error}"}
+    section["a1_scoring"] = A1_SCORING
+    section["a1_rescored"] = True
+    return section
