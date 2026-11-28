@@ -1,0 +1,794 @@
+geometric-optimize called with the following command line:
+/probe/probe_ts.py
+
+                                        ())))))))))))))))/                     
+                                    ())))))))))))))))))))))))),                
+                                *)))))))))))))))))))))))))))))))))             
+                        #,    ()))))))))/                .)))))))))),          
+                      #%%%%,  ())))))                        .))))))))*        
+                      *%%%%%%,  ))              ..              ,))))))).      
+                        *%%%%%%,         ***************/.        .)))))))     
+                #%%/      (%%%%%%,    /*********************.       )))))))    
+              .%%%%%%#      *%%%%%%,  *******/,     **********,      .))))))   
+                .%%%%%%/      *%%%%%%,  **              ********      .))))))  
+          ##      .%%%%%%/      (%%%%%%,                  ,******      /)))))  
+        %%%%%%      .%%%%%%#      *%%%%%%,    ,/////.       ******      )))))) 
+      #%      %%      .%%%%%%/      *%%%%%%,  ////////,      *****/     ,))))) 
+    #%%  %%%  %%%#      .%%%%%%/      (%%%%%%,  ///////.     /*****      ))))).
+  #%%%%.      %%%%%#      /%%%%%%*      #%%%%%%   /////)     ******      ))))),
+    #%%%%##%  %%%#      .%%%%%%/      (%%%%%%,  ///////.     /*****      ))))).
+      ##     %%%      .%%%%%%/      *%%%%%%,  ////////.      *****/     ,))))) 
+        #%%%%#      /%%%%%%/      (%%%%%%      /)/)//       ******      )))))) 
+          ##      .%%%%%%/      (%%%%%%,                  *******      ))))))  
+                .%%%%%%/      *%%%%%%,  **.             /*******      .))))))  
+              *%%%%%%/      (%%%%%%   ********/*..,*/*********       *))))))   
+                #%%/      (%%%%%%,    *********************/        )))))))    
+                        *%%%%%%,         ,**************/         ,))))))/     
+                      (%%%%%%   ()                              ))))))))       
+                      #%%%%,  ())))))                        ,)))))))),        
+                        #,    ())))))))))                ,)))))))))).          
+                                 ()))))))))))))))))))))))))))))))/             
+                                    ())))))))))))))))))))))))).                
+                                         ())))))))))))))),                     
+
+-=#  geomeTRIC started. Version: 1.1.1  #=-
+Current date and time: 2026-11-28 03:28:43
+#========================================================#
+#|     Arguments passed to driver run_optimizer():      |#
+#========================================================#
+coordsys                  tric 
+customengine              <pyscf.geomopt.geometric_solver.PySCFEngine object at 0x7c0e7f5930b0> 
+hessian                   file:/tmp/tmpxkei_z0s/dab79c1b-028b-4712-974f-172f92610248 
+input                     /tmp/tmpxkei_z0s/a8140c8d-106d-459f-ae3c-8fa89509654d 
+logIni                    /opt/venv/lib/python3.12/site-packages/pyscf/geomopt/log.ini 
+maxiter                   100 
+transition                True 
+----------------------------------------------------------
+ Transition state optimization requested.
+ Hessian data will be read from file: /tmp/tmpxkei_z0s/dab79c1b-028b-4712-974f-172f92610248
+Custom engine selected.
+Requested bond order-based connectivity but it is not available in the current engine
+Bonds will be generated from interatomic distances less than 1.20 times sum of covalent radii
+9 internal coordinates being used (instead of 9 Cartesians)
+Internal coordinate system (atoms numbered from 1):
+Distance 1-2
+Distance 1-3
+Angle 2-1-3
+Translation-X 1-3
+Translation-Y 1-3
+Translation-Z 1-3
+Rotation-A 1-3
+Rotation-B 1-3
+Rotation-C 1-3
+<class 'geometric.internal.Distance'> : 2
+<class 'geometric.internal.Angle'> : 1
+<class 'geometric.internal.TranslationX'> : 1
+<class 'geometric.internal.TranslationY'> : 1
+<class 'geometric.internal.TranslationZ'> : 1
+<class 'geometric.internal.RotationA'> : 1
+<class 'geometric.internal.RotationB'> : 1
+<class 'geometric.internal.RotationC'> : 1
+> ===== Optimization Info: ====
+> Job type: Transition state optimization
+> Maximum number of optimization cycles: 100
+> Initial / maximum trust radius (Angstrom): 0.010 / 0.030
+> Convergence Criteria:
+> Will converge when all 5 criteria are reached:
+>  |Delta-E| < 1.00e-06
+>  RMS-Grad  < 3.00e-04
+>  Max-Grad  < 4.50e-04
+>  RMS-Disp  < 1.20e-03
+>  Max-Disp  < 1.80e-03
+> === End Optimization Info ===
+>> Using Hessian data provided via params...
+>> Initial Cartesian Hessian Eigenvalues
+Hessian Eigenvalues: -1.11204e-01 -3.10460e-05 -2.38118e-10 ... 2.38420e-02 4.31201e-01 2.34650e+00
+
+== Summary of harmonic free energy analysis ==
+Note: Rotational symmetry is set to 1 regardless of true symmetry
+1 Imaginary Frequencies (cm^-1): 1077.641i
+Note: Free energy does not include contribution from imaginary mode(s)
+
+Free energy contributions calculated at @ 300.00 K:
+Zero-point vibrational energy:                                    6.9978 kcal/mol 
+H   (Trans + Rot + Vib = Tot):   1.4904 +   0.8942 +   0.0002 =   2.3848 kcal/mol 
+S   (Trans + Rot + Vib = Tot):  35.8748 +  16.3289 +   0.0007 =  52.2044 cal/mol/K
+TS  (Trans + Rot + Vib = Tot):  10.7624 +   4.8987 +   0.0002 =  15.6613 kcal/mol 
+
+Ground State Electronic Energy    : E0                        =   -92.72331237 au (    -58184.7570 kcal/mol)
+Free Energy Correction (Harmonic) : ZPVE + [H-TS]_T,R,V       =    -0.01000567 au (        -6.2787 kcal/mol)
+Gibbs Free Energy (Harmonic)      : E0 + ZPVE + [H-TS]_T,R,V  =   -92.73331804 au (    -58191.0356 kcal/mol)
+
+Vibrational analysis written to /tmp/tmpxkei_z0s/a8140c8d-106d-459f-ae3c-8fa89509654d.vdata_first
+Step    0 : Gradient = 2.378e-02/3.357e-02 (rms/max) Energy = -92.7233123744
+Hessian Eigenvalues: -1.82510e-01 -9.00291e-08 -4.35175e-09 ... 1.74862e-07 3.05920e-01 1.19019e+00
+Step    1 : Displace = 1.007e-02/1.251e-02 (rms/max) Trust = 1.000e-02 (=) Grad = 1.203e-02/1.455e-02 (rms/max) E (change) = -92.7228897060 (+4.227e-04) Quality = 0.989
+Hessian Eigenvalues: -1.87474e-01 -9.00291e-08 -2.89447e-09 ... 1.74862e-07 3.11060e-01 1.20456e+00
+Step    2 : Displace = 1.454e-02/1.571e-02 (rms/max) Trust = 1.414e-02 (+) Grad = 9.632e-03/1.248e-02 (rms/max) E (change) = -92.7220442523 (+8.455e-04) Quality = 0.985
+Hessian Eigenvalues: -1.90395e-01 -9.00291e-08 -1.07893e-09 ... 1.74862e-07 3.33932e-01 1.20408e+00
+Step    3 : Displace = 2.010e-02/2.295e-02 (rms/max) Trust = 2.000e-02 (+) Grad = 3.828e-03/5.087e-03 (rms/max) E (change) = -92.7214636718 (+5.806e-04) Quality = 0.979
+Hessian Eigenvalues: -2.00938e-01 -9.00291e-08 -3.84476e-10 ... 2.82147e-06 3.27039e-01 1.20302e+00
+Step    4 : Displace = 1.073e-02/1.223e-02 (rms/max) Trust = 2.828e-02 (+) Grad = 1.398e-04/1.939e-04 (rms/max) E (change) = -92.7214006567 (+6.302e-05) Quality = 0.966
+Hessian Eigenvalues: -2.01109e-01 -9.00291e-08 -3.84539e-10 ... 9.74679e-05 3.26955e-01 1.20302e+00
+Step    5 : Displace = 2.557e-04/3.111e-04 (rms/max) Trust = 3.000e-02 (+) Grad = 1.303e-05/1.509e-05 (rms/max) E (change) = -92.7214006591 (-2.301e-09) Quality = 0.272
+Hessian Eigenvalues: -2.01109e-01 -9.00291e-08 -3.84539e-10 ... 9.74679e-05 3.26955e-01 1.20302e+00
+Converged! =D
+
+    #==========================================================================#
+    #| If this code has benefited your research, please support us by citing: |#
+    #|                                                                        |#
+    #| Wang, L.-P.; Song, C.C. (2016) "Geometry optimization made simple with |#
+    #| translation and rotation coordinates", J. Chem, Phys. 144, 214108.     |#
+    #| http://dx.doi.org/10.1063/1.4952956                                    |#
+    #==========================================================================#
+    Time elapsed since start of run_optimizer: 1.715 seconds
+[ts tric] converged=True evaluations=6 3.9s E=-92.72140066
+   geometry (A): [[-0.0198, 0.1311, -0.0], [1.1066, -0.1692, -0.0], [0.4931, 1.1684, -0.0]]
+   frequencies cm-1: [   0. +1199.7j 2267.3   +0.j  2902.4   +0.j ]
+geometric-optimize called with the following command line:
+/probe/probe_ts.py
+
+                                        ())))))))))))))))/                     
+                                    ())))))))))))))))))))))))),                
+                                *)))))))))))))))))))))))))))))))))             
+                        #,    ()))))))))/                .)))))))))),          
+                      #%%%%,  ())))))                        .))))))))*        
+                      *%%%%%%,  ))              ..              ,))))))).      
+                        *%%%%%%,         ***************/.        .)))))))     
+                #%%/      (%%%%%%,    /*********************.       )))))))    
+              .%%%%%%#      *%%%%%%,  *******/,     **********,      .))))))   
+                .%%%%%%/      *%%%%%%,  **              ********      .))))))  
+          ##      .%%%%%%/      (%%%%%%,                  ,******      /)))))  
+        %%%%%%      .%%%%%%#      *%%%%%%,    ,/////.       ******      )))))) 
+      #%      %%      .%%%%%%/      *%%%%%%,  ////////,      *****/     ,))))) 
+    #%%  %%%  %%%#      .%%%%%%/      (%%%%%%,  ///////.     /*****      ))))).
+  #%%%%.      %%%%%#      /%%%%%%*      #%%%%%%   /////)     ******      ))))),
+    #%%%%##%  %%%#      .%%%%%%/      (%%%%%%,  ///////.     /*****      ))))).
+      ##     %%%      .%%%%%%/      *%%%%%%,  ////////.      *****/     ,))))) 
+        #%%%%#      /%%%%%%/      (%%%%%%      /)/)//       ******      )))))) 
+          ##      .%%%%%%/      (%%%%%%,                  *******      ))))))  
+                .%%%%%%/      *%%%%%%,  **.             /*******      .))))))  
+              *%%%%%%/      (%%%%%%   ********/*..,*/*********       *))))))   
+                #%%/      (%%%%%%,    *********************/        )))))))    
+                        *%%%%%%,         ,**************/         ,))))))/     
+                      (%%%%%%   ()                              ))))))))       
+                      #%%%%,  ())))))                        ,)))))))),        
+                        #,    ())))))))))                ,)))))))))).          
+                                 ()))))))))))))))))))))))))))))))/             
+                                    ())))))))))))))))))))))))).                
+                                         ())))))))))))))),                     
+
+-=#  geomeTRIC started. Version: 1.1.1  #=-
+Current date and time: 2026-11-28 03:28:49
+#========================================================#
+#|     Arguments passed to driver run_optimizer():      |#
+#========================================================#
+coordsys                  dlc 
+customengine              <pyscf.geomopt.geometric_solver.PySCFEngine object at 0x7c0e818ca120> 
+hessian                   file:/tmp/tmpremnmjol/e202fb76-72e4-4c71-a071-25887a0b14ea 
+input                     /tmp/tmpremnmjol/55fad4e2-13a8-45ce-87dc-742b06deb44f 
+logIni                    /opt/venv/lib/python3.12/site-packages/pyscf/geomopt/log.ini 
+maxiter                   100 
+transition                True 
+----------------------------------------------------------
+ Transition state optimization requested.
+ Hessian data will be read from file: /tmp/tmpremnmjol/e202fb76-72e4-4c71-a071-25887a0b14ea
+Custom engine selected.
+Bonds will be generated from interatomic distances less than 1.20 times sum of covalent radii
+3 internal coordinates being used (instead of 9 Cartesians)
+Internal coordinate system (atoms numbered from 1):
+Distance 1-2
+Distance 1-3
+Angle 2-1-3
+<class 'geometric.internal.Distance'> : 2
+<class 'geometric.internal.Angle'> : 1
+> ===== Optimization Info: ====
+> Job type: Transition state optimization
+> Maximum number of optimization cycles: 100
+> Initial / maximum trust radius (Angstrom): 0.010 / 0.030
+> Convergence Criteria:
+> Will converge when all 5 criteria are reached:
+>  |Delta-E| < 1.00e-06
+>  RMS-Grad  < 3.00e-04
+>  Max-Grad  < 4.50e-04
+>  RMS-Disp  < 1.20e-03
+>  Max-Disp  < 1.80e-03
+> === End Optimization Info ===
+>> Using Hessian data provided via params...
+>> Initial Cartesian Hessian Eigenvalues
+Hessian Eigenvalues: -1.11204e-01 -3.10460e-05 -2.38462e-10 ... 2.38420e-02 4.31201e-01 2.34650e+00
+
+== Summary of harmonic free energy analysis ==
+Note: Rotational symmetry is set to 1 regardless of true symmetry
+1 Imaginary Frequencies (cm^-1): 1077.641i
+Note: Free energy does not include contribution from imaginary mode(s)
+
+Free energy contributions calculated at @ 300.00 K:
+Zero-point vibrational energy:                                    6.9978 kcal/mol 
+H   (Trans + Rot + Vib = Tot):   1.4904 +   0.8942 +   0.0002 =   2.3848 kcal/mol 
+S   (Trans + Rot + Vib = Tot):  35.8748 +  16.3289 +   0.0007 =  52.2044 cal/mol/K
+TS  (Trans + Rot + Vib = Tot):  10.7624 +   4.8987 +   0.0002 =  15.6613 kcal/mol 
+
+Ground State Electronic Energy    : E0                        =   -92.72331237 au (    -58184.7570 kcal/mol)
+Free Energy Correction (Harmonic) : ZPVE + [H-TS]_T,R,V       =    -0.01000567 au (        -6.2787 kcal/mol)
+Gibbs Free Energy (Harmonic)      : E0 + ZPVE + [H-TS]_T,R,V  =   -92.73331804 au (    -58191.0356 kcal/mol)
+
+Vibrational analysis written to /tmp/tmpremnmjol/55fad4e2-13a8-45ce-87dc-742b06deb44f.vdata_first
+Step    0 : Gradient = 2.378e-02/3.357e-02 (rms/max) Energy = -92.7233123744
+Hessian Eigenvalues: -1.82510e-01 3.05920e-01 1.19019e+00
+Step    1 : Displace = 1.007e-02/1.251e-02 (rms/max) Trust = 1.000e-02 (=) Grad = 1.203e-02/1.455e-02 (rms/max) E (change) = -92.7228897061 (+4.227e-04) Quality = 0.989
+Hessian Eigenvalues: -1.87474e-01 3.11060e-01 1.20456e+00
+Step    2 : Displace = 1.454e-02/1.571e-02 (rms/max) Trust = 1.414e-02 (+) Grad = 9.632e-03/1.248e-02 (rms/max) E (change) = -92.7220442665 (+8.454e-04) Quality = 0.985
+Hessian Eigenvalues: -1.90395e-01 3.33932e-01 1.20408e+00
+Step    3 : Displace = 2.011e-02/2.295e-02 (rms/max) Trust = 2.000e-02 (+) Grad = 3.827e-03/5.086e-03 (rms/max) E (change) = -92.7214636180 (+5.806e-04) Quality = 0.979
+Hessian Eigenvalues: -2.00939e-01 3.27036e-01 1.20302e+00
+Step    4 : Displace = 1.068e-02/1.217e-02 (rms/max) Trust = 2.828e-02 (+) Grad = 2.179e-04/2.943e-04 (rms/max) E (change) = -92.7214005690 (+6.305e-05) Quality = 0.958
+Hessian Eigenvalues: -2.05322e-01 3.18073e-01 1.20287e+00
+Step    5 : Displace = 2.853e-04/3.666e-04 (rms/max) Trust = 3.000e-02 (+) Grad = 1.166e-05/1.353e-05 (rms/max) E (change) = -92.7214006592 (-9.023e-08) Quality = 0.936
+Hessian Eigenvalues: -2.05322e-01 3.18073e-01 1.20287e+00
+Converged! =D
+
+    #==========================================================================#
+    #| If this code has benefited your research, please support us by citing: |#
+    #|                                                                        |#
+    #| Wang, L.-P.; Song, C.C. (2016) "Geometry optimization made simple with |#
+    #| translation and rotation coordinates", J. Chem, Phys. 144, 214108.     |#
+    #| http://dx.doi.org/10.1063/1.4952956                                    |#
+    #==========================================================================#
+    Time elapsed since start of run_optimizer: 2.139 seconds
+[ts dlc] converged=True evaluations=6 4.0s E=-92.72140066
+   geometry (A): [[0.0341, 0.0356, 0.0], [1.1964, -0.0545, 0.0], [0.3495, 1.1489, 0.0]]
+   frequencies cm-1: [   0. +1199.7j 2267.3   +0.j  2902.5   +0.j ]
+geometric-optimize called with the following command line:
+/probe/probe_ts.py
+
+                                        ())))))))))))))))/                     
+                                    ())))))))))))))))))))))))),                
+                                *)))))))))))))))))))))))))))))))))             
+                        #,    ()))))))))/                .)))))))))),          
+                      #%%%%,  ())))))                        .))))))))*        
+                      *%%%%%%,  ))              ..              ,))))))).      
+                        *%%%%%%,         ***************/.        .)))))))     
+                #%%/      (%%%%%%,    /*********************.       )))))))    
+              .%%%%%%#      *%%%%%%,  *******/,     **********,      .))))))   
+                .%%%%%%/      *%%%%%%,  **              ********      .))))))  
+          ##      .%%%%%%/      (%%%%%%,                  ,******      /)))))  
+        %%%%%%      .%%%%%%#      *%%%%%%,    ,/////.       ******      )))))) 
+      #%      %%      .%%%%%%/      *%%%%%%,  ////////,      *****/     ,))))) 
+    #%%  %%%  %%%#      .%%%%%%/      (%%%%%%,  ///////.     /*****      ))))).
+  #%%%%.      %%%%%#      /%%%%%%*      #%%%%%%   /////)     ******      ))))),
+    #%%%%##%  %%%#      .%%%%%%/      (%%%%%%,  ///////.     /*****      ))))).
+      ##     %%%      .%%%%%%/      *%%%%%%,  ////////.      *****/     ,))))) 
+        #%%%%#      /%%%%%%/      (%%%%%%      /)/)//       ******      )))))) 
+          ##      .%%%%%%/      (%%%%%%,                  *******      ))))))  
+                .%%%%%%/      *%%%%%%,  **.             /*******      .))))))  
+              *%%%%%%/      (%%%%%%   ********/*..,*/*********       *))))))   
+                #%%/      (%%%%%%,    *********************/        )))))))    
+                        *%%%%%%,         ,**************/         ,))))))/     
+                      (%%%%%%   ()                              ))))))))       
+                      #%%%%,  ())))))                        ,)))))))),        
+                        #,    ())))))))))                ,)))))))))).          
+                                 ()))))))))))))))))))))))))))))))/             
+                                    ())))))))))))))))))))))))).                
+                                         ())))))))))))))),                     
+
+-=#  geomeTRIC started. Version: 1.1.1  #=-
+Current date and time: 2026-11-28 03:28:57
+#========================================================#
+#|     Arguments passed to driver run_optimizer():      |#
+#========================================================#
+coordsys                  cart 
+customengine              <pyscf.geomopt.geometric_solver.PySCFEngine object at 0x7c0e86d82ea0> 
+hessian                   file:/tmp/tmpdyl571ip/c0021abb-2d41-4322-9a21-10ca5c0c4d1e 
+input                     /tmp/tmpdyl571ip/09b5aa1f-e569-40a4-89c5-d2b0408ba149 
+logIni                    /opt/venv/lib/python3.12/site-packages/pyscf/geomopt/log.ini 
+maxiter                   100 
+transition                True 
+----------------------------------------------------------
+ Transition state optimization requested.
+ Hessian data will be read from file: /tmp/tmpdyl571ip/c0021abb-2d41-4322-9a21-10ca5c0c4d1e
+Custom engine selected.
+Bonds will be generated from interatomic distances less than 1.20 times sum of covalent radii
+9 Cartesian coordinates being used
+Internal coordinate system (atoms numbered from 1):
+Cartesian-X 1
+Cartesian-Y 1
+Cartesian-Z 1
+Cartesian-X 2
+Cartesian-Y 2
+Cartesian-Z 2
+Cartesian-X 3
+Cartesian-Y 3
+Cartesian-Z 3
+<class 'geometric.internal.CartesianX'> : 3
+<class 'geometric.internal.CartesianY'> : 3
+<class 'geometric.internal.CartesianZ'> : 3
+> ===== Optimization Info: ====
+> Job type: Transition state optimization
+> Maximum number of optimization cycles: 100
+> Initial / maximum trust radius (Angstrom): 0.010 / 0.030
+> Convergence Criteria:
+> Will converge when all 5 criteria are reached:
+>  |Delta-E| < 1.00e-06
+>  RMS-Grad  < 3.00e-04
+>  Max-Grad  < 4.50e-04
+>  RMS-Disp  < 1.20e-03
+>  Max-Disp  < 1.80e-03
+> === End Optimization Info ===
+>> Using Hessian data provided via params...
+>> Initial Cartesian Hessian Eigenvalues
+Hessian Eigenvalues: -1.11204e-01 -3.10460e-05 -2.38337e-10 ... 2.38420e-02 4.31201e-01 2.34650e+00
+
+== Summary of harmonic free energy analysis ==
+Note: Rotational symmetry is set to 1 regardless of true symmetry
+1 Imaginary Frequencies (cm^-1): 1077.641i
+Note: Free energy does not include contribution from imaginary mode(s)
+
+Free energy contributions calculated at @ 300.00 K:
+Zero-point vibrational energy:                                    6.9978 kcal/mol 
+H   (Trans + Rot + Vib = Tot):   1.4904 +   0.8942 +   0.0002 =   2.3848 kcal/mol 
+S   (Trans + Rot + Vib = Tot):  35.8748 +  16.3289 +   0.0007 =  52.2044 cal/mol/K
+TS  (Trans + Rot + Vib = Tot):  10.7624 +   4.8987 +   0.0002 =  15.6613 kcal/mol 
+
+Ground State Electronic Energy    : E0                        =   -92.72331237 au (    -58184.7570 kcal/mol)
+Free Energy Correction (Harmonic) : ZPVE + [H-TS]_T,R,V       =    -0.01000567 au (        -6.2787 kcal/mol)
+Gibbs Free Energy (Harmonic)      : E0 + ZPVE + [H-TS]_T,R,V  =   -92.73331804 au (    -58191.0356 kcal/mol)
+
+Vibrational analysis written to /tmp/tmpdyl571ip/09b5aa1f-e569-40a4-89c5-d2b0408ba149.vdata_first
+Step    0 : Gradient = 2.378e-02/3.357e-02 (rms/max) Energy = -92.7233123744
+Hessian Eigenvalues: -1.11204e-01 -3.10460e-05 -2.38337e-10 ... 2.38420e-02 4.31201e-01 2.34650e+00
+Step    1 : Displace = 1.008e-02/1.158e-02 (rms/max) Trust = 1.000e-02 (=) Grad = 1.191e-02/1.474e-02 (rms/max) E (change) = -92.7228721219 (+4.403e-04) Quality = 0.997
+Along Cartesian-X 3 -0.622
+Hessian Eigenvalues: -1.29235e-01 -3.10460e-05 -2.38336e-10 ... 2.38420e-02 4.31079e-01 2.35640e+00
+Step    2 : Displace = 1.418e-02/1.554e-02 (rms/max) Trust = 1.414e-02 (+) Grad = 8.108e-03/9.565e-03 (rms/max) E (change) = -92.7220848323 (+7.873e-04) Quality = 0.995
+Along Cartesian-X 3 -0.793
+Hessian Eigenvalues: -1.29478e-01 -3.10460e-05 -2.38336e-10 ... 2.38420e-02 4.30941e-01 2.35138e+00
+Step    3 : Displace = 1.829e-02/2.041e-02 (rms/max) Trust = 2.000e-02 (+) Grad = 3.206e-03/3.839e-03 (rms/max) E (change) = -92.7215022791 (+5.826e-04) Quality = 0.976
+Along Cartesian-X 3 -0.799
+Hessian Eigenvalues: -1.36502e-01 -3.10460e-05 -2.38337e-10 ... 2.38420e-02 4.28088e-01 2.34956e+00
+Step    4 : Displace = 1.187e-02/1.301e-02 (rms/max) Trust = 2.828e-02 (+) Grad = 6.573e-04/8.455e-04 (rms/max) E (change) = -92.7214005552 (+1.017e-04) Quality = 0.965
+Along Cartesian-X 3 -0.771
+Hessian Eigenvalues: -1.40870e-01 -3.10460e-05 -2.38335e-10 ... 2.38420e-02 4.28134e-01 2.34548e+00
+Step    5 : Displace = 4.778e-04/5.965e-04 (rms/max) Trust = 3.000e-02 (+) Grad = 2.209e-04/2.657e-04 (rms/max) E (change) = -92.7214006181 (-6.294e-08) Quality = 0.344
+Along Cartesian-Y 2 0.750
+Hessian Eigenvalues: -1.40870e-01 -3.10460e-05 -2.38335e-10 ... 2.38420e-02 4.28134e-01 2.34548e+00
+Converged! =D
+
+    #==========================================================================#
+    #| If this code has benefited your research, please support us by citing: |#
+    #|                                                                        |#
+    #| Wang, L.-P.; Song, C.C. (2016) "Geometry optimization made simple with |#
+    #| translation and rotation coordinates", J. Chem, Phys. 144, 214108.     |#
+    #| http://dx.doi.org/10.1063/1.4952956                                    |#
+    #==========================================================================#
+    Time elapsed since start of run_optimizer: 2.223 seconds
+[ts cart] converged=True evaluations=6 5.1s E=-92.72140062
+   geometry (A): [[0.0497, 0.0141, -0.0], [1.2147, -0.0245, -0.0], [0.3155, 1.1404, -0.0]]
+   frequencies cm-1: [   0. +1199.5j 2268.1   +0.j  2901.4   +0.j ]
+geometric-optimize called with the following command line:
+/probe/probe_ts.py
+
+                                        ())))))))))))))))/                     
+                                    ())))))))))))))))))))))))),                
+                                *)))))))))))))))))))))))))))))))))             
+                        #,    ()))))))))/                .)))))))))),          
+                      #%%%%,  ())))))                        .))))))))*        
+                      *%%%%%%,  ))              ..              ,))))))).      
+                        *%%%%%%,         ***************/.        .)))))))     
+                #%%/      (%%%%%%,    /*********************.       )))))))    
+              .%%%%%%#      *%%%%%%,  *******/,     **********,      .))))))   
+                .%%%%%%/      *%%%%%%,  **              ********      .))))))  
+          ##      .%%%%%%/      (%%%%%%,                  ,******      /)))))  
+        %%%%%%      .%%%%%%#      *%%%%%%,    ,/////.       ******      )))))) 
+      #%      %%      .%%%%%%/      *%%%%%%,  ////////,      *****/     ,))))) 
+    #%%  %%%  %%%#      .%%%%%%/      (%%%%%%,  ///////.     /*****      ))))).
+  #%%%%.      %%%%%#      /%%%%%%*      #%%%%%%   /////)     ******      ))))),
+    #%%%%##%  %%%#      .%%%%%%/      (%%%%%%,  ///////.     /*****      ))))).
+      ##     %%%      .%%%%%%/      *%%%%%%,  ////////.      *****/     ,))))) 
+        #%%%%#      /%%%%%%/      (%%%%%%      /)/)//       ******      )))))) 
+          ##      .%%%%%%/      (%%%%%%,                  *******      ))))))  
+                .%%%%%%/      *%%%%%%,  **.             /*******      .))))))  
+              *%%%%%%/      (%%%%%%   ********/*..,*/*********       *))))))   
+                #%%/      (%%%%%%,    *********************/        )))))))    
+                        *%%%%%%,         ,**************/         ,))))))/     
+                      (%%%%%%   ()                              ))))))))       
+                      #%%%%,  ())))))                        ,)))))))),        
+                        #,    ())))))))))                ,)))))))))).          
+                                 ()))))))))))))))))))))))))))))))/             
+                                    ())))))))))))))))))))))))).                
+                                         ())))))))))))))),                     
+
+-=#  geomeTRIC started. Version: 1.1.1  #=-
+Current date and time: 2026-11-28 03:29:04
+#========================================================#
+#|     Arguments passed to driver run_optimizer():      |#
+#========================================================#
+customengine              <pyscf.geomopt.geometric_solver.PySCFEngine object at 0x7c0e87537860> 
+hessian                   file:/tmp/tmpaf9t43mm/443bd69f-91ad-47c1-8d98-e2a6079fb912 
+input                     /tmp/tmpaf9t43mm/3307aa79-233e-4057-9886-5a027a3900a8 
+irc                       True 
+logIni                    /opt/venv/lib/python3.12/site-packages/pyscf/geomopt/log.ini 
+maxiter                   300 
+----------------------------------------------------------
+ The IRC method requested.
+ Hessian data will be read from file: /tmp/tmpaf9t43mm/443bd69f-91ad-47c1-8d98-e2a6079fb912
+Custom engine selected.
+Bonds will be generated from interatomic distances less than 1.20 times sum of covalent radii
+geometric-optimize called with the following command line:
+/probe/probe_ts.py
+
+                                        ())))))))))))))))/                     
+                                    ())))))))))))))))))))))))),                
+                                *)))))))))))))))))))))))))))))))))             
+                        #,    ()))))))))/                .)))))))))),          
+                      #%%%%,  ())))))                        .))))))))*        
+                      *%%%%%%,  ))              ..              ,))))))).      
+                        *%%%%%%,         ***************/.        .)))))))     
+                #%%/      (%%%%%%,    /*********************.       )))))))    
+              .%%%%%%#      *%%%%%%,  *******/,     **********,      .))))))   
+                .%%%%%%/      *%%%%%%,  **              ********      .))))))  
+          ##      .%%%%%%/      (%%%%%%,                  ,******      /)))))  
+        %%%%%%      .%%%%%%#      *%%%%%%,    ,/////.       ******      )))))) 
+      #%      %%      .%%%%%%/      *%%%%%%,  ////////,      *****/     ,))))) 
+    #%%  %%%  %%%#      .%%%%%%/      (%%%%%%,  ///////.     /*****      ))))).
+  #%%%%.      %%%%%#      /%%%%%%*      #%%%%%%   /////)     ******      ))))),
+    #%%%%##%  %%%#      .%%%%%%/      (%%%%%%,  ///////.     /*****      ))))).
+      ##     %%%      .%%%%%%/      *%%%%%%,  ////////.      *****/     ,))))) 
+        #%%%%#      /%%%%%%/      (%%%%%%      /)/)//       ******      )))))) 
+          ##      .%%%%%%/      (%%%%%%,                  *******      ))))))  
+                .%%%%%%/      *%%%%%%,  **.             /*******      .))))))  
+              *%%%%%%/      (%%%%%%   ********/*..,*/*********       *))))))   
+                #%%/      (%%%%%%,    *********************/        )))))))    
+                        *%%%%%%,         ,**************/         ,))))))/     
+                      (%%%%%%   ()                              ))))))))       
+                      #%%%%,  ())))))                        ,)))))))),        
+                        #,    ())))))))))                ,)))))))))).          
+                                 ()))))))))))))))))))))))))))))))/             
+                                    ())))))))))))))))))))))))).                
+                                         ())))))))))))))),                     
+
+-=#  geomeTRIC started. Version: 1.1.1  #=-
+Current date and time: 2026-11-28 03:29:08
+#========================================================#
+#|     Arguments passed to driver run_optimizer():      |#
+#========================================================#
+customengine              <pyscf.geomopt.geometric_solver.PySCFEngine object at 0x7c0e864649e0> 
+hessian                   file:/tmp/tmp8_106u4y/a3fe2dd1-4a1c-4cab-bdb5-8c113b6d9c3f 
+input                     /tmp/tmp8_106u4y/143e4240-ab6c-4fb8-a2ea-164374e17dbe 
+irc                       True 
+logIni                    /opt/venv/lib/python3.12/site-packages/pyscf/geomopt/log.ini 
+maxiter                   300 
+----------------------------------------------------------
+ The IRC method requested.
+ Hessian data will be read from file: /tmp/tmp8_106u4y/a3fe2dd1-4a1c-4cab-bdb5-8c113b6d9c3f
+Custom engine selected.
+Bonds will be generated from interatomic distances less than 1.20 times sum of covalent radii
+3 internal coordinates being used (instead of 9 Cartesians)
+Internal coordinate system (atoms numbered from 1):
+Distance 1-2
+Distance 1-3
+Angle 2-1-3
+<class 'geometric.internal.Distance'> : 2
+<class 'geometric.internal.Angle'> : 1
+> ===== Optimization Info: ====
+> Job type: Intrinsic Reaction Coordinate method
+> Maximum number of optimization cycles: 300
+> Initial / maximum trust radius (Angstrom): 0.100 / 0.100
+> Convergence Criteria:
+> Will converge when all 5 criteria are reached:
+>  |Delta-E| < 1.00e-06
+>  RMS-Grad  < 3.00e-04
+>  Max-Grad  < 4.50e-04
+>  RMS-Disp  < 1.20e-03
+>  Max-Disp  < 1.80e-03
+> === End Optimization Info ===
+>> Using Hessian data provided via params...
+>> Initial Cartesian Hessian Eigenvalues
+Hessian Eigenvalues: -1.46770e-01 -6.62418e-06 -1.52813e-10 ... 1.15237e-05 5.16228e-01 2.51361e+00
+
+== Summary of harmonic free energy analysis ==
+Note: Rotational symmetry is set to 1 regardless of true symmetry
+1 Imaginary Frequencies (cm^-1): 1199.717i
+Note: Free energy does not include contribution from imaginary mode(s)
+
+Free energy contributions calculated at @ 300.00 K:
+Zero-point vibrational energy:                                    7.3906 kcal/mol 
+H   (Trans + Rot + Vib = Tot):   1.4904 +   0.8942 +   0.0001 =   2.3848 kcal/mol 
+S   (Trans + Rot + Vib = Tot):  35.8748 +  16.3022 +   0.0005 =  52.1775 cal/mol/K
+TS  (Trans + Rot + Vib = Tot):  10.7624 +   4.8907 +   0.0001 =  15.6532 kcal/mol 
+
+Ground State Electronic Energy    : E0                        =   -92.72140066 au (    -58183.5574 kcal/mol)
+Free Energy Correction (Harmonic) : ZPVE + [H-TS]_T,R,V       =    -0.00936694 au (        -5.8778 kcal/mol)
+Gibbs Free Energy (Harmonic)      : E0 + ZPVE + [H-TS]_T,R,V  =   -92.73076760 au (    -58189.4352 kcal/mol)
+
+Vibrational analysis written to /tmp/tmp8_106u4y/143e4240-ab6c-4fb8-a2ea-164374e17dbe_irc.vdata_first
+Step    0 : Gradient = 1.280e-05/1.499e-05 (rms/max) Energy = -92.7214006591
+First, following the imaginary mode vector
+Initial step-size: 0.20474 
+      newCartesian Iter: 3 Cartesian coordinates obtained (rmsd = 2.434e-04 |dQ| = 1.340e-07)
+=> Total step dy    = 0.10034 
+=> Total step mw-dx = 0.19754 Bohr*sqrt(amu)
+
+Step    1 : Displace = 3.737e-02/4.217e-02 (rms/max) Trust = 1.000e-01 (=) Grad = 1.090e-02/1.132e-02 (rms/max) E (change) = -92.7224038302 (-1.003e-03) Quality = 0.992
+=> Total step dy    = 0.10921 
+=> Total step mw-dx = 0.20123 Bohr*sqrt(amu)
+
+Step    2 : Displace = 3.677e-02/4.131e-02 (rms/max) Trust = 1.000e-01 (=) Grad = 1.844e-02/1.879e-02 (rms/max) E (change) = -92.7253926987 (-2.989e-03) Quality = 0.994
+=> Total step dy    = 0.10740 
+=> Total step mw-dx = 0.20735 Bohr*sqrt(amu)
+
+Step    3 : Displace = 3.860e-02/4.453e-02 (rms/max) Trust = 1.000e-01 (=) Grad = 2.390e-02/2.472e-02 (rms/max) E (change) = -92.7299395176 (-4.547e-03) Quality = 0.950
+=> Total step dy    = 0.11649 
+=> Total step mw-dx = 0.20728 Bohr*sqrt(amu)
+
+Step    4 : Displace = 3.788e-02/4.257e-02 (rms/max) Trust = 1.000e-01 (=) Grad = 2.474e-02/2.688e-02 (rms/max) E (change) = -92.7351221525 (-5.183e-03) Quality = 0.937
+=> Total step dy    = 0.13456 
+=> Total step mw-dx = 0.20748 Bohr*sqrt(amu)
+
+Step    5 : Displace = 3.766e-02/3.822e-02 (rms/max) Trust = 1.000e-01 (=) Grad = 2.218e-02/2.480e-02 (rms/max) E (change) = -92.7401360682 (-5.014e-03) Quality = 0.952
+=> Total step dy    = 0.14554 
+=> Total step mw-dx = 0.20579 Bohr*sqrt(amu)
+
+Step    6 : Displace = 3.785e-02/4.043e-02 (rms/max) Trust = 1.000e-01 (=) Grad = 1.927e-02/2.215e-02 (rms/max) E (change) = -92.7445474020 (-4.411e-03) Quality = 0.995
+=> Total step dy    = 0.16416 
+=> Total step mw-dx = 0.20282 Bohr*sqrt(amu)
+
+Step    7 : Displace = 3.919e-02/4.370e-02 (rms/max) Trust = 1.000e-01 (=) Grad = 1.791e-02/1.867e-02 (rms/max) E (change) = -92.7485514988 (-4.004e-03) Quality = 1.035
+=> Total step dy    = 0.15592 
+=> Total step mw-dx = 0.20722 Bohr*sqrt(amu)
+
+Step    8 : Displace = 3.891e-02/4.205e-02 (rms/max) Trust = 1.000e-01 (=) Grad = 1.675e-02/1.703e-02 (rms/max) E (change) = -92.7523078360 (-3.756e-03) Quality = 1.017
+=> Total step dy    = 0.16250 
+=> Total step mw-dx = 0.20587 Bohr*sqrt(amu)
+
+Step    9 : Displace = 3.977e-02/4.467e-02 (rms/max) Trust = 1.000e-01 (=) Grad = 1.770e-02/2.122e-02 (rms/max) E (change) = -92.7558844144 (-3.577e-03) Quality = 1.003
+=> Total step dy    = 0.14477 
+=> Total step mw-dx = 0.20528 Bohr*sqrt(amu)
+
+Step   10 : Displace = 3.781e-02/3.992e-02 (rms/max) Trust = 1.000e-01 (=) Grad = 1.704e-02/2.088e-02 (rms/max) E (change) = -92.7593641233 (-3.480e-03) Quality = 1.009
+=> Total step dy    = 0.14356 
+=> Total step mw-dx = 0.20681 Bohr*sqrt(amu)
+
+Step   11 : Displace = 3.807e-02/4.072e-02 (rms/max) Trust = 1.000e-01 (=) Grad = 1.720e-02/2.202e-02 (rms/max) E (change) = -92.7627848224 (-3.421e-03) Quality = 1.001
+=> Total step dy    = 0.13469 
+=> Total step mw-dx = 0.20649 Bohr*sqrt(amu)
+
+Step   12 : Displace = 3.724e-02/3.907e-02 (rms/max) Trust = 1.000e-01 (=) Grad = 1.725e-02/2.258e-02 (rms/max) E (change) = -92.7661114939 (-3.327e-03) Quality = 0.998
+=> Total step dy    = 0.12329 
+=> Total step mw-dx = 0.20498 Bohr*sqrt(amu)
+
+Step   13 : Displace = 3.598e-02/3.796e-02 (rms/max) Trust = 1.000e-01 (=) Grad = 1.691e-02/2.242e-02 (rms/max) E (change) = -92.7693180182 (-3.207e-03) Quality = 1.000
+=> Total step dy    = 0.11268 
+=> Total step mw-dx = 0.20518 Bohr*sqrt(amu)
+
+Step   14 : Displace = 3.505e-02/3.939e-02 (rms/max) Trust = 1.000e-01 (=) Grad = 1.605e-02/2.150e-02 (rms/max) E (change) = -92.7724065012 (-3.088e-03) Quality = 1.000
+=> Total step dy    = 0.10949 
+=> Total step mw-dx = 0.20627 Bohr*sqrt(amu)
+
+Step   15 : Displace = 3.496e-02/4.005e-02 (rms/max) Trust = 1.000e-01 (=) Grad = 1.596e-02/2.212e-02 (rms/max) E (change) = -92.7753211543 (-2.915e-03) Quality = 0.990
+=> Total step dy    = 0.08519 
+=> Total step mw-dx = 0.20275 Bohr*sqrt(amu)
+
+Step   16 : Displace = 3.261e-02/4.174e-02 (rms/max) Trust = 1.000e-01 (=) Grad = 1.378e-02/1.821e-02 (rms/max) E (change) = -92.7779892109 (-2.668e-03) Quality = 0.984
+=> Total step dy    = 0.10672 
+=> Total step mw-dx = 0.20426 Bohr*sqrt(amu)
+
+Step   17 : Displace = 3.469e-02/4.004e-02 (rms/max) Trust = 1.000e-01 (=) Grad = 1.741e-02/2.415e-02 (rms/max) E (change) = -92.7802086382 (-2.219e-03) Quality = 0.885
+=> Total step dy    = 0.04790 
+=> Total step mw-dx = 0.15396 Bohr*sqrt(amu)
+
+Step   18 : Displace = 2.381e-02/3.308e-02 (rms/max) Trust = 1.000e-01 (=) Grad = 1.129e-02/1.594e-02 (rms/max) E (change) = -92.7819403539 (-1.732e-03) Quality = 1.081
+=> Total step dy    = 0.07568 
+=> Total step mw-dx = 0.20409 Bohr*sqrt(amu)
+
+Step   19 : Displace = 3.216e-02/4.273e-02 (rms/max) Trust = 1.000e-01 (=) Grad = 1.258e-02/1.767e-02 (rms/max) E (change) = -92.7836123837 (-1.672e-03) Quality = 0.935
+=> Total step dy    = 0.04387 
+=> Total step mw-dx = 0.14940 Bohr*sqrt(amu)
+
+Step   20 : Displace = 2.288e-02/3.211e-02 (rms/max) Trust = 1.000e-01 (=) Grad = 6.828e-03/9.636e-03 (rms/max) E (change) = -92.7846536722 (-1.041e-03) Quality = 1.043
+=> Total step dy    = 0.06443 
+=> Total step mw-dx = 0.20409 Bohr*sqrt(amu)
+
+Step   21 : Displace = 3.149e-02/4.354e-02 (rms/max) Trust = 1.000e-01 (=) Grad = 1.129e-02/1.584e-02 (rms/max) E (change) = -92.7854349362 (-7.813e-04) Quality = 0.854
+=> Total step dy    = 0.02708 
+=> Total step mw-dx = 0.09174 Bohr*sqrt(amu)
+
+Step   22 : Displace = 1.416e-02/1.985e-02 (rms/max) Trust = 1.000e-01 (=) Grad = 2.310e-03/3.217e-03 (rms/max) E (change) = -92.7857274489 (-2.925e-04) Quality = 1.133
+=> Total step dy    = 0.05335 
+=> Total step mw-dx = 0.18175 Bohr*sqrt(amu)
+
+Step   23 : Displace = 1.742e-02/2.412e-02 (rms/max) Trust = 1.000e-01 (=) Grad = 5.227e-03/7.064e-03 (rms/max) E (change) = -92.7857727231 (-4.527e-05) Quality = 0.496
+Rejecting step - low quality IRC step
+Checking coordinate system
+Internal coordinate system may have changed
+-- Added: --
+Distance 2-3
+LinearAngleX 1-2-3
+LinearAngleY 1-2-3
+-- Deleted: --
+Distance 1-3
+Angle 2-1-3
+Refreshing coordinate system and resetting rotations
+=> Total step dy    = 0.01033 
+=> Total step mw-dx = 0.01685 Bohr*sqrt(amu)
+
+Step   23 : Displace = 2.573e-03/3.634e-03 (rms/max) Trust = 8.708e-03 (x) Grad = 1.614e-03/2.234e-03 (rms/max) E (change) = -92.7857531653 (-2.572e-05) Quality = 1.007
+=> Total step dy    = 0.01481 
+=> Total step mw-dx = 0.02429 Bohr*sqrt(amu)
+
+Step   24 : Displace = 3.722e-03/5.237e-03 (rms/max) Trust = 1.231e-02 (+) Grad = 1.219e-03/1.717e-03 (rms/max) E (change) = -92.7857824932 (-2.933e-05) Quality = 0.999
+=> Total step dy    = 0.02148 
+=> Total step mw-dx = 0.03525 Bohr*sqrt(amu)
+
+Step   25 : Displace = 5.388e-03/7.609e-03 (rms/max) Trust = 1.742e-02 (+) Grad = 6.230e-04/8.703e-04 (rms/max) E (change) = -92.7858096415 (-2.715e-05) Quality = 1.001
+=> Total step dy    = 0.03026 
+=> Total step mw-dx = 0.04966 Bohr*sqrt(amu)
+
+Step   26 : Displace = 3.183e-03/4.496e-03 (rms/max) Trust = 2.463e-02 (+) Grad = 2.721e-04/3.575e-04 (rms/max) E (change) = -92.7858171779 (-7.536e-06) Quality = 1.002
+=> Total step dy    = 0.00000 
+=> Total step mw-dx = 0.00000 Bohr*sqrt(amu)
+
+Step   27 : Displace = 4.261e-08/6.017e-08 (rms/max) Trust = 3.483e-02 (+) Grad = 2.721e-04/3.575e-04 (rms/max) E (change) = -92.7858171779 (+5.788e-11) Quality = 1.004
+
+IRC forward direction converged
+IRC backward direction starts here
+
+Step    0 : Gradient = 1.280e-05/1.499e-05 (rms/max) Energy = -92.7214006591
+First, following the imaginary mode vector
+Initial step-size: 0.20474 
+      newCartesian Iter: 3 Cartesian coordinates obtained (rmsd = 6.671e-04 |dQ| = 8.122e-07)
+=> Total step dy    = 0.08550 
+=> Total step mw-dx = 0.14513 Bohr*sqrt(amu)
+
+Step    1 : Displace = 2.641e-02/2.763e-02 (rms/max) Trust = 1.000e-01 (=) Grad = 8.223e-03/1.039e-02 (rms/max) E (change) = -92.7219013923 (-5.007e-04) Quality = 0.944
+=> Total step dy    = 0.09111 
+=> Total step mw-dx = 0.17983 Bohr*sqrt(amu)
+
+Step    2 : Displace = 3.636e-02/4.310e-02 (rms/max) Trust = 1.000e-01 (=) Grad = 1.850e-02/2.354e-02 (rms/max) E (change) = -92.7240857679 (-2.184e-03) Quality = 0.953
+=> Total step dy    = 0.12358 
+=> Total step mw-dx = 0.19906 Bohr*sqrt(amu)
+
+Step    3 : Displace = 3.505e-02/3.885e-02 (rms/max) Trust = 1.000e-01 (=) Grad = 2.462e-02/2.579e-02 (rms/max) E (change) = -92.7282119502 (-4.126e-03) Quality = 0.871
+=> Total step dy    = 0.12424 
+=> Total step mw-dx = 0.20520 Bohr*sqrt(amu)
+
+Step    4 : Displace = 4.509e-02/5.898e-02 (rms/max) Trust = 1.000e-01 (=) Grad = 4.084e-02/5.528e-02 (rms/max) E (change) = -92.7324648621 (-4.253e-03) Quality = 0.492
+Rejecting step - low quality IRC step
+Checking coordinate system
+=> Total step dy    = 0.02687 
+=> Total step mw-dx = 0.04619 Bohr*sqrt(amu)
+
+Step    4 : Displace = 1.001e-02/1.282e-02 (rms/max) Trust = 2.254e-02 (x) Grad = 2.671e-02/2.970e-02 (rms/max) E (change) = -92.7294338808 (-1.222e-03) Quality = 0.865
+=> Total step dy    = 0.03423 
+=> Total step mw-dx = 0.06511 Bohr*sqrt(amu)
+
+Step    5 : Displace = 1.265e-02/1.447e-02 (rms/max) Trust = 3.188e-02 (+) Grad = 2.980e-02/3.518e-02 (rms/max) E (change) = -92.7312494555 (-1.816e-03) Quality = 1.035
+=> Total step dy    = 0.05141 
+=> Total step mw-dx = 0.09176 Bohr*sqrt(amu)
+
+Step    6 : Displace = 1.627e-02/1.661e-02 (rms/max) Trust = 4.509e-02 (+) Grad = 3.240e-02/3.789e-02 (rms/max) E (change) = -92.7340651273 (-2.816e-03) Quality = 0.972
+=> Total step dy    = 0.06957 
+=> Total step mw-dx = 0.13015 Bohr*sqrt(amu)
+
+Step    7 : Displace = 2.434e-02/2.658e-02 (rms/max) Trust = 6.376e-02 (+) Grad = 3.688e-02/4.533e-02 (rms/max) E (change) = -92.7384424269 (-4.377e-03) Quality = 0.971
+=> Total step dy    = 0.10573 
+=> Total step mw-dx = 0.18238 Bohr*sqrt(amu)
+
+Step    8 : Displace = 3.149e-02/3.455e-02 (rms/max) Trust = 9.017e-02 (+) Grad = 3.927e-02/4.674e-02 (rms/max) E (change) = -92.7451556344 (-6.713e-03) Quality = 0.945
+=> Total step dy    = 0.12916 
+=> Total step mw-dx = 0.19302 Bohr*sqrt(amu)
+
+Step    9 : Displace = 4.220e-02/5.561e-02 (rms/max) Trust = 1.000e-01 (+) Grad = 5.381e-02/7.302e-02 (rms/max) E (change) = -92.7500336532 (-4.878e-03) Quality = 0.417
+Rejecting step - low quality IRC step
+Checking coordinate system
+=> Total step dy    = 0.02484 
+=> Total step mw-dx = 0.04297 Bohr*sqrt(amu)
+
+Step    9 : Displace = 8.638e-03/1.047e-02 (rms/max) Trust = 2.110e-02 (x) Grad = 4.037e-02/4.975e-02 (rms/max) E (change) = -92.7467969814 (-1.641e-03) Quality = 0.913
+=> Total step dy    = 0.03335 
+=> Total step mw-dx = 0.06102 Bohr*sqrt(amu)
+
+Step   10 : Displace = 1.097e-02/1.145e-02 (rms/max) Trust = 2.984e-02 (+) Grad = 4.128e-02/5.156e-02 (rms/max) E (change) = -92.7491815493 (-2.385e-03) Quality = 1.004
+=> Total step dy    = 0.04760 
+=> Total step mw-dx = 0.08618 Bohr*sqrt(amu)
+
+Step   11 : Displace = 1.511e-02/1.546e-02 (rms/max) Trust = 4.220e-02 (+) Grad = 4.199e-02/5.297e-02 (rms/max) E (change) = -92.7525908066 (-3.409e-03) Quality = 0.996
+=> Total step dy    = 0.06754 
+=> Total step mw-dx = 0.12180 Bohr*sqrt(amu)
+
+Step   12 : Displace = 2.122e-02/2.211e-02 (rms/max) Trust = 5.969e-02 (+) Grad = 4.245e-02/5.429e-02 (rms/max) E (change) = -92.7574387116 (-4.848e-03) Quality = 0.994
+=> Total step dy    = 0.09624 
+=> Total step mw-dx = 0.17200 Bohr*sqrt(amu)
+
+Step   13 : Displace = 2.946e-02/3.208e-02 (rms/max) Trust = 8.441e-02 (+) Grad = 4.191e-02/5.439e-02 (rms/max) E (change) = -92.7642149779 (-6.776e-03) Quality = 0.990
+=> Total step dy    = 0.11474 
+=> Total step mw-dx = 0.20377 Bohr*sqrt(amu)
+
+Step   14 : Displace = 3.436e-02/3.882e-02 (rms/max) Trust = 1.000e-01 (+) Grad = 3.997e-02/5.276e-02 (rms/max) E (change) = -92.7718995273 (-7.685e-03) Quality = 0.987
+=> Total step dy    = 0.11564 
+=> Total step mw-dx = 0.20380 Bohr*sqrt(amu)
+
+Step   15 : Displace = 3.356e-02/3.989e-02 (rms/max) Trust = 1.000e-01 (=) Grad = 3.667e-02/4.911e-02 (rms/max) E (change) = -92.7789866402 (-7.087e-03) Quality = 0.989
+=> Total step dy    = 0.11627 
+=> Total step mw-dx = 0.20403 Bohr*sqrt(amu)
+
+Step   16 : Displace = 3.304e-02/4.061e-02 (rms/max) Trust = 1.000e-01 (=) Grad = 3.253e-02/4.424e-02 (rms/max) E (change) = -92.7852922999 (-6.306e-03) Quality = 0.991
+=> Total step dy    = 0.11711 
+=> Total step mw-dx = 0.20394 Bohr*sqrt(amu)
+
+Step   17 : Displace = 3.219e-02/4.164e-02 (rms/max) Trust = 1.000e-01 (=) Grad = 2.730e-02/3.752e-02 (rms/max) E (change) = -92.7906794725 (-5.387e-03) Quality = 0.992
+=> Total step dy    = 0.11754 
+=> Total step mw-dx = 0.20442 Bohr*sqrt(amu)
+
+Step   18 : Displace = 3.200e-02/4.198e-02 (rms/max) Trust = 1.000e-01 (=) Grad = 2.193e-02/3.054e-02 (rms/max) E (change) = -92.7950366022 (-4.357e-03) Quality = 0.991
+=> Total step dy    = 0.11883 
+=> Total step mw-dx = 0.20359 Bohr*sqrt(amu)
+
+Step   19 : Displace = 3.099e-02/4.309e-02 (rms/max) Trust = 1.000e-01 (=) Grad = 1.592e-02/2.219e-02 (rms/max) E (change) = -92.7982766456 (-3.240e-03) Quality = 0.978
+=> Total step dy    = 0.11819 
+=> Total step mw-dx = 0.20121 Bohr*sqrt(amu)
+
+Step   20 : Displace = 3.127e-02/4.170e-02 (rms/max) Trust = 1.000e-01 (=) Grad = 1.476e-02/2.086e-02 (rms/max) E (change) = -92.8002527063 (-1.976e-03) Quality = 0.894
+=> Total step dy    = 0.09650 
+=> Total step mw-dx = 0.15690 Bohr*sqrt(amu)
+
+Step   21 : Displace = 2.421e-02/3.372e-02 (rms/max) Trust = 1.000e-01 (=) Grad = 9.650e-03/1.358e-02 (rms/max) E (change) = -92.8011351506 (-8.824e-04) Quality = 0.827
+=> Total step dy    = 0.06367 
+=> Total step mw-dx = 0.10713 Bohr*sqrt(amu)
+
+Step   22 : Displace = 1.635e-02/2.264e-02 (rms/max) Trust = 1.000e-01 (=) Grad = 1.333e-03/1.842e-03 (rms/max) E (change) = -92.8013869983 (-2.518e-04) Quality = 0.969
+=> Total step dy    = 0.00607 
+=> Total step mw-dx = 0.01052 Bohr*sqrt(amu)
+
+Step   23 : Displace = 1.408e-03/1.990e-03 (rms/max) Trust = 1.000e-01 (=) Grad = 4.315e-03/5.875e-03 (rms/max) E (change) = -92.8013804842 (+6.514e-06) Quality = 1.047
+=> Total step dy    = 0.00000 
+=> Total step mw-dx = 0.00001 Bohr*sqrt(amu)
+
+Step   24 : Displace = 1.723e-08/2.361e-08 (rms/max) Trust = 1.000e-01 (=) Grad = 4.315e-03/5.875e-03 (rms/max) E (change) = -92.8013804842 (-7.105e-13) Quality = 1.172
+=> Total step dy    = 0.00017 
+=> Total step mw-dx = 0.00020 Bohr*sqrt(amu)
+
+Step   25 : Displace = 3.465e-05/4.487e-05 (rms/max) Trust = 1.000e-04 (=) Grad = 4.192e-03/5.699e-03 (rms/max) E (change) = -92.8013809966 (-5.124e-07) Quality = 1.000
+=> Total step dy    = 0.00024 
+=> Total step mw-dx = 0.00029 Bohr*sqrt(amu)
+
+Step   26 : Displace = 4.821e-05/6.209e-05 (rms/max) Trust = 1.414e-04 (+) Grad = 4.017e-03/5.450e-03 (rms/max) E (change) = -92.8013816906 (-6.940e-07) Quality = 1.000
+=> Total step dy    = 0.00034 
+=> Total step mw-dx = 0.00041 Bohr*sqrt(amu)
+
+Step   27 : Displace = 6.697e-05/8.569e-05 (rms/max) Trust = 2.000e-04 (+) Grad = 3.769e-03/5.097e-03 (rms/max) E (change) = -92.8013826112 (-9.207e-07) Quality = 1.000
+=> Total step dy    = 0.00047 
+=> Total step mw-dx = 0.00058 Bohr*sqrt(amu)
+
+Step   28 : Displace = 9.198e-05/1.163e-04 (rms/max) Trust = 2.828e-04 (+) Grad = 3.417e-03/4.598e-03 (rms/max) E (change) = -92.8013837934 (-1.182e-06) Quality = 1.000
+=> Total step dy    = 0.00064 
+=> Total step mw-dx = 0.00082 Bohr*sqrt(amu)
+
+Step   29 : Displace = 1.235e-04/1.528e-04 (rms/max) Trust = 4.000e-04 (+) Grad = 2.918e-03/3.892e-03 (rms/max) E (change) = -92.8013852304 (-1.437e-06) Quality = 1.000
+=> Total step dy    = 0.00084 
+=> Total step mw-dx = 0.00116 Bohr*sqrt(amu)
+
+Step   30 : Displace = 1.576e-04/2.007e-04 (rms/max) Trust = 5.657e-04 (+) Grad = 2.214e-03/2.901e-03 (rms/max) E (change) = -92.8013868122 (-1.582e-06) Quality = 1.000
+=> Total step dy    = 0.00098 
+=> Total step mw-dx = 0.00162 Bohr*sqrt(amu)
+
+Step   31 : Displace = 1.744e-04/2.428e-04 (rms/max) Trust = 8.000e-04 (+) Grad = 1.241e-03/1.563e-03 (rms/max) E (change) = -92.8013882263 (-1.414e-06) Quality = 0.999
+=> Total step dy    = 0.00088 
+=> Total step mw-dx = 0.00222 Bohr*sqrt(amu)
+
+Step   32 : Displace = 1.996e-04/2.787e-04 (rms/max) Trust = 1.131e-03 (+) Grad = 8.289e-05/1.082e-04 (rms/max) E (change) = -92.8013889099 (-6.836e-07) Quality = 0.977
+Hessian Eigenvalues: 8.40842e-02 3.97456e-01 1.54245e+00
+Converged! =D
+
+    #==========================================================================#
+    #| If this code has benefited your research, please support us by citing: |#
+    #|                                                                        |#
+    #| Wang, L.-P.; Song, C.C. (2016) "Geometry optimization made simple with |#
+    #| translation and rotation coordinates", J. Chem, Phys. 144, 214108.     |#
+    #| http://dx.doi.org/10.1063/1.4952956                                    |#
+    #==========================================================================#
+    Time elapsed since start of run_optimizer: 23.866 seconds
+[irc topology=False] FAILED AttributeError: 'super' object has no attribute 'molecules'
+[irc topology=True] converged=True evaluations=63 27.2s
+   energies first -92.721401 min -92.801389 last -92.801389
+   final geometry (A): [[0.5177, 0.3955, -0.0], [1.007, -0.6243, -0.0], [0.0552, 1.3592, -0.0]]
