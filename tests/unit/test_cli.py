@@ -353,7 +353,7 @@ def _help_text(args: list[str]) -> str:
     """The help output as plain words: Rich colours it and wraps it at the terminal's width,
     which differs between a developer's console and CI, so a phrase can break across lines."""
     output = runner.invoke(cli.app, args).output
-    return " ".join(re.sub(r"\[[0-9;]*m", "", output).replace("│", " ").split())
+    return " ".join(re.sub(r"\x1b\[[0-9;]*m", "", output).replace("│", " ").split())
 
 
 def test_the_exit_codes_are_listed_once_in_the_top_level_help():
