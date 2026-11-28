@@ -35,6 +35,12 @@ export interface EditedStructure {
 }
 
 const LOAD_TIMEOUT_MS = 15_000;
+// How long Use this structure waits for the frame's answer before it is offered again. The frame
+// answers after one request to the local service, which takes well under a second for a structure
+// of the editor's size limits.
+const EXPORT_TIMEOUT_MS = 8_000;
+const EXPORT_TIMEOUT_MESSAGE = "The 3D editor did not hand the structure over within 8 seconds, so the workbench has not used it. " +
+  "Choose Use this structure again, or reload the page and open the editor again.";
 
 export { editedOrigin, logCommands } from "./editLog";
 
@@ -52,11 +58,23 @@ export function EditorDialog({ open, onUse, onClose }: { open: EditorSessionIn; 
   // Use this structure waits until the editor shows a session, and while an export is under way.
   const [showing, setShowing] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const exportTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stopExportTimer = () => {
+    if (exportTimer.current !== null) clearTimeout(exportTimer.current);
+    exportTimer.current = null;
+  };
+  useEffect(() => stopExportTimer, []);
   const exportStructure = () => {
     const own = frame.current?.contentWindow;
     if (!own) return;
     setProblem(null);
     setExporting(true);
+    stopExportTimer();
+    exportTimer.current = setTimeout(() => {
+      exportTimer.current = null;
+      setExporting(false);
+      setProblem(EXPORT_TIMEOUT_MESSAGE);
+    }, EXPORT_TIMEOUT_MS);
     const message: EditorExportMessage = { type: "qcw:editor-export" };
     own.postMessage(message, location.origin);
   };
@@ -120,9 +138,11 @@ export function EditorDialog({ open, onUse, onClose }: { open: EditorSessionIn; 
         sessions.current.add(data.session_id);
         setShowing(true);
       } else if (data.type === "qcw:editor-error") {
+        stopExportTimer();
         setExporting(false);
         setProblem(data.message);
       } else {
+        stopExportTimer();
         setExporting(false);
         setProblem(null);
         onUse({ xyz: data.xyz, log: data.log, name: data.name, charge: data.molecule.charge ?? 0,

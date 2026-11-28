@@ -77,6 +77,25 @@ describe("the 3D editor dialog", () => {
       .toEqual(["The workbench cannot use this structure in a job: the structure has no atoms.", false]);
   });
 
+  it("offers Use this structure again with a plain message when the editor does not answer the export within 8 seconds", () => {
+    vi.useFakeTimers();
+    try {
+      withApi(<EditorDialog open={{ structures: [] }} onUse={() => {}} onClose={() => {}} />);
+      const frame = screen.getByTitle("3D editor") as HTMLIFrameElement;
+      send(frame.contentWindow, { type: "qcw:editor-session", session_id: "editor-session-1" });
+      const use = screen.getByRole("button", { name: "Use this structure" }) as HTMLButtonElement;
+      act(() => { use.click(); });
+      act(() => { vi.advanceTimersByTime(7_999); });
+      const waiting = use.disabled;
+      act(() => { vi.advanceTimersByTime(1); });
+      expect([waiting, use.disabled, screen.getByRole("alert").textContent]).toEqual([true, false,
+        "The 3D editor did not hand the structure over within 8 seconds, so the workbench has not used it. Choose Use this " +
+        "structure again, or reload the page and open the editor again."]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("ignores a message from another window", () => {
     const onUse = vi.fn();
     withApi(<EditorDialog open={{ structures: [] }} onUse={onUse} onClose={() => {}} />);
