@@ -1,4 +1,4 @@
-// A job set and, when its jobs are isomers, their relative energies (spec section 2, job 2).
+// A job set and, when its jobs are isomers, which of them is most stable (spec section 2, job 2).
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -10,16 +10,18 @@ import { useApi } from "../app/api-context";
 import { useRememberProject } from "../app/current-project";
 import { Breadcrumbs } from "../ui/Breadcrumbs";
 import { downloadText } from "../ui/download";
-import { formatHartree, formatRelative, fromHartree, HARTREE_TO_KJ_PER_MOL, type EnergyUnit } from "../chem/units";
+import type { EnergyUnit } from "../chem/units";
+import { Ranking, type RankBy } from "../sets/Ranking";
 import { GAS_PHASE } from "../format/labels";
 import { fromLocalInput } from "../format/time";
-import { ErrorNote, Marking, StateBadge, StubNotice } from "../ui/Badges";
+import { ErrorNote, StateBadge, StubNotice } from "../ui/Badges";
 import { ConfirmDialog } from "../ui/Dialog";
 import { setEnergiesCsv } from "../chem/export";
 
 export function SetScreen({ setId }: { setId: string }) {
   const api = useApi();
   const [unit, setUnit] = useState<EnergyUnit>("kJ/mol");
+  const [by, setBy] = useState<RankBy>("dG");
   const [when, setWhen] = useState("");
   const [confirmCancel, setConfirmCancel] = useState(false);
   const set = useQuery({ queryKey: ["set", setId], queryFn: () => api.set(setId) });
@@ -34,7 +36,6 @@ export function SetScreen({ setId }: { setId: string }) {
   const reschedule = useMutation({ mutationFn: (v: string | null) => api.rescheduleSet(setId, v) });
   if (set.error) return <ErrorNote error={set.error} />;
   const groups = comparison.data?.groups ?? [];
-  const show = (kj: number | null) => kj === null ? "" : formatRelative(fromHartree(kj / HARTREE_TO_KJ_PER_MOL, unit), unit);
   const standIn = comparison.data?.stand_in ?? false;
   const csv = () => setEnergiesCsv(groups, standIn);
   return (
@@ -55,29 +56,7 @@ export function SetScreen({ setId }: { setId: string }) {
       {standIn && <StubNotice />}
       <ErrorNote error={comparison.error} />
       <Hint>{GAS_PHASE} Relative energies of tautomers can change between the gas phase and solution.</Hint>
-      {groups.map((g) => (
-        <div key={g.level}>
-          <h2>{g.level}</h2>
-          {g.warnings.map((w) => <Marking as="p" key={w} tone="warning" role="note">{w}</Marking>)}
-          <table className="rows" aria-label={`Relative energies, ${g.level}`}>
-            <thead><tr><th>Molecule</th><th>Formula</th><th className="num">E (hartree)</th><th className="num">ΔE</th>
-              <th className="num">G (hartree)</th><th className="num">ΔG</th><th>Note</th></tr></thead>
-            <tbody>
-              {g.rows.map((r) => (
-                <tr key={r.job_id}>
-                  <td><Link to="/jobs/$jobId" params={{ jobId: r.job_id }}>{r.name}</Link></td>
-                  <td>{r.formula}</td>
-                  <td className="num mono">{r.energy_hartree === null ? "" : formatHartree(r.energy_hartree).replace(" hartree", "")}</td>
-                  <td className="num">{show(r.delta_e_kj)}</td>
-                  <td className="num mono">{r.gibbs_hartree === null ? "" : formatHartree(r.gibbs_hartree).replace(" hartree", "")}</td>
-                  <td className="num">{show(r.delta_g_kj)}</td>
-                  <td className={r.minimum_check.startsWith("not a minimum") ? "text-error" : undefined}>{r.note}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ))}
+      {groups.map((g) => <Ranking key={g.level} group={g} unit={unit} by={by} onBy={setBy} />)}
       <h2>Jobs</h2>
       <ul className="my-2 flex flex-col gap-1.5">{jobs.map((j) => <li key={j.job_id} className="flex items-center gap-2"><Link to="/jobs/$jobId" params={{ jobId: j.job_id }}>{j.name}</Link> <StateBadge job={j} /></li>)}</ul>
       {jobs.some((j) => j.state === "queued") && (

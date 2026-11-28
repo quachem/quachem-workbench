@@ -21,6 +21,11 @@ td.num { font-family: var(--font-code); font-size: 12px; }
 .spectrum .stick { stroke: var(--accent); stroke-width: 2; }
 .spectrum .measured { stroke: var(--measured); stroke-width: 1.5; stroke-dasharray: 4 3; }
 .spectrum .trace { stroke: var(--measured); fill: none; stroke-width: 1.5; stroke-dasharray: 7 3; }
+/* The set page's energy-level chart: one bar per structure, lowest first. */
+.energy-chart { width: 100%; max-width: 640px; height: auto; margin: 8px 0; }
+.energy-chart .axis { stroke: var(--control); }
+.energy-chart .bar { fill: var(--accent); }
+.energy-chart .label, .energy-chart .value { fill: var(--text2); font-size: 12px; font-family: var(--font-ui); }
 .legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin: 6px 0; flex-wrap: wrap; }
 .legend svg { display: inline-block; vertical-align: middle; margin-right: 6px; }
 
