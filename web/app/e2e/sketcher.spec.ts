@@ -38,7 +38,7 @@ test("draw ethanol, insert it, and see the structure the service prepared", asyn
   const frame = await openSketcher(page);
   await drawEthanol(page, frame);
   await page.getByRole("button", { name: "Use this structure" }).click();
-  await expect(page.getByText(/^C2H6O\./)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/^From the drawing: C2H6O\./)).toBeVisible({ timeout: 30_000 });
   const xyz = page.getByRole("textbox", { name: "XYZ structure" });
   await expect(xyz).toHaveValue(/^9\r?\n/); // ethanol: 2 C, 1 O and 6 H
   expect(((await xyz.inputValue()).match(/^ *(C|O|H) /gm) ?? []).length).toBe(9);
@@ -104,6 +104,24 @@ test("holding the middle button pans the drawing without changing the tool", asy
   const after = (await atom.boundingBox())!;
   expect(Math.round(after.x - before.x)).toBe(80);
   expect(await isActive(frame, SELECT)).toBe(true);
+});
+
+test("a middle press on a toolbar button or in a text field is left alone, and on the canvas it is taken for panning", async ({ page }) => {
+  const frame = await openSketcher(page);
+  const prevented = await frame.evaluate(() => {
+    const field = document.createElement("textarea");
+    document.getElementById("sketcher")!.append(field);
+    const press = (target: Element) => {
+      const down = new MouseEvent("mousedown", { button: 1, buttons: 4, bubbles: true, cancelable: true });
+      target.dispatchEvent(down);
+      target.dispatchEvent(new MouseEvent("mouseup", { button: 1, bubbles: true, cancelable: true }));
+      return down.defaultPrevented;
+    };
+    const button = document.querySelector("button[title^='Hand tool']")!;
+    const canvas = document.querySelector("[data-testid='ketcher-canvas'] svg")!;
+    return { button: press(button), field: press(field), canvas: press(canvas) };
+  });
+  expect(prevented).toEqual({ button: false, field: false, canvas: true });
 });
 
 test("Ketcher's own full-screen button takes the sketcher full screen", async ({ page }) => {

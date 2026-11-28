@@ -5,6 +5,7 @@
 // localStorage when it starts. Indigo is the "no render" build, a JavaScript file that embeds its WebAssembly as base64 (a blob: worker runs it): it draws and converts structures
 // but does not make PNG or SVG images, so it carries no image-rendering libraries (docs/decisions.md).
 import "./storage-shim";
+import { isInsideCanvas } from "./canvas";
 import type { Ketcher } from "ketcher-core";
 import { Editor } from "ketcher-react";
 import { StandaloneStructServiceProvider } from "ketcher-standalone/dist/jsNoRender";
@@ -24,20 +25,29 @@ interface Render {
 /**
  * Panning with the middle mouse button. While the button is held, the view moves exactly as
  * Ketcher's hand tool moves it (the pointer's distance divided by the zoom, taken from minX and
- * minY of the view box), and the active tool is left alone: the middle button never reaches
- * Ketcher's tools. Ketcher's own keys and tools are not changed.
+ * minY of the view box), and the active tool is left alone: a middle press on the canvas never
+ * reaches Ketcher's tools. A pan ends on the button's release, on a move without the button held,
+ * and when the window loses focus. Ketcher's own keys and tools are not changed.
  */
-function panWithMiddleButton(root: HTMLElement, ketcher: Ketcher): void {
+function panWithMiddleButton(ketcher: Ketcher): void {
   const render = () => (ketcher.editor as unknown as { render: Render }).render;
   let last: { x: number; y: number } | null = null;
-  root.addEventListener("mousedown", (e) => {
-    if (e.button !== 1) return;
+  const stop = () => {
+    if (last === null) return;
+    last = null;
+    render().update(false);
+  };
+  // Only a middle press on the drawing canvas pans. Toolbars and text fields keep the middle button
+  // (on Linux it pastes the selection into a text field), and their auxclick is left alone.
+  window.addEventListener("mousedown", (e) => {
+    if (e.button !== 1 || !isInsideCanvas(e.target)) return;
     e.preventDefault(); // no autoscroll cursor
     e.stopPropagation();
     last = { x: e.clientX, y: e.clientY };
   }, { capture: true });
   window.addEventListener("mousemove", (e) => {
     if (last === null) return;
+    if ((e.buttons & 4) === 0) { stop(); return; } // the release happened where no mouseup arrived
     e.stopPropagation();
     const rnd = render();
     const dx = (e.clientX - last.x) / rnd.options.zoom;
@@ -48,10 +58,10 @@ function panWithMiddleButton(root: HTMLElement, ketcher: Ketcher): void {
   window.addEventListener("mouseup", (e) => {
     if (last === null || e.button !== 1) return;
     e.stopPropagation();
-    last = null;
-    render().update(false);
+    stop();
   }, { capture: true });
-  root.addEventListener("auxclick", (e) => { if (e.button === 1) e.preventDefault(); });
+  window.addEventListener("blur", stop);
+  window.addEventListener("auxclick", (e) => { if (e.button === 1 && isInsideCanvas(e.target)) e.preventDefault(); }, { capture: true });
 }
 
 function reply(message: object): void {
@@ -62,7 +72,7 @@ createRoot(document.getElementById("sketcher")!).render(
   <Editor staticResourcesUrl="" structServiceProvider={provider as never}
     errorHandler={(message) => reply({ type: "qcw:error", message: String(message) })}
     onInit={(ketcher) => {
-      panWithMiddleButton(document.getElementById("sketcher")!, ketcher);
+      panWithMiddleButton(ketcher);
       window.addEventListener("message", (event) => {
         if (event.source !== window.parent) return;
         const data = event.data as { type?: unknown; molfile?: unknown } | null;

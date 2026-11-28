@@ -50,7 +50,7 @@ describe("the molecules of a new job", () => {
     expect(submit).not.toHaveBeenCalled();
   });
 
-  it("does not send the job while a line of the list has three fields", async () => {
+  it("does not send the job while a line of the list has no SMILES string, and shows that problem once", async () => {
     const { api } = show();
     const submit = vi.spyOn(api, "submit");
     const user = userEvent.setup();
@@ -58,9 +58,32 @@ describe("the molecules of a new job", () => {
     await user.click(screen.getByRole("radio", { name: "List of molecules" }));
     const list = await screen.findByRole("textbox", { name: "Molecules, one per line" });
     await user.click(list);
-    await user.paste("a, CC, O");
+    await user.paste("water,");
     await user.click(screen.getByRole("button", { name: "Submit" }));
-    expect((await screen.findAllByRole("alert")).map((a) => a.textContent).join("|")).toContain("Line 1 has 3 fields");
+    await screen.findByText(/Line 1 has no SMILES string/);
+    expect(screen.getAllByText(/Line 1 has no SMILES string/)).toHaveLength(1);
     expect(submit).not.toHaveBeenCalled();
+  });
+
+  it("names the line of the list when the service refuses a molecule", async () => {
+    const { api } = show();
+    vi.spyOn(api, "submit").mockRejectedValue(new Error("molecule 'water': RDKit cannot read this SMILES string"));
+    const user = userEvent.setup();
+    await screen.findByRole("textbox", { name: "SMILES" });
+    await user.click(screen.getByRole("radio", { name: "List of molecules" }));
+    const list = await screen.findByRole("textbox", { name: "Molecules, one per line" });
+    await user.click(list);
+    await user.paste("\nethanol, CCO\n\nwater, O");
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+    expect((await screen.findAllByRole("alert")).map((a) => a.textContent)).toContain("Line 4 of the list has a problem.");
+  });
+
+  it("points to the one-molecule-per-row mode for name lookup while the list is shown", async () => {
+    show();
+    const user = userEvent.setup();
+    await screen.findByRole("textbox", { name: "SMILES" });
+    await user.click(screen.getByRole("radio", { name: "List of molecules" }));
+    expect(screen.getByText("Name lookup is available in the One molecule per row mode.")).toBeTruthy();
+    expect(screen.queryByText(LOOKUP_NOTICE)).toBeNull();
   });
 });

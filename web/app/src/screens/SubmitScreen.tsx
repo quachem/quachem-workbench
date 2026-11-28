@@ -39,6 +39,7 @@ export function SubmitScreen({ project }: { project?: string }) {
   // One molecule per row, or all the molecules of a job set as a list. Both edit the same draft.
   const [listMode, setListMode] = useState(false);
   const [listProblems, setListProblems] = useState<string[]>([]);
+  const [listLines, setListLines] = useState<number[]>([]); // the list's line of each molecule written in it
   const [tried, setTried] = useState(false);
   // After one row is replaced by several, the focus moves to the first new row's Name field.
   const [focusRow, setFocusRow] = useState<number | null>(null);
@@ -60,7 +61,9 @@ export function SubmitScreen({ project }: { project?: string }) {
     onSuccess: (out) => void navigate(out.set_id
       ? { to: "/sets/$setId", params: { setId: out.set_id } }
       : { to: "/jobs/$jobId", params: { jobId: out.jobs[0]!.job_id } }) });
-  const problems = [...draftProblems(draft), ...(listMode ? listProblems : [])];
+  // The list shows its own problems beside its text, so the summary below the form leaves them out.
+  const formProblems = draftProblems(draft);
+  const problems = [...formProblems, ...(listMode ? listProblems : [])];
   // A refusal that names a molecule is shown under that molecule.
   const refused = submit.error ? moleculeProblem(d, (submit.error as Error).message) : null;
   const send = (e: FormEvent) => {
@@ -89,10 +92,12 @@ export function SubmitScreen({ project }: { project?: string }) {
                   }} /> {label}</label>
             ))}
           </div>
-          <LookupNotice id="lookup-notice" />
+          {listMode
+            ? <Hint>Name lookup is available in the One molecule per row mode.</Hint>
+            : <LookupNotice id="lookup-notice" />}
           {listMode ? (
             <MoleculeList molecules={d.molecules} onChange={(molecules) => { if (submit.error) submit.reset(); setD((cur) => ({ ...cur, molecules })); }}
-              onProblems={setListProblems} />
+              onProblems={setListProblems} onLines={setListLines} />
           ) : d.molecules.map((m, i) => (
             <MoleculeRow key={i} m={m} index={i} noticeId="lookup-notice" onChange={(x) => setMolecule(i, x)}
               problem={refused?.index === i ? refused.reason : undefined}
@@ -143,10 +148,11 @@ export function SubmitScreen({ project }: { project?: string }) {
           </Fieldset>
         </div>
       </div>
-      {tried && problems.length > 0 && (
-        <Marking as="ul" tone="error" role="alert" className="list-disc pl-8">{problems.map((p) => <li key={p}>{p}</li>)}</Marking>
+      {tried && formProblems.length > 0 && (
+        <Marking as="ul" tone="error" role="alert" className="list-disc pl-8">{formProblems.map((p) => <li key={p}>{p}</li>)}</Marking>
       )}
-      {refused ? <Marking as="p" tone="error" role="alert">{listMode ? `Molecule ${refused.index + 1} has a problem; see its line in the list.`
+      {refused ? <Marking as="p" tone="error" role="alert">{listMode ? (listLines[refused.index] !== undefined ? `Line ${listLines[refused.index]} of the list has a problem.`
+            : `Molecule ${refused.index + 1}, a 3D structure kept below the list, has a problem.`)
           : `Molecule ${refused.index + 1} has a problem; see its SMILES field.`}</Marking>
         : <ErrorNote error={submit.error} />}
       <div className="mt-4 flex items-center gap-3 border-t border-border pt-4"><Button disabled={submit.isPending}>Submit</Button></div>

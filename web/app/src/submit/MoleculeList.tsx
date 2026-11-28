@@ -1,9 +1,10 @@
 // The list mode of the new-job form: the molecules of a job set written as one list, a line for each,
-// instead of one form section for each. A line is "name, SMILES", "name<TAB>SMILES" or a bare SMILES
+// instead of one form section for each. A line is "name, SMILES" (the name may hold commas), "name<TAB>SMILES" or a bare SMILES
 // string, which the molecule's formula names after the service has checked it. Every row goes through
 // the same check as the SMILES field (POST /molecules/check), shown beside the row in compact form.
 // Molecules that came in as XYZ (a file, a sketch) cannot be written as a line; they are listed
-// below the text and kept, so switching back to one molecule per row loses none.
+// below the text and kept, after the molecules of the list, so switching back to one molecule per row
+// loses none. Changing the SMILES string of a line makes it a new molecule (charge and origin reset).
 import { useQueries } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Fieldset, Hint } from "@/components/app/layout";
@@ -14,39 +15,43 @@ import { Marking } from "../ui/Badges";
 import { emptyMolecule, type DraftMolecule } from "./draft";
 import { CHECK_DELAY_MS, useAfterQuietTime } from "./SmilesField";
 
-export interface ListRow { name: string; smiles: string }
+/** A molecule of the list; `line` is its line in the text, counting the empty lines, from 1. */
+export interface ListRow { name: string; smiles: string; line: number }
 
-/** Reads the list: one molecule on each non-empty line. A problem names its line, and that line is not a row. */
+/**
+ * Reads the list: one molecule on each non-empty line. A SMILES string never contains a comma or a
+ * tab, so a line is split at its last tab when it has one and otherwise at its last comma; the name
+ * before the split may hold commas. A problem names its line, and that line is not a row.
+ */
 export function parseMoleculeList(text: string): { rows: ListRow[]; problems: string[] } {
   const rows: ListRow[] = [];
   const problems: string[] = [];
   text.split(/\r?\n/).forEach((raw, i) => {
     const line = raw.trim();
     if (line === "") return;
-    const separator = line.includes("\t") ? "\t" : line.includes(",") ? "," : null;
-    if (separator === null) { rows.push({ name: "", smiles: line }); return; }
-    const fields = line.split(separator).map((f) => f.trim());
-    if (fields.length !== 2) {
-      problems.push(`Line ${i + 1} has ${fields.length} fields; write a name, a comma and one SMILES string.`);
-    } else if (fields[1] === "") {
-      problems.push(`Line ${i + 1} has no SMILES string; write a name, a comma and one SMILES string.`);
-    } else rows.push({ name: fields[0]!, smiles: fields[1]! });
+    const cut = line.includes("\t") ? line.lastIndexOf("\t") : line.lastIndexOf(",");
+    if (cut < 0) { rows.push({ name: "", smiles: line, line: i + 1 }); return; }
+    const name = line.slice(0, cut).trim();
+    const smiles = line.slice(cut + 1).trim();
+    if (smiles === "") problems.push(`Line ${i + 1} has no SMILES string; write a name, a comma and one SMILES string.`);
+    else rows.push({ name, smiles, line: i + 1 });
   });
   return { rows, problems };
 }
 
-/** The list text for molecules already in the form; a name with a comma is separated by a tab. */
+/** The list text for molecules already in the form: "name, SMILES", which the last comma splits again. */
 export function listText(molecules: readonly DraftMolecule[]): string {
   return molecules.filter((m) => m.kind === "smiles" && m.text.trim() !== "").map((m) => {
     const name = m.name.trim();
-    return name === "" ? m.text.trim() : `${name}${name.includes(",") ? "\t" : ", "}${m.text.trim()}`;
+    return name === "" ? m.text.trim() : `${name}, ${m.text.trim()}`;
   }).join("\n");
 }
 
 /**
  * The molecules the rows stand for. A molecule already in the form with the same SMILES string keeps
- * its other settings (its charge, where it came from); a row without a name takes the formula once
- * the service has checked its SMILES string.
+ * its other settings (its charge, where it came from). A row whose SMILES string differs from every
+ * molecule in the form is a new molecule: its charge and origin start afresh, and the hint of the list
+ * says so. A row without a name takes the formula once the service has checked its SMILES string.
  */
 export function moleculesFromRows(rows: readonly ListRow[], formulas: ReadonlyMap<string, string>,
   previous: readonly DraftMolecule[]): DraftMolecule[] {
@@ -78,10 +83,12 @@ function result(smiles: string, settled: boolean, answer: { data?: CheckOut; isE
   return `${a.formula ?? smiles}${dot}`;
 }
 
-export function MoleculeList({ molecules, onChange, onProblems }: { molecules: readonly DraftMolecule[];
+export function MoleculeList({ molecules, onChange, onProblems, onLines }: { molecules: readonly DraftMolecule[];
   onChange: (molecules: DraftMolecule[]) => void;
-  /** The list's own problems (a line with three fields), which keep the form from being sent. */
-  onProblems?: (problems: string[]) => void }) {
+  /** The list's own problems (a line with no SMILES string), which keep the form from being sent. */
+  onProblems?: (problems: string[]) => void;
+  /** The line of each molecule that is written in the list, in the molecules' order. */
+  onLines?: (lines: number[]) => void }) {
   const api = useApi();
   const [text, setText] = useState(() => listText(molecules));
   const settledText = useAfterQuietTime(text, CHECK_DELAY_MS);
@@ -103,13 +110,16 @@ export function MoleculeList({ molecules, onChange, onProblems }: { molecules: r
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `formulas` is rebuilt every render; formulaKey stands for it
   }, [parsed, formulaKey]);
   useEffect(() => { onProblems?.(parsed.problems); }, [parsed.problems.join("\n")]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { onLines?.(parsed.rows.map((r) => r.line)); }, [parsed.rows.map((r) => r.line).join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => onProblems?.([]), []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Fieldset legend="Molecules">
       <Textarea aria-label="Molecules, one per line" className="font-mono" rows={8} spellCheck={false} value={text}
         onChange={(e) => setText(e.target.value)} placeholder={"acetaldehyde, CC=O\nvinyl alcohol, C=CO\noxirane, C1CO1"} />
       <Hint>Write each molecule on its own line as a name, a comma and a SMILES string, or as a name, a tab and a SMILES
-        string. A line with only a SMILES string is named by its formula.</Hint>
+        string. The SMILES string is the text after the last comma (or the last tab), so a name may contain commas. A line
+        with only a SMILES string is named by its formula. If you change the SMILES string of a line, the molecule counts as
+        a new one, and its charge and its origin are reset.</Hint>
       {parsed.problems.length > 0 && (
         <Marking as="ul" tone="error" role="alert" className="list-disc pl-8">{parsed.problems.map((p) => <li key={p}>{p}</li>)}</Marking>
       )}
@@ -131,7 +141,7 @@ export function MoleculeList({ molecules, onChange, onProblems }: { molecules: r
       )}
       {kept.length > 0 && (
         <>
-          <Hint>These molecules have 3D structures that cannot be written as a line. They stay in the job set.</Hint>
+          <Hint>These molecules have 3D structures that cannot be written as a line. They stay in the job set, after the molecules of the list.</Hint>
           <ul aria-label="Molecules kept as they are" className="m-0 list-none space-y-1 p-0 text-sm">
             {kept.map((m, i) => <li key={`${i}-${m.name}`}><span className="font-medium">{m.name}</span>{m.origin ? `: ${m.origin}` : ""}</li>)}
           </ul>
