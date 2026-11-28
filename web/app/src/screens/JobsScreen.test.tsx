@@ -149,10 +149,11 @@ describe("the jobs page progress", () => {
     const fetches = vi.spyOn(api, "jobEntries");
     clock.t += 30_000;
     act(() => api.tick());
-    expect((await within(row()).findByTestId("progress-line")).textContent).toBe("frequencies (Hessian)");
+    // The elapsed time at the end is counted to the computer's clock, not the mock's.
+    expect((await within(row()).findByTestId("progress-line")).textContent).toMatch(/^Stage 3 of 4, frequencies \(Hessian\), /);
     clock.t += 8_000;
     act(() => api.tick());
-    await vi.waitFor(() => expect(within(row()).getByTestId("progress-line").textContent).toBe("IR intensities"));
+    await vi.waitFor(() => expect(within(row()).getByTestId("progress-line").textContent).toMatch(/^Stage 4 of 4, IR intensities, /));
     expect(fetches).not.toHaveBeenCalled();
   });
 });

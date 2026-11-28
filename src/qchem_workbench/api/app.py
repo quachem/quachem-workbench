@@ -139,8 +139,8 @@ from .models import (
     TargetPatch,
     job_out,
     job_outs,
-    progress_out,
     project_out,
+    view_progress,
 )
 from .pages import router as pages_router
 from .security import (
@@ -1433,9 +1433,12 @@ def publish_jobs(ctx: ApiContext) -> None:
         if name in ctx.manager.targets:  # a removed target has nothing to show
             ctx.bus.publish("target", _target_out(ctx, name).model_dump(mode="json"))
     ctx.manager.target_listeners.append(publish_target)
-    ctx.manager.progress_listeners.append(
-        lambda job_id, record: ctx.bus.publish("progress", ProgressData(
-            job_id=job_id, progress=progress_out(record)).model_dump(mode="json")))
+    def publish_progress(view) -> None:
+        progress = view_progress(view)
+        if progress is not None:
+            ctx.bus.publish("progress", ProgressData(job_id=view.spec.job_id,
+                                                     progress=progress).model_dump(mode="json"))
+    ctx.manager.progress_listeners.append(publish_progress)
 
 
 class TargetEvents:

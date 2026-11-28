@@ -3356,6 +3356,14 @@
             "title": "At",
             "type": "string"
           },
+          "energies_hartree": {
+            "description": "The SCF energy at each optimisation step, oldest first: the last 200 steps the service has read. Empty before the optimisation and for a task without one.",
+            "items": {
+              "type": "number"
+            },
+            "title": "Energies Hartree",
+            "type": "array"
+          },
           "energy_change_hartree": {
             "anyOf": [
               {
@@ -3379,6 +3387,12 @@
             ],
             "description": "The SCF energy at this step's structure.",
             "title": "Energy Hartree"
+          },
+          "job_started_at": {
+            "description": "When the job started running on its target; the time of its first progress record when the service has not recorded that (UTC).",
+            "format": "date-time",
+            "title": "Job Started At",
+            "type": "string"
           },
           "max_gradient_hartree_per_bohr": {
             "anyOf": [
@@ -3414,6 +3428,29 @@
               "ir_intensities"
             ],
             "title": "Stage",
+            "type": "string"
+          },
+          "stage_count": {
+            "description": "How many stages the task runs: 1 for a single point, 2 for an optimisation, 3 for a frequency calculation and 4 for an optimisation then frequencies.",
+            "title": "Stage Count",
+            "type": "integer"
+          },
+          "stage_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which of the task's stages this is, counting from 1, in the order the engine runs them; null for a stage the task does not plan. The engine reports no fraction of a stage, so the stage, the step and the elapsed times are the whole of the progress.",
+            "title": "Stage Index"
+          },
+          "stage_started_at": {
+            "description": "When the engine reported the start of this stage, as far as the service has read (UTC).",
+            "format": "date-time",
+            "title": "Stage Started At",
             "type": "string"
           },
           "step": {
@@ -3454,7 +3491,12 @@
           "rms_gradient_hartree_per_bohr",
           "thresholds",
           "at",
-          "summary"
+          "summary",
+          "stage_index",
+          "stage_count",
+          "stage_started_at",
+          "job_started_at",
+          "energies_hartree"
         ],
         "title": "ProgressOut",
         "type": "object"

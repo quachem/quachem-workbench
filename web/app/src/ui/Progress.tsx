@@ -1,10 +1,15 @@
 // A running job's latest progress (JobOut.progress, docs/decisions.md, "Live progress of running
 // jobs"): a short line in the job lists and the stage, step, energy and gradients on the job page.
-// The progress stays on screen as last known while the window cannot reach the service.
+// The engine reports no fraction of a stage (PySCF gives none for a Hessian), so the progress is
+// the stage out of the task's stages, the optimisation step, the elapsed times and the energy at
+// each step, and never a percentage. It stays on screen as last known while the window cannot
+// reach the service.
 import { Facts, Fieldset } from "@/components/app/layout";
 import type { JobOut, ProgressOut } from "../api/types";
-import { formatLocal } from "../format/time";
+import { formatDuration, formatLocal } from "../format/time";
 import { useLink } from "../live/LiveProvider";
+import { Sparkline } from "./Sparkline";
+import { useNow } from "./useNow";
 
 const ENDED: readonly JobOut["state"][] = ["finished", "failed", "cancelled"];
 
@@ -19,17 +24,42 @@ const change = (x: number) => (x < 0 ? "down " : x > 0 ? "up " : "unchanged") + 
 
 const shown = (job: JobOut): ProgressOut | null => (ENDED.includes(job.state) ? null : job.progress ?? null);
 
-/** The progress in a few words for a job list: "step 12: -154.0731 hartree, down 2.1e-5". */
-export function compactProgress(p: ProgressOut): string {
-  if (p.step === null || p.energy_hartree === null) return p.step === null ? p.summary : `step ${p.step}`;
-  const text = `step ${p.step}: ${p.energy_hartree.toFixed(4)} hartree`;
-  return p.energy_change_hartree === null ? text : `${text}, ${change(p.energy_change_hartree)}`;
+const isoAt = (ms: number) => new Date(ms).toISOString();
+const ENERGY_LINE = "Energy at each optimisation step";
+
+/** "Stage 1 of 4, " for a stage the task plans; nothing for one it does not. */
+const stageOf = (p: ProgressOut) => (p.stage_index === null ? "" : `Stage ${p.stage_index} of ${p.stage_count}, `);
+
+/** What the job is doing, in a few words: "optimisation step 12, energy down 2.1e-5 hartree". */
+function doing(p: ProgressOut): string {
+  if (p.stage !== "optimisation" || p.step === null) return p.summary;
+  const x = p.energy_change_hartree;
+  return `optimisation step ${p.step}` + (x === null ? "" : x === 0 ? ", energy unchanged" : `, energy ${change(x)} hartree`);
 }
 
+/**
+ * The progress in one line for a job list, with how long the job has run: "Stage 3 of 4,
+ * frequencies (Hessian), 4 min 10 s" or "Stage 1 of 4, optimisation step 12, energy down 2.1e-5
+ * hartree, 1 min 3 s".
+ */
+export function compactProgress(p: ProgressOut, now: number): string {
+  return `${stageOf(p)}${doing(p)}, ${formatDuration(p.job_started_at, isoAt(now))}`;
+}
+
+/** The optimisation's energies, while the optimisation runs and there is a line to draw. */
+const energyLine = (p: ProgressOut) => (p.stage === "optimisation" && p.energies_hartree.length > 1 ? p.energies_hartree : null);
+
 export function ProgressLine({ job }: { job: JobOut }) {
+  const now = useNow(1000);
   const p = shown(job);
   if (p === null) return null;
-  return <span data-testid="progress-line" title={p.summary} className="mt-0.5 block text-xs text-muted-foreground">{compactProgress(p)}</span>;
+  const energies = energyLine(p);
+  return (
+    <span className="mt-0.5 flex items-center gap-2">
+      <span data-testid="progress-line" title={p.summary} className="text-xs text-muted-foreground">{compactProgress(p, now)}</span>
+      {energies && <Sparkline values={energies} label={ENERGY_LINE} />}
+    </span>
+  );
 }
 
 function Gradient({ label, value, threshold }: { label: string; value: number; threshold: number | undefined }) {
@@ -41,6 +71,7 @@ function Gradient({ label, value, threshold }: { label: string; value: number; t
 
 export function ProgressPanel({ job }: { job: JobOut }) {
   const { link } = useLink();
+  const now = useNow(1000);
   const p = shown(job);
   if (p === null) return null;
   const t = p.thresholds;
@@ -48,7 +79,9 @@ export function ProgressPanel({ job }: { job: JobOut }) {
   return (
     <Fieldset legend={lastKnown ? "Progress, last known" : "Progress"}>
       <Facts>
-        <dt>Stage</dt><dd>{STAGE_LABEL[p.stage]}</dd>
+        <dt>Stage</dt><dd>{STAGE_LABEL[p.stage]}{p.stage_index !== null && ` (stage ${p.stage_index} of ${p.stage_count})`}</dd>
+        <dt>Running for</dt><dd>{formatDuration(p.job_started_at, isoAt(now))}</dd>
+        <dt>In this stage for</dt><dd>{formatDuration(p.stage_started_at, isoAt(now))}</dd>
         {p.step !== null && <><dt>Step</dt><dd>{p.step}</dd></>}
         {p.energy_hartree !== null && <><dt>Energy</dt><dd className="mono">{p.energy_hartree.toFixed(6)} hartree</dd></>}
         {p.energy_change_hartree !== null && <><dt>Energy change</dt>
@@ -57,6 +90,8 @@ export function ProgressPanel({ job }: { job: JobOut }) {
           <Gradient label="Max gradient" value={p.max_gradient_hartree_per_bohr} threshold={t?.max_gradient_hartree_per_bohr} />}
         {p.rms_gradient_hartree_per_bohr !== null &&
           <Gradient label="RMS gradient" value={p.rms_gradient_hartree_per_bohr} threshold={t?.rms_gradient_hartree_per_bohr} />}
+        {energyLine(p) && <><dt>{ENERGY_LINE}</dt>
+          <dd><Sparkline values={energyLine(p)!} label={`${ENERGY_LINE}, ${p.energies_hartree.length} steps`} width={240} height={48} /></dd></>}
         <dt>Reported</dt><dd>{formatLocal(p.at)}</dd>
       </Facts>
     </Fieldset>

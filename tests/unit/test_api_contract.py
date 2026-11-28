@@ -425,7 +425,10 @@ PROGRESS = {
                    "max_displacement_angstrom": 1.8e-3},
     "at": "2026-11-24T20:09:30Z",
     "summary": "optimisation step 12: energy -154.0731 hartree, down 2.1e-5; "
-               "max gradient 3.4e-4"}
+               "max gradient 3.4e-4",
+    "stage_index": 1, "stage_count": 2, "stage_started_at": "2026-11-24T20:05:10Z",
+    "job_started_at": "2026-11-24T20:05:05Z",
+    "energies_hartree": [-154.0702, -154.0729, -154.07310, -154.07312]}
 RUNNING_JOB = {**JOB, "task": "opt", "state": "running", "approval": "not_required",
                "approval_reasons": [], "holds": [], "not_before": None,
                "history": [{"state": "queued", "at": "2026-11-24T12:00:00Z"},

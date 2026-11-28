@@ -26,7 +26,7 @@ from ..core.calculation import ResolvedCalculation
 from ..core.gpu import calculation_wants_gpu
 from ..core.ids import new_id
 from ..core.molecule import Molecule
-from ..core.progress import ProgressRecord
+from ..core.progress import ProgressRecord, ProgressTrail
 from ..core.result import read_result
 from ..executors.base import (
     Allocation,
@@ -125,6 +125,9 @@ class JobView:
     # The job's folder on the host of a remote target (<remote_root>/jobs/<job id>); None for a
     # local target.
     remote_folder: str | None = None
+    # What the service keeps of the job's progress records (when each stage began and the
+    # recent optimisation energies); None whenever progress is None.
+    trail: ProgressTrail | None = None
 
     @property
     def confirmed_current(self) -> bool:
@@ -266,7 +269,7 @@ class JobManager:
         # Per running job: the byte offset reached in its progress file and the latest record.
         # Progress is never written to the job's event log (docs/decisions.md, "Live progress of
         # running jobs"); after a restart the first status check reads the file from the start.
-        self._progress: dict[str, tuple[int, ProgressRecord | None]] = {}
+        self._progress: dict[str, tuple[int, ProgressTrail | None]] = {}
         self.job_listeners: list[Callable[[JobView], None]] = []
         self.notice_listeners: list[Callable[[Notice], None]] = []
         # Called with a target's name when its availability changes or a requested check of it
@@ -274,7 +277,7 @@ class JobManager:
         self.target_listeners: list[Callable[[str], None]] = []
         # Called with a job's ID and its latest progress record when a status check finds new
         # records; at most once per job per check.
-        self.progress_listeners: list[Callable[[str, ProgressRecord], None]] = []
+        self.progress_listeners: list[Callable[[JobView], None]] = []
 
     # Locking and announcing -------------------------------------------------------------------
 
@@ -313,10 +316,7 @@ class JobManager:
                                  "progress": self.progress_listeners}[kind]
                     for listener in list(listeners):
                         try:
-                            if kind == "progress":
-                                listener(*item)
-                            else:
-                                listener(item)
+                            listener(item)
                         except Exception:
                             log.exception("a %s listener failed", kind)
             finally:
@@ -413,11 +413,14 @@ class JobManager:
 
     def _view(self, spec: JobSpec, status: JobStatus) -> JobView:
         view = self._state_view(spec, status)
+        extra = {}
+        if view.progress is not None:
+            extra["trail"] = self._progress[spec.job_id][1]
         config = self.targets.get(spec.target)
-        if config is None or config.remote is None:
-            return view
-        root = config.remote.remote_root.rstrip("/")
-        return dataclasses.replace(view, remote_folder=f"{root}/jobs/{spec.job_id}")
+        if config is not None and config.remote is not None:
+            root = config.remote.remote_root.rstrip("/")
+            extra["remote_folder"] = f"{root}/jobs/{spec.job_id}"
+        return dataclasses.replace(view, **extra) if extra else view
 
     def _state_view(self, spec: JobSpec, status: JobStatus) -> JobView:
         now = self._clock()
@@ -431,7 +434,8 @@ class JobManager:
             return JobView(spec, status, holds, "checking", status.updated_at)
         # The job has been handed to its target, or its start is under way: the target confirms
         # its state.
-        progress = self._progress.get(spec.job_id, (0, None))[1]
+        trail = self._progress.get(spec.job_id, (0, None))[1]
+        progress = trail.latest if trail is not None else None
         last = self._confirmed.get(spec.job_id)
         known = last or status.updated_at
         reason = self._job_unknown.get(spec.job_id) or self._unavailable.get(spec.target)
@@ -1192,11 +1196,12 @@ class JobManager:
         with self._locked():
             if self.storage.status(spec.job_id).terminal:
                 return  # the job ended while its file was read
-            latest = self._progress.get(spec.job_id, (0, None))[1]
+            trail = ProgressTrail.extend(self._progress.get(spec.job_id, (0, None))[1],
+                                         read.records)
+            self._progress[spec.job_id] = (read.offset, trail)
             if read.records:
-                latest = read.records[-1]
-                self._outbox.append(("progress", (spec.job_id, latest)))
-            self._progress[spec.job_id] = (read.offset, latest)
+                view = self._view(spec, self.storage.status(spec.job_id))
+                self._outbox.append(("progress", view))
 
     def _min_free_mb(self, target: str) -> int:
         config = self.targets.get(target)

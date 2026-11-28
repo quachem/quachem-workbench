@@ -2701,6 +2701,11 @@ export interface components {
              */
             at: string;
             /**
+             * Energies Hartree
+             * @description The SCF energy at each optimisation step, oldest first: the last 200 steps the service has read. Empty before the optimisation and for a task without one.
+             */
+            energies_hartree: number[];
+            /**
              * Energy Change Hartree
              * @description This step's energy minus the previous step's; negative when it went down. Null for the first step.
              */
@@ -2710,6 +2715,12 @@ export interface components {
              * @description The SCF energy at this step's structure.
              */
             energy_hartree: number | null;
+            /**
+             * Job Started At
+             * Format: date-time
+             * @description When the job started running on its target; the time of its first progress record when the service has not recorded that (UTC).
+             */
+            job_started_at: string;
             /**
              * Max Gradient Hartree Per Bohr
              * @description The largest per-atom gradient norm, as the optimiser's convergence test takes it.
@@ -2726,6 +2737,22 @@ export interface components {
              * @enum {string}
              */
             stage: "scf" | "optimisation" | "final_scf" | "hessian" | "ir_intensities";
+            /**
+             * Stage Count
+             * @description How many stages the task runs: 1 for a single point, 2 for an optimisation, 3 for a frequency calculation and 4 for an optimisation then frequencies.
+             */
+            stage_count: number;
+            /**
+             * Stage Index
+             * @description Which of the task's stages this is, counting from 1, in the order the engine runs them; null for a stage the task does not plan. The engine reports no fraction of a stage, so the stage, the step and the elapsed times are the whole of the progress.
+             */
+            stage_index: number | null;
+            /**
+             * Stage Started At
+             * Format: date-time
+             * @description When the engine reported the start of this stage, as far as the service has read (UTC).
+             */
+            stage_started_at: string;
             /**
              * Step
              * @description The optimisation step reached, counting each energy and gradient evaluation from 1 for the starting structure; null outside the optimisation.

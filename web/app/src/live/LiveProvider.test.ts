@@ -9,7 +9,9 @@ const STEP_12: ProgressOut = { stage: "optimisation", step: 12, energy_hartree: 
   energy_change_hartree: -2.1e-5, max_gradient_hartree_per_bohr: 3.4e-4, rms_gradient_hartree_per_bohr: 1.9e-4,
   thresholds: { energy_hartree: 1e-6, rms_gradient_hartree_per_bohr: 3e-4, max_gradient_hartree_per_bohr: 4.5e-4,
     rms_displacement_angstrom: 1.2e-3, max_displacement_angstrom: 1.8e-3 },
-  at: "2026-11-24T08:59:30Z", summary: "optimisation step 12: energy -154.0731 hartree, down 2.1e-5; max gradient 3.4e-4" };
+  at: "2026-11-24T08:59:30Z", summary: "optimisation step 12: energy -154.0731 hartree, down 2.1e-5; max gradient 3.4e-4",
+  stage_index: 1, stage_count: 4, stage_started_at: "2026-11-24T08:58:27Z", job_started_at: "2026-11-24T08:58:27Z",
+  energies_hartree: [-154.07, -154.0731] };
 
 describe("live updates", () => {
   it("shows signed out when any action fails with HTTP 401", async () => {

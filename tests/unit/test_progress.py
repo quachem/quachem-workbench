@@ -2,7 +2,7 @@
 them, and how the service reads them back while the job runs."""
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -10,8 +10,10 @@ from qchem_workbench.core.progress import (
     PROGRESS_FILE,
     OptimisationThresholds,
     ProgressRecord,
+    ProgressTrail,
     ProgressWriter,
     gradient_norms,
+    planned_stages,
     read_progress_file,
     summary,
 )
@@ -161,3 +163,32 @@ def test_what_the_writer_writes_the_reader_reads_back_unchanged(tmp_path):
         "step-unchanged", "step-without-values"])
 def test_each_progress_record_reads_as_one_plain_line(record, text):
     assert summary(record) == text
+
+
+# Stages and the trail the service keeps --------------------------------------------------------
+
+@pytest.mark.parametrize(("task", "stages"), [
+    ("single-point", ("scf",)),
+    ("opt", ("optimisation", "final_scf")),
+    ("freq", ("scf", "hessian", "ir_intensities")),
+    ("opt-freq", ("optimisation", "final_scf", "hessian", "ir_intensities")),
+])
+def test_the_planned_stages_follow_the_runners_order(task, stages):
+    assert planned_stages(task) == stages
+
+
+def test_a_trail_dates_its_stage_from_the_first_record_of_that_stage():
+    records = [ProgressRecord(at=AT, stage="optimisation"),
+               step(1, -76.0).model_copy(update={"at": AT + timedelta(seconds=10)}),
+               ProgressRecord(at=AT + timedelta(seconds=40), stage="final_scf"),
+               ProgressRecord(at=AT + timedelta(seconds=50), stage="final_scf")]
+    trail = ProgressTrail.extend(None, records)
+    assert (trail.first_at, trail.stage_started_at, trail.latest.at) == (
+        AT, AT + timedelta(seconds=40), AT + timedelta(seconds=50))
+
+
+def test_a_trail_keeps_the_energies_of_the_optimisation_steps_in_order():
+    trail = ProgressTrail.extend(None, [ProgressRecord(at=AT, stage="optimisation"),
+                                        step(1, -76.0), step(2, -76.1)])
+    trail = ProgressTrail.extend(trail, [step(3, -76.15)])
+    assert trail.energies_hartree == (-76.0, -76.1, -76.15)

@@ -27,7 +27,15 @@ from ..core.bundle import OUTPUT_DIR, RESULT_FILE
 from ..core.calculation import Device, Task
 from ..core.citations import Citation
 from ..core.ids import ID_PATTERN
-from ..core.progress import OptimisationThresholds, ProgressRecord, Stage, summary
+from ..core.progress import (
+    TRAIL_ENERGIES,
+    OptimisationThresholds,
+    ProgressRecord,
+    ProgressTrail,
+    Stage,
+    planned_stages,
+    summary,
+)
 from ..core.result import Failure, Result, Thermochemistry, read_result
 from ..jobs.approval import ApprovalLimits as ApprovalLimits  # re-exported for the contract tests
 from ..jobs.manager import Confirmation, JobView
@@ -158,10 +166,44 @@ class ProgressOut(BaseModel):
     summary: str = Field(description=(
         "The progress as one plain line, for example 'optimisation step 12: energy "
         "-154.0731 hartree, down 2.1e-5; max gradient 3.4e-4'."))
+    stage_index: int | None = Field(description=(
+        "Which of the task's stages this is, counting from 1, in the order the engine runs "
+        "them; null for a stage the task does not plan. The engine reports no fraction of a "
+        "stage, so the stage, the step and the elapsed times are the whole of the progress."))
+    stage_count: int = Field(description=(
+        "How many stages the task runs: 1 for a single point, 2 for an optimisation, 3 for a "
+        "frequency calculation and 4 for an optimisation then frequencies."))
+    stage_started_at: datetime = Field(description=(
+        "When the engine reported the start of this stage, as far as the service has read "
+        "(UTC)."))
+    job_started_at: datetime = Field(description=(
+        "When the job started running on its target; the time of its first progress record "
+        "when the service has not recorded that (UTC)."))
+    energies_hartree: list[float] = Field(description=(
+        f"The SCF energy at each optimisation step, oldest first: the last {TRAIL_ENERGIES} "
+        "steps the service has read. Empty before the optimisation and for a task without "
+        "one."))
 
 
-def progress_out(record: ProgressRecord) -> ProgressOut:
-    return ProgressOut(**record.model_dump(exclude={"schema_version"}), summary=summary(record))
+def progress_out(record: ProgressRecord, trail: ProgressTrail, task: str,
+                 history: Sequence[StateEntry]) -> ProgressOut:
+    """The latest progress of a running job, with its place among the task's stages, from the
+    trail the job manager keeps."""
+    stages = planned_stages(task)
+    started = [h.at for h in history if h.state == JobState.RUNNING]
+    return ProgressOut(**record.model_dump(exclude={"schema_version"}), summary=summary(record),
+                       stage_index=(stages.index(record.stage) + 1 if record.stage in stages
+                                    else None),
+                       stage_count=len(stages), stage_started_at=trail.stage_started_at,
+                       job_started_at=started[-1] if started else trail.first_at,
+                       energies_hartree=list(trail.energies_hartree))
+
+
+def view_progress(view: JobView) -> ProgressOut | None:
+    if view.progress is None or view.trail is None:
+        return None
+    return progress_out(view.progress, view.trail, view.spec.calculation.task,
+                        view.status.history)
 
 
 class JobOut(BaseModel):
@@ -304,7 +346,7 @@ def job_out(view: JobView, storage: FolderStorage,
         remote_folder=view.remote_folder,
         result_available=result_file.is_file(), is_minimum=is_minimum,
         imaginary_count=imaginary_count,
-        progress=progress_out(view.progress) if view.progress is not None else None,
+        progress=view_progress(view),
     )
 
 

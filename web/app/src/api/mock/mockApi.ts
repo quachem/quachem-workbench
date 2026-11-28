@@ -190,21 +190,34 @@ const STAGE_SUMMARY: Record<ProgressOut["stage"], string> = { scf: "SCF on the s
   hessian: "frequencies (Hessian)", ir_intensities: "IR intensities" };
 const OPT_STEPS = 6;
 
-/** The progress a running job reports after `elapsed` ms, as the service's runner would: each
- *  stage of its task in turn, with six optimisation steps whose energy and gradient fall towards
- *  the stored result. The summary follows core/progress.py's wording. */
-function mockProgress(task: Task, elapsed: number, finalEnergy: number, at: string): ProgressOut {
+/** The stages each task runs, in the runner's order (core/progress.py, planned_stages). */
+const PLANNED: Record<Task, ProgressOut["stage"][]> = { "single-point": ["scf"], opt: ["optimisation", "final_scf"],
+  freq: ["scf", "hessian", "ir_intensities"], "opt-freq": ["optimisation", "final_scf", "hessian", "ir_intensities"] };
+
+/** The progress a running job reports `elapsed` ms after it started running at `startedMs`, as
+ *  the service's runner would: each stage of its task in turn, with six optimisation steps whose
+ *  energy and gradient fall towards the stored result. The summary follows core/progress.py's
+ *  wording, and the stage times and energies follow the trail the service keeps. */
+function mockProgress(task: Task, elapsed: number, finalEnergy: number, startedMs: number): ProgressOut {
   const stages: { stage: ProgressOut["stage"]; step: number | null }[] = [];
   if (task === "opt" || task === "opt-freq") {
     stages.push({ stage: "optimisation", step: null }, ...Array.from({ length: OPT_STEPS }, (_, i) =>
       ({ stage: "optimisation" as const, step: i + 1 })), { stage: "final_scf", step: null });
   } else stages.push({ stage: "scf", step: null });
   if (task === "freq" || task === "opt-freq") stages.push({ stage: "hessian", step: null }, { stage: "ir_intensities", step: null });
-  const { stage, step } = stages[Math.min(stages.length - 1, Math.floor(elapsed / (RUN_SECONDS[task] * 1000) * stages.length))]!;
+  const slot = (RUN_SECONDS[task] * 1000) / stages.length;
+  const index = Math.min(stages.length - 1, Math.floor(elapsed / slot));
+  const { stage, step } = stages[index]!;
+  const first = stages.findIndex((s) => s.stage === stage);
+  const energyAt = (n: number) => finalEnergy + 0.02 * 0.25 ** (n - 1);
+  const stepsDone = stages.slice(0, index + 1).filter((s) => s.step !== null).length;
+  const trail = { stage_index: PLANNED[task].indexOf(stage) + 1, stage_count: PLANNED[task].length,
+    stage_started_at: iso(startedMs + first * slot), job_started_at: iso(startedMs),
+    energies_hartree: Array.from({ length: stepsDone }, (_, i) => energyAt(i + 1)) };
+  const at = iso(startedMs + index * slot);
   const none = { step, energy_hartree: null, energy_change_hartree: null, max_gradient_hartree_per_bohr: null,
     rms_gradient_hartree_per_bohr: null, thresholds: null };
-  if (step === null) return { stage, ...none, at, summary: STAGE_SUMMARY[stage] };
-  const energyAt = (n: number) => finalEnergy + 0.02 * 0.25 ** (n - 1);
+  if (step === null) return { stage, ...none, at, summary: STAGE_SUMMARY[stage], ...trail };
   const energy = energyAt(step);
   const change = step > 1 ? energy - energyAt(step - 1) : null;
   const gmax = 0.05 * 0.3 ** (step - 1);
@@ -212,7 +225,7 @@ function mockProgress(task: Task, elapsed: number, finalEnergy: number, at: stri
   const summary = `optimisation step ${step}: energy ${energy.toFixed(4)} hartree` +
     (change === null ? "" : `, ${change < 0 ? "down" : "up"} ${sci(change)}`) + `; max gradient ${sci(gmax)}`;
   return { stage, step, energy_hartree: energy, energy_change_hartree: change, max_gradient_hartree_per_bohr: gmax,
-    rms_gradient_hartree_per_bohr: gmax * 0.6, thresholds: THRESHOLDS, at, summary };
+    rms_gradient_hartree_per_bohr: gmax * 0.6, thresholds: THRESHOLDS, at, summary, ...trail };
 }
 
 function minimumMarking(out: ResultOut): Pick<JobOut, "is_minimum" | "imaginary_count"> {
@@ -321,7 +334,7 @@ export class MockWorkbench implements WorkbenchApi {
       } else if (o.state === "running") {
         // Like the service: new progress goes out as a progress event, with no job event.
         const progress = mockProgress(o.task, now - job.phaseSince,
-          RESULTS[job.result]!.result.energy_hartree ?? -76.0, iso(now));
+          RESULTS[job.result]!.result.energy_hartree ?? -76.0, job.phaseSince);
         if (progress.summary !== o.progress?.summary) {
           job.out = { ...o, progress };
           this.seq += 1;
