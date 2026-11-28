@@ -500,6 +500,37 @@ def cli_client(api_env, monkeypatch):
     return api_env
 
 
+# Test isolation: no test touches the researcher's real folders ----------------------------------
+
+@pytest.fixture(autouse=True)
+def _no_real_home(request, tmp_path_factory, monkeypatch):
+    """Point HOME, USERPROFILE and QCW_HOME at a temporary folder, so that nothing a test
+    writes can land in the researcher's real home folder, projects folder or data folder
+    (the project lead's own projects are in ~/qchem-workbench). Code that names the default
+    projects folder through default_projects_root() raises, because a test that creates a
+    project without a folder of its own would otherwise write to ~/qchem-workbench. A test that
+    reads the default on purpose is marked default_projects_folder and sees the temporary HOME.
+    Every module that imports the name is patched: find them with
+    `grep -rn default_projects_root src`."""
+    home = tmp_path_factory.mktemp("home")
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    monkeypatch.setenv("QCW_HOME", str(home / "qcw-data"))
+    if request.node.get_closest_marker("default_projects_folder"):
+        return
+
+    def refuse():
+        raise AssertionError("a test used the real projects folder")
+
+    try:
+        import qchem_workbench.api.app as api_app
+        import qchem_workbench.service.home as service_home
+    except ImportError:  # the engine-test container has no service dependencies
+        return
+    monkeypatch.setattr(service_home, "default_projects_root", refuse)
+    monkeypatch.setattr(api_app, "default_projects_root", refuse)
+
+
 # Remote-target fixtures (Plan 3) -------------------------------------------------------------
 
 LOOP_THREAD_NAMES = ("qcw-ssh", "fake-cluster")

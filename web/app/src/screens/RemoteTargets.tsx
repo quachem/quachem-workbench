@@ -261,13 +261,21 @@ function CopyText({ text, label }: { text: string; label: string }) {
   );
 }
 
-/** The request to send to the cluster's support for an automation host, with what the workbench knows filled in. */
+export const REPOSITORY = "https://github.com/quachem/quachem-workbench";
+export const AUTOMATION_HOST_HINT = "robot.<cluster>";
+
+/** The request to send to the cluster's support for an automation host: the text of the guide's
+ *  "Ask support" section (docs/guides/alliance-automation-node.md), with the researcher's host,
+ *  folder, user name, addresses and key line filled in and nothing else added. */
 export function supportRequestText(t: TargetOut, setup: AutomationSetupOut): string {
   const remote = t.config.remote!;
-  const host = remote.automation?.host ?? "the automation host";
-  const sources = remote.automation?.source_addresses.length ? remote.automation.source_addresses.join(" ") : "my workstation's fixed public address";
+  const host = remote.automation?.host || AUTOMATION_HOST_HINT;
+  const addresses = remote.automation?.source_addresses ?? [];
+  const sources = addresses.length ? addresses.join(" ") : "<address or range>";
   const root = remote.remote_root;
-  return `I would like access to ${host} for unattended job management by Quachem Workbench, an open-source quantum-chemistry workbench (https://github.com/quachem/quachem-workbench). It runs on my workstation at ${sources} and uses the Python SSH library asyncssh. The key below carries restrict, from="${sources}" and command="${root}/bin/qcw-remote-guard ${root} ${remote.username}". I attach qcw-remote-guard, a POSIX sh script that runs only the commands listed in the guide ${GUIDE_URL} and refuses every other one. The workbench checks my jobs no more often than every two minutes. Jobs and requests that carry an agent's actor label never use the automation node. Public key: ${setup.public_key}`;
+  const user = remote.username;
+  const keyLine = setup.authorized_keys_line;
+  return `I would like access to ${host} for unattended job management by qchem-workbench, an open-source quantum-chemistry workbench (${REPOSITORY}). It runs on my workstation at ${sources}, which has a fixed public address, and uses the Python SSH library asyncssh. The key below carries restrict, from="${sources}" and command="${root}/bin/qcw-remote-guard ${root} ${user}". I attach qcw-remote-guard, a POSIX sh script that runs only the following commands and refuses every other one. To copy a job's input in, it runs mkdir -p and tar -xf - -C on a job folder ${root}/jobs/<job id>. To copy a job's results out, it runs tar -cf - -C ${root}/jobs/<job id> output qcw-state. To submit a job, it runs sbatch --parsable ${root}/jobs/<job id>/job.sh, or sbatch --parsable --begin=now+<seconds> ${root}/jobs/<job id>/job.sh for a job with a later start time. To follow my jobs, it runs squeue -u ${user} -h -o %i:%j:%T:%r, sacct -j <ids> -X -n -P -o JobID,JobName,State,ExitCode,Reason and scontrol -o show job <id>. To change a waiting job, it runs scontrol update JobId=<id> StartTime=now, scontrol update JobId=<id> StartTime=now+<seconds> and scontrol update JobId=<id> Nice=<0 to 10000>. To cancel a job, it runs scancel <id>. To show a running job's progress, it runs tail -c +<byte offset> ${root}/jobs/<job id>/output/progress.jsonl. Alliance's Slurm wrapper does not allow tar or sacct, which is why I ask you to accept this script. The workbench checks my jobs no more often than every two minutes. Jobs and requests that carry an agent's actor label never use the automation node, and I run agents only with their label set. Public key: ${keyLine}`;
 }
 
 /** The two steps that happen outside the workbench, as the exact text to send or run. */
@@ -277,7 +285,9 @@ export function ExternalSteps({ t, setup }: { t: TargetOut; setup: AutomationSet
     <div className="mt-2">
       <p>The workbench cannot do these two steps for you. The <a href={GUIDE_URL} target="_blank" rel="noopener noreferrer">automation host setup guide</a> explains each one.</p>
       <h4 className="mt-2 font-semibold">1. Ask the cluster&apos;s support for an automation host</h4>
-      <p>Send this text, and attach the script <code>{remote_guard_path(t)}</code>:</p>
+      <p>Send this text, and attach the script <code>{remote_guard_path(t)}</code>.
+        {request.includes(AUTOMATION_HOST_HINT) && <> Replace <code>{AUTOMATION_HOST_HINT}</code> with the automation host your cluster names.</>}
+        {request.includes("<address or range>") && <> Replace <code>&lt;address or range&gt;</code> with your workstation&apos;s fixed public address or range.</>}</p>
       <pre className="overflow-x-auto rounded-md bg-head p-2 text-xs whitespace-pre-wrap break-all">{request}</pre>
       <CopyText text={request} label="Copy the support request" />
       <h4 className="mt-2 font-semibold">2. Add this line to ~/.ssh/authorized_keys on the automation host</h4>

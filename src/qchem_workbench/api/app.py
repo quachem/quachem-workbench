@@ -81,7 +81,7 @@ from ..remote.images import BuildNotRunning, BuildRunning, build_state
 from ..remote.loginflow import device_login_url
 from ..service.audit import record_change
 from ..service.auth import TooManyCodes, UnsafeTokenFile, health_proof
-from ..service.home import default_projects_root
+from ..service.home import default_projects_folder, default_projects_root
 from ..service.notify import KeyringUnavailable
 from ..service.settings import Settings, SettingsError
 from ..storage.base import CorruptRecord, NotFound, ProjectExists, StorageFull
@@ -576,7 +576,7 @@ def service_status(ctx: Ctx, who: Who) -> ServiceOut:
                       storage_problem=ctx.manager.storage_problem,
                       rebuilding_index=ctx.rebuilding_index,
                       unavailable_targets=ctx.manager.unavailable_targets(),
-                      default_projects_folder=str(default_projects_root()))
+                      default_projects_folder=str(default_projects_folder()))
 
 
 @router.post("/service/stop", response_model=StopOut, status_code=202,

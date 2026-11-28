@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { MockWorkbench, podMessage } from "../api/mock/mockApi";
 import type { TargetOut } from "../api/types";
 import { ApiProvider } from "../app/api-context";
-import { AddRemoteTarget, DELAYED_HANDOVER_CAVEATS, emptyRemote, ExternalSteps, GUIDE_URL, GuardWarning, remoteProblems, RemotePanel, toConfig } from "./RemoteTargets";
+import { AddRemoteTarget, DELAYED_HANDOVER_CAVEATS, emptyRemote, ExternalSteps, GUIDE_URL, supportRequestText, GuardWarning, remoteProblems, RemotePanel, toConfig } from "./RemoteTargets";
 
 describe("the remote-target form", () => {
   it("names a port outside 1 to 65535 as a problem", () => {
@@ -132,5 +132,22 @@ describe("the steps outside the workbench", () => {
     await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith(line));
     const guide = screen.getByRole("link", { name: "automation host setup guide" });
     expect([guide.getAttribute("href"), guide.getAttribute("target")]).toEqual([GUIDE_URL, "_blank"]);
+  });
+});
+
+describe("the request to the cluster's support", () => {
+  const target = { name: "hpc", config: { remote: { host: "login.example.org", username: "u", remote_root: "/home/u/qcw",
+    automation: { host: "robot.example.org", source_addresses: ["203.0.113.*"] } } } } as unknown as TargetOut;
+  const key = 'restrict,from="203.0.113.*",command="/home/u/qcw/bin/qcw-remote-guard /home/u/qcw u" ssh-ed25519 AAAAtest';
+  const setup = { authorized_keys_line: key, fingerprint: "f", guard_installed: true, guard_path: "/g", key_path: "/k", public_key: "ssh-ed25519 AAAAtest" };
+
+  it("is the guide's text with the researcher's host, folder, user name, addresses and key line filled in", () => {
+    expect(supportRequestText(target, setup)).toBe("I would like access to robot.example.org for unattended job management by qchem-workbench, an open-source quantum-chemistry workbench (https://github.com/quachem/quachem-workbench). It runs on my workstation at 203.0.113.*, which has a fixed public address, and uses the Python SSH library asyncssh. The key below carries restrict, from=\"203.0.113.*\" and command=\"/home/u/qcw/bin/qcw-remote-guard /home/u/qcw u\". I attach qcw-remote-guard, a POSIX sh script that runs only the following commands and refuses every other one. To copy a job's input in, it runs mkdir -p and tar -xf - -C on a job folder /home/u/qcw/jobs/<job id>. To copy a job's results out, it runs tar -cf - -C /home/u/qcw/jobs/<job id> output qcw-state. To submit a job, it runs sbatch --parsable /home/u/qcw/jobs/<job id>/job.sh, or sbatch --parsable --begin=now+<seconds> /home/u/qcw/jobs/<job id>/job.sh for a job with a later start time. To follow my jobs, it runs squeue -u u -h -o %i:%j:%T:%r, sacct -j <ids> -X -n -P -o JobID,JobName,State,ExitCode,Reason and scontrol -o show job <id>. To change a waiting job, it runs scontrol update JobId=<id> StartTime=now, scontrol update JobId=<id> StartTime=now+<seconds> and scontrol update JobId=<id> Nice=<0 to 10000>. To cancel a job, it runs scancel <id>. To show a running job's progress, it runs tail -c +<byte offset> /home/u/qcw/jobs/<job id>/output/progress.jsonl. Alliance's Slurm wrapper does not allow tar or sacct, which is why I ask you to accept this script. The workbench checks my jobs no more often than every two minutes. Jobs and requests that carry an agent's actor label never use the automation node, and I run agents only with their label set. Public key: restrict,from=\"203.0.113.*\",command=\"/home/u/qcw/bin/qcw-remote-guard /home/u/qcw u\" ssh-ed25519 AAAAtest");
+  });
+
+  it("leaves the host and the addresses as blanks to fill in when the researcher has entered none", () => {
+    const bare = { config: { remote: { username: "u", remote_root: "/home/u/qcw", automation: null } } } as unknown as TargetOut;
+    const text = supportRequestText(bare, setup);
+    expect([text.includes("access to robot.<cluster> for"), text.includes("It runs on my workstation at <address or range>,")]).toEqual([true, true]);
   });
 });

@@ -47,6 +47,7 @@ markers = [
   "gpu: needs a usable NVIDIA GPU inside the engine-test container",
   "docker: needs Docker and the built engine image on the host (set QCW_DOCKER_TESTS=1)",
   "slurm_cluster: needs the containerised Slurm test cluster (scripts/slurm-test-cluster.sh up)",
+  "default_projects_folder: the test deliberately reads the default projects folder, which is under its temporary HOME",
 ]
 # Known upstream warnings only, each matched by message, category and the module that raises it,
 # so warnings from qchem_workbench and any new upstream warning still appear.

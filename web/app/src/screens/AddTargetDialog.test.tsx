@@ -36,17 +36,46 @@ async function addClusterB(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("adding a target from the New job form", () => {
-  it("selects the new target in the form and keeps the molecule typed so far", async () => {
+  it("selects the new target in the job form when the dialog closes", async () => {
+    show();
+    const user = userEvent.setup();
+    await screen.findByRole("textbox", { name: "SMILES" });
+    const dialog = await addClusterB(user);
+    await user.click(await within(dialog).findByRole("button", { name: "Done" }));
+    await waitFor(() => expect((screen.getByLabelText("Target") as HTMLSelectElement).value).toBe("cluster-b"));
+    expect(screen.queryByRole("dialog", { name: "Add a target" })).toBeNull();
+  });
+
+  it("keeps the molecule typed so far and sends no job while a target is added", async () => {
     const { api } = show();
     const submit = vi.spyOn(api, "submit");
     const user = userEvent.setup();
     await user.type(await screen.findByRole("textbox", { name: "SMILES" }), "CCO");
     const dialog = await addClusterB(user);
     await user.click(await within(dialog).findByRole("button", { name: "Done" }));
-    await waitFor(() => expect((screen.getByLabelText("Target") as HTMLSelectElement).value).toBe("cluster-b"));
     expect((screen.getByRole("textbox", { name: "SMILES" }) as HTMLInputElement).value).toBe("CCO");
-    expect(screen.queryByRole("dialog", { name: "Add a target" })).toBeNull();
     expect(submit).not.toHaveBeenCalled();
+  });
+
+  it("keeps the molecule typed so far when saving the target fails", async () => {
+    const { api } = show();
+    vi.spyOn(api, "createTarget").mockRejectedValue(new Error("the service refused the target"));
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole("textbox", { name: "SMILES" }), "CCO");
+    const dialog = await addClusterB(user);
+    expect(await within(dialog).findByText(/the service refused the target/)).toBeTruthy();
+    expect((screen.getByRole("textbox", { name: "SMILES" }) as HTMLInputElement).value).toBe("CCO");
+  });
+
+  it("keeps the molecule typed so far while the login prompt is answered in the dialog", async () => {
+    show();
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole("textbox", { name: "SMILES" }), "CCO");
+    const dialog = await addClusterB(user);
+    await user.click(await within(dialog).findByRole("button", { name: "Connect" }));
+    await user.click(await within(dialog).findByRole("button", { name: "Trust this key" }));
+    await within(dialog).findByRole("form", { name: "Login for cluster-b" });
+    expect((screen.getByRole("textbox", { name: "SMILES" }) as HTMLInputElement).value).toBe("CCO");
   });
 
   it("shows the new target's login prompt in the dialog and not in the page banner", async () => {

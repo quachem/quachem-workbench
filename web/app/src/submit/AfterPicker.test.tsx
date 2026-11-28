@@ -20,12 +20,28 @@ describe("the jobs and job sets a new job waits for", () => {
     expect(screen.getByRole("checkbox", { name: "water, tight convergence, Running" })).toBeTruthy();
   });
 
-  it("puts the unfinished jobs before the finished ones and says finished ones start the job at once", async () => {
+  it("lists unfinished jobs before finished ones", async () => {
     show("prj-thesis");
     await screen.findByRole("checkbox", { name: "water, Finished" });
     const names = screen.getAllByRole("checkbox").map((c) => c.closest("label")!.textContent);
     expect(names.indexOf("water, tight convergence, Running")).toBeLessThan(names.indexOf("water, Finished"));
-    expect(screen.getByText("Finished jobs (the new job starts at once after these)")).toBeTruthy();
+  });
+
+  it("says that the new job starts at once after finished jobs and finished job sets", async () => {
+    show("prj-thesis");
+    await screen.findByRole("checkbox", { name: "water, Finished" });
+    expect(screen.getAllByText("Finished jobs (the new job starts at once after these)")).toHaveLength(1);
+    expect(screen.getAllByText("Finished job sets (the new job starts at once after these)")).toHaveLength(1);
+  });
+
+  it("offers a job set that has a failed job only as unavailable, saying why", async () => {
+    const api = new MockWorkbench({ clock: { now: () => Date.parse("2026-11-24T09:00:00Z") } });
+    const page = await api.sets("prj-thesis");
+    const broken = { ...page.items[0]!, name: "Broken set", jobs: page.items[0]!.jobs.map((j, i) => i === 0 ? { ...j, outcome: "failed" as const } : j) };
+    vi.spyOn(api, "sets").mockResolvedValue({ ...page, items: [broken] });
+    show("prj-thesis", vi.fn(), [], api);
+    const box = await screen.findByRole("checkbox", { name: /^Broken set, 2 of 3 finished; 1 failed or cancelled/ });
+    expect((box as HTMLInputElement).disabled).toBe(true);
   });
 
   it("says so when the project has nothing to wait for", async () => {
