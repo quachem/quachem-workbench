@@ -99,12 +99,48 @@ RUN test "$(python -c 'from importlib.metadata import version; print(version("gp
 COPY --from=libxc /out/libxc.so /opt/venv/lib/python3.12/site-packages/gpu4pyscf/lib/deps/lib/libxc.so
 COPY --from=libxc /out/engine-patches.json /opt/qcw/engine-patches.json
 COPY --from=libxc /out/sources/ /opt/qcw/sources/
+
+# PySCF's per-root Krylov fallback, patched so that it solves each root's projected system in
+# the eigenvectors of its overlap above lindep (container/engine/patches/; docs/decisions.md,
+# "The engine image patches PySCF's per-root Krylov fallback"). The build stops unless the lock
+# installed pyscf 2.15.1 with the linalg_helper.py that the patch was made against, and unless
+# the patch applies and gives the pinned result. The step adds the patch to the record that
+# the Libxc stage wrote, and keeps the patch file beside the Libxc sources.
+ARG PYSCF_VERSION=2.15.1
+ARG PYSCF_COMMIT=643c127ea6f86811de060a7845184bf51235e5be
+ARG PYSCF_KRYLOV_PATCH_SHA256=740c1766bb2a38b9134241eef1822ad3e2fa4c109ebf4cce394cf1a2fbfe42ec
+ARG PYSCF_LINALG_HELPER_SHA256=ea94c37c7e03b19d07cbfd05da56550f72befb9c11e88bed6773dff3d21adc69
+ARG PYSCF_LINALG_HELPER_PATCHED_SHA256=04aa4de34688ea41beb5d849b1d0bf112b591d1ede695f2dde7b30186f764b1b
+COPY container/engine/patches/pyscf-krylov-per-rhs-lindep-2.15.1.patch /opt/qcw/sources/
+RUN cd /opt/venv/lib/python3.12/site-packages \
+ && echo "${PYSCF_KRYLOV_PATCH_SHA256}  /opt/qcw/sources/pyscf-krylov-per-rhs-lindep-2.15.1.patch" | sha256sum -c - \
+ && test "$(python -c 'from importlib.metadata import version; print(version("pyscf"))')" = "${PYSCF_VERSION}" \
+ && echo "${PYSCF_LINALG_HELPER_SHA256}  pyscf/lib/linalg_helper.py" | sha256sum -c - \
+ && patch -p1 --batch --forward --no-backup-if-mismatch -i /opt/qcw/sources/pyscf-krylov-per-rhs-lindep-2.15.1.patch \
+ && echo "${PYSCF_LINALG_HELPER_PATCHED_SHA256}  pyscf/lib/linalg_helper.py" | sha256sum -c - \
+ && rm -f pyscf/lib/__pycache__/linalg_helper.*.pyc \
+ && python -m compileall -q pyscf/lib/linalg_helper.py \
+ && python -c 'import json, os; e = os.environ; path = "/opt/qcw/engine-patches.json"; \
+record = json.load(open(path)); \
+record["patches"].append({"name": "pyscf-krylov-per-rhs-lindep", \
+  "file": "pyscf-krylov-per-rhs-lindep-2.15.1.patch", "sha256": e["PYSCF_KRYLOV_PATCH_SHA256"], \
+  "source_commit": e["PYSCF_COMMIT"], \
+  "pyscf_source": "https://github.com/pyscf/pyscf (tag v" + e["PYSCF_VERSION"] + ")", \
+  "replaces_wheel": "pyscf==" + e["PYSCF_VERSION"], \
+  "replaces_library_sha256": e["PYSCF_LINALG_HELPER_SHA256"], \
+  "library": "pyscf/lib/linalg_helper.py", \
+  "library_sha256": e["PYSCF_LINALG_HELPER_PATCHED_SHA256"]}); \
+open(path, "w").write(json.dumps(record) + "\n")'
+
 # ADD from a URL leaves the prune patch readable only by root, so everything is made readable.
 RUN chmod -R a+rX /opt/qcw
 LABEL org.qchem-workbench.libxc-patch.name="libxc-host-memory" \
       org.qchem-workbench.libxc-patch.sha256="${LIBXC_HOST_MEMORY_PATCH_SHA256}" \
       org.qchem-workbench.libxc-patch.source-commit="${GPU4PYSCF_COMMIT}" \
-      org.qchem-workbench.libxc-patch.libxc-commit="${LIBXC_COMMIT}"
+      org.qchem-workbench.libxc-patch.libxc-commit="${LIBXC_COMMIT}" \
+      org.qchem-workbench.pyscf-patch.name="pyscf-krylov-per-rhs-lindep" \
+      org.qchem-workbench.pyscf-patch.sha256="${PYSCF_KRYLOV_PATCH_SHA256}" \
+      org.qchem-workbench.pyscf-patch.source-commit="${PYSCF_COMMIT}"
 
 # The image runs only the job runner, never the service, so the wheel leaves out the interface
 # bundle (web/app/dist), which hatch_build.py otherwise requires.

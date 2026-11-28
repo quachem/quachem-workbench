@@ -187,3 +187,71 @@ def test_the_patch_file_states_what_it_fixes_where_it_was_reported_and_when_to_r
     for phrase in ("What it fixes:", "https://github.com/pyscf/gpu4pyscf/issues/1067",
                    "Remove it when:", "Mozilla Public License"):
         assert phrase in header
+
+
+# The PySCF patch's entry, as container/engine/Dockerfile writes it: it has no libxc_commit.
+PYSCF_ENTRY = {"name": "pyscf-krylov-per-rhs-lindep",
+               "file": "pyscf-krylov-per-rhs-lindep-2.15.1.patch", "sha256": "e" * 64,
+               "source_commit": "643c127ea6f86811de060a7845184bf51235e5be",
+               "pyscf_source": "https://github.com/pyscf/pyscf (tag v2.15.1)",
+               "replaces_wheel": "pyscf==2.15.1",
+               "replaces_library_sha256":
+                   "ea94c37c7e03b19d07cbfd05da56550f72befb9c11e88bed6773dff3d21adc69",
+               "library": "pyscf/lib/linalg_helper.py", "library_sha256": "f" * 64}
+PYSCF_PATCH = EnginePatch(name="pyscf-krylov-per-rhs-lindep", sha256="e" * 64,
+                          source_commit="643c127ea6f86811de060a7845184bf51235e5be",
+                          libxc_commit=None)
+
+
+def test_a_record_with_the_libxc_and_pyscf_patches_is_read_into_both_in_order():
+    assert [p.name for p in parse_patch_record(record(ENTRY, PYSCF_ENTRY))] == [
+        "libxc-host-memory", "pyscf-krylov-per-rhs-lindep"]
+
+
+def test_the_pyscf_patch_entry_is_read_with_its_pyscf_commit_and_no_libxc_commit():
+    assert parse_patch_record(record(PYSCF_ENTRY)) == (PYSCF_PATCH,)
+    assert PYSCF_PATCH.libxc_commit is None
+
+
+def test_the_pyscf_patch_names_its_patched_file_and_sha256_for_the_installed_check():
+    assert patch_libraries(record(ENTRY, PYSCF_ENTRY)) == (
+        ("gpu4pyscf/lib/deps/lib/libxc.so", "c" * 64), ("pyscf/lib/linalg_helper.py", "f" * 64))
+
+
+def test_a_patched_pyscf_file_that_differs_from_the_record_is_rejected(tmp_path):
+    site = tmp_path / "site"
+    target = site / "pyscf" / "lib" / "linalg_helper.py"
+    target.parent.mkdir(parents=True)
+    target.write_text("# the wheel's unpatched file\n", encoding="utf-8")
+    path = tmp_path / "engine-patches.json"
+    path.write_text(record(PYSCF_ENTRY), encoding="utf-8")
+    with pytest.raises(ValueError, match="pyscf/lib/linalg_helper.py is not the library"):
+        installed_patches(path, site)
+
+
+def test_the_pyscf_patch_does_not_change_the_launch_mode_without_concurrent_access():
+    assert launch_mode(RTX3070_WSL2, (PYSCF_PATCH,)) == "synchronous"
+
+
+def test_provenance_records_the_pyscf_patch_with_a_null_libxc_commit():
+    from datetime import UTC, datetime
+
+    from qchem_workbench.core.bundle import EngineImage
+
+    prov = Provenance(workbench_version="0", engine_versions={},
+                      image=EngineImage(reference="img", digest="sha256:" + "d" * 64),
+                      task=Task.FREQ, settings={}, device="cpu", gpu=None, gpu_mode=None,
+                      engine_patches=(HOST_MEMORY, PYSCF_PATCH), molecule_hash="h",
+                      target="local", route="cli", actor=None, started_at=datetime.now(UTC),
+                      finished_at=datetime.now(UTC))
+    stored = json.loads(prov.model_dump_json())["engine_patches"]
+    assert stored[1] == {"name": "pyscf-krylov-per-rhs-lindep", "sha256": "e" * 64,
+                         "source_commit": "643c127ea6f86811de060a7845184bf51235e5be",
+                         "libxc_commit": None}
+
+
+def test_the_repository_pyscf_patch_has_the_sha256_the_dockerfile_pins():
+    dockerfile = (ENGINE / "Dockerfile").read_text(encoding="utf-8")
+    pinned = re.search(r"ARG PYSCF_KRYLOV_PATCH_SHA256=([0-9a-f]{64})", dockerfile).group(1)
+    patch = ENGINE / "patches" / "pyscf-krylov-per-rhs-lindep-2.15.1.patch"
+    assert hashlib.sha256(patch.read_bytes()).hexdigest() == pinned

@@ -76,9 +76,14 @@ def test_the_engine_runs_as_the_unprivileged_qcw_user():
     assert os.getuid() == 10001
 
 
+# The environment the image gave the test process, read at import: tests/conftest.py points HOME
+# at a temporary folder for each test, so os.environ inside a test no longer shows the image's.
+IMAGE_ENVIRONMENT = dict(os.environ)
+
+
 def test_home_and_the_cupy_cache_directory_are_writable():
-    assert os.environ["HOME"] == "/home/qcw"
-    assert os.environ["CUPY_CACHE_DIR"] == "/cache/cupy"
+    assert IMAGE_ENVIRONMENT["HOME"] == "/home/qcw"
+    assert IMAGE_ENVIRONMENT["CUPY_CACHE_DIR"] == "/cache/cupy"
     for directory in (Path("/home/qcw"), Path("/cache/cupy")):
         probe = directory / f"probe-{os.getpid()}"
         probe.write_text("x")
@@ -136,15 +141,21 @@ def _calls_to(path: Path, symbol: str) -> int:
     return hits
 
 
+def _libxc_entry() -> dict:
+    entry, = (e for e in json.loads(RECORD.read_text(encoding="utf-8"))["patches"]
+              if e["name"] == "libxc-host-memory")
+    return entry
+
+
 def test_the_image_records_the_libxc_host_memory_patch_with_the_sha256_of_the_repository_file():
-    entry, = json.loads(RECORD.read_text(encoding="utf-8"))["patches"]
+    entry = _libxc_entry()
     assert (entry["name"], entry["sha256"]) == ("libxc-host-memory", _sha256(PATCH))
     assert entry["source_commit"] == "ec51bd32dcac670abf01a41001239c6b968d6381"
     assert entry["libxc_commit"] == "f1eb21e8d6743ed5ba519b8950c1ae02c3f5acd9"
 
 
 def test_the_installed_libxc_library_is_the_one_the_patch_record_names():
-    entry, = json.loads(RECORD.read_text(encoding="utf-8"))["patches"]
+    entry = _libxc_entry()
     assert _sha256(LIBXC_SO) == entry["library_sha256"]
 
 
@@ -155,7 +166,7 @@ def test_the_installed_libxc_library_never_calls_cuda_malloc_managed():
 
 
 def test_the_patch_record_names_the_installed_libxc_wheel_it_replaced():
-    entry, = json.loads(RECORD.read_text(encoding="utf-8"))["patches"]
+    entry = _libxc_entry()
     assert entry["replaces_wheel"] == (
         f"gpu4pyscf-libxc-cuda12x=={version('gpu4pyscf-libxc-cuda12x')}")
 

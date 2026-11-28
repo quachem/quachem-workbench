@@ -419,7 +419,7 @@ JOB = {
     "bundle_dir": "/home/researcher/qchem-workbench/test/jobs/33333333/bundle",
     "remote_folder": None,
     "result_available": False,
-    "is_minimum": None, "imaginary_count": None, "progress": None,
+    "is_minimum": None, "imaginary_count": None, "outcome_reason": None, "progress": None,
 }
 FAILED_JOB = {**JOB, "state": "failed", "approval": "not_required", "approval_reasons": [],
               "holds": [], "not_before": None,
@@ -524,6 +524,9 @@ EXAMPLES = [
     ("JobOut", JOB),
     ("JobOut", FAILED_JOB),
     ("JobOut", RUNNING_JOB),
+    ("JobOut", {**JOB, "state": "finished", "outcome": "failed",
+                "outcome_reason": "gpu_unavailable", "approval": "not_required", "holds": [],
+                "not_before": None, "result_available": True}),
     ("ProjectOut", PROJECT),
     ("ProjectIn", {"name": "Tautomers", "path": None}),
     ("RegisterIn", {"path": "/home/researcher/old-project"}),

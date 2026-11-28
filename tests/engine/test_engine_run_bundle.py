@@ -256,7 +256,8 @@ def test_gpu_bundle_records_the_gpu_and_its_launch_mode(make_bundle, water):
     assert prov.device == "gpu" and prov.gpu is not None
     # The engine image carries the Libxc host-memory patch, so it launches normally on any GPU.
     assert prov.gpu_mode == "normal"
-    assert [p.name for p in prov.engine_patches] == ["libxc-host-memory"]
+    assert [p.name for p in prov.engine_patches] == ["libxc-host-memory",
+                                                     "pyscf-krylov-per-rhs-lindep"]
 
 
 @pytest.mark.gpu

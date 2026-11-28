@@ -44,13 +44,19 @@ def _ecp_sentences(ecp: dict[str, str]) -> list[str]:
     return sentences
 
 
-def _engine(result: Result) -> str:
+def _engine(result: Result, patched: bool | None = None, whose: str = "the job's") -> str:
+    """The programs and their versions. When the engine image patched any of them (its record
+    is in Provenance.engine_patches; docs/decisions.md, "The engine image patches PySCF's
+    per-root Krylov fallback"), one clause says so and points to the provenance. `patched`
+    overrides the result's own record, for a job set's paragraph."""
     prov = result.provenance
     v = prov.engine_versions
     engine = f"PySCF {v['pyscf']} {{cite:pyscf}}"
     if prov.device == "gpu":
         engine += (f" and GPU4PySCF {v['gpu4pyscf-cuda12x']} "
                    "{cite:gpu4pyscf-2024a} {cite:gpu4pyscf-2024b}")
+    if patched if patched is not None else bool(prov.engine_patches):
+        engine += f", with the workbench's patches listed in {whose} provenance"
     return engine
 
 
@@ -211,7 +217,8 @@ def _set_template(group: Sequence[tuple[str, Result]]) -> str:
     ecp: dict[str, str] = {}
     for _, r in group:
         ecp.update(r.provenance.ecp or {})
-    parts = [f"Calculations on {_subject(names)} used {_engine(first)}, run through "
+    engine = _engine(first, any(r.provenance.engine_patches for _, r in group), "each job's")
+    parts = [f"Calculations on {_subject(names)} used {engine}, run through "
              f"qchem-workbench {prov.workbench_version}; all are gas-phase calculations.",
              *_level_sentences(first, ecp)]
     if prov.task in (Task.FREQ, Task.OPT_FREQ):

@@ -1,7 +1,8 @@
 """The patches the engine image applies to its dependencies, as its record states them.
 
 The engine image's Dockerfile writes the record (/opt/qcw/engine-patches.json) when it builds a
-patched library, and the runner and `qcw engine info` read it from the image. The launch mode
+patched library or patches an installed file, and the runner and `qcw engine info` read it from
+the image. The launch mode
 depends on the record, never on a version string (docs/decisions.md, "The engine image builds
 Libxc with the host-memory patch").
 """
@@ -19,6 +20,13 @@ RECORD_SCHEMA = "qcw.engine-patches.v1"
 # reads CUDA managed memory, so a GPU without concurrent managed access needs no synchronous
 # kernel launches.
 LIBXC_HOST_MEMORY = "libxc-host-memory"
+
+# PySCF 2.15.1's per-root Krylov fallback (pyscf/lib/linalg_helper.py, _per_rhs_refine), with
+# each root's projected system solved in the eigenvectors of its overlap above lindep, as the
+# main krylov solve does (container/engine/patches/; docs/decisions.md, "The engine image
+# patches PySCF's per-root Krylov fallback"). Without it, a CPU frequency job can fail in the
+# CPHF solve with "LinAlgError: Singular matrix". The launch mode does not depend on it.
+PYSCF_KRYLOV_PER_RHS_LINDEP = "pyscf-krylov-per-rhs-lindep"
 
 
 def parse_patch_record(text: str) -> tuple[EnginePatch, ...]:

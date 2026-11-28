@@ -20,7 +20,7 @@ from datetime import UTC, datetime, tzinfo
 from typing import Any
 
 from .client import ServiceUnavailable, service_running
-from .job_cmds import _EventListener
+from .job_cmds import GPU_UNAVAILABLE_LINE, _EventListener
 
 log = logging.getLogger("qchem_workbench.activity")
 
@@ -81,6 +81,8 @@ def _finished(job: dict, summary: dict | None) -> str:
         return f"{name}: finished; its result could not be read (see qcw jobs result)"
     if summary["status"] == "failed" or job.get("outcome") == "failed":
         failure = summary.get("failure") or {}
+        if failure.get("reason") == "gpu_unavailable":
+            return f"{name}: {GPU_UNAVAILABLE_LINE}"
         return f"{name}: the calculation failed: {first_line(failure.get('message'))}"
     text = f"{name}: finished"
     if summary.get("energy_hartree") is not None:

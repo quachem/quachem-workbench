@@ -38,7 +38,7 @@ from ..core.progress import (
     planned_stages,
     summary,
 )
-from ..core.result import Failure, Result, Thermochemistry, read_result
+from ..core.result import Failure, FailureReason, Result, Thermochemistry, read_result
 from ..jobs.approval import ApprovalLimits as ApprovalLimits  # re-exported for the contract tests
 from ..jobs.manager import Confirmation, JobView
 from ..jobs.model import Approval, JobFailure, JobState, LateStart, Outcome, Route, StateEntry
@@ -289,6 +289,10 @@ class JobOut(BaseModel):
         "normal optimised structure."))
     imaginary_count: int | None = Field(description=(
         "How many imaginary frequencies the result has; null when is_minimum is null."))
+    outcome_reason: FailureReason | None = Field(default=None, description=(
+        "For a finished job whose outcome is \"failed\": the reason in the result's own "
+        "failure, for example gpu_unavailable when CUDA refused the GPU before the calculation "
+        "started. Null otherwise, and when the result cannot be read."))
     progress: ProgressOut | None = Field(description=(
         "The latest progress of a submitted or running job, as the service last read it. Null "
         "before the job reports any, after it has ended (its result says how it ended), and "
@@ -307,6 +311,25 @@ def _minimum_from_file(path: str, result_id: str) -> tuple[bool | None, int | No
     except Exception:  # an unreadable result: the job's result route reports the problem
         return None, None
     return (vib.is_minimum, vib.imaginary_count) if vib else (None, None)
+
+
+@functools.lru_cache(maxsize=4096)
+def _failure_reason_from_file(path: str, result_id: str) -> str | None:
+    """The failure reason of a failed result, read once; result_id is the cache key, as in
+    _minimum_from_file."""
+    try:
+        failure = read_result(Path(path)).failure
+    except Exception:  # an unreadable result: the job's result route reports the problem
+        return None
+    return failure.reason if failure else None
+
+
+def _outcome_reason(status, result_file: Path) -> str | None:
+    if status.state != JobState.FINISHED or status.outcome != "failed":
+        return None
+    if not result_file.is_file():
+        return None
+    return _failure_reason_from_file(str(result_file), status.result_id or "")
 
 
 def _minimum(status, result_file: Path) -> tuple[bool | None, int | None]:
@@ -373,6 +396,7 @@ def job_out(view: JobView, storage: FolderStorage,
         remote_folder=status.remote_folder,
         result_available=result_file.is_file(), is_minimum=is_minimum,
         imaginary_count=imaginary_count,
+        outcome_reason=_outcome_reason(status, result_file),
         progress=view_progress(view),
     )
 

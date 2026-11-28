@@ -1,0 +1,6 @@
+$ docker build -f container/engine/Dockerfile --target engine --build-arg PYSCF_LINALG_HELPER_SHA256=0000000000000000000000000000000000000000000000000000000000000000 .
+#26 0.258 /opt/qcw/sources/pyscf-krylov-per-rhs-lindep-2.15.1.patch: OK
+#26 0.351 pyscf/lib/linalg_helper.py: FAILED
+#26 0.351 sha256sum: WARNING: 1 computed checksum did NOT match
+#26 ERROR: process "/bin/sh -c cd /opt/venv/lib/python3.12/site-packages  && echo \"${PYSCF_KRYLOV_PATCH_SHA256}  /opt/qcw/sources/pyscf-krylov-per-rhs-lindep-2.15.1.patch\" | sha256sum -c -  && test 
+exit code 1

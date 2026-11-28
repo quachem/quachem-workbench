@@ -30,7 +30,8 @@ export function ResultSummaryPanel({ out, onShowMode }: { out: ResultOut; onShow
   if (s.status === "failed" && s.failure) {
     return (
       <Marking tone="error" role="alert">
-        <strong>The calculation failed: {s.failure.message}</strong>
+        {/* gpu_unavailable: CUDA refused the GPU before any calculation ran (runner/run.py). */}
+        <strong>{s.failure.reason === "gpu_unavailable" ? "The job stopped before the calculation started" : "The calculation failed"}: {s.failure.message}</strong>
         {s.failure.last_energy_hartree != null && <p>Last energy: {formatHartree(s.failure.last_energy_hartree)}</p>}
         {s.failure.suggestions && s.failure.suggestions.length > 0 && (
           <ul className="mt-1 list-disc pl-5 text-foreground">{s.failure.suggestions.map((x) => <li key={x}>{x}</li>)}</ul>

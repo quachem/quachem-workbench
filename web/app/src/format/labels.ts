@@ -127,6 +127,9 @@ export const NOT_MINIMUM_STATE_HELP = "The calculation finished, but the structu
 /** The outcome-aware status a researcher reads first. */
 export function jobStatusText(job: JobOut): string {
   if (finishedNotMinimum(job)) return notMinimumLabel(job.imaginary_count);
+  // gpu_unavailable: CUDA refused the GPU before the calculation started (runner/run.py).
+  if (job.state === "finished" && job.outcome === "failed" && job.outcome_reason === "gpu_unavailable")
+    return "Finished: stopped before the calculation started";
   if (job.state === "finished") return job.outcome === "failed" ? "Finished: calculation failed" : "Finished";
   if (job.state === "queued" && job.holds.length > 0) return HOLD_LABEL[job.holds[0]!.code];
   return STATE_LABEL[job.state];

@@ -624,7 +624,7 @@ export interface paths {
         /**
          * Job Paper
          * @description A finished job as one ZIP for a paper: the structure (XYZ), the summary (text), the full
-         *     result (JSON), the frequencies scaled by the factor saved with the job (CSV), the measured
+         *     result (JSON), the frequencies scaled by the factor the IR tab starts with (CSV), the measured
          *     peaks saved with it (JSON), METHODS.md with the methods paragraph and its numbered references,
          *     and README.txt, which says what each file holds. 409 for a job without a completed result or
          *     a ZIP above 200 MB.
@@ -2206,12 +2206,12 @@ export interface components {
         EnginePatch: {
             /**
              * Libxc Commit
-             * @description The Libxc commit whose sources the patch applies to.
+             * @description The Libxc commit whose sources the patch applies to, for a patch to Libxc; null for a patch to another dependency. The field is always present.
              */
-            libxc_commit: string;
+            libxc_commit: string | null;
             /**
              * Name
-             * @description The patch's name, for example libxc-host-memory.
+             * @description The patch's name, for example libxc-host-memory or pyscf-krylov-per-rhs-lindep.
              */
             name: string;
             /**
@@ -2221,7 +2221,7 @@ export interface components {
             sha256: string;
             /**
              * Source Commit
-             * @description The gpu4pyscf commit whose sources the patch applies to.
+             * @description The commit of the project whose sources the patch applies to: gpu4pyscf for libxc-host-memory, PySCF for pyscf-krylov-per-rhs-lindep.
              */
             source_commit: string;
         };
@@ -2290,7 +2290,7 @@ export interface components {
              * Reason
              * @enum {string}
              */
-            reason: "scf_not_converged" | "optimisation_not_converged" | "gpu_out_of_memory" | "device_unavailable" | "engine_error" | "engine_crashed" | "engine_patch_record_invalid";
+            reason: "scf_not_converged" | "optimisation_not_converged" | "gpu_out_of_memory" | "device_unavailable" | "gpu_unavailable" | "engine_error" | "engine_crashed" | "engine_patch_record_invalid";
             /**
              * Suggestions
              * @default []
@@ -2765,6 +2765,11 @@ export interface components {
             not_before: string | null;
             /** Outcome */
             outcome: ("completed" | "failed") | null;
+            /**
+             * Outcome Reason
+             * @description For a finished job whose outcome is "failed": the reason in the result's own failure, for example gpu_unavailable when CUDA refused the GPU before the calculation started. Null otherwise, and when the result cannot be read.
+             */
+            outcome_reason?: ("scf_not_converged" | "optimisation_not_converged" | "gpu_out_of_memory" | "device_unavailable" | "gpu_unavailable" | "engine_error" | "engine_crashed" | "engine_patch_record_invalid") | null;
             /** Position */
             position: number;
             /** Priority */

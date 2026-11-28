@@ -378,6 +378,22 @@ def test_the_job_line_marks_a_finished_job_that_is_not_a_minimum():
         "job-1  finished   ammonia  (opt-freq, r2scan-3c, target local)")
 
 
+def test_the_job_line_of_a_job_whose_gpu_could_not_be_used_says_it_stopped_before_the_calculation():
+    from qchem_workbench.cli.job_cmds import job_line
+
+    job = {"job_id": "job-1", "state": "finished", "name": "P27", "task": "single-point",
+           "method": "b3lyp-d3bj", "target": "local", "outcome": "failed",
+           "outcome_reason": "gpu_unavailable", "failure": None, "holds": [],
+           "late_start": None, "confirmed_current": True, "is_minimum": None,
+           "imaginary_count": None}
+    assert job_line(job) == (
+        "job-1  finished   P27  (single-point, b3lyp-d3bj, target local)  the job stopped "
+        "before the calculation started, because the GPU could not be used; running it again "
+        "usually works")
+    assert job_line({**job, "outcome_reason": "scf_not_converged"}) == (
+        "job-1  finished   P27  (single-point, b3lyp-d3bj, target local)  calculation failed")
+
+
 def test_the_job_line_of_a_running_job_shows_its_latest_progress_and_when_it_was_reported():
     from qchem_workbench.cli.job_cmds import job_line
 
