@@ -656,12 +656,16 @@ def test_qcw_start_with_its_output_redirected_never_asks_even_with_a_terminal_on
 
 @pytest.mark.parametrize("args, env", [
     (["start", "--no-browser"], {"QCW_ACTOR": "claude-code"}),
+    (["--actor", "claude-code", "start", "--no-browser"], {}),
+    (["start", "--no-browser", "--actor", "claude-code"], {}),
     (["--no-input", "start", "--no-browser"], {}),
+    (["start", "--no-input", "--no-browser"], {}),
     (["start", "--no-browser"], {"QCW_NO_INPUT": "1"}),
     (["start", "--no-browser"], {"QCW_NO_INPUT": "true"}),
     (["start", "--no-browser"], {"QCW_NO_INPUT": "YES"}),
     (["start", "--no-browser"], {"QCW_NO_INPUT": "on"}),
-], ids=["QCW_ACTOR", "--no-input", "QCW_NO_INPUT=1", "QCW_NO_INPUT=true", "QCW_NO_INPUT=YES",
+], ids=["QCW_ACTOR", "qcw --actor start", "qcw start --actor", "qcw --no-input start",
+        "qcw start --no-input", "QCW_NO_INPUT=1", "QCW_NO_INPUT=true", "QCW_NO_INPUT=YES",
         "QCW_NO_INPUT=on"])
 def test_qcw_start_at_a_console_in_non_interactive_mode_prints_the_restart_commands_and_never_asks(
         api_env, tmp_path, monkeypatch, args, env):
@@ -863,9 +867,13 @@ def test_qcw_open_json_with_a_stale_service_writes_the_message_to_stderr_and_one
 
 @pytest.mark.parametrize("args, env", [
     (["open"], {"QCW_ACTOR": "claude-code"}),
+    (["--actor", "claude-code", "open"], {}),
+    (["open", "--actor", "claude-code"], {}),
     (["--no-input", "open"], {}),
+    (["open", "--no-input"], {}),
     (["open"], {"QCW_NO_INPUT": "1"}),
-], ids=["QCW_ACTOR", "--no-input", "QCW_NO_INPUT"])
+], ids=["QCW_ACTOR", "qcw --actor open", "qcw open --actor", "qcw --no-input open",
+        "qcw open --no-input", "QCW_NO_INPUT"])
 def test_qcw_open_at_a_console_in_non_interactive_mode_prints_the_restart_commands_and_never_asks(
         cli_client, tmp_path, monkeypatch, args, env):
     other = _stale(cli_client, tmp_path)

@@ -19,12 +19,13 @@ errors such as a missing argument or an unknown option.
 
 The command line has an interactive and a non-interactive mode, with the same commands, options
 and JSON output (cli/interaction.py). A command runs in non-interactive mode when an actor label
-is set (QCW_ACTOR or --actor), when qcw --no-input is given or QCW_NO_INPUT is true, when the
-output is JSON, or when standard input or standard output is not an interactive console. It then
-never asks a question: it uses the safe default or stops with a message that names the option to
-pass. Only in interactive mode, with a person at a console, may a command ask before a
-consequential action, as qcw start and qcw open do before they restart a service whose code
-comes from another folder (cli/stale.py).
+is set (QCW_ACTOR or --actor), when --no-input is given or QCW_NO_INPUT is true, when the output
+is JSON, or when standard input or standard output is not an interactive console. It then never
+asks a question: it uses the safe default or stops with a message that names the option to pass.
+Only in interactive mode, with a person at a console, may a command ask before a consequential
+action, as qcw start and qcw open do before they restart a service whose code comes from another
+folder (cli/stale.py). Every command accepts --actor and --no-input, before or after its name
+(QcwGroup).
 """
 
 import json
@@ -99,8 +100,22 @@ def use_utf8_output(streams=None) -> None:
             reconfigure(encoding="utf-8", errors="replace")
 
 
+def add_shared_options(command, shared: list) -> None:
+    """Give command, and every command and group under it, the shared --actor and --no-input
+    options (common.shared_options) that it does not declare itself."""
+    names = {name for param in command.params for name in getattr(param, "opts", ())}
+    command.params.extend(p for p in shared if not names & set(p.opts))
+    for sub in getattr(command, "commands", {}).values():
+        add_shared_options(sub, shared)
+
+
 class QcwGroup(TyperGroup):
-    """Turns usage errors and unexpected exceptions into qcw.error.v1 under --json."""
+    """Turns usage errors and unexpected exceptions into qcw.error.v1 under --json, and gives
+    every command the shared --actor and --no-input options."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        add_shared_options(self, common.shared_options())
 
     def main(self, args=None, prog_name=None, complete_var=None, standalone_mode=True,
              **extra):
@@ -153,14 +168,6 @@ MODES_HELP = ("A command never asks a question when an actor label is set (QCW_A
 app = typer.Typer(cls=QcwGroup, no_args_is_help=True, add_completion=False,
                   help="qchem-workbench: run quantum-chemistry jobs (working name). "
                   + MODES_HELP + " " + EXIT_HELP)
-
-
-@app.callback()
-def root(no_input: Annotated[bool, typer.Option(
-        "--no-input", help="Run in non-interactive mode: no command asks a question (also "
-        "QCW_NO_INPUT=1). Give it before the command, for example qcw --no-input start")
-        ] = False) -> None:
-    interaction.record_no_input(no_input)
 
 
 engine_app = typer.Typer(no_args_is_help=True, help="Build and inspect the engine image.")

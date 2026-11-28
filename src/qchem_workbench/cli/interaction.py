@@ -4,8 +4,8 @@ The command line has two modes with the same commands, options and JSON output. 
 in non-interactive mode when any of these holds:
 
 - an actor label is set, with QCW_ACTOR or --actor (the agent guide tells agents to set one);
-- `qcw --no-input` is given, or QCW_NO_INPUT holds a true value (1, true, yes, on, y or t, in
-  any case);
+- --no-input is given, before or after the command's name, or QCW_NO_INPUT holds a true value
+  (1, true, yes, on, y or t, in any case);
 - the output is JSON (--json);
 - standard input or standard output is not an interactive console (on Windows a console, which
   GetConsoleMode reports, and elsewhere a tty).
@@ -27,24 +27,38 @@ NO_INPUT_ENV = "QCW_NO_INPUT"
 ACTOR_ENV = "QCW_ACTOR"
 TRUE_VALUES = frozenset({"1", "true", "yes", "on", "y", "t"})
 
-# What the running command was given. main.QcwGroup.main clears it when each command ends, the
-# root callback sets no_input from --no-input, and the --actor option's callback sets actor.
-_given: dict = {"no_input": False, "actor": None}
+# What the running command was given. The --no-input and --actor options' callbacks set it, at
+# every level of the command (qcw --no-input open and qcw open --no-input alike), and
+# main.QcwGroup.main clears it when each command ends. outer_actor is an --actor typed before
+# the command's own name, such as qcw --actor claude-code open.
+_given: dict = {"no_input": False, "actor": None, "outer_actor": None}
 
 
 def clear_given() -> None:
-    _given.update(no_input=False, actor=None)
+    _given.update(no_input=False, actor=None, outer_actor=None)
 
 
-def record_no_input(value: bool) -> None:
-    _given["no_input"] = bool(value)
-
-
-def record_actor(value: str | None) -> str | None:
-    """The --actor option's callback: it records the label for the mode decision and returns
-    the value unchanged."""
-    _given["actor"] = value or None
+def record_no_input(value: bool) -> bool:
+    """The --no-input option's callback. A --no-input at any level of the command line sets
+    non-interactive mode, and a level without it leaves the mode as it was."""
+    _given["no_input"] = _given["no_input"] or bool(value)
     return value
+
+
+def resolve_actor(ctx: typer.Context, param: typer.CallbackParam,
+                  value: str | None) -> str | None:
+    """The --actor option's callback, at every level of the command line. It returns the label
+    the command uses and records it for the mode decision. An --actor typed at this level wins;
+    otherwise an --actor typed at an outer level (qcw --actor x open) wins; otherwise the value
+    from QCW_ACTOR, or None."""
+    typed = ctx.get_parameter_source(param.name or "actor")
+    if typed is not None and typed.name == "COMMANDLINE":
+        _given["outer_actor"] = value
+        chosen = value
+    else:
+        chosen = _given["outer_actor"] or value
+    _given["actor"] = chosen or None
+    return chosen
 
 
 def _is_console(handle: int) -> bool:
@@ -83,7 +97,7 @@ def stdout_is_terminal() -> bool:
 
 
 def no_input_requested() -> bool:
-    """Whether `qcw --no-input` was given or QCW_NO_INPUT holds a true value."""
+    """Whether --no-input was given or QCW_NO_INPUT holds a true value."""
     return (_given["no_input"]
             or os.environ.get(NO_INPUT_ENV, "").strip().lower() in TRUE_VALUES)
 
@@ -93,7 +107,7 @@ def non_interactive_reason(*, actor: str | None = None, as_json: bool = False) -
     is the command's --actor value and as_json its --json, for a command that has them; the
     --actor option also records its value, and QCW_ACTOR is read from the environment, so a
     command without --actor still sees an agent's label."""
-    if actor or _given["actor"] or os.environ.get(ACTOR_ENV):
+    if actor or _given["actor"] or _given["outer_actor"] or os.environ.get(ACTOR_ENV):
         return "an actor label is set (QCW_ACTOR or --actor)"
     if no_input_requested():
         return "--no-input or QCW_NO_INPUT is set"

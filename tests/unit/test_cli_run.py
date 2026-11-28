@@ -66,6 +66,53 @@ def test_run_records_the_actor_label_from_qcw_actor(cli_env, tmp_path, monkeypat
     assert cli_env.ctx.storage.spec(job["job_id"]).actor == "claude-code"
 
 
+def _run_actor(cli_env, args) -> str | None:
+    result = runner.invoke(cli.app, args)
+    assert result.exit_code == 0, result.output
+    [job] = json.loads(result.stdout)["jobs"]
+    return cli_env.ctx.storage.spec(job["job_id"]).actor
+
+
+def test_run_records_the_actor_label_given_before_the_command(cli_env, tmp_path):
+    args = ["--actor", "claude-code", "run", str(EXAMPLE), "--out", str(tmp_path / "r"), "--json"]
+    assert _run_actor(cli_env, args) == "claude-code"
+
+
+def test_run_records_the_actor_label_given_after_the_command(cli_env, tmp_path):
+    args = ["run", str(EXAMPLE), "--out", str(tmp_path / "r"), "--json", "--actor", "claude-code"]
+    assert _run_actor(cli_env, args) == "claude-code"
+
+
+def test_an_actor_after_the_command_wins_over_one_before_it(cli_env, tmp_path):
+    args = ["--actor", "outer", "run", str(EXAMPLE), "--out", str(tmp_path / "r"), "--json",
+            "--actor", "inner"]
+    assert _run_actor(cli_env, args) == "inner"
+
+
+def test_an_actor_before_the_command_wins_over_qcw_actor(cli_env, tmp_path, monkeypatch):
+    monkeypatch.setenv("QCW_ACTOR", "from-env")
+    args = ["--actor", "typed", "run", str(EXAMPLE), "--out", str(tmp_path / "r"), "--json"]
+    assert _run_actor(cli_env, args) == "typed"
+
+
+def test_an_actor_after_the_command_wins_over_qcw_actor(cli_env, tmp_path, monkeypatch):
+    monkeypatch.setenv("QCW_ACTOR", "from-env")
+    args = ["run", str(EXAMPLE), "--out", str(tmp_path / "r"), "--json", "--actor", "typed"]
+    assert _run_actor(cli_env, args) == "typed"
+
+
+def test_run_without_a_label_records_no_actor(cli_env, tmp_path):
+    args = ["run", str(EXAMPLE), "--out", str(tmp_path / "r"), "--json"]
+    assert _run_actor(cli_env, args) is None
+
+
+def test_an_actor_before_the_command_reaches_only_that_command(cli_env, tmp_path):
+    first = ["--actor", "claude-code", "run", str(EXAMPLE), "--out", str(tmp_path / "a"),
+             "--json"]
+    second = ["run", str(EXAMPLE), "--out", str(tmp_path / "b"), "--json"]
+    assert (_run_actor(cli_env, first), _run_actor(cli_env, second)) == ("claude-code", None)
+
+
 def test_run_above_the_approval_limits_waits_and_times_out_with_exit_6(cli_env, tmp_path):
     cli_env.ctx.settings.update(approval=ApprovalLimits(max_atoms=2))
     result = _run(tmp_path, "--timeout", "0.3", "--json")

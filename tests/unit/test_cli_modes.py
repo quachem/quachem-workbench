@@ -67,9 +67,9 @@ def at_a_console(monkeypatch):
     monkeypatch.setattr(interaction, "stdout_is_terminal", lambda: True)
     monkeypatch.delenv("QCW_ACTOR", raising=False)
     monkeypatch.delenv("QCW_NO_INPUT", raising=False)
-    interaction._given.update(no_input=False, actor=None)
+    interaction._given.update(no_input=False, actor=None, outer_actor=None)
     yield
-    interaction._given.update(no_input=False, actor=None)
+    interaction._given.update(no_input=False, actor=None, outer_actor=None)
 
 
 # The consoles, for real -----------------------------------------------------------------------

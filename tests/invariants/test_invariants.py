@@ -700,12 +700,34 @@ def test_only_the_mode_decision_reads_standard_input_and_no_option_prompts():
             assert not getattr(param, "prompt", None), f"{name} --{param.name} prompts"
 
 
+def test_every_command_and_group_accepts_actor_and_no_input_from_one_definition():
+    """Every command, and every group, takes --actor and --no-input, so an agent can give
+    either before or after any command's name; each has the one help text in common.py."""
+    import typer.main
+
+    from qchem_workbench.cli.common import ACTOR_HELP, NO_INPUT_HELP
+    from qchem_workbench.cli.main import app
+
+    def walk(command, path):
+        yield path, command
+        for name, sub in getattr(command, "commands", {}).items():
+            yield from walk(sub, f"{path} {name}")
+
+    for path, command in walk(typer.main.get_command(app), "qcw"):
+        options = {name: param for param in command.params
+                   for name in getattr(param, "opts", ())}
+        assert options["--actor"].help == ACTOR_HELP, path
+        assert options["--no-input"].help == NO_INPUT_HELP, path
+        assert options["--actor"].envvar == "QCW_ACTOR", path
+
+
 def test_no_command_waits_for_input_when_run_by_an_agent_a_script_or_without_a_console(
         tmp_path):
     """The real qcw open, run in its own process against a real service that runs other code,
     meets the one question the command line has. Without a console (standard input from the
     null device or a closed pipe), and in a console (a new Windows console, or a POSIX
-    pseudo-terminal) with QCW_ACTOR set, with qcw --no-input, with QCW_NO_INPUT=1 or with
+    pseudo-terminal) with QCW_ACTOR set, with --actor or --no-input before or after the
+    command's name, with QCW_NO_INPUT=1 or with
     --json, it never reads standard input, prints the restart commands and exits 0 within the
     60 s each run has. The test that follows shows that the same console run without any of
     them asks, so these runs reach the question."""
@@ -721,8 +743,14 @@ def test_no_command_waits_for_input_when_run_by_an_agent_a_script_or_without_a_c
     in_console = {
         "QCW_ACTOR": in_a_console(["open", "--print-url"], tmp_path / "actor.txt",
                                   {"QCW_ACTOR": "claude-code"}),
-        "--no-input": in_a_console(["--no-input", "open", "--print-url"],
-                                   tmp_path / "no-input.txt"),
+        "--actor before": in_a_console(["--actor", "claude-code", "open", "--print-url"],
+                                       tmp_path / "actor-before.txt"),
+        "--actor after": in_a_console(["open", "--print-url", "--actor", "claude-code"],
+                                      tmp_path / "actor-after.txt"),
+        "--no-input before": in_a_console(["--no-input", "open", "--print-url"],
+                                          tmp_path / "no-input.txt"),
+        "--no-input after": in_a_console(["open", "--print-url", "--no-input"],
+                                         tmp_path / "no-input-after.txt"),
         "QCW_NO_INPUT": in_a_console(["open", "--print-url"], tmp_path / "env.txt",
                                      {"QCW_NO_INPUT": "1"}),
         "--json": in_a_console(["open", "--print-url", "--json"], tmp_path / "json.txt")}
