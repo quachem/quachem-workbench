@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { MockWorkbench, podMessage } from "../api/mock/mockApi";
 import type { TargetOut } from "../api/types";
 import { ApiProvider } from "../app/api-context";
-import { AddRemoteTarget, DELAYED_HANDOVER_CAVEATS, emptyRemote, GuardWarning, remoteProblems, RemotePanel, toConfig } from "./RemoteTargets";
+import { AddRemoteTarget, DELAYED_HANDOVER_CAVEATS, emptyRemote, ExternalSteps, GUIDE_URL, GuardWarning, remoteProblems, RemotePanel, toConfig } from "./RemoteTargets";
 
 describe("the remote-target form", () => {
   it("names a port outside 1 to 65535 as a problem", () => {
@@ -116,5 +116,21 @@ describe("an outdated automation guard", () => {
   it("shows nothing while the guard is current", () => {
     const { container } = render(<GuardWarning name="hpc" host="robot.hpc.example" guard={null} />);
     expect(container.textContent).toBe("");
+  });
+});
+
+describe("the steps outside the workbench", () => {
+  it("shows the authorized_keys line to copy and links the guide in a new tab", async () => {
+    const target = await hpc({});
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const line = 'restrict,from="203.0.113.*",command="/home/u/bin/qcw-remote-guard /home/u u" ssh-ed25519 AAAA';
+    render(<ExternalSteps t={target} setup={{ authorized_keys_line: line, fingerprint: "f", guard_installed: false,
+      guard_path: "/g", key_path: "/k", public_key: "ssh-ed25519 AAAA" }} />);
+    expect(screen.getByText(line)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Copy the authorized_keys line" }));
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith(line));
+    const guide = screen.getByRole("link", { name: "automation host setup guide" });
+    expect([guide.getAttribute("href"), guide.getAttribute("target")]).toEqual([GUIDE_URL, "_blank"]);
   });
 });

@@ -200,13 +200,7 @@ export function RemotePanel({ t }: { t: TargetOut }) {
   const refresh = () => void client.invalidateQueries({ queryKey: ["targets"] });
   const c = t.connection!;
   const remote = t.config.remote!;
-  const [autoHost, setAutoHost] = useState(remote.automation?.host ?? "");
-  const [sources, setSources] = useState((remote.automation?.source_addresses ?? []).join(" "));
-  const [setup, setSetup] = useState<AutomationSetupOut | null>(null);
   const act = useMutation({ mutationFn: (f: () => Promise<unknown>) => f(), onSettled: refresh });
-  const key = useMutation({ mutationFn: () => api.automationKey(t.name, { host: autoHost, port: 22, username: null,
-    source_addresses: sources.split(/\s+/).filter(Boolean), address_family: "any", regenerate: false }),
-    onSuccess: setSetup, onSettled: refresh });
   const open = c.interactive === "open";
   const busy = c.interactive === "connecting" || c.interactive === "waiting_for_answer";
   const image = t.image;
@@ -247,23 +241,82 @@ export function RemotePanel({ t }: { t: TargetOut }) {
               {image?.state === "failed" || image?.state === "cancelled" ? "Build the image again" : "Put the engine image on this target"}</Button>)}
         <Button type="button" variant="destructive" onClick={() => act.mutate(() => api.deleteTarget(t.name))}>Remove target</Button>
       </div>
-      {t.config.kind === "slurm" && (
-        <details className="mt-3">
-          <summary className="cursor-pointer font-medium">Automation host (unattended checks for jobs without an actor label)</summary>
-          <Hint>Jobs and requests with an actor label, such as those from an agent, never use the automation host. See the guide docs/guides/alliance-automation-node.md.</Hint>
-          <Field label="Automation host"><Input className="max-w-md" value={autoHost} onChange={(e) => setAutoHost(e.target.value)} /></Field>
-          <Field label="Your fixed public addresses for from=, separated by spaces" hint="Each no wider than x.y.z.*, as the Alliance asks.">
-            <Input className="max-w-md" value={sources} onChange={(e) => setSources(e.target.value)} /></Field>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <Button type="button" variant="outline" onClick={() => key.mutate()}>Create the key</Button>
-            <Button type="button" variant="outline" disabled={!open} onClick={() => act.mutate(async () => setSetup(await api.installGuard(t.name)))}>Install the guard script</Button>
-            <Button type="button" variant="outline" onClick={() => act.mutate(() => api.checkAutomation(t.name))}>Check the automation host</Button>
-          </div>
-          {setup && <><p className="mt-2">Add this line to ~/.ssh/authorized_keys on the cluster, as your site's automation page describes:</p>
-            <pre className="overflow-x-auto rounded-md bg-head p-2 text-xs whitespace-pre-wrap break-all">{setup.authorized_keys_line}</pre></>}
-        </details>
-      )}
-      <ErrorNote error={act.error ?? key.error} />
+      {t.config.kind === "slurm" && <AutomationSection t={t} />}
+      <ErrorNote error={act.error} />
     </section>
+  );
+}
+
+export const GUIDE_URL = "https://github.com/quachem/quachem-workbench/blob/main/docs/guides/alliance-automation-node.md";
+
+function CopyText({ text, label }: { text: string; label: string }) {
+  const [state, setState] = useState<"idle" | "copied" | "refused">("idle");
+  return (
+    <>
+      <Button type="button" variant="outline" size="sm" aria-label={label}
+        onClick={() => navigator.clipboard.writeText(text).then(() => setState("copied"), () => setState("refused"))}>Copy</Button>
+      <span role="status" className="ml-2 text-sm text-muted-foreground">{state === "copied" ? "Copied"
+        : state === "refused" ? "The browser did not allow copying; select the text and copy it." : ""}</span>
+    </>
+  );
+}
+
+/** The request to send to the cluster's support for an automation host, with what the workbench knows filled in. */
+export function supportRequestText(t: TargetOut, setup: AutomationSetupOut): string {
+  const remote = t.config.remote!;
+  const host = remote.automation?.host ?? "the automation host";
+  const sources = remote.automation?.source_addresses.length ? remote.automation.source_addresses.join(" ") : "my workstation's fixed public address";
+  const root = remote.remote_root;
+  return `I would like access to ${host} for unattended job management by Quachem Workbench, an open-source quantum-chemistry workbench (https://github.com/quachem/quachem-workbench). It runs on my workstation at ${sources} and uses the Python SSH library asyncssh. The key below carries restrict, from="${sources}" and command="${root}/bin/qcw-remote-guard ${root} ${remote.username}". I attach qcw-remote-guard, a POSIX sh script that runs only the commands listed in the guide ${GUIDE_URL} and refuses every other one. The workbench checks my jobs no more often than every two minutes. Jobs and requests that carry an agent's actor label never use the automation node. Public key: ${setup.public_key}`;
+}
+
+/** The two steps that happen outside the workbench, as the exact text to send or run. */
+export function ExternalSteps({ t, setup }: { t: TargetOut; setup: AutomationSetupOut }) {
+  const request = supportRequestText(t, setup);
+  return (
+    <div className="mt-2">
+      <p>The workbench cannot do these two steps for you. The <a href={GUIDE_URL} target="_blank" rel="noopener noreferrer">automation host setup guide</a> explains each one.</p>
+      <h4 className="mt-2 font-semibold">1. Ask the cluster&apos;s support for an automation host</h4>
+      <p>Send this text, and attach the script <code>{remote_guard_path(t)}</code>:</p>
+      <pre className="overflow-x-auto rounded-md bg-head p-2 text-xs whitespace-pre-wrap break-all">{request}</pre>
+      <CopyText text={request} label="Copy the support request" />
+      <h4 className="mt-2 font-semibold">2. Add this line to ~/.ssh/authorized_keys on the automation host</h4>
+      <pre className="overflow-x-auto rounded-md bg-head p-2 text-xs whitespace-pre-wrap break-all">{setup.authorized_keys_line}</pre>
+      <CopyText text={setup.authorized_keys_line} label="Copy the authorized_keys line" />
+    </div>
+  );
+}
+
+const remote_guard_path = (t: TargetOut) => `${t.config.remote!.remote_root}/bin/qcw-remote-guard`;
+
+/** The automation host of a Slurm target: create its key, install the guard, check the host. */
+export function AutomationSection({ t }: { t: TargetOut }) {
+  const api = useApi();
+  const client = useQueryClient();
+  const refresh = () => void client.invalidateQueries({ queryKey: ["targets"] });
+  const remote = t.config.remote!;
+  const open = t.connection!.interactive === "open";
+  const [autoHost, setAutoHost] = useState(remote.automation?.host ?? "");
+  const [sources, setSources] = useState((remote.automation?.source_addresses ?? []).join(" "));
+  const [setup, setSetup] = useState<AutomationSetupOut | null>(null);
+  const act = useMutation({ mutationFn: (f: () => Promise<unknown>) => f(), onSettled: refresh });
+  const key = useMutation({ mutationFn: () => api.automationKey(t.name, { host: autoHost, port: 22, username: null,
+    source_addresses: sources.split(/\s+/).filter(Boolean), address_family: "any", regenerate: false }),
+    onSuccess: setSetup, onSettled: refresh });
+  return (
+    <details className="mt-3">
+      <summary className="cursor-pointer font-medium">Automation host (unattended checks for jobs without an actor label)</summary>
+      <Hint>Jobs and requests with an actor label, such as those from an agent, never use the automation host. See the guide docs/guides/alliance-automation-node.md.</Hint>
+      <Field label="Automation host"><Input className="max-w-md" value={autoHost} onChange={(e) => setAutoHost(e.target.value)} /></Field>
+      <Field label="Your fixed public addresses for from=, separated by spaces" hint="Each no wider than x.y.z.*, as the Alliance asks.">
+        <Input className="max-w-md" value={sources} onChange={(e) => setSources(e.target.value)} /></Field>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Button type="button" variant="outline" onClick={() => key.mutate()}>Create the key</Button>
+        <Button type="button" variant="outline" disabled={!open} onClick={() => act.mutate(async () => setSetup(await api.installGuard(t.name)))}>Install the guard script</Button>
+        <Button type="button" variant="outline" onClick={() => act.mutate(() => api.checkAutomation(t.name))}>Check the automation host</Button>
+      </div>
+      {setup && <ExternalSteps t={t} setup={setup} />}
+      <ErrorNote error={act.error ?? key.error} />
+    </details>
   );
 }

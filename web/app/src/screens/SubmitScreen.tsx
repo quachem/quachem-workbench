@@ -16,6 +16,7 @@ import { draftProblems, emptyMolecule, moleculeProblem, toSubmission, type Draft
 import type { Task } from "../submit/jobInput";
 import { ErrorNote, Marking } from "../ui/Badges";
 import { Pager } from "../ui/Pager";
+import { AddTargetDialog } from "./AddTargetDialog";
 import { MethodPicker } from "../submit/MethodPicker";
 import { MoleculeList } from "../submit/MoleculeList";
 import { LookupNotice } from "../submit/MoleculeSources";
@@ -41,6 +42,7 @@ export function SubmitScreen({ project }: { project?: string }) {
   const [listProblems, setListProblems] = useState<string[]>([]);
   const [listLines, setListLines] = useState<number[]>([]); // the list's line of each molecule written in it
   const [tried, setTried] = useState(false);
+  const [addingTarget, setAddingTarget] = useState(false);
   // After one row is replaced by several, the focus moves to the first new row's Name field.
   const [focusRow, setFocusRow] = useState<number | null>(null);
   useEffect(() => {
@@ -73,6 +75,7 @@ export function SubmitScreen({ project }: { project?: string }) {
   };
   const setMolecule = (i: number, m: DraftMolecule) => { if (submit.error) submit.reset(); setD({ ...d, molecules: d.molecules.map((x, j) => j === i ? m : x) }); };
   return (
+    <>
     <PanelForm onSubmit={send} aria-labelledby="submit-title" noValidate>
       <h1 id="submit-title" className="mb-3">New job</h1>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(340px,1fr))] gap-4">
@@ -129,6 +132,7 @@ export function SubmitScreen({ project }: { project?: string }) {
                     {t.config.kind === "stub" ? `${t.name} (stand-in values, no calculation)` : t.name}</NativeSelectOption>)
                   : <NativeSelectOption value="local">local</NativeSelectOption>}
               </NativeSelect></Field>
+            <Button type="button" variant="outline" size="sm" className="mb-2" onClick={() => setAddingTarget(true)}>Add a target</Button>
             <Field label="Device">
               <NativeSelect value={d.device} onChange={(e) => setD({ ...d, device: e.target.value as Draft["device"] })}>
                 <NativeSelectOption value="auto">Automatic: the GPU when it can run the method, otherwise the CPU</NativeSelectOption>
@@ -157,5 +161,8 @@ export function SubmitScreen({ project }: { project?: string }) {
         : <ErrorNote error={submit.error} />}
       <div className="mt-4 flex items-center gap-3 border-t border-border pt-4"><Button disabled={submit.isPending}>Submit</Button></div>
     </PanelForm>
+    {/* Outside the form, so that the dialog's own form never submits the job. */}
+    {addingTarget && <AddTargetDialog onClose={() => setAddingTarget(false)} onAdded={(name) => setD((cur) => ({ ...cur, target: name }))} />}
+    </>
   );
 }
