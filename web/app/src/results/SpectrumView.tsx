@@ -76,7 +76,6 @@ export function SpectrumView({ job, out }: { job: JobOut; out: ResultOut }) {
     saved.schedule({ peaks: parsePeakList(peakText).peaks.map((p) => ({ wavenumber: p.wavenumber, label: p.label, intensity: p.intensity ?? null })),
       trace: trace && !traceTooLong ? trace : null, scale_factor: f > 0 && f <= 2 ? f : null, fwhm: w > 0 && w <= 500 ? w : null });
     // saved.schedule is a new function each render; the effect runs when the saved values change.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [peakText, trace, factorText, fwhmText, saved.ready, traceTooLong]);
   const valid = factor > 0 && fwhm > 0 && range.from < range.to;
   const modes = useMemo(() => valid ? scaleModes(vib.frequencies_cm1, vib.ir_intensities_km_mol, factor) : [],
