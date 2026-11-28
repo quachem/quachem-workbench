@@ -1112,11 +1112,14 @@ export class MockWorkbench implements WorkbenchApi {
     basis?: string | null }): SubmissionOut {
     const now = this.clock.now();
     const setId = spec.molecules.length > 1 || spec.set_name ? this.id("set") : null;
+    const projectName = this.findProject(spec.project_id).name;
+    const setName = setId === null ? null : spec.set_name ?? `${spec.molecules.length} molecules`;
     const lastPosition = Math.max(0, ...[...this.jobsById.values()].map((j) => j.out.position));
     const jobs = spec.molecules.map((m, i) => {
       const method = spec.method ?? "r2scan-3c";
       const out: JobOut = {
-        job_id: this.id("job"), project_id: spec.project_id, set_id: setId, name: m.name,
+        job_id: this.id("job"), project_id: spec.project_id, project_name: projectName, set_id: setId,
+        set_name: setName, name: m.name,
         target: spec.target, task: spec.task, method,
         basis: spec.basis ?? (method === "r2scan-3c" ? "def2-mtzvpp" : "def2-tzvp"),
         route: spec.route, actor: spec.actor, created_at: iso(now), state: "queued",
@@ -1137,7 +1140,7 @@ export class MockWorkbench implements WorkbenchApi {
     });
     if (setId) {
       this.setsById.set(setId, { set_id: setId, project_id: spec.project_id,
-        name: spec.set_name ?? `${spec.molecules.length} molecules`, created_at: iso(now),
+        name: setName!, created_at: iso(now),
         route: spec.route, actor: spec.actor, job_ids: jobs.map((j) => j.job_id) });
     }
     return { jobs: structuredClone(jobs), set_id: setId,
@@ -1163,7 +1166,9 @@ export class MockWorkbench implements WorkbenchApi {
       }
       if (seed.state === "finished") history.push({ state: "finished", at: at(seed.created + 3) });
       const out: JobOut = {
-        job_id: seed.job_id, project_id: seed.project_id, set_id: seed.set_id, name: seed.name,
+        job_id: seed.job_id, project_id: seed.project_id, project_name: this.findProject(seed.project_id).name,
+        set_id: seed.set_id, set_name: seed.set_id === null ? null : this.setsById.get(seed.set_id)!.name,
+        name: seed.name,
         target: seed.target, task: seed.task, method: "r2scan-3c", basis: "def2-mtzvpp",
         route: seed.route, actor: seed.actor, created_at: created, state: seed.state,
         outcome: seed.state === "finished" ? stored.result.status : null, failure: null,

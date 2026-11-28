@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { JobOut } from "../api/types";
 import { useApi } from "../app/api-context";
+import { useRememberProject } from "../app/current-project";
+import { Breadcrumbs } from "../ui/Breadcrumbs";
 import { STATE_LABEL, submittedBy, TASK_LABEL } from "../format/labels";
 import { formatLocal, fromLocalInput, toLocalInput } from "../format/time";
 import { ExportPanel, ProvenancePanel, ResultSummaryPanel, StructurePanel } from "../results/ResultPanels";
@@ -74,6 +76,7 @@ export function JobScreen({ jobId }: { jobId: string }) {
   const [tab, setTab] = useState<Tab>("summary");
   const job = useQuery({ queryKey: ["job", jobId], queryFn: () => api.job(jobId) });
   const j = job.data;
+  useRememberProject(j?.project_id);
   const result = useQuery({ queryKey: ["result", jobId], queryFn: () => api.result(jobId),
     enabled: j?.state === "finished" && j.result_available });
   const cancel = useMutation({ mutationFn: () => api.cancel(jobId) });
@@ -88,8 +91,11 @@ export function JobScreen({ jobId }: { jobId: string }) {
   if (out && out.summary.status === "completed") tabs.push({ id: "export", label: "Export" });
   if (out) tabs.push({ id: "provenance", label: "Provenance" });
   const shown = tabs.some((t) => t.id === tab) ? tab : "summary";
+  const crumbs = [{ label: "Projects", to: "#/projects" }, { label: j.project_name, to: `#/projects/${j.project_id}` },
+    ...(j.set_id && j.set_name ? [{ label: j.set_name, to: `#/sets/${j.set_id}` }] : []), { label: j.name }];
   return (
     <>
+      <Breadcrumbs items={crumbs} />
       <Panel aria-labelledby="job-title">
         <PanelHead>
           <h1 id="job-title" className="mr-1">{j.name}</h1>
@@ -99,6 +105,7 @@ export function JobScreen({ jobId }: { jobId: string }) {
             {!["finished", "failed", "cancelled"].includes(j.state) &&
               <Button type="button" variant="destructive" onClick={() => cancel.mutate()}>Cancel the job</Button>}
             <Button type="button" variant="outline" onClick={() => rerun.mutate()}>Run again</Button>
+            <Button asChild variant="outline"><Link to="/submit" search={{ project: j.project_id }}>New job in this project</Link></Button>
           </PanelActions>
         </PanelHead>
         <StateConfirmation job={j} />
@@ -106,12 +113,14 @@ export function JobScreen({ jobId }: { jobId: string }) {
         <ProgressPanel job={j} />
         {j.late_start && <Marking as="p" tone="warning" role="note">Started late: scheduled for {formatLocal(j.late_start.scheduled_for)}; {j.late_start.reason}.</Marking>}
         {j.failure && <Marking as="p" tone="error" role="alert">{j.failure.message}{j.failure.dependency_id && <> (<Link to="/jobs/$jobId" params={{ jobId: j.failure.dependency_id }}>open that job</Link>)</>}</Marking>}
+        {j.set_id && j.set_name && (
+          <p className="mb-2"><Link to="/sets/$setId" params={{ setId: j.set_id }}>Part of job set: {j.set_name}</Link></p>
+        )}
         <Facts>
           <dt>Calculation</dt><dd>{TASK_LABEL[j.task]}, {j.method}/{j.basis}</dd>
           <dt>Target</dt><dd>{j.target}</dd>
           <dt>Submitted</dt><dd>{formatLocal(j.created_at)}; {submittedBy(j)}</dd>
           {j.approval !== "not_required" && <><dt>Approval</dt><dd>{j.approval}{j.approval_reasons.length ? `: ${j.approval_reasons.join("; ")}` : ""}</dd></>}
-          {j.set_id && <><dt>Job set</dt><dd><Link to="/sets/$setId" params={{ setId: j.set_id }}>open the set</Link></dd></>}
           {j.depends_on.length > 0 && <><dt>Starts after</dt><dd>{j.depends_on.join(", ")}</dd></>}
           {j.not_before && <><dt>Start time</dt><dd>{formatLocal(j.not_before)}</dd></>}
           {j.rerun_of && <><dt>Re-run of</dt><dd><Link to="/jobs/$jobId" params={{ jobId: j.rerun_of }}>{j.rerun_of}</Link></dd></>}

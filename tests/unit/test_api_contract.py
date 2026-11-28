@@ -381,8 +381,8 @@ def test_other_request_fields_above_their_limits_are_refused(model, fields, mess
 
 JOB = {
     "job_id": "33333333-3333-4333-8333-333333333333",
-    "project_id": "44444444-4444-4444-8444-444444444444",
-    "set_id": "55555555-5555-4555-8555-555555555555",
+    "project_id": "44444444-4444-4444-8444-444444444444", "project_name": "Tautomers",
+    "set_id": "55555555-5555-4555-8555-555555555555", "set_name": "C2H4O isomers",
     "name": "water-1", "target": "local", "task": "single-point", "method": "hf",
     "basis": "def2-svp", "route": "cli", "actor": "agent-1",
     "created_at": "2026-11-24T12:00:00Z", "state": "queued", "outcome": None, "failure": None,

@@ -202,6 +202,19 @@ class Index:
                                (set_id,)).fetchone()
         return JobSetRecord.model_validate_json(row[0]) if row else None
 
+    def set_names(self, set_ids: Iterable[str]) -> dict[str, str]:
+        ids = list(set_ids)
+        names: dict[str, str] = {}
+        for start in range(0, len(ids), 500):  # SQLite limits the variables in one statement
+            chunk = ids[start:start + 500]
+            rows = self._db.execute(
+                f"SELECT record_json FROM sets WHERE set_id IN ({','.join('?' * len(chunk))})",
+                chunk).fetchall()
+            for (text,) in rows:
+                record = JobSetRecord.model_validate_json(text)
+                names[record.set_id] = record.name
+        return names
+
     def set_count(self, project_id: str | None = None) -> int:
         if project_id is None:
             return self._db.execute("SELECT COUNT(*) FROM sets").fetchone()[0]

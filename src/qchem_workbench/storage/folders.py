@@ -12,7 +12,7 @@ import os
 import shutil
 import sqlite3
 import threading
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -171,6 +171,10 @@ class FolderStorage:
         """Every registered project's folder by project ID, read once."""
         return {info.record.project_id: info.path for info in self.projects()}
 
+    def project_names(self) -> dict[str, str]:
+        """Every registered project's name by project ID, read once."""
+        return {info.record.project_id: info.record.name for info in self.projects()}
+
     # Jobs and sets --------------------------------------------------------------------------
 
     def create_jobs(self, specs: Sequence[JobSpec],
@@ -268,6 +272,12 @@ class FolderStorage:
             if record is None:
                 raise NotFound(f"no job set has the identifier {set_id}")
             return record
+
+    def set_names(self, set_ids: Iterable[str]) -> dict[str, str]:
+        """The names of the given job sets by set ID, read in one pass."""
+        with self._lock:
+            self._refresh()
+            return self.index.set_names(set_ids)
 
     def sets(self, project_id: str, **options) -> list[JobSetRecord]:
         with self._lock:

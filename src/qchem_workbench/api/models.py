@@ -166,7 +166,10 @@ def progress_out(record: ProgressRecord) -> ProgressOut:
 class JobOut(BaseModel):
     job_id: str
     project_id: str
+    project_name: str = Field(description="The name of the job's project.")
     set_id: str | None
+    set_name: str | None = Field(description=(
+        "The name of the job's set; null for a job outside a set."))
     name: str
     target: str
     task: Task
@@ -244,19 +247,30 @@ def _minimum(status, result_file: Path) -> tuple[bool | None, int | None]:
 
 
 def job_out(view: JobView, storage: FolderStorage,
-            project_paths: Mapping[str, Path] | None = None) -> JobOut:
-    """A job as the API shows it. Pass project_paths (FolderStorage.project_paths()) when
-    building many, so the project folders are looked up once rather than once per job."""
+            project_paths: Mapping[str, Path] | None = None,
+            project_names: Mapping[str, str] | None = None,
+            set_names: Mapping[str, str] | None = None) -> JobOut:
+    """A job as the API shows it. Pass project_paths (FolderStorage.project_paths()),
+    project_names (FolderStorage.project_names()) and set_names (FolderStorage.set_names())
+    when building many, so each is looked up once rather than once per job."""
     spec, status = view.spec, view.status
     project_path = (project_paths[spec.project_id] if project_paths is not None
                     and spec.project_id in project_paths
                     else storage.project_path(spec.project_id))
     bundle = job_dir(project_path, spec.job_id) / BUNDLE_DIR
+    project_name = (project_names[spec.project_id] if project_names is not None
+                    and spec.project_id in project_names
+                    else storage.project(spec.project_id).record.name)
+    set_name = None
+    if spec.set_id is not None:
+        set_name = (set_names[spec.set_id] if set_names is not None and spec.set_id in set_names
+                    else storage.job_set(spec.set_id).name)
     calc = spec.calculation
     result_file = bundle / OUTPUT_DIR / RESULT_FILE
     is_minimum, imaginary_count = _minimum(status, result_file)
     return JobOut(
-        job_id=spec.job_id, project_id=spec.project_id, set_id=spec.set_id, name=spec.name,
+        job_id=spec.job_id, project_id=spec.project_id, project_name=project_name,
+        set_id=spec.set_id, set_name=set_name, name=spec.name,
         target=spec.target, task=calc.task, method=calc.value("method"),
         basis=calc.value("basis"), route=spec.route, actor=spec.actor,
         created_at=spec.created_at, state=status.state, outcome=status.outcome,
@@ -277,8 +291,13 @@ def job_out(view: JobView, storage: FolderStorage,
 
 
 def job_outs(views: Sequence[JobView], storage: FolderStorage) -> list[JobOut]:
-    paths = storage.project_paths() if views else {}
-    return [job_out(v, storage, paths) for v in views]
+    if not views:
+        return []
+    projects = storage.projects()
+    paths = {p.record.project_id: p.path for p in projects}
+    names = {p.record.project_id: p.record.name for p in projects}
+    sets = storage.set_names({v.spec.set_id for v in views if v.spec.set_id is not None})
+    return [job_out(v, storage, paths, names, sets) for v in views]
 
 
 class JobPage(BaseModel):

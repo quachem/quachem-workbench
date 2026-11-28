@@ -755,3 +755,17 @@ def test_a_job_reports_whether_its_state_is_current_being_checked_or_unreachable
     job = api_env.client.get(f"/api/v1/jobs/{job_id}", headers=api_env.auth()).json()
     assert (job["state"], job["confirmation"], job["confirmed_current"]) == (
         "running", "target_unreachable", False)
+
+
+def test_a_job_record_names_its_project_and_its_set(api_env):
+    body = api_env.submit(2, set_name="C2H4O isomers")
+    job_id = body["jobs"][0]["job_id"]
+    job = api_env.client.get(f"/api/v1/jobs/{job_id}", headers=api_env.auth()).json()
+    listed = api_env.client.get("/api/v1/jobs", headers=api_env.auth()).json()["items"]
+    assert (job["project_name"], job["set_name"]) == ("Test", "C2H4O isomers")
+    assert {(j["project_name"], j["set_name"]) for j in listed} == {("Test", "C2H4O isomers")}
+
+
+def test_a_job_outside_a_set_has_no_set_name(api_env):
+    body = api_env.submit(1)
+    assert (body["jobs"][0]["set_id"], body["jobs"][0]["set_name"]) == (None, None)

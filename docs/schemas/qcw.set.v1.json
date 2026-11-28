@@ -285,6 +285,11 @@
           "title": "Project Id",
           "type": "string"
         },
+        "project_name": {
+          "description": "The name of the job's project.",
+          "title": "Project Name",
+          "type": "string"
+        },
         "provisional_defaults": {
           "items": {
             "type": "string"
@@ -326,6 +331,18 @@
           ],
           "title": "Set Id"
         },
+        "set_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The name of the job's set; null for a job outside a set.",
+          "title": "Set Name"
+        },
         "state": {
           "$ref": "#/$defs/JobState"
         },
@@ -351,7 +368,9 @@
       "required": [
         "job_id",
         "project_id",
+        "project_name",
         "set_id",
+        "set_name",
         "name",
         "target",
         "task",

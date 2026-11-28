@@ -8,6 +8,8 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import type { ResultOut } from "../api/types";
 import { useApi } from "../app/api-context";
+import { useRememberProject } from "../app/current-project";
+import { Breadcrumbs } from "../ui/Breadcrumbs";
 import { isomerTable, type IsomerInput } from "../chem/isomers";
 import { downloadText } from "../ui/download";
 import { formatHartree, formatRelative, fromHartree, HARTREE_TO_KJ_PER_MOL, type EnergyUnit } from "../chem/units";
@@ -23,6 +25,9 @@ export function SetScreen({ setId }: { setId: string }) {
   const [when, setWhen] = useState("");
   const set = useQuery({ queryKey: ["set", setId], queryFn: () => api.set(setId) });
   const jobs = set.data?.jobs ?? [];
+  const projectId = set.data?.project_id;
+  const project = useQuery({ queryKey: ["project", projectId], queryFn: () => api.project(projectId!), enabled: !!projectId });
+  useRememberProject(projectId);
   const results = useQueries({ queries: jobs.map((j) => ({ queryKey: ["result", j.job_id],
     queryFn: () => api.result(j.job_id), enabled: j.state === "finished" && j.result_available })) });
   const cancel = useMutation({ mutationFn: () => api.cancelSet(setId) });
@@ -44,12 +49,17 @@ export function SetScreen({ setId }: { setId: string }) {
   const standIn = results.some((r) => r.data && isStub(r.data));
   const csv = () => setEnergiesCsv(groups, standIn);
   return (
+    <>
+    <Breadcrumbs items={[{ label: "Projects", to: "#/projects" },
+      ...(projectId ? [{ label: project.data?.name ?? "Project", to: `#/projects/${projectId}` }] : []),
+      { label: set.data?.name ?? "Job set" }]} />
     <Panel aria-labelledby="set-title">
       <PanelHead>
         <h1 id="set-title">{set.data?.name ?? "Job set"}</h1>
         <PanelActions>
           <label className="flex items-center gap-2">Units <span className="w-32"><NativeSelect value={unit} onChange={(e) => setUnit(e.target.value as EnergyUnit)}>
             <NativeSelectOption>kJ/mol</NativeSelectOption><NativeSelectOption>kcal/mol</NativeSelectOption><NativeSelectOption>eV</NativeSelectOption></NativeSelect></span></label>
+          {projectId && <Button asChild variant="outline"><Link to="/submit" search={{ project: projectId }}>New job in this project</Link></Button>}
           <Button type="button" variant="outline" onClick={() => downloadText(`${set.data?.name ?? setId}-energies.csv`, csv(), "text/csv")}>Download the table (CSV)</Button>
         </PanelActions>
       </PanelHead>
@@ -92,5 +102,6 @@ export function SetScreen({ setId }: { setId: string }) {
       )}
       <ErrorNote error={cancel.error ?? reschedule.error} />
     </Panel>
+    </>
   );
 }

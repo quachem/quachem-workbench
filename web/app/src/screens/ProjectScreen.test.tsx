@@ -68,7 +68,8 @@ describe("exporting a project", () => {
     vi.mocked(downloadUrl).mockClear();
     const user = userEvent.setup();
     const button = await screen.findByRole("button", { name: "Export the project (ZIP)" });
-    await user.tab();
+    await user.tab(); // the Projects breadcrumb
+    await user.tab(); // New job in this project
     await user.tab();
     expect(document.activeElement).toBe(button);
     await user.keyboard("{Enter}");

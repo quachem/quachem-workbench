@@ -2057,6 +2057,11 @@ export interface components {
             progress: components["schemas"]["ProgressOut"] | null;
             /** Project Id */
             project_id: string;
+            /**
+             * Project Name
+             * @description The name of the job's project.
+             */
+            project_name: string;
             /** Provisional Defaults */
             provisional_defaults: string[];
             /** Rerun Of */
@@ -2070,6 +2075,11 @@ export interface components {
             route: "cli" | "interface";
             /** Set Id */
             set_id: string | null;
+            /**
+             * Set Name
+             * @description The name of the job's set; null for a job outside a set.
+             */
+            set_name: string | null;
             state: components["schemas"]["JobState"];
             /** Target */
             target: string;

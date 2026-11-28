@@ -599,6 +599,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/molecules/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Smiles
+         * @description Check a SMILES string without preparing it: no 3D coordinates are made, so the answer
+         *     takes milliseconds and the form can ask as the researcher types. A string with a dot is
+         *     several molecules and is `ok`; `problems` holds plain-language explanations otherwise.
+         */
+        post: operations["check_smiles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/molecules/depict": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Depict
+         * @description Draw a structure in 2D with RDKit, from a SMILES string, an XYZ file (bonds are found
+         *     from the distances) or a MOL block. A structure of more than 300 atoms is refused with 422.
+         *     The image has no script and is meant for an <img> element.
+         */
+        post: operations["depict"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/molecules/prepare": {
         parameters: {
             query?: never;
@@ -1410,6 +1454,44 @@ export interface components {
             /** Path */
             path: string;
         };
+        /** CheckIn */
+        CheckIn: {
+            /**
+             * Text
+             * @description The SMILES string to check, as typed.
+             */
+            text: string;
+        };
+        /** CheckOut */
+        CheckOut: {
+            /**
+             * Atoms
+             * @description The atom count with hydrogens.
+             */
+            atoms: number | null;
+            /**
+             * Formula
+             * @description The formula with hydrogens, all molecules together.
+             */
+            formula: string | null;
+            /**
+             * Fragments
+             * @description How many separate molecules the string holds; 0 when it cannot be read.
+             */
+            fragments: number;
+            /**
+             * Looks Like Name
+             * @description True when the text reads as a molecule name.
+             */
+            looks_like_name: boolean;
+            /**
+             * Ok
+             * @description True when RDKit reads the string, several molecules included.
+             */
+            ok: boolean;
+            /** Problems */
+            problems: components["schemas"]["SmilesProblemOut"][];
+        };
         /** Citation */
         Citation: {
             /** Full */
@@ -1529,6 +1611,30 @@ export interface components {
              * @description Login prompts waiting in the browser; their text is read with GET /api/v1/auth/prompts
              */
             waiting_prompts: number;
+        };
+        /** DepictIn */
+        DepictIn: {
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "smiles" | "xyz" | "mol";
+            /** Text */
+            text: string;
+            /**
+             * Theme
+             * @default light
+             * @enum {string}
+             */
+            theme: "light" | "dark";
+        };
+        /** DepictOut */
+        DepictOut: {
+            /**
+             * Molblock
+             * @description The structure as a MOL block with 2D coordinates, for the sketcher.
+             */
+            molblock: string;
         };
         /** EditorFileIn */
         EditorFileIn: {
@@ -1704,6 +1810,19 @@ export interface components {
             kind: "prompt" | "message" | "error" | "echo";
             /** Text */
             text: string;
+        };
+        /** FragmentOut */
+        FragmentOut: {
+            /** Formula */
+            formula: string;
+            molecule: components["schemas"]["Molecule"];
+            /** Smiles */
+            smiles: string;
+            /**
+             * Xyz
+             * @description This molecule alone as XYZ text.
+             */
+            xyz: string;
         };
         /** GpuInfo */
         GpuInfo: {
@@ -1938,6 +2057,11 @@ export interface components {
             progress: components["schemas"]["ProgressOut"] | null;
             /** Project Id */
             project_id: string;
+            /**
+             * Project Name
+             * @description The name of the job's project.
+             */
+            project_name: string;
             /** Provisional Defaults */
             provisional_defaults: string[];
             /** Rerun Of */
@@ -1951,6 +2075,11 @@ export interface components {
             route: "cli" | "interface";
             /** Set Id */
             set_id: string | null;
+            /**
+             * Set Name
+             * @description The name of the job's set; null for a job outside a set.
+             */
+            set_name: string | null;
             state: components["schemas"]["JobState"];
             /** Target */
             target: string;
@@ -2112,8 +2241,27 @@ export interface components {
             cid: number;
             /** Formula */
             formula: string;
+            /** Matches */
+            matches: components["schemas"]["NameMatch"][];
             /** Query */
             query: string;
+            /** Smiles */
+            smiles: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+        };
+        /** NameMatch */
+        NameMatch: {
+            /** Attribution */
+            attribution: string;
+            /** Charge */
+            charge: number;
+            /** Cid */
+            cid: number;
+            /** Formula */
+            formula: string;
             /** Smiles */
             smiles: string;
             /** Title */
@@ -2210,16 +2358,31 @@ export interface components {
         };
         /** PreparedOut */
         PreparedOut: {
-            /** Formula */
+            /**
+             * Formula
+             * @description The formula of the whole structure, all molecules together.
+             */
             formula: string;
-            molecule: components["schemas"]["Molecule"];
+            /**
+             * Fragments
+             * @description Empty for one molecule. For a structure of two or more separate molecules (a sketch of several, a SMILES string with a dot, an SDF file with several records), every molecule, largest first, so the researcher can add each as its own molecule.
+             */
+            fragments?: components["schemas"]["FragmentOut"][];
+            /** @description The whole structure, or null when `fragments` share no 3D frame (`together_geometry` false): read `fragments` then. */
+            molecule: components["schemas"]["Molecule"] | null;
+            /**
+             * Together Geometry
+             * @description Meaningful when `fragments` is not empty. True when the molecules share a real 3D frame (a MOL or SDF record with 3D coordinates, a PDB file), so `molecule` is the whole structure and can be kept as a complex. False for a SMILES string, a flat sketch and an SDF file of several records: `molecule` and `xyz` are then null and the molecules can only be added one by one.
+             * @default false
+             */
+            together_geometry: boolean;
             /** Warnings */
             warnings: string[];
             /**
              * Xyz
-             * @description The structure as XYZ text, which the job input then carries.
+             * @description The structure as XYZ text, which the job input then carries; null when `molecule` is.
              */
-            xyz: string;
+            xyz: string | null;
         };
         /**
          * PreviewOut
@@ -2902,6 +3065,24 @@ export interface components {
              * @default 24:00:00
              */
             time_limit: string;
+        };
+        /** SmilesProblemOut */
+        SmilesProblemOut: {
+            /**
+             * Fix
+             * @description What to type instead, when there is a likely fix.
+             */
+            fix: string | null;
+            /**
+             * Message
+             * @description What is wrong, in plain words.
+             */
+            message: string;
+            /**
+             * Position
+             * @description The 0-based index of the character at fault.
+             */
+            position: number | null;
         };
         /** StartModeIn */
         StartModeIn: {
@@ -6151,6 +6332,194 @@ export interface operations {
             };
             /** @description The request body is larger than 16777216 bytes. */
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    check_smiles: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckOut"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request is refused: a browser change without this service's Origin, or an operation the credential may not perform. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request, its job input, a structure or a setting is not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    depict: {
+        parameters: {
+            query?: {
+                /** @description Answer with the MOL block as JSON instead of the image. */
+                molblock?: boolean;
+            };
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DepictIn"];
+            };
+        };
+        responses: {
+            /** @description The 2D drawing as image/svg+xml, or with ?molblock=1 a JSON document with the MOL block. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepictOut"];
+                    "image/svg+xml": string;
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request is refused: a browser change without this service's Origin, or an operation the credential may not perform. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request, its job input, a structure or a setting is not valid. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

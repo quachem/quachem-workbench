@@ -334,14 +334,16 @@ def _job(ctx: ApiContext, job_id: str) -> JobOut:
 
 
 def _set_out(ctx: ApiContext, record: JobSetRecord,
-             project_paths: dict[str, Path] | None = None) -> SetOut:
+             project_paths: dict[str, Path] | None = None,
+             project_names: dict[str, str] | None = None) -> SetOut:
     """A set with its jobs in the order the submission listed them."""
     views = {v.spec.job_id: v for v in ctx.manager.views(set_id=record.set_id)}
     paths = project_paths if project_paths is not None else ctx.storage.project_paths()
+    names = project_names if project_names is not None else ctx.storage.project_names()
     return SetOut(set_id=record.set_id, project_id=record.project_id, name=record.name,
                   created_at=record.created_at, route=record.route, actor=record.actor,
-                  jobs=[job_out(views[j], ctx.storage, paths) for j in record.job_ids
-                        if j in views])
+                  jobs=[job_out(views[j], ctx.storage, paths, names, {record.set_id: record.name})
+                        for j in record.job_ids if j in views])
 
 
 def _set(ctx: ApiContext, set_id: str) -> SetOut:
@@ -794,7 +796,8 @@ def list_sets(ctx: Ctx, who: Who,
     project_id = ctx.storage.find_project(project).record.project_id
     records = ctx.storage.sets(project_id, newest_first=True, limit=limit, offset=offset)
     paths = ctx.storage.project_paths()
-    return SetPage(items=[_set_out(ctx, r, paths) for r in records],
+    names = ctx.storage.project_names()
+    return SetPage(items=[_set_out(ctx, r, paths, names) for r in records],
                    total=ctx.storage.set_count(project_id), limit=limit, offset=offset)
 
 

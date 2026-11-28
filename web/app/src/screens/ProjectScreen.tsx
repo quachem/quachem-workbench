@@ -5,6 +5,8 @@ import { Hint, Panel, PanelActions, PanelHead } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
 import { JOB_PAGE_SIZE, SET_PAGE_SIZE } from "../api/port";
 import { useApi } from "../app/api-context";
+import { useRememberProject } from "../app/current-project";
+import { Breadcrumbs } from "../ui/Breadcrumbs";
 import { formatLocal } from "../format/time";
 import { ErrorNote, Marking } from "../ui/Badges";
 import { downloadUrl } from "../ui/download";
@@ -26,8 +28,10 @@ export function ProjectScreen({ projectId }: { projectId: string }) {
     onSuccess: (link) => downloadUrl(link.filename, link.url) });
   if (project.error) return <ErrorNote error={project.error} />;
   const p = project.data;
+  useRememberProject(projectId);
   return (
     <>
+      <Breadcrumbs items={[{ label: "Projects", to: "#/projects" }, { label: p?.name ?? "Project" }]} />
       <Panel aria-labelledby="project-title">
         <PanelHead>
           <h1 id="project-title">{p?.name ?? "Project"}</h1>

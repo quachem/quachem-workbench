@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
 import { useAppearance } from "./appearance";
+import { CurrentProjectProvider, useCurrentProject } from "./current-project";
 import { TONE_EDGE } from "../ui/icons";
 
 // Development only: the shipped bundle has no mock API, so it leaves the demo controls out.
@@ -69,7 +70,12 @@ function SignedOut() {
 }
 
 export function Layout() {
+  return <CurrentProjectProvider><LayoutFrame /></CurrentProjectProvider>;
+}
+
+function LayoutFrame() {
   const api = useApi();
+  const { projectId } = useCurrentProject();
   const navigate = useNavigate();
   const { link } = useLink();
   const views = useConnectionViews();
@@ -107,7 +113,7 @@ export function Layout() {
           <ul className="flex flex-col gap-0.5">
             {NAV.map((n) => (
               <li key={n.to}>
-                <Link to={n.to} activeProps={{ "aria-current": "page" }}
+                <Link to={n.to} search={n.to === "/submit" && projectId ? { project: projectId } : undefined} activeProps={{ "aria-current": "page" }}
                   className="flex h-8 items-center gap-2 rounded-md px-2.5 text-text2 no-underline hover:bg-head data-[status=active]:bg-brand-tint data-[status=active]:font-semibold data-[status=active]:text-brand">
                   <n.icon aria-hidden="true" className="size-4" />
                   <span className="flex-1">{n.label}</span>
