@@ -136,9 +136,9 @@ export interface WorkbenchApi {
   /** Build the 3D structure of a SMILES string, a sketch or a structure file, on the researcher's computer. */
   prepareMolecule(body: PrepareIn): Promise<PreparedOut>;
   /** Check a SMILES string as the researcher types: its formula, or a plain-language explanation of what is wrong. Nothing is prepared. */
-  checkSmiles(text: string): Promise<CheckOut>;
+  checkSmiles(text: string, signal?: AbortSignal): Promise<CheckOut>;
   /** A 2D drawing of a structure as an SVG image, to show in an img element. */
-  depict(body: DepictIn): Promise<Blob>;
+  depict(body: DepictIn, signal?: AbortSignal): Promise<Blob>;
   /** The same structure as a MOL block with 2D coordinates, to reopen it in the sketcher. */
   depictMolblock(body: DepictIn): Promise<DepictOut>;
   /**

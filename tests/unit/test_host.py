@@ -713,12 +713,54 @@ def test_a_ctrl_c_that_the_interrupt_hook_leaves_stops_the_service():
     assert left.should_exit is True
 
 
-def test_rdkit_parse_messages_go_to_the_service_log_and_not_the_terminal(capfd, caplog):
+def _route_rdkit_to_a_fresh_logger():
+    import logging
+
     from qchem_workbench.service.host import route_rdkit_log
     route_rdkit_log()
+    return logging.getLogger("rdkit")
+
+
+def test_an_rdkit_parse_error_goes_to_the_log_and_not_the_terminal(capfd, caplog):
     from rdkit import Chem
+    _route_rdkit_to_a_fresh_logger()
     with caplog.at_level("INFO"):
         assert Chem.MolFromSmiles("O2") is None
     out, err = capfd.readouterr()
     assert "SMILES Parse Error" not in out + err
     assert any("SMILES Parse Error" in r.getMessage() for r in caplog.records)
+
+
+def test_an_rdkit_sanitisation_message_goes_to_the_log_and_not_the_terminal(capfd, caplog):
+    from rdkit import Chem
+    _route_rdkit_to_a_fresh_logger()
+    with caplog.at_level("INFO"):
+        assert Chem.MolFromSmiles("C(C)(C)(C)(C)C") is None
+    out, err = capfd.readouterr()
+    assert "Explicit valence" not in out + err
+    assert any("Explicit valence" in r.getMessage() for r in caplog.records)
+
+
+def test_with_the_service_log_configured_an_rdkit_error_is_written_to_service_log_only(
+        tmp_path, capfd):
+    import logging
+
+    from rdkit import Chem
+
+    from qchem_workbench.service.host import _configure_logging
+    home = Home(tmp_path / "home")
+    home.ensure()
+    handler = _configure_logging(home)
+    root_handlers = logging.getLogger().handlers[:]
+    logging.getLogger().handlers.clear()  # the service's root has none; pytest's own are removed
+    try:
+        assert Chem.MolFromSmiles("O2") is None
+        handler.flush()
+    finally:
+        logging.getLogger().handlers[:] = root_handlers
+        for name in ("qchem_workbench", "uvicorn", "rdkit"):
+            logging.getLogger(name).removeHandler(handler)
+        handler.close()
+    out, err = capfd.readouterr()
+    assert "SMILES Parse Error" not in out + err
+    assert "SMILES Parse Error" in (home.logs / "service.log").read_text(encoding="utf-8")

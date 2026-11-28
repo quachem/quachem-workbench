@@ -436,3 +436,11 @@ def test_the_molblock_of_ethanol_has_three_heavy_atoms_and_two_bonds(api_env):
                             params={"molblock": 1}, json={"format": "smiles", "text": "CCO",
                                                           "theme": "light"})
     assert r.json()["molblock"].splitlines()[3].split()[:2] == ["3", "2"]
+
+
+def test_checking_a_smiles_string_of_more_than_300_atoms_says_so_in_plain_words(api_env):
+    body = api_env.client.post("/api/v1/molecules/check", headers=api_env.auth(),
+                               json={"text": "C" * 120}).json()
+    assert body["ok"] is False
+    assert body["problems"][0]["message"] == (
+        "This molecule has 362 atoms with its hydrogens; the workbench handles at most 300.")

@@ -126,7 +126,23 @@ describe("the bundle check with the sketcher page", () => {
     // The sketcher's chunk measured 21,041,310 bytes (vite build, 2026-11-26). Under another name
     // only the budget catches it.
     const r = bundle({ ...base, "main.js": 'import"./client.js";import("./editor-x.js")', "editor-x.js": "x".repeat(21_041_310) });
-    expect([r.status, r.out]).toEqual([1, expect.stringMatching(/the interface page loads \d+ bytes of JavaScript, over its budget of 610000/)]);
+    expect([r.status, r.out]).toEqual([1, expect.stringMatching(/editor-x\.js is \d+ bytes, over the budget of 610000 for one chunk/)]);
+  });
+  it("does not count a chunk that loads only when a screen opens in the budget of the initial JavaScript", () => {
+    const lazy = `//${"x".repeat(300_000)}`;
+    const r = bundle({ ...base, "main.js": 'import"./client.js";import("./Screen-a.js");import("./Screen-b.js")',
+      "Screen-a.js": lazy, "Screen-b.js": lazy, "Screen-c.js": lazy });
+    expect(r.status).toBe(0);
+  });
+  it("counts the same chunks in the budget when the page imports them statically", () => {
+    const part = `//${"x".repeat(300_000)}`;
+    const r = bundle({ ...base, "main.js": 'import"./client.js";import"./a.js";import"./b.js";import"./c.js"',
+      "a.js": part, "b.js": part, "c.js": part });
+    expect([r.status, r.out]).toEqual([1, expect.stringContaining("over its budget of 610000")]);
+  });
+  it("still checks a lazy chunk for styles added at run time", () => {
+    const r = bundle({ ...base, "main.js": 'import"./client.js";import("./Screen-a.js")', "Screen-a.js": STYLE });
+    expect([r.status, r.out]).toEqual([1, expect.stringContaining("Screen-a.js creates a <style> element")]);
   });
   it("fails the mock API in a sketcher-only file too", () => {
     expect(bundle({ ...base, "sketcher.js": 'import"./client.js";"job-acetaldehyde"' }).status).toBe(1);

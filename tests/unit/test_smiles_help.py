@@ -44,9 +44,12 @@ def test_a_two_digit_ring_number_that_closes_is_not_a_problem():
     assert explain_smiles("C%10CCCCC%10") == []
 
 
-def test_a_word_reads_as_a_name_and_a_smiles_string_does_not():
-    assert [looks_like_name(t) for t in ("water", "acetic acid", "CCO", "c1ccccc1", "O")] == [
-        True, True, False, False, False]
+def test_a_word_and_a_phrase_read_as_names():
+    assert [looks_like_name(t) for t in ("water", "acetic acid")] == [True, True]
+
+
+def test_smiles_strings_do_not_read_as_names():
+    assert [looks_like_name(t) for t in ("CCO", "c1ccccc1", "O")] == [False, False, False]
 
 
 def test_a_name_is_explained_as_a_name_with_the_water_example():

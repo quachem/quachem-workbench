@@ -172,3 +172,34 @@ def test_molecule_draw_refuses_to_replace_a_file_without_force(cli_client, tmp_p
     out.write_text("old")
     code, body = _invoke("molecule", "draw", "--smiles", "CCO", "--out", str(out))
     assert code == 2 and "--force" in body["error"] and out.read_text() == "old"
+
+
+def test_molecule_draw_reads_an_xyz_file_and_writes_its_mol_block(cli_client, tmp_path):
+    pair = tmp_path / "co.xyz"
+    pair.write_text("2\nC-O\nC 0.000 0.000 0.000\nO 1.430 0.000 0.000\n")
+    out = tmp_path / "co.mol"
+    code, body = _invoke("molecule", "draw", "--file", str(pair), "--molblock", "--out", str(out))
+    assert (code, body["kind"]) == (0, "molblock")
+    assert out.read_text(encoding="utf-8").splitlines()[3].split()[:2] == ["2", "1"]
+
+
+def test_molecule_draw_dark_uses_light_ink_and_the_default_uses_dark_ink(cli_client, tmp_path):
+    light, dark = tmp_path / "light.svg", tmp_path / "dark.svg"
+    assert _invoke("molecule", "draw", "--smiles", "CCO", "--out", str(light))[0] == 0
+    assert _invoke("molecule", "draw", "--smiles", "CCO", "--dark", "--out", str(dark))[0] == 0
+    assert "#1E232B" in light.read_text(encoding="utf-8").upper()
+    assert "#E0E5ED" in dark.read_text(encoding="utf-8").upper()
+
+
+def test_molecule_draw_exits_2_with_the_services_reason_for_text_rdkit_cannot_read(
+        cli_client, tmp_path):
+    code, body = _invoke("molecule", "draw", "--smiles", "O2", "--out", str(tmp_path / "x.svg"))
+    assert code == 2 and "could not read" in body["error"]
+    assert not (tmp_path / "x.svg").exists()
+
+
+def test_molecule_draw_refuses_a_file_with_an_unknown_extension(cli_client, tmp_path):
+    other = tmp_path / "water.cif"
+    other.write_text("x")
+    code, body = _invoke("molecule", "draw", "--file", str(other), "--out", str(tmp_path / "x.svg"))
+    assert code == 2 and ".mol, .xyz" in body["error"]

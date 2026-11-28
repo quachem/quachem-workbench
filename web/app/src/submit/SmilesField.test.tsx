@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MockWorkbench } from "../api/mock/mockApi";
+import { ApiError } from "../api/port";
 import { ApiProvider } from "../app/api-context";
 import { CHECK_DELAY_MS, SmilesField } from "./SmilesField";
 
@@ -21,7 +22,7 @@ function setup(onLookUp = vi.fn()) {
     await user.type(screen.getByLabelText("SMILES"), text);
     await act(async () => { vi.advanceTimersByTime(CHECK_DELAY_MS); });
   };
-  return { check, onLookUp, type, user };
+  return { api, check, onLookUp, type, user };
 }
 
 beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); });
@@ -68,5 +69,35 @@ describe("the SMILES field", () => {
     await type("O.C");
     expect(screen.getByLabelText("SMILES").getAttribute("aria-invalid")).toBe("false");
     expect(await screen.findByText(/The dot separates molecules/)).toBeTruthy();
+  });
+
+  it("says in plain words that it could not check when the service is busy", async () => {
+    const { api, type } = setup();
+    vi.spyOn(api, "checkSmiles").mockRejectedValue(new ApiError(503, "the service is checking other structures; try again in a moment"));
+    await type("CCO");
+    expect(await screen.findByText("The workbench could not check this string just now. The service checks it again when you submit the job.")).toBeTruthy();
+  });
+
+  it("cancels the request for earlier text when the researcher types on", async () => {
+    const { api, type } = setup();
+    const signals: AbortSignal[] = [];
+    vi.spyOn(api, "checkSmiles").mockImplementation((_text, signal) => {
+      signals.push(signal!);
+      return new Promise(() => {});
+    });
+    await type("C");
+    await type("C");
+    expect(signals.length).toBe(2);
+    expect(signals[0]!.aborted).toBe(true);
+    expect(signals[1]!.aborted).toBe(false);
+  });
+
+  it("keeps the previous formula on screen while the next check runs", async () => {
+    const { api, type } = setup();
+    await type("CCO");
+    await screen.findByText("C2H6O, 9 atoms");
+    vi.spyOn(api, "checkSmiles").mockImplementation(() => new Promise(() => {}));
+    await type("C");
+    expect(screen.getByText("C2H6O, 9 atoms")).toBeTruthy();
   });
 });

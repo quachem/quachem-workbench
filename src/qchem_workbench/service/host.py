@@ -121,6 +121,17 @@ def route_rdkit_log() -> None:
 
     rdBase.LogToPythonLogger()
     RDLogger.logger().setLevel(RDLogger.INFO)
+    # LogToPythonLogger adds its own handler that writes to stderr; remove it, so that only the
+    # handlers the caller adds (the service log's file) receive the messages.
+    rdkit_logger = logging.getLogger("rdkit")
+    for handler in list(rdkit_logger.handlers):
+        if (isinstance(handler, logging.StreamHandler)
+                and not isinstance(handler, logging.FileHandler)):
+            rdkit_logger.removeHandler(handler)
+    # With no handler and no propagation Python prints each record on stderr (logging's last
+    # resort), so the messages propagate to the logging root, where a handler always exists
+    # while the service runs (the service log's, added in _configure_logging).
+    rdkit_logger.propagate = True
 
 
 def _configure_logging(home: Home) -> logging.Handler:
@@ -135,8 +146,8 @@ def _configure_logging(home: Home) -> logging.Handler:
     # them, with any traceback, on the terminal that runs the service (qcw start).
     logging.getLogger("uvicorn").addHandler(handler)
     # RDKit's messages, once routed to logging, go to the same file and not to the terminal.
-    logging.getLogger("rdkit").addHandler(handler)
     route_rdkit_log()
+    logging.getLogger("rdkit").addHandler(handler)
     return handler
 
 

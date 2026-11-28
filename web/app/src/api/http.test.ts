@@ -91,6 +91,21 @@ describe("the service adapter", () => {
     expect(seen[0]!.url).toBe("http://127.0.0.1:8765/api/v1/lookup/name?q=vinyl%20alcohol");
   });
 
+  it("hands the caller's abort signal to the request, as a real fetch does, so a superseded check is cancelled", async () => {
+    const signals: AbortSignal[] = [];
+    const fetchImpl = vi.fn(async (input: Request) => {
+      signals.push(input.signal);
+      if (input.signal.aborted) throw new DOMException("aborted", "AbortError");
+      return new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } });
+    });
+    const api = new HttpWorkbench({ baseUrl: "http://127.0.0.1:8765", fetch: fetchImpl as unknown as typeof fetch, sessionKey: () => KEY });
+    const stop = new AbortController();
+    stop.abort();
+    await expect(api.checkSmiles("CCO", stop.signal)).rejects.toBeDefined();
+    await expect(api.depict({ format: "smiles", text: "CCO", theme: "light" }, stop.signal)).rejects.toBeDefined();
+    expect(signals.map((s) => s.aborted)).toEqual([true, true]);
+  });
+
   it("sends no session key when this tab has none", async () => {
     const { api, seen } = answering(401, { detail: "no credential" }, null);
     await expect(api.projects()).rejects.toMatchObject({ status: 401 });

@@ -2,7 +2,7 @@
 // shown through an <img> element from a blob: URL, so no script in it runs (the page policy allows
 // img-src blob:, docs/decisions.md). The URL is revoked when the structure changes and when the
 // component goes away.
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import type { DepictIn } from "../api/types";
 import { useApi } from "../app/api-context";
@@ -18,8 +18,9 @@ export function Depiction({ source, label }: { source: DepictionSource; label: s
   const { resolved } = useAppearance();
   const drawing = useQuery({
     queryKey: ["depiction", source.format, source.text, resolved],
-    queryFn: () => api.depict({ format: source.format, text: source.text, theme: resolved }),
-    staleTime: Infinity, retry: false });
+    queryFn: ({ signal }) => api.depict({ format: source.format, text: source.text, theme: resolved }, signal),
+    // The previous drawing stays until the new one arrives, so the form does not jump.
+    staleTime: Infinity, retry: false, placeholderData: keepPreviousData });
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     if (!drawing.data) { setUrl(null); return; }

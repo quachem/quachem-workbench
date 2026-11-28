@@ -859,8 +859,9 @@ export class MockWorkbench implements WorkbenchApi {
    * The browser has no RDKit, so the mock explains only the mistakes the service's explanations
    * were written for (chem/smiles_help.py) and reads the strings in prepared.json.
    */
-  async checkSmiles(text: string): Promise<CheckOut> {
+  async checkSmiles(text: string, signal?: AbortSignal): Promise<CheckOut> {
     this.ready();
+    signal?.throwIfAborted();
     const t = text.trim();
     const explained = MOCK_CHECKS[t];
     if (explained !== undefined) return structuredClone(explained);
@@ -871,8 +872,9 @@ export class MockWorkbench implements WorkbenchApi {
   }
 
   /** The mock draws one fixed picture; the service draws the structure it is given. */
-  async depict(body: DepictIn): Promise<Blob> {
+  async depict(body: DepictIn, signal?: AbortSignal): Promise<Blob> {
     this.ready();
+    signal?.throwIfAborted();
     if (body.text.trim() === "") throw new ApiError(422, "RDKit could not read this structure");
     return new Blob([depictionSvg], { type: "image/svg+xml" });
   }

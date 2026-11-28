@@ -3,7 +3,7 @@
 // shows what it found: the formula and a 2D picture for a string RDKit reads, or a plain
 // explanation of the mistake with what to type instead. A string with a dot is several molecules,
 // not a mistake: the form's "Use these molecules" button deals with it.
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useState } from "react";
 import { Hint } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
@@ -35,8 +35,8 @@ export function SmilesField({ value, onChange, onLookUp, label }: { value: strin
   const ids = { input: useId(), message: useId() };
   const text = value.trim();
   const settled = useAfterQuietTime(text, CHECK_DELAY_MS).trim();
-  const check = useQuery({ queryKey: ["smiles-check", settled], queryFn: () => api.checkSmiles(settled),
-    enabled: settled !== "", staleTime: Infinity, retry: false });
+  const check = useQuery({ queryKey: ["smiles-check", settled], queryFn: ({ signal }) => api.checkSmiles(settled, signal),
+    enabled: settled !== "", staleTime: Infinity, retry: false, placeholderData: keepPreviousData });
   const settings = useQuery({ queryKey: ["settings"], queryFn: () => api.settings() });
   const lookupOn = settings.data?.name_lookup === true;
   const lookupOff = settings.data?.name_lookup === false;
@@ -47,8 +47,11 @@ export function SmilesField({ value, onChange, onLookUp, label }: { value: strin
     const timer = setTimeout(() => setSlow(true), SLOW_CHECK_MS);
     return () => clearTimeout(timer);
   }, [waiting]);
-  // The answer is shown only for the text that is in the field now.
-  const answer = settled === text && text !== "" ? check.data : undefined;
+  // The previous answer stays on screen, dimmed, while the answer for the new text is on its way,
+  // so the form does not jump with every pause in typing.
+  const stale = text !== settled || check.isPlaceholderData;
+  const answer = text !== "" ? check.data : undefined;
+  const failed = text !== "" && !stale && check.isError;
   const problems = answer && !answer.ok ? answer.problems : [];
   const invalid = problems.length > 0;
   return (
@@ -57,7 +60,7 @@ export function SmilesField({ value, onChange, onLookUp, label }: { value: strin
       <Input id={ids.input} className="font-mono" value={value} onChange={(e) => onChange(e.target.value)} placeholder="CC=O"
         spellCheck={false} autoComplete="off" aria-invalid={invalid} aria-describedby={ids.message} />
       <Hint>{SMILES_HINT}</Hint>
-      <div id={ids.message} aria-live="polite">
+      <div id={ids.message} aria-live="polite" aria-busy={stale} className={stale ? "opacity-60" : undefined}>
         {problems.map((p) => (
           <Marking key={p.message} as="div" tone="error" className="my-1">
             <p className="font-medium">{p.message}</p>
@@ -79,6 +82,7 @@ export function SmilesField({ value, onChange, onLookUp, label }: { value: strin
             <Depiction source={{ format: "smiles", text }} label={`2D drawing of the SMILES string ${text}`} />
           </>
         )}
+        {failed && <Hint role="status">The workbench could not check this string just now. The service checks it again when you submit the job.</Hint>}
         {text !== "" && slow && answer === undefined && <Hint role="status">Checking...</Hint>}
       </div>
     </div>

@@ -221,6 +221,13 @@ def check_smiles(body: CheckIn, ctx: Ctx, who: Who) -> CheckOut:
                                                        position=p.position)
                                       for p in explain_smiles(text)])
         with_hydrogens = Chem.AddHs(mol)
+        if with_hydrogens.GetNumAtoms() > MAX_ATOMS:
+            return CheckOut(ok=False, formula=None, atoms=None, fragments=0, looks_like_name=False,
+                            problems=[SmilesProblemOut(
+                                message=f"This molecule has {with_hydrogens.GetNumAtoms()} atoms "
+                                        f"with its hydrogens; the workbench handles at most "
+                                        f"{MAX_ATOMS}.",
+                                fix="Draw a smaller molecule or a fragment of it.", position=None)])
         return CheckOut(ok=True, formula=rdMolDescriptors.CalcMolFormula(with_hydrogens),
                         atoms=with_hydrogens.GetNumAtoms(),
                         fragments=len(Chem.GetMolFrags(mol)), problems=[], looks_like_name=name)

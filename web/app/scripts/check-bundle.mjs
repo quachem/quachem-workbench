@@ -28,7 +28,10 @@ const assets = join(dist, "assets");
  * lucide icons measured 554,751 bytes in all (docs/decisions.md), and the budget kept 20 kB above
  * that. Plan 3's targets screen and login prompts brought it to 587,476 bytes, and the budget is
  * that rounded up to the next 10 kB plus 20 kB. It still fails a build that pulls the sketcher's
- * 21 MB chunk into the interface page. The 3D editor demo (web/editor) carries three.js and passes
+ * 21 MB chunk into the interface page. The budget counts the JavaScript the page loads before any
+ * screen is opened: all screens except the Jobs list are lazy chunks (src/app/router.tsx) that do
+ * not count, so a later screen adds to its own chunk (docs/decisions.md, "Interface code
+ * splitting"). Files the page may load later, such as those chunks, still pass every policy check. The 3D editor demo (web/editor) carries three.js and passes
  * its own budget with --budget. */
 const MAIN_JS_BUDGET = budgetAt >= 0 ? Number(args[budgetAt + 1]) : 610_000;
 
@@ -40,17 +43,23 @@ function linkedFiles(html) {
   return [...html.matchAll(/(?:src|href)="(?:\.)?\/(assets\/[^"]+)"/g)].map((m) => m[1].replace(/^assets\//, ""));
 }
 
-function importsOf(file) {
+/** The files a script loads. With `dynamic` false only what it imports statically (and the
+ * WebAssembly it names with new URL), which is what the page loads before anything is opened;
+ * with `dynamic` true also what it imports with import() and what Vite lists for preloading,
+ * which load when a screen or the sketcher is first opened. */
+function importsOf(file, dynamic) {
   const text = read(join(assets, file));
   const names = new Set();
-  for (const m of text.matchAll(/(?:from\s*|import\s*\(?\s*)["'`]\.\/([^"'`]+\.(?:js|css|wasm))["'`]/g)) names.add(m[1]);
+  const pattern = dynamic ? /(?:from\s*|import\s*\(?\s*)["'`]\.\/([^"'`]+\.(?:js|css|wasm))["'`]/g
+    : /(?:from\s*|import\s*)["'`]\.\/([^"'`]+\.(?:js|css|wasm))["'`]/g;
+  for (const m of text.matchAll(pattern)) names.add(m[1]);
   for (const m of text.matchAll(/new URL\(\s*["'`](?:\.\/)?(?:assets\/)?([^"'`/]+\.(?:js|wasm))["'`]/g)) names.add(m[1]);
   // Vite lists a chunk's dependencies in a map of paths such as "assets/x.js".
-  for (const m of text.matchAll(/["'`]assets\/([^"'`/]+\.(?:js|css|wasm))["'`]/g)) names.add(m[1]);
+  if (dynamic) for (const m of text.matchAll(/["'`]assets\/([^"'`/]+\.(?:js|css|wasm))["'`]/g)) names.add(m[1]);
   return [...names].filter((n) => existsSync(join(assets, n)));
 }
 
-function reachable(htmlName) {
+function reachable(htmlName, dynamic = true) {
   const html = read(join(dist, htmlName));
   const seen = new Set();
   const queue = linkedFiles(html);
@@ -58,7 +67,7 @@ function reachable(htmlName) {
     const file = queue.pop();
     if (seen.has(file) || !existsSync(join(assets, file))) continue;
     seen.add(file);
-    if (file.endsWith(".js")) queue.push(...importsOf(file));
+    if (file.endsWith(".js")) queue.push(...importsOf(file, dynamic));
   }
   return seen;
 }
@@ -81,7 +90,11 @@ if (process.argv.includes("--interface")) {
   }
 }
 
+// `main` is everything the interface page can ever load, for the policy checks and for telling the
+// sketcher's own files apart; `initial` is what it loads before any screen is opened, which the
+// budget measures (screens other than the Jobs list are chunks of their own).
 const main = reachable("index.html");
+const initial = reachable("index.html", false);
 const sketcherPage = existsSync(join(dist, "sketcher.html"));
 const sketcherHtml = sketcherPage ? read(join(dist, "sketcher.html")) : "";
 if (/<script(?![^>]*\bsrc=)[^>]*>/i.test(sketcherHtml)) problems.push("sketcher.html has an inline <script>");
@@ -137,7 +150,14 @@ if (sketcherPage) {
     if (/^sketcher[-.]/.test(file) || /indigo/i.test(file)) problems.push(`${file} is the sketcher's file, loaded by the interface page`);
   }
 }
-const mainJs = [...main].filter((f) => f.endsWith(".js")).reduce((n, f) => n + statSync(join(assets, f)).size, 0);
+const mainJs = [...initial].filter((f) => f.endsWith(".js")).reduce((n, f) => n + statSync(join(assets, f)).size, 0);
+// A chunk the page loads later is not in the initial total, so no single chunk may be larger than
+// the whole budget: a sketcher-sized chunk under any name still fails.
+for (const file of main) {
+  if (!file.endsWith(".js")) continue;
+  const size = statSync(join(assets, file)).size;
+  if (size > MAIN_JS_BUDGET) problems.push(`${file} is ${size} bytes, over the budget of ${MAIN_JS_BUDGET} for one chunk the interface page can load`);
+}
 if (mainJs > MAIN_JS_BUDGET) problems.push(`the interface page loads ${mainJs} bytes of JavaScript, over its budget of ${MAIN_JS_BUDGET}`);
 
 // What ships must also pass the copyleft policy (web/scripts/bundled.ts): every WebAssembly module

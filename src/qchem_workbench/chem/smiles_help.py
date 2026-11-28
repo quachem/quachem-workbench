@@ -23,7 +23,10 @@ class SmilesProblem:
 
 def looks_like_name(text: str) -> bool:
     """True for text such as "water" or "acetic acid": letters in words of three or more, with
-    lowercase runs that SMILES never writes outside an aromatic ring."""
+    lowercase runs that SMILES never writes outside an aromatic ring. Documented edge case: a
+    valid SMILES string such as "Cccc" (a capital followed by an aromatic run) also reads as a
+    name here; the service has already read it as SMILES before this matters, so only a string
+    RDKit cannot read is ever offered for lookup."""
     t = text.strip()
     return bool(_NAMEISH.match(t)) and not _SMILES_ONLY.fullmatch(t)
 

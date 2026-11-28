@@ -231,11 +231,11 @@ export class HttpWorkbench implements WorkbenchApi {
   prepareMolecule(body: PrepareIn): Promise<PreparedOut> {
     return this.call(() => this.client.POST("/api/v1/molecules/prepare", { body }));
   }
-  checkSmiles(text: string): Promise<CheckOut> {
-    return this.call(() => this.client.POST("/api/v1/molecules/check", { body: { text } }));
+  checkSmiles(text: string, signal?: AbortSignal): Promise<CheckOut> {
+    return this.call(() => this.client.POST("/api/v1/molecules/check", { body: { text }, signal }));
   }
-  depict(body: DepictIn): Promise<Blob> {
-    return this.call(() => this.client.POST("/api/v1/molecules/depict", { body, parseAs: "blob" }));
+  depict(body: DepictIn, signal?: AbortSignal): Promise<Blob> {
+    return this.call(() => this.client.POST("/api/v1/molecules/depict", { body, parseAs: "blob", signal }));
   }
   depictMolblock(body: DepictIn): Promise<DepictOut> {
     return this.call(() => this.client.POST("/api/v1/molecules/depict", { body, params: { query: { molblock: true } } }));

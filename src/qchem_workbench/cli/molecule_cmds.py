@@ -14,6 +14,25 @@ _FORMATS = {".xyz": "xyz", ".mol": "mol", ".sdf": "sdf", ".pdb": "pdb"}
 MAX_FILE_BYTES = 1_000_000
 
 
+_DRAW_FORMATS = {".mol": "mol", ".xyz": "xyz"}
+
+
+def _read_structure(file: Path, formats: dict[str, str], as_json: bool) -> tuple[str, str]:
+    """The format (from the extension) and text of a structure file, or a plain refusal."""
+    fmt = formats.get(file.suffix.lower())
+    if fmt is None:
+        common.fail(f"{file.name}: the format is taken from the extension, which must be one of "
+                    f"{', '.join(formats)}", common.EXIT_INPUT, as_json)
+    try:
+        if file.stat().st_size > MAX_FILE_BYTES:
+            common.fail(f"{file} is larger than {MAX_FILE_BYTES} bytes, more than a "
+                        "structure file needs", common.EXIT_INPUT, as_json)
+        return fmt, file.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        common.fail(f"could not read {file}: {getattr(exc, 'strerror', None) or exc}",
+                    common.EXIT_INPUT, as_json)
+
+
 @molecule_app.command("prepare", help="Build a 3D structure with RDKit from a SMILES string "
                       "(--smiles) or a MOL, SDF, PDB or XYZ file (--file), on this computer. A "
                       "structure may have at most 300 atoms with its hydrogens. --out writes it "
@@ -35,18 +54,7 @@ def prepare(
     if (smiles is None) == (file is None):
         common.fail("give exactly one of --smiles and --file", common.EXIT_INPUT, as_json)
     if file is not None:
-        fmt = _FORMATS.get(file.suffix.lower())
-        if fmt is None:
-            common.fail(f"{file.name}: the format is taken from the extension, which must be "
-                        "one of .xyz, .mol, .sdf or .pdb", common.EXIT_INPUT, as_json)
-        try:
-            if file.stat().st_size > MAX_FILE_BYTES:
-                common.fail(f"{file} is larger than {MAX_FILE_BYTES} bytes, more than a "
-                            "structure file needs", common.EXIT_INPUT, as_json)
-            text = file.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError) as exc:
-            common.fail(f"could not read {file}: {getattr(exc, 'strerror', None) or exc}",
-                        common.EXIT_INPUT, as_json)
+        fmt, text = _read_structure(file, _FORMATS, as_json)
     else:
         fmt, text = "smiles", smiles
     client = common.service(None, as_json)
@@ -164,18 +172,7 @@ def draw(
     if out.exists() and not force:
         common.fail(f"{out} exists; give --force to replace it", common.EXIT_INPUT, as_json)
     if file is not None:
-        fmt = {".mol": "mol", ".xyz": "xyz"}.get(file.suffix.lower())
-        if fmt is None:
-            common.fail(f"{file.name}: the format is taken from the extension, which must be "
-                        "one of .mol or .xyz", common.EXIT_INPUT, as_json)
-        try:
-            if file.stat().st_size > MAX_FILE_BYTES:
-                common.fail(f"{file} is larger than {MAX_FILE_BYTES} bytes, more than a "
-                            "structure file needs", common.EXIT_INPUT, as_json)
-            source = file.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError) as exc:
-            common.fail(f"could not read {file}: {getattr(exc, 'strerror', None) or exc}",
-                        common.EXIT_INPUT, as_json)
+        fmt, source = _read_structure(file, _DRAW_FORMATS, as_json)
     else:
         fmt, source = "smiles", smiles
     client = common.service(None, as_json)
