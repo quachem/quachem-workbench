@@ -33,7 +33,7 @@ const assets = join(dist, "assets");
  * not count, so a later screen adds to its own chunk (docs/decisions.md, "Interface code
  * splitting"). Files the page may load later, such as those chunks, still pass every policy check. The 3D editor demo (web/editor) carries three.js and passes
  * its own budget with --budget. */
-const MAIN_JS_BUDGET = budgetAt >= 0 ? Number(args[budgetAt + 1]) : 610_000;
+const MAIN_JS_BUDGET = budgetAt >= 0 ? Number(args[budgetAt + 1]) : 520_000;
 
 const problems = [];
 const read = (path) => readFileSync(path, "utf8");

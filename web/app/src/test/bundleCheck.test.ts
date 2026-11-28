@@ -118,15 +118,15 @@ describe("the bundle check with the sketcher page", () => {
     const r = bundle({ ...base, "sketcher.js": 'import"./client.js";new URL("./engine.wasm",import.meta.url)', "engine.wasm": "x" });
     expect([r.status, r.out]).toEqual([1, expect.stringContaining("assets/engine.wasm: an unknown WebAssembly module")]);
   });
-  it("fails an interface page that is over its JavaScript budget of 610000 bytes", () => {
-    const r = bundle({ ...base, "main.js": `import"./client.js";//${"x".repeat(610_001)}` });
-    expect([r.status, r.out]).toEqual([1, expect.stringContaining("over its budget of 610000")]);
+  it("fails an interface page that is over its JavaScript budget of 520000 bytes", () => {
+    const r = bundle({ ...base, "main.js": `import"./client.js";//${"x".repeat(520_001)}` });
+    expect([r.status, r.out]).toEqual([1, expect.stringContaining("over its budget of 520000")]);
   });
   it("fails an interface page that loads a chunk the size of the sketcher's, whatever the chunk is called", () => {
     // The sketcher's chunk measured 21,041,310 bytes (vite build, 2026-11-26). Under another name
     // only the budget catches it.
     const r = bundle({ ...base, "main.js": 'import"./client.js";import("./editor-x.js")', "editor-x.js": "x".repeat(21_041_310) });
-    expect([r.status, r.out]).toEqual([1, expect.stringMatching(/editor-x\.js is \d+ bytes, over the budget of 610000 for one chunk/)]);
+    expect([r.status, r.out]).toEqual([1, expect.stringMatching(/editor-x\.js is \d+ bytes, over the budget of 520000 for one chunk/)]);
   });
   it("does not count a chunk that loads only when a screen opens in the budget of the initial JavaScript", () => {
     const lazy = `//${"x".repeat(300_000)}`;
