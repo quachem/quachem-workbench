@@ -1,0 +1,502 @@
+{
+  "commands": {
+    "qcw": {
+      "options": []
+    },
+    "qcw approvals": {
+      "options": []
+    },
+    "qcw approvals list": {
+      "options": [
+        "--json"
+      ]
+    },
+    "qcw edit": {
+      "options": []
+    },
+    "qcw edit commands": {
+      "options": [
+        "--json"
+      ]
+    },
+    "qcw edit run": {
+      "options": [
+        "--actor",
+        "--command",
+        "--json",
+        "--log-out",
+        "--out",
+        "--replay",
+        "--script",
+        "-c"
+      ]
+    },
+    "qcw engine": {
+      "options": []
+    },
+    "qcw engine build": {
+      "options": [
+        "--json",
+        "--tag"
+      ]
+    },
+    "qcw engine info": {
+      "options": [
+        "--image",
+        "--json"
+      ]
+    },
+    "qcw guide": {
+      "options": [
+        "--json"
+      ]
+    },
+    "qcw index": {
+      "options": []
+    },
+    "qcw index rebuild": {
+      "options": [
+        "--actor",
+        "--json"
+      ]
+    },
+    "qcw jobs": {
+      "options": []
+    },
+    "qcw jobs cancel": {
+      "options": [
+        "--actor",
+        "--json"
+      ]
+    },
+    "qcw jobs list": {
+      "options": [
+        "--all",
+        "--json",
+        "--limit",
+        "--offset",
+        "--order",
+        "--project",
+        "--search",
+        "--set",
+        "--state",
+        "--target"
+      ]
+    },
+    "qcw jobs move": {
+      "options": [
+        "--actor",
+        "--after",
+        "--before",
+        "--bottom",
+        "--json",
+        "--top"
+      ]
+    },
+    "qcw jobs priority": {
+      "options": [
+        "--actor",
+        "--json"
+      ]
+    },
+    "qcw jobs rerun": {
+      "options": [
+        "--actor",
+        "--json",
+        "--target"
+      ]
+    },
+    "qcw jobs reschedule": {
+      "options": [
+        "--actor",
+        "--json",
+        "--now",
+        "--start-at"
+      ]
+    },
+    "qcw jobs result": {
+      "options": [
+        "--json"
+      ]
+    },
+    "qcw jobs show": {
+      "options": [
+        "--json"
+      ]
+    },
+    "qcw jobs wait": {
+      "options": [
+        "--json",
+        "--timeout"
+      ]
+    },
+    "qcw methods": {
+      "options": [
+        "--json"
+      ]
+    },
+    "qcw molecule": {
+      "options": []
+    },
+    "qcw molecule lookup": {
+      "options": [
+        "--json"
+      ]
+    },
+    "qcw molecule prepare": {
+      "options": [
+        "--charge",
+        "--file",
+        "--force",
+        "--json",
+        "--name",
+        "--out",
+        "--smiles"
+      ]
+    },
+    "qcw open": {
+      "options": [
+        "--json",
+        "--page",
+        "--print-url"
+      ]
+    },
+    "qcw project": {
+      "options": []
+    },
+    "qcw project create": {
+      "options": [
+        "--actor",
+        "--json",
+        "--path"
+      ]
+    },
+    "qcw project export": {
+      "options": [
+        "--force",
+        "--json",
+        "--out"
+      ]
+    },
+    "qcw project list": {
+      "options": [
+        "--json"
+      ]
+    },
+    "qcw project register": {
+      "options": [
+        "--actor",
+        "--json"
+      ]
+    },
+    "qcw project show": {
+      "options": [
+        "--json"
+      ]
+    },
+    "qcw run": {
+      "options": [
+        "--actor",
+        "--device",
+        "--json",
+        "--no-approval-wait",
+        "--out",
+        "--project",
+        "--target",
+        "--timeout"
+      ]
+    },
+    "qcw schemas": {
+      "options": [
+        "--json",
+        "--write"
+      ]
+    },
+    "qcw service": {
+      "options": []
+    },
+    "qcw service install": {
+      "options": [
+        "--actor",
+        "--at-boot",
+        "--json"
+      ]
+    },
+    "qcw service restart": {
+      "options": [
+        "--demo",
+        "--json"
+      ]
+    },
+    "qcw service run": {
+      "options": [
+        "--demo",
+        "--json"
+      ]
+    },
+    "qcw service start": {
+      "options": [
+        "--demo",
+        "--json"
+      ]
+    },
+    "qcw service status": {
+      "options": [
+        "--json"
+      ]
+    },
+    "qcw service stop": {
+      "options": [
+        "--json"
+      ]
+    },
+    "qcw service uninstall": {
+      "options": [
+        "--actor",
+        "--at-boot",
+        "--json"
+      ]
+    },
+    "qcw sets": {
+      "options": []
+    },
+    "qcw sets cancel": {
+      "options": [
+        "--actor",
+        "--json"
+      ]
+    },
+    "qcw sets list": {
+      "options": [
+        "--all",
+        "--json",
+        "--limit",
+        "--offset",
+        "--project"
+      ]
+    },
+    "qcw sets reschedule": {
+      "options": [
+        "--actor",
+        "--json",
+        "--now",
+        "--start-at"
+      ]
+    },
+    "qcw sets show": {
+      "options": [
+        "--json"
+      ]
+    },
+    "qcw settings": {
+      "options": []
+    },
+    "qcw settings email": {
+      "options": [
+        "--actor",
+        "--from-address",
+        "--include-names",
+        "--json",
+        "--no-include-names",
+        "--security",
+        "--smtp-host",
+        "--smtp-port",
+        "--to-address",
+        "--username"
+      ]
+    },
+    "qcw settings email-off": {
+      "options": [
+        "--actor",
+        "--json"
+      ]
+    },
+    "qcw settings email-password": {
+      "options": [
+        "--actor",
+        "--from-env",
+        "--json"
+      ]
+    },
+    "qcw settings set": {
+      "options": [
+        "--actor",
+        "--desktop",
+        "--engine-image",
+        "--json",
+        "--name-lookup",
+        "--notify",
+        "--notify-none",
+        "--port",
+        "--projects-root"
+      ]
+    },
+    "qcw settings show": {
+      "options": [
+        "--json"
+      ]
+    },
+    "qcw start": {
+      "options": [
+        "--demo",
+        "--no-browser"
+      ]
+    },
+    "qcw submit": {
+      "options": [
+        "--actor",
+        "--after",
+        "--device",
+        "--json",
+        "--out",
+        "--priority",
+        "--project",
+        "--set-name",
+        "--start-at",
+        "--target"
+      ]
+    },
+    "qcw targets": {
+      "options": []
+    },
+    "qcw targets add-slurm": {
+      "options": [
+        "--account",
+        "--actor",
+        "--auto-reconnect",
+        "--cpus-per-job",
+        "--delayed-handover",
+        "--directive",
+        "--gpu-type",
+        "--gpus",
+        "--host",
+        "--image",
+        "--json",
+        "--key",
+        "--mail",
+        "--mail-type",
+        "--max-concurrent",
+        "--mem",
+        "--module",
+        "--no-agent",
+        "--no-ssh-config",
+        "--partition",
+        "--poll-seconds",
+        "--port",
+        "--root",
+        "--stub",
+        "--time-limit",
+        "--user"
+      ]
+    },
+    "qcw targets add-ssh": {
+      "options": [
+        "--actor",
+        "--auto-reconnect",
+        "--host",
+        "--image",
+        "--json",
+        "--key",
+        "--max-concurrent",
+        "--module",
+        "--no-agent",
+        "--no-ssh-config",
+        "--port",
+        "--root",
+        "--runtime",
+        "--stub",
+        "--user"
+      ]
+    },
+    "qcw targets automation": {
+      "options": []
+    },
+    "qcw targets automation check": {
+      "options": [
+        "--actor",
+        "--json"
+      ]
+    },
+    "qcw targets automation guard": {
+      "options": [
+        "--actor",
+        "--json"
+      ]
+    },
+    "qcw targets automation key": {
+      "options": [
+        "--actor",
+        "--host",
+        "--ipv4",
+        "--ipv6",
+        "--json",
+        "--port",
+        "--regenerate",
+        "--source",
+        "--user"
+      ]
+    },
+    "qcw targets connect": {
+      "options": [
+        "--actor",
+        "--json",
+        "--wait"
+      ]
+    },
+    "qcw targets disconnect": {
+      "options": [
+        "--actor",
+        "--json"
+      ]
+    },
+    "qcw targets image": {
+      "options": []
+    },
+    "qcw targets image build": {
+      "options": [
+        "--actor",
+        "--image",
+        "--json"
+      ]
+    },
+    "qcw targets image cancel": {
+      "options": [
+        "--actor",
+        "--json"
+      ]
+    },
+    "qcw targets list": {
+      "options": [
+        "--json"
+      ]
+    },
+    "qcw targets remove": {
+      "options": [
+        "--actor",
+        "--json"
+      ]
+    },
+    "qcw targets set": {
+      "options": [
+        "--actor",
+        "--all-cpus",
+        "--all-gpus",
+        "--cpus-per-job",
+        "--engine",
+        "--gpu-devices",
+        "--json",
+        "--max-concurrent",
+        "--min-free-disk-mb",
+        "--no-windows",
+        "--remote-file",
+        "--window"
+      ]
+    },
+    "qcw targets show": {
+      "options": [
+        "--json"
+      ]
+    }
+  },
+  "schema_version": 1
+}
