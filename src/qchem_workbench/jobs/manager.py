@@ -85,6 +85,7 @@ class NewJob:
     name: str
     molecule: Molecule
     approval_reasons: tuple[str, ...] = ()  # why this job waits: its molecule's size
+    edit_log: str | None = None  # the 3D editor's command log for the molecule, if any
 
 
 @dataclass(frozen=True)
@@ -628,7 +629,7 @@ class JobManager:
                              approval_reasons=request.approval_reasons + item.approval_reasons,
                              submission_id=submission_id,
                              submission_reasons=request.submission_reasons,
-                             rerun_of=request.rerun_of)
+                             rerun_of=request.rerun_of, edit_log=item.edit_log)
                      for index, item in enumerate(request.molecules)]
             job_set = None
             if set_id is not None:
@@ -1625,10 +1626,11 @@ class JobManager:
                 return
             bundle = JobBundle(job_id=spec.job_id, created_at=self._clock(),
                                molecule=spec.molecule, calculation=spec.calculation, image=image,
-                               target=spec.target, route=spec.route, actor=spec.actor)
+                               target=spec.target, route=spec.route, actor=spec.actor,
+                               edit_log=spec.edit_log)
             bundle_dir.mkdir(parents=True, exist_ok=True)
             # The bundle is rewritten on each attempt so that it names the image that runs.
-            replace_text(bundle_dir / BUNDLE_FILE, bundle.model_dump_json(indent=2))
+            replace_text(bundle_dir / BUNDLE_FILE, bundle.to_json())
             # A start that the target refused for a while records its late start only once.
             late = self._late_reason(status) if status.late_start is None else None
             if late is not None:

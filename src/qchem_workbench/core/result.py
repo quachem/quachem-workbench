@@ -205,6 +205,9 @@ class Provenance(BaseModel):
     actor: str | None
     started_at: datetime
     finished_at: datetime
+    # The 3D editor's command log for the molecule, from the job input (spec section 4,
+    # "Command log"). None when the molecule was not edited there, or the result predates it.
+    edit_log: str | None = None
 
 
 class OptimisationStep(BaseModel):

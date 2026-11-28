@@ -4417,6 +4417,17 @@
             ],
             "title": "Ecp"
           },
+          "edit_log": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edit Log"
+          },
           "engine_patches": {
             "default": [],
             "items": {

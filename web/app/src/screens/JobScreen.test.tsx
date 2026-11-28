@@ -190,3 +190,32 @@ describe("a result that is not a minimum", () => {
     expect([...marked].map((r) => r.querySelector("td")!.textContent)).toEqual(["1"]);
   });
 });
+
+describe("a structure edited in the 3D editor", () => {
+  it("shows the command log on the Provenance tab, with a way to copy it", async () => {
+    const mock = new MockWorkbench({ clock: { now: () => NINE } });
+    const real = mock.result.bind(mock);
+    vi.spyOn(mock, "result").mockImplementation(async (id) => {
+      const out = await real(id);
+      return { ...out, result: { ...out.result, provenance: { ...out.result.provenance, edit_log: "# qcw editor log 1\nfragment methyl, 9  # typed\n" } } };
+    });
+    setup("job-vinyl-alcohol", mock);
+    await userEvent.setup().click(await screen.findByRole("tab", { name: "Provenance" }));
+    expect(await screen.findByRole("heading", { name: "Edited in the 3D editor" })).toBeTruthy();
+    expect(screen.getByTestId("edit-log").textContent).toBe("# qcw editor log 1\nfragment methyl, 9  # typed\n");
+    expect(screen.getByRole("button", { name: /command log/ })).toBeTruthy();
+  });
+
+  it("says nothing about the 3D editor for a structure that was not edited there", async () => {
+    setup("job-vinyl-alcohol");
+    await userEvent.setup().click(await screen.findByRole("tab", { name: "Provenance" }));
+    await screen.findByRole("heading", { name: "Resolved settings" });
+    expect(screen.queryByRole("heading", { name: "Edited in the 3D editor" })).toBeNull();
+  });
+
+  it("offers to edit the result's structure as a new structure on the Structure tab", async () => {
+    setup("job-vinyl-alcohol");
+    await userEvent.setup().click(await screen.findByRole("tab", { name: "Structure" }));
+    expect(await screen.findByRole("button", { name: "Edit as a new structure" })).toBeTruthy();
+  });
+});

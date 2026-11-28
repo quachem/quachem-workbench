@@ -4,6 +4,7 @@ import os
 import stat
 import sys
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
@@ -294,3 +295,29 @@ def test_provenance_records_the_core_potentials_it_used_and_defaults_to_none(
     prov = completed_result.provenance.model_copy(update={"ecp": {"I": "def2-svp"}})
     again = Provenance.model_validate_json(prov.model_dump_json())
     assert again.ecp == {"I": "def2-svp"}
+
+
+def _water_bundle(water, **fields) -> JobBundle:
+    return JobBundle(
+        job_id="33333333-3333-4333-8333-333333333333",
+        created_at=datetime(2026, 11, 23, tzinfo=UTC), molecule=water,
+        calculation=resolve(CalculationRequest(task=Task.SINGLE_POINT)),
+        image=EngineImage(reference="qcw-engine:0.1.0", digest="sha256:" + "b" * 64), **fields)
+
+
+def test_the_result_provenance_keeps_the_structures_edit_log(tmp_path, water):
+    from qchem_workbench.core.inputfile import parse_job_input
+    from qchem_workbench.executors.stub import stub_result
+
+    job = parse_job_input('[calculation]\ntask = "single-point"\n\n[[molecule]]\nname = "water"\n'
+                          'xyz = "1\\n\\nO 0 0 0"\nedit_log = "distance 1, 2, 0.96\\n"\n',
+                          Path("job.toml"))
+    _water_bundle(water, edit_log=job.molecules[0].edit_log).write(tmp_path / "job")
+    result = stub_result(JobBundle.read(tmp_path / "job"), datetime(2026, 11, 23, tzinfo=UTC))
+    assert result.provenance.edit_log == "distance 1, 2, 0.96\n"
+
+
+def test_a_bundle_without_an_edit_log_leaves_the_field_out_of_its_file(tmp_path, water):
+    path = _water_bundle(water).write(tmp_path / "job")
+    assert "edit_log" not in json.loads(path.read_text(encoding="utf-8"))
+    assert JobBundle.read(tmp_path / "job").edit_log is None

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { draftProblems, emptyMolecule, fromFragments, moleculeProblem, toSubmission, withArrivingName, withTypedName, withTypedText, xyzAtomCount, type Draft } from "./draft";
+import { draftProblems, emptyMolecule, fromFragments, moleculeProblem, toSubmission, withArrivingName, withTypedName, withEditedStructure, withTypedText, xyzAtomCount, type Draft } from "./draft";
 
 const draft = (fields: Partial<Draft> = {}): Draft => ({ project: "prj-thesis", task: "opt-freq", method: null, basis: null,
   target: "local", device: "auto", startAt: null, priority: "0", after: [], setName: "",
@@ -122,5 +122,32 @@ describe("where typed text came from", () => {
     const looked = { ...emptyMolecule(), text: "CC=O", origin: "From PubChem: Acetaldehyde (C2H4O)",
       credit: { text: "Structure from PubChem, compound 177", url: "https://pubchem.ncbi.nlm.nih.gov/compound/177" } };
     expect(withTypedText(looked, "CCO").credit).toBeUndefined();
+  });
+
+  it("drops the 3D editor's command log when the structure text is typed over, since the log no longer describes it", () => {
+    const edited = { ...emptyMolecule(), kind: "xyz" as const, text: "1\n\nO 0 0 0", editLog: "element O, 1  # typed\n" };
+    expect(withTypedText(edited, "1\n\nN 0 0 0").editLog).toBeUndefined();
+  });
+});
+
+describe("a structure from the 3D editor", () => {
+  const EDITED = { xyz: "3\nC3H8O\nO 0 0 0\n", log: "fragment methyl, 9  # typed\n", name: "C3H8O", charge: 0 };
+
+  it("fills the XYZ field, the charge and the command log, and names the row by the editor's name", () => {
+    expect(withEditedStructure(emptyMolecule(), EDITED, "Edited in the 3D editor (1 command).")).toMatchObject({
+      name: "C3H8O", kind: "xyz", text: "3\nC3H8O\nO 0 0 0\n", charge: "0", origin: "Edited in the 3D editor (1 command).",
+      editLog: "fragment methyl, 9  # typed\n" });
+  });
+
+  it("keeps a name the researcher typed", () => {
+    const typed = { ...emptyMolecule(), name: "ether", nameTyped: true };
+    expect(withEditedStructure(typed, EDITED, "Edited in the 3D editor (1 command).").name).toBe("ether");
+  });
+
+  it("sends the command log as the molecule's edit_log", () => {
+    const m = withEditedStructure(emptyMolecule(), EDITED, "Edited in the 3D editor (1 command).");
+    const draft: Draft = { project: "p", molecules: [m], task: "opt", method: null, basis: null, target: "local", device: "auto",
+      startAt: null, priority: "0", after: [], setName: "" };
+    expect(toSubmission(draft).input_toml).toContain('edit_log = "fragment methyl, 9  # typed\\n"');
   });
 });

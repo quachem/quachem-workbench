@@ -80,6 +80,8 @@ class JobSpec(BaseModel):
     submission_id: str | None = None
     submission_reasons: tuple[str, ...] = ()
     rerun_of: str | None = None
+    # The 3D editor's command log for the molecule, when the researcher edited it there.
+    edit_log: str | None = None
 
     @model_validator(mode="after")
     def _aware_times(self) -> "JobSpec":

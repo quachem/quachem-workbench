@@ -21,6 +21,7 @@ import { MethodPicker } from "../submit/MethodPicker";
 import { MoleculeList } from "../submit/MoleculeList";
 import { LookupNotice } from "../submit/MoleculeSources";
 import { MoleculeRow } from "../submit/MoleculeRow";
+import { clearHandedStructure, handedStructure } from "../submit/handoff";
 
 const TASK_HELP: Record<Task, string> = {
   "single-point": "The energy, dipole moment and orbital energies at the given structure.",
@@ -39,8 +40,11 @@ export function SubmitScreen({ project }: { project?: string }) {
   const navigate = useNavigate();
   const projects = useQuery({ queryKey: ["projects"], queryFn: () => api.projects() });
   const targets = useQuery({ queryKey: ["targets"], queryFn: () => api.targets() });
-  const [d, setD] = useState<Draft>({ project: project ?? "", molecules: [emptyMolecule()], task: "opt-freq",
-    method: null, basis: null, target: "", device: "auto", startAt: null, priority: "0", after: [], setName: "" });
+  // A structure handed over by another screen (handoff.ts) is the first molecule; it is cleared
+  // once the form holds it.
+  const [d, setD] = useState<Draft>(() => ({ project: project ?? "", molecules: [handedStructure() ?? emptyMolecule()], task: "opt-freq",
+    method: null, basis: null, target: "", device: "auto", startAt: null, priority: "0", after: [], setName: "" }));
+  useEffect(() => clearHandedStructure(), []);
   const [startText, setStartText] = useState("");
   // One molecule per row, or all the molecules of a job set as a list. Both edit the same draft.
   const [listMode, setListMode] = useState(false);

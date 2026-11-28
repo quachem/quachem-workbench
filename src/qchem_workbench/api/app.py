@@ -537,8 +537,11 @@ def _automation_out(ctx: ApiContext, name: str, *, guard_installed: bool) -> Aut
 def _submit(ctx: ApiContext, who: Caller, *, project_id: str,
             calculation: ResolvedCalculation, molecules: Sequence[Molecule], target: str,
             not_before: datetime | None = None, after: Sequence[str] = (), priority: int = 0,
-            set_name: str | None = None, rerun_of: str | None = None) -> SubmissionOut:
+            set_name: str | None = None, rerun_of: str | None = None,
+            edit_logs: Sequence[str | None] = ()) -> SubmissionOut:
+    """edit_logs: each molecule's command log from the 3D editor, in molecule order, or none."""
     _target_config(ctx, target)
+    logs = list(edit_logs) + [None] * (len(molecules) - len(edit_logs))
     limits = ctx.settings.load().approval
     approval_reasons(who.route, molecules, target, limits)  # refuses an unknown route
     held = who.route != "interface"
@@ -546,7 +549,8 @@ def _submit(ctx: ApiContext, who: Caller, *, project_id: str,
         views = ctx.manager.submit(SubmissionRequest(
             project_id=project_id, calculation=calculation,
             molecules=tuple(NewJob(name=m.name or f"molecule-{i + 1}", molecule=m,
-                                   approval_reasons=job_reasons(m, target, limits) if held else ())
+                                   approval_reasons=job_reasons(m, target, limits) if held else (),
+                                   edit_log=logs[i])
                             for i, m in enumerate(molecules)),
             route=who.route, target=target, actor=who.actor, set_name=set_name,
             not_before=_aware(not_before), priority=priority, after=tuple(after),
@@ -730,7 +734,8 @@ def submit(body: SubmissionIn, ctx: Ctx, who: Who) -> SubmissionOut:
         raise SettingError("; ".join(problems))
     return _submit(ctx, who, project_id=project.record.project_id, calculation=calculation,
                    molecules=molecules, target=body.target, not_before=body.not_before,
-                   after=body.after, priority=body.priority, set_name=body.set_name)
+                   after=body.after, priority=body.priority, set_name=body.set_name,
+                   edit_logs=[m.edit_log for m in job.molecules])
 
 
 @router.get("/jobs", response_model=JobPage, responses=errors(404))
@@ -835,7 +840,8 @@ def rerun_job(job_id: str, body: RerunIn, ctx: Ctx, who: Who) -> SubmissionOut:
     spec = ctx.storage.spec(_checked_id(job_id, "job"))
     molecule = spec.molecule.model_copy(update={"name": spec.name})
     return _submit(ctx, who, project_id=spec.project_id, calculation=spec.calculation,
-                   molecules=[molecule], target=body.target or spec.target, rerun_of=job_id)
+                   molecules=[molecule], target=body.target or spec.target, rerun_of=job_id,
+                   edit_logs=[spec.edit_log])
 
 
 # Job sets -----------------------------------------------------------------------------------

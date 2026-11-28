@@ -13,6 +13,8 @@ export interface MoleculeEntry {
   source: MoleculeSource;
   /** Left out of the input when null, so the service takes it from the SMILES or uses 0. */
   charge: number | null;
+  /** The 3D editor's command log for the structure, which the result's provenance keeps. */
+  editLog?: string;
 }
 
 export interface CalculationChoice {
@@ -53,6 +55,7 @@ export function buildJobInput(calc: CalculationChoice, molecules: readonly Molec
       lines.push(`xyz = ${tomlString(m.source.xyz.trim())}`);
     }
     if (m.charge !== null) lines.push(`charge = ${m.charge}`);
+    if (m.editLog !== undefined && m.editLog !== "") lines.push(`edit_log = ${tomlString(m.editLog)}`);
   }
   return lines.join("\n") + "\n";
 }

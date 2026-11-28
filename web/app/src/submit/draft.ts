@@ -16,6 +16,9 @@ export interface DraftMolecule {
   origin?: string;
   /** The source's credit, a link to the page the structure came from, shown beside the origin. */
   credit?: { text: string; url: string };
+  /** The 3D editor's command log, when the structure was edited there; the job input carries it
+   *  as edit_log and the result's provenance keeps it. Changing the structure text drops it. */
+  editLog?: string;
 }
 
 export interface Draft {
@@ -40,7 +43,7 @@ export function emptyMolecule(): DraftMolecule {
 /** The researcher typed or pasted structure text; the line under the field says so. Text emptied again has no origin. */
 export function withTypedText(m: DraftMolecule, text: string): DraftMolecule {
   const origin = text.trim() === "" ? undefined : m.kind === "smiles" ? "Typed as a SMILES string" : "Typed as XYZ coordinates";
-  return { ...m, text, origin, credit: undefined };
+  return { ...m, text, origin, credit: undefined, editLog: undefined };
 }
 
 /** The researcher typed in the Name field. A field left empty counts as not typed, so the next
@@ -70,6 +73,15 @@ export function withArrivingName(m: DraftMolecule, name: string, from: string): 
  *  row carries its own formal charge, because an XYZ row has no other way to know it. The row
  *  being replaced is not copied: a name the researcher typed for it is replaced by the formulas,
  *  because one name cannot describe several molecules. */
+/** A structure the 3D editor handed back: its XYZ text, charge and command log, and its name by
+ *  the name rule (withArrivingName) when the editor named it. */
+export function withEditedStructure(m: DraftMolecule, e: { xyz: string; log: string; name: string | null; charge: number },
+  origin: string): DraftMolecule {
+  const named = e.name !== null && e.name.trim() !== "" ? withArrivingName(m, e.name, "the 3D editor") : m;
+  return { ...named, kind: "xyz", text: e.xyz, charge: String(e.charge), origin, credit: undefined,
+    editLog: e.log.trim() === "" ? undefined : e.log };
+}
+
 export function fromFragments(_base: DraftMolecule, fragments: readonly FragmentOut[], from: string,
   credit?: DraftMolecule["credit"]): DraftMolecule[] {
   return fragments.map((f, i) => ({
@@ -113,7 +125,7 @@ export function draftProblems(d: Draft): string[] {
 export function toSubmission(d: Draft): SubmissionIn {
   const molecules: MoleculeEntry[] = d.molecules.map((m) => ({ name: m.name.trim(),
     source: m.kind === "smiles" ? { kind: "smiles", smiles: m.text } : { kind: "xyz", xyz: m.text },
-    charge: m.charge.trim() === "" ? null : Number(m.charge) }));
+    charge: m.charge.trim() === "" ? null : Number(m.charge), editLog: m.editLog }));
   return {
     project: d.project,
     input_toml: buildJobInput({ task: d.task, method: d.method, basis: d.basis }, molecules),

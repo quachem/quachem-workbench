@@ -9,6 +9,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
+from conftest import WATER_XYZ
 
 from qchem_workbench.service.audit import read_changes
 
@@ -650,6 +651,32 @@ def test_a_job_on_the_stub_target_finishes_with_a_labelled_stand_in_result(demo_
     assert body["summary"]["status"] == "completed"
     assert "stub-engine" in body["result"]["provenance"]["engine_versions"]
     assert body["summary"]["citations"] == []
+
+
+def test_a_structure_edited_in_the_3d_editor_keeps_its_command_log_in_the_result(demo_env):
+    text = ('[calculation]\ntask = "single-point"\nmethod = "hf"\nbasis = "def2-svp"\n\n'
+            '[[molecule]]\nname = "water"\nxyz_file = "water.xyz"\n'
+            'edit_log = "distance 1, 2, 0.96\\n"\n')
+    r = demo_env.client.post("/api/v1/submissions", headers=demo_env.auth(), json={
+        "project": demo_env.project_id, "input_toml": text, "files": {"water.xyz": WATER_XYZ},
+        "target": "stub"})
+    job_id = r.json()["jobs"][0]["job_id"]
+    demo_env.tick()  # starts the job; with no run time its result is written at once
+    demo_env.tick()  # polls it and settles it from the result file
+    body = demo_env.client.get(f"/api/v1/jobs/{job_id}/result", headers=demo_env.auth()).json()
+    assert body["result"]["provenance"]["edit_log"] == "distance 1, 2, 0.96\n"
+
+
+def test_a_rerun_keeps_the_command_log_of_its_structure(demo_env):
+    text = ('[calculation]\ntask = "single-point"\nmethod = "hf"\nbasis = "def2-svp"\n\n'
+            '[[molecule]]\nname = "water"\nxyz_file = "water.xyz"\n'
+            'edit_log = "angle 2, 1, 3, 104.5\\n"\n')
+    job_id = demo_env.client.post("/api/v1/submissions", headers=demo_env.auth(), json={
+        "project": demo_env.project_id, "input_toml": text, "files": {"water.xyz": WATER_XYZ},
+        "target": "stub"}).json()["jobs"][0]["job_id"]
+    rerun = demo_env.client.post(f"/api/v1/jobs/{job_id}/rerun", headers=demo_env.auth(),
+                                 json={}).json()["jobs"][0]["job_id"]
+    assert demo_env.ctx.storage.spec(rerun).edit_log == "angle 2, 1, 3, 104.5\n"
 
 
 def test_changing_the_demonstration_target_applies_for_this_run_without_saving_it(demo_env):

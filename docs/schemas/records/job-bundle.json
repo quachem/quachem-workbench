@@ -212,6 +212,18 @@
       "title": "Created At",
       "type": "string"
     },
+    "edit_log": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Edit Log"
+    },
     "image": {
       "$ref": "#/$defs/EngineImage"
     },

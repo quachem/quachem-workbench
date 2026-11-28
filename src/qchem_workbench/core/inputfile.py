@@ -7,6 +7,10 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 from .calculation import CalculationRequest
 from .errors import InputError
 
+# The most characters of a structure's edit log a job input may carry, as many as the interface
+# accepts for a MOL block from the sketcher.
+MAX_EDIT_LOG_CHARS = 1_000_000
+
 
 class MoleculeSpec(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -17,6 +21,9 @@ class MoleculeSpec(BaseModel):
     smiles: str | None = None
     charge: int | None = None
     multiplicity: int | None = None
+    # The 3D editor's command log for this structure, when the structure was edited there (spec
+    # section 4, "Command log"); the result's provenance keeps it.
+    edit_log: str | None = Field(default=None, max_length=MAX_EDIT_LOG_CHARS)
 
     @model_validator(mode="after")
     def _one_source(self) -> "MoleculeSpec":

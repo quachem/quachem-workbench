@@ -71,6 +71,7 @@ describe("the name lookup", () => {
     await enabled();
     await user.tab(); // the file input
     await user.tab(); // Draw it
+    await user.tab(); // Open in the 3D editor
     await user.tab(); // the name field
     expect(document.activeElement).toBe(screen.getByLabelText("Look up a name"));
     await user.keyboard("acetaldehyde{Enter}{Enter}{Enter}");
@@ -273,6 +274,55 @@ describe("drawing from the structure already in the field", () => {
     await userEvent.setup().click(screen.getByRole("button", { name: "Draw it" }));
     await screen.findByTitle("2D sketcher");
     expect(depict).not.toHaveBeenCalled();
+  });
+});
+
+describe("editing the structure in the 3D editor", () => {
+  HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
+  HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.removeAttribute("open"); };
+  const WATER = { schema_version: 1 as const, name: "water", elements: ["O", "H", "H"],
+    coordinates_angstrom: [[0, 0, 0.1173], [0, 0.7572, -0.4692], [0, -0.7572, -0.4692]] as [number, number, number][],
+    charge: 0, multiplicity: 1, bonds: null, parent_hash: null };
+  const PREPARED = { molecule: WATER, formula: "H2O", xyz: "3\nwater\nO 0 0 0.1173\n", warnings: [], fragments: null, together_geometry: null };
+
+  function open(m: DraftMolecule) {
+    const api = new MockWorkbench({ clock: { now: () => Date.parse("2026-11-24T09:00:00Z") } });
+    const prepare = vi.spyOn(api, "prepareMolecule").mockResolvedValue(PREPARED as never);
+    const changes: DraftMolecule[] = [];
+    render(<ApiProvider api={api}><QueryClientProvider client={new QueryClient()}>
+      <MoleculeSources m={m} onChange={(x) => changes.push(x)} onReplace={() => {}} /></QueryClientProvider></ApiProvider>);
+    return { prepare, changes };
+  }
+  const message = (frame: HTMLIFrameElement, data: unknown) =>
+    window.dispatchEvent(new MessageEvent("message", { data, origin: location.origin, source: frame.contentWindow }));
+
+  it("opens the structure the service builds from the SMILES string, with the charge typed in the form", async () => {
+    const { prepare } = open({ ...emptyMolecule(), name: "water", text: "O", charge: "1" });
+    await userEvent.setup().click(screen.getByRole("button", { name: "Open in the 3D editor" }));
+    const frame = (await screen.findByTitle("3D editor")) as HTMLIFrameElement;
+    expect(prepare).toHaveBeenCalledWith({ format: "smiles", text: "O", name: "water" });
+    const post = vi.spyOn(frame.contentWindow!, "postMessage");
+    message(frame, { type: "qcw:editor-ready" });
+    expect(post).toHaveBeenCalledWith({ type: "qcw:editor-open", structures: [{ ...WATER, charge: 1 }] }, location.origin);
+  });
+
+  it("opens an empty structure when the field is empty, without asking the service", async () => {
+    const { prepare } = open(emptyMolecule());
+    await userEvent.setup().click(screen.getByRole("button", { name: "Open in the 3D editor" }));
+    await screen.findByTitle("3D editor");
+    expect(prepare).not.toHaveBeenCalled();
+  });
+
+  it("puts the edited structure in the XYZ field, says it was edited, and keeps its command log", async () => {
+    const { changes } = open({ ...emptyMolecule(), name: "water", nameTyped: true, text: "O" });
+    await userEvent.setup().click(screen.getByRole("button", { name: "Open in the 3D editor" }));
+    const frame = (await screen.findByTitle("3D editor")) as HTMLIFrameElement;
+    const log = "# qcw editor log 1\ndistance 1, 2, 1.0  # typed\n";
+    message(frame, { type: "qcw:editor-use", molecule: { ...WATER, charge: 0 }, xyz: "3\nwater\nO 0 0 0\n", log, name: "water" });
+    await waitFor(() => expect(changes).toHaveLength(1));
+    expect(changes[0]).toMatchObject({ name: "water", kind: "xyz", text: "3\nwater\nO 0 0 0\n", charge: "0",
+      origin: "Edited in the 3D editor (1 command).", editLog: log });
+    expect(screen.queryByTitle("3D editor")).toBeNull();
   });
 });
 

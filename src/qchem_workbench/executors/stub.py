@@ -128,7 +128,7 @@ def stub_result(bundle: JobBundle, started_at: datetime) -> Result:
         image=bundle.image, task=calc.task, settings=calc.settings, device="cpu", gpu=None,
         gpu_mode=None, molecule_hash=molecule.content_hash, target=bundle.target,
         route=bundle.route, actor=bundle.actor, started_at=started_at,
-        finished_at=datetime.now(UTC))
+        finished_at=datetime.now(UTC), edit_log=bundle.edit_log)
     return Result(
         result_id=new_id(), job_id=bundle.job_id, status="completed", energy_hartree=energy,
         final_molecule=molecule,

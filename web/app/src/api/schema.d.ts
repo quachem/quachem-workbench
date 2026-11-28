@@ -3390,6 +3390,8 @@ export interface components {
             ecp?: {
                 [key: string]: string;
             } | null;
+            /** Edit Log */
+            edit_log?: string | null;
             /**
              * Engine Patches
              * @default []

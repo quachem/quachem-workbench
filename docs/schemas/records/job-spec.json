@@ -209,6 +209,18 @@
       "title": "Depends On",
       "type": "array"
     },
+    "edit_log": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Edit Log"
+    },
     "job_id": {
       "title": "Job Id",
       "type": "string"

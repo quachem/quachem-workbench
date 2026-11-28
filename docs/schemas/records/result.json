@@ -343,6 +343,18 @@
           "default": null,
           "title": "Ecp"
         },
+        "edit_log": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Edit Log"
+        },
         "engine_patches": {
           "default": [],
           "items": {

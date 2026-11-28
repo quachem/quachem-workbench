@@ -22,6 +22,18 @@ describe("the job input the interface sends", () => {
     expect(tomlString('a "b" \\ c\u0001')).toBe('"a \\"b\\" \\\\ c\\u0001"');
   });
 
+  it("writes a structure's edit log into its molecule entry", () => {
+    const toml = buildJobInput({ task: "opt", method: null, basis: null },
+      [{ name: "ether", source: { kind: "xyz", xyz: "1\n\nO 0 0 0" }, charge: null, editLog: "fragment methyl, 9\n" }]);
+    expect(toml).toContain('edit_log = "fragment methyl, 9\\n"');
+  });
+
+  it("leaves the edit log out of a molecule entry that has none", () => {
+    const toml = buildJobInput({ task: "opt", method: null, basis: null },
+      [{ name: "water", source: { kind: "smiles", smiles: "O" }, charge: null }]);
+    expect(toml).not.toContain("edit_log");
+  });
+
   it("refuses an input without molecules", () => {
     expect(() => buildJobInput({ task: "opt", method: null, basis: null }, [])).toThrow(
       "a job input needs at least one molecule");

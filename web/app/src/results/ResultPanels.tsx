@@ -15,6 +15,12 @@ import { isStub } from "../chem/stub";
 import { StructureSlot } from "../structure/StructureSlot";
 import { useApi } from "../app/api-context";
 import { PaperDownload } from "../ui/PaperDownload";
+import { useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
+import type { StructureIn } from "@qcw/editor";
+import { editedOrigin, EditorDialog } from "../editor/EditorDialog";
+import { emptyMolecule, withEditedStructure } from "../submit/draft";
+import { handToNewJob } from "../submit/handoff";
 
 /** `onShowMode` opens the IR tab with the given modes' rows highlighted. */
 export function ResultSummaryPanel({ out, onShowMode }: { out: ResultOut; onShowMode?: (modes: number[]) => void }) {
@@ -103,11 +109,29 @@ export function ExportPanel({ job, out, labels = {} }: { job: JobOut; out: Resul
 }
 
 export function StructurePanel({ job, out }: { job: JobOut; out: ResultOut }) {
+  const navigate = useNavigate();
+  const [editing, setEditing] = useState(false);
   const m = out.result.final_molecule;
   if (!m) return <p className="text-muted-foreground">This result has no structure.</p>;
+  const which = job.task === "opt" || job.task === "opt-freq" ? "optimised" : "final";
+  // The edited structure becomes the first molecule of a new job in the same project; this
+  // result stays as it is.
+  const useEdited = (edited: Parameters<typeof withEditedStructure>[1]) => {
+    setEditing(false);
+    const origin = `${editedOrigin(edited.log).replace(/\.$/, "")}, starting from the ${which} structure of ${job.name}.`;
+    handToNewJob(withEditedStructure({ ...emptyMolecule(), name: job.name }, { ...edited, name: edited.name ?? job.name }, origin));
+    void navigate({ to: "/submit", search: { project: job.project_id } });
+  };
   return (
     <div className="grid grid-cols-[repeat(auto-fit,minmax(340px,1fr))] gap-4">
-      <StructureSlot molecule={m} label={`${job.task === "opt" || job.task === "opt-freq" ? "Optimised" : "Final"} structure of ${job.name}`} />
+      <div>
+        <StructureSlot molecule={m} label={`${which[0]!.toUpperCase()}${which.slice(1)} structure of ${job.name}`} />
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <Button type="button" variant="outline" onClick={() => setEditing(true)}>Edit as a new structure</Button>
+          <Hint>The edited structure opens in New job; this result keeps its own.</Hint>
+        </div>
+        {editing && <EditorDialog open={{ structures: [{ ...m, name: m.name ?? job.name } as StructureIn] }} onClose={() => setEditing(false)} onUse={useEdited} />}
+      </div>
       <table className="rows self-start" aria-label="Coordinates in ångström">
         <thead><tr><th className="num">Atom</th><th>Element</th><th className="num">x (Å)</th><th className="num">y (Å)</th><th className="num">z (Å)</th></tr></thead>
         <tbody>
@@ -138,6 +162,14 @@ export function ProvenancePanel({ job, out, labels = {} }: { job: JobOut; out: R
         <dt>Ran</dt><dd>{formatLocal(p.started_at)} to {formatLocal(p.finished_at)} ({formatDuration(p.started_at, p.finished_at)})</dd>
         <dt>Job</dt><dd className="mono">{job.job_id}; result {out.result.result_id}</dd>
       </Facts>
+      {p.edit_log && (
+        <>
+          <h2>Edited in the 3D editor</h2>
+          <Hint>The input structure was edited in the 3D editor with these commands, in order. The editor can replay the log on the structure it started from.</Hint>
+          <CopyBlock as="pre" label="command log" text={p.edit_log} testId="edit-log"
+            className="mono max-h-80 overflow-auto rounded-md bg-head p-3 whitespace-pre-wrap">{p.edit_log}</CopyBlock>
+        </>
+      )}
       <h2>Resolved settings</h2>
       <table className="rows">
         <thead><tr><th>Setting</th><th>Value</th><th>Origin</th><th>Source</th></tr></thead>
