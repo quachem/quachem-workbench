@@ -24,8 +24,8 @@ from .errors import EditError
 
 Vec3 = tuple[float, float, float]
 # Limits (docs/decisions.md, "Editor limits"): a structure the editor opens or builds holds at
-# most MAX_ATOMS atoms, and every coordinate stays within MAX_COORDINATE_ANGSTROM of the origin,
-# so no edit can reach a non-finite number.
+# most MAX_ATOMS atoms, and every coordinate stays between -MAX_COORDINATE_ANGSTROM and
+# MAX_COORDINATE_ANGSTROM, so no edit can reach a non-finite number.
 # The record format's limits (core/molecule.py), which a job's starting structure shares.
 MAX_ATOMS = MAX_RECORD_ATOMS
 

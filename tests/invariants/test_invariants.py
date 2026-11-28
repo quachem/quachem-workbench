@@ -676,18 +676,16 @@ def test_every_api_operation_except_browser_approval_and_the_editor_window_has_a
 
 
 def test_no_command_reads_the_terminal_except_the_restart_question_asked_at_a_terminal():
+    """The one call that reads the terminal is in stale.ask_at_terminal, and no option
+    prompts. What that function does without a terminal is the next test's guarantee."""
     import ast
-    import inspect
     from pathlib import Path
 
     import qchem_workbench.cli as cli_package
-    from qchem_workbench.cli import stale
 
     banned = {"input", "prompt", "confirm", "getpass", "pause"}
     for path in Path(cli_package.__file__).parent.glob("*.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"))
-        # The one question: stale.ask_at_terminal, which returns False before it asks when
-        # standard input is not a terminal.
         allowed = {id(node) for fn in ast.walk(tree) if isinstance(fn, ast.FunctionDef)
                    and path.name == "stale.py" and fn.name == "ask_at_terminal"
                    for node in ast.walk(fn)}
@@ -696,11 +694,33 @@ def test_no_command_reads_the_terminal_except_the_restart_question_asked_at_a_te
                 name = getattr(node.func, "attr", getattr(node.func, "id", ""))
                 assert name not in banned, f"{path.name} calls {name}"
                 assert not any(k.arg == "prompt" for k in node.keywords), path.name
-    source = inspect.getsource(stale.ask_at_terminal)
-    assert source.index("if not stdin_is_terminal():") < source.index("typer.confirm(")
     for name, command in _leaf_commands().items():
         for param in command.params:
             assert not getattr(param, "prompt", None), f"{name} --{param.name} prompts"
+
+
+def test_a_command_run_without_a_terminal_never_waits_for_the_restart_question(tmp_path):
+    """The real qcw open, run in its own process against a real service that runs other code,
+    with standard input from the null device and from a closed pipe (how a script, a scheduled
+    task or an agent runs it), prints the restart commands, never asks, and exits 0 within the
+    60 s each run has."""
+    import subprocess
+
+    from helpers import run_qcw_against_a_stale_service
+
+    runs = run_qcw_against_a_stale_service(tmp_path, [
+        (["open", "--print-url"], subprocess.DEVNULL),
+        (["open", "--print-url"], subprocess.PIPE)])
+    for run in runs:
+        lines = run.stdout.splitlines()
+        assert run.returncode == 0, run.stderr
+        assert "Restart the service with this install's code?" not in run.stdout
+        assert lines[0].startswith("The running workbench service runs the code in ")
+        assert lines[1:3] == [
+            "Restart it with: qcw service restart",
+            "qcw start --restart-if-stale restarts it without asking and runs this install's "
+            "service in the terminal."]
+        assert lines[3].startswith("file:")
 
 
 def test_authentication_prompts_never_appear_on_the_command_line():

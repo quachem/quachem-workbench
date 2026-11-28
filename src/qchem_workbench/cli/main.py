@@ -17,7 +17,8 @@ An error is printed as qcw.error.v1 {"schema", "error", "code"}, where "code" eq
 code; an unexpected exception also carries "reason": "internal_error". The same applies to usage
 errors such as a missing argument or an unknown option. No command waits for terminal input,
 except qcw start and qcw open's question whether to restart a running service whose code comes
-from another folder, which they ask only when standard input is a terminal (cli/stale.py).
+from another folder, which they ask only of a person at an interactive terminal, never of a
+script or an agent (cli/stale.py).
 """
 
 import json

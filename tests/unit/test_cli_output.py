@@ -83,7 +83,7 @@ def test_the_plain_result_prints_the_dipole_and_the_frontier_orbitals(completed_
             "result": completed_result.model_dump(mode="json")}
     monkeypatch.setattr(common, "CLIENT_FACTORY", lambda *a, **k: _ResultClient(body))
     out = CliRunner().invoke(app, ["jobs", "result", completed_result.job_id]).output
-    assert ("Dipole moment: 1.8534 D about the centre of mass (x 0.0000, y 0.0000, "
+    assert ("Dipole moment about the centre of mass: 1.8534 D (x 0.0000, y 0.0000, "
             "z -1.8534 D)") in out
     assert "HOMO: -0.290000 hartree (-7.891 eV)" in out
     assert "LUMO: 0.050000 hartree (1.361 eV)" in out

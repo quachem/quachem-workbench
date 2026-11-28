@@ -672,7 +672,7 @@ def property_lines(result: dict) -> list[str]:
     if dipole:
         x, y, z = dipole
         size = (x * x + y * y + z * z) ** 0.5
-        lines.append(f"Dipole moment: {size:.4f} D about the centre of mass (x {x:.4f}, "
+        lines.append(f"Dipole moment about the centre of mass: {size:.4f} D (x {x:.4f}, "
                      f"y {y:.4f}, z {z:.4f} D)")
     orbitals = result.get("orbitals")
     if orbitals:

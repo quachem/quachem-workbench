@@ -5,8 +5,8 @@ the data folder, starts the service when it is not running, and refuses a servic
 version. It waits only for GET /health, which the service answers before start-up
 reconciliation finishes and whether or not Docker is running. Everything a command needs comes
 from options, the environment or these files; the one question, whether to restart a service
-whose code comes from another folder (code_mismatch), is asked by cli/stale.py only at a
-terminal.
+whose code comes from another folder (code_mismatch), is asked by cli/stale.py only of a
+person at an interactive terminal.
 
 The process ID in service.json is the service's own (os.getpid() in the service). On Windows the
 process that start_detached launches can be a virtual environment's launcher, which starts the

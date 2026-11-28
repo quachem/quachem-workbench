@@ -652,6 +652,29 @@ def test_a_job_on_the_stub_target_finishes_with_a_labelled_stand_in_result(demo_
     assert body["summary"]["citations"] == []
 
 
+def test_a_stand_in_job_running_when_the_service_stops_is_recorded_as_ended_with_it(
+        api_env_factory):
+    from qchem_workbench.executors.base import Submission
+    from qchem_workbench.executors.stub import StubExecutor
+    from qchem_workbench.jobs.targets import DEMO_TARGET
+
+    stopped = StubExecutor(run_seconds=600)
+    first = api_env_factory(targets={"stub": DEMO_TARGET}, executors={"stub": stopped})
+    job_id = first.submit(1, target="stub")["jobs"][0]["job_id"]
+    first.tick()  # starts the job, which runs for 600 s
+    assert first.ctx.storage.status(job_id).state == "submitted"
+    first.close()
+    stopped.cancel(Submission(job_id=job_id, handle=f"stub-{job_id}"))  # end its thread
+    second = api_env_factory(folder=first.folder, targets={"stub": DEMO_TARGET},
+                             executors={"stub": StubExecutor(run_seconds=600)})
+    second.tick()  # the start-up reconciliation polls the job
+    status = second.ctx.storage.status(job_id)
+    assert (status.state, status.failure.reason, status.failure.message) == (
+        "failed", "engine_crashed",
+        "The demonstration target runs its stand-in jobs inside the workbench service, so this "
+        "job ended when the service stopped, before it wrote a result. Re-run the job.")
+
+
 # A structure's history in the 3D editor -------------------------------------------------------
 
 # Water with one coordinate (0.75720000045) that rounds to 0.7572 at 9 decimals but to

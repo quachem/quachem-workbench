@@ -237,8 +237,8 @@ def test_a_starting_record_with_a_coordinate_that_is_not_finite_is_refused():
 
 def test_a_starting_record_with_a_coordinate_beyond_1000000_angstrom_is_refused():
     assert _start_refusal('{ elements = ["O"], coordinates_angstrom = [[0, 0, 1e300]] }') == (
-        _REFUSED + "coordinates_angstrom[0] holds 1e+300 Å; every coordinate must be within "
-        "1000000 Å of the origin")
+        _REFUSED + "coordinates_angstrom[0] holds 1e+300 Å; every coordinate must be between "
+        "-1000000 and 1000000 Å")
 
 
 def test_a_starting_record_with_a_bond_to_an_atom_it_does_not_have_is_refused():
@@ -259,6 +259,21 @@ def test_a_starting_record_with_a_bond_from_an_atom_to_itself_is_refused():
     assert _start_refusal('{ elements = ["O", "H"], coordinates_angstrom = [[0, 0, 0], '
                           '[0, 0, 1]], bonds = [[0, 1, 1.0], [1, 1, 1.0]] }') == (
         _REFUSED + "bonds[1] is [1, 1, 1], which bonds atom 1 to itself")
+
+
+def test_a_starting_record_that_bonds_two_atoms_twice_in_reverse_order_is_refused():
+    assert _start_refusal('{ elements = ["O", "H"], coordinates_angstrom = [[0, 0, 0], '
+                          '[0, 0, 1]], bonds = [[0, 1, 1.0], [1, 0, 2.0]] }') == (
+        _REFUSED + "bonds[1] is [1, 0, 2], and atoms 0 and 1 are bonded twice: bonds[0] joins "
+        "them too")
+
+
+def test_a_starting_record_that_repeats_a_bond_is_refused():
+    assert _start_refusal('{ elements = ["O", "H", "H"], coordinates_angstrom = [[0, 0, 0], '
+                          '[0, 0, 1], [0, 1, 0]], bonds = [[0, 1, 1.0], [0, 2, 1.0], '
+                          '[0, 1, 1.0]] }') == (
+        _REFUSED + "bonds[2] is [0, 1, 1], and atoms 0 and 1 are bonded twice: bonds[0] joins "
+        "them too")
 
 
 def test_a_starting_record_with_a_bond_order_the_record_does_not_allow_is_refused():

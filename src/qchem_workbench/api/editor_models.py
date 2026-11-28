@@ -28,7 +28,7 @@ class StructureIn(BaseModel):
     state version 1 cannot compute, such as an empty structure or an odd electron count. A
     molecule record from a result is a valid StructureIn. Bonds are (atom, atom, order) with
     0-based atoms and an order of 1, 1.5, 2 or 3; without bonds the service perceives them from
-    the distances. Every coordinate must be finite and within 1,000,000 Å of the origin."""
+    the distances. Every coordinate must be finite and between -1,000,000 and 1,000,000 Å."""
 
     model_config = ConfigDict(extra="forbid")
 

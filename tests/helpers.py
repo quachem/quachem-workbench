@@ -264,3 +264,57 @@ def finished_isomer_set(env, completed_result, jobs, case="three C2H4O isomers")
             "thermochemistry": thermo}))
     env.tick()
     return jobs
+
+
+# A launcher for a real service that reports another code folder, as a service started from a
+# removed worktree or another install does. It replaces the ServiceInfo that run_service builds
+# with one whose code_dir is argv[1], and runs the service on the data folder in argv[2].
+_STALE_SERVICE = (
+    "import functools, sys\n"
+    "import qchem_workbench.service.host as host\n"
+    "host.ServiceInfo = functools.partial(host.ServiceInfo, code_dir=sys.argv[1])\n"
+    "from qchem_workbench.service.__main__ import main\n"
+    "sys.exit(main(['run', '--home', sys.argv[2]]))\n")
+
+
+def run_qcw_against_a_stale_service(tmp_path, commands) -> list:
+    """Start a real service whose code_dir names another folder, run each (args, stdin) in
+    commands as the real `qcw` entry point in its own process with stdout and stderr piped, and
+    return the CompletedProcess of each. stdin is subprocess.DEVNULL or subprocess.PIPE (closed
+    at once). Each run has 60 s, so a command that waits for an answer fails the test with
+    TimeoutExpired. The service is stopped afterwards."""
+    import json
+    import os
+    import subprocess
+    import sys
+    import time
+
+    home = tmp_path / "home"
+    other = tmp_path / "other-install" / "src" / "qchem_workbench"
+    other.mkdir(parents=True)
+    env = {**os.environ, "QCW_HOME": str(home), "PYTHONUTF8": "1", "QCW_NO_AUTOSTART": "1"}
+    qcw = [sys.executable, "-m", "qchem_workbench.cli.main"]
+    service = subprocess.Popen([sys.executable, "-c", _STALE_SERVICE, str(other), str(home)],
+                               env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL)
+    try:
+        deadline = time.monotonic() + 60
+        while True:
+            status = subprocess.run([*qcw, "service", "status", "--json"], env=env,
+                                    capture_output=True, text=True, timeout=60)
+            if status.returncode == 0 and json.loads(status.stdout)["running"]:
+                break
+            if service.poll() is not None or time.monotonic() > deadline:
+                raise AssertionError(f"the stale service did not start: {status.stderr}")
+            time.sleep(0.5)
+        return [subprocess.run([*qcw, *args], env=env, stdin=stdin, capture_output=True,
+                               text=True, encoding="utf-8", timeout=60)
+                for args, stdin in commands]
+    finally:
+        subprocess.run([*qcw, "service", "stop", "--json"], env=env, capture_output=True,
+                       timeout=120)
+        try:
+            service.wait(timeout=30)
+        except subprocess.TimeoutExpired:
+            service.kill()
+            service.wait()

@@ -138,9 +138,10 @@ class StructureRecord(BaseModel):
 
 def record_problem(record: StructureRecord) -> str | None:
     """The first reason this record is not a structure the 3D editor can open, or None: an
-    element symbol that names no element, a coordinate that is not finite or is farther than
-    MAX_COORDINATE_ANGSTROM from the origin, or a bond whose atom index is out of range, that
-    joins an atom to itself, or whose order is not in BOND_ORDERS. The atom count is bounded by
+    element symbol that names no element, a coordinate that is not finite or lies outside
+    -MAX_COORDINATE_ANGSTROM to MAX_COORDINATE_ANGSTROM, or a bond whose atom index is out of
+    range, that joins an atom to itself, whose order is not in BOND_ORDERS, or that joins two
+    atoms an earlier bond already joins (in either direction). The atom count is bounded by
     the record's own fields (MAX_RECORD_ATOMS). Messages name the field and its 0-based index,
     as the record writes them."""
     n, rows = len(record.elements), len(record.coordinates_angstrom)
@@ -156,8 +157,10 @@ def record_problem(record: StructureRecord) -> str | None:
                 return f"coordinates_angstrom[{i}] holds {c}, which is not a finite number"
             if abs(c) > MAX_COORDINATE_ANGSTROM:
                 return (f"coordinates_angstrom[{i}] holds {c:g} Å; every coordinate must be "
-                        f"within {MAX_COORDINATE_ANGSTROM:.0f} Å of the origin")
+                        f"between -{MAX_COORDINATE_ANGSTROM:.0f} and "
+                        f"{MAX_COORDINATE_ANGSTROM:.0f} Å")
     orders = ", ".join(f"{o:g}" for o in BOND_ORDERS)
+    seen: dict[tuple[int, int], int] = {}
     for i, (a, b, order) in enumerate(record.bonds or ()):
         bond = f"bonds[{i}] is [{a}, {b}, {order:g}]"
         for atom in (a, b):
@@ -168,6 +171,13 @@ def record_problem(record: StructureRecord) -> str | None:
             return f"{bond}, which bonds atom {a} to itself"
         if order not in BOND_ORDERS:
             return f"{bond}, and {order:g} is not a bond order the record allows ({orders})"
+        pair = (min(a, b), max(a, b))
+        if pair in seen:
+            # The editor's wording (editor/structure.py, _bonds), with the record's 0-based
+            # atom indices.
+            return (f"{bond}, and atoms {pair[0]} and {pair[1]} are bonded twice: "
+                    f"bonds[{seen[pair]}] joins them too")
+        seen[pair] = i
     return None
 
 

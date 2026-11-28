@@ -46,12 +46,16 @@ from .base import (
     ExecutorDefaults,
     ProgressRead,
     Submission,
+    TargetFailure,
     read_bundle_progress,
 )
 
 __all__ = ["STUB_IMAGE", "StubExecutor", "is_stub", "stub_result"]
 
 STUB_IMAGE = "qcw-stub-engine"
+STUB_ENDED_WITH_SERVICE = ("The demonstration target runs its stand-in jobs inside the workbench "
+                           "service, so this job ended when the service stopped, before it wrote "
+                           "a result. Re-run the job.")
 _DIGEST = "sha256:" + hashlib.sha256(b"qcw stub engine 1").hexdigest()
 # Rough free-atom energies in hartree, so totals have a familiar size. Other elements use -10 Z.
 _ATOM_ENERGY = {"H": -0.50, "C": -37.84, "N": -54.58, "O": -75.06, "F": -99.73,
@@ -261,6 +265,14 @@ class StubExecutor(ExecutorDefaults):
 
     def find_submission(self, job_id: str) -> Submission | None:
         return Submission(job_id=job_id, handle=f"stub-{job_id}") if job_id in self._jobs else None
+
+    def failure(self, submission: Submission) -> TargetFailure | None:
+        """Why a job that this instance did not start (GONE) has no result: the stand-in jobs
+        run in a thread of the service, so a job that was running when the service stopped
+        ended with it."""
+        if submission.job_id in self._jobs:
+            return None
+        return TargetFailure("engine_crashed", STUB_ENDED_WITH_SERVICE)
 
     def cancel(self, submission: Submission, actor: str | None = None) -> None:
         entry = self._jobs.get(submission.job_id)
