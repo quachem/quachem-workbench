@@ -152,7 +152,41 @@ def test_jobs_peaks_lists_the_saved_peaks_as_peak_list_lines(cli_env, tmp_path):
     job_id = _submit(tmp_path)["jobs"][0]["job_id"]
     runner.invoke(cli.app, ["jobs", "peaks", job_id, "--set", "1715 s C=O"])
     out = runner.invoke(cli.app, ["jobs", "peaks", job_id]).stdout
-    assert out.splitlines() == ["  1715 s C=O"]
+    assert out.splitlines()[1] == "  1715 s C=O  (no predicted mode nearby)"
+
+
+def test_jobs_peaks_set_splits_peaks_on_commas(cli_client, tmp_path):
+    job_id = _submit(tmp_path)["jobs"][0]["job_id"]
+    code, body = _invoke("jobs", "peaks", job_id, "--set", "1715 s C=O, 2970 m")
+    assert (code, [p["wavenumber"] for p in body["annotations"]["peaks"]]) == (0, [1715.0, 2970.0])
+
+
+def test_jobs_peaks_refuses_a_scale_factor_above_2_before_reaching_the_service(cli_client):
+    code, body = _invoke("jobs", "peaks", "job-1", "--factor", "9.7")
+    assert (code, body["error"]) == (
+        2, "--factor 9.7: a scale factor must be above 0 and at most 2")
+
+
+def test_jobs_peaks_names_the_mode_each_saved_peak_pairs_with(cli_env, tmp_path, monkeypatch):
+    from qchem_workbench.core import scale_factors
+
+    monkeypatch.setattr(scale_factors, "SCALE_FACTORS_FILE", tmp_path / "absent.json")
+    job_id = _submit(tmp_path)["jobs"][0]["job_id"]
+    _invoke("jobs", "wait", job_id, "--timeout", "30")
+    runner.invoke(cli.app, ["jobs", "peaks", job_id, "--set", "1640 s, 3000 w", "--factor", "1"])
+    out = runner.invoke(cli.app, ["jobs", "peaks", job_id]).stdout.splitlines()
+    assert out[1:3] == ["  1640 s  (mode 1, 1636.5 cm-1)", "  3000 w  (no predicted mode nearby)"]
+
+
+def test_jobs_result_reports_unreadable_saved_ir_data_as_a_warning(cli_env, tmp_path):
+    job_id = _submit(tmp_path)["jobs"][0]["job_id"]
+    _invoke("jobs", "wait", job_id, "--timeout", "30")
+    folder = cli_env.ctx.storage.job_path(job_id) / "researcher"
+    folder.mkdir()
+    (folder / "ir.json").write_text("{", encoding="utf-8")
+    code, body = _invoke("jobs", "result", job_id)
+    assert (code, body["annotations"], body["annotations_problem"].startswith(
+        "the IR data saved with the job cannot be read")) == (0, None, True)
 
 
 def test_jobs_rerun_creates_a_new_job_that_names_the_original(cli_client, tmp_path):

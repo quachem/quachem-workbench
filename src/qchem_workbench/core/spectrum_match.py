@@ -179,3 +179,26 @@ def match_score(modes: Sequence[tuple[float, float]], factor: float, fwhm: float
     if isinstance(measured, Trace):
         return _trace_score(modes, factor, fwhm, measured)
     return _peak_score(modes, factor, measured)
+
+
+WEAK_WINDOW_CM1 = 15.0
+
+
+def peak_rows(modes: Sequence[tuple[float, float]], factor: float, peaks: Sequence[float]
+              ) -> list[tuple[int, Literal["paired", "weak"]] | None]:
+    """For each measured peak, the mode the job page's table names: (mode index, "paired") for its
+    one-to-one pairing with a strong band (pair_peaks), or, for a peak left unpaired, (mode index,
+    "weak") for the nearest real mode within WEAK_WINDOW_CM1, the IR chart's tooltip tolerance, or
+    None. A weak row is not one to one: it may name a band that another peak is paired with.
+    Provisional (docs/decisions.md, "Measured peaks saved with each job")."""
+    rows: list[tuple[int, Literal["paired", "weak"]] | None] = [None] * len(peaks)
+    for k, m, _ in pair_peaks(modes, factor, peaks):
+        rows[k] = (m, "paired")
+    for k, p in enumerate(peaks):
+        if rows[k] is not None:
+            continue
+        near = sorted((abs(f * factor - p), m) for m, (f, _) in enumerate(modes)
+                      if f > 0 and abs(f * factor - p) <= WEAK_WINDOW_CM1)
+        if near:
+            rows[k] = (near[0][1], "weak")
+    return rows

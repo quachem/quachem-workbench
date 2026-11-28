@@ -49,12 +49,14 @@ def job_ir_annotations(job_id: str, ctx: Ctx, who: Who) -> IrAnnotations:
 
 
 @router.put("/jobs/{job_id}/ir-annotations", response_model=IrAnnotations,
-            responses=errors(403, 404, 507))
+            responses=errors(403, 404, 409, 507))
 def save_job_ir_annotations(job_id: str, body: IrAnnotationsIn, ctx: Ctx,
                             who: Who) -> IrAnnotations:
     """Save the researcher's IR data with the job, in place of what it had, as
-    <job folder>/researcher/ir.json. More than 2,000 peaks or a trace of more than 20,000 points
-    is refused with 413 and the reason. A re-run job starts without the data."""
+    <job folder>/researcher/ir.json. The change must name the updated_at of the record it was
+    based on (base_updated_at); when another window or the command line has saved since, the
+    service answers 409 and saves nothing. More than 2,000 peaks or a trace of more than 20,000
+    points is refused with 413 and the reason. A re-run job starts without the data."""
     store = _store(ctx, job_id)
     check_size(len(body.peaks), len(body.trace.x) if body.trace else 0)
     try:
@@ -64,5 +66,5 @@ def save_job_ir_annotations(job_id: str, body: IrAnnotationsIn, ctx: Ctx,
             route=who.route, actor=who.actor)
     except ValidationError as exc:
         raise InputError(_validation_text(exc.errors())) from exc
-    store.save(record)
+    store.save(record, base=body.base_updated_at)
     return record

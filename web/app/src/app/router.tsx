@@ -9,7 +9,7 @@ import { Layout } from "./Layout";
 // The Jobs list is the landing page and loads with the interface. Every other screen is its own
 // chunk that loads when the researcher first opens it, so a new screen adds to its own chunk and
 // not to the interface's initial JavaScript, which has a budget (scripts/check-bundle.mjs).
-const JobScreen = lazy(() => import("../screens/JobScreen").then((m) => ({ default: m.JobScreen })));
+const JobPage = lazy(() => import("../screens/JobScreen").then((m) => ({ default: m.JobPage })));
 const ProjectScreen = lazy(() => import("../screens/ProjectScreen").then((m) => ({ default: m.ProjectScreen })));
 const ProjectsScreen = lazy(() => import("../screens/ProjectsScreen").then((m) => ({ default: m.ProjectsScreen })));
 const SetScreen = lazy(() => import("../screens/SetScreen").then((m) => ({ default: m.SetScreen })));
@@ -27,7 +27,7 @@ const index = createRoute({ getParentRoute: () => root, path: "/",
   beforeLoad: () => { throw redirect({ to: "/jobs" }); } });
 const jobs = createRoute({ getParentRoute: () => root, path: "/jobs", component: JobsScreen });
 const job = createRoute({ getParentRoute: () => root, path: "/jobs/$jobId",
-  component: function JobRoute() { return <Loading><JobScreen jobId={job.useParams().jobId} /></Loading>; } });
+  component: function JobRoute() { return <Loading><JobPage jobId={job.useParams().jobId} /></Loading>; } });
 
 const projects = createRoute({ getParentRoute: () => root, path: "/projects", component: function ProjectsRoute() { return <Loading><ProjectsScreen /></Loading>; } });
 const project = createRoute({ getParentRoute: () => root, path: "/projects/$projectId",

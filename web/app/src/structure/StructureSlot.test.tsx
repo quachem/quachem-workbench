@@ -45,4 +45,15 @@ describe("the first view", () => {
     fireEvent.keyDown(figure, { key: "Home" });
     expect(firstAtomX()).toBe(before);
   });
+
+  it("stops turning when the browser cancels the drag", () => {
+    render(<StructureSlot molecule={WATER} label="Structure of water" />);
+    const figure = screen.getByRole("img", { name: /Structure of water/ });
+    figure.getBoundingClientRect = () => ({ left: 0, top: 0, width: 360, height: 360, right: 360, bottom: 360, x: 0, y: 0, toJSON: () => ({}) });
+    const before = firstAtomX();
+    fireEvent.pointerDown(figure, { clientX: 100, clientY: 100 });
+    fireEvent.pointerCancel(figure);
+    fireEvent.pointerMove(figure, { clientX: 190, clientY: 100 });
+    expect(firstAtomX()).toBe(before);
+  });
 });

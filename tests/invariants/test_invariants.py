@@ -1688,7 +1688,7 @@ def test_a_job_input_never_runs_a_smiles_string_of_several_molecules(tmp_path):
 def test_a_rerun_job_never_carries_the_researchers_measured_peaks_or_factor(api_env):
     job_id = api_env.submit(1)["jobs"][0]["job_id"]
     body = {"peaks": [{"wavenumber": 1715, "label": "C=O", "intensity": "s"}], "trace": None,
-            "scale_factor": 0.95, "fwhm": 12.0}
+            "scale_factor": 0.95, "fwhm": 12.0, "base_updated_at": None}
     api_env.client.put(f"/api/v1/jobs/{job_id}/ir-annotations", json=body, headers=api_env.auth())
     rerun = api_env.client.post(f"/api/v1/jobs/{job_id}/rerun", json={},
                                 headers=api_env.auth()).json()["jobs"][0]["job_id"]
@@ -1697,7 +1697,7 @@ def test_a_rerun_job_never_carries_the_researchers_measured_peaks_or_factor(api_
     assert (record["peaks"], record["scale_factor"], record["updated_at"]) == ([], None, None)
 
 
-def test_the_job_page_never_offers_a_published_scale_factor_without_the_program_its_authors_used():
+def test_no_published_scale_factor_is_used_without_the_program_its_authors_used():
     import tomllib
 
     from qchem_workbench.core.scale_factors import PUBLISHED_FACTORS_FILE, published_factors
@@ -1706,3 +1706,18 @@ def test_the_job_page_never_offers_a_published_scale_factor_without_the_program_
     offered = [f for r in {(r["method"], r["basis"]) for r in rows} for f in published_factors(*r)]
     assert offered and all(f.program and "not stated" not in f.program
                            and "gaussian" not in f.program.lower() for f in offered)
+
+
+def test_a_save_of_ir_data_never_overwrites_a_later_save_it_did_not_see(tmp_path):
+    from datetime import UTC, datetime
+
+    import pytest
+
+    from qchem_workbench.storage.annotations import IrAnnotations, IrAnnotationStore, StaleRecord
+
+    store = IrAnnotationStore(tmp_path)
+    store.save(IrAnnotations(scale_factor=0.95, updated_at=datetime(2026, 11, 28, 9, tzinfo=UTC)),
+               base=None)
+    with pytest.raises(StaleRecord):
+        store.save(IrAnnotations(scale_factor=0.9), base=None)
+    assert store.load().scale_factor == 0.95

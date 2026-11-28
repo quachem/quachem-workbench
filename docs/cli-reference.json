@@ -156,11 +156,6 @@
         "--json"
       ]
     },
-    "qcw jobs scale-factors": {
-      "options": [
-        "--json"
-      ]
-    },
     "qcw jobs show": {
       "options": [
         "--json"

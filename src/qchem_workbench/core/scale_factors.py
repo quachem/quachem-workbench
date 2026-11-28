@@ -13,6 +13,7 @@ result's engine image, and the published factors for the job's method and basis 
 """
 
 import json
+import logging
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -22,6 +23,7 @@ DATA_DIR = Path(__file__).parent / "data"
 SCALE_FACTORS_FILE = DATA_DIR / "frequency_scale_factors.json"
 PUBLISHED_FACTORS_FILE = DATA_DIR / "published_scale_factors.toml"
 FITTED_CITATION = "the workbench's validation"
+log = logging.getLogger("qchem_workbench.scale_factors")
 SCHEMA = "qcw.frequency-scale-factors.v1"
 
 
@@ -111,7 +113,6 @@ class PublishedFactor:
     source: str
     citation: str
     program: str
-    offered: bool
     relative_factor: float | None = None
 
 
@@ -119,16 +120,16 @@ def _published(path: Path = PUBLISHED_FACTORS_FILE) -> list[PublishedFactor]:
     rows = tomllib.loads(Path(path).read_text(encoding="utf-8"))["factor"]
     return [PublishedFactor(method=r["method"], basis=r["basis"], label=r["label"],
                             factor=r["factor"], source=r["source"], citation=r["citation"],
-                            program=r["program"], offered=r["offered"],
+                            program=r["program"],
                             relative_factor=r.get("relative_factor")) for r in rows]
 
 
 def published_factors(method: str, basis: str,
                       path: Path = PUBLISHED_FACTORS_FILE) -> list[PublishedFactor]:
-    """The published factors the job page offers for (method, basis), in the file's order. A
-    factor whose source names no program, or whose values came from Gaussian, has offered =
-    false and is left out (CLAUDE.md, independent identity)."""
-    return [f for f in _published(path) if f.method == method and f.basis == basis and f.offered]
+    """The published factors for (method, basis), in the file's order. The file holds only
+    published values whose source names the program, never one computed with Gaussian (CLAUDE.md,
+    independent identity)."""
+    return [f for f in _published(path) if f.method == method and f.basis == basis]
 
 
 @dataclass(frozen=True)
@@ -164,7 +165,9 @@ def factors_for_job(method: str, basis: str, image_digest: str,
     try:
         factors = load_scale_factors(path)
     except ScaleFactorError as exc:
-        factors, note = {}, f"The workbench's fitted factors cannot be read ({exc})."
+        log.warning("the fitted scale factors cannot be read: %s", exc)
+        factors, note = {}, ("The workbench's fitted factors cannot be read, so none is offered; "
+                             "the service log names the problem.")
     if note is None:
         found = factors.get((method, basis))
         if found is None:

@@ -621,7 +621,11 @@ def result(job_id: Annotated[str, typer.Argument(help="Job ID")],
 
     client = common.service(None, as_json)
     body = api(as_json, lambda: client.get(_url("jobs", job_id, "result")))
-    annotations = api(as_json, lambda: client.get(_url("jobs", job_id, "ir-annotations")))
+    annotations, problem = None, None
+    try:
+        annotations = client.get(_url("jobs", job_id, "ir-annotations"))
+    except ApiError as exc:  # an unreadable researcher/ir.json does not hide the result
+        problem = f"the IR data saved with the job cannot be read: {exc.message}"
 
     def text() -> None:
         summary = body["summary"]
@@ -629,10 +633,13 @@ def result(job_id: Annotated[str, typer.Argument(help="Job ID")],
         typer.echo(f"  {summary['phase']}-phase value")
         if summary["methods_paragraph"]:
             typer.echo(summary["methods_paragraph"])
-        if annotations["peaks"]:
+        if annotations and annotations["peaks"]:
             typer.echo(f"  {len(annotations['peaks'])} measured peaks saved with the job "
                        f"(qcw jobs peaks {job_id} lists them)")
-    emit(document("qcw.result.v1", **body, annotations=annotations), as_json, text)
+        if problem:
+            typer.echo(f"  Warning: {problem}")
+    emit(document("qcw.result.v1", **body, annotations=annotations,
+                  annotations_problem=problem), as_json, text)
 
 
 def peak_line(peak: dict) -> str:
@@ -641,33 +648,75 @@ def peak_line(peak: dict) -> str:
                                            peak["label"]) if part)
 
 
+def _pairing(client: ServiceClient, job_id: str, peaks: list[dict],
+             factor: float | None) -> list[str]:
+    """For each saved peak, the mode the job page's table names, when the job has frequencies."""
+    from ..core.spectrum_match import peak_rows
+
+    try:
+        vib = client.get(_url("jobs", job_id, "result"))["result"].get("vibrations")
+    except ApiError:  # no finished result: the peaks are listed without modes
+        return [""] * len(peaks)
+    if not vib:
+        return [""] * len(peaks)
+    f = factor
+    if f is None:  # the factor the IR tab starts with: the fitted one, else the first published
+        offers = client.get(_url("jobs", job_id, "scale-factors"))
+        start = offers["fitted"] or (offers["published"] or [None])[0]
+        f = start["factor"] if start else 1.0
+    modes = list(zip(vib["frequencies_cm1"], vib["ir_intensities_km_mol"], strict=True))
+    out = []
+    for row in peak_rows(modes, f, [p["wavenumber"] for p in peaks]):
+        if row is None:
+            out.append("  (no predicted mode nearby)")
+        else:
+            m, kind = row
+            weak = ", weak" if kind == "weak" else ""
+            out.append(f"  (mode {m + 1}, {modes[m][0] * f:.1f} cm-1{weak})")
+    return out
+
+
 @jobs_app.command("peaks", help="List or save the measured IR peaks of a job, which the job page's "
-                  "IR tab shows and saves too. Each --set value is one peak: a wavenumber in "
-                  "cm-1, then an optional intensity letter (vs, s, m, w, vw, br) and label. "
-                  "--set replaces the saved peaks and keeps the saved trace, scale factor and "
-                  "line width. Example: qcw jobs peaks ID --set \"1715 s C=O\" --set \"2970 m\"")
+                  "IR tab shows and saves too. Each --set value holds one or more peaks separated "
+                  "by commas: a wavenumber in cm-1, then an optional intensity letter (vs, s, m, "
+                  "w, vw, br) and label. --set replaces the saved peaks and keeps the saved trace, "
+                  "scale factor and line width. Example: qcw jobs peaks ID --set \"1715 s C=O\" "
+                  "--set \"2970 m\"")
 def peaks(job_id: Annotated[str, typer.Argument(help="Job ID")],
           set_: Annotated[list[str] | None, typer.Option(
-              "--set", help="A measured peak, such as \"1715 s C=O\"; repeat for each peak")
-          ] = None,
+              "--set", help="Measured peaks, such as \"1715 s C=O\" or \"1715 s, 2970 m\"; "
+              "repeat for more")] = None,
           clear: Annotated[bool, typer.Option(
               "--clear", help="Remove every saved peak")] = False,
           factor: Annotated[float | None, typer.Option(
-              help="Save this frequency scale factor with the job")] = None,
+              help="Save this frequency scale factor (above 0, at most 2) with the job")] = None,
           fwhm: Annotated[float | None, typer.Option(
-              help="Save this line width (full width at half maximum, cm-1) with the job")] = None,
+              help="Save this line width (full width at half maximum, above 0 and at most 500 "
+              "cm-1) with the job")] = None,
           actor: ActorOption = None, as_json: JsonOption = False) -> None:
     from ..chem.measured import read_peak_entries
+    from ..storage.annotations import MAX_PEAKS
 
     if set_ and clear:
         fail("give --set or --clear, not both", EXIT_INPUT, as_json)
+    if factor is not None and not 0 < factor <= 2:
+        fail(f"--factor {factor:g}: a scale factor must be above 0 and at most 2", EXIT_INPUT,
+             as_json)
+    if fwhm is not None and not 0 < fwhm <= 500:
+        fail(f"--fwhm {fwhm:g}: a line width must be above 0 and at most 500 cm-1", EXIT_INPUT,
+             as_json)
     entries = None
     if set_:
         try:
-            entries = [p for line in set_ for p in read_peak_entries(line)]
+            entries = [p for line in set_ for p in read_peak_entries(line, split_commas=True)]
         except ValueError as exc:
             fail(f"--set: {exc}", EXIT_INPUT, as_json)
+        if len(entries) > MAX_PEAKS:
+            fail(f"--set gives {len(entries)} peaks; a job may save at most {MAX_PEAKS}",
+                 EXIT_INPUT, as_json)
     client = common.service(actor, as_json)
+    # Read the saved record first: the change names the version it is based on, so a save from
+    # the job page in between is never overwritten (the service answers 409).
     saved = api(as_json, lambda: client.get(_url("jobs", job_id, "ir-annotations")))
     if entries is not None or clear or factor is not None or fwhm is not None:
         new_peaks = saved["peaks"] if entries is None and not clear else [
@@ -675,7 +724,8 @@ def peaks(job_id: Annotated[str, typer.Argument(help="Job ID")],
             for p in entries or []]
         body = {"peaks": new_peaks, "trace": saved["trace"],
                 "scale_factor": saved["scale_factor"] if factor is None else factor,
-                "fwhm": saved["fwhm"] if fwhm is None else fwhm}
+                "fwhm": saved["fwhm"] if fwhm is None else fwhm,
+                "base_updated_at": saved["updated_at"]}
         if body["trace"] is not None:
             body["trace"] = {k: body["trace"][k] for k in ("name", "kind", "x", "y")}
         saved = api(as_json, lambda: client.put(_url("jobs", job_id, "ir-annotations"), body))
@@ -683,38 +733,18 @@ def peaks(job_id: Annotated[str, typer.Argument(help="Job ID")],
     def text() -> None:
         if not saved["peaks"]:
             typer.echo("  No measured peaks are saved with this job.")
-        for p in saved["peaks"]:
-            typer.echo(f"  {peak_line(p)}")
+        pairing = _pairing(client, job_id, saved["peaks"], saved["scale_factor"])
+        if saved["peaks"] and any(pairing):
+            typer.echo("  Each peak is followed by the predicted mode the job page pairs it with "
+                       "(provisional).")
+        for p, paired in zip(saved["peaks"], pairing, strict=True):
+            typer.echo(f"  {peak_line(p)}{paired}")
         if saved["scale_factor"] is not None:
             typer.echo(f"  Scale factor {saved['scale_factor']:g}")
         if saved["trace"] is not None:
             typer.echo(f"  Measured trace {saved['trace']['name']} "
                        f"({len(saved['trace']['x'])} points)")
     emit(document("qcw.ir-annotations.v1", job_id=job_id, annotations=saved), as_json, text)
-
-
-@jobs_app.command("scale-factors", help="List the frequency scale factors on offer for a "
-                  "finished job: the workbench's own factor when its validation fitted one on "
-                  "the engine image that computed the result, and published factors with their "
-                  "sources. Every factor is provisional. Example: qcw jobs scale-factors ID")
-def job_scale_factors(job_id: Annotated[str, typer.Argument(help="Job ID")],
-                      as_json: JsonOption = False) -> None:
-    client = common.service(None, as_json)
-    body = api(as_json, lambda: client.get(_url("jobs", job_id, "scale-factors")))
-
-    def text() -> None:
-        fitted = body["fitted"]
-        if fitted:
-            typer.echo(f"  {fitted['factor']}  fitted by the workbench's validation "
-                       f"(provisional): {fitted['source']}")
-        else:
-            typer.echo(f"  {body['fitted_note']}")
-        for f in body["published"]:
-            typer.echo(f"  {f['factor']}  {f['label']}, {f['citation']} (provisional): "
-                       f"{f['source']}")
-        if not body["published"]:
-            typer.echo("  No published factor is on offer for this method and basis set.")
-    emit(document("qcw.scale-factors.v1", job_id=job_id, **body), as_json, text)
 
 
 def _print_set(job_set: dict) -> None:

@@ -78,3 +78,15 @@ def test_measured_peaks_pair_with_modes_as_the_shared_fixture_says(case):
     modes = [tuple(m) for m in case["modes"]]
     by_peak = {k: m + 1 for k, m, _ in pair_peaks(modes, case["factor"], case["peaks"])}
     assert [by_peak.get(k) for k in range(len(case["peaks"]))] == case["paired"]
+
+
+NEARBY_CASES = json.loads((Path(__file__).parents[1] / "fixtures" / "measured-peaks.json")
+                          .read_text("utf-8"))["nearby"]
+
+
+@pytest.mark.parametrize("case", NEARBY_CASES, ids=[c["name"] for c in NEARBY_CASES])
+def test_each_measured_peak_names_its_paired_or_nearby_mode_as_the_shared_fixture_says(case):
+    from qchem_workbench.core.spectrum_match import peak_rows
+
+    rows = peak_rows([tuple(m) for m in case["modes"]], case["factor"], case["peaks"])
+    assert [None if r is None else [r[0] + 1, r[1]] for r in rows] == case["rows"]

@@ -6,14 +6,14 @@ import { describe, expect, it, vi } from "vitest";
 import { MockWorkbench } from "../api/mock/mockApi";
 import { ApiProvider } from "../app/api-context";
 import { LiveProvider } from "../live/LiveProvider";
-import { JobScreen } from "./JobScreen";
+import { JobPage } from "./JobScreen";
 
 const NINE = Date.parse("2026-11-24T09:00:00Z");
 
 function setup(jobId: string, mock = new MockWorkbench({ clock: { now: () => NINE } }), routerOut: { router?: { navigate: (o: { to: string }) => Promise<void> } } = {}) {
   const root = createRootRoute({ component: Outlet });
   const job = createRoute({ getParentRoute: () => root, path: "/jobs/$jobId",
-    component: function Route() { return <JobScreen jobId={job.useParams().jobId} />; } });
+    component: function Route() { return <JobPage jobId={job.useParams().jobId} />; } });
   const others = ["/sets/$setId", "/projects/$projectId", "/submit", "/projects"].map((path) =>
     createRoute({ getParentRoute: () => root, path, component: () => null }));
   const router = createRouter({ routeTree: root.addChildren([job, ...others]),
@@ -110,17 +110,52 @@ describe("a job on a remote target", () => {
   });
 });
 
-describe("moving from one job's page to another's", () => {
-  it("shows the second job's IR tab without the first job's measured peaks, even when the second job is already read", async () => {
+describe("measured peaks across tabs and jobs", () => {
+  const peaksField = () => screen.getByLabelText("Measured peaks") as HTMLTextAreaElement;
+  const openIr = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(await screen.findByRole("tab", { name: "IR spectrum" }));
+    await vi.waitFor(() => expect(peaksField().disabled).toBe(false));
+  };
+
+  it("shows the saved peaks again after the researcher switches tabs and back", async () => {
+    setup("job-water");
+    const user = userEvent.setup();
+    await openIr(user);
+    await user.type(peaksField(), "1595 m");
+    await screen.findByText("Saved with the job", {}, { timeout: 3000 });
+    await user.click(screen.getByRole("tab", { name: "Summary" }));
+    await openIr(user);
+    expect(peaksField().value).toBe("1595 m");
+  });
+
+  it("keeps each job's own saved peaks when the researcher goes from one job to another and back", async () => {
     const out: Parameters<typeof setup>[2] = {};
     setup("job-water", undefined, out);
     const user = userEvent.setup();
-    await screen.findByRole("tab", { name: "IR spectrum" });
+    await openIr(user);
+    await user.type(peaksField(), "1595 m");
+    await screen.findByText("Saved with the job", {}, { timeout: 3000 });
     await act(() => out.router!.navigate({ to: "/jobs/job-acetaldehyde" }));
-    await user.click(await screen.findByRole("tab", { name: "IR spectrum" }));
-    await user.type(screen.getByLabelText("Measured peaks"), "1748 s");
+    await openIr(user);
+    expect(peaksField().value).toBe("");
     await act(() => out.router!.navigate({ to: "/jobs/job-water" }));
-    await screen.findByRole("img", { name: /Predicted IR spectrum of water/ });
-    expect((screen.getByLabelText("Measured peaks") as HTMLTextAreaElement).value).toBe("");
+    await openIr(user);
+    expect(peaksField().value).toBe("1595 m");
+  });
+});
+
+describe("following a link from one job's page to another's", () => {
+  it("shows the second job's own priority in the schedule fields", async () => {
+    const mock = new MockWorkbench({ clock: { now: () => NINE } });
+    await mock.setPriority("job-tonight", 5);
+    const out: Parameters<typeof setup>[2] = {};
+    setup("job-tonight", mock, out);
+    const priority = () => (screen.getByLabelText("Priority") as HTMLInputElement).value;
+    await vi.waitFor(() => expect(priority()).toBe("5"));
+    await act(() => out.router!.navigate({ to: "/jobs/job-after-tonight" }));
+    await vi.waitFor(() => expect(priority()).toBe("0"));
+    await userEvent.setup().click(screen.getByRole("link", { name: "water, overnight" }));
+    await screen.findByRole("heading", { name: "water, overnight" });
+    expect(priority()).toBe("5");
   });
 });

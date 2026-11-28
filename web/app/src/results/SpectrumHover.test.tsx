@@ -1,8 +1,8 @@
 // The IR chart's crosshair: what it reads at the cursor, and how the keyboard moves it.
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { nearestAt, type MeasuredPeak, type Mode } from "../chem/spectrum";
-import { hoverLines, SpectrumHover } from "./SpectrumHover";
+import { ANNOUNCE_PAUSE_MS, hoverLines, SpectrumHover } from "./SpectrumHover";
 
 const modes: Mode[] = [{ number: 5, harmonic: 1773.6, scaled: 1718.2, intensity: 210.4, imaginary: false }];
 const peaks: MeasuredPeak[] = [{ wavenumber: 1715, label: "C=O" }];
@@ -40,7 +40,8 @@ describe("the crosshair from the keyboard", () => {
     </SpectrumHover>);
     return screen.getByRole("group", { name: /IR spectrum/ });
   }
-  const said = () => screen.getByRole("status").textContent;
+  /** The tooltip's lines, joined as the live region joins them. */
+  const said = () => [...document.querySelectorAll(".spectrum-tooltip div")].map((d) => d.textContent).join(". ");
 
   it("starts at the strongest band when the chart takes focus", () => {
     fireEvent.focus(setup());
@@ -73,5 +74,27 @@ describe("the crosshair from the keyboard", () => {
     expect(said()).toMatch(/^4000 cm⁻¹/);
     fireEvent.keyDown(chart, { key: "End" });
     expect(said()).toMatch(/^400 cm⁻¹/);
+  });
+
+  it("speaks the reading in the live region only once the crosshair rests", () => {
+    vi.useFakeTimers();
+    try {
+      const chart = setup();
+      fireEvent.focus(chart);
+      fireEvent.keyDown(chart, { key: "ArrowRight" });
+      const early = screen.getByRole("status").textContent;
+      act(() => { vi.advanceTimersByTime(ANNOUNCE_PAUSE_MS); });
+      expect([early, screen.getByRole("status").textContent]).toEqual(["", "1716 cm⁻¹, 184 km/mol. Mode 5: 1718.2 cm⁻¹, 210.4 km/mol. Measured: 1715 cm⁻¹, C=O"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the crosshair where a pointer press puts it, instead of jumping to the strongest band", () => {
+    const chart = setup();
+    chart.getBoundingClientRect = () => ({ left: 0, top: 0, width: 760, height: 300, right: 760, bottom: 300, x: 0, y: 0, toJSON: () => ({}) });
+    fireEvent.pointerDown(chart, { clientX: 398 }); // halfway along the axis: 2200 cm-1
+    fireEvent.focus(chart);
+    expect(said()).toMatch(/^2200 cm⁻¹/);
   });
 });

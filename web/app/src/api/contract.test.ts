@@ -115,7 +115,7 @@ describe("the mock API answers as the contract says", () => {
     scaleFactors: () => api.scaleFactors("job-water"),
     irAnnotations: () => api.irAnnotations("job-water"),
     saveIrAnnotations: () => api.saveIrAnnotations("job-water", { peaks: [{ wavenumber: 1715, label: "C=O", intensity: "s" }],
-      trace: null, scale_factor: 0.9688, fwhm: 10 }),
+      trace: null, scale_factor: 0.9688, fwhm: 10, base_updated_at: null }),
     cancel: () => api.cancel("job-running"),
     setPriority: () => api.setPriority("job-after-tonight", 5),
     move: () => api.move("job-after-tonight", { to: "top" }),

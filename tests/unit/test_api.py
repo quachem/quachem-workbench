@@ -900,7 +900,7 @@ def test_the_service_names_the_folder_new_projects_go_in(api_env):
 # The researcher's IR data saved with a job -----------------------------------------------------
 
 PEAKS_BODY = {"peaks": [{"wavenumber": 1715, "label": "C=O", "intensity": "s"}], "trace": None,
-              "scale_factor": 0.9688, "fwhm": 10.0}
+              "scale_factor": 0.9688, "fwhm": 10.0, "base_updated_at": None}
 
 
 def test_measured_peaks_saved_through_the_api_survive_a_service_restart(api_env_factory):
@@ -953,3 +953,36 @@ def test_a_rerun_job_starts_without_the_originals_measured_peaks(api_env):
     body = api_env.client.get(f"/api/v1/jobs/{rerun}/ir-annotations",
                               headers=api_env.auth()).json()
     assert body["peaks"] == []
+
+
+def test_a_save_based_on_an_older_record_is_refused_with_409_and_changes_nothing(api_env):
+    job_id = api_env.submit(1)["jobs"][0]["job_id"]
+    url = f"/api/v1/jobs/{job_id}/ir-annotations"
+    first = api_env.client.put(url, json=PEAKS_BODY, headers=api_env.auth()).json()
+    api_env.client.put(url, json={**PEAKS_BODY, "peaks": [],
+                                  "base_updated_at": first["updated_at"]},
+                       headers=api_env.auth())
+    stale = api_env.client.put(url, json={**PEAKS_BODY, "scale_factor": 0.9,
+                                          "base_updated_at": first["updated_at"]},
+                               headers=api_env.auth())
+    saved = api_env.client.get(url, headers=api_env.auth()).json()
+    assert (stale.status_code, "another window or the command line" in stale.json()["detail"],
+            saved["peaks"], saved["scale_factor"]) == (409, True, [], 0.9688)
+
+
+def test_a_save_records_the_interface_route_for_a_browser_and_the_actor_for_the_command_line(
+        api_env):
+    job_id = api_env.submit(1)["jobs"][0]["job_id"]
+    url = f"/api/v1/jobs/{job_id}/ir-annotations"
+    browser = api_env.browser().put(url, json=PEAKS_BODY).json()
+    cli = api_env.client.put(url, json={**PEAKS_BODY, "base_updated_at": browser["updated_at"]},
+                             headers=api_env.auth("claude-code")).json()
+    assert [(browser["route"], browser["actor"]), (cli["route"], cli["actor"])] == [
+        ("interface", None), ("cli", "claude-code")]
+
+
+def test_a_browser_save_without_this_services_origin_is_refused_with_403(api_env):
+    job_id = api_env.submit(1)["jobs"][0]["job_id"]
+    r = api_env.browser().put(f"/api/v1/jobs/{job_id}/ir-annotations", json=PEAKS_BODY,
+                              headers={"Origin": "http://elsewhere.example"})
+    assert r.status_code == 403

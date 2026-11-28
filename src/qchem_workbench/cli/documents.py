@@ -108,9 +108,11 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
               offset=(int, ...)),
     _document("qcw.job.v1", job=(JobOut, ...)),
     _document("qcw.wait.v1", jobs=(list[JobOut], ...), timed_out=(bool, ...)),
-    # annotations: the researcher's IR data saved with the job (GET /jobs/{job_id}/ir-annotations).
+    # annotations: the researcher's IR data saved with the job (GET /jobs/{job_id}/ir-annotations),
+    # null with annotations_problem saying why when the saved file cannot be read.
     _document("qcw.result.v1", job_id=(str, ...), summary=(dict[str, Any], ...),
-              result=(dict[str, Any], ...), annotations=(IrAnnotations, ...)),
+              result=(dict[str, Any], ...), annotations=(IrAnnotations | None, ...),
+              annotations_problem=(str | None, None)),
     _document("qcw.ir-annotations.v1", job_id=(str, ...), annotations=(IrAnnotations, ...)),
     _document("qcw.scale-factors.v1", job_id=(str, ...), fitted=(ScaleFactorOut | None, ...),
               fitted_note=(str | None, ...), published=(list[ScaleFactorOut], ...)),

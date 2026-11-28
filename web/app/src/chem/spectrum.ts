@@ -136,6 +136,8 @@ export interface PeakMatch {
   mode: Mode | null;
   /** Scaled prediction minus measurement, in cm-1. */
   difference: number | null;
+  /** "paired": one to one with a strong band; "weak": the nearest mode within 15 cm-1 of a peak left unpaired. */
+  kind: "paired" | "weak" | null;
 }
 
 // Pairing measured peaks with predicted bands, as the service's spectrum match pairs them
@@ -145,7 +147,8 @@ export const PAIR_FROM_CM1 = 400;
 export const PAIR_TO_CM1 = 4000;
 export const PAIR_WINDOW_CM1 = 60;
 export const STRONG_FRACTION = 0.05;
-export const NO_FREE_BAND = `no free strong band within ${PAIR_WINDOW_CM1} cm⁻¹`;
+export const WEAK_WINDOW_CM1 = 15;
+export const NO_MODE_NEARBY = "none nearby";
 
 /**
  * The indices of the strong bands among [scaled wavenumber, intensity] pairs: real modes between 400
@@ -181,16 +184,37 @@ export function pairPeakIndices(bands: readonly (readonly [number, number])[], p
 }
 
 /**
- * Pair each measured peak with a predicted mode, one to one, as the set page's spectrum match
- * pairs them: a peak pairs with the closest strong band no other closer peak has taken, within
- * 60 cm-1, or with none. A pairing is a reading aid, not an assignment.
+ * For each measured peak, the mode the job page's table names: its one-to-one pairing with a strong
+ * band ("paired"), or, for a peak left unpaired, the nearest real mode within 15 cm-1 ("weak"), the
+ * IR chart's tooltip tolerance; otherwise none. A weak row is not one to one. The service gives the
+ * same rows (core/spectrum_match.py, peak_rows); provisional.
+ */
+export function peakRows(bands: readonly (readonly [number, number])[], peaks: readonly number[]):
+  ({ index: number; kind: "paired" | "weak" } | null)[] {
+  const paired = pairPeakIndices(bands, peaks);
+  return peaks.map((p, k) => {
+    if (paired[k] !== null) return { index: paired[k]!, kind: "paired" as const };
+    let near: number | null = null;
+    bands.forEach(([f], m) => {
+      if (f > 0 && Math.abs(f - p) <= WEAK_WINDOW_CM1 && (near === null || Math.abs(f - p) < Math.abs(bands[near]![0] - p))) near = m;
+    });
+    return near === null ? null : { index: near, kind: "weak" as const };
+  });
+}
+
+/**
+ * Pair each measured peak with a predicted mode as the set page's spectrum match pairs them (one to
+ * one with the closest strong band within 60 cm-1), and name the nearest mode within 15 cm-1, marked
+ * weak, for a peak left unpaired. The pairing helps the researcher read the chart; the researcher
+ * assigns the bands.
  */
 export function matchPeaks(measured: readonly MeasuredPeak[], modes: readonly Mode[]): PeakMatch[] {
   const bands = modes.map((m) => [m.imaginary ? -1 : m.scaled, m.intensity] as const);
-  const paired = pairPeakIndices(bands, measured.map((p) => p.wavenumber));
+  const rows = peakRows(bands, measured.map((p) => p.wavenumber));
   return measured.map((peak, k) => {
-    const mode = paired[k] === null ? null : modes[paired[k]!]!;
-    return { measured: peak, mode, difference: mode ? mode.scaled - peak.wavenumber : null };
+    const row = rows[k];
+    const mode = row ? modes[row.index]! : null;
+    return { measured: peak, mode, difference: mode ? mode.scaled - peak.wavenumber : null, kind: row?.kind ?? null };
   });
 }
 

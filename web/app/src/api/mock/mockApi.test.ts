@@ -388,13 +388,13 @@ describe("the demonstration's start mode", () => {
 });
 
 describe("the mock's published scale factors", () => {
-  it("are the factors the service's published_scale_factors.toml offers, with their citations", async () => {
+  it("are the factors of the service's published_scale_factors.toml, with their citations", async () => {
     const { readFileSync } = await import("node:fs");
     const { join } = await import("node:path");
     // Vitest runs in web/app.
     const toml = readFileSync(join(process.cwd(), "../../src/qchem_workbench/core/data/published_scale_factors.toml"), "utf8");
     const field = (block: string, name: string) => new RegExp(`^${name} = "?([^"\r\n]*)"?\r?$`, "m").exec(block)?.[1];
-    const offered = toml.split("[[factor]]").slice(1).filter((b) => field(b, "offered") === "true")
+    const offered = toml.split("[[factor]]").slice(1)
       .map((b) => [`${field(b, "method")}/${field(b, "basis")}`, Number(field(b, "factor")), field(b, "label"), field(b, "citation")]);
     const mock = Object.entries(PUBLISHED_FACTORS).flatMap(([key, list]) => list.map((f) => [key, f.factor, f.label, f.citation]));
     expect(mock).toEqual(offered);

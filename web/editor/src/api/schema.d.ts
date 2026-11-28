@@ -557,8 +557,10 @@ export interface paths {
         /**
          * Save Job Ir Annotations
          * @description Save the researcher's IR data with the job, in place of what it had, as
-         *     <job folder>/researcher/ir.json. More than 2,000 peaks or a trace of more than 20,000 points
-         *     is refused with 413 and the reason. A re-run job starts without the data.
+         *     <job folder>/researcher/ir.json. The change must name the updated_at of the record it was
+         *     based on (base_updated_at); when another window or the command line has saved since, the
+         *     service answers 409 and saves nothing. More than 2,000 peaks or a trace of more than 20,000
+         *     points is refused with 413 and the reason. A re-run job starts without the data.
          */
         put: operations["save_job_ir_annotations"];
         post?: never;
@@ -2300,6 +2302,11 @@ export interface components {
          * @description The researcher's IR data for a job, saved in place of what the job had.
          */
         IrAnnotationsIn: {
+            /**
+             * Base Updated At
+             * @description The updated_at of the record this change was based on, or null when it was based on no saved record. The service answers 409 when the saved record has changed since.
+             */
+            base_updated_at: string | null;
             /**
              * Fwhm
              * @description Line width (full width at half maximum) in cm-1.
@@ -6904,6 +6911,15 @@ export interface operations {
             };
             /** @description A project, job, job set, target or editor session named in the request does not exist. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The operation is not possible in the current state, or the project already exists. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

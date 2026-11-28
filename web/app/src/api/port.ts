@@ -110,8 +110,12 @@ export interface WorkbenchApi {
   scaleFactors(jobId: string): Promise<ScaleFactorsOut>;
   /** The researcher's IR data saved with the job; an empty record (updated_at null) when none is saved. */
   irAnnotations(jobId: string): Promise<IrAnnotations>;
-  /** Save the researcher's IR data with the job, in place of what it had; the service answers 413 above 2,000 peaks or 20,000 trace points. */
-  saveIrAnnotations(jobId: string, body: IrAnnotationsIn): Promise<IrAnnotations>;
+  /**
+   * Save the researcher's IR data with the job, in place of what it had. The body names the updated_at it was
+   * based on; the service answers 409 when the saved record changed since, and 413 above 2,000 peaks or 20,000
+   * trace points. `keepalive` lets the request finish while the page closes.
+   */
+  saveIrAnnotations(jobId: string, body: IrAnnotationsIn, options?: { keepalive?: boolean }): Promise<IrAnnotations>;
   cancel(jobId: string): Promise<JobOut>;
   setPriority(jobId: string, priority: number): Promise<JobOut>;
   move(jobId: string, body: MoveIn): Promise<JobOut>;

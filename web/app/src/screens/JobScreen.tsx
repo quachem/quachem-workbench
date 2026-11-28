@@ -77,6 +77,15 @@ function Schedule({ job }: { job: JobOut }) {
   );
 }
 
+/**
+ * A job's page, built afresh for each job: the schedule fields, the open tab, a pending confirmation and
+ * the IR tab's measured peaks belong to one job, so following a link to another job never shows or saves
+ * them there.
+ */
+export function JobPage({ jobId }: { jobId: string }) {
+  return <JobScreen key={jobId} jobId={jobId} />;
+}
+
 export function JobScreen({ jobId }: { jobId: string }) {
   const api = useApi();
   const navigate = useNavigate();
@@ -155,9 +164,8 @@ export function JobScreen({ jobId }: { jobId: string }) {
           <Tabs tabs={tabs} current={shown} onChange={setTab} />
           <div role="tabpanel" id={`panel-${shown}`} aria-labelledby={`tab-${shown}`}>
             {shown === "summary" && <><ResultSummaryPanel out={out} /><OptimisationSteps result={out.result} /></>}
-            {shown === "structure" && <StructurePanel key={j.job_id} job={j} out={out} />}
-            {/* Keyed by job, so another job's page never shows or saves this job's peaks. */}
-            {shown === "spectrum" && <SpectrumView key={j.job_id} job={j} out={out} />}
+            {shown === "structure" && <StructurePanel job={j} out={out} />}
+            {shown === "spectrum" && <SpectrumView job={j} out={out} />}
             {shown === "export" && <ExportPanel job={j} out={out} labels={labels} />}
             {shown === "provenance" && <ProvenancePanel job={j} out={out} />}
           </div>

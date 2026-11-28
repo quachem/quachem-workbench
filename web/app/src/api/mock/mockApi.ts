@@ -34,12 +34,12 @@ const TIKHONOV = "D. S. Tikhonov et al., ChemPhysChem 2024, 25, e202400547, Tabl
   "computed with ORCA 5 (Tikhonov et al. 2024, Methods)";
 /**
  * The published factors the service offers, keyed by method and basis set: a copy of the entries of
- * src/qchem_workbench/core/data/published_scale_factors.toml that have offered = true.
+ * src/qchem_workbench/core/data/published_scale_factors.toml.
  */
 export const PUBLISHED_FACTORS: Record<string, ScaleFactorOut[]> = {
   "r2scan-3c/def2-mtzvpp": [{ factor: 0.9688, label: "r2SCAN-3c", source: TIKHONOV,
     citation: "Tikhonov et al. 2024", provisional: true, kind: "published" }],
-  "b3lyp-d3bj/def2-tzvp": [{ factor: 0.9671, label: "B3LYP, D3BJ, def2-TZVP", source: TIKHONOV,
+  "b3lyp-d3bj/def2-tzvp": [{ factor: 0.9671, label: "B3LYP, D3BJ, def2-TZVP", source: `${TIKHONOV} (ORCA B3LYP, VWN5 correlation)`,
     citation: "Tikhonov et al. 2024", provisional: true, kind: "published" }],
   "pbe0-d3bj/def2-tzvp": [{ factor: 0.9591, label: "PBE0, D3BJ, def2-TZVP", source: TIKHONOV,
     citation: "Tikhonov et al. 2024", provisional: true, kind: "published" }],
@@ -611,6 +611,12 @@ export class MockWorkbench implements WorkbenchApi {
       fwhm: null, updated_at: null, route: null, actor: null });
   }
 
+  /** A save time later than the last one, even when the mock's clock stands still. */
+  private nextSaveTime(last: string | null): string {
+    const now = this.clock.now();
+    return iso(last !== null && Date.parse(last) >= now ? Date.parse(last) + 1 : now);
+  }
+
   /** The service's limits (storage/annotations.py): 2,000 peaks and a trace of 20,000 points. */
   async saveIrAnnotations(jobId: string, body: IrAnnotationsIn): Promise<IrAnnotations> {
     this.ready();
@@ -618,13 +624,18 @@ export class MockWorkbench implements WorkbenchApi {
     if (body.peaks.length > 2000) {
       throw new ApiError(413, `the record has ${body.peaks.length} measured peaks; a job may save at most 2000 peaks`);
     }
+    const savedAt = this.irRecords.get(jobId)?.updated_at ?? null;
+    if (savedAt !== (body.base_updated_at ?? null)) {
+      throw new ApiError(409, "another window or the command line saved this job's IR data after it was read; " +
+        "read it again and repeat the change");
+    }
     if (body.trace && body.trace.x.length > 20000) {
       throw new ApiError(413, `the measured trace has ${body.trace.x.length} points; a job may save a trace of at most ` +
         "20000 points, so thin it or cut it to 400-4000 cm-1 first");
     }
     const record: IrAnnotations = { schema_version: 1, peaks: body.peaks.map((p) => ({ wavenumber: p.wavenumber, label: p.label ?? "",
       intensity: p.intensity ?? null })), trace: body.trace ?? null, scale_factor: body.scale_factor ?? null, fwhm: body.fwhm ?? null,
-      updated_at: iso(this.clock.now()), route: "interface", actor: null };
+      updated_at: this.nextSaveTime(savedAt), route: "interface", actor: null };
     this.irRecords.set(jobId, record);
     return structuredClone(record);
   }

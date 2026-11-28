@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import { MockWorkbench } from "../api/mock/mockApi";
 import type { ScaleFactorsOut } from "../api/types";
 import { ApiProvider } from "../app/api-context";
-import { SpectrumView } from "./SpectrumView";
+import { placeLabels, SpectrumView } from "./SpectrumView";
 
 const FITTED: ScaleFactorsOut = {
   fitted: { factor: 0.9702, label: "r2SCAN-3c", source: "Fitted by validation tier C; docs/evidence/r/report.md",
@@ -15,12 +15,18 @@ const FITTED: ScaleFactorsOut = {
   fitted_note: null, published: [],
 };
 
+let unmount = () => {};
+
+/** Render the IR tab and wait until it has read the IR data saved with the job. */
 async function setup(api = new MockWorkbench(), jobId = "job-water") {
   const [job, out] = await Promise.all([api.job(jobId), api.result(jobId)]);
-  render(<ApiProvider api={api}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <SpectrumView job={job} out={out} /></QueryClientProvider></ApiProvider>);
+  ({ unmount } = render(<ApiProvider api={api}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <SpectrumView job={job} out={out} /></QueryClientProvider></ApiProvider>));
+  await vi.waitFor(() => expect((screen.getByLabelText("Measured peaks") as HTMLTextAreaElement).disabled).toBe(false));
   return api;
 }
+
+const peaksField = () => screen.getByLabelText("Measured peaks") as HTMLTextAreaElement;
 
 const factorField = () => screen.getByLabelText("Frequency scale factor") as HTMLInputElement;
 
@@ -91,7 +97,7 @@ describe("measured peaks saved with the job", () => {
   it("shows the peaks and the factor saved with the job when the IR tab opens", async () => {
     const api = new MockWorkbench();
     await api.saveIrAnnotations("job-water", { peaks: [{ wavenumber: 1595, label: "H-O-H bend", intensity: "m" }],
-      trace: null, scale_factor: 0.95, fwhm: 12 });
+      trace: null, scale_factor: 0.95, fwhm: 12, base_updated_at: null });
     await setup(api);
     const peaks = screen.getByLabelText("Measured peaks") as HTMLTextAreaElement;
     await vi.waitFor(() => expect(peaks.value).toBe("1595 m H-O-H bend"));
@@ -105,5 +111,59 @@ describe("measured peaks saved with the job", () => {
     await screen.findByText(/^Scale factor 0\.9688/);
     await new Promise((r) => setTimeout(r, 1200));
     expect(save).not.toHaveBeenCalled();
+  });
+});
+
+describe("saving the IR data without losing a change", () => {
+  it("saves a pending change when the tab closes before the pause ends", async () => {
+    const api = await setup();
+    await userEvent.setup().type(peaksField(), "1715 s");
+    unmount();
+    await vi.waitFor(async () => expect((await api.irAnnotations("job-water")).peaks).toEqual([{ wavenumber: 1715, label: "", intensity: "s" }]));
+  });
+
+  it("saves a pending change when the page is hidden", async () => {
+    const api = await setup();
+    const save = vi.spyOn(api, "saveIrAnnotations");
+    await userEvent.setup().type(peaksField(), "2970 m");
+    window.dispatchEvent(new Event("pagehide"));
+    await vi.waitFor(() => expect(save).toHaveBeenCalledWith("job-water", expect.objectContaining({
+      peaks: [{ wavenumber: 2970, label: "", intensity: "m" }] }), { keepalive: true }));
+  });
+
+  it("shows the saved version and says so when another window saved after the tab read the data", async () => {
+    const api = await setup();
+    await api.saveIrAnnotations("job-water", { peaks: [{ wavenumber: 1595, label: "from the command line", intensity: null }],
+      trace: null, scale_factor: null, fwhm: null, base_updated_at: null });
+    await userEvent.setup().type(peaksField(), "1715");
+    expect(await screen.findByText(/^Another window or the command line changed the IR data/, {}, { timeout: 3000 })).toBeTruthy();
+    expect(peaksField().value).toBe("1595 from the command line");
+  });
+
+  it("does not save the starting factor the workbench filled in", async () => {
+    const api = await setup();
+    await userEvent.setup().type(peaksField(), "1715");
+    await screen.findByText("Saved with the job", {}, { timeout: 3000 });
+    expect((await api.irAnnotations("job-water")).scale_factor).toBeNull();
+  });
+
+  it("keeps the spectrum saved before when the researcher loads one too long to save", async () => {
+    const api = new MockWorkbench();
+    await api.saveIrAnnotations("job-water", { peaks: [], trace: { name: "small.csv", kind: "absorbance", x: [1000, 2000], y: [0.1, 0.5] },
+      scale_factor: null, fwhm: null, base_updated_at: null });
+    await setup(api);
+    const rows = Array.from({ length: 20001 }, (_, i) => `${400 + i * 0.18},${i % 7}`).join("\n");
+    await userEvent.setup().upload(screen.getByLabelText("Measured spectrum file"), new File([rows], "big.csv"));
+    expect(await screen.findByText(/The job keeps the spectrum saved before, small\.csv\./)).toBeTruthy();
+    await userEvent.setup().type(peaksField(), "1715");
+    await screen.findByText("Saved with the job", {}, { timeout: 3000 });
+    expect((await api.irAnnotations("job-water")).trace?.name).toBe("small.csv");
+  });
+});
+
+describe("the labels of measured peaks", () => {
+  it("go to the next row when they would run into the label before them", () => {
+    expect(placeLabels([{ x: 100, text: "C=O" }, { x: 110, text: "C=C" }, { x: 300, text: "O-H" }]).map((l) => [l.text, l.row]))
+      .toEqual([["C=O", 0], ["C=C", 1], ["O-H", 0]]);
   });
 });

@@ -193,7 +193,26 @@
   "additionalProperties": false,
   "properties": {
     "annotations": {
-      "$ref": "#/$defs/IrAnnotations"
+      "anyOf": [
+        {
+          "$ref": "#/$defs/IrAnnotations"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "annotations_problem": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Annotations Problem"
     },
     "job_id": {
       "title": "Job Id",

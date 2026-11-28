@@ -6,6 +6,7 @@ the researcher's data, so a re-run job starts without it. The project archive in
 the archive takes each job folder's files as they are (storage/archive.py).
 """
 
+import threading
 from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Literal
@@ -22,6 +23,21 @@ MAX_PEAKS = 2000
 MAX_TRACE_POINTS = 20_000
 MAX_LABEL_CHARS = 200
 FiniteFloat = Annotated[float, Field(allow_inf_nan=False)]
+
+
+# save(record) without a base replaces whatever is saved.
+ANY_BASE = object()
+_LOCKS: dict[str, threading.Lock] = {}
+_LOCKS_LOCK = threading.Lock()
+
+
+def _lock(path: Path) -> threading.Lock:
+    with _LOCKS_LOCK:
+        return _LOCKS.setdefault(str(path), threading.Lock())
+
+
+class StaleRecord(Exception):
+    """The saved record changed after the caller read it."""
 
 
 class RecordTooLarge(ValueError):
@@ -109,6 +125,17 @@ class IrAnnotationStore:
         except ValueError as exc:
             raise CorruptRecord(f"{self.path} is not a readable IR record: {exc}") from exc
 
-    def save(self, record: IrAnnotations) -> None:
-        self.path.parent.mkdir(exist_ok=True)
-        replace_text(self.path, record.model_dump_json(indent=1) + "\n")
+    def save(self, record: IrAnnotations, base: object = ANY_BASE) -> None:
+        """Replace the record. With `base`, the save goes ahead only while the saved record's
+        updated_at is still `base` (None: nothing saved yet); otherwise it raises StaleRecord, so
+        a save from one window never overwrites a later save from another."""
+        with _lock(self.path):
+            if base is not ANY_BASE:
+                current = self.load()
+                saved_at = current.updated_at if current else None
+                if saved_at != base:
+                    raise StaleRecord(
+                        "another window or the command line saved this job's IR data after it "
+                        "was read; read it again and repeat the change")
+            self.path.parent.mkdir(exist_ok=True)
+            replace_text(self.path, record.model_dump_json(indent=1) + "\n")

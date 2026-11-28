@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Marking } from "../ui/Badges";
-import { broadened, DEFAULT_FWHM_CM1, DEFAULT_SCALE_FACTOR, matchPeaks, NO_FREE_BAND,
+import { broadened, DEFAULT_FWHM_CM1, DEFAULT_SCALE_FACTOR, matchPeaks, NO_MODE_NEARBY,
   parsePeakList, readSpectrumRows, scaledTrace, scaleModes, type MeasuredPeak, type TraceKind } from "../chem/spectrum";
 import { frequenciesCsv, frequenciesJcamp } from "../chem/export";
 import { parseJcamp } from "../chem/jcamp";
@@ -48,6 +48,8 @@ export function SpectrumView({ job, out }: { job: JobOut; out: ResultOut }) {
     if (start && !factorSet.current) setFactorText(String(start.factor));
   }, [offers]);
   // A change by the researcher, as opposed to a value the workbench filled in, is saved with the job.
+  // The factor is saved only once the researcher chooses one, so an untouched starting factor can
+  // still give way to a fitted factor the workbench offers later.
   const changed = useRef(false);
   const chooseFactor = (text: string) => { factorSet.current = true; changed.current = true; setFactorText(text); };
   const [fwhmText, setFwhmText] = useState(String(DEFAULT_FWHM_CM1));
@@ -55,28 +57,33 @@ export function SpectrumView({ job, out }: { job: JobOut; out: ResultOut }) {
   const [peakText, setPeakText] = useState("");
   // The measured trace as the file gives it; the plot scales it to 0..1.
   const [trace, setTrace] = useState<SavedTrace | null>(null);
+  // The trace saved with the job, kept when the researcher loads one too long to save.
+  const savedTrace = useRef<SavedTrace | null>(null);
   const [traceKind, setTraceKind] = useState<TraceKind>("transmittance");
   const [traceError, setTraceError] = useState<string | null>(null);
   const factor = Number(factorText);
   const fwhm = Number(fwhmText);
   const shownTrace = useMemo(() => trace && { x: trace.x, y: scaledTrace(trace.y, trace.kind) }, [trace]);
-  const onLoad = useCallback((record: IrAnnotations) => {
-    if (!record.updated_at) return;
+  const apply = useCallback((record: IrAnnotations) => {
+    changed.current = false;
     setPeakText((record.peaks ?? []).map(peakLine).join("\n"));
-    if (record.trace) setTrace(record.trace);
+    setTrace(record.trace ?? null);
+    savedTrace.current = record.trace ?? null;
     if (record.scale_factor != null) { factorSet.current = true; setFactorText(String(record.scale_factor)); }
     if (record.fwhm != null) setFwhmText(String(record.fwhm));
   }, []);
-  const saved = useSavedIr(job.job_id, onLoad);
+  const saved = useSavedIr(job.job_id, apply);
   const traceTooLong = trace !== null && trace.x.length > MAX_SAVED_TRACE_POINTS;
   useEffect(() => {
     if (!changed.current || !saved.ready) return;
     const f = Number(factorText);
     const w = Number(fwhmText);
+    if (trace && !traceTooLong) savedTrace.current = trace;
     saved.schedule({ peaks: parsePeakList(peakText).peaks.map((p) => ({ wavenumber: p.wavenumber, label: p.label, intensity: p.intensity ?? null })),
-      trace: trace && !traceTooLong ? trace : null, scale_factor: f > 0 && f <= 2 ? f : null, fwhm: w > 0 && w <= 500 ? w : null });
+      trace: savedTrace.current, scale_factor: factorSet.current && f > 0 && f <= 2 ? f : null, fwhm: w > 0 && w <= 500 ? w : null });
     // saved.schedule is a new function each render; the effect runs when the saved values change.
   }, [peakText, trace, factorText, fwhmText, saved.ready, traceTooLong]);
+  const locked = !saved.ready; // nothing is typed over before the saved record is shown
   const valid = factor > 0 && fwhm > 0 && range.from < range.to;
   const modes = useMemo(() => valid ? scaleModes(vib.frequencies_cm1, vib.ir_intensities_km_mol, factor) : [],
     [vib, factor, valid]);
@@ -88,6 +95,8 @@ export function SpectrumView({ job, out }: { job: JobOut; out: ResultOut }) {
   const sx = (v: number) => PAD.left + ((range.to - v) / (range.to - range.from)) * (W - PAD.left - PAD.right);
   const sy = (v: number) => H - PAD.bottom - (v / maxY) * (H - PAD.top - PAD.bottom);
   const inRange = (v: number) => v >= range.from && v <= range.to;
+  const labels = placeLabels(peaks.filter((p) => p.label && inRange(p.wavenumber)).map((p) => ({ x: sx(p.wavenumber), text: p.label })));
+  const labelRows = Math.max(0, ...labels.map((l) => l.row + 1));
   const ticks = [];
   for (let v = Math.ceil(range.from / 500) * 500; v <= range.to; v += 500) ticks.push(v);
   const imaginary = modes.filter((m) => m.imaginary);
@@ -116,13 +125,13 @@ export function SpectrumView({ job, out }: { job: JobOut; out: ResultOut }) {
       <div className="grid grid-cols-[repeat(auto-fit,minmax(340px,1fr))] gap-4">
         <div>
           <Field label="Frequency scale factor" htmlFor={ids.factor}>
-            <Input id={ids.factor} inputMode="decimal" value={factorText} onChange={(e) => chooseFactor(e.target.value)} /></Field>
+            <Input id={ids.factor} inputMode="decimal" value={factorText} disabled={locked} onChange={(e) => chooseFactor(e.target.value)} /></Field>
           <ScaleFactorChoice factor={factor} offers={offers} onChoose={(f) => chooseFactor(String(f))} />
           <Hint>Calculated harmonic frequencies are usually a few percent higher than measured ones,
             because real vibrations are anharmonic. A scale factor below 1 corrects for this (published
             factors are typically 0.96 to 0.98); 1 shows the frequencies unscaled. You can type any factor.</Hint>
           <Field label="Line width (FWHM, cm⁻¹)" htmlFor={ids.fwhm}>
-            <Input id={ids.fwhm} inputMode="decimal" value={fwhmText} onChange={(e) => { changed.current = true; setFwhmText(e.target.value); }} /></Field>
+            <Input id={ids.fwhm} inputMode="decimal" value={fwhmText} disabled={locked} onChange={(e) => { changed.current = true; setFwhmText(e.target.value); }} /></Field>
           <Hint>The width of each predicted band, so close bands stay apart. {DEFAULT_FWHM_CM1} cm⁻¹ is the
             workbench&apos;s starting value (provisional).</Hint>
           <div className="flex flex-wrap items-center gap-3">
@@ -136,29 +145,33 @@ export function SpectrumView({ job, out }: { job: JobOut; out: ResultOut }) {
         </div>
         <div>
           <Field label="Measured peaks" htmlFor={ids.peaks}>
-            <Textarea id={ids.peaks} rows={6} value={peakText} onChange={(e) => { changed.current = true; setPeakText(e.target.value); }}
+            <Textarea id={ids.peaks} rows={6} value={peakText} disabled={locked} onChange={(e) => { changed.current = true; setPeakText(e.target.value); }}
               placeholder={"One peak per line: wavenumber in cm-1, then an optional intensity (vs, s, m, w, vw, br) and label\n1715 s C=O\n2970 m"} /></Field>
           {problems.map((p) => <Hint key={p} className="text-warning">{p}</Hint>)}
           <Hint>The workbench saves the peaks, the spectrum file, the scale factor and the line width with
             the job a second after each change.</Hint>
-          <p role="status" className="my-0.5 min-h-4 text-xs text-muted-foreground">{saveText(saved.state)}</p>
+          <p role="status" className="my-0.5 min-h-4 text-xs text-muted-foreground">{locked ? "Reading the IR data saved with the job…" : saveText(saved.state)}</p>
+          {saved.readError && <Hint className="text-error" role="alert">The workbench could not read the IR data saved with
+            the job: {saved.readError}</Hint>}
           <Fieldset legend="Measured spectrum file (JCAMP-DX, or two columns: wavenumber, value)">
             <div className="my-1 flex flex-wrap items-center gap-4">
               <label className="flex items-center gap-2"><input type="radio" name="trace-kind" checked={traceKind === "transmittance"} onChange={() => setTraceKind("transmittance")} /> Transmittance</label>
               <label className="flex items-center gap-2"><input type="radio" name="trace-kind" checked={traceKind === "absorbance"} onChange={() => setTraceKind("absorbance")} /> Absorbance</label>
             </div>
-            <input type="file" accept=".jdx,.dx,.jcamp,.csv,.txt,.tsv,.dat" aria-label="Measured spectrum file" className="max-w-full text-[13px] text-text2 file:mr-3 file:h-8 file:cursor-pointer file:rounded-md file:border file:border-input file:bg-surface file:px-3 file:font-medium file:text-foreground hover:file:bg-head"
+            <input type="file" disabled={locked} accept=".jdx,.dx,.jcamp,.csv,.txt,.tsv,.dat" aria-label="Measured spectrum file" className="max-w-full text-[13px] text-text2 file:mr-3 file:h-8 file:cursor-pointer file:rounded-md file:border file:border-input file:bg-surface file:px-3 file:font-medium file:text-foreground hover:file:bg-head"
               onChange={(e) => { const f = e.target.files?.[0]; if (f) void loadTrace(f); }} />
             {traceError && <Hint className="text-error" role="alert">{traceError}</Hint>}
             {trace && <Hint>Showing {trace.name}, scaled to the height of the plot.</Hint>}
             {traceTooLong && <Hint className="text-warning">This spectrum has {trace.x.length} points, so the workbench shows it
-              but does not save it with the job; it saves a spectrum of at most {MAX_SAVED_TRACE_POINTS} points. Cut it to
-              400–4000 cm⁻¹ or thin it to save it.</Hint>}
+              but does not save it with the job; it saves a spectrum of at most {MAX_SAVED_TRACE_POINTS} points. {savedTrace.current
+                ? `The job keeps the spectrum saved before, ${savedTrace.current.name}.` : "The job keeps no spectrum."} Cut
+              the file to 400–4000 cm⁻¹ or thin it to save it.</Hint>}
           </Fieldset>
         </div>
       </div>
       <SpectrumHover from={range.from} to={range.to} modes={modes} peaks={peaks} curve={curve}
-        plot={{ left: PAD.left, right: W - PAD.right, top: PAD.top, bottom: H - PAD.bottom, width: W, height: H }}>
+        plot={{ left: PAD.left, right: W - PAD.right, top: PAD.top, bottom: H - PAD.bottom, width: W, height: H }}
+        tooltipTop={PAD.top + LABEL_ROW * (labelRows + 1)}>
       <svg viewBox={`0 0 ${W} ${H}`} role="img"
         aria-label={`Predicted IR spectrum of ${job.name}, ${modes.length} modes, scale factor ${factor}${measuredText(peaks)}`}>
         <line className="axis" x1={PAD.left} y1={H - PAD.bottom} x2={W - PAD.right} y2={H - PAD.bottom} />
@@ -180,12 +193,12 @@ export function SpectrumView({ job, out }: { job: JobOut; out: ResultOut }) {
           <line key={m.number} className="stick" x1={sx(m.scaled)} x2={sx(m.scaled)} y1={sy(0)} y2={sy(m.intensity)} />
         ))}
         {peaks.filter((p) => inRange(p.wavenumber)).map((p, i) => (
-          <g key={`${p.wavenumber}-${i}`}>
-            <line className="measured" x1={sx(p.wavenumber)} x2={sx(p.wavenumber)} y1={PAD.top} y2={sy(0)}>
-              <title>{describePeak(p)}</title>
-            </line>
-            {p.label && <text className="measured-label" x={sx(p.wavenumber) + 3} y={PAD.top + 10}>{p.label}</text>}
-          </g>
+          <line key={`${p.wavenumber}-${i}`} className="measured" x1={sx(p.wavenumber)} x2={sx(p.wavenumber)} y1={PAD.top} y2={sy(0)}>
+            <title>{describePeak(p)}</title>
+          </line>
+        ))}
+        {labels.map((l, i) => (
+          <text key={i} className="measured-label" x={l.x + 3} y={PAD.top + LABEL_ROW * (l.row + 1) - 2}>{l.text}</text>
         ))}
       </svg>
       </SpectrumHover>
@@ -218,15 +231,16 @@ export function SpectrumView({ job, out }: { job: JobOut; out: ResultOut }) {
         <>
           <h2>Measured peaks and the predicted modes they pair with</h2>
           <Hint>Each predicted mode pairs with at most one measured peak: the workbench pairs the closest peak and
-            band first, and only with strong bands (at least 5% of the strongest band between 400 and
-            4000 cm⁻¹) within 60 cm⁻¹, as the job set&apos;s spectrum match does. A pairing is a reading aid, not an
-            assignment (provisional).</Hint>
+            strong band first (a strong band has at least 5% of the intensity of the strongest band between 400 and
+            4000 cm⁻¹), within 60 cm⁻¹, as the job set&apos;s spectrum match does. A peak left unpaired names the nearest
+            mode within 15 cm⁻¹, marked weak. The pairing helps you read the chart; you assign the bands yourself.
+            These rules are provisional.</Hint>
           <table className="rows">
             <thead><tr><th className="num">Measured (cm⁻¹)</th><th>Intensity</th><th>Label</th><th className="num">Mode</th><th className="num">Predicted (cm⁻¹)</th><th className="num">Difference (cm⁻¹)</th></tr></thead>
             <tbody>
               {matches.map((m, i) => (
                 <tr key={i}><td className="num">{m.measured.wavenumber}</td><td>{m.measured.intensity ?? ""}</td><td>{m.measured.label}</td>
-                  <td className="num">{m.mode?.number ?? NO_FREE_BAND}</td><td className="num">{m.mode ? m.mode.scaled.toFixed(1) : ""}</td>
+                  <td className="num">{m.mode ? `${m.mode.number}${m.kind === "weak" ? " (weak)" : ""}` : NO_MODE_NEARBY}</td><td className="num">{m.mode ? m.mode.scaled.toFixed(1) : ""}</td>
                   <td className="num">{m.difference === null ? "" : `${m.difference > 0 ? "+" : ""}${m.difference.toFixed(1)}`}</td></tr>
               ))}
             </tbody>
@@ -239,6 +253,25 @@ export function SpectrumView({ job, out }: { job: JobOut; out: ResultOut }) {
           frequenciesJcamp(job.name, modes, factor, isStub(out)), "chemical/x-jcamp-dx")}><Download />Download the frequencies (JCAMP-DX)</Button></div>
     </div>
   );
+}
+
+const LABEL_ROW = 11; // viewBox units per row of measured-peak labels
+const LABEL_ROWS = 3;
+
+/**
+ * Put each measured peak's label in the first of three rows at the top of the chart where it does not
+ * run into the label before it, so the labels of close peaks stay apart; a fourth label that close
+ * shares the last row.
+ */
+export function placeLabels(items: { x: number; text: string }[]): { x: number; text: string; row: number }[] {
+  const ends: number[] = Array(LABEL_ROWS).fill(-Infinity);
+  return [...items].sort((a, b) => a.x - b.x).map((item) => {
+    const width = item.text.length * 5.5 + 8;
+    const free = ends.findIndex((end) => end < item.x);
+    const row = free === -1 ? LABEL_ROWS - 1 : free;
+    ends[row] = item.x + width;
+    return { ...item, row };
+  });
 }
 
 /** One measured peak in words: "Measured peak 1715 cm⁻¹ (s), C=O". */

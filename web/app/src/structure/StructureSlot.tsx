@@ -55,6 +55,8 @@ export function StructureSlot({ molecule, label, size = SIZE }: { molecule: Mole
     if (e.key === "Home") { e.preventDefault(); setView(FIRST_VIEW); }
   };
   const down = (e: PointerEvent) => { drag.current = { x: e.clientX, y: e.clientY }; (e.target as Element).setPointerCapture?.(e.pointerId); };
+  // A drag ends when the button is released, or when the browser cancels it or takes the pointer away.
+  const end = () => { drag.current = null; };
   const move = (e: PointerEvent<SVGSVGElement>) => {
     if (!drag.current) return;
     const box = e.currentTarget.getBoundingClientRect();
@@ -65,7 +67,8 @@ export function StructureSlot({ molecule, label, size = SIZE }: { molecule: Mole
     <figure className="structure">
       <svg viewBox={`0 0 ${SIZE} ${SIZE}`} width={size} height={size} tabIndex={0} role="img"
         aria-label={`${label}: ${molecule.elements.length} atoms`} aria-describedby={help}
-        onKeyDown={keys} onPointerDown={down} onPointerMove={move} onPointerUp={() => { drag.current = null; }}>
+        onKeyDown={keys} onPointerDown={down} onPointerMove={move} onPointerUp={end}
+        onPointerCancel={end} onLostPointerCapture={end}>
         {bonds.map(([a, b]) => (
           <line key={`${a}-${b}`} className="bond" x1={points[a]!.x} y1={points[a]!.y} x2={points[b]!.x} y2={points[b]!.y} />
         ))}

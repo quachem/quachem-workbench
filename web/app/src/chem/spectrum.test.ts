@@ -74,7 +74,14 @@ describe("measured peaks", () => {
   it.each((fixture.pairs as PairCase[]).map((c) => [c.name, c] as const))("pairs the shared case: %s", (_name, c) => {
     const modes = scaleModes(c.modes.map((m) => m[0]), c.modes.map((m) => m[1]), c.factor);
     const pairs = matchPeaks(c.peaks.map((wavenumber) => ({ wavenumber, label: "" })), modes);
-    expect(pairs.map((p) => p.mode?.number ?? null)).toEqual(c.paired);
+    expect(pairs.map((p) => p.kind === "paired" ? p.mode!.number : null)).toEqual(c.paired);
+  });
+
+  type NearbyCase = { name: string; modes: [number, number][]; factor: number; peaks: number[]; rows: ([number, string] | null)[] };
+  it.each((fixture.nearby as NearbyCase[]).map((c) => [c.name, c] as const))("names the paired or nearby mode for the shared case: %s", (_name, c) => {
+    const modes = scaleModes(c.modes.map((m) => m[0]), c.modes.map((m) => m[1]), c.factor);
+    const rows = matchPeaks(c.peaks.map((wavenumber) => ({ wavenumber, label: "" })), modes);
+    expect(rows.map((r) => r.mode ? [r.mode.number, r.kind] : null)).toEqual(c.rows);
   });
 });
 

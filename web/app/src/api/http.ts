@@ -149,8 +149,9 @@ export class HttpWorkbench implements WorkbenchApi {
   irAnnotations(job_id: string): Promise<IrAnnotations> {
     return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/ir-annotations", { params: { path: { job_id } } }));
   }
-  saveIrAnnotations(job_id: string, body: IrAnnotationsIn): Promise<IrAnnotations> {
-    return this.call(() => this.client.PUT("/api/v1/jobs/{job_id}/ir-annotations", { params: { path: { job_id } }, body }));
+  saveIrAnnotations(job_id: string, body: IrAnnotationsIn, options: { keepalive?: boolean } = {}): Promise<IrAnnotations> {
+    return this.call(() => this.client.PUT("/api/v1/jobs/{job_id}/ir-annotations",
+      { params: { path: { job_id } }, body, keepalive: options.keepalive ?? false }));
   }
   cancel(job_id: string): Promise<JobOut> {
     return this.call(() => this.client.POST("/api/v1/jobs/{job_id}/cancel", { params: { path: { job_id } } }));

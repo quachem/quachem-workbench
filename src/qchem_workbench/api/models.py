@@ -1056,3 +1056,6 @@ class IrAnnotationsIn(BaseModel):
     scale_factor: FiniteFloat | None = Field(default=None, gt=0, le=2)
     fwhm: FiniteFloat | None = Field(default=None, gt=0, le=500, description=(
         "Line width (full width at half maximum) in cm-1."))
+    base_updated_at: datetime | None = Field(description=(
+        "The updated_at of the record this change was based on, or null when it was based on "
+        "no saved record. The service answers 409 when the saved record has changed since."))

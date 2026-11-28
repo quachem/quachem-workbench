@@ -25,15 +25,23 @@ def test_the_published_factors_for_r2scan_3c_carry_their_source():
     assert (f.factor, f.label) == (0.9688, "r2SCAN-3c") and "Tikhonov" in f.source
 
 
-def test_each_offered_published_factor_names_the_program_its_authors_used():
+def test_each_published_factor_names_the_program_its_authors_used():
     factors = [f for m, b in (("r2scan-3c", "def2-mtzvpp"), ("b3lyp-d3bj", "def2-tzvp"),
                               ("pbe0-d3bj", "def2-tzvp")) for f in published_factors(m, b)]
     assert [(f.citation, f.program) for f in factors] == [
-        ("Tikhonov et al. 2024", "ORCA 5 (Tikhonov et al. 2024, Methods)")] * 3
+        ("Tikhonov et al. 2024", "ORCA 5 (Tikhonov et al. 2024, Methods)"),
+        ("Tikhonov et al. 2024",
+         "ORCA 5 (Tikhonov et al. 2024, Methods) (ORCA B3LYP, VWN5 correlation)"),
+        ("Tikhonov et al. 2024", "ORCA 5 (Tikhonov et al. 2024, Methods)")]
 
 
-def test_a_published_factor_whose_source_names_no_program_is_not_offered():
+def test_the_unpublished_database_v5_factor_is_not_a_published_factor():
     assert [f.factor for f in published_factors("b3lyp-d3bj", "def2-tzvp")] == [0.9671]
+
+
+def test_the_b3lyp_source_on_the_ir_tab_names_orcas_vwn5_correlation(tmp_path):
+    out = factors_for_job("b3lyp-d3bj", "def2-tzvp", "sha256:aaa", path=tmp_path / "absent.json")
+    assert out.published[0].source.endswith("(ORCA B3LYP, VWN5 correlation)")
 
 
 def test_a_method_without_a_published_factor_is_offered_none():
@@ -65,6 +73,7 @@ def test_an_unreadable_fitted_factor_file_is_reported_without_hiding_the_publish
     path = tmp_path / "f.json"
     path.write_text("{not json")
     out = factors_for_job("r2scan-3c", "def2-mtzvpp", "sha256:aaa", path=path)
-    assert out.fitted is None and out.fitted_note.startswith(
-        "The workbench's fitted factors cannot be read")
+    assert out.fitted is None and out.fitted_note == (
+        "The workbench's fitted factors cannot be read, so none is offered; the service log "
+        "names the problem.")
     assert [p.factor for p in out.published] == [0.9688]
