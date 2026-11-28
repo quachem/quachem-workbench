@@ -17,6 +17,8 @@ import type { Task } from "../submit/jobInput";
 import { ErrorNote, Marking } from "../ui/Badges";
 import { Pager } from "../ui/Pager";
 import { MethodPicker } from "../submit/MethodPicker";
+import { MoleculeList } from "../submit/MoleculeList";
+import { LookupNotice } from "../submit/MoleculeSources";
 import { MoleculeRow } from "../submit/MoleculeRow";
 
 const TASK_HELP: Record<Task, string> = {
@@ -34,6 +36,9 @@ export function SubmitScreen({ project }: { project?: string }) {
   const [d, setD] = useState<Draft>({ project: project ?? "", molecules: [emptyMolecule()], task: "opt-freq",
     method: null, basis: null, target: "", device: "auto", startAt: null, priority: "0", after: [], setName: "" });
   const [startText, setStartText] = useState("");
+  // One molecule per row, or all the molecules of a job set as a list. Both edit the same draft.
+  const [listMode, setListMode] = useState(false);
+  const [listProblems, setListProblems] = useState<string[]>([]);
   const [tried, setTried] = useState(false);
   // After one row is replaced by several, the focus moves to the first new row's Name field.
   const [focusRow, setFocusRow] = useState<number | null>(null);
@@ -55,7 +60,7 @@ export function SubmitScreen({ project }: { project?: string }) {
     onSuccess: (out) => void navigate(out.set_id
       ? { to: "/sets/$setId", params: { setId: out.set_id } }
       : { to: "/jobs/$jobId", params: { jobId: out.jobs[0]!.job_id } }) });
-  const problems = draftProblems(draft);
+  const problems = [...draftProblems(draft), ...(listMode ? listProblems : [])];
   // A refusal that names a molecule is shown under that molecule.
   const refused = submit.error ? moleculeProblem(d, (submit.error as Error).message) : null;
   const send = (e: FormEvent) => {
@@ -73,13 +78,28 @@ export function SubmitScreen({ project }: { project?: string }) {
             <NativeSelect value={chosen} onChange={(e) => { setOpenOffset(0); setD({ ...d, project: e.target.value }); }}>
               {(projects.data ?? []).map((p) => <NativeSelectOption key={p.project_id} value={p.project_id}>{p.name}</NativeSelectOption>)}
             </NativeSelect></Field>
-          {d.molecules.map((m, i) => (
-            <MoleculeRow key={i} m={m} index={i} onChange={(x) => setMolecule(i, x)}
+          <div className="my-2 inline-flex rounded-md border border-input p-0.5" role="radiogroup" aria-label="How to enter the molecules">
+            {([[false, "One molecule per row"], [true, "List of molecules"]] as const).map(([list, label]) => (
+              <label key={label} className="flex h-7 items-center gap-1.5 rounded px-2.5 has-[:checked]:bg-brand-tint has-[:checked]:font-medium has-[:checked]:text-brand">
+                <input type="radio" name="molecule-mode" checked={listMode === list}
+                  onChange={() => {
+                    setListMode(list);
+                    // Back to rows, the form always shows at least one row to fill in.
+                    if (!list && d.molecules.length === 0) setD({ ...d, molecules: [emptyMolecule()] });
+                  }} /> {label}</label>
+            ))}
+          </div>
+          <LookupNotice id="lookup-notice" />
+          {listMode ? (
+            <MoleculeList molecules={d.molecules} onChange={(molecules) => { if (submit.error) submit.reset(); setD((cur) => ({ ...cur, molecules })); }}
+              onProblems={setListProblems} />
+          ) : d.molecules.map((m, i) => (
+            <MoleculeRow key={i} m={m} index={i} noticeId="lookup-notice" onChange={(x) => setMolecule(i, x)}
               problem={refused?.index === i ? refused.reason : undefined}
               onReplace={(ms) => { setD({ ...d, molecules: [...d.molecules.slice(0, i), ...ms, ...d.molecules.slice(i + 1)] }); setFocusRow(i); }}
               onRemove={d.molecules.length > 1 ? () => setD({ ...d, molecules: d.molecules.filter((_, j) => j !== i) }) : undefined} />
           ))}
-          <Button type="button" variant="outline" onClick={() => setD({ ...d, molecules: [...d.molecules, emptyMolecule()] })}>Add another molecule</Button>
+          {!listMode && <Button type="button" variant="outline" onClick={() => setD({ ...d, molecules: [...d.molecules, emptyMolecule()] })}>Add another molecule</Button>}
           {d.molecules.length > 1 && (
             <Field label="Job set name" hint="The molecules become one job set, so that their energies can be compared.">
               <Input value={d.setName} onChange={(e) => setD({ ...d, setName: e.target.value })} placeholder="for example, C2H4O isomers" /></Field>
@@ -126,7 +146,8 @@ export function SubmitScreen({ project }: { project?: string }) {
       {tried && problems.length > 0 && (
         <Marking as="ul" tone="error" role="alert" className="list-disc pl-8">{problems.map((p) => <li key={p}>{p}</li>)}</Marking>
       )}
-      {refused ? <Marking as="p" tone="error" role="alert">{`Molecule ${refused.index + 1} has a problem; see its SMILES field.`}</Marking>
+      {refused ? <Marking as="p" tone="error" role="alert">{listMode ? `Molecule ${refused.index + 1} has a problem; see its line in the list.`
+          : `Molecule ${refused.index + 1} has a problem; see its SMILES field.`}</Marking>
         : <ErrorNote error={submit.error} />}
       <div className="mt-4 flex items-center gap-3 border-t border-border pt-4"><Button disabled={submit.isPending}>Submit</Button></div>
     </PanelForm>

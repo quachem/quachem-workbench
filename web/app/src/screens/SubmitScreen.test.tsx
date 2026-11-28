@@ -1,0 +1,66 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from "@tanstack/react-router";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { MockWorkbench } from "../api/mock/mockApi";
+import type { WorkbenchApi } from "../api/port";
+import { ApiProvider } from "../app/api-context";
+import { LinkStore, LiveProvider } from "../live/LiveProvider";
+import { LOOKUP_NOTICE } from "../submit/MoleculeSources";
+import { SubmitScreen } from "./SubmitScreen";
+
+function show() {
+  const api = new MockWorkbench({ clock: { now: () => Date.parse("2026-11-24T09:00:00Z") } });
+  const root = createRootRoute({ component: Outlet });
+  const page = createRoute({ getParentRoute: () => root, path: "/submit", component: () => <SubmitScreen /> });
+  const after = [createRoute({ getParentRoute: () => root, path: "/jobs/$jobId", component: () => null }),
+    createRoute({ getParentRoute: () => root, path: "/sets/$setId", component: () => null })];
+  const router = createRouter({ routeTree: root.addChildren([page, ...after]), history: createMemoryHistory({ initialEntries: ["/submit"] }) });
+  render(<ApiProvider api={api}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <LiveProvider api={{ subscribe: () => () => {} } as unknown as WorkbenchApi} store={new LinkStore()}>
+      <RouterProvider router={router} /></LiveProvider></QueryClientProvider></ApiProvider>);
+  return { api };
+}
+
+describe("the molecules of a new job", () => {
+  it("shows the PubChem notice once above the molecules, however many there are", async () => {
+    show();
+    const user = userEvent.setup();
+    await screen.findByRole("textbox", { name: "SMILES" });
+    await user.click(screen.getByRole("button", { name: "Add another molecule" }));
+    await waitFor(() => expect(screen.getAllByRole("textbox", { name: "SMILES" })).toHaveLength(2));
+    expect(screen.getAllByText(LOOKUP_NOTICE)).toHaveLength(1);
+  });
+
+  it("keeps every molecule when the researcher switches to the list and back", async () => {
+    const { api } = show();
+    const submit = vi.spyOn(api, "submit");
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole("textbox", { name: "SMILES" }), "CCO");
+    await user.type(screen.getByLabelText(/^Name$/), "ethanol");
+    await user.click(screen.getByRole("radio", { name: "List of molecules" }));
+    const list = (await screen.findByRole("textbox", { name: "Molecules, one per line" })) as HTMLTextAreaElement;
+    expect(list.value).toBe("ethanol, CCO");
+    await user.click(list);
+    await user.paste("\nvinyl alcohol, C=CO");
+    await user.click(screen.getByRole("radio", { name: "One molecule per row" }));
+    await waitFor(() => expect(screen.getAllByRole("textbox", { name: "SMILES" }).map((t) => (t as HTMLInputElement).value)).toEqual(["CCO", "C=CO"]));
+    expect(screen.getAllByLabelText(/^Name$/).map((t) => (t as HTMLInputElement).value)).toEqual(["ethanol", "vinyl alcohol"]);
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it("does not send the job while a line of the list has three fields", async () => {
+    const { api } = show();
+    const submit = vi.spyOn(api, "submit");
+    const user = userEvent.setup();
+    await screen.findByRole("textbox", { name: "SMILES" });
+    await user.click(screen.getByRole("radio", { name: "List of molecules" }));
+    const list = await screen.findByRole("textbox", { name: "Molecules, one per line" });
+    await user.click(list);
+    await user.paste("a, CC, O");
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+    expect((await screen.findAllByRole("alert")).map((a) => a.textContent).join("|")).toContain("Line 1 has 3 fields");
+    expect(submit).not.toHaveBeenCalled();
+  });
+});

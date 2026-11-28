@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { MockWorkbench } from "../api/mock/mockApi";
@@ -23,11 +24,14 @@ function setup(options: { lookupOn?: boolean } = {}) {
   const changes: DraftMolecule[] = [];
   const replaced: DraftMolecule[][] = [];
   const submitted = vi.fn((e: Event) => e.preventDefault());
+  // The molecule is kept here, as the form keeps it, so what the sources show under it appears.
+  function Host() {
+    const [m, setM] = useState(emptyMolecule());
+    return <MoleculeSources m={m} onChange={(x) => { changes.push(x); setM(x); }} onReplace={(ms) => replaced.push(ms)} />;
+  }
   const view = () => (
     <ApiProvider api={api}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <form onSubmit={(e) => submitted(e.nativeEvent)}>
-        <MoleculeSources m={emptyMolecule()} onChange={(m) => changes.push(m)} onReplace={(ms) => replaced.push(ms)} />
-      </form></QueryClientProvider></ApiProvider>);
+      <form onSubmit={(e) => submitted(e.nativeEvent)}><Host /></form></QueryClientProvider></ApiProvider>);
   render(view());
   return { api, changes, submitted, replaced };
 }
@@ -116,9 +120,9 @@ describe("the name lookup", () => {
     await user.type(await enabled(), "x");
     await user.click(screen.getByRole("button", { name: "Look up in PubChem" }));
     await useThisCompound();
-    const shown = await screen.findByText(/<img src=x onerror=alert\(1\)>.*<script>alert\(2\)<\/script>/);
-    expect(shown.textContent).toContain("<b>C2H4O</b>");
-    expect(shown.textContent).toContain("<script>alert(2)</script>");
+    const shown = await screen.findByText(/^From PubChem: <img src=x onerror=alert\(1\)> \(<b>C2H4O<\/b>\)$/);
+    expect(shown.textContent).toBe("From PubChem: <img src=x onerror=alert(1)> (<b>C2H4O</b>)");
+    expect(screen.getByText("<script>alert(2)</script>")).toBeTruthy();
     expect(document.querySelector("img, script, b")).toBeNull();
     expect(document.querySelector("a[href^='javascript']")).toBeNull();
     expect(screen.queryByRole("link", { name: /javascript/ })).toBeNull();
@@ -269,5 +273,47 @@ describe("drawing from the structure already in the field", () => {
     await userEvent.setup().click(screen.getByRole("button", { name: "Draw it" }));
     await screen.findByTitle("2D sketcher");
     expect(depict).not.toHaveBeenCalled();
+  });
+});
+
+describe("where the structure came from", () => {
+  const file = (name: string, text: string) => new File([text], name, { type: "chemical/x-xyz" });
+
+  it("says which file a structure came from, with its formula", async () => {
+    const { api } = setup();
+    const water = await api.prepareMolecule({ format: "smiles", text: "O" });
+    vi.spyOn(api, "prepareMolecule").mockResolvedValue(water);
+    await userEvent.setup().upload(await screen.findByLabelText(/Read a structure file/), file("w.xyz", "3\nw\nO 0 0 0\nH 0 0 1\nH 0 1 0\n"));
+    // The service's own warnings follow the formula in the same line.
+    expect((await screen.findByText(/^From the file w\.xyz: H2O/)).textContent).toMatch(/^From the file w\.xyz: H2O(\. .+)?$/);
+  });
+
+  it("clears the chosen file's name when a lookup replaces the structure", async () => {
+    const { api } = setup();
+    const water = await api.prepareMolecule({ format: "smiles", text: "O" });
+    vi.spyOn(api, "prepareMolecule").mockResolvedValue(water);
+    const user = userEvent.setup();
+    const input = (await screen.findByLabelText(/Read a structure file/)) as HTMLInputElement;
+    await user.upload(input, file("w.xyz", "3\nw\nO 0 0 0\nH 0 0 1\nH 0 1 0\n"));
+    await screen.findByText(/^From the file w\.xyz/);
+    expect(input.files?.length).toBe(1);
+    await user.type(await enabled(), "acetaldehyde");
+    await user.click(screen.getByRole("button", { name: "Look up in PubChem" }));
+    await user.click(await screen.findByRole("button", { name: "Use this compound" }));
+    await user.click(await screen.findByRole("button", { name: "Replace it" }));
+    expect((await screen.findByText(/^From PubChem: /)).textContent).toBe("From PubChem: Acetaldehyde (C2H4O)");
+    expect([input.value, input.files?.length]).toEqual(["", 0]);
+    expect(screen.queryByText(/^From the file/)).toBeNull();
+  });
+
+  it("links the PubChem compound page under a structure that came from a lookup", async () => {
+    setup();
+    const user = userEvent.setup();
+    await user.type(await enabled(), "acetaldehyde");
+    await user.click(screen.getByRole("button", { name: "Look up in PubChem" }));
+    await useThisCompound();
+    expect((await screen.findByRole("link", { name: "https://pubchem.ncbi.nlm.nih.gov/compound/177" })).getAttribute("href"))
+      .toBe("https://pubchem.ncbi.nlm.nih.gov/compound/177");
+    expect(screen.getByText(/Structure from PubChem \(National Library of Medicine\), compound 177/)).toBeTruthy();
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { draftProblems, emptyMolecule, fromFragments, moleculeProblem, toSubmission, withArrivingName, withTypedName, xyzAtomCount, type Draft } from "./draft";
+import { draftProblems, emptyMolecule, fromFragments, moleculeProblem, toSubmission, withArrivingName, withTypedName, withTypedText, xyzAtomCount, type Draft } from "./draft";
 
 const draft = (fields: Partial<Draft> = {}): Draft => ({ project: "prj-thesis", task: "opt-freq", method: null, basis: null,
   target: "local", device: "auto", startAt: null, priority: "0", after: [], setName: "",
@@ -107,5 +107,20 @@ describe("a refusal that names a molecule", () => {
   it("is not matched when the refusal names no molecule of the form", () => {
     expect(moleculeProblem(two, "input.toml: molecule 'gone': too many atoms")).toBeNull();
     expect(moleculeProblem(two, "the target is not available")).toBeNull();
+  });
+});
+
+describe("where typed text came from", () => {
+  it("says a SMILES string was typed, and that an XYZ block was typed, and says nothing for empty text", () => {
+    const smiles = withTypedText(emptyMolecule(), "CCO");
+    expect(smiles.origin).toBe("Typed as a SMILES string");
+    expect(withTypedText({ ...emptyMolecule(), kind: "xyz" }, "O 0 0 0").origin).toBe("Typed as XYZ coordinates");
+    expect(withTypedText(smiles, "  ").origin).toBeUndefined();
+  });
+
+  it("drops the credit of an earlier PubChem lookup when the text is typed over", () => {
+    const looked = { ...emptyMolecule(), text: "CC=O", origin: "From PubChem: Acetaldehyde (C2H4O)",
+      credit: { text: "Structure from PubChem, compound 177", url: "https://pubchem.ncbi.nlm.nih.gov/compound/177" } };
+    expect(withTypedText(looked, "CCO").credit).toBeUndefined();
   });
 });

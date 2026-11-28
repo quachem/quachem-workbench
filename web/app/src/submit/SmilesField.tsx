@@ -19,7 +19,7 @@ const SLOW_CHECK_MS = 300;
 
 export const SMILES_HINT = "A SMILES string writes a molecule as text, for example O for water, CCO for ethanol and c1ccccc1 for benzene.";
 
-function useAfterQuietTime(value: string, ms: number): string {
+export function useAfterQuietTime(value: string, ms: number): string {
   const [settled, setSettled] = useState(value);
   useEffect(() => {
     const timer = setTimeout(() => setSettled(value), ms);

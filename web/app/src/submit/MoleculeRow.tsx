@@ -6,11 +6,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Marking } from "../ui/Badges";
-import { withTypedName, type DraftMolecule } from "./draft";
+import { withTypedName, withTypedText, type DraftMolecule } from "./draft";
 import { MoleculeSources, type LookupRequest } from "./MoleculeSources";
 import { SmilesField } from "./SmilesField";
 
-export function MoleculeRow({ m, index, onChange, onRemove, onReplace, problem }: { m: DraftMolecule; index: number;
+export function MoleculeRow({ m, index, onChange, onRemove, onReplace, problem, noticeId }: { m: DraftMolecule; index: number;
+  /** The id of the PubChem notice the form shows once above its molecules. */
+  noticeId?: string;
   onChange: (m: DraftMolecule) => void; onRemove?: () => void; onReplace: (molecules: DraftMolecule[]) => void;
   /** The service's reason for refusing this molecule when the job was submitted. */
   problem?: string }) {
@@ -29,16 +31,16 @@ export function MoleculeRow({ m, index, onChange, onRemove, onReplace, problem }
         <label className="flex h-7 items-center gap-1.5 rounded px-2.5 has-[:checked]:bg-brand-tint has-[:checked]:font-medium has-[:checked]:text-brand"><input type="radio" name={`kind-${index}`} checked={m.kind === "xyz"} onChange={() => onChange({ ...m, kind: "xyz" })} /> XYZ coordinates (ångström)</label>
       </div>
       {m.kind === "smiles" ? (
-        <SmilesField label="SMILES" value={m.text} onChange={(text) => onChange({ ...m, text })}
+        <SmilesField label="SMILES" value={m.text} onChange={(text) => onChange(withTypedText(m, text))}
           onLookUp={(name) => setLookup({ name, n: (lookup?.n ?? 0) + 1 })} />
       ) : (
         <>
           <Field label="XYZ structure">
-            <Textarea className="font-mono" rows={5} value={m.text} onChange={(e) => onChange({ ...m, text: e.target.value })}
+            <Textarea className="font-mono" rows={5} value={m.text} onChange={(e) => onChange(withTypedText(m, e.target.value))}
               placeholder={"O 0.0000 0.0000 0.1173\nH 0.0000 0.7572 -0.4692\nH 0.0000 -0.7572 -0.4692"} /></Field>
         </>
       )}
-      <MoleculeSources m={m} position={index + 1} onChange={onChange} onReplace={onReplace} lookupRequest={lookup} />
+      <MoleculeSources m={m} position={index + 1} onChange={onChange} onReplace={onReplace} lookupRequest={lookup} noticeId={noticeId} />
       {problem && <Marking as="p" tone="error" role="alert">{problem}</Marking>}
       <Field label="Charge (optional)">
         <Input value={m.charge} onChange={(e) => onChange({ ...m, charge: e.target.value })} inputMode="numeric" className="w-24" /></Field>

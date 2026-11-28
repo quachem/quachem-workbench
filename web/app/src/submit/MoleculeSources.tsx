@@ -54,25 +54,44 @@ export function lookupProblem(error: unknown, name: string): string {
   return error.message;
 }
 
-/** The note under a structure that came from a lookup. Every field is shown as text. */
-export function LookupOrigin({ found }: { found: NameMatch }) {
-  const page = compoundPage(found.url);
+/** The credit under a structure that came from PubChem: the attribution and a link to the compound's page. Every field is shown as text. */
+export function OriginCredit({ credit }: { credit: NonNullable<DraftMolecule["credit"]> }) {
+  const page = compoundPage(credit.url);
   return (
-    <Hint>{found.title} ({found.formula}). {found.attribution}
-      {page && <>: <a href={page} target="_blank" rel="noreferrer noopener">{page}</a></>}</Hint>
+    <Hint>{credit.text}{page && <>: <a href={page} target="_blank" rel="noreferrer noopener">{page}</a></>}</Hint>
   );
 }
 
+/** The line that says where a prepared structure came from, for example "From the file methanol.xyz: CH4O". */
+export function originOf(where: string, formula: string, warnings: readonly string[]): string {
+  const base = `From ${where}: ${formula}`;
+  return warnings.length > 0 ? `${base}. ${warnings.join(" ")}` : base;
+}
+
 /** A prepared structure of several separate molecules, waiting for the researcher's choice. */
-interface PendingChoice { prepared: PreparedOut; fragments: FragmentOut[]; canKeepTogether: boolean; name: string | null; from: string; where: string; reopenSketch: boolean }
+interface PendingChoice { prepared: PreparedOut; fragments: FragmentOut[]; canKeepTogether: boolean; name: string | null; from: string; where: string; reopenSketch: boolean;
+  fromFile: boolean; credit?: DraftMolecule["credit"] }
 
 /** A name the SMILES field asks to have looked up; `n` counts the requests, so the same name can be asked again. */
 export interface LookupRequest { name: string; n: number }
 
+/** What a name lookup sends to PubChem, or that lookup is off. The form shows it once above its molecules. */
+export function LookupNotice({ id }: { id: string }) {
+  const api = useApi();
+  const settings = useQuery({ queryKey: ["settings"], queryFn: () => api.settings() });
+  const lookupOff = settings.data?.name_lookup === false;
+  return (
+    <Hint id={id} role="note">
+      {lookupOff ? <>{LOOKUP_OFF_NOTICE} <a href="#/settings">Turn name lookup on in Settings</a>.</> : LOOKUP_NOTICE}</Hint>
+  );
+}
+
 /** The compounds a lookup found, waiting for a choice; `chosen` is set once the researcher has chosen one. */
 interface PendingMatches { query: string; matches: NameMatch[]; fromField: boolean; chosen: NameMatch | null }
 
-export function MoleculeSources({ m, position = 1, onChange, onReplace, lookupRequest = null }: { m: DraftMolecule; onChange: (m: DraftMolecule) => void;
+export function MoleculeSources({ m, position = 1, onChange, onReplace, lookupRequest = null, noticeId }: { m: DraftMolecule; onChange: (m: DraftMolecule) => void;
+  /** The id of the PubChem notice when the form shows it once above its molecules; without it each molecule shows its own. */
+  noticeId?: string;
   /** The molecule's number in the form, for the question that asks before a structure is replaced. */
   position?: number;
   /** Replaces this molecule by several rows, one for each separate molecule of a structure. */
@@ -84,46 +103,51 @@ export function MoleculeSources({ m, position = 1, onChange, onReplace, lookupRe
   // The MOL block of the structure already in the field, drawn by the service, for the sketcher to open with.
   const [sketchStart, setSketchStart] = useState<string | undefined>(undefined);
   const [opening, setOpening] = useState(false);
-  const [found, setFound] = useState<NameMatch | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<PendingMatches | null>(null);
   const [choice, setChoice] = useState<PendingChoice | null>(null);
   const [fileProblem, setFileProblem] = useState<string | null>(null);
   const settings = useQuery({ queryKey: ["settings"], queryFn: () => api.settings() });
   // Lookup is offered only once the settings say it is on, so no name can be sent on a guess.
   const lookupOn = settings.data?.name_lookup === true;
-  const lookupOff = settings.data?.name_lookup === false;
   // `name` is the structure's own name (a file's name without its extension), or null for a
   // drawing, which is named by its formula; `from` says where the name came from (draft.ts,
   // withArrivingName, has the rule).
   const prepare = useMutation({
-    mutationFn: ({ body }: { body: PrepareIn; source: string; name: string | null; from: string; where: string }) => api.prepareMolecule(body),
-    onSuccess: (p, { name, from, where, source }) => {
-      if (source !== "PubChem") setFound(null);
+    mutationFn: ({ body }: { body: PrepareIn; source: string; name: string | null; from: string; where: string; fromFile?: boolean;
+      credit?: DraftMolecule["credit"] }) => api.prepareMolecule(body),
+    onSuccess: (p, { name, from, where, source, fromFile = false, credit }) => {
       const fragments = p.fragments ?? [];
       if (fragments.length > 1) {
         setChoice({ prepared: p, fragments, canKeepTogether: p.together_geometry === true, name, from, where,
-          reopenSketch: source === "The drawing" });
+          reopenSketch: source === "The drawing", fromFile, credit });
         return;
       }
-      keepTogether(p, name, from);
+      keepTogether(p, name, from, where, fromFile, credit);
     } });
-  const keepTogether = (p: PreparedOut, name: string | null, from: string) => {
+  // A structure that does not come from the chosen file replaces it, so the file input no longer names a file.
+  const clearFile = () => { if (fileInput.current) fileInput.current.value = ""; };
+  const keepTogether = (p: PreparedOut, name: string | null, from: string, where: string, fromFile: boolean,
+    credit?: DraftMolecule["credit"]) => {
     if (p.xyz === null || p.molecule === null) return; // no shared 3D frame: the choice never offers this
+    if (!fromFile) clearFile();
     const named = withArrivingName(m, name ?? p.formula, from);
     onChange({ ...named, kind: "xyz", text: p.xyz, charge: String(p.molecule.charge ?? 0),
-      origin: `${p.formula}. ${p.warnings.join(" ")}`.trim() });
+      origin: originOf(where, p.formula, p.warnings), credit });
   };
   // A lookup changes nothing: the matches wait for a choice, and the structure already in the
   // field is replaced only after the researcher also confirms (unless the field held only the name).
   const lookup = useMutation({ mutationFn: ({ q }: { q: string; fromField: boolean }) => api.lookupName(q),
     onSuccess: (r: NameLookupOut, { q, fromField }) => setPending({ query: q, matches: r.matches, fromField, chosen: null }) });
   const applyMatch = (r: NameMatch) => {
-    setFound(r);
-    onChange({ ...withArrivingName(m, r.title, "PubChem"), kind: "smiles", text: r.smiles, charge: "", origin: undefined });
+    clearFile();
+    const credit = { text: r.attribution, url: r.url };
+    onChange({ ...withArrivingName(m, r.title, "PubChem"), kind: "smiles", text: r.smiles, charge: "",
+      origin: `From PubChem: ${r.title} (${r.formula})`, credit });
     // A compound with a dot in its SMILES string (a salt, a hydrate) is several molecules: the
     // service finds them and the researcher chooses, as for a drawing.
     if (r.smiles.includes(".")) {
-      prepare.mutate({ source: "PubChem", name: r.title, from: "PubChem", where: `PubChem's answer for ${r.title}`,
+      prepare.mutate({ source: "PubChem", name: r.title, from: "PubChem", where: `PubChem's answer for ${r.title}`, credit,
         body: { format: "smiles", text: r.smiles, name: r.title } });
     }
   };
@@ -151,7 +175,7 @@ export function MoleculeSources({ m, position = 1, onChange, onReplace, lookupRe
       return;
     }
     const stem = file.name.replace(/\.[^.]+$/, "");
-    prepare.mutate({ source: file.name, name: stem, from: `the file ${file.name}`, where: `the file ${file.name}`,
+    prepare.mutate({ source: file.name, name: stem, from: `the file ${file.name}`, where: `the file ${file.name}`, fromFile: true,
       body: { format, text: await file.text(), name: keptName(stem) } });
   };
   // The sketcher opens with the structure in the field: the service turns SMILES or XYZ text into a
@@ -193,7 +217,7 @@ export function MoleculeSources({ m, position = 1, onChange, onReplace, lookupRe
       )}
       <div className="my-2 flex flex-wrap items-center gap-2">
         <label htmlFor={ids.file} className="font-medium">Read a structure file (XYZ, MOL, SDF or PDB)</label>
-        <input id={ids.file} type="file" accept=".xyz,.mol,.sdf,.sd,.pdb,.ent" className="max-w-full text-[13px] text-text2 file:mr-3 file:h-8 file:cursor-pointer file:rounded-md file:border file:border-input file:bg-surface file:px-3 file:font-medium file:text-foreground hover:file:bg-head"
+        <input id={ids.file} ref={fileInput} type="file" accept=".xyz,.mol,.sdf,.sd,.pdb,.ent" className="max-w-full text-[13px] text-text2 file:mr-3 file:h-8 file:cursor-pointer file:rounded-md file:border file:border-input file:bg-surface file:px-3 file:font-medium file:text-foreground hover:file:bg-head"
           onChange={(e) => { const f = e.target.files?.[0]; if (f) void readFile(f); }} />
         <Button type="button" variant="outline" disabled={opening} onClick={() => void openSketcher()}>Draw it</Button>
       </div>
@@ -202,21 +226,20 @@ export function MoleculeSources({ m, position = 1, onChange, onReplace, lookupRe
         <label htmlFor={ids.name} className="font-medium">Look up a name</label>
         <Input id={ids.name} value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={onKey}
           disabled={!lookupOn} maxLength={200} placeholder="for example, acetaldehyde" className="w-56 flex-1"
-          aria-describedby={`${ids.name}-notice`} />
+          aria-describedby={noticeId ?? `${ids.name}-notice`} />
         <Button type="button" variant="outline" disabled={!lookupOn || query.trim() === "" || lookup.isPending} onClick={startLookup}
           aria-busy={lookup.isPending}>{lookup.isPending ? "Looking up..." : "Look up in PubChem"}</Button>
       </div>
-      <Hint id={`${ids.name}-notice`} role="note">
-        {lookupOff ? <>{LOOKUP_OFF_NOTICE} <a href="#/settings">Turn name lookup on in Settings</a>.</> : LOOKUP_NOTICE}</Hint>
-      {found && <LookupOrigin found={found} />}
+      {noticeId === undefined && <LookupNotice id={`${ids.name}-notice`} />}
       {m.origin && <Hint>{m.origin}</Hint>}
+      {m.credit && <OriginCredit credit={m.credit} />}
       {fileProblem && <Marking as="p" tone="error" role="alert">{fileProblem}</Marking>}
       <ErrorNote error={prepareProblem} />
       {lookup.error && <Marking as="p" tone="error" role="alert">{lookupProblem(lookup.error, query)}</Marking>}
       {choice && (
         <FragmentChoice fragments={choice.fragments} canKeepTogether={choice.canKeepTogether}
-          onSeparate={() => { onReplace(fromFragments(m, choice.fragments, choice.where)); setChoice(null); }}
-          onTogether={() => { keepTogether(choice.prepared, choice.name, choice.from); setChoice(null); }}
+          onSeparate={() => { if (!choice.fromFile) clearFile(); onReplace(fromFragments(m, choice.fragments, choice.where, choice.credit)); setChoice(null); }}
+          onTogether={() => { keepTogether(choice.prepared, choice.name, choice.from, choice.where, choice.fromFile, choice.credit); setChoice(null); }}
           onBack={() => { if (choice.reopenSketch) setSketching(true); setChoice(null); }} />
       )}
       {pending && pending.chosen === null && (

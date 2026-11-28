@@ -12,8 +12,10 @@ export interface DraftMolecule {
   kind: "smiles" | "xyz";
   text: string;
   charge: string; // "" leaves the charge to the SMILES or to 0
-  /** Where the structure came from, shown under it: a file, a sketch or a PubChem lookup. */
+  /** Where the structure came from, shown under it: typed text, a file, a sketch or a PubChem lookup. */
   origin?: string;
+  /** The source's credit, a link to the page the structure came from, shown beside the origin. */
+  credit?: { text: string; url: string };
 }
 
 export interface Draft {
@@ -33,6 +35,12 @@ export interface Draft {
 
 export function emptyMolecule(): DraftMolecule {
   return { name: "", kind: "smiles", text: "", charge: "" };
+}
+
+/** The researcher typed or pasted structure text; the line under the field says so. Text emptied again has no origin. */
+export function withTypedText(m: DraftMolecule, text: string): DraftMolecule {
+  const origin = text.trim() === "" ? undefined : m.kind === "smiles" ? "Typed as a SMILES string" : "Typed as XYZ coordinates";
+  return { ...m, text, origin, credit: undefined };
 }
 
 /** The researcher typed in the Name field. A field left empty counts as not typed, so the next
@@ -62,11 +70,12 @@ export function withArrivingName(m: DraftMolecule, name: string, from: string): 
  *  row carries its own formal charge, because an XYZ row has no other way to know it. The row
  *  being replaced is not copied: a name the researcher typed for it is replaced by the formulas,
  *  because one name cannot describe several molecules. */
-export function fromFragments(_base: DraftMolecule, fragments: readonly FragmentOut[], from: string): DraftMolecule[] {
+export function fromFragments(_base: DraftMolecule, fragments: readonly FragmentOut[], from: string,
+  credit?: DraftMolecule["credit"]): DraftMolecule[] {
   return fragments.map((f, i) => ({
     ...emptyMolecule(), charge: String(f.molecule.charge ?? 0),
     name: f.formula, nameTyped: false, nameNote: "Name taken from the formula. Type a name to use your own.",
-    kind: "xyz" as const, text: f.xyz, origin: `${f.formula}, molecule ${i + 1} of ${fragments.length} from ${from}.`,
+    kind: "xyz" as const, text: f.xyz, origin: `${f.formula}, molecule ${i + 1} of ${fragments.length} from ${from}.`, credit,
   }));
 }
 
