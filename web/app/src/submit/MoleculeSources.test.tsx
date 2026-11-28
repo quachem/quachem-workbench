@@ -332,6 +332,8 @@ describe("editing the structure in the 3D editor", () => {
     await userEvent.setup().click(screen.getByRole("button", { name: "Open in the 3D editor" }));
     const frame = (await screen.findByTitle("3D editor")) as HTMLIFrameElement;
     const log = "# qcw editor log 1\ndistance 1, 2, 1.0  # typed\n";
+    message(frame, { type: "qcw:editor-session", session_id: "editor-session-1" });
+    await userEvent.setup().click(screen.getByRole("button", { name: "Use this structure" }));
     message(frame, { type: "qcw:editor-use", molecule: { ...WATER, charge: 0 }, xyz: "3\nwater\nO 0 0 0\n", log, name: "water",
       start: WATER, start_charge: 0 });
     await waitFor(() => expect(changes).toHaveLength(1));

@@ -33,6 +33,13 @@ function withApi(ui: ReactElement, opening?: () => Promise<EditorStateOut>, stri
   return { api, closed, opened, ...render(strict ? <StrictMode>{tree}</StrictMode> : tree) };
 }
 
+/** Shows a session in the frame and chooses Use this structure, as the researcher does before
+ *  the editor answers with the structure. */
+function chooseUse(frame: HTMLIFrameElement) {
+  send(frame.contentWindow, { type: "qcw:editor-session", session_id: "editor-session-1" });
+  act(() => { (screen.getByRole("button", { name: "Use this structure" }) as HTMLButtonElement).click(); });
+}
+
 /** Lets the mock's session answer arrive. */
 const settle = () => act(async () => { await Promise.resolve(); });
 
@@ -41,6 +48,7 @@ describe("the 3D editor dialog", () => {
     const onUse = vi.fn();
     withApi(<EditorDialog open={{ structures: [] }} onUse={onUse} onClose={() => {}} />);
     const frame = screen.getByTitle("3D editor") as HTMLIFrameElement;
+    chooseUse(frame);
     send(frame.contentWindow, { type: "qcw:editor-use", molecule: { charge: 0 }, xyz: "1\n\nO 0 0 0\n", log: "element O\n", name: null, ...START });
     expect(onUse).toHaveBeenCalledWith({ xyz: "1\n\nO 0 0 0\n", log: "element O\n", name: null, charge: 0,
       start: { record: OXYGEN, charge: 0 } });
@@ -50,6 +58,7 @@ describe("the 3D editor dialog", () => {
     const onUse = vi.fn();
     withApi(<EditorDialog open={{ structures: [] }} onUse={onUse} onClose={() => {}} />);
     const frame = screen.getByTitle("3D editor") as HTMLIFrameElement;
+    chooseUse(frame);
     send(frame.contentWindow, { type: "qcw:editor-use", molecule: { charge: -1 }, xyz: "2\n\nO 0 0 0\nH 0 0 0.97\n", log: "charge -1\n", name: "hydroxide", ...START });
     expect(onUse).toHaveBeenCalledWith({ xyz: "2\n\nO 0 0 0\nH 0 0 0.97\n", log: "charge -1\n", name: "hydroxide", charge: -1,
       start: { record: OXYGEN, charge: 0 } });
@@ -94,6 +103,29 @@ describe("the 3D editor dialog", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("ignores the editor's structure when it arrives after the 8-second timeout, so later edits are kept", () => {
+    vi.useFakeTimers();
+    try {
+      const onUse = vi.fn();
+      withApi(<EditorDialog open={{ structures: [] }} onUse={onUse} onClose={() => {}} />);
+      const frame = screen.getByTitle("3D editor") as HTMLIFrameElement;
+      chooseUse(frame);
+      act(() => { vi.advanceTimersByTime(8_000); });
+      send(frame.contentWindow, { type: "qcw:editor-use", molecule: { charge: 0 }, xyz: "1\n\nO 0 0 0\n", log: "element O\n", name: null, ...START });
+      expect(onUse).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("ignores the editor's structure when the researcher has not chosen Use this structure", () => {
+    const onUse = vi.fn();
+    withApi(<EditorDialog open={{ structures: [] }} onUse={onUse} onClose={() => {}} />);
+    const frame = screen.getByTitle("3D editor") as HTMLIFrameElement;
+    send(frame.contentWindow, { type: "qcw:editor-use", molecule: { charge: 0 }, xyz: "1\n\nO 0 0 0\n", log: "element O\n", name: null, ...START });
+    expect(onUse).not.toHaveBeenCalled();
   });
 
   it("ignores a message from another window", () => {

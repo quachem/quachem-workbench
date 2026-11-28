@@ -59,6 +59,9 @@ export function EditorDialog({ open, onUse, onClose }: { open: EditorSessionIn; 
   const [showing, setShowing] = useState(false);
   const [exporting, setExporting] = useState(false);
   const exportTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // True from Use this structure until the answer or the timeout, so the dialog ignores an
+  // answer that arrives after the timeout message (the researcher may have kept editing).
+  const exportPending = useRef(false);
   const stopExportTimer = () => {
     if (exportTimer.current !== null) clearTimeout(exportTimer.current);
     exportTimer.current = null;
@@ -69,9 +72,11 @@ export function EditorDialog({ open, onUse, onClose }: { open: EditorSessionIn; 
     if (!own) return;
     setProblem(null);
     setExporting(true);
+    exportPending.current = true;
     stopExportTimer();
     exportTimer.current = setTimeout(() => {
       exportTimer.current = null;
+      exportPending.current = false;
       setExporting(false);
       setProblem(EXPORT_TIMEOUT_MESSAGE);
     }, EXPORT_TIMEOUT_MS);
@@ -138,10 +143,13 @@ export function EditorDialog({ open, onUse, onClose }: { open: EditorSessionIn; 
         sessions.current.add(data.session_id);
         setShowing(true);
       } else if (data.type === "qcw:editor-error") {
+        exportPending.current = false;
         stopExportTimer();
         setExporting(false);
         setProblem(data.message);
       } else {
+        if (!exportPending.current) return;
+        exportPending.current = false;
         stopExportTimer();
         setExporting(false);
         setProblem(null);
