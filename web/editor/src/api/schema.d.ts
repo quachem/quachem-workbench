@@ -2270,6 +2270,11 @@ export interface components {
             project_name: string;
             /** Provisional Defaults */
             provisional_defaults: string[];
+            /**
+             * Remote Folder
+             * @description The job's folder on the host of a remote target (SSH or Slurm): <remote_root>/jobs/<job_id>. Null for a job on a local target.
+             */
+            remote_folder: string | null;
             /** Rerun Of */
             rerun_of: string | null;
             /** Result Available */

@@ -1216,13 +1216,16 @@ export class MockWorkbench implements WorkbenchApi {
         not_before: spec.not_before, approval: spec.approval_reasons.length ? "pending" : "not_required",
         approval_reasons: spec.approval_reasons, cancel_requested: false, depends_on: after,
         depends_on_names: this.dependencyNames(after),
-        rerun_of: spec.rerun_of ?? null, holds: [], late_start: null,
+        rerun_of: spec.rerun_of ?? null, holds: [], late_start: null, remote_folder: null,
         history: [{ state: "queued", at: iso(now) }], confirmed_current: true, confirmation: "current",
         last_confirmed_at: iso(now),
         provisional_defaults: spec.method ? PROVISIONAL.filter((k) => k !== "method") : PROVISIONAL,
         bundle_dir: `~/qchem-workbench/jobs/${spec.project_id}`, begin_at: null, unconfirmed_reason: null, result_available: false,
         is_minimum: null, imaginary_count: null, progress: null,
       };
+      // As the service names it: <remote_root>/jobs/<job id> on the host of a remote target.
+      const remote = this.targetConfigs.get(spec.target)?.remote;
+      if (remote) out.remote_folder = `${remote.remote_root}/jobs/${out.job_id}`;
       const job: MockJob = { out, result: m.result, atoms: m.atoms, phaseSince: now };
       this.jobsById.set(out.job_id, job);
       this.emitJob(out);
@@ -1266,7 +1269,7 @@ export class MockWorkbench implements WorkbenchApi {
         not_before: seed.not_before !== undefined ? at(seed.not_before) : null,
         approval: seed.approval_reasons ? "pending" : "not_required",
         approval_reasons: seed.approval_reasons ?? [], cancel_requested: false,
-        depends_on: seed.depends_on ?? [], depends_on_names: this.dependencyNames(seed.depends_on ?? []), rerun_of: null, holds: [], late_start: null, history,
+        depends_on: seed.depends_on ?? [], depends_on_names: this.dependencyNames(seed.depends_on ?? []), rerun_of: null, holds: [], late_start: null, remote_folder: null, history,
         confirmed_current: true, confirmation: "current", last_confirmed_at: history[history.length - 1]!.at,
         provisional_defaults: PROVISIONAL, bundle_dir: `~/qchem-workbench/jobs/${seed.job_id}`,
         begin_at: null, unconfirmed_reason: null, result_available: seed.state === "finished",

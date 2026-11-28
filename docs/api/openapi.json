@@ -2333,6 +2333,18 @@
             "title": "Provisional Defaults",
             "type": "array"
           },
+          "remote_folder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The job's folder on the host of a remote target (SSH or Slurm): <remote_root>/jobs/<job_id>. Null for a job on a local target.",
+            "title": "Remote Folder"
+          },
           "rerun_of": {
             "anyOf": [
               {
@@ -2437,6 +2449,7 @@
           "begin_at",
           "provisional_defaults",
           "bundle_dir",
+          "remote_folder",
           "result_available",
           "is_minimum",
           "imaginary_count",

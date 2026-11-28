@@ -211,6 +211,9 @@ class JobOut(BaseModel):
     begin_at: datetime | None
     provisional_defaults: list[str]
     bundle_dir: str
+    remote_folder: str | None = Field(description=(
+        "The job's folder on the host of a remote target (SSH or Slurm): "
+        "<remote_root>/jobs/<job_id>. Null for a job on a local target."))
     result_available: bool
     is_minimum: bool | None = Field(description=(
         "For a finished job whose result has frequencies: false when the structure is not a "
@@ -298,6 +301,7 @@ def job_out(view: JobView, storage: FolderStorage,
         last_confirmed_at=view.last_confirmed_at,
         unconfirmed_reason=view.unconfirmed_reason, begin_at=status.begin_at,
         provisional_defaults=calc.provisional_defaults(), bundle_dir=str(bundle),
+        remote_folder=view.remote_folder,
         result_available=result_file.is_file(), is_minimum=is_minimum,
         imaginary_count=imaginary_count,
         progress=progress_out(view.progress) if view.progress is not None else None,

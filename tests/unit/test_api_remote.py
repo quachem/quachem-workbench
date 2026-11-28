@@ -72,6 +72,18 @@ def test_a_remote_target_is_refused_when_the_service_has_no_remote_services(api_
     assert "hpc" not in api_env.ctx.manager.targets
 
 
+def test_a_remote_job_names_its_folder_on_the_host(api_remote):
+    env, cluster = api_remote
+    env.client.post("/api/v1/targets", json=hpc_body(cluster), headers=env.auth())
+    [job] = env.submit(target="hpc")["jobs"]
+    assert job["remote_folder"] == f"{ROOT}/jobs/{job['job_id']}"
+
+
+def test_a_local_job_has_no_folder_on_a_host(api_env):
+    [job] = api_env.submit()["jobs"]
+    assert job["remote_folder"] is None
+
+
 def test_removing_a_target_with_queued_jobs_is_refused(api_remote):
     env, cluster = api_remote
     env.client.post("/api/v1/targets", json=hpc_body(cluster), headers=env.auth())

@@ -403,6 +403,7 @@ JOB = {
     "unconfirmed_reason": None, "begin_at": None,
     "provisional_defaults": ["scf_conv_tol"],
     "bundle_dir": "/home/researcher/qchem-workbench/test/jobs/33333333/bundle",
+    "remote_folder": None,
     "result_available": False,
     "is_minimum": None, "imaginary_count": None, "progress": None,
 }
@@ -519,6 +520,17 @@ EXAMPLES = [
     ("SetOut", {"set_id": JOB["set_id"], "project_id": JOB["project_id"], "name": "pair",
                 "created_at": "2026-11-24T12:00:00Z", "route": "cli", "actor": "agent-1",
                 "jobs": [JOB, FAILED_JOB]}),
+    ("EntryPage", {"items": [
+        {"kind": "job", "job": {**RUNNING_JOB, "set_id": None, "set_name": None, "target": "hpc",
+                                "remote_folder": "/home/clg_x/qcw/jobs/" + JOB["job_id"]},
+         "set": None},
+        {"kind": "set", "job": None, "set": {
+            "set_id": JOB["set_id"], "project_id": JOB["project_id"], "name": "C2H4O isomers",
+            "created_at": "2026-11-24T12:00:00Z", "job_count": 3,
+            "state_counts": {"queued": 1, "submitted": 0, "running": 0, "finished": 1,
+                             "failed": 1, "cancelled": 0},
+            "not_minimum": 0, "members": [FAILED_JOB]}}],
+        "total": 2, "limit": 200, "offset": 0}),
     ("PriorityIn", {"priority": -3}),
     ("MoveIn", {"before": None, "after": None, "to": "top"}),
     ("RescheduleIn", {"not_before": None}),

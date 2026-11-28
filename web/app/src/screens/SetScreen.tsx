@@ -16,6 +16,7 @@ import { formatHartree, formatRelative, fromHartree, HARTREE_TO_KJ_PER_MOL, type
 import { GAS_PHASE } from "../format/labels";
 import { fromLocalInput } from "../format/time";
 import { ErrorNote, Marking, StateBadge, StubNotice } from "../ui/Badges";
+import { ConfirmDialog } from "../ui/Dialog";
 import { isStub } from "../chem/stub";
 import { setEnergiesCsv } from "../chem/export";
 
@@ -23,6 +24,7 @@ export function SetScreen({ setId }: { setId: string }) {
   const api = useApi();
   const [unit, setUnit] = useState<EnergyUnit>("kJ/mol");
   const [when, setWhen] = useState("");
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const set = useQuery({ queryKey: ["set", setId], queryFn: () => api.set(setId) });
   const jobs = set.data?.jobs ?? [];
   const projectId = set.data?.project_id;
@@ -96,9 +98,16 @@ export function SetScreen({ setId }: { setId: string }) {
             <label className="flex items-center gap-2">Start at <Input type="datetime-local" className="w-auto" value={when} onChange={(e) => setWhen(e.target.value)} /></label>
             <Button type="button" variant="outline" disabled={when === ""} onClick={() => reschedule.mutate(fromLocalInput(when))}>Set start time</Button>
             <Button type="button" variant="outline" onClick={() => reschedule.mutate(null)}>Start as soon as possible</Button>
-            <Button type="button" variant="destructive" onClick={() => cancel.mutate()}>Cancel the set</Button>
           </div>
         </Fieldset>
+      )}
+      {jobs.some((j) => !["finished", "failed", "cancelled"].includes(j.state)) && (
+        <p className="my-2"><Button type="button" variant="destructive" onClick={() => setConfirmCancel(true)}>Cancel the set</Button></p>
+      )}
+      {confirmCancel && (
+        <ConfirmDialog title="Cancel every unfinished job in this set?"
+          body="The unfinished jobs stop, and any result they have not written is lost. Jobs that have not started are removed from the queue. Finished jobs keep their results."
+          confirm="Cancel the set" cancel="Keep the set" onConfirm={() => cancel.mutate()} onClose={() => setConfirmCancel(false)} />
       )}
       <ErrorNote error={cancel.error ?? reschedule.error} />
     </Panel>

@@ -9,6 +9,7 @@ seconds, such as starting a container, run outside it, and so do the job and not
 events are queued while the lock is held and delivered, in order, once it is released.
 """
 
+import dataclasses
 import logging
 import shutil
 import threading
@@ -121,6 +122,9 @@ class JobView:
     # The latest progress record of a running job (core/progress.py), kept in memory only: None
     # once the job has ended, and until the first status check after a service start reads it.
     progress: ProgressRecord | None = None
+    # The job's folder on the host of a remote target (<remote_root>/jobs/<job id>); None for a
+    # local target.
+    remote_folder: str | None = None
 
     @property
     def confirmed_current(self) -> bool:
@@ -408,6 +412,14 @@ class JobManager:
         return max(self.tick_seconds, executor.max_poll_seconds if executor else 0.0)
 
     def _view(self, spec: JobSpec, status: JobStatus) -> JobView:
+        view = self._state_view(spec, status)
+        config = self.targets.get(spec.target)
+        if config is None or config.remote is None:
+            return view
+        root = config.remote.remote_root.rstrip("/")
+        return dataclasses.replace(view, remote_folder=f"{root}/jobs/{spec.job_id}")
+
+    def _state_view(self, spec: JobSpec, status: JobStatus) -> JobView:
         now = self._clock()
         if status.terminal:
             return JobView(spec, status, (), "current", status.history[-1].at)
@@ -1441,12 +1453,28 @@ class JobManager:
                           dependencies, tz=self._tz)
             self._each("failing a dependant", result.dependency_failures.items(),
                        lambda item: self._fail_dependency(*item))
-            self._holds = dict(result.holds)
+            before, self._holds = self._holds, dict(result.holds)
+            for s, _ in queued:
+                if before.get(s.job_id, ()) != self._holds.get(s.job_id, ()):
+                    self._announce_holds(s)
             due = {s.job_id: st.not_before for s, st in queued}
             for job_id, holds in result.holds.items():
                 if due.get(job_id) is not None and due[job_id] <= now:
                     self._note_waits(job_id, holds)
         self._each("starting a job", result.starts, self._start)
+
+    def _announce_holds(self, spec: JobSpec) -> None:
+        """A job's holds are part of its view, so a queued job whose reasons to wait changed is
+        announced: the job page then says why it waits, as the job list does."""
+        status = self.storage.status(spec.job_id)
+        if status.state == JobState.QUEUED:
+            self._emit(spec, status)
+
+    def _set_holds(self, spec: JobSpec, holds: tuple[Hold, ...]) -> None:
+        changed = self._holds.get(spec.job_id, ()) != holds
+        self._holds[spec.job_id] = holds
+        if changed:
+            self._announce_holds(spec)
 
     def _note_waits(self, job_id: str, holds) -> None:
         waited = self._waited.setdefault(job_id, {})
@@ -1458,7 +1486,7 @@ class JobManager:
         with self._locked():
             self._mark_unavailable(spec.target, reason)
             holds = (Hold("target_unavailable", reason),)
-            self._holds[spec.job_id] = holds
+            self._set_holds(spec, holds)
             status = self.storage.status(spec.job_id)
             if status.not_before is not None and status.not_before <= self._clock():
                 self._note_waits(spec.job_id, holds)
@@ -1472,7 +1500,7 @@ class JobManager:
         closed. The target stays available for other jobs."""
         with self._locked():
             holds = (Hold("interactive_login", reason),)
-            self._holds[spec.job_id] = holds
+            self._set_holds(spec, holds)
             status = self.storage.status(spec.job_id)
             if status.not_before is not None and status.not_before <= self._clock():
                 self._note_waits(spec.job_id, holds)

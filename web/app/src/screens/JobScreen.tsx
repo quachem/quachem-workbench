@@ -4,7 +4,7 @@ import { useState, type KeyboardEvent } from "react";
 import { Facts, Fieldset, Panel, PanelActions, PanelHead } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { JobOut } from "../api/types";
+import type { JobOut, TargetOut } from "../api/types";
 import { useApi } from "../app/api-context";
 import { useRememberProject } from "../app/current-project";
 import { Breadcrumbs } from "../ui/Breadcrumbs";
@@ -15,9 +15,15 @@ import { isStub } from "../chem/stub";
 import { OptimisationSteps } from "../results/OptimisationSteps";
 import { SpectrumView } from "../results/SpectrumView";
 import { ErrorNote, HoldList, LastChecked, Marking, ProvisionalNote, StateBadge, StateConfirmation, StubNotice } from "../ui/Badges";
+import { ConfirmDialog } from "../ui/Dialog";
 import { ProgressPanel } from "../ui/Progress";
 import { useNow } from "../ui/useNow";
 import { useSettingLabels } from "../ui/useSettingLabels";
+
+/** The host a remote target reaches, or the target's name while the target list is not read yet. */
+function remoteHost(target: string, targets: TargetOut[] | undefined): string {
+  return targets?.find((t) => t.name === target)?.config.remote?.host ?? target;
+}
 
 type Tab = "summary" | "structure" | "spectrum" | "export" | "provenance";
 
@@ -76,8 +82,11 @@ export function JobScreen({ jobId }: { jobId: string }) {
   const now = useNow();
   const labels = useSettingLabels();
   const [tab, setTab] = useState<Tab>("summary");
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const job = useQuery({ queryKey: ["job", jobId], queryFn: () => api.job(jobId) });
   const j = job.data;
+  // The host's name for a job on a remote target; the target list is read only for such a job.
+  const targets = useQuery({ queryKey: ["targets"], queryFn: () => api.targets(), enabled: !!j?.remote_folder });
   useRememberProject(j?.project_id);
   const result = useQuery({ queryKey: ["result", jobId], queryFn: () => api.result(jobId),
     enabled: j?.state === "finished" && j.result_available });
@@ -105,11 +114,16 @@ export function JobScreen({ jobId }: { jobId: string }) {
           <LastChecked job={j} now={now} labelled />
           <PanelActions>
             {!["finished", "failed", "cancelled"].includes(j.state) &&
-              <Button type="button" variant="destructive" onClick={() => cancel.mutate()}>Cancel the job</Button>}
+              <Button type="button" variant="destructive" onClick={() => setConfirmCancel(true)}>Cancel the job</Button>}
             <Button type="button" variant="outline" onClick={() => rerun.mutate()}>Run again</Button>
             <Button asChild variant="outline"><Link to="/submit" search={{ project: j.project_id }}>New job in this project</Link></Button>
           </PanelActions>
         </PanelHead>
+        {confirmCancel && (
+          <ConfirmDialog title="Cancel this job?"
+            body="The job stops, and any result it has not written is lost. A job that has not started is removed from the queue."
+            confirm="Cancel the job" cancel="Keep the job" onConfirm={() => cancel.mutate()} onClose={() => setConfirmCancel(false)} />
+        )}
         <StateConfirmation job={j} />
         <HoldList job={j} />
         <ProgressPanel job={j} />
@@ -128,6 +142,7 @@ export function JobScreen({ jobId }: { jobId: string }) {
           {j.rerun_of && <><dt>Re-run of</dt><dd><Link to="/jobs/$jobId" params={{ jobId: j.rerun_of }}>{j.rerun_of}</Link></dd></>}
           <dt>History</dt><dd>{j.history.map((h) => `${STATE_LABEL[h.state]} ${formatLocal(h.at)}`).join(" → ")}</dd>
           <dt>Job folder</dt><dd className="mono break-all">{j.bundle_dir}</dd>
+          {j.remote_folder && <><dt>Job folder on {remoteHost(j.target, targets.data)}</dt><dd className="mono break-all">{j.remote_folder}</dd></>}
         </Facts>
         <ProvisionalNote keys={j.provisional_defaults} onOpenProvenance={tabs.some((t) => t.id === "provenance") ? () => setTab("provenance") : undefined} />
         {j.state === "queued" && <Schedule job={j} />}

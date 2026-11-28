@@ -727,3 +727,24 @@ def test_the_notice_of_a_set_counts_the_completed_jobs_that_are_not_minima(manag
     assert [(n.kind, n.message) for n in notices] == [
         ("set_ended", "Job set water-1 in project Test ended: 2 completed (1 NOT A MINIMUM), "
                       "0 failed, 0 cancelled.")]
+
+
+def test_a_job_that_starts_to_wait_for_a_run_window_is_announced_with_that_hold(manager_env):
+    # The clock starts at 05:00 MST; the window 22:00-23:00 is closed then.
+    manager = manager_env.manager(run_windows=("daily 22:00-23:00",))
+    job_id = _one(manager_env, manager)
+    announced = []
+    manager.job_listeners.append(announced.append)
+    manager_env.tick(manager)
+    assert [[h.code for h in v.holds] for v in announced if v.spec.job_id == job_id] == [
+        ["run_window"]]
+
+
+def test_a_job_whose_holds_stay_the_same_is_not_announced_again(manager_env):
+    manager = manager_env.manager(run_windows=("daily 22:00-23:00",))
+    _one(manager_env, manager)
+    manager_env.tick(manager)
+    announced = []
+    manager.job_listeners.append(announced.append)
+    manager_env.tick(manager)
+    assert announced == []
