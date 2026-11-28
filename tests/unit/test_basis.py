@@ -195,8 +195,8 @@ def test_auxiliary_fitting_sets_are_recognised_by_name():
              "cc-pVDZ-F12-OPTRI",
              "def2-universal-jkfit", "def2-mTZVPP-RIJ"]
     assert all(is_auxiliary(n) for n in named)
-    pyscf_own = ["ahlrichscfit", "ccpvdzfit", "ccpvtzfit", "demoncfit", "dgaussa1cfit", "dgaussa2cfit",
-                 "weigendcfit"]
+    pyscf_own = ["ahlrichscfit", "ccpvdzfit", "ccpvtzfit", "demoncfit", "dgaussa1cfit",
+                 "dgaussa2cfit", "weigendcfit"]
     assert [n for n in pyscf_own if not is_auxiliary(n)] == []
     orbital = ["def2-TZVPP", "cc-pVDZ", "6-31G*", "def2-mTZVPP", "vDZP"]
     assert not any(is_auxiliary(n) for n in orbital)
