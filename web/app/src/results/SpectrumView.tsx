@@ -2,6 +2,7 @@
 // from high to low, as in measured IR spectra. The predicted spectrum is drawn as sticks and a
 // broadened curve in the accent colour; measured peaks are dashed lines, and an imported measured
 // trace is a dashed curve scaled to the same height, both in the measured colour (workbench.css).
+import { Download } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { Field, Fieldset, Hint } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
@@ -165,9 +166,9 @@ export function SpectrumView({ job, out }: { job: JobOut; out: ResultOut }) {
         </>
       )}
       <div className="mt-3 flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={!valid} onClick={() => downloadText(`${job.name}-frequencies.csv`,
-        frequenciesCsv(modes, factor, fwhm, isStub(out)), "text/csv")}>Download the frequencies (CSV)</Button>
+        frequenciesCsv(modes, factor, fwhm, isStub(out)), "text/csv")}><Download />Download the frequencies (CSV)</Button>
         <Button type="button" variant="outline" disabled={!valid} onClick={() => downloadText(`${job.name}-frequencies.jdx`,
-          frequenciesJcamp(job.name, modes, factor, isStub(out)), "chemical/x-jcamp-dx")}>Download the frequencies (JCAMP-DX)</Button></div>
+          frequenciesJcamp(job.name, modes, factor, isStub(out)), "chemical/x-jcamp-dx")}><Download />Download the frequencies (JCAMP-DX)</Button></div>
     </div>
   );
 }

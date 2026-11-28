@@ -1,5 +1,6 @@
 // The result of one job: its summary with the chemistry markings, the export for a paper
 // (spec section 2, job 3) and its provenance (spec section 4).
+import { Download } from "lucide-react";
 import type { JobOut, ResultOut } from "../api/types";
 import { Facts } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
@@ -76,10 +77,10 @@ export function ExportPanel({ job, out, labels = {} }: { job: JobOut; out: Resul
       <div className="flex flex-wrap gap-2">
         {molecule && <Button type="button" variant="outline" onClick={() => downloadText(`${job.name}.xyz`,
           moleculeXyz(molecule, `${job.name} ${job.method}/${job.basis} job ${job.job_id} (gas phase)`, isStub(out)))}>
-          Download the structure (XYZ)</Button>}
-        <Button type="button" variant="outline" onClick={() => downloadText(`${job.name}-summary.txt`, text)}>Download the summary (text)</Button>
+          <Download />Download the structure (XYZ)</Button>}
+        <Button type="button" variant="outline" onClick={() => downloadText(`${job.name}-summary.txt`, text)}><Download />Download the summary (text)</Button>
         <Button type="button" variant="outline" onClick={() => downloadText(`${job.name}-result.json`,
-          JSON.stringify(out, null, 2) + "\n", "application/json")}>Download the full result (JSON)</Button>
+          JSON.stringify(out, null, 2) + "\n", "application/json")}><Download />Download the full result (JSON)</Button>
       </div>
       <h2>Summary</h2>
       <pre className="mono overflow-auto rounded-md bg-head p-3 whitespace-pre-wrap">{text}</pre>

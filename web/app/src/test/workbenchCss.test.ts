@@ -29,3 +29,12 @@ describe("the workbench's own stylesheet", () => {
     expect(classes.filter((name) => /^(tone-|badge$|marking$|note$)/.test(name))).toEqual([]);
   });
 });
+
+describe("the base styles' cursors", () => {
+  it("gives tabs, summaries, radio and checkbox labels and file buttons the pointer cursor", () => {
+    const theme = readFileSync(join(process.cwd(), "src/styles/theme.css"), "utf8");
+    for (const s of ['[role="tab"]', "summary", 'label:has(> input[type="radio"])', 'label:has(> input[type="checkbox"])', "::file-selector-button"]) {
+      expect(theme).toContain(s);
+    }
+  });
+});
