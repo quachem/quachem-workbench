@@ -2765,6 +2765,11 @@ export interface components {
             not_before: string | null;
             /** Outcome */
             outcome: ("completed" | "failed") | null;
+            /**
+             * Outcome Reason
+             * @description For a finished job whose outcome is "failed": the reason in the result's own failure, for example gpu_unavailable when CUDA refused the GPU before the calculation started. Null otherwise, and when the result cannot be read.
+             */
+            outcome_reason?: ("scf_not_converged" | "optimisation_not_converged" | "gpu_out_of_memory" | "device_unavailable" | "gpu_unavailable" | "engine_error" | "engine_crashed" | "engine_patch_record_invalid") | null;
             /** Position */
             position: number;
             /** Priority */

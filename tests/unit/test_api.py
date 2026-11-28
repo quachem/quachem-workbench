@@ -1187,6 +1187,32 @@ def test_a_job_finished_before_the_marking_was_recorded_reads_it_from_its_result
     assert (job["is_minimum"], job["imaginary_count"]) == (False, 1)
 
 
+def test_a_finished_job_whose_result_failed_carries_the_result_failure_reason(
+        api_env, completed_result):
+    from qchem_workbench.core.result import Failure
+
+    failed = api_env.submit(1)["jobs"][0]["job_id"]
+    api_env.tick()
+    api_env.executor.finish(failed, completed_result.model_copy(update={
+        "status": "failed", "vibrations": None, "thermochemistry": None, "energy_hartree": None,
+        "dipole_debye": None, "dipole_origin": None, "orbitals": None, "final_molecule": None,
+        "failure": Failure(reason="gpu_unavailable", message="The GPU could not be used when "
+                           "the job started, so no calculation ran.")}))
+    api_env.tick()
+    job = api_env.client.get(f"/api/v1/jobs/{failed}", headers=api_env.auth()).json()
+    assert (job["state"], job["outcome"], job["outcome_reason"], job["failure"]) == (
+        "finished", "failed", "gpu_unavailable", None)
+
+
+def test_a_finished_job_whose_result_completed_has_no_outcome_reason(api_env, completed_result):
+    job_id = api_env.submit(1)["jobs"][0]["job_id"]
+    api_env.tick()
+    api_env.executor.finish(job_id, completed_result)
+    api_env.tick()
+    job = api_env.client.get(f"/api/v1/jobs/{job_id}", headers=api_env.auth()).json()
+    assert (job["outcome"], job["outcome_reason"]) == ("completed", None)
+
+
 def test_a_job_reports_whether_its_state_is_current_being_checked_or_unreachable(api_env):
     job_id = api_env.submit(1)["jobs"][0]["job_id"]
     job = api_env.client.get(f"/api/v1/jobs/{job_id}", headers=api_env.auth()).json()

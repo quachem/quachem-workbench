@@ -1,6 +1,7 @@
 from qchem_workbench.core.calculation import Task
 from qchem_workbench.core.methods_text import citations_for, methods_paragraph
 from qchem_workbench.core.result import (
+    EnginePatch,
     GpuInfo,
     ResidualGradient,
     Result,
@@ -225,3 +226,64 @@ def test_a_composite_method_paragraph_does_not_repeat_its_own_core_potentials(wa
     prov = make_prov(water, task=Task.SINGLE_POINT, method="wb97x-3c").model_copy(
         update={"ecp": {"I": "Grimme vDZP"}})
     assert paragraph(prov).count("effective core potentials") == 1
+
+
+# Engine patches: the paragraph says the code was patched and where the patches are listed
+# (docs/decisions.md, "The engine image patches PySCF's per-root Krylov fallback").
+
+LIBXC_PATCH = EnginePatch(name="libxc-host-memory", sha256="a" * 64,
+                          source_commit="ec51bd32dcac670abf01a41001239c6b968d6381",
+                          libxc_commit="f1eb21e8d6743ed5ba519b8950c1ae02c3f5acd9")
+PYSCF_PATCH = EnginePatch(name="pyscf-krylov-per-rhs-lindep", sha256="b" * 64,
+                          source_commit="643c127ea6f86811de060a7845184bf51235e5be",
+                          libxc_commit=None)
+
+
+def _patched(prov):
+    return prov.model_copy(update={"engine_patches": (LIBXC_PATCH, PYSCF_PATCH)})
+
+
+def test_a_paragraph_from_a_patched_engine_says_the_patches_are_listed_in_the_provenance(
+    water, make_prov,
+):
+    expected = R2SCAN_OPT_FREQ_CPU.replace(
+        "performed with PySCF 2.15.1 (Sun et al., 2020), run through",
+        "performed with PySCF 2.15.1 (Sun et al., 2020), with the workbench's patches listed "
+        "in the job's provenance, run through")
+    assert paragraph(_patched(make_prov(water)), "thermochemistry") == expected
+
+
+def test_a_gpu_paragraph_from_a_patched_engine_puts_the_patch_clause_after_gpu4pyscf(
+    water, make_prov,
+):
+    prov = _patched(make_prov(water, task=Task.SINGLE_POINT, device="gpu", method="b3lyp-d3bj",
+                              basis="def2-svp"))
+    assert paragraph(prov).startswith(
+        "All calculations are gas-phase calculations performed with PySCF 2.15.1 (Sun et al., "
+        "2020) and GPU4PySCF 1.9.2 (Wu et al., 2024; Li et al., 2024), with the workbench's "
+        "patches listed in the job's provenance, run through qchem-workbench 0.1.0.")
+
+
+def test_a_paragraph_from_an_engine_with_only_the_pyscf_patch_also_names_the_patches(
+    water, make_prov,
+):
+    prov = make_prov(water).model_copy(update={"engine_patches": (PYSCF_PATCH,)})
+    assert ("PySCF 2.15.1 (Sun et al., 2020), with the workbench's patches listed in the job's "
+            "provenance, run through") in paragraph(prov, "thermochemistry")
+
+
+def test_a_paragraph_from_an_unpatched_engine_has_no_patch_clause(water, make_prov):
+    assert "patches" not in paragraph(make_prov(water), "thermochemistry")
+
+
+def test_a_set_paragraph_with_a_patched_job_says_the_patches_are_in_each_jobs_provenance(
+    water, make_prov,
+):
+    from qchem_workbench.core.methods_text import set_methods_paragraph
+
+    plain = paragraph_result(make_prov(water), "thermochemistry")
+    patched = paragraph_result(_patched(make_prov(water)), "thermochemistry")
+    assert set_methods_paragraph([("water", plain), ("water again", patched)]).startswith(
+        "Calculations on the two molecules water and water again used PySCF 2.15.1 (Sun et "
+        "al., 2020), with the workbench's patches listed in each job's provenance, run through "
+        "qchem-workbench 0.1.0; all are gas-phase calculations.")

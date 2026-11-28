@@ -363,10 +363,18 @@ def run_entry(client: ServiceClient, job: dict) -> dict:
     return entry
 
 
+# A result that failed with gpu_unavailable (runner/run.py): CUDA refused the GPU before the
+# calculation started. The interface heads it "The job stopped before the calculation started".
+GPU_UNAVAILABLE_LINE = ("the job stopped before the calculation started, because the GPU "
+                        "could not be used; running it again usually works")
+
+
 def job_line(job: dict) -> str:
     line = (f"{job['job_id']}  {job['state']:<9}  {job['name']}  ({job['task']}, "
             f"{job['method']}, target {job['target']})")
-    if job["outcome"] == "failed":
+    if job["outcome"] == "failed" and job.get("outcome_reason") == "gpu_unavailable":
+        line += "  " + GPU_UNAVAILABLE_LINE
+    elif job["outcome"] == "failed":
         line += "  calculation failed"
     if job.get("is_minimum") is False:  # the same marking as qcw run and the interface
         line += "  " + not_minimum_label(job.get("imaginary_count"))

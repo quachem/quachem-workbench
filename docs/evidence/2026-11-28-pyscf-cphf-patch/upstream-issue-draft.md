@@ -30,7 +30,7 @@ Proposed fix: build the per-root overlap `s_k` from blocks, as `h_k` is built, a
 
 Fixes #<issue>. `_per_rhs_refine` now assembles each root's trial-vector overlap from a shared block (computed once) and the root's extension blocks, and solves the projected system in the eigenvectors of that overlap above `lindep`, as the main solve does since #3549. When the vectors are independent the result is the same as before.
 
-Tested with a new case in `pyscf/lib/test/test_linalg_helper.py` (the reproducer from the issue, which raised before and now returns the exact solution) and with CPU ωB97X-3c frequency jobs on ethylene, which failed in 6 of 8 attempts before the change and completed in every attempt after it, with the same frequencies to 1e-5 cm-1.
+Tested with the reproducer from the issue, which raised before the change and returns the exact solution after it, and with CPU ωB97X-3c frequency jobs on ethylene, which failed in 6 of 8 attempts before the change and completed in every attempt after it, with the same frequencies to 1e-5 cm-1. Before opening the PR, add the reproducer as a test case in `pyscf/lib/test/test_linalg_helper.py`.
 
 ```diff
 --- a/pyscf/lib/linalg_helper.py

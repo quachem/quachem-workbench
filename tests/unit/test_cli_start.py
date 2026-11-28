@@ -148,6 +148,20 @@ def test_a_finished_job_whose_calculation_failed_prints_the_first_line_of_the_re
         "12:03:00  water: the calculation failed: The SCF did not converge in 100 cycles."]
 
 
+def test_a_finished_job_whose_gpu_could_not_be_used_says_it_stopped_before_the_calculation():
+    before = job(state="running", history=entries(("queued", 0), ("running", 2)))
+    after = job(state="finished", outcome="failed",
+                history=entries(("queued", 0), ("running", 2), ("finished", 3)))
+    summary = {"status": "failed", "energy_hartree": None, "is_minimum": None,
+               "imaginary_count": None, "stand_in": False,
+               "failure": {"reason": "gpu_unavailable",
+                           "message": "The GPU could not be used when the job started, so no "
+                                      "calculation ran."}}
+    assert lines_for(before, after, summary) == [
+        "12:03:00  water: the job stopped before the calculation started, because the GPU "
+        "could not be used; running it again usually works"]
+
+
 def test_a_failed_job_prints_only_the_first_line_of_its_failure():
     before = job(state="running", history=entries(("queued", 0), ("running", 2)))
     after = job(state="failed",

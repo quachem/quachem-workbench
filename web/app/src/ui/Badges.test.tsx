@@ -34,4 +34,11 @@ describe("the job-state tone", () => {
     expect(jobStatusText(job("finished", { outcome: "completed", is_minimum: true, imaginary_count: 0 }))).toBe("Finished");
     expect(jobStatusText(job("finished", { outcome: "completed", is_minimum: null, imaginary_count: null }))).toBe("Finished");
   });
+
+  it("says a job whose GPU could not be used stopped before the calculation started, and other failed outcomes calculation failed", () => {
+    expect(jobStatusText(job("finished", { outcome: "failed", outcome_reason: "gpu_unavailable" })))
+      .toBe("Finished: stopped before the calculation started");
+    expect(jobStatusText(job("finished", { outcome: "failed", outcome_reason: "scf_not_converged" })))
+      .toBe("Finished: calculation failed");
+  });
 });
