@@ -1,10 +1,12 @@
 // The 3D editor page, editor.html, which the interface opens in a frame of its own origin
 // (src/editor/EditorDialog.tsx). The page says "qcw:editor-ready" to its parent, opens what the
-// parent sends with "qcw:editor-open", and posts "qcw:editor-use" with the edited structure and
-// its command log when the researcher chooses Use this structure (protocol.ts). The workbench
-// service opens and edits the structure; this page draws it. The page has the interface's own
-// policy (style-src 'self'), so its styles come from the bundle's stylesheet only; the viewer and
-// three.js set style properties on elements, which that policy allows.
+// parent sends with "qcw:editor-open", posts "qcw:editor-session" with the service session's ID
+// so the parent can close it, and posts "qcw:editor-use" with the edited structure and its
+// command log when the researcher chooses Use this structure (protocol.ts). The workbench
+// service opens and edits the structure; this page draws it. The parent closes the session,
+// because a frame that the parent removes ends without running React's clean-up. The page has
+// the interface's own policy (style-src 'self'), so its styles come from the bundle's stylesheet
+// only; the viewer and three.js set style properties on elements, which that policy allows.
 import { EditorClient, MoleculeEditor, type EditorSessionIn, type EditorStateOut } from "@qcw/editor";
 import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -25,6 +27,8 @@ function EditorPage() {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const state = useRef<EditorStateOut | null>(null);
+  // Use this structure waits for the service session, which opens after the structure arrives.
+  const [sessionReady, setSessionReady] = useState(false);
 
   useEffect(() => {
     const listen = (event: MessageEvent) => {
@@ -37,7 +41,11 @@ function EditorPage() {
     return () => window.removeEventListener("message", listen);
   }, []);
 
-  const onChange = useCallback((next: EditorStateOut) => { state.current = next; }, []);
+  const onChange = useCallback((next: EditorStateOut) => {
+    if (state.current?.session_id !== next.session_id) post({ type: "qcw:editor-session", session_id: next.session_id });
+    state.current = next;
+    setSessionReady(true);
+  }, []);
 
   const use = async () => {
     const current = state.current;
@@ -54,7 +62,8 @@ function EditorPage() {
         post({ type: "qcw:editor-error", message });
         return;
       }
-      post({ type: "qcw:editor-use", molecule: exported.molecule, xyz: exported.xyz, log: exported.log, name: active?.name ?? null });
+      post({ type: "qcw:editor-use", molecule: exported.molecule, xyz: exported.xyz, log: exported.log, name: active?.name ?? null,
+        start_xyz: exported.start_xyz, start_charge: exported.start_charge });
     } catch (error) {
       const message = `The workbench service could not export the structure: ${error instanceof Error ? error.message : String(error)}`;
       setProblem(message);
@@ -73,9 +82,9 @@ function EditorPage() {
   return (
     <div className="qcw-editor-page">
       <div className="qcw-editor-page-bar">
-        <button type="button" className="qcw-editor-page-use" disabled={open === null || busy} onClick={() => void use()}>Use this structure</button>
+        <button type="button" className="qcw-editor-page-use" disabled={!sessionReady || busy} onClick={() => void use()}>Use this structure</button>
         {problem && <span role="alert" className="qcw-editor-page-problem">{problem}</span>}
-        {open === null && <span role="status">Opening the structure...</span>}
+        {!sessionReady && <span role="status">Opening the structure...</span>}
       </div>
       {open !== null && <MoleculeEditor client={client} open={open} onChange={onChange} />}
     </div>

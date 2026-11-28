@@ -22,10 +22,12 @@ describe("the job input the interface sends", () => {
     expect(tomlString('a "b" \\ c\u0001')).toBe('"a \\"b\\" \\\\ c\\u0001"');
   });
 
-  it("writes a structure's edit log into its molecule entry", () => {
+  it("writes a structure's edit history from the 3D editor into its molecule entry", () => {
     const toml = buildJobInput({ task: "opt", method: null, basis: null },
-      [{ name: "ether", source: { kind: "xyz", xyz: "1\n\nO 0 0 0" }, charge: null, editLog: "fragment methyl, 9\n" }]);
-    expect(toml).toContain('edit_log = "fragment methyl, 9\\n"');
+      [{ name: "ether", source: { kind: "xyz", xyz: "1\n\nO 0 0 0" }, charge: null,
+        edit: { log: "fragment methyl, 9\n", startXyz: "1\nwater\nO 0.0 0.0 0.0\n", startCharge: 0, endCharge: -1 } }]);
+    expect(toml).toContain('edit_log = "fragment methyl, 9\\n"\nedit_start = "1\\nwater\\nO 0.0 0.0 0.0\\n"\n'
+      + "edit_start_charge = 0\nedit_end_charge = -1\n");
   });
 
   it("leaves the edit log out of a molecule entry that has none", () => {

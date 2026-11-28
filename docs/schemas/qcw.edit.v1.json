@@ -260,6 +260,10 @@
           ],
           "title": "Name"
         },
+        "name_chosen": {
+          "title": "Name Chosen",
+          "type": "boolean"
+        },
         "parent_hash": {
           "anyOf": [
             {
@@ -293,6 +297,7 @@
         "multiplicity",
         "bonds",
         "parent_hash",
+        "name_chosen",
         "content_hash",
         "electrons",
         "v1_issues",

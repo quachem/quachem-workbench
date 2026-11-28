@@ -45,21 +45,12 @@ class JobBundle(BaseModel):
     target: str = "local"
     route: Literal["cli", "interface"] = "cli"
     actor: str | None = None
-    # The 3D editor's command log for the molecule, which the result's provenance keeps (spec
-    # section 4, "Command log"). None when the molecule was not edited there.
-    edit_log: str | None = None
-
-    def to_json(self) -> str:
-        """The bundle file's text. A bundle without an edit log leaves the field out, so an engine
-        image built before the field existed still reads it."""
-        return self.model_dump_json(indent=2, exclude={"edit_log"} if self.edit_log is None
-                                    else None)
 
     def write(self, directory: Path) -> Path:
         directory.mkdir(parents=True, exist_ok=False)
         path = directory / BUNDLE_FILE
         with open(path, "x", encoding="utf-8") as fh:
-            fh.write(self.to_json())
+            fh.write(self.model_dump_json(indent=2))
         return path
 
     @classmethod

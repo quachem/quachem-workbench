@@ -54,7 +54,7 @@ const H2: EditorStateOut = {
   session_id: SID, revision: 0, active: 0, selection: [], can_undo: false, can_redo: false, log_lines: 0,
   structures: [{
     schema_version: 1, name: "h2", elements: ["H", "H"], coordinates_angstrom: [[0, 0, 0], [0, 0, 0.74]], charge: 0,
-    multiplicity: 1, bonds: [[0, 1, 1]], parent_hash: null, content_hash: "sha256:" + "0".repeat(64), electrons: 2, v1_issues: [],
+    multiplicity: 1, bonds: [[0, 1, 1]], parent_hash: null, name_chosen: false, content_hash: "sha256:" + "0".repeat(64), electrons: 2, v1_issues: [],
     chemistry_problems: [], chemistry_checked: true,
   }],
 };

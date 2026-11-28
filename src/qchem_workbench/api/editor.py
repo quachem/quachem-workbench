@@ -14,6 +14,7 @@ HTTP error: the answer says why, and the session is unchanged.
 
 import asyncio
 import threading
+from dataclasses import replace
 
 from fastapi import APIRouter, Request, Response
 from starlette.concurrency import run_in_threadpool
@@ -74,7 +75,7 @@ def structure_from(record: StructureIn) -> Structure:
              else tuple(Bond(int(a), int(b), float(order)) for a, b, order in record.bonds))
     return Structure(elements=tuple(record.elements), coordinates=coordinates, bonds=bonds,
                      name=record.name, charge=record.charge, multiplicity=record.multiplicity,
-                     parent_hash=record.parent_hash)
+                     parent_hash=record.parent_hash, name_chosen=record.name_chosen)
 
 
 # The atoms of structures whose chemistry check one answer may start, besides the active
@@ -91,6 +92,7 @@ def structure_out(s: Structure, problems: tuple[Problem, ...] | None = ()) -> St
                         coordinates_angstrom=list(s.coordinates),
                         charge=s.charge, multiplicity=s.multiplicity,
                         bonds=[(b.a, b.b, b.order) for b in s.bonds], parent_hash=s.parent_hash,
+                        name_chosen=s.name_chosen,
                         content_hash=s.content_hash, electrons=s.electrons,
                         v1_issues=s.v1_issues(),
                         chemistry_problems=[ProblemOut(atoms=list(p.atoms), message=p.message)
@@ -175,11 +177,14 @@ def editor_vocabulary(ctx: Ctx, who: Who) -> VocabularyOut:
              responses=errors(403))
 def create_editor_session(body: EditorSessionIn, ctx: Ctx, who: Who) -> EditorStateOut:
     """Opens a session on a structure file, on structure records, or on one empty structure.
-    A file or record the editor cannot read is 422 with the reason. At most 32 sessions stay
-    open; a new one beyond that ends the one used longest ago, and a session unused for a day
-    ends."""
+    A file or record the editor cannot read is 422 with the reason. A file's charge, when given,
+    is the charge of each of its structures. At most 32 sessions stay open; a new one beyond that
+    ends the one used longest ago, and a session unused for a day ends. Close a session with
+    DELETE when its window closes."""
     if body.file is not None:
         structures = read_structures(body.file.name, body.file.text)
+        if body.file.charge is not None:
+            structures = [replace(s, charge=body.file.charge) for s in structures]
     else:
         structures = [structure_from(r) for r in body.structures]
     return state_out(ctx.editor_sessions.create(structures))
@@ -289,14 +294,19 @@ async def replay_editor_log(session_id: str, body: ReplayIn, request: Request, c
             responses=errors(404, validates=False))
 def export_editor_session(session_id: str, ctx: Ctx, who: Who) -> ExportOut:
     """The structures, the active one as a molecule record and XYZ text, and the command log,
-    for a calculation, a file or the structure's provenance."""
+    for a calculation, a file or the structure's provenance. The XYZ text has 9 decimals, the
+    precision of the content hash, so a job that runs it has the molecule_hash the log ends on
+    (with the same charge). start_xyz and start_charge give the structure the log starts from;
+    its coordinates read back exactly, so the log replays on it to the same end."""
     handle = _handle(ctx, session_id)
     with handle.lock:
         session = handle.session
         active = active_structure(session.state)
+        start = active_structure(session.initial)
         return ExportOut(
             structures=structures_out(session.state.entries, session.state.active),
             active=session.state.active,
             molecule=None if active.v1_issues() else active.to_molecule(),
             xyz=active.to_xyz() if active.elements else None,
-            log=format_log(session.initial, session.log))
+            log=format_log(session.initial, session.log),
+            start_xyz=start.to_xyz(exact=True), start_charge=start.charge)

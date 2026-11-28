@@ -192,18 +192,41 @@ describe("a result that is not a minimum", () => {
 });
 
 describe("a structure edited in the 3D editor", () => {
-  it("shows the command log on the Provenance tab, with a way to copy it", async () => {
+  const LOG = "# qcw editor log 1\nfragment methyl, 9  # typed\n";
+  const START = "3\nwater\nO 0.0 0.0 0.1173\nH 0.0 0.7572 -0.4692\nH 0.0 -0.7572 -0.4692\n";
+  function editedMock(endCharge: number) {
     const mock = new MockWorkbench({ clock: { now: () => NINE } });
     const real = mock.result.bind(mock);
     vi.spyOn(mock, "result").mockImplementation(async (id) => {
       const out = await real(id);
-      return { ...out, result: { ...out.result, provenance: { ...out.result.provenance, edit_log: "# qcw editor log 1\nfragment methyl, 9  # typed\n" } } };
+      const edit = { log: LOG, start_xyz: START, start_charge: 0, end_charge: endCharge };
+      return { ...out, result: { ...out.result, provenance: { ...out.result.provenance, edit } } };
     });
-    setup("job-vinyl-alcohol", mock);
+    return mock;
+  }
+
+  it("shows the command log and the starting structure on the Provenance tab, with a way to copy each", async () => {
+    setup("job-vinyl-alcohol", editedMock(0));
     await userEvent.setup().click(await screen.findByRole("tab", { name: "Provenance" }));
     expect(await screen.findByRole("heading", { name: "Edited in the 3D editor" })).toBeTruthy();
-    expect(screen.getByTestId("edit-log").textContent).toBe("# qcw editor log 1\nfragment methyl, 9  # typed\n");
+    expect(screen.getByTestId("edit-log").textContent).toBe(LOG);
+    expect(screen.getByTestId("edit-start").textContent).toBe(START);
     expect(screen.getByRole("button", { name: /command log/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /starting structure/ })).toBeTruthy();
+  });
+
+  it("gives the command that repeats the edits with the starting structure's charge", async () => {
+    setup("job-vinyl-alcohol", editedMock(0));
+    await userEvent.setup().click(await screen.findByRole("tab", { name: "Provenance" }));
+    expect((await screen.findByText(/To repeat them/)).textContent).toContain(
+      "run qcw edit run start.xyz --charge 0 --replay edits.log.");
+  });
+
+  it("says so when the job ran with another charge than the edits ended with", async () => {
+    setup("job-vinyl-alcohol", editedMock(1));
+    await userEvent.setup().click(await screen.findByRole("tab", { name: "Provenance" }));
+    expect((await screen.findByText(/The edits ended with charge/)).textContent).toBe(
+      "The edits ended with charge 1, and the job ran with charge 0, which the researcher set in the Charge field after editing.");
   });
 
   it("says nothing about the 3D editor for a structure that was not edited there", async () => {

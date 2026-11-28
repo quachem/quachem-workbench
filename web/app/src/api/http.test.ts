@@ -29,6 +29,7 @@ const CALLS: Record<Operation, (api: WorkbenchApi) => Promise<unknown>> = {
   approvals: (a) => a.approvals(), approve: (a) => a.approve("j"), approveSubmission: (a) => a.approveSubmission("s"), reject: (a) => a.reject("j"),
   rebuildIndex: (a) => a.rebuildIndex(), setEmailPassword: (a) => a.setEmailPassword("pw"),
   methods: (a) => a.methods(), prepareMolecule: (a) => a.prepareMolecule({ format: "smiles", text: "O" }),
+  closeEditorSession: (a) => a.closeEditorSession("s"),
   startMode: (a) => a.startMode(), setStartMode: (a) => a.setStartMode("login"),
   lookupName: (a) => a.lookupName("water"),
   basisSets: (a) => a.basisSets("def2"),

@@ -263,6 +263,10 @@ export class HttpWorkbench implements WorkbenchApi {
   prepareMolecule(body: PrepareIn): Promise<PreparedOut> {
     return this.call(() => this.client.POST("/api/v1/molecules/prepare", { body }));
   }
+  async closeEditorSession(session_id: string, options: { keepalive?: boolean } = {}): Promise<void> {
+    await this.call(() => this.client.DELETE("/api/v1/editor/sessions/{session_id}",
+      { params: { path: { session_id } }, keepalive: options.keepalive ?? false }));
+  }
   checkSmiles(text: string, signal?: AbortSignal): Promise<CheckOut> {
     return this.call(() => this.client.POST("/api/v1/molecules/check", { body: { text }, signal }));
   }

@@ -8,7 +8,7 @@ import { serviceUrl, signInLink } from "./service";
 
 async function openSketcher(page: Page): Promise<Frame> {
   await page.goto(signInLink("/#/submit"));
-  await expect(page.getByRole("heading", { name: "New job" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "New job", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Draw it" }).click();
   const use = page.getByRole("button", { name: "Use this structure" });
   await expect(use).toBeEnabled({ timeout: 90_000 }); // the sketcher page is a large file

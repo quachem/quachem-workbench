@@ -1,6 +1,6 @@
 import pytest
 
-from qchem_workbench.core.molecule import Molecule
+from qchem_workbench.core.molecule import Molecule, parse_xyz
 from qchem_workbench.editor.errors import EditError, FileError
 from qchem_workbench.editor.files import read_structures, read_xyz
 from qchem_workbench.editor.palette import DISPLAY_COLOUR, PALETTE, contrast_ratio, display_colour
@@ -113,8 +113,26 @@ def test_bond_perception_joins_the_o_h_pairs_of_water_and_not_h_h(water):
     assert perceive_bonds(water.elements, water.coordinates) == (Bond(0, 1), Bond(0, 2))
 
 
-def test_xyz_text_is_written_as_the_python_molecule_writes_it(water, water_xyz):
-    assert water.to_xyz() == Molecule.from_xyz(water_xyz, name="water").to_xyz()
+def test_xyz_text_is_written_with_the_nine_decimals_of_the_content_hash(water):
+    assert water.to_xyz() == ("3\nwater\nO 0.000000000 0.000000000 0.117300000\n"
+                              "H 0.000000000 0.757200000 -0.469200000\n"
+                              "H 0.000000000 -0.757200000 -0.469200000\n")
+
+
+def test_xyz_text_read_back_gives_the_structures_content_hash():
+    # 0.75720000045 rounds to 0.7572 at 9 decimals, but 10 decimals write 0.7572000005, which
+    # rounds to 0.757200001.
+    edge = Structure(elements=("O", "H", "H"),
+                     coordinates=((0, 0, 0.1173), (0, 0.75720000045, -0.4692),
+                                  (0, -0.7572, -0.4692)))
+    assert Molecule.from_xyz(edge.to_xyz()).content_hash == edge.content_hash
+
+
+def test_exact_xyz_text_reads_back_to_the_same_coordinates():
+    edge = Structure(elements=("O", "H"),
+                     coordinates=((0, 0, 0.00001), (0, 0.75720000045, -0.4692)))
+    assert edge.to_xyz(exact=True) == "2\n\nO 0.0 0.0 0.00001\nH 0.0 0.75720000045 -0.4692\n"
+    assert parse_xyz(edge.to_xyz(exact=True))[1] == edge.coordinates
 
 
 def test_an_xyz_header_that_disagrees_is_refused_with_the_python_message():

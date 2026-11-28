@@ -3,8 +3,11 @@
 // with a `type`:
 // - the interface sends "qcw:editor-open" with what the editor opens, structure records or a
 //   structure file, once the editor has said "qcw:editor-ready";
-// - the editor sends "qcw:editor-use" with the edited structure, its XYZ text and its command log
-//   when the researcher chooses Use this structure, and "qcw:editor-error" when it cannot.
+// - the editor sends "qcw:editor-session" with the ID of each service session it opens, so the
+//   interface can close the session when the dialog or the page closes;
+// - the editor sends "qcw:editor-use" with the edited structure, its XYZ text, its command log and
+//   the structure the log starts from (XYZ text and charge, as the service exported them) when
+//   the researcher chooses Use this structure, and "qcw:editor-error" when it cannot.
 // The editor page takes a message only from its parent window with the page's own origin, and the
 // interface takes one only from the frame's window with the same origin.
 import type { EditorSessionIn, ExportOut } from "@qcw/editor";
@@ -15,7 +18,8 @@ export type EditorOpenMessage = { type: "qcw:editor-open" } & EditorSessionIn;
 
 export type EditorMessage =
   | { type: "qcw:editor-ready" }
-  | { type: "qcw:editor-use"; molecule: Molecule; xyz: string; log: string; name: string | null }
+  | { type: "qcw:editor-session"; session_id: string }
+  | { type: "qcw:editor-use"; molecule: Molecule; xyz: string; log: string; name: string | null; start_xyz: string; start_charge: number }
   | { type: "qcw:editor-error"; message: string };
 
 type Loose = Record<string, unknown> | null | undefined;
@@ -27,9 +31,12 @@ export function isEditorMessage(data: unknown): data is EditorMessage {
   switch (d.type) {
     case "qcw:editor-ready":
       return true;
+    case "qcw:editor-session":
+      return typeof d.session_id === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(d.session_id);
     case "qcw:editor-use":
       return typeof d.molecule === "object" && d.molecule !== null && typeof d.xyz === "string"
-        && typeof d.log === "string" && (d.name === null || typeof d.name === "string");
+        && typeof d.log === "string" && (d.name === null || typeof d.name === "string")
+        && typeof d.start_xyz === "string" && Number.isInteger(d.start_charge);
     case "qcw:editor-error":
       return typeof d.message === "string";
     default:

@@ -1303,6 +1303,11 @@ export class MockWorkbench implements WorkbenchApi {
       files: Object.keys(files).length, skipped: skipped.length };
   }
 
+  /** The mock has no editor service, so its editor page opens no session; closing one changes nothing. */
+  async closeEditorSession(_sessionId: string): Promise<void> {
+    this.ready();
+  }
+
   async setEmailPassword(password: string): Promise<void> {
     this.ready();
     if (this.currentSettings.notifications.email === null) {

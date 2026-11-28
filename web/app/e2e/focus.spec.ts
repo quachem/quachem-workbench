@@ -21,7 +21,7 @@ async function outlineOf(page: Page) {
 
 test("each kind of control shows a 2 px solid accent outline when the keyboard reaches it", async ({ page }) => {
   await page.goto("/#/submit");
-  await page.getByRole("heading", { name: "New job" }).waitFor();
+  await page.getByRole("heading", { name: "New job", exact: true }).waitFor();
   const controls = [
     page.getByRole("combobox", { name: /^Project/ }), // NativeSelect
     page.getByRole("textbox", { name: "Name", exact: true }), // Input

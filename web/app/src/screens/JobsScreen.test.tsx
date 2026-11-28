@@ -104,7 +104,10 @@ describe("the jobs page paging", () => {
   });
 });
 
-describe("the jobs page search", () => {
+// These tests type into the search box over a list of 200 rows, which jsdom renders again for each
+// key. Alone they take up to 3.5 s; with the whole suite running in parallel on a loaded machine
+// they took more than Vitest's default 5 s, so they have a budget of 20 s.
+describe("the jobs page search", { timeout: 20_000 }, () => {
   it("sends the text to the service once, after typing pauses, and pages through the matches", async () => {
     const { api } = setup(240);
     const spy = vi.spyOn(api, "jobEntries");

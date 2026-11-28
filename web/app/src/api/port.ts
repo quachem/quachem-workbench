@@ -164,6 +164,8 @@ export interface WorkbenchApi {
   checkBasis(name: string, elements: string[]): Promise<BasisCheckOut>;
   /** Build the 3D structure of a SMILES string, a sketch or a structure file, on the researcher's computer. */
   prepareMolecule(body: PrepareIn): Promise<PreparedOut>;
+  /** Close a 3D editor session that the editor page opened; `keepalive` lets the request finish while the page closes. */
+  closeEditorSession(sessionId: string, options?: { keepalive?: boolean }): Promise<void>;
   /** Check a SMILES string as the researcher types: its formula, or a plain-language explanation of what is wrong. Nothing is prepared. */
   checkSmiles(text: string, signal?: AbortSignal): Promise<CheckOut>;
   /** A 2D drawing of a structure as an SVG image, to show in an img element. */
@@ -263,6 +265,7 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
   basisSets: { method: "get", path: "/api/v1/basis-sets", status: 200 },
   checkBasis: { method: "post", path: "/api/v1/basis-sets/check", status: 200 },
   prepareMolecule: { method: "post", path: "/api/v1/molecules/prepare", status: 200 },
+  closeEditorSession: { method: "delete", path: "/api/v1/editor/sessions/{session_id}", status: 204 },
   checkSmiles: { method: "post", path: "/api/v1/molecules/check", status: 200 },
   depict: { method: "post", path: "/api/v1/molecules/depict", status: 200 },
   depictMolblock: { method: "post", path: "/api/v1/molecules/depict", status: 200 },
@@ -288,7 +291,6 @@ export const NOT_USED: Record<string, string> = {
   "get /api/v1/editor/vocabulary": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
   "post /api/v1/editor/sessions": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
   "get /api/v1/editor/sessions/{session_id}": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
-  "delete /api/v1/editor/sessions/{session_id}": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
   "post /api/v1/editor/sessions/{session_id}/commands": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
   "post /api/v1/editor/sessions/{session_id}/input": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
   "post /api/v1/editor/sessions/{session_id}/cancel": "the 3D editor (@qcw/editor) calls the editor routes through its own client",

@@ -1244,9 +1244,54 @@
         "title": "DepictOut",
         "type": "object"
       },
+      "EditHistory": {
+        "additionalProperties": false,
+        "properties": {
+          "end_charge": {
+            "title": "End Charge",
+            "type": "integer"
+          },
+          "log": {
+            "maxLength": 1000000,
+            "title": "Log",
+            "type": "string"
+          },
+          "start_charge": {
+            "title": "Start Charge",
+            "type": "integer"
+          },
+          "start_xyz": {
+            "maxLength": 1000000,
+            "title": "Start Xyz",
+            "type": "string"
+          }
+        },
+        "required": [
+          "log",
+          "start_xyz",
+          "start_charge",
+          "end_charge"
+        ],
+        "title": "EditHistory",
+        "type": "object"
+      },
       "EditorFileIn": {
         "additionalProperties": false,
         "properties": {
+          "charge": {
+            "anyOf": [
+              {
+                "maximum": 1000.0,
+                "minimum": -1000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The charge of every structure in the file; without it, an SDF or MOL file's formal charges give it and an XYZ file's structures have charge 0.",
+            "title": "Charge"
+          },
           "name": {
             "description": "The file's name; its suffix (.xyz, .sdf or .mol) says how to read it.",
             "maxLength": 255,
@@ -1598,6 +1643,14 @@
               }
             ]
           },
+          "start_charge": {
+            "title": "Start Charge",
+            "type": "integer"
+          },
+          "start_xyz": {
+            "title": "Start Xyz",
+            "type": "string"
+          },
           "structures": {
             "items": {
               "$ref": "#/components/schemas/StructureOut"
@@ -1622,7 +1675,9 @@
           "active",
           "molecule",
           "xyz",
-          "log"
+          "log",
+          "start_xyz",
+          "start_charge"
         ],
         "title": "ExportOut",
         "type": "object"
@@ -4417,16 +4472,15 @@
             ],
             "title": "Ecp"
           },
-          "edit_log": {
+          "edit": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/EditHistory"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Edit Log"
+            ]
           },
           "engine_patches": {
             "default": [],
@@ -6439,6 +6493,11 @@
             ],
             "title": "Name"
           },
+          "name_chosen": {
+            "default": false,
+            "title": "Name Chosen",
+            "type": "boolean"
+          },
           "parent_hash": {
             "anyOf": [
               {
@@ -6548,6 +6607,10 @@
             ],
             "title": "Name"
           },
+          "name_chosen": {
+            "title": "Name Chosen",
+            "type": "boolean"
+          },
           "parent_hash": {
             "anyOf": [
               {
@@ -6581,6 +6644,7 @@
           "multiplicity",
           "bonds",
           "parent_hash",
+          "name_chosen",
           "content_hash",
           "electrons",
           "v1_issues",
@@ -8942,7 +9006,7 @@
     },
     "/api/v1/editor/sessions": {
       "post": {
-        "description": "Opens a session on a structure file, on structure records, or on one empty structure.\nA file or record the editor cannot read is 422 with the reason. At most 32 sessions stay\nopen; a new one beyond that ends the one used longest ago, and a session unused for a day\nends.",
+        "description": "Opens a session on a structure file, on structure records, or on one empty structure.\nA file or record the editor cannot read is 422 with the reason. A file's charge, when given,\nis the charge of each of its structures. At most 32 sessions stay open; a new one beyond that\nends the one used longest ago, and a session unused for a day ends. Close a session with\nDELETE when its window closes.",
         "operationId": "create_editor_session",
         "parameters": [
           {
@@ -9838,7 +9902,7 @@
     },
     "/api/v1/editor/sessions/{session_id}/export": {
       "get": {
-        "description": "The structures, the active one as a molecule record and XYZ text, and the command log,\nfor a calculation, a file or the structure's provenance.",
+        "description": "The structures, the active one as a molecule record and XYZ text, and the command log,\nfor a calculation, a file or the structure's provenance. The XYZ text has 9 decimals, the\nprecision of the content hash, so a job that runs it has the molecule_hash the log ends on\n(with the same charge). start_xyz and start_charge give the structure the log starts from;\nits coordinates read back exactly, so the log replays on it to the same end.",
         "operationId": "export_editor_session",
         "parameters": [
           {
@@ -12968,6 +13032,7 @@
     },
     "/api/v1/jobs/{job_id}/result": {
       "get": {
+        "description": "A finished job's result with its summary. The provenance carries the molecule's history in\nthe 3D editor from the job's record (provenance.edit), which the result file does not hold.",
         "operationId": "job_result",
         "parameters": [
           {

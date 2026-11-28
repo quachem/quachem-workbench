@@ -138,7 +138,7 @@ export function MoleculeSources({ m, position = 1, onChange, onReplace, lookupRe
     if (!fromFile) clearFile();
     const named = withArrivingName(m, name ?? p.formula, from);
     onChange({ ...named, kind: "xyz", text: p.xyz, charge: String(p.molecule.charge ?? 0),
-      origin: originOf(where, p.formula, p.warnings), credit, editLog: undefined });
+      origin: originOf(where, p.formula, p.warnings), credit, edit: undefined });
   };
   // A lookup changes nothing: the matches wait for a choice, and the structure already in the
   // field is replaced only after the researcher also confirms (unless the field held only the name).
@@ -148,7 +148,7 @@ export function MoleculeSources({ m, position = 1, onChange, onReplace, lookupRe
     clearFile();
     const credit = { text: r.attribution, url: r.url };
     onChange({ ...withArrivingName(m, r.title, "PubChem"), kind: "smiles", text: r.smiles, charge: "",
-      origin: `From PubChem: ${r.title} (${r.formula})`, credit, editLog: undefined });
+      origin: `From PubChem: ${r.title} (${r.formula})`, credit, edit: undefined });
     // A compound with a dot in its SMILES string (a salt, a hydrate) is several molecules: the
     // service finds them and the researcher chooses, as for a drawing.
     if (r.smiles.includes(".")) {
@@ -198,9 +198,15 @@ export function MoleculeSources({ m, position = 1, onChange, onReplace, lookupRe
   };
   // The 3D editor opens the structure in the field as the service builds it for a job (RDKit adds
   // the hydrogens of a SMILES string and gives it 3D coordinates), with the charge typed in the
-  // form; an empty field opens an empty structure.
+  // form; an empty field opens an empty structure. A name the researcher typed is marked as
+  // chosen, so an edit that changes the formula keeps it.
   const openEditor = async () => {
     setEditorProblem(null);
+    const typedCharge = m.charge.trim();
+    if (typedCharge !== "" && !/^[+-]?\d+$/.test(typedCharge)) {
+      setEditorProblem("The charge must be a whole number before the 3D editor can open this structure.");
+      return;
+    }
     const text = m.text.trim();
     if (text === "") {
       setEditing({ structures: [] });
@@ -213,8 +219,8 @@ export function MoleculeSources({ m, position = 1, onChange, onReplace, lookupRe
         setEditorProblem("This structure holds several molecules with no shared 3D frame. Give each its own row, then open one in the 3D editor.");
         return;
       }
-      const charge = m.charge.trim() === "" ? p.molecule.charge : Number(m.charge);
-      setEditing({ structures: [{ ...p.molecule, charge } as StructureIn] });
+      const charge = typedCharge === "" ? p.molecule.charge : Number(typedCharge);
+      setEditing({ structures: [{ ...p.molecule, charge, name_chosen: m.nameTyped === true && m.name.trim() !== "" } as StructureIn] });
     } catch (error) {
       setEditorProblem(`The 3D editor could not open this structure: ${error instanceof ApiError ? error.detail : (error as Error).message}`);
     } finally {

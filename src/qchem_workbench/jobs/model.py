@@ -13,6 +13,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from ..core.calculation import ResolvedCalculation
+from ..core.edit_history import EditHistory
 from ..core.molecule import Molecule
 
 # Who asked for a job or an edit: the credential the request carried decides (Plan 2b).
@@ -80,8 +81,10 @@ class JobSpec(BaseModel):
     submission_id: str | None = None
     submission_reasons: tuple[str, ...] = ()
     rerun_of: str | None = None
-    # The 3D editor's command log for the molecule, when the researcher edited it there.
-    edit_log: str | None = None
+    # The molecule's history in the 3D editor, when the researcher edited it there. The service
+    # adds it to the result's provenance when it serves or exports the result; the job bundle does
+    # not carry it (core/edit_history.py).
+    edit: EditHistory | None = None
 
     @model_validator(mode="after")
     def _aware_times(self) -> "JobSpec":

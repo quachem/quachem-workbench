@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { draftProblems, emptyMolecule, fromFragments, moleculeProblem, toSubmission, withArrivingName, withTypedName, withEditedStructure, withTypedText, xyzAtomCount, type Draft } from "./draft";
+import { draftProblems, emptyMolecule, fromFragments, moleculeProblem, toSubmission, withArrivingName, withKind, withTypedName, withEditedStructure, withTypedText, xyzAtomCount, type Draft } from "./draft";
+
+const HISTORY = { log: "element O, 1  # typed\n", startXyz: "1\n\nN 0 0 0\n", startCharge: 0, endCharge: 0 };
 
 const draft = (fields: Partial<Draft> = {}): Draft => ({ project: "prj-thesis", task: "opt-freq", method: null, basis: null,
   target: "local", device: "auto", startAt: null, priority: "0", after: [], setName: "",
@@ -124,19 +126,26 @@ describe("where typed text came from", () => {
     expect(withTypedText(looked, "CCO").credit).toBeUndefined();
   });
 
-  it("drops the 3D editor's command log when the structure text is typed over, since the log no longer describes it", () => {
-    const edited = { ...emptyMolecule(), kind: "xyz" as const, text: "1\n\nO 0 0 0", editLog: "element O, 1  # typed\n" };
-    expect(withTypedText(edited, "1\n\nN 0 0 0").editLog).toBeUndefined();
+  it("drops the 3D editor's history when the structure text is typed over, since the log no longer describes it", () => {
+    const edited = { ...emptyMolecule(), kind: "xyz" as const, text: "1\n\nO 0 0 0", edit: HISTORY };
+    expect(withTypedText(edited, "1\n\nN 0 0 0").edit).toBeUndefined();
   });
 });
 
 describe("a structure from the 3D editor", () => {
-  const EDITED = { xyz: "3\nC3H8O\nO 0 0 0\n", log: "fragment methyl, 9  # typed\n", name: "C3H8O", charge: 0 };
+  const EDITED = { xyz: "3\nC3H8O\nO 0 0 0\n", log: "fragment methyl, 9  # typed\n", name: "C3H8O", charge: 0,
+    start: { xyz: "3\nethanol\nO 0.0 0.0 0.0\n", charge: 0 } };
+  const edited = () => withEditedStructure(emptyMolecule(), EDITED, "Edited in the 3D editor (1 command).");
 
-  it("fills the XYZ field, the charge and the command log, and names the row by the editor's name", () => {
-    expect(withEditedStructure(emptyMolecule(), EDITED, "Edited in the 3D editor (1 command).")).toMatchObject({
+  it("fills the XYZ field, the charge and the history, and names the row by the editor's name", () => {
+    expect(edited()).toMatchObject({
       name: "C3H8O", kind: "xyz", text: "3\nC3H8O\nO 0 0 0\n", charge: "0", origin: "Edited in the 3D editor (1 command).",
-      editLog: "fragment methyl, 9  # typed\n" });
+      edit: { log: "fragment methyl, 9  # typed\n", startXyz: "3\nethanol\nO 0.0 0.0 0.0\n", startCharge: 0, endCharge: 0 } });
+  });
+
+  it("keeps no history for a session without commands", () => {
+    const opened = { ...EDITED, log: "# qcw editor log 1\n# start sha256:" + "0".repeat(64) + "\n# end sha256:" + "0".repeat(64) + "\n" };
+    expect(withEditedStructure(emptyMolecule(), opened, "Opened in the 3D editor, with no edits.").edit).toBeUndefined();
   });
 
   it("keeps a name the researcher typed", () => {
@@ -144,10 +153,22 @@ describe("a structure from the 3D editor", () => {
     expect(withEditedStructure(typed, EDITED, "Edited in the 3D editor (1 command).").name).toBe("ether");
   });
 
-  it("sends the command log as the molecule's edit_log", () => {
-    const m = withEditedStructure(emptyMolecule(), EDITED, "Edited in the 3D editor (1 command).");
-    const draft: Draft = { project: "p", molecules: [m], task: "opt", method: null, basis: null, target: "local", device: "auto",
+  it("keeps the history when the researcher changes the charge", () => {
+    expect({ ...edited(), charge: "1" }.edit?.endCharge).toBe(0);
+  });
+
+  it("drops the history when the researcher switches the row to SMILES", () => {
+    expect(withKind(edited(), "smiles").edit).toBeUndefined();
+  });
+
+  it("keeps the history when the researcher chooses the kind the row already has", () => {
+    expect(withKind(edited(), "xyz").edit?.log).toBe("fragment methyl, 9  # typed\n");
+  });
+
+  it("sends the history as the molecule's edit_ fields", () => {
+    const draft: Draft = { project: "p", molecules: [edited()], task: "opt", method: null, basis: null, target: "local", device: "auto",
       startAt: null, priority: "0", after: [], setName: "" };
-    expect(toSubmission(draft).input_toml).toContain('edit_log = "fragment methyl, 9  # typed\\n"');
+    expect(toSubmission(draft).input_toml).toContain('edit_log = "fragment methyl, 9  # typed\\n"\n'
+      + 'edit_start = "3\\nethanol\\nO 0.0 0.0 0.0\\n"\nedit_start_charge = 0\nedit_end_charge = 0\n');
   });
 });

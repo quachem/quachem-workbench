@@ -221,7 +221,7 @@ def _run(bundle: JobBundle, image: EngineImage, out: Path) -> int:
             ecp=fields.pop("ecp", None),
             molecule_hash=bundle.molecule.content_hash, target=bundle.target,
             route=bundle.route, actor=bundle.actor, started_at=started,
-            finished_at=datetime.now(UTC), edit_log=bundle.edit_log,
+            finished_at=datetime.now(UTC),
         )
         result = Result(
             result_id=new_id(), job_id=bundle.job_id,

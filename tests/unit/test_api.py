@@ -9,7 +9,6 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
-from conftest import WATER_XYZ
 
 from qchem_workbench.service.audit import read_changes
 
@@ -653,30 +652,169 @@ def test_a_job_on_the_stub_target_finishes_with_a_labelled_stand_in_result(demo_
     assert body["summary"]["citations"] == []
 
 
-def test_a_structure_edited_in_the_3d_editor_keeps_its_command_log_in_the_result(demo_env):
-    text = ('[calculation]\ntask = "single-point"\nmethod = "hf"\nbasis = "def2-svp"\n\n'
-            '[[molecule]]\nname = "water"\nxyz_file = "water.xyz"\n'
+# A structure's history in the 3D editor -------------------------------------------------------
+
+# Water with one coordinate (0.75720000045) that rounds to 0.7572 at 9 decimals but to
+# 0.7572000005 at 10, and from there to 0.757200001: the XYZ text the editor wrote with 10
+# decimals gave a job a molecule_hash other than the hash its log ended on.
+EDGE_WATER = {"name": "water", "elements": ["O", "H", "H"],
+              "coordinates_angstrom": [[0, 0, 0.1173], [0, 0.75720000045, -0.4692],
+                                       [0, -0.7572, -0.4692]]}
+EDGE_WATER_10_DECIMALS = ("3\nwater\nO 0.0000000000 0.0000000000 0.1173000000\n"
+                          "H 0.0000000000 0.7572000005 -0.4692000000\n"
+                          "H 0.0000000000 -0.7572000000 -0.4692000000\n")
+EDGE_WATER_HASH = "sha256:cc6cb0c42a47e7c7dc4cd6557f92b54c9184787e85c2b8b8fa2c09522a1691ac"
+# The 0.1.0 engine image's JobBundle fields (src/qchem_workbench/core/bundle.py at v0.1.0) and
+# those of the molecule in it (core/molecule.py); both models refuse a field they do not know.
+BUNDLE_FIELDS_0_1_0 = {"schema_version", "job_id", "created_at", "molecule", "calculation",
+                       "image", "target", "route", "actor"}
+MOLECULE_FIELDS_0_1_0 = {"schema_version", "name", "elements", "coordinates_angstrom", "charge",
+                         "multiplicity", "bonds", "parent_hash"}
+
+
+def _edited(env, lines, structure=EDGE_WATER) -> dict:
+    """Opens the structure in an editor session, runs the command lines and returns the export."""
+    sid = env.client.post("/api/v1/editor/sessions", json={"structures": [structure]},
+                          headers=env.auth()).json()["session_id"]
+    for line in lines:
+        r = env.client.post(f"/api/v1/editor/sessions/{sid}/commands", json={"line": line},
+                            headers=env.auth())
+        assert r.json()["ok"], r.text
+    return env.client.get(f"/api/v1/editor/sessions/{sid}/export", headers=env.auth()).json()
+
+
+def _edited_input(exported: dict, *, xyz: str | None = None, charge: int | None = None,
+                  start_xyz: str | None = None) -> str:
+    # A JSON string is a valid TOML basic string.
+    lines = ['[calculation]', 'task = "single-point"', 'method = "hf"', 'basis = "def2-svp"', '',
+             '[[molecule]]', 'name = "water"', f"xyz = {json.dumps(xyz or exported['xyz'])}"]
+    if charge is not None:
+        lines.append(f"charge = {charge}")
+    lines += [f"edit_log = {json.dumps(exported['log'])}",
+              f"edit_start = {json.dumps(start_xyz or exported['start_xyz'])}",
+              f"edit_start_charge = {exported['start_charge']}",
+              f"edit_end_charge = {exported['molecule']['charge']}"]
+    return "\n".join(lines) + "\n"
+
+
+def _submit_edited(env, text: str):
+    return env.client.post("/api/v1/submissions", headers=env.auth(), json={
+        "project": env.project_id, "input_toml": text, "target": "stub"})
+
+
+def _end_hash(log: str) -> str:
+    return log.rstrip("\n").rsplit("\n", 1)[1].removeprefix("# end ")
+
+
+def test_a_structure_from_the_editor_submits_with_the_molecule_hash_the_log_ends_on(demo_env):
+    exported = _edited(demo_env, ["scene name edited water"])
+    r = _submit_edited(demo_env, _edited_input(exported))
+    assert r.status_code == 201, r.text
+    spec = demo_env.ctx.storage.spec(r.json()["jobs"][0]["job_id"])
+    assert (_end_hash(exported["log"]), spec.molecule.content_hash) == (
+        EDGE_WATER_HASH, EDGE_WATER_HASH)
+
+
+def test_a_submission_whose_edit_log_ends_on_another_structure_is_refused(demo_env):
+    exported = _edited(demo_env, ["scene name edited water"])
+    r = _submit_edited(demo_env, _edited_input(exported, xyz=EDGE_WATER_10_DECIMALS))
+    assert (r.status_code, r.json()["detail"]) == (422, (
+        f"the job input: molecule 'water': the edit log ends on {EDGE_WATER_HASH}, but this "
+        "molecule's atoms and coordinates with charge 0 are sha256:"
+        "8a10894e1afbd965915e957c04f1a2e18ed5be98a2dcabb514eed949dc66f44a; the log describes "
+        "another structure. Use the structure as the 3D editor exported it, or leave out the "
+        "edit_ fields"))
+
+
+def test_a_submission_whose_edit_start_is_another_structure_is_refused(demo_env):
+    exported = _edited(demo_env, ["distance 1, 2, 0.96"])
+    r = _submit_edited(demo_env, _edited_input(exported, start_xyz="2\n\nO 0 0 0\nH 0 0 0.96\n"))
+    assert r.status_code == 422
+    assert r.json()["detail"].startswith(
+        f"the job input: molecule 'water': the edit log starts from {EDGE_WATER_HASH}, but "
+        "edit_start with charge 0 is sha256:")
+
+
+def test_a_molecule_with_an_edit_log_and_no_starting_structure_is_refused(demo_env):
+    text = ('[calculation]\ntask = "single-point"\n\n[[molecule]]\nname = "water"\n'
+            'xyz = "3\\n\\nO 0 0 0.1173\\nH 0 0.7572 -0.4692\\nH 0 -0.7572 -0.4692"\n'
             'edit_log = "distance 1, 2, 0.96\\n"\n')
-    r = demo_env.client.post("/api/v1/submissions", headers=demo_env.auth(), json={
-        "project": demo_env.project_id, "input_toml": text, "files": {"water.xyz": WATER_XYZ},
-        "target": "stub"})
+    r = _submit_edited(demo_env, text)
+    assert r.status_code == 422
+    assert r.json()["detail"].endswith(
+        "molecule 'water' has part of an edit history from the 3D editor; add edit_start, "
+        "edit_start_charge, edit_end_charge, or leave out every edit_ field")
+
+
+def test_a_job_whose_charge_was_changed_after_editing_keeps_its_history(demo_env):
+    exported = _edited(demo_env, ["scene name edited water"])
+    r = _submit_edited(demo_env, _edited_input(exported, charge=2))
+    assert r.status_code == 201, r.text
+    spec = demo_env.ctx.storage.spec(r.json()["jobs"][0]["job_id"])
+    assert (spec.molecule.charge, spec.edit.end_charge) == (2, 0)
+
+
+def _finished_edited_job(env) -> tuple[str, dict]:
+    exported = _edited(env, ["distance 1, 2, 0.96"])
+    r = _submit_edited(env, _edited_input(exported))
+    assert r.status_code == 201, r.text
     job_id = r.json()["jobs"][0]["job_id"]
-    demo_env.tick()  # starts the job; with no run time its result is written at once
-    demo_env.tick()  # polls it and settles it from the result file
+    env.tick()  # starts the job; with no run time its result is written at once
+    env.tick()  # polls it and settles it from the result file
+    return job_id, exported
+
+
+def test_the_served_result_of_an_edited_job_carries_its_history_in_the_provenance(demo_env):
+    job_id, exported = _finished_edited_job(demo_env)
     body = demo_env.client.get(f"/api/v1/jobs/{job_id}/result", headers=demo_env.auth()).json()
-    assert body["result"]["provenance"]["edit_log"] == "distance 1, 2, 0.96\n"
+    assert body["result"]["provenance"]["edit"] == {
+        "log": exported["log"], "start_xyz": exported["start_xyz"], "start_charge": 0,
+        "end_charge": 0}
 
 
-def test_a_rerun_keeps_the_command_log_of_its_structure(demo_env):
-    text = ('[calculation]\ntask = "single-point"\nmethod = "hf"\nbasis = "def2-svp"\n\n'
-            '[[molecule]]\nname = "water"\nxyz_file = "water.xyz"\n'
-            'edit_log = "angle 2, 1, 3, 104.5\\n"\n')
-    job_id = demo_env.client.post("/api/v1/submissions", headers=demo_env.auth(), json={
-        "project": demo_env.project_id, "input_toml": text, "files": {"water.xyz": WATER_XYZ},
-        "target": "stub"}).json()["jobs"][0]["job_id"]
+def test_the_result_file_of_an_edited_job_stays_as_the_engine_wrote_it(demo_env):
+    job_id, _ = _finished_edited_job(demo_env)
+    path = demo_env.ctx.storage.bundle_dir(job_id) / "output" / "result.json"
+    assert json.loads(path.read_text(encoding="utf-8"))["provenance"]["edit"] is None
+
+
+def test_the_bundle_of_an_edited_job_has_only_fields_the_0_1_0_engine_reads(demo_env):
+    job_id, _ = _finished_edited_job(demo_env)
+    bundle = json.loads((demo_env.ctx.storage.bundle_dir(job_id) / "bundle.json")
+                        .read_text(encoding="utf-8"))
+    assert set(bundle) <= BUNDLE_FIELDS_0_1_0
+    assert set(bundle["molecule"]) <= MOLECULE_FIELDS_0_1_0
+
+
+def test_the_paper_download_of_an_edited_job_carries_its_history(demo_env):
+    import io
+    import zipfile
+
+    job_id, exported = _finished_edited_job(demo_env)
+    response = demo_env.client.get(f"/api/v1/jobs/{job_id}/paper", headers=demo_env.auth())
+    z = zipfile.ZipFile(io.BytesIO(response.content))
+    [name] = [n for n in z.namelist() if n.endswith("-result.json")]
+    assert json.loads(z.read(name))["provenance"]["edit"]["log"] == exported["log"]
+
+
+def test_the_edits_in_a_job_record_replay_to_the_structure_the_job_ran(demo_env):
+    job_id, _ = _finished_edited_job(demo_env)
+    spec = demo_env.ctx.storage.spec(job_id)
+    sid = demo_env.client.post("/api/v1/editor/sessions", headers=demo_env.auth(), json={
+        "file": {"name": "start.xyz", "text": spec.edit.start_xyz,
+                 "charge": spec.edit.start_charge}}).json()["session_id"]
+    replayed = demo_env.client.post(f"/api/v1/editor/sessions/{sid}/replay",
+                                    json={"log": spec.edit.log}, headers=demo_env.auth()).json()
+    assert (replayed["ok"], replayed["state"]["structures"][0]["content_hash"]) == (
+        True, spec.molecule.content_hash)
+
+
+def test_a_rerun_keeps_the_edit_history_of_its_structure(demo_env):
+    exported = _edited(demo_env, ["angle 2, 1, 3, 104.5"])
+    job_id = _submit_edited(demo_env, _edited_input(exported)).json()["jobs"][0]["job_id"]
     rerun = demo_env.client.post(f"/api/v1/jobs/{job_id}/rerun", headers=demo_env.auth(),
                                  json={}).json()["jobs"][0]["job_id"]
-    assert demo_env.ctx.storage.spec(rerun).edit_log == "angle 2, 1, 3, 104.5\n"
+    assert demo_env.ctx.storage.spec(rerun).edit.log == exported["log"]
 
 
 def test_changing_the_demonstration_target_applies_for_this_run_without_saving_it(demo_env):

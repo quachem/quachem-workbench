@@ -4,6 +4,7 @@ import pytest
 
 from qchem_workbench.chem.materialise import build_molecules
 from qchem_workbench.core.calculation import Task
+from qchem_workbench.core.edit_history import EditHistory
 from qchem_workbench.core.errors import InputError
 from qchem_workbench.core.inputfile import load_job_input, parse_job_input
 
@@ -150,17 +151,28 @@ def test_a_smiles_string_with_a_dot_is_refused_with_the_way_to_run_its_molecules
         build_molecules(job)
 
 
-def test_a_molecule_entry_keeps_its_edit_log():
+def test_a_molecule_entry_keeps_its_edit_history_from_the_3d_editor():
     job = parse_job_input('[calculation]\ntask = "opt"\n\n[[molecule]]\nname = "w"\n'
-                          'xyz = "1\\n\\nO 0 0 0"\nedit_log = "distance 1, 2, 0.96\\n"\n',
-                          Path("job.toml"))
-    assert job.molecules[0].edit_log == "distance 1, 2, 0.96\n"
+                          'xyz = "1\\n\\nO 0 0 0"\nedit_log = "distance 1, 2, 0.96\\n"\n'
+                          'edit_start = "1\\n\\nO 0 0 0"\nedit_start_charge = 0\n'
+                          'edit_end_charge = -2\n', Path("job.toml"))
+    assert job.molecules[0].edit_history() == EditHistory(
+        log="distance 1, 2, 0.96\n", start_xyz="1\n\nO 0 0 0", start_charge=0, end_charge=-2)
+
+
+def test_a_molecule_entry_with_an_edit_log_and_no_starting_structure_is_refused():
+    text = ('[calculation]\ntask = "opt"\n\n[[molecule]]\nname = "w"\n'
+            'xyz = "1\\n\\nO 0 0 0"\nedit_log = "distance 1, 2, 0.96\\n"\n')
+    with pytest.raises(InputError, match="molecule 'w' has part of an edit history from the 3D "
+                                         "editor; add edit_start, edit_start_charge, "
+                                         "edit_end_charge, or leave out every edit_ field"):
+        parse_job_input(text, Path("job.toml"))
 
 
 def test_a_molecule_entry_without_an_edit_log_has_none():
     job = parse_job_input('[calculation]\ntask = "single-point"\n\n[[molecule]]\nname = "w"\n'
                           'xyz = "1\\n\\nO 0 0 0"\n', Path("job.toml"))
-    assert job.molecules[0].edit_log is None
+    assert job.molecules[0].edit_history() is None
 
 
 def test_an_edit_log_longer_than_1000000_characters_is_refused():

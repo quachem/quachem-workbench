@@ -38,6 +38,7 @@
     "qcw edit run": {
       "options": [
         "--actor",
+        "--charge",
         "--command",
         "--json",
         "--log-out",

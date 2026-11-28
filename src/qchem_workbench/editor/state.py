@@ -61,9 +61,11 @@ def active_structure(state: EditorState) -> Structure:
 def with_structure(state: EditorState, structure: Structure, selection=None) -> EditorState:
     """The state with the active structure replaced. Selected atoms that no longer exist are
     dropped. A structure whose formula the edit changed is named by its new formula, because the
-    name it had (ethanol, say) no longer describes it."""
+    name it had (ethanol, say) no longer describes it, unless the researcher chose the name
+    (Structure.name_chosen), which is kept."""
     before = active_structure(state).elements
-    if structure.elements and hill_formula(structure.elements) != hill_formula(before):
+    if (structure.elements and not structure.name_chosen
+            and hill_formula(structure.elements) != hill_formula(before)):
         structure = structure.renamed(hill_formula(structure.elements))
     entries = tuple(SceneEntry(e.id, structure) if i == state.active else e
                     for i, e in enumerate(state.entries))

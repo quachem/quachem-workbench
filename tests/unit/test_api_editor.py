@@ -177,7 +177,7 @@ def test_export_gives_the_molecule_record_and_xyz_only_for_a_structure_a_calcula
     ready = api_env.client.get(f"/api/v1/editor/sessions/{sid}/export",
                                headers=api_env.auth()).json()
     assert ready["molecule"]["elements"] == ["O", "H", "H"]
-    assert ready["xyz"].startswith("3\nwater\nO 0.0000000000 0.0000000000 0.1173000000\n")
+    assert ready["xyz"].startswith("3\nwater\nO 0.000000000 0.000000000 0.117300000\n")
     api_env.client.post(f"/api/v1/editor/sessions/{sid}/commands", json={"line": "charge 1"},
                         headers=api_env.auth())
     odd = api_env.client.get(f"/api/v1/editor/sessions/{sid}/export",
@@ -359,3 +359,35 @@ def test_a_structure_larger_than_the_budget_is_reported_as_not_checked_unless_it
     state = _scene_of_neon(2, 3001)
     answer = api_editor.structures_out(state.entries, 0)
     assert [s.chemistry_checked for s in answer] == [True, False]
+
+
+def test_export_gives_the_structure_the_log_starts_from_as_xyz_that_reads_back_exactly(api_env):
+    record = {"name": "water", "elements": ["O", "H", "H"],
+              "coordinates_angstrom": [[0, 0, 0.1173], [0, 0.75720000045, -0.4692],
+                                       [0, -0.7572, -0.4692]], "charge": 2}
+    sid = api_env.client.post("/api/v1/editor/sessions", json={"structures": [record]},
+                              headers=api_env.auth()).json()["session_id"]
+    api_env.client.post(f"/api/v1/editor/sessions/{sid}/commands",
+                        json={"line": "distance 1, 2, 0.96"}, headers=api_env.auth())
+    body = api_env.client.get(f"/api/v1/editor/sessions/{sid}/export",
+                              headers=api_env.auth()).json()
+    assert (body["start_xyz"], body["start_charge"]) == (
+        "3\nwater\nO 0.0 0.0 0.1173\nH 0.0 0.75720000045 -0.4692\nH 0.0 -0.7572 -0.4692\n", 2)
+
+
+def test_a_file_opens_with_the_charge_given_for_it(api_env):
+    r = api_env.client.post("/api/v1/editor/sessions", headers=api_env.auth(), json={
+        "file": {"name": "water.xyz", "text": WATER_XYZ, "charge": 2}})
+    assert r.json()["structures"][0]["charge"] == 2
+
+
+def test_a_structure_whose_name_the_researcher_typed_keeps_it_when_its_formula_changes(api_env):
+    record = {"name": "my water", "name_chosen": True, "elements": ["O", "H", "H"],
+              "coordinates_angstrom": [[0, 0, 0.1173], [0, 0.7572, -0.4692],
+                                       [0, -0.7572, -0.4692]]}
+    sid = api_env.client.post("/api/v1/editor/sessions", json={"structures": [record]},
+                              headers=api_env.auth()).json()["session_id"]
+    state = api_env.client.post(f"/api/v1/editor/sessions/{sid}/commands",
+                                json={"line": "fragment methyl, 3"},
+                                headers=api_env.auth()).json()["state"]
+    assert state["structures"][0]["name"] == "my water"

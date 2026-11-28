@@ -245,9 +245,10 @@ export interface paths {
         /**
          * Create Editor Session
          * @description Opens a session on a structure file, on structure records, or on one empty structure.
-         *     A file or record the editor cannot read is 422 with the reason. At most 32 sessions stay
-         *     open; a new one beyond that ends the one used longest ago, and a session unused for a day
-         *     ends.
+         *     A file or record the editor cannot read is 422 with the reason. A file's charge, when given,
+         *     is the charge of each of its structures. At most 32 sessions stay open; a new one beyond that
+         *     ends the one used longest ago, and a session unused for a day ends. Close a session with
+         *     DELETE when its window closes.
          */
         post: operations["create_editor_session"];
         delete?: never;
@@ -345,7 +346,10 @@ export interface paths {
         /**
          * Export Editor Session
          * @description The structures, the active one as a molecule record and XYZ text, and the command log,
-         *     for a calculation, a file or the structure's provenance.
+         *     for a calculation, a file or the structure's provenance. The XYZ text has 9 decimals, the
+         *     precision of the content hash, so a job that runs it has the molecule_hash the log ends on
+         *     (with the same charge). start_xyz and start_charge give the structure the log starts from;
+         *     its coordinates read back exactly, so the log replays on it to the same end.
          */
         get: operations["export_editor_session"];
         put?: never;
@@ -713,7 +717,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Job Result */
+        /**
+         * Job Result
+         * @description A finished job's result with its summary. The provenance carries the molecule's history in
+         *     the 3D editor from the job's record (provenance.edit), which the result file does not hold.
+         */
         get: operations["job_result"];
         put?: never;
         post?: never;
@@ -2087,8 +2095,24 @@ export interface components {
              */
             molblock: string;
         };
+        /** EditHistory */
+        EditHistory: {
+            /** End Charge */
+            end_charge: number;
+            /** Log */
+            log: string;
+            /** Start Charge */
+            start_charge: number;
+            /** Start Xyz */
+            start_xyz: string;
+        };
         /** EditorFileIn */
         EditorFileIn: {
+            /**
+             * Charge
+             * @description The charge of every structure in the file; without it, an SDF or MOL file's formal charges give it and an XYZ file's structures have charge 0.
+             */
+            charge?: number | null;
             /**
              * Name
              * @description The file's name; its suffix (.xyz, .sdf or .mol) says how to read it.
@@ -2246,6 +2270,10 @@ export interface components {
             /** Log */
             log: string;
             molecule: components["schemas"]["Molecule"] | null;
+            /** Start Charge */
+            start_charge: number;
+            /** Start Xyz */
+            start_xyz: string;
             /** Structures */
             structures: components["schemas"]["StructureOut"][];
             /** Xyz */
@@ -3390,8 +3418,7 @@ export interface components {
             ecp?: {
                 [key: string]: string;
             } | null;
-            /** Edit Log */
-            edit_log?: string | null;
+            edit?: components["schemas"]["EditHistory"] | null;
             /**
              * Engine Patches
              * @default []
@@ -4217,6 +4244,11 @@ export interface components {
             multiplicity: number;
             /** Name */
             name?: string | null;
+            /**
+             * Name Chosen
+             * @default false
+             */
+            name_chosen: boolean;
             /** Parent Hash */
             parent_hash?: string | null;
             /**
@@ -4256,6 +4288,8 @@ export interface components {
             multiplicity: number;
             /** Name */
             name: string | null;
+            /** Name Chosen */
+            name_chosen: boolean;
             /** Parent Hash */
             parent_hash: string | null;
             /**

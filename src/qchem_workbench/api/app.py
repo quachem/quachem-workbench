@@ -46,6 +46,7 @@ from ..chem.materialise import build_molecules
 from ..core.basis import check_basis_covers, check_method_basis_covers
 from ..core.bundle import OUTPUT_DIR, RESULT_FILE
 from ..core.calculation import ResolvedCalculation, resolve
+from ..core.edit_history import EditHistory
 from ..core.errors import InputError, SettingError
 from ..core.ids import ID_PATTERN, is_plain_id
 from ..core.inputfile import parse_job_input
@@ -538,10 +539,10 @@ def _submit(ctx: ApiContext, who: Caller, *, project_id: str,
             calculation: ResolvedCalculation, molecules: Sequence[Molecule], target: str,
             not_before: datetime | None = None, after: Sequence[str] = (), priority: int = 0,
             set_name: str | None = None, rerun_of: str | None = None,
-            edit_logs: Sequence[str | None] = ()) -> SubmissionOut:
-    """edit_logs: each molecule's command log from the 3D editor, in molecule order, or none."""
+            edits: Sequence[EditHistory | None] = ()) -> SubmissionOut:
+    """edits: each molecule's history in the 3D editor, in molecule order, or none."""
     _target_config(ctx, target)
-    logs = list(edit_logs) + [None] * (len(molecules) - len(edit_logs))
+    histories = list(edits) + [None] * (len(molecules) - len(edits))
     limits = ctx.settings.load().approval
     approval_reasons(who.route, molecules, target, limits)  # refuses an unknown route
     held = who.route != "interface"
@@ -550,7 +551,7 @@ def _submit(ctx: ApiContext, who: Caller, *, project_id: str,
             project_id=project_id, calculation=calculation,
             molecules=tuple(NewJob(name=m.name or f"molecule-{i + 1}", molecule=m,
                                    approval_reasons=job_reasons(m, target, limits) if held else (),
-                                   edit_log=logs[i])
+                                   edit=histories[i])
                             for i, m in enumerate(molecules)),
             route=who.route, target=target, actor=who.actor, set_name=set_name,
             not_before=_aware(not_before), priority=priority, after=tuple(after),
@@ -735,7 +736,7 @@ def submit(body: SubmissionIn, ctx: Ctx, who: Who) -> SubmissionOut:
     return _submit(ctx, who, project_id=project.record.project_id, calculation=calculation,
                    molecules=molecules, target=body.target, not_before=body.not_before,
                    after=body.after, priority=body.priority, set_name=body.set_name,
-                   edit_logs=[m.edit_log for m in job.molecules])
+                   edits=[m.edit_history() for m in job.molecules])
 
 
 @router.get("/jobs", response_model=JobPage, responses=errors(404))
@@ -783,22 +784,36 @@ def show_job(job_id: str, ctx: Ctx, who: Who) -> JobOut:
 @router.get("/jobs/{job_id}/result", response_model=ResultOut,
             responses=errors(404, 409, validates=False))
 def job_result(job_id: str, ctx: Ctx, who: Who) -> ResultOut:
+    """A finished job's result with its summary. The provenance carries the molecule's history in
+    the 3D editor from the job's record (provenance.edit), which the result file does not hold."""
     result = finished_result(ctx, job_id)
     return ResultOut(job_id=job_id, summary=result_summary(result), result=result)
 
 
+def with_job_record(ctx: ApiContext, job_id: str, result: Result) -> Result:
+    """The result as the service serves and exports it: the result file's content, with the
+    molecule's history in the 3D editor from the job's record added to its provenance. The
+    engine never writes that history, and the result file is not rewritten."""
+    edit = ctx.storage.spec(job_id).edit
+    if edit is None:
+        return result
+    return result.model_copy(update={"provenance": result.provenance.model_copy(
+        update={"edit": edit})})
+
+
 def finished_result(ctx: ApiContext, job_id: str) -> Result:
-    """The result of a finished job; 404 for an unknown job, 409 when it has not finished or its
-    result file cannot be read."""
+    """The result of a finished job, as with_job_record serves it; 404 for an unknown job, 409
+    when it has not finished or its result file cannot be read."""
     status = ctx.storage.status(_checked_id(job_id, "job"))
     if status.state != JobState.FINISHED:
         raise InvalidOperation(f"job {job_id} has no result (it is {status.state})")
     path = ctx.storage.bundle_dir(job_id) / OUTPUT_DIR / RESULT_FILE
     try:
-        return read_result(path)
+        result = read_result(path)
     except (OSError, ValueError) as exc:  # removed or edited after the job settled
         raise InvalidOperation(f"the result file of job {job_id} cannot be read ({path}: "
                                f"{type(exc).__name__}: {exc})") from exc
+    return with_job_record(ctx, job_id, result)
 
 
 @router.post("/jobs/{job_id}/cancel", response_model=JobOut,
@@ -841,7 +856,7 @@ def rerun_job(job_id: str, body: RerunIn, ctx: Ctx, who: Who) -> SubmissionOut:
     molecule = spec.molecule.model_copy(update={"name": spec.name})
     return _submit(ctx, who, project_id=spec.project_id, calculation=spec.calculation,
                    molecules=[molecule], target=body.target or spec.target, rerun_of=job_id,
-                   edit_logs=[spec.edit_log])
+                   edits=[spec.edit])
 
 
 # Job sets -----------------------------------------------------------------------------------

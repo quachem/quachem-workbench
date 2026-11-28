@@ -13,8 +13,17 @@ export interface MoleculeEntry {
   source: MoleculeSource;
   /** Left out of the input when null, so the service takes it from the SMILES or uses 0. */
   charge: number | null;
-  /** The 3D editor's command log for the structure, which the result's provenance keeps. */
-  editLog?: string;
+  /** The structure's history in the 3D editor, which the result's provenance keeps. */
+  edit?: EditRecord;
+}
+
+/** A structure's history in the 3D editor: the command log, the structure the log starts from as
+ *  XYZ text, and the charge at each end. The service checks the log's start and end against them. */
+export interface EditRecord {
+  log: string;
+  startXyz: string;
+  startCharge: number;
+  endCharge: number;
 }
 
 export interface CalculationChoice {
@@ -55,7 +64,10 @@ export function buildJobInput(calc: CalculationChoice, molecules: readonly Molec
       lines.push(`xyz = ${tomlString(m.source.xyz.trim())}`);
     }
     if (m.charge !== null) lines.push(`charge = ${m.charge}`);
-    if (m.editLog !== undefined && m.editLog !== "") lines.push(`edit_log = ${tomlString(m.editLog)}`);
+    if (m.edit !== undefined) {
+      lines.push(`edit_log = ${tomlString(m.edit.log)}`, `edit_start = ${tomlString(m.edit.startXyz)}`,
+        `edit_start_charge = ${m.edit.startCharge}`, `edit_end_charge = ${m.edit.endCharge}`);
+    }
   }
   return lines.join("\n") + "\n";
 }

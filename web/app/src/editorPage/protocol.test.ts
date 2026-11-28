@@ -4,10 +4,15 @@ import { isEditorMessage, isEditorOpenMessage, sessionOf } from "./protocol";
 describe("isEditorMessage", () => {
   it.each([
     [{ type: "qcw:editor-ready" }, true],
-    [{ type: "qcw:editor-use", molecule: {}, xyz: "3\n\n", log: "", name: null }, true],
-    [{ type: "qcw:editor-use", molecule: {}, xyz: "3\n\n", log: "", name: "ether" }, true],
+    [{ type: "qcw:editor-use", molecule: {}, xyz: "3\n\n", log: "", name: null, start_xyz: "3\n\n", start_charge: 0 }, true],
+    [{ type: "qcw:editor-use", molecule: {}, xyz: "3\n\n", log: "", name: "ether", start_xyz: "3\n\n", start_charge: -1 }, true],
+    [{ type: "qcw:editor-use", molecule: {}, xyz: "3\n\n", log: "", name: null }, false],
+    [{ type: "qcw:editor-use", molecule: {}, xyz: "3\n\n", log: "", name: null, start_xyz: "3\n\n", start_charge: 0.5 }, false],
     [{ type: "qcw:editor-use", xyz: 3 }, false],
-    [{ type: "qcw:editor-use", molecule: null, xyz: "3\n\n", log: "", name: null }, false],
+    [{ type: "qcw:editor-use", molecule: null, xyz: "3\n\n", log: "", name: null, start_xyz: "3\n\n", start_charge: 0 }, false],
+    [{ type: "qcw:editor-session", session_id: "a1b2-c3" }, true],
+    [{ type: "qcw:editor-session", session_id: "../sessions" }, false],
+    [{ type: "qcw:editor-session" }, false],
     [{ type: "qcw:editor-error", message: "the structure has no atoms" }, true],
     [{ type: "qcw:editor-error" }, false],
     [{ type: "qcw:other" }, false],

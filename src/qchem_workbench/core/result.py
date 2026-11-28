@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validat
 
 from .bundle import EngineImage
 from .calculation import ResolvedSetting, Task
+from .edit_history import EditHistory
 from .methods import METHODS
 from .molecule import Molecule
 
@@ -205,9 +206,10 @@ class Provenance(BaseModel):
     actor: str | None
     started_at: datetime
     finished_at: datetime
-    # The 3D editor's command log for the molecule, from the job input (spec section 4,
-    # "Command log"). None when the molecule was not edited there, or the result predates it.
-    edit_log: str | None = None
+    # The molecule's history in the 3D editor (core/edit_history.py). The engine never writes it:
+    # the service adds it from the job's record when it serves or exports the result, and the
+    # result file stays as the engine wrote it. None when the molecule was not edited there.
+    edit: EditHistory | None = None
 
 
 class OptimisationStep(BaseModel):

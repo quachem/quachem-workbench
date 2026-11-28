@@ -1,7 +1,8 @@
 // The new-job form's state, checked before it is sent. The service checks everything again;
 // these checks give the researcher feedback before a round trip.
 import type { FragmentOut, SubmissionIn } from "../api/types";
-import { buildJobInput, type MoleculeEntry, type Task } from "./jobInput";
+import { logCommands } from "../editor/editLog";
+import { buildJobInput, type EditRecord, type MoleculeEntry, type Task } from "./jobInput";
 
 export interface DraftMolecule {
   name: string;
@@ -16,9 +17,11 @@ export interface DraftMolecule {
   origin?: string;
   /** The source's credit, a link to the page the structure came from, shown beside the origin. */
   credit?: { text: string; url: string };
-  /** The 3D editor's command log, when the structure was edited there; the job input carries it
-   *  as edit_log and the result's provenance keeps it. Changing the structure text drops it. */
-  editLog?: string;
+  /** The structure's history in the 3D editor, when it was edited there: the command log, the
+   *  structure the log starts from and the charge at each end. The job input carries it and the
+   *  service checks it against the structure. Typing over the structure, bringing in another one
+   *  or switching between SMILES and XYZ drops it; changing the charge keeps it. */
+  edit?: EditRecord;
 }
 
 export interface Draft {
@@ -43,7 +46,7 @@ export function emptyMolecule(): DraftMolecule {
 /** The researcher typed or pasted structure text; the line under the field says so. Text emptied again has no origin. */
 export function withTypedText(m: DraftMolecule, text: string): DraftMolecule {
   const origin = text.trim() === "" ? undefined : m.kind === "smiles" ? "Typed as a SMILES string" : "Typed as XYZ coordinates";
-  return { ...m, text, origin, credit: undefined, editLog: undefined };
+  return { ...m, text, origin, credit: undefined, edit: undefined };
 }
 
 /** The researcher typed in the Name field. A field left empty counts as not typed, so the next
@@ -69,19 +72,28 @@ export function withArrivingName(m: DraftMolecule, name: string, from: string): 
   return { ...m, name, nameTyped: false, nameNote: `Name taken from ${from}. Type a name to use your own.` };
 }
 
+/** A structure the 3D editor handed back: its XYZ text, charge and history, and its name by the
+ *  name rule (withArrivingName) when the editor named it. A session without commands keeps no
+ *  history, since nothing was edited. */
+export function withEditedStructure(m: DraftMolecule,
+  e: { xyz: string; log: string; name: string | null; charge: number; start: { xyz: string; charge: number } },
+  origin: string): DraftMolecule {
+  const named = e.name !== null && e.name.trim() !== "" ? withArrivingName(m, e.name, "the 3D editor") : m;
+  const edit = logCommands(e.log) === 0 ? undefined
+    : { log: e.log, startXyz: e.start.xyz, startCharge: e.start.charge, endCharge: e.charge };
+  return { ...named, kind: "xyz", text: e.xyz, charge: String(e.charge), origin, credit: undefined, edit };
+}
+
+/** The researcher switched the row between SMILES and XYZ. The text no longer holds the structure
+ *  the editor's history ends on, so the history is dropped. */
+export function withKind(m: DraftMolecule, kind: DraftMolecule["kind"]): DraftMolecule {
+  return kind === m.kind ? m : { ...m, kind, edit: undefined };
+}
+
 /** One row per separate molecule, each named by its formula until the researcher names it. Each
  *  row carries its own formal charge, because an XYZ row has no other way to know it. The row
  *  being replaced is not copied: a name the researcher typed for it is replaced by the formulas,
  *  because one name cannot describe several molecules. */
-/** A structure the 3D editor handed back: its XYZ text, charge and command log, and its name by
- *  the name rule (withArrivingName) when the editor named it. */
-export function withEditedStructure(m: DraftMolecule, e: { xyz: string; log: string; name: string | null; charge: number },
-  origin: string): DraftMolecule {
-  const named = e.name !== null && e.name.trim() !== "" ? withArrivingName(m, e.name, "the 3D editor") : m;
-  return { ...named, kind: "xyz", text: e.xyz, charge: String(e.charge), origin, credit: undefined,
-    editLog: e.log.trim() === "" ? undefined : e.log };
-}
-
 export function fromFragments(_base: DraftMolecule, fragments: readonly FragmentOut[], from: string,
   credit?: DraftMolecule["credit"]): DraftMolecule[] {
   return fragments.map((f, i) => ({
@@ -125,7 +137,7 @@ export function draftProblems(d: Draft): string[] {
 export function toSubmission(d: Draft): SubmissionIn {
   const molecules: MoleculeEntry[] = d.molecules.map((m) => ({ name: m.name.trim(),
     source: m.kind === "smiles" ? { kind: "smiles", smiles: m.text } : { kind: "xyz", xyz: m.text },
-    charge: m.charge.trim() === "" ? null : Number(m.charge), editLog: m.editLog }));
+    charge: m.charge.trim() === "" ? null : Number(m.charge), edit: m.edit }));
   return {
     project: d.project,
     input_toml: buildJobInput({ task: d.task, method: d.method, basis: d.basis }, molecules),

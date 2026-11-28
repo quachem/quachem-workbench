@@ -8,7 +8,7 @@ from dataclasses import dataclass, fields
 from functools import cached_property
 
 from ..core.elements import ATOMIC_NUMBER
-from ..core.molecule import Molecule, content_hash_of, format_xyz, v1_problems
+from ..core.molecule import HASH_DECIMALS, Molecule, content_hash_of, format_xyz, v1_problems
 from .elements import COVALENT_RADIUS
 from .errors import EditError
 
@@ -97,6 +97,10 @@ class Structure:
     charge: int = 0
     multiplicity: int = 1
     parent_hash: str | None = None
+    # True when the researcher chose the name, with scene name or by typing it before opening the
+    # structure. A chosen name is kept when an edit changes the formula; any other name is then
+    # replaced by the new formula. Not part of the content hash.
+    name_chosen: bool = False
 
     def __post_init__(self) -> None:
         self._check(coordinates=True, bonds=True)
@@ -159,12 +163,15 @@ class Structure:
             new.__dict__["adjacency"] = self.__dict__["adjacency"]
         return new
 
-    def renamed(self, name: str | None) -> "Structure":
+    def renamed(self, name: str | None, *, chosen: bool | None = None) -> "Structure":
         """The same structure under another name. The name is not part of the content hash, so
-        the structure keeps its parent and its cached values."""
+        the structure keeps its parent and its cached values. `chosen` records whether the
+        researcher chose the name; None keeps what the structure had."""
         new = object.__new__(Structure)
         new.__dict__.update(self.__dict__)
         object.__setattr__(new, "name", name)
+        if chosen is not None:
+            object.__setattr__(new, "name_chosen", chosen)
         return new
 
     def to_molecule(self) -> Molecule:
@@ -175,8 +182,13 @@ class Structure:
                         bonds=tuple((b.a, b.b, b.order) for b in self.bonds),
                         parent_hash=self.parent_hash)
 
-    def to_xyz(self) -> str:
-        return format_xyz(self.name, self.elements, self.coordinates)
+    def to_xyz(self, *, exact: bool = False) -> str:
+        """The structure as XYZ text with 9 decimals, the precision of the content hash, so the
+        text read back gives this structure's content hash (and a job's molecule_hash equals the
+        hash its editor log ends on). With exact, the text reads back to the same coordinates,
+        for a log to be replayed on it (core/molecule.py, format_xyz)."""
+        return format_xyz(self.name, self.elements, self.coordinates, decimals=HASH_DECIMALS,
+                          exact=exact)
 
 
 def perceive_bonds(elements, coordinates) -> tuple[Bond, ...]:

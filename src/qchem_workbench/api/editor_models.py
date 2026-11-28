@@ -43,6 +43,9 @@ class StructureIn(BaseModel):
     multiplicity: int = Field(default=1, ge=1, le=1000)
     bonds: list[tuple[int, int, float]] | None = Field(default=None, max_length=4 * MAX_ATOMS)
     parent_hash: str | None = Field(default=None, pattern=HASH_PATTERN)
+    # True when the researcher chose the name (typed it), so an edit that changes the formula
+    # keeps it; otherwise such an edit names the structure by its new formula.
+    name_chosen: bool = False
 
 
 class ProblemOut(BaseModel):
@@ -61,6 +64,8 @@ class StructureOut(BaseModel):
     multiplicity: int
     bonds: list[tuple[int, int, float]]
     parent_hash: str | None
+    # True when the researcher chose the name (StructureIn.name_chosen, or scene name).
+    name_chosen: bool
     content_hash: str
     electrons: int
     # Why a calculation cannot use the structure yet, in core/molecule.py's words.
@@ -80,6 +85,10 @@ class EditorFileIn(BaseModel):
                       description="The file's name; its suffix (.xyz, .sdf or .mol) says how to "
                                   "read it.")
     text: str = Field(max_length=MAX_FILE_CHARS)
+    charge: int | None = Field(default=None, ge=-1000, le=1000,
+                               description="The charge of every structure in the file; "
+                                           "without it, an SDF or MOL file's formal charges "
+                                           "give it and an XYZ file's structures have charge 0.")
 
 
 class EditorSessionIn(BaseModel):
@@ -221,6 +230,11 @@ class ExportOut(BaseModel):
     molecule: Molecule | None
     xyz: str | None
     log: str
+    # The structure the log starts from, as XYZ text that reads back to the same coordinates, and
+    # its charge. A job keeps them with the log (core/edit_history.py), so the edits can be
+    # repeated from the job's record.
+    start_xyz: str
+    start_charge: int
 
 
 class CommandInfo(BaseModel):

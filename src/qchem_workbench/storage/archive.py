@@ -54,7 +54,8 @@ README = """This archive holds one qchem-workbench project folder.
 
 project.json            the project
 sets/<set id>.json      job sets, such as isomers compared by energy
-jobs/<job id>/job.json  each job's molecule and fully resolved settings
+jobs/<job id>/job.json  each job's molecule and fully resolved settings, and for a structure
+                        edited in the 3D editor, the structure it started from and the commands
 jobs/<job id>/events.jsonl   each job's history
 jobs/<job id>/bundle/   the job bundle: its input, and in output/ the result (result.json),
                         its provenance and the raw engine output

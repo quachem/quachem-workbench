@@ -1,9 +1,40 @@
 from pydantic import ValidationError
 
+from ..core.edit_history import EditHistory
 from ..core.errors import InputError
 from ..core.inputfile import JobInput, MoleculeSpec
-from ..core.molecule import Molecule
+from ..core.molecule import Molecule, content_hash_of, parse_xyz
 from ..core.spacing import check_atom_spacing
+
+
+def edit_history_problem(history: EditHistory, molecule: Molecule) -> str | None:
+    """Why a structure's history in the 3D editor does not belong to this molecule, or None when
+    it does. The log must start from the content hash of its starting structure with its start
+    charge, and end on the content hash of this molecule's atoms and coordinates with its end
+    charge: the same function that gives the job's molecule_hash. The charge can differ from the
+    molecule's own when the researcher changed it after editing."""
+    from ..editor.log import parse_log
+
+    parsed = parse_log(history.log)
+    if parsed.start_hash is None or parsed.end_hash is None:
+        return ("the edit log has no \"# start\" or no \"# end\" line, so it cannot be checked "
+                "against the structure; use the log the 3D editor exported")
+    try:
+        elements, coordinates = parse_xyz(history.start_xyz)
+    except ValueError as exc:
+        return f"edit_start is not XYZ text the workbench can read: {exc}"
+    start = content_hash_of(elements, coordinates, history.start_charge, molecule.multiplicity)
+    if start != parsed.start_hash:
+        return (f"the edit log starts from {parsed.start_hash}, but edit_start with charge "
+                f"{history.start_charge} is {start}; the log was made on another structure")
+    end = content_hash_of(molecule.elements, molecule.coordinates_angstrom, history.end_charge,
+                          molecule.multiplicity)
+    if end != parsed.end_hash:
+        return (f"the edit log ends on {parsed.end_hash}, but this molecule's atoms and "
+                f"coordinates with charge {history.end_charge} are {end}; the log describes "
+                "another structure. Use the structure as the 3D editor exported it, or leave "
+                "out the edit_ fields")
+    return None
 
 
 def _build(spec: MoleculeSpec, job: JobInput) -> Molecule:
@@ -57,6 +88,10 @@ def build_molecules(job: JobInput) -> list[Molecule]:
         try:
             molecule = _build(spec, job)
             check_atom_spacing(molecule)
+            history = spec.edit_history()
+            problem = None if history is None else edit_history_problem(history, molecule)
+            if problem is not None:
+                raise InputError(prefix + problem)
             molecules.append(molecule)
         except InputError:
             raise

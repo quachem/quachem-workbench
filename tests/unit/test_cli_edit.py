@@ -144,3 +144,16 @@ def test_edit_run_reports_what_undo_reverses(cli_client, water_file):
     code, output = _invoke("run", str(water_file), "-c", "del 3", "-c", "undo", "--json")
     assert (code, [line["message"] for line in json.loads(output)["lines"]]) == (
         0, ["1 atom deleted", "undid: delete 3"])
+
+
+def test_edit_run_with_charge_replays_a_log_that_started_from_a_charged_structure(
+        cli_client, water_file, tmp_path):
+    first = json.loads(_invoke("run", str(water_file), "--charge", "2", "-c",
+                               "distance 1, 2, 0.96", "--json")[1])
+    log = tmp_path / "edits.log"
+    log.write_text(first["log"], encoding="utf-8")
+    code, output = _invoke("run", str(water_file), "--charge", "2", "--replay", str(log),
+                           "--json")
+    body = json.loads(output)
+    assert (code, body["error"], body["molecule"]["charge"]) == (0, None, 2)
+    assert body["structures"][0]["content_hash"] == first["structures"][0]["content_hash"]

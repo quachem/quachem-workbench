@@ -170,3 +170,16 @@ def test_a_new_structure_is_named_by_its_formula_once_it_has_atoms(water):
 def test_scene_switch_still_refuses_a_number_that_is_not_whole(water):
     s = session(water, water)
     assert s.run("scene switch, 1.5").error == 'structure must be a whole number, not "1.5"'
+
+
+def test_an_edit_that_changes_the_formula_keeps_a_name_set_with_scene_name(ethanol):
+    s = session(ethanol)
+    s.run("scene name my-ligand")
+    s.run("fragment methyl, 9")
+    assert active_structure(s.state).name == "my-ligand"
+
+
+def test_an_edit_that_changes_the_formula_keeps_a_name_the_researcher_typed(ethanol):
+    s = session(ethanol.renamed("my-ligand", chosen=True))
+    s.run("fragment methyl, 9")
+    assert active_structure(s.state).name == "my-ligand"

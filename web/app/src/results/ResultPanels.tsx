@@ -128,9 +128,9 @@ export function StructurePanel({ job, out }: { job: JobOut; out: ResultOut }) {
         <StructureSlot molecule={m} label={`${which[0]!.toUpperCase()}${which.slice(1)} structure of ${job.name}`} />
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <Button type="button" variant="outline" onClick={() => setEditing(true)}>Edit as a new structure</Button>
-          <Hint>The edited structure opens in New job; this result keeps its own.</Hint>
+          <Hint>The workbench opens New job with the edited structure and leaves this result unchanged.</Hint>
         </div>
-        {editing && <EditorDialog open={{ structures: [{ ...m, name: m.name ?? job.name } as StructureIn] }} onClose={() => setEditing(false)} onUse={useEdited} />}
+        {editing && <EditorDialog open={{ structures: [{ ...m, name: m.name ?? job.name, name_chosen: false } as StructureIn] }} onClose={() => setEditing(false)} onUse={useEdited} />}
       </div>
       <table className="rows self-start" aria-label="Coordinates in ångström">
         <thead><tr><th className="num">Atom</th><th>Element</th><th className="num">x (Å)</th><th className="num">y (Å)</th><th className="num">z (Å)</th></tr></thead>
@@ -147,6 +147,31 @@ export function StructurePanel({ job, out }: { job: JobOut; out: ResultOut }) {
 
 const ORIGIN_TEXT = { user: "set in the input", default: "the workbench's default", method: "set by the method" } as const;
 
+type EditHistory = NonNullable<ResultOut["result"]["provenance"]["edit"]>;
+
+/** The input structure's history in the 3D editor, which the service keeps with the job: the
+ *  structure the editor started from and the commands. The service checked at submission that
+ *  the log starts from that structure and ends on the job's atoms and coordinates. */
+function EditHistoryFacts({ edit, jobCharge }: { edit: EditHistory; jobCharge: number | null }) {
+  const block = "mono max-h-80 overflow-auto rounded-md bg-head p-3 whitespace-pre-wrap";
+  return (
+    <>
+      <h2>Edited in the 3D editor</h2>
+      <Hint>The workbench checked that these commands, run in order on the starting structure below, end on this job's
+        input atoms and coordinates. To repeat them, save the starting structure as start.xyz and the command log as
+        edits.log, then run qcw edit run start.xyz --charge {edit.start_charge} --replay edits.log.</Hint>
+      {jobCharge !== null && jobCharge !== edit.end_charge && (
+        <Hint>The edits ended with charge {edit.end_charge}, and the job ran with charge {jobCharge}, which the researcher
+          set in the Charge field after editing.</Hint>
+      )}
+      <h3>Command log</h3>
+      <CopyBlock as="pre" label="command log" text={edit.log} testId="edit-log" className={block}>{edit.log}</CopyBlock>
+      <h3>Starting structure (charge {edit.start_charge})</h3>
+      <CopyBlock as="pre" label="starting structure" text={edit.start_xyz} testId="edit-start" className={block}>{edit.start_xyz}</CopyBlock>
+    </>
+  );
+}
+
 export function ProvenancePanel({ job, out, labels = {} }: { job: JobOut; out: ResultOut; labels?: SettingLabels }) {
   const p = out.result.provenance;
   return (
@@ -162,14 +187,7 @@ export function ProvenancePanel({ job, out, labels = {} }: { job: JobOut; out: R
         <dt>Ran</dt><dd>{formatLocal(p.started_at)} to {formatLocal(p.finished_at)} ({formatDuration(p.started_at, p.finished_at)})</dd>
         <dt>Job</dt><dd className="mono">{job.job_id}; result {out.result.result_id}</dd>
       </Facts>
-      {p.edit_log && (
-        <>
-          <h2>Edited in the 3D editor</h2>
-          <Hint>The input structure was edited in the 3D editor with these commands, in order. The editor can replay the log on the structure it started from.</Hint>
-          <CopyBlock as="pre" label="command log" text={p.edit_log} testId="edit-log"
-            className="mono max-h-80 overflow-auto rounded-md bg-head p-3 whitespace-pre-wrap">{p.edit_log}</CopyBlock>
-        </>
-      )}
+      {p.edit && <EditHistoryFacts edit={p.edit} jobCharge={out.result.final_molecule?.charge ?? null} />}
       <h2>Resolved settings</h2>
       <table className="rows">
         <thead><tr><th>Setting</th><th>Value</th><th>Origin</th><th>Source</th></tr></thead>

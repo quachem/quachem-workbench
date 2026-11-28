@@ -5,11 +5,10 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from .calculation import CalculationRequest
+from .edit_history import MAX_EDIT_LOG_CHARS, MAX_EDIT_START_CHARS, EditHistory
 from .errors import InputError
 
-# The most characters of a structure's edit log a job input may carry, as many as the interface
-# accepts for a MOL block from the sketcher.
-MAX_EDIT_LOG_CHARS = 1_000_000
+_EDIT_FIELDS = ("edit_log", "edit_start", "edit_start_charge", "edit_end_charge")
 
 
 class MoleculeSpec(BaseModel):
@@ -21,9 +20,13 @@ class MoleculeSpec(BaseModel):
     smiles: str | None = None
     charge: int | None = None
     multiplicity: int | None = None
-    # The 3D editor's command log for this structure, when the structure was edited there (spec
-    # section 4, "Command log"); the result's provenance keeps it.
+    # The structure's history in the 3D editor, when it was edited there (core/edit_history.py):
+    # the command log, the structure the editor started from as XYZ text, and the charge at each
+    # end. The four come together; the service checks them against the molecule.
     edit_log: str | None = Field(default=None, max_length=MAX_EDIT_LOG_CHARS)
+    edit_start: str | None = Field(default=None, max_length=MAX_EDIT_START_CHARS)
+    edit_start_charge: int | None = None
+    edit_end_charge: int | None = None
 
     @model_validator(mode="after")
     def _one_source(self) -> "MoleculeSpec":
@@ -32,7 +35,21 @@ class MoleculeSpec(BaseModel):
             raise ValueError(
                 f"molecule {self.name!r} needs exactly one of xyz, xyz_file or smiles"
             )
+        edit = [getattr(self, name) is not None for name in _EDIT_FIELDS]
+        if any(edit) and not all(edit):
+            missing = ", ".join(n for n, given in zip(_EDIT_FIELDS, edit, strict=True)
+                                if not given)
+            raise ValueError(f"molecule {self.name!r} has part of an edit history from the 3D "
+                             f"editor; add {missing}, or leave out every edit_ field")
         return self
+
+    def edit_history(self) -> EditHistory | None:
+        """The structure's history in the 3D editor, or None when it was not edited there."""
+        if self.edit_log is None:
+            return None
+        return EditHistory(log=self.edit_log, start_xyz=self.edit_start or "",
+                           start_charge=self.edit_start_charge or 0,
+                           end_charge=self.edit_end_charge or 0)
 
 
 class JobInput(BaseModel):

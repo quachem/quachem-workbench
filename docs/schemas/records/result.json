@@ -1,5 +1,36 @@
 {
   "$defs": {
+    "EditHistory": {
+      "additionalProperties": false,
+      "properties": {
+        "end_charge": {
+          "title": "End Charge",
+          "type": "integer"
+        },
+        "log": {
+          "maxLength": 1000000,
+          "title": "Log",
+          "type": "string"
+        },
+        "start_charge": {
+          "title": "Start Charge",
+          "type": "integer"
+        },
+        "start_xyz": {
+          "maxLength": 1000000,
+          "title": "Start Xyz",
+          "type": "string"
+        }
+      },
+      "required": [
+        "log",
+        "start_xyz",
+        "start_charge",
+        "end_charge"
+      ],
+      "title": "EditHistory",
+      "type": "object"
+    },
     "EngineImage": {
       "properties": {
         "digest": {
@@ -343,17 +374,16 @@
           "default": null,
           "title": "Ecp"
         },
-        "edit_log": {
+        "edit": {
           "anyOf": [
             {
-              "type": "string"
+              "$ref": "#/$defs/EditHistory"
             },
             {
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Edit Log"
+          "default": null
         },
         "engine_patches": {
           "default": [],

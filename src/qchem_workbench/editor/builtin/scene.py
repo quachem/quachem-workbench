@@ -37,8 +37,8 @@ def _scene(state, values):
         if len(name) > MAX_STRUCTURE_NAME_CHARS:
             raise CommandError(f"a structure name has at most {MAX_STRUCTURE_NAME_CHARS} "
                                "characters")
-        entries = tuple(replace(e, structure=e.structure.renamed(name)) if i == state.active
-                        else e for i, e in enumerate(state.entries))
+        entries = tuple(replace(e, structure=e.structure.renamed(name, chosen=True))
+                        if i == state.active else e for i, e in enumerate(state.entries))
         return RunResult(replace(state, entries=entries),
                          f"structure {state.active + 1} is now named {name}")
     if action == "list":

@@ -303,7 +303,24 @@ describe("editing the structure in the 3D editor", () => {
     expect(prepare).toHaveBeenCalledWith({ format: "smiles", text: "O", name: "water" });
     const post = vi.spyOn(frame.contentWindow!, "postMessage");
     message(frame, { type: "qcw:editor-ready" });
-    expect(post).toHaveBeenCalledWith({ type: "qcw:editor-open", structures: [{ ...WATER, charge: 1 }] }, location.origin);
+    expect(post).toHaveBeenCalledWith({ type: "qcw:editor-open", structures: [{ ...WATER, charge: 1, name_chosen: false }] }, location.origin);
+  });
+
+  it("marks a name the researcher typed as chosen, so the editor keeps it", async () => {
+    open({ ...emptyMolecule(), name: "my water", nameTyped: true, text: "O" });
+    await userEvent.setup().click(screen.getByRole("button", { name: "Open in the 3D editor" }));
+    const frame = (await screen.findByTitle("3D editor")) as HTMLIFrameElement;
+    const post = vi.spyOn(frame.contentWindow!, "postMessage");
+    message(frame, { type: "qcw:editor-ready" });
+    expect(post).toHaveBeenCalledWith({ type: "qcw:editor-open", structures: [{ ...WATER, charge: 0, name_chosen: true }] }, location.origin);
+  });
+
+  it("asks for a whole-number charge before it opens the editor", async () => {
+    const { prepare } = open({ ...emptyMolecule(), name: "water", text: "O", charge: "one" });
+    await userEvent.setup().click(screen.getByRole("button", { name: "Open in the 3D editor" }));
+    expect(screen.getByRole("alert").textContent).toBe("The charge must be a whole number before the 3D editor can open this structure.");
+    expect(prepare).not.toHaveBeenCalled();
+    expect(screen.queryByTitle("3D editor")).toBeNull();
   });
 
   it("opens an empty structure when the field is empty, without asking the service", async () => {
@@ -313,15 +330,17 @@ describe("editing the structure in the 3D editor", () => {
     expect(prepare).not.toHaveBeenCalled();
   });
 
-  it("puts the edited structure in the XYZ field, says it was edited, and keeps its command log", async () => {
+  it("puts the edited structure in the XYZ field, says it was edited, and keeps its history", async () => {
     const { changes } = open({ ...emptyMolecule(), name: "water", nameTyped: true, text: "O" });
     await userEvent.setup().click(screen.getByRole("button", { name: "Open in the 3D editor" }));
     const frame = (await screen.findByTitle("3D editor")) as HTMLIFrameElement;
     const log = "# qcw editor log 1\ndistance 1, 2, 1.0  # typed\n";
-    message(frame, { type: "qcw:editor-use", molecule: { ...WATER, charge: 0 }, xyz: "3\nwater\nO 0 0 0\n", log, name: "water" });
+    message(frame, { type: "qcw:editor-use", molecule: { ...WATER, charge: 0 }, xyz: "3\nwater\nO 0 0 0\n", log, name: "water",
+      start_xyz: "3\nwater\nO 0.0 0.0 0.1173\n", start_charge: 0 });
     await waitFor(() => expect(changes).toHaveLength(1));
     expect(changes[0]).toMatchObject({ name: "water", kind: "xyz", text: "3\nwater\nO 0 0 0\n", charge: "0",
-      origin: "Edited in the 3D editor (1 command).", editLog: log });
+      origin: "Edited in the 3D editor (1 command).",
+      edit: { log, startXyz: "3\nwater\nO 0.0 0.0 0.1173\n", startCharge: 0, endCharge: 0 } });
     expect(screen.queryByTitle("3D editor")).toBeNull();
   });
 });

@@ -27,7 +27,7 @@ from ..core.spectrum_match import (
 from ..jobs.manager import InvalidOperation
 from ..jobs.model import JobState
 from ..storage.paper import paper_zip
-from .app import Ctx, Who, _set, errors
+from .app import Ctx, Who, _set, errors, with_job_record
 from .downloads import zip_response
 from .models import (
     GAS_PHASE,
@@ -111,9 +111,10 @@ def list_job_entries(ctx: Ctx, who: Who,
 
 def _readable(ctx, job_id: str) -> Result | None:
     try:
-        return read_result(ctx.storage.bundle_dir(job_id) / OUTPUT_DIR / RESULT_FILE)
+        result = read_result(ctx.storage.bundle_dir(job_id) / OUTPUT_DIR / RESULT_FILE)
     except (OSError, ValueError):  # removed or edited after the job settled: no result to compare
         return None
+    return with_job_record(ctx, job_id, result)
 
 
 def isomer_input(job, result: Result | None) -> IsomerInput:

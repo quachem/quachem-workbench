@@ -2,6 +2,7 @@ import hashlib
 import json
 import math
 from collections.abc import Iterable, Sequence
+from decimal import Decimal
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, model_validator
@@ -37,13 +38,19 @@ def v1_problems(elements: Sequence[str], coordinates: Sequence[Sequence[float]],
     return problems
 
 
+# The decimals of the coordinates in a content hash. XYZ text written with this many decimals
+# reads back to the same hash; text with more can round differently (10 decimals, then 9, differs
+# from 9 at once in about 5% of coordinates).
+HASH_DECIMALS = 9
+
+
 def content_hash_of(elements: Sequence[str], coordinates: Iterable[Sequence[float]], charge: int,
                     multiplicity: int) -> str:
     """SHA-256 of the key-sorted compact JSON of the elements, the coordinates rounded to
     9 decimals, the charge and the multiplicity. Names, bonds and parents are not part of it."""
     payload = {
         "elements": list(elements),
-        "coordinates": [[round(c, 9) + 0.0 for c in row] for row in coordinates],
+        "coordinates": [[round(c, HASH_DECIMALS) + 0.0 for c in row] for row in coordinates],
         "charge": charge,
         "multiplicity": multiplicity,
     }
@@ -72,13 +79,27 @@ def parse_xyz(text: str) -> tuple[tuple[str, ...], tuple[Coordinate, ...]]:
     return tuple(elements), tuple(coords)
 
 
+def exact_decimal(value: float) -> str:
+    """The fewest decimal digits that read back to exactly this float, without an exponent, for
+    example 0.75720000045 or 0.00001."""
+    text = repr(float(value) + 0.0)  # + 0.0 writes -0.0 as 0.0
+    return format(Decimal(text), "f") if "e" in text else text
+
+
 def format_xyz(name: str | None, elements: Sequence[str],
-               coordinates: Sequence[Sequence[float]]) -> str:
+               coordinates: Sequence[Sequence[float]], *, decimals: int = 10,
+               exact: bool = False) -> str:
+    """XYZ text with `decimals` decimals. With HASH_DECIMALS the text read back gives the same
+    content hash; the default of 10 stays, because the validation suite's saved results are keyed
+    by job inputs written with it (validation/jobs.py, JobSpec.key). With exact, each coordinate
+    has the digits that read back to the same float, so commands replayed on the text give the
+    same results as on the structure it was written from."""
     # The name shares the comment line, so line breaks in it become spaces.
     comment = (name or "").replace("\r", " ").replace("\n", " ")
     lines = [str(len(elements)), comment]
-    for symbol, (x, y, z) in zip(elements, coordinates, strict=True):
-        lines.append(f"{symbol} {x:.10f} {y:.10f} {z:.10f}")
+    for symbol, row in zip(elements, coordinates, strict=True):
+        values = [exact_decimal(c) if exact else f"{c:.{decimals}f}" for c in row]
+        lines.append(" ".join([symbol, *values]))
     return "\n".join(lines) + "\n"
 
 
