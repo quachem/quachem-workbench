@@ -18,7 +18,13 @@ export function labelClass(fill: string): "atom-label" | "atom-label dark" {
   return contrast(LIGHT.atomLabelDark, fill) > contrast(LIGHT.atomLabel, fill) ? "atom-label dark" : "atom-label";
 }
 
-export function StructureSlot({ molecule, label }: { molecule: Molecule; label: string }) {
+/**
+ * `size` is the drawn width and height in pixels, 360 by default. Below 240 pixels the view is a
+ * thumbnail, in which the atoms keep their colours but not their symbols, which would be too small
+ * to read; a screen that shows a thumbnail states the formula beside it.
+ */
+export function StructureSlot({ molecule, label, size = SIZE }: { molecule: Molecule; label: string; size?: number }) {
+  const thumbnail = size < 240;
   const [view, setView] = useState({ yaw: 0.6, pitch: 0.35 });
   const drag = useRef<{ x: number; y: number } | null>(null);
   const help = useId();
@@ -44,7 +50,7 @@ export function StructureSlot({ molecule, label }: { molecule: Molecule; label: 
   };
   return (
     <figure className="structure">
-      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} width={SIZE} height={SIZE} tabIndex={0} role="img"
+      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} width={size} height={size} tabIndex={0} role="img"
         aria-label={`${label}: ${molecule.elements.length} atoms`} aria-describedby={help}
         onKeyDown={keys} onPointerDown={down} onPointerMove={move} onPointerUp={() => { drag.current = null; }}>
         {bonds.map(([a, b]) => (
@@ -56,13 +62,14 @@ export function StructureSlot({ molecule, label }: { molecule: Molecule; label: 
           return (
             <g key={i}>
               <circle cx={points[i]!.x} cy={points[i]!.y} r={r} fill={COLOURS[e] ?? OTHER_ELEMENT} className="atom" />
-              <text x={points[i]!.x} y={points[i]!.y + 4} textAnchor="middle" className={labelClass(COLOURS[e] ?? OTHER_ELEMENT)}>{e}</text>
+              {!thumbnail && <text x={points[i]!.x} y={points[i]!.y + 4} textAnchor="middle" className={labelClass(COLOURS[e] ?? OTHER_ELEMENT)}>{e}</text>}
             </g>
           );
         })}
       </svg>
-      <figcaption id={help} className="mt-1 text-xs text-muted-foreground">Drag, or use the arrow keys (Shift for larger steps), to turn the
-        structure; Home resets the view.</figcaption>
+      <figcaption id={help} className="mt-1 text-xs text-muted-foreground">{thumbnail
+        ? "Drag, or use the arrow keys, to turn the structure."
+        : "Drag, or use the arrow keys (Shift for larger steps), to turn the structure; Home resets the view."}</figcaption>
     </figure>
   );
 }

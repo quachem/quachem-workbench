@@ -13,6 +13,7 @@ import { downloadText } from "../ui/download";
 import type { EnergyUnit } from "../chem/units";
 import { Ranking, type RankBy } from "../sets/Ranking";
 import { SetSpectra, type SetResult } from "../sets/SetSpectra";
+import { SideBySide } from "../sets/SideBySide";
 import { GAS_PHASE } from "../format/labels";
 import { fromLocalInput } from "../format/time";
 import { ErrorNote, StateBadge, StubNotice } from "../ui/Badges";
@@ -64,6 +65,7 @@ export function SetScreen({ setId }: { setId: string }) {
       <ErrorNote error={comparison.error} />
       <Hint>{GAS_PHASE} Relative energies of tautomers can change between the gas phase and solution.</Hint>
       {groups.map((g) => <Ranking key={g.level} group={g} unit={unit} by={by} onBy={setBy} />)}
+      <SideBySide results={results} groups={groups} unit={unit} />
       <SetSpectra setId={setId} results={results} />
       <h2>Jobs</h2>
       <ul className="my-2 flex flex-col gap-1.5">{jobs.map((j) => <li key={j.job_id} className="flex items-center gap-2"><Link to="/jobs/$jobId" params={{ jobId: j.job_id }}>{j.name}</Link> <StateBadge job={j} /></li>)}</ul>

@@ -9,7 +9,7 @@ const SCREENS: [string, string, (page: Page) => Promise<void>][] = [
   ["new-job", "#/submit", async (p) => { await p.getByRole("button", { name: "Submit" }).waitFor(); }],
   ["projects", "#/projects", async (p) => { await p.getByRole("table", { name: "Projects" }).waitFor(); }],
   ["project", "#/projects/prj-thesis", async (p) => { await p.getByRole("heading", { name: "Thesis chapter 3" }).waitFor(); }],
-  ["job-set", "#/sets/set-c2h4o", async (p) => { await p.getByRole("heading").first().waitFor(); }],
+  ["job-set", "#/sets/set-c2h4o", async (p) => { await p.getByRole("region", { name: "Side by side" }).waitFor(); }],
   ["approvals", "#/approvals", async (p) => { await p.getByRole("heading", { name: /Approvals|waiting/i }).first().waitFor(); }],
   ["targets", "#/targets", async (p) => { await p.getByRole("heading").first().waitFor(); }],
   ["settings", "#/settings", async (p) => { await p.getByRole("heading", { name: "Appearance" }).waitFor(); }],

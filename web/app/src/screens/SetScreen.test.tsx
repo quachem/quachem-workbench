@@ -37,3 +37,50 @@ describe("cancelling a job set", () => {
     expect(cancelSet).toHaveBeenCalledTimes(1);
   });
 });
+
+// The mock's C2H4O isomers have stand-in results from the stub engine (api/mock/results.json):
+// acetaldehyde's dipole moment is 3.01 D and its HOMO-LUMO gap 10.77 eV, and vinyl alcohol's E
+// is 8.40 kJ/mol above acetaldehyde's.
+function showIsomers() {
+  const mock = new MockWorkbench();
+  const root = createRootRoute({ component: Outlet });
+  const page = createRoute({ getParentRoute: () => root, path: "/sets/$setId",
+    component: function Route() { return <SetScreen setId={page.useParams().setId} />; } });
+  const others = ["/jobs/$jobId", "/projects/$projectId", "/submit", "/projects"].map((path) =>
+    createRoute({ getParentRoute: () => root, path, component: () => null }));
+  const router = createRouter({ routeTree: root.addChildren([page, ...others]),
+    history: createMemoryHistory({ initialEntries: ["/sets/set-c2h4o"] }) });
+  render(<ApiProvider api={mock}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <LiveProvider api={mock}><RouterProvider router={router} /></LiveProvider></QueryClientProvider></ApiProvider>);
+}
+
+describe("a set's molecules side by side", () => {
+  it("shows each molecule's dipole moment and HOMO-LUMO gap side by side", async () => {
+    showIsomers();
+    const region = await screen.findByRole("region", { name: "Side by side" });
+    expect(within(region).getAllByRole("heading").map((h) => h.textContent)).toEqual(["acetaldehyde", "vinyl alcohol", "oxirane"]);
+    expect(within(region).getByText("Dipole moment 3.01 D")).toBeTruthy();
+    expect(within(region).getByText("HOMO-LUMO gap 10.77 eV")).toBeTruthy();
+  });
+
+  it("shows a 160-pixel structure for each molecule", async () => {
+    showIsomers();
+    const region = await screen.findByRole("region", { name: "Side by side" });
+    expect(within(region).getAllByRole("img").map((svg) => svg.getAttribute("width"))).toEqual(["160", "160", "160"]);
+  });
+
+  it("states vinyl alcohol's E as +8.40 kJ/mol above the lowest", async () => {
+    showIsomers();
+    const region = await screen.findByRole("region", { name: "Side by side" });
+    expect(await within(region).findByText("E +8.40 kJ/mol above the lowest")).toBeTruthy();
+  });
+});
+
+describe("the set page's ranking", () => {
+  it("puts vinyl alcohol first, lowest in G among the mock's isomers", async () => {
+    showIsomers();
+    const table = await screen.findByRole("table", { name: /^Relative energies/ });
+    const first = within(table).getAllByRole("row")[1]!;
+    expect(within(first).getAllByRole("cell")[1]!.textContent).toBe("vinyl alcohol");
+  });
+});
