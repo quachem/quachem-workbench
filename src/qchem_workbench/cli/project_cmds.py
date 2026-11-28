@@ -1,6 +1,5 @@
 """qcw project ...: create, register, list and show projects."""
 
-import errno
 from pathlib import Path
 from typing import Annotated
 from urllib.parse import quote
@@ -82,27 +81,9 @@ def export(project: Annotated[str, typer.Argument(help="Project name or ID")],
                             ] = False,
            as_json: JsonOption = False) -> None:
     out = out.resolve()
-    if out.exists() and not force:
-        common.fail(f"{out} exists; give --force to replace it", common.EXIT_INPUT, as_json)
-    if not out.parent.is_dir():
-        common.fail(f"the folder {out.parent} does not exist", common.EXIT_INPUT, as_json)
     client = common.service(None, as_json)
-    partial = out.with_name(out.name + ".part")
-    try:
-        with partial.open("wb") as sink:
-            headers = api(as_json, lambda: client.download(
-                f"/projects/{quote(project, safe='')}/archive", sink))
-        size = partial.stat().st_size
-        partial.replace(out)
-    except (typer.Exit, KeyboardInterrupt):
-        # The service refused or stopped part way, or the researcher pressed Ctrl+C: no short file.
-        partial.unlink(missing_ok=True)
-        raise
-    except OSError as exc:
-        partial.unlink(missing_ok=True)
-        common.fail(f"could not write {out}: {exc.strerror or exc}",
-                    common.EXIT_STORAGE_FULL if exc.errno == errno.ENOSPC else common.EXIT_INPUT,
-                    as_json)
+    size, headers = common.write_download(client, f"/projects/{quote(project, safe='')}/archive",
+                                          out, force, as_json)
     files = int(headers.get("x-qcw-archive-files", "0"))
     skipped = int(headers.get("x-qcw-archive-skipped", "0"))
 

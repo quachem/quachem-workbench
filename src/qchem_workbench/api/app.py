@@ -87,6 +87,7 @@ from ..service.notify import KeyringUnavailable
 from ..service.settings import Settings, SettingsError
 from ..storage.annotations import RecordTooLarge, StaleRecord
 from ..storage.base import CorruptRecord, NotFound, ProjectExists, StorageFull
+from ..storage.paper import PaperTooLarge
 from ..storage.records import JobSetRecord
 from .context import ApiContext
 from .events import stream
@@ -1380,7 +1381,7 @@ _STATUS: tuple[tuple[type[Exception], int, str | None], ...] = (
     (NotFound, 404, None), (InvalidOperation, 409, None), (ProjectExists, 409, None),
     (InputError, 422, None), (SettingError, 422, None), (SessionNotFound, 404, None),
     (EditorError, 422, None), (RecordTooLarge, 413, None), (StaleRecord, 409, None),
-    (CorruptRecord, 500, None),
+    (CorruptRecord, 500, None), (PaperTooLarge, 409, None),
     (CorruptJobHistory, 500, None), (TargetsFileError, 500, None),
     (SettingsError, 503, "settings_unusable"), (KeyringUnavailable, 503, "keyring_unavailable"),
     (EngineUnavailable, 503, "engine_unavailable"), (StorageFull, 507, "storage_full"),

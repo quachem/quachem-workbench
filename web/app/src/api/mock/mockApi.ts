@@ -6,7 +6,7 @@
 import { ApiError, JOB_PAGE_SIZE, REASON_MESSAGE, ServiceUnreachable, SET_PAGE_SIZE } from "../port";
 import type { EntryQuery, JobQuery, LinkState, LiveEvent, SetQuery, WorkbenchApi } from "../port";
 import type {
-  ApprovalLimits, EntryPage, HealthOut, HoldOut, JobEntry, SetSummaryOut, JobOut, JobPage, JobState, ArchiveLinkOut, MethodsOut, BasisListOut, BasisCheckOut, NameLookupOut, NameMatch, PrepareIn, PreparedOut, CheckOut, DepictIn, DepictOut, SetPage,
+  ApprovalLimits, EntryPage, HealthOut, HoldOut, JobEntry, SetSummaryOut, JobOut, JobPage, JobState, ArchiveLinkOut, PaperLinkOut, MethodsOut, BasisListOut, BasisCheckOut, NameLookupOut, NameMatch, PrepareIn, PreparedOut, CheckOut, DepictIn, DepictOut, SetPage,
   MoveIn, ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, ScaleFactorOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, StartMode, StartModeOut, ServiceOut, SetOut, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetConfig, TargetOut, TargetPatch, Task, AuthAnswerIn, AuthPromptOut, AutomationKeyIn,
   AutomationSetupOut, ConnectionOut, ImageBuildIn, ImageStateOut, RemoteConfig, SlurmConfig,
@@ -17,6 +17,8 @@ import methodsJson from "./methods.json";
 import depictionSvg from "./depiction.svg?raw";
 import preparedJson from "./prepared.json";
 import { zipFiles } from "./zip";
+import { frequenciesCsv, moleculeXyz, resultSummaryText, setEnergiesCsv, setSpectraCsv, structuresXyz } from "../../chem/export";
+import { scaleModes } from "../../chem/spectrum";
 import { compareIsomers, hillFormula, type IsomerInput } from "./isomers";
 import { BEST_MARGIN, bestMatch, COMMON_EXPLANATION, matchScore, PEAK_EXPLANATION, SPECTRUM_MATCH_NOTE, TRACE_EXPLANATION,
   type MeasuredInput } from "./spectrumMatch";
@@ -49,6 +51,30 @@ const basisKey = (name: string) => name.toLowerCase().replace(/[-_ ]/g, "");
 const rank = (key: string, wanted: string) => (key === wanted ? 0 : key.startsWith(wanted) ? 1 : 2);
 /** The structures the service prepared for these SMILES strings (scripts/make_mock_molecules.py). */
 const PREPARED = preparedJson as unknown as Record<string, PreparedOut>;
+
+/** The service's methods text for stand-in results of a set (core/methods_text.py). */
+function standInMethods(names: readonly string[]): string {
+  const words = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+  const list = names.length === 1 ? names[0]! : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+  const subject = names.length === 1 ? `the molecule ${list}` : `the ${words[names.length] ?? names.length} molecules ${list}`;
+  return `The values for ${subject} are stand-in values from the workbench's stub engine. No calculation was run, ` +
+    "so they must not be reported as results.";
+}
+
+function readme(what: string, files: Record<string, string>): string {
+  return [`This archive holds ${what} for a paper, from the demonstration.`, "", "All results are gas-phase values.", "",
+    "Every result here holds stand-in values from the workbench's stub engine: no calculation was run, so they must " +
+    "not be reported as results.", "", "Files:", "", ...Object.keys(files).sort(), "README.txt"].join("\n") + "\n";
+}
+
+/** A ZIP of `files` as a data: link, as the mock's project archive is. */
+function paperLink(stem: string, files: Record<string, string>): PaperLinkOut {
+  const zip = zipFiles(files);
+  let binary = "";
+  for (const byte of zip) binary += String.fromCharCode(byte);
+  return { url: `data:application/zip;base64,${btoa(binary)}`, filename: `${stem}.zip`, expires_in_seconds: 60,
+    files: Object.keys(files).length, bytes: zip.length };
+}
 
 /** What the service answers for the SMILES mistakes it explains (chem/smiles_help.py); the browser has no RDKit. */
 const NO_FORMULA = { ok: false, formula: null, atoms: null, fragments: 0, looks_like_name: false } as const;
@@ -763,8 +789,67 @@ export class MockWorkbench implements WorkbenchApi {
         is_minimum: done ? r!.vibrations?.is_minimum ?? null : null,
         imaginary_frequencies_cm1: done ? (r!.vibrations?.frequencies_cm1 ?? []).filter((f) => f < 0) : [] };
     });
+    // Every mock result comes from the stub engine, so the methods text is the service's stand-in
+    // notice for the set (core/methods_text.py, set_methods_paragraph).
+    const done = results.filter(({ result }) => result?.summary.status === "completed").map(({ job }) => job.out.name);
     return { groups: compareIsomers(inputs), gas_phase: "All results are gas-phase values.",
-      stand_in: results.some(({ result }) => result?.summary.stand_in === true) };
+      stand_in: results.some(({ result }) => result?.summary.stand_in === true),
+      methods_paragraph: done.length ? standInMethods(done) : null, citations: [] };
+  }
+
+  /** The job's ZIP for a paper, built from the stored result as the service builds it (storage/paper.py). */
+  async jobPaper(jobId: string): Promise<PaperLinkOut> {
+    const out = await this.result(jobId);
+    if (out.summary.status !== "completed") {
+      throw new ApiError(409, `the calculation of job ${jobId} failed, so there is nothing to download for a paper`);
+    }
+    const job = this.findJob(jobId).out;
+    const files = this.paperFiles(job, out, "");
+    files["METHODS.md"] = `# Methods: ${job.name}\n\nAll results are gas-phase values.\n\n${out.summary.methods_paragraph}\n`;
+    files["README.txt"] = readme(`the job ${job.name}`, files);
+    return paperLink(`${job.name}-for-paper`, files);
+  }
+
+  async setPaper(setId: string): Promise<PaperLinkOut> {
+    const set = this.findSet(setId);
+    const comparison = await this.setComparison(setId);
+    const results: { job: JobOut; out: ResultOut }[] = [];
+    for (const id of set.job_ids) {
+      const job = this.findJob(id).out;
+      if (job.state !== "finished") continue;
+      const out = await this.result(id);
+      if (out.summary.status === "completed") results.push({ job, out });
+    }
+    if (results.length === 0) {
+      throw new ApiError(409, `no job of the job set ${set.name} has a completed result, so there is nothing to download for a paper`);
+    }
+    const files: Record<string, string> = {};
+    for (const { job, out } of results) Object.assign(files, this.paperFiles(job, out, `${job.name}/`));
+    files["structures.xyz"] = structuresXyz(results);
+    files["comparison.csv"] = setEnergiesCsv(comparison.groups, comparison.stand_in);
+    files["spectra.csv"] = setSpectraCsv(results, 1, 10);
+    files["METHODS.md"] = `# Methods: ${set.name}\n\nAll results are gas-phase values.\n\n${comparison.methods_paragraph}\n`;
+    files["README.txt"] = readme(`the job set ${set.name}`, files);
+    return paperLink(`${set.name}-for-paper`, files);
+  }
+
+  private paperFiles(job: JobOut, out: ResultOut, prefix: string): Record<string, string> {
+    const stem = prefix + job.name;
+    const stub = out.summary.stand_in;
+    const files: Record<string, string> = {};
+    const m = out.result.final_molecule;
+    if (m) files[`${stem}.xyz`] = moleculeXyz(m, `${job.name} ${job.method}/${job.basis} job ${job.job_id} (gas phase)`, stub);
+    files[`${stem}-summary.txt`] = resultSummaryText(job, out);
+    files[`${stem}-result.json`] = JSON.stringify(out.result, null, 1) + "\n";
+    const vib = out.result.vibrations;
+    const saved = this.irRecords.get(job.job_id);
+    if (vib) {
+      const factor = saved?.scale_factor ?? 1;
+      files[`${stem}-frequencies.csv`] = frequenciesCsv(scaleModes(vib.frequencies_cm1, vib.ir_intensities_km_mol, factor),
+        factor, saved?.fwhm ?? 10, stub);
+    }
+    if (saved?.peaks?.length) files[`${stem}-measured-peaks.json`] = JSON.stringify(saved, null, 1) + "\n";
+    return files;
   }
 
   /** The service's spectrum match (core/spectrum_match.py) through its copy, mock/spectrumMatch.ts. */

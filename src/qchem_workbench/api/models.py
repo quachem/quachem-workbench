@@ -538,7 +538,7 @@ class ResultSummary(BaseModel):
     energy_hartree: float | None
     is_minimum: bool | None
     imaginary_count: int | None
-    not_minimum_cause: str | None = Field(default=None, description=(
+    not_minimum_cause: str | None = Field(description=(
         "What makes the structure not a minimum, for example \"1 imaginary frequency (845i "
         "cm⁻¹)\"; null for a minimum or a result without frequencies."))
     warnings: list[str]
@@ -948,6 +948,13 @@ class ComparisonOut(BaseModel):
     gas_phase: Literal["All results are gas-phase values."]
     stand_in: bool = Field(description="True when the stub engine wrote any of the results: "
                                        "their values are stand-ins and no calculation was run.")
+    methods_paragraph: str | None = Field(description=(
+        "The methods text of the set's completed results: one paragraph per level of theory, "
+        "each naming its molecules, separated by a blank line; null before any job of the set "
+        "has a completed result."))
+    citations: list[Citation] = Field(description=(
+        "The references the methods text cites, in the order it first cites them; empty for "
+        "stand-in results."))
 
 
 # The largest measured spectrum and peak list the spectrum match reads; an instrument's export
@@ -1021,6 +1028,15 @@ class ScaleFactorOut(BaseModel):
     provisional: bool = Field(description=(
         "True until the chemist collaborator reviews the factor."))
     kind: Literal["fitted", "published"]
+
+
+class PaperLinkOut(BaseModel):
+    url: str = Field(description="The address of the download, relative to the service; it works "
+                                 "once, within `expires_in_seconds`.")
+    filename: str
+    expires_in_seconds: int
+    files: int = Field(description="How many files the ZIP holds.")
+    bytes: int = Field(description="The size of the ZIP in bytes.")
 
 
 class ScaleFactorsOut(BaseModel):

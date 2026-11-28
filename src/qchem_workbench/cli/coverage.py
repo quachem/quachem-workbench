@@ -49,6 +49,8 @@ CLI_FOR = {
     "GET /api/v1/service/start-mode": "qcw settings show",
     "PUT /api/v1/service/start-mode": "qcw service install",
     "GET /api/v1/projects/{project}/archive": "qcw project export",
+    "GET /api/v1/jobs/{job_id}/paper": "qcw jobs export",
+    "GET /api/v1/sets/{set_id}/paper": "qcw sets export",
     "GET /api/v1/editor/vocabulary": "qcw edit commands",
     "POST /api/v1/editor/sessions": "qcw edit run",
     "DELETE /api/v1/editor/sessions/{session_id}": "qcw edit run",
@@ -73,7 +75,8 @@ CLI_FOR = {
 # The two download-link operations exist for the same reason in a different form: a browser starts a
 # download by following a link, which cannot send the session key header, so the interface asks for
 # a single-use link first. The command line sends its own header and downloads with
-# GET /projects/{project}/archive (qcw project export), so it has no use for a link.
+# GET /projects/{project}/archive (qcw project export), GET /jobs/{job_id}/paper (qcw jobs
+# export) and GET /sets/{set_id}/paper (qcw sets export), so it has no use for a link.
 BROWSER_ONLY = {
     "POST /api/v1/approvals/{job_id}/approve",
     "POST /api/v1/approvals/{job_id}/reject",
@@ -85,6 +88,8 @@ BROWSER_ONLY = {
     "POST /api/v1/auth/prompts/{prompt_id}/cancel",
     "DELETE /api/v1/targets/{name}/host-key",
     "POST /api/v1/projects/{project}/archive-link",
+    "POST /api/v1/jobs/{job_id}/paper-link",
+    "POST /api/v1/sets/{set_id}/paper-link",
     "GET /api/v1/downloads/archive",
 }
 

@@ -85,6 +85,13 @@
         "--json"
       ]
     },
+    "qcw jobs export": {
+      "options": [
+        "--force",
+        "--json",
+        "--out"
+      ]
+    },
     "qcw jobs grouped": {
       "options": [
         "--all",
@@ -328,6 +335,13 @@
       "options": [
         "--actor",
         "--json"
+      ]
+    },
+    "qcw sets export": {
+      "options": [
+        "--force",
+        "--json",
+        "--out"
       ]
     },
     "qcw sets list": {

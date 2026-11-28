@@ -3,22 +3,51 @@
 A browser session needs the cookie and the X-QCW-Session-Key header, and a download that the
 browser makes by following a link can send only the cookie. So the interface asks for a link
 through the API, with its session, and the link carries a token that does one thing: fetch one
-archive of one project, once, within 60 seconds. The token is bound to the archive plan made when
-the link was issued, so the download serves exactly the files that were reported. The token is a
+archive of one project, or one download for a paper, once, within 60 seconds. The token is bound
+to the archive plan made when the link was issued, or to the ZIP built then, so the download
+serves exactly the files that were reported. The token is a
 random 256-bit value, is never written to a log (the service logs no access lines and no query
 string), and is forgotten when it is used or expires. At most 16 are outstanding; the oldest are
 dropped first.
 """
 
+import re
 import secrets
 import threading
 import time
 from collections import OrderedDict
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
+from urllib.parse import quote
+
+from fastapi.responses import Response
 
 TTL_SECONDS = 60.0
 MAX_OUTSTANDING = 16
+
+
+def disposition(stem: str) -> str:
+    """The Content-Disposition of a ZIP download named `stem`.zip, with the UTF-8 name as well
+    when the name holds characters a plain header cannot carry."""
+    safe = re.sub(r"[^A-Za-z0-9._-]", "_", stem)
+    header = f'attachment; filename="{safe}.zip"'
+    return header if safe == stem else f"{header}; filename*=UTF-8''{quote(stem)}.zip"
+
+
+@dataclass(frozen=True)
+class ZipDownload:
+    """A ZIP built in memory (a download for a paper) and the name it is saved under."""
+
+    stem: str
+    data: bytes
+    files: int
+
+
+def zip_response(download: ZipDownload) -> Response:
+    return Response(download.data, media_type="application/zip", headers={
+        "Content-Disposition": disposition(download.stem), "Cache-Control": "no-store",
+        "X-QCW-Archive-Files": str(download.files)})
 
 
 class DownloadTokens:

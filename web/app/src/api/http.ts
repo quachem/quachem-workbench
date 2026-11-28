@@ -11,7 +11,7 @@ import type { EntryQuery, JobQuery, LinkState, SetQuery, LiveEvent, WorkbenchApi
 import type { paths } from "./schema";
 import { readSse } from "./sse";
 import type {
-  ApprovalLimits, ArchiveLinkOut, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, CheckOut, DepictIn, DepictOut, ProjectIn, ProjectPatch,
+  ApprovalLimits, ArchiveLinkOut, PaperLinkOut, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, CheckOut, DepictIn, DepictOut, ProjectIn, ProjectPatch,
   ProjectOut, RebuildOut, RegisterIn, ResultOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, StartMode, StartModeOut, ServiceOut, SetOut, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, SetPage, Settings, SettingsPatch, SubmissionIn, SubmissionOut, TargetOut,
   ProgressOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn, TargetConfig,
 } from "./types";
@@ -278,6 +278,16 @@ export class HttpWorkbench implements WorkbenchApi {
   async projectArchive(project: string): Promise<ArchiveLinkOut> {
     const link = await this.call<ArchiveLinkOut>(() => this.client.POST(
       "/api/v1/projects/{project}/archive-link", { params: { path: { project } } }));
+    return { ...link, url: new URL(link.url, `${this.baseUrl}/`).href };
+  }
+  async jobPaper(jobId: string): Promise<PaperLinkOut> {
+    const link = await this.call<PaperLinkOut>(() => this.client.POST(
+      "/api/v1/jobs/{job_id}/paper-link", { params: { path: { job_id: jobId } } }));
+    return { ...link, url: new URL(link.url, `${this.baseUrl}/`).href };
+  }
+  async setPaper(setId: string): Promise<PaperLinkOut> {
+    const link = await this.call<PaperLinkOut>(() => this.client.POST(
+      "/api/v1/sets/{set_id}/paper-link", { params: { path: { set_id: setId } } }));
     return { ...link, url: new URL(link.url, `${this.baseUrl}/`).href };
   }
   async setEmailPassword(password: string): Promise<void> {

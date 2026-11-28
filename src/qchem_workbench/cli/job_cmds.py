@@ -676,6 +676,29 @@ def _pairing(client: ServiceClient, job_id: str, peaks: list[dict],
     return out
 
 
+PaperOutOption = Annotated[Path, typer.Option("--out", help="The ZIP file to write")]
+ForceOption = Annotated[bool, typer.Option("--force", help="Replace the file if it exists")]
+
+
+def _write_paper(route: str, out: Path, force: bool, as_json: bool, **ids) -> None:
+    out = out.resolve()
+    client = common.service(None, as_json)
+    size, headers = common.write_download(client, route, out, force, as_json)
+    files = int(headers.get("x-qcw-archive-files", "0"))
+    emit(document("qcw.paper.v1", **ids, path=str(out), bytes=size, files=files), as_json,
+         lambda: typer.echo(f"wrote {out} ({size} bytes, {files} files)"))
+
+
+@jobs_app.command("export", help="Write a finished job as one ZIP for a paper: the structure "
+                  "(XYZ), the summary, the full result (JSON), the frequencies scaled by the "
+                  "factor saved with the job (CSV), the saved measured peaks, METHODS.md with the "
+                  "methods paragraph and its numbered references, and README.txt. Example: qcw "
+                  "jobs export 3f2a --out water.zip")
+def export_job(job_id: Annotated[str, typer.Argument(help="Job ID")], out: PaperOutOption,
+               force: ForceOption = False, as_json: JsonOption = False) -> None:
+    _write_paper(_url("jobs", job_id, "paper"), out, force, as_json, job_id=job_id, set_id=None)
+
+
 @jobs_app.command("peaks", help="List or save the measured IR peaks of a job, which the job page's "
                   "IR tab shows and saves too. Each --set value holds one or more peaks separated "
                   "by commas: a wavenumber in cm-1, then an optional intensity letter (vs, s, m, "
@@ -813,9 +836,23 @@ def population_text(value: float | None) -> str:
     return f"{value * 100:.1f}%" if value >= 0.0005 else "<0.1%"
 
 
+def print_methods(comparison: dict) -> None:
+    """The set's methods text and its numbered references, when a job has a completed result."""
+    if not comparison.get("methods_paragraph"):
+        return
+    typer.echo("")
+    typer.echo("Methods")
+    typer.echo(comparison["methods_paragraph"])
+    if comparison.get("citations"):
+        typer.echo("")
+        typer.echo("References")
+        for i, c in enumerate(comparison["citations"], 1):
+            typer.echo(f"{i}. {c['full']}")
+
+
 def print_comparison(comparison: dict, unit: EnergyUnit = "kJ/mol") -> None:
     """The set's comparison as GET /sets/{set_id}/comparison gives it: each level of theory
-    with its ranking sentence, warnings and a table in `unit`."""
+    with its ranking sentence, warnings and a table in `unit`, then the set's methods text."""
     typer.echo(comparison["gas_phase"])
     if comparison["stand_in"]:
         typer.echo("STAND-IN VALUES from the stub engine: no calculation was run, so they must "
@@ -855,6 +892,7 @@ def print_comparison(comparison: dict, unit: EnergyUnit = "kJ/mol") -> None:
         typer.echo(f"  Relative energies in {unit}. " + PROVISIONAL_COLUMNS)
         if group["population_note"]:
             typer.echo(f"  {group['population_note']}")
+    print_methods(comparison)
 
 
 @sets_app.command("show", help="Show a job set, its jobs and the comparison of their energies: "
@@ -929,6 +967,16 @@ def match_set(set_id: Annotated[str, typer.Argument(help="Job-set ID")],
             if line:
                 typer.echo(line)
     emit(document("qcw.spectrum-match.v1", **out), as_json, text)
+
+
+@sets_app.command("export", help="Write a job set as one ZIP for a paper: a folder per molecule "
+                  "with the files of qcw jobs export, every structure in structures.xyz, the "
+                  "comparison of the energies (comparison.csv), the predicted IR spectra on one "
+                  "grid (spectra.csv) and one METHODS.md whose methods paragraph names every "
+                  "molecule. Example: qcw sets export 7c1d --out isomers.zip")
+def export_set(set_id: Annotated[str, typer.Argument(help="Job set ID")], out: PaperOutOption,
+               force: ForceOption = False, as_json: JsonOption = False) -> None:
+    _write_paper(_url("sets", set_id, "paper"), out, force, as_json, job_id=None, set_id=set_id)
 
 
 @sets_app.command("cancel", help="Cancel every unfinished job in a set. Example: qcw sets "

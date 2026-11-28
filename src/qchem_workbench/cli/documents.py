@@ -149,6 +149,9 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
               attribution=(str, ...), matches=(list[dict[str, Any]], ...)),
     _document("qcw.export.v1", project=(str, ...), path=(str, ...), bytes=(int, ...),
               files=(int, ...), skipped=(int, ...)),
+    # The download for a paper of one job (set_id null) or of a job set (job_id null).
+    _document("qcw.paper.v1", job_id=(str | None, ...), set_id=(str | None, ...),
+              path=(str, ...), bytes=(int, ...), files=(int, ...)),
     # started_service: this command started the service, in the background, because it was
     # not running.
     _document("qcw.open.v1", opened=(bool, ...), url=(str | None, ...),

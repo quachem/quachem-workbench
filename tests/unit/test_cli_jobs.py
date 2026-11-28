@@ -489,3 +489,27 @@ def test_sets_match_refuses_a_spectrum_of_more_than_100000_points_before_sending
     assert code == 2 and body["error"].endswith(
         "has 100001 points; the comparison reads at most 100000, so thin the spectrum or cut it "
         "to 400-4000 cm-1 first")
+
+
+def test_jobs_export_writes_the_jobs_zip_for_a_paper(cli_env, tmp_path):
+    import zipfile
+    job_id = _submit(tmp_path)["jobs"][0]["job_id"]
+    _invoke("jobs", "wait", job_id, "--timeout", "30")
+    out = tmp_path / "water.zip"
+    code, body = _invoke("jobs", "export", job_id, "--out", str(out))
+    assert code == 0, body
+    assert (body["schema"], body["job_id"], body["files"]) == ("qcw.paper.v1", job_id, 6)
+    assert sorted(zipfile.ZipFile(out).namelist()) == [
+        "METHODS.md", "README.txt", "water-1-frequencies.csv", "water-1-result.json",
+        "water-1-summary.txt", "water-1.xyz"]
+
+
+def test_sets_export_writes_one_methods_paragraph_for_the_set(cli_env, tmp_path):
+    import zipfile
+    jobs = _submit(tmp_path, "--set-name", "Waters", n=2)["jobs"]
+    _invoke("jobs", "wait", *[j["job_id"] for j in jobs], "--timeout", "30")
+    out = tmp_path / "waters.zip"
+    code, body = _invoke("sets", "export", jobs[0]["set_id"], "--out", str(out))
+    assert code == 0, body
+    methods = zipfile.ZipFile(out).read("METHODS.md").decode()
+    assert "Calculations on the two molecules water-1 and water-2 used" in methods

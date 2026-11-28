@@ -2,7 +2,7 @@
 // (spec section 2, job 3) and its provenance (spec section 4).
 import { Download } from "lucide-react";
 import type { JobOut, ResultOut } from "../api/types";
-import { Facts } from "@/components/app/layout";
+import { Facts, Hint } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
 import { CopyBlock } from "../ui/CopyBlock";
 import { moleculeXyz, resultSummaryText } from "../chem/export";
@@ -13,6 +13,8 @@ import { formatDuration, formatLocal } from "../format/time";
 import { GasPhaseNote, Marking, NotMinimum } from "../ui/Badges";
 import { isStub } from "../chem/stub";
 import { StructureSlot } from "../structure/StructureSlot";
+import { useApi } from "../app/api-context";
+import { PaperDownload } from "../ui/PaperDownload";
 
 /** `onShowMode` opens the IR tab with the given modes' rows highlighted. */
 export function ResultSummaryPanel({ out, onShowMode }: { out: ResultOut; onShowMode?: (modes: number[]) => void }) {
@@ -61,9 +63,16 @@ export function ExportPanel({ job, out, labels = {} }: { job: JobOut; out: Resul
   const s = out.summary;
   const molecule = out.result.final_molecule;
   const text = resultSummaryText(job, out, labels);
+  const api = useApi();
   return (
     <>
       <GasPhaseNote />
+      <div className="my-2">
+        <PaperDownload fetchLink={() => api.jobPaper(job.job_id)}>Download for a paper (ZIP)</PaperDownload>
+        <Hint>One ZIP with the structure, the summary, the full result, the frequencies scaled by the factor
+          saved on the IR tab, your measured peaks, the methods paragraph with its references, and a README
+          that says what each file holds.</Hint>
+      </div>
       {s.methods_paragraph && (
         <>
           <h2>Methods paragraph</h2>

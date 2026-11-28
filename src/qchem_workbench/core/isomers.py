@@ -28,6 +28,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from .molecule import hill_formula
+from .result import Result, is_stub
 from .units import HARTREE_TO_EV, HARTREE_TO_KCAL_PER_MOL, HARTREE_TO_KJ_PER_MOL
 
 # CODATA 2022, the edition units.py uses (https://physics.nist.gov/cgi-bin/cuu/Value?r): R =
@@ -121,6 +122,34 @@ class IsomerGroup(BaseModel):
     summary_note: str | None = Field(description="Why a group has no ranking, when it has none.")
     population_note: str | None = Field(description=(
         "What the populations assume, or why there are none."))
+
+
+def result_isomer_input(job_id: str, name: str, method: str, basis: str,
+                        result: Result | None, *, pending: bool = False) -> IsomerInput:
+    """One job as the comparison reads it, from its result; a job without a completed result
+    has no energies, and `pending` says whether one may still come."""
+    if result is None or result.status != "completed":
+        return IsomerInput(job_id=job_id, name=name, method=method, basis=basis,
+                           elements=None, energy_hartree=None, pending=pending)
+    vib, thermo, molecule = result.vibrations, result.thermochemistry, result.final_molecule
+    grid = result.provenance.settings.get("grid_level")
+    return IsomerInput(
+        job_id=job_id, name=name, method=method, basis=basis,
+        elements=list(molecule.elements) if molecule else None,
+        energy_hartree=result.energy_hartree,
+        charge=molecule.charge if molecule else 0,
+        multiplicity=molecule.multiplicity if molecule else 1,
+        pending=False,
+        gibbs_hartree=thermo.gibbs_hartree if thermo else None,
+        zpe_hartree=thermo.zpe_hartree if thermo else None,
+        enthalpy_hartree=thermo.enthalpy_hartree if thermo else None,
+        conditions=(Conditions(temperature_k=thermo.temperature_k, pressure_pa=thermo.pressure_pa)
+                    if thermo else None),
+        is_minimum=vib.is_minimum if vib else None,
+        imaginary_frequencies_cm1=[f for f in vib.frequencies_cm1 if f < 0] if vib else [],
+        grid_level=grid.value if grid is not None and isinstance(grid.value, int) else None,
+        ecp=dict(result.provenance.ecp) if result.provenance.ecp is not None else None,
+        stand_in=is_stub(result))
 
 
 def minimum_check(row: IsomerInput) -> str:

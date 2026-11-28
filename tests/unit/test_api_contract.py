@@ -143,6 +143,10 @@ ROUTES = {
     "GET /api/v1/projects/{project}/archive": NO_INPUT | {404, 409},
     "POST /api/v1/projects/{project}/archive-link": NO_INPUT_CHANGE | {404, 409},
     "GET /api/v1/downloads/archive": NO_INPUT | {409, 507},
+    "GET /api/v1/jobs/{job_id}/paper": NO_INPUT | {404, 409},
+    "POST /api/v1/jobs/{job_id}/paper-link": NO_INPUT_CHANGE | {404, 409},
+    "GET /api/v1/sets/{set_id}/paper": NO_INPUT | {404, 409},
+    "POST /api/v1/sets/{set_id}/paper-link": NO_INPUT_CHANGE | {404, 409},
     "GET /api/v1/editor/vocabulary": NO_INPUT,
     "POST /api/v1/editor/sessions": WITH_BODY,
     "GET /api/v1/editor/sessions/{session_id}": NO_INPUT | {404},
@@ -639,7 +643,7 @@ def test_each_example_document_is_valid_under_its_published_schema(document, nam
 def test_a_result_document_is_valid_under_its_published_schema(document, completed_result):
     summary = models.ResultSummary(
         status="completed", phase="gas", energy_hartree=-76.41888582246563, is_minimum=True,
-        imaginary_count=0, warnings=[], device="cpu",
+        imaginary_count=0, not_minimum_cause=None, warnings=[], device="cpu",
         thermochemistry=completed_result.thermochemistry, failure=None,
         methods_paragraph="Calculations used PySCF 2.15.1.",
         citations=[{"key": "pyscf-2020", "short": "Sun et al., 2020",

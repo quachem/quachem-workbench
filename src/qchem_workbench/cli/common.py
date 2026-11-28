@@ -1,10 +1,12 @@
 """What every qcw command shares: exit codes, --json output, errors, paging and the service
 client."""
 
+import errno
 import json
 import re
 from collections.abc import Callable
 from enum import StrEnum
+from pathlib import Path
 from typing import Annotated, Any, NoReturn
 
 import typer
@@ -139,3 +141,28 @@ def count_line(shown: int, total: int, offset: int, noun: str) -> str:
     if offset and shown:
         text += f", from number {offset + 1}"
     return text
+
+
+def write_download(client, path: str, out: Path, force: bool, as_json: bool):
+    """Write the ZIP the service sends for `path` to `out`, through a .part file so that a
+    refusal, a stop part way or Ctrl+C leaves no short file. Returns the size in bytes and the
+    response headers."""
+    out = out.resolve()
+    if out.exists() and not force:
+        fail(f"{out} exists; give --force to replace it", EXIT_INPUT, as_json)
+    if not out.parent.is_dir():
+        fail(f"the folder {out.parent} does not exist", EXIT_INPUT, as_json)
+    partial = out.with_name(out.name + ".part")
+    try:
+        with partial.open("wb") as sink:
+            headers = api(as_json, lambda: client.download(path, sink))
+        size = partial.stat().st_size
+        partial.replace(out)
+    except (typer.Exit, KeyboardInterrupt):
+        partial.unlink(missing_ok=True)
+        raise
+    except OSError as exc:
+        partial.unlink(missing_ok=True)
+        fail(f"could not write {out}: {exc.strerror or exc}",
+             EXIT_STORAGE_FULL if exc.errno == errno.ENOSPC else EXIT_INPUT, as_json)
+    return size, headers

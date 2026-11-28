@@ -1,7 +1,7 @@
 // The one interface every screen uses to reach the workbench. Two adapters implement it:
 // http.ts talks to the service, and mock/mockApi.ts simulates it for development and tests.
 import type {
-  ApprovalLimits, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, ArchiveLinkOut, JobState, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, CheckOut, DepictIn, DepictOut,
+  ApprovalLimits, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, ArchiveLinkOut, PaperLinkOut, JobState, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, CheckOut, DepictIn, DepictOut,
   ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, StartMode, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, StartModeOut, ServiceOut, SetOut, SetPage, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn,
   TargetConfig,
@@ -189,6 +189,14 @@ export interface WorkbenchApi {
    * for 60 seconds. `url` is absolute.
    */
   projectArchive(project: string): Promise<ArchiveLinkOut>;
+  /**
+   * A single-use link to one job's ZIP for a paper: structure, summary, full result, frequencies,
+   * saved peaks, METHODS.md and README.txt. The service builds the ZIP when it answers, so a job
+   * without a completed result is refused here. `url` is absolute.
+   */
+  jobPaper(jobId: string): Promise<PaperLinkOut>;
+  /** A single-use link to a job set's ZIP for a paper, with one methods paragraph for the whole set. */
+  setPaper(setId: string): Promise<PaperLinkOut>;
   /** Keep the SMTP password in the system keyring through the service; it is never stored here. */
   setEmailPassword(password: string): Promise<void>;
   /** Receive job changes, resync requests and link changes until the returned function runs. */
@@ -259,6 +267,8 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
   startMode: { method: "get", path: "/api/v1/service/start-mode", status: 200 },
   setStartMode: { method: "put", path: "/api/v1/service/start-mode", status: 200 },
   projectArchive: { method: "post", path: "/api/v1/projects/{project}/archive-link", status: 200 },
+  jobPaper: { method: "post", path: "/api/v1/jobs/{job_id}/paper-link", status: 200 },
+  setPaper: { method: "post", path: "/api/v1/sets/{set_id}/paper-link", status: 200 },
   setEmailPassword: { method: "put", path: "/api/v1/settings/email-password", status: 204 },
 };
 
@@ -267,6 +277,8 @@ export const NOT_USED: Record<string, string> = {
   "post /api/v1/service/stop": "stopping the service is a command-line action (qcw service stop)",
   "post /api/v1/auth/browser-code": "qcw open requests sign-in codes with the command-line token",
   "get /api/v1/projects/{project}/archive": "the interface downloads through a single-use link (archive-link); this route streams the same archive to the command line, which sends its token",
+  "get /api/v1/jobs/{job_id}/paper": "the interface downloads through a single-use link (paper-link); this route sends the same ZIP to the command line, which sends its token",
+  "get /api/v1/sets/{set_id}/paper": "the interface downloads through a single-use link (paper-link); this route sends the same ZIP to the command line, which sends its token",
   "get /api/v1/downloads/archive": "a browser follows this link itself, with the single-use token the link carries, so no call of the interface reaches it",
   "get /api/v1/events": "subscribe() reads it as Server-Sent Events; its data is a JobOut or, for event: target, a TargetOut, for event: project, a ProjectOut",
   "get /api/v1/editor/vocabulary": "the 3D editor (@qcw/editor) calls the editor routes through its own client",

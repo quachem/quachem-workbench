@@ -1380,7 +1380,7 @@ def test_every_decisions_md_section_that_the_code_cites_exists_as_a_heading():
 def test_no_api_operation_is_both_browser_only_and_editor_window_only():
     from qchem_workbench.cli.coverage import BROWSER_ONLY, WINDOW_ONLY
 
-    assert (len(BROWSER_ONLY), len(WINDOW_ONLY), BROWSER_ONLY & WINDOW_ONLY) == (9, 4, set())
+    assert (len(BROWSER_ONLY), len(WINDOW_ONLY), BROWSER_ONLY & WINDOW_ONLY) == (11, 4, set())
 
 
 # Launches that may start a child without hidden_window_options, each with its reason.

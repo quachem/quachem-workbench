@@ -8,9 +8,9 @@ import { ApiProvider } from "../app/api-context";
 import { LiveProvider } from "../live/LiveProvider";
 import { SetScreen } from "./SetScreen";
 
-async function setup() {
+async function setup(seeded?: string) {
   const mock = new MockWorkbench({ clock: { now: () => Date.parse("2026-11-24T09:00:00Z") } });
-  const { set_id } = await mock.submit({ project: "prj-thesis", input_toml: '[calculation]\ntask = "single-point"\n\n' +
+  const { set_id } = seeded ? { set_id: seeded } : await mock.submit({ project: "prj-thesis", input_toml: '[calculation]\ntask = "single-point"\n\n' +
     '[[molecule]]\nname = "a"\nsmiles = "C"\n\n[[molecule]]\nname = "b"\nsmiles = "O"\n', files: {}, target: "local",
   device: null, not_before: null, after: [], priority: 0, set_name: "pair" });
   const root = createRootRoute({ component: Outlet });
@@ -82,5 +82,21 @@ describe("the set page's ranking", () => {
     const table = await screen.findByRole("table", { name: /^Relative energies/ });
     const first = within(table).getAllByRole("row")[1]!;
     expect(within(first).getAllByRole("cell")[1]!.textContent).toBe("vinyl alcohol");
+  });
+});
+
+describe("a job set's Export section", () => {
+  it("shows one methods paragraph naming every finished molecule", async () => {
+    await setup("set-c2h4o");
+    const paragraph = await screen.findByTestId("set-methods-paragraph");
+    expect(paragraph.textContent).toBe("The values for the three molecules acetaldehyde, vinyl alcohol and oxirane are " +
+      "stand-in values from the workbench's stub engine. No calculation was run, so they must not be reported as results.");
+  });
+
+  it("asks the service for the set's ZIP for a paper", async () => {
+    const mock = await setup("set-c2h4o");
+    const setPaper = vi.spyOn(mock, "setPaper");
+    await userEvent.click(await screen.findByRole("button", { name: "Download for a paper (ZIP)" }));
+    expect(setPaper).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,8 +1,39 @@
 {
   "$defs": {
+    "Citation": {
+      "properties": {
+        "full": {
+          "title": "Full",
+          "type": "string"
+        },
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "short": {
+          "title": "Short",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "short",
+        "full"
+      ],
+      "title": "Citation",
+      "type": "object"
+    },
     "ComparisonOut": {
       "description": "The comparison of a job set's energies, one group per method and basis set (core/\nisomers.py). The chemistry choices it makes are provisional until the chemist collaborator's\nreview (docs/decisions.md, \"Job-set comparison (provisional)\").",
       "properties": {
+        "citations": {
+          "description": "The references the methods text cites, in the order it first cites them; empty for stand-in results.",
+          "items": {
+            "$ref": "#/$defs/Citation"
+          },
+          "title": "Citations",
+          "type": "array"
+        },
         "gas_phase": {
           "const": "All results are gas-phase values.",
           "title": "Gas Phase",
@@ -15,6 +46,18 @@
           "title": "Groups",
           "type": "array"
         },
+        "methods_paragraph": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The methods text of the set's completed results: one paragraph per level of theory, each naming its molecules, separated by a blank line; null before any job of the set has a completed result.",
+          "title": "Methods Paragraph"
+        },
         "stand_in": {
           "description": "True when the stub engine wrote any of the results: their values are stand-ins and no calculation was run.",
           "title": "Stand In",
@@ -24,7 +67,9 @@
       "required": [
         "groups",
         "gas_phase",
-        "stand_in"
+        "stand_in",
+        "methods_paragraph",
+        "citations"
       ],
       "title": "ComparisonOut",
       "type": "object"

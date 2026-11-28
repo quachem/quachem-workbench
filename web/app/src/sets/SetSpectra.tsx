@@ -3,6 +3,7 @@
 // broadening (chem/spectrum.ts), and the service scores the match (core/spectrum_match.py); the
 // score is provisional (docs/decisions.md, "Spectrum match score (provisional)").
 import { useMutation } from "@tanstack/react-query";
+import { Download } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { Field, Fieldset, Hint } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,8 @@ import { parseJcamp } from "../chem/jcamp";
 import { broadened, DEFAULT_FWHM_CM1, DEFAULT_SCALE_FACTOR, parsePeakList, readSpectrumRows, scaledTrace,
   scaleModes, type TraceKind } from "../chem/spectrum";
 import { ErrorNote, Marking } from "../ui/Badges";
+import { downloadText } from "../ui/download";
+import { setSpectraCsv } from "../chem/export";
 
 const W = 760;
 const PAD = { left: 48, right: 12, top: 12, bottom: 36 };
@@ -148,6 +151,8 @@ export function SetSpectra({ setId, results }: { setId: string; results: readonl
         {peaks.length > 0 && <span><LineSample className="measured" />Dashed lines: your measured peaks</span>}
         {trace && <span><LineSample className="trace" />Dashed curve: {trace.name}</span>}
       </div>
+      <p className="my-2"><Button type="button" variant="outline" disabled={!valid || molecules.length === 0}
+        onClick={() => downloadText("spectra.csv", setSpectraCsv(molecules, factor, fwhm), "text/csv")}><Download />Download the spectra (CSV)</Button></p>
       {stacked && <Hint>Each stacked spectrum is scaled to its own strongest band.</Hint>}
 
       <h2>Which isomer did I make?</h2>

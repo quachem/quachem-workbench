@@ -5,10 +5,8 @@ credentials and error documents as every other route. The PubChem name lookup us
 own client (chem/pubchem.py).
 """
 
-import re
 import threading
 from typing import Annotated, Any, Literal
-from urllib.parse import quote
 
 import anyio.to_thread
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
@@ -45,6 +43,7 @@ from ..storage.archive import (
     stream_export,
 )
 from .app import Ctx, Who, errors
+from .downloads import ZipDownload, disposition, zip_response
 
 router = APIRouter(prefix="/api/v1")
 MAX_STRUCTURE_CHARS = 1_000_000
@@ -366,12 +365,6 @@ def lookup_name(q: Annotated[str, Query(min_length=1, max_length=MAX_NAME_CHARS,
     return NameLookupOut(**ctx.pubchem.lookup(q).model_dump())
 
 
-def _disposition(folder: str) -> str:
-    safe = re.sub(r"[^A-Za-z0-9._-]", "_", folder)
-    header = f'attachment; filename="{safe}.zip"'
-    return header if safe == folder else f"{header}; filename*=UTF-8''{quote(folder)}.zip"
-
-
 def _reserve_archive(key: str) -> None:
     """Take one of the two archive slots and the project's own, or raise Busy."""
     with _ARCHIVING_LOCK:
@@ -428,7 +421,7 @@ def _archive_response(ctx, info, plan=None) -> Response:
         _release_archive(key)
         raise
     return _ArchiveResponse(stream, media_type="application/zip", headers={
-        "Content-Disposition": _disposition(info.path.name), "Cache-Control": "no-store",
+        "Content-Disposition": disposition(info.path.name), "Cache-Control": "no-store",
         "X-QCW-Archive-Files": str(plan.files), "X-QCW-Archive-Skipped": str(len(plan.skipped)),
         "X-Accel-Buffering": "no"})
 
@@ -484,11 +477,13 @@ _DOWNLOAD_TOKEN = APIKeyQuery(name="token", scheme_name="downloadToken", auto_er
 @router.get("/downloads/archive", response_class=Response, responses={
     **errors(409, 507, validates=False),
     200: {"description": "The archive the token was issued for, streamed as in "
-                        "GET /projects/{project}/archive.",
+                        "GET /projects/{project}/archive, or the download for a paper it was "
+                        "issued for, as in GET /jobs/{job_id}/paper or GET /sets/{set_id}/paper.",
           "content": {"application/zip": {"schema": {"type": "string", "format": "binary"}}}}})
 def download_archive(ctx: Ctx, token: Annotated[str | None, Depends(_DOWNLOAD_TOKEN)]) -> Response:
     """Fetch an archive with a single-use token, as a browser does when it follows the link from
-    POST /projects/{project}/archive-link. The token is not a session: it opens this one
+    POST /projects/{project}/archive-link, POST /jobs/{job_id}/paper-link or
+    POST /sets/{set_id}/paper-link. The token is not a session: it opens this one
     download and is gone, whether or not the download succeeds. 401 for a token that is unknown,
     used or older than 60 seconds."""
     taken = ctx.downloads.take(token)
@@ -496,6 +491,8 @@ def download_archive(ctx: Ctx, token: Annotated[str | None, Depends(_DOWNLOAD_TO
         raise HTTPException(401, "this download link is not valid: it works once, for 60 seconds; "
                                  "ask for a new one")
     project_id, plan = taken
+    if isinstance(plan, ZipDownload):
+        return zip_response(plan)
     return _archive_response(ctx, ctx.storage.project(project_id), plan)
 
 

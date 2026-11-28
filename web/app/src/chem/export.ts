@@ -4,7 +4,7 @@
 // job used, and marks a structure that is not a minimum.
 import type { IsomerGroup, JobOut, Molecule, ResultOut } from "../api/types";
 import { notMinimumCause, notMinimumLabel, provisionalLine, type SettingLabels } from "../format/labels";
-import type { Mode } from "./spectrum";
+import { broadened, scaleModes, type Mode } from "./spectrum";
 import { isStub, STUB_NOTICE } from "./stub";
 import { dipoleMagnitude, formatHartree, fromHartree } from "./units";
 
@@ -114,5 +114,33 @@ export function frequenciesJcamp(name: string, modes: readonly Mode[], factor: n
     "##PEAK TABLE=(XY..XY)",
     ...real.map((m) => `${Number(m.scaled.toFixed(4))}, ${m.intensity}`),
     "##END=",
+  ].join("\n") + "\n";
+}
+
+/** Every final structure of a set's results in one XYZ file, one after another. */
+export function structuresXyz(results: readonly { job: JobOut; out: ResultOut }[]): string {
+  return results.flatMap(({ job, out }) => out.result.final_molecule
+    ? [moleculeXyz(out.result.final_molecule, `${job.name} ${job.method}/${job.basis} job ${job.job_id} (gas phase)`, isStub(out))]
+    : []).join("");
+}
+
+/**
+ * The predicted IR spectrum of each molecule with frequencies, one column of broadened intensity
+ * (km/mol) per molecule on a 2 cm⁻¹ grid from 400 to 4000 cm⁻¹, scaled by `factor` and broadened to
+ * `fwhm` as the job set page draws them.
+ */
+export function setSpectraCsv(results: readonly { job: JobOut; out: ResultOut }[], factor: number, fwhm: number): string {
+  const withModes = results.filter(({ out }) => out.result.vibrations);
+  const curves = withModes.map(({ out }) => {
+    const vib = out.result.vibrations!;
+    return broadened(scaleModes(vib.frequencies_cm1, vib.ir_intensities_km_mol, factor), fwhm, 400, 4000, 2);
+  });
+  const quoted = (name: string) => `"${name.replace(/"/g, '""')}"`;
+  return [
+    ...(withModes.some(({ out }) => isStub(out)) ? [`# ${STUB_EXPORT_LINE}`] : []),
+    "# Predicted IR spectra (Lorentzian bands, imaginary modes left out); gas-phase values; intensity in km/mol",
+    `# Scale factor ${factor}; line width ${fwhm} cm-1`,
+    `wavenumber_cm1,${withModes.map(({ job }) => quoted(job.name)).join(",")}`,
+    ...(curves[0]?.x ?? []).map((x, i) => [x, ...curves.map((c) => Number(c.y[i]!.toPrecision(6)))].join(",")),
   ].join("\n") + "\n";
 }

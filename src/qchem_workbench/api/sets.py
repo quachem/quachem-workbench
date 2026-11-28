@@ -1,13 +1,17 @@
 """Routes that treat a job set as one thing: the grouped job listing, in which each job set is
-one entry beside the jobs that are in no set, and the comparison of a set's energies."""
+one entry beside the jobs that are in no set, the comparison of a set's energies and the set's
+download for a paper."""
 
+import dataclasses
 from typing import Annotated
 
 from fastapi import APIRouter, Query
+from fastapi.responses import Response
 
 from ..core.bundle import OUTPUT_DIR, RESULT_FILE
 from ..core.errors import InputError
-from ..core.isomers import Conditions, IsomerInput, compare
+from ..core.isomers import IsomerInput, compare, result_isomer_input
+from ..core.methods_text import set_citations, set_methods_paragraph
 from ..core.result import Result, is_stub, read_result
 from ..core.spectrum_match import (
     BEST_MARGIN,
@@ -19,8 +23,11 @@ from ..core.spectrum_match import (
     best_match,
     match_score,
 )
+from ..jobs.manager import InvalidOperation
 from ..jobs.model import JobState
+from ..storage.paper import paper_zip
 from .app import Ctx, Who, _set, errors
+from .downloads import zip_response
 from .models import (
     GAS_PHASE,
     MAX_NAME_CHARS,
@@ -28,6 +35,7 @@ from .models import (
     ComparisonOut,
     EntryPage,
     JobEntry,
+    PaperLinkOut,
     SetCalculation,
     SetSummaryOut,
     SpectrumMatchIn,
@@ -36,6 +44,7 @@ from .models import (
     StateCounts,
     job_outs,
 )
+from .results import PAPER_ZIP_RESPONSE, paper_download, paper_entry, paper_link
 
 router = APIRouter(prefix="/api/v1")
 
@@ -109,29 +118,8 @@ def isomer_input(job, result: Result | None) -> IsomerInput:
     """One job of a set as the comparison reads it; a job without a completed result has no
     energies, and `pending` says whether one may still come."""
     pending = job.state not in (JobState.FINISHED, JobState.FAILED, JobState.CANCELLED)
-    done = result is not None and result.status == "completed"
-    if not done or result is None:
-        return IsomerInput(job_id=job.job_id, name=job.name, method=job.method, basis=job.basis,
-                           elements=None, energy_hartree=None, pending=pending)
-    vib, thermo, molecule = result.vibrations, result.thermochemistry, result.final_molecule
-    grid = result.provenance.settings.get("grid_level")
-    return IsomerInput(
-        job_id=job.job_id, name=job.name, method=job.method, basis=job.basis,
-        elements=list(molecule.elements) if molecule else None,
-        energy_hartree=result.energy_hartree,
-        charge=molecule.charge if molecule else 0,
-        multiplicity=molecule.multiplicity if molecule else 1,
-        pending=False,
-        gibbs_hartree=thermo.gibbs_hartree if thermo else None,
-        zpe_hartree=thermo.zpe_hartree if thermo else None,
-        enthalpy_hartree=thermo.enthalpy_hartree if thermo else None,
-        conditions=(Conditions(temperature_k=thermo.temperature_k, pressure_pa=thermo.pressure_pa)
-                    if thermo else None),
-        is_minimum=vib.is_minimum if vib else None,
-        imaginary_frequencies_cm1=[f for f in vib.frequencies_cm1 if f < 0] if vib else [],
-        grid_level=grid.value if grid is not None and isinstance(grid.value, int) else None,
-        ecp=dict(result.provenance.ecp) if result.provenance.ecp is not None else None,
-        stand_in=is_stub(result))
+    return result_isomer_input(job.job_id, job.name, job.method, job.basis, result,
+                               pending=pending)
 
 
 def set_results(ctx, set_id: str) -> list[tuple[object, Result | None]]:
@@ -143,16 +131,20 @@ def set_results(ctx, set_id: str) -> list[tuple[object, Result | None]]:
 @router.get("/sets/{set_id}/comparison", response_model=ComparisonOut,
             responses=errors(404, validates=False))
 def set_comparison(set_id: str, ctx: Ctx, who: Who) -> ComparisonOut:
-    """The set's energies compared: one group per method and basis set, each ranked lowest
+    """The set's energies compared, with the methods text of its completed results: one group
+    per method and basis set, each ranked lowest
     first by ΔG when every job with a result has one and otherwise by ΔE, with ΔE+ZPE, ΔH,
     Boltzmann populations at the Gibbs energies' own temperature, a minimum check per job and a
     sentence in each unit that states the ranking. Jobs without a completed result are listed
     last. Structures of different charge are not compared; different spin states, integration
     grids and effective core potentials are compared with a warning."""
     pairs = set_results(ctx, set_id)
+    done = [(j.name, r) for j, r in pairs if r is not None and r.status == "completed"]
     return ComparisonOut(groups=compare([isomer_input(j, r) for j, r in pairs]),
                          gas_phase=GAS_PHASE,
-                         stand_in=any(r is not None and is_stub(r) for _, r in pairs))
+                         stand_in=any(r is not None and is_stub(r) for _, r in pairs),
+                         methods_paragraph=set_methods_paragraph(done) if done else None,
+                         citations=[dataclasses.asdict(c) for c in set_citations(done)])
 
 
 @router.post("/sets/{set_id}/spectrum-match", response_model=SpectrumMatchOut,
@@ -198,3 +190,36 @@ def set_spectrum_match(set_id: str, body: SpectrumMatchIn, ctx: Ctx,
         rows=rows, kind=kind, best_job_id=best, best_note=best_note, note=SPECTRUM_MATCH_NOTE,
         explanation=(TRACE_EXPLANATION if kind == "trace" else PEAK_EXPLANATION) + " "
         + COMMON_EXPLANATION)
+
+
+def set_paper_download(ctx, set_id: str):
+    name = _set(ctx, set_id).name
+    pairs = set_results(ctx, set_id)
+    entries = [paper_entry(ctx, j.job_id, r) for j, r in pairs]
+    if not any(e.completed for e in entries):
+        raise InvalidOperation(f"no job of the job set {name} has a completed result, so there "
+                               "is nothing to download for a paper")
+    comparison = compare([isomer_input(j, r) for j, r in pairs])
+    return paper_download(name, paper_zip(entries, set_name=name, comparison=comparison))
+
+
+@router.get("/sets/{set_id}/paper", response_class=Response,
+            responses={**errors(404, 409, validates=False), **PAPER_ZIP_RESPONSE})
+def set_paper(set_id: str, ctx: Ctx, who: Who) -> Response:
+    """A job set as one ZIP for a paper: one folder per molecule with the files of
+    GET /jobs/{job_id}/paper, every structure in structures.xyz, the comparison of the set's
+    energies (comparison.csv), each molecule's predicted IR spectrum on one 2 cm⁻¹ grid
+    (spectra.csv), METHODS.md with one methods paragraph per level of theory naming its
+    molecules and one numbered reference list, and README.txt. 409 when no job has a completed
+    result or the ZIP is above 200 MB."""
+    return zip_response(set_paper_download(ctx, set_id))
+
+
+@router.post("/sets/{set_id}/paper-link", response_model=PaperLinkOut,
+             responses=errors(403, 404, 409, validates=False))
+def set_paper_link(set_id: str, ctx: Ctx, who: Who) -> PaperLinkOut:
+    """A single-use link to the ZIP of GET /sets/{set_id}/paper, for a browser that downloads by
+    following a link; the ZIP is built now, so a set that cannot be downloaded answers 409 here.
+    The link works once, for 60 seconds."""
+    download = set_paper_download(ctx, set_id)
+    return paper_link(ctx, _set(ctx, set_id).project_id, download)

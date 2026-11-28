@@ -1,17 +1,29 @@
-"""Routes for a job's IR tab: the scale factors on offer for its result, and the researcher's IR
-data saved with the job (measured peaks, a measured trace, the chosen factor and line width)."""
+"""Routes for a job's IR tab and Export tab: the scale factors on offer for its result, the
+researcher's IR data saved with the job (measured peaks, a measured trace, the chosen factor and
+line width), and the download for a paper."""
 
 import dataclasses
+import io
+import logging
+import zipfile
 from datetime import UTC, datetime
 
 from fastapi import APIRouter
+from fastapi.responses import Response
 from pydantic import ValidationError
 
 from ..core import scale_factors
 from ..core.errors import InputError
+from ..core.result import Result
+from ..jobs.manager import InvalidOperation
 from ..storage.annotations import IrAnnotations, IrAnnotationStore, Trace, check_size
+from ..storage.base import CorruptRecord
+from ..storage.paper import PaperEntry, paper_zip
 from .app import Ctx, Who, _checked_id, _validation_text, errors, finished_result
-from .models import IrAnnotationsIn, ScaleFactorOut, ScaleFactorsOut
+from .downloads import ZipDownload, zip_response
+from .models import IrAnnotationsIn, PaperLinkOut, ScaleFactorOut, ScaleFactorsOut
+
+log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1")
 
@@ -68,3 +80,70 @@ def save_job_ir_annotations(job_id: str, body: IrAnnotationsIn, ctx: Ctx,
         raise InputError(_validation_text(exc.errors())) from exc
     store.save(record, base=body.base_updated_at)
     return record
+
+
+# The download for a paper ------------------------------------------------------------------
+
+PAPER_ZIP_RESPONSE = {
+    200: {"description": "The ZIP for a paper. The header X-QCW-Archive-Files says how many files "
+                         "it holds.",
+          "headers": {"X-QCW-Archive-Files": {"schema": {"type": "integer"}}},
+          "content": {"application/zip": {"schema": {"type": "string", "format": "binary"}}}}}
+
+
+def paper_entry(ctx, job_id: str, result: Result | None) -> PaperEntry:
+    """One job of a download for a paper, with the IR data saved with it. An IR record that
+    cannot be read is left out, and the service log says why."""
+    spec = ctx.storage.spec(job_id)
+    calc = spec.calculation
+    annotations = None
+    try:
+        annotations = _store(ctx, job_id).load()
+    except CorruptRecord as exc:
+        log.warning("the download for a paper leaves out the IR data of job %s: %s", job_id, exc)
+    return PaperEntry(job_id=job_id, name=spec.name, task=calc.task.value,
+                      method=calc.value("method"), basis=calc.value("basis"), result=result,
+                      provisional_defaults=tuple(calc.provisional_defaults()),
+                      annotations=annotations)
+
+
+def paper_download(stem: str, data: bytes) -> ZipDownload:
+    return ZipDownload(stem=f"{stem}-for-paper", data=data,
+                       files=len(zipfile.ZipFile(io.BytesIO(data)).namelist()))
+
+
+def job_paper_download(ctx, job_id: str) -> ZipDownload:
+    result = finished_result(ctx, job_id)
+    if result.status != "completed":
+        raise InvalidOperation(f"the calculation of job {job_id} failed, so there is nothing "
+                               "to download for a paper")
+    entry = paper_entry(ctx, job_id, result)
+    return paper_download(entry.name, paper_zip([entry], set_name=None))
+
+
+def paper_link(ctx, project_id: str, download: ZipDownload) -> PaperLinkOut:
+    token = ctx.downloads.issue(project_id, download)
+    return PaperLinkOut(url=f"/api/v1/downloads/archive?token={token}",
+                        filename=f"{download.stem}.zip", expires_in_seconds=ctx.downloads.ttl,
+                        files=download.files, bytes=len(download.data))
+
+
+@router.get("/jobs/{job_id}/paper", response_class=Response,
+            responses={**errors(404, 409, validates=False), **PAPER_ZIP_RESPONSE})
+def job_paper(job_id: str, ctx: Ctx, who: Who) -> Response:
+    """A finished job as one ZIP for a paper: the structure (XYZ), the summary (text), the full
+    result (JSON), the frequencies scaled by the factor saved with the job (CSV), the measured
+    peaks saved with it (JSON), METHODS.md with the methods paragraph and its numbered references,
+    and README.txt, which says what each file holds. 409 for a job without a completed result or
+    a ZIP above 200 MB."""
+    return zip_response(job_paper_download(ctx, _checked_id(job_id, "job")))
+
+
+@router.post("/jobs/{job_id}/paper-link", response_model=PaperLinkOut,
+             responses=errors(403, 404, 409, validates=False))
+def job_paper_link(job_id: str, ctx: Ctx, who: Who) -> PaperLinkOut:
+    """A single-use link to the ZIP of GET /jobs/{job_id}/paper, for a browser that downloads by
+    following a link. The ZIP is built now, so a job that cannot be downloaded answers 409 here;
+    the link works once, for 60 seconds."""
+    download = job_paper_download(ctx, _checked_id(job_id, "job"))
+    return paper_link(ctx, ctx.storage.spec(job_id).project_id, download)

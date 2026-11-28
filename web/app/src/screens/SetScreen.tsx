@@ -19,7 +19,9 @@ import { GAS_PHASE } from "../format/labels";
 import { fromLocalInput } from "../format/time";
 import { ErrorNote, StateBadge, StubNotice } from "../ui/Badges";
 import { ConfirmDialog } from "../ui/Dialog";
-import { setEnergiesCsv } from "../chem/export";
+import { resultSummaryText, setEnergiesCsv, structuresXyz } from "../chem/export";
+import { CopyBlock } from "../ui/CopyBlock";
+import { PaperDownload } from "../ui/PaperDownload";
 
 export function SetScreen({ setId }: { setId: string }) {
   const api = useApi();
@@ -43,6 +45,7 @@ export function SetScreen({ setId }: { setId: string }) {
   const groups = comparison.data?.groups ?? [];
   const standIn = comparison.data?.stand_in ?? false;
   const csv = () => setEnergiesCsv(groups, standIn);
+  const name = set.data?.name ?? setId;
   const results: SetResult[] = jobs.flatMap((job, i) => {
     const out = outs[i]?.data;
     return out && out.summary.status === "completed" ? [{ job, out }] : [];
@@ -59,7 +62,6 @@ export function SetScreen({ setId }: { setId: string }) {
           <label className="flex items-center gap-2">Units <span className="w-32"><NativeSelect value={unit} onChange={(e) => setUnit(e.target.value as EnergyUnit)}>
             <NativeSelectOption>kJ/mol</NativeSelectOption><NativeSelectOption>kcal/mol</NativeSelectOption><NativeSelectOption>eV</NativeSelectOption></NativeSelect></span></label>
           {projectId && <Button asChild variant="outline"><Link to="/submit" search={{ project: projectId }}><Plus />New job in this project</Link></Button>}
-          <Button type="button" variant="outline" onClick={() => downloadText(`${set.data?.name ?? setId}-energies.csv`, csv(), "text/csv")}><Download />Download the table (CSV)</Button>
         </PanelActions>
       </PanelHead>
       {standIn && <StubNotice />}
@@ -68,6 +70,36 @@ export function SetScreen({ setId }: { setId: string }) {
       {groups.map((g) => <Ranking key={g.level} group={g} unit={unit} by={by} onBy={setBy} />)}
       <SideBySide results={results} groups={groups} unit={unit} />
       <SetSpectra setId={setId} results={results} />
+      <h2>Export</h2>
+      <div className="my-2 flex flex-wrap gap-2">
+        <PaperDownload fetchLink={() => api.setPaper(setId)}>Download for a paper (ZIP)</PaperDownload>
+      </div>
+      <Hint>One ZIP with a folder per molecule (structure, summary, full result, frequencies and measured peaks),
+        every structure in one XYZ file, the energy table, the predicted spectra on one grid, and one methods
+        paragraph for the whole set with its references.</Hint>
+      {comparison.data?.methods_paragraph && (
+        <>
+          <h3>Methods paragraph</h3>
+          <CopyBlock label="methods paragraph" text={comparison.data.methods_paragraph} testId="set-methods-paragraph"
+            className="methods rounded-md bg-head px-3 py-2 leading-relaxed whitespace-pre-line">{comparison.data.methods_paragraph}</CopyBlock>
+          {!standIn && comparison.data.citations.length > 0 && (
+            <>
+              <h3>References</h3>
+              <CopyBlock as="ol" label="references" text={comparison.data.citations.map((c, i) => `${i + 1}. ${c.full}`).join("\n")}
+                className="list-decimal pl-5">{comparison.data.citations.map((c) => <li key={c.key}>{c.full}</li>)}</CopyBlock>
+            </>
+          )}
+        </>
+      )}
+      <div className="my-2 flex flex-wrap gap-2">
+        <Button type="button" variant="outline" disabled={results.length === 0} onClick={() => downloadText(`${name}-structures.xyz`,
+          structuresXyz(results))}><Download />Download every structure (XYZ)</Button>
+        <Button type="button" variant="outline" disabled={results.length === 0} onClick={() => downloadText(`${name}-summaries.txt`,
+          results.map(({ job, out }) => resultSummaryText(job, out)).join("\n"))}><Download />Download the summaries (text)</Button>
+        <Button type="button" variant="outline" disabled={results.length === 0} onClick={() => downloadText(`${name}-results.json`,
+          JSON.stringify(results.map(({ out }) => out), null, 2) + "\n", "application/json")}><Download />Download the full results (JSON)</Button>
+        <Button type="button" variant="outline" onClick={() => downloadText(`${name}-energies.csv`, csv(), "text/csv")}><Download />Download the energy table (CSV)</Button>
+      </div>
       <h2>Jobs</h2>
       <ul className="my-2 flex flex-col gap-1.5">{jobs.map((j) => <li key={j.job_id} className="flex items-center gap-2"><Link to="/jobs/$jobId" params={{ jobId: j.job_id }}>{j.name}</Link> <StateBadge job={j} /></li>)}</ul>
       {jobs.some((j) => j.state === "queued") && (

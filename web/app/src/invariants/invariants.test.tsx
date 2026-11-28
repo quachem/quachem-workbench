@@ -168,7 +168,8 @@ describe("invariants", () => {
     for (const id of ["job-water", "job-acetaldehyde"]) {
       const out = RESULTS[id]!;
       downloads.mockClear();
-      const { unmount } = render(<ExportPanel job={job(id)} out={out} />);
+      const { unmount } = render(<ApiProvider api={new MockWorkbench()}><QueryClientProvider client={new QueryClient()}>
+        <ExportPanel job={job(id)} out={out} /></QueryClientProvider></ApiProvider>);
       for (const label of ["Download the structure (XYZ)", "Download the summary (text)",
         "Download the full result (JSON)"]) fireEvent.click(screen.getByText(label));
       const [xyz, summary, json] = downloads.mock.calls.map((c) => c[1]);

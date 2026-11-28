@@ -265,3 +265,71 @@ def test_an_unfinished_job_holds_the_populations_back(api_env, completed_result)
     [group] = _comparison(api_env, jobs[0]["set_id"])["groups"]
     assert group["population_note"] == ("Populations appear when every structure has a Gibbs "
                                         "energy; oxirane has none yet.")
+
+
+# The download for a paper ------------------------------------------------------------------
+
+def test_a_sets_paper_download_names_every_molecule_in_one_methods_paragraph(
+        api_env, completed_result):
+    import io
+    import zipfile
+    set_id = _finished_isomers(api_env, completed_result)[0]["set_id"]
+    response = api_env.client.get(f"/api/v1/sets/{set_id}/paper", headers=api_env.auth())
+    assert response.status_code == 200, response.text
+    assert response.headers["content-disposition"] == (
+        'attachment; filename="C2H4O_isomers-for-paper.zip"; '
+        "filename*=UTF-8''C2H4O%20isomers-for-paper.zip")
+    z = zipfile.ZipFile(io.BytesIO(response.content))
+    assert "Calculations on the three molecules acetaldehyde, vinyl alcohol and oxirane used" \
+        in z.read("METHODS.md").decode()
+    assert {"comparison.csv", "spectra.csv", "structures.xyz",
+            "oxirane/oxirane-result.json"} <= set(z.namelist())
+
+
+def test_a_sets_paper_link_downloads_the_same_zip_once(api_env, completed_result):
+    set_id = _finished_isomers(api_env, completed_result)[0]["set_id"]
+    link = api_env.browser().post(f"/api/v1/sets/{set_id}/paper-link").json()
+    assert link["filename"] == "C2H4O isomers-for-paper.zip"
+    first = api_env.client.get(link["url"])
+    assert (first.status_code, first.headers["x-qcw-archive-files"]) == (200, str(link["files"]))
+    assert api_env.client.get(link["url"]).status_code == 401
+
+
+def test_a_set_without_a_completed_result_has_no_paper_download(api_env):
+    set_id = _post(api_env, ISOMERS, set_name="C2H4O isomers")["jobs"][0]["set_id"]
+    response = api_env.client.get(f"/api/v1/sets/{set_id}/paper", headers=api_env.auth())
+    assert response.status_code == 409
+    assert response.json()["detail"] == ("no job of the job set C2H4O isomers has a completed "
+                                         "result, so there is nothing to download for a paper")
+
+
+def test_a_jobs_paper_download_holds_its_files(api_env, completed_result):
+    import io
+    import zipfile
+    job = _finished_isomers(api_env, completed_result)[0]
+    response = api_env.client.get(f"/api/v1/jobs/{job['job_id']}/paper", headers=api_env.auth())
+    assert response.status_code == 200, response.text
+    assert sorted(zipfile.ZipFile(io.BytesIO(response.content)).namelist()) == [
+        "METHODS.md", "README.txt", "acetaldehyde-frequencies.csv", "acetaldehyde-result.json",
+        "acetaldehyde-summary.txt", "acetaldehyde.xyz"]
+
+
+def test_a_queued_job_has_no_paper_download(api_env):
+    job = _post(api_env, [("water", "O")])["jobs"][0]
+    response = api_env.client.post(f"/api/v1/jobs/{job['job_id']}/paper-link",
+                                   headers=api_env.auth())
+    assert response.status_code == 409
+
+
+def test_the_comparison_carries_one_methods_paragraph_for_the_set(api_env, completed_result):
+    set_id = _finished_isomers(api_env, completed_result)[0]["set_id"]
+    body = _comparison(api_env, set_id)
+    assert body["methods_paragraph"].startswith(
+        "Calculations on the three molecules acetaldehyde, vinyl alcohol and oxirane used PySCF")
+    assert [c["key"] for c in body["citations"]][:1] == ["pyscf"]
+
+
+def test_the_comparison_of_a_set_without_results_has_no_methods_paragraph(api_env):
+    set_id = _post(api_env, ISOMERS, set_name="C2H4O isomers")["jobs"][0]["set_id"]
+    body = _comparison(api_env, set_id)
+    assert (body["methods_paragraph"], body["citations"]) == (None, [])
