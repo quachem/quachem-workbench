@@ -824,9 +824,9 @@ def test_a_job_names_the_jobs_it_waits_for_in_the_order_of_depends_on(api_env):
         [second, first], ["water-2", "water-1"])
 
 
-def test_creating_a_project_sends_a_project_event(api_env):
+def test_creating_a_project_sends_a_project_event(api_env, tmp_path):
     seq_before = api_env.ctx.bus.publish("job", {})
-    r = api_env.client.post("/api/v1/projects", headers=api_env.auth(), json={"name": "New"})
+    r = api_env.client.post("/api/v1/projects", headers=api_env.auth(), json={"name": "New", "path": str(tmp_path / "new")})
     events = [(kind, data) for seq, kind, data in api_env.ctx.bus._backlog
               if seq > int(seq_before.split(":")[1])]
     assert (r.status_code, [(kind, data["name"]) for kind, data in events]) == (
