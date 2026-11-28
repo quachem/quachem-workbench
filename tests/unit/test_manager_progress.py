@@ -144,9 +144,10 @@ def test_a_single_point_in_its_scf_reads_stage_1_of_1_since_the_job_started_runn
     manager = manager_env.manager()
     job_id = _running(manager_env, manager)
     _append(manager_env, job_id, ProgressRecord(at=AT, stage="scf"))
-    manager_env.tick(manager)
+    manager_env.tick(manager)  # the service reads the record now, on its clock
+    read_at = manager_env.clock.now
     view = manager.view(job_id)
     [running_at] = [h.at for h in view.status.history if h.state == JobState.RUNNING]
     p = view_progress(view)
-    assert (p.stage_index, p.stage_count, p.stage_started_at, p.job_started_at) == (
-        1, 1, AT, running_at)
+    assert (p.stage_index, p.stage_count, p.stage_started_at, p.job_started_at,
+            p.measured_at) == (1, 1, read_at, running_at, read_at)

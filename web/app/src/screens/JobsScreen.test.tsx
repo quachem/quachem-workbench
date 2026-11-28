@@ -28,7 +28,7 @@ function setup(extraJobs: number, failJobsWith?: ApiError) {
   return { api: mock, clock };
 }
 
-const rowCount = () => within(screen.getByRole("table", { name: "Jobs" })).getAllByRole("row").length - 1;
+const rowCount = () => within(screen.getByRole("treegrid", { name: "Jobs" })).getAllByRole("row").length - 1;
 
 describe("the jobs page paging", () => {
   it("shows no paging controls when every job fits on the page", async () => {
@@ -41,7 +41,7 @@ describe("the jobs page paging", () => {
     setup(240);
     expect(await screen.findByText("Showing 200 of 247")).toBeTruthy();
     expect(rowCount()).toBe(200);
-    const firstRow = within(screen.getByRole("table", { name: "Jobs" })).getAllByRole("row")[1]!;
+    const firstRow = within(screen.getByRole("treegrid", { name: "Jobs" })).getAllByRole("row")[1]!;
     expect(within(firstRow).getByText("mol-1")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Previous page" }) as HTMLButtonElement).disabled).toBe(true);
   });
@@ -93,7 +93,7 @@ describe("the jobs page paging", () => {
   it("gives the calculation cell its full text, which a screen reader reads, and shows it in the title", async () => {
     setup(0);
     const row = (await screen.findByText("C2H4O isomers")).closest("tr")!;
-    const cell = within(row).getAllByRole("cell")[1]!;
+    const cell = within(row).getAllByRole("gridcell")[1]!;
     const full = "Optimisation then frequencies, r2scan-3c/def2-mtzvpp";
     expect([cell.textContent, cell.querySelector("[title]")?.getAttribute("title")]).toEqual([full, full]);
   });
@@ -144,7 +144,7 @@ describe("the jobs page progress", () => {
   it("shows a running job's latest stage in its row as progress events arrive, without fetching the list again", async () => {
     // The seeded opt-freq job has run for 48 s of its 90 s; the mock reports each stage in turn.
     const { api, clock } = setup(0);
-    const row = () => within(screen.getByRole("table", { name: "Jobs" })).getByText("water, tight convergence").closest("tr")!;
+    const row = () => within(screen.getByRole("treegrid", { name: "Jobs" })).getByText("water, tight convergence").closest("tr")!;
     await screen.findByText("water, tight convergence");
     const fetches = vi.spyOn(api, "jobEntries");
     clock.t += 30_000;

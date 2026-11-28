@@ -177,18 +177,20 @@ def test_the_planned_stages_follow_the_runners_order(task, stages):
     assert planned_stages(task) == stages
 
 
-def test_a_trail_dates_its_stage_from_the_first_record_of_that_stage():
+def test_a_trail_dates_its_stage_from_the_first_record_of_that_stage_on_the_service_clock():
+    # The engine wrote its newest record at AT + 50 s on its clock; the service read it at
+    # AT + 60 s on its own, so every record of the read moves 10 s later.
     records = [ProgressRecord(at=AT, stage="optimisation"),
                step(1, -76.0).model_copy(update={"at": AT + timedelta(seconds=10)}),
                ProgressRecord(at=AT + timedelta(seconds=40), stage="final_scf"),
                ProgressRecord(at=AT + timedelta(seconds=50), stage="final_scf")]
-    trail = ProgressTrail.extend(None, records)
-    assert (trail.first_at, trail.stage_started_at, trail.latest.at) == (
-        AT, AT + timedelta(seconds=40), AT + timedelta(seconds=50))
+    trail = ProgressTrail.extend(None, records, AT + timedelta(seconds=60))
+    assert (trail.first_at, trail.stage_started_at) == (
+        AT + timedelta(seconds=10), AT + timedelta(seconds=50))
 
 
 def test_a_trail_keeps_the_energies_of_the_optimisation_steps_in_order():
     trail = ProgressTrail.extend(None, [ProgressRecord(at=AT, stage="optimisation"),
-                                        step(1, -76.0), step(2, -76.1)])
-    trail = ProgressTrail.extend(trail, [step(3, -76.15)])
+                                        step(1, -76.0), step(2, -76.1)], AT)
+    trail = ProgressTrail.extend(trail, [step(3, -76.15)], AT)
     assert trail.energies_hartree == (-76.0, -76.1, -76.15)

@@ -189,7 +189,7 @@ def test_jobs_grouped_lists_a_set_as_one_entry_with_its_members(cli_client, tmp_
     single = _submit(tmp_path)["jobs"][0]["job_id"]
     code, body = _invoke("jobs", "grouped")
     assert code == 0 and body["schema"] == "qcw.job-entries.v1"
-    assert [(e["kind"], len(e["set"]["members"]) if e["set"] else e["job"]["job_id"])
+    assert [(e["kind"], e["set"]["job_count"] if e["set"] else e["job"]["job_id"])
             for e in body["entries"]] == [("job", single), ("set", 2)]
     assert (body["entries"][1]["set"]["set_id"], body["total"]) == (pair["set_id"], 2)
 

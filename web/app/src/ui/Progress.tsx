@@ -4,6 +4,7 @@
 // the stage out of the task's stages, the optimisation step, the elapsed times and the energy at
 // each step, and never a percentage. It stays on screen as last known while the window cannot
 // reach the service.
+import { useState } from "react";
 import { Facts, Fieldset } from "@/components/app/layout";
 import type { JobOut, ProgressOut } from "../api/types";
 import { formatDuration, formatLocal } from "../format/time";
@@ -49,10 +50,26 @@ export function compactProgress(p: ProgressOut, now: number): string {
 /** The optimisation's energies, while the optimisation runs and there is a line to draw. */
 const energyLine = (p: ProgressOut) => (p.stage === "optimisation" && p.energies_hartree.length > 1 ? p.energies_hartree : null);
 
-export function ProgressLine({ job }: { job: JobOut }) {
+/**
+ * The time on the service's clock: the reading's measured_at plus the time since it arrived in this
+ * window. Every elapsed time is a difference of service times, so a difference between the
+ * service's clock and this computer's never enters it. It refreshes every second.
+ */
+function useServiceNow(p: ProgressOut): number {
+  const [arrived, setArrived] = useState(() => ({ reading: p.measured_at, at: Date.now() }));
+  if (arrived.reading !== p.measured_at) setArrived({ reading: p.measured_at, at: Date.now() });
   const now = useNow(1000);
+  return Date.parse(p.measured_at) + Math.max(0, now - arrived.at);
+}
+
+export function ProgressLine({ job }: { job: JobOut }) {
   const p = shown(job);
-  if (p === null) return null;
+  return p === null ? null : <LiveLine p={p} />;
+}
+
+/** The line itself, rendered only while there is progress, so a list of ended jobs keeps no timers. */
+function LiveLine({ p }: { p: ProgressOut }) {
+  const now = useServiceNow(p);
   const energies = energyLine(p);
   return (
     <span className="mt-0.5 flex max-w-72 items-center gap-2 whitespace-normal">
@@ -70,10 +87,13 @@ function Gradient({ label, value, threshold }: { label: string; value: number; t
 }
 
 export function ProgressPanel({ job }: { job: JobOut }) {
-  const { link } = useLink();
-  const now = useNow(1000);
   const p = shown(job);
-  if (p === null) return null;
+  return p === null ? null : <LivePanel job={job} p={p} />;
+}
+
+function LivePanel({ job, p }: { job: JobOut; p: ProgressOut }) {
+  const { link } = useLink();
+  const now = useServiceNow(p);
   const t = p.thresholds;
   const lastKnown = link !== "open" || job.confirmation !== "current";
   return (

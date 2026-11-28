@@ -159,7 +159,7 @@ class SlurmExecutor(RemoteJobFolders, ExecutorDefaults):
         return self.config.remote.username
 
     def _dir(self, job_id: str) -> str:
-        return rc.job_dir(self.config.remote.remote_root, job_id)
+        return rc.job_dir(self._root_of(job_id), job_id)
 
     # Protocol: target ---------------------------------------------------------------------
 
@@ -251,7 +251,8 @@ class SlurmExecutor(RemoteJobFolders, ExecutorDefaults):
                                                        "PENDING", "Submitted", None, "sbatch")
             self._confirmed[bundle.job_id] = now
         self.gate.nudge()
-        return Submission(job_id=bundle.job_id, handle=f"slurm:{slurm_id}")
+        return Submission(job_id=bundle.job_id, handle=f"slurm:{slurm_id}",
+                          remote_folder=directory)
 
     @staticmethod
     def _begin_text(moment: datetime | None) -> bytes:
@@ -260,6 +261,7 @@ class SlurmExecutor(RemoteJobFolders, ExecutorDefaults):
         return (moment.astimezone(UTC).isoformat() + "\n").encode()
 
     def _track(self, submission: Submission) -> _Tracked:
+        self._remember(submission)
         with self._lock:
             tracked = self._tracked.get(submission.job_id)
             if tracked is not None:
@@ -478,7 +480,8 @@ class SlurmExecutor(RemoteJobFolders, ExecutorDefaults):
                 log.warning("job %s has an unreadable begin time %r", job_id, state[BEGIN_FILE])
         with self._lock:
             self._tracked.setdefault(job_id, _Tracked(slurm_id, agent))
-        return Submission(job_id=job_id, handle=f"slurm:{slurm_id}", begin_at=begin_at)
+        return Submission(job_id=job_id, handle=f"slurm:{slurm_id}", begin_at=begin_at,
+                          remote_folder=self._dir(job_id))
 
     def _remember_queue(self, listed: dict[str, SlurmRecord], via: str) -> None:
         with self._lock:

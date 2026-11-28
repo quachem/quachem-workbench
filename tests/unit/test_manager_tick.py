@@ -748,3 +748,19 @@ def test_a_job_whose_holds_stay_the_same_is_not_announced_again(manager_env):
     manager.job_listeners.append(announced.append)
     manager_env.tick(manager)
     assert announced == []
+
+
+def test_a_job_that_stops_waiting_and_starts_in_one_pass_is_announced_only_for_its_events(
+        manager_env):
+    # The clock starts at 05:00 MST: outside 22:00-23:00, inside 04:00-23:00.
+    manager = manager_env.manager(run_windows=("daily 22:00-23:00",))
+    job_id = _one(manager_env, manager)
+    manager_env.tick(manager)  # held by the run window
+    manager.targets["local"] = manager.targets["local"].model_copy(
+        update={"run_windows": ("daily 04:00-23:00",)})
+    announced = []
+    manager.job_listeners.append(announced.append)
+    manager_env.tick(manager)
+    # Its submit_started and submitted events, and no announcement of its cleared hold.
+    assert [(v.status.state, v.status.submit_started) for v in announced
+            if v.spec.job_id == job_id] == [(JobState.QUEUED, True), (JobState.SUBMITTED, True)]

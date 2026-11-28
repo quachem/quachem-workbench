@@ -135,6 +135,9 @@ class JobStatus(BaseModel):
     gpu_device: str | None = None
     # The begin time a target that owns delayed starts received (sbatch --begin).
     begin_at: datetime | None = None
+    # The job's folder on a remote host, recorded when the job was handed over; None for a
+    # local target and for a job handed over before the folder was recorded.
+    remote_folder: str | None = None
     priority: int
     position: float
     not_before: datetime | None

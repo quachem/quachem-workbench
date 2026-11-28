@@ -44,6 +44,11 @@ class Submission:
     # The begin time the target holds for the job (Slurm's StartTime for a job handed over
     # with --begin), when find_submission() can read it back. None means none or not known.
     begin_at: datetime | None = None
+    # The job's folder on a remote host, <remote_root>/jobs/<job id>, as recorded when the job
+    # was handed over. The job manager records it with the submitted event and passes it back,
+    # so a remote executor reaches the job where it was put. None for a local target, and for
+    # a job recorded before the folder was.
+    remote_folder: str | None = None
 
 
 @dataclass(frozen=True)

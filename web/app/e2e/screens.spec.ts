@@ -2,7 +2,7 @@
 import { test, type Page } from "@playwright/test";
 
 const SCREENS: [string, string, (page: Page) => Promise<void>][] = [
-  ["jobs", "#/jobs", async (p) => { await p.getByRole("table", { name: "Jobs" }).waitFor(); }],
+  ["jobs", "#/jobs", async (p) => { await p.getByRole("treegrid", { name: "Jobs" }).waitFor(); }],
   ["job-summary", "#/jobs/job-water", async (p) => { await p.getByTestId("stub-notice").waitFor(); }],
   ["job-spectrum", "#/jobs/job-water", async (p) => { await p.getByRole("tab", { name: "IR spectrum" }).click(); }],
   ["job-running", "#/jobs/job-running", async (p) => { await p.getByRole("heading").first().waitFor(); }],
@@ -59,8 +59,8 @@ test("the job list with each accent in both themes", async ({ page }) => {
       // Going to the same address again only changes the hash, so the page reloads to run the
       // start-up script with the new cookie.
       await page.reload();
-      await page.getByRole("table", { name: "Jobs" }).waitFor();
-      await page.getByRole("table", { name: "Jobs" }).getByRole("row").nth(1).focus(); // shows the selected row
+      await page.getByRole("treegrid", { name: "Jobs" }).waitFor();
+      await page.getByRole("treegrid", { name: "Jobs" }).getByRole("row").nth(1).focus(); // shows the selected row
       await page.screenshot({ path: `screenshots/${theme}-${accent}/jobs-selected.png` });
     }
   }

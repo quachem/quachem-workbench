@@ -122,12 +122,11 @@ class JobView:
     # The latest progress record of a running job (core/progress.py), kept in memory only: None
     # once the job has ended, and until the first status check after a service start reads it.
     progress: ProgressRecord | None = None
-    # The job's folder on the host of a remote target (<remote_root>/jobs/<job id>); None for a
-    # local target.
-    remote_folder: str | None = None
     # What the service keeps of the job's progress records (when each stage began and the
     # recent optimisation energies); None whenever progress is None.
     trail: ProgressTrail | None = None
+    # When the manager built this view, on the service's clock; set with trail.
+    viewed_at: datetime | None = None
 
     @property
     def confirmed_current(self) -> bool:
@@ -194,7 +193,8 @@ def _adopted(found: Submission, begin_at: datetime | None = None) -> dict:
     return {"state": "submitted", "handle": found.handle, "adopted": True,
             "cpus": allocation.cpus if allocation else None,
             "gpu_device": allocation.gpu_device if allocation else None,
-            "begin_at": begin.isoformat() if begin else None}
+            "begin_at": begin.isoformat() if begin else None,
+            "remote_folder": found.remote_folder}
 
 
 def _request_hold(executor, actor: str | None) -> str | None:
@@ -416,10 +416,7 @@ class JobManager:
         extra = {}
         if view.progress is not None:
             extra["trail"] = self._progress[spec.job_id][1]
-        config = self.targets.get(spec.target)
-        if config is not None and config.remote is not None:
-            root = config.remote.remote_root.rstrip("/")
-            extra["remote_folder"] = f"{root}/jobs/{spec.job_id}"
+            extra["viewed_at"] = self._clock()
         return dataclasses.replace(view, **extra) if extra else view
 
     def _state_view(self, spec: JobSpec, status: JobStatus) -> JobView:
@@ -713,7 +710,8 @@ class JobManager:
         if hold is not None:
             raise InvalidOperation(f"job {spec.job_id} cannot {what} now: {hold}")
         try:
-            call(executor, Submission(job_id=spec.job_id, handle=status.handle))
+            call(executor, Submission(job_id=spec.job_id, handle=status.handle,
+                                         remote_folder=status.remote_folder))
         except EditUnsupported as exc:
             raise InvalidOperation(f"job {spec.job_id} has already been handed to target "
                                    f"{spec.target}, and {exc}") from None
@@ -769,7 +767,8 @@ class JobManager:
             return
         try:
             if status.handle:
-                submission = Submission(job_id=job_id, handle=status.handle)
+                submission = Submission(job_id=job_id, handle=status.handle,
+                                        remote_folder=status.remote_folder)
             else:
                 submission = executor.find_submission(job_id) if executor else None
             if submission is not None and executor is not None:
@@ -1080,7 +1079,8 @@ class JobManager:
 
     def _poll_one(self, item: tuple[JobSpec, JobStatus, Executor]) -> None:
         spec, status, executor = item
-        submission = Submission(job_id=spec.job_id, handle=status.handle)
+        submission = Submission(job_id=spec.job_id, handle=status.handle,
+                                remote_folder=status.remote_folder)
         try:
             state, detail = executor.status(submission), executor.last_error
             scope = executor.last_error_scope
@@ -1197,7 +1197,7 @@ class JobManager:
             if self.storage.status(spec.job_id).terminal:
                 return  # the job ended while its file was read
             trail = ProgressTrail.extend(self._progress.get(spec.job_id, (0, None))[1],
-                                         read.records)
+                                         read.records, self._clock())
             self._progress[spec.job_id] = (read.offset, trail)
             if read.records:
                 view = self._view(spec, self.storage.status(spec.job_id))
@@ -1459,8 +1459,11 @@ class JobManager:
             self._each("failing a dependant", result.dependency_failures.items(),
                        lambda item: self._fail_dependency(*item))
             before, self._holds = self._holds, dict(result.holds)
+            # A job that starts on this pass is announced once, by its submitted event.
+            starting = {start.job_id for start in result.starts}
             for s, _ in queued:
-                if before.get(s.job_id, ()) != self._holds.get(s.job_id, ()):
+                if s.job_id not in starting and (
+                        before.get(s.job_id, ()) != self._holds.get(s.job_id, ())):
                     self._announce_holds(s)
             due = {s.job_id: st.not_before for s, st in queued}
             for job_id, holds in result.holds.items():
@@ -1606,7 +1609,8 @@ class JobManager:
                 self._record(spec.job_id, "state", data={
                     "state": "submitted", "handle": submission.handle, "cpus": allocation.cpus,
                     "gpu_device": allocation.gpu_device,
-                    "begin_at": start.begin_at.isoformat() if start.begin_at else None})
+                    "begin_at": start.begin_at.isoformat() if start.begin_at else None,
+                    "remote_folder": submission.remote_folder})
                 self._confirmed[spec.job_id] = self._clock()
                 self._last_poll[spec.job_id] = self._clock()
                 self._waited.pop(spec.job_id, None)

@@ -427,7 +427,7 @@ PROGRESS = {
     "summary": "optimisation step 12: energy -154.0731 hartree, down 2.1e-5; "
                "max gradient 3.4e-4",
     "stage_index": 1, "stage_count": 2, "stage_started_at": "2026-11-24T20:05:10Z",
-    "job_started_at": "2026-11-24T20:05:05Z",
+    "job_started_at": "2026-11-24T20:05:05Z", "measured_at": "2026-11-24T20:09:35Z",
     "energies_hartree": [-154.0702, -154.0729, -154.07310, -154.07312]}
 RUNNING_JOB = {**JOB, "task": "opt", "state": "running", "approval": "not_required",
                "approval_reasons": [], "holds": [], "not_before": None,
@@ -529,10 +529,13 @@ EXAMPLES = [
          "set": None},
         {"kind": "set", "job": None, "set": {
             "set_id": JOB["set_id"], "project_id": JOB["project_id"], "name": "C2H4O isomers",
-            "created_at": "2026-11-24T12:00:00Z", "job_count": 3,
+            "created_at": "2026-11-24T12:00:00Z", "route": "cli", "actor": "agent-1",
+            "job_count": 3,
             "state_counts": {"queued": 1, "submitted": 0, "running": 0, "finished": 1,
                              "failed": 1, "cancelled": 0},
-            "not_minimum": 0, "members": [FAILED_JOB]}}],
+            "not_minimum": 0, "targets": ["local"],
+            "calculations": [{"task": "single-point", "method": "hf", "basis": "def2-svp"}],
+            "members": [FAILED_JOB]}}],
         "total": 2, "limit": 200, "offset": 0}),
     ("PriorityIn", {"priority": -3}),
     ("MoveIn", {"before": None, "after": None, "to": "top"}),

@@ -13,7 +13,7 @@ service share it.
 
 import math
 import sys
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -103,8 +103,15 @@ class ProgressRecord(BaseModel):
 @dataclass(frozen=True)
 class ProgressTrail:
     """What the service keeps of a running job's progress records, in memory: the latest record,
-    when the first record and the latest record's stage arrived, and the energies of the last
-    TRAIL_ENERGIES optimisation steps. Its size is bounded however long the job runs."""
+    when the first record and the latest record's stage were written, and the energies of the
+    last TRAIL_ENERGIES optimisation steps. Its size is bounded however long the job runs.
+
+    first_at and stage_started_at are on the service's clock, so the elapsed times the service
+    reports are measured on one clock. A record's time is written by the engine's clock, which
+    on a remote host can differ from the service's; each read moves the records it brings onto
+    the service's clock by taking the newest of them as written when it was read. The times are
+    therefore late by at most the time between the engine writing that record and the service
+    reading it (one status check)."""
 
     latest: ProgressRecord
     first_at: datetime
@@ -112,22 +119,25 @@ class ProgressTrail:
     energies_hartree: tuple[float, ...] = ()
 
     @staticmethod
-    def extend(trail: "ProgressTrail | None",
-               records: Iterable[ProgressRecord]) -> "ProgressTrail | None":
-        """The trail with the records added in the order the runner wrote them."""
+    def extend(trail: "ProgressTrail | None", records: Sequence[ProgressRecord],
+               read_at: datetime) -> "ProgressTrail | None":
+        """The trail with the records of one read, at read_at on the service's clock, added in
+        the order the runner wrote them."""
+        if not records:
+            return trail
+        offset = read_at - records[-1].at
         energies = list(trail.energies_hartree) if trail else []
         for record in records:
+            at = record.at + offset
             if trail is None:
-                trail = ProgressTrail(record, record.at, record.at)
+                trail = ProgressTrail(record, at, at)
             elif record.stage != trail.latest.stage:
-                trail = ProgressTrail(record, trail.first_at, record.at)
+                trail = ProgressTrail(record, trail.first_at, at)
             else:
                 trail = ProgressTrail(record, trail.first_at, trail.stage_started_at)
             if (record.stage == "optimisation" and record.step is not None
                     and record.energy_hartree is not None):
                 energies.append(record.energy_hartree)
-        if trail is None:
-            return None
         return ProgressTrail(trail.latest, trail.first_at, trail.stage_started_at,
                              tuple(energies[-TRAIL_ENERGIES:]))
 

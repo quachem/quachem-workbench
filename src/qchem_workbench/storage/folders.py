@@ -25,7 +25,7 @@ from ..jobs.statemachine import CorruptJobHistory, IllegalTransition, apply_even
 from .base import CorruptRecord, NotFound, ProjectExists, RebuildReport, StorageFull
 from .eventlog import append_event, read_events
 from .files import replace_text, write_new_text
-from .index import Index
+from .index import Index, SetFacts
 from .layout import (
     BUNDLE_DIR,
     EVENTS_FILE,
@@ -297,6 +297,17 @@ class FolderStorage:
         with self._lock:
             self._refresh()
             return self.index.entry_count(**filters)
+
+    def set_facts(self, set_ids: Iterable[str]) -> dict[str, SetFacts]:
+        """State counts, non-minima, targets and calculations of the given sets (Index)."""
+        with self._lock:
+            self._refresh()
+            return self.index.set_facts(set_ids)
+
+    def job_sets(self, set_ids: Iterable[str]) -> dict[str, JobSetRecord]:
+        with self._lock:
+            self._refresh()
+            return self.index.job_sets(set_ids)
 
     def job_set(self, set_id: str) -> JobSetRecord:
         with self._lock:

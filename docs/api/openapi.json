@@ -2342,7 +2342,7 @@
                 "type": "null"
               }
             ],
-            "description": "The job's folder on the host of a remote target (SSH or Slurm): <remote_root>/jobs/<job_id>. Null for a job on a local target.",
+            "description": "The job's folder on the host of a remote target (SSH or Slurm), <remote_root>/jobs/<job_id>, as recorded when the job was handed to the target; a later change of the target's root or the target's removal leaves it as it was. Null for a job on a local target, a job not yet handed over, and a job handed over before the workbench recorded the folder.",
             "title": "Remote Folder"
           },
           "rerun_of": {
@@ -3389,7 +3389,7 @@
             "title": "Energy Hartree"
           },
           "job_started_at": {
-            "description": "When the job started running on its target; the time of its first progress record when the service has not recorded that (UTC).",
+            "description": "When the job started running on its target, on the service's clock; the time of its first progress record when the service has not recorded that (UTC).",
             "format": "date-time",
             "title": "Job Started At",
             "type": "string"
@@ -3405,6 +3405,12 @@
             ],
             "description": "The largest per-atom gradient norm, as the optimiser's convergence test takes it.",
             "title": "Max Gradient Hartree Per Bohr"
+          },
+          "measured_at": {
+            "description": "When the service gave this reading, on its own clock (UTC). The elapsed times are measured_at minus job_started_at and minus stage_started_at, plus the time since the reading arrived, so a difference between the service's clock and the reader's never enters them.",
+            "format": "date-time",
+            "title": "Measured At",
+            "type": "string"
           },
           "rms_gradient_hartree_per_bohr": {
             "anyOf": [
@@ -3448,7 +3454,7 @@
             "title": "Stage Index"
           },
           "stage_started_at": {
-            "description": "When the engine reported the start of this stage, as far as the service has read (UTC).",
+            "description": "When the engine reported the start of this stage, on the service's clock (UTC). The engine's own record times are moved onto that clock when the service reads them, so this time is late by at most one status check.",
             "format": "date-time",
             "title": "Stage Started At",
             "type": "string"
@@ -3496,6 +3502,7 @@
           "stage_count",
           "stage_started_at",
           "job_started_at",
+          "measured_at",
           "energies_hartree"
         ],
         "title": "ProgressOut",
@@ -4721,6 +4728,28 @@
         "title": "ServiceOut",
         "type": "object"
       },
+      "SetCalculation": {
+        "properties": {
+          "basis": {
+            "title": "Basis",
+            "type": "string"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "task": {
+            "$ref": "#/components/schemas/Task"
+          }
+        },
+        "required": [
+          "task",
+          "method",
+          "basis"
+        ],
+        "title": "SetCalculation",
+        "type": "object"
+      },
       "SetOut": {
         "properties": {
           "actor": {
@@ -4813,6 +4842,25 @@
       },
       "SetSummaryOut": {
         "properties": {
+          "actor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor"
+          },
+          "calculations": {
+            "description": "The different calculations of the set's jobs, every job counted, in the order of submission.",
+            "items": {
+              "$ref": "#/components/schemas/SetCalculation"
+            },
+            "title": "Calculations",
+            "type": "array"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -4824,24 +4872,39 @@
             "type": "integer"
           },
           "members": {
-            "description": "The set's jobs that match the listing's filters, in the order of their submission.",
-            "items": {
-              "$ref": "#/components/schemas/JobOut"
-            },
-            "title": "Members",
-            "type": "array"
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/JobOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With a state filter or a search: the set's jobs that match, in the order of their submission. Null without either, so the listing stays small; GET /sets/{set_id} gives every job of the set.",
+            "title": "Members"
           },
           "name": {
             "title": "Name",
             "type": "string"
           },
           "not_minimum": {
-            "description": "How many of the set's finished jobs have a structure that is not a minimum (is_minimum false).",
+            "description": "How many of the set's finished jobs have a structure that is not a minimum (is_minimum false, as recorded when each job finished).",
             "title": "Not Minimum",
             "type": "integer"
           },
           "project_id": {
             "title": "Project Id",
+            "type": "string"
+          },
+          "route": {
+            "enum": [
+              "cli",
+              "interface"
+            ],
+            "title": "Route",
             "type": "string"
           },
           "set_id": {
@@ -4851,6 +4914,14 @@
           "state_counts": {
             "$ref": "#/components/schemas/StateCounts",
             "description": "How many of the set's jobs are in each state, counted over every job of the set."
+          },
+          "targets": {
+            "description": "The targets of the set's jobs, every job counted, in the order of submission.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Targets",
+            "type": "array"
           }
         },
         "required": [
@@ -4858,9 +4929,13 @@
           "project_id",
           "name",
           "created_at",
+          "route",
+          "actor",
           "job_count",
           "state_counts",
           "not_minimum",
+          "targets",
+          "calculations",
           "members"
         ],
         "title": "SetSummaryOut",
@@ -9460,7 +9535,7 @@
     },
     "/api/v1/job-entries": {
       "get": {
-        "description": "One page of the jobs that match the filters, with each job set as one entry: newest\nfirst, like GET /jobs. A set is listed when any of its jobs matches, and its members are\nthe jobs that match. total counts entries, across all pages.",
+        "description": "One page of the jobs that match the filters, with each job set as one entry: newest\nfirst, like GET /jobs. A set is listed when any of its jobs matches. Its counts, targets and\ncalculations cover every job of the set; with a state filter or a search its members are\nthe jobs that match, and without either its members are null (GET /sets/{set_id} lists\nthem). total counts entries, across all pages. The page is read with a fixed number of\nqueries, however many jobs its sets hold.",
         "operationId": "list_job_entries",
         "parameters": [
           {

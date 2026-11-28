@@ -17,6 +17,8 @@ from qchem_workbench.executors.base import (
 from qchem_workbench.executors.ssh import SshWorkstationExecutor
 
 ROOT = "/home/clg_test/qcw"
+FOLDER_A = f"{ROOT}/jobs/{JOB_A}"
+WS_A = Submission(job_id=JOB_A, handle=f"ws:{JOB_A}", remote_folder=FOLDER_A)
 
 
 @pytest.fixture
@@ -34,7 +36,7 @@ def _submit(executor, bundles, job_id=JOB_A, gpu=None):
 
 def test_submit_sends_the_job_and_starts_it_with_the_helper(ws, workstation):
     executor, bundles = ws
-    assert _submit(executor, bundles) == Submission(job_id=JOB_A, handle=f"ws:{JOB_A}")
+    assert _submit(executor, bundles) == WS_A
     folder = workstation.job_folder(JOB_A)
     assert {p.name for p in folder.iterdir()} >= {"bundle.json", "job.sh", "qcw-ws.sh"}
     assert workstation.commands()[-1] == f"sh {ROOT}/jobs/{JOB_A}/qcw-ws.sh start"
@@ -184,7 +186,7 @@ def test_after_a_restart_find_submission_finds_a_started_job_with_no_begin_time(
     _submit(executor, bundles)
     fresh = SshWorkstationExecutor("ws", hub, lambda j: bundles / j, clock=remote_clock)
     assert fresh.find_submission(JOB_A) == Submission(job_id=JOB_A, handle=f"ws:{JOB_A}",
-                                                      begin_at=None)
+                                                      begin_at=None, remote_folder=FOLDER_A)
     assert fresh.find_submission(JOB_B) is None
 
 
@@ -257,7 +259,7 @@ def test_a_job_started_by_a_submission_that_lost_its_channel_is_adopted(ws, hub,
     with pytest.raises(EngineUnavailable):
         _submit(executor, bundles)
     login(hub, "ws", {"Password: ": PASSWORD})
-    assert executor.find_submission(JOB_A) == Submission(job_id=JOB_A, handle=f"ws:{JOB_A}")
+    assert executor.find_submission(JOB_A) == WS_A
 
 
 def test_a_job_that_records_itself_late_is_not_a_failed_submission_and_is_adopted(
@@ -266,4 +268,4 @@ def test_a_job_that_records_itself_late_is_not_a_failed_submission_and_is_adopte
     workstation.ws_slow_start = True
     with pytest.raises(EngineUnavailable, match="did not start within 10 s"):
         _submit(executor, bundles)
-    assert executor.find_submission(JOB_A) == Submission(job_id=JOB_A, handle=f"ws:{JOB_A}")
+    assert executor.find_submission(JOB_A) == WS_A

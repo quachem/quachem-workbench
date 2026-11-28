@@ -475,7 +475,8 @@ def set_state_text(summary: dict) -> str:
 
 
 @jobs_app.command("grouped", help="List jobs a page at a time, newest first, with each job set "
-                  "as one entry: the set's state on one line, then its jobs that match. "
+                  "as one entry: the set's state on one line and, with --state or --search, "
+                  "its jobs that match below it. "
                   "Example: qcw jobs grouped --search oxirane")
 def list_grouped(
     project: Annotated[str | None, typer.Option(help="Project name or ID")] = None,
@@ -500,7 +501,7 @@ def list_grouped(
             summary = entry["set"]
             typer.echo(f"set {summary['name']}  {summary['set_id']}: "
                        f"{set_state_text(summary)}")
-            for member in summary["members"]:
+            for member in summary["members"] or []:  # listed only with --state or --search
                 typer.echo("  " + job_line(member))
         typer.echo(count_line(len(entries), total, start, "entries"))
     emit(document("qcw.job-entries.v1", entries=entries, total=total, offset=start), as_json,

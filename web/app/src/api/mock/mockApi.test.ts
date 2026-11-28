@@ -29,18 +29,23 @@ describe("the mock API", () => {
         { name: "a", smiles: "CC=O", atoms: 1 }, { name: "b", smiles: null, atoms: 2 }] });
   });
 
-  it("lists the C2H4O isomers as one entry of three members when grouped", async () => {
+  it("lists the C2H4O isomers as one entry counting three finished jobs when grouped", async () => {
     const { api } = setup();
     const page = await api.jobEntries({ project: "prj-thesis" });
     const entry = page.items.find((e) => e.set?.name === "C2H4O isomers")!;
-    expect([entry.set!.job_count, entry.set!.state_counts.finished, entry.set!.members.map((m) => m.name)])
-      .toEqual([3, 3, ["acetaldehyde", "vinyl alcohol", "oxirane"]]);
+    expect([entry.set!.job_count, entry.set!.state_counts.finished]).toEqual([3, 3]);
+  });
+
+  it("leaves a grouped set's members out when no state filter or search is set", async () => {
+    const { api } = setup();
+    const page = await api.jobEntries({ project: "prj-thesis" });
+    expect(page.items.find((e) => e.set?.name === "C2H4O isomers")!.set!.members).toBeNull();
   });
 
   it("keeps a set with only the matching member when a grouped search names one", async () => {
     const { api } = setup();
     const page = await api.jobEntries({ q: "oxirane" });
-    expect(page.items.map((e) => [e.kind, e.set?.members.map((m) => m.name)]))
+    expect(page.items.map((e) => [e.kind, e.set?.members?.map((m) => m.name)]))
       .toEqual([["set", ["oxirane"]]]);
   });
 

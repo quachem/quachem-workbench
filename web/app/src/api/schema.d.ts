@@ -470,8 +470,11 @@ export interface paths {
         /**
          * List Job Entries
          * @description One page of the jobs that match the filters, with each job set as one entry: newest
-         *     first, like GET /jobs. A set is listed when any of its jobs matches, and its members are
-         *     the jobs that match. total counts entries, across all pages.
+         *     first, like GET /jobs. A set is listed when any of its jobs matches. Its counts, targets and
+         *     calculations cover every job of the set; with a state filter or a search its members are
+         *     the jobs that match, and without either its members are null (GET /sets/{set_id} lists
+         *     them). total counts entries, across all pages. The page is read with a fixed number of
+         *     queries, however many jobs its sets hold.
          */
         get: operations["list_job_entries"];
         put?: never;
@@ -2272,7 +2275,7 @@ export interface components {
             provisional_defaults: string[];
             /**
              * Remote Folder
-             * @description The job's folder on the host of a remote target (SSH or Slurm): <remote_root>/jobs/<job_id>. Null for a job on a local target.
+             * @description The job's folder on the host of a remote target (SSH or Slurm), <remote_root>/jobs/<job_id>, as recorded when the job was handed to the target; a later change of the target's root or the target's removal leaves it as it was. Null for a job on a local target, a job not yet handed over, and a job handed over before the workbench recorded the folder.
              */
             remote_folder: string | null;
             /** Rerun Of */
@@ -2718,7 +2721,7 @@ export interface components {
             /**
              * Job Started At
              * Format: date-time
-             * @description When the job started running on its target; the time of its first progress record when the service has not recorded that (UTC).
+             * @description When the job started running on its target, on the service's clock; the time of its first progress record when the service has not recorded that (UTC).
              */
             job_started_at: string;
             /**
@@ -2726,6 +2729,12 @@ export interface components {
              * @description The largest per-atom gradient norm, as the optimiser's convergence test takes it.
              */
             max_gradient_hartree_per_bohr: number | null;
+            /**
+             * Measured At
+             * Format: date-time
+             * @description When the service gave this reading, on its own clock (UTC). The elapsed times are measured_at minus job_started_at and minus stage_started_at, plus the time since the reading arrived, so a difference between the service's clock and the reader's never enters them.
+             */
+            measured_at: string;
             /**
              * Rms Gradient Hartree Per Bohr
              * @description The root mean square of the per-atom gradient norms.
@@ -2750,7 +2759,7 @@ export interface components {
             /**
              * Stage Started At
              * Format: date-time
-             * @description When the engine reported the start of this stage, as far as the service has read (UTC).
+             * @description When the engine reported the start of this stage, on the service's clock (UTC). The engine's own record times are moved onto that clock when the service reads them, so this time is late by at most one status check.
              */
             stage_started_at: string;
             /**
@@ -3221,6 +3230,14 @@ export interface components {
             /** Version */
             version: string;
         };
+        /** SetCalculation */
+        SetCalculation: {
+            /** Basis */
+            basis: string;
+            /** Method */
+            method: string;
+            task: components["schemas"]["Task"];
+        };
         /** SetOut */
         SetOut: {
             /** Actor */
@@ -3261,6 +3278,13 @@ export interface components {
         };
         /** SetSummaryOut */
         SetSummaryOut: {
+            /** Actor */
+            actor: string | null;
+            /**
+             * Calculations
+             * @description The different calculations of the set's jobs, every job counted, in the order of submission.
+             */
+            calculations: components["schemas"]["SetCalculation"][];
             /**
              * Created At
              * Format: date-time
@@ -3273,22 +3297,32 @@ export interface components {
             job_count: number;
             /**
              * Members
-             * @description The set's jobs that match the listing's filters, in the order of their submission.
+             * @description With a state filter or a search: the set's jobs that match, in the order of their submission. Null without either, so the listing stays small; GET /sets/{set_id} gives every job of the set.
              */
-            members: components["schemas"]["JobOut"][];
+            members: components["schemas"]["JobOut"][] | null;
             /** Name */
             name: string;
             /**
              * Not Minimum
-             * @description How many of the set's finished jobs have a structure that is not a minimum (is_minimum false).
+             * @description How many of the set's finished jobs have a structure that is not a minimum (is_minimum false, as recorded when each job finished).
              */
             not_minimum: number;
             /** Project Id */
             project_id: string;
+            /**
+             * Route
+             * @enum {string}
+             */
+            route: "cli" | "interface";
             /** Set Id */
             set_id: string;
             /** @description How many of the set's jobs are in each state, counted over every job of the set. */
             state_counts: components["schemas"]["StateCounts"];
+            /**
+             * Targets
+             * @description The targets of the set's jobs, every job counted, in the order of submission.
+             */
+            targets: string[];
         };
         /** Settings */
         Settings: {

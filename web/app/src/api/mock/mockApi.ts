@@ -6,7 +6,7 @@
 import { ApiError, JOB_PAGE_SIZE, REASON_MESSAGE, ServiceUnreachable, SET_PAGE_SIZE } from "../port";
 import type { EntryQuery, JobQuery, LinkState, LiveEvent, SetQuery, WorkbenchApi } from "../port";
 import type {
-  ApprovalLimits, EntryPage, HealthOut, HoldOut, JobEntry, JobOut, JobPage, JobState, ArchiveLinkOut, MethodsOut, BasisListOut, BasisCheckOut, NameLookupOut, NameMatch, PrepareIn, PreparedOut, CheckOut, DepictIn, DepictOut, SetPage,
+  ApprovalLimits, EntryPage, HealthOut, HoldOut, JobEntry, SetSummaryOut, JobOut, JobPage, JobState, ArchiveLinkOut, MethodsOut, BasisListOut, BasisCheckOut, NameLookupOut, NameMatch, PrepareIn, PreparedOut, CheckOut, DepictIn, DepictOut, SetPage,
   MoveIn, ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, StartMode, StartModeOut, ServiceOut, SetOut, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetConfig, TargetOut, TargetPatch, Task, AuthAnswerIn, AuthPromptOut, AutomationKeyIn,
   AutomationSetupOut, ConnectionOut, ImageBuildIn, ImageStateOut, RemoteConfig, SlurmConfig,
@@ -213,6 +213,7 @@ function mockProgress(task: Task, elapsed: number, finalEnergy: number, startedM
   const stepsDone = stages.slice(0, index + 1).filter((s) => s.step !== null).length;
   const trail = { stage_index: PLANNED[task].indexOf(stage) + 1, stage_count: PLANNED[task].length,
     stage_started_at: iso(startedMs + first * slot), job_started_at: iso(startedMs),
+    measured_at: iso(startedMs + elapsed),
     energies_hartree: Array.from({ length: stepsDone }, (_, i) => energyAt(i + 1)) };
   const at = iso(startedMs + index * slot);
   const none = { step, energy_hartree: null, energy_change_hartree: null, max_gradient_hartree_per_bohr: null,
@@ -542,10 +543,20 @@ export class MockWorkbench implements WorkbenchApi {
         const state_counts = { queued: 0, submitted: 0, running: 0, finished: 0, failed: 0, cancelled: 0 };
         for (const member of all) state_counts[member.state] += 1;
         const ids = new Set(matching.filter((j) => j.set_id === set.set_id).map((j) => j.job_id));
+        const calculations: SetSummaryOut["calculations"] = [];
+        for (const j of all) {
+          if (!calculations.some((c) => c.task === j.task && c.method === j.method && c.basis === j.basis)) {
+            calculations.push({ task: j.task, method: j.method, basis: j.basis });
+          }
+        }
+        // As the service does: members only with a state filter or a search; GET /sets/{id} lists them otherwise.
+        const filtered = (query.state?.length ?? 0) > 0 || query.q !== undefined;
         entries.push({ kind: "set", job: null, set: {
           set_id: set.set_id, project_id: set.project_id, name: set.name, created_at: set.created_at,
-          job_count: all.length, state_counts, not_minimum: all.filter((j) => j.is_minimum === false).length,
-          members: structuredClone(all.filter((j) => ids.has(j.job_id))) } });
+          route: set.route, actor: set.actor, job_count: all.length, state_counts,
+          not_minimum: all.filter((j) => j.state === "finished" && j.outcome === "completed" && j.is_minimum === false).length,
+          targets: [...new Set(all.map((j) => j.target))], calculations,
+          members: filtered ? structuredClone(all.filter((j) => ids.has(j.job_id))) : null } });
       }
     }
     const limit = query.limit ?? JOB_PAGE_SIZE;
@@ -1127,6 +1138,10 @@ export class MockWorkbench implements WorkbenchApi {
       throw new Error(`a job's state only moves forward: ${job.out.state} to ${state}`);
     }
     job.phaseSince = now;
+    // As the service records it when the job is handed over: <remote_root>/jobs/<job id> on the
+    // host of a remote target, kept from then on whatever happens to the target.
+    const remote = this.targetConfigs.get(job.out.target)?.remote;
+    if (state === "submitted" && remote) extra = { ...extra, remote_folder: `${remote.remote_root}/jobs/${job.out.job_id}` };
     // An ended job's result says how it ended, so its progress is cleared, as the service does.
     this.update(job, { ...extra, state, holds: [], ...(TERMINAL.includes(state) ? { progress: null } : {}),
       history: [...job.out.history, { state, at: iso(now) }],
@@ -1236,9 +1251,6 @@ export class MockWorkbench implements WorkbenchApi {
         bundle_dir: `~/qchem-workbench/jobs/${spec.project_id}`, begin_at: null, unconfirmed_reason: null, result_available: false,
         is_minimum: null, imaginary_count: null, progress: null,
       };
-      // As the service names it: <remote_root>/jobs/<job id> on the host of a remote target.
-      const remote = this.targetConfigs.get(spec.target)?.remote;
-      if (remote) out.remote_folder = `${remote.remote_root}/jobs/${out.job_id}`;
       const job: MockJob = { out, result: m.result, atoms: m.atoms, phaseSince: now };
       this.jobsById.set(out.job_id, job);
       this.emitJob(out);

@@ -1,8 +1,10 @@
 // A table whose rows the researcher moves through with the arrow keys, Home and End, and opens
 // with Enter or one click. One row is in the tab order at a time (a roving tab index), so Tab
 // leaves the table in one step. The first cell is a link to the row's page when `rowHref` is given.
-// Rows can form a two-level outline (`level` and `expandable`): a row with rows under it carries a
-// chevron button, Right and Left expand and collapse it, and Left on a row under it moves to it.
+// Rows can form a two-level outline (`level` and `expandable`). The table is then a treegrid: each
+// row carries aria-level, aria-setsize and aria-posinset, a row with rows under it carries
+// aria-expanded and a chevron button, Right and Left expand and collapse it, and Left on a row
+// under it moves to it. The focus stays on whole rows in either form.
 import { ChevronRight } from "lucide-react";
 import { useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
@@ -54,11 +56,13 @@ export function RowTable<T>({ rows, columns, rowKey, onOpen, rowHref, level, exp
   label: string;
   empty: string;
 }) {
-  const [active, setActive] = useState(0);
+  // The row in the tab order, by its key, so it stays the same row when rows are added above it
+  // or a set's jobs are shown or hidden.
+  const [activeKey, setActiveKey] = useState<string | null>(null);
   const body = useRef<HTMLTableSectionElement>(null);
   const focusRow = (index: number) => {
     const clamped = Math.max(0, Math.min(rows.length - 1, index));
-    setActive(clamped);
+    setActiveKey(rowKey(rows[clamped]!));
     (body.current?.children[clamped] as HTMLElement | undefined)?.focus();
   };
   const keyDown = (row: T, index: number, event: KeyboardEvent<HTMLTableRowElement>) => {
@@ -94,7 +98,19 @@ export function RowTable<T>({ rows, columns, rowKey, onOpen, rowHref, level, exp
     }
   };
   if (rows.length === 0) return <p className="text-muted-foreground">{empty}</p>;
-  const current = Math.min(active, rows.length - 1);
+  const keys = rows.map(rowKey);
+  const current = Math.max(0, activeKey === null ? 0 : keys.indexOf(activeKey));
+  const outline = level !== undefined || expandable !== undefined;
+  const depths = outline ? rows.map((row) => level?.(row) ?? 1) : [];
+  // aria-setsize and aria-posinset: each row's place among the rows of its level under the same parent.
+  const sets = depths.map((depth, i) => {
+    let start = i;
+    while (start > 0 && depths[start - 1]! >= depth) start -= 1;
+    let end = i;
+    while (end < depths.length - 1 && depths[end + 1]! >= depth) end += 1;
+    const peers = depths.slice(start, end + 1).map((d, j) => [d, start + j] as const).filter(([d]) => d === depth);
+    return { size: peers.length, pos: peers.findIndex(([, j]) => j === i) + 1 };
+  });
   // The class names depend only on the columns, so they are joined once per render, not once per
   // cell: a page of 200 jobs has 1,200 cells.
   const rowClass = cn("h-9 border-t border-row-line text-text2 outline-none hover:bg-brand-tint/60",
@@ -103,7 +119,7 @@ export function RowTable<T>({ rows, columns, rowKey, onOpen, rowHref, level, exp
     c.fullText && "max-w-0 w-1/3", c.className));
   return (
     <div className="overflow-x-auto rounded-lg border border-border bg-surface">
-      <table className="w-full border-collapse text-[13px]" aria-label={label}>
+      <table className="w-full border-collapse text-[13px]" aria-label={label} role={outline ? "treegrid" : undefined}>
         <thead>
           <tr className="h-8 bg-head">
             {columns.map((c) => (
@@ -114,21 +130,26 @@ export function RowTable<T>({ rows, columns, rowKey, onOpen, rowHref, level, exp
           </tr>
         </thead>
         <tbody ref={body}>
-          {rows.map((row, index) => (
-            <tr key={rowKey(row)} tabIndex={index === current ? 0 : -1}
-              className={rowClass} aria-level={level?.(row)}
-              onFocus={() => setActive(index)} onKeyDown={(e) => keyDown(row, index, e)}
+          {rows.map((row, index) => {
+            const expansion = outline ? expandable?.(row) ?? null : null;
+            return (
+            <tr key={keys[index]} tabIndex={index === current ? 0 : -1}
+              className={rowClass}
+              {...(outline ? { "aria-level": depths[index], "aria-setsize": sets[index]!.size,
+                "aria-posinset": sets[index]!.pos, "aria-expanded": expansion ? expansion.open : undefined } : {})}
+              onFocus={() => setActiveKey(keys[index]!)} onKeyDown={(e) => keyDown(row, index, e)}
               onClick={openOnClick(row, onOpen)}>
               {columns.map((c, i) => (
-                <td key={c.header} className={cellClass[i]}>
-                  {i === 0 && (level || expandable)
-                    ? <Outline depth={level?.(row) ?? 1} expansion={expandable?.(row) ?? null}>
+                <td key={c.header} className={cellClass[i]} role={outline ? "gridcell" : undefined}>
+                  {i === 0 && outline
+                    ? <Outline depth={depths[index]!} expansion={expansion}>
                       {cellContent(c, row, rowHref ? rowHref(row) : undefined)}</Outline>
                     : cellContent(c, row, i === 0 && rowHref ? rowHref(row) : undefined)}
                 </td>
               ))}
             </tr>
-          ))}
+            );
+          })}
         </tbody>
       </table>
     </div>
@@ -140,8 +161,13 @@ function Outline({ depth, expansion, children }: { depth: number; expansion: Exp
   return (
     <span className={cn("flex min-w-0 items-center gap-1", depth > 1 && "pl-7")}>
       {expansion ? (
-        <button type="button" tabIndex={-1} aria-label={expansion.label} aria-expanded={expansion.open}
-          onClick={expansion.toggle}
+        <button type="button" tabIndex={-1} aria-label={expansion.label}
+          onClick={(event) => {
+            // The row keeps the focus, so Right, Left and the arrows go on working after a click.
+            const row = event.currentTarget.closest("tr");
+            expansion.toggle();
+            row?.focus();
+          }}
           className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded border-0 bg-transparent p-0 text-muted-foreground hover:bg-brand-tint hover:text-foreground">
           <ChevronRight aria-hidden="true" className={cn("size-4 transition-transform", expansion.open && "rotate-90")} />
         </button>

@@ -11,29 +11,13 @@ from .models import (
     MAX_NAME_CHARS,
     EntryPage,
     JobEntry,
-    JobOut,
+    SetCalculation,
     SetSummaryOut,
     StateCounts,
     job_outs,
 )
 
 router = APIRouter(prefix="/api/v1")
-
-
-def _set_summary(ctx, set_id: str, matching: set[str]) -> SetSummaryOut:
-    """A set's summary: counts over every job of the set, and the members that match."""
-    record = ctx.storage.job_set(set_id)
-    outs: dict[str, JobOut] = {o.job_id: o for o in job_outs(ctx.manager.views(set_id=set_id),
-                                                             ctx.storage)}
-    ordered = [outs[j] for j in record.job_ids if j in outs]
-    counts = StateCounts()
-    for out in ordered:
-        setattr(counts, out.state.value, getattr(counts, out.state.value) + 1)
-    return SetSummaryOut(
-        set_id=record.set_id, project_id=record.project_id, name=record.name,
-        created_at=record.created_at, job_count=len(ordered), state_counts=counts,
-        not_minimum=sum(o.is_minimum is False for o in ordered),
-        members=[o for o in ordered if o.job_id in matching])
 
 
 @router.get("/job-entries", response_model=EntryPage, responses=errors(404))
@@ -48,21 +32,47 @@ def list_job_entries(ctx: Ctx, who: Who,
                      limit: Annotated[int, Query(ge=1, le=1000)] = 200,
                      offset: Annotated[int, Query(ge=0)] = 0) -> EntryPage:
     """One page of the jobs that match the filters, with each job set as one entry: newest
-    first, like GET /jobs. A set is listed when any of its jobs matches, and its members are
-    the jobs that match. total counts entries, across all pages."""
+    first, like GET /jobs. A set is listed when any of its jobs matches. Its counts, targets and
+    calculations cover every job of the set; with a state filter or a search its members are
+    the jobs that match, and without either its members are null (GET /sets/{set_id} lists
+    them). total counts entries, across all pages. The page is read with a fixed number of
+    queries, however many jobs its sets hold."""
     project_id = ctx.storage.find_project(project).record.project_id if project else None
     filters = {"project_id": project_id, "states": state, "q": q}
     keys = ctx.storage.entries(**filters, limit=limit, offset=offset)
     job_ids = [key for kind, key in keys if kind == "job"]
-    singles = ({o.job_id: o for o in job_outs(ctx.manager.views(job_ids=job_ids), ctx.storage)}
-               if job_ids else {})
+    set_ids = [key for kind, key in keys if kind == "set"]
+    filtered = bool(state) or q is not None
+    # Every job outside a set on the page, and with a filter every matching member of the
+    # page's sets, read and converted in one pass.
+    views = ctx.manager.views(job_ids=job_ids) if job_ids else []
+    if set_ids and filtered:
+        views += ctx.manager.views(set_ids=set_ids, **filters)
+    outs = job_outs(views, ctx.storage)
+    singles = {o.job_id: o for o in outs if o.set_id is None}
+    members: dict[str, list] = {s: [] for s in set_ids}
+    for out in outs:  # in submission order, as the storage reads them
+        if out.set_id in members:
+            members[out.set_id].append(out)
+    records = ctx.storage.job_sets(set_ids)
+    facts = ctx.storage.set_facts(set_ids)
     items = []
     for kind, key in keys:
         if kind == "job":
             if key in singles:  # a job removed between the two reads is left out
                 items.append(JobEntry(kind="job", job=singles[key], set=None))
             continue
-        matching = {s.job_id for s, _ in ctx.storage.jobs(set_id=key, **filters)}
-        items.append(JobEntry(kind="set", job=None, set=_set_summary(ctx, key, matching)))
+        record, fact = records.get(key), facts[key]
+        if record is None:  # a set removed between the two reads is left out
+            continue
+        items.append(JobEntry(kind="set", job=None, set=SetSummaryOut(
+            set_id=record.set_id, project_id=record.project_id, name=record.name,
+            created_at=record.created_at, route=record.route, actor=record.actor,
+            job_count=sum(fact.state_counts.values()),
+            state_counts=StateCounts(**fact.state_counts), not_minimum=fact.not_minimum,
+            targets=fact.targets,
+            calculations=[SetCalculation(task=t, method=m, basis=b)
+                          for t, m, b in fact.calculations],
+            members=members[key] if filtered else None)))
     return EntryPage(items=items, total=ctx.storage.entry_count(**filters), limit=limit,
                      offset=offset)

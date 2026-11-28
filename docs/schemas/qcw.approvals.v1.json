@@ -314,7 +314,7 @@
               "type": "null"
             }
           ],
-          "description": "The job's folder on the host of a remote target (SSH or Slurm): <remote_root>/jobs/<job_id>. Null for a job on a local target.",
+          "description": "The job's folder on the host of a remote target (SSH or Slurm), <remote_root>/jobs/<job_id>, as recorded when the job was handed to the target; a later change of the target's root or the target's removal leaves it as it was. Null for a job on a local target, a job not yet handed over, and a job handed over before the workbench recorded the folder.",
           "title": "Remote Folder"
         },
         "rerun_of": {
@@ -538,7 +538,7 @@
           "title": "Energy Hartree"
         },
         "job_started_at": {
-          "description": "When the job started running on its target; the time of its first progress record when the service has not recorded that (UTC).",
+          "description": "When the job started running on its target, on the service's clock; the time of its first progress record when the service has not recorded that (UTC).",
           "format": "date-time",
           "title": "Job Started At",
           "type": "string"
@@ -554,6 +554,12 @@
           ],
           "description": "The largest per-atom gradient norm, as the optimiser's convergence test takes it.",
           "title": "Max Gradient Hartree Per Bohr"
+        },
+        "measured_at": {
+          "description": "When the service gave this reading, on its own clock (UTC). The elapsed times are measured_at minus job_started_at and minus stage_started_at, plus the time since the reading arrived, so a difference between the service's clock and the reader's never enters them.",
+          "format": "date-time",
+          "title": "Measured At",
+          "type": "string"
         },
         "rms_gradient_hartree_per_bohr": {
           "anyOf": [
@@ -597,7 +603,7 @@
           "title": "Stage Index"
         },
         "stage_started_at": {
-          "description": "When the engine reported the start of this stage, as far as the service has read (UTC).",
+          "description": "When the engine reported the start of this stage, on the service's clock (UTC). The engine's own record times are moved onto that clock when the service reads them, so this time is late by at most one status check.",
           "format": "date-time",
           "title": "Stage Started At",
           "type": "string"
@@ -645,6 +651,7 @@
         "stage_count",
         "stage_started_at",
         "job_started_at",
+        "measured_at",
         "energies_hartree"
       ],
       "title": "ProgressOut",

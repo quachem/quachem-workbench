@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from "@tanstack/react-router";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { MockWorkbench } from "../api/mock/mockApi";
 import type { JobState, SetSummaryOut } from "../api/types";
 import { ApiProvider } from "../app/api-context";
@@ -50,13 +50,17 @@ function setup(seed: "demo" | "empty" = "demo") {
 }
 
 describe("a job set in the Jobs list", () => {
-  it("opens the set's page from its name and expands its jobs with the chevron", async () => {
+  it("links the set's name to the set's page", async () => {
     setup();
     const row = await screen.findByRole("row", { name: /C2H4O isomers/ });
     expect(within(row).getByRole("link", { name: "C2H4O isomers" }).getAttribute("href")).toMatch(/^#\/sets\//);
+  });
+
+  it("shows the set's jobs as level 2 rows after a click on the chevron", async () => {
+    setup();
+    const row = await screen.findByRole("row", { name: /C2H4O isomers/ });
     await userEvent.setup().click(within(row).getByRole("button", { name: "Show the jobs of C2H4O isomers" }));
-    expect(screen.getAllByRole("row").map((r) => r.getAttribute("aria-level"))).toContain("2");
-    expect(screen.getByRole("link", { name: "vinyl alcohol" })).toBeTruthy();
+    expect((await screen.findByRole("link", { name: "vinyl alcohol" })).closest("tr")!.getAttribute("aria-level")).toBe("2");
   });
 
   it("shows the set's combined state as 3 of 3 finished", async () => {
@@ -65,24 +69,14 @@ describe("a job set in the Jobs list", () => {
     expect(within(row).getByTestId("set-state").textContent).toBe("3 of 3 finished");
   });
 
-  it("expands a focused set row with Right and collapses it with Left", async () => {
-    setup();
-    const user = userEvent.setup();
-    const row = await screen.findByRole("row", { name: /C2H4O isomers/ });
-    row.focus();
-    await user.keyboard("{ArrowRight}");
-    expect(within(row).getByRole("button", { name: "Hide the jobs of C2H4O isomers" }).getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByRole("link", { name: "oxirane" })).toBeTruthy();
-    await user.keyboard("{ArrowLeft}");
-    expect(screen.queryByRole("link", { name: "oxirane" })).toBeNull();
-  });
-
   it("moves from a member job back to its set row with Left", async () => {
     setup();
     const user = userEvent.setup();
     const row = await screen.findByRole("row", { name: /C2H4O isomers/ });
     row.focus();
-    await user.keyboard("{ArrowRight}{ArrowDown}{ArrowDown}{ArrowLeft}");
+    await user.keyboard("{ArrowRight}");
+    await screen.findByRole("link", { name: "oxirane" });
+    await user.keyboard("{ArrowDown}{ArrowDown}{ArrowLeft}");
     expect(document.activeElement).toBe(row);
   });
 
@@ -91,7 +85,7 @@ describe("a job set in the Jobs list", () => {
     const user = userEvent.setup();
     const row = await screen.findByRole("row", { name: /C2H4O isomers/ });
     await user.click(within(row).getByRole("button", { name: "Show the jobs of C2H4O isomers" }));
-    await user.click(screen.getByRole("row", { name: /vinyl alcohol/ }).querySelectorAll("td")[2]!);
+    await user.click((await screen.findByRole("row", { name: /vinyl alcohol/ })).querySelectorAll("td")[2]!);
     expect(router.state.location.pathname).toBe("/jobs/job-vinyl-alcohol");
   });
 
@@ -110,10 +104,55 @@ describe("a job set in the Jobs list", () => {
 });
 
 describe("the Last checked column", () => {
-  it("is headed Last checked, and no column is headed Confirmed", async () => {
-    setup();
+  const headers = async () => {
     await screen.findByRole("row", { name: /C2H4O isomers/ });
-    const headers = screen.getAllByRole("columnheader").map((h) => h.textContent);
-    expect([headers.includes("Last checked"), headers.includes("Confirmed")]).toEqual([true, false]);
+    return screen.getAllByRole("columnheader").map((h) => h.textContent);
+  };
+
+  it("is headed Last checked", async () => {
+    setup();
+    expect(await headers()).toContain("Last checked");
+  });
+
+  it("has no column headed Confirmed", async () => {
+    setup();
+    expect(await headers()).not.toContain("Confirmed");
+  });
+});
+
+describe("the Jobs list as an outline", () => {
+  it("is a treegrid whose set row is expanded by Right and collapsed by Left", async () => {
+    setup();
+    const user = userEvent.setup();
+    const grid = await screen.findByRole("treegrid", { name: "Jobs" });
+    const row = await within(grid).findByRole("row", { name: /C2H4O isomers/ });
+    row.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(row.getAttribute("aria-expanded")).toBe("true");
+    await user.keyboard("{ArrowLeft}");
+    expect(row.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("reads the jobs of an expanded set from the service when the listing did not carry them", async () => {
+    const { api } = setup();
+    const set = vi.spyOn(api, "set");
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Show the jobs of C2H4O isomers" }));
+    expect(await screen.findByRole("link", { name: "oxirane" })).toBeTruthy();
+    expect(set.mock.calls).toEqual([["set-c2h4o"]]);
+  });
+
+  it("gives each member row its place among the set's three jobs", async () => {
+    setup();
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Show the jobs of C2H4O isomers" }));
+    const member = (await screen.findByRole("link", { name: "oxirane" })).closest("tr")!;
+    expect([member.getAttribute("aria-level"), member.getAttribute("aria-posinset"), member.getAttribute("aria-setsize")])
+      .toEqual(["2", "3", "3"]);
+  });
+
+  it("keeps the focus on the set row after a click on its chevron", async () => {
+    setup();
+    const row = await screen.findByRole("row", { name: /C2H4O isomers/ });
+    await userEvent.setup().click(within(row).getByRole("button", { name: "Show the jobs of C2H4O isomers" }));
+    expect(document.activeElement).toBe(row);
   });
 });

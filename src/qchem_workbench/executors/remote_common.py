@@ -45,6 +45,20 @@ GUARD_RETRY = timedelta(hours=1)
 class RemoteJobFolders:
     """A mixin for executors that have `name`, `hub`, `config`, `_bundle_dir_of` and `_dir`."""
 
+    def _root_of(self, job_id: str) -> str:
+        """The remote root a job was put under: the one its recorded folder names, or the
+        target's current root for a job seen without a recorded folder."""
+        return self.__dict__.get("_recorded_roots", {}).get(job_id,
+                                                              self.config.remote.remote_root)
+
+    def _remember(self, submission: Submission) -> None:
+        """Keep the root of the folder the job manager recorded for this job."""
+        folder = submission.remote_folder
+        suffix = f"/jobs/{submission.job_id}"
+        if folder and folder.endswith(suffix):
+            self.__dict__.setdefault("_recorded_roots", {})[submission.job_id] = (
+                folder[:-len(suffix)])
+
     def _actor_is_agent(self, job_id: str) -> bool:
         try:
             return agent_labelled(JobBundle.read(self._bundle_dir_of(job_id)).actor)
@@ -131,6 +145,7 @@ class RemoteJobFolders:
         there yet gives no records; a connection that breaks raises EngineUnavailable, and the
         manager keeps the last progress."""
         job_id = submission.job_id
+        self._remember(submission)
         polled = self.confirmed_at(submission)
         reads = self.__dict__.setdefault("_progress_read_at", {})
         if polled is None or reads.get(job_id) == polled:

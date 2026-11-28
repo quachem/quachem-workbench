@@ -15,12 +15,12 @@ const STEP_12: ProgressOut = { stage: "optimisation", step: 12, energy_hartree: 
   thresholds: THRESHOLDS, at: "2026-11-24T08:59:30Z",
   summary: "optimisation step 12: energy -154.0731 hartree, down 2.1e-5; max gradient 3.4e-4",
   stage_index: 1, stage_count: 4, stage_started_at: "2026-11-24T08:58:57Z", job_started_at: "2026-11-24T08:58:57Z",
-  energies_hartree: [-154.0702, -154.0729, -154.0731] };
+  energies_hartree: [-154.0702, -154.0729, -154.0731], measured_at: "2026-11-24T09:00:00Z" };
 const HESSIAN: ProgressOut = { stage: "hessian", step: null, energy_hartree: null, energy_change_hartree: null,
   max_gradient_hartree_per_bohr: null, rms_gradient_hartree_per_bohr: null, thresholds: null,
   at: "2026-11-24T09:00:00Z", summary: "frequencies (Hessian)",
   stage_index: 3, stage_count: 4, stage_started_at: "2026-11-24T09:00:00Z", job_started_at: "2026-11-24T08:50:00Z",
-  energies_hartree: [-154.0702, -154.0729, -154.0731] };
+  energies_hartree: [-154.0702, -154.0729, -154.0731], measured_at: "2026-11-24T09:00:00Z" };
 
 /** 09:00:00 UTC, when the jobs below are read. */
 const NOW = Date.parse("2026-11-24T09:00:00Z");
@@ -67,6 +67,13 @@ describe("live progress", () => {
     const line = screen.getByTestId("progress-line");
     expect(line.textContent).toBe("Stage 1 of 4, optimisation step 12, energy down 2.1e-5 hartree, 1 min 3 s");
     expect(line.getAttribute("title")).toBe(STEP_12.summary);
+  });
+
+  it("measures the elapsed time on the service's clock when this computer's clock is three hours ahead", async () => {
+    const { mock, job } = await runningJob(STEP_12);
+    vi.setSystemTime(NOW + 3 * 3600_000);
+    show(mock, <ProgressLine job={job} />);
+    expect(screen.getByTestId("progress-line").textContent).toMatch(/, 1 min 3 s$/);
   });
 
   it("shows no progress for a job that has ended", async () => {

@@ -97,7 +97,8 @@ def _apply(status: JobStatus, event: JobEvent) -> JobStatus:
         changes["history"] = status.history + (StateEntry(state=new, at=event.at),)
         if new == JobState.SUBMITTED:
             changes.update(handle=data["handle"], cpus=data.get("cpus"),
-                           gpu_device=data.get("gpu_device"))
+                           gpu_device=data.get("gpu_device"),
+                           remote_folder=data.get("remote_folder"))
             begin = data.get("begin_at")
             changes["begin_at"] = datetime.fromisoformat(begin) if begin else None
         elif new == JobState.FINISHED:

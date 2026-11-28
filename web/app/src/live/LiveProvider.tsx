@@ -80,7 +80,7 @@ export function applyEvent(event: LiveEvent, client: QueryClient, store: LinkSto
       job.job_id !== event.jobId || ENDED.includes(job.state) ? job : { ...job, progress: event.progress };
     // An item of the grouped list (GET /job-entries) holds a job or a set with its member jobs.
     const item = (x: JobOut | JobEntry): JobOut | JobEntry => !("kind" in x) ? withProgress(x)
-      : { ...x, job: x.job && withProgress(x.job), set: x.set && { ...x.set, members: x.set.members.map(withProgress) } };
+      : { ...x, job: x.job && withProgress(x.job), set: x.set && { ...x.set, members: x.set.members && x.set.members.map(withProgress) } };
     client.setQueryData<JobOut>(["job", event.jobId], (cached) => cached && withProgress(cached));
     for (const key of [["jobs"], ["set"]]) {
       client.setQueriesData<{ items?: (JobOut | JobEntry)[]; jobs?: JobOut[] }>({ queryKey: key }, (cached) =>
