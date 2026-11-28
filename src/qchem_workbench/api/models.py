@@ -944,3 +944,56 @@ class ComparisonOut(BaseModel):
     gas_phase: Literal["All results are gas-phase values."]
     stand_in: bool = Field(description="True when the stub engine wrote any of the results: "
                                        "their values are stand-ins and no calculation was run.")
+
+
+# The largest measured spectrum and peak list the spectrum match reads; an instrument's export
+# at 0.5 cm-1 over 400 to 4000 cm-1 has about 7,200 points.
+MAX_TRACE_POINTS = 100_000
+MAX_MEASURED_PEAKS = 1000
+FiniteFloat = Annotated[float, Field(allow_inf_nan=False)]
+
+
+class TraceIn(BaseModel):
+    """A measured spectrum as two columns of the same length: wavenumbers in cm-1 and the
+    instrument's absorbance or transmittance values, in any units."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    x: list[FiniteFloat] = Field(min_length=2, max_length=MAX_TRACE_POINTS)
+    y: list[FiniteFloat] = Field(min_length=2, max_length=MAX_TRACE_POINTS)
+    kind: Literal["absorbance", "transmittance"]
+
+
+class SpectrumMatchIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    factor: FiniteFloat = Field(gt=0, le=2, description="Frequency scale factor.")
+    fwhm: FiniteFloat = Field(gt=0, le=500, description=(
+        "Line width (full width at half maximum, cm-1) of the predicted spectrum."))
+    trace: TraceIn | None = None
+    peaks: list[Annotated[float, Field(gt=0, lt=10000)]] | None = Field(
+        default=None, min_length=1, max_length=MAX_MEASURED_PEAKS,
+        description="Measured peak positions in cm-1.")
+
+
+class SpectrumMatchRow(BaseModel):
+    job_id: str
+    name: str
+    score: float | None = Field(description=(
+        "0 to 1; null when the job has no frequencies to compare (see reason)."))
+    reason: str | None
+
+
+SPECTRUM_MATCH_NOTE = (
+    "A match score compares the shapes of the predicted and measured spectra; it suggests which "
+    "candidate fits best and does not prove the structure. The method is provisional.")
+
+
+class SpectrumMatchOut(BaseModel):
+    """The set's jobs ranked by how well their predicted IR spectra match the measured one,
+    highest score first; jobs without frequencies come last."""
+
+    rows: list[SpectrumMatchRow]
+    note: Literal[
+        "A match score compares the shapes of the predicted and measured spectra; it suggests "
+        "which candidate fits best and does not prove the structure. The method is provisional."]

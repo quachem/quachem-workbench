@@ -7,7 +7,7 @@ import { ApiError, JOB_PAGE_SIZE, REASON_MESSAGE, ServiceUnreachable, SET_PAGE_S
 import type { EntryQuery, JobQuery, LinkState, LiveEvent, SetQuery, WorkbenchApi } from "../port";
 import type {
   ApprovalLimits, EntryPage, HealthOut, HoldOut, JobEntry, SetSummaryOut, JobOut, JobPage, JobState, ArchiveLinkOut, MethodsOut, BasisListOut, BasisCheckOut, NameLookupOut, NameMatch, PrepareIn, PreparedOut, CheckOut, DepictIn, DepictOut, SetPage,
-  MoveIn, ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, StartMode, StartModeOut, ServiceOut, SetOut, ComparisonOut, Settings, SettingsPatch, SubmissionIn,
+  MoveIn, ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, StartMode, StartModeOut, ServiceOut, SetOut, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetConfig, TargetOut, TargetPatch, Task, AuthAnswerIn, AuthPromptOut, AutomationKeyIn,
   AutomationSetupOut, ConnectionOut, ImageBuildIn, ImageStateOut, RemoteConfig, SlurmConfig,
 } from "../types";
@@ -18,6 +18,7 @@ import depictionSvg from "./depiction.svg?raw";
 import preparedJson from "./prepared.json";
 import { zipFiles } from "./zip";
 import { compareIsomers, hillFormula, type IsomerInput } from "./isomers";
+import { matchScore, SPECTRUM_MATCH_NOTE, type MeasuredInput } from "./spectrumMatch";
 import resultsJson from "./results.json";
 import { SEED_JOBS, SEED_PROJECTS, SEED_SETS, START } from "./seed";
 
@@ -690,6 +691,30 @@ export class MockWorkbench implements WorkbenchApi {
     });
     return { groups: compareIsomers(inputs), gas_phase: "All results are gas-phase values.",
       stand_in: results.some(({ result }) => result?.summary.stand_in === true) };
+  }
+
+  /** The service's spectrum match (core/spectrum_match.py) through its copy, mock/spectrumMatch.ts. */
+  async spectrumMatch(setId: string, body: SpectrumMatchIn): Promise<SpectrumMatchOut> {
+    this.ready();
+    if ((body.trace == null) === (body.peaks == null)) throw new ApiError(422, "give exactly one of trace and peaks");
+    const measured: MeasuredInput = body.trace ? { trace: body.trace } : { peaks: body.peaks! };
+    const rows = this.findSet(setId).job_ids.map((id) => {
+      const job = this.jobsById.get(id)!;
+      const result = job.out.state === "finished" ? RESULTS[job.result] : undefined;
+      const vib = result?.summary.status === "completed" ? result.result.vibrations : null;
+      if (!vib) {
+        return { job_id: id, name: job.out.name, score: null, reason: result ? "no frequencies" : "no result yet" };
+      }
+      const modes = vib.frequencies_cm1.map((f, i) => [f, vib.ir_intensities_km_mol[i]!] as [number, number]);
+      try {
+        return { job_id: id, name: job.out.name, score: matchScore(modes, body.factor, body.fwhm, measured), reason: null };
+      } catch (error) {
+        throw new ApiError(422, (error as Error).message);
+      }
+    });
+    const order = rows.map((r, i) => [r, i] as const).sort(([a, i], [b, j]) =>
+      (a.score === null ? 1 : 0) - (b.score === null ? 1 : 0) || (b.score ?? 0) - (a.score ?? 0) || i - j);
+    return { rows: order.map(([r]) => r), note: SPECTRUM_MATCH_NOTE };
   }
 
   async cancelSet(setId: string): Promise<SetOut> {

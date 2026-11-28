@@ -1,6 +1,9 @@
 """The grouped job list: one entry per job outside a set and one per job set; and the
 comparison of a set's energies."""
 
+import math
+
+import pytest
 from helpers import finished_isomer_set
 
 ISOMERS = (("acetaldehyde", "CC=O"), ("vinyl alcohol", "C=CO"), ("oxirane", "C1CO1"))
@@ -170,3 +173,62 @@ def test_the_comparison_lists_unfinished_jobs_last_without_energies(api_env):
 def test_the_comparison_of_a_set_that_does_not_exist_is_404(api_env):
     response = api_env.client.get("/api/v1/sets/set-missing/comparison", headers=api_env.auth())
     assert response.status_code == 404
+
+
+# Which candidate matches a measured spectrum -------------------------------------------------
+
+def _match(api_env, set_id, **body):
+    return api_env.client.post(f"/api/v1/sets/{set_id}/spectrum-match",
+                               json={"factor": 1.0, "fwhm": 10.0, **body}, headers=api_env.auth())
+
+
+def _two_isomers(api_env, completed_result):
+    jobs = _post(api_env, ISOMERS[:2], set_name="C2H4O pair")["jobs"]
+    return finished_isomer_set(api_env, completed_result, jobs)[0]["set_id"]
+
+
+def test_a_peak_at_1748_ranks_acetaldehyde_above_vinyl_alcohol(api_env, completed_result):
+    response = _match(api_env, _two_isomers(api_env, completed_result), peaks=[1748.0])
+    assert response.status_code == 200, response.text
+    assert [r["name"] for r in response.json()["rows"]] == ["acetaldehyde", "vinyl alcohol"]
+
+
+def test_the_match_scores_acetaldehyde_exp_minus_one_fifteenth(api_env, completed_result):
+    rows = _match(api_env, _two_isomers(api_env, completed_result), peaks=[1748.0]).json()["rows"]
+    assert [r["score"] for r in rows] == pytest.approx([math.exp(-2 / 30), 0.0])
+
+
+def test_the_match_says_it_suggests_and_does_not_prove(api_env, completed_result):
+    body = _match(api_env, _two_isomers(api_env, completed_result), peaks=[1748.0]).json()
+    assert body["note"] == ("A match score compares the shapes of the predicted and measured "
+                            "spectra; it suggests which candidate fits best and does not prove "
+                            "the structure. The method is provisional.")
+
+
+def test_a_measured_trace_with_a_band_at_3650_ranks_vinyl_alcohol_first(api_env,
+                                                                       completed_result):
+    from qchem_workbench.core.spectrum_match import predicted_curve
+
+    x = [400.0 + 4 * i for i in range(901)]
+    y = [100 - v for v in predicted_curve([(3650.0, 80.0)], 1.0, 10.0, x)]
+    rows = _match(api_env, _two_isomers(api_env, completed_result),
+                  trace={"x": x, "y": y, "kind": "transmittance"}).json()["rows"]
+    assert [r["name"] for r in rows] == ["vinyl alcohol", "acetaldehyde"]
+
+
+def test_a_job_without_a_result_is_listed_last_without_a_score(api_env):
+    set_id = _post(api_env, ISOMERS[:2], set_name="C2H4O pair")["jobs"][0]["set_id"]
+    rows = _match(api_env, set_id, peaks=[1748.0]).json()["rows"]
+    assert [(r["score"], r["reason"]) for r in rows] == [(None, "no result yet")] * 2
+
+
+def test_a_match_with_both_a_trace_and_peaks_is_refused_with_422(api_env, completed_result):
+    response = _match(api_env, _two_isomers(api_env, completed_result), peaks=[1748.0],
+                      trace={"x": [400.0, 500.0], "y": [1.0, 2.0], "kind": "absorbance"})
+    assert response.status_code == 422 and "exactly one" in response.json()["detail"]
+
+
+def test_a_trace_outside_the_compared_range_is_refused_with_422(api_env, completed_result):
+    response = _match(api_env, _two_isomers(api_env, completed_result),
+                      trace={"x": [4100.0, 4200.0], "y": [1.0, 2.0], "kind": "absorbance"})
+    assert response.status_code == 422 and "does not cover" in response.json()["detail"]

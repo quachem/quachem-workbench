@@ -351,3 +351,35 @@ def test_sets_show_json_carries_the_comparison(cli_client, completed_result, tmp
 def test_a_population_below_a_twentieth_of_a_percent_prints_as_below_0_1_percent():
     from qchem_workbench.cli.job_cmds import population_text
     assert [population_text(p) for p in (0.999999956, 4.37e-8, None)] == ["100.0%", "<0.1%", ""]
+
+
+def test_sets_match_with_peaks_ranks_acetaldehyde_first(cli_client, completed_result, tmp_path):
+    set_id = _isomer_set(cli_client, completed_result, tmp_path)
+    code, body = _invoke("sets", "match", set_id, "--peaks", "1748")
+    assert (code, body["schema"], body["rows"][0]["name"]) == (
+        0, "qcw.spectrum-match.v1", "acetaldehyde")
+
+
+def test_sets_match_reads_a_two_column_transmittance_file(cli_client, completed_result, tmp_path):
+    from qchem_workbench.core.spectrum_match import predicted_curve
+
+    set_id = _isomer_set(cli_client, completed_result, tmp_path)
+    x = [400.0 + 4 * i for i in range(901)]
+    rows = [f"{a},{100 - b}" for a, b in zip(x, predicted_curve([(870.0, 80.0)], 1.0, 10.0, x),
+                                              strict=True)]
+    path = tmp_path / "measured.csv"
+    path.write_text("wavenumber,%T\n" + "\n".join(rows), encoding="utf-8")
+    code, body = _invoke("sets", "match", set_id, "--spectrum", str(path))
+    assert (code, body["rows"][0]["name"]) == (0, "oxirane")
+
+
+def test_sets_match_prints_the_note_that_a_score_does_not_prove_a_structure(
+        cli_client, completed_result, tmp_path):
+    set_id = _isomer_set(cli_client, completed_result, tmp_path)
+    result = runner.invoke(cli.app, ["sets", "match", set_id, "--peaks", "1748"])
+    assert result.exit_code == 0 and "does not prove the structure" in result.stdout
+
+
+def test_sets_match_without_a_spectrum_or_peaks_exits_2(cli_client):
+    code, body = _invoke("sets", "match", "set-1")
+    assert (code, body["error"]) == (2, "give exactly one of --spectrum and --peaks")

@@ -115,6 +115,15 @@ export type TraceKind = "absorbance" | "transmittance";
  * transmittance trace is turned over so that bands point up, as the predicted ones do.
  */
 export function parseSpectrum(text: string, kind: TraceKind): { x: number[]; y: number[] } {
+  const raw = readSpectrumRows(text);
+  return { x: raw.x, y: scaledTrace(raw.y, kind) };
+}
+
+/**
+ * The rows of a two-column measured spectrum as the file gives them, sorted by wavenumber: the
+ * values the service's spectrum match reads (POST /sets/{set_id}/spectrum-match).
+ */
+export function readSpectrumRows(text: string): { x: number[]; y: number[] } {
   const rows: [number, number][] = [];
   for (const raw of text.split(/\r?\n/)) {
     const parts = raw.trim().split(/[\s,;]+/);
@@ -127,10 +136,13 @@ export function parseSpectrum(text: string, kind: TraceKind): { x: number[]; y: 
     throw new Error("the file has fewer than two rows of two numbers (wavenumber, value)");
   }
   rows.sort((p, q) => p[0] - q[0]);
-  const values = rows.map((r) => r[1]);
+  return { x: rows.map((r) => r[0]), y: rows.map((r) => r[1]) };
+}
+
+/** Values scaled to 0..1, a transmittance trace turned over so that bands point up. */
+export function scaledTrace(values: readonly number[], kind: TraceKind): number[] {
   const lo = Math.min(...values);
   const hi = Math.max(...values);
   const span = hi - lo || 1;
-  return { x: rows.map((r) => r[0]),
-    y: values.map((v) => (kind === "absorbance" ? (v - lo) / span : (hi - v) / span)) };
+  return values.map((v) => (kind === "absorbance" ? (v - lo) / span : (hi - v) / span));
 }

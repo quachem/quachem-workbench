@@ -713,6 +713,50 @@ def show_set(set_id: Annotated[str, typer.Argument(help="Job-set ID")],
     emit(document("qcw.set.v1", set=body, comparison=comparison), as_json, text)
 
 
+@sets_app.command("match", help="Rank a set's molecules by how well each predicted IR spectrum "
+                  "matches a measured spectrum file (JCAMP-DX, or two columns: wavenumber, "
+                  "value) or a list of measured peaks, highest score first. The score suggests "
+                  "which candidate fits best and does not prove the structure; the method is "
+                  "provisional. Example: qcw sets match SET --peaks 1748,2970")
+def match_set(set_id: Annotated[str, typer.Argument(help="Job-set ID")],
+              spectrum: Annotated[Path | None, typer.Option(
+                  "--spectrum", help="Measured spectrum file", exists=True, dir_okay=False)] = None,
+              kind: Annotated[Literal["transmittance", "absorbance"], typer.Option(
+                  help="What a two-column file's values are; a JCAMP-DX file states its own")
+              ] = "transmittance",
+              peaks: Annotated[str | None, typer.Option(
+                  help="Measured peaks in cm-1, separated by commas")] = None,
+              factor: Annotated[float, typer.Option(
+                  help="Frequency scale factor (1: unscaled harmonic frequencies)")] = 1.0,
+              fwhm: Annotated[float, typer.Option(
+                  help="Line width (full width at half maximum) in cm-1")] = 10.0,
+              as_json: JsonOption = False) -> None:
+    from ..chem.measured import read_peaks, read_spectrum
+
+    if (spectrum is None) == (peaks is None):
+        fail("give exactly one of --spectrum and --peaks", EXIT_INPUT, as_json)
+    body: dict[str, Any] = {"factor": factor, "fwhm": fwhm}
+    try:
+        if spectrum is not None:
+            measured = read_spectrum(spectrum.name, spectrum.read_text("utf-8", errors="replace"),
+                                     kind)
+            body["trace"] = {"x": measured.x, "y": measured.y, "kind": measured.kind}
+        else:
+            body["peaks"] = read_peaks(peaks or "")
+    except (OSError, ValueError) as exc:
+        fail(f"{spectrum or '--peaks'}: {exc}", EXIT_INPUT, as_json)
+    client = common.service(None, as_json)
+    out = api(as_json, lambda: client.post(_url("sets", set_id, "spectrum-match"), body))
+
+    def text() -> None:
+        for rank, row in enumerate(out["rows"], start=1):
+            score = "" if row["score"] is None else f"{row['score']:.2f}"
+            typer.echo(f"  {rank if row['score'] is not None else '':<4}{row['name']:<30} "
+                       f"{score:>5}" + (f"  ({row['reason']})" if row["reason"] else ""))
+        typer.echo(out["note"])
+    emit(document("qcw.spectrum-match.v1", **out), as_json, text)
+
+
 @sets_app.command("cancel", help="Cancel every unfinished job in a set. Example: qcw sets "
                   "cancel SET")
 def cancel_set(set_id: Annotated[str, typer.Argument(help="Job-set ID")],

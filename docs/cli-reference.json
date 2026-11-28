@@ -324,6 +324,16 @@
         "--project"
       ]
     },
+    "qcw sets match": {
+      "options": [
+        "--factor",
+        "--fwhm",
+        "--json",
+        "--kind",
+        "--peaks",
+        "--spectrum"
+      ]
+    },
     "qcw sets reschedule": {
       "options": [
         "--actor",

@@ -1,5 +1,5 @@
 // A job set and, when its jobs are isomers, which of them is most stable (spec section 2, job 2).
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { Fieldset, Hint, Panel, PanelActions, PanelHead } from "@/components/app/layout";
@@ -12,6 +12,7 @@ import { Breadcrumbs } from "../ui/Breadcrumbs";
 import { downloadText } from "../ui/download";
 import type { EnergyUnit } from "../chem/units";
 import { Ranking, type RankBy } from "../sets/Ranking";
+import { SetSpectra, type SetResult } from "../sets/SetSpectra";
 import { GAS_PHASE } from "../format/labels";
 import { fromLocalInput } from "../format/time";
 import { ErrorNote, StateBadge, StubNotice } from "../ui/Badges";
@@ -32,12 +33,18 @@ export function SetScreen({ setId }: { setId: string }) {
   // The comparison is the service's (GET /sets/{set_id}/comparison); its key starts with "set", so
   // the live events that refresh the set refresh it too.
   const comparison = useQuery({ queryKey: ["set", setId, "comparison"], queryFn: () => api.setComparison(setId) });
+  const outs = useQueries({ queries: jobs.map((j) => ({ queryKey: ["result", j.job_id],
+    queryFn: () => api.result(j.job_id), enabled: j.state === "finished" && j.result_available })) });
   const cancel = useMutation({ mutationFn: () => api.cancelSet(setId) });
   const reschedule = useMutation({ mutationFn: (v: string | null) => api.rescheduleSet(setId, v) });
   if (set.error) return <ErrorNote error={set.error} />;
   const groups = comparison.data?.groups ?? [];
   const standIn = comparison.data?.stand_in ?? false;
   const csv = () => setEnergiesCsv(groups, standIn);
+  const results: SetResult[] = jobs.flatMap((job, i) => {
+    const out = outs[i]?.data;
+    return out && out.summary.status === "completed" ? [{ job, out }] : [];
+  });
   return (
     <>
     <Breadcrumbs items={[{ label: "Projects", to: "#/projects" },
@@ -57,6 +64,7 @@ export function SetScreen({ setId }: { setId: string }) {
       <ErrorNote error={comparison.error} />
       <Hint>{GAS_PHASE} Relative energies of tautomers can change between the gas phase and solution.</Hint>
       {groups.map((g) => <Ranking key={g.level} group={g} unit={unit} by={by} onBy={setBy} />)}
+      <SetSpectra setId={setId} results={results} />
       <h2>Jobs</h2>
       <ul className="my-2 flex flex-col gap-1.5">{jobs.map((j) => <li key={j.job_id} className="flex items-center gap-2"><Link to="/jobs/$jobId" params={{ jobId: j.job_id }}>{j.name}</Link> <StateBadge job={j} /></li>)}</ul>
       {jobs.some((j) => j.state === "queued") && (

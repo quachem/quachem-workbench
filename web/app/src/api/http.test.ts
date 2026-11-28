@@ -23,7 +23,7 @@ const CALLS: Record<Operation, (api: WorkbenchApi) => Promise<unknown>> = {
   jobs: (a) => a.jobs(), jobEntries: (a) => a.jobEntries(), job: (a) => a.job("j"), result: (a) => a.result("j"), cancel: (a) => a.cancel("j"),
   setPriority: (a) => a.setPriority("j", 1), move: (a) => a.move("j", { to: "top" }),
   reschedule: (a) => a.reschedule("j", null), rerun: (a) => a.rerun("j"), sets: (a) => a.sets("p"),
-  set: (a) => a.set("s"), setComparison: (a) => a.setComparison("s"), cancelSet: (a) => a.cancelSet("s"), rescheduleSet: (a) => a.rescheduleSet("s", null),
+  set: (a) => a.set("s"), setComparison: (a) => a.setComparison("s"), spectrumMatch: (a) => a.spectrumMatch("s", { factor: 1, fwhm: 10, peaks: [1748] }), cancelSet: (a) => a.cancelSet("s"), rescheduleSet: (a) => a.rescheduleSet("s", null),
   targets: (a) => a.targets(), patchTarget: (a) => a.patchTarget("local", {}), settings: (a) => a.settings(),
   patchSettings: (a) => a.patchSettings({}), setApprovalLimits: (a) => a.setApprovalLimits({ max_atoms: 50, max_jobs_per_submission: 20, targets_requiring_approval: [] }),
   approvals: (a) => a.approvals(), approve: (a) => a.approve("j"), reject: (a) => a.reject("j"),

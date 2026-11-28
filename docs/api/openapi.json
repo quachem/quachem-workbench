@@ -5532,6 +5532,126 @@
         "title": "SmilesProblemOut",
         "type": "object"
       },
+      "SpectrumMatchIn": {
+        "additionalProperties": false,
+        "properties": {
+          "factor": {
+            "description": "Frequency scale factor.",
+            "exclusiveMinimum": 0.0,
+            "maximum": 2.0,
+            "title": "Factor",
+            "type": "number"
+          },
+          "fwhm": {
+            "description": "Line width (full width at half maximum, cm-1) of the predicted spectrum.",
+            "exclusiveMinimum": 0.0,
+            "maximum": 500.0,
+            "title": "Fwhm",
+            "type": "number"
+          },
+          "peaks": {
+            "anyOf": [
+              {
+                "items": {
+                  "exclusiveMaximum": 10000.0,
+                  "exclusiveMinimum": 0.0,
+                  "type": "number"
+                },
+                "maxItems": 1000,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Measured peak positions in cm-1.",
+            "title": "Peaks"
+          },
+          "trace": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TraceIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "factor",
+          "fwhm"
+        ],
+        "title": "SpectrumMatchIn",
+        "type": "object"
+      },
+      "SpectrumMatchOut": {
+        "description": "The set's jobs ranked by how well their predicted IR spectra match the measured one,\nhighest score first; jobs without frequencies come last.",
+        "properties": {
+          "note": {
+            "const": "A match score compares the shapes of the predicted and measured spectra; it suggests which candidate fits best and does not prove the structure. The method is provisional.",
+            "title": "Note",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/SpectrumMatchRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rows",
+          "note"
+        ],
+        "title": "SpectrumMatchOut",
+        "type": "object"
+      },
+      "SpectrumMatchRow": {
+        "properties": {
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "0 to 1; null when the job has no frequencies to compare (see reason).",
+            "title": "Score"
+          }
+        },
+        "required": [
+          "job_id",
+          "name",
+          "score",
+          "reason"
+        ],
+        "title": "SpectrumMatchRow",
+        "type": "object"
+      },
       "StartModeIn": {
         "additionalProperties": false,
         "properties": {
@@ -6445,6 +6565,45 @@
           "symmetry_number"
         ],
         "title": "Thermochemistry",
+        "type": "object"
+      },
+      "TraceIn": {
+        "additionalProperties": false,
+        "description": "A measured spectrum as two columns of the same length: wavenumbers in cm-1 and the\ninstrument's absorbance or transmittance values, in any units.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "absorbance",
+              "transmittance"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "x": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 100000,
+            "minItems": 2,
+            "title": "X",
+            "type": "array"
+          },
+          "y": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 100000,
+            "minItems": 2,
+            "title": "Y",
+            "type": "array"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "kind"
+        ],
+        "title": "TraceIn",
         "type": "object"
       },
       "Vibrations": {
@@ -14663,6 +14822,172 @@
           }
         ],
         "summary": "Reschedule Set"
+      }
+    },
+    "/api/v1/sets/{set_id}/spectrum-match": {
+      "post": {
+        "description": "Rank the set's jobs by how well each predicted IR spectrum, scaled by factor and broadened\nto fwhm, matches a measured trace or peak list (give exactly one), highest score first. The\nscore is provisional (core/spectrum_match.py). The request changes nothing.",
+        "operationId": "set_spectrum_match",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "set_id",
+            "required": true,
+            "schema": {
+              "title": "Set Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpectrumMatchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpectrumMatchOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request is refused: a browser change without this service's Origin, or an operation the credential may not perform."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request, its job input, a structure or a setting is not valid."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Set Spectrum Match"
       }
     },
     "/api/v1/settings": {

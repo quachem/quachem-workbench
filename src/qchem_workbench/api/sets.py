@@ -6,18 +6,24 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 
 from ..core.bundle import OUTPUT_DIR, RESULT_FILE
+from ..core.errors import InputError
 from ..core.isomers import Conditions, IsomerInput, compare
 from ..core.result import Result, is_stub, read_result
+from ..core.spectrum_match import Peaks, Trace, match_score
 from ..jobs.model import JobState
 from .app import Ctx, Who, _set, errors
 from .models import (
     GAS_PHASE,
     MAX_NAME_CHARS,
+    SPECTRUM_MATCH_NOTE,
     ComparisonOut,
     EntryPage,
     JobEntry,
     SetCalculation,
     SetSummaryOut,
+    SpectrumMatchIn,
+    SpectrumMatchOut,
+    SpectrumMatchRow,
     StateCounts,
     job_outs,
 )
@@ -128,3 +134,37 @@ def set_comparison(set_id: str, ctx: Ctx, who: Who) -> ComparisonOut:
     return ComparisonOut(groups=compare([isomer_input(j, r) for j, r in pairs]),
                          gas_phase=GAS_PHASE,
                          stand_in=any(r is not None and is_stub(r) for _, r in pairs))
+
+
+@router.post("/sets/{set_id}/spectrum-match", response_model=SpectrumMatchOut,
+             responses=errors(403, 404))
+def set_spectrum_match(set_id: str, body: SpectrumMatchIn, ctx: Ctx,
+                       who: Who) -> SpectrumMatchOut:
+    """Rank the set's jobs by how well each predicted IR spectrum, scaled by factor and broadened
+    to fwhm, matches a measured trace or peak list (give exactly one), highest score first. The
+    score is provisional (core/spectrum_match.py). The request changes nothing."""
+    if (body.trace is None) == (body.peaks is None):
+        raise InputError("give exactly one of trace and peaks")
+    if body.trace is not None:
+        if len(body.trace.x) != len(body.trace.y):
+            raise InputError(f"the measured spectrum has {len(body.trace.x)} wavenumbers but "
+                             f"{len(body.trace.y)} values")
+        measured: Trace | Peaks = Trace(x=body.trace.x, y=body.trace.y, kind=body.trace.kind)
+    else:
+        measured = Peaks(body.peaks or [])
+    rows = []
+    for job, result in set_results(ctx, set_id):
+        vib = result.vibrations if result is not None and result.status == "completed" else None
+        if vib is None:
+            reason = "no result yet" if result is None else "no frequencies"
+            rows.append(SpectrumMatchRow(job_id=job.job_id, name=job.name, score=None,
+                                         reason=reason))
+            continue
+        modes = list(zip(vib.frequencies_cm1, vib.ir_intensities_km_mol, strict=True))
+        try:
+            score = match_score(modes, body.factor, body.fwhm, measured)
+        except ValueError as exc:
+            raise InputError(str(exc)) from exc
+        rows.append(SpectrumMatchRow(job_id=job.job_id, name=job.name, score=score, reason=None))
+    rows.sort(key=lambda r: (r.score is None, -(r.score or 0.0)))  # stable: submission order
+    return SpectrumMatchOut(rows=rows, note=SPECTRUM_MATCH_NOTE)

@@ -120,6 +120,7 @@ describe("the mock API answers as the contract says", () => {
     sets: () => api.sets("prj-thesis"),
     set: () => api.set("set-c2h4o"),
     setComparison: () => api.setComparison("set-c2h4o"),
+    spectrumMatch: () => api.spectrumMatch("set-c2h4o", { factor: 1, fwhm: 10, peaks: [1748] }),
     cancelSet: () => api.cancelSet("set-c2h4o"),
     rescheduleSet: () => api.rescheduleSet("set-c2h4o", null),
     targets: () => api.targets(),

@@ -995,6 +995,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sets/{set_id}/spectrum-match": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Spectrum Match
+         * @description Rank the set's jobs by how well each predicted IR spectrum, scaled by factor and broadened
+         *     to fwhm, matches a measured trace or peak list (give exactly one), highest score first. The
+         *     score is provisional (core/spectrum_match.py). The request changes nothing.
+         */
+        post: operations["set_spectrum_match"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings": {
         parameters: {
             query?: never;
@@ -3579,6 +3601,53 @@ export interface components {
              */
             position: number | null;
         };
+        /** SpectrumMatchIn */
+        SpectrumMatchIn: {
+            /**
+             * Factor
+             * @description Frequency scale factor.
+             */
+            factor: number;
+            /**
+             * Fwhm
+             * @description Line width (full width at half maximum, cm-1) of the predicted spectrum.
+             */
+            fwhm: number;
+            /**
+             * Peaks
+             * @description Measured peak positions in cm-1.
+             */
+            peaks?: number[] | null;
+            trace?: components["schemas"]["TraceIn"] | null;
+        };
+        /**
+         * SpectrumMatchOut
+         * @description The set's jobs ranked by how well their predicted IR spectra match the measured one,
+         *     highest score first; jobs without frequencies come last.
+         */
+        SpectrumMatchOut: {
+            /**
+             * Note
+             * @constant
+             */
+            note: "A match score compares the shapes of the predicted and measured spectra; it suggests which candidate fits best and does not prove the structure. The method is provisional.";
+            /** Rows */
+            rows: components["schemas"]["SpectrumMatchRow"][];
+        };
+        /** SpectrumMatchRow */
+        SpectrumMatchRow: {
+            /** Job Id */
+            job_id: string;
+            /** Name */
+            name: string;
+            /** Reason */
+            reason: string | null;
+            /**
+             * Score
+             * @description 0 to 1; null when the job has no frequencies to compare (see reason).
+             */
+            score: number | null;
+        };
         /** StartModeIn */
         StartModeIn: {
             /**
@@ -3936,6 +4005,22 @@ export interface components {
              * @description Zero-point vibrational energy (a correction, not including E0).
              */
             zpe_hartree: number;
+        };
+        /**
+         * TraceIn
+         * @description A measured spectrum as two columns of the same length: wavenumbers in cm-1 and the
+         *     instrument's absorbance or transmittance values, in any units.
+         */
+        TraceIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "absorbance" | "transmittance";
+            /** X */
+            x: number[];
+            /** Y */
+            y: number[];
         };
         /**
          * Vibrations
@@ -8934,6 +9019,109 @@ export interface operations {
             };
             /** @description The storage holding the project is full. */
             507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    set_spectrum_match: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path: {
+                set_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpectrumMatchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpectrumMatchOut"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request is refused: a browser change without this service's Origin, or an operation the credential may not perform. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description A project, job, job set, target or editor session named in the request does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request, its job input, a structure or a setting is not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

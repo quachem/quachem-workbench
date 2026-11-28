@@ -1,0 +1,191 @@
+"""Measured IR spectra and peak lists as the command line reads them for `qcw sets match`, with
+the interface's rules (web/app/src/chem/spectrum.ts and jcamp.ts), so a file gives the same
+spectrum on both routes.
+
+A spectrum file is JCAMP-DX 4.24 (McDonald and Wilks, Appl. Spectrosc. 1988, 42, 151), the
+format of the NIST Chemistry WebBook's IR spectra and of many instruments' exports, with
+##XYDATA=(X++(Y..Y)) tables in plain numbers (AFFN) or the compressed ASDF forms (SQZ, DIF and
+DUP characters) or ##PEAK TABLE=(XY..XY) lists; or two columns (wavenumber, value) separated by
+commas, semicolons, tabs or spaces, whose header lines are skipped.
+"""
+
+import math
+import re
+from dataclasses import dataclass
+from typing import Literal
+
+TraceKind = Literal["absorbance", "transmittance"]
+
+_SQZ = {"@": 0, **{c: i + 1 for i, c in enumerate("ABCDEFGHI")},
+        **{c: -(i + 1) for i, c in enumerate("abcdefghi")}}
+_DIF = {"%": 0, **{c: i + 1 for i, c in enumerate("JKLMNOPQR")},
+        **{c: -(i + 1) for i, c in enumerate("jklmnopqr")}}
+_DUP = {**{c: i + 1 for i, c in enumerate("STUVWXYZ")}, "s": 9}
+_TOKEN = re.compile(r"([@A-Ia-i])(\d*)|([%J-Rj-r])(\d*)|([S-Zs])(\d*)"
+                    r"|([+-]?\d+\.?\d*(?:[Ee][+-]?\d+)?)|([+-]?\.\d+)")
+
+
+@dataclass(frozen=True)
+class MeasuredSpectrum:
+    title: str
+    x: list[float]  # cm-1
+    y: list[float]  # the file's own values
+    kind: TraceKind
+
+
+def _digits(value: int, rest: str) -> float:
+    return float(f"{'-' if value < 0 else ''}{abs(value)}{rest}")
+
+
+def tokenize(line: str) -> list[tuple[str, float]]:
+    """("abs" | "dif" | "dup", value) for each token of one ASDF or AFFN table line."""
+    tokens = []
+    for m in _TOKEN.finditer(line):
+        if m.group(1) is not None:
+            tokens.append(("abs", _digits(_SQZ[m.group(1)], m.group(2))))
+        elif m.group(3) is not None:
+            tokens.append(("dif", _digits(_DIF[m.group(3)], m.group(4))))
+        elif m.group(5) is not None:
+            tokens.append(("dup", float(f"{_DUP[m.group(5)]}{m.group(6)}")))
+        else:
+            tokens.append(("abs", float(m.group(7) or m.group(8))))
+    return tokens
+
+
+def _line_values(tokens: list[tuple[str, float]]) -> list[float]:
+    values: list[float] = []
+    last: tuple[str, float] | None = None
+    for kind, value in tokens:
+        if kind == "abs":
+            values.append(value)
+        elif kind == "dif":
+            values.append(values[-1] + value)
+        else:
+            repeat = last[1] if last is not None and last[0] == "dif" else None
+            for _ in range(1, int(value)):
+                values.append(values[-1] if repeat is None else values[-1] + repeat)
+        if kind != "dup":
+            last = (kind, value)
+    return values
+
+
+def _y_kind(declared: str | None) -> TraceKind:
+    units = (declared or "").strip().upper()
+    if units == "":
+        return "absorbance"
+    if re.search(r"TRANSMITT|%T", units) or units == "T":
+        return "transmittance"
+    if re.search(r"ABSORB|ABSORPT|KM/MOL|ARBITRARY|INTENSITY", units) or units == "A":
+        return "absorbance"
+    raise ValueError(f"the y axis is in {(declared or '').strip()}, which the comparison cannot "
+                     "read; it reads transmittance, absorbance and intensity")
+
+
+def parse_jcamp(text: str) -> MeasuredSpectrum:
+    labels: dict[str, str] = {}
+    table_lines: list[str] = []
+    table: str | None = None
+    for raw in re.split(r"\r?\n", text):
+        line = re.sub(r"\$\$.*$", "", raw).strip()
+        label = re.match(r"^##([^=]+)=(.*)$", line)
+        if label:
+            key = re.sub(r"[\s\-/_]", "", label.group(1).upper())
+            table = ("xydata" if key == "XYDATA"
+                     else "peaks" if key in ("PEAKTABLE", "XYPOINTS") else None)
+            labels.setdefault(key, label.group(2).strip())
+            continue
+        if table is not None and line:
+            table_lines.append(line)
+    if not table_lines:
+        raise ValueError("the file has no ##XYDATA or ##PEAK TABLE data")
+
+    def num(key: str, fallback: float) -> float:
+        try:
+            value = float(labels[key])
+        except (KeyError, ValueError):
+            return fallback
+        return value if math.isfinite(value) else fallback
+
+    x_factor, y_factor = num("XFACTOR", 1.0), num("YFACTOR", 1.0)
+    x: list[float] = []
+    y: list[float] = []
+    form = re.sub(r"\s", "", labels.get("XYDATA", "")).upper()
+    if form.startswith("(X++(Y..Y))"):
+        first_x, last_x, points = num("FIRSTX", math.nan), num("LASTX", math.nan), num(
+            "NPOINTS", math.nan)
+        raw_values: list[float] = []
+        previous_last: float | None = None
+        for line in table_lines:
+            tokens = tokenize(line)
+            values = _line_values(tokens[1:])
+            # A DIF line repeats the previous line's last value as its first, as a check.
+            if (previous_last is not None and len(tokens) > 1 and tokens[1][0] == "abs"
+                    and values and values[0] == previous_last and len(table_lines) > 1
+                    and re.search(r"[%J-Rj-r]", line)):
+                values.pop(0)
+            raw_values.extend(values)
+            previous_last = values[-1] if values else previous_last
+        n = min(int(points), len(raw_values)) if math.isfinite(points) else len(raw_values)
+        step = (last_x - first_x) / (n - 1) if n > 1 else 0.0
+        x = [first_x + i * step for i in range(n)]
+        y = [v * y_factor for v in raw_values[:n]]
+    else:
+        for line in table_lines:
+            nums = [float(t) for t in re.split(r"[\s,;]+", line) if t]
+            for i in range(0, len(nums) - 1, 2):
+                x.append(nums[i] * x_factor)
+                y.append(nums[i + 1] * y_factor)
+    x_units = labels.get("XUNITS", "1/CM").upper()
+    if not re.search(r"1/CM|CM-1|WAVENUMBER", x_units):
+        raise ValueError(f"the x axis is in {labels.get('XUNITS')}, and the comparison needs "
+                         "wavenumbers in 1/cm")
+    return MeasuredSpectrum(title=labels.get("TITLE", ""), x=x, y=y,
+                            kind=_y_kind(labels.get("YUNITS")))
+
+
+def read_columns(text: str) -> tuple[list[float], list[float]]:
+    """The rows of two numbers (wavenumber, value) of a two-column file, sorted by wavenumber;
+    other lines are skipped as headers."""
+    rows = []
+    for raw in re.split(r"\r?\n", text):
+        parts = re.split(r"[\s,;]+", raw.strip())
+        if len(parts) < 2 or not parts[0] or not parts[1]:
+            continue
+        try:
+            a, b = float(parts[0]), float(parts[1])
+        except ValueError:
+            continue
+        if math.isfinite(a) and math.isfinite(b):
+            rows.append((a, b))
+    if len(rows) < 2:
+        raise ValueError("the file has fewer than two rows of two numbers (wavenumber, value)")
+    rows.sort()
+    return [r[0] for r in rows], [r[1] for r in rows]
+
+
+def read_spectrum(name: str, text: str, kind: TraceKind) -> MeasuredSpectrum:
+    """A measured spectrum file: JCAMP-DX, which states its own kind, when its name ends in .jdx,
+    .dx or .jcamp or its text starts with ##; otherwise two columns of the given kind."""
+    if re.search(r"\.(jdx|dx|jcamp)$", name, re.IGNORECASE) or text.lstrip().startswith("##"):
+        return parse_jcamp(text)
+    x, y = read_columns(text)
+    return MeasuredSpectrum(title="", x=x, y=y, kind=kind)
+
+
+def read_peaks(text: str) -> list[float]:
+    """Measured peaks, one per line or separated by commas: a wavenumber in cm-1, then an
+    optional label, as the job page reads them; blank lines and lines starting with # are
+    skipped."""
+    peaks = []
+    for index, raw in enumerate(re.split(r"\r?\n|,(?=\s*\d)", text)):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        match = re.match(r"^([0-9]+(?:\.[0-9]+)?)\s*(?:cm-1|cm⁻¹)?\s*[,;\t]?\s*(.*)$", line,
+                         re.IGNORECASE)
+        value = float(match.group(1)) if match else math.nan
+        if not 0 < value < 10000:
+            raise ValueError(f'item {index + 1}: "{line}" does not start with a wavenumber in '
+                             "cm-1")
+        peaks.append(value)
+    return peaks
