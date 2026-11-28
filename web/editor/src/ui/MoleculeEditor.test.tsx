@@ -1,6 +1,7 @@
 // The editor component against a fake client. The 3D viewer needs WebGL, which jsdom lacks, so a
 // stand-in viewer records what it is asked to draw and answers picks.
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { StrictMode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EditorApiError, type EditorClient } from "../api/client";
 import type { CommandOut, EditorStateOut, InputOut, PreviewOut } from "../api/types";
@@ -145,6 +146,20 @@ describe("MoleculeEditor", () => {
     render(<MoleculeEditor client={client as unknown as EditorClient} open={{ session_id: SID }} />);
     await opened("2 atoms");
     expect([client.state.mock.calls[0], client.open.mock.calls.length]).toEqual([[SID], 0]);
+  });
+
+  it("keeps a session the host opened open under React's StrictMode", async () => {
+    render(<StrictMode><MoleculeEditor client={client as unknown as EditorClient} open={{ session_id: SID }} /></StrictMode>);
+    await opened("2 atoms");
+    await act(async () => { await Promise.resolve(); });
+    expect(client.close).not.toHaveBeenCalled();
+  });
+
+  it("leaves closing a session the host opened to the host when the editor closes", async () => {
+    const { unmount } = render(<MoleculeEditor client={client as unknown as EditorClient} open={{ session_id: SID }} />);
+    await opened("2 atoms");
+    unmount();
+    expect(client.close).not.toHaveBeenCalled();
   });
 
   it("shows the service's prompt for a command that needs an argument", async () => {

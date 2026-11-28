@@ -120,23 +120,26 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
     }, failed);
   }, [client, failed]);
 
-  // Each value of `open` starts a session on the service, or shows one the host opened; the
-  // session ends when the editor closes.
+  // Each value of `open` starts a session on the service, which ends when the editor closes, or
+  // shows one the host opened. The host owns a session it opened and closes it itself, so the
+  // editor never closes one: React's StrictMode runs this effect's clean-up once in development
+  // before running it again, and that clean-up would otherwise close the host's session.
   const openSession = useCallback((body: MoleculeEditorProps["open"]) => {
+    const hosts = "session_id" in body;
     let session: string | null = null;
     let current = true;
-    const opened = "session_id" in body ? client.state(body.session_id) : client.open(body);
+    const opened = hosts ? client.state(body.session_id) : client.open(body);
     opened.then((s) => {
       session = s.session_id;
       if (current) {
         setLost(null);
         setPrompting(IDLE);
         accept(s);
-      } else void client.close(s.session_id).catch(() => undefined);
+      } else if (!hosts) void client.close(s.session_id).catch(() => undefined);
     }, failed);
     return () => {
       current = false;
-      if (session) void client.close(session).catch(() => undefined);
+      if (session && !hosts) void client.close(session).catch(() => undefined);
     };
   }, [client, accept, failed]);
 

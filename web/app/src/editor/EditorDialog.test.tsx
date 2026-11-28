@@ -1,5 +1,5 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
-import type { ReactElement } from "react";
+import { StrictMode, type ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { MockWorkbench } from "../api/mock/mockApi";
 import type { EditorStateOut } from "../api/types";
@@ -23,12 +23,14 @@ function pagehide(persisted: boolean) {
   act(() => { window.dispatchEvent(event); });
 }
 
-/** Renders with a mock API whose editor sessions are opened by `opening`, by default at once. */
-function withApi(ui: ReactElement, opening?: () => Promise<EditorStateOut>) {
+/** Renders with a mock API whose editor sessions are opened by `opening`, by default at once.
+ *  With `strict`, the whole tree renders in React's StrictMode, as the development server does. */
+function withApi(ui: ReactElement, opening?: () => Promise<EditorStateOut>, strict = false) {
   const api = new MockWorkbench({ clock: { now: () => Date.parse("2026-11-28T09:00:00Z") } });
   const closed = vi.spyOn(api, "closeEditorSession");
   const opened = vi.spyOn(api, "openEditorSession").mockImplementation(opening ?? (async () => state("editor-session-1")));
-  return { api, closed, opened, ...render(<ApiProvider api={api}>{ui}</ApiProvider>) };
+  const tree = <ApiProvider api={api}>{ui}</ApiProvider>;
+  return { api, closed, opened, ...render(strict ? <StrictMode>{tree}</StrictMode> : tree) };
 }
 
 /** Lets the mock's session answer arrive. */
@@ -146,6 +148,24 @@ describe("the editor's service session", () => {
     send(frame.contentWindow, { type: "qcw:editor-session", session_id: "s2" });
     unmount();
     expect(closed.mock.calls).toEqual([["editor-session-1", { keepalive: false }], ["s2", { keepalive: false }]]);
+  });
+
+  it("opens one session and keeps it open under React's StrictMode", async () => {
+    const { closed, opened } = withApi(<EditorDialog open={{ structures: [] }} onUse={() => {}} onClose={() => {}} />, undefined, true);
+    const frame = screen.getByTitle("3D editor") as HTMLIFrameElement;
+    const post = vi.spyOn(frame.contentWindow!, "postMessage");
+    await settle();
+    send(frame.contentWindow, { type: "qcw:editor-ready" });
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(closed).not.toHaveBeenCalled();
+    expect(post).toHaveBeenCalledWith({ type: "qcw:editor-open", session_id: "editor-session-1" }, location.origin);
+  });
+
+  it("closes the session it opened under React's StrictMode when the dialog closes", async () => {
+    const { closed, unmount } = withApi(<EditorDialog open={{ structures: [] }} onUse={() => {}} onClose={() => {}} />, undefined, true);
+    await settle();
+    unmount();
+    expect(closed.mock.calls).toEqual([["editor-session-1", { keepalive: false }]]);
   });
 
   it("closes no session that another window names", async () => {

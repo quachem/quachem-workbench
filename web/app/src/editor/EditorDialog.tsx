@@ -62,19 +62,28 @@ export function EditorDialog({ open, onUse, onClose }: { open: EditorSessionIn; 
       closeAll(false);
     };
   }, [api]);
+  // The dialog asks the service for one session, however often React runs the effect: StrictMode
+  // runs it, its clean-up and it again when the dialog mounts in development. Whether the dialog
+  // is still open is decided when the answer arrives, so a session that arrives after the
+  // dialog has closed is closed.
+  const mounted = useRef(false);
+  const requested = useRef(false);
   useEffect(() => {
-    let mounted = true;
-    api.openEditorSession(opening.current).then((state) => {
-      if (!mounted) {
-        void api.closeEditorSession(state.session_id).catch(() => undefined);
-        return;
-      }
-      sessions.current.add(state.session_id);
-      setSession(state.session_id);
-    }, (error: unknown) => {
-      if (mounted) setProblem(`The workbench service could not open the structure in the 3D editor: ${error instanceof Error ? error.message : String(error)}`);
-    });
-    return () => { mounted = false; };
+    mounted.current = true;
+    if (!requested.current) {
+      requested.current = true;
+      api.openEditorSession(opening.current).then((state) => {
+        if (!mounted.current) {
+          void api.closeEditorSession(state.session_id).catch(() => undefined);
+          return;
+        }
+        sessions.current.add(state.session_id);
+        setSession(state.session_id);
+      }, (error: unknown) => {
+        if (mounted.current) setProblem(`The workbench service could not open the structure in the 3D editor: ${error instanceof Error ? error.message : String(error)}`);
+      });
+    }
+    return () => { mounted.current = false; };
   }, [api]);
   const loadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stopLoadTimer = () => {
