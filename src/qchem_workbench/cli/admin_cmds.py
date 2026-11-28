@@ -774,8 +774,8 @@ def automation_check(name: Annotated[str, typer.Argument(help="Target name")],
                    "login, in the background; qcw targets show follows it. On a cluster the "
                    "Apptainer build runs as a Slurm job. Example: qcw targets image build hpc")
 def image_build(name: Annotated[str, typer.Argument(help="Target name")],
-                image: Annotated[str | None, typer.Option(help="Local engine image; default: "
-                                                               "the engine_image setting")] = None,
+                image: Annotated[str | None, typer.Option(
+                    help="Local engine image; default: the `engine_image` setting")] = None,
                 as_json: JsonOption = False, actor: ActorOption = None) -> None:
     client = common.service(actor, as_json)
     target = api(as_json, lambda: client.post(f"/targets/{quote(name, safe='')}/image",

@@ -11,6 +11,7 @@ from fastapi.responses import Response
 from ..core.bundle import OUTPUT_DIR, RESULT_FILE
 from ..core.errors import InputError
 from ..core.isomers import IsomerInput, compare, result_isomer_input
+from ..core.methods import method_display
 from ..core.methods_text import set_citations, set_methods_paragraph
 from ..core.result import Result, is_stub, read_result
 from ..core.spectrum_match import (
@@ -100,7 +101,8 @@ def list_job_entries(ctx: Ctx, who: Who,
             job_count=sum(fact.state_counts.values()),
             state_counts=StateCounts(**fact.state_counts), not_minimum=fact.not_minimum,
             targets=fact.targets,
-            calculations=[SetCalculation(task=t, method=m, basis=b)
+            calculations=[SetCalculation(task=t, method=m, basis=b,
+                                         method_display=method_display(m, b))
                           for t, m, b in fact.calculations],
             members=members[key] if filtered else None)))
     return EntryPage(items=items, total=ctx.storage.entry_count(**filters), limit=limit,

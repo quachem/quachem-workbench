@@ -65,7 +65,8 @@ def test_a_set_entry_names_the_targets_and_calculations_of_all_its_jobs(api_env)
     _isomers(api_env)
     [entry] = _entries(api_env, q="oxirane")["items"]
     assert (entry["set"]["targets"], entry["set"]["calculations"]) == (
-        ["local"], [{"task": "single-point", "method": "hf", "basis": "def2-svp"}])
+        ["local"], [{"task": "single-point", "method": "hf", "basis": "def2-svp",
+                     "method_display": "HF/def2-SVP"}])
 
 
 def _statements(api_env, **params):

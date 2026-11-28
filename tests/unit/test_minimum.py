@@ -22,3 +22,13 @@ def test_the_list_label_counts_imaginary_frequencies_and_is_plain_without_them()
     assert [not_minimum_label(1), not_minimum_label(2), not_minimum_label(0)] == [
         "NOT A MINIMUM: 1 imaginary frequency", "NOT A MINIMUM: 2 imaginary frequencies",
         "NOT A MINIMUM"]
+
+
+@pytest.mark.parametrize(("method", "basis", "text"), [
+    ("r2scan-3c", "def2-mtzvpp", "r2SCAN-3c"),
+    ("b3lyp-d3bj", "def2-tzvp", "B3LYP-D3(BJ)/def2-TZVP"),
+    ("hf", "def2-svp", "HF/def2-SVP"),
+])
+def test_a_method_is_written_as_researchers_write_it(method, basis, text):
+    from qchem_workbench.core.methods import method_display
+    assert method_display(method, basis) == text

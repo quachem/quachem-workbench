@@ -10,7 +10,7 @@ import { ApiProvider } from "../app/api-context";
 import { placeLabels, SpectrumView } from "./SpectrumView";
 
 const FITTED: ScaleFactorsOut = {
-  fitted: { factor: 0.9702, label: "r2SCAN-3c", source: "Fitted by validation tier C; docs/evidence/r/report.md",
+  fitted: { factor: 0.9702, label: "r2SCAN-3c", source: "Fitted by the workbench's validation suite; docs/evidence/r/report.md",
     citation: "the workbench's validation", provisional: true, kind: "fitted" },
   fitted_note: null, published: [],
 };

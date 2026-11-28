@@ -81,7 +81,7 @@ describe("the method picker", () => {
     await user.selectOptions(await screen.findByLabelText("Method"), "b3lyp-d3bj");
     const sources = (await screen.findByText("Sources")).closest("details")!;
     expect(sources.textContent).toContain("integration grid: PySCF 2.15.1 default (dft.gen_grid.Grids.level)");
-    expect(sources.textContent).toContain("density fitting: Workbench choice: exact Coulomb and exchange");
+    expect(sources.textContent).toContain("density fitting: The workbench chose exact Coulomb and exchange");
   });
 
   it("leaves the optimiser and thermochemistry settings out of the line for a single point", async () => {

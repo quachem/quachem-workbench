@@ -84,7 +84,7 @@ METHODS: dict[str, MethodSpec] = {
     "b3lyp-d3bj": MethodSpec(
         name="b3lyp-d3bj", display="B3LYP-D3(BJ)", kind="dft", pyscf_xc="b3lyp-d3bj",
         default_basis="def2-tzvp", basis_fixed=False, density_fitting=False,
-        density_fitting_source="Workbench choice: exact Coulomb and exchange for non-composite "
+        density_fitting_source="The workbench chose exact Coulomb and exchange for non-composite "
         "methods; provisional",
         density_fitting_provisional=True,
         gpu_enabled=True,
@@ -113,7 +113,7 @@ METHODS: dict[str, MethodSpec] = {
     "pbe0-d3bj": MethodSpec(
         name="pbe0-d3bj", display="PBE0-D3(BJ)", kind="dft", pyscf_xc="pbe0-d3bj",
         default_basis="def2-tzvp", basis_fixed=False, density_fitting=False,
-        density_fitting_source="Workbench choice: exact Coulomb and exchange for non-composite "
+        density_fitting_source="The workbench chose exact Coulomb and exchange for non-composite "
         "methods; provisional",
         density_fitting_provisional=True,
         gpu_enabled=True,
@@ -140,7 +140,7 @@ METHODS: dict[str, MethodSpec] = {
         name="wb97x-3c", display="ωB97X-3c", kind="composite-3c", pyscf_xc="wb97x-3c",
         default_basis="grimme vdzp", basis_fixed=True, density_fitting=False,
         template_states_ecp=True,
-        density_fitting_source="Workbench choice: exact Coulomb and exchange; PySCF has no "
+        density_fitting_source="The workbench chose exact Coulomb and exchange; PySCF has no "
         "dedicated auxiliary basis for vDZP (pyscf/dft/dft3c.py); provisional",
         density_fitting_provisional=True,
         gpu_enabled=True,
@@ -166,7 +166,7 @@ METHODS: dict[str, MethodSpec] = {
     "wb97x-v": MethodSpec(
         name="wb97x-v", display="ωB97X-V", kind="dft", pyscf_xc="wb97x-v",
         default_basis="def2-tzvp", basis_fixed=False, density_fitting=False,
-        density_fitting_source="Workbench choice: exact Coulomb and exchange for non-composite "
+        density_fitting_source="The workbench chose exact Coulomb and exchange for non-composite "
         "methods; provisional",
         density_fitting_provisional=True,
         gpu_enabled=True,
@@ -192,7 +192,7 @@ METHODS: dict[str, MethodSpec] = {
     "hf": MethodSpec(
         name="hf", display="Hartree-Fock", kind="hf", pyscf_xc=None,
         default_basis="def2-tzvp", basis_fixed=False, density_fitting=False,
-        density_fitting_source="Workbench choice: exact Coulomb and exchange; provisional",
+        density_fitting_source="The workbench chose exact Coulomb and exchange; provisional",
         density_fitting_provisional=True,
         gpu_enabled=True,
         gpu_source="On the water fixture in def2-SVP, GPU Hartree-Fock agrees with the CPU to "
@@ -227,3 +227,17 @@ for _spec in METHODS.values():
 def canonical_method_name(text: str) -> str | None:
     """Map a canonical or display method name, in any case, to the canonical name."""
     return _METHOD_ALIASES.get(text.strip().lower())
+
+
+def method_display(method: str, basis: str) -> str:
+    """The level of theory as researchers write it: "r2SCAN-3c" for a composite method, whose
+    basis set is part of the method, and "B3LYP-D3(BJ)/def2-TZVP" or "HF/def2-SVP" otherwise."""
+    from .basis import display_name
+
+    spec = METHODS.get(method)
+    if spec is None:
+        return f"{method}/{basis}"
+    if spec.kind == "composite-3c":
+        return spec.display
+    name = "HF" if spec.kind == "hf" else spec.display
+    return f"{name}/{BASIS_DISPLAY.get(basis) or display_name(basis)}"

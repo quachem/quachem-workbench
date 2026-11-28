@@ -31,12 +31,12 @@ function setTone(s: SetSummaryOut): StatusTone {
  *  of the set counts, whatever the filters show. */
 function setCalculation(s: SetSummaryOut): string {
   const [only] = s.calculations;
-  return s.calculations.length === 1 && only ? `${TASK_LABEL[only.task]}, ${only.method}/${only.basis}`
+  return s.calculations.length === 1 && only ? `${TASK_LABEL[only.task]}, ${only.method_display}`
     : `${s.calculations.length} calculations`;
 }
 
 function jobCalculation(j: JobOut) {
-  return <>{TASK_LABEL[j.task]}, <span className="font-mono text-xs">{j.method}/{j.basis}</span></>;
+  return <>{TASK_LABEL[j.task]}, {j.method_display}</>;
 }
 
 function submitted(at: string, from: Pick<JobOut, "route" | "actor"> | undefined) {
@@ -75,7 +75,7 @@ export function JobList({ entries, label, empty, expandFirst = false }: {
       fullText: (r) => (r.kind === "set" ? r.set.name : r.job.name) },
     { header: "Calculation", className: "w-2/5",
       cell: (r) => (r.kind === "set" ? setCalculation(r.set) : jobCalculation(r.job)),
-      fullText: (r) => (r.kind === "set" ? setCalculation(r.set) : `${TASK_LABEL[r.job.task]}, ${r.job.method}/${r.job.basis}`) },
+      fullText: (r) => (r.kind === "set" ? setCalculation(r.set) : `${TASK_LABEL[r.job.task]}, ${r.job.method_display}`) },
     { header: "State", cell: (r) => (r.kind === "set"
       ? <StatusBadge tone={setTone(r.set)} data-testid="set-state">{setStateText(r.set)}</StatusBadge>
       : <><StateBadge job={r.job} /><ProgressLine job={r.job} /></>) },

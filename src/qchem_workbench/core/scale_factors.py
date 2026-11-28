@@ -60,7 +60,7 @@ def load_scale_factors(path: Path = SCALE_FACTORS_FILE) -> dict[tuple[str, str],
         if document.get("schema") != SCHEMA:
             raise ScaleFactorError(
                 f"{path}: expected schema {SCHEMA}, found {document.get('schema')}")
-        source = (f"Fitted by validation tier C against Shimanouchi's fundamentals "
+        source = (f"Fitted by the workbench's validation suite against Shimanouchi's fundamentals "
                   f"(NSRDS-NBS 39); {document['report']}; engine image "
                   f"{document['image_digest']}")
         return {(f["method"], f["basis"]): ScaleFactor(

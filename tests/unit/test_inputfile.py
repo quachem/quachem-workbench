@@ -67,8 +67,8 @@ CALC = '[calculation]\ntask = "opt"\n'
 def test_misspelled_top_level_section_is_rejected_with_its_name(tmp_path):
     path = write(tmp_path, '[calculations]\ntask = "opt"\n'
                  '[[molecule]]\nname = "x"\nsmiles = "O"\n')
-    with pytest.raises(InputError, match=r"job\.toml: unknown section \[calculations\]; "
-                       r"expected \[calculation\] and \[\[molecule\]\]"):
+    with pytest.raises(InputError, match=r"job\.toml has an unknown section \[calculations\]; "
+                       r"a job input has \[calculation\] and \[\[molecule\]\]"):
         load_job_input(path)
 
 

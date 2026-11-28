@@ -22,7 +22,7 @@
       "cpu_gradients": true,
       "density_fitting": false,
       "density_fitting_provisional": true,
-      "density_fitting_source": "Workbench choice: exact Coulomb and exchange for non-composite methods; provisional",
+      "density_fitting_source": "The workbench chose exact Coulomb and exchange for non-composite methods; provisional",
       "notes": "This is the most widely used hybrid, and it is useful for comparison with published work. The workbench uses the Libxc definition with VWN-RPA correlation; some programs use VWN5 instead, which gives slightly different energies.",
       "source": "Spec section 4, chemistry defaults table; variant from Engine probe of 2026-11-23 (docs/evidence/2026-11-23-engine-probe) (Libxc functional 402)"
     },
@@ -35,7 +35,7 @@
       "cpu_gradients": true,
       "density_fitting": false,
       "density_fitting_provisional": true,
-      "density_fitting_source": "Workbench choice: exact Coulomb and exchange for non-composite methods; provisional",
+      "density_fitting_source": "The workbench chose exact Coulomb and exchange for non-composite methods; provisional",
       "notes": "This widely used hybrid has no empirical fitting in the functional itself, which makes it a useful second opinion beside B3LYP-D3(BJ).",
       "source": "Spec section 4, chemistry defaults table"
     },
@@ -48,7 +48,7 @@
       "cpu_gradients": true,
       "density_fitting": false,
       "density_fitting_provisional": true,
-      "density_fitting_source": "Workbench choice: exact Coulomb and exchange; PySCF has no dedicated auxiliary basis for vDZP (pyscf/dft/dft3c.py); provisional",
+      "density_fitting_source": "The workbench chose exact Coulomb and exchange; PySCF has no dedicated auxiliary basis for vDZP (pyscf/dft/dft3c.py); provisional",
       "notes": "This range-separated hybrid runs on both the CPU and the GPU. It uses a compact basis set designed for it, which keeps it cheap. It is newer than the other options, so fewer published benchmarks use it.",
       "source": "Müller, Hansen and Grimme, J. Chem. Phys. 2023, 158, 014103; approved by the project lead on 2026-11-23 (Spec section 4, chemistry defaults table; docs/decisions.md)"
     },
@@ -61,7 +61,7 @@
       "cpu_gradients": false,
       "density_fitting": false,
       "density_fitting_provisional": true,
-      "density_fitting_source": "Workbench choice: exact Coulomb and exchange for non-composite methods; provisional",
+      "density_fitting_source": "The workbench chose exact Coulomb and exchange for non-composite methods; provisional",
       "notes": "Its developers, and an independent assessment on the GMTKN55 benchmark (Najibi and Goerigk, 2018), found it accurate and robust. Optimisations and frequencies need an NVIDIA GPU, because the CPU engine has no gradients for it, while single-point energies also run on the CPU. Without a GPU, choose ωB97X-3c.",
       "source": "Mardirossian and Head-Gordon, Phys. Chem. Chem. Phys. 2014, 16, 9904; added at the project lead's request on 2026-11-23 for researchers with a GPU"
     },
@@ -74,7 +74,7 @@
       "cpu_gradients": true,
       "density_fitting": false,
       "density_fitting_provisional": true,
-      "density_fitting_source": "Workbench choice: exact Coulomb and exchange; provisional",
+      "density_fitting_source": "The workbench chose exact Coulomb and exchange; provisional",
       "notes": "Hartree-Fock includes no electron correlation, so its energies and frequencies are less accurate than the other options. It is mainly useful for teaching and for checking results.",
       "source": "Spec section 4, chemistry defaults table"
     }

@@ -104,6 +104,11 @@ function settledTargetView(target: TargetOut): ConnectionView {
       tooltip: `${reason}. Queued jobs wait, and running jobs keep their last known state until ` +
         "the target can be reached again; no job is marked failed because of this. " + load };
   }
+  if (target.config.kind === "stub") {
+    return { key: target.name, name, tone: target.running > 0 ? "busy" : "ok",
+      icon: target.running > 0 ? "sync" : "check", label: "stand-in values",
+      tooltip: `This service runs with the demonstration target, whose results are stand-in values. ${load}` };
+  }
   return { key: target.name, name, tone: target.running > 0 ? "busy" : "ok",
     icon: target.running > 0 ? "sync" : "check", label: target.running > 0 ? "Running" : "Ready",
     tooltip: `Target ${target.name} can start jobs. ${load}` };

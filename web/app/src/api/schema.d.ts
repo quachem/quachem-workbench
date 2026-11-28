@@ -2697,6 +2697,11 @@ export interface components {
             late_start: components["schemas"]["LateStart"] | null;
             /** Method */
             method: string;
+            /**
+             * Method Display
+             * @description The method and basis set as researchers write them: r2SCAN-3c for a composite method, B3LYP-D3(BJ)/def2-TZVP otherwise.
+             */
+            method_display: string;
             /** Name */
             name: string;
             /** Not Before */
@@ -3787,6 +3792,11 @@ export interface components {
             basis: string;
             /** Method */
             method: string;
+            /**
+             * Method Display
+             * @description The method and basis set as researchers write them, such as r2SCAN-3c or B3LYP-D3(BJ)/def2-TZVP.
+             */
+            method_display: string;
             task: components["schemas"]["Task"];
         };
         /** SetOut */

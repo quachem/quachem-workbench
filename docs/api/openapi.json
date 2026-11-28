@@ -2864,6 +2864,11 @@
             "title": "Method",
             "type": "string"
           },
+          "method_display": {
+            "description": "The method and basis set as researchers write them: r2SCAN-3c for a composite method, B3LYP-D3(BJ)/def2-TZVP otherwise.",
+            "title": "Method Display",
+            "type": "string"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -3050,6 +3055,7 @@
           "priority",
           "position",
           "not_before",
+          "method_display",
           "approval",
           "approval_reasons",
           "submission_id",
@@ -5539,6 +5545,11 @@
             "title": "Method",
             "type": "string"
           },
+          "method_display": {
+            "description": "The method and basis set as researchers write them, such as r2SCAN-3c or B3LYP-D3(BJ)/def2-TZVP.",
+            "title": "Method Display",
+            "type": "string"
+          },
           "task": {
             "$ref": "#/components/schemas/Task"
           }
@@ -5546,7 +5557,8 @@
         "required": [
           "task",
           "method",
-          "basis"
+          "basis",
+          "method_display"
         ],
         "title": "SetCalculation",
         "type": "object"

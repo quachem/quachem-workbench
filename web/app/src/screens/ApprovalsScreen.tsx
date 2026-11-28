@@ -29,7 +29,7 @@ function Waiting({ job, onRefused }: { job: JobOut; onRefused: (error: unknown) 
   return (
     <tr>
       <td><Link to="/jobs/$jobId" params={{ jobId: job.job_id }}>{job.name}</Link></td>
-      <td>{TASK_LABEL[job.task]}, {job.method}/{job.basis}</td>
+      <td>{TASK_LABEL[job.task]}, {job.method_display}</td>
       <td>{job.target}</td>
       <td>{job.actor ?? "not labelled"}</td>
       <td>{formatLocal(job.created_at)}</td>

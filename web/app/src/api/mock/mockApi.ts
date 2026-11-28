@@ -52,6 +52,16 @@ const rank = (key: string, wanted: string) => (key === wanted ? 0 : key.startsWi
 /** The structures the service prepared for these SMILES strings (scripts/make_mock_molecules.py). */
 const PREPARED = preparedJson as unknown as Record<string, PreparedOut>;
 
+/** The method and basis set as researchers write them, as the service writes method_display (core/methods.py). */
+function methodDisplay(method: string, basis: string): string {
+  const spec = (methodsJson as { methods: { name: string; display: string; basis_fixed: boolean }[] }).methods
+    .find((m) => m.name === method);
+  if (!spec) return `${method}/${basis}`;
+  if (spec.basis_fixed) return spec.display;
+  const shown = (basisJson as [string, string, string][]).find(([key]) => key === basis.toLowerCase())?.[1] ?? basis;
+  return `${method === "hf" ? "HF" : spec.display}/${shown}`;
+}
+
 /** The service's methods text for stand-in results of a set (core/methods_text.py). */
 function standInMethods(names: readonly string[]): string {
   const words = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
@@ -217,7 +227,7 @@ export function readSubmittedInput(text: string): { task: Task; method: string |
     }
   }
   if (molecules.length === 0) {
-    throw new ApiError(422, "submitted input: the input needs at least one [[molecule]] entry");
+    throw new ApiError(422, "the job input needs at least one [[molecule]] entry");
   }
   return { task, method, basis, molecules };
 }
@@ -592,7 +602,7 @@ export class MockWorkbench implements WorkbenchApi {
         const calculations: SetSummaryOut["calculations"] = [];
         for (const j of all) {
           if (!calculations.some((c) => c.task === j.task && c.method === j.method && c.basis === j.basis)) {
-            calculations.push({ task: j.task, method: j.method, basis: j.basis });
+            calculations.push({ task: j.task, method: j.method, basis: j.basis, method_display: j.method_display });
           }
         }
         // As the service does: members only with a state filter or a search; GET /sets/{id} lists them otherwise.
@@ -1469,6 +1479,7 @@ export class MockWorkbench implements WorkbenchApi {
         set_name: setName, name: m.name,
         target: spec.target, task: spec.task, method,
         basis: spec.basis ?? (method === "r2scan-3c" ? "def2-mtzvpp" : "def2-tzvp"),
+        method_display: methodDisplay(method, spec.basis ?? (method === "r2scan-3c" ? "def2-mtzvpp" : "def2-tzvp")),
         route: spec.route, actor: spec.actor, created_at: iso(now), state: "queued",
         outcome: null, failure: null, priority: spec.priority, position: lastPosition + i + 1,
         not_before: spec.not_before, approval: own.length || submissionReasons.length ? "pending" : "not_required",
@@ -1518,7 +1529,7 @@ export class MockWorkbench implements WorkbenchApi {
         job_id: seed.job_id, project_id: seed.project_id, project_name: this.findProject(seed.project_id).name,
         set_id: seed.set_id, set_name: seed.set_id === null ? null : this.setsById.get(seed.set_id)!.name,
         name: seed.name,
-        target: seed.target, task: seed.task, method: "r2scan-3c", basis: "def2-mtzvpp",
+        target: seed.target, task: seed.task, method: "r2scan-3c", basis: "def2-mtzvpp", method_display: "r2SCAN-3c",
         route: seed.route, actor: seed.actor, created_at: created, state: seed.state,
         outcome: seed.state === "finished" ? stored.result.status : null, failure: null,
         priority: 0, position: index + 1,

@@ -240,6 +240,11 @@
           "title": "Method",
           "type": "string"
         },
+        "method_display": {
+          "description": "The method and basis set as researchers write them: r2SCAN-3c for a composite method, B3LYP-D3(BJ)/def2-TZVP otherwise.",
+          "title": "Method Display",
+          "type": "string"
+        },
         "name": {
           "title": "Name",
           "type": "string"
@@ -426,6 +431,7 @@
         "priority",
         "position",
         "not_before",
+        "method_display",
         "approval",
         "approval_reasons",
         "submission_id",

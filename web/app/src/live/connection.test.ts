@@ -139,3 +139,12 @@ describe("remote targets in the connection-state display", () => {
     expect(targetView(base, "open", null).tooltip).not.toContain("guard script");
   });
 });
+
+describe("the demonstration target's chip", () => {
+  it("reads Target stub · stand-in values and says the results are stand-in values", () => {
+    const stub = { ...local, name: "stub", running: 0, config: { ...local.config, name: "stub", kind: "stub" as const } };
+    const view = targetView(stub, "open", Date.parse("2026-11-24T20:00:00Z"));
+    expect([view.name, view.label]).toEqual(["Target stub", "stand-in values"]);
+    expect(view.tooltip).toMatch(/^This service runs with the demonstration target, whose results are stand-in values\. /);
+  });
+});

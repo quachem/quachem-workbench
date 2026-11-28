@@ -8,7 +8,7 @@ import { CopyBlock } from "../ui/CopyBlock";
 import { moleculeXyz, resultSummaryText } from "../chem/export";
 import { downloadText } from "../ui/download";
 import { dipoleMagnitude, formatHartree, fromHartree } from "../chem/units";
-import type { SettingLabels } from "../format/labels";
+import { plainSetting, type SettingLabels } from "../format/labels";
 import { formatDuration, formatLocal } from "../format/time";
 import { GasPhaseNote, Marking, NotMinimum } from "../ui/Badges";
 import { isStub } from "../chem/stub";
@@ -121,7 +121,9 @@ export function StructurePanel({ job, out }: { job: JobOut; out: ResultOut }) {
   );
 }
 
-export function ProvenancePanel({ job, out }: { job: JobOut; out: ResultOut }) {
+const ORIGIN_TEXT = { user: "set in the input", default: "the workbench's default", method: "set by the method" } as const;
+
+export function ProvenancePanel({ job, out, labels = {} }: { job: JobOut; out: ResultOut; labels?: SettingLabels }) {
   const p = out.result.provenance;
   return (
     <>
@@ -141,8 +143,9 @@ export function ProvenancePanel({ job, out }: { job: JobOut; out: ResultOut }) {
         <thead><tr><th>Setting</th><th>Value</th><th>Origin</th><th>Source</th></tr></thead>
         <tbody>
           {Object.entries(p.settings).sort(([a], [b]) => a.localeCompare(b)).map(([key, s]) => (
-            <tr key={key}><td className="mono">{key}</td><td className="mono break-all">{JSON.stringify(s.value)}</td>
-              <td>{s.origin === "user" ? "set in the input" : s.origin}{s.provisional ? ", provisional" : ""}</td><td>{s.source}</td></tr>
+            <tr key={key}><td>{plainSetting(key, labels)}<span className="block font-mono text-xs text-muted-foreground">{key} in the input</span></td>
+              <td className="mono break-all">{JSON.stringify(s.value)}</td>
+              <td>{ORIGIN_TEXT[s.origin]}{s.provisional ? ", provisional" : ""}</td><td>{s.source}</td></tr>
           ))}
         </tbody>
       </table>

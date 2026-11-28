@@ -58,14 +58,15 @@ def parse_job_input(text: str, source: Path, *, base_dir: Path | None = None,
     try:
         data = tomllib.loads(text)
     except tomllib.TOMLDecodeError as exc:
-        raise InputError(f"{source}: not valid TOML: {exc}") from exc
+        raise InputError(f"{source} is not valid TOML: {exc}") from exc
     for key in data:
         if key not in ("calculation", "molecule"):
             raise InputError(
-                f"{source}: unknown section [{key}]; expected [calculation] and [[molecule]]"
+                f"{source} has an unknown section [{key}]; a job input has [calculation] and "
+                "[[molecule]]"
             )
     if not data.get("molecule"):
-        raise InputError(f"{source}: the input needs at least one [[molecule]] entry")
+        raise InputError(f"{source} needs at least one [[molecule]] entry")
     try:
         return JobInput(
             calculation=data.get("calculation", {}),

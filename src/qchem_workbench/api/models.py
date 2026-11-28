@@ -28,6 +28,7 @@ from ..core.calculation import Device, Task
 from ..core.citations import Citation
 from ..core.ids import ID_PATTERN
 from ..core.isomers import IsomerGroup
+from ..core.methods import method_display
 from ..core.progress import (
     TRAIL_ENERGIES,
     OptimisationThresholds,
@@ -236,6 +237,9 @@ class JobOut(BaseModel):
     priority: int
     position: float
     not_before: datetime | None
+    method_display: str = Field(description=(
+        "The method and basis set as researchers write them: r2SCAN-3c for a composite method, "
+        "B3LYP-D3(BJ)/def2-TZVP otherwise."))
     approval: Approval
     approval_reasons: list[str] = Field(description=(
         "Why this job waits for approval: its own molecule and target. The submission's reason "
@@ -350,7 +354,9 @@ def job_out(view: JobView, storage: FolderStorage,
         job_id=spec.job_id, project_id=spec.project_id, project_name=project_name,
         set_id=spec.set_id, set_name=set_name, name=spec.name,
         target=spec.target, task=calc.task, method=calc.value("method"),
-        basis=calc.value("basis"), route=spec.route, actor=spec.actor,
+        basis=calc.value("basis"),
+        method_display=method_display(calc.value("method"), calc.value("basis")),
+        route=spec.route, actor=spec.actor,
         created_at=spec.created_at, state=status.state, outcome=status.outcome,
         failure=status.failure, priority=status.priority, position=status.position,
         not_before=status.not_before, approval=status.approval,
@@ -492,6 +498,9 @@ class SetCalculation(BaseModel):
     task: Task
     method: str
     basis: str
+    method_display: str = Field(description=(
+        "The method and basis set as researchers write them, such as r2SCAN-3c or "
+        "B3LYP-D3(BJ)/def2-TZVP."))
 
 
 class SetSummaryOut(BaseModel):

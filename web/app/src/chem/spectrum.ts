@@ -12,8 +12,8 @@
 export const DEFAULT_SCALE_FACTOR = 1;
 export const DEFAULT_FWHM_CM1 = 10;
 export const DISPLAY_DEFAULTS_SOURCE =
-  "Workbench display choice, provisional until the chemist collaborator's review; the fitted " +
-  "scale factor of each method comes from validation tier C";
+  "The workbench chose the 10 cm⁻¹ line width for display; it is provisional until a chemist reviews it. " +
+  "The workbench's own scale factor for each method comes from its validation suite.";
 
 export interface Mode {
   /** 1-based mode number in the order the engine reported them. */

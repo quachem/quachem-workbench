@@ -94,7 +94,7 @@ describe("the jobs page paging", () => {
     setup(0);
     const row = (await screen.findByText("C2H4O isomers")).closest("tr")!;
     const cell = within(row).getAllByRole("gridcell")[1]!;
-    const full = "Optimisation then frequencies, r2scan-3c/def2-mtzvpp";
+    const full = "Optimisation then frequencies, r2SCAN-3c";
     expect([cell.textContent, cell.querySelector("[title]")?.getAttribute("title")]).toEqual([full, full]);
   });
 

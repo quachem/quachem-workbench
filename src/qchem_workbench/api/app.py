@@ -701,7 +701,7 @@ def submit(body: SubmissionIn, ctx: Ctx, who: Who) -> SubmissionOut:
     project = ctx.storage.find_project(body.project)
     # Without a base folder, the input's xyz_file entries are matched only against the files
     # sent with it: the service never opens a file that a caller names.
-    job = parse_job_input(body.input_toml, Path("submitted input"), files=body.files)
+    job = parse_job_input(body.input_toml, Path("the job input"), files=body.files)
     request = job.calculation
     if body.device is not None:
         request = request.model_copy(update={"device": body.device})

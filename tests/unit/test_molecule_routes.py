@@ -512,5 +512,5 @@ def test_the_method_list_says_which_methods_use_a_provisional_density_fitting_ch
     by_name = {m["name"]: m for m in body["methods"]}
     b3lyp = by_name["b3lyp-d3bj"]
     assert (b3lyp["density_fitting"], b3lyp["density_fitting_provisional"]) == (False, True)
-    assert b3lyp["density_fitting_source"].startswith("Workbench choice: exact Coulomb")
+    assert b3lyp["density_fitting_source"].startswith("The workbench chose exact Coulomb")
     assert by_name["r2scan-3c"]["density_fitting_provisional"] is False

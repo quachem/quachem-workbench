@@ -34,7 +34,7 @@ MAX_ATOMS = 300
 EMBED_TIMEOUT_SECONDS = 10
 FORCE_FIELD_ITERATIONS = 2000
 
-_WORKBENCH_CHOICE = "Workbench choice, provisional until the chemist collaborator's review. "
+_WORKBENCH_CHOICE = "Chosen by the workbench, provisional until a chemist reviews it. "
 # The chemistry defaults of structure preparation. Each is provisional until a chemist reviews
 # it; docs/decisions.md ("Structure preparation") records them with their sources.
 PREPARATION_DEFAULTS: dict[str, Default] = {

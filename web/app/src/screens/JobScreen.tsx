@@ -26,6 +26,9 @@ function remoteHost(target: string, targets: TargetOut[] | undefined): string {
   return targets?.find((t) => t.name === target)?.config.remote?.host ?? target;
 }
 
+const APPROVAL_TEXT: Record<JobOut["approval"], string> = { not_required: "Not needed", pending: "Waiting for your approval",
+  approved: "Approved", rejected: "Rejected" };
+
 type Tab = "summary" | "structure" | "spectrum" | "export" | "provenance";
 
 function Tabs({ tabs, current, onChange }: { tabs: { id: Tab; label: string }[]; current: Tab;
@@ -146,10 +149,10 @@ export function JobScreen({ jobId }: { jobId: string }) {
           <p className="mb-2"><Link to="/sets/$setId" params={{ setId: j.set_id }}>Part of job set: {j.set_name}</Link></p>
         )}
         <Facts>
-          <dt>Calculation</dt><dd>{TASK_LABEL[j.task]}, {j.method}/{j.basis}</dd>
+          <dt>Calculation</dt><dd>{TASK_LABEL[j.task]}, {j.method_display}</dd>
           <dt>Target</dt><dd>{j.target}</dd>
           <dt>Submitted</dt><dd>{formatLocal(j.created_at)}; {submittedBy(j)}</dd>
-          {j.approval !== "not_required" && <><dt>Approval</dt><dd>{j.approval}{j.approval_reasons.length ? `: ${j.approval_reasons.join("; ")}` : ""}</dd></>}
+          {j.approval !== "not_required" && <><dt>Approval</dt><dd>{APPROVAL_TEXT[j.approval]}{j.approval_reasons.length ? `: ${j.approval_reasons.join("; ")}` : ""}</dd></>}
           {j.depends_on.length > 0 && <><dt>Starts after</dt><dd>{j.depends_on.map((id, i) => <span key={id}>{i > 0 && ", "}<Link to="/jobs/$jobId" params={{ jobId: id }}>{j.depends_on_names[i] ?? id}</Link></span>)}</dd></>}
           {j.not_before && <><dt>Start time</dt><dd>{formatLocal(j.not_before)}</dd></>}
           {j.rerun_of && <><dt>Re-run of</dt><dd><Link to="/jobs/$jobId" params={{ jobId: j.rerun_of }}>{j.rerun_of}</Link></dd></>}
@@ -170,7 +173,7 @@ export function JobScreen({ jobId }: { jobId: string }) {
             {shown === "structure" && <StructurePanel job={j} out={out} />}
             {shown === "spectrum" && <SpectrumView job={j} out={out} highlightModes={highlightModes} />}
             {shown === "export" && <ExportPanel job={j} out={out} labels={labels} />}
-            {shown === "provenance" && <ProvenancePanel job={j} out={out} />}
+            {shown === "provenance" && <ProvenancePanel job={j} out={out} labels={labels} />}
           </div>
         </Panel>
       )}
