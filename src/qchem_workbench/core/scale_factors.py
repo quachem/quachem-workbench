@@ -184,3 +184,47 @@ def factors_for_job(method: str, basis: str, image_digest: str,
                                citation=f.citation, provisional=True, kind="published")
                  for f in published_factors(method, basis, published_path)]
     return JobScaleFactors(fitted=fitted, fitted_note=note, published=published)
+
+
+@dataclass(frozen=True)
+class StartingFactor:
+    """The factor a job's spectrum uses before the researcher chooses one, and where it comes
+    from, as the header of a frequencies file names it."""
+
+    factor: float
+    kind: Literal["saved", "fitted", "published", "unscaled"]
+    source: str
+
+
+UNSCALED_SOURCE = "unscaled; no factor is saved with the job or offered for its level of theory"
+
+
+def starting_factor(saved: float | None, offers: JobScaleFactors | None) -> StartingFactor:
+    """The factor of one job by the rule the IR tab, the job set page and the download for a
+    paper share (docs/decisions.md, "Scale factors on the IR tab"): the factor saved with the
+    job, otherwise the workbench's factor fitted on the job's engine image, otherwise the first
+    published factor for its method and basis set, otherwise 1 (unscaled).
+    startingFactorFor in web/app/src/chem/startingFactor.ts applies the same rule, and tests
+    check both against tests/fixtures/starting-factor.json."""
+    if saved is not None:
+        return StartingFactor(saved, "saved", "saved with the job by the researcher")
+    if offers is not None and offers.fitted is not None:
+        f = offers.fitted
+        return StartingFactor(f.factor, "fitted",
+                              f"fitted by the workbench's validation for {f.label} on the engine "
+                              "image that computed this result"
+                              f"{', provisional' if f.provisional else ''}")
+    if offers is not None and offers.published:
+        f = offers.published[0]
+        return StartingFactor(f.factor, "published",
+                              f"published by {f.citation} for {f.label}"
+                              f"{', provisional' if f.provisional else ''}")
+    return StartingFactor(1.0, "unscaled", UNSCALED_SOURCE)
+
+
+def common_factor(starts: list[StartingFactor]) -> float | None:
+    """The one factor that several jobs drawn together use: their starting factor when every job
+    starts with the same one, and None when they differ (the caller then draws them unscaled).
+    The job set page (commonFactor in startingFactor.ts) and the set's spectra.csv use it."""
+    factors = {s.factor for s in starts}
+    return next(iter(factors)) if len(factors) == 1 else None

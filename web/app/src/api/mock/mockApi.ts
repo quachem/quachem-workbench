@@ -20,6 +20,7 @@ import preparedJson from "./prepared.json";
 import { zipFiles } from "./zip";
 import { frequenciesCsv, moleculeXyz, resultSummaryText, setEnergiesCsv, setSpectraCsv, structuresXyz } from "../../chem/export";
 import { scaleModes } from "../../chem/spectrum";
+import { commonFactor, startingFactorFor } from "../../chem/startingFactor";
 import { compareIsomers, hillFormula, type IsomerInput } from "./isomers";
 import { BEST_MARGIN, bestMatch, COMMON_EXPLANATION, matchScore, PEAK_EXPLANATION, SPECTRUM_MATCH_NOTE, TRACE_EXPLANATION,
   type MeasuredInput } from "./spectrumMatch";
@@ -805,7 +806,7 @@ export class MockWorkbench implements WorkbenchApi {
       throw new ApiError(409, `the calculation of job ${jobId} failed, so there is nothing to download for a paper`);
     }
     const job = this.findJob(jobId).out;
-    const files = this.paperFiles(job, out, "");
+    const files = await this.paperFiles(job, out, "");
     files["METHODS.md"] = `# Methods: ${job.name}\n\nAll results are gas-phase values.\n\n${out.summary.methods_paragraph}\n`;
     files["README.txt"] = readme(`the job ${job.name}`, files);
     return paperLink(`${job.name}-for-paper`, files);
@@ -825,16 +826,20 @@ export class MockWorkbench implements WorkbenchApi {
       throw new ApiError(409, `no job of the job set ${set.name} has a completed result, so there is nothing to download for a paper`);
     }
     const files: Record<string, string> = {};
-    for (const { job, out } of results) Object.assign(files, this.paperFiles(job, out, `${job.name}/`));
+    for (const { job, out } of results) Object.assign(files, await this.paperFiles(job, out, `${job.name}/`));
     files["structures.xyz"] = structuresXyz(results);
     files["comparison.csv"] = setEnergiesCsv(comparison.groups, comparison.stand_in);
-    files["spectra.csv"] = setSpectraCsv(results, 1, 10);
+    // One factor for the set's spectra when every job starts with the same one, as the set page and
+    // the service (storage/paper.py, level_spectra) choose it; the mock's sets have one level of theory.
+    const starts = await Promise.all(results.map(async ({ job }) =>
+      startingFactorFor(this.irRecords.get(job.job_id)?.scale_factor, await this.scaleFactors(job.job_id))));
+    files["spectra.csv"] = setSpectraCsv(results, commonFactor(starts) ?? 1, 10);
     files["METHODS.md"] = `# Methods: ${set.name}\n\nAll results are gas-phase values.\n\n${comparison.methods_paragraph}\n`;
     files["README.txt"] = readme(`the job set ${set.name}`, files);
     return paperLink(`${set.name}-for-paper`, files);
   }
 
-  private paperFiles(job: JobOut, out: ResultOut, prefix: string): Record<string, string> {
+  private async paperFiles(job: JobOut, out: ResultOut, prefix: string): Promise<Record<string, string>> {
     const stem = prefix + job.name;
     const stub = out.summary.stand_in;
     const files: Record<string, string> = {};
@@ -845,9 +850,10 @@ export class MockWorkbench implements WorkbenchApi {
     const vib = out.result.vibrations;
     const saved = this.irRecords.get(job.job_id);
     if (vib) {
-      const factor = saved?.scale_factor ?? 1;
-      files[`${stem}-frequencies.csv`] = frequenciesCsv(scaleModes(vib.frequencies_cm1, vib.ir_intensities_km_mol, factor),
-        factor, saved?.fwhm ?? 10, stub);
+      // The factor the IR tab starts with, as the service chooses it (storage/paper.py, job_factor).
+      const start = startingFactorFor(saved?.scale_factor, await this.scaleFactors(job.job_id));
+      files[`${stem}-frequencies.csv`] = frequenciesCsv(scaleModes(vib.frequencies_cm1, vib.ir_intensities_km_mol, start.factor),
+        start.factor, saved?.fwhm ?? 10, stub, start.source);
     }
     if (saved?.peaks?.length) files[`${stem}-measured-peaks.json`] = JSON.stringify(saved, null, 1) + "\n";
     return files;

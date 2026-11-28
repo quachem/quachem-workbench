@@ -624,7 +624,7 @@ export interface paths {
         /**
          * Job Paper
          * @description A finished job as one ZIP for a paper: the structure (XYZ), the summary (text), the full
-         *     result (JSON), the frequencies scaled by the factor saved with the job (CSV), the measured
+         *     result (JSON), the frequencies scaled by the factor the IR tab starts with (CSV), the measured
          *     peaks saved with it (JSON), METHODS.md with the methods paragraph and its numbered references,
          *     and README.txt, which says what each file holds. 409 for a job without a completed result or
          *     a ZIP above 200 MB.

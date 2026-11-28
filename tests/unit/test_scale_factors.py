@@ -2,12 +2,33 @@
 result's engine image, and published factors with their sources."""
 
 import json
+from pathlib import Path
+
+import pytest
 
 from qchem_workbench.core.scale_factors import (
     SCHEMA,
+    JobScaleFactors,
+    OfferedFactor,
+    common_factor,
     factors_for_job,
     published_factors,
+    starting_factor,
 )
+
+# The cases web/app/src/chem/startingFactor.test.ts also checks, so the IR tab, the job set
+# page and the download for a paper start with the same factor.
+STARTING = json.loads((Path(__file__).parents[1] / "fixtures" / "starting-factor.json")
+                      .read_text(encoding="utf-8"))
+
+
+def _offers(name):
+    if name is None:
+        return None
+    o = STARTING["offers"][name]
+    return JobScaleFactors(fitted=OfferedFactor(**o["fitted"]) if o["fitted"] else None,
+                           fitted_note=o["fitted_note"],
+                           published=[OfferedFactor(**f) for f in o["published"]])
 
 
 def _fitted_file(tmp_path, digest="sha256:aaa"):
@@ -77,3 +98,16 @@ def test_an_unreadable_fitted_factor_file_is_reported_without_hiding_the_publish
         "The workbench's fitted factors cannot be read, so none is offered; the service log "
         "names the problem.")
     assert [p.factor for p in out.published] == [0.9688]
+
+
+@pytest.mark.parametrize("case", STARTING["jobs"], ids=lambda c: c["case"])
+def test_a_jobs_starting_factor_follows_the_shared_rule(case):
+    start = starting_factor(case["saved"], _offers(case["offers"]))
+    assert (start.factor, start.kind, start.source) == (
+        case["expected"]["factor"], case["expected"]["kind"], case["expected"]["source"])
+
+
+@pytest.mark.parametrize("case", STARTING["sets"], ids=lambda c: c["case"])
+def test_jobs_drawn_together_share_a_factor_only_when_each_starts_with_it(case):
+    starts = [starting_factor(saved, _offers(offers)) for saved, offers in case["jobs"]]
+    assert common_factor(starts) == case["expected"]

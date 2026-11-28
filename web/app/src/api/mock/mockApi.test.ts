@@ -400,3 +400,20 @@ describe("the mock's published scale factors", () => {
     expect(mock).toEqual(offered);
   });
 });
+
+describe("the mock's download for a paper", () => {
+  // The mock writes stored ZIP entries, so each file's text appears in the archive as it is.
+  const zipText = (url: string) => atob(url.slice(url.indexOf(",") + 1));
+
+  it("scales a job's frequencies by the published factor when none is saved, and names it", async () => {
+    const api = new MockWorkbench();
+    const link = await api.jobPaper("job-acetaldehyde");
+    expect(zipText(link.url)).toContain("# Scale factor 0.9688 (published by Tikhonov et al. 2024 for r2SCAN-3c, provisional); ");
+  });
+
+  it("draws the set's spectra with the factor every job starts with", async () => {
+    const api = new MockWorkbench();
+    const link = await api.setPaper("set-c2h4o");
+    expect(zipText(link.url)).toContain("# Scale factor 0.9688; line width 10 cm-1");
+  });
+});

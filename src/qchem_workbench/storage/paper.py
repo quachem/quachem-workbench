@@ -1,12 +1,13 @@
 """The download for a paper: one ZIP of one job or of a whole job set.
 
 For one job the ZIP holds the structure (XYZ), the summary as text, the full result (JSON), the
-frequencies with the scale factor saved with the job (CSV, when the result has frequencies), the
-measured peaks saved with the job (JSON, when there are any), METHODS.md with the methods
-paragraph and its numbered references, and README.txt, which says what each file holds. For a
-job set it holds one folder per molecule with those files, and beside them every structure in
-one XYZ file, the comparison of the set's energies (CSV), the broadened spectra of every molecule
-on one grid (CSV) and one METHODS.md whose paragraph names every molecule.
+frequencies scaled by the factor the IR tab starts with (CSV, when the result has frequencies;
+core/scale_factors.py, starting_factor), the measured peaks saved with the job (JSON, when there
+are any), METHODS.md with the methods paragraph and its numbered references, and README.txt,
+which says what each file holds. For a job set it holds one folder per molecule with those
+files, and beside them every structure in one XYZ file, the comparison of the set's energies
+(CSV), the broadened spectra of every molecule on one grid (CSV) and one METHODS.md whose
+paragraph names every molecule.
 
 The ZIP is written one file at a time into a spooled temporary file, which is held in memory up
 to SPOOL_BYTES and written to the system's temporary folder beyond that; the operating system
@@ -35,6 +36,7 @@ from ..core.methods_text import (
 from ..core.minimum import not_minimum_cause, not_minimum_label
 from ..core.molecule import Molecule
 from ..core.result import Result, is_stub
+from ..core.scale_factors import JobScaleFactors, StartingFactor, common_factor, starting_factor
 from ..core.spectrum_match import GRID_FROM_CM1, GRID_STEP_CM1, GRID_TO_CM1, predicted_curve
 from ..core.units import HARTREE_TO_EV
 from .annotations import IrAnnotations
@@ -81,8 +83,9 @@ class PaperArchive:
 
 @dataclass(frozen=True)
 class PaperEntry:
-    """One job of the download: its name, what it calculated, its result and the IR data the
-    researcher saved with it."""
+    """One job of the download: its name, what it calculated, its result, the IR data the
+    researcher saved with it and the scale factors the workbench offers for the result (None when
+    the result has no frequencies or the caller did not look them up)."""
 
     job_id: str
     name: str
@@ -92,6 +95,7 @@ class PaperEntry:
     result: Result | None
     provisional_defaults: tuple[str, ...] = ()
     annotations: IrAnnotations | None = None
+    offers: JobScaleFactors | None = None
 
     @property
     def completed(self) -> bool:
@@ -170,20 +174,23 @@ def summary_text(entry: PaperEntry) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _factor(entry: PaperEntry) -> float:
+def job_factor(entry: PaperEntry) -> StartingFactor:
+    """The factor the job's IR tab starts with: the saved one, otherwise the fitted one for the
+    job's engine image, otherwise the first published one, otherwise 1."""
     a = entry.annotations
-    return a.scale_factor if a is not None and a.scale_factor is not None else 1.0
+    return starting_factor(a.scale_factor if a is not None else None, entry.offers)
 
 
 def frequencies_csv(entry: PaperEntry) -> str:
-    """The frequencies as the IR tab's CSV download writes them, scaled by the saved factor."""
+    """The frequencies as the IR tab's CSV download writes them, scaled by the factor the IR tab
+    starts with, which the header names with its source."""
     vib = entry.result.vibrations if entry.result else None
     assert vib is not None
-    factor = _factor(entry)
-    source = "unscaled" if factor == 1 else "saved with the job by the researcher"
+    start = job_factor(entry)
+    factor = start.factor
     lines = [*([f"# {STAND_IN_LINE}"] if is_stub(entry.result) else []),
              "# Harmonic frequencies and IR intensities; gas-phase values",
-             f"# Scale factor {factor:g} ({source})",
+             f"# Scale factor {factor:g} ({start.source})",
              "mode,harmonic_cm1,scaled_cm1,intensity_km_mol,imaginary"]
     for i, (f, inten) in enumerate(zip(vib.frequencies_cm1, vib.ir_intensities_km_mol,
                                        strict=True), 1):
@@ -282,23 +289,34 @@ class LevelSpectra:
 
 def level_spectra(entries: Sequence[PaperEntry]) -> LevelSpectra:
     """One factor and one line width for the molecules of one level of theory, as the job set
-    page uses one factor and one line width for every curve. The factor is the one saved with
-    the jobs when every job has the same saved factor, and 1 (unscaled) otherwise, so the file
-    never holds scaled and unscaled curves of one level side by side. The line width follows the
-    same rule, with 10 cm⁻¹ (the IR tab's starting width) in place of 1."""
+    page uses one factor and one line width for every curve. The factor is the one every job of
+    the level starts with on its IR tab (job_factor), and 1 (unscaled) when the jobs start with
+    different factors, for example because they ran on different engine images or the researcher
+    saved different factors with them; the job set page applies the same rule (common_factor), so
+    the file never holds scaled and unscaled curves of one level side by side. The line width is
+    the one saved with every job, otherwise 10 cm⁻¹ (the IR tab's starting width)."""
     first = entries[0]
-    factors = {e.annotations.scale_factor if e.annotations else None for e in entries}
+    starts = [job_factor(e) for e in entries]
+    factor = common_factor(starts)
     widths = {e.annotations.fwhm if e.annotations else None for e in entries}
-    factor = next(iter(factors)) if len(factors) == 1 else None
     fwhm = next(iter(widths)) if len(widths) == 1 else None
     every = "every job" if len(entries) > 1 else "the job"
-    if factor is not None:
+    sources = list(dict.fromkeys(s.source for s in starts))
+    kinds = {s.kind for s in starts}
+    if factor is None:
+        values = sorted({f"{s.factor:g}" for s in starts})
+        factor_source = (f"unscaled, because the jobs at this level start with different factors "
+                         f"({', '.join(values[:-1])} and {values[-1]}); each job's frequencies "
+                         "file uses its own")
+    elif kinds == {"saved"}:
         factor_source = f"saved with {every} at this level by the researcher"
-    elif factors == {None}:
-        factor_source = "unscaled; no job at this level has a saved factor"
+    elif kinds == {"unscaled"}:
+        factor_source = ("unscaled; no job at this level has a saved factor, and no factor is "
+                         "offered for the level of theory")
+    elif len(sources) == 1:
+        factor_source = sources[0] + (f", for {every} at this level" if len(entries) > 1 else "")
     else:
-        factor_source = ("unscaled, because the jobs at this level have different saved factors "
-                         "or some have none")
+        factor_source = "the same factor for every job at this level: " + "; ".join(sources)
     if fwhm is not None:
         fwhm_source = f"saved with {every} at this level"
     elif widths == {None}:
@@ -369,12 +387,15 @@ def _readme(entries: Sequence[PaperEntry], done: Sequence[PaperEntry],
                           "each structure",
         "spectra.csv": "the predicted IR spectrum of each molecule, one column per molecule, on "
                        "a 2 cm-1 grid, with one scale factor and one line width for each level "
-                       "of theory",
+                       "of theory; the file's header names each factor and its source",
     }
     suffixes = (("-summary.txt", "the summary: energies, markings and the methods paragraph"),
                 ("-result.json", "the full result with its provenance"),
                 ("-frequencies.csv", "the harmonic frequencies and IR intensities, scaled by the "
-                                     "factor saved with the job"),
+                                     "factor the job's IR tab starts with (the one saved with "
+                                     "the job, otherwise the workbench's fitted factor, "
+                                     "otherwise a published one); the file's header names the "
+                                     "factor and its source"),
                 ("-measured-peaks.json", "the measured peaks saved with the job"),
                 (".xyz", "the final structure in ångström"))
     for name in sorted(files):

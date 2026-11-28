@@ -18,7 +18,8 @@ import { isStub } from "../chem/stub";
 import { downloadText } from "../ui/download";
 import type { IrAnnotations, JobOut, ResultOut } from "../api/types";
 import { useApi } from "../app/api-context";
-import { ScaleFactorChoice, startingFactor } from "./ScaleFactorChoice";
+import { ScaleFactorChoice } from "./ScaleFactorChoice";
+import { startingFactorFor } from "../chem/startingFactor";
 import { SpectrumHover } from "./SpectrumHover";
 import { saveText, useSavedIr } from "./useSavedIr";
 
@@ -47,8 +48,7 @@ export function SpectrumView({ job, out, highlightModes = [] }: { job: JobOut; o
   const factorSet = useRef(false);
   const offers = useQuery({ queryKey: ["scale-factors", job.job_id], queryFn: () => api.scaleFactors(job.job_id) }).data;
   useEffect(() => {
-    const start = startingFactor(offers);
-    if (start && !factorSet.current) setFactorText(String(start.factor));
+    if (offers && !factorSet.current) setFactorText(String(startingFactorFor(null, offers).factor));
   }, [offers]);
   // A change by the researcher, as opposed to a value the workbench filled in, is saved with the job.
   // The factor is saved only once the researcher chooses one, so an untouched starting factor can
@@ -256,7 +256,7 @@ export function SpectrumView({ job, out, highlightModes = [] }: { job: JobOut; o
         </>
       )}
       <div className="mt-3 flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={!valid} onClick={() => downloadText(`${job.name}-frequencies.csv`,
-        frequenciesCsv(modes, factor, fwhm, isStub(out)), "text/csv")}><Download />Download the frequencies (CSV)</Button>
+        frequenciesCsv(modes, factor, fwhm, isStub(out), factorSet.current ? undefined : startingFactorFor(null, offers).source), "text/csv")}><Download />Download the frequencies (CSV)</Button>
         <Button type="button" variant="outline" disabled={!valid} onClick={() => downloadText(`${job.name}-frequencies.jdx`,
           frequenciesJcamp(job.name, modes, factor, isStub(out)), "chemical/x-jcamp-dx")}><Download />Download the frequencies (JCAMP-DX)</Button></div>
     </div>

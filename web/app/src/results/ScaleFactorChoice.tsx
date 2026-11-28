@@ -4,12 +4,7 @@
 import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/app/layout";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import type { ScaleFactorOut, ScaleFactorsOut } from "../api/types";
-
-/** The factor a result starts with: the fitted one, otherwise the first published one, otherwise none. */
-export function startingFactor(offers: ScaleFactorsOut | undefined): ScaleFactorOut | null {
-  return offers?.fitted ?? offers?.published[0] ?? null;
-}
+import type { ScaleFactorsOut } from "../api/types";
 
 /** One sentence that says where the factor in use comes from. */
 export function factorSentence(factor: number, offers: ScaleFactorsOut | undefined): string {

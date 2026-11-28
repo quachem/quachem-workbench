@@ -2,7 +2,7 @@
 // measured spectrum best (spec section 2, job 1, for a set). The curves use the job page's
 // broadening (chem/spectrum.ts), and the service scores the match (core/spectrum_match.py); the
 // score is provisional (docs/decisions.md, "Spectrum match score (provisional)").
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQueries } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Field, Fieldset, Hint } from "@/components/app/layout";
@@ -14,7 +14,8 @@ import { useApi } from "../app/api-context";
 import { parseJcamp } from "../chem/jcamp";
 import { broadened, DEFAULT_FWHM_CM1, DEFAULT_SCALE_FACTOR, parsePeakList, readSpectrumRows, scaledTrace,
   scaleModes, type TraceKind } from "../chem/spectrum";
-import { ScaleFactorChoice, startingFactor } from "../results/ScaleFactorChoice";
+import { ScaleFactorChoice } from "../results/ScaleFactorChoice";
+import { commonFactor, startingFactorFor } from "../chem/startingFactor";
 import { ErrorNote, Marking } from "../ui/Badges";
 import { downloadText } from "../ui/download";
 import { setSpectraCsv } from "../chem/export";
@@ -53,15 +54,28 @@ export function SetSpectra({ setId, results }: { setId: string; results: readonl
   // The page draws every curve with one factor, so it offers the factors of a level of theory only
   // when every molecule was computed at that one level; the job page offers each job its own.
   const levels = new Set(molecules.map((r) => r.job.method_display));
-  const levelJob = levels.size === 1 ? molecules[0]?.job.job_id : undefined;
-  const offers = useQuery({ queryKey: ["scale-factors", levelJob], queryFn: () => api.scaleFactors(levelJob!),
-    enabled: levelJob !== undefined }).data;
-  // The factor starts as the service's offer until the researcher sets one, as on the job page.
+  const oneLevel = levels.size === 1;
+  // Each job's offers and saved factor, for the rule the IR tab and the download for a paper use
+  // (startingFactorFor): the jobs of one level can differ when they ran on different engine images.
+  const offerQueries = useQueries({ queries: molecules.map((r) => ({ queryKey: ["scale-factors", r.job.job_id],
+    queryFn: () => api.scaleFactors(r.job.job_id), enabled: oneLevel, retry: false })) });
+  const savedQueries = useQueries({ queries: molecules.map((r) => ({ queryKey: ["ir-annotations", r.job.job_id],
+    queryFn: () => api.irAnnotations(r.job.job_id), enabled: oneLevel, retry: false })) });
+  const loaded = oneLevel && molecules.length > 0 && [...offerQueries, ...savedQueries].every((q) => !q.isPending);
+  const starts = loaded ? molecules.map((r, i) => ({ name: r.job.name,
+    ...startingFactorFor(savedQueries[i]?.data?.scale_factor, offerQueries[i]?.data) })) : null;
+  const common = starts ? commonFactor(starts) : null;
+  const firstOffers = offerQueries[0]?.data;
+  // When the jobs start with different factors, the fitted factor fits some of them only, so the
+  // page offers the published factors alone.
+  const offers = loaded && firstOffers ? (common === null ? { ...firstOffers, fitted: null, fitted_note: null } : firstOffers) : undefined;
+  // The factor starts as the jobs' common starting factor until the researcher sets one, as on the
+  // job page, and as 1 when the jobs start with different factors, as spectra.csv in the download for
+  // a paper does (storage/paper.py, level_spectra).
   const factorSet = useRef(false);
   useEffect(() => {
-    const start = startingFactor(offers);
-    if (start && !factorSet.current) setFactorText(String(start.factor));
-  }, [offers]);
+    if (loaded && !factorSet.current) setFactorText(String(common ?? DEFAULT_SCALE_FACTOR));
+  }, [loaded, common]);
   const chooseFactor = (text: string) => { factorSet.current = true; setFactorText(text); match.reset(); };
   const shown = curves.filter((c) => !hidden.has(c.id));
   const { peaks, problems } = parsePeakList(peakText);
@@ -117,10 +131,16 @@ export function SetSpectra({ setId, results }: { setId: string; results: readonl
           <label className="flex items-center gap-2"><input type="radio" name={ids.layout} checked={stacked} onChange={() => setStacked(true)} /> Stacked</label>
         </fieldset>
       </div>
-      {levelJob !== undefined
+      {oneLevel && starts && common === null && (
+        <Hint>The jobs start with different scale factors ({starts.map((s) => `${s.name} ${s.factor}`).join(", ")}), because the
+          workbench ran them on different engine images or you saved different factors with them. The workbench cannot offer one
+          common factor, so it draws every spectrum unscaled until you choose one, and it writes spectra.csv in the download for a
+          paper unscaled too. Each job's IR tab uses that job's own factor.</Hint>)}
+      {oneLevel
         ? <ScaleFactorChoice factor={factor} offers={offers} onChoose={(f) => chooseFactor(String(f))} />
         : levels.size > 1 && <Hint>The molecules were computed at {levels.size} levels of theory, and the page draws every spectrum with one
-            scale factor, so it offers none; each job's IR tab offers the factors for its own level.</Hint>}
+            scale factor, so it offers none; each job's IR tab offers the factors for its own level. In the download for a paper, the
+            workbench scales each level's spectra by that level's own factor and names it in spectra.csv.</Hint>}
       {!valid && <Marking as="p" tone="error" role="alert">The scale factor and line width must be positive numbers.</Marking>}
       <fieldset className="my-2 flex flex-wrap gap-4">
         <legend className="sr-only">Molecules shown</legend>

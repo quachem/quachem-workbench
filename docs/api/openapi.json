@@ -12299,7 +12299,7 @@
     },
     "/api/v1/jobs/{job_id}/paper": {
       "get": {
-        "description": "A finished job as one ZIP for a paper: the structure (XYZ), the summary (text), the full\nresult (JSON), the frequencies scaled by the factor saved with the job (CSV), the measured\npeaks saved with it (JSON), METHODS.md with the methods paragraph and its numbered references,\nand README.txt, which says what each file holds. 409 for a job without a completed result or\na ZIP above 200 MB.",
+        "description": "A finished job as one ZIP for a paper: the structure (XYZ), the summary (text), the full\nresult (JSON), the frequencies scaled by the factor the IR tab starts with (CSV), the measured\npeaks saved with it (JSON), METHODS.md with the methods paragraph and its numbered references,\nand README.txt, which says what each file holds. 409 for a job without a completed result or\na ZIP above 200 MB.",
         "operationId": "job_paper",
         "parameters": [
           {

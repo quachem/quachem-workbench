@@ -65,11 +65,12 @@ export function resultSummaryText(job: JobOut, out: ResultOut, labels: SettingLa
   return lines.join("\n") + "\n";
 }
 
-export function frequenciesCsv(modes: readonly Mode[], factor: number, fwhm: number, stub = false): string {
+/** source names where the factor comes from; without one the header says unscaled, or chosen by the researcher. */
+export function frequenciesCsv(modes: readonly Mode[], factor: number, fwhm: number, stub = false, source?: string): string {
   return [
     ...(stub ? [`# ${STUB_EXPORT_LINE}`] : []),
     "# Harmonic frequencies and IR intensities; gas-phase values",
-    `# Scale factor ${factor} (${factor === 1 ? "unscaled" : "chosen by the researcher"}); ` +
+    `# Scale factor ${factor} (${source ?? (factor === 1 ? "unscaled" : "chosen by the researcher")}); ` +
       `Lorentzian line width ${fwhm} cm-1 for display only`,
     "mode,harmonic_cm1,scaled_cm1,intensity_km_mol,imaginary",
     ...modes.map((m) => `${m.number},${m.harmonic},${Number(m.scaled.toFixed(4))},${m.intensity},${m.imaginary}`),

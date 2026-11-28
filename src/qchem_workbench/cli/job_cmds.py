@@ -733,8 +733,8 @@ def _write_paper(route: str, out: Path, force: bool, as_json: bool, **ids) -> No
 
 @jobs_app.command("export", help="Write a finished job as one ZIP for a paper: the structure "
                   "(XYZ), the summary, the full result (JSON), the frequencies scaled by the "
-                  "factor saved with the job (CSV), the saved measured peaks, METHODS.md with the "
-                  "methods paragraph and its numbered references, and README.txt. Example: qcw "
+                  "factor the IR tab starts with (CSV), the saved measured peaks, METHODS.md with "
+                  "the methods paragraph and its numbered references, and README.txt. Example: qcw "
                   "jobs export 3f2a --out water.zip")
 def export_job(job_id: Annotated[str, typer.Argument(help="Job ID")], out: PaperOutOption,
                force: ForceOption = False, as_json: JsonOption = False) -> None:

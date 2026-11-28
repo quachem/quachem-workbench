@@ -6,15 +6,25 @@ import zipfile
 import pytest
 
 from qchem_workbench.core.result import STUB_ENGINE_KEY
+from qchem_workbench.core.scale_factors import JobScaleFactors, OfferedFactor
 from qchem_workbench.storage.annotations import IrAnnotations, Peak
 from qchem_workbench.storage.paper import PaperEntry, PaperTooLarge, paper_zip
 
+PUBLISHED = OfferedFactor(factor=0.9688, label="r2SCAN-3c", source="Tikhonov Table 1",
+                          citation="Tikhonov et al. 2024", provisional=True, kind="published")
+FITTED = OfferedFactor(factor=0.9702, label="r2SCAN-3c", source="the workbench's validation",
+                       citation="the workbench's validation", provisional=True, kind="fitted")
+# The offers of a result from the engine image the fitted factor came from, and from another.
+SAME_IMAGE = JobScaleFactors(fitted=FITTED, fitted_note=None, published=[PUBLISHED])
+OTHER_IMAGE = JobScaleFactors(fitted=None, fitted_note="fitted with another engine image",
+                              published=[PUBLISHED])
 
-def entry(result, name=None, annotations=None):
+
+def entry(result, name=None, annotations=None, offers=None):
     name = name or (result.final_molecule.name if result.final_molecule else "job")
     return PaperEntry(job_id=f"job-{name.replace(' ', '-')}", name=name, task="opt-freq",
                       method="r2scan-3c", basis="def2-mtzvpp", result=result,
-                      provisional_defaults=("method",), annotations=annotations)
+                      provisional_defaults=("method",), annotations=annotations, offers=offers)
 
 
 @pytest.fixture
@@ -183,8 +193,9 @@ def test_the_set_spectra_are_unscaled_when_one_job_at_the_level_has_no_saved_fac
     entries = [entry(r, n, saved if n != "oxirane" else None) for n, r in three_isomers]
     z = _zip(paper_zip(entries, set_name="C2H4O isomers"))
     assert _spectra(z)[1] == ("# r2SCAN-3c: scale factor 1 (unscaled, because the jobs at this "
-                              "level have different saved factors or some have none); line "
-                              "width 10 cm-1 (the workbench's display default)")
+                              "level start with different factors (0.96 and 1); each job's "
+                              "frequencies file uses its own); line width 10 cm-1 (the "
+                              "workbench's display default)")
 
 
 def test_the_set_spectra_give_each_level_of_theory_its_own_factor(three_isomers):
@@ -197,8 +208,9 @@ def test_the_set_spectra_give_each_level_of_theory_its_own_factor(three_isomers)
     assert lines[1:4] == [
         "# r2SCAN-3c: scale factor 0.96 (saved with every job at this level by the researcher); "
         "line width 10 cm-1 (the workbench's display default)",
-        "# HF/def2-SVP: scale factor 1 (unscaled; no job at this level has a saved factor); "
-        "line width 10 cm-1 (the workbench's display default)",
+        "# HF/def2-SVP: scale factor 1 (unscaled; no job at this level has a saved factor, and no "
+        "factor is offered for the level of theory); line width 10 cm-1 (the workbench's display "
+        "default)",
         'wavenumber_cm1,"acetaldehyde (r2SCAN-3c)","vinyl alcohol (r2SCAN-3c)",'
         '"oxirane (HF/def2-SVP)"']
 
@@ -217,3 +229,57 @@ def test_a_paper_without_a_completed_job_raises_nothing_to_download():
         paper_zip([PaperEntry(job_id="job-x", name="ketene", task="opt-freq",
                               method="r2scan-3c", basis="def2-mtzvpp", result=None)],
                   set_name=None)
+
+
+def test_a_jobs_paper_bundle_without_a_saved_factor_scales_by_the_published_one(finished_water):
+    z = _zip(paper_zip([entry(finished_water, offers=OTHER_IMAGE)], set_name=None))
+    rows = z.read("water-frequencies.csv").decode().splitlines()
+    assert rows[1] == ("# Scale factor 0.9688 (published by Tikhonov et al. 2024 for r2SCAN-3c, "
+                       "provisional)")
+    assert rows[3] == "1,1636.55,1585.4896,79.2,false"
+
+
+def test_a_jobs_paper_bundle_without_a_saved_factor_scales_by_the_fitted_one(finished_water):
+    z = _zip(paper_zip([entry(finished_water, offers=SAME_IMAGE)], set_name=None))
+    rows = z.read("water-frequencies.csv").decode().splitlines()
+    assert rows[1] == ("# Scale factor 0.9702 (fitted by the workbench's validation for r2SCAN-3c "
+                       "on the engine image that computed this result, provisional)")
+
+
+def test_a_jobs_paper_bundle_with_nothing_saved_or_offered_is_unscaled(finished_water):
+    rows = _zip(paper_zip([entry(finished_water)], set_name=None)).read(
+        "water-frequencies.csv").decode().splitlines()
+    assert rows[1] == ("# Scale factor 1 (unscaled; no factor is saved with the job or offered "
+                       "for its level of theory)")
+    assert rows[3] == "1,1636.55,1636.55,79.2,false"
+
+
+def test_the_set_spectra_use_the_fitted_factor_every_job_at_a_level_starts_with(three_isomers):
+    z = _zip(paper_zip([entry(r, n, offers=SAME_IMAGE) for n, r in three_isomers],
+                       set_name="C2H4O isomers"))
+    assert _spectra(z)[1] == (
+        "# r2SCAN-3c: scale factor 0.9702 (fitted by the workbench's validation for r2SCAN-3c on "
+        "the engine image that computed this result, provisional, for every job at this level); "
+        "line width 10 cm-1 (the workbench's display default)")
+
+
+def test_the_set_spectra_are_unscaled_when_the_jobs_ran_on_different_engine_images(
+        three_isomers):
+    entries = [entry(r, n, offers=SAME_IMAGE if n != "oxirane" else OTHER_IMAGE)
+               for n, r in three_isomers]
+    z = _zip(paper_zip(entries, set_name="C2H4O isomers"))
+    assert _spectra(z)[1] == ("# r2SCAN-3c: scale factor 1 (unscaled, because the jobs at this "
+                              "level start with different factors (0.9688 and 0.9702); each "
+                              "job's frequencies file uses its own); line width 10 cm-1 (the "
+                              "workbench's display default)")
+    assert z.read("oxirane/oxirane-frequencies.csv").decode().splitlines()[1].startswith(
+        "# Scale factor 0.9688 (published by")
+
+
+def test_the_readme_says_the_frequencies_headers_name_the_factors_source(finished_water):
+    readme = _zip(paper_zip([entry(finished_water)], set_name=None)).read(
+        "README.txt").decode()
+    assert ("water-frequencies.csv: the harmonic frequencies and IR intensities, scaled by the "
+            "factor the job's IR tab starts with (the one saved with the job, otherwise the "
+            "workbench's fitted factor, otherwise a published one); the file's header names the "
+            "factor and its source") in readme

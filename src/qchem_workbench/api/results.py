@@ -99,10 +99,14 @@ def paper_entry(ctx, job_id: str, result: Result | None) -> PaperEntry:
         annotations = _store(ctx, job_id).load()
     except CorruptRecord as exc:
         log.warning("the download for a paper leaves out the IR data of job %s: %s", job_id, exc)
+    method, basis = calc.value("method"), calc.value("basis")
+    # The factors the IR tab offers, so the frequencies are scaled as the IR tab starts.
+    offers = (scale_factors.factors_for_job(method, basis, result.provenance.image.digest)
+              if result is not None and result.vibrations is not None else None)
     return PaperEntry(job_id=job_id, name=spec.name, task=calc.task.value,
-                      method=calc.value("method"), basis=calc.value("basis"), result=result,
+                      method=method, basis=basis, result=result,
                       provisional_defaults=tuple(calc.provisional_defaults()),
-                      annotations=annotations)
+                      annotations=annotations, offers=offers)
 
 
 def paper_download(stem: str, archive: PaperArchive) -> ZipDownload:
@@ -129,7 +133,7 @@ def paper_link(ctx, project_id: str, download: ZipDownload) -> PaperLinkOut:
             responses={**errors(404, 409, validates=False), **PAPER_ZIP_RESPONSE})
 def job_paper(job_id: str, ctx: Ctx, who: Who) -> Response:
     """A finished job as one ZIP for a paper: the structure (XYZ), the summary (text), the full
-    result (JSON), the frequencies scaled by the factor saved with the job (CSV), the measured
+    result (JSON), the frequencies scaled by the factor the IR tab starts with (CSV), the measured
     peaks saved with it (JSON), METHODS.md with the methods paragraph and its numbered references,
     and README.txt, which says what each file holds. 409 for a job without a completed result or
     a ZIP above 200 MB."""

@@ -1,0 +1,38 @@
+{
+  "comment": "The starting scale factor rule (docs/decisions.md, \"Scale factors on the IR tab\"): the factor saved with the job, otherwise the fitted factor for the job's engine image, otherwise the first published factor, otherwise 1. tests/unit/test_scale_factors.py checks core/scale_factors.py (starting_factor, common_factor) and web/app/src/chem/startingFactor.test.ts checks startingFactorFor and commonFactor against these cases.",
+  "offers": {
+    "fitted and published": {
+      "fitted": {"factor": 0.9702, "label": "r2SCAN-3c", "source": "Fitted by the workbench's validation suite", "citation": "the workbench's validation", "provisional": true, "kind": "fitted"},
+      "fitted_note": null,
+      "published": [{"factor": 0.9688, "label": "r2SCAN-3c", "source": "D. S. Tikhonov et al., ChemPhysChem 2024, 25, e202400547, Table 1; computed with ORCA 5", "citation": "Tikhonov et al. 2024", "provisional": true, "kind": "published"}]
+    },
+    "published only": {
+      "fitted": null,
+      "fitted_note": "The workbench's factor for r2SCAN-3c was fitted with another engine image, so it is not used for this result.",
+      "published": [{"factor": 0.9688, "label": "r2SCAN-3c", "source": "D. S. Tikhonov et al., ChemPhysChem 2024, 25, e202400547, Table 1; computed with ORCA 5", "citation": "Tikhonov et al. 2024", "provisional": true, "kind": "published"}]
+    },
+    "none": {
+      "fitted": null,
+      "fitted_note": "The workbench has not fitted a factor for HF yet.",
+      "published": []
+    }
+  },
+  "jobs": [
+    {"case": "a saved factor comes first", "saved": 0.96, "offers": "fitted and published",
+     "expected": {"factor": 0.96, "kind": "saved", "source": "saved with the job by the researcher"}},
+    {"case": "the fitted factor comes before a published one", "saved": null, "offers": "fitted and published",
+     "expected": {"factor": 0.9702, "kind": "fitted", "source": "fitted by the workbench's validation for r2SCAN-3c on the engine image that computed this result, provisional"}},
+    {"case": "the first published factor when none is fitted for the image", "saved": null, "offers": "published only",
+     "expected": {"factor": 0.9688, "kind": "published", "source": "published by Tikhonov et al. 2024 for r2SCAN-3c, provisional"}},
+    {"case": "unscaled when nothing is saved or offered", "saved": null, "offers": "none",
+     "expected": {"factor": 1, "kind": "unscaled", "source": "unscaled; no factor is saved with the job or offered for its level of theory"}},
+    {"case": "unscaled before the offers are known", "saved": null, "offers": null,
+     "expected": {"factor": 1, "kind": "unscaled", "source": "unscaled; no factor is saved with the job or offered for its level of theory"}}
+  ],
+  "sets": [
+    {"case": "jobs on one engine image share the fitted factor", "jobs": [[null, "fitted and published"], [null, "fitted and published"]], "expected": 0.9702},
+    {"case": "jobs on two engine images have no common factor", "jobs": [[null, "fitted and published"], [null, "published only"]], "expected": null},
+    {"case": "a saved factor equal to the offered one is common", "jobs": [[0.9688, "published only"], [null, "published only"]], "expected": 0.9688},
+    {"case": "one job saved and one not have no common factor", "jobs": [[0.96, "published only"], [null, "published only"]], "expected": null}
+  ]
+}
