@@ -27,6 +27,7 @@ from ..core.bundle import OUTPUT_DIR, RESULT_FILE
 from ..core.calculation import Device, Task
 from ..core.citations import Citation
 from ..core.ids import ID_PATTERN
+from ..core.isomers import IsomerGroup
 from ..core.progress import (
     TRAIL_ENERGIES,
     OptimisationThresholds,
@@ -929,3 +930,17 @@ class EventMessage(RootModel[Annotated[JobMessage | TargetMessage | ProgressMess
     """One Server-Sent Events message. Each message is the lines "id: <id>" (job, target and
     progress messages), "event: <event>" and "data: <data as compact JSON>", followed by a
     blank line. The stream also sends ": keep-alive" comment lines, which carry no message."""
+
+
+GAS_PHASE = "All results are gas-phase values."
+
+
+class ComparisonOut(BaseModel):
+    """The comparison of a job set's energies, one group per method and basis set (core/
+    isomers.py). The chemistry choices it makes are provisional until the chemist collaborator's
+    review (docs/decisions.md, "Job-set comparison (provisional)")."""
+
+    groups: list[IsomerGroup]
+    gas_phase: Literal["All results are gas-phase values."]
+    stand_in: bool = Field(description="True when the stub engine wrote any of the results: "
+                                       "their values are stand-ins and no calculation was run.")

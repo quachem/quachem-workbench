@@ -1,4 +1,7 @@
-"""The grouped job list: one entry per job outside a set and one per job set."""
+"""The grouped job list: one entry per job outside a set and one per job set; and the
+comparison of a set's energies."""
+
+from helpers import finished_isomer_set
 
 ISOMERS = (("acetaldehyde", "CC=O"), ("vinyl alcohol", "C=CO"), ("oxirane", "C1CO1"))
 CALCULATION = ('[calculation]\ntask = "single-point"\nmethod = "hf"\nbasis = "def2-svp"\n'
@@ -120,4 +123,50 @@ def test_a_page_of_one_entry_still_counts_every_entry(api_env):
 def test_a_project_filter_for_an_unknown_project_answers_404(api_env):
     response = api_env.client.get("/api/v1/job-entries", params={"project": "Nowhere"},
                                   headers=api_env.auth())
+    assert response.status_code == 404
+
+
+# The set comparison ------------------------------------------------------------------------
+
+def _finished_isomers(api_env, completed_result):
+    return finished_isomer_set(api_env, completed_result, _post(
+        api_env, ISOMERS, set_name="C2H4O isomers")["jobs"])
+
+
+def _comparison(api_env, set_id):
+    response = api_env.client.get(f"/api/v1/sets/{set_id}/comparison", headers=api_env.auth())
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_the_comparison_ranks_the_finished_isomers_lowest_g_first(api_env, completed_result):
+    set_id = _finished_isomers(api_env, completed_result)[0]["set_id"]
+    [group] = _comparison(api_env, set_id)["groups"]
+    assert [(r["rank"], r["name"]) for r in group["rows"]] == [
+        (1, "acetaldehyde"), (2, "vinyl alcohol"), (3, "oxirane")]
+
+
+def test_the_comparison_states_the_ranking_in_one_sentence(api_env, completed_result):
+    set_id = _finished_isomers(api_env, completed_result)[0]["set_id"]
+    [group] = _comparison(api_env, set_id)["groups"]
+    assert group["sentence"] == ("Acetaldehyde is lowest in G; vinyl alcohol is 42.0 kJ/mol "
+                                 "higher and oxirane is 112.9 kJ/mol higher.")
+
+
+def test_the_comparison_carries_the_gas_phase_label(api_env, completed_result):
+    set_id = _finished_isomers(api_env, completed_result)[0]["set_id"]
+    body = _comparison(api_env, set_id)
+    assert (body["gas_phase"], body["stand_in"]) == ("All results are gas-phase values.", False)
+
+
+def test_the_comparison_lists_unfinished_jobs_last_without_energies(api_env):
+    set_id = _post(api_env, ISOMERS, set_name="C2H4O isomers")["jobs"][0]["set_id"]
+    [group] = _comparison(api_env, set_id)["groups"]
+    assert [(r["name"], r["delta_e_kj"], r["note"]) for r in group["rows"]] == [
+        ("acetaldehyde", None, "no result yet"), ("vinyl alcohol", None, "no result yet"),
+        ("oxirane", None, "no result yet")]
+
+
+def test_the_comparison_of_a_set_that_does_not_exist_is_404(api_env):
+    response = api_env.client.get("/api/v1/sets/set-missing/comparison", headers=api_env.auth())
     assert response.status_code == 404

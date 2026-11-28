@@ -2,7 +2,7 @@
 // http.ts talks to the service, and mock/mockApi.ts simulates it for development and tests.
 import type {
   ApprovalLimits, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, ArchiveLinkOut, JobState, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, CheckOut, DepictIn, DepictOut,
-  ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, StartMode, StartModeOut, ServiceOut, SetOut, SetPage, Settings, SettingsPatch, SubmissionIn,
+  ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, StartMode, ComparisonOut, StartModeOut, ServiceOut, SetOut, SetPage, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn,
   TargetConfig,
 } from "./types";
@@ -114,6 +114,8 @@ export interface WorkbenchApi {
   /** One page of a project's job sets, newest first. */
   sets(project: string, query?: SetQuery): Promise<SetPage>;
   set(setId: string): Promise<SetOut>;
+  /** The set's energies compared: each level of theory ranked lowest first, with its sentence. */
+  setComparison(setId: string): Promise<ComparisonOut>;
   cancelSet(setId: string): Promise<SetOut>;
   rescheduleSet(setId: string, notBefore: string | null): Promise<SetOut>;
   targets(): Promise<TargetOut[]>;
@@ -205,6 +207,7 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
   rerun: { method: "post", path: "/api/v1/jobs/{job_id}/rerun", status: 201 },
   sets: { method: "get", path: "/api/v1/sets", status: 200 },
   set: { method: "get", path: "/api/v1/sets/{set_id}", status: 200 },
+  setComparison: { method: "get", path: "/api/v1/sets/{set_id}/comparison", status: 200 },
   cancelSet: { method: "post", path: "/api/v1/sets/{set_id}/cancel", status: 200 },
   rescheduleSet: { method: "post", path: "/api/v1/sets/{set_id}/reschedule", status: 200 },
   targets: { method: "get", path: "/api/v1/targets", status: 200 },

@@ -18,6 +18,7 @@ from ..core.basis import check_basis_covers, check_method_basis_covers
 from ..core.calculation import resolve
 from ..core.errors import InputError, SettingError
 from ..core.inputfile import load_job_input, referenced_files
+from ..core.isomers import Conditions, conditions_text
 from ..core.methods import METHODS
 from . import common
 from .client import ApiError, ServiceClient, ServiceUnavailable, parse_events
@@ -649,12 +650,67 @@ def list_sets(project: Annotated[str, typer.Option(help="Project name or ID")],
     emit(document("qcw.sets.v1", sets=sets, total=total, offset=start), as_json, text)
 
 
-@sets_app.command("show", help="Show a job set and its jobs. Example: qcw sets show SET")
+PROVISIONAL_COLUMNS = ("ΔE+ZPE, ΔH and the populations are provisional until a chemist reviews "
+                       "how the workbench computes them.")
+
+
+def _kj(value: float | None) -> str:
+    return "" if value is None else f"{value:.1f}"
+
+
+def population_text(value: float | None) -> str:
+    """A Boltzmann population as a percentage, as the interface shows it."""
+    if value is None:
+        return ""
+    return f"{value * 100:.1f}%" if value >= 0.0005 else "<0.1%"
+
+
+def print_comparison(comparison: dict) -> None:
+    """The set's comparison as GET /sets/{set_id}/comparison gives it: each level of theory
+    with its ranking sentence, warnings and a table in kJ/mol."""
+    typer.echo(comparison["gas_phase"])
+    if comparison["stand_in"]:
+        typer.echo("STAND-IN VALUES from the stub engine: no calculation was run, so they must "
+                   "not be reported as results")
+    for group in comparison["groups"]:
+        conditions = group["conditions"]
+        by = (f"ranked by G at {conditions_text(Conditions(**conditions))}"
+              if group["rank_by"] == "dG" and conditions else "ranked by E")
+        typer.echo("")
+        typer.echo(f"{group['level']}, {by}")
+        if group["sentence"]:
+            typer.echo(f"  {group['sentence']}")
+        for warning in group["warnings"]:
+            typer.echo(f"  warning: {warning}")
+        rows = group["rows"]
+        width = max([len("Molecule"), *(len(r["name"]) for r in rows)])
+        typer.echo(f"  {'Rank':<5}{'Molecule':<{width}}  {'ΔE':>8}{'ΔE+ZPE':>9}{'ΔG':>8}"
+                   f"{'ΔH':>8}{'Population':>12}  Check")
+        for r in rows:
+            rank = "" if r["rank"] is None else str(r["rank"])
+            typer.echo(f"  {rank:<5}{r['name']:<{width}}  {_kj(r['delta_e_kj']):>8}"
+                       f"{_kj(r['delta_e_zpe_kj']):>9}{_kj(r['delta_g_kj']):>8}"
+                       f"{_kj(r['delta_h_kj']):>8}{population_text(r['population']):>12}  "
+                       f"{r['minimum_check']}" + (f"; {r['note']}" if r["note"] else ""))
+        typer.echo("  Relative energies in kJ/mol. " + PROVISIONAL_COLUMNS)
+        if group["population_note"]:
+            typer.echo(f"  {group['population_note']}")
+
+
+@sets_app.command("show", help="Show a job set, its jobs and the comparison of their energies: "
+                  "each level of theory ranked lowest first, with ΔE, ΔE+ZPE, ΔG, ΔH, "
+                  "Boltzmann populations and a minimum check per job. Example: qcw sets show SET")
 def show_set(set_id: Annotated[str, typer.Argument(help="Job-set ID")],
              as_json: JsonOption = False) -> None:
     client = common.service(None, as_json)
     body = api(as_json, lambda: client.get(_url("sets", set_id)))
-    emit(document("qcw.set.v1", set=body), as_json, lambda: _print_set(body))
+    comparison = api(as_json, lambda: client.get(_url("sets", set_id, "comparison")))
+
+    def text() -> None:
+        _print_set(body)
+        typer.echo("")
+        print_comparison(comparison)
+    emit(document("qcw.set.v1", set=body, comparison=comparison), as_json, text)
 
 
 @sets_app.command("cancel", help="Cancel every unfinished job in a set. Example: qcw sets "

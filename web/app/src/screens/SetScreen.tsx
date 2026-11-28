@@ -1,23 +1,20 @@
 // A job set and, when its jobs are isomers, their relative energies (spec section 2, job 2).
-import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { Fieldset, Hint, Panel, PanelActions, PanelHead } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import type { ResultOut } from "../api/types";
 import { useApi } from "../app/api-context";
 import { useRememberProject } from "../app/current-project";
 import { Breadcrumbs } from "../ui/Breadcrumbs";
-import { isomerTable, type IsomerInput } from "../chem/isomers";
 import { downloadText } from "../ui/download";
 import { formatHartree, formatRelative, fromHartree, HARTREE_TO_KJ_PER_MOL, type EnergyUnit } from "../chem/units";
 import { GAS_PHASE } from "../format/labels";
 import { fromLocalInput } from "../format/time";
 import { ErrorNote, Marking, StateBadge, StubNotice } from "../ui/Badges";
 import { ConfirmDialog } from "../ui/Dialog";
-import { isStub } from "../chem/stub";
 import { setEnergiesCsv } from "../chem/export";
 
 export function SetScreen({ setId }: { setId: string }) {
@@ -30,25 +27,15 @@ export function SetScreen({ setId }: { setId: string }) {
   const projectId = set.data?.project_id;
   const project = useQuery({ queryKey: ["project", projectId], queryFn: () => api.project(projectId!), enabled: !!projectId });
   useRememberProject(projectId);
-  const results = useQueries({ queries: jobs.map((j) => ({ queryKey: ["result", j.job_id],
-    queryFn: () => api.result(j.job_id), enabled: j.state === "finished" && j.result_available })) });
+  // The comparison is the service's (GET /sets/{set_id}/comparison); its key starts with "set", so
+  // the live events that refresh the set refresh it too.
+  const comparison = useQuery({ queryKey: ["set", setId, "comparison"], queryFn: () => api.setComparison(setId) });
   const cancel = useMutation({ mutationFn: () => api.cancelSet(setId) });
   const reschedule = useMutation({ mutationFn: (v: string | null) => api.rescheduleSet(setId, v) });
   if (set.error) return <ErrorNote error={set.error} />;
-  const inputs: IsomerInput[] = jobs.map((j, i) => {
-    const out: ResultOut | undefined = results[i]?.data;
-    const done = out?.summary.status === "completed";
-    return { jobId: j.job_id, name: j.name, method: j.method, basis: j.basis,
-      elements: done ? out!.result.final_molecule?.elements ?? null : null,
-      energy: done ? out!.summary.energy_hartree : null,
-      gibbs: done ? out!.summary.thermochemistry?.gibbs_hartree ?? null : null,
-      conditions: out?.summary.thermochemistry ? { temperature_k: out.summary.thermochemistry.temperature_k,
-        pressure_pa: out.summary.thermochemistry.pressure_pa } : null,
-      isMinimum: done ? out!.summary.is_minimum : null };
-  });
-  const groups = isomerTable(inputs);
+  const groups = comparison.data?.groups ?? [];
   const show = (kj: number | null) => kj === null ? "" : formatRelative(fromHartree(kj / HARTREE_TO_KJ_PER_MOL, unit), unit);
-  const standIn = results.some((r) => r.data && isStub(r.data));
+  const standIn = comparison.data?.stand_in ?? false;
   const csv = () => setEnergiesCsv(groups, standIn);
   return (
     <>
@@ -65,7 +52,8 @@ export function SetScreen({ setId }: { setId: string }) {
           <Button type="button" variant="outline" onClick={() => downloadText(`${set.data?.name ?? setId}-energies.csv`, csv(), "text/csv")}>Download the table (CSV)</Button>
         </PanelActions>
       </PanelHead>
-      {results.some((r) => r.data && isStub(r.data)) && <StubNotice />}
+      {standIn && <StubNotice />}
+      <ErrorNote error={comparison.error} />
       <Hint>{GAS_PHASE} Relative energies of tautomers can change between the gas phase and solution.</Hint>
       {groups.map((g) => (
         <div key={g.level}>
@@ -76,14 +64,14 @@ export function SetScreen({ setId }: { setId: string }) {
               <th className="num">G (hartree)</th><th className="num">ΔG</th><th>Note</th></tr></thead>
             <tbody>
               {g.rows.map((r) => (
-                <tr key={r.jobId}>
-                  <td><Link to="/jobs/$jobId" params={{ jobId: r.jobId }}>{r.name}</Link></td>
+                <tr key={r.job_id}>
+                  <td><Link to="/jobs/$jobId" params={{ jobId: r.job_id }}>{r.name}</Link></td>
                   <td>{r.formula}</td>
-                  <td className="num mono">{r.energy === null ? "" : formatHartree(r.energy).replace(" hartree", "")}</td>
-                  <td className="num">{show(r.deltaE)}</td>
-                  <td className="num mono">{r.gibbs === null ? "" : formatHartree(r.gibbs).replace(" hartree", "")}</td>
-                  <td className="num">{show(r.deltaG)}</td>
-                  <td className={r.note?.startsWith("NOT A MINIMUM") ? "text-error" : undefined}>{r.note}</td>
+                  <td className="num mono">{r.energy_hartree === null ? "" : formatHartree(r.energy_hartree).replace(" hartree", "")}</td>
+                  <td className="num">{show(r.delta_e_kj)}</td>
+                  <td className="num mono">{r.gibbs_hartree === null ? "" : formatHartree(r.gibbs_hartree).replace(" hartree", "")}</td>
+                  <td className="num">{show(r.delta_g_kj)}</td>
+                  <td className={r.minimum_check.startsWith("not a minimum") ? "text-error" : undefined}>{r.note}</td>
                 </tr>
               ))}
             </tbody>

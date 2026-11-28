@@ -7,7 +7,7 @@ import { ApiError, JOB_PAGE_SIZE, REASON_MESSAGE, ServiceUnreachable, SET_PAGE_S
 import type { EntryQuery, JobQuery, LinkState, LiveEvent, SetQuery, WorkbenchApi } from "../port";
 import type {
   ApprovalLimits, EntryPage, HealthOut, HoldOut, JobEntry, SetSummaryOut, JobOut, JobPage, JobState, ArchiveLinkOut, MethodsOut, BasisListOut, BasisCheckOut, NameLookupOut, NameMatch, PrepareIn, PreparedOut, CheckOut, DepictIn, DepictOut, SetPage,
-  MoveIn, ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, StartMode, StartModeOut, ServiceOut, SetOut, Settings, SettingsPatch, SubmissionIn,
+  MoveIn, ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, StartMode, StartModeOut, ServiceOut, SetOut, ComparisonOut, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetConfig, TargetOut, TargetPatch, Task, AuthAnswerIn, AuthPromptOut, AutomationKeyIn,
   AutomationSetupOut, ConnectionOut, ImageBuildIn, ImageStateOut, RemoteConfig, SlurmConfig,
 } from "../types";
@@ -17,8 +17,11 @@ import methodsJson from "./methods.json";
 import depictionSvg from "./depiction.svg?raw";
 import preparedJson from "./prepared.json";
 import { zipFiles } from "./zip";
+import { compareIsomers, hillFormula, type IsomerInput } from "./isomers";
 import resultsJson from "./results.json";
 import { SEED_JOBS, SEED_PROJECTS, SEED_SETS, START } from "./seed";
+
+export { hillFormula };
 
 const RESULTS = resultsJson as unknown as Record<string, ResultOut>;
 const METHODS = methodsJson as unknown as MethodsOut;
@@ -662,6 +665,31 @@ export class MockWorkbench implements WorkbenchApi {
   async set(setId: string): Promise<SetOut> {
     this.ready();
     return this.setOut(this.findSet(setId));
+  }
+
+  /** The service's comparison (core/isomers.py) through its TypeScript copy, mock/isomers.ts. */
+  async setComparison(setId: string): Promise<ComparisonOut> {
+    this.ready();
+    const set = this.findSet(setId);
+    const results = set.job_ids.map((id) => {
+      const job = this.jobsById.get(id)!;
+      return { job, result: job.out.state === "finished" ? RESULTS[job.result] : undefined };
+    });
+    const inputs = results.map(({ job, result }): IsomerInput => {
+      const done = result?.summary.status === "completed";
+      const r = result?.result;
+      const t = done ? r!.thermochemistry ?? null : null;
+      return { job_id: job.out.job_id, name: job.out.name, method: job.out.method, basis: job.out.basis,
+        elements: done ? [...(r!.final_molecule?.elements ?? [])] : null,
+        energy_hartree: done ? r!.energy_hartree ?? null : null,
+        gibbs_hartree: t?.gibbs_hartree ?? null, zpe_hartree: t?.zpe_hartree ?? null,
+        enthalpy_hartree: t?.enthalpy_hartree ?? null,
+        conditions: t ? { temperature_k: t.temperature_k, pressure_pa: t.pressure_pa } : null,
+        is_minimum: done ? r!.vibrations?.is_minimum ?? null : null,
+        imaginary_frequencies_cm1: done ? (r!.vibrations?.frequencies_cm1 ?? []).filter((f) => f < 0) : [] };
+    });
+    return { groups: compareIsomers(inputs), gas_phase: "All results are gas-phase values.",
+      stand_in: results.some(({ result }) => result?.summary.stand_in === true) };
   }
 
   async cancelSet(setId: string): Promise<SetOut> {
@@ -1489,17 +1517,6 @@ export class MockWorkbench implements WorkbenchApi {
       connection: this.connectionOut(name), automation_guard: null,
       image: this.remotes.has(name) ? structuredClone(this.remotes.get(name)!.image) : null };
   }
-}
-
-/** The Hill formula of a list of element symbols: carbon, hydrogen, then the rest alphabetically. */
-export function hillFormula(elements: readonly string[]): string {
-  const counts = new Map<string, number>();
-  for (const e of elements) counts.set(e, (counts.get(e) ?? 0) + 1);
-  const symbols = [...counts.keys()].sort();
-  const ordered = counts.has("C")
-    ? ["C", ...(counts.has("H") ? ["H"] : []), ...symbols.filter((s) => s !== "C" && s !== "H")]
-    : symbols;
-  return ordered.map((s) => `${s}${counts.get(s) === 1 ? "" : counts.get(s)}`).join("");
 }
 
 /** The service's own form for local times in hold messages, for example "2026-11-24 20:00". */

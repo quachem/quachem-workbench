@@ -309,3 +309,45 @@ def test_the_job_line_says_whether_an_unconfirmed_state_is_being_checked_or_unre
         "    last confirmed 2026-11-25T21:31:00Z; checking target local now")
     assert job_line({**job, "confirmation": "target_unreachable"}).splitlines()[1] == (
         "    last confirmed 2026-11-25T21:31:00Z; target local cannot be reached")
+
+
+def _isomer_set(cli_client, completed_result, tmp_path):
+    from helpers import finished_isomer_set
+
+    molecules = "".join(f'[[molecule]]\nname = "{n}"\nsmiles = "{s}"\n' for n, s in (
+        ("acetaldehyde", "CC=O"), ("vinyl alcohol", "C=CO"), ("oxirane", "C1CO1")))
+    path = tmp_path / "isomers.toml"
+    path.write_text('[calculation]\ntask = "single-point"\nmethod = "hf"\nbasis = "def2-svp"\n'
+                    'device = "cpu"\n' + molecules, encoding="utf-8")
+    code, body = _invoke("submit", str(path), "--project", "Test")
+    assert code == 0, body
+    finished_isomer_set(cli_client, completed_result, body["jobs"])
+    return body["set_id"]
+
+
+def test_sets_show_prints_the_ranking_with_its_gas_phase_label(cli_client, completed_result,
+                                                               tmp_path):
+    set_id = _isomer_set(cli_client, completed_result, tmp_path)
+    result = runner.invoke(cli.app, ["sets", "show", set_id])
+    assert result.exit_code == 0, result.stdout
+    assert "Acetaldehyde is lowest in G" in result.stdout
+    assert "All results are gas-phase values." in result.stdout
+
+
+def test_sets_show_prints_vinyl_alcohol_second_42_0_kj_per_mol_above(cli_client, completed_result,
+                                                                    tmp_path):
+    set_id = _isomer_set(cli_client, completed_result, tmp_path)
+    lines = runner.invoke(cli.app, ["sets", "show", set_id]).stdout.splitlines()
+    [row] = [x.split() for x in lines if x.startswith("  2    vinyl alcohol")]
+    assert row[:5] == ["2", "vinyl", "alcohol", "42.0", "40.7"]
+
+
+def test_sets_show_json_carries_the_comparison(cli_client, completed_result, tmp_path):
+    set_id = _isomer_set(cli_client, completed_result, tmp_path)
+    code, body = _invoke("sets", "show", set_id)
+    assert (code, body["comparison"]["groups"][0]["lowest"]) == (0, "acetaldehyde")
+
+
+def test_a_population_below_a_twentieth_of_a_percent_prints_as_below_0_1_percent():
+    from qchem_workbench.cli.job_cmds import population_text
+    assert [population_text(p) for p in (0.999999956, 4.37e-8, None)] == ["100.0%", "<0.1%", ""]

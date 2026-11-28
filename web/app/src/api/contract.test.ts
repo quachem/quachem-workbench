@@ -119,6 +119,7 @@ describe("the mock API answers as the contract says", () => {
     rerun: () => api.rerun("job-water"),
     sets: () => api.sets("prj-thesis"),
     set: () => api.set("set-c2h4o"),
+    setComparison: () => api.setComparison("set-c2h4o"),
     cancelSet: () => api.cancelSet("set-c2h4o"),
     rescheduleSet: () => api.rescheduleSet("set-c2h4o", null),
     targets: () => api.targets(),

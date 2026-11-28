@@ -16,7 +16,7 @@ import { MockWorkbench } from "../api/mock/mockApi";
 import results from "../api/mock/results.json";
 import type { JobOut, ResultOut } from "../api/types";
 import { frequenciesCsv, frequenciesJcamp, moleculeXyz, resultSummaryText, setEnergiesCsv } from "../chem/export";
-import { isomerTable } from "../chem/isomers";
+import { compareIsomers } from "../api/mock/isomers";
 import { DISPLAY_DEFAULTS_SOURCE, scaleModes } from "../chem/spectrum";
 import { isStub, STUB_NOTICE } from "../chem/stub";
 import { GAS_PHASE } from "../format/labels";
@@ -191,8 +191,7 @@ describe("invariants", () => {
     }
     expect(frequenciesCsv(scaleModes([1000], [1], 1), 1, 10, true).split("\n")[0]).toBe(`# ${STAND_IN}`);
     expect(frequenciesJcamp("c", scaleModes([1000], [1], 1), 1, true).split("\n")).toContain(`$$ ${STAND_IN}`);
-    expect(setEnergiesCsv([], true)).toBe(`# ${STAND_IN}\n# Relative energies; gas-phase values\n` +
-      "level,name,job_id,formula,E_hartree,dE_kJ_mol,G_hartree,dG_kJ_mol,note\n");
+    expect(setEnergiesCsv([], true).split("\n").slice(0, 2)).toEqual([`# ${STAND_IN}`, "# Relative energies; gas-phase values"]);
     expect(moleculeXyz(RESULTS["job-water"]!.result.final_molecule!, "c", true).split("\n")[1]).toBe(`${STAND_IN} c`);
   });
 
@@ -242,9 +241,10 @@ describe("invariants", () => {
     render(<ResultSummaryPanel out={water} />);
     expect(screen.queryByText("Gibbs energy G")).toBeNull();
     expect(resultSummaryText(job("job-water"), water)).not.toContain("Gibbs energy G");
-    const [group] = isomerTable([{ jobId: "a", name: "a", method: "m", basis: "b", elements: ["H", "H"],
-      energy: -1, gibbs: -0.99, conditions: { temperature_k: 298.15, pressure_pa: 101325 }, isMinimum: false }]);
-    expect(group!.rows[0]!.deltaG).toBeNull();
+    const [group] = compareIsomers([{ job_id: "a", name: "a", method: "m", basis: "b", elements: ["H", "H"],
+      energy_hartree: -1, gibbs_hartree: -0.99, zpe_hartree: 0.01, enthalpy_hartree: -0.98,
+      conditions: { temperature_k: 298.15, pressure_pa: 101325 }, is_minimum: false, imaginary_frequencies_cm1: [-500] }]);
+    expect(group!.rows[0]!.delta_g_kj).toBeNull();
   });
 
   it("Every display default the interface applies records its source and is marked provisional", () => {

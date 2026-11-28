@@ -2,6 +2,7 @@
 modules import them as `from helpers import ...`; tests/ is on the import path because
 pytest puts the folder of the root conftest.py there."""
 
+import json
 import re
 import threading
 import time
@@ -198,3 +199,48 @@ class SteppedWait:
             if thread.is_alive():
                 raise AssertionError(f"the image-build watcher did not stop within "
                                      f"{self.LIMIT_SECONDS:g} s")
+
+
+# A finished job set of three C2H4O isomers --------------------------------------------------
+
+ISOMER_FIXTURE = Path(__file__).parent / "fixtures" / "isomer-comparison.json"
+
+# Stand-in IR modes (cm-1, km/mol): acetaldehyde's strongest band near 1750 and vinyl alcohol's
+# near 3650, where their measured spectra have them; the values are test data.
+ISOMER_MODES = {"acetaldehyde": ((1750.0, 150.0), (2900.0, 40.0)),
+                "vinyl alcohol": ((1650.0, 60.0), (3650.0, 120.0)),
+                "oxirane": ((870.0, 80.0), (3050.0, 30.0))}
+
+
+def isomer_inputs(case: str) -> dict[str, dict]:
+    """The inputs of one case of the shared comparison fixture, by job name."""
+    cases = json.loads(ISOMER_FIXTURE.read_text("utf-8"))["cases"]
+    return {i["name"]: i for i in next(c for c in cases if c["name"] == case)["inputs"]}
+
+
+def finished_isomer_set(env, completed_result, jobs, case="three C2H4O isomers"):
+    """Finish each of `jobs` (acetaldehyde, vinyl alcohol and oxirane, as submitted) with the
+    fixture case's energies, the stand-in modes above and a stand-in C2H4O structure: seven
+    atoms 1.5 Å apart on a line. Returns the jobs."""
+    from qchem_workbench.core.molecule import Molecule
+    from qchem_workbench.core.result import Vibrations
+
+    inputs = isomer_inputs(case)
+    structure = Molecule(elements=("C", "C", "O", "H", "H", "H", "H"),
+                         coordinates_angstrom=tuple((1.5 * i, 0.0, 0.0) for i in range(7)))
+    gradient = completed_result.vibrations.residual_gradient.model_copy(
+        update={"gradient_hartree_per_bohr": tuple((0.0, 0.0, 0.0) for _ in range(7))})
+    for job in jobs:  # the local target runs one job at a time
+        env.tick()
+        values, modes = inputs[job["name"]], ISOMER_MODES[job["name"]]
+        thermo = completed_result.thermochemistry.model_copy(update={
+            "gibbs_hartree": values["gibbs_hartree"], "zpe_hartree": values["zpe_hartree"],
+            "enthalpy_hartree": values["enthalpy_hartree"]})
+        env.executor.finish(job["job_id"], completed_result.model_copy(update={
+            "energy_hartree": values["energy_hartree"], "final_molecule": structure,
+            "vibrations": Vibrations(frequencies_cm1=tuple(f for f, _ in modes),
+                                     ir_intensities_km_mol=tuple(i for _, i in modes),
+                                     residual_gradient=gradient),
+            "thermochemistry": thermo}))
+    env.tick()
+    return jobs

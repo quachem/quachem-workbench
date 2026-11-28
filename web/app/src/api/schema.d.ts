@@ -955,6 +955,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sets/{set_id}/comparison": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Set Comparison
+         * @description The set's energies compared: one group per method and basis set, each ranked lowest
+         *     first by ΔG when every job with a result has one and otherwise by ΔE, with ΔE+ZPE, ΔH,
+         *     Boltzmann populations at the Gibbs energies' own temperature, a minimum check per job and a
+         *     sentence that states the ranking. Jobs without a completed result are listed last.
+         */
+        get: operations["set_comparison"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sets/{set_id}/reschedule": {
         parameters: {
             query?: never;
@@ -1693,6 +1716,26 @@ export interface components {
             ok: boolean;
             state: components["schemas"]["EditorStateOut"];
         };
+        /**
+         * ComparisonOut
+         * @description The comparison of a job set's energies, one group per method and basis set (core/
+         *     isomers.py). The chemistry choices it makes are provisional until the chemist collaborator's
+         *     review (docs/decisions.md, "Job-set comparison (provisional)").
+         */
+        ComparisonOut: {
+            /**
+             * Gas Phase
+             * @constant
+             */
+            gas_phase: "All results are gas-phase values.";
+            /** Groups */
+            groups: components["schemas"]["IsomerGroup"][];
+            /**
+             * Stand In
+             * @description True when the stub engine wrote any of the results: their values are stand-ins and no calculation was run.
+             */
+            stand_in: boolean;
+        };
         /** CompleteIn */
         CompleteIn: {
             /** Text */
@@ -1702,6 +1745,13 @@ export interface components {
         CompleteOut: {
             /** Completions */
             completions: string[];
+        };
+        /** Conditions */
+        Conditions: {
+            /** Pressure Pa */
+            pressure_pa: number;
+            /** Temperature K */
+            temperature_k: number;
         };
         /**
          * ConnectionOut
@@ -2137,6 +2187,89 @@ export interface components {
             /** Prompt */
             prompt: string;
             state: components["schemas"]["EditorStateOut"];
+        };
+        /** IsomerGroup */
+        IsomerGroup: {
+            /** @description The temperature and pressure of the Gibbs energies, when the group's are compared. */
+            conditions: components["schemas"]["Conditions"] | null;
+            /**
+             * Level
+             * @description method/basis of the group's jobs.
+             */
+            level: string;
+            /**
+             * Lowest
+             * @description The name of the lowest structure in the ranking.
+             */
+            lowest: string | null;
+            /** Population Note */
+            population_note: string | null;
+            /**
+             * Rank By
+             * @enum {string}
+             */
+            rank_by: "dG" | "dE";
+            /** Rows */
+            rows: components["schemas"]["IsomerRow"][];
+            /**
+             * Sentence
+             * @description The ranking in one sentence, by rank_by.
+             */
+            sentence: string | null;
+            /**
+             * Sentence E
+             * @description The ranking in one sentence, by E.
+             */
+            sentence_e: string | null;
+            /** Warnings */
+            warnings: string[];
+        };
+        /** IsomerRow */
+        IsomerRow: {
+            /**
+             * Delta E Kj
+             * @description E relative to the lowest E, in kJ/mol.
+             */
+            delta_e_kj: number | null;
+            /**
+             * Delta E Zpe Kj
+             * @description E + ZPE relative to the lowest, in kJ/mol, for minima with thermochemistry (provisional).
+             */
+            delta_e_zpe_kj: number | null;
+            /**
+             * Delta G Kj
+             * @description G relative to the lowest G, in kJ/mol.
+             */
+            delta_g_kj: number | null;
+            /**
+             * Delta H Kj
+             * @description H relative to the lowest H, in kJ/mol, for minima with thermochemistry at the same conditions (provisional).
+             */
+            delta_h_kj: number | null;
+            /** Energy Hartree */
+            energy_hartree: number | null;
+            /** Formula */
+            formula: string | null;
+            /** Gibbs Hartree */
+            gibbs_hartree: number | null;
+            /** Job Id */
+            job_id: string;
+            /** Minimum Check */
+            minimum_check: string;
+            /** Name */
+            name: string;
+            /** Note */
+            note: string | null;
+            /**
+             * Population
+             * @description Boltzmann population (0..1) from ΔG at the Gibbs energies' temperature; null unless every row of the group has a ΔG (provisional).
+             */
+            population: number | null;
+            /**
+             * Rank
+             * @description 1 for the lowest structure in the group's ranking; null for a row without the ranked energy.
+             */
+            rank: number | null;
         };
         /**
          * JobEntry
@@ -8599,6 +8732,87 @@ export interface operations {
             };
             /** @description The storage holding the project is full. */
             507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    set_comparison: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path: {
+                set_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComparisonOut"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description A project, job, job set, target or editor session named in the request does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

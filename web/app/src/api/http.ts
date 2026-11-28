@@ -12,7 +12,7 @@ import type { paths } from "./schema";
 import { readSse } from "./sse";
 import type {
   ApprovalLimits, ArchiveLinkOut, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, CheckOut, DepictIn, DepictOut, ProjectIn, ProjectPatch,
-  ProjectOut, RebuildOut, RegisterIn, ResultOut, StartMode, StartModeOut, ServiceOut, SetOut, SetPage, Settings, SettingsPatch, SubmissionIn, SubmissionOut, TargetOut,
+  ProjectOut, RebuildOut, RegisterIn, ResultOut, StartMode, StartModeOut, ServiceOut, SetOut, ComparisonOut, SetPage, Settings, SettingsPatch, SubmissionIn, SubmissionOut, TargetOut,
   ProgressOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn, TargetConfig,
 } from "./types";
 
@@ -166,6 +166,9 @@ export class HttpWorkbench implements WorkbenchApi {
   }
   set(set_id: string): Promise<SetOut> {
     return this.call(() => this.client.GET("/api/v1/sets/{set_id}", { params: { path: { set_id } } }));
+  }
+  setComparison(set_id: string): Promise<ComparisonOut> {
+    return this.call(() => this.client.GET("/api/v1/sets/{set_id}/comparison", { params: { path: { set_id } } }));
   }
   cancelSet(set_id: string): Promise<SetOut> {
     return this.call(() => this.client.POST("/api/v1/sets/{set_id}/cancel", { params: { path: { set_id } } }));

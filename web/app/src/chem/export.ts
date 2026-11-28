@@ -2,8 +2,7 @@
 // the dipole moment, the frontier orbital energies, the methods paragraph and its citations.
 // Every export states that the values are gas-phase values, names the provisional defaults the
 // job used, and marks a structure that is not a minimum.
-import type { IsomerGroup } from "./isomers";
-import type { JobOut, Molecule, ResultOut } from "../api/types";
+import type { IsomerGroup, JobOut, Molecule, ResultOut } from "../api/types";
 import { provisionalLine, type SettingLabels } from "../format/labels";
 import type { Mode } from "./spectrum";
 import { isStub, STUB_NOTICE } from "./stub";
@@ -75,9 +74,12 @@ export function setEnergiesCsv(groups: readonly IsomerGroup[], stub = false): st
   return [
     ...(stub ? [`# ${STUB_EXPORT_LINE}`] : []),
     "# Relative energies; gas-phase values",
-    "level,name,job_id,formula,E_hartree,dE_kJ_mol,G_hartree,dG_kJ_mol,note",
-    ...groups.flatMap((g) => g.rows.map((r) => [g.level, `"${r.name}"`, r.jobId, r.formula ?? "", r.energy ?? "",
-      r.deltaE?.toFixed(4) ?? "", r.gibbs ?? "", r.deltaG?.toFixed(4) ?? "", r.note ?? ""].join(","))),
+    "# dE_ZPE, dH and population are provisional until a chemist reviews how the workbench computes them",
+    "level,rank,name,job_id,formula,E_hartree,dE_kJ_mol,dE_ZPE_kJ_mol,G_hartree,dG_kJ_mol,dH_kJ_mol,population,minimum_check,note",
+    ...groups.flatMap((g) => g.rows.map((r) => [g.level, r.rank ?? "", `"${r.name.replace(/"/g, '""')}"`, r.job_id,
+      r.formula ?? "", r.energy_hartree ?? "", r.delta_e_kj?.toFixed(4) ?? "", r.delta_e_zpe_kj?.toFixed(4) ?? "",
+      r.gibbs_hartree ?? "", r.delta_g_kj?.toFixed(4) ?? "", r.delta_h_kj?.toFixed(4) ?? "",
+      r.population === null ? "" : r.population.toPrecision(6), `"${r.minimum_check}"`, r.note ? `"${r.note}"` : ""].join(","))),
   ].join("\n") + "\n";
 }
 

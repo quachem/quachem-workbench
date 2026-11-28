@@ -1,14 +1,19 @@
 """Routes that treat a job set as one thing: the grouped job listing, in which each job set is
-one entry beside the jobs that are in no set."""
+one entry beside the jobs that are in no set, and the comparison of a set's energies."""
 
 from typing import Annotated
 
 from fastapi import APIRouter, Query
 
+from ..core.bundle import OUTPUT_DIR, RESULT_FILE
+from ..core.isomers import Conditions, IsomerInput, compare
+from ..core.result import Result, is_stub, read_result
 from ..jobs.model import JobState
-from .app import Ctx, Who, errors
+from .app import Ctx, Who, _set, errors
 from .models import (
+    GAS_PHASE,
     MAX_NAME_CHARS,
+    ComparisonOut,
     EntryPage,
     JobEntry,
     SetCalculation,
@@ -76,3 +81,50 @@ def list_job_entries(ctx: Ctx, who: Who,
             members=members[key] if filtered else None)))
     return EntryPage(items=items, total=ctx.storage.entry_count(**filters), limit=limit,
                      offset=offset)
+
+
+def _readable(ctx, job_id: str) -> Result | None:
+    try:
+        return read_result(ctx.storage.bundle_dir(job_id) / OUTPUT_DIR / RESULT_FILE)
+    except (OSError, ValueError):  # removed or edited after the job settled: no result to compare
+        return None
+
+
+def isomer_input(job, result: Result | None) -> IsomerInput:
+    """One job of a set as the comparison reads it; a job without a completed result has no
+    energies."""
+    done = result is not None and result.status == "completed"
+    if not done or result is None:
+        return IsomerInput(job_id=job.job_id, name=job.name, method=job.method, basis=job.basis,
+                           elements=None, energy_hartree=None)
+    vib, thermo = result.vibrations, result.thermochemistry
+    return IsomerInput(
+        job_id=job.job_id, name=job.name, method=job.method, basis=job.basis,
+        elements=list(result.final_molecule.elements) if result.final_molecule else None,
+        energy_hartree=result.energy_hartree,
+        gibbs_hartree=thermo.gibbs_hartree if thermo else None,
+        zpe_hartree=thermo.zpe_hartree if thermo else None,
+        enthalpy_hartree=thermo.enthalpy_hartree if thermo else None,
+        conditions=(Conditions(temperature_k=thermo.temperature_k, pressure_pa=thermo.pressure_pa)
+                    if thermo else None),
+        is_minimum=vib.is_minimum if vib else None,
+        imaginary_frequencies_cm1=[f for f in vib.frequencies_cm1 if f < 0] if vib else [])
+
+
+def set_results(ctx, set_id: str) -> list[tuple[object, Result | None]]:
+    """Each job of the set, in submission order, with its result when it finished with one."""
+    jobs = _set(ctx, set_id).jobs
+    return [(j, _readable(ctx, j.job_id) if j.state == JobState.FINISHED else None) for j in jobs]
+
+
+@router.get("/sets/{set_id}/comparison", response_model=ComparisonOut,
+            responses=errors(404, validates=False))
+def set_comparison(set_id: str, ctx: Ctx, who: Who) -> ComparisonOut:
+    """The set's energies compared: one group per method and basis set, each ranked lowest
+    first by ΔG when every job with a result has one and otherwise by ΔE, with ΔE+ZPE, ΔH,
+    Boltzmann populations at the Gibbs energies' own temperature, a minimum check per job and a
+    sentence that states the ranking. Jobs without a completed result are listed last."""
+    pairs = set_results(ctx, set_id)
+    return ComparisonOut(groups=compare([isomer_input(j, r) for j, r in pairs]),
+                         gas_phase=GAS_PHASE,
+                         stand_in=any(r is not None and is_stub(r) for _, r in pairs))
