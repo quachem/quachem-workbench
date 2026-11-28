@@ -3,11 +3,23 @@
 // into this slot instead: this file is the only one the interface changes to embed it, and
 // every screen that shows or edits a structure goes through it.
 import { useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { RotateCcw } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import type { Molecule } from "../api/types";
 import { contrast, LIGHT } from "../ui/tokens";
 import { covalentRadius, guessBonds, project, rotate, type Vec3 } from "./geometry";
 
 const SIZE = 360;
+const FIRST_VIEW = { yaw: 0.6, pitch: 0.35 };
+
+/**
+ * The turn, in radians, for a drag of `pixels` across a viewer `extent` pixels wide (a horizontal
+ * drag) or high (a vertical one): a drag across the whole viewer turns the structure once (2π), at
+ * any size or zoom, because the extent is the viewer's rendered size.
+ */
+export function dragAngle(pixels: number, extent: number): number {
+  return extent > 0 ? (pixels / extent) * 2 * Math.PI : 0;
+}
 // The workbench's own element colours; text-free shapes, so each atom also carries its symbol.
 export const COLOURS: Record<string, string> = { H: "#e8ecef", C: "#4b5560", N: "#3d6fd6", O: "#cc3d36",
   F: "#4fb35a", Cl: "#3aa34a", Br: "#9b4a2c", I: "#7b3fa0", S: "#d1b02f", P: "#e08a2e" };
@@ -25,7 +37,7 @@ export function labelClass(fill: string): "atom-label" | "atom-label dark" {
  */
 export function StructureSlot({ molecule, label, size = SIZE }: { molecule: Molecule; label: string; size?: number }) {
   const thumbnail = size < 240;
-  const [view, setView] = useState({ yaw: 0.6, pitch: 0.35 });
+  const [view, setView] = useState(FIRST_VIEW);
   const drag = useRef<{ x: number; y: number } | null>(null);
   const help = useId();
   const xyz = molecule.coordinates_angstrom as unknown as Vec3[];
@@ -40,12 +52,13 @@ export function StructureSlot({ molecule, label, size = SIZE }: { molecule: Mole
     const moves: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0],
       ArrowUp: [0, -step], ArrowDown: [0, step] };
     if (moves[e.key]) { e.preventDefault(); turn(...moves[e.key]!); }
-    if (e.key === "Home") { e.preventDefault(); setView({ yaw: 0.6, pitch: 0.35 }); }
+    if (e.key === "Home") { e.preventDefault(); setView(FIRST_VIEW); }
   };
   const down = (e: PointerEvent) => { drag.current = { x: e.clientX, y: e.clientY }; (e.target as Element).setPointerCapture?.(e.pointerId); };
-  const move = (e: PointerEvent) => {
+  const move = (e: PointerEvent<SVGSVGElement>) => {
     if (!drag.current) return;
-    turn((e.clientX - drag.current.x) / 120, (e.clientY - drag.current.y) / 120);
+    const box = e.currentTarget.getBoundingClientRect();
+    turn(dragAngle(e.clientX - drag.current.x, box.width), dragAngle(e.clientY - drag.current.y, box.height));
     drag.current = { x: e.clientX, y: e.clientY };
   };
   return (
@@ -69,7 +82,11 @@ export function StructureSlot({ molecule, label, size = SIZE }: { molecule: Mole
       </svg>
       <figcaption id={help} className="mt-1 text-xs text-muted-foreground">{thumbnail
         ? "Drag, or use the arrow keys, to turn the structure."
-        : "Drag, or use the arrow keys (Shift for larger steps), to turn the structure; Home resets the view."}</figcaption>
+        : "Drag to turn the structure, or use the arrow keys (hold Shift for larger steps). The Home key or Reset view returns to the first view."}</figcaption>
+      {!thumbnail && (
+        <Button type="button" size="sm" variant="outline" className="mt-1" onClick={() => setView(FIRST_VIEW)}>
+          <RotateCcw />Reset view</Button>
+      )}
     </figure>
   );
 }
