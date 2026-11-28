@@ -24,7 +24,7 @@ RESULTS_HTML = """<table>
 <tr><th> # </th><th colspan="2"> Systems </th><th colspan="2"> Stoichiometry </th>
 <th> Ref. </th><th> without </th><th> D3(0) </th><th> D3(BJ) </th></tr>
 <tr align=right><td> 1 </td><td> HIS_xa </td><td> HIS_xam </td><td> -1 </td><td>1 </td>
-<td> 0.58 </td><td> 0.10 </td><td> 0.05 </td><td> -0.02 </td></tr>
+<td> 0.598 </td><td> 0.10 </td><td> 0.05 </td><td> -0.02 </td></tr>
 <tr align=right><td> i2 </td><td> HIS_xa </td><td> HIS_xab </td><td> -1 </td><td>1 </td>
 <td> -0.50 </td><td> 0.20 </td><td> 0.15 </td><td> 0.12 </td></tr>
 <tr align=right><td> MD </td><td></td><td></td><td></td><td></td><td></td>
@@ -91,13 +91,15 @@ def test_parse_charges_names_the_source_and_line_of_a_value_that_is_not_an_integ
 def test_parse_results_page_takes_the_named_column_and_matches_rows_by_position():
     published = parse_results_page(RESULTS_HTML, "D3(BJ)", parse_res(RES))
     assert published.deviations_kcal_per_mol == {1: -0.02, 2: 0.12}
-    assert published.references_kcal_per_mol == {1: 0.58, 2: -0.5}
+    assert published.page_references_kcal_per_mol == {1: 0.598, 2: -0.5}
     assert (published.md, published.mad, published.rmsd) == (0.05, 0.07, 0.09)
 
 
-def test_a_published_reaction_energy_is_the_page_reference_plus_its_deviation():
-    published = parse_results_page(RESULTS_HTML, "without", parse_res(RES))
-    assert published.reaction_energy_kcal_per_mol(1) == pytest.approx(0.68, abs=1e-12)
+def test_a_published_reaction_energy_is_the_res_reference_plus_the_page_deviation():
+    reactions = parse_res(RES)
+    published = parse_results_page(RESULTS_HTML, "without", reactions)
+    assert published.reaction_energy_kcal_per_mol(reactions[0]) == pytest.approx(0.698,
+                                                                                  abs=1e-12)
 
 
 def test_a_results_row_whose_systems_differ_from_the_res_file_is_rejected():
@@ -119,7 +121,7 @@ def test_a_dash_in_a_results_cell_is_rejected_and_the_error_names_the_table_row(
 
 
 def test_an_empty_results_cell_is_rejected_and_the_error_names_the_table_row():
-    html = RESULTS_HTML.replace("<td> 0.58 </td>", "<td></td>")
+    html = RESULTS_HTML.replace("<td> 0.598 </td>", "<td></td>")
     with pytest.raises(ValueError, match=r"ACONF page, table row 2 \(1\)"):
         parse_results_page(html, "D3(BJ)", parse_res(RES), source="ACONF page")
 
