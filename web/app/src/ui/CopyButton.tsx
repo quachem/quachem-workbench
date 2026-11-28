@@ -4,13 +4,16 @@
 import { Check, Copy } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 export const COPIED_MS = 2000;
 export const REFUSED_MS = 8000;
 export const REFUSED_MESSAGE = "The browser did not allow copying. Select the text and press Ctrl+C.";
 
-export function CopyButton({ text, label, variant = "outline", className }:
-  { text: string; label: string; variant?: "outline" | "icon"; className?: string }) {
+/** `display` "text" shows the label in the button; "icon" shows only the icon, and the message
+ *  (Copied, or how to copy by hand) appears below the button so the button never grows. */
+export function CopyButton({ text, label, display = "text", className }:
+  { text: string; label: string; display?: "text" | "icon"; className?: string }) {
   const [state, setState] = useState<"idle" | "copied" | "refused">("idle");
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -27,14 +30,16 @@ export function CopyButton({ text, label, variant = "outline", className }:
   const copied = state === "copied";
   const Icon = copied ? Check : Copy;
   return (
-    <span className={`inline-flex items-center gap-2 ${className ?? ""}`}>
-      <Button type="button" variant="outline" size={variant === "icon" && !copied ? "icon" : "sm"}
+    <span data-state={state} className={`relative inline-flex items-center gap-2 ${className ?? ""}`}>
+      <Button type="button" variant="outline" size={display === "icon" ? "icon" : "sm"}
         aria-label={`Copy the ${label}`} title={`Copy the ${label}`} onClick={copy}>
         <Icon aria-hidden="true" />
-        {variant === "outline" ? (copied ? "Copied" : `Copy the ${label}`) : copied ? "Copied" : null}
+        {display === "text" ? (copied ? "Copied" : `Copy the ${label}`) : null}
       </Button>
-      <span role="status" className={state === "refused"
-        ? "max-w-64 rounded-md border border-border bg-surface px-2 py-1 text-xs text-muted-foreground" : "sr-only"}>
+      <span role="status" className={cn(
+        state === "idle" ? "sr-only" : "rounded-md border border-border bg-surface px-2 py-1 text-xs text-muted-foreground",
+        state === "refused" && "max-w-64",
+        state !== "idle" && display === "icon" && "absolute top-full right-0 z-10 mt-1 w-max")}>
         {copied ? "Copied" : state === "refused" ? REFUSED_MESSAGE : ""}
       </span>
     </span>

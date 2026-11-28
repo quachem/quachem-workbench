@@ -42,4 +42,15 @@ describe("the IR spectrum's lines", () => {
       expect(rule(s)).toContain("vector-effect: non-scaling-stroke");
     }
   });
+
+  it("draws every line of a job set's comparison chart at 1.25 px at any size of the chart", () => {
+    for (const s of [".spectrum .line", ".spectrum .series-0", ".spectrum .series-1", ".spectrum .series-2", ".spectrum .series-3"]) {
+      expect(rule(s)).toContain("stroke-width: 1.25");
+      expect(rule(s)).toContain("vector-effect: non-scaling-stroke");
+    }
+  });
+
+  it("draws the legend's line samples at the same width as the chart's lines", () => {
+    expect(rule(".legend line")).toContain("vector-effect: non-scaling-stroke");
+  });
 });

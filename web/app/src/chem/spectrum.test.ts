@@ -70,3 +70,14 @@ describe("a measured spectrum file", () => {
       "the file has fewer than two rows of two numbers (wavenumber, value)");
   });
 });
+
+describe("two bands 15 cm-1 apart at the default line width", () => {
+  it("show as two separate maxima with a dip between them below 60% of the peaks", () => {
+    const modes = scaleModes([3700, 3715], [100, 100], 1);
+    const { x, y } = broadened(modes, 10, 3650, 3765, 1);
+    const at = (v: number) => y[x.indexOf(v)]!;
+    const maxima = x.filter((_, i) => i > 0 && i < y.length - 1 && y[i]! > y[i - 1]! && y[i]! >= y[i + 1]!);
+    const dip = Math.min(...x.filter((v) => v > 3703 && v < 3712).map(at));
+    expect([maxima, dip / Math.max(...y) < 0.6]).toEqual([[3700, 3715], true]);
+  });
+});

@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { Plus } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { Hint, Panel, PanelActions, PanelHead } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
@@ -72,7 +73,7 @@ export function ProjectScreen({ projectId }: { projectId: string }) {
           <h1 id="project-title">{p?.name ?? "Project"}</h1>
           <PanelActions>
             {p && <Button type="button" variant="outline" onClick={() => setRenaming(true)}>Rename</Button>}
-            <Button asChild variant="outline"><Link to="/submit" search={{ project: projectId }}>New job in this project</Link></Button>
+            <Button asChild variant="outline"><Link to="/submit" search={{ project: projectId }}><Plus />New job in this project</Link></Button>
             <Button type="button" variant="outline" onClick={() => archive.mutate()} disabled={archive.isPending}>Export the project (ZIP)</Button>
           </PanelActions>
         </PanelHead>

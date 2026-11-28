@@ -5,6 +5,8 @@ const SCREENS: [string, string, (page: Page) => Promise<void>][] = [
   ["jobs", "#/jobs", async (p) => { await p.getByRole("treegrid", { name: "Jobs" }).waitFor(); }],
   ["job-summary", "#/jobs/job-water", async (p) => { await p.getByTestId("stub-notice").waitFor(); }],
   ["job-spectrum", "#/jobs/job-water", async (p) => { await p.getByRole("tab", { name: "IR spectrum" }).click(); }],
+  // Acetaldehyde's C-H stretches lie 8 and 16 cm-1 apart: at the default 10 cm-1 line width they must read as separate bands.
+  ["job-spectrum-close-bands", "#/jobs/job-acetaldehyde", async (p) => { await p.getByRole("tab", { name: "IR spectrum" }).click(); await p.locator(".spectrum input[type=number]").first().fill("2700"); await p.locator(".spectrum input[type=number]").nth(1).fill("2900"); }],
   ["job-running", "#/jobs/job-running", async (p) => { await p.getByRole("heading").first().waitFor(); }],
   ["new-job", "#/submit", async (p) => { await p.getByRole("button", { name: "Submit" }).waitFor(); }],
   ["projects", "#/projects", async (p) => { await p.getByRole("table", { name: "Projects" }).waitFor(); }],

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { Plus } from "lucide-react";
 import { useState, type KeyboardEvent } from "react";
 import { Facts, Fieldset, Panel, PanelActions, PanelHead } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
@@ -116,7 +117,7 @@ export function JobScreen({ jobId }: { jobId: string }) {
             {!["finished", "failed", "cancelled"].includes(j.state) &&
               <Button type="button" variant="destructive" onClick={() => setConfirmCancel(true)}>Cancel the job</Button>}
             <Button type="button" variant="outline" onClick={() => rerun.mutate()}>Run again</Button>
-            <Button asChild variant="outline"><Link to="/submit" search={{ project: j.project_id }}>New job in this project</Link></Button>
+            <Button asChild variant="outline"><Link to="/submit" search={{ project: j.project_id }}><Plus />New job in this project</Link></Button>
           </PanelActions>
         </PanelHead>
         {confirmCancel && (

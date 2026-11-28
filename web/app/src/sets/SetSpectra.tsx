@@ -143,8 +143,9 @@ export function SetSpectra({ setId, results }: { setId: string; results: readonl
         })}
       </svg>
       <div className="legend">
+        <span>Predicted spectra:</span>
         {shown.map((c) => <span key={c.id}><LineSample className={c.series} />{c.name}</span>)}
-        {peaks.length > 0 && <span><LineSample className="measured" />Dashed: measured peaks</span>}
+        {peaks.length > 0 && <span><LineSample className="measured" />Dashed lines: your measured peaks</span>}
         {trace && <span><LineSample className="trace" />Dashed curve: {trace.name}</span>}
       </div>
       {stacked && <Hint>Each stacked spectrum is scaled to its own strongest band.</Hint>}

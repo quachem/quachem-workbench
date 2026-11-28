@@ -22,6 +22,7 @@ describe("a copy button", () => {
     expect(screen.getByRole("status").textContent).toBe("Copied");
     act(() => { vi.advanceTimersByTime(COPIED_MS); });
     expect(screen.getByRole("button").textContent).not.toContain("Copied");
+    expect(screen.getByRole("status").textContent).toBe("");
   });
 
   it("says how to copy by hand when the browser refuses", async () => {
@@ -48,6 +49,26 @@ describe("a copy block", () => {
     const classes = corner.className.split(" ");
     expect(["opacity-0", "group-hover:opacity-100", "group-focus-within:opacity-100", "[@media(hover:none)]:opacity-100"]
       .map((c) => classes.includes(c))).toEqual([true, true, true, true]);
+  });
+
+  it("keeps its corner button visible while it says Copied or how to copy by hand", async () => {
+    const user = userEvent.setup();
+    setClipboard({ writeText: vi.fn().mockResolvedValue(undefined) });
+    render(<CopyBlock label="summary" text="t">Text</CopyBlock>);
+    const corner = screen.getByRole("button", { name: "Copy the summary" }).parentElement!;
+    await user.click(screen.getByRole("button", { name: "Copy the summary" }));
+    expect([corner.dataset.state, corner.className.includes("data-[state=copied]:opacity-100"), corner.className.includes("data-[state=refused]:opacity-100")])
+      .toEqual(["copied", true, true]);
+  });
+
+  it("keeps the icon button the same size while it says Copied", async () => {
+    const user = userEvent.setup();
+    setClipboard({ writeText: vi.fn().mockResolvedValue(undefined) });
+    render(<CopyBlock label="summary" text="t">Text</CopyBlock>);
+    const button = screen.getByRole("button", { name: "Copy the summary" });
+    const before = button.className;
+    await user.click(button);
+    expect([button.className, button.textContent]).toEqual([before, ""]);
   });
 
   it("keeps the text clear of the corner button", () => {
