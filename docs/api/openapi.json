@@ -2498,6 +2498,13 @@
             "title": "Formula",
             "type": "string"
           },
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/NameMatch"
+            },
+            "title": "Matches",
+            "type": "array"
+          },
           "query": {
             "title": "Query",
             "type": "string"
@@ -2516,7 +2523,51 @@
           }
         },
         "required": [
+          "cid",
+          "title",
+          "smiles",
+          "formula",
+          "charge",
+          "url",
+          "attribution",
           "query",
+          "matches"
+        ],
+        "title": "NameLookupOut",
+        "type": "object"
+      },
+      "NameMatch": {
+        "properties": {
+          "attribution": {
+            "title": "Attribution",
+            "type": "string"
+          },
+          "charge": {
+            "title": "Charge",
+            "type": "integer"
+          },
+          "cid": {
+            "title": "Cid",
+            "type": "integer"
+          },
+          "formula": {
+            "title": "Formula",
+            "type": "string"
+          },
+          "smiles": {
+            "title": "Smiles",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
           "cid",
           "title",
           "smiles",
@@ -2525,7 +2576,7 @@
           "url",
           "attribution"
         ],
-        "title": "NameLookupOut",
+        "title": "NameMatch",
         "type": "object"
       },
       "NotificationSettings": {

@@ -9,12 +9,16 @@ import { Hint } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ApiError } from "../api/port";
-import type { NameLookupOut, FragmentOut, PrepareIn, PreparedOut } from "../api/types";
+import type { FragmentOut, NameLookupOut, NameMatch, PrepareIn, PreparedOut } from "../api/types";
 import { useApi } from "../app/api-context";
 import { ErrorNote, Marking } from "../ui/Badges";
+import { ConfirmDialog } from "../ui/Dialog";
 import { fromFragments, withArrivingName, type DraftMolecule } from "./draft";
 import { FragmentChoice } from "./FragmentChoice";
+import { compoundPage, NameMatches } from "./NameMatches";
 import { SketchDialog } from "./SketchDialog";
+
+export { compoundPage };
 
 export const FILE_FORMATS: Record<string, PrepareIn["format"]> = {
   xyz: "xyz", mol: "mol", sdf: "sdf", sd: "sdf", pdb: "pdb", ent: "pdb",
@@ -27,7 +31,6 @@ export const LOOKUP_NOTICE = "Looking a name up sends the name you type to PubCh
   "Library of Medicine) over HTTPS, to find its structure. SMILES strings, sketches and " +
   "structure files stay on this computer. You can turn name lookup off in Settings.";
 export const LOOKUP_OFF_NOTICE = "Name lookup is turned off, so no name is sent to PubChem.";
-const PUBCHEM_PAGE = "https://pubchem.ncbi.nlm.nih.gov/compound/";
 
 /** The format of a structure file from its name, or null when RDKit cannot read it. */
 export function formatOf(filename: string): PrepareIn["format"] | null {
@@ -51,13 +54,8 @@ export function lookupProblem(error: unknown, name: string): string {
   return error.message;
 }
 
-/** A PubChem page address from the service, or null unless it is one of PubChem's own compound pages. */
-export function compoundPage(url: string): string | null {
-  return url.startsWith(PUBCHEM_PAGE) && /^[0-9]+$/.test(url.slice(PUBCHEM_PAGE.length)) ? url : null;
-}
-
 /** The note under a structure that came from a lookup. Every field is shown as text. */
-export function LookupOrigin({ found }: { found: NameLookupOut }) {
+export function LookupOrigin({ found }: { found: NameMatch }) {
   const page = compoundPage(found.url);
   return (
     <Hint>{found.title} ({found.formula}). {found.attribution}
@@ -71,14 +69,20 @@ interface PendingChoice { prepared: PreparedOut; fragments: FragmentOut[]; canKe
 /** A name the SMILES field asks to have looked up; `n` counts the requests, so the same name can be asked again. */
 export interface LookupRequest { name: string; n: number }
 
-export function MoleculeSources({ m, onChange, onReplace, lookupRequest = null }: { m: DraftMolecule; onChange: (m: DraftMolecule) => void;
+/** The compounds a lookup found, waiting for a choice; `chosen` is set once the researcher has chosen one. */
+interface PendingMatches { query: string; matches: NameMatch[]; fromField: boolean; chosen: NameMatch | null }
+
+export function MoleculeSources({ m, position = 1, onChange, onReplace, lookupRequest = null }: { m: DraftMolecule; onChange: (m: DraftMolecule) => void;
+  /** The molecule's number in the form, for the question that asks before a structure is replaced. */
+  position?: number;
   /** Replaces this molecule by several rows, one for each separate molecule of a structure. */
   onReplace: (molecules: DraftMolecule[]) => void; lookupRequest?: LookupRequest | null }) {
   const api = useApi();
   const ids = { name: useId(), file: useId() };
   const [query, setQuery] = useState("");
   const [sketching, setSketching] = useState(false);
-  const [found, setFound] = useState<NameLookupOut | null>(null);
+  const [found, setFound] = useState<NameMatch | null>(null);
+  const [pending, setPending] = useState<PendingMatches | null>(null);
   const [choice, setChoice] = useState<PendingChoice | null>(null);
   const [fileProblem, setFileProblem] = useState<string | null>(null);
   const settings = useQuery({ queryKey: ["settings"], queryFn: () => api.settings() });
@@ -106,24 +110,28 @@ export function MoleculeSources({ m, onChange, onReplace, lookupRequest = null }
     onChange({ ...named, kind: "xyz", text: p.xyz, charge: String(p.molecule.charge ?? 0),
       origin: `${p.formula}. ${p.warnings.join(" ")}`.trim() });
   };
-  const lookup = useMutation({ mutationFn: (q: string) => api.lookupName(q),
-    onSuccess: (r) => {
-      setFound(r);
-      onChange({ ...withArrivingName(m, r.title, "PubChem"), kind: "smiles", text: r.smiles, charge: "", origin: undefined });
-      // A compound with a dot in its SMILES string (a salt, a hydrate) is several molecules: the
-      // service finds them and the researcher chooses, as for a drawing.
-      if (r.smiles.includes(".")) {
-        prepare.mutate({ source: "PubChem", name: r.title, from: "PubChem", where: `PubChem's answer for ${r.title}`,
-          body: { format: "smiles", text: r.smiles, name: r.title } });
-      }
-    } });
+  // A lookup changes nothing: the matches wait for a choice, and the structure already in the
+  // field is replaced only after the researcher also confirms (unless the field held only the name).
+  const lookup = useMutation({ mutationFn: ({ q }: { q: string; fromField: boolean }) => api.lookupName(q),
+    onSuccess: (r: NameLookupOut, { q, fromField }) => setPending({ query: q, matches: r.matches, fromField, chosen: null }) });
+  const applyMatch = (r: NameMatch) => {
+    setFound(r);
+    onChange({ ...withArrivingName(m, r.title, "PubChem"), kind: "smiles", text: r.smiles, charge: "", origin: undefined });
+    // A compound with a dot in its SMILES string (a salt, a hydrate) is several molecules: the
+    // service finds them and the researcher chooses, as for a drawing.
+    if (r.smiles.includes(".")) {
+      prepare.mutate({ source: "PubChem", name: r.title, from: "PubChem", where: `PubChem's answer for ${r.title}`,
+        body: { format: "smiles", text: r.smiles, name: r.title } });
+    }
+  };
+  const holdsStructure = m.text.trim() !== "";
   // The SMILES field offers a lookup when its text reads as a name; each request runs once.
   const handled = useRef(0);
   useEffect(() => {
     if (lookupRequest === null || lookupRequest.n === handled.current || !lookupOn) return;
     handled.current = lookupRequest.n;
     setQuery(lookupRequest.name);
-    lookup.mutate(lookupRequest.name);
+    lookup.mutate({ q: lookupRequest.name, fromField: true });
   }, [lookupRequest, lookupOn, lookup]);
   // The name the service writes into a prepared structure: the one the job will use.
   const keptName = (incoming: string | null) => (m.nameTyped && m.name.trim() !== "" ? m.name.trim() : incoming);
@@ -146,7 +154,7 @@ export function MoleculeSources({ m, onChange, onReplace, lookupRequest = null }
   // A click or an Enter while a lookup is running does nothing, so one name is sent once.
   const startLookup = () => {
     if (!lookupOn || lookup.isPending || query.trim() === "") return;
-    lookup.mutate(query);
+    lookup.mutate({ q: query, fromField: false });
   };
   // A typed SMILES string with a dot is text until it is prepared, so the researcher asks for it.
   const smilesWithDot = m.kind === "smiles" && m.text.includes(".") && m.text.trim() !== "";
@@ -194,6 +202,19 @@ export function MoleculeSources({ m, onChange, onReplace, lookupRequest = null }
           onSeparate={() => { onReplace(fromFragments(m, choice.fragments, choice.where)); setChoice(null); }}
           onTogether={() => { keepTogether(choice.prepared, choice.name, choice.from); setChoice(null); }}
           onBack={() => { if (choice.reopenSketch) setSketching(true); setChoice(null); }} />
+      )}
+      {pending && pending.chosen === null && (
+        <NameMatches matches={pending.matches}
+          onChoose={(chosen) => {
+            // When the SMILES field itself held the name, there is no structure to replace.
+            if (pending.fromField || !holdsStructure) { setPending(null); applyMatch(chosen); } else setPending({ ...pending, chosen });
+          }}
+          onCancel={() => setPending(null)} />
+      )}
+      {pending && pending.chosen !== null && (
+        <ConfirmDialog title={`Replace the structure in molecule ${position}?`} tone="default" confirm="Replace it" cancel="Keep it"
+          body={<>Molecule {position} already holds a structure. Using {pending.chosen.title} ({pending.chosen.formula}) from PubChem replaces it.</>}
+          onConfirm={() => applyMatch(pending.chosen!)} onClose={() => setPending(null)} />
       )}
       {sketching && (
         <SketchDialog onClose={() => setSketching(false)}

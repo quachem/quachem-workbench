@@ -6,7 +6,7 @@
 import { ApiError, JOB_PAGE_SIZE, REASON_MESSAGE, ServiceUnreachable, SET_PAGE_SIZE } from "../port";
 import type { JobQuery, LinkState, LiveEvent, SetQuery, WorkbenchApi } from "../port";
 import type {
-  ApprovalLimits, HealthOut, HoldOut, JobOut, JobPage, JobState, ArchiveLinkOut, MethodsOut, NameLookupOut, PrepareIn, PreparedOut, CheckOut, DepictIn, DepictOut, SetPage,
+  ApprovalLimits, HealthOut, HoldOut, JobOut, JobPage, JobState, ArchiveLinkOut, MethodsOut, NameLookupOut, NameMatch, PrepareIn, PreparedOut, CheckOut, DepictIn, DepictOut, SetPage,
   MoveIn, ProjectIn, ProjectOut, RebuildOut, RegisterIn, ResultOut, StartMode, StartModeOut, ServiceOut, SetOut, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetConfig, TargetOut, TargetPatch, Task, AuthAnswerIn, AuthPromptOut, AutomationKeyIn,
   AutomationSetupOut, ConnectionOut, ImageBuildIn, ImageStateOut, RemoteConfig, SlurmConfig,
@@ -214,6 +214,16 @@ function minimumMarking(out: ResultOut): Pick<JobOut, "is_minimum" | "imaginary_
     ? { is_minimum: out.summary.is_minimum, imaginary_count: out.summary.imaginary_count }
     : { is_minimum: null, imaginary_count: null };
 }
+
+const pubchemMatch = (cid: number, title: string, smiles: string, formula: string): NameMatch => ({
+  cid, title, smiles, formula, charge: 0, url: `https://pubchem.ncbi.nlm.nih.gov/compound/${cid}`,
+  attribution: `Structure from PubChem (National Library of Medicine), compound ${cid}` });
+
+/** What the demonstration's name lookup answers, in PubChem's order; "ethanol" has two compounds. */
+const MOCK_COMPOUNDS: Record<string, NameMatch[]> = {
+  acetaldehyde: [pubchemMatch(177, "Acetaldehyde", "CC=O", "C2H4O")],
+  ethanol: [pubchemMatch(702, "Ethanol", "CCO", "C2H6O"), pubchemMatch(6432036, "Ethanol-d", "[2H]OCC", "C2H6O")],
+};
 
 export class MockWorkbench implements WorkbenchApi {
   readonly kind = "mock" as const;
@@ -888,7 +898,7 @@ export class MockWorkbench implements WorkbenchApi {
   }
 
   /**
-   * The mock knows one name, the one PubChem answered for when this was written (2026-11-25);
+   * The mock knows two names, the ones PubChem answered for when this was written (2026-11-25);
    * it sends nothing anywhere. Like the service, it answers 409 while name lookup is off.
    */
   async lookupName(name: string): Promise<NameLookupOut> {
@@ -904,12 +914,11 @@ export class MockWorkbench implements WorkbenchApi {
     const query = name.trim().replace(/\s+/g, " ");
     if (query.length === 0) throw new ApiError(422, "type a molecule name to look up");
     if (query.length > 200) throw new ApiError(422, "a molecule name has at most 200 characters");
-    if (query.toLowerCase() !== "acetaldehyde") {
-      throw new ApiError(404, `the demonstration knows only the name acetaldehyde; the real service asks PubChem for ${JSON.stringify(query)}`);
+    const matches = MOCK_COMPOUNDS[query.toLowerCase()];
+    if (matches === undefined) {
+      throw new ApiError(404, `the demonstration knows only the names ${Object.keys(MOCK_COMPOUNDS).join(" and ")}; the real service asks PubChem for ${JSON.stringify(query)}`);
     }
-    return { query, cid: 177, title: "Acetaldehyde", smiles: "CC=O", formula: "C2H4O", charge: 0,
-      url: "https://pubchem.ncbi.nlm.nih.gov/compound/177",
-      attribution: "Structure from PubChem (National Library of Medicine), compound 177" };
+    return { query, matches, ...matches[0]! };
   }
 
   async startMode(): Promise<StartModeOut> {

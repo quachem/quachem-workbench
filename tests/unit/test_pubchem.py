@@ -124,8 +124,9 @@ def test_the_cache_file_holds_only_names_and_public_pubchem_data_and_is_private(
     check_private_file(path)
     stored = json.loads(path.read_text(encoding="utf-8"))
     assert list(stored) == ["acetaldehyde"]
-    assert set(stored["acetaldehyde"]) == {"query", "cid", "title", "smiles", "formula",
-                                           "charge", "url", "attribution"}
+    assert set(stored["acetaldehyde"]) == {"query", "matches"}
+    assert set(stored["acetaldehyde"]["matches"][0]) == {
+        "cid", "title", "smiles", "formula", "charge", "url", "attribution"}
 
 
 def test_the_cache_keeps_at_most_the_newest_entries(tmp_path):
@@ -168,7 +169,7 @@ def test_a_cache_entry_that_fails_validation_is_dropped_when_the_file_is_read(tm
         "ok": entry, "bad-smiles": {**entry, "smiles": "C C<script>"},
         "bad-url": {**entry, "url": "http://evil.example/"}, "not-a-dict": 5}))
     pubchem, _ = client(tmp_path, lambda r: httpx.Response(404, json={}))
-    assert pubchem.lookup("ok").cid == 1
+    assert pubchem.lookup("ok").cid == 1  # the earlier single-entry form still reads
     for name in ("bad-smiles", "bad-url", "not-a-dict"):
         with pytest.raises(LookupNotFound):
             pubchem.lookup(name)
@@ -380,9 +381,10 @@ def test_a_cached_name_answers_at_once_while_another_lookup_is_stuck_on_the_netw
 
 
 def pubchem_found():
-    from qchem_workbench.chem.pubchem import _from_row
+    from qchem_workbench.chem.pubchem import _from_row, _lookup_of
 
-    return _from_row("acetaldehyde", ACETALDEHYDE["PropertyTable"]["Properties"][0])
+    return _lookup_of("acetaldehyde", [
+        _from_row("acetaldehyde", ACETALDEHYDE["PropertyTable"]["Properties"][0])])
 
 
 def _ignore(call, *args):
@@ -483,3 +485,45 @@ def test_the_cache_file_is_not_read_while_lookup_is_off_and_is_read_at_the_first
     assert fresh.lookup("acetaldehyde").cid == 177 and len(reads) == 1
     fresh.lookup("acetaldehyde")
     assert len(reads) == 1
+
+
+ETHANOL_ROWS = [{"CID": 702, "Title": "Ethanol", "SMILES": "CCO", "MolecularFormula": "C2H6O",
+                 "Charge": 0},
+                {"CID": 6432036, "Title": "Ethanol-d", "SMILES": "[2H]OCC",
+                 "MolecularFormula": "C2H6O", "Charge": 0}]
+
+
+def test_a_name_with_several_compounds_returns_each_of_them_in_pubchems_order(tmp_path):
+    pubchem, _ = client(tmp_path, lambda r: httpx.Response(
+        200, json={"PropertyTable": {"Properties": ETHANOL_ROWS}}))
+    found = pubchem.lookup("ethanol")
+    assert [(m.cid, m.title) for m in found.matches] == [(702, "Ethanol"), (6432036, "Ethanol-d")]
+    assert (found.cid, found.title) == (702, "Ethanol")
+
+
+def test_at_most_five_compounds_are_kept_from_one_answer(tmp_path):
+    rows = [good(CID=i + 1, Title=f"c{i}") for i in range(8)]
+    pubchem, _ = client(tmp_path, lambda r: httpx.Response(
+        200, json={"PropertyTable": {"Properties": rows}}))
+    assert [m.cid for m in pubchem.lookup("many").matches] == [1, 2, 3, 4, 5]
+
+
+def test_a_compound_that_fails_its_checks_is_dropped_and_the_others_are_kept(tmp_path):
+    rows = [good(CID=1, SMILES="C C"), good(CID=2, Title="Ethane", SMILES="CC")]
+    pubchem, _ = client(tmp_path, lambda r: httpx.Response(
+        200, json={"PropertyTable": {"Properties": rows}}))
+    assert [m.cid for m in pubchem.lookup("ethane").matches] == [2]
+
+
+def test_a_cache_entry_from_before_matches_reads_as_one_match(tmp_path):
+    write_private_file(tmp_path / "pubchem-cache.json", json.dumps({"acetaldehyde": {
+        "query": "acetaldehyde", "cid": 177, "title": "Acetaldehyde", "smiles": "CC=O",
+        "formula": "C2H4O", "charge": 0, "url": "https://pubchem.ncbi.nlm.nih.gov/compound/177",
+        "attribution": "Structure from PubChem (National Library of Medicine), compound 177"}}))
+
+    def refuse(request):
+        raise AssertionError("the cache should have answered")
+
+    pubchem, _ = client(tmp_path, refuse)
+    found = pubchem.lookup("acetaldehyde")
+    assert [(m.cid, m.title) for m in found.matches] == [(177, "Acetaldehyde")]

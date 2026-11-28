@@ -119,6 +119,22 @@ def test_a_name_is_looked_up_in_pubchem_when_lookup_is_on(api_env, tmp_path):
     assert sent == ["name=acetaldehyde"]
 
 
+def test_a_lookup_answer_lists_every_match_beside_the_first_ones_fields(api_env, tmp_path):
+    import httpx
+
+    rows = [{"CID": 702, "Title": "Ethanol", "SMILES": "CCO", "MolecularFormula": "C2H6O",
+             "Charge": 0},
+            {"CID": 6432036, "Title": "Ethanol-d", "SMILES": "[2H]OCC",
+             "MolecularFormula": "C2H6O", "Charge": 0}]
+    _fake_pubchem(api_env, tmp_path, lambda r: httpx.Response(
+        200, json={"PropertyTable": {"Properties": rows}}))
+    body = api_env.client.get("/api/v1/lookup/name", params={"q": "ethanol"},
+                              headers=api_env.auth()).json()
+    assert (body["cid"], body["title"]) == (702, "Ethanol")
+    assert [(m["cid"], m["title"], m["formula"]) for m in body["matches"]] == [
+        (702, "Ethanol", "C2H6O"), (6432036, "Ethanol-d", "C2H6O")]
+
+
 def test_a_browser_session_can_look_a_name_up(api_env, tmp_path):
     _fake_pubchem(api_env, tmp_path)
     assert api_env.browser().get("/api/v1/lookup/name", params={"q": "x"}).status_code == 200

@@ -39,6 +39,7 @@ export type ServiceOut = Schemas["ServiceOut"];
 export type HealthOut = Schemas["HealthOut"];
 export type RebuildOut = Schemas["RebuildOut"];
 export type NameLookupOut = Schemas["NameLookupOut"];
+export type NameMatch = Schemas["NameMatch"];
 export type StartModeOut = Schemas["StartModeOut"];
 export type StartMode = StartModeOut["mode"];
 export type ArchiveLinkOut = Schemas["ArchiveLinkOut"];
@@ -67,7 +68,7 @@ export const REQUIRED_SCHEMAS = [
   "SubmissionOut", "SetOut", "ResultOut", "ResultSummary", "Result", "Molecule", "Provenance",
   "ResolvedSetting", "MoveIn", "TargetOut", "TargetConfig", "TargetPatch", "Settings",
   "SettingsPatch", "ApprovalLimits", "NotificationSettings", "ServiceOut", "HealthOut",
-  "RebuildOut", "JobPage", "SetPage", "ErrorOut", "MethodsOut", "PrepareIn", "PreparedOut", "CheckOut", "DepictIn", "DepictOut", "FragmentOut", "NameLookupOut", "StartModeOut", "ArchiveLinkOut",
+  "RebuildOut", "JobPage", "SetPage", "ErrorOut", "MethodsOut", "PrepareIn", "PreparedOut", "CheckOut", "DepictIn", "DepictOut", "FragmentOut", "NameLookupOut", "NameMatch", "StartModeOut", "ArchiveLinkOut",
   "ConnectionOut", "AuthPromptOut", "AuthAnswerIn", "AutomationKeyIn", "AutomationSetupOut", "ImageBuildIn",
   "ImageStateOut", "RemoteConfig", "SlurmConfig", "TargetMessage",
 ] as const;

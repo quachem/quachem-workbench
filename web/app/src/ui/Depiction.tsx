@@ -13,7 +13,7 @@ export interface DepictionSource {
   text: string;
 }
 
-export function Depiction({ source, label }: { source: DepictionSource; label: string }) {
+export function Depiction({ source, label, size = 240 }: { source: DepictionSource; label: string; size?: number }) {
   const api = useApi();
   const { resolved } = useAppearance();
   const drawing = useQuery({
@@ -29,5 +29,6 @@ export function Depiction({ source, label }: { source: DepictionSource; label: s
     return () => URL.revokeObjectURL(made);
   }, [drawing.data]);
   if (url === null) return null;
-  return <img src={url} alt={label} width={240} height={240} className="my-1 size-[240px] rounded-md border border-border bg-surface" />;
+  return <img src={url} alt={label} width={size} height={size} style={{ width: size, height: size }}
+    className="my-1 rounded-md border border-border bg-surface" />;
 }

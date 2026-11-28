@@ -38,7 +38,7 @@ export function MoleculeRow({ m, index, onChange, onRemove, onReplace, problem }
               placeholder={"O 0.0000 0.0000 0.1173\nH 0.0000 0.7572 -0.4692\nH 0.0000 -0.7572 -0.4692"} /></Field>
         </>
       )}
-      <MoleculeSources m={m} onChange={onChange} onReplace={onReplace} lookupRequest={lookup} />
+      <MoleculeSources m={m} position={index + 1} onChange={onChange} onReplace={onReplace} lookupRequest={lookup} />
       {problem && <Marking as="p" tone="error" role="alert">{problem}</Marking>}
       <Field label="Charge (optional)">
         <Input value={m.charge} onChange={(e) => onChange({ ...m, charge: e.target.value })} inputMode="numeric" className="w-24" /></Field>

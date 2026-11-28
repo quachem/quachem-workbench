@@ -115,7 +115,7 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
     _document("qcw.draw.v1", out=(str, ...), kind=(Literal["svg", "molblock"], ...)),
     _document("qcw.lookup.v1", query=(str, ...), cid=(int, ...), title=(str, ...),
               smiles=(str, ...), formula=(str, ...), charge=(int, ...), url=(str, ...),
-              attribution=(str, ...)),
+              attribution=(str, ...), matches=(list[dict[str, Any]], ...)),
     _document("qcw.export.v1", project=(str, ...), path=(str, ...), bytes=(int, ...),
               files=(int, ...), skipped=(int, ...)),
     # started_service: this command started the service, in the background, because it was

@@ -2231,8 +2231,27 @@ export interface components {
             cid: number;
             /** Formula */
             formula: string;
+            /** Matches */
+            matches: components["schemas"]["NameMatch"][];
             /** Query */
             query: string;
+            /** Smiles */
+            smiles: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+        };
+        /** NameMatch */
+        NameMatch: {
+            /** Attribution */
+            attribution: string;
+            /** Charge */
+            charge: number;
+            /** Cid */
+            cid: number;
+            /** Formula */
+            formula: string;
             /** Smiles */
             smiles: string;
             /** Title */

@@ -72,7 +72,7 @@ def test_project_export_does_not_replace_an_existing_file_without_force(cli_clie
     assert _invoke("project", "export", "Test", "--out", str(out), "--force")[0] == 0
 
 
-def _fake_pubchem(cli_client, tmp_path):
+def _fake_pubchem(cli_client, tmp_path, handler=None):
     import httpx
 
     from qchem_workbench.chem.pubchem import PubChemClient
@@ -82,7 +82,7 @@ def _fake_pubchem(cli_client, tmp_path):
                                                 "SMILES": "CC=O", "Charge": 0,
                                                 "Title": "Acetaldehyde"}]}}
     cli_client.ctx.pubchem = PubChemClient(tmp_path / "c.json", transport=httpx.MockTransport(
-        lambda r: sent.append(r.content) or httpx.Response(200, json=answer)))
+        handler or (lambda r: sent.append(r.content) or httpx.Response(200, json=answer))))
     return sent
 
 
@@ -203,3 +203,17 @@ def test_molecule_draw_refuses_a_file_with_an_unknown_extension(cli_client, tmp_
     other.write_text("x")
     code, body = _invoke("molecule", "draw", "--file", str(other), "--out", str(tmp_path / "x.svg"))
     assert code == 2 and ".mol, .xyz" in body["error"]
+
+
+def test_molecule_lookup_prints_every_match_with_its_cid(cli_client, tmp_path):
+    rows = [{"CID": 702, "Title": "Ethanol", "SMILES": "CCO", "MolecularFormula": "C2H6O",
+             "Charge": 0},
+            {"CID": 6432036, "Title": "Ethanol-d", "SMILES": "[2H]OCC",
+             "MolecularFormula": "C2H6O", "Charge": 0}]
+    import httpx
+
+    _fake_pubchem(cli_client, tmp_path, lambda r: httpx.Response(
+        200, json={"PropertyTable": {"Properties": rows}}))
+    text = runner.invoke(cli.app, ["molecule", "lookup", "ethanol"]).stdout
+    assert "Ethanol  C2H6O  CCO  CID 702" in text
+    assert "Ethanol-d  C2H6O  [2H]OCC  CID 6432036" in text

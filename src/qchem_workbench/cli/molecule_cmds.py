@@ -106,7 +106,8 @@ def prepare(
          text_out)
 
 
-@molecule_app.command("lookup", help="Look a molecule name up in PubChem and print its SMILES. "
+@molecule_app.command("lookup", help="Look a molecule name up in PubChem and print the SMILES "
+                      "of each matching compound (at most 5, in PubChem's order). "
                       "The name is sent to PubChem (NCBI) over HTTPS; nothing else is. It "
                       "answers exit code 2 while lookup is turned off (qcw settings set "
                       "--name-lookup off). Example: qcw molecule lookup acetaldehyde --json")
@@ -116,8 +117,10 @@ def lookup(name: Annotated[str, typer.Argument(help="The molecule name")],
     found = api(as_json, lambda: client.get("/lookup/name", q=name))
 
     def text() -> None:
-        typer.echo(f"{found['title']}  {found['formula']}  {found['smiles']}")
-        typer.echo(f"{found['attribution']}: {found['url']}")
+        for match in found["matches"]:
+            typer.echo(f"{match['title']}  {match['formula']}  {match['smiles']}  "
+                       f"CID {match['cid']}  {match['url']}")
+        typer.echo("Structures from PubChem (National Library of Medicine)")
 
     emit(document("qcw.lookup.v1", **found), as_json, text)
 

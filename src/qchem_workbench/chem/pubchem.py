@@ -25,6 +25,7 @@ JSON, and the interface shows them as text, never as HTML.
 """
 
 import json
+import logging
 import re
 import threading
 import time
@@ -39,6 +40,8 @@ from pydantic import BaseModel, ConfigDict
 from .. import __version__
 from ..core.errors import InputError
 from ..service.auth import UnsafeTokenFile, read_private_file, write_private_file
+
+log = logging.getLogger(__name__)
 
 PUG_REST = "https://pubchem.ncbi.nlm.nih.gov/rest/pug"
 COMPOUND_PAGE = "https://pubchem.ncbi.nlm.nih.gov/compound/"
@@ -61,6 +64,7 @@ MAX_NAME_CHARS = 200
 MAX_RESPONSE_BYTES = 1024 * 1024
 MAX_CACHE_ENTRIES = 2000
 MAX_CACHE_BYTES = 5 * 1024 * 1024
+MAX_MATCHES = 5  # compounds kept from one answer; a workbench choice, provisional
 MAX_SMILES_CHARS = 2000
 MAX_TITLE_CHARS = 200
 _STATUS = re.compile(r"(Green|Yellow|Red|Black)")
@@ -69,10 +73,9 @@ _FORMULA = re.compile(r"[A-Za-z0-9.+\-()\[\]]{0,100}")
 USER_AGENT = f"qchem-workbench/{__version__}"
 
 
-class NameLookup(BaseModel):
+class NameMatch(BaseModel):
     model_config = ConfigDict(frozen=True)
 
-    query: str
     cid: int
     title: str
     smiles: str
@@ -80,6 +83,14 @@ class NameLookup(BaseModel):
     charge: int
     url: str
     attribution: str
+
+
+class NameLookup(NameMatch):
+    """The first match's fields, as before, plus every match (at most MAX_MATCHES) in PubChem's
+    order."""
+
+    query: str
+    matches: list[NameMatch]
 
 
 class LookupNotFound(InputError):
@@ -134,8 +145,8 @@ def _checked_smiles(smiles: object) -> str:
     return smiles
 
 
-def _from_row(query: str, row: object) -> NameLookup:
-    """The lookup a property row holds, or ValueError when any field fails its check."""
+def _from_row(query: str, row: object) -> NameMatch:
+    """The match a property row holds, or ValueError when any field fails its check."""
     if not isinstance(row, dict):
         raise ValueError("the compound is not an object")
     cid = row.get("CID")
@@ -151,22 +162,38 @@ def _from_row(query: str, row: object) -> NameLookup:
     title = row.get("Title", query)
     if not isinstance(title, str):
         raise ValueError("the title is not text")
-    return NameLookup(query=query, cid=cid, title=_printable(title)[:MAX_TITLE_CHARS] or query,
-                      smiles=smiles, formula=formula, charge=charge,
-                      url=f"{COMPOUND_PAGE}{cid}", attribution=_attribution(cid))
+    return NameMatch(cid=cid, title=_printable(title)[:MAX_TITLE_CHARS] or query,
+                     smiles=smiles, formula=formula, charge=charge,
+                     url=f"{COMPOUND_PAGE}{cid}", attribution=_attribution(cid))
 
 
-def _from_cache(entry: object) -> NameLookup:
-    """A cache entry, checked again as when it was made; ValueError when it was changed."""
-    if not isinstance(entry, dict) or set(entry) != set(NameLookup.model_fields):
-        raise ValueError("not a lookup")
-    found = _from_row(str(entry["query"]), {"CID": entry["cid"], "SMILES": entry["smiles"],
-                                            "Title": entry["title"],
-                                            "MolecularFormula": entry["formula"],
-                                            "Charge": entry["charge"]})
+def _lookup_of(query: str, matches: list[NameMatch]) -> NameLookup:
+    return NameLookup(query=query, matches=matches, **matches[0].model_dump())
+
+
+def _match_from_cache(entry: object) -> NameMatch:
+    """A cached match, checked again as when it was made; ValueError when it was changed."""
+    if not isinstance(entry, dict) or not set(entry) >= set(NameMatch.model_fields):
+        raise ValueError("not a match")
+    found = _from_row("", {"CID": entry["cid"], "SMILES": entry["smiles"],
+                           "Title": entry["title"] or "x", "MolecularFormula": entry["formula"],
+                           "Charge": entry["charge"]})
     if found.url != entry["url"] or found.attribution != entry["attribution"]:
         raise ValueError("the link or the attribution was changed")
     return found
+
+
+def _from_cache(entry: object) -> NameLookup:
+    """A cache entry, checked again as when it was made; ValueError when it was changed. An
+    entry written before matches existed is one match with the query beside it."""
+    if not isinstance(entry, dict):
+        raise ValueError("not a lookup")
+    rows = entry.get("matches")
+    if rows is None:
+        rows = [entry]  # the earlier form: one compound's fields and the query
+    if not isinstance(rows, list) or not 0 < len(rows) <= MAX_MATCHES:
+        raise ValueError("not a list of matches")
+    return _lookup_of(str(entry.get("query", "")), [_match_from_cache(r) for r in rows])
 
 
 def _clean_name(name: str) -> str:
@@ -223,7 +250,9 @@ class PubChemClient:
         kept: dict[str, dict] = {}
         for key, entry in data.items():
             try:
-                kept[str(key)] = _from_cache(entry).model_dump()
+                found = _from_cache(entry)
+                kept[str(key)] = {"query": found.query,
+                                  "matches": [m.model_dump() for m in found.matches]}
             except (ValueError, KeyError):
                 continue
         return kept
@@ -239,7 +268,8 @@ class PubChemClient:
             self._cached(key)  # make sure the file was read before it is replaced
             assert self._cache is not None
             self._cache.pop(key, None)
-            self._cache[key] = found.model_dump()
+            self._cache[key] = {"query": found.query,
+                                "matches": [m.model_dump() for m in found.matches]}
             while len(self._cache) > self._max_entries:
                 del self._cache[next(iter(self._cache))]
             try:
@@ -316,7 +346,7 @@ class PubChemClient:
         with self._state:
             entry = self._cached(key)
         if entry is not None:
-            return NameLookup.model_validate(entry)
+            return _from_cache(entry)
         if not self._slots.acquire(timeout=self._slot_wait_s):
             raise LookupUnavailable("a PubChem lookup is already waiting; try again shortly")
         try:
@@ -335,8 +365,20 @@ class PubChemClient:
         if status != 200:
             raise LookupUnavailable(f"PubChem answered with HTTP {status}; try again later")
         try:
-            row = json.loads(body)["PropertyTable"]["Properties"][0]
-            found = _from_row(query, row)
+            rows = json.loads(body)["PropertyTable"]["Properties"]
+            if not isinstance(rows, list) or not rows:
+                raise ValueError("the answer holds no compound")
+            matches: list[NameMatch] = []
+            refused = ""
+            for row in rows[:MAX_MATCHES]:
+                try:
+                    matches.append(_from_row(query, row))
+                except ValueError as exc:
+                    refused = str(exc)  # this compound is dropped; the others may be usable
+                    log.warning("a PubChem compound for %r was dropped: %s", query, refused)
+            if not matches:
+                raise ValueError(refused)
+            found = _lookup_of(query, matches)
         except (ValueError, KeyError, IndexError, TypeError, RecursionError) as exc:
             raise _unusable(str(exc) if isinstance(exc, ValueError) and body[:1] == b"{"
                             else "the answer is not the expected JSON") from exc
