@@ -92,6 +92,9 @@ export function JobScreen({ jobId }: { jobId: string }) {
   const now = useNow();
   const labels = useSettingLabels();
   const [tab, setTab] = useState<Tab>("summary");
+  // The modes the Summary tab's "Show this mode" link asks the IR tab to highlight.
+  const [highlightModes, setHighlightModes] = useState<number[]>([]);
+  const showModes = (modes: number[]) => { setHighlightModes(modes); setTab("spectrum"); };
   const [confirmCancel, setConfirmCancel] = useState(false);
   const job = useQuery({ queryKey: ["job", jobId], queryFn: () => api.job(jobId) });
   const j = job.data;
@@ -163,9 +166,9 @@ export function JobScreen({ jobId }: { jobId: string }) {
           {isStub(out) && <StubNotice />}
           <Tabs tabs={tabs} current={shown} onChange={setTab} />
           <div role="tabpanel" id={`panel-${shown}`} aria-labelledby={`tab-${shown}`}>
-            {shown === "summary" && <><ResultSummaryPanel out={out} /><OptimisationSteps result={out.result} /></>}
+            {shown === "summary" && <><ResultSummaryPanel out={out} onShowMode={out.result.vibrations ? showModes : undefined} /><OptimisationSteps result={out.result} /></>}
             {shown === "structure" && <StructurePanel job={j} out={out} />}
-            {shown === "spectrum" && <SpectrumView job={j} out={out} />}
+            {shown === "spectrum" && <SpectrumView job={j} out={out} highlightModes={highlightModes} />}
             {shown === "export" && <ExportPanel job={j} out={out} labels={labels} />}
             {shown === "provenance" && <ProvenancePanel job={j} out={out} />}
           </div>

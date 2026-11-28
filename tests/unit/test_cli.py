@@ -185,11 +185,13 @@ def test_an_unexpected_exception_exits_1_with_an_internal_error_document(
     assert "Traceback" in result.stderr
 
 
-def test_text_output_names_imaginary_frequencies_when_present(capsys):
+def test_text_output_names_the_imaginary_frequency_when_present(capsys):
     cli._print_job({"status": "completed", "energy_hartree": -56.0, "is_minimum": False,
-                    "imaginary_count": 1, "warnings": []})
+                    "imaginary_count": 1, "not_minimum_cause": "1 imaginary frequency (845i cm⁻¹)",
+                    "warnings": []})
     assert capsys.readouterr().out == (
-        "  completed: E = -56.0000000000 hartree  NOT A MINIMUM: imaginary frequencies present\n"
+        "  completed: E = -56.0000000000 hartree  NOT A MINIMUM: 1 imaginary frequency "
+        "(845i cm⁻¹)\n"
     )
 
 

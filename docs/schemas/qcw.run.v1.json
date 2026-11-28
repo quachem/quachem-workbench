@@ -139,6 +139,18 @@
           ],
           "title": "Molecule"
         },
+        "not_minimum_cause": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Not Minimum Cause"
+        },
         "phase": {
           "const": "gas",
           "title": "Phase",

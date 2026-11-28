@@ -40,6 +40,7 @@ from ..core.calculation import DEVICES
 from ..core.defaults import DEFAULTS, setting_label
 from ..core.gpu import cuda_version_text, gpu_is_usable, launch_mode, no_gpu_reason
 from ..core.methods import METHODS
+from ..core.minimum import not_minimum_label
 from ..executors.base import EngineUnavailable
 from ..executors.local import LocalDockerExecutor
 from . import (
@@ -283,9 +284,9 @@ def _print_job(entry: dict) -> None:
     if entry["status"] == "completed":
         line = f"  completed: E = {entry['energy_hartree']:.10f} hartree"
         if entry["is_minimum"] is False:
-            line += "  NOT A MINIMUM"
-            if entry["imaginary_count"]:
-                line += ": imaginary frequencies present"
+            cause = entry.get("not_minimum_cause")
+            line += (f"  NOT A MINIMUM: {cause}" if cause
+                     else "  " + not_minimum_label(entry["imaginary_count"]))
         typer.echo(line)
         if entry.get("stand_in"):
             typer.echo("  STAND-IN VALUES from the stub engine: no calculation was run, so they "

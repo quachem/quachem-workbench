@@ -3,7 +3,7 @@
 // Every export states that the values are gas-phase values, names the provisional defaults the
 // job used, and marks a structure that is not a minimum.
 import type { IsomerGroup, JobOut, Molecule, ResultOut } from "../api/types";
-import { provisionalLine, type SettingLabels } from "../format/labels";
+import { notMinimumCause, notMinimumLabel, provisionalLine, type SettingLabels } from "../format/labels";
 import type { Mode } from "./spectrum";
 import { isStub, STUB_NOTICE } from "./stub";
 import { dipoleMagnitude, formatHartree, fromHartree } from "./units";
@@ -20,6 +20,14 @@ export function moleculeXyz(molecule: Molecule, comment: string, stub = false): 
   return `${molecule.elements.length}\n${line.replace(/\s+/g, " ")}\n${rows.join("\n")}\n`;
 }
 
+/** "NOT A MINIMUM: 1 imaginary frequency (845i cm⁻¹)", as the Summary tab and the command line write it. */
+export function notMinimumText(out: ResultOut): string {
+  const vib = out.result.vibrations;
+  if (!vib) return notMinimumLabel(out.summary.imaginary_count);
+  return `NOT A MINIMUM: ${notMinimumCause({ imaginary: vib.frequencies_cm1.filter((f) => f < 0),
+    gradientAbove: !vib.residual_gradient.is_stationary })}`;
+}
+
 export function resultSummaryText(job: JobOut, out: ResultOut, labels: SettingLabels = {}): string {
   const r = out.result;
   const s = out.summary;
@@ -27,9 +35,7 @@ export function resultSummaryText(job: JobOut, out: ResultOut, labels: SettingLa
   if (isStub(out)) lines.push(`STAND-IN DATA. ${STUB_NOTICE}`);
   lines.push("All results are gas-phase values.");
   if (s.energy_hartree !== null) lines.push(`Electronic energy: ${formatHartree(s.energy_hartree)}`);
-  if (s.is_minimum === false) {
-    lines.push("NOT A MINIMUM" + (s.imaginary_count ? ": imaginary frequencies present" : ""));
-  }
+  if (s.is_minimum === false) lines.push(notMinimumText(out));
   if (r.dipole_debye) {
     const [x, y, z] = r.dipole_debye;
     lines.push(`Dipole moment about the centre of mass: ${dipoleMagnitude(r.dipole_debye).toFixed(4)} D ` +

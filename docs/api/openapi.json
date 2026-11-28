@@ -5187,6 +5187,18 @@
             ],
             "title": "Methods Paragraph"
           },
+          "not_minimum_cause": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What makes the structure not a minimum, for example \"1 imaginary frequency (845i cm⁻¹)\"; null for a minimum or a result without frequencies.",
+            "title": "Not Minimum Cause"
+          },
           "phase": {
             "const": "gas",
             "title": "Phase",

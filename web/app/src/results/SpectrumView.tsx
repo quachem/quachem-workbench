@@ -35,8 +35,11 @@ function peakLine(p: { wavenumber: number; intensity?: string | null; label?: st
   return [String(p.wavenumber), p.intensity, p.label].filter(Boolean).join(" ");
 }
 
-export function SpectrumView({ job, out }: { job: JobOut; out: ResultOut }) {
+/** `highlightModes` marks those modes' rows in the table and scrolls the first into view. */
+export function SpectrumView({ job, out, highlightModes = [] }: { job: JobOut; out: ResultOut; highlightModes?: readonly number[] }) {
   const vib = out.result.vibrations!;
+  const highlighted = useRef<HTMLTableRowElement | null>(null);
+  useEffect(() => { highlighted.current?.scrollIntoView?.({ block: "center" }); }, []);
   const api = useApi();
   const ids = { factor: useId(), fwhm: useId(), peaks: useId(), from: useId(), to: useId() };
   const [factorText, setFactorText] = useState(String(DEFAULT_SCALE_FACTOR));
@@ -220,11 +223,15 @@ export function SpectrumView({ job, out }: { job: JobOut; out: ResultOut }) {
       <table className="rows">
         <thead><tr><th className="num">Mode</th><th className="num">Harmonic (cm⁻¹)</th><th className="num">Scaled (cm⁻¹)</th><th className="num">Intensity (km/mol)</th></tr></thead>
         <tbody>
-          {modes.map((m) => (
-            <tr key={m.number}><td className="num">{m.number}</td>
+          {modes.map((m) => {
+            const marked = highlightModes.includes(m.number);
+            return (
+            <tr key={m.number} ref={marked && m.number === highlightModes[0] ? highlighted : undefined}
+              data-highlighted={marked || undefined} className={marked ? "bg-error-bg font-semibold" : undefined}><td className="num">{m.number}</td>
               <td className="num">{m.imaginary ? `${Math.abs(m.harmonic).toFixed(2)}i` : m.harmonic.toFixed(2)}</td>
               <td className="num">{m.imaginary ? "" : m.scaled.toFixed(1)}</td><td className="num">{m.intensity.toFixed(1)}</td></tr>
-          ))}
+            );
+          })}
         </tbody>
       </table>
       {matches.length > 0 && (

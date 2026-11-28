@@ -538,6 +538,9 @@ class ResultSummary(BaseModel):
     energy_hartree: float | None
     is_minimum: bool | None
     imaginary_count: int | None
+    not_minimum_cause: str | None = Field(default=None, description=(
+        "What makes the structure not a minimum, for example \"1 imaginary frequency (845i "
+        "cm⁻¹)\"; null for a minimum or a result without frequencies."))
     warnings: list[str]
     device: Literal["cpu", "gpu"] | None
     # enthalpy_hartree and gibbs_hartree are absolute totals that include E0.

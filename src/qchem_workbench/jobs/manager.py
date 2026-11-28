@@ -362,11 +362,14 @@ class JobManager:
                 message = f"{spec.name} in project {project} was cancelled."
             elif status.succeeded and status.is_minimum is False:
                 # The same marking as the job list and qcw run: never a plain "finished".
-                label = "NOT A MINIMUM" + (": imaginary frequencies present"
-                                           if status.imaginary_count else "")
+                count = status.imaginary_count or 0
+                cause = (f"it has {count} imaginary frequenc{'y' if count == 1 else 'ies'}"
+                         if count else "its residual gradient is above the optimiser's "
+                         "thresholds")
                 kind, title = "job_finished", f"Job finished, NOT A MINIMUM: {spec.name}"
                 message = (f"{spec.name} in project {project} finished, but its structure is "
-                           f"{label}. It must not be reported as an optimised structure.")
+                           f"not a minimum: {cause}. It must not be reported as an optimised "
+                           "structure.")
             elif status.succeeded:
                 kind, title = "job_finished", f"Job finished: {spec.name}"
                 message = f"{spec.name} in project {project} finished."

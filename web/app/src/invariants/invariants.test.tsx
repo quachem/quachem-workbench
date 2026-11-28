@@ -216,7 +216,7 @@ describe("invariants", () => {
   it("A structure that is not a minimum is never presented as a minimum", () => {
     const out = RESULTS["job-not-minimum"]!;
     render(<ResultSummaryPanel out={out} />);
-    expect(screen.getByText("NOT A MINIMUM: imaginary frequencies present")).toBeTruthy();
+    expect(screen.getByText("NOT A MINIMUM: 1 imaginary frequency (412i cm⁻¹)")).toBeTruthy();
     expect(screen.queryByText(/^A minimum/)).toBeNull();
     expect(resultSummaryText(job("job-not-minimum"), out)).toContain("NOT A MINIMUM");
   });
@@ -227,7 +227,7 @@ describe("invariants", () => {
     expect([notMinimum.state, notMinimum.is_minimum]).toEqual(["finished", false]);
     render(<StateBadge job={notMinimum} />);
     expect([screen.getByTestId("state-badge").textContent, screen.getByTestId("state-badge").dataset.tone])
-      .toEqual(["NOT A MINIMUM: imaginary frequencies present", "error"]);
+      .toEqual(["NOT A MINIMUM: 1 imaginary frequency", "error"]);
     expect(screen.queryByText("Finished")).toBeNull();
   });
 

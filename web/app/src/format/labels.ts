@@ -54,17 +54,35 @@ export function provisionalLine(keys: readonly string[], labels: SettingLabels =
 
 export const GAS_PHASE = "All results are gas-phase values.";
 
-/** The command line's marking for a structure that is not a minimum (cli/main.py). */
+/** The short marking in job lists, which know only how many imaginary frequencies a result has
+ *  (core/minimum.py, not_minimum_label). */
 export function notMinimumLabel(imaginaryCount: number | null): string {
-  return "NOT A MINIMUM" + (imaginaryCount ? ": imaginary frequencies present" : "");
+  if (!imaginaryCount) return "NOT A MINIMUM";
+  return `NOT A MINIMUM: ${imaginaryCount} imaginary frequenc${imaginaryCount === 1 ? "y" : "ies"}`;
+}
+
+function joined(parts: readonly string[]): string {
+  return parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+}
+
+/**
+ * What makes a structure not a minimum, as the command line names it (core/minimum.py,
+ * not_minimum_cause): "1 imaginary frequency (845i cm⁻¹)", the residual gradient, or both.
+ */
+export function notMinimumCause({ imaginary, gradientAbove }: { imaginary: readonly number[]; gradientAbove: boolean }): string {
+  const parts: string[] = [];
+  if (imaginary.length > 0) {
+    const n = imaginary.length;
+    parts.push(`${n} imaginary frequenc${n === 1 ? "y" : "ies"} (${joined(imaginary.map((f) => `${Math.round(Math.abs(f))}i`))} cm⁻¹)`);
+  }
+  if (gradientAbove) parts.push("the residual gradient is above the optimiser's thresholds");
+  return parts.join(" and ");
 }
 
 export const NOT_MINIMUM_HELP =
-  "This structure is not a minimum on the potential-energy surface: it has imaginary " +
-  "frequencies or a residual gradient above the optimiser's thresholds. Its frequencies may " +
-  "be unreliable, it has no thermochemistry, and it should not be reported as an optimised " +
-  "structure. Re-optimise it, for example from a slightly displaced geometry, and repeat the " +
-  "frequency calculation.";
+  "Its frequencies may be unreliable, the workbench computed no thermochemistry for it, and it " +
+  "should not be reported as an optimised structure. Re-optimise it, for example from a slightly " +
+  "displaced geometry, and repeat the frequency calculation.";
 
 export function submittedBy(job: Pick<JobOut, "route" | "actor">): string {
   const where = job.route === "cli" ? "the command line" : "the interface";

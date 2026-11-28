@@ -14,7 +14,8 @@ import { GasPhaseNote, Marking, NotMinimum } from "../ui/Badges";
 import { isStub } from "../chem/stub";
 import { StructureSlot } from "../structure/StructureSlot";
 
-export function ResultSummaryPanel({ out }: { out: ResultOut }) {
+/** `onShowMode` opens the IR tab with the given modes' rows highlighted. */
+export function ResultSummaryPanel({ out, onShowMode }: { out: ResultOut; onShowMode?: (modes: number[]) => void }) {
   const s = out.summary;
   const r = out.result;
   if (s.status === "failed" && s.failure) {
@@ -31,14 +32,17 @@ export function ResultSummaryPanel({ out }: { out: ResultOut }) {
   return (
     <>
       <GasPhaseNote />
-      {s.is_minimum === false && <NotMinimum count={s.imaginary_count} />}
+      {s.is_minimum === false && <NotMinimum count={s.imaginary_count} frequencies={r.vibrations?.frequencies_cm1}
+        residualGradient={r.vibrations?.residual_gradient} onShowMode={onShowMode} />}
       {s.warnings.map((w) => <Marking as="p" key={w} tone="warning" role="note">{w}</Marking>)}
       <dl className="my-3 grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-x-4 gap-y-3">
         {s.energy_hartree !== null && <div><dt className="text-[11px] text-muted-foreground">Electronic energy</dt><dd className="m-0 font-mono text-[15px] font-medium text-foreground">{formatHartree(s.energy_hartree)}</dd></div>}
         {s.is_minimum === true && <div><dt className="text-[11px] text-muted-foreground">Stationary point</dt><dd className="m-0">A minimum: no imaginary frequencies, residual gradient below the thresholds</dd></div>}
-        {r.dipole_debye && <div><dt className="text-[11px] text-muted-foreground">Dipole moment</dt><dd className="m-0">{dipoleMagnitude(r.dipole_debye).toFixed(4)} D about the centre of mass</dd></div>}
+        {r.dipole_debye && <div><dt className="text-[11px] text-muted-foreground">Dipole moment</dt><dd className="m-0">{dipoleMagnitude(r.dipole_debye).toFixed(4)} D about the centre of mass
+          <span className="block text-xs text-muted-foreground">x {r.dipole_debye[0].toFixed(4)}, y {r.dipole_debye[1].toFixed(4)}, z {r.dipole_debye[2].toFixed(4)} D</span></dd></div>}
         {r.orbitals && <div><dt className="text-[11px] text-muted-foreground">HOMO</dt><dd className="m-0">{r.orbitals.homo_hartree.toFixed(6)} hartree ({fromHartree(r.orbitals.homo_hartree, "eV").toFixed(3)} eV)</dd></div>}
         {r.orbitals?.lumo_hartree != null && <div><dt className="text-[11px] text-muted-foreground">LUMO</dt><dd className="m-0">{r.orbitals.lumo_hartree.toFixed(6)} hartree ({fromHartree(r.orbitals.lumo_hartree, "eV").toFixed(3)} eV)</dd></div>}
+        {r.orbitals?.lumo_hartree != null && <div><dt className="text-[11px] text-muted-foreground">HOMO-LUMO gap</dt><dd className="m-0">{fromHartree(r.orbitals.lumo_hartree - r.orbitals.homo_hartree, "eV").toFixed(3)} eV</dd></div>}
         {s.thermochemistry && out.result.vibrations?.is_minimum === true && (
           <>
             <div><dt className="text-[11px] text-muted-foreground">Conditions</dt><dd className="m-0">{s.thermochemistry.temperature_k} K, {s.thermochemistry.pressure_pa} Pa; point group {s.thermochemistry.point_group}, symmetry number {s.thermochemistry.symmetry_number}</dd></div>

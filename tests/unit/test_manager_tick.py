@@ -710,8 +710,8 @@ def test_the_notice_of_a_finished_job_that_is_not_a_minimum_says_so(manager_env,
     manager_env.tick(manager)
     assert [(n.kind, n.title, n.message) for n in notices] == [
         ("job_finished", "Job finished, NOT A MINIMUM: water-1",
-         "water-1 in project Test finished, but its structure is NOT A MINIMUM: imaginary "
-         "frequencies present. It must not be reported as an optimised structure.")]
+         "water-1 in project Test finished, but its structure is not a minimum: it has 1 "
+         "imaginary frequency. It must not be reported as an optimised structure.")]
 
 
 def test_the_notice_of_a_set_counts_the_completed_jobs_that_are_not_minima(manager_env,

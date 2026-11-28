@@ -25,6 +25,7 @@ from ..core.isomers import (
     convert,
 )
 from ..core.methods import METHODS
+from ..core.minimum import not_minimum_label
 from . import common
 from .client import ApiError, ServiceClient, ServiceUnavailable, parse_events
 from .common import (
@@ -368,8 +369,7 @@ def job_line(job: dict) -> str:
     if job["outcome"] == "failed":
         line += "  calculation failed"
     if job.get("is_minimum") is False:  # the same marking as qcw run and the interface
-        line += "  NOT A MINIMUM" + (": imaginary frequencies present"
-                                     if job.get("imaginary_count") else "")
+        line += "  " + not_minimum_label(job.get("imaginary_count"))
     if job["failure"]:
         line += f"  {job['failure']['reason']}: {job['failure']['message']}"
     if job.get("progress"):

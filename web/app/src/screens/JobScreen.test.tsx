@@ -159,3 +159,15 @@ describe("following a link from one job's page to another's", () => {
     expect(priority()).toBe("5");
   });
 });
+
+describe("a result that is not a minimum", () => {
+  it("names the imaginary frequency on the Summary tab and opens the IR tab with mode 1 highlighted", async () => {
+    setup("job-not-minimum");
+    expect((await screen.findByTestId("not-minimum")).querySelector("strong")!.textContent)
+      .toBe("NOT A MINIMUM: 1 imaginary frequency (412i cm⁻¹)");
+    await userEvent.click(screen.getByRole("button", { name: "Show this mode in the IR tab" }));
+    expect(screen.getByRole("tab", { name: "IR spectrum" }).getAttribute("aria-selected")).toBe("true");
+    const marked = document.querySelectorAll("tr[data-highlighted]");
+    expect([...marked].map((r) => r.querySelector("td")!.textContent)).toEqual(["1"]);
+  });
+});

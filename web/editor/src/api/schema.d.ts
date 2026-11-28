@@ -3495,6 +3495,11 @@ export interface components {
             /** Methods Paragraph */
             methods_paragraph: string | null;
             /**
+             * Not Minimum Cause
+             * @description What makes the structure not a minimum, for example "1 imaginary frequency (845i cm⁻¹)"; null for a minimum or a result without frequencies.
+             */
+            not_minimum_cause?: string | null;
+            /**
              * Phase
              * @constant
              */

@@ -8,6 +8,7 @@
         1.972
       ],
       "dipole_origin": "centre_of_mass",
+      "dispersion_hartree": null,
       "energy_hartree": -152.95897624677204,
       "failure": null,
       "final_molecule": {
@@ -96,7 +97,10 @@
         "schema_version": 1
       },
       "job_id": "job-acetaldehyde",
+      "nuclear_repulsion_hartree": null,
       "optimisation_converged": true,
+      "optimisation_steps": null,
+      "optimisation_trajectory": null,
       "orbitals": {
         "homo_hartree": -0.2867,
         "lumo_hartree": 0.1091
@@ -106,6 +110,7 @@
         "actor": null,
         "device": "cpu",
         "ecp": null,
+        "engine_patches": [],
         "engine_versions": {
           "stub-engine": "stand-in values; no calculation was run"
         },
@@ -323,6 +328,7 @@
       "imaginary_count": 0,
       "is_minimum": true,
       "methods_paragraph": "These are stand-in values from the workbench's stub engine. No calculation was run, so they must not be reported as results.",
+      "not_minimum_cause": null,
       "phase": "gas",
       "stand_in": true,
       "status": "completed",
@@ -348,6 +354,7 @@
         1.237
       ],
       "dipole_origin": "centre_of_mass",
+      "dispersion_hartree": null,
       "energy_hartree": -76.13118346900815,
       "failure": null,
       "final_molecule": {
@@ -381,7 +388,10 @@
         "schema_version": 1
       },
       "job_id": "job-not-minimum",
+      "nuclear_repulsion_hartree": null,
       "optimisation_converged": null,
+      "optimisation_steps": null,
+      "optimisation_trajectory": null,
       "orbitals": {
         "homo_hartree": -0.3659,
         "lumo_hartree": 0.0335
@@ -391,6 +401,7 @@
         "actor": null,
         "device": "cpu",
         "ecp": null,
+        "engine_patches": [],
         "engine_versions": {
           "stub-engine": "stand-in values; no calculation was run"
         },
@@ -555,6 +566,7 @@
       "imaginary_count": 1,
       "is_minimum": false,
       "methods_paragraph": "These are stand-in values from the workbench's stub engine. No calculation was run, so they must not be reported as results.",
+      "not_minimum_cause": "1 imaginary frequency (412i cm\u207b\u00b9)",
       "phase": "gas",
       "stand_in": true,
       "status": "completed",
@@ -571,6 +583,7 @@
         -1.359
       ],
       "dipole_origin": "centre_of_mass",
+      "dispersion_hartree": null,
       "energy_hartree": -152.9506191504273,
       "failure": null,
       "final_molecule": {
@@ -664,7 +677,10 @@
         "schema_version": 1
       },
       "job_id": "job-oxirane",
+      "nuclear_repulsion_hartree": null,
       "optimisation_converged": true,
+      "optimisation_steps": null,
+      "optimisation_trajectory": null,
       "orbitals": {
         "homo_hartree": -0.2761,
         "lumo_hartree": 0.0145
@@ -674,6 +690,7 @@
         "actor": null,
         "device": "cpu",
         "ecp": null,
+        "engine_patches": [],
         "engine_versions": {
           "stub-engine": "stand-in values; no calculation was run"
         },
@@ -891,6 +908,7 @@
       "imaginary_count": 0,
       "is_minimum": true,
       "methods_paragraph": "These are stand-in values from the workbench's stub engine. No calculation was run, so they must not be reported as results.",
+      "not_minimum_cause": null,
       "phase": "gas",
       "stand_in": true,
       "status": "completed",
@@ -912,6 +930,7 @@
     "result": {
       "dipole_debye": null,
       "dipole_origin": null,
+      "dispersion_hartree": null,
       "energy_hartree": null,
       "failure": {
         "last_energy_hartree": -76.2,
@@ -924,13 +943,17 @@
       },
       "final_molecule": null,
       "job_id": "job-scf-failed",
+      "nuclear_repulsion_hartree": null,
       "optimisation_converged": null,
+      "optimisation_steps": null,
+      "optimisation_trajectory": null,
       "orbitals": null,
       "phase": "gas",
       "provenance": {
         "actor": "claude-code",
         "device": "cpu",
         "ecp": null,
+        "engine_patches": [],
         "engine_versions": {
           "stub-engine": "stand-in values; no calculation was run"
         },
@@ -1064,6 +1087,7 @@
       "imaginary_count": null,
       "is_minimum": null,
       "methods_paragraph": null,
+      "not_minimum_cause": null,
       "phase": "gas",
       "stand_in": true,
       "status": "failed",
@@ -1080,6 +1104,7 @@
         0.795
       ],
       "dipole_origin": "centre_of_mass",
+      "dispersion_hartree": null,
       "energy_hartree": -152.9557773192538,
       "failure": null,
       "final_molecule": {
@@ -1168,7 +1193,10 @@
         "schema_version": 1
       },
       "job_id": "job-vinyl-alcohol",
+      "nuclear_repulsion_hartree": null,
       "optimisation_converged": true,
+      "optimisation_steps": null,
+      "optimisation_trajectory": null,
       "orbitals": {
         "homo_hartree": -0.3683,
         "lumo_hartree": 0.0639
@@ -1178,6 +1206,7 @@
         "actor": null,
         "device": "cpu",
         "ecp": null,
+        "engine_patches": [],
         "engine_versions": {
           "stub-engine": "stand-in values; no calculation was run"
         },
@@ -1395,6 +1424,7 @@
       "imaginary_count": 0,
       "is_minimum": true,
       "methods_paragraph": "These are stand-in values from the workbench's stub engine. No calculation was run, so they must not be reported as results.",
+      "not_minimum_cause": null,
       "phase": "gas",
       "stand_in": true,
       "status": "completed",
@@ -1420,6 +1450,7 @@
         -0.425
       ],
       "dipole_origin": "centre_of_mass",
+      "dispersion_hartree": null,
       "energy_hartree": -76.13053140794953,
       "failure": null,
       "final_molecule": {
@@ -1453,7 +1484,10 @@
         "schema_version": 1
       },
       "job_id": "job-water",
+      "nuclear_repulsion_hartree": null,
       "optimisation_converged": true,
+      "optimisation_steps": null,
+      "optimisation_trajectory": null,
       "orbitals": {
         "homo_hartree": -0.3204,
         "lumo_hartree": 0.0384
@@ -1463,6 +1497,7 @@
         "actor": null,
         "device": "cpu",
         "ecp": null,
+        "engine_patches": [],
         "engine_versions": {
           "stub-engine": "stand-in values; no calculation was run"
         },
@@ -1636,6 +1671,7 @@
       "imaginary_count": 0,
       "is_minimum": true,
       "methods_paragraph": "These are stand-in values from the workbench's stub engine. No calculation was run, so they must not be reported as results.",
+      "not_minimum_cause": null,
       "phase": "gas",
       "stand_in": true,
       "status": "completed",

@@ -63,6 +63,7 @@ class RunEntry(BaseModel):
     energy_hartree: float | None
     is_minimum: bool | None
     imaginary_count: int | None
+    not_minimum_cause: str | None = None  # "1 imaginary frequency (845i cm⁻¹)"
     warnings: list[str]
     device: Literal["cpu", "gpu"] | None
     thermochemistry: dict[str, Any] | None

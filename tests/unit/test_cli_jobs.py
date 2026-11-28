@@ -348,7 +348,7 @@ def test_the_job_line_marks_a_finished_job_that_is_not_a_minimum():
            "holds": [], "late_start": None, "confirmed_current": True,
            "is_minimum": False, "imaginary_count": 1}
     assert job_line(job) == ("job-1  finished   ammonia  (opt-freq, r2scan-3c, target local)"
-                             "  NOT A MINIMUM: imaginary frequencies present")
+                             "  NOT A MINIMUM: 1 imaginary frequency")
     assert job_line({**job, "imaginary_count": 0}) == (
         "job-1  finished   ammonia  (opt-freq, r2scan-3c, target local)  NOT A MINIMUM")
     assert job_line({**job, "is_minimum": True, "imaginary_count": 0}) == (

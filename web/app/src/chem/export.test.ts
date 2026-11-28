@@ -38,7 +38,7 @@ describe("exports for a paper", () => {
   });
 
   it("marks a structure that is not a minimum as the command line does", () => {
-    expect(resultSummaryText(job, notMinimum)).toContain("NOT A MINIMUM: imaginary frequencies present\n");
+    expect(resultSummaryText(job, notMinimum)).toContain("NOT A MINIMUM: 1 imaginary frequency (412i cm⁻¹)\n");
   });
 
   it("writes the frequencies with the scale factor and line width used", () => {
