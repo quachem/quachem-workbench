@@ -3812,6 +3812,11 @@ export interface components {
         /** ServiceOut */
         ServiceOut: {
             /**
+             * Code Dir
+             * @description The folder of the qchem_workbench package this service runs; the command line compares it with its own to notice a service started from another install.
+             */
+            code_dir: string;
+            /**
              * Default Projects Folder
              * @description The folder the service puts a new project in when neither the request nor the projects_root setting names one.
              */

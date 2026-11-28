@@ -614,6 +614,7 @@ EXAMPLES = [
                        "name_lookup": False}),
     ("ServiceOut", {"version": "0.1.0", "pid": 4242, "port": 8765,
                     "url": "http://127.0.0.1:8765", "started_at": "2026-11-24T12:00:00Z",
+                    "code_dir": "/home/ada/src/qchem-workbench/src/qchem_workbench",
                     "reconciled": True, "sleep": "sleep is allowed: no job is queued or running",
                     "notifications": "desktop notifications are on", "storage_problem": None,
                     "rebuilding_index": False, "unavailable_targets": {},

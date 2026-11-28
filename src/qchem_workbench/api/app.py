@@ -596,7 +596,8 @@ def health(request: Request,
 def service_status(ctx: Ctx, who: Who) -> ServiceOut:
     info = ctx.info
     return ServiceOut(version=info.version, pid=info.pid, port=info.port, url=info.url,
-                      started_at=info.started_at, reconciled=ctx.manager.reconciled,
+                      started_at=info.started_at, code_dir=info.code_dir,
+                      reconciled=ctx.manager.reconciled,
                       sleep=ctx.inhibitor.status(), notifications=ctx.notifier.status(),
                       storage_problem=ctx.manager.storage_problem,
                       rebuilding_index=ctx.rebuilding_index,

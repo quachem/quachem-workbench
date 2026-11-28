@@ -842,6 +842,9 @@ class ServiceOut(BaseModel):
     port: int
     url: str
     started_at: datetime
+    code_dir: str = Field(description=(
+        "The folder of the qchem_workbench package this service runs; the command line "
+        "compares it with its own to notice a service started from another install."))
     reconciled: bool
     sleep: str
     notifications: str

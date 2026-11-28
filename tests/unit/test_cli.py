@@ -346,3 +346,14 @@ def test_aug_cc_pvdz_pp_is_accepted_for_diiodine(tmp_path, cli_env):
 def test_methods_json_gives_each_default_a_plain_label():
     data = json.loads(runner.invoke(cli.app, ["methods", "--json"]).stdout)
     assert data["defaults"]["grid_level"]["label"] == "integration grid"
+
+
+def test_the_exit_codes_are_listed_once_in_the_top_level_help():
+    out = runner.invoke(cli.app, ["--help"]).output
+    assert out.count("Exit codes:") == 1
+
+
+@pytest.mark.parametrize("args", [["jobs", "--help"], ["service", "--help"], ["run", "--help"],
+                                  ["start", "--help"], ["submit", "--help"]])
+def test_a_command_help_leaves_the_exit_codes_to_the_top_level_help(args):
+    assert "Exit codes:" not in runner.invoke(cli.app, args).output

@@ -2,6 +2,11 @@
   "$defs": {
     "ServiceOut": {
       "properties": {
+        "code_dir": {
+          "description": "The folder of the qchem_workbench package this service runs; the command line compares it with its own to notice a service started from another install.",
+          "title": "Code Dir",
+          "type": "string"
+        },
         "default_projects_folder": {
           "description": "The folder the service puts a new project in when neither the request nor the projects_root setting names one.",
           "title": "Default Projects Folder",
@@ -69,6 +74,7 @@
         "port",
         "url",
         "started_at",
+        "code_dir",
         "reconciled",
         "sleep",
         "notifications",

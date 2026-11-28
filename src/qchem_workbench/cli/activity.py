@@ -181,7 +181,15 @@ def _counted(n: int, state: str) -> str:
 
 
 def stop_notice(pending: Pending) -> str | None:
-    """What stopping the service now does to the pending jobs, or None when there are none."""
+    """What stopping the service now does to the pending jobs, with the second Ctrl+C that
+    confirms it, or None when there are none."""
+    effect = stop_effect(pending)
+    return None if effect is None else f"{effect} {PRESS_AGAIN}"
+
+
+def stop_effect(pending: Pending) -> str | None:
+    """What stopping the service now does to the pending jobs, or None when there are none.
+    qcw service stop and restart print it before they stop the service."""
     if not pending.any:
         return None
     counts = [_counted(n, state) for n, state in ((pending.running, "running"),
@@ -193,7 +201,7 @@ def stop_notice(pending: Pending) -> str | None:
                                       (pending.scheduled, "scheduled")) if n]
     if waiting:
         consequences.append(f"{' and '.join(waiting)} jobs wait until the next start")
-    return f"{listed}. If the service stops now, {', and '.join(consequences)}. {PRESS_AGAIN}"
+    return f"{listed}. If the service stops now, {', and '.join(consequences)}."
 
 
 def unknown_stop_notice(reason: str) -> str:
@@ -210,8 +218,9 @@ class StopGuard:
     checked at the next start; queued and scheduled jobs wait until the next start), and a
     second Ctrl+C within CONFIRM_SECONDS stops the service. A second Ctrl+C is the
     confirmation, rather than a typed answer, for three reasons: the researcher's hand is
-    already on the key; no qcw command waits for terminal input (the invariant
-    test_no_command_waits_for_terminal_input), and reading the terminal while the service
+    already on the key; qcw commands do not wait for terminal input (the invariant
+    test_no_command_reads_the_terminal_except_the_restart_question_asked_at_a_terminal), and
+    reading the terminal while the service
     prints its activity would mix the two; and a stop never cancels a job, so a light
     confirmation is enough. When the jobs cannot be listed, the guard says so and asks for the
     second Ctrl+C too, because it cannot rule out pending jobs.

@@ -60,3 +60,31 @@ def test_the_result_text_names_the_residual_gradient_when_it_is_the_cause(
     _print_job(result_summary(result))
     assert ("NOT A MINIMUM: the residual gradient is above the optimiser's thresholds"
             in capsys.readouterr().out)
+
+
+class _ResultClient:
+    """A client that answers qcw jobs result with the water fixture's result."""
+
+    def __init__(self, body):
+        self.body = body
+
+    def get(self, path, **params):
+        return {"peaks": []} if path.endswith("ir-annotations") else self.body
+
+
+def test_the_plain_result_prints_the_dipole_and_the_frontier_orbitals(completed_result,
+                                                                       monkeypatch):
+    from typer.testing import CliRunner
+
+    from qchem_workbench.api.summary import result_summary
+    from qchem_workbench.cli import common
+    from qchem_workbench.cli.main import app
+    body = {"job_id": completed_result.job_id, "summary": result_summary(completed_result),
+            "result": completed_result.model_dump(mode="json")}
+    monkeypatch.setattr(common, "CLIENT_FACTORY", lambda *a, **k: _ResultClient(body))
+    out = CliRunner().invoke(app, ["jobs", "result", completed_result.job_id]).output
+    assert ("Dipole moment: 1.8534 D about the centre of mass (x 0.0000, y 0.0000, "
+            "z -1.8534 D)") in out
+    assert "HOMO: -0.290000 hartree (-7.891 eV)" in out
+    assert "LUMO: 0.050000 hartree (1.361 eV)" in out
+    assert "HOMO-LUMO gap: 9.252 eV" in out

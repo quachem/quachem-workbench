@@ -337,3 +337,17 @@ def test_qcw_project_rename_to_a_name_in_use_exits_2(cli_client, tmp_path):
     result = runner.invoke(cli.app, ["project", "rename", "Test", "Other", "--json"])
     assert result.exit_code == 2
     assert "a project named Other already exists" in _json(result)["error"]
+
+
+def test_service_stop_says_first_what_the_stop_does_to_a_running_job(cli_client, monkeypatch):
+    from qchem_workbench.cli import activity
+
+    cli_client.ctx.shutdown = lambda: None
+    monkeypatch.setattr(activity, "open_jobs", lambda client: [
+        {"state": "running", "not_before": None}])
+    result = runner.invoke(cli.app, ["service", "stop"])
+    assert result.exit_code == 0, result.output
+    assert result.stdout.splitlines() == [
+        "1 job is running. If the service stops now, running jobs continue in their containers "
+        "and are checked at the next start.",
+        "the workbench service has stopped"]

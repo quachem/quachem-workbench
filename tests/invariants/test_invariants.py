@@ -675,19 +675,29 @@ def test_every_api_operation_except_browser_approval_and_the_editor_window_has_a
         assert CliRunner().invoke(app, [*command.split()[1:], "--help"]).exit_code == 0, operation
 
 
-def test_no_command_waits_for_terminal_input():
+def test_no_command_reads_the_terminal_except_the_restart_question_asked_at_a_terminal():
     import ast
+    import inspect
     from pathlib import Path
 
     import qchem_workbench.cli as cli_package
+    from qchem_workbench.cli import stale
 
     banned = {"input", "prompt", "confirm", "getpass", "pause"}
     for path in Path(cli_package.__file__).parent.glob("*.py"):
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            if isinstance(node, ast.Call):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        # The one question: stale.ask_at_terminal, which returns False before it asks when
+        # standard input is not a terminal.
+        allowed = {id(node) for fn in ast.walk(tree) if isinstance(fn, ast.FunctionDef)
+                   and path.name == "stale.py" and fn.name == "ask_at_terminal"
+                   for node in ast.walk(fn)}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and id(node) not in allowed:
                 name = getattr(node.func, "attr", getattr(node.func, "id", ""))
                 assert name not in banned, f"{path.name} calls {name}"
                 assert not any(k.arg == "prompt" for k in node.keywords), path.name
+    source = inspect.getsource(stale.ask_at_terminal)
+    assert source.index("if not stdin_is_terminal():") < source.index("typer.confirm(")
     for name, command in _leaf_commands().items():
         for param in command.params:
             assert not getattr(param, "prompt", None), f"{name} --{param.name} prompts"

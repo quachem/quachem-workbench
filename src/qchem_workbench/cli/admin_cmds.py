@@ -16,7 +16,6 @@ from ..service.settings import ALL_NOTICES
 from . import common
 from .common import (
     EXIT_ENGINE,
-    EXIT_HELP,
     EXIT_INPUT,
     EXIT_SERVICE,
     EXIT_SETUP,
@@ -29,13 +28,12 @@ from .common import (
 )
 from .documents import document, json_schemas, write_schemas
 
-targets_app = typer.Typer(no_args_is_help=True, help="Show and change compute targets. "
-                          + EXIT_HELP)
+targets_app = typer.Typer(no_args_is_help=True, help="Show and change compute targets.")
 settings_app = typer.Typer(no_args_is_help=True, help="Show and change settings. Approval limits "
-                           "change only in the workbench window (qcw open). " + EXIT_HELP)
+                           "change only in the workbench window (qcw open).")
 approvals_app = typer.Typer(no_args_is_help=True, help="List jobs that wait for approval; only "
-                            "the workbench window approves them. " + EXIT_HELP)
-index_app = typer.Typer(no_args_is_help=True, help="The search index. " + EXIT_HELP)
+                            "the workbench window approves them.")
+index_app = typer.Typer(no_args_is_help=True, help="The search index.")
 
 
 # The words `qcw targets show` prints for an image state whose API value is not a plain word.
@@ -453,10 +451,24 @@ def open_window(
     as_json: JsonOption = False,
 ) -> None:
     # A service that is not running is started in the background through the same path as
-    # qcw service start (client.connect). Nothing here reads the terminal, so a shortcut can
-    # run this command.
+    # qcw service start (client.connect). A running service whose code comes from another
+    # folder is offered a restart (cli/stale.py); the question is asked only when standard
+    # input is a terminal, so a shortcut can run this command.
+    from .service_cmds import restart_in_background
+    from .stale import offer_restart
+
     client = common.service(None, as_json)
     started = bool(getattr(client, "started", False))
+    if not started:
+        service = api(as_json, lambda: client.get("/service"))
+        restarted: list = []
+
+        def restart() -> None:
+            restarted.append(restart_in_background(client, as_json))
+
+        if offer_restart(service, lambda line: typer.echo(line, err=as_json), restart,
+                         ask=not as_json):
+            client, started = restarted[0], True
     if started and not as_json:
         where = api(as_json, lambda: client.get("/service"))["url"]
         typer.echo(f"started the workbench service in the background at {where}")
@@ -494,9 +506,9 @@ def schemas(name: Annotated[str | None, typer.Argument(help="One schema, for exa
 
 automation_app = typer.Typer(no_args_is_help=True, help="Set up a Slurm target's automation "
                              "host, for jobs without an actor label while your own login is "
-                             "closed. " + EXIT_HELP)
+                             "closed.")
 image_app = typer.Typer(no_args_is_help=True, help="Put the engine image on a remote target "
-                        "over your login. " + EXIT_HELP)
+                        "over your login.")
 
 # How often `qcw targets connect --wait` asks the service about the login; the service answers
 # from its own state and never asks the host.

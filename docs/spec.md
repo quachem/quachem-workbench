@@ -319,7 +319,7 @@ The invariants suite holds one test per guarantee, named in plain English:
 - Replaying a structure's command log reproduces the same structure.
 - Every edit, whether made with the mouse, a hotkey or a typed command, appears in the command log.
 - Every operation in the interface has a command-line equivalent.
-- No command waits for terminal input.
+- No command waits for terminal input, except the question whether to restart a running service whose code comes from another folder, which `qcw start` and `qcw open` ask only when standard input is a terminal.
 - Every `--json` output validates against its published schema.
 - Authentication prompts never appear on the command line.
 - A command-line job above the researcher's approval limits never starts before the researcher approves it.

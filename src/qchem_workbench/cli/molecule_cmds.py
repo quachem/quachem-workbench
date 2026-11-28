@@ -6,11 +6,11 @@ from typing import Annotated
 import typer
 
 from . import common
-from .common import EXIT_HELP, JsonOption, api, emit
+from .common import JsonOption, api, emit
 from .documents import document
 
-molecule_app = typer.Typer(no_args_is_help=True, help="Prepare molecules. " + EXIT_HELP)
-basis_app = typer.Typer(no_args_is_help=True, help="Look up basis sets. " + EXIT_HELP)
+molecule_app = typer.Typer(no_args_is_help=True, help="Prepare molecules.")
+basis_app = typer.Typer(no_args_is_help=True, help="Look up basis sets.")
 _FORMATS = {".xyz": "xyz", ".mol": "mol", ".sdf": "sdf", ".pdb": "pdb"}
 MAX_FILE_BYTES = 1_000_000
 

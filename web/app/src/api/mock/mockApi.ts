@@ -466,7 +466,8 @@ export class MockWorkbench implements WorkbenchApi {
     const busy = [...this.jobsById.values()].some((j) =>
       j.out.state === "queued" || ACTIVE.includes(j.out.state));
     return { version: VERSION, pid: 4242, port: 8765, url: "http://127.0.0.1:8765",
-      started_at: iso(this.startedAt), reconciled: true, rebuilding_index: this.rebuilding,
+      started_at: iso(this.startedAt), code_dir: "~/qchem-workbench-src/src/qchem_workbench",
+      reconciled: true, rebuilding_index: this.rebuilding,
       sleep: busy ? "sleep is prevented while jobs are queued or running"
         : "sleep is allowed: no job is queued or running",
       notifications: "desktop notifications are on", storage_problem: null,

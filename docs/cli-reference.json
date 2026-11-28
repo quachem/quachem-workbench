@@ -429,7 +429,8 @@
     "qcw start": {
       "options": [
         "--demo",
-        "--no-browser"
+        "--no-browser",
+        "--restart-if-stale"
       ]
     },
     "qcw submit": {

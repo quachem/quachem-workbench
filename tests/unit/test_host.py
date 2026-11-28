@@ -361,7 +361,7 @@ def test_a_second_service_on_the_same_data_folder_exits_with_code_3(tmp_path):
         lock.release()
 
 
-def test_the_service_file_holds_the_url_port_pid_and_version(tmp_path):
+def test_the_service_file_holds_the_url_port_pid_version_and_code_folder(tmp_path):
     from datetime import UTC, datetime
 
     from qchem_workbench.api.context import ServiceInfo
@@ -371,10 +371,12 @@ def test_the_service_file_holds_the_url_port_pid_and_version(tmp_path):
     home.ensure()
     write_service_file(home, ServiceInfo(version="9.9", pid=77, port=48211,
                                          started_at=datetime(2026, 11, 24, tzinfo=UTC),
-                                         instance="5f3a9c"))
+                                         instance="5f3a9c",
+                                         code_dir=r"C:\work\qcw\src\qchem_workbench"))
     assert json.loads(home.service_file.read_text()) == {
         "schema_version": 1, "url": "http://127.0.0.1:48211", "port": 48211, "pid": 77,
-        "version": "9.9", "instance": "5f3a9c", "started_at": "2026-11-24T00:00:00+00:00"}
+        "version": "9.9", "instance": "5f3a9c", "code_dir": r"C:\work\qcw\src\qchem_workbench",
+        "started_at": "2026-11-24T00:00:00+00:00"}
 
 
 def test_the_run_command_passes_the_data_folder_and_the_demo_option(tmp_path, monkeypatch):

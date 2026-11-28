@@ -7,7 +7,10 @@ service's event stream (cli/activity.py). Ctrl+C stops the service, after a warn
 are pending (activity.StopGuard).
 
 When a service already runs for this data folder, qcw start opens the browser and follows that
-service's activity instead of starting a second one, and Ctrl+C then only stops following.
+service's activity instead of starting a second one, and Ctrl+C then only stops following. If
+that service runs code from another folder than this command line (cli/stale.py), qcw start
+says so and offers to restart it; a restart stops the running service, with the pending-jobs
+warning of qcw service stop, and runs this install's service in this terminal.
 
 The service's console children (docker and the other commands it runs) start with
 hidden_window_options (core/processes.py) as they do under autostart, so each gets a console
@@ -47,8 +50,9 @@ from .client import (
     connect,
     service_running,
 )
-from .common import EXIT_HELP, EXIT_SERVICE, fail
-from .service_cmds import DEMO_KIND, DemoOption
+from .common import EXIT_SERVICE, fail
+from .service_cmds import DEMO_KIND, DemoOption, _stop, has_demo_target
+from .stale import offer_restart
 
 # How long qcw start waits for a service that holds the data folder but does not answer yet,
 # such as one that autostart has just started.
@@ -194,24 +198,48 @@ def _foreground(home: Home, no_browser: bool, demo: bool) -> int:
     return code
 
 
+def stop_stale_service() -> None:
+    """Stop the running service the way qcw service stop does, after its pending-jobs warning."""
+    _stop(False)
+
+
+def _stop_if_stale(client: ServiceClient, restart_if_stale: bool) -> bool | None:
+    """None when the running service stays. When it ran other code and was stopped, so that
+    this command starts this install's service, whether it had the demonstration target."""
+    try:
+        service, demo = client.get("/service"), has_demo_target(client)
+    except (ApiError, ServiceUnavailable) as exc:
+        log.warning("the running service's code folder could not be read: %s", exc)
+        return None
+    if not offer_restart(service, echo, stop_stale_service, assume_yes=restart_if_stale):
+        return None
+    return demo
+
+
 def start(no_browser: Annotated[bool, typer.Option(
               "--no-browser", help="Do not open the browser; open it later with qcw open")
           ] = False,
-          demo: DemoOption = False) -> None:
+          demo: DemoOption = False,
+          restart_if_stale: Annotated[bool, typer.Option(
+              "--restart-if-stale", help="Restart a running service whose code comes from "
+              "another folder than this command line's without asking, for scripts")
+          ] = False) -> None:
     home = resolve_home()
     handler = _log_to(home)
     try:
-        _start(home, no_browser, demo)
+        _start(home, no_browser, demo, restart_if_stale)
     finally:
         log.removeHandler(handler)
         handler.close()
 
 
-def _start(home: Home, no_browser: bool, demo: bool) -> None:
+def _start(home: Home, no_browser: bool, demo: bool, restart_if_stale: bool = False) -> None:
     try:
         client = running_client(home)
     except ServiceUnavailable as exc:
         fail(str(exc), EXIT_SERVICE, False)
+    if client is not None and (had_demo := _stop_if_stale(client, restart_if_stale)) is not None:
+        demo, client = demo or had_demo, None
     if client is not None:
         _attach(client, no_browser, demo)
         return
@@ -235,6 +263,7 @@ def register(app: typer.Typer) -> None:
                 "running jobs continue in their containers and are checked at the next start, "
                 "and queued and scheduled jobs wait until then, so when any are pending it says "
                 "so and a second Ctrl+C within 5 s stops it. If a service already runs for this "
-                "data folder, it follows that one, and Ctrl+C only stops following. This "
+                "data folder, it follows that one, and Ctrl+C only stops following; when that "
+                "service runs code from another folder, it offers to restart it. This "
                 "command is for people; agents and scripts use qcw service start and the --json "
-                "commands. " + EXIT_HELP + " Example: qcw start")(start)
+                "commands. Example: qcw start")(start)

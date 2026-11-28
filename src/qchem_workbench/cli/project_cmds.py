@@ -7,10 +7,10 @@ from urllib.parse import quote
 import typer
 
 from . import common
-from .common import EXIT_HELP, ActorOption, JsonOption, api, emit
+from .common import ActorOption, JsonOption, api, emit
 from .documents import document
 
-project_app = typer.Typer(no_args_is_help=True, help="Create and list projects. " + EXIT_HELP)
+project_app = typer.Typer(no_args_is_help=True, help="Create and list projects.")
 
 
 def _print_project(p: dict) -> None:

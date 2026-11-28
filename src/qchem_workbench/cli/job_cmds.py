@@ -26,11 +26,11 @@ from ..core.isomers import (
 )
 from ..core.methods import METHODS
 from ..core.minimum import not_minimum_label
+from ..core.units import HARTREE_TO_EV
 from . import common
 from .client import ApiError, ServiceClient, ServiceUnavailable, parse_events
 from .common import (
     EXIT_FAILED,
-    EXIT_HELP,
     EXIT_INPUT,
     EXIT_OK,
     EXIT_TIMEOUT,
@@ -63,9 +63,9 @@ JOB_PAGE = 1000
 SET_PAGE = 200
 NAME_TAKEN = "a project named "
 
-jobs_app = typer.Typer(no_args_is_help=True, help="List, follow and change jobs. " + EXIT_HELP)
+jobs_app = typer.Typer(no_args_is_help=True, help="List, follow and change jobs.")
 sets_app = typer.Typer(no_args_is_help=True,
-                       help="Show, cancel and reschedule job sets. " + EXIT_HELP)
+                       help="Show, cancel and reschedule job sets.")
 
 
 def _url(*parts: str) -> str:
@@ -650,6 +650,8 @@ def result(job_id: Annotated[str, typer.Argument(help="Job ID")],
     def text() -> None:
         summary = body["summary"]
         _print_job(summary)
+        for line in property_lines(body.get("result") or {}):
+            typer.echo(f"  {line}")
         typer.echo(f"  {summary['phase']}-phase value")
         if summary["methods_paragraph"]:
             typer.echo(summary["methods_paragraph"])
@@ -660,6 +662,26 @@ def result(job_id: Annotated[str, typer.Argument(help="Job ID")],
             typer.echo(f"  Warning: {problem}")
     emit(document("qcw.result.v1", **body, annotations=annotations,
                   annotations_problem=problem), as_json, text)
+
+
+def property_lines(result: dict) -> list[str]:
+    """The dipole moment and the frontier orbitals of a result, in the words and precision of
+    the result page's text export (web/app/src/chem/export.ts)."""
+    lines: list[str] = []
+    dipole = result.get("dipole_debye")
+    if dipole:
+        x, y, z = dipole
+        size = (x * x + y * y + z * z) ** 0.5
+        lines.append(f"Dipole moment: {size:.4f} D about the centre of mass (x {x:.4f}, "
+                     f"y {y:.4f}, z {z:.4f} D)")
+    orbitals = result.get("orbitals")
+    if orbitals:
+        homo, lumo = orbitals["homo_hartree"], orbitals.get("lumo_hartree")
+        lines.append(f"HOMO: {homo:.6f} hartree ({homo * HARTREE_TO_EV:.3f} eV)")
+        if lumo is not None:
+            lines.append(f"LUMO: {lumo:.6f} hartree ({lumo * HARTREE_TO_EV:.3f} eV)")
+            lines.append(f"HOMO-LUMO gap: {(lumo - homo) * HARTREE_TO_EV:.3f} eV")
+    return lines
 
 
 def peak_line(peak: dict) -> str:
@@ -1022,7 +1044,7 @@ def reschedule_set(set_id: Annotated[str, typer.Argument(help="Job-set ID")],
 
 def register(app: typer.Typer) -> None:
     app.command("submit", help="Submit every molecule in INPUT_FILE as queued jobs and return at "
-                "once. Several molecules form a job set. " + EXIT_HELP + " Example: qcw submit "
+                "once. Several molecules form a job set. Example: qcw submit "
                 "isomers.toml --project Tautomers --start-at 2026-11-24T20:00 --json")(submit)
     app.add_typer(jobs_app, name="jobs")
     app.add_typer(sets_app, name="sets")

@@ -15,7 +15,9 @@ same for every command:
   130  interrupted (SIGINT, SIGTERM, or SIGBREAK on Windows)
 An error is printed as qcw.error.v1 {"schema", "error", "code"}, where "code" equals the exit
 code; an unexpected exception also carries "reason": "internal_error". The same applies to usage
-errors such as a missing argument or an unknown option. No command waits for terminal input.
+errors such as a missing argument or an unknown option. No command waits for terminal input,
+except qcw start and qcw open's question whether to restart a running service whose code comes
+from another folder, which they ask only when standard input is a terminal (cli/stale.py).
 """
 
 import json
@@ -219,7 +221,7 @@ def _cancel_waiting(client, sub: dict, as_json: bool) -> tuple[str, int] | None:
     "command exits 2. "
     "With --target stub, on a service started with qcw service start --demo, the jobs get "
     "labelled stand-in results and no calculation is run. "
-    + EXIT_HELP + " Example: qcw run examples/water-opt-freq.toml --out results --json"))
+    "Example: qcw run examples/water-opt-freq.toml --out results --json"))
 def run(
     input_file: Annotated[Path, typer.Argument(help="TOML job input, for example "
                                                "examples/water-opt-freq.toml")],
@@ -336,8 +338,7 @@ def _print_job(entry: dict) -> None:
         typer.echo(f"    - {suggestion}")
 
 
-@app.command(help="List the offered methods and the chemistry defaults with their sources. "
-            + EXIT_HELP)
+@app.command(help="List the offered methods and the chemistry defaults with their sources.")
 def methods(as_json: Annotated[bool, typer.Option("--json", help="Print JSON (schema "
                                                   "qcw.methods.v1)")] = False) -> None:
     data = {
@@ -363,7 +364,7 @@ def methods(as_json: Annotated[bool, typer.Option("--json", help="Print JSON (sc
 
 
 @engine_app.command("build", help="Build the engine image from this source checkout. "
-                    "Docker's build output goes to stderr. " + EXIT_HELP)
+                    "Docker's build output goes to stderr.")
 def engine_build(
     tag: Annotated[str, typer.Option()] = DEFAULT_IMAGE,
     as_json: Annotated[bool, typer.Option("--json", help="Print JSON (schema "
@@ -405,7 +406,7 @@ def engine_build(
 @engine_app.command("info", help="Show the engine image this version uses, whether it is built, "
                     "and the GPU that the engine container sees, with the launch mode the "
                     "runner would use. The GPU probe runs inside the engine container with no "
-                    "network. " + EXIT_HELP)
+                    "network.")
 def engine_info(
     image: Annotated[str, typer.Option()] = DEFAULT_IMAGE,
     as_json: Annotated[bool, typer.Option("--json", help="Print JSON (schema "

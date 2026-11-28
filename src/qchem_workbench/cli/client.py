@@ -3,8 +3,10 @@
 connect() reads the service's address from service.json and its token from the token file in
 the data folder, starts the service when it is not running, and refuses a service of another
 version. It waits only for GET /health, which the service answers before start-up
-reconciliation finishes and whether or not Docker is running. A command never prompts:
-everything it needs comes from options, the environment or these files.
+reconciliation finishes and whether or not Docker is running. Everything a command needs comes
+from options, the environment or these files; the one question, whether to restart a service
+whose code comes from another folder (code_mismatch), is asked by cli/stale.py only at a
+terminal.
 
 The process ID in service.json is the service's own (os.getpid() in the service). On Windows the
 process that start_detached launches can be a virtual environment's launcher, which starts the
@@ -357,6 +359,30 @@ def connect(home: Home, actor: str | None, *, autostart: bool = True, demo: bool
     http = httpx.Client(base_url=info["url"], headers={"Authorization": f"Bearer {token}"},
                         timeout=60.0, trust_env=False)
     return ServiceClient(http, actor, home, streams=True, started=started)
+
+
+# The folder of the qchem_workbench package this command line runs.
+CODE_DIR = Path(__file__).resolve().parent.parent
+
+
+def code_mismatch(info: dict, here: Path) -> str | None:
+    """Why the running service's code differs from this command line's, or None when both run
+    the code in the same folder. info is GET /service's answer (or service.json), whose
+    code_dir names the folder the service loaded the qchem_workbench package from; here is
+    this command line's folder. Two installs can carry the same version string, so connect()'s
+    version check cannot tell them apart."""
+    code_dir = info.get("code_dir")
+    if not isinstance(code_dir, str) or not code_dir:
+        return ("The running workbench service does not say which code it runs; restart it so "
+                "it runs this install's code.")
+    theirs = Path(code_dir)
+    if not theirs.exists():
+        return (f"The running workbench service was started from {code_dir}, which no longer "
+                "exists, so it may fail in ways this command cannot fix.")
+    if theirs.resolve() == here.resolve():
+        return None
+    return (f"The running workbench service runs the code in {code_dir}, and this command line "
+            f"runs the code in {here}.")
 
 
 def parse_events(lines) -> Iterator[tuple[str, dict]]:

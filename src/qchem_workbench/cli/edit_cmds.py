@@ -11,7 +11,6 @@ import typer
 from . import common
 from .client import ApiError, ServiceUnavailable
 from .common import (
-    EXIT_HELP,
     EXIT_INPUT,
     EXIT_STORAGE_FULL,
     ActorOption,
@@ -24,7 +23,7 @@ from .documents import document
 
 edit_app = typer.Typer(no_args_is_help=True, help=(
     "Edit structures with the 3D editor's command language: the same commands, selections "
-    "and log as the editor window. " + EXIT_HELP))
+    "and log as the editor window."))
 
 FileArgument = Annotated[Path, typer.Argument(
     exists=True, dir_okay=False,

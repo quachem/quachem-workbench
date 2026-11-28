@@ -189,3 +189,52 @@ def test_checking_for_a_running_service_never_creates_the_lock_file(tmp_path):
     home.ensure()
     assert service_running(home) is False
     assert not home.lock.exists()
+
+
+# The service's code folder ---------------------------------------------------------------------
+
+def test_the_same_code_folder_is_no_mismatch(tmp_path):
+    from qchem_workbench.cli.client import code_mismatch
+
+    here = tmp_path / "src" / "qchem_workbench"
+    here.mkdir(parents=True)
+    assert code_mismatch({"code_dir": str(here)}, here) is None
+
+
+def test_a_service_from_a_deleted_folder_is_named_as_gone(tmp_path):
+    from qchem_workbench.cli.client import code_mismatch
+
+    here = tmp_path / "now" / "qchem_workbench"
+    here.mkdir(parents=True)
+    gone = tmp_path / "old-tree" / "src" / "qchem_workbench"
+    assert code_mismatch({"code_dir": str(gone)}, here) == (
+        f"The running workbench service was started from {gone}, which no longer exists, so it "
+        "may fail in ways this command cannot fix.")
+
+
+def test_a_service_from_another_install_names_both_folders(tmp_path):
+    from qchem_workbench.cli.client import code_mismatch
+
+    here, other = tmp_path / "a" / "qchem_workbench", tmp_path / "b" / "qchem_workbench"
+    here.mkdir(parents=True)
+    other.mkdir(parents=True)
+    assert code_mismatch({"code_dir": str(other)}, here) == (
+        f"The running workbench service runs the code in {other}, and this command line runs "
+        f"the code in {here}.")
+
+
+def test_a_service_that_does_not_say_its_code_folder_is_asked_to_restart(tmp_path):
+    from qchem_workbench.cli.client import code_mismatch
+
+    assert code_mismatch({}, tmp_path) == (
+        "The running workbench service does not say which code it runs; restart it so it runs "
+        "this install's code.")
+
+
+def test_the_service_answers_the_folder_of_the_code_it_runs(api_env):
+    from pathlib import Path
+
+    import qchem_workbench
+
+    body = api_env.client.get("/api/v1/service", headers=api_env.auth()).json()
+    assert body["code_dir"] == str(Path(qchem_workbench.__file__).resolve().parent)

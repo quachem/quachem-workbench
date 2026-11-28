@@ -390,7 +390,7 @@ def _sharing_retry[T](action: Callable[[], T]) -> T:
 def write_service_file(home: Home, info: ServiceInfo) -> None:
     text = json.dumps({
         "schema_version": 1, "url": info.url, "port": info.port, "pid": info.pid,
-        "version": info.version, "instance": info.instance,
+        "version": info.version, "instance": info.instance, "code_dir": info.code_dir,
         "started_at": info.started_at.isoformat()}, indent=2)
     _sharing_retry(lambda: replace_text(home.service_file, text))
 

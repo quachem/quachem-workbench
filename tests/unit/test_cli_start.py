@@ -568,3 +568,128 @@ def test_a_job_that_finished_before_it_was_seen_running_still_prints_started():
     before = job()
     after = job(state="submitted", history=entries(("queued", 0), ("submitted", 2)))
     assert lines_for(before, after) == ["12:02:00  water: started on target local"]
+
+
+# A running service from another code folder ---------------------------------------------------
+
+def _stale(api_env, tmp_path):
+    """Make api_env's service say that it runs the code in another, existing folder."""
+    from dataclasses import replace
+
+    other = tmp_path / "other-install" / "src" / "qchem_workbench"
+    other.mkdir(parents=True)
+    api_env.ctx.info = replace(api_env.ctx.info, code_dir=str(other))
+    return other
+
+
+def _restart_fake(monkeypatch):
+    stops = []
+    monkeypatch.setattr(start_cmd, "stop_stale_service", lambda: stops.append(True))
+    return stops
+
+
+def test_qcw_start_prints_the_restart_command_when_it_cannot_ask(api_env, tmp_path,
+                                                                 monkeypatch):
+    from qchem_workbench.cli.client import CODE_DIR
+
+    other = _stale(api_env, tmp_path)
+    stops = _restart_fake(monkeypatch)
+    followed = []
+    monkeypatch.setattr(start_cmd, "running_client", lambda home: _test_client(api_env))
+    monkeypatch.setattr(start_cmd, "follow_activity",
+                        lambda client, echo, **options: followed.append(options))
+    result = runner.invoke(cli.app, ["start", "--no-browser"])
+    out = result.stdout
+    assert result.exit_code == 0, result.output
+    assert (f"The running workbench service runs the code in {other}, and this command line "
+            f"runs the code in {CODE_DIR}.") in out
+    assert "Restart it with: qcw service restart" in out
+    assert "Restart the service with this install's code?" not in out
+    assert stops == [] and followed == [{"announce_stop": True}]
+
+
+def test_qcw_start_restarts_a_stale_service_when_the_researcher_says_yes(api_env, tmp_path,
+                                                                         monkeypatch):
+    from qchem_workbench.cli import stale
+
+    _stale(api_env, tmp_path)
+    calls = _foreground(api_env, monkeypatch, [])
+    stops = _restart_fake(monkeypatch)
+    monkeypatch.setattr(start_cmd, "running_client", lambda home: _test_client(api_env))
+    monkeypatch.setattr(stale, "stdin_is_terminal", lambda: True)
+    result = runner.invoke(cli.app, ["start", "--no-browser"], input="y\n")
+    assert result.exit_code == 0, result.output
+    assert "Restart the service with this install's code? [y/N]" in result.stdout
+    assert stops == [True]
+    assert len(calls) == 1 and calls[0]["demo"] is False
+    assert "starting the workbench service in this terminal" in result.stdout
+
+
+def test_qcw_start_keeps_a_stale_service_when_the_researcher_says_no(api_env, tmp_path,
+                                                                     monkeypatch):
+    from qchem_workbench.cli import stale
+
+    _stale(api_env, tmp_path)
+    stops = _restart_fake(monkeypatch)
+    followed = []
+    monkeypatch.setattr(start_cmd, "running_client", lambda home: _test_client(api_env))
+    monkeypatch.setattr(start_cmd, "follow_activity",
+                        lambda client, echo, **options: followed.append(options))
+    monkeypatch.setattr(stale, "stdin_is_terminal", lambda: True)
+    result = runner.invoke(cli.app, ["start", "--no-browser"], input="n\n")
+    assert result.exit_code == 0, result.output
+    assert stops == [] and followed == [{"announce_stop": True}]
+    assert "the workbench service is already running at http://127.0.0.1:8765" in result.stdout
+
+
+def test_qcw_start_with_restart_if_stale_restarts_without_asking(api_env, tmp_path, monkeypatch):
+    _stale(api_env, tmp_path)
+    calls = _foreground(api_env, monkeypatch, [])
+    stops = _restart_fake(monkeypatch)
+    monkeypatch.setattr(start_cmd, "running_client", lambda home: _test_client(api_env))
+    result = runner.invoke(cli.app, ["start", "--no-browser", "--restart-if-stale"])
+    assert result.exit_code == 0, result.output
+    assert "Restart the service with this install's code?" not in result.stdout
+    assert stops == [True] and len(calls) == 1
+
+
+def test_qcw_start_leaves_a_service_running_this_installs_code_alone(api_env, monkeypatch):
+    stops = _restart_fake(monkeypatch)
+    monkeypatch.setattr(start_cmd, "running_client", lambda home: _test_client(api_env))
+    monkeypatch.setattr(start_cmd, "follow_activity", lambda client, echo, **options: None)
+    result = runner.invoke(cli.app, ["start", "--no-browser", "--restart-if-stale"])
+    assert result.exit_code == 0, result.output
+    assert "code" not in result.stdout and stops == []
+
+
+def test_qcw_open_prints_the_restart_command_for_a_stale_service_and_opens_the_window(
+        cli_client, tmp_path, monkeypatch):
+    _stale(cli_client, tmp_path)
+    monkeypatch.setattr(admin_cmds.webbrowser, "open", lambda url: True)
+    result = runner.invoke(cli.app, ["open"])
+    assert result.exit_code == 0, result.output
+    lines = result.stdout.splitlines()
+    assert lines[0].startswith("The running workbench service runs the code in ")
+    assert lines[1:] == ["Restart it with: qcw service restart", "opened the workbench window"]
+
+
+def test_qcw_open_restarts_a_stale_service_in_the_background_when_the_researcher_says_yes(
+        cli_client, tmp_path, monkeypatch):
+    from qchem_workbench.cli import service_cmds, stale
+
+    _stale(cli_client, tmp_path)
+    restarts = []
+
+    def restart_in_background(client, as_json):
+        restarts.append(as_json)
+        return client
+
+    monkeypatch.setattr(service_cmds, "restart_in_background", restart_in_background)
+    monkeypatch.setattr(stale, "stdin_is_terminal", lambda: True)
+    monkeypatch.setattr(admin_cmds.webbrowser, "open", lambda url: True)
+    result = runner.invoke(cli.app, ["open"], input="y\n")
+    assert result.exit_code == 0, result.output
+    assert restarts == [False]
+    assert result.stdout.splitlines()[-2:] == [
+        "started the workbench service in the background at http://127.0.0.1:8765",
+        "opened the workbench window"]
