@@ -76,6 +76,17 @@ def test_the_archive_holds_the_project_folder_and_its_methods_paragraphs(tmp_pat
     assert (report.files, report.results) == (6, 1)
 
 
+def test_the_archive_includes_the_measured_peaks_saved_with_a_job(tmp_path):
+    from qchem_workbench.storage.annotations import IrAnnotations, IrAnnotationStore, Peak
+
+    root = _project(tmp_path)
+    IrAnnotationStore(root / "jobs" / "job-1").save(
+        IrAnnotations(peaks=[Peak(wavenumber=1715, label="C=O", intensity="s")]))
+    _, archive = _export(root)
+    saved = json.loads(archive.read("thesis-chapter-3/jobs/job-1/researcher/ir.json"))
+    assert saved["peaks"] == [{"wavenumber": 1715.0, "label": "C=O", "intensity": "s"}]
+
+
 def test_the_methods_document_names_each_job_and_states_the_gas_phase(tmp_path):
     _, archive = _export(_project(tmp_path))
     methods = archive.read("thesis-chapter-3/METHODS.md").decode()

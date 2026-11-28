@@ -79,3 +79,31 @@ describe("measured peaks on the IR chart", () => {
       .toEqual(["Measured peak 1715 cm⁻¹, C=O", true]);
   });
 });
+
+describe("measured peaks saved with the job", () => {
+  it("saves typed peaks with their intensity letters a second after the change and says so", async () => {
+    const api = await setup();
+    await userEvent.setup().type(screen.getByLabelText("Measured peaks"), "1715 s C=O");
+    expect(await screen.findByText("Saved with the job", {}, { timeout: 3000 })).toBeTruthy();
+    expect((await api.irAnnotations("job-water")).peaks).toEqual([{ wavenumber: 1715, label: "C=O", intensity: "s" }]);
+  });
+
+  it("shows the peaks and the factor saved with the job when the IR tab opens", async () => {
+    const api = new MockWorkbench();
+    await api.saveIrAnnotations("job-water", { peaks: [{ wavenumber: 1595, label: "H-O-H bend", intensity: "m" }],
+      trace: null, scale_factor: 0.95, fwhm: 12 });
+    await setup(api);
+    const peaks = screen.getByLabelText("Measured peaks") as HTMLTextAreaElement;
+    await vi.waitFor(() => expect(peaks.value).toBe("1595 m H-O-H bend"));
+    expect([factorField().value, (screen.getByLabelText("Line width (FWHM, cm⁻¹)") as HTMLInputElement).value]).toEqual(["0.95", "12"]);
+  });
+
+  it("does not save anything the researcher has not changed", async () => {
+    const api = new MockWorkbench();
+    const save = vi.spyOn(api, "saveIrAnnotations");
+    await setup(api);
+    await screen.findByText(/^Scale factor 0\.9688/);
+    await new Promise((r) => setTimeout(r, 1200));
+    expect(save).not.toHaveBeenCalled();
+  });
+});

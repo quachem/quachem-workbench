@@ -621,6 +621,7 @@ def result(job_id: Annotated[str, typer.Argument(help="Job ID")],
 
     client = common.service(None, as_json)
     body = api(as_json, lambda: client.get(_url("jobs", job_id, "result")))
+    annotations = api(as_json, lambda: client.get(_url("jobs", job_id, "ir-annotations")))
 
     def text() -> None:
         summary = body["summary"]
@@ -628,7 +629,68 @@ def result(job_id: Annotated[str, typer.Argument(help="Job ID")],
         typer.echo(f"  {summary['phase']}-phase value")
         if summary["methods_paragraph"]:
             typer.echo(summary["methods_paragraph"])
-    emit(document("qcw.result.v1", **body), as_json, text)
+        if annotations["peaks"]:
+            typer.echo(f"  {len(annotations['peaks'])} measured peaks saved with the job "
+                       f"(qcw jobs peaks {job_id} lists them)")
+    emit(document("qcw.result.v1", **body, annotations=annotations), as_json, text)
+
+
+def peak_line(peak: dict) -> str:
+    """One measured peak as a peak list line: "1715 s C=O"."""
+    return " ".join(str(part) for part in (f"{peak['wavenumber']:g}", peak["intensity"],
+                                           peak["label"]) if part)
+
+
+@jobs_app.command("peaks", help="List or save the measured IR peaks of a job, which the job page's "
+                  "IR tab shows and saves too. Each --set value is one peak: a wavenumber in "
+                  "cm-1, then an optional intensity letter (vs, s, m, w, vw, br) and label. "
+                  "--set replaces the saved peaks and keeps the saved trace, scale factor and "
+                  "line width. Example: qcw jobs peaks ID --set \"1715 s C=O\" --set \"2970 m\"")
+def peaks(job_id: Annotated[str, typer.Argument(help="Job ID")],
+          set_: Annotated[list[str] | None, typer.Option(
+              "--set", help="A measured peak, such as \"1715 s C=O\"; repeat for each peak")
+          ] = None,
+          clear: Annotated[bool, typer.Option(
+              "--clear", help="Remove every saved peak")] = False,
+          factor: Annotated[float | None, typer.Option(
+              help="Save this frequency scale factor with the job")] = None,
+          fwhm: Annotated[float | None, typer.Option(
+              help="Save this line width (full width at half maximum, cm-1) with the job")] = None,
+          actor: ActorOption = None, as_json: JsonOption = False) -> None:
+    from ..chem.measured import read_peak_entries
+
+    if set_ and clear:
+        fail("give --set or --clear, not both", EXIT_INPUT, as_json)
+    entries = None
+    if set_:
+        try:
+            entries = [p for line in set_ for p in read_peak_entries(line)]
+        except ValueError as exc:
+            fail(f"--set: {exc}", EXIT_INPUT, as_json)
+    client = common.service(actor, as_json)
+    saved = api(as_json, lambda: client.get(_url("jobs", job_id, "ir-annotations")))
+    if entries is not None or clear or factor is not None or fwhm is not None:
+        new_peaks = saved["peaks"] if entries is None and not clear else [
+            {"wavenumber": p.wavenumber, "label": p.label, "intensity": p.intensity}
+            for p in entries or []]
+        body = {"peaks": new_peaks, "trace": saved["trace"],
+                "scale_factor": saved["scale_factor"] if factor is None else factor,
+                "fwhm": saved["fwhm"] if fwhm is None else fwhm}
+        if body["trace"] is not None:
+            body["trace"] = {k: body["trace"][k] for k in ("name", "kind", "x", "y")}
+        saved = api(as_json, lambda: client.put(_url("jobs", job_id, "ir-annotations"), body))
+
+    def text() -> None:
+        if not saved["peaks"]:
+            typer.echo("  No measured peaks are saved with this job.")
+        for p in saved["peaks"]:
+            typer.echo(f"  {peak_line(p)}")
+        if saved["scale_factor"] is not None:
+            typer.echo(f"  Scale factor {saved['scale_factor']:g}")
+        if saved["trace"] is not None:
+            typer.echo(f"  Measured trace {saved['trace']['name']} "
+                       f"({len(saved['trace']['x'])} points)")
+    emit(document("qcw.ir-annotations.v1", job_id=job_id, annotations=saved), as_json, text)
 
 
 @jobs_app.command("scale-factors", help="List the frequency scale factors on offer for a "

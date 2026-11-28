@@ -120,6 +120,16 @@
         "--top"
       ]
     },
+    "qcw jobs peaks": {
+      "options": [
+        "--actor",
+        "--clear",
+        "--factor",
+        "--fwhm",
+        "--json",
+        "--set"
+      ]
+    },
     "qcw jobs priority": {
       "options": [
         "--actor",

@@ -102,10 +102,14 @@ function interpolate({ x, y }: { x: readonly number[]; y: readonly number[] }, a
   return x1 === x0 ? y0 : y0 + (y1 - y0) * (at - x0) / (x1 - x0);
 }
 
+const INTENSITY = /^(vs|vw|br|s|m|w)(?=$|[\s,;])[\s,;]*(.*)$/i;
+
 /**
- * Read measured peaks, one per line: a wavenumber in cm-1, then an optional label such as
- * "s", "C=O stretch" or "broad". Commas, tabs and semicolons may separate the two. Blank lines
- * and lines starting with # are skipped.
+ * Read measured peaks, one per line: a wavenumber in cm-1, then an optional intensity letter (vs,
+ * s, m, w, vw, or br for broad), then an optional label such as "C=O stretch". Commas, tabs and
+ * semicolons may separate them. Blank lines and lines starting with # are skipped. The command line
+ * reads peak lists the same way (src/qchem_workbench/chem/measured.py, read_peak_entries), and
+ * tests/fixtures/measured-peaks.json holds the cases both are tested with.
  */
 export function parsePeakList(text: string): { peaks: MeasuredPeak[]; problems: string[] } {
   const peaks: MeasuredPeak[] = [];
@@ -119,7 +123,10 @@ export function parsePeakList(text: string): { peaks: MeasuredPeak[]; problems: 
       problems.push(`line ${index + 1}: "${line}" does not start with a wavenumber in cm-1`);
       return;
     }
-    peaks.push({ wavenumber: value, label: match[2]!.trim() });
+    const rest = match[2]!.trim();
+    const letter = INTENSITY.exec(rest);
+    peaks.push({ wavenumber: value, intensity: letter ? letter[1]!.toLowerCase() as PeakIntensity : null,
+      label: (letter ? letter[2]! : rest).trim() });
   });
   return { peaks, problems };
 }
@@ -131,21 +138,59 @@ export interface PeakMatch {
   difference: number | null;
 }
 
+// Pairing measured peaks with predicted bands, as the service's spectrum match pairs them
+// (src/qchem_workbench/core/spectrum_match.py, strong_bands and pair_peaks); provisional
+// (docs/decisions.md, "Spectrum match score (provisional)").
+export const PAIR_FROM_CM1 = 400;
+export const PAIR_TO_CM1 = 4000;
+export const PAIR_WINDOW_CM1 = 60;
+export const STRONG_FRACTION = 0.05;
+export const NO_FREE_BAND = `no free strong band within ${PAIR_WINDOW_CM1} cm⁻¹`;
+
 /**
- * Pair each measured peak with the nearest scaled real mode whose intensity is at least
- * `minIntensity` km/mol. A pairing is a reading aid, not an assignment.
+ * The indices of the strong bands among [scaled wavenumber, intensity] pairs: real modes between 400
+ * and 4000 cm-1 with at least 5% of the intensity of the strongest of them. An imaginary mode has a
+ * negative wavenumber and is never strong.
  */
-export function matchPeaks(measured: readonly MeasuredPeak[], modes: readonly Mode[],
-                           minIntensity = 1): PeakMatch[] {
-  const candidates = modes.filter((m) => !m.imaginary && m.intensity >= minIntensity);
-  return measured.map((peak) => {
-    let best: Mode | null = null;
-    for (const m of candidates) {
-      if (best === null || Math.abs(m.scaled - peak.wavenumber) < Math.abs(best.scaled - peak.wavenumber)) {
-        best = m;
-      }
-    }
-    return { measured: peak, mode: best, difference: best ? best.scaled - peak.wavenumber : null };
+export function strongBandIndices(bands: readonly (readonly [number, number])[]): number[] {
+  const inside = bands.map((_, i) => i).filter((i) => bands[i]![0] > 0 && bands[i]![0] >= PAIR_FROM_CM1 && bands[i]![0] <= PAIR_TO_CM1);
+  const strongest = Math.max(0, ...inside.map((i) => bands[i]![1]));
+  return strongest <= 0 ? [] : inside.filter((i) => bands[i]![1] >= STRONG_FRACTION * strongest);
+}
+
+/**
+ * Pair measured peaks with strong bands one to one: the closest pair first, each peak and band used
+ * once, within 60 cm-1. Returns the band index for each peak, or null.
+ */
+export function pairPeakIndices(bands: readonly (readonly [number, number])[], peaks: readonly number[]): (number | null)[] {
+  const strong = strongBandIndices(bands);
+  const candidates: [number, number, number][] = [];
+  peaks.forEach((p, k) => strong.forEach((m) => {
+    const d = Math.abs(bands[m]![0] - p);
+    if (d <= PAIR_WINDOW_CM1) candidates.push([d, k, m]);
+  }));
+  candidates.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+  const paired: (number | null)[] = peaks.map(() => null);
+  const used = new Set<number>();
+  for (const [, k, m] of candidates) {
+    if (paired[k] !== null || used.has(m)) continue;
+    paired[k] = m;
+    used.add(m);
+  }
+  return paired;
+}
+
+/**
+ * Pair each measured peak with a predicted mode, one to one, as the set page's spectrum match
+ * pairs them: a peak pairs with the closest strong band no other closer peak has taken, within
+ * 60 cm-1, or with none. A pairing is a reading aid, not an assignment.
+ */
+export function matchPeaks(measured: readonly MeasuredPeak[], modes: readonly Mode[]): PeakMatch[] {
+  const bands = modes.map((m) => [m.imaginary ? -1 : m.scaled, m.intensity] as const);
+  const paired = pairPeakIndices(bands, measured.map((p) => p.wavenumber));
+  return measured.map((peak, k) => {
+    const mode = paired[k] === null ? null : modes[paired[k]!]!;
+    return { measured: peak, mode, difference: mode ? mode.scaled - peak.wavenumber : null };
   });
 }
 

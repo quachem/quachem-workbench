@@ -26,6 +26,8 @@ export type SpectrumMatchIn = Schemas["SpectrumMatchIn"];
 export type SpectrumMatchOut = Schemas["SpectrumMatchOut"];
 export type ScaleFactorOut = Schemas["ScaleFactorOut"];
 export type ScaleFactorsOut = Schemas["ScaleFactorsOut"];
+export type IrAnnotations = Schemas["IrAnnotations"];
+export type IrAnnotationsIn = Schemas["IrAnnotationsIn"];
 export type JobPage = Schemas["JobPage"];
 export type SetPage = Schemas["SetPage"];
 export type JobEntry = Schemas["JobEntry"];
@@ -80,7 +82,7 @@ export type SlurmConfig = Schemas["SlurmConfig"];
 /** The schemas the interface relies on; contract.test.ts checks that the document has each. */
 export const REQUIRED_SCHEMAS = [
   "JobOut", "ProgressOut", "JobState", "HoldOut", "Task", "Thermochemistry", "Citation", "PasswordIn", "ProjectOut", "ProjectIn", "ProjectPatch", "RegisterIn", "SubmissionIn",
-  "SubmissionOut", "SetOut", "ResultOut", "ScaleFactorsOut", "ScaleFactorOut", "ResultSummary", "Result", "Molecule", "Provenance",
+  "SubmissionOut", "SetOut", "ResultOut", "ScaleFactorsOut", "ScaleFactorOut", "IrAnnotations", "IrAnnotationsIn", "ResultSummary", "Result", "Molecule", "Provenance",
   "ResolvedSetting", "MoveIn", "TargetOut", "TargetConfig", "TargetPatch", "Settings",
   "SettingsPatch", "ApprovalLimits", "NotificationSettings", "ServiceOut", "HealthOut",
   "RebuildOut", "JobPage", "SetPage", "ErrorOut", "MethodsOut", "BasisListOut", "BasisCheckIn", "BasisCheckOut", "DefaultOut", "PrepareIn", "PreparedOut", "CheckOut", "DepictIn", "DepictOut", "FragmentOut", "NameLookupOut", "NameMatch", "StartModeOut", "ArchiveLinkOut",

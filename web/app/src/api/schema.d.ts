@@ -540,6 +540,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/ir-annotations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Job Ir Annotations
+         * @description The researcher's IR data saved with the job: measured peaks, a measured trace, and the scale
+         *     factor and line width chosen on the IR tab. A job without saved data answers an empty record
+         *     whose updated_at is null.
+         */
+        get: operations["job_ir_annotations"];
+        /**
+         * Save Job Ir Annotations
+         * @description Save the researcher's IR data with the job, in place of what it had, as
+         *     <job folder>/researcher/ir.json. More than 2,000 peaks or a trace of more than 20,000 points
+         *     is refused with 413 and the reason. A re-run job starts without the data.
+         */
+        put: operations["save_job_ir_annotations"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/move": {
         parameters: {
             query?: never;
@@ -2236,6 +2264,76 @@ export interface components {
             prompt: string;
             state: components["schemas"]["EditorStateOut"];
         };
+        /**
+         * IrAnnotations
+         * @description researcher/ir.json: the researcher's IR data for one job.
+         */
+        IrAnnotations: {
+            /** Actor */
+            actor?: string | null;
+            /**
+             * Fwhm
+             * @description Line width (full width at half maximum) in cm-1.
+             */
+            fwhm?: number | null;
+            /** Peaks */
+            peaks?: components["schemas"]["Peak"][];
+            /** Route */
+            route?: ("cli" | "interface") | null;
+            /** Scale Factor */
+            scale_factor?: number | null;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+            trace?: components["schemas"]["Trace"] | null;
+            /**
+             * Updated At
+             * @description When the record was last saved; null for a job without saved IR data.
+             */
+            updated_at?: string | null;
+        };
+        /**
+         * IrAnnotationsIn
+         * @description The researcher's IR data for a job, saved in place of what the job had.
+         */
+        IrAnnotationsIn: {
+            /**
+             * Fwhm
+             * @description Line width (full width at half maximum) in cm-1.
+             */
+            fwhm?: number | null;
+            /**
+             * Peaks
+             * @description Measured peaks; the service refuses more than 2,000 with 413.
+             */
+            peaks: components["schemas"]["Peak"][];
+            /** Scale Factor */
+            scale_factor?: number | null;
+            trace?: components["schemas"]["IrTraceIn"] | null;
+        };
+        /**
+         * IrTraceIn
+         * @description A measured spectrum to save with a job: wavenumbers in cm-1 and the file's own values.
+         */
+        IrTraceIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "absorbance" | "transmittance";
+            /**
+             * Name
+             * @description The file the trace came from.
+             */
+            name: string;
+            /** X */
+            x: number[];
+            /** Y */
+            y: number[];
+        };
         /** IsomerGroup */
         IsomerGroup: {
             /** @description The temperature and pressure of the Gibbs energies, when the group's are compared. */
@@ -2777,6 +2875,24 @@ export interface components {
         PasswordIn: {
             /** Password */
             password: string;
+        };
+        /** Peak */
+        Peak: {
+            /**
+             * Intensity
+             * @description The intensity letter of the peak table: very strong, strong, medium, weak, very weak, or br for broad.
+             */
+            intensity?: ("vs" | "s" | "m" | "w" | "vw" | "br") | null;
+            /**
+             * Label
+             * @default
+             */
+            label: string;
+            /**
+             * Wavenumber
+             * @description cm-1
+             */
+            wavenumber: number;
         };
         /** PrepareIn */
         PrepareIn: {
@@ -4135,6 +4251,27 @@ export interface components {
             zpe_hartree: number;
         };
         /**
+         * Trace
+         * @description A measured spectrum as the researcher loaded it: wavenumbers in cm-1 and the file's own
+         *     values.
+         */
+        Trace: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "absorbance" | "transmittance";
+            /**
+             * Name
+             * @description The file the trace came from.
+             */
+            name: string;
+            /** X */
+            x: number[];
+            /** Y */
+            y: number[];
+        };
+        /**
          * TraceIn
          * @description A measured spectrum as two columns of the same length: wavenumbers in cm-1 and the
          *     instrument's absorbance or transmittance values, in any units.
@@ -4231,7 +4368,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -4330,7 +4467,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -4438,7 +4575,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -4537,7 +4674,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -4634,7 +4771,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -4726,7 +4863,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -4823,7 +4960,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -4896,7 +5033,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -4988,7 +5125,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -5071,7 +5208,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -5163,7 +5300,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -5253,7 +5390,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -5341,7 +5478,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -5431,7 +5568,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -5525,7 +5662,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -5628,7 +5765,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -5718,7 +5855,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -5812,7 +5949,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -5915,7 +6052,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -5994,7 +6131,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -6067,7 +6204,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -6135,7 +6272,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -6205,7 +6342,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -6300,7 +6437,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -6401,7 +6538,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -6491,7 +6628,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -6590,8 +6727,201 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The storage holding the project is full. */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    job_ir_annotations: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IrAnnotations"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description A project, job, job set, target or editor session named in the request does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    save_job_ir_annotations: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IrAnnotationsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IrAnnotations"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request is refused: a browser change without this service's Origin, or an operation the credential may not perform. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description A project, job, job set, target or editor session named in the request does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request, its job input, a structure or a setting is not valid. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6702,7 +7032,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -6823,7 +7153,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -6944,7 +7274,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -7065,7 +7395,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -7173,7 +7503,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -7263,7 +7593,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -7354,7 +7684,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -7433,7 +7763,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -7516,7 +7846,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -7612,7 +7942,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -7704,7 +8034,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -7783,7 +8113,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -7875,7 +8205,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -7994,7 +8324,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -8093,7 +8423,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -8196,7 +8526,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -8306,7 +8636,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -8405,7 +8735,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -8475,7 +8805,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -8545,7 +8875,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -8637,7 +8967,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -8734,7 +9064,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -8817,7 +9147,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -8907,7 +9237,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -9006,7 +9336,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -9096,7 +9426,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -9199,7 +9529,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -9311,7 +9641,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -9390,7 +9720,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -9473,7 +9803,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -9574,7 +9904,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -9682,7 +10012,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -9801,7 +10131,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -9889,7 +10219,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -9981,7 +10311,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -10096,7 +10426,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -10199,7 +10529,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -10316,7 +10646,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -10415,7 +10745,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -10527,7 +10857,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -10644,7 +10974,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -10743,7 +11073,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -10842,7 +11172,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -10954,7 +11284,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -11071,7 +11401,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The request body is larger than 16777216 bytes. */
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
                     [name: string]: unknown;

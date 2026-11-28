@@ -1,0 +1,191 @@
+{
+  "$defs": {
+    "Peak": {
+      "additionalProperties": false,
+      "properties": {
+        "intensity": {
+          "anyOf": [
+            {
+              "enum": [
+                "vs",
+                "s",
+                "m",
+                "w",
+                "vw",
+                "br"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The intensity letter of the peak table: very strong, strong, medium, weak, very weak, or br for broad.",
+          "title": "Intensity"
+        },
+        "label": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Label",
+          "type": "string"
+        },
+        "wavenumber": {
+          "description": "cm-1",
+          "exclusiveMaximum": 10000,
+          "exclusiveMinimum": 0,
+          "title": "Wavenumber",
+          "type": "number"
+        }
+      },
+      "required": [
+        "wavenumber"
+      ],
+      "title": "Peak",
+      "type": "object"
+    },
+    "Trace": {
+      "additionalProperties": false,
+      "description": "A measured spectrum as the researcher loaded it: wavenumbers in cm-1 and the file's own\nvalues.",
+      "properties": {
+        "kind": {
+          "enum": [
+            "absorbance",
+            "transmittance"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "description": "The file the trace came from.",
+          "maxLength": 200,
+          "title": "Name",
+          "type": "string"
+        },
+        "x": {
+          "items": {
+            "type": "number"
+          },
+          "title": "X",
+          "type": "array"
+        },
+        "y": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Y",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "kind",
+        "x",
+        "y"
+      ],
+      "title": "Trace",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "researcher/ir.json: the researcher's IR data for one job.",
+  "properties": {
+    "actor": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Actor"
+    },
+    "fwhm": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0,
+          "maximum": 500,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Line width (full width at half maximum) in cm-1.",
+      "title": "Fwhm"
+    },
+    "peaks": {
+      "items": {
+        "$ref": "#/$defs/Peak"
+      },
+      "title": "Peaks",
+      "type": "array"
+    },
+    "route": {
+      "anyOf": [
+        {
+          "enum": [
+            "cli",
+            "interface"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Route"
+    },
+    "scale_factor": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0,
+          "maximum": 2,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Scale Factor"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "trace": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Trace"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "updated_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "When the record was last saved; null for a job without saved IR data.",
+      "title": "Updated At"
+    }
+  },
+  "title": "IrAnnotations",
+  "type": "object"
+}

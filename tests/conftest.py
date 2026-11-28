@@ -334,7 +334,12 @@ def manager_env(tmp_path, water):
     clock = FakeClock()
     storage = FolderStorage(tmp_path / "home" / "index.sqlite3",
                             tmp_path / "home" / "projects.json", clock=clock)
-    project = storage.create_project("Test", tmp_path / "project", route="cli")
+    from qchem_workbench.storage.base import ProjectExists
+
+    try:
+        project = storage.create_project("Test", tmp_path / "project", route="cli")
+    except ProjectExists:  # a second environment on the same folder, as after a restart
+        project = storage.find_project("Test")
     yield ManagerEnv(storage=storage, executor=FakeExecutor(), clock=clock,
                      project_id=project.record.project_id, water=water)
     storage.close()
@@ -362,6 +367,8 @@ class ApiEnv:
     clock: FakeClock
     project_id: str
     raise_server_exceptions: bool = True
+    close: Any = None  # set by api_env_factory
+    folder: Any = None  # set by api_env_factory
 
     def auth(self, actor: str | None = None) -> dict[str, str]:
         headers = {"Authorization": f"Bearer {self.ctx.credentials.token}"}
@@ -421,7 +428,12 @@ def _make_api_env(tmp_path, targets=None, executors=None, raise_server_exception
     home.ensure()
     clock = FakeClock()
     storage = FolderStorage(home.index, home.registry, clock=clock)
-    project = storage.create_project("Test", tmp_path / "project", route="cli")
+    from qchem_workbench.storage.base import ProjectExists
+
+    try:
+        project = storage.create_project("Test", tmp_path / "project", route="cli")
+    except ProjectExists:  # a second environment on the same folder, as after a restart
+        project = storage.find_project("Test")
     executor = FakeExecutor()
     manager = JobManager(storage, {"local": executor, **(executors or {})},
                          {"local": TargetConfig(name="local"), **(targets or {})},
@@ -457,15 +469,19 @@ def api_env(tmp_path, water):
 @pytest.fixture
 def api_env_factory(tmp_path, water):
     """Build an ApiEnv with other targets or executors: api_env_factory(targets={...},
-    executors={...}, raise_server_exceptions=True). Each one has its own folder, and every
-    one is closed at the end of the test. A test that expects the service's catch-all 500
-    passes raise_server_exceptions=False; every other test keeps the default, so an
-    unexpected server error fails it with the traceback."""
+    executors={...}, raise_server_exceptions=True). Each one has its own folder unless
+    folder= names the folder of an earlier one (its env.folder), which then opens again as after
+    a restart once the earlier one is closed with env.close(). Every one is closed at the end of
+    the test. A test that expects the service's catch-all 500 passes
+    raise_server_exceptions=False; every other test keeps the default, so an unexpected server
+    error fails it with the traceback."""
     closers = []
 
-    def build(**options) -> ApiEnv:
-        env, close = _make_api_env(tmp_path / f"env-{len(closers)}", **options)
+    def build(folder: Path | None = None, **options) -> ApiEnv:
+        folder = folder or tmp_path / f"env-{len(closers)}"
+        env, close = _make_api_env(folder, **options)
         closers.append(close)
+        env.close, env.folder = close, folder
         return env
 
     yield build

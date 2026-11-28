@@ -65,3 +65,16 @@ def test_no_best_match_is_named_when_every_score_is_zero():
 def test_two_peaks_on_two_bands_three_wavenumbers_off_score_exp_minus_a_tenth():
     assert match_score(MODES, 1.0, 10.0, Peaks([1703.0, 2897.0])) == pytest.approx(
         math.exp(-3 / 30))
+
+
+PAIR_CASES = json.loads((Path(__file__).parents[1] / "fixtures" / "measured-peaks.json")
+                        .read_text("utf-8"))["pairs"]
+
+
+@pytest.mark.parametrize("case", PAIR_CASES, ids=[c["name"] for c in PAIR_CASES])
+def test_measured_peaks_pair_with_modes_as_the_shared_fixture_says(case):
+    from qchem_workbench.core.spectrum_match import pair_peaks
+
+    modes = [tuple(m) for m in case["modes"]]
+    by_peak = {k: m + 1 for k, m, _ in pair_peaks(modes, case["factor"], case["peaks"])}
+    assert [by_peak.get(k) for k in range(len(case["peaks"]))] == case["paired"]

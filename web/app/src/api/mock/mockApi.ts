@@ -7,7 +7,7 @@ import { ApiError, JOB_PAGE_SIZE, REASON_MESSAGE, ServiceUnreachable, SET_PAGE_S
 import type { EntryQuery, JobQuery, LinkState, LiveEvent, SetQuery, WorkbenchApi } from "../port";
 import type {
   ApprovalLimits, EntryPage, HealthOut, HoldOut, JobEntry, SetSummaryOut, JobOut, JobPage, JobState, ArchiveLinkOut, MethodsOut, BasisListOut, BasisCheckOut, NameLookupOut, NameMatch, PrepareIn, PreparedOut, CheckOut, DepictIn, DepictOut, SetPage,
-  MoveIn, ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, ScaleFactorOut, ScaleFactorsOut, StartMode, StartModeOut, ServiceOut, SetOut, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, Settings, SettingsPatch, SubmissionIn,
+  MoveIn, ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, ScaleFactorOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, StartMode, StartModeOut, ServiceOut, SetOut, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetConfig, TargetOut, TargetPatch, Task, AuthAnswerIn, AuthPromptOut, AutomationKeyIn,
   AutomationSetupOut, ConnectionOut, ImageBuildIn, ImageStateOut, RemoteConfig, SlurmConfig,
 } from "../types";
@@ -271,6 +271,8 @@ export class MockWorkbench implements WorkbenchApi {
   private readonly clock: Clock;
   private projectList: ProjectOut[] = [];
   private jobsById = new Map<string, MockJob>();
+  /** The researcher's IR data saved with each job, as researcher/ir.json holds it in the service. */
+  private irRecords = new Map<string, IrAnnotations>();
   private setsById = new Map<string, MockSet>();
   private targetConfigs = new Map<string, TargetConfig>();
   private unavailable = new Map<string, string>();
@@ -600,6 +602,31 @@ export class MockWorkbench implements WorkbenchApi {
     const display = METHODS.methods.find((m) => m.name === method)?.display ?? method;
     return { fitted: null, fitted_note: `The workbench has not fitted a factor for ${display} yet.`,
       published: structuredClone(PUBLISHED_FACTORS[`${method}/${basis}`] ?? []) };
+  }
+
+  async irAnnotations(jobId: string): Promise<IrAnnotations> {
+    this.ready();
+    this.findJob(jobId);
+    return structuredClone(this.irRecords.get(jobId) ?? { schema_version: 1, peaks: [], trace: null, scale_factor: null,
+      fwhm: null, updated_at: null, route: null, actor: null });
+  }
+
+  /** The service's limits (storage/annotations.py): 2,000 peaks and a trace of 20,000 points. */
+  async saveIrAnnotations(jobId: string, body: IrAnnotationsIn): Promise<IrAnnotations> {
+    this.ready();
+    this.findJob(jobId);
+    if (body.peaks.length > 2000) {
+      throw new ApiError(413, `the record has ${body.peaks.length} measured peaks; a job may save at most 2000 peaks`);
+    }
+    if (body.trace && body.trace.x.length > 20000) {
+      throw new ApiError(413, `the measured trace has ${body.trace.x.length} points; a job may save a trace of at most ` +
+        "20000 points, so thin it or cut it to 400-4000 cm-1 first");
+    }
+    const record: IrAnnotations = { schema_version: 1, peaks: body.peaks.map((p) => ({ wavenumber: p.wavenumber, label: p.label ?? "",
+      intensity: p.intensity ?? null })), trace: body.trace ?? null, scale_factor: body.scale_factor ?? null, fwhm: body.fwhm ?? null,
+      updated_at: iso(this.clock.now()), route: "interface", actor: null };
+    this.irRecords.set(jobId, record);
+    return structuredClone(record);
   }
 
   async result(jobId: string): Promise<ResultOut> {

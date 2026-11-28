@@ -12,7 +12,7 @@ import type { paths } from "./schema";
 import { readSse } from "./sse";
 import type {
   ApprovalLimits, ArchiveLinkOut, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, CheckOut, DepictIn, DepictOut, ProjectIn, ProjectPatch,
-  ProjectOut, RebuildOut, RegisterIn, ResultOut, ScaleFactorsOut, StartMode, StartModeOut, ServiceOut, SetOut, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, SetPage, Settings, SettingsPatch, SubmissionIn, SubmissionOut, TargetOut,
+  ProjectOut, RebuildOut, RegisterIn, ResultOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, StartMode, StartModeOut, ServiceOut, SetOut, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, SetPage, Settings, SettingsPatch, SubmissionIn, SubmissionOut, TargetOut,
   ProgressOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn, TargetConfig,
 } from "./types";
 
@@ -145,6 +145,12 @@ export class HttpWorkbench implements WorkbenchApi {
   }
   scaleFactors(job_id: string): Promise<ScaleFactorsOut> {
     return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/scale-factors", { params: { path: { job_id } } }));
+  }
+  irAnnotations(job_id: string): Promise<IrAnnotations> {
+    return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/ir-annotations", { params: { path: { job_id } } }));
+  }
+  saveIrAnnotations(job_id: string, body: IrAnnotationsIn): Promise<IrAnnotations> {
+    return this.call(() => this.client.PUT("/api/v1/jobs/{job_id}/ir-annotations", { params: { path: { job_id } }, body }));
   }
   cancel(job_id: string): Promise<JobOut> {
     return this.call(() => this.client.POST("/api/v1/jobs/{job_id}/cancel", { params: { path: { job_id } } }));

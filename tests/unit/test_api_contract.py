@@ -93,6 +93,8 @@ ROUTES = {
     "GET /api/v1/jobs/{job_id}": NO_INPUT | {404},
     "GET /api/v1/jobs/{job_id}/result": NO_INPUT | {404, 409},
     "GET /api/v1/jobs/{job_id}/scale-factors": NO_INPUT | {404, 409},
+    "GET /api/v1/jobs/{job_id}/ir-annotations": NO_INPUT | {404},
+    "PUT /api/v1/jobs/{job_id}/ir-annotations": WITH_BODY | {404, 507},
     "POST /api/v1/jobs/{job_id}/cancel": NO_INPUT_CHANGE | {404, 409, 507},
     "POST /api/v1/jobs/{job_id}/priority": WITH_BODY | {404, 409, 507},
     "POST /api/v1/jobs/{job_id}/move": WITH_BODY | {404, 409, 507},

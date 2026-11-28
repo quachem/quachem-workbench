@@ -2042,6 +2042,201 @@
         "title": "InputOut",
         "type": "object"
       },
+      "IrAnnotations": {
+        "additionalProperties": false,
+        "description": "researcher/ir.json: the researcher's IR data for one job.",
+        "properties": {
+          "actor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor"
+          },
+          "fwhm": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 500.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Line width (full width at half maximum) in cm-1.",
+            "title": "Fwhm"
+          },
+          "peaks": {
+            "items": {
+              "$ref": "#/components/schemas/Peak"
+            },
+            "title": "Peaks",
+            "type": "array"
+          },
+          "route": {
+            "anyOf": [
+              {
+                "enum": [
+                  "cli",
+                  "interface"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Route"
+          },
+          "scale_factor": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 2.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scale Factor"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "trace": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trace"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the record was last saved; null for a job without saved IR data.",
+            "title": "Updated At"
+          }
+        },
+        "title": "IrAnnotations",
+        "type": "object"
+      },
+      "IrAnnotationsIn": {
+        "additionalProperties": false,
+        "description": "The researcher's IR data for a job, saved in place of what the job had.",
+        "properties": {
+          "fwhm": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 500.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Line width (full width at half maximum) in cm-1.",
+            "title": "Fwhm"
+          },
+          "peaks": {
+            "description": "Measured peaks; the service refuses more than 2,000 with 413.",
+            "items": {
+              "$ref": "#/components/schemas/Peak"
+            },
+            "title": "Peaks",
+            "type": "array"
+          },
+          "scale_factor": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 2.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scale Factor"
+          },
+          "trace": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IrTraceIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "peaks"
+        ],
+        "title": "IrAnnotationsIn",
+        "type": "object"
+      },
+      "IrTraceIn": {
+        "additionalProperties": false,
+        "description": "A measured spectrum to save with a job: wavenumbers in cm-1 and the file's own values.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "absorbance",
+              "transmittance"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "description": "The file the trace came from.",
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          },
+          "x": {
+            "items": {
+              "type": "number"
+            },
+            "title": "X",
+            "type": "array"
+          },
+          "y": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Y",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "x",
+          "y"
+        ],
+        "title": "IrTraceIn",
+        "type": "object"
+      },
       "IsomerGroup": {
         "properties": {
           "conditions": {
@@ -3439,6 +3634,49 @@
           "password"
         ],
         "title": "PasswordIn",
+        "type": "object"
+      },
+      "Peak": {
+        "additionalProperties": false,
+        "properties": {
+          "intensity": {
+            "anyOf": [
+              {
+                "enum": [
+                  "vs",
+                  "s",
+                  "m",
+                  "w",
+                  "vw",
+                  "br"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The intensity letter of the peak table: very strong, strong, medium, weak, very weak, or br for broad.",
+            "title": "Intensity"
+          },
+          "label": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Label",
+            "type": "string"
+          },
+          "wavenumber": {
+            "description": "cm-1",
+            "exclusiveMaximum": 10000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Wavenumber",
+            "type": "number"
+          }
+        },
+        "required": [
+          "wavenumber"
+        ],
+        "title": "Peak",
         "type": "object"
       },
       "PrepareIn": {
@@ -6766,6 +7004,48 @@
         "title": "Thermochemistry",
         "type": "object"
       },
+      "Trace": {
+        "additionalProperties": false,
+        "description": "A measured spectrum as the researcher loaded it: wavenumbers in cm-1 and the file's own\nvalues.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "absorbance",
+              "transmittance"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "description": "The file the trace came from.",
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          },
+          "x": {
+            "items": {
+              "type": "number"
+            },
+            "title": "X",
+            "type": "array"
+          },
+          "y": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Y",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "x",
+          "y"
+        ],
+        "title": "Trace",
+        "type": "object"
+      },
       "TraceIn": {
         "additionalProperties": false,
         "description": "A measured spectrum as two columns of the same length: wavenumbers in cm-1 and the\ninstrument's absorbance or transmittance values, in any units.",
@@ -7001,7 +7281,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "500": {
             "content": {
@@ -7157,7 +7437,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "500": {
             "content": {
@@ -7320,7 +7600,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "500": {
             "content": {
@@ -7475,7 +7755,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "422": {
             "content": {
@@ -7626,7 +7906,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "500": {
             "content": {
@@ -7772,7 +8052,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "422": {
             "content": {
@@ -7918,7 +8198,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "500": {
             "content": {
@@ -8055,7 +8335,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "422": {
             "content": {
@@ -8202,7 +8482,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "422": {
             "content": {
@@ -8300,7 +8580,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "500": {
             "content": {
@@ -8444,7 +8724,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "422": {
             "content": {
@@ -8592,7 +8872,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "500": {
             "content": {
@@ -8725,7 +9005,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "500": {
             "content": {
@@ -8871,7 +9151,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "500": {
             "content": {
@@ -9027,7 +9307,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "422": {
             "content": {
@@ -9193,7 +9473,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "422": {
             "content": {
@@ -9339,7 +9619,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "500": {
             "content": {
@@ -9495,7 +9775,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "422": {
             "content": {
@@ -9661,7 +9941,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "422": {
             "content": {
@@ -9788,7 +10068,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "500": {
             "content": {
@@ -9939,7 +10219,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "422": {
             "content": {
@@ -10037,7 +10317,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "422": {
             "content": {
@@ -10145,7 +10425,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "500": {
             "content": {
@@ -10361,7 +10641,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "422": {
             "content": {
@@ -10653,7 +10933,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "422": {
             "content": {
@@ -10798,7 +11078,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "500": {
             "content": {
@@ -10953,7 +11233,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "500": {
             "content": {
@@ -10995,6 +11275,316 @@
           }
         ],
         "summary": "Cancel Job"
+      }
+    },
+    "/api/v1/jobs/{job_id}/ir-annotations": {
+      "get": {
+        "description": "The researcher's IR data saved with the job: measured peaks, a measured trace, and the scale\nfactor and line width chosen on the IR tab. A job without saved data answers an empty record\nwhose updated_at is null.",
+        "operationId": "job_ir_annotations",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IrAnnotations"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Job Ir Annotations"
+      },
+      "put": {
+        "description": "Save the researcher's IR data with the job, in place of what it had, as\n<job folder>/researcher/ir.json. More than 2,000 peaks or a trace of more than 20,000 points\nis refused with 413 and the reason. A re-run job starts without the data.",
+        "operationId": "save_job_ir_annotations",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IrAnnotationsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IrAnnotations"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request is refused: a browser change without this service's Origin, or an operation the credential may not perform."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request, its job input, a structure or a setting is not valid."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          },
+          "507": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The storage holding the project is full."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Save Job Ir Annotations"
       }
     },
     "/api/v1/jobs/{job_id}/move": {
@@ -11128,7 +11718,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "422": {
             "content": {
@@ -11313,7 +11903,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "422": {
             "content": {
@@ -11498,7 +12088,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "422": {
             "content": {
@@ -11683,7 +12273,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "422": {
             "content": {
@@ -11848,7 +12438,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "500": {
             "content": {
@@ -11994,7 +12584,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "500": {
             "content": {
@@ -12144,7 +12734,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "422": {
             "content": {
@@ -12270,7 +12860,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "500": {
             "content": {
@@ -12407,7 +12997,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "422": {
             "content": {
@@ -12571,7 +13161,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "422": {
             "content": {
@@ -12718,7 +13308,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "422": {
             "content": {
@@ -12848,7 +13438,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "500": {
             "content": {
@@ -12992,7 +13582,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "422": {
             "content": {
@@ -13168,7 +13758,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "422": {
             "content": {
@@ -13323,7 +13913,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "500": {
             "content": {
@@ -13487,7 +14077,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "422": {
             "content": {
@@ -13666,7 +14256,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "500": {
             "content": {
@@ -13822,7 +14412,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "500": {
             "content": {
@@ -13938,7 +14528,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "500": {
             "content": {
@@ -14054,7 +14644,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "500": {
             "content": {
@@ -14199,7 +14789,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "422": {
             "content": {
@@ -14342,7 +14932,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "500": {
             "content": {
@@ -14503,7 +15093,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "422": {
             "content": {
@@ -14649,7 +15239,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "500": {
             "content": {
@@ -14804,7 +15394,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "500": {
             "content": {
@@ -14950,7 +15540,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "500": {
             "content": {
@@ -15115,7 +15705,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "422": {
             "content": {
@@ -15291,7 +15881,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "422": {
             "content": {
@@ -15417,7 +16007,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "500": {
             "content": {
@@ -15551,7 +16141,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "422": {
             "content": {
@@ -15708,7 +16298,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "422": {
             "content": {
@@ -15865,7 +16455,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "422": {
             "content": {
@@ -16041,7 +16631,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "422": {
             "content": {
@@ -16182,7 +16772,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "500": {
             "content": {
@@ -16327,7 +16917,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "422": {
             "content": {
@@ -16496,7 +17086,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "500": {
             "content": {
@@ -16660,7 +17250,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "422": {
             "content": {
@@ -16836,7 +17426,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "500": {
             "content": {
@@ -16992,7 +17582,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "500": {
             "content": {
@@ -17168,7 +17758,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "422": {
             "content": {
@@ -17344,7 +17934,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "500": {
             "content": {
@@ -17500,7 +18090,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "500": {
             "content": {
@@ -17656,7 +18246,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "500": {
             "content": {
@@ -17829,7 +18419,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "422": {
             "content": {
@@ -18005,7 +18595,7 @@
                 }
               }
             },
-            "description": "The request body is larger than 16777216 bytes."
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
           },
           "500": {
             "content": {

@@ -1683,3 +1683,26 @@ def test_a_job_input_never_runs_a_smiles_string_of_several_molecules(tmp_path):
                         f'smiles = "{smiles}"\n', encoding="utf-8")
         with pytest.raises(InputError, match="several molecules"):
             build_molecules(load_job_input(path))
+
+
+def test_a_rerun_job_never_carries_the_researchers_measured_peaks_or_factor(api_env):
+    job_id = api_env.submit(1)["jobs"][0]["job_id"]
+    body = {"peaks": [{"wavenumber": 1715, "label": "C=O", "intensity": "s"}], "trace": None,
+            "scale_factor": 0.95, "fwhm": 12.0}
+    api_env.client.put(f"/api/v1/jobs/{job_id}/ir-annotations", json=body, headers=api_env.auth())
+    rerun = api_env.client.post(f"/api/v1/jobs/{job_id}/rerun", json={},
+                                headers=api_env.auth()).json()["jobs"][0]["job_id"]
+    record = api_env.client.get(f"/api/v1/jobs/{rerun}/ir-annotations",
+                                headers=api_env.auth()).json()
+    assert (record["peaks"], record["scale_factor"], record["updated_at"]) == ([], None, None)
+
+
+def test_the_job_page_never_offers_a_published_scale_factor_without_the_program_its_authors_used():
+    import tomllib
+
+    from qchem_workbench.core.scale_factors import PUBLISHED_FACTORS_FILE, published_factors
+
+    rows = tomllib.loads(PUBLISHED_FACTORS_FILE.read_text("utf-8"))["factor"]
+    offered = [f for r in {(r["method"], r["basis"]) for r in rows} for f in published_factors(*r)]
+    assert offered and all(f.program and "not stated" not in f.program
+                           and "gaussian" not in f.program.lower() for f in offered)

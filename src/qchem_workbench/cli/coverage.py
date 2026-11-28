@@ -18,6 +18,8 @@ CLI_FOR = {
     "GET /api/v1/jobs/{job_id}": "qcw jobs show",
     "GET /api/v1/jobs/{job_id}/result": "qcw jobs result",
     "GET /api/v1/jobs/{job_id}/scale-factors": "qcw jobs scale-factors",
+    "GET /api/v1/jobs/{job_id}/ir-annotations": "qcw jobs result",
+    "PUT /api/v1/jobs/{job_id}/ir-annotations": "qcw jobs peaks",
     "POST /api/v1/jobs/{job_id}/cancel": "qcw jobs cancel",
     "POST /api/v1/jobs/{job_id}/priority": "qcw jobs priority",
     "POST /api/v1/jobs/{job_id}/move": "qcw jobs move",

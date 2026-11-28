@@ -85,6 +85,7 @@ from ..service.auth import TooManyCodes, UnsafeTokenFile, health_proof
 from ..service.home import default_projects_folder, default_projects_root
 from ..service.notify import KeyringUnavailable
 from ..service.settings import Settings, SettingsError
+from ..storage.annotations import RecordTooLarge
 from ..storage.base import CorruptRecord, NotFound, ProjectExists, StorageFull
 from ..storage.records import JobSetRecord
 from .context import ApiContext
@@ -186,7 +187,8 @@ _ERRORS = {
     404: "A project, job, job set, target or editor session named in the request does not "
          "exist.",
     409: "The operation is not possible in the current state, or the project already exists.",
-    413: f"The request body is larger than {MAX_BODY_BYTES} bytes.",
+    413: f"The request body is larger than {MAX_BODY_BYTES} bytes, or a record to save holds "
+         "more than the service keeps (the message says which).",
     422: "The request, its job input, a structure or a setting is not valid.",
     500: "The service failed: a record or settings file it wrote cannot be read back, or an "
          "unexpected error occurred. The message names the file when a stored file is at "
@@ -1377,7 +1379,7 @@ class BodyLimitMiddleware:
 _STATUS: tuple[tuple[type[Exception], int, str | None], ...] = (
     (NotFound, 404, None), (InvalidOperation, 409, None), (ProjectExists, 409, None),
     (InputError, 422, None), (SettingError, 422, None), (SessionNotFound, 404, None),
-    (EditorError, 422, None), (CorruptRecord, 500, None),
+    (EditorError, 422, None), (RecordTooLarge, 413, None), (CorruptRecord, 500, None),
     (CorruptJobHistory, 500, None), (TargetsFileError, 500, None),
     (SettingsError, 503, "settings_unusable"), (KeyringUnavailable, 503, "keyring_unavailable"),
     (EngineUnavailable, 503, "engine_unavailable"), (StorageFull, 507, "storage_full"),

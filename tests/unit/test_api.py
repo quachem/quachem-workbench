@@ -895,3 +895,61 @@ def test_the_service_names_the_folder_new_projects_go_in(api_env):
 
     service = api_env.client.get("/api/v1/service", headers=api_env.auth()).json()
     assert service["default_projects_folder"] == str(default_projects_folder())
+
+
+# The researcher's IR data saved with a job -----------------------------------------------------
+
+PEAKS_BODY = {"peaks": [{"wavenumber": 1715, "label": "C=O", "intensity": "s"}], "trace": None,
+              "scale_factor": 0.9688, "fwhm": 10.0}
+
+
+def test_measured_peaks_saved_through_the_api_survive_a_service_restart(api_env_factory):
+    first = api_env_factory()
+    job_id = first.submit(1)["jobs"][0]["job_id"]
+    r = first.client.put(f"/api/v1/jobs/{job_id}/ir-annotations", json=PEAKS_BODY,
+                         headers=first.auth())
+    assert r.status_code == 200, r.text
+    first.close()
+    again = api_env_factory(folder=first.folder)
+    body = again.client.get(f"/api/v1/jobs/{job_id}/ir-annotations", headers=again.auth()).json()
+    assert (body["peaks"], body["scale_factor"], body["fwhm"], body["route"]) == (
+        [{"wavenumber": 1715.0, "label": "C=O", "intensity": "s"}], 0.9688, 10.0, "cli")
+
+
+def test_a_jobs_annotations_are_refused_with_404_for_an_unknown_job(api_env):
+    r = api_env.client.get("/api/v1/jobs/job-unknown/ir-annotations", headers=api_env.auth())
+    assert r.status_code == 404
+
+
+def test_a_job_without_saved_ir_data_answers_an_empty_record(api_env):
+    job_id = api_env.submit(1)["jobs"][0]["job_id"]
+    body = api_env.client.get(f"/api/v1/jobs/{job_id}/ir-annotations",
+                              headers=api_env.auth()).json()
+    assert (body["peaks"], body["trace"], body["updated_at"]) == ([], None, None)
+
+
+def test_a_saved_trace_over_twenty_thousand_points_is_refused_with_413_and_the_reason(api_env):
+    job_id = api_env.submit(1)["jobs"][0]["job_id"]
+    trace = {"name": "big.csv", "kind": "absorbance", "x": [1000.0] * 20001, "y": [0.5] * 20001}
+    r = api_env.client.put(f"/api/v1/jobs/{job_id}/ir-annotations",
+                           json={**PEAKS_BODY, "trace": trace}, headers=api_env.auth())
+    assert r.status_code == 413 and "at most 20000 points" in r.json()["detail"]
+
+
+def test_a_saved_trace_with_fewer_values_than_wavenumbers_is_refused_with_422(api_env):
+    job_id = api_env.submit(1)["jobs"][0]["job_id"]
+    trace = {"name": "t.csv", "kind": "absorbance", "x": [1000.0, 1002.0], "y": [0.5]}
+    r = api_env.client.put(f"/api/v1/jobs/{job_id}/ir-annotations",
+                           json={**PEAKS_BODY, "trace": trace}, headers=api_env.auth())
+    assert r.status_code == 422 and "2 wavenumbers but 1 values" in r.json()["detail"]
+
+
+def test_a_rerun_job_starts_without_the_originals_measured_peaks(api_env):
+    job_id = api_env.submit(1)["jobs"][0]["job_id"]
+    api_env.client.put(f"/api/v1/jobs/{job_id}/ir-annotations", json=PEAKS_BODY,
+                       headers=api_env.auth())
+    rerun = api_env.client.post(f"/api/v1/jobs/{job_id}/rerun", json={},
+                                headers=api_env.auth()).json()["jobs"][0]["job_id"]
+    body = api_env.client.get(f"/api/v1/jobs/{rerun}/ir-annotations",
+                              headers=api_env.auth()).json()
+    assert body["peaks"] == []

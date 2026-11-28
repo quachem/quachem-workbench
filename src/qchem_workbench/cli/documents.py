@@ -32,6 +32,7 @@ from ..core.molecule import Molecule
 from ..core.result import Result
 from ..jobs.model import JobEvent, JobSpec
 from ..service.settings import Settings
+from ..storage.annotations import IrAnnotations
 from ..storage.records import JobSetRecord, ProjectRecord
 
 _CONFIG = ConfigDict(extra="forbid", populate_by_name=True)
@@ -107,8 +108,10 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
               offset=(int, ...)),
     _document("qcw.job.v1", job=(JobOut, ...)),
     _document("qcw.wait.v1", jobs=(list[JobOut], ...), timed_out=(bool, ...)),
+    # annotations: the researcher's IR data saved with the job (GET /jobs/{job_id}/ir-annotations).
     _document("qcw.result.v1", job_id=(str, ...), summary=(dict[str, Any], ...),
-              result=(dict[str, Any], ...)),
+              result=(dict[str, Any], ...), annotations=(IrAnnotations, ...)),
+    _document("qcw.ir-annotations.v1", job_id=(str, ...), annotations=(IrAnnotations, ...)),
     _document("qcw.scale-factors.v1", job_id=(str, ...), fitted=(ScaleFactorOut | None, ...),
               fitted_note=(str | None, ...), published=(list[ScaleFactorOut], ...)),
     # comparison: the set's energies compared (GET /sets/{set_id}/comparison), which
@@ -162,6 +165,7 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
 RECORDS: dict[str, type[BaseModel]] = {
     "result": Result, "job-bundle": JobBundle, "job-spec": JobSpec, "job-event": JobEvent,
     "project": ProjectRecord, "job-set": JobSetRecord, "molecule": Molecule,
+    "ir-annotations": IrAnnotations,
 }
 
 

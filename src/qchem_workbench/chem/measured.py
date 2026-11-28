@@ -193,20 +193,46 @@ def read_spectrum(name: str, text: str, kind: TraceKind) -> MeasuredSpectrum:
     return MeasuredSpectrum(title="", x=x, y=y, kind=kind)
 
 
-def read_peaks(text: str) -> list[float]:
-    """Measured peaks, one per line or separated by commas: a wavenumber in cm-1, then an
-    optional label, as the job page reads them; blank lines and lines starting with # are
-    skipped."""
+PeakIntensity = Literal["vs", "s", "m", "w", "vw", "br"]
+_PEAK = re.compile(r"^([0-9]+(?:\.[0-9]+)?)\s*(?:cm-1|cm⁻¹)?\s*[,;\t]?\s*(.*)$", re.IGNORECASE)
+_INTENSITY = re.compile(r"^(vs|vw|br|s|m|w)(?=$|[\s,;])[\s,;]*(.*)$", re.IGNORECASE)
+
+
+@dataclass(frozen=True)
+class MeasuredPeak:
+    wavenumber: float  # cm-1
+    label: str
+    intensity: PeakIntensity | None
+
+
+def read_peak_entries(text: str, *, split_commas: bool = False) -> list[MeasuredPeak]:
+    """Measured peaks, one per line: a wavenumber in cm-1, then an optional intensity letter (vs,
+    s, m, w, vw, or br for broad), then an optional label, as the job page reads them
+    (web/app/src/chem/spectrum.ts, parsePeakList; tests/fixtures/measured-peaks.json). Blank lines
+    and lines starting with # are skipped. With ``split_commas``, a comma followed by a number
+    also starts a new peak, so "1715, 2970" gives two. A line without a wavenumber is refused with
+    its number."""
+    pattern = r"\r?\n|,(?=\s*\d)" if split_commas else r"\r?\n"
     peaks = []
-    for index, raw in enumerate(re.split(r"\r?\n|,(?=\s*\d)", text)):
+    for index, raw in enumerate(re.split(pattern, text)):
         line = raw.strip()
         if not line or line.startswith("#"):
             continue
-        match = re.match(r"^([0-9]+(?:\.[0-9]+)?)\s*(?:cm-1|cm⁻¹)?\s*[,;\t]?\s*(.*)$", line,
-                         re.IGNORECASE)
+        match = _PEAK.match(line)
         value = float(match.group(1)) if match else math.nan
         if not 0 < value < 10000:
             raise ValueError(f'item {index + 1}: "{line}" does not start with a wavenumber in '
                              "cm-1")
-        peaks.append(value)
+        rest = match.group(2).strip()
+        letter = _INTENSITY.match(rest)
+        intensity = letter.group(1).lower() if letter else None
+        peaks.append(MeasuredPeak(wavenumber=value,
+                                  label=(letter.group(2) if letter else rest).strip(),
+                                  intensity=intensity))  # type: ignore[arg-type]
     return peaks
+
+
+def read_peaks(text: str) -> list[float]:
+    """Measured peak wavenumbers, one per line or separated by commas, read as
+    ``read_peak_entries`` reads them."""
+    return [p.wavenumber for p in read_peak_entries(text, split_commas=True)]

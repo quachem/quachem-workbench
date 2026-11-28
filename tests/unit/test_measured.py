@@ -47,3 +47,16 @@ def test_a_peak_list_with_labels_and_commas_gives_the_wavenumbers():
 def test_a_peak_list_item_without_a_wavenumber_is_refused():
     with pytest.raises(ValueError, match='"strong" does not start with a wavenumber'):
         read_peaks("1715\nstrong")
+
+
+PEAK_CASES = json.loads((Path(__file__).parents[1] / "fixtures" / "measured-peaks.json")
+                        .read_text("utf-8"))["parse"]
+
+
+@pytest.mark.parametrize("case", PEAK_CASES, ids=[c["name"] for c in PEAK_CASES])
+def test_a_peak_list_reads_as_the_shared_fixture_says(case):
+    from dataclasses import asdict
+
+    from qchem_workbench.chem.measured import read_peak_entries
+
+    assert [asdict(p) for p in read_peak_entries(case["text"])] == case["peaks"]

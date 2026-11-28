@@ -2,14 +2,12 @@
 // spectrum_match.py), so the set page can be developed and tested without the service. The
 // tests of both copies check the same literal cases. The method is provisional
 // (docs/decisions.md, "Spectrum match score (provisional)").
-import type { TraceKind } from "../../chem/spectrum";
+import { pairPeakIndices, strongBandIndices, type TraceKind } from "../../chem/spectrum";
 
 const GRID_FROM = 400;
 const GRID_TO = 4000;
 const GRID_STEP = 2;
-const PAIR_WINDOW = 60;
 const PAIR_SCALE = 30;
-const STRONG_FRACTION = 0.05;
 export const BEST_MARGIN = 0.1;
 
 export const PEAK_EXPLANATION = "Peak-list score: 1 means every measured peak has a strong predicted band within a few " +
@@ -69,31 +67,16 @@ function traceScore(modes: readonly [number, number][], factor: number, fwhm: nu
 
 /** The strong bands: scaled real modes in 400-4000 cm-1 with at least 5% of the strongest one's intensity. */
 export function strongBands(modes: readonly [number, number][], factor: number): number[] {
-  const inside = modes.map((_, m) => m).filter((m) => modes[m]![0] > 0 && modes[m]![0] * factor >= GRID_FROM && modes[m]![0] * factor <= GRID_TO);
-  const strongest = Math.max(0, ...inside.map((m) => modes[m]![1]));
-  return strongest <= 0 ? [] : inside.filter((m) => modes[m]![1] >= STRONG_FRACTION * strongest);
+  return strongBandIndices(modes.map(([f, i]) => [f * factor, i] as const));
 }
 
 function peakScore(modes: readonly [number, number][], factor: number, peaks: readonly number[]): number {
-  const strong = strongBands(modes, factor);
-  const candidates: [number, number, number, number][] = [];
-  peaks.forEach((p, k) => strong.forEach((m) => {
-    const d = modes[m]![0] * factor - p;
-    if (Math.abs(d) <= PAIR_WINDOW) candidates.push([Math.abs(d), k, m, d]);
-  }));
-  candidates.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
-  const usedPeaks = new Set<number>();
-  const usedModes = new Set<number>();
-  const diffs: number[] = [];
-  for (const [, k, m, d] of candidates) {
-    if (usedPeaks.has(k) || usedModes.has(m)) continue;
-    usedPeaks.add(k);
-    usedModes.add(m);
-    diffs.push(d);
-  }
+  const bands = modes.map(([f, i]) => [f * factor, i] as const);
+  const paired = pairPeakIndices(bands, peaks);
+  const diffs = paired.flatMap((m, k) => m === null ? [] : [bands[m]![0] - peaks[k]!]);
   if (diffs.length === 0) return 0;
   const mean = diffs.reduce((s, d) => s + Math.abs(d), 0) / diffs.length;
-  return diffs.length / peaks.length * diffs.length / strong.length * Math.exp(-mean / PAIR_SCALE);
+  return diffs.length / peaks.length * diffs.length / strongBands(modes, factor).length * Math.exp(-mean / PAIR_SCALE);
 }
 
 /** The key of the highest score when it is above 0 and leads the next by BEST_MARGIN. */

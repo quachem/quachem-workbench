@@ -58,7 +58,9 @@ jobs/<job id>/job.json  each job's molecule and fully resolved settings
 jobs/<job id>/events.jsonl   each job's history
 jobs/<job id>/bundle/   the job bundle: its input, and in output/ the result (result.json),
                         its provenance and the raw engine output
-METHODS.md              the methods paragraph and references of every completed result
+jobs/<job id>/researcher/ir.json   the measured IR peaks, measured spectrum, scale factor and
+                        line width saved from the job page (absent when none were saved)
+METHODS.md             the methods paragraph and references of every completed result
 
 All results are gas-phase values. A result is never changed after it is written; a re-run is a
 new job. To work with the project in qchem-workbench, unpack the archive and add the folder

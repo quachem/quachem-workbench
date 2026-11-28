@@ -130,6 +130,31 @@ def test_jobs_scale_factors_says_hartree_fock_has_no_fitted_factor_yet(cli_env, 
         "The workbench has not fitted a factor for Hartree-Fock yet.", [])
 
 
+def test_jobs_peaks_saves_peaks_with_intensity_letters_and_jobs_result_includes_them(
+        cli_env, tmp_path):
+    job_id = _submit(tmp_path)["jobs"][0]["job_id"]
+    _invoke("jobs", "wait", job_id, "--timeout", "30")
+    code, body = _invoke("jobs", "peaks", job_id, "--set", "1715 s C=O", "--set", "2970 m")
+    assert (code, body["schema"], body["annotations"]["peaks"]) == (0, "qcw.ir-annotations.v1", [
+        {"wavenumber": 1715.0, "label": "C=O", "intensity": "s"},
+        {"wavenumber": 2970.0, "label": "", "intensity": "m"}])
+    code, body = _invoke("jobs", "result", job_id)
+    assert (code, [p["wavenumber"] for p in body["annotations"]["peaks"]]) == (0, [1715.0, 2970.0])
+
+
+def test_jobs_peaks_with_a_line_without_a_wavenumber_exits_2(cli_client, tmp_path):
+    code, body = _invoke("jobs", "peaks", "job-1", "--set", "strong")
+    assert (code, body["error"]) == (
+        2, '--set: item 1: "strong" does not start with a wavenumber in cm-1')
+
+
+def test_jobs_peaks_lists_the_saved_peaks_as_peak_list_lines(cli_env, tmp_path):
+    job_id = _submit(tmp_path)["jobs"][0]["job_id"]
+    runner.invoke(cli.app, ["jobs", "peaks", job_id, "--set", "1715 s C=O"])
+    out = runner.invoke(cli.app, ["jobs", "peaks", job_id]).stdout
+    assert out.splitlines() == ["  1715 s C=O"]
+
+
 def test_jobs_rerun_creates_a_new_job_that_names_the_original(cli_client, tmp_path):
     job_id = _submit(tmp_path)["jobs"][0]["job_id"]
     code, body = _invoke("jobs", "rerun", job_id)

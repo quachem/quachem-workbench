@@ -45,6 +45,7 @@ from ..jobs.scheduler import HoldCode
 from ..jobs.targets import LOCAL_IMAGE_PATTERN, RemoteConfig, TargetConfig
 from ..service.settings import NotificationSettings
 from ..service.settings import Settings as Settings  # re-exported for the contract tests
+from ..storage.annotations import Peak as IrPeak
 from ..storage.base import NotFound
 from ..storage.folders import FolderStorage
 from ..storage.layout import BUNDLE_DIR, job_dir
@@ -1029,3 +1030,29 @@ class ScaleFactorsOut(BaseModel):
         "Why fitted is null, in plain words; null when fitted is given."))
     published: list[ScaleFactorOut] = Field(description=(
         "Published factors for the job's method and basis set, each with its source."))
+
+
+
+class IrTraceIn(BaseModel):
+    """A measured spectrum to save with a job: wavenumbers in cm-1 and the file's own values."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(max_length=200, description="The file the trace came from.")
+    kind: Literal["absorbance", "transmittance"]
+    # The service refuses more than 20,000 points with 413 (storage/annotations.py).
+    x: list[FiniteFloat]
+    y: list[FiniteFloat]
+
+
+class IrAnnotationsIn(BaseModel):
+    """The researcher's IR data for a job, saved in place of what the job had."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    peaks: list[IrPeak] = Field(description=(
+        "Measured peaks; the service refuses more than 2,000 with 413."))
+    trace: IrTraceIn | None = None
+    scale_factor: FiniteFloat | None = Field(default=None, gt=0, le=2)
+    fwhm: FiniteFloat | None = Field(default=None, gt=0, le=500, description=(
+        "Line width (full width at half maximum) in cm-1."))
