@@ -22,6 +22,7 @@ from .client import (
     ServiceUnavailable,
     connect,
 )
+from .interaction import record_actor
 
 EXIT_OK, EXIT_INTERNAL, EXIT_INPUT, EXIT_FAILED, EXIT_ENGINE = 0, 1, 2, 3, 4
 EXIT_SERVICE, EXIT_TIMEOUT, EXIT_STORAGE_FULL, EXIT_SETUP = 5, 6, 7, 8
@@ -49,10 +50,11 @@ DeviceChoice = StrEnum("DeviceChoice", {d.upper(): d for d in DEVICES})
 JsonOption = Annotated[bool, typer.Option("--json", help="Print one JSON document (its schema "
                                                          "is listed by qcw schemas)")]
 ActorOption = Annotated[str | None, typer.Option(
-    "--actor", envvar="QCW_ACTOR",
+    "--actor", envvar="QCW_ACTOR", callback=record_actor,
     help="Label for who made this request, for example an agent's name (also QCW_ACTOR). A "
          "job with an actor label never uses a cluster's automation host; it starts and is "
-         "checked only while the researcher's own login is open. Agents should set it.")]
+         "checked only while the researcher's own login is open. With a label set, no command "
+         "asks a question. Agents should set it.")]
 LimitOption = Annotated[int, typer.Option("--limit", min=1, help="Show at most this many")]
 OffsetOption = Annotated[int, typer.Option("--offset", min=0, help="Skip this many first")]
 AllOption = Annotated[bool, typer.Option("--all", help="Show every one, fetching page after "

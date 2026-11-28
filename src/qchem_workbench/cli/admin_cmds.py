@@ -452,9 +452,8 @@ def open_window(
 ) -> None:
     # A service that is not running is started in the background through the same path as
     # qcw service start (client.connect). A running service whose code comes from another
-    # folder is offered a restart (cli/stale.py); the question is asked only of a person at an
-    # interactive terminal and never with --json, so a shortcut or a script can run this
-    # command.
+    # folder is offered a restart (cli/stale.py); the question is asked only in interactive
+    # mode (cli/interaction.py), so a shortcut, a script or an agent can run this command.
     from .service_cmds import restart_in_background, stop_warning
     from .stale import offer_restart
 
@@ -468,7 +467,7 @@ def open_window(
             restarted.append(restart_in_background(client, as_json))
 
         if offer_restart(service, lambda line: typer.echo(line, err=as_json), restart,
-                         warning=lambda: stop_warning(client), ask=not as_json):
+                         warning=lambda: stop_warning(client), as_json=as_json):
             client, started = restarted[0], True
     if started and not as_json:
         where = api(as_json, lambda: client.get("/service"))["url"]

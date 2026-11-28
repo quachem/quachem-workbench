@@ -277,22 +277,22 @@ _STALE_SERVICE = (
     "sys.exit(main(['run', '--home', sys.argv[2]]))\n")
 
 
-def run_qcw_against_a_stale_service(tmp_path, commands) -> list:
-    """Start a real service whose code_dir names another folder, run each (args, stdin) in
-    commands as the real `qcw` entry point in its own process with stdout and stderr piped, and
-    return the CompletedProcess of each. stdin is subprocess.DEVNULL or subprocess.PIPE (closed
-    at once). Each run has 60 s, so a command that waits for an answer fails the test with
-    TimeoutExpired. The service is stopped afterwards."""
-    import json
+def run_qcw_against_a_stale_service(tmp_path, runs) -> list:
+    """Start a real service whose code_dir names another folder, call each run in runs with
+    (qcw, env), where qcw is the argument list that runs the real `qcw` entry point and env its
+    environment, and return what each returns. piped() and in_a_console() make such runs. The
+    environment carries neither QCW_ACTOR nor QCW_NO_INPUT unless a run adds one. The service is
+    stopped afterwards."""
     import os
     import subprocess
     import sys
-    import time
 
     home = tmp_path / "home"
     other = tmp_path / "other-install" / "src" / "qchem_workbench"
     other.mkdir(parents=True)
-    env = {**os.environ, "QCW_HOME": str(home), "PYTHONUTF8": "1", "QCW_NO_AUTOSTART": "1"}
+    env = {key: value for key, value in os.environ.items()
+           if key not in ("QCW_ACTOR", "QCW_NO_INPUT")}
+    env.update(QCW_HOME=str(home), PYTHONUTF8="1", QCW_NO_AUTOSTART="1")
     qcw = [sys.executable, "-m", "qchem_workbench.cli.main"]
     service = subprocess.Popen([sys.executable, "-c", _STALE_SERVICE, str(other), str(home)],
                                env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
@@ -307,9 +307,7 @@ def run_qcw_against_a_stale_service(tmp_path, commands) -> list:
             if service.poll() is not None or time.monotonic() > deadline:
                 raise AssertionError(f"the stale service did not start: {status.stderr}")
             time.sleep(0.5)
-        return [subprocess.run([*qcw, *args], env=env, stdin=stdin, capture_output=True,
-                               text=True, encoding="utf-8", timeout=60)
-                for args, stdin in commands]
+        return [run(qcw, env) for run in runs]
     finally:
         subprocess.run([*qcw, "service", "stop", "--json"], env=env, capture_output=True,
                        timeout=120)
@@ -318,3 +316,108 @@ def run_qcw_against_a_stale_service(tmp_path, commands) -> list:
         except subprocess.TimeoutExpired:
             service.kill()
             service.wait()
+
+
+def piped(args, stdin, extra_env=None):
+    """A run of `qcw args` with stdout and stderr piped and stdin from stdin
+    (subprocess.DEVNULL, or subprocess.PIPE closed at once), as a script or an agent's shell
+    tool runs it. It returns the CompletedProcess. The run has 60 s, so a command that waits
+    for an answer fails the test with TimeoutExpired."""
+    import subprocess
+
+    def run(qcw, env):
+        return subprocess.run([*qcw, *args], env={**env, **(extra_env or {})}, stdin=stdin,
+                              capture_output=True, text=True, encoding="utf-8", timeout=60)
+    return run
+
+
+# Runs qcw with argv[2:] after replacing input() with a recorder: each call appends "asked" to
+# the file argv[1] and ends the input, which the restart question counts as no. A run in a console
+# therefore never blocks, and the file shows whether the command asked.
+_RECORDING_QCW = (
+    "import builtins, sys\n"
+    "report = sys.argv[1]\n"
+    "open(report, 'w').close()\n"
+    "def recorded(*args):\n"
+    "    with open(report, 'a') as out:\n"
+    "        out.write('asked' + chr(10))\n"
+    "    raise EOFError\n"
+    "builtins.input = recorded\n"
+    "sys.argv = ['qcw', *sys.argv[2:]]\n"
+    "from qchem_workbench.cli.main import app\n"
+    "app()\n")
+
+
+class ConsoleRun:
+    """What a run in a console did: its exit code, whether it read standard input (asked), and
+    on POSIX what it wrote to the pseudo-terminal (on Windows the console's text is not read,
+    and output is None)."""
+
+    def __init__(self, returncode: int, asked: bool, output: str | None):
+        self.returncode, self.asked, self.output = returncode, asked, output
+
+
+def in_a_console(args, report: Path, extra_env=None):
+    """A run of `qcw args` with standard input and standard output on an interactive console, as
+    a person at a terminal, or an agent whose shell tool gives commands a pseudo-terminal, runs
+    it. On Windows the child gets a new console of its own (with a hidden window); on POSIX its
+    standard input, output and error are a pseudo-terminal. input() is recorded in report
+    (_RECORDING_QCW). It returns a ConsoleRun; the run has 60 s."""
+    import subprocess
+    import sys
+
+    def run(qcw, env):
+        command = [sys.executable, "-c", _RECORDING_QCW, str(report), *args]
+        env = {**env, **(extra_env or {})}
+        if sys.platform == "win32":
+            startup = subprocess.STARTUPINFO()
+            startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+            startup.wShowWindow = 0  # SW_HIDE: the console gets no visible window
+            done = subprocess.run(command, env=env, creationflags=subprocess.CREATE_NEW_CONSOLE,
+                                  startupinfo=startup, timeout=60)
+            output = None
+        else:
+            done, output = _run_in_a_pseudo_terminal(command, env)
+        asked = "asked" in report.read_text(encoding="utf-8")
+        return ConsoleRun(done.returncode, asked, output)
+    return run
+
+
+def _run_in_a_pseudo_terminal(command, env):
+    """Run command with standard input, output and error on a new pseudo-terminal, and return
+    the finished Popen and the text it wrote. The run has 60 s."""
+    import os
+    import pty
+    import select
+    import subprocess
+
+    leader, follower = pty.openpty()
+    try:
+        process = subprocess.Popen(command, env=env, stdin=follower, stdout=follower,
+                                   stderr=follower)
+    finally:
+        os.close(follower)
+    chunks: list[bytes] = []
+    deadline = time.monotonic() + 60
+    try:
+        while True:
+            left = deadline - time.monotonic()
+            if left <= 0:
+                process.kill()
+                raise AssertionError("the command did not end within 60 s: "
+                                     + b"".join(chunks).decode(errors="replace"))
+            ready, _, _ = select.select([leader], [], [], min(left, 0.5))
+            if ready:
+                try:
+                    data = os.read(leader, 4096)
+                except OSError:  # Linux reports EIO once every follower is closed
+                    break
+                if not data:
+                    break
+                chunks.append(data)
+            elif process.poll() is not None:
+                break
+        process.wait(timeout=30)
+    finally:
+        os.close(leader)
+    return process, b"".join(chunks).decode("utf-8", errors="replace")

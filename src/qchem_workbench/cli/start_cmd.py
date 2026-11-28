@@ -274,6 +274,7 @@ def register(app: typer.Typer) -> None:
                 "scheduled jobs wait until then, so when any are pending it says "
                 "so and a second Ctrl+C within 5 s stops it. If a service already runs for this "
                 "data folder, it follows that one, and Ctrl+C only stops following; when that "
-                "service runs code from another folder, it offers to restart it. This "
+                "service runs code from another folder, it offers to restart it when a person "
+                "at a console runs it, and otherwise prints the restart commands. This "
                 "command is for people; agents and scripts use qcw service start and the --json "
                 "commands. Example: qcw start")(start)

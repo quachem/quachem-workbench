@@ -607,11 +607,14 @@ def _attached(api_env, monkeypatch) -> list:
 
 
 def _at_a_terminal(monkeypatch):
-    """A person at an interactive terminal: standard input and standard output are terminals."""
-    from qchem_workbench.cli import stale
+    """A person at an interactive console: standard input and standard output are consoles, and
+    neither QCW_ACTOR nor QCW_NO_INPUT is set."""
+    from qchem_workbench.cli import interaction
 
-    monkeypatch.setattr(stale, "stdin_is_terminal", lambda: True)
-    monkeypatch.setattr(stale, "stdout_is_terminal", lambda: True)
+    monkeypatch.setattr(interaction, "stdin_is_terminal", lambda: True)
+    monkeypatch.setattr(interaction, "stdout_is_terminal", lambda: True)
+    monkeypatch.delenv("QCW_ACTOR", raising=False)
+    monkeypatch.delenv("QCW_NO_INPUT", raising=False)
 
 
 QUESTION = "Restart the service with this install's code? [y/N]: "
@@ -637,18 +640,66 @@ def test_qcw_start_prints_the_restart_commands_when_it_cannot_ask(api_env, tmp_p
 
 def test_qcw_start_with_its_output_redirected_never_asks_even_with_a_terminal_on_stdin(
         api_env, tmp_path, monkeypatch):
-    from qchem_workbench.cli import stale
+    from qchem_workbench.cli import interaction
 
     other = _stale(api_env, tmp_path)
     stops = _restart_fake(monkeypatch)
     followed = _attached(api_env, monkeypatch)
     # qcw start > start.log: standard input is the terminal, and standard output is the
     # CliRunner's buffer, which the real check reports as no terminal.
-    monkeypatch.setattr(stale, "stdin_is_terminal", lambda: True)
+    monkeypatch.setattr(interaction, "stdin_is_terminal", lambda: True)
     result = runner.invoke(cli.app, ["start", "--no-browser"], input="y\n")
     assert result.exit_code == 0, result.output
     assert result.stdout.splitlines() == [_mismatch(other), *HINTS, ATTACHED]
     assert stops == [] and followed == [{"announce_stop": True}]
+
+
+@pytest.mark.parametrize("args, env", [
+    (["start", "--no-browser"], {"QCW_ACTOR": "claude-code"}),
+    (["--no-input", "start", "--no-browser"], {}),
+    (["start", "--no-browser"], {"QCW_NO_INPUT": "1"}),
+    (["start", "--no-browser"], {"QCW_NO_INPUT": "true"}),
+    (["start", "--no-browser"], {"QCW_NO_INPUT": "YES"}),
+    (["start", "--no-browser"], {"QCW_NO_INPUT": "on"}),
+], ids=["QCW_ACTOR", "--no-input", "QCW_NO_INPUT=1", "QCW_NO_INPUT=true", "QCW_NO_INPUT=YES",
+        "QCW_NO_INPUT=on"])
+def test_qcw_start_at_a_console_in_non_interactive_mode_prints_the_restart_commands_and_never_asks(
+        api_env, tmp_path, monkeypatch, args, env):
+    other = _stale(api_env, tmp_path)
+    stops = _restart_fake(monkeypatch)
+    followed = _attached(api_env, monkeypatch)
+    _at_a_terminal(monkeypatch)
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    result = runner.invoke(cli.app, args, input="y\n")
+    assert result.exit_code == 0, result.output
+    assert result.stdout.splitlines() == [_mismatch(other), *HINTS, ATTACHED]
+    assert stops == [] and followed == [{"announce_stop": True}]
+
+
+@pytest.mark.parametrize("value", ["", "0", "false", "no", "maybe"])
+def test_qcw_start_at_a_console_asks_when_qcw_no_input_holds_no_true_value(
+        api_env, tmp_path, monkeypatch, value):
+    _stale(api_env, tmp_path)
+    _restart_fake(monkeypatch)
+    _attached(api_env, monkeypatch)
+    _at_a_terminal(monkeypatch)
+    monkeypatch.setenv("QCW_NO_INPUT", value)
+    result = runner.invoke(cli.app, ["start", "--no-browser"], input="n\n")
+    assert result.exit_code == 0, result.output
+    assert QUESTION in result.stdout
+
+
+def test_qcw_no_input_applies_only_to_the_command_it_is_given_with(api_env, tmp_path,
+                                                                   monkeypatch):
+    _stale(api_env, tmp_path)
+    _restart_fake(monkeypatch)
+    _attached(api_env, monkeypatch)
+    _at_a_terminal(monkeypatch)
+    first = runner.invoke(cli.app, ["--no-input", "start", "--no-browser"], input="y\n")
+    second = runner.invoke(cli.app, ["start", "--no-browser"], input="n\n")
+    assert (first.exit_code, second.exit_code) == (0, 0)
+    assert QUESTION not in first.stdout and QUESTION in second.stdout
 
 
 def test_qcw_start_restarts_a_stale_service_when_the_researcher_says_yes(api_env, tmp_path,
@@ -808,6 +859,35 @@ def test_qcw_open_json_with_a_stale_service_writes_the_message_to_stderr_and_one
     document = json.loads(result.stdout)
     assert (document["schema"], document["opened"], document["started_service"]) == (
         "qcw.open.v1", True, False)
+
+
+@pytest.mark.parametrize("args, env", [
+    (["open"], {"QCW_ACTOR": "claude-code"}),
+    (["--no-input", "open"], {}),
+    (["open"], {"QCW_NO_INPUT": "1"}),
+], ids=["QCW_ACTOR", "--no-input", "QCW_NO_INPUT"])
+def test_qcw_open_at_a_console_in_non_interactive_mode_prints_the_restart_commands_and_never_asks(
+        cli_client, tmp_path, monkeypatch, args, env):
+    other = _stale(cli_client, tmp_path)
+    _at_a_terminal(monkeypatch)
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr(admin_cmds.webbrowser, "open", lambda url: True)
+    result = runner.invoke(cli.app, args, input="y\n")
+    assert result.exit_code == 0, result.output
+    assert result.stdout.splitlines() == [_mismatch(other), *HINTS,
+                                          "opened the workbench window"]
+
+
+def test_qcw_open_at_a_console_asks_when_no_condition_for_non_interactive_mode_holds(
+        cli_client, tmp_path, monkeypatch):
+    other = _stale(cli_client, tmp_path)
+    _at_a_terminal(monkeypatch)
+    monkeypatch.setattr(admin_cmds.webbrowser, "open", lambda url: True)
+    result = runner.invoke(cli.app, ["open"], input="n\n")
+    assert result.exit_code == 0, result.output
+    assert result.stdout.splitlines() == [_mismatch(other),
+                                          QUESTION + "opened the workbench window"]
 
 
 def test_qcw_open_restarts_a_stale_service_in_the_background_when_the_researcher_says_yes(

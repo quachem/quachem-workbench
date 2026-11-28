@@ -675,9 +675,10 @@ def test_every_api_operation_except_browser_approval_and_the_editor_window_has_a
         assert CliRunner().invoke(app, [*command.split()[1:], "--help"]).exit_code == 0, operation
 
 
-def test_no_command_reads_the_terminal_except_the_restart_question_asked_at_a_terminal():
-    """The one call that reads the terminal is in stale.ask_at_terminal, and no option
-    prompts. What that function does without a terminal is the next test's guarantee."""
+def test_only_the_mode_decision_reads_standard_input_and_no_option_prompts():
+    """The one call that reads standard input is in interaction.ask, which asks only in
+    interactive mode, and no option prompts. What every route into non-interactive mode does
+    with a real command is the next test's guarantee."""
     import ast
     from pathlib import Path
 
@@ -687,7 +688,7 @@ def test_no_command_reads_the_terminal_except_the_restart_question_asked_at_a_te
     for path in Path(cli_package.__file__).parent.glob("*.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         allowed = {id(node) for fn in ast.walk(tree) if isinstance(fn, ast.FunctionDef)
-                   and path.name == "stale.py" and fn.name == "ask_at_terminal"
+                   and path.name == "interaction.py" and fn.name == "ask"
                    for node in ast.walk(fn)}
         for node in ast.walk(tree):
             if isinstance(node, ast.Call) and id(node) not in allowed:
@@ -699,28 +700,60 @@ def test_no_command_reads_the_terminal_except_the_restart_question_asked_at_a_te
             assert not getattr(param, "prompt", None), f"{name} --{param.name} prompts"
 
 
-def test_a_command_run_without_a_terminal_never_waits_for_the_restart_question(tmp_path):
+def test_no_command_waits_for_input_when_run_by_an_agent_a_script_or_without_a_console(
+        tmp_path):
     """The real qcw open, run in its own process against a real service that runs other code,
-    with standard input from the null device and from a closed pipe (how a script, a scheduled
-    task or an agent runs it), prints the restart commands, never asks, and exits 0 within the
-    60 s each run has."""
+    meets the one question the command line has. Without a console (standard input from the
+    null device or a closed pipe), and in a console (a new Windows console, or a POSIX
+    pseudo-terminal) with QCW_ACTOR set, with qcw --no-input, with QCW_NO_INPUT=1 or with
+    --json, it never reads standard input, prints the restart commands and exits 0 within the
+    60 s each run has. The test that follows shows that the same console run without any of
+    them asks, so these runs reach the question."""
     import subprocess
 
-    from helpers import run_qcw_against_a_stale_service
+    from helpers import in_a_console, piped, run_qcw_against_a_stale_service
 
-    runs = run_qcw_against_a_stale_service(tmp_path, [
-        (["open", "--print-url"], subprocess.DEVNULL),
-        (["open", "--print-url"], subprocess.PIPE)])
-    for run in runs:
+    hints = ["Restart it with: qcw service restart",
+             "qcw start --restart-if-stale restarts it without asking and runs this install's "
+             "service in the terminal."]
+    without_a_console = [piped(["open", "--print-url"], subprocess.DEVNULL),
+                         piped(["open", "--print-url"], subprocess.PIPE)]
+    in_console = {
+        "QCW_ACTOR": in_a_console(["open", "--print-url"], tmp_path / "actor.txt",
+                                  {"QCW_ACTOR": "claude-code"}),
+        "--no-input": in_a_console(["--no-input", "open", "--print-url"],
+                                   tmp_path / "no-input.txt"),
+        "QCW_NO_INPUT": in_a_console(["open", "--print-url"], tmp_path / "env.txt",
+                                     {"QCW_NO_INPUT": "1"}),
+        "--json": in_a_console(["open", "--print-url", "--json"], tmp_path / "json.txt")}
+    runs = run_qcw_against_a_stale_service(tmp_path, [*without_a_console, *in_console.values()])
+    for run in runs[:2]:
         lines = run.stdout.splitlines()
         assert run.returncode == 0, run.stderr
         assert "Restart the service with this install's code?" not in run.stdout
         assert lines[0].startswith("The running workbench service runs the code in ")
-        assert lines[1:3] == [
-            "Restart it with: qcw service restart",
-            "qcw start --restart-if-stale restarts it without asking and runs this install's "
-            "service in the terminal."]
+        assert lines[1:3] == hints
         assert lines[3].startswith("file:")
+    for route, run in zip(in_console, runs[2:], strict=True):
+        assert (route, run.returncode, run.asked) == (route, 0, False)
+        if run.output is not None:  # POSIX: the pseudo-terminal's text
+            assert "Restart the service with this install's code?" not in run.output, route
+            if route != "--json":
+                assert all(hint in run.output for hint in hints), route
+
+
+def test_a_person_at_a_console_is_asked_whether_to_restart_a_service_from_another_folder(
+        tmp_path):
+    """The same real qcw open in a console with no actor label, no --no-input, no QCW_NO_INPUT
+    and text output runs in interactive mode and asks the question; the recorded answer ends
+    the input, which counts as no, so it exits 0."""
+    from helpers import in_a_console, run_qcw_against_a_stale_service
+
+    [run] = run_qcw_against_a_stale_service(tmp_path, [
+        in_a_console(["open", "--print-url"], tmp_path / "person.txt")])
+    assert (run.returncode, run.asked) == (0, True)
+    if run.output is not None:
+        assert "Restart the service with this install's code? [y/N]: " in run.output
 
 
 def test_authentication_prompts_never_appear_on_the_command_line():

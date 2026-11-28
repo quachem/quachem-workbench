@@ -739,8 +739,9 @@ def ticking(env):
 def _no_real_service(monkeypatch):
     """No test reaches or starts a real workbench service: the command line's client factory
     refuses until a test points it elsewhere (cli_client), and QCW_ACTOR from the environment
-    does not leak into a test."""
+    and QCW_NO_INPUT from the environment do not leak into a test."""
     monkeypatch.delenv("QCW_ACTOR", raising=False)
+    monkeypatch.delenv("QCW_NO_INPUT", raising=False)
     try:
         from qchem_workbench.cli import common
         from qchem_workbench.cli.client import ServiceUnavailable

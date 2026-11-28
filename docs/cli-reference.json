@@ -1,7 +1,9 @@
 {
   "commands": {
     "qcw": {
-      "options": []
+      "options": [
+        "--no-input"
+      ]
     },
     "qcw approvals": {
       "options": []

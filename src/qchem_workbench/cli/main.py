@@ -15,10 +15,16 @@ same for every command:
   130  interrupted (SIGINT, SIGTERM, or SIGBREAK on Windows)
 An error is printed as qcw.error.v1 {"schema", "error", "code"}, where "code" equals the exit
 code; an unexpected exception also carries "reason": "internal_error". The same applies to usage
-errors such as a missing argument or an unknown option. No command waits for terminal input,
-except qcw start and qcw open's question whether to restart a running service whose code comes
-from another folder, which they ask only of a person at an interactive terminal, never of a
-script or an agent (cli/stale.py).
+errors such as a missing argument or an unknown option.
+
+The command line has an interactive and a non-interactive mode, with the same commands, options
+and JSON output (cli/interaction.py). A command runs in non-interactive mode when an actor label
+is set (QCW_ACTOR or --actor), when qcw --no-input is given or QCW_NO_INPUT is true, when the
+output is JSON, or when standard input or standard output is not an interactive console. It then
+never asks a question: it uses the safe default or stops with a message that names the option to
+pass. Only in interactive mode, with a person at a console, may a command ask before a
+consequential action, as qcw start and qcw open do before they restart a service whose code
+comes from another folder (cli/stale.py).
 """
 
 import json
@@ -50,6 +56,7 @@ from . import (
     admin_cmds,
     common,
     edit_cmds,
+    interaction,
     job_cmds,
     molecule_cmds,
     project_cmds,
@@ -101,6 +108,12 @@ class QcwGroup(TyperGroup):
         argv = list(sys.argv[1:] if args is None else args)
         as_json = "--json" in argv
         try:
+            return self._main(args, prog_name, complete_var, standalone_mode, as_json, **extra)
+        finally:
+            interaction.clear_given()  # the next command, in a test's CliRunner, starts afresh
+
+    def _main(self, args, prog_name, complete_var, standalone_mode, as_json, **extra):
+        try:
             if not as_json:
                 return super().main(args=args, prog_name=prog_name, complete_var=complete_var,
                                     standalone_mode=standalone_mode, **extra)
@@ -131,9 +144,25 @@ class QcwGroup(TyperGroup):
             sys.exit(EXIT_INTERNAL)
 
 
+MODES_HELP = ("A command never asks a question when an actor label is set (QCW_ACTOR or "
+              "--actor), when --no-input is given or QCW_NO_INPUT=1 is set, when the output is "
+              "JSON, or when standard input or standard output is not an interactive console. "
+              "It then uses the safe default or stops with an error that names the option to "
+              "pass. Only a person at a console is asked, and only before a consequential "
+              "action.")
 app = typer.Typer(cls=QcwGroup, no_args_is_help=True, add_completion=False,
                   help="qchem-workbench: run quantum-chemistry jobs (working name). "
-                  + EXIT_HELP)
+                  + MODES_HELP + " " + EXIT_HELP)
+
+
+@app.callback()
+def root(no_input: Annotated[bool, typer.Option(
+        "--no-input", help="Run in non-interactive mode: no command asks a question (also "
+        "QCW_NO_INPUT=1). Give it before the command, for example qcw --no-input start")
+        ] = False) -> None:
+    interaction.record_no_input(no_input)
+
+
 engine_app = typer.Typer(no_args_is_help=True, help="Build and inspect the engine image.")
 app.add_typer(engine_app, name="engine")
 start_cmd.register(app)

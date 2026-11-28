@@ -248,12 +248,11 @@ class StopGuard:
     queued and scheduled jobs wait until the next start), and a
     second Ctrl+C within CONFIRM_SECONDS stops the service. A second Ctrl+C is the
     confirmation, rather than a typed answer, for three reasons: the researcher's hand is
-    already on the key; qcw commands do not wait for terminal input (the invariant
-    test_no_command_reads_the_terminal_except_the_restart_question_asked_at_a_terminal), and
-    reading the terminal while the service
-    prints its activity would mix the two; and a stop never cancels a job, so a light
-    confirmation is enough. When the jobs cannot be listed, the guard says so and asks for the
-    second Ctrl+C too, because it cannot rule out pending jobs.
+    already on the key; a Ctrl+C works the same in both of the command line's modes
+    (cli/interaction.py), and reading the terminal while the service prints its activity would
+    mix the two; and a stop never cancels a job, so a light confirmation is enough. When the
+    jobs cannot be listed, the guard says so and asks for the second Ctrl+C too, because it
+    cannot rule out pending jobs.
 
     on_sigint is what the service's Ctrl+C handler calls (service/host.py, _Server). It runs in
     the signal handler, so it hands the check to a thread and returns at once. Until the guard
