@@ -49,6 +49,7 @@ function Queue({ target }: { target: string }) {
     <>
       <RowTable rows={rows} rowKey={(j) => j.job_id} label={`Queue of target ${target}`}
         empty="No job is queued on this target."
+        rowHref={(j) => `#/jobs/${j.job_id}`}
         onOpen={(j) => void navigate({ to: "/jobs/$jobId", params: { jobId: j.job_id } })}
         onKey={(j, e) => {
           if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) { shift(j, e.key === "ArrowUp"); return true; }

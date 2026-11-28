@@ -58,6 +58,7 @@ export function ProjectScreen({ projectId }: { projectId: string }) {
         <Hint className="mb-3">A job set groups related jobs, such as isomers to rank by energy.</Hint>
         <ErrorNote error={sets.error} />
         <RowTable rows={sets.data?.items ?? []} rowKey={(s) => s.set_id} label="Job sets" empty="No job sets in this project."
+          rowHref={(s) => `#/sets/${s.set_id}`}
           onOpen={(s) => void navigate({ to: "/sets/$setId", params: { setId: s.set_id } })}
           columns={[
             { header: "Name", cell: (s) => s.name, fullText: (s) => s.name, className: "w-1/2" },

@@ -1,7 +1,7 @@
 // A table whose rows the researcher moves through with the arrow keys, Home and End, and opens
-// with Enter. One row is in the tab order at a time (a roving tab index), so Tab leaves the
-// table in one step.
-import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+// with Enter or one click. One row is in the tab order at a time (a roving tab index), so Tab
+// leaves the table in one step. The first cell is a link to the row's page when `rowHref` is given.
+import { useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 export interface Column<T> {
@@ -16,18 +16,31 @@ export interface Column<T> {
   fullText?: (row: T) => string;
 }
 
-export function RowTable<T>({ rows, columns, rowKey, onOpen, onKey, label, empty }: {
+const INTERACTIVE = "a, button, input, select, textarea, summary, label";
+
+function openOnClick<T>(row: T, onOpen: ((row: T) => void) | undefined) {
+  return (event: MouseEvent<HTMLTableRowElement>) => {
+    if (!onOpen || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if ((event.target as Element).closest(INTERACTIVE)) return; // the element handles its own click
+    const selection = window.getSelection();
+    if (selection && !selection.isCollapsed && selection.toString() !== "") return; // selecting text
+    onOpen(row);
+  };
+}
+
+export function RowTable<T>({ rows, columns, rowKey, onOpen, rowHref, onKey, label, empty }: {
   rows: readonly T[];
   columns: Column<T>[];
   rowKey: (row: T) => string;
   onOpen?: (row: T) => void;
+  /** The `#/...` address of a row's page: the first cell becomes a link to it (a middle click opens a new tab). */
+  rowHref?: (row: T) => string;
   /** Extra keys on a row, such as Alt+Up to move a queued job; return true when handled. */
   onKey?: (row: T, event: KeyboardEvent<HTMLTableRowElement>) => boolean;
   label: string;
   empty: string;
 }) {
   const [active, setActive] = useState(0);
-  const [focused, setFocused] = useState(false);
   const body = useRef<HTMLTableSectionElement>(null);
   const focusRow = (index: number) => {
     const clamped = Math.max(0, Math.min(rows.length - 1, index));
@@ -51,14 +64,9 @@ export function RowTable<T>({ rows, columns, rowKey, onOpen, onKey, label, empty
   };
   if (rows.length === 0) return <p className="text-muted-foreground">{empty}</p>;
   const current = Math.min(active, rows.length - 1);
-  // A cut-off cell's full text, for the focused row: the title shows only on mouse hover, so a
-  // keyboard user reads it here. It is hidden from screen readers, which read the cells in full.
-  const long = columns.filter((c) => c.fullText);
-  const fullLine = focused && long.length > 0
-    ? long.map((c) => `${c.header}: ${c.fullText!(rows[current]!)}`).join(" · ") : null;
   // The class names depend only on the columns, so they are joined once per render, not once per
   // cell: a page of 200 jobs has 1,200 cells.
-  const rowClass = cn("h-9 border-t border-row-line text-text2 outline-none hover:bg-head/60",
+  const rowClass = cn("h-9 border-t border-row-line text-text2 outline-none hover:bg-brand-tint/60",
     "focus:bg-brand-tint focus:shadow-[inset_3px_0_0_var(--accent)]", onOpen && "cursor-pointer");
   const cellClass = columns.map((c, i) => cn("px-3 py-1 align-middle whitespace-nowrap", i === 0 && "font-medium text-foreground",
     c.fullText && "max-w-0 w-1/3", c.className));
@@ -74,26 +82,29 @@ export function RowTable<T>({ rows, columns, rowKey, onOpen, onKey, label, empty
             ))}
           </tr>
         </thead>
-        <tbody ref={body} onFocus={() => setFocused(true)}
-          onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false); }}>
+        <tbody ref={body}>
           {rows.map((row, index) => (
             <tr key={rowKey(row)} tabIndex={index === current ? 0 : -1}
               className={rowClass}
               onFocus={() => setActive(index)} onKeyDown={(e) => keyDown(row, index, e)}
-              onDoubleClick={onOpen ? () => onOpen(row) : undefined}>
+              onClick={openOnClick(row, onOpen)}>
               {columns.map((c, i) => (
                 <td key={c.header} className={cellClass[i]}>
-                  {c.fullText ? <span className="block truncate" title={c.fullText(row)}>{c.cell(row)}</span> : c.cell(row)}
+                  {cellContent(c, row, i === 0 && rowHref ? rowHref(row) : undefined)}
                 </td>
               ))}
             </tr>
           ))}
         </tbody>
       </table>
-      {fullLine && (
-        <p aria-hidden="true" data-testid="row-full-text"
-          className="border-t border-row-line bg-head px-3 py-1.5 text-xs break-words text-text2">{fullLine}</p>
-      )}
     </div>
   );
+}
+
+function cellContent<T>(column: Column<T>, row: T, href: string | undefined): ReactNode {
+  const content = href === undefined ? column.cell(row) : (
+    <a href={href} tabIndex={-1}
+      className="font-medium text-foreground underline decoration-border underline-offset-2 hover:decoration-current">
+      {column.cell(row)}</a>);
+  return column.fullText ? <span className="block truncate" title={column.fullText(row)}>{content}</span> : content;
 }

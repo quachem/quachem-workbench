@@ -32,7 +32,7 @@ export function JobTable({ jobs, label }: { jobs: JobOut[]; label: string }) {
     { header: "Submitted", cell: (j) => <span className="text-muted-foreground" title={submittedBy(j)}>{formatLocal(j.created_at)}{j.route === "cli" ? " (command line)" : ""}</span> },
   ];
   return <RowTable rows={jobs} columns={columns} rowKey={(j) => j.job_id} label={label}
-    empty="No jobs match." onOpen={(j) => void navigate({ to: "/jobs/$jobId", params: { jobId: j.job_id } })} />;
+    empty="No jobs match." rowHref={(j) => `#/jobs/${j.job_id}`} onOpen={(j) => void navigate({ to: "/jobs/$jobId", params: { jobId: j.job_id } })} />;
 }
 
 export function JobsScreen() {

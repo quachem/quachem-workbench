@@ -35,6 +35,7 @@ export function ProjectsScreen() {
         <ErrorNote error={projects.error} />
         <RowTable rows={projects.data ?? []} rowKey={(p) => p.project_id} label="Projects"
           empty="No projects yet. Create one below."
+          rowHref={(p) => `#/projects/${p.project_id}`}
           onOpen={(p) => void navigate({ to: "/projects/$projectId", params: { projectId: p.project_id } })}
           columns={[
             { header: "Name", cell: (p) => p.name, fullText: (p) => p.name, className: "w-1/4" },

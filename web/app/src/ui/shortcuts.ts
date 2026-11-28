@@ -24,6 +24,7 @@ export const TABLE_KEYS = [
   { keys: "Up, Down", description: "Move between rows of a table" },
   { keys: "Home, End", description: "First or last row" },
   { keys: "Enter", description: "Open the selected row" },
+  { keys: "Click a row", description: "Open it" },
   { keys: "Alt+Up, Alt+Down", description: "Move a queued job up or down its queue" },
   { keys: "Escape", description: "Close a dialog or cancel" },
 ];

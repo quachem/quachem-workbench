@@ -35,18 +35,51 @@ describe("a keyboard table", () => {
     expect([cell.textContent, span.title, span.classList.contains("truncate")]).toEqual([text, text, true]);
   });
 
-  it("shows the focused row's full text in a line under the table, so a keyboard user can read a cut-off cell", async () => {
-    const long = [{ id: "a", text: "Optimisation then frequencies, r2scan-3c/def2-mtzvpp" }, { id: "b", text: "Single point, b3lyp-d3bj/def2-tzvp" }];
-    render(<><RowTable rows={long} rowKey={(r) => r.id} label="Rows" empty="none"
-      columns={[{ header: "ID", cell: (r) => r.id }, { header: "Calculation", cell: (r) => r.text, fullText: (r) => r.text }]} />
-    <button type="button">after</button></>);
-    expect(screen.queryByTestId("row-full-text")).toBeNull();
-    const user = userEvent.setup();
-    await user.tab();
-    expect(screen.getByTestId("row-full-text").textContent).toBe("Calculation: Optimisation then frequencies, r2scan-3c/def2-mtzvpp");
-    await user.keyboard("{ArrowDown}");
-    expect(screen.getByTestId("row-full-text").textContent).toBe("Calculation: Single point, b3lyp-d3bj/def2-tzvp");
-    await user.tab();
+  it("opens a row with one click anywhere on the row", async () => {
+    const open = vi.fn();
+    render(<RowTable rows={rows} rowKey={(r) => r.id} label="Rows" empty="none" onOpen={open} rowHref={(r) => `#/x/${r.id}`}
+      columns={[{ header: "ID", cell: (r) => r.id }, { header: "Other", cell: () => "text" }]} />);
+    await userEvent.setup().click(screen.getAllByText("text")[1]!);
+    expect(open).toHaveBeenCalledWith({ id: "b" });
+  });
+
+  it("shows the first cell as a link to the row's page", () => {
+    render(<RowTable rows={rows} rowKey={(r) => r.id} label="Rows" empty="none" onOpen={() => {}} rowHref={(r) => `#/x/${r.id}`}
+      columns={[{ header: "ID", cell: (r) => r.id }]} />);
+    expect(screen.getByRole("link", { name: "a" }).getAttribute("href")).toBe("#/x/a");
+  });
+
+  it("leaves a click on a button inside a row to the button", async () => {
+    const open = vi.fn();
+    const press = vi.fn();
+    render(<RowTable rows={rows} rowKey={(r) => r.id} label="Rows" empty="none" onOpen={open}
+      columns={[{ header: "ID", cell: (r) => <button type="button" onClick={press}>{`act ${r.id}`}</button> }]} />);
+    await userEvent.setup().click(screen.getByRole("button", { name: "act a" }));
+    expect([press.mock.calls.length, open.mock.calls.length]).toEqual([1, 0]);
+  });
+
+  it("does not open a row when the researcher selects text in it", async () => {
+    const open = vi.fn();
+    render(<RowTable rows={rows} rowKey={(r) => r.id} label="Rows" empty="none" onOpen={open}
+      columns={[{ header: "ID", cell: (r) => r.id }]} />);
+    const cell = screen.getByText("b");
+    const spy = vi.spyOn(window, "getSelection").mockReturnValue({ toString: () => "b", isCollapsed: false } as Selection);
+    await userEvent.setup().click(cell);
+    spy.mockRestore();
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it("marks an openable row with the pointer cursor", () => {
+    render(<RowTable rows={rows} rowKey={(r) => r.id} label="Rows" empty="none" onOpen={() => {}}
+      columns={[{ header: "ID", cell: (r) => r.id }]} />);
+    expect(screen.getAllByRole("row")[1]!.className).toContain("cursor-pointer");
+  });
+
+  it("shows no full-text line under the table", async () => {
+    const long = [{ id: "a", text: "Optimisation then frequencies" }];
+    render(<RowTable rows={long} rowKey={(r) => r.id} label="Rows" empty="none"
+      columns={[{ header: "ID", cell: (r) => r.id }, { header: "Calculation", cell: (r) => r.text, fullText: (r) => r.text }]} />);
+    await userEvent.setup().tab();
     expect(screen.queryByTestId("row-full-text")).toBeNull();
   });
 
