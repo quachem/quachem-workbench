@@ -266,7 +266,7 @@ def test_a_molecule_with_an_element_its_basis_lacks_exits_2_naming_molecule_basi
     assert result.exit_code == 2
     error = json.loads(result.output)["error"]
     assert "molecule 'rnf2'" in error
-    assert "sto-3g does not cover Rn" in error
+    assert "STO-3G does not cover Rn" in error
     assert fake.bundles == []
 
 
