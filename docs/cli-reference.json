@@ -344,7 +344,8 @@
     },
     "qcw sets show": {
       "options": [
-        "--json"
+        "--json",
+        "--unit"
       ]
     },
     "qcw settings": {

@@ -8,9 +8,13 @@ The method is a workbench choice, provisional until the chemist collaborator's r
   line width (web/app/src/chem/spectrum.ts, broadened). Both are scaled to 0..1 over the
   compared range, a transmittance trace turned over (1 - T) as the job page does, and the score
   is their cosine similarity.
-- A measured peak list is paired one-to-one with the scaled modes of at least 1 km/mol: the
-  closest pair first, each peak and mode used once, and only within 60 cm-1. The score is the
-  fraction of measured peaks paired times exp(-mean |difference| / 30 cm-1).
+- A measured peak list is paired one-to-one with the molecule's strong bands: the scaled real
+  modes between 400 and 4000 cm-1 with at least 5% of the intensity of the strongest of them.
+  The closest pair comes first, each peak and band is used once, and only pairs within 60 cm-1
+  count. The score is the fraction of measured peaks paired, times the fraction of strong bands
+  paired, times exp(-mean |difference| / 30 cm-1), so both a missing measured peak and a strong
+  band with nothing measured near it lower it.
+- The set's best match is named only when its score leads the next one by BEST_MARGIN or more.
 """
 
 import math
@@ -23,7 +27,21 @@ GRID_TO_CM1 = 4000.0
 GRID_STEP_CM1 = 2.0
 PAIR_WINDOW_CM1 = 60.0
 PAIR_SCALE_CM1 = 30.0
-MIN_INTENSITY_KM_MOL = 1.0  # as the job page's pairing (spectrum.ts, matchPeaks)
+STRONG_FRACTION = 0.05
+BEST_MARGIN = 0.10
+
+PEAK_EXPLANATION = (
+    "Peak-list score: 1 means every measured peak has a strong predicted band within a few cm⁻¹ "
+    "and every strong predicted band has a measured peak; 0 means no measured peak is within "
+    "60 cm⁻¹ of a strong predicted band. A strong band has at least 5% of the intensity of the "
+    "molecule's strongest band between 400 and 4000 cm⁻¹.")
+TRACE_EXPLANATION = (
+    "Spectrum score: the cosine similarity of the predicted and measured curves, each scaled to "
+    "0–1 over the range they share; 1 means the two curves have the same shape.")
+COMMON_EXPLANATION = (
+    "Scores from a peak list and from a spectrum file are not on one scale, so compare scores of "
+    "one kind only. Unscaled harmonic frequencies lie above the measured bands and lower the "
+    "score; a published scale factor for the method gives a fairer comparison.")
 
 
 @dataclass(frozen=True)
@@ -99,14 +117,25 @@ def _trace_score(modes, factor: float, fwhm: float, trace: Trace) -> float:
     return 0.0 if norms == 0 else min(1.0, max(0.0, dot / norms))
 
 
+def strong_bands(modes: Sequence[tuple[float, float]], factor: float) -> list[int]:
+    """The indices of the strong bands: scaled real modes between 400 and 4000 cm-1 with at least
+    STRONG_FRACTION of the intensity of the strongest of them."""
+    inside = [m for m, (f, _) in enumerate(modes)
+              if f > 0 and GRID_FROM_CM1 <= f * factor <= GRID_TO_CM1]
+    strongest = max((modes[m][1] for m in inside), default=0.0)
+    if strongest <= 0:
+        return []
+    return [m for m in inside if modes[m][1] >= STRONG_FRACTION * strongest]
+
+
 def pair_peaks(modes: Sequence[tuple[float, float]], factor: float,
                peaks: Sequence[float]) -> list[tuple[int, int, float]]:
-    """(peak index, mode index, scaled mode minus peak) for each pairing, one-to-one, closest
-    first, within PAIR_WINDOW_CM1."""
+    """(peak index, mode index, scaled mode minus peak) for each pairing of a measured peak with
+    a strong band, one-to-one, closest first, within PAIR_WINDOW_CM1."""
     candidates = sorted(
-        (abs(f * factor - p), k, m, f * factor - p)
-        for k, p in enumerate(peaks) for m, (f, i) in enumerate(modes)
-        if f > 0 and i >= MIN_INTENSITY_KM_MOL and abs(f * factor - p) <= PAIR_WINDOW_CM1)
+        (abs(modes[m][0] * factor - p), k, m, modes[m][0] * factor - p)
+        for k, p in enumerate(peaks) for m in strong_bands(modes, factor)
+        if abs(modes[m][0] * factor - p) <= PAIR_WINDOW_CM1)
     used_peaks: set[int] = set()
     used_modes: set[int] = set()
     pairs = []
@@ -125,8 +154,20 @@ def _peak_score(modes, factor: float, peaks: Peaks) -> float:
     pairs = pair_peaks(modes, factor, peaks.wavenumbers)
     if not pairs:
         return 0.0
+    strong = len(strong_bands(modes, factor))
     mean = sum(abs(d) for _, _, d in pairs) / len(pairs)
-    return len(pairs) / len(peaks.wavenumbers) * math.exp(-mean / PAIR_SCALE_CM1)
+    return (len(pairs) / len(peaks.wavenumbers) * len(pairs) / strong
+            * math.exp(-mean / PAIR_SCALE_CM1))
+
+
+def best_match(scores: Sequence[tuple[str, float | None]]) -> str | None:
+    """The key of the highest score when it is above 0 and leads the next by BEST_MARGIN."""
+    ranked = sorted((s, k) for k, s in scores if s is not None)[::-1]
+    if not ranked or ranked[0][0] <= 0:
+        return None
+    if len(ranked) > 1 and ranked[0][0] - ranked[1][0] < BEST_MARGIN - 1e-12:
+        return None
+    return ranked[0][1]
 
 
 def match_score(modes: Sequence[tuple[float, float]], factor: float, fwhm: float,

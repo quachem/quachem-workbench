@@ -12,13 +12,18 @@ from urllib.parse import quote
 import typer
 from pydantic import ValidationError
 
-from ..api.models import MAX_FILE_PATH_CHARS, RELATIVE_PATH_PATTERN
+from ..api.models import MAX_FILE_PATH_CHARS, MAX_TRACE_POINTS, RELATIVE_PATH_PATTERN
 from ..chem.materialise import build_molecules
 from ..core.basis import check_basis_covers, check_method_basis_covers
 from ..core.calculation import resolve
 from ..core.errors import InputError, SettingError
 from ..core.inputfile import load_job_input, referenced_files
-from ..core.isomers import Conditions, conditions_text
+from ..core.isomers import (
+    Conditions,
+    EnergyUnit,
+    conditions_text,
+    convert,
+)
 from ..core.methods import METHODS
 from . import common
 from .client import ApiError, ServiceClient, ServiceUnavailable, parse_events
@@ -650,12 +655,15 @@ def list_sets(project: Annotated[str, typer.Option(help="Project name or ID")],
     emit(document("qcw.sets.v1", sets=sets, total=total, offset=start), as_json, text)
 
 
+# The largest measured spectrum file `qcw sets match` reads.
+MAX_SPECTRUM_BYTES = 20_000_000
+
 PROVISIONAL_COLUMNS = ("ΔE+ZPE, ΔH and the populations are provisional until a chemist reviews "
                        "how the workbench computes them.")
 
 
-def _kj(value: float | None) -> str:
-    return "" if value is None else f"{value:.1f}"
+def _energy(kj: float | None, unit: EnergyUnit) -> str:
+    return "" if kj is None else f"{convert(kj, unit):.2f}"
 
 
 def population_text(value: float | None) -> str:
@@ -665,9 +673,9 @@ def population_text(value: float | None) -> str:
     return f"{value * 100:.1f}%" if value >= 0.0005 else "<0.1%"
 
 
-def print_comparison(comparison: dict) -> None:
+def print_comparison(comparison: dict, unit: EnergyUnit = "kJ/mol") -> None:
     """The set's comparison as GET /sets/{set_id}/comparison gives it: each level of theory
-    with its ranking sentence, warnings and a table in kJ/mol."""
+    with its ranking sentence, warnings and a table in `unit`."""
     typer.echo(comparison["gas_phase"])
     if comparison["stand_in"]:
         typer.echo("STAND-IN VALUES from the stub engine: no calculation was run, so they must "
@@ -676,31 +684,46 @@ def print_comparison(comparison: dict) -> None:
         conditions = group["conditions"]
         by = (f"ranked by G at {conditions_text(Conditions(**conditions))}"
               if group["rank_by"] == "dG" and conditions else "ranked by E")
+        rows = group["rows"]
+        mixed_spin = len({r["spin_state"] for r in rows if r["spin_state"]}) > 1
+        mixed_stub = len({r["stand_in"] for r in rows if r["formula"]}) > 1
         typer.echo("")
-        typer.echo(f"{group['level']}, {by}")
-        if group["sentence"]:
-            typer.echo(f"  {group['sentence']}")
+        typer.echo(f"{group['level']}, {by}" if group["lowest"] else group["level"])
+        lines = ((group["sentences"] or {}).get(unit), group["summary_note"],
+                 group["rank_by_reason"])
+        for line in lines:
+            if line:
+                typer.echo(f"  {line}")
         for warning in group["warnings"]:
             typer.echo(f"  warning: {warning}")
-        rows = group["rows"]
-        width = max([len("Molecule"), *(len(r["name"]) for r in rows)])
-        typer.echo(f"  {'Rank':<5}{'Molecule':<{width}}  {'ΔE':>8}{'ΔE+ZPE':>9}{'ΔG':>8}"
-                   f"{'ΔH':>8}{'Population':>12}  Check")
+
+        def label(r: dict, spin: bool = mixed_spin, stub: bool = mixed_stub) -> str:
+            extra = [r["spin_state"]] if spin and r["spin_state"] else []
+            extra += ["stand-in"] if stub and r["stand_in"] else []
+            return r["name"] + (f" ({', '.join(extra)})" if extra else "")
+        width = max([len("Molecule"), *(len(label(r)) for r in rows)])
+        typer.echo(f"  {'Rank':<5}{'Molecule':<{width}}  {'ΔE':>10}{'ΔE+ZPE':>10}{'ΔG':>10}"
+                   f"{'ΔH':>10}{'Population':>12}  Check")
         for r in rows:
             rank = "" if r["rank"] is None else str(r["rank"])
-            typer.echo(f"  {rank:<5}{r['name']:<{width}}  {_kj(r['delta_e_kj']):>8}"
-                       f"{_kj(r['delta_e_zpe_kj']):>9}{_kj(r['delta_g_kj']):>8}"
-                       f"{_kj(r['delta_h_kj']):>8}{population_text(r['population']):>12}  "
+            typer.echo(f"  {rank:<5}{label(r):<{width}}  {_energy(r['delta_e_kj'], unit):>10}"
+                       f"{_energy(r['delta_e_zpe_kj'], unit):>10}"
+                       f"{_energy(r['delta_g_kj'], unit):>10}"
+                       f"{_energy(r['delta_h_kj'], unit):>10}"
+                       f"{population_text(r['population']):>12}  "
                        f"{r['minimum_check']}" + (f"; {r['note']}" if r["note"] else ""))
-        typer.echo("  Relative energies in kJ/mol. " + PROVISIONAL_COLUMNS)
+        typer.echo(f"  Relative energies in {unit}. " + PROVISIONAL_COLUMNS)
         if group["population_note"]:
             typer.echo(f"  {group['population_note']}")
 
 
 @sets_app.command("show", help="Show a job set, its jobs and the comparison of their energies: "
                   "each level of theory ranked lowest first, with ΔE, ΔE+ZPE, ΔG, ΔH, "
-                  "Boltzmann populations and a minimum check per job. Example: qcw sets show SET")
+                  "Boltzmann populations and a minimum check per job. Example: qcw sets show SET "
+                  "--unit kcal/mol")
 def show_set(set_id: Annotated[str, typer.Argument(help="Job-set ID")],
+             unit: Annotated[EnergyUnit, typer.Option(
+                 help="Unit of the relative energies and the ranking sentence")] = "kJ/mol",
              as_json: JsonOption = False) -> None:
     client = common.service(None, as_json)
     body = api(as_json, lambda: client.get(_url("sets", set_id)))
@@ -709,7 +732,7 @@ def show_set(set_id: Annotated[str, typer.Argument(help="Job-set ID")],
     def text() -> None:
         _print_set(body)
         typer.echo("")
-        print_comparison(comparison)
+        print_comparison(comparison, unit)
     emit(document("qcw.set.v1", set=body, comparison=comparison), as_json, text)
 
 
@@ -738,8 +761,16 @@ def match_set(set_id: Annotated[str, typer.Argument(help="Job-set ID")],
     body: dict[str, Any] = {"factor": factor, "fwhm": fwhm}
     try:
         if spectrum is not None:
+            size = spectrum.stat().st_size
+            if size > MAX_SPECTRUM_BYTES:
+                fail(f"{spectrum} is {size / 1e6:.1f} MB; a measured spectrum file may be at most "
+                     f"{MAX_SPECTRUM_BYTES // 1_000_000} MB", EXIT_INPUT, as_json)
             measured = read_spectrum(spectrum.name, spectrum.read_text("utf-8", errors="replace"),
                                      kind)
+            if len(measured.x) > MAX_TRACE_POINTS:
+                fail(f"{spectrum} has {len(measured.x)} points; the comparison reads at most "
+                     f"{MAX_TRACE_POINTS}, so thin the spectrum or cut it to 400-4000 cm-1 first",
+                     EXIT_INPUT, as_json)
             body["trace"] = {"x": measured.x, "y": measured.y, "kind": measured.kind}
         else:
             body["peaks"] = read_peaks(peaks or "")
@@ -751,9 +782,12 @@ def match_set(set_id: Annotated[str, typer.Argument(help="Job-set ID")],
     def text() -> None:
         for rank, row in enumerate(out["rows"], start=1):
             score = "" if row["score"] is None else f"{row['score']:.2f}"
+            best = "  best match" if row["job_id"] == out["best_job_id"] else ""
             typer.echo(f"  {rank if row['score'] is not None else '':<4}{row['name']:<30} "
-                       f"{score:>5}" + (f"  ({row['reason']})" if row["reason"] else ""))
-        typer.echo(out["note"])
+                       f"{score:>5}" + (f"  ({row['reason']})" if row["reason"] else "") + best)
+        for line in (out["best_note"], out["explanation"], out["note"]):
+            if line:
+                typer.echo(line)
     emit(document("qcw.spectrum-match.v1", **out), as_json, text)
 
 

@@ -185,6 +185,20 @@ def test_a_set_comparison_warns_whenever_its_lowest_structure_is_not_a_minimum()
     assert any("is not a minimum, so this ranking may be wrong" in w for w in group.warnings)
 
 
+def test_a_ranking_led_by_an_unchecked_structure_always_says_it_assumes_a_minimum():
+    from qchem_workbench.core.isomers import UNCHECKED_CAUTION, compare
+
+    [group] = compare([_isomer("a", -1.0, minimum=None), _isomer("b", -1.01, minimum=None)])
+    assert UNCHECKED_CAUTION in group.warnings
+
+
+def test_a_set_comparison_never_ranks_structures_of_different_charge_together():
+    from qchem_workbench.core.isomers import compare
+
+    [group] = compare([_isomer("a", -1.0), _isomer("b", -1.01).model_copy(update={"charge": 1})])
+    assert (group.lowest, [r.delta_e_kj for r in group.rows]) == (None, [None, None])
+
+
 def test_boltzmann_populations_are_given_only_when_every_structure_has_a_gibbs_energy():
     from qchem_workbench.core.isomers import compare
 

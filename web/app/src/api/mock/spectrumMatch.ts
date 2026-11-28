@@ -9,7 +9,17 @@ const GRID_TO = 4000;
 const GRID_STEP = 2;
 const PAIR_WINDOW = 60;
 const PAIR_SCALE = 30;
-const MIN_INTENSITY = 1;
+const STRONG_FRACTION = 0.05;
+export const BEST_MARGIN = 0.1;
+
+export const PEAK_EXPLANATION = "Peak-list score: 1 means every measured peak has a strong predicted band within a few " +
+  "cm⁻¹ and every strong predicted band has a measured peak; 0 means no measured peak is within 60 cm⁻¹ of a strong " +
+  "predicted band. A strong band has at least 5% of the intensity of the molecule's strongest band between 400 and 4000 cm⁻¹.";
+export const TRACE_EXPLANATION = "Spectrum score: the cosine similarity of the predicted and measured curves, each " +
+  "scaled to 0–1 over the range they share; 1 means the two curves have the same shape.";
+export const COMMON_EXPLANATION = "Scores from a peak list and from a spectrum file are not on one scale, so compare " +
+  "scores of one kind only. Unscaled harmonic frequencies lie above the measured bands and lower the score; a " +
+  "published scale factor for the method gives a fairer comparison.";
 
 export const SPECTRUM_MATCH_NOTE = "A match score compares the shapes of the predicted and measured spectra; it suggests which candidate fits best and does not prove the structure. The method is provisional.";
 
@@ -57,11 +67,19 @@ function traceScore(modes: readonly [number, number][], factor: number, fwhm: nu
   return norms === 0 ? 0 : Math.min(1, Math.max(0, dot / norms));
 }
 
+/** The strong bands: scaled real modes in 400-4000 cm-1 with at least 5% of the strongest one's intensity. */
+export function strongBands(modes: readonly [number, number][], factor: number): number[] {
+  const inside = modes.map((_, m) => m).filter((m) => modes[m]![0] > 0 && modes[m]![0] * factor >= GRID_FROM && modes[m]![0] * factor <= GRID_TO);
+  const strongest = Math.max(0, ...inside.map((m) => modes[m]![1]));
+  return strongest <= 0 ? [] : inside.filter((m) => modes[m]![1] >= STRONG_FRACTION * strongest);
+}
+
 function peakScore(modes: readonly [number, number][], factor: number, peaks: readonly number[]): number {
+  const strong = strongBands(modes, factor);
   const candidates: [number, number, number, number][] = [];
-  peaks.forEach((p, k) => modes.forEach(([f, i], m) => {
-    const d = f * factor - p;
-    if (f > 0 && i >= MIN_INTENSITY && Math.abs(d) <= PAIR_WINDOW) candidates.push([Math.abs(d), k, m, d]);
+  peaks.forEach((p, k) => strong.forEach((m) => {
+    const d = modes[m]![0] * factor - p;
+    if (Math.abs(d) <= PAIR_WINDOW) candidates.push([Math.abs(d), k, m, d]);
   }));
   candidates.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
   const usedPeaks = new Set<number>();
@@ -75,7 +93,15 @@ function peakScore(modes: readonly [number, number][], factor: number, peaks: re
   }
   if (diffs.length === 0) return 0;
   const mean = diffs.reduce((s, d) => s + Math.abs(d), 0) / diffs.length;
-  return diffs.length / peaks.length * Math.exp(-mean / PAIR_SCALE);
+  return diffs.length / peaks.length * diffs.length / strong.length * Math.exp(-mean / PAIR_SCALE);
+}
+
+/** The key of the highest score when it is above 0 and leads the next by BEST_MARGIN. */
+export function bestMatch(scores: readonly [string, number | null][]): string | null {
+  const ranked = scores.filter(([, s]) => s !== null).map(([k, s]) => [k, s!] as const).sort((a, b) => b[1] - a[1]);
+  if (ranked.length === 0 || ranked[0]![1] <= 0) return null;
+  if (ranked.length > 1 && ranked[0]![1] - ranked[1]![1] < BEST_MARGIN - 1e-12) return null;
+  return ranked[0]![0];
 }
 
 /** The score, 0 to 1, of the predicted modes ([harmonic cm-1, km/mol]) against a measurement. */

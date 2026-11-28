@@ -18,7 +18,8 @@ import depictionSvg from "./depiction.svg?raw";
 import preparedJson from "./prepared.json";
 import { zipFiles } from "./zip";
 import { compareIsomers, hillFormula, type IsomerInput } from "./isomers";
-import { matchScore, SPECTRUM_MATCH_NOTE, type MeasuredInput } from "./spectrumMatch";
+import { BEST_MARGIN, bestMatch, COMMON_EXPLANATION, matchScore, PEAK_EXPLANATION, SPECTRUM_MATCH_NOTE, TRACE_EXPLANATION,
+  type MeasuredInput } from "./spectrumMatch";
 import resultsJson from "./results.json";
 import { SEED_JOBS, SEED_PROJECTS, SEED_SETS, START } from "./seed";
 
@@ -680,9 +681,16 @@ export class MockWorkbench implements WorkbenchApi {
       const done = result?.summary.status === "completed";
       const r = result?.result;
       const t = done ? r!.thermochemistry ?? null : null;
+      const grid = done ? r!.provenance.settings.grid_level?.value : undefined;
       return { job_id: job.out.job_id, name: job.out.name, method: job.out.method, basis: job.out.basis,
         elements: done ? [...(r!.final_molecule?.elements ?? [])] : null,
         energy_hartree: done ? r!.energy_hartree ?? null : null,
+        charge: done ? r!.final_molecule?.charge ?? 0 : 0,
+        multiplicity: done ? r!.final_molecule?.multiplicity ?? 1 : 1,
+        pending: !TERMINAL.includes(job.out.state),
+        grid_level: typeof grid === "number" ? grid : null,
+        ecp: done ? r!.provenance.ecp ?? null : null,
+        stand_in: done && result!.summary.stand_in,
         gibbs_hartree: t?.gibbs_hartree ?? null, zpe_hartree: t?.zpe_hartree ?? null,
         enthalpy_hartree: t?.enthalpy_hartree ?? null,
         conditions: t ? { temperature_k: t.temperature_k, pressure_pa: t.pressure_pa } : null,
@@ -714,7 +722,14 @@ export class MockWorkbench implements WorkbenchApi {
     });
     const order = rows.map((r, i) => [r, i] as const).sort(([a, i], [b, j]) =>
       (a.score === null ? 1 : 0) - (b.score === null ? 1 : 0) || (b.score ?? 0) - (a.score ?? 0) || i - j);
-    return { rows: order.map(([r]) => r), note: SPECTRUM_MATCH_NOTE };
+    const sorted = order.map(([r]) => r);
+    const best = bestMatch(sorted.map((r) => [r.job_id, r.score]));
+    const kind = body.trace ? "trace" as const : "peaks" as const;
+    return { rows: sorted, kind, best_job_id: best, note: SPECTRUM_MATCH_NOTE,
+      best_note: best !== null ? null : sorted.some((r) => r.score)
+        ? `No molecule's score leads the next by ${BEST_MARGIN.toFixed(2)} or more, so the workbench names no best match.`
+        : "Every score is 0, so no molecule matches the measured spectrum.",
+      explanation: `${kind === "trace" ? TRACE_EXPLANATION : PEAK_EXPLANATION} ${COMMON_EXPLANATION}` };
   }
 
   async cancelSet(setId: string): Promise<SetOut> {

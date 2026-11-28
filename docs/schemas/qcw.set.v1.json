@@ -105,7 +105,7 @@
               "type": "null"
             }
           ],
-          "description": "The name of the lowest structure in the ranking.",
+          "description": "The name of the lowest structure in the ranking; null when there is nothing to rank.",
           "title": "Lowest"
         },
         "population_note": {
@@ -117,6 +117,7 @@
               "type": "null"
             }
           ],
+          "description": "What the populations assume, or why there are none.",
           "title": "Population Note"
         },
         "rank_by": {
@@ -127,6 +128,18 @@
           "title": "Rank By",
           "type": "string"
         },
+        "rank_by_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the group is ranked by E, when it is.",
+          "title": "Rank By Reason"
+        },
         "rows": {
           "items": {
             "$ref": "#/$defs/IsomerRow"
@@ -134,19 +147,51 @@
           "title": "Rows",
           "type": "array"
         },
-        "sentence": {
+        "sentences": {
           "anyOf": [
             {
-              "type": "string"
+              "additionalProperties": {
+                "type": "string"
+              },
+              "propertyNames": {
+                "enum": [
+                  "kJ/mol",
+                  "kcal/mol",
+                  "eV"
+                ]
+              },
+              "type": "object"
             },
             {
               "type": "null"
             }
           ],
-          "description": "The ranking in one sentence, by rank_by.",
-          "title": "Sentence"
+          "description": "The ranking in one sentence, by rank_by, in each unit.",
+          "title": "Sentences"
         },
-        "sentence_e": {
+        "sentences_e": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "propertyNames": {
+                "enum": [
+                  "kJ/mol",
+                  "kcal/mol",
+                  "eV"
+                ]
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The ranking in one sentence, by E, in each unit.",
+          "title": "Sentences E"
+        },
+        "summary_note": {
           "anyOf": [
             {
               "type": "string"
@@ -155,8 +200,8 @@
               "type": "null"
             }
           ],
-          "description": "The ranking in one sentence, by E.",
-          "title": "Sentence E"
+          "description": "Why a group has no ranking, when it has none.",
+          "title": "Summary Note"
         },
         "warnings": {
           "items": {
@@ -171,10 +216,12 @@
         "rows",
         "warnings",
         "rank_by",
+        "rank_by_reason",
         "conditions",
         "lowest",
-        "sentence",
-        "sentence_e",
+        "sentences",
+        "sentences_e",
+        "summary_note",
         "population_note"
       ],
       "title": "IsomerGroup",
@@ -250,6 +297,7 @@
               "type": "null"
             }
           ],
+          "description": "Hill formula with the charge, such as C2H4O+.",
           "title": "Formula"
         },
         "gibbs_hartree": {
@@ -295,7 +343,7 @@
               "type": "null"
             }
           ],
-          "description": "Boltzmann population (0..1) from \u0394G at the Gibbs energies' temperature; null unless every row of the group has a \u0394G (provisional).",
+          "description": "Boltzmann population (0..1) from \u0394G at the Gibbs energies' temperature (provisional).",
           "title": "Population"
         },
         "rank": {
@@ -307,14 +355,32 @@
               "type": "null"
             }
           ],
-          "description": "1 for the lowest structure in the group's ranking; null for a row without the ranked energy.",
+          "description": "1 for the lowest structure in the group's ranking; null for a row without the ranked energy, or a group with one row.",
           "title": "Rank"
+        },
+        "spin_state": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "singlet, doublet, triplet, ...",
+          "title": "Spin State"
+        },
+        "stand_in": {
+          "description": "The stub engine wrote this row's result.",
+          "title": "Stand In",
+          "type": "boolean"
         }
       },
       "required": [
         "job_id",
         "name",
         "formula",
+        "spin_state",
         "energy_hartree",
         "gibbs_hartree",
         "rank",
@@ -324,7 +390,8 @@
         "delta_h_kj",
         "population",
         "minimum_check",
-        "note"
+        "note",
+        "stand_in"
       ],
       "title": "IsomerRow",
       "type": "object"

@@ -994,6 +994,12 @@ class SpectrumMatchOut(BaseModel):
     highest score first; jobs without frequencies come last."""
 
     rows: list[SpectrumMatchRow]
+    kind: Literal["peaks", "trace"] = Field(description="What the scores compare against.")
+    explanation: str = Field(description="What a score of this kind means, in plain words.")
+    best_job_id: str | None = Field(description=(
+        "The best match, named only when its score leads the next by 0.10 or more "
+        "(provisional)."))
+    best_note: str | None = Field(description="Why no best match is named, when none is.")
     note: Literal[
         "A match score compares the shapes of the predicted and measured spectra; it suggests "
         "which candidate fits best and does not prove the structure. The method is provisional."]

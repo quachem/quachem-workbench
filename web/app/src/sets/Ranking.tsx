@@ -43,16 +43,22 @@ export function Ranking({ group, unit, by, onBy }: { group: IsomerGroup; unit: E
   const name = useId();
   const chosen: RankBy = group.rank_by === "dG" ? by : "dE";
   const ranked = rankedRows(group, chosen);
-  const sentence = chosen === "dG" ? group.sentence : group.sentence_e;
+  const sentence = (chosen === "dG" ? group.sentences : group.sentences_e)?.[unit] ?? null;
   const convert = (kj: number) => fromHartree(kj / HARTREE_TO_KJ_PER_MOL, unit);
   const show = (kj: number | null) => (kj === null ? "" : formatRelative(convert(kj), unit));
   const isomers = group.lowest !== null;
   const formula = isomers ? group.rows.find((r) => r.formula !== null)?.formula : undefined;
+  const lead = ranked[0]?.row;
+  // A saddle point is never called most stable: it is only the lowest in E.
+  const leadLabel = lead?.minimum_check.startsWith("not a minimum") ? "lowest E (not a minimum)" : "most stable";
+  const mixedSpin = new Set(group.rows.flatMap((r) => (r.spin_state ? [r.spin_state] : []))).size > 1;
+  const mixedStub = new Set(group.rows.filter((r) => r.formula !== null).map((r) => r.stand_in)).size > 1;
   return (
     <section aria-label={`Ranking, ${group.level}`} className="my-4">
       <h2>{isomers ? "Which isomer is most stable?" : "Relative energies"}</h2>
       <Hint>{formula ? `${formula}, ` : ""}{group.level}</Hint>
       {group.warnings.map((w) => <Marking as="p" key={w} tone="warning" role="note">{w}</Marking>)}
+      {group.summary_note && <p className="my-2">{group.summary_note}</p>}
       {isomers && (
         <>
           <fieldset className="my-2">
@@ -65,11 +71,11 @@ export function Ranking({ group, unit, by, onBy }: { group: IsomerGroup; unit: E
             </div>
             <Hint>E is the electronic energy of the structure.{group.conditions
               ? ` G adds the zero-point energy and the effect of temperature and entropy at ${conditionsText(group.conditions)}, so it is the better guide to which isomer dominates at that temperature.`
-              : " G needs a frequency calculation at a minimum for every structure, so this set is ranked by E."}</Hint>
+              : ` ${group.rank_by_reason ?? ""}`}</Hint>
           </fieldset>
           {sentence && <p className="my-2 font-medium text-foreground">{sentence}</p>}
           <EnergyChart bars={ranked.filter((r) => r.value !== null).map((r) => ({ name: r.row.name, value: convert(r.value!) }))}
-            unit={unit} symbol={chosen === "dG" ? "G" : "E"} />
+            unit={unit} symbol={chosen === "dG" ? "G" : "E"} leadLabel={leadLabel} />
         </>
       )}
       <table className="rows" aria-label={`Relative energies, ${group.level}`}>
@@ -80,8 +86,11 @@ export function Ranking({ group, unit, by, onBy }: { group: IsomerGroup; unit: E
         <tbody>
           {ranked.map(({ row: r, rank }) => (
             <tr key={r.job_id}>
-              <td className="num">{rank ?? ""}{rank === 1 && isomers && <> <span className="ml-1 rounded-full bg-ok-bg px-2 py-0.5 font-sans text-xs text-ok">most stable</span></>}</td>
-              <td><Link to="/jobs/$jobId" params={{ jobId: r.job_id }}>{r.name}</Link></td>
+              <td className="num">{rank ?? ""}{rank === 1 && isomers && <> <span className={leadLabel === "most stable" ? "ml-1 rounded-full bg-ok-bg px-2 py-0.5 font-sans text-xs text-ok"
+                : "ml-1 rounded-full bg-error-bg px-2 py-0.5 font-sans text-xs text-error"}>{leadLabel}</span></>}</td>
+              <td><Link to="/jobs/$jobId" params={{ jobId: r.job_id }}>{r.name}</Link>
+                {mixedSpin && r.spin_state && <Hint as="span" className="block">{r.spin_state}</Hint>}
+                {mixedStub && r.stand_in && <span className="ml-2 rounded-full bg-standin-bg px-2 py-0.5 text-xs text-standin">stand-in values</span>}</td>
               <td className="num">{show(r.delta_e_kj)}</td>
               <td className="num">{show(r.delta_e_zpe_kj)}</td>
               <td className="num">{show(r.delta_g_kj)}</td>
@@ -104,8 +113,10 @@ const LABEL = 150;
 const W = 640;
 const VALUE = 110;
 
-/** A horizontal bar per structure, lowest first: the lowest at zero and labelled "most stable". */
-export function EnergyChart({ bars, unit, symbol }: { bars: { name: string; value: number }[]; unit: EnergyUnit; symbol: "G" | "E" }) {
+/** A horizontal bar per structure, lowest first: the lowest at zero and labelled "most stable", or "lowest E
+ *  (not a minimum)" for a saddle point. */
+export function EnergyChart({ bars, unit, symbol, leadLabel = "most stable" }: { bars: { name: string; value: number }[];
+  unit: EnergyUnit; symbol: "G" | "E"; leadLabel?: string }) {
   if (bars.length === 0) return null;
   const max = Math.max(...bars.map((b) => b.value), 0) || 1;
   const span = W - LABEL - VALUE;
@@ -121,7 +132,7 @@ export function EnergyChart({ bars, unit, symbol }: { bars: { name: string; valu
           <g key={b.name + i}>
             <text className="label" x={LABEL - 8} y={y + ROW / 2 + 4} textAnchor="end">{b.name.length > 22 ? `${b.name.slice(0, 21)}…` : b.name}</text>
             <rect className="bar" x={LABEL} y={y + 5} width={width} height={ROW - 10} rx={2} />
-            <text className="value" x={LABEL + width + 6} y={y + ROW / 2 + 4}>{i === 0 ? "most stable" : formatRelative(b.value, unit, 1)}</text>
+            <text className="value" x={LABEL + width + 6} y={y + ROW / 2 + 4}>{i === 0 ? leadLabel : formatRelative(b.value, unit, 1)}</text>
           </g>
         );
       })}

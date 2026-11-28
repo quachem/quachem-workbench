@@ -152,8 +152,9 @@ def test_the_comparison_ranks_the_finished_isomers_lowest_g_first(api_env, compl
 def test_the_comparison_states_the_ranking_in_one_sentence(api_env, completed_result):
     set_id = _finished_isomers(api_env, completed_result)[0]["set_id"]
     [group] = _comparison(api_env, set_id)["groups"]
-    assert group["sentence"] == ("Acetaldehyde is lowest in G; vinyl alcohol is 42.0 kJ/mol "
-                                 "higher and oxirane is 112.9 kJ/mol higher.")
+    assert group["sentences"]["kJ/mol"] == (
+        "Acetaldehyde is lowest in G; vinyl alcohol is 42.01 kJ/mol higher and oxirane is "
+        "112.90 kJ/mol higher.")
 
 
 def test_the_comparison_carries_the_gas_phase_label(api_env, completed_result):
@@ -193,9 +194,24 @@ def test_a_peak_at_1748_ranks_acetaldehyde_above_vinyl_alcohol(api_env, complete
     assert [r["name"] for r in response.json()["rows"]] == ["acetaldehyde", "vinyl alcohol"]
 
 
-def test_the_match_scores_acetaldehyde_exp_minus_one_fifteenth(api_env, completed_result):
+def test_one_peak_on_one_of_acetaldehydes_two_strong_bands_scores_half_of_exp_minus_one_fifteenth(
+        api_env, completed_result):
     rows = _match(api_env, _two_isomers(api_env, completed_result), peaks=[1748.0]).json()["rows"]
-    assert [r["score"] for r in rows] == pytest.approx([math.exp(-2 / 30), 0.0])
+    assert [r["score"] for r in rows] == pytest.approx([0.5 * math.exp(-2 / 30), 0.0])
+
+
+def test_a_clear_lead_names_acetaldehyde_the_best_match(api_env, completed_result):
+    set_id = _two_isomers(api_env, completed_result)
+    body = _match(api_env, set_id, peaks=[1748.0]).json()
+    best = next(r["name"] for r in body["rows"] if r["job_id"] == body["best_job_id"])
+    assert (best, body["best_note"]) == ("acetaldehyde", None)
+
+
+def test_a_peak_list_match_explains_its_score_in_plain_words(api_env, completed_result):
+    body = _match(api_env, _two_isomers(api_env, completed_result), peaks=[1748.0]).json()
+    assert body["kind"] == "peaks"
+    assert body["explanation"].startswith("Peak-list score: 1 means every measured peak")
+    assert "not on one scale" in body["explanation"]
 
 
 def test_the_match_says_it_suggests_and_does_not_prove(api_env, completed_result):
@@ -232,3 +248,20 @@ def test_a_trace_outside_the_compared_range_is_refused_with_422(api_env, complet
     response = _match(api_env, _two_isomers(api_env, completed_result),
                       trace={"x": [4100.0, 4200.0], "y": [1.0, 2.0], "kind": "absorbance"})
     assert response.status_code == 422 and "does not cover" in response.json()["detail"]
+
+
+def test_a_cancelled_job_is_left_out_of_the_populations_and_named(api_env, completed_result):
+    jobs = _post(api_env, ISOMERS, set_name="C2H4O isomers")["jobs"]
+    finished_isomer_set(api_env, completed_result, jobs[:2])
+    api_env.client.post(f"/api/v1/jobs/{jobs[2]['job_id']}/cancel", headers=api_env.auth())
+    [group] = _comparison(api_env, jobs[0]["set_id"])["groups"]
+    assert group["population_note"].endswith("They leave out oxirane, which ended without a "
+                                              "result.")
+
+
+def test_an_unfinished_job_holds_the_populations_back(api_env, completed_result):
+    jobs = _post(api_env, ISOMERS, set_name="C2H4O isomers")["jobs"]
+    finished_isomer_set(api_env, completed_result, jobs[:2])
+    [group] = _comparison(api_env, jobs[0]["set_id"])["groups"]
+    assert group["population_note"] == ("Populations appear when every structure has a Gibbs "
+                                        "energy; oxirane has none yet.")

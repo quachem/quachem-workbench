@@ -185,13 +185,15 @@ export function SetSpectra({ setId, results }: { setId: string; results: readonl
             <tbody>
               {match.data.rows.map((r, i) => (
                 <tr key={r.job_id}>
-                  <td className="num">{r.score === null ? "" : i + 1}{i === 0 && r.score !== null && r.score > 0 && <> <span className="ml-1 rounded-full bg-ok-bg px-2 py-0.5 font-sans text-xs text-ok">best match</span></>}</td>
+                  <td className="num">{r.score === null ? "" : i + 1}{r.job_id === match.data.best_job_id && <> <span className="ml-1 rounded-full bg-ok-bg px-2 py-0.5 font-sans text-xs text-ok">best match</span></>}</td>
                   <td>{r.name}</td>
                   <td className="num">{r.score === null ? r.reason : r.score.toFixed(2)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
+          {match.data.best_note && <p className="my-2">{match.data.best_note}</p>}
+          <Hint>{match.data.explanation}</Hint>
           <Hint>{match.data.note}</Hint>
         </>
       )}

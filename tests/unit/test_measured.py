@@ -1,15 +1,18 @@
-"""Measured spectra and peak lists as `qcw sets match` reads them, with the interface's rules
-(web/app/src/chem/jcamp.test.ts and spectrum.test.ts hold the same cases)."""
+"""Measured spectra and peak lists as `qcw sets match` reads them, with the interface's rules.
+The JCAMP-DX cases are files in tests/fixtures/jcamp/, which web/app/src/chem/jcamp.test.ts
+reads too."""
+
+import json
+from pathlib import Path
 
 import pytest
 
-from qchem_workbench.chem.measured import (
-    MeasuredSpectrum,
-    parse_jcamp,
-    read_peaks,
-    read_spectrum,
-    tokenize,
-)
+from qchem_workbench.chem.measured import parse_jcamp, read_peaks, read_spectrum, tokenize
+
+JCAMP = Path(__file__).parents[1] / "fixtures" / "jcamp"
+EXPECTED = json.loads((JCAMP / "expected.json").read_text("utf-8"))["files"]
+SPECTRA = {k: v for k, v in EXPECTED.items() if "error" not in v}
+REFUSED = {k: v for k, v in EXPECTED.items() if "error" in v}
 
 
 def test_the_compressed_characters_of_jcamp_dx_4_24_are_read():
@@ -17,25 +20,19 @@ def test_the_compressed_characters_of_jcamp_dx_4_24_are_read():
         "abs:100", "abs:0", "abs:11", "dif:0", "dif:12", "dup:2"]
 
 
-def test_an_affn_table_is_read_with_its_factors_and_transmittance_units():
-    text = "\n".join(["##TITLE=test", "##JCAMP-DX=4.24", "##XUNITS=1/CM",
-                      "##YUNITS=TRANSMITTANCE", "##XFACTOR=1", "##YFACTOR=0.5", "##FIRSTX=4000",
-                      "##LASTX=3997", "##NPOINTS=4", "##XYDATA=(X++(Y..Y))", "4000 190 188",
-                      "3998 186 184", "##END="])
-    assert parse_jcamp(text) == MeasuredSpectrum(
-        title="test", x=[4000, 3999, 3998, 3997], y=[95, 94, 93, 92], kind="transmittance")
+@pytest.mark.parametrize("name", sorted(SPECTRA))
+def test_a_shared_jcamp_file_gives_its_expected_spectrum(name):
+    spectrum = parse_jcamp((JCAMP / name).read_text("utf-8"))
+    want = SPECTRA[name]
+    assert (spectrum.title, spectrum.kind) == (want["title"], want["kind"])
+    assert spectrum.x == pytest.approx(want["x"]) and spectrum.y == pytest.approx(want["y"])
 
 
-def test_a_dif_dup_table_drops_each_lines_repeated_check_value():
-    text = "\n".join(["##TITLE=difdup", "##XUNITS=1/CM", "##YUNITS=ABSORBANCE", "##FIRSTX=1000",
-                      "##LASTX=1005", "##NPOINTS=6", "##XYDATA=(X++(Y..Y))", "1000A0JJ",
-                      "1002A2%T", "1004A2J", "##END="])
-    assert parse_jcamp(text).y == [10, 11, 12, 12, 12, 13]
-
-
-def test_a_spectrum_whose_x_axis_is_not_in_wavenumbers_is_refused():
-    with pytest.raises(ValueError, match="the x axis is in MICROMETERS"):
-        parse_jcamp("##XUNITS=MICROMETERS\n##PEAK TABLE=(XY..XY)\n5.8,1\n##END=")
+@pytest.mark.parametrize("name", sorted(REFUSED))
+def test_a_malformed_shared_jcamp_file_is_refused_with_a_plain_message(name):
+    with pytest.raises(ValueError) as refused:
+        parse_jcamp((JCAMP / name).read_text("utf-8"))
+    assert str(refused.value).startswith(REFUSED[name]["error"])
 
 
 def test_a_two_column_file_is_read_sorted_with_its_header_skipped():

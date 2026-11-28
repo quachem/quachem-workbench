@@ -967,7 +967,9 @@ export interface paths {
          * @description The set's energies compared: one group per method and basis set, each ranked lowest
          *     first by ΔG when every job with a result has one and otherwise by ΔE, with ΔE+ZPE, ΔH,
          *     Boltzmann populations at the Gibbs energies' own temperature, a minimum check per job and a
-         *     sentence that states the ranking. Jobs without a completed result are listed last.
+         *     sentence in each unit that states the ranking. Jobs without a completed result are listed
+         *     last. Structures of different charge are not compared; different spin states, integration
+         *     grids and effective core potentials are compared with a warning.
          */
         get: operations["set_comparison"];
         put?: never;
@@ -2221,28 +2223,45 @@ export interface components {
             level: string;
             /**
              * Lowest
-             * @description The name of the lowest structure in the ranking.
+             * @description The name of the lowest structure in the ranking; null when there is nothing to rank.
              */
             lowest: string | null;
-            /** Population Note */
+            /**
+             * Population Note
+             * @description What the populations assume, or why there are none.
+             */
             population_note: string | null;
             /**
              * Rank By
              * @enum {string}
              */
             rank_by: "dG" | "dE";
+            /**
+             * Rank By Reason
+             * @description Why the group is ranked by E, when it is.
+             */
+            rank_by_reason: string | null;
             /** Rows */
             rows: components["schemas"]["IsomerRow"][];
             /**
-             * Sentence
-             * @description The ranking in one sentence, by rank_by.
+             * Sentences
+             * @description The ranking in one sentence, by rank_by, in each unit.
              */
-            sentence: string | null;
+            sentences: {
+                [key: string]: string;
+            } | null;
             /**
-             * Sentence E
-             * @description The ranking in one sentence, by E.
+             * Sentences E
+             * @description The ranking in one sentence, by E, in each unit.
              */
-            sentence_e: string | null;
+            sentences_e: {
+                [key: string]: string;
+            } | null;
+            /**
+             * Summary Note
+             * @description Why a group has no ranking, when it has none.
+             */
+            summary_note: string | null;
             /** Warnings */
             warnings: string[];
         };
@@ -2270,7 +2289,10 @@ export interface components {
             delta_h_kj: number | null;
             /** Energy Hartree */
             energy_hartree: number | null;
-            /** Formula */
+            /**
+             * Formula
+             * @description Hill formula with the charge, such as C2H4O+.
+             */
             formula: string | null;
             /** Gibbs Hartree */
             gibbs_hartree: number | null;
@@ -2284,14 +2306,24 @@ export interface components {
             note: string | null;
             /**
              * Population
-             * @description Boltzmann population (0..1) from ΔG at the Gibbs energies' temperature; null unless every row of the group has a ΔG (provisional).
+             * @description Boltzmann population (0..1) from ΔG at the Gibbs energies' temperature (provisional).
              */
             population: number | null;
             /**
              * Rank
-             * @description 1 for the lowest structure in the group's ranking; null for a row without the ranked energy.
+             * @description 1 for the lowest structure in the group's ranking; null for a row without the ranked energy, or a group with one row.
              */
             rank: number | null;
+            /**
+             * Spin State
+             * @description singlet, doublet, triplet, ...
+             */
+            spin_state: string | null;
+            /**
+             * Stand In
+             * @description The stub engine wrote this row's result.
+             */
+            stand_in: boolean;
         };
         /**
          * JobEntry
@@ -3626,6 +3658,27 @@ export interface components {
          *     highest score first; jobs without frequencies come last.
          */
         SpectrumMatchOut: {
+            /**
+             * Best Job Id
+             * @description The best match, named only when its score leads the next by 0.10 or more (provisional).
+             */
+            best_job_id: string | null;
+            /**
+             * Best Note
+             * @description Why no best match is named, when none is.
+             */
+            best_note: string | null;
+            /**
+             * Explanation
+             * @description What a score of this kind means, in plain words.
+             */
+            explanation: string;
+            /**
+             * Kind
+             * @description What the scores compare against.
+             * @enum {string}
+             */
+            kind: "peaks" | "trace";
             /**
              * Note
              * @constant

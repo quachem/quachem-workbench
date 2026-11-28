@@ -12,3 +12,5 @@ The browser interface converts with the same values in web/app/src/chem/units.ts
 KCAL_TO_KJ = 4.184
 HARTREE_TO_KJ_PER_MOL = 2625.499639479
 HARTREE_TO_KCAL_PER_MOL = HARTREE_TO_KJ_PER_MOL / KCAL_TO_KJ
+# CODATA 2022, https://physics.nist.gov/cgi-bin/cuu/Value?threv
+HARTREE_TO_EV = 27.211386245981

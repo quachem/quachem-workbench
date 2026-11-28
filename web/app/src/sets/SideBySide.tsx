@@ -27,7 +27,7 @@ export function SideBySide({ results, groups, unit }: { results: readonly SetRes
             <article key={job.job_id} className="rounded-md border border-border bg-surface p-3">
               <h3 className="m-0 text-sm font-semibold">{job.name}</h3>
               <Hint>{row?.formula ?? ""}</Hint>
-              <StructureSlot molecule={r.final_molecule!} label={`Structure of ${job.name}`} size={THUMBNAIL} />
+              <StructureSlot molecule={r.final_molecule!} label={`Structure of ${job.name}${row?.formula ? `, ${row.formula}` : ""}`} size={THUMBNAIL} />
               <ul className="mt-2 grid list-none gap-0.5 p-0 text-[13px]">
                 <li>{r.dipole_debye ? `Dipole moment ${dipoleMagnitude(r.dipole_debye).toFixed(2)} D` : "No dipole moment computed"}</li>
                 <li>{gap === null ? "No HOMO-LUMO gap (no LUMO computed)" : `HOMO-LUMO gap ${fromHartree(gap, "eV").toFixed(2)} eV`}</li>

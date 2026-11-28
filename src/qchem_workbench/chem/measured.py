@@ -81,11 +81,18 @@ def _y_kind(declared: str | None) -> TraceKind:
                      "read; it reads transmittance, absorbance and intensity")
 
 
+def _missing(number: int) -> ValueError:
+    return ValueError(f'line {number} has a missing value ("?"), which the comparison cannot read')
+
+
 def parse_jcamp(text: str) -> MeasuredSpectrum:
+    """A JCAMP-DX spectrum. A file whose table does not hold ##NPOINTS values, an ##XYDATA table
+    without ##FIRSTX and ##LASTX, a missing value ("?") and a peak-table entry that is not a
+    number are refused with the line they are on."""
     labels: dict[str, str] = {}
-    table_lines: list[str] = []
+    table_lines: list[tuple[int, str]] = []  # (line number from 1, text)
     table: str | None = None
-    for raw in re.split(r"\r?\n", text):
+    for number, raw in enumerate(re.split(r"\r?\n", text), start=1):
         line = re.sub(r"\$\$.*$", "", raw).strip()
         label = re.match(r"^##([^=]+)=(.*)$", line)
         if label:
@@ -95,27 +102,31 @@ def parse_jcamp(text: str) -> MeasuredSpectrum:
             labels.setdefault(key, label.group(2).strip())
             continue
         if table is not None and line:
-            table_lines.append(line)
+            if "?" in line:
+                raise _missing(number)
+            table_lines.append((number, line))
     if not table_lines:
         raise ValueError("the file has no ##XYDATA or ##PEAK TABLE data")
 
-    def num(key: str, fallback: float) -> float:
+    def num(key: str) -> float | None:
         try:
             value = float(labels[key])
         except (KeyError, ValueError):
-            return fallback
-        return value if math.isfinite(value) else fallback
+            return None
+        return value if math.isfinite(value) else None
 
-    x_factor, y_factor = num("XFACTOR", 1.0), num("YFACTOR", 1.0)
+    x_factor, y_factor = num("XFACTOR") or 1.0, num("YFACTOR") or 1.0
     x: list[float] = []
     y: list[float] = []
     form = re.sub(r"\s", "", labels.get("XYDATA", "")).upper()
     if form.startswith("(X++(Y..Y))"):
-        first_x, last_x, points = num("FIRSTX", math.nan), num("LASTX", math.nan), num(
-            "NPOINTS", math.nan)
+        first_x, last_x, points = num("FIRSTX"), num("LASTX"), num("NPOINTS")
+        if first_x is None or last_x is None:
+            raise ValueError("the file has no ##FIRSTX or ##LASTX, so the wavenumbers of its "
+                             "table cannot be worked out")
         raw_values: list[float] = []
         previous_last: float | None = None
-        for line in table_lines:
+        for _, line in table_lines:
             tokens = tokenize(line)
             values = _line_values(tokens[1:])
             # A DIF line repeats the previous line's last value as its first, as a check.
@@ -125,16 +136,26 @@ def parse_jcamp(text: str) -> MeasuredSpectrum:
                 values.pop(0)
             raw_values.extend(values)
             previous_last = values[-1] if values else previous_last
-        n = min(int(points), len(raw_values)) if math.isfinite(points) else len(raw_values)
+        if points is not None and int(points) != len(raw_values):
+            raise ValueError(f"the file declares {int(points)} points (##NPOINTS) but its table "
+                             f"holds {len(raw_values)} values")
+        n = len(raw_values)
         step = (last_x - first_x) / (n - 1) if n > 1 else 0.0
         x = [first_x + i * step for i in range(n)]
-        y = [v * y_factor for v in raw_values[:n]]
+        y = [v * y_factor for v in raw_values]
     else:
-        for line in table_lines:
-            nums = [float(t) for t in re.split(r"[\s,;]+", line) if t]
-            for i in range(0, len(nums) - 1, 2):
-                x.append(nums[i] * x_factor)
-                y.append(nums[i + 1] * y_factor)
+        for number, line in table_lines:
+            values = []
+            for token in (t for t in re.split(r"[\s,;]+", line) if t):
+                try:
+                    values.append(float(token))
+                except ValueError:
+                    raise ValueError(f'line {number}: "{token}" is not a number') from None
+            if len(values) % 2:
+                raise ValueError(f"line {number} has a wavenumber without a value")
+            for i in range(0, len(values), 2):
+                x.append(values[i] * x_factor)
+                y.append(values[i + 1] * y_factor)
     x_units = labels.get("XUNITS", "1/CM").upper()
     if not re.search(r"1/CM|CM-1|WAVENUMBER", x_units):
         raise ValueError(f"the x axis is in {labels.get('XUNITS')}, and the comparison needs "

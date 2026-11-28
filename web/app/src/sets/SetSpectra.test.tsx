@@ -43,4 +43,13 @@ describe("a set's IR spectra", () => {
     expect(within(table).getAllByRole("row").slice(1)).toHaveLength(3);
     expect(screen.getByText(/does not prove the structure/)).toBeTruthy();
   });
+
+  it("explains what a peak-list score means after ranking against a peak list", async () => {
+    await setup();
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("Measured peaks"), "1748");
+    await user.click(screen.getByRole("button", { name: "Compare with the peak list" }));
+    expect(await screen.findByText(/^Peak-list score: 1 means every measured peak has a strong predicted band/)).toBeTruthy();
+    expect(screen.getByText(/not on one scale/)).toBeTruthy();
+  });
 });

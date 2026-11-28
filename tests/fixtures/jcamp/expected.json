@@ -1,0 +1,14 @@
+{
+ "about": "Measured-spectrum files and what both readers (src/qchem_workbench/chem/measured.py and web/app/src/chem/jcamp.ts) must make of them: the spectrum, or an error message that starts with the given text.",
+ "files": {
+  "affn-transmittance.jdx": {"title": "test", "x": [4000, 3999, 3998, 3997], "y": [95, 94, 93, 92], "kind": "transmittance"},
+  "dif-dup.jdx": {"title": "difdup", "x": [1000, 1001, 1002, 1003, 1004, 1005], "y": [10, 11, 12, 12, 12, 13], "kind": "absorbance"},
+  "peak-table.jdx": {"title": "p", "x": [1715, 2970], "y": [0.9, 0.3], "kind": "absorbance"},
+  "micrometres.jdx": {"error": "the x axis is in MICROMETERS, and the comparison needs wavenumbers in 1/cm"},
+  "npoints-mismatch.jdx": {"error": "the file declares 5 points (##NPOINTS) but its table holds 4 values"},
+  "no-firstx.jdx": {"error": "the file has no ##FIRSTX or ##LASTX, so the wavenumbers of its table cannot be worked out"},
+  "peak-table-missing.jdx": {"error": "line 4 has a missing value (\"?\"), which the comparison cannot read"},
+  "peak-table-text.jdx": {"error": "line 4: \"strong\" is not a number"},
+  "xydata-missing.jdx": {"error": "line 8 has a missing value (\"?\"), which the comparison cannot read"}
+ }
+}

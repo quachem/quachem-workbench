@@ -244,7 +244,8 @@ describe("invariants", () => {
     expect(resultSummaryText(job("job-water"), water)).not.toContain("Gibbs energy G");
     const [group] = compareIsomers([{ job_id: "a", name: "a", method: "m", basis: "b", elements: ["H", "H"],
       energy_hartree: -1, gibbs_hartree: -0.99, zpe_hartree: 0.01, enthalpy_hartree: -0.98,
-      conditions: { temperature_k: 298.15, pressure_pa: 101325 }, is_minimum: false, imaginary_frequencies_cm1: [-500] }]);
+      conditions: { temperature_k: 298.15, pressure_pa: 101325 }, is_minimum: false, imaginary_frequencies_cm1: [-500],
+      charge: 0, multiplicity: 1, pending: false, grid_level: null, ecp: null, stand_in: false }]);
     expect(group!.rows[0]!.delta_g_kj).toBeNull();
   });
 
@@ -328,6 +329,22 @@ describe("invariants: job-set comparison", () => {
     for (const name of ["ΔE+ZPE", "ΔH", "Population"]) {
       expect(screen.getByRole("columnheader", { name }).getAttribute("title")).toMatch(/^Provisional/);
     }
+  });
+
+  it("A structure that is not a minimum is never called most stable", async () => {
+    const [group] = compareIsomers([
+      { job_id: "p", name: "planar", method: "m", basis: "b", elements: ["N", "H", "H", "H"], energy_hartree: -56.5,
+        charge: 0, multiplicity: 1, pending: false, gibbs_hartree: null, zpe_hartree: null, enthalpy_hartree: null,
+        conditions: null, is_minimum: false, imaginary_frequencies_cm1: [-845], grid_level: null, ecp: null, stand_in: false },
+      { job_id: "q", name: "pyramidal", method: "m", basis: "b", elements: ["N", "H", "H", "H"], energy_hartree: -56.49,
+        charge: 0, multiplicity: 1, pending: false, gibbs_hartree: null, zpe_hartree: null, enthalpy_hartree: null,
+        conditions: null, is_minimum: true, imaginary_frequencies_cm1: [], grid_level: null, ecp: null, stand_in: false }]);
+    const router = createRouter({ routeTree: createRootRoute({ component: () => <Ranking group={group!} unit="kJ/mol" by="dE" onBy={() => {}} /> }),
+      history: createMemoryHistory({ initialEntries: ["/"] }) });
+    render(<RouterProvider router={router} />);
+    await screen.findByRole("table");
+    expect(screen.queryAllByText("most stable")).toEqual([]);
+    expect(screen.getAllByText("lowest E (not a minimum)").length).toBe(2); // the table and the chart
   });
 
   it("Every spectrum match the interface shows says that a score does not prove a structure", async () => {

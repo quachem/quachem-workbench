@@ -112,7 +112,9 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
     # `qcw sets show` gives and `qcw sets cancel` and `qcw sets reschedule` leave null.
     _document("qcw.set.v1", set_=(SetOut, Field(alias="set")),
               comparison=(ComparisonOut | None, None)),
-    _document("qcw.spectrum-match.v1", rows=(list[SpectrumMatchRow], ...), note=(str, ...)),
+    _document("qcw.spectrum-match.v1", rows=(list[SpectrumMatchRow], ...),
+              kind=(Literal["peaks", "trace"], ...), explanation=(str, ...),
+              best_job_id=(str | None, ...), best_note=(str | None, ...), note=(str, ...)),
     _document("qcw.sets.v1", sets=(list[SetOut], ...), total=(int, ...), offset=(int, ...)),
     _document("qcw.targets.v1", targets=(list[TargetOut], ...)),
     _document("qcw.target.v1", target=(TargetOut, ...)),

@@ -334,12 +334,20 @@ def test_sets_show_prints_the_ranking_with_its_gas_phase_label(cli_client, compl
     assert "All results are gas-phase values." in result.stdout
 
 
-def test_sets_show_prints_vinyl_alcohol_second_42_0_kj_per_mol_above(cli_client, completed_result,
-                                                                    tmp_path):
+def test_sets_show_prints_vinyl_alcohol_second_42_01_kj_per_mol_above(cli_client, completed_result,
+                                                                     tmp_path):
     set_id = _isomer_set(cli_client, completed_result, tmp_path)
     lines = runner.invoke(cli.app, ["sets", "show", set_id]).stdout.splitlines()
     [row] = [x.split() for x in lines if x.startswith("  2    vinyl alcohol")]
-    assert row[:5] == ["2", "vinyl", "alcohol", "42.0", "40.7"]
+    assert row[:5] == ["2", "vinyl", "alcohol", "42.01", "40.70"]
+
+
+def test_sets_show_in_kcal_per_mol_prints_the_sentence_and_table_in_kcal_per_mol(
+        cli_client, completed_result, tmp_path):
+    set_id = _isomer_set(cli_client, completed_result, tmp_path)
+    out = runner.invoke(cli.app, ["sets", "show", set_id, "--unit", "kcal/mol"]).stdout
+    assert "vinyl alcohol is 10.04 kcal/mol higher" in out
+    assert "Relative energies in kcal/mol." in out
 
 
 def test_sets_show_json_carries_the_comparison(cli_client, completed_result, tmp_path):
@@ -383,3 +391,29 @@ def test_sets_match_prints_the_note_that_a_score_does_not_prove_a_structure(
 def test_sets_match_without_a_spectrum_or_peaks_exits_2(cli_client):
     code, body = _invoke("sets", "match", "set-1")
     assert (code, body["error"]) == (2, "give exactly one of --spectrum and --peaks")
+
+
+def test_sets_match_reads_a_jcamp_dx_file_and_ranks_oxirane_first(cli_client, completed_result,
+                                                                  tmp_path):
+    from qchem_workbench.core.spectrum_match import predicted_curve
+
+    set_id = _isomer_set(cli_client, completed_result, tmp_path)
+    x = [400.0 + 4 * i for i in range(901)]
+    y = predicted_curve([(870.0, 80.0)], 1.0, 10.0, x)
+    table = [f"{x[i]:g} " + " ".join(f"{v:.6f}" for v in y[i:i + 10]) for i in range(0, 901, 10)]
+    path = tmp_path / "measured.jdx"
+    path.write_text("\n".join(["##TITLE=film", "##JCAMP-DX=4.24", "##XUNITS=1/CM",
+                               "##YUNITS=ABSORBANCE", "##FIRSTX=400", "##LASTX=4000",
+                               "##NPOINTS=901", "##XYDATA=(X++(Y..Y))", *table, "##END="]),
+                    encoding="utf-8")
+    code, body = _invoke("sets", "match", set_id, "--spectrum", str(path))
+    assert (code, body["kind"], body["rows"][0]["name"]) == (0, "trace", "oxirane")
+
+
+def test_sets_match_refuses_a_spectrum_of_more_than_100000_points_before_sending_it(tmp_path):
+    path = tmp_path / "huge.csv"
+    path.write_text("\n".join(f"{400 + i * 0.01:.2f},1" for i in range(100_001)), encoding="utf-8")
+    code, body = _invoke("sets", "match", "set-1", "--spectrum", str(path))
+    assert code == 2 and body["error"].endswith(
+        "has 100001 points; the comparison reads at most 100000, so thin the spectrum or cut it "
+        "to 400-4000 cm-1 first")

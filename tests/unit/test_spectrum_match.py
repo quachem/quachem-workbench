@@ -1,13 +1,31 @@
-"""The provisional score of a predicted IR spectrum against a measured trace or peak list."""
+"""The provisional score of a predicted IR spectrum against a measured trace or peak list. The
+peak-list cases are in tests/fixtures/spectrum-match.json, which the mock's copy also reads."""
 
+import json
 import math
+from pathlib import Path
 
 import pytest
 
-from qchem_workbench.core.spectrum_match import Peaks, Trace, match_score, predicted_curve
+from qchem_workbench.core.spectrum_match import (
+    Peaks,
+    Trace,
+    best_match,
+    match_score,
+    predicted_curve,
+)
 
 MODES = [(1700.0, 200.0), (2900.0, 50.0)]
 GRID = [400.0 + 2 * i for i in range(1801)]
+CASES = json.loads((Path(__file__).parents[1] / "fixtures" / "spectrum-match.json")
+                   .read_text("utf-8"))["cases"]
+
+
+@pytest.mark.parametrize("case", CASES, ids=[c["name"] for c in CASES])
+def test_a_peak_list_scores_as_the_shared_fixture_says(case):
+    modes = [tuple(m) for m in case["modes"]]
+    assert match_score(modes, case["factor"], 10.0, Peaks(case["peaks"])) == pytest.approx(
+        case["score"], abs=1e-12)
 
 
 def test_a_spectrum_matches_itself_with_score_one():
@@ -32,22 +50,18 @@ def test_a_trace_outside_400_to_4000_wavenumbers_is_refused():
         match_score(MODES, 1.0, 10.0, Trace(x=[4100.0, 4200.0], y=[1.0, 2.0], kind="absorbance"))
 
 
-def test_peaks_far_from_every_mode_score_zero():
-    assert match_score([(1700.0, 200.0)], 1.0, 10.0, Peaks([3600.0])) == 0.0
+def test_the_best_match_is_named_when_it_leads_by_a_tenth():
+    assert best_match([("a", 0.9), ("b", 0.8), ("c", None)]) == "a"
 
 
-def test_two_peaks_on_two_modes_three_wavenumbers_off_score_exp_minus_a_tenth():
-    score = match_score(MODES, 1.0, 10.0, Peaks([1703.0, 2897.0]))
-    assert score == pytest.approx(math.exp(-3 / 30))
+def test_no_best_match_is_named_when_the_lead_is_below_a_tenth():
+    assert best_match([("a", 0.9), ("b", 0.85)]) is None
 
 
-def test_two_peaks_near_one_mode_pair_only_one_and_score_half():
-    assert match_score([(1700.0, 200.0)], 1.0, 10.0, Peaks([1700.0, 1710.0])) == pytest.approx(0.5)
+def test_no_best_match_is_named_when_every_score_is_zero():
+    assert best_match([("a", 0.0), ("b", 0.0)]) is None
 
 
-def test_the_scale_factor_moves_the_modes_onto_the_peaks():
-    assert match_score([(1800.0, 200.0)], 0.95, 10.0, Peaks([1710.0])) == pytest.approx(1.0)
-
-
-def test_an_imaginary_mode_is_never_paired():
-    assert match_score([(-1700.0, 200.0)], 1.0, 10.0, Peaks([1700.0])) == 0.0
+def test_two_peaks_on_two_bands_three_wavenumbers_off_score_exp_minus_a_tenth():
+    assert match_score(MODES, 1.0, 10.0, Peaks([1703.0, 2897.0])) == pytest.approx(
+        math.exp(-3 / 30))

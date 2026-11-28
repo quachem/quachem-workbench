@@ -1,0 +1,14 @@
+{
+ "about": "Peak-list match scores shared by tests/unit/test_spectrum_match.py and web/app/src/api/mock/spectrumMatch.test.ts. Modes are [harmonic wavenumber in cm-1, intensity in km/mol], test data chosen for round results; a negative wavenumber is an imaginary mode.",
+ "cases": [
+  {"name": "two peaks three wavenumbers off two strong bands", "modes": [[1700, 200], [2900, 50]], "factor": 1, "peaks": [1703, 2897], "score": 0.9048374180359595},
+  {"name": "a peak far from every band", "modes": [[1700, 200]], "factor": 1, "peaks": [3600], "score": 0},
+  {"name": "two peaks near one band", "modes": [[1700, 200]], "factor": 1, "peaks": [1700, 1710], "score": 0.5},
+  {"name": "one peak on one of two strong bands", "modes": [[1700, 200], [2900, 50]], "factor": 1, "peaks": [1700], "score": 0.5},
+  {"name": "the scale factor moves a band onto the peak", "modes": [[1800, 200]], "factor": 0.95, "peaks": [1710], "score": 1},
+  {"name": "an imaginary mode is never paired", "modes": [[-1700, 200]], "factor": 1, "peaks": [1700], "score": 0},
+  {"name": "a 1.5 km/mol band beside a 250 km/mol band is not paired", "modes": [[1700, 250], [1200, 1.5]], "factor": 1, "peaks": [1200], "score": 0},
+  {"name": "a 1.5 km/mol band beside a 250 km/mol band is not counted as missing", "modes": [[1700, 250], [1200, 1.5]], "factor": 1, "peaks": [1700], "score": 1},
+  {"name": "a band outside 400 to 4000 wavenumbers is not counted", "modes": [[1700, 200], [300, 400]], "factor": 1, "peaks": [1700], "score": 1}
+ ]
+}

@@ -9,7 +9,16 @@ from ..core.bundle import OUTPUT_DIR, RESULT_FILE
 from ..core.errors import InputError
 from ..core.isomers import Conditions, IsomerInput, compare
 from ..core.result import Result, is_stub, read_result
-from ..core.spectrum_match import Peaks, Trace, match_score
+from ..core.spectrum_match import (
+    BEST_MARGIN,
+    COMMON_EXPLANATION,
+    PEAK_EXPLANATION,
+    TRACE_EXPLANATION,
+    Peaks,
+    Trace,
+    best_match,
+    match_score,
+)
 from ..jobs.model import JobState
 from .app import Ctx, Who, _set, errors
 from .models import (
@@ -98,23 +107,31 @@ def _readable(ctx, job_id: str) -> Result | None:
 
 def isomer_input(job, result: Result | None) -> IsomerInput:
     """One job of a set as the comparison reads it; a job without a completed result has no
-    energies."""
+    energies, and `pending` says whether one may still come."""
+    pending = job.state not in (JobState.FINISHED, JobState.FAILED, JobState.CANCELLED)
     done = result is not None and result.status == "completed"
     if not done or result is None:
         return IsomerInput(job_id=job.job_id, name=job.name, method=job.method, basis=job.basis,
-                           elements=None, energy_hartree=None)
-    vib, thermo = result.vibrations, result.thermochemistry
+                           elements=None, energy_hartree=None, pending=pending)
+    vib, thermo, molecule = result.vibrations, result.thermochemistry, result.final_molecule
+    grid = result.provenance.settings.get("grid_level")
     return IsomerInput(
         job_id=job.job_id, name=job.name, method=job.method, basis=job.basis,
-        elements=list(result.final_molecule.elements) if result.final_molecule else None,
+        elements=list(molecule.elements) if molecule else None,
         energy_hartree=result.energy_hartree,
+        charge=molecule.charge if molecule else 0,
+        multiplicity=molecule.multiplicity if molecule else 1,
+        pending=False,
         gibbs_hartree=thermo.gibbs_hartree if thermo else None,
         zpe_hartree=thermo.zpe_hartree if thermo else None,
         enthalpy_hartree=thermo.enthalpy_hartree if thermo else None,
         conditions=(Conditions(temperature_k=thermo.temperature_k, pressure_pa=thermo.pressure_pa)
                     if thermo else None),
         is_minimum=vib.is_minimum if vib else None,
-        imaginary_frequencies_cm1=[f for f in vib.frequencies_cm1 if f < 0] if vib else [])
+        imaginary_frequencies_cm1=[f for f in vib.frequencies_cm1 if f < 0] if vib else [],
+        grid_level=grid.value if grid is not None and isinstance(grid.value, int) else None,
+        ecp=dict(result.provenance.ecp) if result.provenance.ecp is not None else None,
+        stand_in=is_stub(result))
 
 
 def set_results(ctx, set_id: str) -> list[tuple[object, Result | None]]:
@@ -129,7 +146,9 @@ def set_comparison(set_id: str, ctx: Ctx, who: Who) -> ComparisonOut:
     """The set's energies compared: one group per method and basis set, each ranked lowest
     first by ΔG when every job with a result has one and otherwise by ΔE, with ΔE+ZPE, ΔH,
     Boltzmann populations at the Gibbs energies' own temperature, a minimum check per job and a
-    sentence that states the ranking. Jobs without a completed result are listed last."""
+    sentence in each unit that states the ranking. Jobs without a completed result are listed
+    last. Structures of different charge are not compared; different spin states, integration
+    grids and effective core potentials are compared with a warning."""
     pairs = set_results(ctx, set_id)
     return ComparisonOut(groups=compare([isomer_input(j, r) for j, r in pairs]),
                          gas_phase=GAS_PHASE,
@@ -167,4 +186,15 @@ def set_spectrum_match(set_id: str, body: SpectrumMatchIn, ctx: Ctx,
             raise InputError(str(exc)) from exc
         rows.append(SpectrumMatchRow(job_id=job.job_id, name=job.name, score=score, reason=None))
     rows.sort(key=lambda r: (r.score is None, -(r.score or 0.0)))  # stable: submission order
-    return SpectrumMatchOut(rows=rows, note=SPECTRUM_MATCH_NOTE)
+    kind = "trace" if isinstance(measured, Trace) else "peaks"
+    best = best_match([(r.job_id, r.score) for r in rows])
+    best_note = None
+    if best is None and any(r.score for r in rows):
+        best_note = (f"No molecule's score leads the next by {BEST_MARGIN:.2f} or more, so the "
+                     "workbench names no best match.")
+    elif best is None:
+        best_note = "Every score is 0, so no molecule matches the measured spectrum."
+    return SpectrumMatchOut(
+        rows=rows, kind=kind, best_job_id=best, best_note=best_note, note=SPECTRUM_MATCH_NOTE,
+        explanation=(TRACE_EXPLANATION if kind == "trace" else PEAK_EXPLANATION) + " "
+        + COMMON_EXPLANATION)
