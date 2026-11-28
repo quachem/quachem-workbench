@@ -2,6 +2,8 @@
 
 Status: design agreed with the project lead on 27 November 2026; this document records it for review before planning.
 
+Update 2026-11-27: the website moved from `site/` in this repository to its own repository, [esot321c/quachem-website](https://github.com/esot321c/quachem-website), so that it deploys separately from the app and Cloudflare Pages has access to the website repository only. Cloudflare Pages builds that repository from its root. The decision record's "Website dependencies" entry records the move.
+
 ## Purpose and readers
 
 quachem.org is the marketing site for Quachem Workbench. It tells a visitor what the workbench is, shows what it looks like, says who uses it and how easy it is, and shows how to start. Behind the landing page sit the guides and the open-source information. The site serves three groups at once: researchers who would use the app, contributors and developers who find it through the open-source project, and collaborators such as a chemist reviewer or a research-computing group. The project lead also links to it from a portfolio and a blog post.
