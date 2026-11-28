@@ -1,5 +1,6 @@
 import pytest
 
+from qchem_workbench.editor.files import read_xyz
 from qchem_workbench.editor.session import Session
 from qchem_workbench.editor.state import active_structure, scene_state
 from qchem_workbench.editor.vocabulary import default_registry
@@ -85,6 +86,16 @@ def test_symmetrize_without_a_group_suggests_a_higher_one(s):
     assert s.run("symmetrize").message == (
         "already Cs; name a higher group to try, for example symmetrize C2v")
     assert active_structure(s.state) is before
+
+
+def test_symmetrize_without_a_group_applies_a_sub_micrometre_move_and_names_its_size():
+    s = Session(default_registry(), scene_state([read_xyz(
+        "3\nwater\nO 0.000000 0.000000 0.117300\nH 0.000000 0.757200 -0.469200\n"
+        "H 0.000000 -0.757201 -0.469200\n", "water")]))
+    assert s.run("symmetrize").message == (
+        "symmetrized to C2v at a tolerance of 0.01 bohr; atoms moved by at most 3.7e-07 Å; name "
+        "a higher group to try, for example symmetrize D2h")
+    assert [entry.line for entry in s.log] == ["symmetrize"]
 
 
 def test_symmetrize_without_a_group_that_moves_atoms_names_the_move_and_a_higher_group(ethanol):

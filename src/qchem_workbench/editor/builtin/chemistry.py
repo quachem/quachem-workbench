@@ -73,22 +73,29 @@ def higher_group(name: str) -> str | None:
     return None
 
 
+def _moved(angstrom: float) -> str:
+    """A largest move for the message: four decimals, or two significant figures below 0.0001 Å,
+    so a move from 6-decimal coordinates does not read as 0.0000 Å."""
+    return f"{angstrom:.4f}" if angstrom >= 5e-5 or angstrom == 0 else f"{angstrom:.1e}"
+
+
 def _symmetrize(state, values):
     group, tolerance = values
-    structure, pg = symmetry.symmetrize(active_structure(state), group, tolerance)
+    before = active_structure(state)
+    structure, pg = symmetry.symmetrize(before, group, tolerance)
+    moved = (f"symmetrized to {pg.name} at a tolerance of {pg.tolerance_bohr:g} bohr; "
+             f"atoms moved by at most {_moved(pg.max_deviation_angstrom)} Å")
     if group is not None:
-        return RunResult(with_structure(state, structure),
-                         f"symmetrized to {pg.name} at a tolerance of {pg.tolerance_bohr:g} bohr; "
-                         f"atoms moved by at most {pg.max_deviation_angstrom:.4f} Å")
+        return RunResult(with_structure(state, structure), moved)
     # Without a group the structure takes the group it already has, so the answer names that
-    # group and one to name for more symmetry.
+    # group and one to name for more symmetry. The symmetrised structure is always applied, as
+    # in 0.1.0, so a 0.1.0 log that recorded its result hash still replays; the answer says
+    # "already" only when the result has the same content (the content hash) as the structure.
     higher = higher_group(pg.name)
     hint = f"; name a higher group to try, for example symmetrize {higher}" if higher else ""
-    if pg.max_deviation_angstrom < symmetry.EXACT_ANGSTROM:
+    if structure.content_hash == before.content_hash:
         return RunResult(message=f"already {pg.name}{hint}")
-    return RunResult(with_structure(state, structure),
-                     f"symmetrized to {pg.name} at a tolerance of {pg.tolerance_bohr:g} bohr; "
-                     f"atoms moved by at most {pg.max_deviation_angstrom:.4f} Å{hint}")
+    return RunResult(with_structure(state, structure), moved + hint)
 
 
 def _replicate(state, values):

@@ -1,6 +1,7 @@
 import pytest
 
 from qchem_workbench.editor.errors import ReplayError
+from qchem_workbench.editor.files import read_xyz
 from qchem_workbench.editor.log import format_log, parse_log, replay_log
 from qchem_workbench.editor.session import Session
 from qchem_workbench.editor.state import active_structure, scene_state
@@ -48,3 +49,26 @@ def test_replayed_lines_stay_in_the_session_and_undo_takes_them_back(water):
     s.run("undo")
     s.run("undo")
     assert active_structure(s.state) is water
+
+
+# Water read from an XYZ file written with 6 decimals, one hydrogen 1e-6 Å off the mirror plane.
+# 0.1.0's symmetrize moved it onto exact C2v symmetry (a move of 3.7e-7 Å, which the 9-decimal
+# content hash records) and logged the line with the result hash below.
+WATER_6_DECIMALS = """3
+water
+O 0.000000 0.000000 0.117300
+H 0.000000 0.757200 -0.469200
+H 0.000000 -0.757201 -0.469200
+"""
+LOG_FROM_0_1_0 = """# qcw editor log 1
+# start sha256:277f5b1ccfd962a1cb415c5d182f50e5f0414d16ac28ddcee2daed1175df7a50
+symmetrize  # typed result sha256:f0b65f8d06107a4fb80de100d821a54304704733ca54ee95ef842241ba92dfdc
+# end sha256:f0b65f8d06107a4fb80de100d821a54304704733ca54ee95ef842241ba92dfdc
+"""
+
+
+def test_a_0_1_0_log_that_symmetrizes_6_decimal_water_replays_to_its_recorded_hash():
+    s = session(read_xyz(WATER_6_DECIMALS, "water"))
+    assert replay_log(s, LOG_FROM_0_1_0) == 1
+    assert active_structure(s.state).content_hash == (
+        "sha256:f0b65f8d06107a4fb80de100d821a54304704733ca54ee95ef842241ba92dfdc")

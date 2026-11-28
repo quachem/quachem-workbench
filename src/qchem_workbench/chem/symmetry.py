@@ -32,8 +32,6 @@ DEFAULT_TOLERANCE_BOHR: float = DEFAULTS["symmetry_tolerance_bohr"].value
 # Operations of an exactly symmetrised structure are recounted at this tolerance (as the
 # runner does), and images closer than this are one atom when a structure is replicated.
 _EXACT_ANGSTROM = 1e-6
-# A structure within this of a group's exact symmetry already has it, for the editor's messages.
-EXACT_ANGSTROM = _EXACT_ANGSTROM
 _MERGE_ANGSTROM = 1e-3
 # Named symmetrisation tries tolerances up to this before it gives up.
 MAX_SYMMETRIZE_TOLERANCE_BOHR = 1.0
