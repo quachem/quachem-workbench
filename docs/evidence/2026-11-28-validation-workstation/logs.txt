@@ -1,0 +1,142 @@
+# Suite rerun of the four failed jobs (image A, commit 078e964), on a copy of the original run folder
+== 2026-11-28T19:57:21Z rerun
+error: 1 section(s) failed with an error:
+  Tier A0 CPU against GPU ethylene wb97x-3c freq: the cpu job failed: engine_error: LinAlgError: Singular matrix
+starting a workbench service in <new service home>
+running a0 methane wb97x-3c cpu
+running a0 ethylene wb97x-3c cpu
+running a0 formic-acid wb97x-3c cpu
+running gmtkn ISO34/P27 b3lyp-d3bj def2-tzvp
+stopped the workbench service
+wrote <rerun copy>\results-workstation.json
+== 2026-11-28T20:12:11Z exit 0
+
+# Tier A0 on image B (commit a27627e)
+== 2026-11-28T23:13:45Z run tier a0 on qcw-engine:cphf-fix from a27627e
+starting a workbench service in <A0 runs folder>\service-home
+running a0 water b3lyp-d3bj cpu
+running a0 water b3lyp-d3bj gpu
+running a0 ammonia b3lyp-d3bj cpu
+running a0 ammonia b3lyp-d3bj gpu
+running a0 methane b3lyp-d3bj cpu
+running a0 methane b3lyp-d3bj gpu
+running a0 hydrogen-cyanide b3lyp-d3bj cpu
+running a0 hydrogen-cyanide b3lyp-d3bj gpu
+running a0 acetylene b3lyp-d3bj cpu
+running a0 acetylene b3lyp-d3bj gpu
+running a0 formaldehyde b3lyp-d3bj cpu
+running a0 formaldehyde b3lyp-d3bj gpu
+running a0 methanol b3lyp-d3bj cpu
+running a0 methanol b3lyp-d3bj gpu
+running a0 ethylene b3lyp-d3bj cpu
+running a0 ethylene b3lyp-d3bj gpu
+running a0 formic-acid b3lyp-d3bj cpu
+running a0 formic-acid b3lyp-d3bj gpu
+running a0 acetonitrile b3lyp-d3bj cpu
+running a0 acetonitrile b3lyp-d3bj gpu
+running a0 water pbe0-d3bj cpu
+running a0 water pbe0-d3bj gpu
+running a0 ammonia pbe0-d3bj cpu
+running a0 ammonia pbe0-d3bj gpu
+running a0 methane pbe0-d3bj cpu
+running a0 methane pbe0-d3bj gpu
+running a0 hydrogen-cyanide pbe0-d3bj cpu
+running a0 hydrogen-cyanide pbe0-d3bj gpu
+running a0 acetylene pbe0-d3bj cpu
+running a0 acetylene pbe0-d3bj gpu
+running a0 formaldehyde pbe0-d3bj cpu
+running a0 formaldehyde pbe0-d3bj gpu
+running a0 methanol pbe0-d3bj cpu
+running a0 methanol pbe0-d3bj gpu
+running a0 ethylene pbe0-d3bj cpu
+running a0 ethylene pbe0-d3bj gpu
+running a0 formic-acid pbe0-d3bj cpu
+running a0 formic-acid pbe0-d3bj gpu
+running a0 acetonitrile pbe0-d3bj cpu
+running a0 acetonitrile pbe0-d3bj gpu
+running a0 water wb97x-3c cpu
+running a0 water wb97x-3c gpu
+running a0 ammonia wb97x-3c cpu
+running a0 ammonia wb97x-3c gpu
+running a0 methane wb97x-3c cpu
+running a0 methane wb97x-3c gpu
+running a0 hydrogen-cyanide wb97x-3c cpu
+running a0 hydrogen-cyanide wb97x-3c gpu
+running a0 acetylene wb97x-3c cpu
+running a0 acetylene wb97x-3c gpu
+running a0 formaldehyde wb97x-3c cpu
+running a0 formaldehyde wb97x-3c gpu
+running a0 methanol wb97x-3c cpu
+running a0 methanol wb97x-3c gpu
+running a0 ethylene wb97x-3c cpu
+running a0 ethylene wb97x-3c gpu
+running a0 formic-acid wb97x-3c cpu
+running a0 formic-acid wb97x-3c gpu
+running a0 acetonitrile wb97x-3c cpu
+running a0 acetonitrile wb97x-3c gpu
+running a0 water wb97x-v cpu
+running a0 water wb97x-v gpu
+running a0 ammonia wb97x-v cpu
+running a0 ammonia wb97x-v gpu
+running a0 methane wb97x-v cpu
+running a0 methane wb97x-v gpu
+running a0 hydrogen-cyanide wb97x-v cpu
+running a0 hydrogen-cyanide wb97x-v gpu
+running a0 acetylene wb97x-v cpu
+running a0 acetylene wb97x-v gpu
+running a0 formaldehyde wb97x-v cpu
+running a0 formaldehyde wb97x-v gpu
+running a0 methanol wb97x-v cpu
+running a0 methanol wb97x-v gpu
+running a0 ethylene wb97x-v cpu
+running a0 ethylene wb97x-v gpu
+running a0 formic-acid wb97x-v cpu
+running a0 formic-acid wb97x-v gpu
+running a0 acetonitrile wb97x-v cpu
+running a0 acetonitrile wb97x-v gpu
+running a0 water hf cpu
+running a0 water hf gpu
+running a0 ammonia hf cpu
+running a0 ammonia hf gpu
+running a0 methane hf cpu
+running a0 methane hf gpu
+running a0 hydrogen-cyanide hf cpu
+running a0 hydrogen-cyanide hf gpu
+running a0 acetylene hf cpu
+running a0 acetylene hf gpu
+running a0 formaldehyde hf cpu
+running a0 formaldehyde hf gpu
+running a0 methanol hf cpu
+running a0 methanol hf gpu
+running a0 ethylene hf cpu
+running a0 ethylene hf gpu
+running a0 formic-acid hf cpu
+running a0 formic-acid hf gpu
+running a0 acetonitrile hf cpu
+running a0 acetonitrile hf gpu
+running a0 psi4 scf1
+running a0 psi4 castup1
+running a0 psi4 sad1
+running a0 psi4 scf4-1
+running a0 psi4 scf4-2
+running a0 psi4 scf4-3
+running a0 psi4 scf4-4
+running a0 psi4 scf4-5
+running a0 psi4 scf4-6
+running a0 psi4 dft-b3lyp
+running a0 psi4 dft-custom-hybrid-pbe0
+stopped the workbench service
+wrote <A0 runs folder>\results-workstation.json
+== 2026-11-29T01:08:52Z exit 0
+
+# Report of the full run (commit a27627e)
+$ python -m uv run python -m qchem_workbench.validation report --results <rerun copy>/results-workstation.json --evidence <folder> --rescore-a1 --cache <cache>
+error: 1 section(s) failed with an error:
+  Tier A0 CPU against GPU ethylene wb97x-3c freq: the cpu job failed: engine_error: LinAlgError: Singular matrix
+wrote <folder>\2026-11-27-validation-workstation\report.md and <folder>\2026-11-27-validation-workstation\results.json
+exit 3
+
+# Report of tier A0 on image B (commit a27627e)
+$ python -m uv run python -m qchem_workbench.validation report --results <A0 runs folder>/results-workstation.json --evidence <folder> --rescore-a1 --cache <cache>
+wrote <folder>\2026-11-28-validation-workstation\report.md and <folder>\2026-11-28-validation-workstation\results.json
+exit 0

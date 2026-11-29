@@ -1,0 +1,921 @@
+{
+  "schema": "qcw.validation.v1",
+  "profile": "workstation",
+  "image_digest": "sha256:66155f1f530552db707ee42dd73c22fc84fd68d33a39696eda9c890ef1cedd07",
+  "started_at": "2026-11-28T23:14:00.768191+00:00",
+  "datasets": {
+    "gmtkn55": {
+      "key": "gmtkn55",
+      "citation": "L. Goerigk, A. Hansen, C. Bauer, S. Ehrlich, A. Najibi and S. Grimme, Phys. Chem. Chem. Phys. 2017, 19, 32184-32215, https://doi.org/10.1039/C7CP04913G",
+      "terms": "No licence or terms of use stated on the GMTKN55 pages (checked 2026-11-24). Downloaded at run time and cited; not redistributed.",
+      "terms_source": "https://www.chemie.uni-bonn.de/grimme/de/software/gmtkn/gmtkn55"
+    },
+    "psi4": {
+      "key": "psi4",
+      "citation": "D. G. A. Smith et al., Psi4 1.4: Open-source software for high-throughput quantum chemistry, J. Chem. Phys. 2020, 152, 184108, https://doi.org/10.1063/5.0006002; test files from psi4/psi4 at tag v1.10 (commit f2492db10de56b30b188239bdc6b4cfbc4a23bd5)",
+      "terms": "LGPL-3.0 (COPYING.LESSER at the pinned commit). The input and output files are downloaded at run time and not redistributed; the molecular geometries of the four test inputs are copied into a0.toml, with this citation, as small factual inputs under the LGPL-3.0.",
+      "terms_source": "https://github.com/psi4/psi4/blob/f2492db10de56b30b188239bdc6b4cfbc4a23bd5/COPYING.LESSER"
+    },
+    "shimanouchi": {
+      "key": "shimanouchi",
+      "citation": "T. Shimanouchi, Tables of Molecular Vibrational Frequencies, Consolidated Volume I, NSRDS-NBS 39 (National Bureau of Standards, Washington, 1972), https://nvlpubs.nist.gov/nistpubs/Legacy/NSRDS/nbsnsrds39.pdf",
+      "terms": "The PDF's title page states: copyright 1972 by the Secretary of Commerce on behalf of the United States Government. The suite downloads the PDF at run time to check its committed, cited transcription.",
+      "terms_source": "https://www.nist.gov/open/copyright-fair-use-and-licensing-statements-srd-data-software-and-technical-series-publications"
+    },
+    "cccbdb": {
+      "key": "cccbdb",
+      "citation": "NIST Computational Chemistry Comparison and Benchmark Database, NIST Standard Reference Database Number 101, Release 22, May 2022, R. D. Johnson III (ed.), https://doi.org/10.18434/T47C7Z",
+      "terms": "The site offers no bulk download. The suite reads two pages per molecule at run time, at most one request every 15 seconds, and keeps the pages only in its local cache.",
+      "terms_source": "https://www.nist.gov/open/copyright-fair-use-and-licensing-statements-srd-data-software-and-technical-series-publications"
+    }
+  },
+  "tiers": {
+    "a0": {
+      "tolerances": {
+        "energy_hartree": 1e-06,
+        "gradient_hartree_per_bohr": 1e-05,
+        "frequency_cm1": 0.5,
+        "psi4_nuclear_repulsion_hartree": 1e-08,
+        "psi4_hf_energy_hartree": 1e-06,
+        "psi4_dft_energy_hartree": 5e-05
+      },
+      "tolerance_source": "Spec section 6, tier A0 (provisional until a pilot run and a chemist's review)",
+      "devices": [
+        {
+          "molecule": "water",
+          "method": "b3lyp-d3bj",
+          "task": "freq",
+          "energy_difference_hartree": 1.5631940186722204e-13,
+          "gradient_difference_hartree_per_bohr": 1.4877127707535465e-07,
+          "frequency_difference_cm1": 0.0032903540000006615,
+          "intensity_difference_km_mol": 0.002407888739647035,
+          "passed": true
+        },
+        {
+          "molecule": "ammonia",
+          "method": "b3lyp-d3bj",
+          "task": "freq",
+          "energy_difference_hartree": 2.5863755581667647e-12,
+          "gradient_difference_hartree_per_bohr": 1.008371719457557e-07,
+          "frequency_difference_cm1": 0.006624554587233433,
+          "intensity_difference_km_mol": 0.009440294213618472,
+          "passed": true
+        },
+        {
+          "molecule": "methane",
+          "method": "b3lyp-d3bj",
+          "task": "freq",
+          "energy_difference_hartree": 9.947598300641403e-13,
+          "gradient_difference_hartree_per_bohr": 9.019423474754262e-08,
+          "frequency_difference_cm1": 0.0015316769206492609,
+          "intensity_difference_km_mol": 0.0021252175958252906,
+          "passed": true
+        },
+        {
+          "molecule": "hydrogen-cyanide",
+          "method": "b3lyp-d3bj",
+          "task": "freq",
+          "energy_difference_hartree": 6.679101716144942e-13,
+          "gradient_difference_hartree_per_bohr": 2.2126232046559835e-07,
+          "frequency_difference_cm1": 0.003453312888268556,
+          "intensity_difference_km_mol": 0.0008387162083778321,
+          "passed": true
+        },
+        {
+          "molecule": "acetylene",
+          "method": "b3lyp-d3bj",
+          "task": "freq",
+          "energy_difference_hartree": 1.6768808563938364e-12,
+          "gradient_difference_hartree_per_bohr": 1.4328733071167221e-06,
+          "frequency_difference_cm1": 1.1496033902562885,
+          "intensity_difference_km_mol": 0.9508739627211469,
+          "passed": false
+        },
+        {
+          "molecule": "formaldehyde",
+          "method": "b3lyp-d3bj",
+          "task": "freq",
+          "energy_difference_hartree": 1.9610979506978765e-12,
+          "gradient_difference_hartree_per_bohr": 2.3167668672385844e-07,
+          "frequency_difference_cm1": 0.5663923007864469,
+          "intensity_difference_km_mol": 1.0694219415359214,
+          "passed": false
+        },
+        {
+          "molecule": "methanol",
+          "method": "b3lyp-d3bj",
+          "task": "freq",
+          "energy_difference_hartree": 1.2789769243681803e-12,
+          "gradient_difference_hartree_per_bohr": 5.650552052927083e-07,
+          "frequency_difference_cm1": 0.023255757917468145,
+          "intensity_difference_km_mol": 0.031730675193138325,
+          "passed": true
+        },
+        {
+          "molecule": "ethylene",
+          "method": "b3lyp-d3bj",
+          "task": "freq",
+          "energy_difference_hartree": 1.0672351891116705e-11,
+          "gradient_difference_hartree_per_bohr": 1.2803157964924594e-06,
+          "frequency_difference_cm1": 0.27934956981516734,
+          "intensity_difference_km_mol": 0.3090469268811269,
+          "passed": true
+        },
+        {
+          "molecule": "formic-acid",
+          "method": "b3lyp-d3bj",
+          "task": "freq",
+          "energy_difference_hartree": 2.5124791136477143e-11,
+          "gradient_difference_hartree_per_bohr": 4.651318706194729e-06,
+          "frequency_difference_cm1": 0.55419457545554,
+          "intensity_difference_km_mol": 1.0908333819029963,
+          "passed": false
+        },
+        {
+          "molecule": "acetonitrile",
+          "method": "b3lyp-d3bj",
+          "task": "freq",
+          "energy_difference_hartree": 3.115019353572279e-11,
+          "gradient_difference_hartree_per_bohr": 1.919338720846042e-06,
+          "frequency_difference_cm1": 0.024499925592408545,
+          "intensity_difference_km_mol": 0.004794911654134371,
+          "passed": true
+        },
+        {
+          "molecule": "water",
+          "method": "pbe0-d3bj",
+          "task": "freq",
+          "energy_difference_hartree": 7.389644451905042e-13,
+          "gradient_difference_hartree_per_bohr": 1.7110087924265827e-07,
+          "frequency_difference_cm1": 0.003943010520288226,
+          "intensity_difference_km_mol": 0.003378256300088367,
+          "passed": true
+        },
+        {
+          "molecule": "ammonia",
+          "method": "pbe0-d3bj",
+          "task": "freq",
+          "energy_difference_hartree": 1.7195134205394424e-12,
+          "gradient_difference_hartree_per_bohr": 1.3660662068204488e-07,
+          "frequency_difference_cm1": 0.01396797068991873,
+          "intensity_difference_km_mol": 0.010543756464869602,
+          "passed": true
+        },
+        {
+          "molecule": "methane",
+          "method": "pbe0-d3bj",
+          "task": "freq",
+          "energy_difference_hartree": 1.2789769243681803e-12,
+          "gradient_difference_hartree_per_bohr": 7.532014567601664e-08,
+          "frequency_difference_cm1": 0.0014573168969036487,
+          "intensity_difference_km_mol": 0.001641703808644479,
+          "passed": true
+        },
+        {
+          "molecule": "hydrogen-cyanide",
+          "method": "pbe0-d3bj",
+          "task": "freq",
+          "energy_difference_hartree": 2.8421709430404007e-13,
+          "gradient_difference_hartree_per_bohr": 2.505331468949379e-07,
+          "frequency_difference_cm1": 0.5039916927544255,
+          "intensity_difference_km_mol": 1.99661980555004,
+          "passed": false
+        },
+        {
+          "molecule": "acetylene",
+          "method": "pbe0-d3bj",
+          "task": "freq",
+          "energy_difference_hartree": 3.410605131648481e-13,
+          "gradient_difference_hartree_per_bohr": 2.193791073246132e-07,
+          "frequency_difference_cm1": 0.30495439707465266,
+          "intensity_difference_km_mol": 2.4413230530387153,
+          "passed": true
+        },
+        {
+          "molecule": "formaldehyde",
+          "method": "pbe0-d3bj",
+          "task": "freq",
+          "energy_difference_hartree": 2.6432189770275727e-12,
+          "gradient_difference_hartree_per_bohr": 2.356674482228982e-07,
+          "frequency_difference_cm1": 0.10997259653231595,
+          "intensity_difference_km_mol": 0.2713342086528314,
+          "passed": true
+        },
+        {
+          "molecule": "methanol",
+          "method": "pbe0-d3bj",
+          "task": "freq",
+          "energy_difference_hartree": 1.1368683772161603e-12,
+          "gradient_difference_hartree_per_bohr": 5.259064419504966e-07,
+          "frequency_difference_cm1": 0.03918562941453274,
+          "intensity_difference_km_mol": 0.05679172235757335,
+          "passed": true
+        },
+        {
+          "molecule": "ethylene",
+          "method": "pbe0-d3bj",
+          "task": "freq",
+          "energy_difference_hartree": 2.9984903449076228e-12,
+          "gradient_difference_hartree_per_bohr": 1.3745528004704965e-07,
+          "frequency_difference_cm1": 0.28496291394048967,
+          "intensity_difference_km_mol": 0.28903638949931043,
+          "passed": true
+        },
+        {
+          "molecule": "formic-acid",
+          "method": "pbe0-d3bj",
+          "task": "freq",
+          "energy_difference_hartree": 9.663381206337363e-12,
+          "gradient_difference_hartree_per_bohr": 3.4577270202618138e-06,
+          "frequency_difference_cm1": 0.9919922224630682,
+          "intensity_difference_km_mol": 2.0942824126648247,
+          "passed": false
+        },
+        {
+          "molecule": "acetonitrile",
+          "method": "pbe0-d3bj",
+          "task": "freq",
+          "energy_difference_hartree": 9.237055564881302e-12,
+          "gradient_difference_hartree_per_bohr": 4.466015441906279e-07,
+          "frequency_difference_cm1": 0.035104757629142114,
+          "intensity_difference_km_mol": 0.02029455418755277,
+          "passed": true
+        },
+        {
+          "molecule": "water",
+          "method": "wb97x-3c",
+          "task": "freq",
+          "energy_difference_hartree": 1.7976731214730535e-12,
+          "gradient_difference_hartree_per_bohr": 3.941493376125038e-07,
+          "frequency_difference_cm1": 0.18303729322360596,
+          "intensity_difference_km_mol": 0.026573051387543956,
+          "passed": true
+        },
+        {
+          "molecule": "ammonia",
+          "method": "wb97x-3c",
+          "task": "freq",
+          "energy_difference_hartree": 5.737632591262809e-12,
+          "gradient_difference_hartree_per_bohr": 3.667707573207224e-07,
+          "frequency_difference_cm1": 0.08720578632619436,
+          "intensity_difference_km_mol": 0.01741736254960813,
+          "passed": true
+        },
+        {
+          "molecule": "methane",
+          "method": "wb97x-3c",
+          "task": "freq",
+          "energy_difference_hartree": 8.338219004144776e-12,
+          "gradient_difference_hartree_per_bohr": 5.2742217926393664e-08,
+          "frequency_difference_cm1": 0.03208871666993218,
+          "intensity_difference_km_mol": 0.011911258735318064,
+          "passed": true
+        },
+        {
+          "molecule": "hydrogen-cyanide",
+          "method": "wb97x-3c",
+          "task": "freq",
+          "energy_difference_hartree": 2.4868995751603507e-14,
+          "gradient_difference_hartree_per_bohr": 1.761465231453485e-07,
+          "frequency_difference_cm1": 0.04288170817153514,
+          "intensity_difference_km_mol": 0.020643628703684858,
+          "passed": true
+        },
+        {
+          "molecule": "acetylene",
+          "method": "wb97x-3c",
+          "task": "freq",
+          "energy_difference_hartree": 2.1245227799226996e-12,
+          "gradient_difference_hartree_per_bohr": 6.026643806222864e-08,
+          "frequency_difference_cm1": 0.5556924459715447,
+          "intensity_difference_km_mol": 2.0728531158298296,
+          "passed": false
+        },
+        {
+          "molecule": "formaldehyde",
+          "method": "wb97x-3c",
+          "task": "freq",
+          "energy_difference_hartree": 3.943512183468556e-12,
+          "gradient_difference_hartree_per_bohr": 1.3742213234024803e-07,
+          "frequency_difference_cm1": 0.029118731871676573,
+          "intensity_difference_km_mol": 0.059508463654751154,
+          "passed": true
+        },
+        {
+          "molecule": "methanol",
+          "method": "wb97x-3c",
+          "task": "freq",
+          "energy_difference_hartree": 1.56035184772918e-11,
+          "gradient_difference_hartree_per_bohr": 5.099994452306689e-07,
+          "frequency_difference_cm1": 0.22178268247296273,
+          "intensity_difference_km_mol": 0.19942527579215863,
+          "passed": true
+        },
+        {
+          "molecule": "ethylene",
+          "method": "wb97x-3c",
+          "task": "freq",
+          "energy_difference_hartree": 1.9689139207912376e-11,
+          "gradient_difference_hartree_per_bohr": 6.51254761230291e-08,
+          "frequency_difference_cm1": 1.0738081615854753,
+          "intensity_difference_km_mol": 0.964054316535778,
+          "passed": false
+        },
+        {
+          "molecule": "formic-acid",
+          "method": "wb97x-3c",
+          "task": "freq",
+          "energy_difference_hartree": 3.836930773104541e-13,
+          "gradient_difference_hartree_per_bohr": 6.700095456224631e-07,
+          "frequency_difference_cm1": 0.21034029935754006,
+          "intensity_difference_km_mol": 0.29402976322393215,
+          "passed": true
+        },
+        {
+          "molecule": "acetonitrile",
+          "method": "wb97x-3c",
+          "task": "freq",
+          "energy_difference_hartree": 4.732214620162267e-12,
+          "gradient_difference_hartree_per_bohr": 7.229267677821838e-07,
+          "frequency_difference_cm1": 0.09646351977607992,
+          "intensity_difference_km_mol": 0.09001772862412594,
+          "passed": true
+        },
+        {
+          "molecule": "water",
+          "method": "wb97x-v",
+          "task": "single-point",
+          "energy_difference_hartree": 1.304491092923854e-08,
+          "passed": true
+        },
+        {
+          "molecule": "ammonia",
+          "method": "wb97x-v",
+          "task": "single-point",
+          "energy_difference_hartree": 2.0972890979464864e-08,
+          "passed": true
+        },
+        {
+          "molecule": "methane",
+          "method": "wb97x-v",
+          "task": "single-point",
+          "energy_difference_hartree": 7.046139671729179e-09,
+          "passed": true
+        },
+        {
+          "molecule": "hydrogen-cyanide",
+          "method": "wb97x-v",
+          "task": "single-point",
+          "energy_difference_hartree": 1.8196587348029425e-08,
+          "passed": true
+        },
+        {
+          "molecule": "acetylene",
+          "method": "wb97x-v",
+          "task": "single-point",
+          "energy_difference_hartree": 1.6480356634929194e-08,
+          "passed": true
+        },
+        {
+          "molecule": "formaldehyde",
+          "method": "wb97x-v",
+          "task": "single-point",
+          "energy_difference_hartree": 9.981619086829596e-09,
+          "passed": true
+        },
+        {
+          "molecule": "methanol",
+          "method": "wb97x-v",
+          "task": "single-point",
+          "energy_difference_hartree": 1.1579146530493745e-08,
+          "passed": true
+        },
+        {
+          "molecule": "ethylene",
+          "method": "wb97x-v",
+          "task": "single-point",
+          "energy_difference_hartree": 8.527692330062564e-09,
+          "passed": true
+        },
+        {
+          "molecule": "formic-acid",
+          "method": "wb97x-v",
+          "task": "single-point",
+          "energy_difference_hartree": 1.3223370842752047e-08,
+          "passed": true
+        },
+        {
+          "molecule": "acetonitrile",
+          "method": "wb97x-v",
+          "task": "single-point",
+          "energy_difference_hartree": 1.4460738384514116e-08,
+          "passed": true
+        },
+        {
+          "molecule": "water",
+          "method": "hf",
+          "task": "freq",
+          "energy_difference_hartree": 2.3021584638627246e-12,
+          "gradient_difference_hartree_per_bohr": 1.4896038136313905e-07,
+          "frequency_difference_cm1": 0.0006483731885964517,
+          "intensity_difference_km_mol": 0.0009819574827645283,
+          "passed": true
+        },
+        {
+          "molecule": "ammonia",
+          "method": "hf",
+          "task": "freq",
+          "energy_difference_hartree": 1.4921397450962104e-12,
+          "gradient_difference_hartree_per_bohr": 7.873175489336859e-08,
+          "frequency_difference_cm1": 0.00037078994273542776,
+          "intensity_difference_km_mol": 0.00043682781563347817,
+          "passed": true
+        },
+        {
+          "molecule": "methane",
+          "method": "hf",
+          "task": "freq",
+          "energy_difference_hartree": 8.952838470577262e-13,
+          "gradient_difference_hartree_per_bohr": 2.8185559441951114e-08,
+          "frequency_difference_cm1": 0.0015328267277254781,
+          "intensity_difference_km_mol": 0.0011738625815542747,
+          "passed": true
+        },
+        {
+          "molecule": "hydrogen-cyanide",
+          "method": "hf",
+          "task": "freq",
+          "energy_difference_hartree": 1.6768808563938364e-12,
+          "gradient_difference_hartree_per_bohr": 3.1871034700259315e-08,
+          "frequency_difference_cm1": 0.00042489083955388196,
+          "intensity_difference_km_mol": 0.001100786317962843,
+          "passed": true
+        },
+        {
+          "molecule": "acetylene",
+          "method": "hf",
+          "task": "freq",
+          "energy_difference_hartree": 4.291678123991005e-12,
+          "gradient_difference_hartree_per_bohr": 1.748698847947594e-07,
+          "frequency_difference_cm1": 0.002437875825989977,
+          "intensity_difference_km_mol": 0.003754663530614266,
+          "passed": true
+        },
+        {
+          "molecule": "formaldehyde",
+          "method": "hf",
+          "task": "freq",
+          "energy_difference_hartree": 6.508571459562518e-12,
+          "gradient_difference_hartree_per_bohr": 9.918053756052814e-08,
+          "frequency_difference_cm1": 0.0010169994650368608,
+          "intensity_difference_km_mol": 0.001968172655281819,
+          "passed": true
+        },
+        {
+          "molecule": "methanol",
+          "method": "hf",
+          "task": "freq",
+          "energy_difference_hartree": 9.322320693172514e-12,
+          "gradient_difference_hartree_per_bohr": 3.99219694635633e-07,
+          "frequency_difference_cm1": 0.009056898860421825,
+          "intensity_difference_km_mol": 0.0014746395909241983,
+          "passed": true
+        },
+        {
+          "molecule": "ethylene",
+          "method": "hf",
+          "task": "freq",
+          "energy_difference_hartree": 4.718003765447065e-12,
+          "gradient_difference_hartree_per_bohr": 1.465680163903471e-07,
+          "frequency_difference_cm1": 0.0007430020114043145,
+          "intensity_difference_km_mol": 0.0020063683782609587,
+          "passed": true
+        },
+        {
+          "molecule": "formic-acid",
+          "method": "hf",
+          "task": "freq",
+          "energy_difference_hartree": 1.5859313862165436e-11,
+          "gradient_difference_hartree_per_bohr": 1.8153352421279578e-07,
+          "frequency_difference_cm1": 0.003932697870368429,
+          "intensity_difference_km_mol": 0.005111627098035143,
+          "passed": true
+        },
+        {
+          "molecule": "acetonitrile",
+          "method": "hf",
+          "task": "freq",
+          "energy_difference_hartree": 6.565414878423326e-12,
+          "gradient_difference_hartree_per_bohr": 2.180227962611525e-07,
+          "frequency_difference_cm1": 0.0011550245050102603,
+          "intensity_difference_km_mol": 0.0008309372640695756,
+          "passed": true
+        }
+      ],
+      "skipped_methods": [
+        {
+          "method": "r2scan-3c",
+          "reason": "Engine probe of 2026-11-23 (docs/evidence/2026-11-23-engine-probe): GPU4PySCF 1.9.2 raises 'Only wb97x-3c is supported'; support is merged upstream (pyscf/gpu4pyscf#1032) but unreleased"
+        }
+      ],
+      "psi4": [
+        {
+          "case": "scf1",
+          "kind": "hf",
+          "method": "hf",
+          "basis": "cc-pvqz",
+          "reference_source": "https://raw.githubusercontent.com/psi4/psi4/f2492db10de56b30b188239bdc6b4cfbc4a23bd5/tests/scf1/input.dat",
+          "nuclear_repulsion_reference": 2.6458860533,
+          "nuclear_repulsion_computed": 2.6458860532770574,
+          "nuclear_repulsion_difference": 2.2942536759273935e-11,
+          "energy_reference": -25.10354689562797,
+          "energy_computed": -25.103546895784127,
+          "energy_difference": 1.5615597703799722e-10,
+          "energy_tolerance": 1e-06,
+          "dispersion_removed_hartree": 0.0,
+          "passed": true
+        },
+        {
+          "case": "castup1",
+          "kind": "hf",
+          "method": "hf",
+          "basis": "cc-pvdz",
+          "reference_source": "https://raw.githubusercontent.com/psi4/psi4/f2492db10de56b30b188239bdc6b4cfbc4a23bd5/tests/castup1/input.dat",
+          "nuclear_repulsion_reference": 8.8014655646,
+          "nuclear_repulsion_computed": 8.801465564562646,
+          "nuclear_repulsion_difference": 3.735500797574787e-11,
+          "energy_reference": -76.02141844515491,
+          "energy_computed": -76.02141844592725,
+          "energy_difference": 7.723457429165137e-10,
+          "energy_tolerance": 1e-06,
+          "dispersion_removed_hartree": 0.0,
+          "passed": true
+        },
+        {
+          "case": "sad1",
+          "kind": "hf",
+          "method": "hf",
+          "basis": "cc-pvdz",
+          "reference_source": "https://raw.githubusercontent.com/psi4/psi4/f2492db10de56b30b188239bdc6b4cfbc4a23bd5/tests/sad1/input.dat",
+          "nuclear_repulsion_reference": 8.8410201648,
+          "nuclear_repulsion_computed": 8.841020164590406,
+          "nuclear_repulsion_difference": 2.0959411983767495e-10,
+          "energy_reference": -76.01678947133706,
+          "energy_computed": -76.01678947199055,
+          "energy_difference": 6.534861540785641e-10,
+          "energy_tolerance": 1e-06,
+          "dispersion_removed_hartree": 0.0,
+          "passed": true
+        },
+        {
+          "case": "scf4-1",
+          "kind": "hf",
+          "method": "hf",
+          "basis": "cc-pvdz",
+          "reference_source": "https://raw.githubusercontent.com/psi4/psi4/f2492db10de56b30b188239bdc6b4cfbc4a23bd5/tests/scf4/input.dat",
+          "nuclear_repulsion_reference": 9.7858858774,
+          "nuclear_repulsion_computed": 9.785885877444755,
+          "nuclear_repulsion_difference": 4.475531056868931e-11,
+          "energy_reference": -76.02132544702374,
+          "energy_computed": -76.02132544702103,
+          "energy_difference": 2.7142732506035827e-12,
+          "energy_tolerance": 1e-06,
+          "dispersion_removed_hartree": 0.0,
+          "passed": true
+        },
+        {
+          "case": "scf4-2",
+          "kind": "hf",
+          "method": "hf",
+          "basis": "cc-pvdz",
+          "reference_source": "https://raw.githubusercontent.com/psi4/psi4/f2492db10de56b30b188239bdc6b4cfbc4a23bd5/tests/scf4/input.dat",
+          "nuclear_repulsion_reference": 9.780670144878629,
+          "nuclear_repulsion_computed": 9.780670144873808,
+          "nuclear_repulsion_difference": 4.82103246213228e-12,
+          "energy_reference": -76.02170973231352,
+          "energy_computed": -76.02170973231223,
+          "energy_difference": 1.2931877790833823e-12,
+          "energy_tolerance": 1e-06,
+          "dispersion_removed_hartree": 0.0,
+          "passed": true
+        },
+        {
+          "case": "scf4-3",
+          "kind": "hf",
+          "method": "hf",
+          "basis": "cc-pvdz",
+          "reference_source": "https://raw.githubusercontent.com/psi4/psi4/f2492db10de56b30b188239bdc6b4cfbc4a23bd5/tests/scf4/input.dat",
+          "nuclear_repulsion_reference": 8.807297289661147,
+          "nuclear_repulsion_computed": 8.807297289539047,
+          "nuclear_repulsion_difference": 1.2209966371301562e-10,
+          "energy_reference": -76.02148196912412,
+          "energy_computed": -76.0214819691143,
+          "energy_difference": 9.819700608204585e-12,
+          "energy_tolerance": 1e-06,
+          "dispersion_removed_hartree": 0.0,
+          "passed": true
+        },
+        {
+          "case": "scf4-4",
+          "kind": "hf",
+          "method": "hf",
+          "basis": "cc-pvdz",
+          "reference_source": "https://raw.githubusercontent.com/psi4/psi4/f2492db10de56b30b188239bdc6b4cfbc4a23bd5/tests/scf4/input.dat",
+          "nuclear_repulsion_reference": 8.802603130390768,
+          "nuclear_repulsion_computed": 8.802603130431862,
+          "nuclear_repulsion_difference": 4.1094239122685394e-11,
+          "energy_reference": -76.02145796334614,
+          "energy_computed": -76.02145796334241,
+          "energy_difference": 3.723243935382925e-12,
+          "energy_tolerance": 1e-06,
+          "dispersion_removed_hartree": 0.0,
+          "passed": true
+        },
+        {
+          "case": "scf4-5",
+          "kind": "hf",
+          "method": "hf",
+          "basis": "cc-pvdz",
+          "reference_source": "https://raw.githubusercontent.com/psi4/psi4/f2492db10de56b30b188239bdc6b4cfbc4a23bd5/tests/scf4/input.dat",
+          "nuclear_repulsion_reference": 8.006633899691952,
+          "nuclear_repulsion_computed": 8.006633899824962,
+          "nuclear_repulsion_difference": 1.3301004742061195e-10,
+          "energy_reference": -75.99010402473729,
+          "energy_computed": -75.99010402471633,
+          "energy_difference": 2.0961010704922955e-11,
+          "energy_tolerance": 1e-06,
+          "dispersion_removed_hartree": 0.0,
+          "passed": true
+        },
+        {
+          "case": "scf4-6",
+          "kind": "hf",
+          "method": "hf",
+          "basis": "cc-pvdz",
+          "reference_source": "https://raw.githubusercontent.com/psi4/psi4/f2492db10de56b30b188239bdc6b4cfbc4a23bd5/tests/scf4/input.dat",
+          "nuclear_repulsion_reference": 8.002366482173423,
+          "nuclear_repulsion_computed": 8.002366482258006,
+          "nuclear_repulsion_difference": 8.458300726488233e-11,
+          "energy_reference": -75.98979578728871,
+          "energy_computed": -75.98979578727851,
+          "energy_difference": 1.0203393685515039e-11,
+          "energy_tolerance": 1e-06,
+          "dispersion_removed_hartree": 0.0,
+          "passed": true
+        },
+        {
+          "case": "dft-b3lyp",
+          "kind": "dft",
+          "method": "b3lyp-d3bj",
+          "basis": "aug-cc-pvdz",
+          "reference_source": "https://raw.githubusercontent.com/psi4/psi4/f2492db10de56b30b188239bdc6b4cfbc4a23bd5/tests/dft-b3lyp/output.ref",
+          "nuclear_repulsion_reference": 9.16383014596593,
+          "nuclear_repulsion_computed": 9.163830145710266,
+          "nuclear_repulsion_difference": 2.5566393446752045e-10,
+          "energy_reference": -76.44457709703127,
+          "energy_computed": -76.4445768854282,
+          "energy_difference": 2.1160306573619891e-07,
+          "energy_tolerance": 5e-05,
+          "dispersion_removed_hartree": -0.0005738819216719193,
+          "passed": true
+        },
+        {
+          "case": "dft-custom-hybrid-pbe0",
+          "kind": "dft",
+          "method": "pbe0-d3bj",
+          "basis": "cc-pvdz",
+          "reference_source": "https://raw.githubusercontent.com/psi4/psi4/f2492db10de56b30b188239bdc6b4cfbc4a23bd5/tests/dft-custom-hybrid/output.ref",
+          "nuclear_repulsion_reference": 0.0,
+          "nuclear_repulsion_computed": 0.0,
+          "nuclear_repulsion_difference": 0.0,
+          "energy_reference": -128.80509668248584,
+          "energy_computed": -128.80509667584573,
+          "energy_difference": 6.6401071308064274e-09,
+          "energy_tolerance": 5e-05,
+          "dispersion_removed_hartree": 0.0,
+          "passed": true
+        }
+      ]
+    }
+  },
+  "finished_at": "2026-11-29T01:08:49.684766+00:00",
+  "compute": {
+    "started_at": "2026-11-28T23:14:06.630469+00:00",
+    "finished_at": "2026-11-29T01:08:46.366952+00:00",
+    "job_seconds": 5852.038992,
+    "jobs": 111
+  },
+  "sessions": [
+    {
+      "started_at": "2026-11-28T23:14:00.768191+00:00",
+      "finished_at": "2026-11-29T01:08:49.684766+00:00",
+      "jobs_run": 111,
+      "jobs_reused": 0
+    }
+  ],
+  "environment": {
+    "workbench_version": "0.1.0",
+    "engine_versions": {
+      "pyscf": "2.15.1",
+      "gpu4pyscf-cuda12x": "1.9.2",
+      "gpu4pyscf-libxc-cuda12x": "0.9.0",
+      "cupy-cuda12x": "13.4.1",
+      "cutensor-cu12": "2.2.0",
+      "pyscf-dispersion": "1.7.0",
+      "basis-set-exchange": "0.12",
+      "geometric": "1.1.1",
+      "pyscf-properties": "0.1.0",
+      "numpy": "2.2.6",
+      "scipy": "1.18.1"
+    },
+    "image": {
+      "reference": "qcw-engine:cphf-fix",
+      "digest": "sha256:66155f1f530552db707ee42dd73c22fc84fd68d33a39696eda9c890ef1cedd07"
+    },
+    "target": "local",
+    "provisional_settings": [
+      {
+        "setting": "basis",
+        "value": "def2-tzvp",
+        "source": "Spec section 4, chemistry defaults table (higher-level options use def2-TZVP)",
+        "methods": [
+          "b3lyp-d3bj",
+          "hf",
+          "pbe0-d3bj",
+          "wb97x-v"
+        ]
+      },
+      {
+        "setting": "density_fitting",
+        "value": false,
+        "source": "The workbench chose exact Coulomb and exchange for non-composite methods; provisional",
+        "methods": [
+          "b3lyp-d3bj",
+          "pbe0-d3bj",
+          "wb97x-v"
+        ]
+      },
+      {
+        "setting": "ecp",
+        "value": "basis-defined",
+        "source": "Basis-set-exchange 0.12 and PySCF 2.15.1: a basis set is used with the effective core potential that its own definition in basis-set-exchange gives for an element (PySCF's ecp=<basis name> convention); elements with none stay all-electron; for the chemist's review",
+        "methods": [
+          "b3lyp-d3bj",
+          "hf",
+          "pbe0-d3bj",
+          "wb97x-v"
+        ]
+      },
+      {
+        "setting": "grid_level",
+        "value": 3,
+        "source": "PySCF 2.15.1 default (dft.gen_grid.Grids.level); a method can set a finer grid for frequency tasks (MethodSpec.hessian_grid_level)",
+        "methods": [
+          "b3lyp-d3bj",
+          "hf",
+          "pbe0-d3bj",
+          "wb97x-3c",
+          "wb97x-v"
+        ]
+      },
+      {
+        "setting": "opt_convergence",
+        "value": {
+          "convergence_energy": 1e-06,
+          "convergence_grms": 0.0003,
+          "convergence_gmax": 0.00045,
+          "convergence_drms": 0.0012,
+          "convergence_dmax": 0.0018
+        },
+        "source": "PySCF 2.15.1 default (geomopt.geometric_solver.kernel docstring; geomeTRIC defaults)",
+        "methods": [
+          "b3lyp-d3bj",
+          "hf",
+          "pbe0-d3bj",
+          "wb97x-3c",
+          "wb97x-v"
+        ]
+      },
+      {
+        "setting": "opt_max_steps",
+        "value": 100,
+        "source": "PySCF 2.15.1 default (geomopt.geometric_solver.kernel maxsteps)",
+        "methods": [
+          "b3lyp-d3bj",
+          "hf",
+          "pbe0-d3bj",
+          "wb97x-3c",
+          "wb97x-v"
+        ]
+      },
+      {
+        "setting": "optimizer",
+        "value": "geometric",
+        "source": "geomeTRIC 1.1.1, a required dependency of GPU4PySCF 1.9.2; geomeTRIC against pyberny is an open question for the chemist collaborator",
+        "methods": [
+          "b3lyp-d3bj",
+          "hf",
+          "pbe0-d3bj",
+          "wb97x-3c",
+          "wb97x-v"
+        ]
+      },
+      {
+        "setting": "pressure_pa",
+        "value": 101325.0,
+        "source": "PySCF 2.15.1 default (hessian.thermo.thermo pressure, 1 atm)",
+        "methods": [
+          "b3lyp-d3bj",
+          "hf",
+          "pbe0-d3bj",
+          "wb97x-3c",
+          "wb97x-v"
+        ]
+      },
+      {
+        "setting": "scf_conv_tol",
+        "value": 1e-09,
+        "source": "PySCF 2.15.1 default (scf.hf.SCF.conv_tol)",
+        "methods": [
+          "b3lyp-d3bj",
+          "hf",
+          "pbe0-d3bj",
+          "wb97x-3c",
+          "wb97x-v"
+        ]
+      },
+      {
+        "setting": "scf_max_cycle",
+        "value": 100,
+        "source": "PySCF 2.15.1 allows 50 cycles; the workbench allows 100 before reporting non-convergence",
+        "methods": [
+          "b3lyp-d3bj",
+          "hf",
+          "pbe0-d3bj",
+          "wb97x-3c",
+          "wb97x-v"
+        ]
+      },
+      {
+        "setting": "symmetry_tolerance_bohr",
+        "value": 0.01,
+        "source": "NWChem's default atom-equivalence threshold for automatic symmetry detection (geometry directive keyword autosym, default 1d-2; threquiv = 1d-2 in src/geom/geom_input.F, applied to coordinates stored in atomic units); used for the point group and rotational symmetry number of RRHO thermochemistry",
+        "methods": [
+          "b3lyp-d3bj",
+          "hf",
+          "pbe0-d3bj",
+          "wb97x-3c",
+          "wb97x-v"
+        ]
+      },
+      {
+        "setting": "temperature_k",
+        "value": 298.15,
+        "source": "IUPAC standard ambient temperature",
+        "methods": [
+          "b3lyp-d3bj",
+          "hf",
+          "pbe0-d3bj",
+          "wb97x-3c",
+          "wb97x-v"
+        ]
+      },
+      {
+        "setting": "density_fitting",
+        "value": false,
+        "source": "The workbench chose exact Coulomb and exchange; PySCF has no dedicated auxiliary basis for vDZP (pyscf/dft/dft3c.py); provisional",
+        "methods": [
+          "wb97x-3c"
+        ]
+      },
+      {
+        "setting": "density_fitting",
+        "value": false,
+        "source": "The workbench chose exact Coulomb and exchange; provisional",
+        "methods": [
+          "hf"
+        ]
+      }
+    ],
+    "gpu": {
+      "name": "NVIDIA GeForce RTX 3070",
+      "compute_capability": "8.6",
+      "total_memory_bytes": 8589410304,
+      "concurrent_managed_access": false,
+      "driver_version": 13030,
+      "runtime_version": 12080
+    },
+    "gpu_mode": "normal",
+    "gpus": [
+      {
+        "name": "NVIDIA GeForce RTX 3070",
+        "compute_capability": "8.6",
+        "total_memory_bytes": 8589410304,
+        "concurrent_managed_access": false,
+        "driver_version": 13030,
+        "runtime_version": 12080,
+        "mode": "normal"
+      }
+    ]
+  }
+}
