@@ -11,11 +11,16 @@
 # change skips the full suites. A base the run cannot compare (a new branch, a force-push) counts
 # as a change to everything.
 #
+# slurm= says whether the change can affect the Slurm cluster tests: the app packages they load
+# (SLURM_PACKAGES, which tests/unit/test_ci_scope.py keeps in step with tests/slurm_cluster), the
+# tests and the test cluster themselves, the dependencies and CI.
+#
 # Usage: ci-scope.sh WORKFLOW_FILE BASE_SHA. GH_TOKEN must be set for the GitHub API.
 set -euo pipefail
 workflow="$1"
 base="${2:-}"
 out="${GITHUB_OUTPUT:-/dev/stdout}"
+SLURM_PACKAGES="core executors jobs remote storage"
 
 tested=false
 if [ "${GITHUB_EVENT_NAME:-}" = "push" ]; then
@@ -33,12 +38,18 @@ fi
 echo "tested=$tested" >> "$out"
 
 if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-  echo "code=true" >> "$out"; echo "web=true" >> "$out"; exit 0
+  echo "code=true" >> "$out"; echo "web=true" >> "$out"; echo "slurm=true" >> "$out"; exit 0
 fi
-code=false; web=false
+code=false; web=false; slurm=false
 while IFS= read -r f; do
   [ -z "$f" ] && continue
   echo "changed: $f"
+  case "$f" in
+    src/qchem_workbench/__init__.py|tests/slurm_cluster/*|tests/conftest.py|container/slurm-test/*|scripts/slurm-test-cluster.sh|pyproject.toml|uv.lock|.github/*) slurm=true ;;
+    src/qchem_workbench/*/*)
+      pkg=${f#src/qchem_workbench/}; pkg=${pkg%%/*}
+      case " $SLURM_PACKAGES " in *" $pkg "*) slurm=true ;; esac ;;
+  esac
   case "$f" in
     web/*) web=true; code=true ;;  # the Python tests read some interface files
     .github/*) code=true; web=true ;;
@@ -47,4 +58,4 @@ while IFS= read -r f; do
     *) code=true ;;
   esac
 done <<< "$(git diff --name-only "$base" HEAD)"
-echo "code=$code" >> "$out"; echo "web=$web" >> "$out"
+echo "code=$code" >> "$out"; echo "web=$web" >> "$out"; echo "slurm=$slurm" >> "$out"

@@ -22,11 +22,11 @@ concurrency:
 jobs:
   scope:
     # Skips the cluster when main is the merge of a pull request that already passed with the same
-    # tree, or when only prose docs changed (.github/scripts/ci-scope.sh).
+    # tree, or when the change touches nothing the cluster tests load (.github/scripts/ci-scope.sh).
     runs-on: ubuntu-24.04
     outputs:
       tested: ${{ steps.scope.outputs.tested }}
-      code: ${{ steps.scope.outputs.code }}
+      slurm: ${{ steps.scope.outputs.slurm }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -40,7 +40,7 @@ jobs:
 
   slurm-cluster:
     needs: scope
-    if: needs.scope.outputs.tested != 'true' && needs.scope.outputs.code == 'true'
+    if: needs.scope.outputs.tested != 'true' && needs.scope.outputs.slurm == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
