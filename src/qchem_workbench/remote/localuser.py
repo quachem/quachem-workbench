@@ -7,8 +7,8 @@ local username ...") when it fails. It uses the name as the default login name, 
 supplies it. The workbench always passes the login name from the target's settings, so the
 local name matters only for those expansions. getpass.getuser() reads LOGNAME, USER, LNAME and
 USERNAME and then the account database, so it fails for an account without a passwd entry and
-without those variables, such as uid 1000 in a container (docs/decisions.md, "Logging in from
-an account without a name").
+without those variables, such as uid 1000 in a container (docs/decisions.md, "Host keys,
+prompts and keepalive").
 """
 
 import getpass

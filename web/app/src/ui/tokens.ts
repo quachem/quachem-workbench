@@ -2,7 +2,7 @@
 // theme, each with four accent colours the researcher chooses in Settings. tokens.test.ts checks
 // every text, control and focus pair of each theme with each accent against WCAG 2.2, so
 // readable contrast is a tested property. Three values differ from the mockup because they failed
-// (docs/decisions.md, "Interface design pass (Plan 4c)"): light muted #64748b -> #5e6e82, light
+// (docs/decisions.md, "Interface styles, components and bundle budgets"): light muted #64748b -> #5e6e82, light
 // control #cbd5e1 -> #7b8aa0, dark control #334155 -> #64748b. dotError is new.
 
 export interface Theme {

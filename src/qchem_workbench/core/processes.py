@@ -11,7 +11,7 @@ test_on_windows_no_child_process_of_the_service_opens_a_console_window.
 
 The flag values are Microsoft's (Microsoft Learn, "Process Creation Flags"), written out here so
 that the options can be built and tested on any system; subprocess defines them only on Windows.
-See decisions.md, "Child processes start with no console window on Windows".
+See docs/decisions.md, "The service and the command line".
 """
 
 import sys

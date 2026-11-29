@@ -37,8 +37,8 @@ const assets = join(dist, "assets");
  * that rounded up to the next 10 kB plus 20 kB. It still fails a build that pulls the sketcher's
  * 21 MB chunk into the interface page. The budget counts the JavaScript the page loads before any
  * screen is opened: all screens except the Jobs list are lazy chunks (src/app/router.tsx) that do
- * not count, so a later screen adds to its own chunk (docs/decisions.md, "Interface code
- * splitting"). Files the page may load later, such as those chunks, still pass every policy check. The 3D editor demo (web/editor) carries three.js and passes
+ * not count, so a later screen adds to its own chunk (docs/decisions.md, "Interface
+ * styles, components and bundle budgets"). Files the page may load later, such as those chunks, still pass every policy check. The 3D editor demo (web/editor) carries three.js and passes
  * its own budget with --budget. */
 const MAIN_JS_BUDGET = budgetAt >= 0 ? Number(args[budgetAt + 1]) : 520_000;
 /** The most JavaScript, in bytes, that only the 3D editor page (editor.html) may load: the editor

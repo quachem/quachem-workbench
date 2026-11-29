@@ -64,7 +64,7 @@ Both runs finished every job (`outcome: done`).
 - With nothing else running (`result-idle.json`), 1000 jobs took 14.63 s and 14.61 s in two runs.
 - While the host test suite ran at the same time (`result.json`), 1000 jobs took 16.0 s and 5000 jobs took 75.0 s.
 
-A few thousand jobs therefore exceed the command line's 30-second start wait, so the service now listens first and rebuilds on the scheduler thread (docs/decisions.md, "The index is rebuilt on the scheduler thread").
+A few thousand jobs therefore exceed the command line's 30-second start wait, so the service now listens first and rebuilds on the scheduler thread (docs/decisions.md, "The service and the command line").
 
 ## Checks by hand
 

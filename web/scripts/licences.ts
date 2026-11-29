@@ -4,7 +4,7 @@
 // may also be MPL-2.0, which places no obligation on unmodified use. GPL, AGPL, LGPL and any
 // licence not listed fail, unless licence-exceptions.json records a reviewed exception.
 // OFL-1.1 (the SIL Open Font License) is the licence of the Inter and JetBrains Mono typefaces
-// (docs/decisions.md, "Interface design pass (Plan 4c)"); it allows fonts to be bundled with
+// (docs/decisions.md, "Browser dependencies"); it allows fonts to be bundled with
 // software when the licence text goes with them.
 
 export const SHIPPED_ALLOWED: ReadonlySet<string> = new Set([

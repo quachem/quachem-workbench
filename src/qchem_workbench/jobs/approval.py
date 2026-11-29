@@ -12,8 +12,7 @@ submission's reason (submission_reasons: how many jobs it holds) is recorded onc
 submission. A job waits when its own reason applies or when a reason of its submission applies,
 and a reason of the submission holds every job of that submission. A job of a submission whose
 own molecule and target are within the limits, in a submission within the job count, starts
-without approval even when another job of the same submission waits (docs/decisions.md,
-"Approval holds each job for its own reasons and the submission's").
+without approval even when another job of the same submission waits.
 """
 
 from collections.abc import Iterable, Sequence

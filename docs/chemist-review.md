@@ -4,7 +4,7 @@ Quachem Workbench is an open-source application for quantum chemistry on GPUs or
 
 Please type your answer after each `Answer:` line, in this file or a copy: "agree", or "change to ..." with a short reason, because the project records the reviewer's source beside each value it keeps.
 
-Each item gives the same five facts. The table at the top of each group gives the value now, the source recorded ("no source" when none is) and where the value is set. Under the table, each item says why the value matters, adds what the table cannot hold, and asks its question. Paths are under `src/qchem_workbench/` unless they start with `web/`, `tests/` or `docs/`. A line number in `docs/decisions.md` refers to that file when this packet was written.
+Each item gives the same five facts. The table at the top of each group gives the value now, the source recorded ("no source" when none is) and where the value is set. Under the table, each item says why the value matters, adds what the table cannot hold, and asks its question. Paths are under `src/qchem_workbench/` unless they start with `web/`, `tests/` or `docs/`.
 
 Within each group, the items most likely to change a computed result come first.
 
@@ -17,15 +17,15 @@ Two scope notes apply throughout. The validation suite made its first full run o
 | A1 | r2SCAN-3c by default: def2-mTZVPP, RI-J with def2-mTZVPP-RIJ, CPU only | Grimme, Hansen, Ehlert and Mewes, J. Chem. Phys. 2021, 154, 064103 (full text not read); spec section 4 | `core/defaults.py` (`DEFAULTS["method"]`); `core/methods.py` (`METHODS["r2scan-3c"]`); `runner/engine.py` (`build_scf`) |
 | A2 | def2-TZVP for B3LYP-D3(BJ), PBE0-D3(BJ), ωB97X-V and HF | Spec section 4; no literature source | `core/defaults.py` (`DEFAULTS["basis"]`); `core/methods.py` (`default_basis`) |
 | A3 | Exact Coulomb and exchange for all methods but r2SCAN-3c | Workbench choice; PySCF has no auxiliary basis for vDZP (`pyscf/dft/dft3c.py`) | `core/methods.py` (`density_fitting`) |
-| A4 | r2SCAN-3c: the def2 ECP (named `def2-tzvpp`) for Rb to Rn | Gasevic, Stückrath, Grimme and Bursch, J. Phys. Chem. A 2022, 126, 3826; the choice of ECP is an inference | `runner/ecp.py` (`METHOD_ECP`, `apply_method_ecp`); `docs/decisions.md:336` |
-| A5 | r2SCAN-3c: def2-universal-jfit outside def2-mTZVPP-RIJ's 19 elements | Weigend, Phys. Chem. Chem. Phys. 2006, 8, 1057; workbench decision | `runner/ecp.py` (`r2scan_3c_auxbasis`); `docs/decisions.md:336` |
-| A6 | Other methods: the ECP the basis set's definition names | basis-set-exchange 0.12 and PySCF 2.15.1 behaviour | `runner/ecp.py` (`assign_ecp`, `lacks_valence_s`); `docs/decisions.md:332-340` |
+| A4 | r2SCAN-3c: the def2 ECP (named `def2-tzvpp`) for Rb to Rn | Gasevic, Stückrath, Grimme and Bursch, J. Phys. Chem. A 2022, 126, 3826; the choice of ECP is an inference | `runner/ecp.py` (`METHOD_ECP`, `apply_method_ecp`); `docs/decisions.md`, "Effective core potentials are assigned from the basis set's own definition" |
+| A5 | r2SCAN-3c: def2-universal-jfit outside def2-mTZVPP-RIJ's 19 elements | Weigend, Phys. Chem. Chem. Phys. 2006, 8, 1057; workbench decision | `runner/ecp.py` (`r2scan_3c_auxbasis`); `docs/decisions.md`, "Effective core potentials are assigned from the basis set's own definition" |
+| A6 | Other methods: the ECP the basis set's definition names | basis-set-exchange 0.12 and PySCF 2.15.1 behaviour | `runner/ecp.py` (`assign_ecp`, `lacks_valence_s`); `docs/decisions.md`, "Effective core potentials are assigned from the basis set's own definition" |
 | A7 | B3LYP is Libxc 402 (VWN-RPA), with D3(BJ) | PySCF documentation; engine probe, `docs/evidence/2026-11-23-engine-probe` | `core/methods.py` (`METHODS["b3lyp-d3bj"]`) |
-| A8 | ωB97X-3c: vDZP and its ECPs, exact integrals, CPU and GPU | Müller, Hansen and Grimme, J. Chem. Phys. 2023, 158, 014103 | `core/methods.py` (`METHODS["wb97x-3c"]`); `docs/decisions.md:141-156` and `:215` |
+| A8 | ωB97X-3c: vDZP and its ECPs, exact integrals, CPU and GPU | Müller, Hansen and Grimme, J. Chem. Phys. 2023, 158, 014103 | `core/methods.py` (`METHODS["wb97x-3c"]`); `docs/decisions.md`, "Calculation defaults" and "Effective core potentials are assigned from the basis set's own definition" |
 | A9 | PBE0-D3(BJ), ωB97X-V and HF, in def2-TZVP | ωB97X-V: Mardirossian and Head-Gordon, Phys. Chem. Chem. Phys. 2014, 16, 9904; others: spec section 4 | `core/methods.py` |
-| A10 | A note and a methods-paragraph template per method | ωB97X-V note: abstracts only (`docs/decisions.md:182-186`); no source for the rest | `core/methods.py` (`notes`, `methods_template`) |
+| A10 | A note and a methods-paragraph template per method | ωB97X-V note: abstracts only (Najibi and Goerigk, J. Chem. Theory Comput. 2018, 14, 5725, and the authors' follow-up); no source for the rest | `core/methods.py` (`notes`, `methods_template`) |
 | A11 | Singlets, even electron count, no d-block or lanthanides, gas phase | Spec section 5 and an open question; a scope decision | `core/molecule.py` (`v1_problems`); `core/elements.py` (`EXCLUDED_IN_V1`) |
-| A12 | Six basis sets offered first; auxiliary sets excluded by name | Workbench choices (`docs/decisions.md`, "The basis set list and the provisional marks on the New job form" and "Auxiliary basis sets are left out of the basis set list") | `core/methods.py` (`BASIS_DISPLAY`); `core/basis.py` (`is_auxiliary`); `core/basis_coverage.json` |
+| A12 | Six basis sets offered first; auxiliary sets excluded by name | Workbench choices (`docs/decisions.md`, "The basis set list" and "Calculation defaults") | `core/methods.py` (`BASIS_DISPLAY`); `core/basis.py` (`is_auxiliary`); `core/basis_coverage.json` |
 
 ### A1. Default method: r2SCAN-3c
 
@@ -121,12 +121,12 @@ The form offers def2-TZVP, def2-mTZVPP, def2-QZVP, def2-SVP, def2-TZVPP and vDZP
 
 | Item | Value now | Source recorded | Set in |
 |---|---|---|---|
-| B1 | Grid level 5 for r2SCAN-3c frequency jobs | PySCF 2.15.1's meta-GGA Hessian warning (`_check_mgga_grids`); project lead, 2026-11-23 | `core/methods.py` (`hessian_grid_level`); `docs/decisions.md:214` |
+| B1 | Grid level 5 for r2SCAN-3c frequency jobs | PySCF 2.15.1's meta-GGA Hessian warning (`_check_mgga_grids`); project lead, 2026-11-23 | `core/methods.py` (`hessian_grid_level`); `docs/decisions.md`, "Calculation defaults" |
 | B2 | Grid level 3 for everything else | PySCF 2.15.1 default (`Grids.level`); no chemistry source | `core/defaults.py` (`DEFAULTS["grid_level"]`) |
 | B3 | SCF to 1e-9 hartree, at most 100 cycles, restricted, no stability check | PySCF 2.15.1 default (`conv_tol`); 100 cycles is a workbench choice (PySCF allows 50); no source for skipping stability | `core/defaults.py` (`scf_conv_tol`, `scf_max_cycle`); `runner/engine.py` (`run_scf`) |
 | B4 | geomeTRIC 1.1.1, 100 steps; energy 1e-6 hartree; gradient RMS 3e-4 and max 4.5e-4 hartree/bohr; step RMS 1.2e-3 and max 1.8e-3 bohr | PySCF 2.15.1 (`geometric_solver.kernel` docstring; geomeTRIC defaults) | `core/defaults.py` (`optimizer`, `opt_max_steps`, `opt_convergence`) |
-| B5 | Minimum: residual gradient RMS < 3e-4 and max < 4.5e-4 hartree/bohr, and no negative frequency | Project lead, 2026-11-23; geomeTRIC's `calcGradNorm`; no source for the thresholds or zero tolerance | `core/result.py` (`is_stationary`, `is_minimum`); `docs/decisions.md:225-259` |
-| B6 | Symmetry within 0.01 bohr for the point group and σ | NWChem's `autosym` threshold (`threquiv`, 1d-2 au), read 2026-11-23 | `core/defaults.py` (`symmetry_tolerance_bohr`); `runner/symmetry.py`; `docs/decisions.md:261-288` |
+| B5 | Minimum: residual gradient RMS < 3e-4 and max < 4.5e-4 hartree/bohr, and no negative frequency | Project lead, 2026-11-23; geomeTRIC's `calcGradNorm`; no source for the thresholds or zero tolerance | `core/result.py` (`is_stationary`, `is_minimum`); `docs/decisions.md`, "Frequencies, thermochemistry and dipoles" |
+| B6 | Symmetry within 0.01 bohr for the point group and σ | NWChem's `autosym` threshold (`threquiv`, 1d-2 au), read 2026-11-23 | `core/defaults.py` (`symmetry_tolerance_bohr`); `runner/symmetry.py`; `docs/decisions.md`, "Frequencies, thermochemistry and dipoles" |
 
 ### B1. DFT integration grid for r2SCAN-3c frequency jobs: level 5
 
@@ -174,20 +174,20 @@ This decides who gets Gibbs energies. The gradient is taken at the Hessian's geo
 
 | Item | Value now | Source recorded | Set in |
 |---|---|---|---|
-| C1 | Seven idealised fragments, listed under C1 | The project's own values, not yet compared with Allen et al., J. Chem. Soc., Perkin Trans. 2, 1987, S1-S19 | `editor/fragments.py` (`FRAGMENTS`); `docs/decisions.md:838-840` |
-| C2 | New atom at the radius sum and 109.4712206° | The project's own rule | `editor/edits.py` (`bonded_position`); `docs/decisions.md:715-717` |
-| C3 | Single-bond radii, H to Rn; 0.75 Å fallback | Pyykkö and Atsumi, Chem. Eur. J. 2009, 15, 186, via Blue Obelisk `elements.xml` at `abff999b6bc6a893252eed7df0fae52ddfeed9dd` (`docs/decisions.md:692`), not checked against the paper; no source for 0.75 Å | `editor/elements.py` (`COVALENT_RADIUS`) |
-| C4 | Bond if 0.4 Å < d < radius sum + 0.45 Å; single bonds only | Open Babel's `ConnectTheDots` rule (`src/mol.cpp`, read 2026-11-24) | `editor/structure.py` (`perceive_bonds`); `docs/decisions.md:711-713` |
-| C5 | Formal charges from bonds and total charge | No source | `chem/rdmol.py` (`formal_charges`); `docs/decisions.md:852` |
-| C6 | RDKit and valence checks after every edit; no edit refused | RDKit's detector | `chem/editing.py` (`chemistry_problems`); `docs/decisions.md:855` and `:842` |
-| C7 | MMFF94, else UFF, at most 2000 steps | Halgren, J. Comput. Chem. 1996, 17, 490-519; Rappe et al., J. Am. Chem. Soc. 1992, 114, 10024-10035; PyMOL's `clean`; no source for 2000 | `chem/editing.py` (`clean`); `chem/prepare.py`; `docs/decisions.md:625` and `:853` |
-| C8 | RDKit `Chem.AddHs(mol, addCoords=True)` | RDKit's behaviour | `chem/editing.py` (`add_hydrogens`); `docs/decisions.md:854` and `:628` |
-| C9 | ETKDGv3, seed 20261123, one conformer | Wang, Witek, Landrum and Riniker, J. Chem. Inf. Model. 2020, 60, 2044-2058; the rest are workbench choices | `chem/prepare.py`; `chem/smiles.py` (`EMBED_SEED`); `docs/decisions.md:620-628` |
-| C10 | Caps of 500, 300, 3000 and 20,000 atoms | Development-machine timings | `chem/editing.py`, `chem/symmetry.py`, `chem/prepare.py`, `api/editor.py`, `editor/structure.py`; `docs/decisions.md:694-709`, `:856-857` and `:867` |
-| C11 | Named-group `symmetrize` doubles the tolerance up to 1 bohr | The project's own policy | `chem/symmetry.py` (`symmetrize`); `docs/decisions.md:863` and "The 3D editor's own gaps" |
-| C12 | Point group from found operations; σ = proper rotations | Standard definitions, tested against PySCF (`tests/engine/test_editor_point_groups.py`) | `chem/symmetry.py` (`_classify`); `docs/decisions.md:861` and `:867` |
-| C13 | Fixed axis orientation per group in `replicate` | Cotton, *Chemical Applications of Group Theory*, 3rd edition, Wiley, 1990, cited from memory | `chem/symmetry.py` (`generators`); `docs/decisions.md:865` |
-| C14 | Images within 0.001 Å of a same-element atom merge | Workbench choice | `chem/symmetry.py` (`_MERGE_ANGSTROM`); `docs/decisions.md:865` |
+| C1 | Seven idealised fragments, listed under C1 | The project's own values, not yet compared with Allen et al., J. Chem. Soc., Perkin Trans. 2, 1987, S1-S19 | `editor/fragments.py` (`FRAGMENTS`); `docs/decisions.md`, "Fragments" |
+| C2 | New atom at the radius sum and 109.4712206° | The project's own rule | `editor/edits.py` (`bonded_position`); `docs/decisions.md`, "New atoms" |
+| C3 | Single-bond radii, H to Rn; 0.75 Å fallback | Pyykkö and Atsumi, Chem. Eur. J. 2009, 15, 186, via Blue Obelisk `elements.xml` at `abff999b6bc6a893252eed7df0fae52ddfeed9dd` (`docs/decisions.md`, "Bond perception"), not checked against the paper; no source for 0.75 Å | `editor/elements.py` (`COVALENT_RADIUS`) |
+| C4 | Bond if 0.4 Å < d < radius sum + 0.45 Å; single bonds only | Open Babel's `ConnectTheDots` rule (`src/mol.cpp`, read 2026-11-24) | `editor/structure.py` (`perceive_bonds`); `docs/decisions.md`, "Bond perception" |
+| C5 | Formal charges from bonds and total charge | No source | `chem/rdmol.py` (`formal_charges`); `docs/decisions.md`, "Chemistry in the 3D editor: formal charges, clean-up, hydrogens and checks" |
+| C6 | RDKit and valence checks after every edit; no edit refused | RDKit's detector | `chem/editing.py` (`chemistry_problems`); `docs/decisions.md`, "Chemistry in the 3D editor: formal charges, clean-up, hydrogens and checks" |
+| C7 | MMFF94, else UFF, at most 2000 steps | Halgren, J. Comput. Chem. 1996, 17, 490-519; Rappe et al., J. Am. Chem. Soc. 1992, 114, 10024-10035; PyMOL's `clean`; no source for 2000 | `chem/editing.py` (`clean`); `chem/prepare.py`; `docs/decisions.md`, "Chemistry in the 3D editor: formal charges, clean-up, hydrogens and checks" and "Structure preparation and the project archive" |
+| C8 | RDKit `Chem.AddHs(mol, addCoords=True)` | RDKit's behaviour | `chem/editing.py` (`add_hydrogens`); `docs/decisions.md`, "Chemistry in the 3D editor: formal charges, clean-up, hydrogens and checks" and "Structure preparation and the project archive" |
+| C9 | ETKDGv3, seed 20261123, one conformer | Wang, Witek, Landrum and Riniker, J. Chem. Inf. Model. 2020, 60, 2044-2058; the rest are workbench choices | `chem/prepare.py`; `chem/smiles.py` (`EMBED_SEED`); `docs/decisions.md`, "Structure preparation and the project archive" |
+| C10 | Caps of 500, 300, 3000 and 20,000 atoms | Development-machine timings | `chem/editing.py`, `chem/symmetry.py`, `chem/prepare.py`, `api/editor.py`, `editor/structure.py`; `docs/decisions.md`, "Editor limits", "Chemistry in the 3D editor: formal charges, clean-up, hydrogens and checks" and "Symmetry tools in the 3D editor" |
+| C11 | Named-group `symmetrize` doubles the tolerance up to 1 bohr | The project's own policy | `chem/symmetry.py` (`symmetrize`); `docs/decisions.md`, "Symmetry tools in the 3D editor" |
+| C12 | Point group from found operations; σ = proper rotations | Standard definitions, tested against PySCF (`tests/engine/test_editor_point_groups.py`) | `chem/symmetry.py` (`_classify`); `docs/decisions.md`, "Symmetry tools in the 3D editor" |
+| C13 | Fixed axis orientation per group in `replicate` | Cotton, *Chemical Applications of Group Theory*, 3rd edition, Wiley, 1990, cited from memory | `chem/symmetry.py` (`generators`); `docs/decisions.md`, "Symmetry tools in the 3D editor" |
+| C14 | Images within 0.001 Å of a same-element atom merge | Workbench choice | `chem/symmetry.py` (`_MERGE_ANGSTROM`); `docs/decisions.md`, "Symmetry tools in the 3D editor" |
 
 ### C1. Fragment geometries compared with Allen 1987
 
@@ -301,9 +301,9 @@ Too large merges real neighbours and too small leaves duplicates. 0.001 Å is be
 | D1 | 298.15 K and 101325 Pa (1 atm), ideal gas | "IUPAC standard ambient temperature"; PySCF 2.15.1's pressure default | `core/defaults.py` (`temperature_k`, `pressure_pa`) |
 | D2 | Pure RRHO with unscaled frequencies, minima only | No source | `runner/frequencies.py` (`rrho_thermochemistry`) |
 | D3 | IR tab starts with a fitted factor, else a published one, else 1 | `docs/decisions.md`, "Scale factors on the IR tab (provisional)"; UX pass, 2026-11-28 | `core/scale_factors.py`; `core/data/published_scale_factors.toml`; `web/app/src/chem/startingFactor.ts` |
-| D4 | Lorentzian, 10 cm⁻¹ FWHM; one-to-one pairing within 60 cm⁻¹ with bands of at least 5% | `docs/decisions.md`, "Measured peaks saved with each job, paired one to one (provisional)" | `web/app/src/chem/spectrum.ts`; `core/spectrum_match.py` (`pair_peaks`) |
-| D5 | Analytic intensities without grid response | The project's water measurements (`docs/decisions.md:190-215`) | `runner/frequencies.py`; `docs/decisions.md:188-223` |
-| D6 | Dipole about the centre of mass | Project lead, 2026-11-23; not marked provisional | `runner/engine.py` (`scf_properties`); `docs/decisions.md:290-292` |
+| D4 | Lorentzian, 10 cm⁻¹ FWHM; one-to-one pairing within 60 cm⁻¹ with bands of at least 5% | `docs/decisions.md`, "Spectrum match score (provisional)" | `web/app/src/chem/spectrum.ts`; `core/spectrum_match.py` (`pair_peaks`) |
+| D5 | Analytic intensities without grid response | The project's water measurements (`docs/decisions.md`, "Calculation defaults") | `runner/frequencies.py`; `docs/decisions.md`, "Calculation defaults" and "GPU IR intensities use the workbench's own dipole derivatives" |
+| D6 | Dipole about the centre of mass | Project lead, 2026-11-23; not marked provisional | `runner/engine.py` (`scf_properties`); `docs/decisions.md`, "Frequencies, thermochemistry and dipoles" |
 | D7 | Job-set ranking by ΔG, else ΔE, with Boltzmann populations | `docs/decisions.md`, "Job-set comparison (provisional)"; R from CODATA 2022 | `core/isomers.py` (`compare`); `web/app/src/sets/Ranking.tsx` |
 | D8 | Spectrum match score 0 to 1; best named only with a 0.10 lead | `docs/decisions.md`, "Spectrum match score (provisional)" | `core/spectrum_match.py` (`match_score`) |
 
@@ -369,7 +369,7 @@ These items cover the validation suite (`validation/`, specified in Plan 6) and 
 
 | Item | Value now | Source recorded | Set in |
 |---|---|---|---|
-| E1 | Shimanouchi fundamentals of 22 molecules: 198 values, 158 in the fit | T. Shimanouchi, NSRDS-NBS 39 (1972), transcribed and checked 2026-11-24 (`docs/decisions.md`, validation data sources) | `validation/data/shimanouchi_fundamentals.toml` |
+| E1 | Shimanouchi fundamentals of 22 molecules: 198 values, 158 in the fit | T. Shimanouchi, NSRDS-NBS 39 (1972), transcribed and checked 2026-11-24 (`docs/decisions.md`, "Validation reference data") | `validation/data/shimanouchi_fundamentals.toml` |
 | E2 | Grades A to C, gas phase, no OC, CF or SF; pairing by order | Shimanouchi section 3.6; workbench choice | `validation/shimanouchi.py` |
 | E3 | Published factors r2SCAN-3c 0.9688, B3LYP-D3(BJ)/def2-TZVP 0.9671, PBE0-D3(BJ)/def2-TZVP 0.9591 | Tikhonov et al., ChemPhysChem 2024, 25, e202400547, Table 1, ORCA 5 (`docs/decisions.md`) | `core/data/published_scale_factors.toml` |
 | E4 | Least-squares s = Σων / Σω², plus a relative factor | Scott and Radom, J. Phys. Chem. 1996, 100, 16502; Tikhonov et al. 2024, equation 5 | `validation/stats.py` (`fit_scale_factor`) |

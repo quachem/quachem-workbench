@@ -258,7 +258,7 @@ Version 1.0 also includes UV-Vis spectra, NMR chemical shifts and transition-sta
 
 The smoke profile ran end to end on 2026-11-24 (`docs/evidence/2026-11-24-validation-smoke`), and the first full workstation run on 2026-11-27 and 28 (`docs/evidence/2026-11-28-validation-workstation`).
 
-Research sources are recorded in [decisions.md](decisions.md#validation-data-sources).
+Research sources are recorded in [decisions.md](decisions.md#validation-reference-data).
 
 - **Tier A0, pipeline correctness against open engines.** PySCF on the CPU and GPU4PySCF on the GPU, with identical settings, agree on about ten small organic molecules to 1e-6 hartree in total energy, 1e-5 hartree/bohr in gradient and 0.5 cm⁻¹ in harmonic frequencies. Hartree-Fock energies reproduce reference values from Psi4's test suite (LGPL-3.0, explicit settings) to 1e-6 hartree, after the nuclear-repulsion energy matches to 1e-8 hartree. DFT energies agree with Psi4 to 5e-5 hartree, a tolerance based on GPU4PySCF's own published comparison with Psi4.
 - **Tier A1, reproduction of published DFT relative energies.** The workbench reproduces published GMTKN55 per-reaction results for the same functional, basis and geometry to 0.10 kcal/mol per reaction, and each subset's mean absolute deviation to within 0.02 kcal/mol. The project lead confirmed on 2026-11-23 that validation may use published reference data whatever code produced it, with sources cited; the project never uses Gaussian or its output.
