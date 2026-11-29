@@ -104,3 +104,14 @@ jobs:
       - run: npm run typecheck --workspace @qcw/editor
       - run: npm test --workspace @qcw/app
       - run: npm test --workspace @qcw/editor
+
+  result:
+    # The one check that branch protection requires: it passes when every job above passed or was
+    # skipped because the change could not affect it, and fails otherwise.
+    needs: [scope, docs, host, web]
+    if: always()
+    runs-on: ubuntu-26.04
+    steps:
+      - run: |
+          echo '${{ toJSON(needs) }}'
+          [ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" = "false" ]

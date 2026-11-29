@@ -63,3 +63,14 @@ jobs:
           docker exec qcw-slurmtest-c1 tail -50 /var/log/slurm/slurmd.log || true
       - if: always()
         run: bash scripts/slurm-test-cluster.sh down
+
+  result:
+    # The one check that branch protection requires: it passes when the cluster tests passed or were
+    # skipped because the change could not affect them, and fails otherwise.
+    needs: [scope, slurm-cluster]
+    if: always()
+    runs-on: ubuntu-26.04
+    steps:
+      - run: |
+          echo '${{ toJSON(needs) }}'
+          [ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" = "false" ]
