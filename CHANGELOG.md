@@ -2,6 +2,40 @@
 
 Each release has one entry, newest first, written from its GitHub release notes. The steps for a release are in [RELEASING.md](RELEASING.md).
 
+## 0.2.0 (early preview)
+
+Quachem Workbench 0.2.0 makes the app easier to use, fixes CPU frequency jobs that could fail, and publishes the first full validation run. [Release notes on GitHub](https://github.com/quachem/quachem-workbench/releases/tag/v0.2.0).
+
+### What changed
+
+- A usability pass made 43 changes across the app. The molecule box checks SMILES strings and lists as you type and says what is wrong, and you can enter the molecules of a job set as a list. Tables open a row with one click.
+- The New job form offers the supported basis sets with a coverage check, lets you pick the jobs a new job waits for, and adds and connects a remote target in a dialog.
+- A job set shows as one row of the Jobs list. Its page ranks the isomers by energy with a chart and a warning for a structure that is not a minimum, overlays their IR spectra, and compares them with a measured spectrum or peak list.
+- The 3D editor opens inside the app from New job and the Structure tab, and a job that uses an edited structure keeps the editor's command log in its provenance.
+- You can download a job or a whole job set for a paper as one ZIP with structures, summaries, results, spectra and one methods paragraph.
+- Each job held for approval gives its own reason, and you can approve a whole submission in one step.
+- The IR tab starts from one rule for the scale factor: the factor you saved, else the workbench's fitted factor for the job's engine image, else a published factor, else 1. The paper ZIP uses the same factor and names its source.
+- `qcw` notices a running service whose code folder is gone or has changed, and offers to restart it.
+- The command line has an interactive mode for people and a non-interactive mode for agents and scripts. `--actor`, `--no-input` or `--json` selects the non-interactive mode, and every command accepts `--actor` and `--no-input` before or after its name.
+- A job that meets a CUDA error while the GPU starts up now stops before its calculation with the failure reason `gpu_unavailable` and the CUDA message.
+
+### Fixes
+
+- CPU frequency jobs could fail with `LinAlgError: Singular matrix` in PySCF 2.15.1's per-root Krylov fallback. The engine image now carries a patch for it, which the project reported upstream as pyscf/pyscf#3688 with the fix in pyscf/pyscf#3689. Before the patch, the ethylene ωB97X-3c CPU frequency job failed in 6 of 8 attempts, and with it the job completed in 4 of 4 (`docs/evidence/2026-11-28-pyscf-cphf-patch/`).
+- The validation suite read some published GMTKN55 values wrongly from the result pages. It now takes each value from the GMTKN55 reference plus the page's deviation and checks every page's reference column.
+- Jobs on Linux workstations over SSH could start twice. The helper took its start lock with `mkdir`, and the uutils coreutils of Ubuntu 26.04 let several simultaneous `mkdir` calls succeed. The helper now takes the lock with the shell's exclusive file creation.
+
+### Upgrading
+
+- The default engine image is now `qcw-engine:0.2.0`, so run `qcw engine build` once. Docker reuses most of the earlier build.
+- Saved projects and records keep schema version 1. New fields were added, and one existing field changed: when a structure holds separate molecules without a shared 3D frame, `qcw.molecule.v1` and the API's prepared structure give `molecule` and `xyz` as null and list each molecule under `fragments`. Version 0.1.0 joined such molecules into one overlapping structure.
+
+### How it was tested
+
+- Continuous integration runs the host tests on Ubuntu 26.04, Windows Server 2025 and macOS 26, and the Slurm and SSH executors against a containerised Slurm 23.11 cluster.
+- The engine tests passed on the 0.2.0 image: RESULT_PLACEHOLDER
+- The first full validation run (1601 jobs on one RTX 3070) is published at https://quachem.org/docs/validation-results/, with its records in `docs/evidence/2026-11-28-validation-workstation/`. Its tolerances stay provisional until a chemist reviews them.
+
 ## 0.1.0 (early preview)
 
 Quachem Workbench 0.1.0 is the first public release, an early preview published so that chemists can try the workbench and check its chemistry. [Release notes on GitHub](https://github.com/quachem/quachem-workbench/releases/tag/v0.1.0).
