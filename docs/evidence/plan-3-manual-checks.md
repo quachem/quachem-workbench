@@ -2,7 +2,7 @@
 
 Access to a university Slurm cluster for checks 1 to 6: not arranged yet. The project lead arranges access, including permission for automated test jobs, before those checks run (spec section 3, open question about a real-cluster test target). Record the arrangement and its date on this line when it is made.
 
-These checks cover what the in-process fake cluster (`tests/remote_fakes.py`) stands in for: a real login with keyboard-interactive authentication, a real Slurm, real Apptainer, and a real network that drops. None of them has run, and none is claimed here.
+These checks cover what the in-process fake cluster (`tests/remote_fakes.py`) stands in for: a real login with keyboard-interactive authentication, a real Slurm, real Apptainer, and a real network that drops. Check 7 ran on 2026-11-27, as its row records. The others have not run, and nothing they would show is claimed here.
 
 The checks marked "needs the targets screen" use the workbench window, where the login prompts are answered; Plan 3 Task 16 built that screen on 2026-11-26.
 
