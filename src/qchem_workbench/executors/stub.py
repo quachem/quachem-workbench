@@ -8,7 +8,7 @@ the interface, the command line and the methods paragraph can label it as stand-
 values are derived from the molecule's content hash, so the same molecule always gives the
 same result.
 
-The project lead decided on 2026-11-24 to build the interface, service and command line against stub
+The interface, service and command line are built and tested against stub
 results while the engine's science is tested separately.
 """
 

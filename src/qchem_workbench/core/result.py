@@ -279,8 +279,8 @@ class Result(BaseModel):
             raise ValueError("optimisation_steps must count the steps of optimisation_trajectory")
         if (self.dipole_debye is None) != (self.dipole_origin is None):
             raise ValueError("a dipole moment needs its origin, and an origin needs a dipole")
-        # RRHO thermochemistry assumes a stationary minimum (project lead, 2026-11-23,
-        # provisional; docs/decisions.md).
+        # RRHO thermochemistry assumes a stationary minimum (provisional;
+        # docs/decisions.md).
         if self.thermochemistry is not None and not (
                 self.vibrations is not None and self.vibrations.is_minimum):
             raise ValueError(
