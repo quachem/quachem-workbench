@@ -31,8 +31,8 @@ def read_results(path: Path) -> dict:
     return results
 
 PROVISIONAL_CHOICES = (
-    "Tier A0, A1 and C tolerances are those of spec section 6, provisional until a pilot run "
-    "and a chemist's review.",
+    "Tier A0, A1 and C tolerances are those of spec section 6, provisional until "
+    "a chemist's review.",
     "Tier C uses fundamentals of grades A to C, observed in the gas phase, and not marked as "
     "estimated or calculated (OC, CF, SF).",
     "Tier C pairs computed harmonic frequencies with fundamentals by frequency order, counting "

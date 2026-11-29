@@ -1,6 +1,6 @@
 """Tier A0: CPU-against-GPU agreement, and Hartree-Fock and DFT energies against Psi4.
 
-Tolerances from spec section 6, tier A0, provisional until a pilot run and a chemist's review.
+Tolerances from spec section 6, tier A0, provisional until a chemist's review.
 """
 
 import tomllib
@@ -17,7 +17,7 @@ from .psi4ref import assigned_value, output_nuclear_repulsions, output_total_ene
 from .sources import DATA_DIR
 
 A0_FILE = DATA_DIR / "a0.toml"
-TOLERANCE_SOURCE = ("Spec section 6, tier A0 (provisional until a pilot run and a chemist's "
+TOLERANCE_SOURCE = ("Spec section 6, tier A0 (provisional until a chemist's "
                     "review)")
 # Every comparison is inclusive (a difference equal to its tolerance passes) and absolute (no
 # relative scaling). The gradient metric is the largest absolute difference of any single

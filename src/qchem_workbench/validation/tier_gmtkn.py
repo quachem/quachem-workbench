@@ -3,7 +3,7 @@
 Tier B reports each method's deviations from the GMTKN55 reference values. Tier A1 compares the
 workbench's reaction energies with GMTKN55's published results for the same functional, basis
 and geometry: 0.10 kcal/mol per reaction, and each subset's MAD within 0.02 kcal/mol of the
-published MAD (spec section 6, provisional until a pilot run and a chemist's review).
+published MAD (spec section 6, provisional until a chemist's review).
 
 The conventions of tier A0 apply. A job that fails, ends without a result, or returns a result
 whose SCF or optimisation did not converge makes its system a failed system, and every reaction
@@ -50,7 +50,7 @@ from .stats import deviation_stats
 
 A1_REACTION_TOLERANCE_KCAL = 0.10
 A1_MAD_TOLERANCE_KCAL = 0.02
-TOLERANCE_SOURCE = ("Spec section 6, tier A1 (provisional until a pilot run and a chemist's "
+TOLERANCE_SOURCE = ("Spec section 6, tier A1 (provisional until a chemist's "
                     "review)")
 # The rule tier A1 is scored by, recorded in the results. Rule 1 (until 2026-11-28) took the
 # published value and the MAD baseline from the page's "Ref." column; rule 2 takes them from the
