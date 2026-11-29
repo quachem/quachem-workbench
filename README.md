@@ -12,6 +12,24 @@
 
 </div>
 
+## Who it is for
+
+- **Chemists who are not computational specialists**, such as synthetic, organic, medicinal and physical chemists who want to optimise a molecule, compare isomer or conformer energies, or check a structure against a measured IR spectrum.
+- **Researchers with cluster access** who want to run jobs on their university's Slurm cluster without writing batch scripts.
+- **Students and instructors**, who can run real DFT calculations in a course without writing input files.
+- **Anyone with unpublished compounds**, because jobs run on your computer, your lab's workstation or your cluster, and your structures and results stay on hardware you control.
+- **People who work with AI agents**, because an agent can submit and read jobs through the command line, and a job above your limits waits for your approval.
+
+## Why not ask your own AI assistant?
+
+You can, and it will write a PySCF input or an sbatch script in seconds. Quachem Workbench handles what comes after that script:
+
+- **Checked results.** The engine is validated against published reference data, and the [validation results](https://quachem.org/docs/validation-results/) are public, so a calculation starts from a setup that reproduces published numbers for the methods it offers.
+- **Bugs found once, fixed for everyone.** The engine image carries tested patches for bugs the project found in Libxc and PySCF, which a script written from scratch meets again.
+- **A record that outlasts the chat.** Every job keeps its settings, program versions and engine patches, writes a methods paragraph with references, and survives a dropped SSH connection.
+- **Polite to your cluster.** One service polls the queue for all your jobs at a rate set for shared login nodes, so an assistant using the workbench never polls the scheduler itself.
+- **Your assistant can drive it.** `qcw guide` tells an agent how to submit jobs and read results as JSON, and every job an agent submits is labelled as the agent's.
+
 ## Install and run
 
 Version 0.1.0 is an early preview that installs from source, and [Getting started](https://quachem.org/docs/getting-started/) gives the steps. The verified setup is Windows 11 with Git Bash, Docker Desktop (WSL2 backend) and an NVIDIA GPU; the host needs no C compiler, because all engine work runs in the engine container.
@@ -32,7 +50,12 @@ Version 0.1.0 is an early preview that installs from source, and [Getting starte
 - Exports with a generated methods paragraph, and the provenance of every result.
 - A command line with an interactive mode for people and a non-interactive mode (`--actor`, `--no-input` or `--json`) for agents and scripts.
 
-UV-Vis spectra, NMR and transition-state searches are needed for version 1.0 and are not built yet.
+## Roadmap
+
+- **Before 1.0:** predicted UV-Vis spectra, then NMR chemical shifts, then transition-state searches for reaction barriers, plus an installer that needs no source checkout and a chemist's review of every default.
+- **After 1.0:** molecular dynamics, docking, protein calculations and larger molecules, in an order that chemists' feedback will set.
+
+The [roadmap](https://quachem.org/roadmap/) has the details and what has changed on the main branch since 0.1.0.
 
 ## Validation and chemistry review
 
@@ -40,7 +63,7 @@ The validation suite compares the workbench with the Psi4 test suite, published 
 
 ## Development
 
-docs/development.md gives the commands for the host, engine, validation, interface and Slurm cluster tests, the 3D editor, remote targets and the recorded test runs. docs/guides/remote-targets.md is the setup guide for workstations and clusters, and docs/walkthroughs/ follows a researcher's tasks through the app. The website at quachem.org is developed in [quachem/quachem-website](https://github.com/quachem/quachem-website).
+docs/development.md gives the commands for the host, engine, validation, interface and Slurm cluster tests, the 3D editor, remote targets and the recorded test runs. docs/guides/remote-targets.md is the setup guide for workstations and clusters, and docs/walkthroughs/ follows a researcher's tasks through the app. The website at [quachem.org](https://quachem.org) is developed in [quachem/quachem-website](https://github.com/quachem/quachem-website).
 
 ## Licence
 
