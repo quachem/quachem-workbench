@@ -11,6 +11,7 @@ This checklist applies to every release. Replace X.Y.Z with the new version. The
    - `python -m uv run --extra app python -m qchem_workbench.api.openapi docs/api/openapi.json` for the OpenAPI document, whose `info.version` and engine image default change.
    - `python -m uv run --extra app qcw schemas --write docs/schemas` for the JSON schemas, one of which holds the engine image default.
    - `python -m uv run --extra app python scripts/cli_reference.py docs/cli-reference.json` for the list of commands and options that the website's docs check reads.
+   - `npm run gen:api --workspace @qcw/app` and `npm run gen:api --workspace @qcw/editor` in `web`, after the OpenAPI document, for the web API types in `src/api/schema.d.ts`, which hold the engine image default.
 4. Add the X.Y.Z entry at the top of `CHANGELOG.md`, and write the GitHub release notes in the same words. State a capability only when a test or benchmark shows it, and name which one.
 5. Retake the screenshots when a screen changed since the last release: run `npm run screens` in `web/app` for the app's screens, and retake the website's images in `src/assets/screens` of the website repository from the demo service (`qcw start --demo`) with the `stub` target.
 6. Update the website docs for everything new or changed in the release, under `src/content/docs/docs/` and in the landing and roadmap pages. Describe the current release without its number, and link to the latest release where a page needs one.
