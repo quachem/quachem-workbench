@@ -1,8 +1,31 @@
 import qchem_workbench
 
 
-def test_package_reports_its_development_version():
-    assert qchem_workbench.__version__ == "0.1.0"
+def test_every_declared_version_matches_the_package_version():
+    import json
+    import re
+    from pathlib import Path
+
+    version = qchem_workbench.__version__
+    assert re.fullmatch(r"\d+\.\d+\.\d+", version)
+    web = Path(__file__).parents[2] / "web"
+    lock = json.loads((web / "package-lock.json").read_text(encoding="utf-8"))["packages"]
+    for package in ("app", "editor"):
+        declared = json.loads((web / package / "package.json").read_text(encoding="utf-8"))
+        assert (declared["version"], lock[package]["version"]) == (version, version), package
+    app = json.loads((web / "app" / "package.json").read_text(encoding="utf-8"))
+    assert app["dependencies"]["@qcw/editor"] == version
+    mock = (web / "app" / "src" / "api" / "mock" / "mockApi.ts").read_text(encoding="utf-8")
+    assert f'const VERSION = "{version}";' in mock
+
+
+def test_the_readme_badge_reads_the_latest_release_and_names_no_version():
+    from pathlib import Path
+
+    text = (Path(__file__).parents[2] / "README.md").read_text(encoding="utf-8")
+    assert ("https://img.shields.io/github/v/release/quachem/quachem-workbench"
+            "?include_prereleases&label=release") in text
+    assert qchem_workbench.__version__ not in text
 
 
 def test_the_wheel_metadata_names_the_inchi_licence_and_ships_its_text():
