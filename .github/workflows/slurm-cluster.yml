@@ -23,7 +23,7 @@ jobs:
   scope:
     # Skips the cluster when main is the merge of a pull request that already passed with the same
     # tree, or when the change touches nothing the cluster tests load (.github/scripts/ci-scope.sh).
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     outputs:
       tested: ${{ steps.scope.outputs.tested }}
       slurm: ${{ steps.scope.outputs.slurm }}
@@ -41,7 +41,7 @@ jobs:
   slurm-cluster:
     needs: scope
     if: needs.scope.outputs.tested != 'true' && needs.scope.outputs.slurm == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     env:
       QCW_SLURM_CLUSTER: ${{ github.workspace }}/container/slurm-test/.state/cluster.json

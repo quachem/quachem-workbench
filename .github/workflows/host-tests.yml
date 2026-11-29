@@ -20,7 +20,7 @@ jobs:
     # Which jobs this run needs (.github/scripts/ci-scope.sh): none when main is the merge of a
     # pull request that already passed with the same tree, the decision-record checks alone for a
     # docs-only change, and the suites a code or interface change can affect.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     outputs:
       tested: ${{ steps.scope.outputs.tested }}
       code: ${{ steps.scope.outputs.code }}
@@ -42,7 +42,7 @@ jobs:
     # host suite, which includes them, is skipped.
     needs: scope
     if: needs.scope.outputs.tested != 'true' && needs.scope.outputs.code != 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -60,7 +60,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2025, macos-15]
+        os: [ubuntu-26.04, windows-2025, macos-26]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -83,7 +83,7 @@ jobs:
     # The interface and the 3D editor: licences, the bundles with their bundle checks, and the unit
     # tests of both packages. The browser tests (npm run e2e in web/app) need Chromium and a service,
     # and run where those are installed.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     defaults:
       run:
         working-directory: web
