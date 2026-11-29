@@ -43,9 +43,10 @@ run)
   ;;
 start)
   mkdir -p "$STATE" "$JOB/output"
-  # mkdir of the lock folder is atomic: of two starts at once, only one creates it, so a job is
-  # never launched twice.
-  if [ -f "$STATE/pid" ] || ! mkdir "$STATE/start.lock" 2>/dev/null; then
+  # The shell creates the lock file itself with noclobber (O_EXCL), so of two starts at once only
+  # one creates it and a job is never launched twice. mkdir is not used as the lock: uutils
+  # coreutils (Ubuntu 26.04) lets several concurrent mkdirs of one folder succeed.
+  if [ -f "$STATE/pid" ] || ! (set -C; : > "$STATE/start.lock") 2>/dev/null; then
     echo "this job was started before" >&2
     exit 65
   fi
