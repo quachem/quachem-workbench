@@ -4,7 +4,7 @@ Status: **approved by the project lead on 2026-11-23.** Sections marked **Decide
 
 ## 1. Name
 
-**Deferred by the project lead.** `qchem-workbench` is the working name for the repository and distribution, `qchem_workbench` for the Python package, and `qcw` for the command. These names stay until the final name is chosen and checked for clashes with existing scientific software and trademarks (see open questions).
+**Decided by the project lead.** The application is Quachem Workbench, its repository is `quachem/quachem-workbench`, and its command is `qcw`. The Python package `qchem_workbench`, the distribution name `qchem-workbench` and other code identifiers keep the earlier working name until Plan 7 renames them.
 
 A check on 2026-11-23 found these clashes with the working names:
 
@@ -12,7 +12,7 @@ A check on 2026-11-23 found these clashes with the working names:
 - `qcw` is taken on PyPI by an unrelated quantum-circuits package.
 - "Q-Chem" is the name of a commercial quantum-chemistry package.
 
-The working names are therefore not published to PyPI, and the final name must avoid all three.
+The working names are therefore not published to PyPI.
 
 ## 2. Users and their jobs
 
@@ -242,7 +242,7 @@ The runner and the job manager handle the failures that real use will meet:
 
 **Drafted for approval.** Version 1 includes the four jobs in section 2, the full molecule input and 3D editing in section 4, and the three executors in section 3, for closed-shell organic molecules in the gas phase with the methods in section 4's defaults table.
 
-Version 1 leaves out transition states and reaction barriers, excited states and UV-Vis spectra, and transition metals and open-shell systems. None of the four jobs depends on them, and each would need its own validation before the workbench could present its results with confidence.
+Version 1.0 also includes UV-Vis spectra, NMR chemical shifts and transition-state searches (decided on 2026-11-27, with the design in `docs/superpowers/specs/2026-11-28-spectroscopy-and-transition-states-design.md`), each with its own validation before the workbench presents its results; none of the three is built yet. Version 1 leaves out transition metals and open-shell systems. Molecular dynamics, docking and proteins come after version 1.0.
 
 **Decided (2026-11-23): solvent models are planned for version 1.1**, after the validation pipeline exists and can be extended with solvation reference data. Version 1 computes every result in the gas phase, and the interface, exported results and generated methods paragraph label each result as a gas-phase value. This matters most for job 2, because the relative stability of tautomers can change between the gas phase and solution.
 
@@ -254,7 +254,9 @@ Version 1 leaves out transition states and reaction barriers, excited states and
 - **Validation** checks that the numbers are scientifically right, first against published calculations with the same method (a tight tolerance) and then against experimental data from NIST CCCBDB (measuring and reporting each method's error).
 - **Evaluation** checks that the workbench is useful to master's and PhD students, through task-based usability sessions built on the four jobs, with success thresholds set before testing.
 
-### Validation tiers (proposed 2026-11-23; tolerances provisional until a pilot run and a chemist's review)
+### Validation tiers (proposed 2026-11-23; tolerances provisional until a chemist's review)
+
+The smoke profile ran end to end on 2026-11-24 (`docs/evidence/2026-11-24-validation-smoke`), and the first full workstation run on 2026-11-27 and 28 (`docs/evidence/2026-11-28-validation-workstation`).
 
 Research sources are recorded in [decisions.md](decisions.md#validation-data-sources).
 
@@ -382,7 +384,7 @@ GPU memory use for caffeine was under 300 MB. Consequences for the design:
 - the service reported that it kept the computer awake while a job was queued or running, and that sleep was allowed afterwards;
 - a `qcw open` sign-in link worked once, and its file was deleted after use.
 
-300 stand-in jobs took 44.8 s from submission to all finished with the service's 5-second scheduler pass, and 18.2 s with a 0.05-second pass, of which about 6 s was writing and syncing the 1200 job events. The commands, timings and image IDs are in [docs/evidence/plan-2b-test-run.md](evidence/plan-2b-test-run.md). The checks that need a person (a sign-in after sign-out, `powercfg /requests`, a notification banner, sleep and wake, boot mode and a reboot), and the macOS and Linux checks, are listed in [docs/evidence/plan-2b-manual-checks.md](evidence/plan-2b-manual-checks.md) and have not yet been run.
+300 stand-in jobs took 44.8 s from submission to all finished with the service's 5-second scheduler pass, and 18.2 s with a 0.05-second pass, of which about 6 s was writing and syncing the 1200 job events. The commands, timings and image IDs are in [docs/evidence/plan-2b-test-run.md](evidence/plan-2b-test-run.md). The checks that need a person (a sign-in after sign-out, `powercfg /requests`, a notification banner, sleep and wake, boot mode and a reboot), and the macOS and Linux checks, are listed in [docs/evidence/plan-2b-manual-checks.md](evidence/plan-2b-manual-checks.md); as of 2026-11-29 none of them has a recorded result. The host tests run on Windows, macOS and Linux in continuous integration, but they do not cover these checks.
 
 ## Open questions
 
@@ -394,7 +396,6 @@ GPU memory use for caffeine was under 300 MB. Consequences for the design:
 <br>- `sacct` accounting works.
 <br>Still unknown: whether automated test jobs are allowed. | The project lead |
 | Where do validation runs too large for the RTX 3070 run, if no university cluster is available? | Claude proposes; the project lead decides |
-| What is the final name? Check candidates for clashes with scientific software and trademarks. | The project lead |
 | Could a UAlberta Open OnDemand site later host the workbench? | The project lead |
 | Does a usability study at UAlberta need Research Ethics Board approval? | The project lead |
 | Who will act as the chemist collaborator? | The project lead |

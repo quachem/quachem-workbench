@@ -8,7 +8,7 @@ This checklist applies to every release. Replace X.Y.Z with the new version. The
    - `web/app/package.json` and `web/editor/package.json`, and their two entries in `web/package-lock.json` (run `npm install --package-lock-only` in `web`).
    - The `VERSION` constant in `web/app/src/api/mock/mockApi.ts`.
    - The example image `qcw-engine:X.Y.Z` in the help texts of `src/qchem_workbench/cli/admin_cmds.py` (two places) and `src/qchem_workbench/remote/images.py`.
-   - The version badge and the "Version X.Y.Z" sentence at the top of `README.md`, and the `--image qcw-engine:X.Y.Z` example in its Remote targets section.
+   - The version badge and the two "Version X.Y.Z" sentences in `README.md`, and the `--image qcw-engine:X.Y.Z` examples in `docs/development.md` and `docs/guides/remote-targets.md`.
 3. Regenerate the published files that embed the version or the interface. The tests fail when a file is out of date, and each failure names the command.
    - `python -m uv run --extra app python -m qchem_workbench.api.openapi docs/api/openapi.json` for the OpenAPI document, whose `info.version` and engine image default change.
    - `python -m uv run --extra app qcw schemas --write docs/schemas` for the JSON schemas, one of which holds the engine image default.
