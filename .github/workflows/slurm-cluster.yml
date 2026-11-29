@@ -13,9 +13,34 @@ on:
 
 permissions:
   contents: read
+  actions: read
+
+concurrency:
+  group: slurm-cluster-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
+  scope:
+    # Skips the cluster when main is the merge of a pull request that already passed with the same
+    # tree, or when only prose docs changed (.github/scripts/ci-scope.sh).
+    runs-on: ubuntu-24.04
+    outputs:
+      tested: ${{ steps.scope.outputs.tested }}
+      code: ${{ steps.scope.outputs.code }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          bash .github/scripts/ci-scope.sh slurm-cluster.yml
+          "${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}"
+
   slurm-cluster:
+    needs: scope
+    if: needs.scope.outputs.tested != 'true' && needs.scope.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
