@@ -33,7 +33,7 @@ Quachem Workbench 0.2.0 makes the app easier to use, fixes CPU frequency jobs th
 ### How it was tested
 
 - Continuous integration runs the host tests on Ubuntu 26.04, Windows Server 2025 and macOS 26, and the Slurm and SSH executors against a containerised Slurm 23.11 cluster.
-- The engine tests passed on the 0.2.0 image: RESULT_PLACEHOLDER
+- The engine tests on the 0.2.0 image: 220 passed on an RTX 3070 under WSL2, with one expected failure: the ethylene ωB97X-3c C–H stretch differs by 1.07 cm⁻¹ between the CPU and the GPU, an open validation finding.
 - The first full validation run (1601 jobs on one RTX 3070) is published at https://quachem.org/docs/validation-results/, with its records in `docs/evidence/2026-11-28-validation-workstation/`. Its tolerances stay provisional until a chemist reviews them.
 
 ## 0.1.0 (early preview)
