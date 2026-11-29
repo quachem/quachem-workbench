@@ -8,9 +8,10 @@ Login prompts (host key, password, Duo code or device-code sign-in) appear in th
 
 A workstation is a Linux machine with Docker or Apptainer, which runs one detached container per job:
 
-`qcw targets add-ssh ws --host ws.example.org --user alex --root /home/alex/qcw --runtime docker --image qcw-engine:0.1.0`
+`qcw targets add-ssh ws --host ws.example.org --user alex --root /home/alex/qcw --runtime docker`
 
 - `--root` is the workbench's folder on the host, an absolute path of plain names.
+- Without `--image`, jobs use the engine image that `qcw targets image build` puts on the host. `--image` names a Docker image that is already on the workstation.
 - `--runtime apptainer` with `--image /path/to/engine.sif` uses Apptainer.
 - `--max-concurrent N` sets how many jobs run at once (default 1).
 - `--port N` sets the SSH port (default 22), and `--key FILE` names a private key. The workbench uses your SSH agent and reads `~/.ssh/config` (for ProxyJump, for example) unless you pass `--no-agent` or `--no-ssh-config`. `add-slurm` takes the same four options.
