@@ -4,7 +4,7 @@
 
 <h1>Quachem Workbench</h1>
 
-<p>Quachem Workbench is a simple, powerful computational chemistry application that is open source and free.<br>You can draw or paste a molecule, choose a method, and run the calculation on your own computer or your university's supercomputer without writing a Slurm script.</p>
+<p>Quachem Workbench is a simple, powerful computational chemistry application that is open source and free, built on PySCF and GPU4PySCF.<br>You can draw or paste a molecule, choose a method, and run the calculation on your own computer or your university's supercomputer without writing a Slurm script.</p>
 
 <p><a href="https://quachem.org">Website</a> · <a href="https://quachem.org/docs/">Docs</a> · <a href="docs/spec.md">Specification</a> · <a href="docs/decisions.md">Decisions</a> · <a href="RELEASING.md">Releasing</a> · <a href="https://github.com/quachem/quachem-website">Website source</a></p>
 
@@ -12,12 +12,9 @@
 
 </div>
 
-
-Quachem Workbench is an open quantum-chemistry workbench for GPUs, built on PySCF and GPU4PySCF, and its command-line tool is `qcw`. Version 0.1.0 is an early preview for chemists to try and check. The [roadmap](https://quachem.org/roadmap/) lists what works today and what is planned, and the approved specification is docs/spec.md.
-
 ## Install and run
 
-Version 0.1.0 installs from source, and [Getting started](https://quachem.org/docs/getting-started/) gives the steps. The verified setup is Windows 11 with Git Bash, Docker Desktop (WSL2 backend) and an NVIDIA GPU; the host needs no C compiler, because all engine work runs in the engine container.
+Version 0.1.0 is an early preview that installs from source, and [Getting started](https://quachem.org/docs/getting-started/) gives the steps. The verified setup is Windows 11 with Git Bash, Docker Desktop (WSL2 backend) and an NVIDIA GPU; the host needs no C compiler, because all engine work runs in the engine container.
 
 - Install the app with `uv sync --extra app`; if `uv` is not on the path, run each command as `python -m uv` instead.
 - Build the engine image with `uv run qcw engine build`. The first build compiles Libxc and takes about half an hour, and later builds reuse the cached stage.

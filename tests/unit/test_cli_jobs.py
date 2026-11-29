@@ -173,6 +173,7 @@ def test_jobs_peaks_with_a_line_without_a_wavenumber_exits_2(cli_client, tmp_pat
 
 def test_jobs_peaks_lists_the_saved_peaks_as_peak_list_lines(cli_env, tmp_path):
     job_id = _submit(tmp_path)["jobs"][0]["job_id"]
+    _invoke("jobs", "wait", job_id, "--timeout", "30")  # the pairing needs the job's frequencies
     runner.invoke(cli.app, ["jobs", "peaks", job_id, "--set", "1715 s C=O"])
     out = runner.invoke(cli.app, ["jobs", "peaks", job_id]).stdout
     assert out.splitlines()[1] == "  1715 s C=O  (no predicted mode nearby)"
