@@ -43,6 +43,9 @@ def server(api_env, monkeypatch):
     yield api_env, port
     uv.should_exit = True
     thread.join(timeout=10)
+    # A test's archive writer must end with its test. A writer left running would call the next
+    # test's patched zipfile write, and could take a failure or a stall that test meant for its own.
+    assert _until(lambda: not _writers(), seconds=30), "an archive writer outlived its test"
 
 
 def _big_project(api_env):

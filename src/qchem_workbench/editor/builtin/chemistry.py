@@ -49,7 +49,8 @@ def _pointgroup(state, values):
 
 # A larger point group that contains each group, for symmetrize without a group to suggest
 # (provisional, from the standard subgroup relations; docs/decisions.md, "Symmetry tools in
-# the 3D editor"). The highest groups the editor names (Dnh for n of 4 or more, Oh, Ih, Dooh) have none.
+# the 3D editor"). The highest groups the editor names (Dnh for n of 4 or more, Oh, Ih, Dooh)
+# have none.
 _HIGHER = {"C1": "Cs", "Cs": "C2v", "Ci": "C2h", "D2h": "D4h", "D3h": "D6h", "Coov": "Dooh",
            "T": "Td", "Th": "Oh", "Td": "Oh", "O": "Oh", "I": "Ih"}
 
