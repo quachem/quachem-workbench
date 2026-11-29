@@ -30,7 +30,7 @@ Record the date, what was seen, and pass or fail for each.
 
 ## macOS and Linux, not yet run
 
-These run on those systems before the first release, in both start modes.
+These are to run on those systems in both start modes. They did not run before the 0.1.0 release.
 
 - **macOS, login mode:** run `qcw service install`, then `launchctl print gui/$(id -u)/qchem-workbench.service`. While a job runs, `pmset -g assertions` should show `PreventUserIdleSystemSleep` held by `caffeinate`, and a Notification Center banner should appear when the job ends. desktop-notifier needs a signed Python, such as the python.org installer's.
 - **macOS, boot mode:** run `sudo qcw service install --at-boot`, then `launchctl print system/qchem-workbench.service`, then reboot without logging in.
