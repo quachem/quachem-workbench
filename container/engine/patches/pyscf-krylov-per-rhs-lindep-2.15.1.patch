@@ -20,8 +20,8 @@ ea94c37c7e03b19d07cbfd05da56550f72befb9c11e88bed6773dff3d21adc69, which is the f
 pyscf 2.15.1 wheel installs. PySCF master at df3ecc07f1e47677a727a262bded78c18b31075d
 (2026-11-27) has the same file.
 
-Reported: not yet. The draft issue and pull request are in
-docs/evidence/2026-11-28-pyscf-cphf-patch/upstream-issue-draft.md.
+Reported: https://github.com/pyscf/pyscf/issues/3688, with the fix in
+https://github.com/pyscf/pyscf/pull/3689.
 
 Remove it when: a PySCF release that guards this solve is pinned in
 container/engine/requirements.lock and the engine tests pass without the patch. Then delete

@@ -77,7 +77,7 @@ Libxc 7.1.2 in gpu4pyscf-libxc-cuda12x 0.9.0 keeps functional data in CUDA manag
 
 ### The engine image patches PySCF's per-root Krylov fallback
 
-`pyscf.lib.krylov`'s fallback, `_per_rhs_refine`, solves each root's projected system with a plain `numpy.linalg.solve`. A stalled root can repeat a trial vector, so CPU frequency jobs failed with `LinAlgError: Singular matrix` depending on rounding. `container/engine/patches/pyscf-krylov-per-rhs-lindep-2.15.1.patch` solves above `lindep` in the overlap's eigenvectors, as the main solve does (diagnosis in `docs/evidence/2026-11-28-pyscf-cphf-patch/`). The patch header still says the bug is unreported; correct it with the next change to the patch.
+`pyscf.lib.krylov`'s fallback, `_per_rhs_refine`, solves each root's projected system with a plain `numpy.linalg.solve`. A stalled root can repeat a trial vector, so CPU frequency jobs failed with `LinAlgError: Singular matrix` depending on rounding. `container/engine/patches/pyscf-krylov-per-rhs-lindep-2.15.1.patch` solves above `lindep` in the overlap's eigenvectors, as the main solve does (diagnosis in `docs/evidence/2026-11-28-pyscf-cphf-patch/`).
 
 - **Removal condition.** Reported as [pyscf/pyscf#3688](https://github.com/pyscf/pyscf/issues/3688) with the fix in [#3689](https://github.com/pyscf/pyscf/pull/3689). Remove the patch when a PySCF release with the fix is pinned and the engine tests pass without it.
 

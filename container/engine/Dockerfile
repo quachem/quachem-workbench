@@ -108,7 +108,7 @@ COPY --from=libxc /out/sources/ /opt/qcw/sources/
 # the Libxc stage wrote, and keeps the patch file beside the Libxc sources.
 ARG PYSCF_VERSION=2.15.1
 ARG PYSCF_COMMIT=643c127ea6f86811de060a7845184bf51235e5be
-ARG PYSCF_KRYLOV_PATCH_SHA256=740c1766bb2a38b9134241eef1822ad3e2fa4c109ebf4cce394cf1a2fbfe42ec
+ARG PYSCF_KRYLOV_PATCH_SHA256=7402df14f6a10b039773a73a943d41f31c5a7ce1891860bb5f9b5173daf86531
 ARG PYSCF_LINALG_HELPER_SHA256=ea94c37c7e03b19d07cbfd05da56550f72befb9c11e88bed6773dff3d21adc69
 ARG PYSCF_LINALG_HELPER_PATCHED_SHA256=04aa4de34688ea41beb5d849b1d0bf112b591d1ede695f2dde7b30186f764b1b
 COPY container/engine/patches/pyscf-krylov-per-rhs-lindep-2.15.1.patch /opt/qcw/sources/
