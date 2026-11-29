@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Decides which test jobs a run needs, and writes code=, web= and tested= to $GITHUB_OUTPUT.
+#
+# tested=true: this push to main is the merge of a pull request whose head has the same tree as
+# the merge, and this workflow already passed on that head as a pull_request run. The code on main
+# is then exactly the code the pull request tested, and the jobs are skipped. When main moved
+# while the pull request was open, the trees differ and every job runs.
+#
+# code= and web= say what the change touches. Prose docs (README, CHANGELOG, RELEASING and docs/
+# apart from the generated API files) are read only by the decision-record checks, so a docs-only
+# change skips the full suites. A base the run cannot compare (a new branch, a force-push) counts
+# as a change to everything.
+#
+# Usage: ci-scope.sh WORKFLOW_FILE BASE_SHA. GH_TOKEN must be set for the GitHub API.
+set -euo pipefail
+workflow="$1"
+base="${2:-}"
+out="${GITHUB_OUTPUT:-/dev/stdout}"
+
+tested=false
+if [ "${GITHUB_EVENT_NAME:-}" = "push" ]; then
+  parents=$(git rev-list --parents -n 1 HEAD)
+  set -- $parents
+  if [ "$#" -eq 3 ] && [ "$(git rev-parse "HEAD^{tree}")" = "$(git rev-parse "$3^{tree}")" ]; then
+    passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?head_sha=$3&event=pull_request&status=success" \
+      --jq '.total_count')
+    if [ "${passed:-0}" -gt 0 ]; then
+      tested=true
+      echo "The pull request head $3 has this tree and passed $workflow; the jobs are skipped."
+    fi
+  fi
+fi
+echo "tested=$tested" >> "$out"
+
+if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+  echo "code=true" >> "$out"; echo "web=true" >> "$out"; exit 0
+fi
+code=false; web=false
+while IFS= read -r f; do
+  [ -z "$f" ] && continue
+  echo "changed: $f"
+  case "$f" in
+    web/*) web=true; code=true ;;  # the Python tests read some interface files
+    .github/*) code=true; web=true ;;
+    docs/api/*|docs/schemas/*|docs/cli-reference.json) code=true ;;
+    README.md|CHANGELOG.md|RELEASING.md|docs/*) ;;
+    *) code=true ;;
+  esac
+done <<< "$(git diff --name-only "$base" HEAD)"
+echo "code=$code" >> "$out"; echo "web=$web" >> "$out"

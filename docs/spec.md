@@ -277,7 +277,7 @@ The Slurm executor is tested against a containerised Slurm cluster (a controller
 
 ### User testing and recruitment
 
-The plan runs a pilot with one or two people, then rounds of five or six UAlberta graduate students and postdocs, fixing problems between rounds. Testers use the local web app on a machine prepared in advance with a configured compute account.
+The plan runs a pilot with one or two people, then rounds of five or six graduate students and postdocs, fixing problems between rounds. Testers use the local web app on a machine prepared in advance with a configured compute account.
 
 ## 7. Test strategy and invariants
 
@@ -396,8 +396,8 @@ GPU memory use for caffeine was under 300 MB. Consequences for the design:
 <br>- `sacct` accounting works.
 <br>Still unknown: whether automated test jobs are allowed. |
 | Where do validation runs too large for the RTX 3070 run, if no university cluster is available? |
-| Could a UAlberta Open OnDemand site later host the workbench? |
-| Does a usability study at UAlberta need Research Ethics Board approval? |
+| Could a university Open OnDemand site later host the workbench? |
+| Does the usability study need research ethics board approval at the testers' university? |
 | Who will act as the chemist collaborator? |
 | How do research groups share calculation results today, and would they use sync between installations or a hosted sync service? Ask in the usability-study interviews. |
 | Is a paid hosted sync service part of the project's future, and what data-residency and institutional rules would it face? Decide after the study. |
