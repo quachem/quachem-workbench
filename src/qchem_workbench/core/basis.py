@@ -26,8 +26,8 @@ _POPLE = re.compile(r"(?:6311?|321|431)\+{0,2}g(?:\*{1,2}|s{1,2})?(?:\([a-z0-9,]
 # coverage data carries no role for a basis set, so they are recognised by name: FIT anywhere in
 # the name (basis-set-exchange's and PySCF's JFIT, JKFIT, XFIT, MP2FIT and RIFIT, and PySCF's own
 # CFIT and FIT sets such as weigendcfit and ccpvdzfit), a trailing RI or RIJ, OPTRI and CABS.
-# Provisional, for the chemist collaborator's review (docs/decisions.md, "Auxiliary basis sets
-# are left out of the basis set list").
+# Provisional, for the chemist collaborator's review (docs/decisions.md, "The basis set
+# list").
 _AUXILIARY = re.compile(r"(?:fit|optri|cabs)|(?:ri|rij)$")
 
 

@@ -1,6 +1,6 @@
 // @vitest-environment node
 // The shadcn components are copied into src/components/ui with the shadcn CLI and adapted
-// (docs/decisions.md, "Interface design pass (Plan 4c)"). These checks stop a later `shadcn add`
+// (docs/decisions.md, "Interface styles, components and bundle budgets"). These checks stop a later `shadcn add`
 // from bringing back what the adaptation removed, and keep every Radix primitive the interface
 // ships free of styles added at run time, which the page policy (style-src 'self') refuses.
 import { existsSync, readdirSync, readFileSync } from "node:fs";

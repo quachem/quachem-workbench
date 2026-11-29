@@ -191,7 +191,7 @@ def peak_rows(modes: Sequence[tuple[float, float]], factor: float, peaks: Sequen
     "weak") for the nearest real mode within WEAK_WINDOW_CM1, the IR chart's tooltip tolerance, or
     None. A weak row is not one to one: it may name a band that another peak is paired with.
     Provisional (docs/decisions.md,
-    "Measured peaks saved with each job, paired one to one (provisional)")."""
+    "Spectrum match score (provisional)")."""
     rows: list[tuple[int, Literal["paired", "weak"]] | None] = [None] * len(peaks)
     for k, m, _ in pair_peaks(modes, factor, peaks):
         rows[k] = (m, "paired")

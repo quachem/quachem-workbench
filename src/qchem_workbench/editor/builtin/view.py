@@ -2,7 +2,7 @@
 how the structure is drawn and where the camera points, never the structure. The service parses
 them and resolves their selections like every command, and answers with an Action that the
 browser's viewer carries out. They are neither undo steps nor lines in the structure's log
-(docs/decisions.md, "Display commands")."""
+(docs/decisions.md, "The 3D editor's command language runs on the service")."""
 
 import re
 

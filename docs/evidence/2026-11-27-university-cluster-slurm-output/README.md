@@ -17,7 +17,7 @@
 - Slurm is 26.05.6.
 - Accounting is on: `sacct -j 3473` returned a row. The probe line `sacct -j 1` printed `1|FAILED` because a job 1 exists on the cluster, so that line shows nothing about how `sacct` answers for a missing job.
 - Each SSH login is a Slurm job in the partition `login`. Job 3473 is `login-clg_user`, started with `salloc` and `srun` using Pyxis and enroot (`--container-image=...sqsh`).
-- `apptainer` and `singularity` are not on `PATH`, and there is no `module` command. The cluster runs containers through Pyxis and enroot (`srun --container-image`), which the workbench's Slurm executor does not support. The executor writes an Apptainer command line (`docs/decisions.md`, "The university cluster runs containers with Pyxis and enroot").
+- `apptainer` and `singularity` are not on `PATH`, and there is no `module` command. The cluster runs containers through Pyxis and enroot (`srun --container-image`), which the workbench's Slurm executor does not support. The executor writes an Apptainer command line (`docs/decisions.md`, "Remote commands").
 - The GPUs have compute capability 6.1, below the 7.0 of the GPU4PySCF wheels, so a job there would run on the CPU.
 - There is no `/scratch` folder. `HOME` is `/home/clg_user`.
 - The `compute` partition is the default (`compute*`). The `login` partition shares its nodes and adds the login nodes.

@@ -92,7 +92,7 @@ def use_utf8_output(streams=None) -> None:
     character outside cp1252 stops the command with UnicodeEncodeError. A console that Python
     writes directly (PEP 528) is already UTF-8 and is left as it is. This is the behaviour of
     Python's UTF-8 mode, which PEP 686 makes the default from Python 3.15 (docs/decisions.md,
-    "The command line writes UTF-8")."""
+    "The service and the command line")."""
     for stream in streams if streams is not None else (sys.stdout, sys.stderr):
         reconfigure = getattr(stream, "reconfigure", None)
         encoding = (getattr(stream, "encoding", None) or "").lower().replace("-", "")
