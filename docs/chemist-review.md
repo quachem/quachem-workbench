@@ -8,7 +8,7 @@ Each item gives the same five facts. "Now" is what the workbench does today, wit
 
 The items are grouped by area. Within each group, the items most likely to change a computed result come first. The groups are A (methods and basis sets), B (numerical settings), C (structure building in the 3D editor and structure preparation), D (spectra and thermochemistry) and E (reference data and validation settings).
 
-Two scope notes apply throughout. The validation suite is built (`src/qchem_workbench/validation`), and its smoke profile has run end to end (`docs/evidence/2026-11-24-validation-smoke`), but the project has not yet made a full run, so the items in group E describe the suite's data and settings without results. Interface display colours, remote-job polling intervals, PubChem request throttling and archive size limits are also marked provisional in the code. They are technical choices without chemical content, and this packet leaves them out.
+Two scope notes apply throughout. The validation suite is built (`src/qchem_workbench/validation`), and its smoke profile has run end to end (`docs/evidence/2026-11-24-validation-smoke`), and the first workstation run is reported in `docs/evidence/2026-11-28-validation-workstation`. The items in group E describe the suite's data and settings, and that folder's README lists the run's open findings for review. Interface display colours, remote-job polling intervals, PubChem request throttling and archive size limits are also marked provisional in the code. They are technical choices without chemical content, and this packet leaves them out.
 
 ## A. Methods and basis sets
 
@@ -393,7 +393,7 @@ Two scope notes apply throughout. The validation suite is built (`src/qchem_work
 
 ## E. Reference data and validation settings
 
-These items describe the validation suite in `src/qchem_workbench/validation`, which Plan 6 specified. The suite's reference extracts are in `src/qchem_workbench/validation/data`. The project has run the smoke profile but not yet a full run, so no item here quotes a validation result.
+These items describe the validation suite in `src/qchem_workbench/validation`, which Plan 6 specified. The suite's reference extracts are in `src/qchem_workbench/validation/data`. The results of the first workstation run, and its open findings for review, are in `docs/evidence/2026-11-28-validation-workstation`; the items here describe the suite's data and settings and quote no result.
 
 ### E1. Shimanouchi gas-phase fundamentals (the transcribed values)
 

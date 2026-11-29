@@ -46,4 +46,4 @@ The bundle is the CPU ethylene ωB97X-3c frequency job of the validation run (ti
 
 ## Upstream
 
-`upstream-issue-draft.md` holds the draft issue and pull request for PySCF. Neither is posted.
+The bug is reported to PySCF as [issue 3688](https://github.com/pyscf/pyscf/issues/3688), with the fix and a regression test in [pull request 3689](https://github.com/pyscf/pyscf/pull/3689). `upstream-issue-draft.md` holds the text as posted.
