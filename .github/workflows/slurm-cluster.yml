@@ -65,6 +65,7 @@ jobs:
         run: bash scripts/slurm-test-cluster.sh down
 
   result:
+    name: slurm cluster result
     # The one check that branch protection requires: it passes when the cluster tests passed or were
     # skipped because the change could not affect them, and fails otherwise.
     needs: [scope, slurm-cluster]
