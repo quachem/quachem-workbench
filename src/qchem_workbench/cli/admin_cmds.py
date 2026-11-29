@@ -225,7 +225,7 @@ def show_settings(as_json: JsonOption = False) -> None:
 
 
 @settings_app.command("set", help="Change settings. Example: qcw settings set --engine-image "
-                      "qcw-engine:0.1.0")
+                      "qcw-engine:<version>")
 def set_settings(
     engine_image: Annotated[str | None, typer.Option(help="Engine image tag")] = None,
     projects_root: Annotated[Path | None, typer.Option(help="Folder for new projects")] = None,
@@ -623,8 +623,7 @@ def add_slurm(
 
 @targets_app.command("add-ssh", help="Add a Linux workstation reached over SSH, whose jobs run "
                      "the engine with Docker or Apptainer. Example: qcw targets add-ssh ws "
-                     "--host ws.example.org --user alex --root /home/alex/qcw --runtime docker "
-                     "--image qcw-engine:0.1.0")
+                     "--host ws.example.org --user alex --root /home/alex/qcw --runtime docker")
 def add_ssh(
     name: Annotated[str, typer.Argument(help="Target name: lower-case letters, digits, - and _")],
     host: HostOption, user: UserOption, root: RootOption,

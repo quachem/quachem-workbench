@@ -14,7 +14,7 @@ Start the service and sign in, as in walkthrough 1.
 
 2. Read the general settings.
 
-   They are "Engine image" (`qcw-engine:0.1.0`), "Folder for new projects" (empty), "Molecule name lookup" with the box "Look molecule names up in PubChem", "Notifications" with "Desktop notifications", five events ("A job finished", "A job failed", "A job was cancelled", "A job set ended", "A job waits for approval") and "Email as well", a line about the service port ("Service port 54722: change it with qcw settings set; a new port applies when the service restarts.") and "Save the settings".
+   They are "Engine image" (`qcw-engine:X.Y.Z`, where X.Y.Z is the installed release), "Folder for new projects" (empty), "Molecule name lookup" with the box "Look molecule names up in PubChem", "Notifications" with "Desktop notifications", five events ("A job finished", "A job failed", "A job was cancelled", "A job set ended", "A job waits for approval") and "Email as well", a line about the service port ("Service port 54722: change it with qcw settings set; a new port applies when the service restarts.") and "Save the settings".
 
 3. Type a folder path in "Folder for new projects" and click "Save the settings".
 

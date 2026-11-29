@@ -51,6 +51,6 @@ body:
     attributes:
       label: Workbench version
       description: The release you installed, or the commit that `git rev-parse --short HEAD` prints in the source folder.
-      placeholder: "0.1.0"
+      placeholder: "v1.2.3 or 4fc12db"
     validations:
       required: true

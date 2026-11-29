@@ -4,7 +4,7 @@
 
 <p><a href="https://quachem.org">Website</a> · <a href="https://quachem.org/docs/">Docs</a> · <a href="docs/spec.md">Specification</a> · <a href="docs/decisions.md">Decisions</a> · <a href="RELEASING.md">Releasing</a> · <a href="https://github.com/quachem/quachem-website">Website source</a></p>
 
-<p><a href="https://github.com/quachem/quachem-workbench/actions/workflows/host-tests.yml"><img src="https://github.com/quachem/quachem-workbench/actions/workflows/host-tests.yml/badge.svg?branch=main" alt="Host tests"></a> <a href="https://github.com/quachem/quachem-workbench/actions/workflows/slurm-cluster.yml"><img src="https://github.com/quachem/quachem-workbench/actions/workflows/slurm-cluster.yml/badge.svg?branch=main" alt="Slurm cluster tests"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/licence-Apache--2.0-0C7781" alt="Licence: Apache-2.0"></a> <a href="https://quachem.org/roadmap/"><img src="https://img.shields.io/badge/status-0.1.0%20early%20preview-F97760" alt="Status: 0.1.0 early preview"></a></p>
+<p><a href="https://github.com/quachem/quachem-workbench/actions/workflows/host-tests.yml"><img src="https://github.com/quachem/quachem-workbench/actions/workflows/host-tests.yml/badge.svg?branch=main" alt="Host tests"></a> <a href="https://github.com/quachem/quachem-workbench/actions/workflows/slurm-cluster.yml"><img src="https://github.com/quachem/quachem-workbench/actions/workflows/slurm-cluster.yml/badge.svg?branch=main" alt="Slurm cluster tests"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/licence-Apache--2.0-0C7781" alt="Licence: Apache-2.0"></a> <a href="https://github.com/quachem/quachem-workbench/releases"><img src="https://img.shields.io/github/v/release/quachem/quachem-workbench?include_prereleases&label=release" alt="Latest release"></a></p>
 
 </div>
 
@@ -32,7 +32,7 @@ You can, and it will write a PySCF input or an sbatch script in seconds. Quachem
 
 ## Install and run
 
-Version 0.1.0 is an early preview that installs from source, and [Getting started](https://quachem.org/docs/getting-started/) gives the steps. The verified setup is Windows 11 with Git Bash, Docker Desktop (WSL2 backend) and an NVIDIA GPU; the host needs no C compiler, because all engine work runs in the engine container.
+The workbench is an early preview that installs from source, and [Getting started](https://quachem.org/docs/getting-started/) gives the steps. The verified setup is Windows 11 with Git Bash, Docker Desktop (WSL2 backend) and an NVIDIA GPU; the host needs no C compiler, because all engine work runs in the engine container.
 
 - Install the app with `uv sync --extra app`; if `uv` is not on the path, run each command as `python -m uv` instead.
 - Build the engine image with `uv run qcw engine build`. The first build compiles Libxc and takes about half an hour, and later builds reuse the cached stage.
@@ -55,7 +55,7 @@ Version 0.1.0 is an early preview that installs from source, and [Getting starte
 - **Before 1.0:** predicted UV-Vis spectra, then NMR chemical shifts, then transition-state searches for reaction barriers, plus an installer that needs no source checkout and a chemist's review of every default.
 - **After 1.0:** molecular dynamics, docking, protein calculations and larger molecules, in an order that chemists' feedback will set.
 
-The [roadmap](https://quachem.org/roadmap/) has the details and what has changed on the main branch since 0.1.0.
+The [roadmap](https://quachem.org/roadmap/) has the details and what has changed on the main branch since the latest release.
 
 ## Validation and chemistry review
 

@@ -64,7 +64,7 @@ In `web/editor`, `npm run typecheck`, `npm test` and `npm run e2e` run the type 
 ## Remote targets and the Slurm test cluster
 
 - The workbench can also run jobs on a Linux workstation reached over SSH (Docker or Apptainer) and on a Slurm cluster reached over SSH (Apptainer), with one SSH connection per target that you open and approve yourself.
-- Add a workstation with `uv run qcw targets add-ssh ws --host ws.example.org --user alex --root /home/alex/qcw --runtime docker --image qcw-engine:0.1.0`, and a cluster with `uv run qcw targets add-slurm hpc --host hpc.example.org --user clg_x --root /home/clg_x/scratch/qcw --partition compute --module apptainer/1.4.5`.
+- Add a workstation with `uv run qcw targets add-ssh ws --host ws.example.org --user alex --root /home/alex/qcw --runtime docker`, and a cluster with `uv run qcw targets add-slurm hpc --host hpc.example.org --user clg_x --root /home/clg_x/scratch/qcw --partition compute --module apptainer/1.4.5`.
 - Log in with `uv run qcw targets connect <target> --wait 300`; the host-key, password, Duo and device-code sign-in prompts appear in the workbench window, above whichever screen is open, and the targets screen shows each target's connection.
 - Put the engine image on a target with `uv run qcw targets image build <target>`, and follow a target with `uv run qcw targets show <target>`.
 - The setup guide for workstations and clusters is docs/guides/remote-targets.md.
