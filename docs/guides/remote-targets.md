@@ -12,7 +12,7 @@ Add one with `qcw targets add-ssh ws --host ws.example.org --user alex --root /h
 
 `--root` is the workbench's folder on the workstation, an absolute path of plain names. `--runtime apptainer` with `--image /path/to/engine.sif` uses Apptainer instead.
 
-`--key FILE` names a private key for the login, `--no-agent` stops the workbench using your SSH agent, and `--no-ssh-config` stops it reading `~/.ssh/config`, which it otherwise reads, for example for ProxyJump.
+`--port N` sets the SSH port (default 22), and `--key FILE` names a private key for the login. The workbench uses your SSH agent and reads `~/.ssh/config`, for example for ProxyJump; `--no-agent` and `--no-ssh-config` turn those off, and `add-slurm` takes the same four options.
 
 `--max-concurrent N` sets how many jobs run at once (default 1).
 
@@ -27,6 +27,7 @@ Add one with `qcw targets add-slurm hpc --host hpc.example.org --user clg_x --ro
 - `--cpus-per-job N` sets the CPUs each job asks for (default 8), and `--max-concurrent N` sets how many jobs the workbench hands to Slurm at once (default 4).
 - `--time-limit T` sets sbatch's `--time` (default 24:00:00, a provisional choice of the project for molecules of up to about 50 atoms).
 - `--mem M` sets sbatch's `--mem`, for example 16G.
+- `--poll-seconds S` sets the seconds between checks of the jobs, at least 120.
 - `--gpus N` sets the GPUs each GPU job asks for, and `--gpu-type T` sets the type in `--gres`.
 - `--mail ADDRESS` asks Slurm to send its own email notices, and `--mail-type` chooses which (default END and FAIL). Slurm sends these emails; the workbench does not.
 - `--directive --name=value` adds an extra `#SBATCH` option, such as `--directive --qos=normal`. Options that the workbench writes itself are refused.
@@ -103,5 +104,6 @@ Each job's folder on the host is `<root>/jobs/<job id>`, with the job's input, i
 - With `early` handover, a job with a later start time holds a place in the limit of jobs at once from handover until it ends; with `at-start`, the workbench must be running at the start time.
 - The workbench does not delete remote job folders.
 - Workstation targets are Linux machines with Docker or Apptainer; Podman is not supported in version 1.
+- A cluster target starts the engine with Apptainer, so a cluster that runs containers only through Pyxis and enroot (`srun --container-image`) cannot run real-engine jobs; stub-engine jobs still run there.
 - A host that closes long-held connections needs your approval again after each drop, unless `auto_reconnect` is on and the host accepts the key alone.
 - A detached image build on a workstation cannot be stopped by the workbench; cancelling it stops the workbench waiting for it.
