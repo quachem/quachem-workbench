@@ -1,10 +1,10 @@
 # Specification
 
-Status: **approved by the project lead on 2026-11-23.** Sections marked **Decided** record the project lead's choices. Sections marked **Drafted for approval** were Claude's proposals, and the project lead's approval of this document confirmed them. Later changes to this document need the project lead's approval.
+This specification was approved on 2026-11-23, and changes to it are made by pull request.
 
 ## 1. Name
 
-**Decided by the project lead.** The application is Quachem Workbench, its repository is `quachem/quachem-workbench`, and its command is `qcw`. The Python package `qchem_workbench`, the distribution name `qchem-workbench` and other code identifiers keep the earlier working name until Plan 7 renames them.
+The application is Quachem Workbench, its repository is `quachem/quachem-workbench`, and its command is `qcw`. The Python package `qchem_workbench`, the distribution name `qchem-workbench` and other code identifiers keep the earlier working name until Plan 7 renames them.
 
 A check on 2026-11-23 found these clashes with the working names:
 
@@ -16,7 +16,7 @@ The working names are therefore not published to PyPI.
 
 ## 2. Users and their jobs
 
-**Decided.** The first version serves experimental chemists first and computational chemists second. The graphical interface and the defaults are designed for experimentalists, who run occasional calculations and will not learn an engine's input syntax. The same declarative input files and job records give computational chemists a scriptable route.
+The first version serves experimental chemists first and computational chemists second. The graphical interface and the defaults are designed for experimentalists, who run occasional calculations and will not learn an engine's input syntax. The same declarative input files and job records give computational chemists a scriptable route.
 
 The first version supports four jobs:
 
@@ -27,7 +27,7 @@ The first version supports four jobs:
 
 ## 3. Delivery and compute
 
-**Decided.** The workbench is a local web app: a Python package that a researcher installs on their own computer, which serves a browser interface on a local address. Molecules and results stay on the researcher's machine and their own compute accounts.
+The workbench is a local web app: a Python package that a researcher installs on their own computer, which serves a browser interface on a local address. Molecules and results stay on the researcher's machine and their own compute accounts.
 
 Every calculation is a self-contained job bundle, made up of the declarative input and a reference to a pinned container image that holds the engine and the workbench's runner. The runner always executes inside that container. An executor moves the bundle to the compute and returns the results. The first version has three executors:
 
@@ -37,7 +37,7 @@ Every calculation is a self-contained job bundle, made up of the declarative inp
 
 The app contains no code specific to one site. A later version can be packaged as an Open OnDemand app for clusters that host it.
 
-**Decided (2026-11-23): the workbench has its own thin executor layer, built on asyncssh.** The reasons and sources are recorded in [decisions.md](decisions.md#executor-layer-built-on-asyncssh). Each executor implements submit, status, cancel, stage-in and stage-out. A job's state only moves forward (queued, running, then completed, failed or cancelled), following the state model of PSI/J.
+The workbench has its own thin executor layer, built on asyncssh. The reasons and sources are recorded in [decisions.md](decisions.md#executor-layer-built-on-asyncssh). Each executor implements submit, status, cancel, stage-in and stage-out. A job's state only moves forward (queued, running, then completed, failed or cancelled), following the state model of PSI/J.
 
 The workbench holds one authenticated SSH connection per compute target. On clusters that require multi-factor authentication, the app passes the login prompt (for example Duo) into the browser interface, so the researcher approves once per session. This works on Windows, macOS and Linux because it does not rely on OpenSSH connection multiplexing.
 
@@ -51,14 +51,14 @@ The app polls only the researcher's own jobs (`squeue -u $USER`, `sacct -j`), no
 - The [Running jobs page](https://docs.alliancecan.ca/wiki/Running_jobs) (last edited 11 November 2026) says: "Do not run sq or squeue from a script or program at high frequency (e.g. every few seconds)."
 - The [Automation page](https://docs.alliancecan.ca/wiki/Automation_in_the_context_of_multifactor_authentication) (last edited 27 August 2026) says that "an automated workflow which involves some outside machine connecting to a cluster without human intervention" must use an automation node (`robot.<cluster>.alliancecan.ca`). Access to an automation node is by request to support, with SSH keys restricted by `restrict`, `from=` (a fixed public IP range at least as narrow as x.y.z.*) and `command=`. Alliance's provided Slurm wrapper allows `squeue`, `scancel`, `sbatch`, `scontrol` and `sq`, and does not list `sacct`. The page states that automation nodes "are not suitable for usage of AI agents."
 
-The app's design follows the MFA page: the researcher authenticates once and the app reuses that connection, opening no new unattended connections. **Decided (2026-11-23): version 1 supports unattended automation hosts.** A Slurm target can name a second, unattended host with its own restricted SSH key, and the app uses it for polling, submission and file transfer when no interactive connection is open. This serves a researcher whose machine has a fixed public IP, such as a lab workstation running overnight batches. The feature is generic configuration, so it adds no site-specific code. For Alliance clusters, this host is the cluster's automation node. The app ships:
+The app's design follows the MFA page: the researcher authenticates once and the app reuses that connection, opening no new unattended connections. Version 1 supports unattended automation hosts. A Slurm target can name a second, unattended host with its own restricted SSH key, and the app uses it for polling, submission and file transfer when no interactive connection is open. This serves a researcher whose machine has a fixed public IP, such as a lab workstation running overnight batches. The feature is generic configuration, so it adds no site-specific code. For Alliance clusters, this host is the cluster's automation node. The app ships:
 
 - a command whitelist script for `command=` that allows exactly the commands the app runs: `sbatch`, `squeue`, `sacct`, `scancel`, `scontrol` and the file transfers to and from the job folder;
 - a setup guide for Alliance automation nodes, covering key generation, the three key restrictions, the IPv4 and IPv6 address mismatch the Automation page describes, and the request text to send to support.
 
 Alliance states that automation nodes are not suitable for AI agents, so a job that carries an agent actor label never uses an automation host. The agent guide tells agents to set that label. A target whose interactive connection is closed holds such a job until the researcher reconnects, and states why. The app cannot detect an agent that does not label itself, and the spec records that as a documented limit.
 
-**Assumed (2026-11-23, the project lead):** Alliance accepts holding that connection open for many hours. If a cluster closes long-held connections, the existing behaviour applies: jobs keep running, the interface shows the target as disconnected, and the researcher reconnects with one approval.
+The design assumes that Alliance accepts holding that connection open for many hours. If a cluster closes long-held connections, the existing behaviour applies: jobs keep running, the interface shows the target as disconnected, and the researcher reconnects with one approval.
 
 Interface requirements for connection state:
 
@@ -67,7 +67,7 @@ Interface requirements for connection state:
 
 ### Starting the workbench
 
-**Decided (2026-11-26, agreed with the project lead).** A researcher gets into the workbench in one of three ways, each with its own purpose:
+A researcher gets into the workbench in one of three ways, each with its own purpose:
 
 - **`qcw start`** is the everyday way in. It runs the service in the foreground of the researcher's terminal, through the same code as `qcw service run`, and opens the browser signed in once the service answers, as `qcw open` does. It then prints one line for each event as it happens: a job submitted, started, finished (with its energy, and NOT A MINIMUM where that applies), failed or cancelled, a job waiting for approval, approved or rejected, a target connecting, dropping or reconnecting, and the service stopping. Each line starts with the local time and names the job in plain words; an error gives the first line of its reason, and the full detail is written to `logs/activity.log` in the data folder. The lines come from the service's event stream, the same live updates the interface receives. Ctrl+C stops the service. When jobs are queued, scheduled or running, the first Ctrl+C says what a stop does to them (running jobs continue in their containers and are checked at the next start, running jobs on the demonstration target end with the service and are recorded as failed at the next start, and queued and scheduled jobs wait until the next start), and a second Ctrl+C within 5 seconds stops the service. If a service already runs for the data folder, `qcw start` says so, opens the browser and follows that service's activity, and Ctrl+C then stops only the following. `--no-browser` skips the browser, and `--demo` adds the stub demonstration target, as on `qcw service start`.
 - **`qcw open`** opens the browser signed in. When the service is not running, it first starts it in the background, through the same start path as `qcw service start`, and prints one line saying so. It reads nothing from the terminal, so a Start-menu shortcut can run it.
@@ -77,7 +77,7 @@ Interface requirements for connection state:
 
 ## 4. Architecture
 
-**Drafted for approval.** Decisions so far (2026-11-23):
+The architecture has these parts:
 
 - **Server and interface.** The back end is a Python application (FastAPI), because the engine is Python. The browser interface is built with Vite, React and TypeScript, and is shipped as a static bundle inside the Python package and served by the same process, so a researcher installs and runs one program. Next.js was considered and rejected because its server features need a Node.js runtime beside Python, and its static export handles the per-user URL paths of Open OnDemand awkwardly.
 - **Molecule name lookup.** A researcher can look up a molecule by name through PubChem. The interface shows a visible notice that the name is sent to PubChem, and a setting lets the researcher turn lookup off. SMILES strings and structure files are handled entirely offline.
@@ -99,7 +99,7 @@ Interface requirements for connection state:
 
 ### Keyboard and commands in the 3D editor
 
-**Decided (2026-11-23).** Every editor operation can be done with the mouse, with hotkeys or with typed commands, and all three call the same undoable edit commands. Where existing tools agree on a name, key or syntax, the workbench uses it, so researchers do not relearn habits. Where they disagree, the workbench accepts both forms, and it adopts a convention only when the convention also makes sense for small-molecule editing.
+Every editor operation can be done with the mouse, with hotkeys or with typed commands, and all three call the same undoable edit commands. Where existing tools agree on a name, key or syntax, the workbench uses it, so researchers do not relearn habits. Where they disagree, the workbench accepts both forms, and it adopts a convention only when the convention also makes sense for small-molecule editing.
 
 The conventions come from two sources:
 
@@ -146,7 +146,7 @@ Shortcuts that are standard across desktop software keep their usual meaning: Ct
 
 ### Scheduling
 
-**Decided (2026-11-23).** Researchers can schedule runs, for example overnight. Version 1 supports:
+Researchers can schedule runs, for example overnight. Version 1 supports:
 
 - a queue for each compute target with a concurrency limit, reordering and priorities;
 - a delayed start time for a job or job set;
@@ -178,7 +178,7 @@ The local executor runs the container with Docker or Podman. On Windows that req
 
 ### Use by local agents
 
-**Decided (2026-11-23).** A researcher can have an agent on their own machine run the whole app for them, for example Claude Code, Claude Desktop or OpenAI's Codex. These agents can run shell commands, so they use the workbench command line. Version 1 has no MCP server and no built-in assistant, so the app adds no new way in beyond the command line and the local API it already has.
+A researcher can have an agent on their own machine run the whole app for them, for example Claude Code, Claude Desktop or OpenAI's Codex. These agents can run shell commands, so they use the workbench command line. Version 1 has no MCP server and no built-in assistant, so the app adds no new way in beyond the command line and the local API it already has.
 
 The command line is built so an agent can use it reliably:
 
@@ -217,10 +217,10 @@ Every default is provisional until the chemist collaborator reviews it, and each
 | Setting | Proposed default | Source |
 |---|---|---|
 | Method for optimisation and frequencies | r2SCAN-3c | Grimme et al., J. Chem. Phys. 2021, 154, 064103: a composite method designed for accurate geometries and energies at low cost; supported by PySCF and GPU4PySCF. |
-| Other options offered | ωB97X-3c (in its own vDZP basis), ωB97X-V/def2-TZVP, B3LYP-D3(BJ)/def2-TZVP, PBE0-D3(BJ)/def2-TZVP, HF/def2-TZVP. Each method carries plain-language caveat notes, which the interface and `qcw methods` show wherever a researcher chooses a method (the project lead, 2026-11-23: "let them choose with notes about the caveats"). ωB97X-V (Mardirossian and Head-Gordon, Phys. Chem. Chem. Phys. 2014, 16, 9904) is offered for researchers with a GPU. PySCF 2.15.1 has no CPU gradient for it (probe 3), so its optimisations and frequencies need a usable NVIDIA GPU, and its single points also run on the CPU. Without a GPU, the app refuses those tasks with that explanation and suggests ωB97X-3c. | B3LYP-D3(BJ) and PBE0-D3(BJ) are benchmarked in GMTKN55 and covered by published frequency scale factors. ωB97X-3c (Müller, Hansen and Grimme, J. Chem. Phys. 2023, 158, 014103) is the range-separated hybrid option, approved by the project lead on 2026-11-23. It combines the ωB97X-V functional, without its VV10 term, with D4 dispersion in the vDZP basis. It replaces earlier proposals: PySCF does not implement ωB97X-D3, and its `wb97x-d3bj` pairs the 2008 ωB97X functional with D3(BJ) parameters that the dispersion library lists without a source. The published ωB97X-D3(BJ) (Najibi and Goerigk, J. Chem. Theory Comput. 2018, 14, 5725) is instead built on ωB97X-V's functional. |
+| Other options offered | ωB97X-3c (in its own vDZP basis), ωB97X-V/def2-TZVP, B3LYP-D3(BJ)/def2-TZVP, PBE0-D3(BJ)/def2-TZVP, HF/def2-TZVP. Each method carries plain-language caveat notes, which the interface and `qcw methods` show wherever a researcher chooses a method. ωB97X-V (Mardirossian and Head-Gordon, Phys. Chem. Chem. Phys. 2014, 16, 9904) is offered for researchers with a GPU. PySCF 2.15.1 has no CPU gradient for it (probe 3), so its optimisations and frequencies need a usable NVIDIA GPU, and its single points also run on the CPU. Without a GPU, the app refuses those tasks with that explanation and suggests ωB97X-3c. | B3LYP-D3(BJ) and PBE0-D3(BJ) are benchmarked in GMTKN55 and covered by published frequency scale factors. ωB97X-3c (Müller, Hansen and Grimme, J. Chem. Phys. 2023, 158, 014103) is the range-separated hybrid option. It combines the ωB97X-V functional, without its VV10 term, with D4 dispersion in the vDZP basis. It replaces earlier proposals: PySCF does not implement ωB97X-D3, and its `wb97x-d3bj` pairs the 2008 ωB97X functional with D3(BJ) parameters that the dispersion library lists without a source. The published ωB97X-D3(BJ) (Najibi and Goerigk, J. Chem. Theory Comput. 2018, 14, 5725) is instead built on ωB97X-V's functional. |
 | Device for each method | r2SCAN-3c runs on the CPU only. The other methods, including ωB97X-3c, run on the GPU where it is available. For ωB97X-3c on water, the engine probe found these CPU-against-GPU differences: energies 9e-13 hartree, gradients 4e-7 hartree/bohr, and frequencies 0.2 cm⁻¹. | Engine probe of 2026-11-23: GPU4PySCF 1.9.2 raises "Only wb97x-3c is supported" for r2SCAN-3c. Support is merged upstream (pyscf/gpu4pyscf#1032) but not yet released. The runner enables a method on the GPU only when the GPU-against-CPU engine tests pass for the pinned engine version. |
-| DFT integration grid | PySCF grid level 3 for every task, except that r2SCAN-3c frequency and opt+freq jobs use level 5 for the whole job. A grid level set in the job input always takes precedence, and the methods paragraph reports the level that was used. | Level 3 is the PySCF 2.15.1 default (`dft.gen_grid.Grids.level`). For r2SCAN-3c, PySCF 2.15.1 warns in `pyscf/hessian/rks.py` (`_check_mgga_grids`) that a meta-GGA Hessian below level 5 may be unreliable: "MGGA Hessian is sensitive to dft grids. grids.level {grids.level} may not be dense enough." The project lead set level 5 on 2026-11-23, and the code records it as `MethodSpec.hessian_grid_level`. On water on the CPU, level 5 took 47.9 s for a frequency job against 24.9 s at level 3, and 72.6 s against 37.7 s for opt+freq. The analytic IR tensors then differ from finite differences by less (spec section 9). |
-| Stationary-point check for frequencies | Every frequency job, and the frequency step of opt+freq, computes the nuclear gradient at the Hessian's geometry from the converged SCF that the Hessian uses, on the same integration grid, and records it in the result in hartree/bohr. When the RMS or the largest per-atom gradient norm is not below the optimiser's thresholds, which are read from the resolved `opt_convergence` setting (3e-4 and 4.5e-4 hartree/bohr by default), the result carries a plain-language warning. That warning says the structure is not at a stationary point for this method and grid, says the frequencies may be unreliable and the thermochemistry was not computed, and suggests re-optimising with the same method and grid level. The result keeps its frequencies, intensities and gradient, is never marked a minimum, and has no thermochemistry, because rigid-rotor harmonic-oscillator thermochemistry assumes a stationary minimum. Thermochemistry is reported only for a minimum: no imaginary frequency and a residual gradient below the thresholds. `qcw run` prints the warning, and `--json` lists it under `warnings`. | Harmonic analysis assumes a stationary point on the surface the Hessian comes from, and the r2SCAN-3c frequency grid (level 5) differs from the optimisation grid (level 3). The project lead chose a warning rather than a failure on 2026-11-23, and that thermochemistry follows `is_minimum`; both are provisional until the chemist collaborator reviews them. The RMS and maximum follow geomeTRIC 1.1.1's own convergence test (`OptObject.calcGradNorm`, per-atom norms), so the thresholds mean the same as in an optimisation. On water with r2SCAN-3c on the CPU, the gradient took 0.33 s against 3.06 s for the SCF and 14.6 s for the Hessian (docs/evidence/2026-11-23-residual-gradient). The water fixture optimised at level 3 has a level-5 residual gradient of 2.9e-5 hartree/bohr RMS, about a tenth of the threshold (docs/decisions.md). |
+| DFT integration grid | PySCF grid level 3 for every task, except that r2SCAN-3c frequency and opt+freq jobs use level 5 for the whole job. A grid level set in the job input always takes precedence, and the methods paragraph reports the level that was used. | Level 3 is the PySCF 2.15.1 default (`dft.gen_grid.Grids.level`). For r2SCAN-3c, PySCF 2.15.1 warns in `pyscf/hessian/rks.py` (`_check_mgga_grids`) that a meta-GGA Hessian below level 5 may be unreliable: "MGGA Hessian is sensitive to dft grids. grids.level {grids.level} may not be dense enough." The code records level 5 as `MethodSpec.hessian_grid_level`. On water on the CPU, level 5 took 47.9 s for a frequency job against 24.9 s at level 3, and 72.6 s against 37.7 s for opt+freq. The analytic IR tensors then differ from finite differences by less (spec section 9). |
+| Stationary-point check for frequencies | Every frequency job, and the frequency step of opt+freq, computes the nuclear gradient at the Hessian's geometry from the converged SCF that the Hessian uses, on the same integration grid, and records it in the result in hartree/bohr. When the RMS or the largest per-atom gradient norm is not below the optimiser's thresholds, which are read from the resolved `opt_convergence` setting (3e-4 and 4.5e-4 hartree/bohr by default), the result carries a plain-language warning. That warning says the structure is not at a stationary point for this method and grid, says the frequencies may be unreliable and the thermochemistry was not computed, and suggests re-optimising with the same method and grid level. The result keeps its frequencies, intensities and gradient, is never marked a minimum, and has no thermochemistry, because rigid-rotor harmonic-oscillator thermochemistry assumes a stationary minimum. Thermochemistry is reported only for a minimum: no imaginary frequency and a residual gradient below the thresholds. `qcw run` prints the warning, and `--json` lists it under `warnings`. | Harmonic analysis assumes a stationary point on the surface the Hessian comes from, and the r2SCAN-3c frequency grid (level 5) differs from the optimisation grid (level 3). The choice of a warning over a failure, and the rule that thermochemistry follows `is_minimum`, are both provisional until the chemist collaborator reviews them. The RMS and maximum follow geomeTRIC 1.1.1's own convergence test (`OptObject.calcGradNorm`, per-atom norms), so the thresholds mean the same as in an optimisation. On water with r2SCAN-3c on the CPU, the gradient took 0.33 s against 3.06 s for the SCF and 14.6 s for the Hessian (docs/evidence/2026-11-23-residual-gradient). The water fixture optimised at level 3 has a level-5 residual gradient of 2.9e-5 hartree/bohr RMS, about a tenth of the threshold (docs/decisions.md). |
 | Symmetry number for thermochemistry | The point group and rotational symmetry number are found within 0.01 bohr (5.29e-3 Å): the runner finds every symmetry operation that maps the structure onto itself within that distance, symmetrises the structure, names its point group with PySCF and counts its proper rotations, and the RRHO entropy and Gibbs energy use that symmetry number. The result records the point group and symmetry number with the thermochemistry. A distortion smaller than about the tolerance is treated as symmetric, and the job input can set `symmetry_tolerance_bohr`. When the symmetry number cannot be determined, for example for a nearly linear structure, the result keeps its frequencies, has no thermochemistry, and carries a warning that suggests setting `symmetry_tolerance_bohr`. | NWChem's default atom-equivalence threshold for automatic symmetry detection (`autosym`, default 1d-2 in atomic units; `threquiv` in `src/geom/geom_input.F`). PySCF 2.15.1's own detection works at 1e-5 bohr, so a structure with the rounding noise of an imported file loses its symmetry number, which puts R T ln σ into G (1.47 kcal/mol for methane). Measurements and the alternatives considered are in docs/decisions.md. |
 | Frequency scale factor | The workbench's own fitted factor for each method, with published factors shown beside it | Validation tier C. |
 | B3LYP variant | PySCF `b3lyp`, which the engine probe showed resolves to Libxc functional 402 (`HYB_GGA_XC_B3LYP`, the VWN-RPA variant, identical to PySCF's `b3lypg`). Provenance names the variant; `b3lyp5` (VWN5) is available for reproducing results from codes that use it. | PySCF documentation; engine probe of 2026-11-23. |
@@ -240,32 +240,32 @@ The runner and the job manager handle the failures that real use will meet:
 
 ## 5. First-version scope
 
-**Drafted for approval.** Version 1 includes the four jobs in section 2, the full molecule input and 3D editing in section 4, and the three executors in section 3, for closed-shell organic molecules in the gas phase with the methods in section 4's defaults table.
+Version 1 includes the four jobs in section 2, the full molecule input and 3D editing in section 4, and the three executors in section 3, for closed-shell organic molecules in the gas phase with the methods in section 4's defaults table.
 
-Version 1.0 also includes UV-Vis spectra, NMR chemical shifts and transition-state searches (decided on 2026-11-27, with the design in `docs/superpowers/specs/2026-11-28-spectroscopy-and-transition-states-design.md`), each with its own validation before the workbench presents its results; none of the three is built yet. Version 1 leaves out transition metals and open-shell systems. Molecular dynamics, docking and proteins come after version 1.0.
+Version 1.0 also includes UV-Vis spectra, NMR chemical shifts and transition-state searches (the design is in `docs/superpowers/specs/2026-11-28-spectroscopy-and-transition-states-design.md`), each with its own validation before the workbench presents its results; none of the three is built yet. Version 1 leaves out transition metals and open-shell systems. Molecular dynamics, docking and proteins come after version 1.0.
 
-**Decided (2026-11-23): solvent models are planned for version 1.1**, after the validation pipeline exists and can be extended with solvation reference data. Version 1 computes every result in the gas phase, and the interface, exported results and generated methods paragraph label each result as a gas-phase value. This matters most for job 2, because the relative stability of tautomers can change between the gas phase and solution.
+Solvent models are planned for version 1.1, after the validation pipeline exists and can be extended with solvation reference data. Version 1 computes every result in the gas phase, and the interface, exported results and generated methods paragraph label each result as a gas-phase value. This matters most for job 2, because the relative stability of tautomers can change between the gas phase and solution.
 
 ## 6. Verification, validation and evaluation
 
-**Drafted for approval; structure agreed in discussion.** The plan has three layers:
+The plan has three layers:
 
 - **Verification** checks that the software does what it says, including a test that the workbench reproduces a direct PySCF call exactly for the same molecule and settings.
 - **Validation** checks that the numbers are scientifically right, first against published calculations with the same method (a tight tolerance) and then against experimental data from NIST CCCBDB (measuring and reporting each method's error).
 - **Evaluation** checks that the workbench is useful to master's and PhD students, through task-based usability sessions built on the four jobs, with success thresholds set before testing.
 
-### Validation tiers (proposed 2026-11-23; tolerances provisional until a chemist's review)
+### Validation tiers (tolerances provisional until a chemist's review)
 
 The smoke profile ran end to end on 2026-11-24 (`docs/evidence/2026-11-24-validation-smoke`), and the first full workstation run on 2026-11-27 and 28 (`docs/evidence/2026-11-28-validation-workstation`).
 
 Research sources are recorded in [decisions.md](decisions.md#validation-reference-data).
 
 - **Tier A0, pipeline correctness against open engines.** PySCF on the CPU and GPU4PySCF on the GPU, with identical settings, agree on about ten small organic molecules to 1e-6 hartree in total energy, 1e-5 hartree/bohr in gradient and 0.5 cm⁻¹ in harmonic frequencies. Hartree-Fock energies reproduce reference values from Psi4's test suite (LGPL-3.0, explicit settings) to 1e-6 hartree, after the nuclear-repulsion energy matches to 1e-8 hartree. DFT energies agree with Psi4 to 5e-5 hartree, a tolerance based on GPU4PySCF's own published comparison with Psi4.
-- **Tier A1, reproduction of published DFT relative energies.** The workbench reproduces published GMTKN55 per-reaction results for the same functional, basis and geometry to 0.10 kcal/mol per reaction, and each subset's mean absolute deviation to within 0.02 kcal/mol. The project lead confirmed on 2026-11-23 that validation may use published reference data whatever code produced it, with sources cited; the project never uses Gaussian or its output.
+- **Tier A1, reproduction of published DFT relative energies.** The workbench reproduces published GMTKN55 per-reaction results for the same functional, basis and geometry to 0.10 kcal/mol per reaction, and each subset's mean absolute deviation to within 0.02 kcal/mol. Validation may use published reference data whatever code produced it, with sources cited; the project never uses Gaussian or its output.
 - **Tier B, method error against high-level theory (job 2).** For the GMTKN55 isomer and conformer subsets ISO34, TAUT15, ACONF, SCONF, BUT14DIOL and Amino20x4 (about 225 reactions, all closed-shell neutral organics of 50 atoms or fewer), the report states each method's mean deviation, mean absolute deviation and root-mean-square deviation from the reference values. This tier has no pass or fail threshold; it tells users how far to trust energy rankings. PCONF21 and MCONF follow once runs of 30 to 45 atoms are routine.
 - **Tier C, comparison with experiment (jobs 1 and 3).** Scaled harmonic frequencies are compared with the gas-phase fundamentals in T. Shimanouchi, Tables of Molecular Vibrational Frequencies, Consolidated Volume I, NSRDS-NBS 39 (National Bureau of Standards, 1972), for 20 to 30 small organic molecules. The workbench fits its own frequency scale factor for each default method against those fundamentals and reports it beside published factors. Geometries and dipole moments are compared with NIST CCCBDB experimental values, recording whether each reference geometry is an equilibrium or a vibrationally averaged structure.
 
-The validation suite downloads reference files from their original sources when it runs, where a source offers them, and records a checksum and citation for each file. It commits the transcribed extracts it needs, such as selected values from printed tables, each with its citation (approved by the project lead on 2026-11-24). In the app, researchers import whatever reference data they choose, such as their own measured spectra or downloaded files.
+The validation suite downloads reference files from their original sources when it runs, where a source offers them, and records a checksum and citation for each file. It commits the transcribed extracts it needs, such as selected values from printed tables, each with its citation. In the app, researchers import whatever reference data they choose, such as their own measured spectra or downloaded files.
 
 The specification must state which variant of each functional the workbench uses. For example, PySCF's "B3LYP" follows the Libxc definition unless the VWN5 variant is selected, and reproducing published B3LYP numbers requires matching the variant the original code used.
 
@@ -281,7 +281,7 @@ The plan runs a pilot with one or two people, then rounds of five or six UAlbert
 
 ## 7. Test strategy and invariants
 
-**Drafted for approval.** Tests cover what looking cannot: numerical results, data handling, job state and security. Each test is named for one behaviour and its outcome, uses visible fixtures with literal expected values, and runs at one of these levels:
+Tests cover what looking cannot: numerical results, data handling, job state and security. Each test is named for one behaviour and its outcome, uses visible fixtures with literal expected values, and runs at one of these levels:
 
 | Level | What it covers | When it runs |
 |---|---|---|
@@ -331,7 +331,7 @@ The invariants suite holds one test per guarantee, named in plain English:
 
 ## 8. Licences
 
-**Decided (2026-11-23): the project is licensed under Apache-2.0.** Findings and sources are recorded in [decisions.md](decisions.md#dependency-licences).
+The project is licensed under Apache-2.0. Findings and sources are recorded in [decisions.md](decisions.md#dependency-licences).
 
 Consequences already reflected in this specification:
 
@@ -388,18 +388,18 @@ GPU memory use for caffeine was under 300 MB. Consequences for the design:
 
 ## Open questions
 
-| Question | Owner |
-|---|---|
-| Can a university Slurm cluster serve as the real-cluster test target for the SSH and Slurm executors? Known on 2026-11-23 for the candidate cluster: SSH with public key or keyboard-interactive login, Open OnDemand, Slurm, and GPUs below compute capability 7.0. Released GPU4PySCF wheels are built for compute capability 7.0 and later (its `pypi_wheel.yml`), so that cluster would run CPU jobs only. Checked by the project lead on 2026-11-23:
+| Question |
+|---|
+| Can a university Slurm cluster serve as the real-cluster test target for the SSH and Slurm executors? Known on 2026-11-23 for the candidate cluster: SSH with public key or keyboard-interactive login, Open OnDemand, Slurm, and GPUs below compute capability 7.0. Released GPU4PySCF wheels are built for compute capability 7.0 and later (its `pypi_wheel.yml`), so that cluster would run CPU jobs only. Checked on 2026-11-23:
 <br>- Login is keyboard-interactive and assigns a generated username (for example `clg_…`).
 <br>- Each SSH login starts a Slurm job for a login container, so a held connection holds that job.
 <br>- `sacct` accounting works.
-<br>Still unknown: whether automated test jobs are allowed. | The project lead |
-| Where do validation runs too large for the RTX 3070 run, if no university cluster is available? | Claude proposes; the project lead decides |
-| Could a UAlberta Open OnDemand site later host the workbench? | The project lead |
-| Does a usability study at UAlberta need Research Ethics Board approval? | The project lead |
-| Who will act as the chemist collaborator? | The project lead |
-| How do research groups share calculation results today, and would they use sync between installations or a hosted sync service? Ask in the usability-study interviews. | The project lead and Claude (study design) |
-| Is a paid hosted sync service part of the project's future, and what data-residency and institutional rules would it face? Decide after the study. | The project lead |
-| Version 1 excludes the d-block elements of groups 3 to 12, so it rejects zinc, cadmium and mercury (`core/elements.py`). Their common compounds are closed-shell d¹⁰ species, and IUPAC's definition of a transition element (an atom with an incomplete d sub-shell, or that can give cations with one) does not cover them. Should version 1 accept Zn, Cd and Hg, and with which methods and basis sets (def2 basis sets use effective core potentials for Cd and Hg)? | The project lead, with the chemist |
-| Geometry optimiser: geomeTRIC (often preferred for robustness, but its licence adds a non-OSI "Non-AI" clause) or pyberny (MPL-2.0)? Ask the chemist collaborator which converges more reliably. | The project lead, with the chemist |
+<br>Still unknown: whether automated test jobs are allowed. |
+| Where do validation runs too large for the RTX 3070 run, if no university cluster is available? |
+| Could a UAlberta Open OnDemand site later host the workbench? |
+| Does a usability study at UAlberta need Research Ethics Board approval? |
+| Who will act as the chemist collaborator? |
+| How do research groups share calculation results today, and would they use sync between installations or a hosted sync service? Ask in the usability-study interviews. |
+| Is a paid hosted sync service part of the project's future, and what data-residency and institutional rules would it face? Decide after the study. |
+| Version 1 excludes the d-block elements of groups 3 to 12, so it rejects zinc, cadmium and mercury (`core/elements.py`). Their common compounds are closed-shell d¹⁰ species, and IUPAC's definition of a transition element (an atom with an incomplete d sub-shell, or that can give cations with one) does not cover them. Should version 1 accept Zn, Cd and Hg, and with which methods and basis sets (def2 basis sets use effective core potentials for Cd and Hg)? |
+| Geometry optimiser: geomeTRIC (often preferred for robustness, but its licence adds a non-OSI "Non-AI" clause) or pyberny (MPL-2.0)? Ask the chemist collaborator which converges more reliably. |
