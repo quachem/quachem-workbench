@@ -74,8 +74,8 @@ METHODS: dict[str, MethodSpec] = {
         hessian_grid_level=5,
         hessian_grid_level_source="PySCF 2.15.1 (pyscf/hessian/rks.py, _check_mgga_grids) "
         f"warns '{MGGA_HESSIAN_GRID_WARNING}' when a meta-GGA Hessian runs below grid level "
-        "5; workbench default for r2SCAN-3c frequency tasks, set by the project lead on "
-        f"2026-11-23 for the chemist collaborator to review ({_DEFS_TABLE})",
+        "5; workbench default for r2SCAN-3c frequency tasks, provisional until a chemist "
+        f"reviews it ({_DEFS_TABLE})",
         has_dispersion=True,
         has_dispersion_source=(
         "The methods_template of this method states that it includes the D4 dispersion "
@@ -151,8 +151,8 @@ METHODS: dict[str, MethodSpec] = {
         "dispersion correction {cite:d4} in the vDZP basis set and its effective core "
         "potentials",
         citations=("wb97x3c", "wb97xv", "d4"),
-        source="Müller, Hansen and Grimme, J. Chem. Phys. 2023, 158, 014103; approved by "
-        f"the project lead on 2026-11-23 ({_DEFS_TABLE}; docs/decisions.md)",
+        source="Müller, Hansen and Grimme, J. Chem. Phys. 2023, 158, 014103; offered as "
+        f"an option, provisional ({_DEFS_TABLE}; docs/decisions.md)",
         notes=(
             "This range-separated hybrid runs on both the CPU and the GPU. It uses "
             "a compact basis set designed for it, which keeps it cheap. It is newer"
@@ -176,8 +176,8 @@ METHODS: dict[str, MethodSpec] = {
         "{cite:libxc}, including its VV10 nonlocal correlation {cite:vv10}, in the {basis} "
         "basis set {cite:def2}",
         citations=("wb97xv", "libxc", "vv10", "def2"),
-        source="Mardirossian and Head-Gordon, Phys. Chem. Chem. Phys. 2014, 16, 9904; added "
-        "at the project lead's request on 2026-11-23 for researchers with a GPU",
+        source="Mardirossian and Head-Gordon, Phys. Chem. Chem. Phys. 2014, 16, 9904; "
+        "offered for researchers with a GPU",
         notes=(
             "Its developers, and an independent assessment on the GMTKN55 benchmark "
             "(Najibi and Goerigk, 2018), found it accurate and robust. Optimisations and "

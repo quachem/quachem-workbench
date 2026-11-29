@@ -522,7 +522,7 @@ def cli_client(api_env, monkeypatch):
 def _no_real_home(request, tmp_path_factory, monkeypatch):
     """Point HOME, USERPROFILE and QCW_HOME at a temporary folder, so that nothing a test
     writes can land in the researcher's real home folder, projects folder or data folder
-    (the project lead's own projects are in ~/qchem-workbench). Code that names the default
+    (a developer's own projects may be in ~/qchem-workbench). Code that names the default
     projects folder through default_projects_root() raises, because a test that creates a
     project without a folder of its own would otherwise write to ~/qchem-workbench. A test that
     reads the default on purpose is marked default_projects_folder and sees the temporary HOME.

@@ -13,10 +13,35 @@ on:
 
 permissions:
   contents: read
+  actions: read
+
+concurrency:
+  group: slurm-cluster-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
+  scope:
+    # Skips the cluster when main is the merge of a pull request that already passed with the same
+    # tree, or when the change touches nothing the cluster tests load (.github/scripts/ci-scope.sh).
+    runs-on: ubuntu-26.04
+    outputs:
+      tested: ${{ steps.scope.outputs.tested }}
+      slurm: ${{ steps.scope.outputs.slurm }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          bash .github/scripts/ci-scope.sh slurm-cluster.yml
+          "${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}"
+
   slurm-cluster:
-    runs-on: ubuntu-24.04
+    needs: scope
+    if: needs.scope.outputs.tested != 'true' && needs.scope.outputs.slurm == 'true'
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     env:
       QCW_SLURM_CLUSTER: ${{ github.workspace }}/container/slurm-test/.state/cluster.json
@@ -38,3 +63,15 @@ jobs:
           docker exec qcw-slurmtest-c1 tail -50 /var/log/slurm/slurmd.log || true
       - if: always()
         run: bash scripts/slurm-test-cluster.sh down
+
+  result:
+    name: slurm cluster result
+    # The one check that branch protection requires: it passes when the cluster tests passed or were
+    # skipped because the change could not affect them, and fails otherwise.
+    needs: [scope, slurm-cluster]
+    if: always()
+    runs-on: ubuntu-26.04
+    steps:
+      - run: |
+          echo '${{ toJSON(needs) }}'
+          [ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" = "false" ]

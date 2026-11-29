@@ -62,7 +62,7 @@ class Settings(BaseModel):
     notifications: NotificationSettings = NotificationSettings()
     # Name lookup sends the typed molecule name to PubChem (NCBI) over HTTPS, and the interface
     # says so beside the name field. False: no name leaves this computer, and a lookup answers
-    # 409. On by default, provisional until the project lead confirms it (docs/decisions.md,
+    # 409. On by default, provisional (docs/decisions.md,
     # "Molecule name lookup").
     name_lookup: bool = True
 

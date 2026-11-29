@@ -23,7 +23,7 @@ def test_continuous_integration_builds_and_tests_the_web_packages_on_ubuntu():
     text = (Path(__file__).parents[2] / ".github" / "workflows" / "host-tests.yml").read_text(
         encoding="utf-8")
     web = text[text.index("\n  web:"):]
-    assert "runs-on: ubuntu-24.04" in web and "working-directory: web" in web
+    assert "runs-on: ubuntu-" in web and "working-directory: web" in web
     for step in ("npm ci", "npm run check-licences", "npm run build\n",
                  "npm run build --workspace @qcw/editor", "npm test --workspace @qcw/app",
                  "npm test --workspace @qcw/editor"):
