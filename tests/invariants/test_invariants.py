@@ -12,7 +12,7 @@ from pydantic import ValidationError
 from qchem_workbench.core.calculation import CalculationRequest, Task, resolve
 from qchem_workbench.core.citations import CITATIONS
 from qchem_workbench.core.defaults import DEFAULTS
-from qchem_workbench.core.methods import METHODS
+from qchem_workbench.core.methods import METHODS, UV_VIS_METHODS
 from qchem_workbench.core.result import Result, Vibrations, write_result
 from qchem_workbench.executors.local import LocalDockerExecutor
 
@@ -1812,3 +1812,15 @@ def test_a_save_of_ir_data_never_overwrites_a_later_save_it_did_not_see(tmp_path
     with pytest.raises(StaleRecord):
         store.save(IrAnnotations(scale_factor=0.9), base=None)
     assert store.load().scale_factor == 0.95
+
+
+def test_every_uv_vis_method_records_its_source_citations_caveats_and_gpu_evidence():
+    for name, m in UV_VIS_METHODS.items():
+        assert m.source.strip() and m.notes.strip(), name
+        assert m.gpu_source.strip() and m.pcm_gpu_source.strip(), name
+        assert all(k in CITATIONS for k in m.citations), name
+
+
+def test_every_ground_state_method_either_maps_to_a_uv_vis_method_or_says_why_not():
+    for name, spec in METHODS.items():
+        assert (spec.uv_vis in UV_VIS_METHODS) != bool(spec.uv_vis_refusal.strip()), name

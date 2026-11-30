@@ -8,6 +8,8 @@ from .basis import check_basis_name
 from .defaults import DEFAULTS
 from .errors import SettingError, UnknownMethodError
 from .methods import BASIS_DISPLAY, METHODS, canonical_method_name
+from .setting import ResolvedSetting
+from .uvvis import UvVisRequest, resolve_uv_vis
 
 Device = Literal["auto", "cpu", "gpu"]
 DEVICES: tuple[str, ...] = get_args(Device)
@@ -36,15 +38,7 @@ class CalculationRequest(BaseModel):
     temperature_k: float | None = Field(default=None, gt=0)
     pressure_pa: float | None = Field(default=None, gt=0)
     symmetry_tolerance_bohr: float | None = Field(default=None, gt=0)
-
-
-class ResolvedSetting(BaseModel):
-    model_config = ConfigDict(frozen=True)
-
-    value: Any
-    origin: Literal["user", "default", "method"]
-    source: str
-    provisional: bool
+    uv_vis: UvVisRequest | None = None
 
 
 class ResolvedCalculation(BaseModel):
@@ -54,14 +48,16 @@ class ResolvedCalculation(BaseModel):
 
     task: Task
     settings: dict[str, ResolvedSetting]
+    uv_vis: dict[str, ResolvedSetting] | None = None
 
     def value(self, key: str) -> Any:
         return self.settings[key].value
 
     def provisional_defaults(self) -> list[str]:
-        return sorted(
-            k for k, s in self.settings.items() if s.provisional and s.origin != "user"
-        )
+        keys = [k for k, s in self.settings.items() if s.provisional and s.origin != "user"]
+        keys += [f"uv_vis.{k}" for k, s in (self.uv_vis or {}).items()
+                 if s.provisional and s.origin != "user"]
+        return sorted(keys)
 
 
 _USER = "Set in the job input"
@@ -131,4 +127,5 @@ def resolve(request: CalculationRequest) -> ResolvedCalculation:
         )
     take("optimizer", None)
     take("opt_convergence", None)
-    return ResolvedCalculation(task=request.task, settings=settings)
+    uv_vis = resolve_uv_vis(request.uv_vis, settings) if request.uv_vis is not None else None
+    return ResolvedCalculation(task=request.task, settings=settings, uv_vis=uv_vis)
