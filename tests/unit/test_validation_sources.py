@@ -7,3 +7,7 @@ def test_the_uv_vis_reference_datasets_are_cited_with_their_terms():
         assert datasets[key].citation.strip() and datasets[key].terms.strip()
     assert "CC-BY-SA-4.0" in datasets["quest"].terms
     assert "dc2ce7b5b26f9763c808cd06d7abd3de06974b6f" in datasets["quest"].citation
+
+
+def test_the_sarkar_citation_gives_the_published_first_page_1117():
+    assert "1117" in load_datasets()["sarkar2021"].citation
