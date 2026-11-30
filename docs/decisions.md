@@ -89,7 +89,7 @@ GPU4PySCF 1.9.2's `eval_ir_freq_intensity` looks up masses by ECP-reduced charge
 
 ### Validation reference data
 
-The suite downloads each file from its source when it runs, checks it against the SHA-256 in `validation/data/sources.toml`, and caches it in `validation-cache/`, which git ignores. Committed extracts cite their sources. No reference value comes from Gaussian.
+The suite downloads each file from its source when it runs, checks it against the SHA-256 in `validation/data/sources.toml`, and caches it in `validation-cache/`, which git ignores. Committed extracts cite their sources. Published reference values are used whatever program produced them, and each is cited to its source; the project never runs Gaussian (`docs/principles.md`, "Independent identity").
 
 | Source | Use | How the suite reads it |
 |---|---|---|
@@ -193,7 +193,7 @@ The tools use the runner's search at the same 0.01 bohr. The app has no PySCF, s
 
 ### Scale factors on the IR tab (provisional)
 
-The starting factor is the one saved with the job, else the workbench's fitted factor for the job's engine image, else the first published factor, else 1. The service and the interface apply this one rule, tested against `tests/fixtures/starting-factor.json`. `core/data/published_scale_factors.toml` records each factor's program, because the project never uses values computed with Gaussian. The Truhlar database's B3LYP/def2-TZVP factor is unpublished with no stated program, so it is left out. ORCA's B3LYP uses VWN5 and PySCF's VWN3, about 1 cm⁻¹ for fundamentals (`docs/chemist-review.md` E3).
+The starting factor is the one saved with the job, else the workbench's fitted factor for the job's engine image, else the first published factor, else 1. The service and the interface apply this one rule, tested against `tests/fixtures/starting-factor.json`. `core/data/published_scale_factors.toml` records the program behind each factor as provenance and takes only factors from a published source that names its program. The Truhlar database's B3LYP/def2-TZVP factor is unpublished with no stated program, so it is left out. ORCA's B3LYP uses VWN5 and PySCF's VWN3, about 1 cm⁻¹ for fundamentals (`docs/chemist-review.md` E3).
 
 ### The download for a paper (provisional)
 

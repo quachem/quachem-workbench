@@ -81,7 +81,7 @@ All from `probe-ts-cpu.txt` and `probe-cpu.txt`, HF/def2-SVP on the CPU, SCF `co
 
 ### What stays open (reported, not settled here)
 
-- **Whether the barrier subsets' numbers are free of Gaussian output.** The existing decision record says GMTKN55's reference values and DFT results were computed with TURBOMOLE and ORCA, but the reference barriers of BH76, BHPERI, BHDIV10, PX13 and WCPT18 come from earlier papers (for example the W1 and W2-F12 values of Karton, Radom and co-workers, and the QCISD/MG3 geometries of Truhlar's database for BH76), and their geometries may have been optimised with Gaussian. Task 1 reads each subset's primary references and decides per subset with the rule it states; if fewer than three of the seven subsets remain, Task 1 stops and asks the project lead.
+- **The programs behind the barrier subsets.** The existing decision record says GMTKN55's reference values and DFT results were computed with TURBOMOLE and ORCA, while the reference barriers of BH76, BHPERI, BHDIV10, PX13 and WCPT18 come from earlier papers (for example the W1 and W2-F12 values of Karton, Radom and co-workers, and the QCISD/MG3 geometries of Truhlar's database for BH76), whose authors may have used other programs, Gaussian among them. Task 1 reads each subset's primary references and records the program behind its energies and geometries, so the validation report can state that provenance. Published values are cited reference data whatever program produced them (docs/principles.md, "Independent identity"), so all seven subsets are used.
 - **NEB.** Whether geomeTRIC 1.1.1's nudged elastic band runs through PySCF's engine (Task 2); Task 15 has a branch for each outcome.
 - **The upstream report.** Task 3 drafts it; posting needs the project lead's approval and is outside this plan.
 - The chemist questions 9 to 12 of design section 6; every chemistry default in this plan is provisional.
@@ -104,7 +104,7 @@ Copied from the design (sections 1 and 4 and its decisions) and from `CLAUDE.md`
 - **Scans:** settled point 11.
 - **GPU rule (spec section 4):** `ts` and `scan` use gradients and Hessians, so they follow the existing device rules exactly (r2SCAN-3c on the CPU, ωB97X-V on a GPU, the others on the GPU where their tests pass). No capability is stated for the GPU path until Task 14's engine test shows it. Synchronous launches (spec section 9) apply.
 - **Evidence:** a capability is stated only after a test or benchmark shows it, and the statement names it (CLAUDE.md). Probe numbers are used as literal expected values only for the same settings.
-- **References computed with Gaussian are never used**, and neither are geometries optimised with Gaussian (CLAUDE.md, hard constraints: "the project never uses Gaussian or its output"). Task 1 decides each subset with that rule.
+- **Published reference data are cited whatever program produced them.** The project never runs Gaussian. The plan uses published reference energies and geometries computed with any program, each with its source, and Task 1 records the program behind each as provenance (docs/principles.md, "Independent identity").
 - **Engine tests run in the engine image on the local GPU** with `bash scripts/engine-tests.sh <paths> -v` (it takes the machine-wide GPU lock). **Never on a rented GPU**: any rented-GPU run needs the project lead's explicit approval first, and the $2 per-run cap of the cloud setup applies even then.
 - **Validation is a deliverable** (CLAUDE.md): tiers A1, B and the search tier ship with this plan, with results recorded in `docs/evidence/` and the README.
 - **The upstream report is a draft.** No task posts an issue, comment or pull request to geomeTRIC or any other project.
@@ -162,7 +162,7 @@ Copied from the design (sections 1 and 4 and its decisions) and from `CLAUDE.md`
 
 ## Task 1: Check the citations and the programs behind every barrier subset before any data is used
 
-The design's citations came from abstracts and bibliographic records (design section 8). This task reads each source, records the program behind every number and every geometry the plan uses, and applies the Gaussian rule per subset before Tasks 28 and 29 rely on them.
+The design's citations came from abstracts and bibliographic records (design section 8). This task reads each source, records the program behind every number and every geometry the plan uses as provenance, and confirms that each subset's files can be downloaded before Tasks 28 and 29 rely on them.
 
 **Files:**
 - Modify: `docs/decisions.md` (new section "Transition-state references and their programs")
@@ -171,10 +171,10 @@ The design's citations came from abstracts and bibliographic records (design sec
 - Test: `tests/unit/test_validation_sources.py`
 
 **Interfaces:**
-- Produces: `ts_subsets.toml` with one `[subset.<NAME>]` table per subset: `use = true|false`, `reason` (one sentence), `energies_program`, `geometries_program`, `primary_references` (list of DOIs), `reactions_excluded` (list of 1-based reaction indices, empty by default), `results_pages` (the GMTKN55 functional folders whose per-reaction results exist for it, from `r2SCAN-3c` and `PBE0`). Tasks 28 and 29 read only subsets with `use = true`.
+- Produces: `ts_subsets.toml` with one `[subset.<NAME>]` table per subset: `use = true|false`, `reason` (one sentence), `energies_program`, `geometries_program`, `primary_references` (list of DOIs), `reactions_excluded` (list of 1-based reaction indices whose files Task 1 finds incomplete, empty by default), `results_pages` (the GMTKN55 functional folders whose per-reaction results exist for it, from `r2SCAN-3c` and `PBE0`). Tasks 28 and 29 read only subsets with `use = true`.
 
 - [ ] **Step 1: Read and record the barrier subsets.** For each of BHPERI, BH76, BHDIV10, BHROT27, INV24, PX13 and WCPT18, read the GMTKN55 subset page and the primary references it names (Goerigk et al., Phys. Chem. Chem. Phys. 2017, 19, 32184, doi:10.1039/C7CP04913G, Table 1 and its references, and the SI `si_gmtkn55.pdf`), and record under "Transition-state references and their programs": the number of reactions; the primary paper of the reference energies with its DOI and the program it names for them; the primary paper of the geometries, the method that optimised them and the program; and whether GMTKN55 re-optimised or re-computed either. Expected starting points, to confirm from the full texts and never to copy: BH76 combines HTBH38 and NHTBH38 (Zhao, Lynch and Truhlar, J. Phys. Chem. A 2004, 108, 2715; Zhao, González-García and Truhlar, J. Phys. Chem. A 2005, 109, 2012) with QCISD/MG3 geometries; BHPERI and BHDIV10 cite W1-F12 or W2-F12 references by Karton, Goerigk and co-workers; PX13 and WCPT18 cite W2-F12 references by Karton, O'Reilly, Pattison, Chan and Radom; BHROT27 and INV24 are GMTKN55 additions with their own references.
-- [ ] **Step 2: Apply the rule.** A subset is used (`use = true`) only when neither its reference energies nor its geometries were computed with Gaussian. When a paper does not name its program, record "program not stated in <paper>, <section>" and set `use = false` with the reason "The program behind the <energies|geometries> is not stated, so the workbench cannot confirm they are free of Gaussian output." When only some reactions of a subset come from a Gaussian-computed source (BH76 mixes sources), record which, and keep the subset with those reactions in `reactions_excluded` when they can be identified by system name. Count the subsets with `use = true`. **If fewer than three remain, stop and tell the project lead** with the table; Tasks 2 to 27 continue, and Tasks 28 and 29 wait for the answer. In that message, offer the replacement the project lead can approve: a search tier on reactions built from SMILES by the workbench itself (reactant and product optimised at r2SCAN-3c, guess from a relaxed scan) with barriers compared against high-level values whose program Task 1 has confirmed.
+- [ ] **Step 2: Record the decision for each subset.** Every subset is used (`use = true`) with the reason "Published reference values, cited with their primary references." A subset is left out (`use = false`) only when the GMTKN55 site does not serve its archive or charge file, with the reason "The GMTKN55 site does not serve <file>." The program behind a subset's energies or geometries is recorded in `energies_program` and `geometries_program` and never excludes it. When a paper does not name its program, record "program not stated in <paper>, <section>". When some reactions of a subset have incomplete files, list them in `reactions_excluded` and say why in `reason`. If any subset is left out, tell the project lead with the table; Tasks 2 to 27 continue meanwhile.
 - [ ] **Step 3: Read and record the method citations.** Confirm title, journal, volume, first page and year against the publisher's page, and record each: Bofill, J. Comput. Chem. 1994, 15, 1, and the Bofill 1998 paper that `geometric/step.py` cites (read its docstring in the engine image for the exact reference); Gonzalez and Schlegel, J. Phys. Chem. 1990, 94, 5523; Wang and Song, J. Chem. Phys. 2016, 144, 214108; Eyring, J. Chem. Phys. 1935, 3, 107; Wigner, Z. Phys. Chem. B 1932, 19, 203; Grimme, Chem. Eur. J. 2012, 18, 9955 (read the full text and confirm ω₀ = 100 cm⁻¹, α = 4, B_av = 1e-44 kg m² and the formulas of settled point 1; if any differs, use the paper's value and recompute Task 4's fixture); Henkelman, Uberuaga and Jónsson, J. Chem. Phys. 2000, 113, 9901 (climbing-image NEB, needed only if Task 15 takes the NEB branch).
 - [ ] **Step 4: Measure the files.** For each subset with `use = true`, download `<NAME>.tar`, `CHARGE_MULTIPLICITY_<NAME>.txt` and the pages `results/<NAME>/r2SCAN-3c/result.html` and `results/<NAME>/PBE0/result.html` over HTTP from `http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/` (as for the existing subsets), compute each SHA-256 with `python -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" <file>`, and add a `[[file]]` entry per file in the existing form. A results page that does not exist is left out, and `results_pages` says so.
 - [ ] **Step 5: Write the failing tests**
@@ -197,11 +197,11 @@ def test_every_barrier_subset_has_a_recorded_decision_with_its_programs():
         assert entry["energies_program"].strip() and entry["geometries_program"].strip()
 
 
-def test_no_subset_computed_with_gaussian_is_used():
+def test_a_barrier_subset_is_left_out_only_when_the_gmtkn55_site_does_not_serve_its_files():
     data = tomllib.loads(TS_SUBSETS.read_text("utf-8"))["subset"]
     for name, entry in data.items():
-        if entry["use"]:
-            assert "gaussian" not in (entry["energies_program"] + entry["geometries_program"]).lower(), name
+        if not entry["use"]:
+            assert entry["reason"].startswith("The GMTKN55 site does not serve"), name
 
 
 def test_every_used_barrier_subset_has_its_archive_and_charge_file_with_checksums():
@@ -218,7 +218,7 @@ Use the file's existing loader in place of `load_sources` (read the file first).
 
 ```bash
 git add docs/decisions.md src/qchem_workbench/validation/data/sources.toml src/qchem_workbench/validation/data/ts_subsets.toml tests/unit/test_validation_sources.py
-git commit -m "Record the programs behind the reference barriers and geometries of the seven GMTKN55 barrier subsets, keep only those free of Gaussian output, and check the transition-state method citations"
+git commit -m "Record the programs behind the reference barriers and geometries of the seven GMTKN55 barrier subsets as provenance, add their archives with checksums, and check the transition-state method citations"
 ```
 
 ## Task 2: Probe the routes this plan relies on, in the engine image on the local GPU

@@ -127,8 +127,8 @@ def _published(path: Path = PUBLISHED_FACTORS_FILE) -> list[PublishedFactor]:
 def published_factors(method: str, basis: str,
                       path: Path = PUBLISHED_FACTORS_FILE) -> list[PublishedFactor]:
     """The published factors for (method, basis), in the file's order. The file holds only
-    published values whose source names the program, never one computed with Gaussian (CLAUDE.md,
-    independent identity)."""
+    published values whose source names the program, which each entry records as provenance
+    (docs/decisions.md, "Scale factors on the IR tab (provisional)")."""
     return [f for f in _published(path) if f.method == method and f.basis == basis]
 
 

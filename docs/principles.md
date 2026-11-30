@@ -11,7 +11,7 @@ These rules govern how Quachem Workbench is built and what it claims. Every cont
 ## Dependencies and identity
 
 - **Licences are checked before code.** The licence of every dependency is confirmed from its own repository before the project uses it, and each finding is recorded with its source in `docs/decisions.md`.
-- **Independent identity.** The project describes itself in its own name, branding and interface. It mentions commercial chemistry packages only where file formats need it. It never runs Gaussian or uses Gaussian output, because Gaussian's licence restricts competitors and their users.
+- **Independent identity.** The project describes itself in its own name, branding and interface. It mentions commercial chemistry packages only where file formats need it, such as when it reads files that researchers bring from other programs. The project never runs Gaussian, because Gaussian's licence restricts competitors and their users. Published results are reference data whatever program produced them, so the project uses published numbers and geometries computed with Gaussian or any other program and cites each to its source.
 
 ## Tests
 
