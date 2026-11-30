@@ -49,10 +49,10 @@ class PublishedResults:
     A page's deviations (result - reference) are measured from the subset's .res reference
     values, so the published reaction energy is the .res reference plus the page's deviation.
     ``page_references_kcal_per_mol`` holds the page's "Ref." cells, and ``reference_column``
-    says what check_reference_column found them to be: the .res values, or (on the ACONF
-    r2SCAN-3c page) the method's own results. ``excluded`` maps a reaction to the reason a
-    recorded page erratum (data/gmtkn55_page_errata.toml) leaves it out of the per-reaction
-    tier A1 comparison.
+    says what check_reference_column found them to be: the .res values, or the method's own
+    results (as on the ACONF r2SCAN-3c page until 2026-11-30). ``excluded`` maps a reaction
+    to the reason a recorded page erratum (data/gmtkn55_page_errata.toml) leaves it out of the
+    per-reaction tier A1 comparison.
     """
 
     column: str
@@ -219,10 +219,11 @@ def check_reference_column(page_references: dict[int, float], deviations: dict[i
     """Say what a results page's "Ref." column holds, from its difference to the .res values.
 
     The column matches the .res file when every cell is within 0.005 kcal/mol of the .res
-    value. On the ACONF r2SCAN-3c page every cell differs, and on every row the difference
-    (page "Ref." - .res) equals the page's deviation to within 0.01 kcal/mol, so that column
-    holds r2SCAN-3c's own results rounded to 0.01 kcal/mol (docs/decisions.md, "Validation
-    reference data"). Any other pattern raises a ValueError that lists the rows neither
+    value. The column holds the method's own results, rounded to 0.01 kcal/mol, when every
+    cell differs and on every row the difference (page "Ref." - .res) equals the page's
+    deviation to within 0.01 kcal/mol. The ACONF r2SCAN-3c page showed that pattern until the
+    GMTKN55 maintainers corrected it on 2026-11-30 (docs/decisions.md, "Validation reference
+    data"). Any other pattern raises a ValueError that lists the rows neither
     pattern explains, because the suite could not tell what the page's deviations are measured
     from.
     """

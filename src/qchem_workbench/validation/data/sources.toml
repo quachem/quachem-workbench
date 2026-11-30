@@ -91,7 +91,7 @@ dataset = "gmtkn55"
 [[file]]
 key = "gmtkn55/results/ACONF/r2SCAN-3c.html"
 url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/ACONF/r2SCAN-3c/result.html"
-sha256 = "329b6aa07b664ecaf84eb266557250622d4c4bdb9348baae86ec0b1f34c1e3a5"
+sha256 = "c544243024071b7f384bee943b45b6c26d8e7f73cdd89b0ee362f8faf5de2b0e"
 dataset = "gmtkn55"
 
 [[file]]
@@ -163,7 +163,7 @@ dataset = "gmtkn55"
 [[file]]
 key = "gmtkn55/results/Amino20x4/r2SCAN-3c.html"
 url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/Amino20x4/r2SCAN-3c/result.html"
-sha256 = "88c9825154dbdbd5ba323bb76338dcf5b2fc54e9a7877cb51295421b1e083bf2"
+sha256 = "92bdc4370d2367c30421e85b5e395c267bd03281ab8ae55eb247e86cbddcb0b1"
 dataset = "gmtkn55"
 
 [[file]]
