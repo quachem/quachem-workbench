@@ -11,6 +11,8 @@
   ],
   "match": [
     {"measured_nm": [250.0], "sticks": [[5.0, 0.1], [4.0, 0.005]], "min_f": 0.01,
-     "state_index": [0], "difference_ev": [0.04063206267198982], "difference_nm": [-2.0316031335995035]}
+     "state_index": [0], "difference_ev": [0.04063206267198982], "difference_nm": [-2.0316031335995035], "shift_ev": 0.0},
+    {"measured_nm": [240.0], "sticks": [[5.0, 0.1], [5.3, 0.2]], "min_f": 0.01, "shift_ev": 0.1,
+     "state_index": [0], "difference_ev": [-0.06600826805001], "difference_nm": [3.106271437647564]}
   ]
 }

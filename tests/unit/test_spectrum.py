@@ -51,7 +51,7 @@ def test_the_area_under_one_band_gives_back_its_oscillator_strength():
 @pytest.mark.parametrize("case", CASES["match"])
 def test_a_measured_band_pairs_with_the_nearest_state_strong_enough_to_see(case):
     sticks = [Stick(e, f) for e, f in case["sticks"]]
-    matches = match_bands(case["measured_nm"], sticks, case["min_f"])
+    matches = match_bands(case["measured_nm"], sticks, case["min_f"], case["shift_ev"])
     assert [m.state_index for m in matches] == case["state_index"]
     assert [m.difference_ev for m in matches] == pytest.approx(case["difference_ev"], rel=1e-8)
     assert [m.difference_nm for m in matches] == pytest.approx(case["difference_nm"], rel=1e-8)
@@ -75,3 +75,23 @@ def test_the_csv_export_states_the_width_and_the_shift_in_its_header():
         "# Uniform energy shift -0.1 eV (an empirical adjustment)",
     ]
     assert text.splitlines()[3] == "wavelength_nm,energy_ev,epsilon_l_per_mol_cm"
+
+
+def test_the_csv_export_says_so_when_no_energy_shift_is_applied():
+    lines = uvvis_csv([Stick(5.0, 0.1)], 0.3, 0.0, header=["job 1"]).splitlines()
+    assert lines[2] == "# No energy shift"
+
+
+def test_a_csv_row_gives_wavelength_energy_and_absorptivity_to_the_stated_digits():
+    lines = uvvis_csv([Stick(5.0, 0.1)], 0.3, 0.0, header=["job 1"]).splitlines()
+    assert lines[4 + (248 - 190)] == "248.0,4.999363,8989.27"
+
+
+@pytest.mark.parametrize("call", [
+    lambda: nm_to_ev(0.0), lambda: nm_to_ev(-250.0), lambda: ev_to_nm(0.0),
+    lambda: ev_to_nm(-5.0), lambda: curve_nm([], 0.3, 0.0, step_nm=0.0),
+    lambda: curve_nm([], 0.3, 0.0, step_nm=-1.0), lambda: curve_nm([], 0.3, 0.0, from_nm=0.0),
+])
+def test_a_zero_or_negative_wavelength_energy_or_step_is_refused(call):
+    with pytest.raises(ValueError, match="must be positive"):
+        call()

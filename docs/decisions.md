@@ -228,7 +228,7 @@ The starting factor is the one saved with the job, else the workbench's fitted f
 
 ### UV-Vis display defaults
 
-The UV-Vis curve broadens each computed excitation with a Gaussian of 0.3 eV FWHM on the energy axis, shows 190 to 800 nm, pairs a measured band with a state only when the state's oscillator strength is at least 0.01, lists orbital pairs for states with a weight of at least 0.1, and applies no energy shift unless you set one. Each value is a workbench display choice, provisional until the chemist collaborator reviews it (design section 2.5, `docs/superpowers/specs/2026-11-28-spectroscopy-and-transition-states-design.md`). The arithmetic is in `core/spectrum.py`, with its constant sourced from Hilborn, Am. J. Phys. 1982, 50, 982, and tested against `tests/fixtures/uvvis-spectrum.json`.
+The UV-Vis curve broadens each computed excitation with a Gaussian of 0.3 eV FWHM on the energy axis, shows 190 to 800 nm, pairs a measured band with a state only when the state's oscillator strength is at least 0.01, lists an orbital pair when its weight in the state is at least 0.1 (weights X² − Y², normalised to sum to 1 per state; X² for TDA), and applies no energy shift unless you set one. Each value is a workbench display choice, provisional until the chemist collaborator reviews it (design section 2.5, `docs/superpowers/specs/2026-11-28-spectroscopy-and-transition-states-design.md`). The arithmetic is in `core/spectrum.py`, with its constant sourced from Hilborn, Am. J. Phys. 1982, 50, 982, and tested against `tests/fixtures/uvvis-spectrum.json`.
 
 ## Design choices with non-obvious reasons
 

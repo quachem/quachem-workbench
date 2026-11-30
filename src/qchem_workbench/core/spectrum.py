@@ -28,10 +28,14 @@ _FWHM_TO_SIGMA = 1 / (2 * math.sqrt(2 * math.log(2)))
 
 
 def ev_to_nm(e: float) -> float:
+    if not e > 0:
+        raise ValueError("the energy must be positive, in eV")
     return HC_EV_NM / e
 
 
 def nm_to_ev(nm: float) -> float:
+    if not nm > 0:
+        raise ValueError("the wavelength must be positive, in nm")
     return HC_EV_NM / nm
 
 
@@ -62,6 +66,10 @@ def epsilon_at(energy_ev: float, sticks: Sequence[Stick], fwhm_ev: float,
 def curve_nm(sticks: Sequence[Stick], fwhm_ev: float, shift_ev: float,
              from_nm: float = DEFAULT_WINDOW_NM[0], to_nm: float = DEFAULT_WINDOW_NM[1],
              step_nm: float = 1.0) -> tuple[list[float], list[float]]:
+    if not step_nm > 0:
+        raise ValueError("the step must be positive, in nm")
+    if not from_nm > 0:
+        raise ValueError("the first wavelength must be positive, in nm")
     n = int(round((to_nm - from_nm) / step_nm))
     x = [from_nm + i * step_nm for i in range(n + 1)]
     return x, [epsilon_at(nm_to_ev(w), sticks, fwhm_ev, shift_ev) for w in x]
