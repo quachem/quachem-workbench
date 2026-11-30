@@ -9,7 +9,9 @@ ENV DEBIAN_FRONTEND=noninteractive
 COPY apt-packages.txt /tmp/apt-packages.txt
 # snapshot.ubuntu.com redirects to HTTPS, so ca-certificates comes first from the base image's
 # own archive, then every package (ca-certificates again) comes from the snapshot at its pin.
-RUN apt-get update \
+# Acquire::Retries retries a download that fails, as the snapshot service sometimes answers 503.
+RUN printf 'Acquire::Retries "5";\n' > /etc/apt/apt.conf.d/80-retries \
+ && apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates \
  && rm -f /etc/apt/sources.list.d/* /etc/apt/sources.list \
  && printf 'Types: deb\nURIs: http://snapshot.ubuntu.com/ubuntu/%s\nSuites: noble noble-updates noble-security\nComponents: main universe\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' "${UBUNTU_SNAPSHOT}" > /etc/apt/sources.list.d/ubuntu.sources \

@@ -53,7 +53,22 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install uv==0.13.9
       - run: python -m uv sync --extra app --locked
+      # The cluster image is built from pinned snapshot packages, so it changes only when its
+      # files change. The cache keeps it between runs, and a run builds it only on a cache miss.
+      - id: image
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/slurmtest-image.tar
+          key: slurmtest-image-${{ hashFiles('container/slurm-test/**') }}
+      - if: steps.image.outputs.cache-hit == 'true'
+        run: docker load -i "${{ runner.temp }}/slurmtest-image.tar"
+      - if: steps.image.outputs.cache-hit != 'true'
+        run: |
+          docker compose -f container/slurm-test/compose.yaml build
+          docker save qcw-slurmtest-node:23.11.4 -o "${{ runner.temp }}/slurmtest-image.tar"
       - run: bash scripts/slurm-test-cluster.sh up
+        env:
+          QCW_SLURMTEST_PREBUILT: "1"
       - run: python -m uv run --extra app pytest tests/slurm_cluster -m slurm_cluster -v -rs
       - if: failure()
         run: |
