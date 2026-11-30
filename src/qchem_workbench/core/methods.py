@@ -203,9 +203,9 @@ METHODS: dict[str, MethodSpec] = {
         cpu_gradients_source=f"{PROBE} (probe 3): PySCF 2.15.1 raises NotImplementedError "
         "for the ωB97X-V CPU gradient",
         uv_vis_refusal=(
-            "ωB97X-V cannot run its excitations on the CPU: the CPU code cannot build the "
-            "VV10 response, PySCF 2.15.1 get_ab raises NotImplementedError, so the CPU- "
-            "against-GPU test cannot run"
+            "ωB97X-V cannot run its excitations: the CPU code cannot build its VV10 "
+            "response, PySCF 2.15.1 `get_ab` raises NotImplementedError, so the "
+            "CPU-against-GPU test cannot run"
         ),
     ),
     "hf": MethodSpec(

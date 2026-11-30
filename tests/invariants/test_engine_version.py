@@ -90,9 +90,10 @@ def engine_inputs_sha256() -> str:
 def test_the_engine_version_changes_whenever_the_engine_build_inputs_change():
     actual = engine_inputs_sha256()
     assert actual == qchem_workbench.ENGINE_INPUTS_SHA256, (
-        "The engine's build inputs changed, so the engine image changes: bump ENGINE_VERSION in "
-        "src/qchem_workbench/__init__.py and set ENGINE_INPUTS_SHA256 there to "
-        f'"{actual}". Files hashed: '
+        "The engine's build inputs changed, so the engine image changes. In "
+        "src/qchem_workbench/__init__.py, bump ENGINE_VERSION if the current one has shipped in "
+        "a release; if no release has shipped it yet, keep it and update only "
+        f'ENGINE_INPUTS_SHA256 to "{actual}". Files hashed: '
         + ", ".join(p.relative_to(ROOT).as_posix() for p in engine_input_files()))
 
 

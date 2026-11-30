@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from qchem_workbench.core.calculation import CalculationRequest, Task, resolve
 from qchem_workbench.core.errors import SettingError, UnknownMethodError
@@ -31,11 +32,27 @@ def test_every_uv_vis_default_records_its_source_and_the_chemistry_ones_are_prov
 def test_b3lyp_d3bj_resolves_to_b3lyp_and_records_the_resolution():
     s = uv(method="B3LYP-D3(BJ)")
     assert s["method"].value == "b3lyp"
-    assert "dispersion" in s["method_resolution"].value
+    assert s["method_resolution"].value == (
+        "B3LYP-D3(BJ) resolves to B3LYP for the excitations, because an empirical dispersion "
+        "term depends only on the nuclear positions and does not change excitation energies "
+        "(design section 1.3)")
 
 
-@pytest.mark.parametrize("name,reason", [("r2scan-3c", "meta-GGA without exact exchange"),
-                                         ("wb97x-v", "VV10 response")])
+def test_pbe0_d3bj_resolves_to_pbe0_and_records_the_resolution():
+    s = uv(method="pbe0-d3bj")
+    assert s["method"].value == "pbe0"
+    assert s["method_resolution"].value.startswith("PBE0-D3(BJ) resolves to PBE0 for the")
+
+
+@pytest.mark.parametrize("name", ["hf", "wb97x-3c", "cam-b3lyp"])
+def test_a_method_that_needs_no_resolution_records_none(name):
+    assert "method_resolution" not in uv(method=name)
+
+
+@pytest.mark.parametrize("name,reason", [
+    ("r2scan-3c", "meta-GGA without exact exchange"),
+    ("wb97x-v", "the CPU code cannot build its VV10 response, PySCF 2.15.1 `get_ab` raises "
+                "NotImplementedError, so the CPU-against-GPU test cannot run")])
 def test_a_refused_method_is_refused_with_its_reason(name, reason):
     with pytest.raises(SettingError, match=reason):
         uv(method=name)
@@ -85,7 +102,7 @@ def test_the_job_file_reads_the_uv_vis_sub_table():
 
 
 def test_an_unknown_key_in_the_uv_vis_sub_table_is_refused():
-    with pytest.raises(Exception, match="nstates"):
+    with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
         uv(nstates=5)
 
 
