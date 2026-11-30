@@ -11,6 +11,6 @@ repo="$PWD"; command -v cygpath >/dev/null && repo="$(cygpath -w "$PWD")"
 out=docs/evidence/2026-11-28-uv-vis-pcm-probe
 MSYS_NO_PATHCONV=1 docker run --rm --gpus all --network none -v "$repo":/repo -w /repo \
   -e OMP_NUM_THREADS="$(nproc)" "$tag" bash -c \
-  "nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv; python -I $out/probe_pcm.py --gpu" \
+  "nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv; python -I $out/probe_pcm.py --gpu 2>&1" \
   | tee "$out/probe-gpu.txt"
 docker image inspect --format '{{.Id}}' "$tag" >> "$out/probe-gpu.txt"

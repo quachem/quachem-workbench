@@ -36,25 +36,35 @@ def scf_object(xc, device):
     return mf
 
 
-def run(xc, device, solvent, approx):
+def run(xc, device, solvent, approx, equilibrium=None):
     mf = scf_object(xc, device)
     if solvent:
         mf = mf.PCM()
         mf.with_solvent.method = "IEF-PCM"
         mf.with_solvent.solvent = solvent
     t0 = time.perf_counter(); mf.kernel(); t1 = time.perf_counter()
+    kw = {"equilibrium_solvation": bool(equilibrium)} if solvent else {}
     if approx == "tda":
-        td = mf.TDA()
+        td = mf.TDA(**kw)
     elif xc == "hf":
-        td = mf.TDHF()
+        td = mf.TDHF(**kw)
     else:
-        td = mf.TDDFT()
+        td = mf.TDDFT(**kw)
     td.nstates = 5
-    td.kernel()
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        td.kernel()
+    for w in caught:
+        print("   WARNING:", str(w.message)[:300])
     t2 = time.perf_counter()
-    eps = (mf.with_solvent.get_eps() if hasattr(mf.with_solvent, "get_eps") else mf.with_solvent.eps) if solvent else None
+    eps = info = None
+    if solvent:
+        sol = td.with_solvent  # the solvent object the TD calculation used
+        eps = sol.get_eps() if hasattr(sol, "get_eps") else sol.eps
+        info = (f"solvent used by TD: equilibrium_solvation={sol.equilibrium_solvation}"
+                f" eps={eps} eps_optical={sol.get_eps_optical()} (attributes: eps={sol.eps} eps_optical={sol.eps_optical})")
     return (to_np(td.e) * EV, to_np(td.oscillator_strength()), bool(np.all(to_np(td.converged))),
-            t1 - t0, t2 - t1, eps)
+            t1 - t0, t2 - t1, eps, info)
 
 
 if __name__ == "__main__":
@@ -63,14 +73,18 @@ if __name__ == "__main__":
     print("ethanol row (n, n25, alpha, beta, gamma, epsilon, phi, psi):", _solvent_data.solvent_db["ethanol"])
     for xc in ("camb3lyp", "pbe0", "b3lyp", "wb97x-3c", "hf"):
         for approx in ("tddft", "tda"):
-            for solvent in (None, "ethanol"):
+            for solvent, equilibrium in ((None, None), ("ethanol", None), ("ethanol", True)):
+                if equilibrium and not (xc == "camb3lyp" and approx == "tddft"):
+                    continue
                 rows = {}
                 for device in (("cpu", "gpu") if gpu else ("cpu",)):
-                    label = f"{xc} {approx} {solvent or 'gas'} [{device}]"
+                    label = f"{xc} {approx} {solvent or 'gas'}{' equilibrium=True' if equilibrium else ''} [{device}]"
                     try:
-                        rows[device] = run(xc, device, solvent, approx)
-                        e, f, conv, ts, tt, eps = rows[device]
+                        rows[device] = run(xc, device, solvent, approx, equilibrium)
+                        e, f, conv, ts, tt, eps, info = rows[device]
                         print(f"{label} converged={conv} scf {ts:.1f}s td {tt:.1f}s eps={eps}")
+                        if info:
+                            print("   " + info)
                         print("   E/eV " + " ".join(f"{x:.5f}" for x in e))
                         print("   f    " + " ".join(f"{x:.5f}" for x in f))
                     except Exception as exc:
