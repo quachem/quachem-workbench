@@ -95,7 +95,9 @@ const MOCK_CHECKS: Record<string, CheckOut> = {
     fix: "Look the name up, or type the SMILES string; water is O.", position: 0 }] },
 };
 
-const VERSION = "0.2.0";
+const VERSION = "0.2.1";
+// The engine image's own version (ENGINE_VERSION in src/qchem_workbench/__init__.py).
+const ENGINE_VERSION = "0.2.0";
 /** The service's own wording for each start mode, as it gives it on Linux (api/admin.py). */
 const START_MODE_HELP: Record<string, string> = {
   none: "The service starts when a command or the workbench window needs it, and stops when the computer restarts.",
@@ -331,7 +333,7 @@ export class MockWorkbench implements WorkbenchApi {
       cpus_per_job: null, gpu_devices: null, run_windows: [], min_free_disk_mb: 0,
       engine: "real", remote: null });
     this.currentSettings = {
-      schema_version: 1, port: 8765, engine_image: `qcw-engine:${VERSION}`, projects_root: null,
+      schema_version: 1, port: 8765, engine_image: `qcw-engine:${ENGINE_VERSION}`, projects_root: null,
       start_mode: "login", name_lookup: true,
       approval: { max_jobs_per_submission: 20, max_atoms: 50, targets_requiring_approval: [] },
       notifications: { desktop: true, email: null,

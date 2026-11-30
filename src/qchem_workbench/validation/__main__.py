@@ -37,7 +37,7 @@ import sys
 import traceback
 from pathlib import Path
 
-from .. import __version__
+from .. import DEFAULT_IMAGE
 from ..executors.base import EngineUnavailable
 from .fetch import ChecksumMismatch, Fetcher, FetchError
 from .jobs import JobRunError, QcwRunner
@@ -64,7 +64,6 @@ from .suite import (
 
 DEFAULT_CACHE = Path("validation-cache")
 DEFAULT_RUNS = Path("validation-runs")
-DEFAULT_IMAGE = f"qcw-engine:{__version__}"
 SCALE_FACTORS_FILE = Path(__file__).parents[1] / "core" / "data" / "frequency_scale_factors.json"
 
 

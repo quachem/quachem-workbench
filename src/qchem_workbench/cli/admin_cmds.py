@@ -11,6 +11,7 @@ from urllib.parse import quote
 
 import typer
 
+from .. import DEFAULT_IMAGE
 from ..jobs.targets import DELAYED_HANDOVER_CAVEATS
 from ..service.settings import ALL_NOTICES
 from . import common
@@ -225,7 +226,7 @@ def show_settings(as_json: JsonOption = False) -> None:
 
 
 @settings_app.command("set", help="Change settings. Example: qcw settings set --engine-image "
-                      "qcw-engine:<version>")
+                      + DEFAULT_IMAGE)
 def set_settings(
     engine_image: Annotated[str | None, typer.Option(help="Engine image tag")] = None,
     projects_root: Annotated[Path | None, typer.Option(help="Folder for new projects")] = None,

@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from qchem_workbench import __version__
+from qchem_workbench import DEFAULT_IMAGE
 from qchem_workbench.core.bundle import OUTPUT_DIR, RESULT_FILE, JobBundle
 from qchem_workbench.core.calculation import CalculationRequest, Task, resolve
 from qchem_workbench.core.ids import new_id
@@ -20,7 +20,7 @@ pytestmark = [
 
 
 def test_engine_container_completes_a_job_with_no_network(tmp_path, water):
-    ex = LocalDockerExecutor(f"qcw-engine:{__version__}")
+    ex = LocalDockerExecutor(DEFAULT_IMAGE)
     image = ex.image_reference()
     bundle = JobBundle(job_id=new_id(), created_at=datetime.now(UTC), molecule=water,
                        calculation=resolve(CalculationRequest(task=Task.SINGLE_POINT)),

@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from qchem_workbench import __version__
+from qchem_workbench import DEFAULT_IMAGE
 from qchem_workbench.core.bundle import OUTPUT_DIR, RESULT_FILE
 from qchem_workbench.core.calculation import CalculationRequest, Task, resolve
 from qchem_workbench.core.result import read_result
@@ -19,7 +19,7 @@ pytestmark = [
     pytest.mark.skipif(os.environ.get("QCW_DOCKER_TESTS") != "1",
                        reason="set QCW_DOCKER_TESTS=1 to run Docker tests"),
 ]
-IMAGE = f"qcw-engine:{__version__}"
+IMAGE = DEFAULT_IMAGE
 # r2SCAN-3c opt-freq on water takes about 73 s on the CPU (spec section 4, defaults table),
 # long enough to restart the manager or remove the container while it runs.
 LONG = CalculationRequest(task=Task.OPT_FREQ)

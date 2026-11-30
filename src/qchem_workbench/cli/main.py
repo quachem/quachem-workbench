@@ -45,7 +45,7 @@ import typer
 from typer.core import TyperGroup
 from typer.exceptions import Abort
 
-from .. import __version__
+from .. import DEFAULT_IMAGE
 from ..core.calculation import DEVICES
 from ..core.defaults import DEFAULTS, setting_label
 from ..core.gpu import cuda_version_text, gpu_is_usable, launch_mode, no_gpu_reason
@@ -81,7 +81,6 @@ from .common import error_document as _error_document
 from .common import fail as _fail
 from .documents import document
 
-DEFAULT_IMAGE = f"qcw-engine:{__version__}"
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
