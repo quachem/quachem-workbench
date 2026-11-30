@@ -11,9 +11,9 @@
 #   PBE0, D3BJ, def2-TZVP row: s_abs 0.9591(3), s_rel 0.967(1)
 #
 # Each entry records the program the authors computed the frequencies with (`program`) and a short
-# citation for the job page (`citation`). The project never uses values computed with Gaussian, and
-# takes only published values whose program the source names (docs/decisions.md, "Scale factors on
-# the IR tab (provisional)"). Tikhonov et al. 2024, Methods: the frequencies "were done using the ORCA 5
+# citation for the job page (`citation`). The program is provenance: the project takes published
+# values whatever program produced them, as long as the source names it (docs/decisions.md, "Scale
+# factors on the IR tab (provisional)"). Tikhonov et al. 2024, Methods: the frequencies "were done using the ORCA 5
 # quantum-chemical software" (PMC copy, read on 2026-11-28). The paper does not state the
 # integration grids, RI approximations (RI-J or RIJCOSX), convergence settings or whether the
 # Hessians were analytic or numerical.

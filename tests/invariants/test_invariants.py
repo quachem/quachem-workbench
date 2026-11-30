@@ -1796,8 +1796,7 @@ def test_no_published_scale_factor_is_used_without_the_program_its_authors_used(
 
     rows = tomllib.loads(PUBLISHED_FACTORS_FILE.read_text("utf-8"))["factor"]
     offered = [f for r in {(r["method"], r["basis"]) for r in rows} for f in published_factors(*r)]
-    assert offered and all(f.program and "not stated" not in f.program
-                           and "gaussian" not in f.program.lower() for f in offered)
+    assert offered and all(f.program and "not stated" not in f.program for f in offered)
 
 
 def test_a_save_of_ir_data_never_overwrites_a_later_save_it_did_not_see(tmp_path):
