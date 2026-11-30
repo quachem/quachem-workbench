@@ -15,7 +15,7 @@ from qchem_workbench.validation.gmtkn55 import (
 )
 from qchem_workbench.validation.profiles import PROFILES, GmtknPlan
 from qchem_workbench.validation.report import report_problems
-from qchem_workbench.validation.sources import Source, load_sources
+from qchem_workbench.validation.sources import Source
 from qchem_workbench.validation.tier_gmtkn import (
     SubsetData,
     load_subset,
@@ -204,17 +204,27 @@ def test_a_mad_beyond_0_02_from_the_published_mad_fails_the_subset(make_result, 
     assert subset["a1"]["passed"] is False
 
 
-# Rows copied from the GMTKN55 r2SCAN-3c results pages downloaded on 2026-11-28 (ACONF page
-# SHA-256 329b6aa0...e3a5, Amino20x4 page SHA-256 88c98251...83bf2), with the reference values
-# of the same reactions from the subsets' .res files. Each extract prints the MD, MAD and RMSD
-# of its own rows, rounded as the pages round them.
+# Rows copied from the GMTKN55 r2SCAN-3c results pages, with the reference values of the same
+# reactions from the subsets' .res files. The maintainers corrected both pages on 2026-11-30
+# after this project's report. ACONF_ROWS and AMINO_ROWS come from the corrected pages
+# (ACONF SHA-256 c5442430...2b0e, Amino20x4 SHA-256 92bdc437...b0b1). The *_BEFORE_2026_11_30
+# rows come from the pages downloaded on 2026-11-28 (ACONF SHA-256 329b6aa0...e3a5, Amino20x4
+# SHA-256 88c98251...83bf2): the ACONF "Ref." column then held the r2SCAN-3c results, and the
+# Amino20x4 page printed -0.92 for reaction 1, so those rows test the suite's handling of a
+# "Ref." column with method results and of a recorded page erratum. Each extract prints the
+# MD, MAD and RMSD of its own rows, rounded as the pages round them.
 ACONF_RES = ("tmer2_GMTKN P_TT P_GG    x   -1 1   $w 0.961\n"
              "tmer2_GMTKN H_ttt H_x+g-x+ x -1 1   $w 4.925\n")
-ACONF_ROWS = (("3", "P_TT", "P_GG", "0.84", "-0.13"), ("15", "H_ttt", "H_x+g-x+", "5.13", "0.21"))
+ACONF_ROWS = (("3", "P_TT", "P_GG", "0.961", "-0.13"),
+              ("15", "H_ttt", "H_x+g-x+", "4.925", "0.21"))
+ACONF_ROWS_BEFORE_2026_11_30 = (("3", "P_TT", "P_GG", "0.84", "-0.13"),
+                                ("15", "H_ttt", "H_x+g-x+", "5.13", "0.21"))
 AMINO_RES = ("tmer2_GMTKN ALA_xag ALA_xac x -1 1  $1  1.169\n"
              "tmer2_GMTKN ALA_xag ALA_xak x -1 1  $1  3.049\n")
-AMINO_ROWS = (("1", "ALA_xag", "ALA_xac", "1.169", "-0.92"),
+AMINO_ROWS = (("1", "ALA_xag", "ALA_xac", "1.169", "-0.02"),
               ("2", "ALA_xag", "ALA_xak", "3.049", "-0.35"))
+AMINO_ROWS_BEFORE_2026_11_30 = (("1", "ALA_xag", "ALA_xac", "1.169", "-0.92"),
+                                ("2", "ALA_xag", "ALA_xak", "3.049", "-0.35"))
 
 
 def _results_page(rows, md, mad, rmsd):
@@ -255,7 +265,8 @@ def _kcal_answer(make_result, kcal_by_system):
 
 def test_a_ref_column_that_holds_the_method_results_is_recognised_and_the_res_values_are_used(
         tmp_path, make_result, fake_runner):
-    fetcher, sources = _page_sources(tmp_path, ACONF_RES, ACONF_ROWS, ("0.04", "0.17", "0.17"))
+    fetcher, sources = _page_sources(tmp_path, ACONF_RES, ACONF_ROWS_BEFORE_2026_11_30,
+                                     ("0.04", "0.17", "0.17"))
     data = load_subset(fetcher, sources, "SUB", {("r2SCAN-3c", "r2SCAN-3c")}, errata=[])
     published = data.published[("r2SCAN-3c", "r2SCAN-3c")]
     assert published.reference_column == "method-results"
@@ -279,7 +290,7 @@ def test_a_ref_column_that_holds_the_method_results_is_recognised_and_the_res_va
 def test_a_ref_column_that_fits_no_known_pattern_fails_its_subset_and_names_the_rows(tmp_path):
     # ACONF reaction 3 differs from .res by its deviation, and Amino20x4 reaction 2 matches .res
     # with a deviation of -0.35, so neither pattern holds for the whole page.
-    rows = (ACONF_ROWS[0], AMINO_ROWS[1])
+    rows = (ACONF_ROWS_BEFORE_2026_11_30[0], AMINO_ROWS[1])
     res = ("tmer2_GMTKN P_TT P_GG    x   -1 1   $w 0.961\n"
            "tmer2_GMTKN ALA_xag ALA_xak x -1 1  $1  3.049\n")
     fetcher, sources = _page_sources(tmp_path, res, rows, ("-0.24", "0.24", "0.26"))
@@ -300,7 +311,8 @@ def _amino_erratum(page_sha256):
 
 def test_a_reaction_named_by_a_page_erratum_is_left_out_of_a1_and_kept_in_tier_b_and_the_mad(
         tmp_path, make_result, fake_runner):
-    fetcher, sources = _page_sources(tmp_path, AMINO_RES, AMINO_ROWS, ("-0.18", "0.18", "0.25"))
+    fetcher, sources = _page_sources(tmp_path, AMINO_RES, AMINO_ROWS_BEFORE_2026_11_30,
+                                     ("-0.18", "0.18", "0.25"))
     page_sha256 = hashlib.sha256((tmp_path / "page.html").read_bytes()).hexdigest()
     data = load_subset(fetcher, sources, "SUB", {("r2SCAN-3c", "r2SCAN-3c")},
                        errata=[_amino_erratum(page_sha256)])
@@ -326,7 +338,8 @@ def test_a_reaction_named_by_a_page_erratum_is_left_out_of_a1_and_kept_in_tier_b
 
 
 def test_a_page_erratum_for_a_page_with_another_checksum_fails_its_subset(tmp_path):
-    fetcher, sources = _page_sources(tmp_path, AMINO_RES, AMINO_ROWS, ("-0.18", "0.18", "0.25"))
+    fetcher, sources = _page_sources(tmp_path, AMINO_RES, AMINO_ROWS_BEFORE_2026_11_30,
+                                     ("-0.18", "0.18", "0.25"))
     page_sha256 = hashlib.sha256((tmp_path / "page.html").read_bytes()).hexdigest()
     failure = load_subsets(fetcher, sources, ("SUB",), {("r2SCAN-3c", "r2SCAN-3c")},
                            errata=[_amino_erratum("f" * 64)])["SUB"]
@@ -336,17 +349,30 @@ def test_a_page_erratum_for_a_page_with_another_checksum_fails_its_subset(tmp_pa
         f"{page_sha256}; review the erratum against the page")
 
 
-def test_the_committed_errata_name_amino20x4_reaction_1_on_the_checksummed_r2scan_3c_page():
-    errata = load_page_errata()
-    assert [(e.subset, e.page, e.column, e.reaction, e.page_value) for e in errata] == [
-        ("Amino20x4", "r2SCAN-3c", "r2SCAN-3c", 1, -0.92)]
-    page = load_sources()["gmtkn55/results/Amino20x4/r2SCAN-3c.html"]
-    assert (errata[0].page_sha256, errata[0].page_url) == (page.sha256, page.url)
+def test_the_committed_errata_file_has_no_entries_after_the_pages_were_corrected():
+    assert load_page_errata() == []
+
+
+def test_a_ref_column_that_matches_the_res_values_is_recognised_and_scored_from_them(
+        tmp_path, make_result, fake_runner):
+    fetcher, sources = _page_sources(tmp_path, ACONF_RES, ACONF_ROWS, ("0.04", "0.17", "0.17"))
+    data = load_subset(fetcher, sources, "SUB", {("r2SCAN-3c", "r2SCAN-3c")}, errata=[])
+    assert data.published[("r2SCAN-3c", "r2SCAN-3c")].reference_column == "matches-res"
+    answer = _kcal_answer(make_result, {"P_TT": 0.0, "P_GG": 0.84, "H_ttt": 0.0,
+                                        "H_x+g-x+": 5.13})
+    subset = run_plan(fake_runner(answer).run, PLAN, {"SUB": data})["subsets"][0]
+    first, last = subset["reactions"]
+    assert first["published"] == pytest.approx(0.831, abs=1e-12)
+    assert last["published"] == pytest.approx(5.135, abs=1e-12)
+    a1 = subset["a1"]
+    assert a1["page_reference_column"] == "matches-res"
+    assert (a1["reactions_within_tolerance"], a1["passed"]) == (2, True)
 
 
 def test_results_scored_by_the_page_reference_rule_are_an_error_until_rescored(
         tmp_path, make_result, fake_runner):
-    fetcher, sources = _page_sources(tmp_path, ACONF_RES, ACONF_ROWS, ("0.04", "0.17", "0.17"))
+    fetcher, sources = _page_sources(tmp_path, ACONF_RES, ACONF_ROWS_BEFORE_2026_11_30,
+                                     ("0.04", "0.17", "0.17"))
     data = load_subset(fetcher, sources, "SUB", {("r2SCAN-3c", "r2SCAN-3c")}, errata=[])
     answer = _kcal_answer(make_result, {"P_TT": 0.0, "P_GG": 0.84, "H_ttt": 0.0,
                                         "H_x+g-x+": 5.13})

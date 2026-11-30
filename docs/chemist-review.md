@@ -375,7 +375,7 @@ These items cover the validation suite (`validation/`, specified in Plan 6) and 
 | E4 | Least-squares s = Σων / Σω², plus a relative factor | Scott and Radom, J. Phys. Chem. 1996, 100, 16502; Tikhonov et al. 2024, equation 5 | `validation/stats.py` (`fit_scale_factor`) |
 | E5 | CCCBDB `re` is equilibrium; `r0`, `rz`, `rg`, `ra` are averaged | Spec section 6; mapping is a workbench choice | `validation/cccbdb.py` (`structure_type`) |
 | E6 | A0: 1e-6 hartree, 1e-5 hartree/bohr, 0.5 cm⁻¹; A1: 0.10 kcal/mol per reaction, MAD within 0.02 | GPU4PySCF's Psi4 comparison; spec section 6 | `validation/tier_a0.py`; `validation/tier_gmtkn.py`; `docs/decisions.md` |
-| E7 | GMTKN55 ISO34, TAUT15, ACONF, SCONF, BUT14DIOL, Amino20x4 | Goerigk et al., Phys. Chem. Chem. Phys. 2017, 19, 32184; Psi4 tests | `validation/profiles.py`; `validation/data/gmtkn55_page_errata.toml` |
+| E7 | GMTKN55 ISO34, TAUT15, ACONF, SCONF, BUT14DIOL, Amino20x4 | Goerigk et al., Phys. Chem. Chem. Phys. 2017, 19, 32184; Psi4 tests | `validation/profiles.py`; `validation/data/sources.toml` |
 | E8 | CODATA 2022 (2625.499639479 kJ/mol, 27.211386245981 eV per hartree); 4.184 J per calorie | CODATA 2022 (NIST) | `core/units.py`; `web/app/src/chem/units.ts` |
 
 ### E1. Shimanouchi gas-phase fundamentals (the transcribed values)
@@ -422,9 +422,9 @@ The tolerances bound what the project may claim. A0 also requires HF to match Ps
 
 ### E7. Choice of reference sets and functionals for tiers A1 and B
 
-A1 runs r2SCAN-3c on all six subsets and PBE0-D3(BJ)/def2-QZVP on ACONF, and all seven comparisons passed. Published values are the `.res` reference plus the page deviation, because the ACONF r2SCAN-3c page's "Ref." column holds r2SCAN-3c's own results. Amino20x4 reaction 1 on that page (−0.92 kcal/mol) contradicts the page's own summary rows, so it is recorded as an erratum and left out of A1; the workbench's deviation is −0.013. Tier B reports every method on these subsets (about 225 reactions), with def2-TZVP for the non-composite methods; the workstation profile leaves Amino20x4 out for the def2-TZVP methods and runs PBE0-D3(BJ)/def2-QZVP on ACONF only. Tier A0 uses ten small molecules and the Psi4 cases in `validation/data/a0.toml`.
+A1 runs r2SCAN-3c on all six subsets and PBE0-D3(BJ)/def2-QZVP on ACONF, and all seven comparisons passed. Published values are the `.res` reference plus the page deviation. The GMTKN55 maintainers corrected two r2SCAN-3c pages on 2026-11-30 after the project's report: the ACONF page's "Ref." column now holds the reference values, and Amino20x4 reaction 1 now reads −0.02 kcal/mol. Scored against the corrected pages, Amino20x4 passes 80 of 80 reactions. Tier B reports every method on these subsets (about 225 reactions), with def2-TZVP for the non-composite methods; the workstation profile leaves Amino20x4 out for the def2-TZVP methods and runs PBE0-D3(BJ)/def2-QZVP on ACONF only. Tier A0 uses ten small molecules and the Psi4 cases in `validation/data/a0.toml`.
 
-- Question: Are these subsets right for isomer ranking, or is something missing, such as noncovalent interactions or halogenated molecules? Is treating the Amino20x4 cell as a page error right?
+- Question: Are these subsets right for isomer ranking, or is something missing, such as noncovalent interactions or halogenated molecules?
 - Answer:
 
 ### E8. Energy unit conversions (CODATA edition)
