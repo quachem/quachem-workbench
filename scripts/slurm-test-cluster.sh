@@ -22,7 +22,13 @@ export MSYS_NO_PATHCONV=1
 
 case "${1:-}" in
   up)
-    "${compose[@]}" up -d --build
+    # QCW_SLURMTEST_PREBUILT=1 starts the cluster from an image already loaded (CI restores it
+    # from its cache), without building it again.
+    if [ "${QCW_SLURMTEST_PREBUILT:-}" = 1 ]; then
+      "${compose[@]}" up -d
+    else
+      "${compose[@]}" up -d --build
+    fi
     # The login node's health check passes once the compute node is idle and accounting knows
     # the test user (compose.yaml). This loop waits for it, as `up --wait` does in newer Compose.
     for _ in $(seq 150); do
