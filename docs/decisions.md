@@ -117,6 +117,39 @@ For a chemist checking the numbers:
 
 Every validation job goes through `qcw run --json` to a workbench service, because the suite exists to show that the researchers' path computes correct results. That service uses its own data folder (`validation-runs/service-home`). A job whose image digest differs from the pinned one stops the suite. The resume key leaves out the GPU model, which provenance records.
 
+### UV-Vis references and their programs
+
+These were read on 2026-11-30. Bibliographic details were checked against Crossref's publisher-deposited records, because pubs.acs.org returned HTTP 403 to every automated request, including the supporting-information (SI) files.
+
+| Reference | Program behind the numbers used | Basis, geometries and variant | Where the per-state values are |
+|---|---|---|---|
+| Sarkar, Boggio-Pasqua, Loos and Jacquemin, J. Chem. Theory Comput. 2021, 17, 1117–1132, [doi:10.1021/acs.jctc.0c01228](https://doi.org/10.1021/acs.jctc.0c01228) ([arXiv:2011.13233](https://arxiv.org/abs/2011.13233)) | Gaussian 16, Revision A.03, for all TD-DFT values (Computational details and ref. 116 of the published version), with the default ultrafine grid and the frozen-core approximation | aug-cc-pVTZ, at CC3/aug-cc-pVTZ geometries printed in the SI. The paper does not name the B3LYP variant; Gaussian's B3LYP uses VWN functional III, the fit to the RPA electron gas ([gaussian.com/dft](https://gaussian.com/dft/), updated 2022-08-30). | Energies in SI Table S6 (46 states) and oscillator strengths in SI Tables S10–S12 (34 values, length and velocity gauges), as the main text states. The SI itself was not read (HTTP 403). |
+| Véril et al., WIREs Comput. Mol. Sci. 2021, 11, e1517, [doi:10.1002/wcms.1517](https://doi.org/10.1002/wcms.1517), with QUESTDB at commit `dc2ce7b5` | Composite theoretical best estimates; the `Method` field names each one's scheme | `geometries/README.md` states no single level. Each XYZ file's comment line states its level, and the ten files below say CC3(Full)/aug-cc-pVTZ. | `data/json/MAIN/<Molecule>.json` |
+| Jacquemin, Wathelet, Perpète and Adamo, J. Chem. Theory Comput. 2009, 5, 2420–2435, [doi:10.1021/ct900298e](https://doi.org/10.1021/ct900298e) | Experimental band maxima from their primary references; the paper's TD-DFT values are not used | Not applicable | Not confirmed from the abstract (OpenAlex) and the Crossref record. The full text and SI returned HTTP 403. |
+
+QUESTDB at `dc2ce7b5b26f9763c808cd06d7abd3de06974b6f` is licensed CC BY-SA 4.0 by its `LICENSE` file; the README badge also says CC BY-SA 4.0 but links the CC BY 4.0 deed. `data/README.md` defines the fields the suite reads. `TBE/AVTZ` is the theoretical best estimate with aug-cc-pVTZ, in eV. `Safe ? (~50 meV)` marks whether the estimate is considered chemically accurate, and every state of the ten molecules below has `Y`. `V/R` is `V` for valence, `R` for Rydberg or `M` for mixed. `Type` is the orbital character (`npi`, `ppi`, `n3s` and others; the JSON also uses `spi`, `nspi` and `nsi`, which the README does not list). The special-feature flags, stored under `Special ?`, are `FL` for fluorescence (at the S1 geometry), `PD` for partial double (%T1 of 60–80), `GD` for genuine double (%T1 below 50), and `wCT` and `sCT` for weak and strong charge transfer.
+
+Hilborn, Am. J. Phys. 1982, 50, 982–986 ([doi:10.1119/1.12937](https://doi.org/10.1119/1.12937)), defines f as the frequency-integrated absorption cross-section divided by that of a classical oscillator (Eqs. 35–36 of the 2002 revision, [physics/0202029](https://arxiv.org/abs/physics/0202029); the 1982 original was not read). The revision does not print 4.319 × 10⁻⁹ or mention ε. The relation f = 4.319 × 10⁻⁹ ∫ε dν̃, with ε in L mol⁻¹ cm⁻¹ and ν̃ in cm⁻¹, follows from that definition with σ = 1000 ln 10 ε / N_A in cm² and the classical integral π r_e over ν̃. 1000 ln 10 / (N_A π r_e) with CODATA 2022 (N_A = 6.02214076 × 10²³ mol⁻¹, r_e = 2.8179403205 × 10⁻¹³ cm) gives 4.318999 × 10⁻⁹.
+
+The method references were checked against Crossref: Casida, in Recent Advances in Density Functional Methods, Part I (World Scientific, 1995), pp. 155–192, doi:10.1142/9789812830586_0005; Hirata and Head-Gordon, Chem. Phys. Lett. 1999, 314, 291–299; Yanai, Tew and Handy, Chem. Phys. Lett. 2004, 393, 51–57; Peach, Benfield, Helgaker and Tozer, J. Chem. Phys. 2008, 128, 044118; Cancès, Mennucci and Tomasi, J. Chem. Phys. 1997, 107, 3032–3041; Cossi and Barone, J. Chem. Phys. 2000, 112, 2427–2435; Lange and Herbert, J. Chem. Phys. 2010, 133, 244111.
+
+**Tier A1 reproduces Sarkar et al. 2021 TDDFT with B3LYP, PBE0 and CAM-B3LYP in aug-cc-pVTZ.** The engine accepts aug-cc-pVTZ (`check_basis_name` reads `basis_coverage.json`, which lists H–Ar and Ga–Kr for it). Gaussian's B3LYP uses VWN III, the RPA fit, which is the correlation in the workbench's B3LYP (Libxc 402 with VWN-RPA, spec section 4), so tier A1 needs no VWN5 method. Figure 1 of the paper lists each molecule's states by symmetry in energy order and prints no spin, so the singlet and valence assignments below come from matching those labels, in order, to QUESTDB's singlet states.
+
+| Molecule | States used | QUESTDB XYZ |
+|---|---|---|
+| Formaldehyde (smoke profile) | 1¹A₂ nπ*, and the second A₁ of Figure 1, which is QUESTDB's valence ππ* ¹A₁ only if the paper skips the ¹A₂ and ¹B₁ states between them (to confirm from Table S6) | `formaldehyde_1.xyz` |
+| Ethylene | ¹B₁u ππ* | `ethylene.xyz` |
+| Ketene | 1¹A₂ ππ*, ¹A₁ ππ* | `ketene_1.xyz` |
+| Diazomethane | ¹A₂ ππ*, ¹A₁ ππ* | `diazomethane_1.xyz` |
+| Carbon monoxide | ¹Π nπ*, ¹Σ⁻ ππ*, ¹Δ ππ* | `carbon_monoxide.xyz` |
+| Diazirine | ¹B₁ nπ*, ¹A₂ σπ* | `diazirine.xyz` |
+| Difluorocarbene (CF2) | ¹B₁ | `CF2.xyz` |
+| Silylidene (H2CSi) | ¹A₂ ππ*, ¹B₂ nπ* | `silylidene.xyz` |
+| Hydrogen chloride | ¹Π | `hydrogen_chloride.xyz` |
+| Boron monofluoride | ¹Π nπ* | `BF.xyz` |
+
+The paper's other molecules are left out. Water and hydrogen sulfide have only Rydberg states in the set, and dinitrogen has only mixed and Rydberg states. The paper calls cyclopropene's ¹B₁ state Rydberg, while QUESTDB marks it valence. The paper reports that thioformaldehyde's ¹A₁ state mixes with a close state under B3LYP. BH, HCF and nitroxyl remain as spares. Before transcribing, Task 17 reads SI Tables S6 and S10–S12, confirms each state's assignment and checks the geometries against the SI coordinates. It also uses the length-gauge oscillator strengths and either matches the paper's frozen-core TD-DFT in the engine or states the difference.
+
 ## Chemistry defaults (provisional)
 
 Every default here is provisional until the chemist collaborator reviews it. The code records each source beside its value (`DEFAULTS`, `MethodSpec`, `PREPARATION_DEFAULTS`), and `docs/chemist-review.md` lists them.

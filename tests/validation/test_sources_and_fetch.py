@@ -39,7 +39,8 @@ def test_the_source_list_names_31_files_from_three_datasets():
 
 def test_every_dataset_records_a_citation_and_its_terms_with_their_source():
     datasets = load_datasets()
-    assert set(datasets) == {"gmtkn55", "psi4", "shimanouchi", "cccbdb"}
+    assert set(datasets) == {"gmtkn55", "psi4", "shimanouchi", "cccbdb",
+                             "quest", "sarkar2021", "jacquemin2009"}
     for d in datasets.values():
         assert d.citation and d.terms and d.terms_source.startswith("https://")
 
