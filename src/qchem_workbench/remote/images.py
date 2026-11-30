@@ -56,7 +56,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
-from .. import __version__
+from .. import DEFAULT_IMAGE
 from ..core.bundle import DIGEST_PATTERN, EngineImage
 from ..core.ids import new_id
 from ..core.processes import hidden_window_options
@@ -427,7 +427,7 @@ class ImageProvisioner:
         ends or is cancelled first, so two builds never write the same files."""
         if not re.fullmatch(LOCAL_IMAGE_PATTERN, local_image):
             raise ValueError(f"{local_image!r} is not a local Docker image reference such as "
-                             f"qcw-engine:{__version__}")
+                             + DEFAULT_IMAGE)
         recorded = build_state(self.hub, name)
         busy = BuildRunning(f"The engine image of target {name} is {recorded.state}. Wait for "
                             "that build to end, or cancel it first with: qcw targets image "

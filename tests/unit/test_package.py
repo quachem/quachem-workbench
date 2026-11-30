@@ -17,6 +17,7 @@ def test_every_declared_version_matches_the_package_version():
     assert app["dependencies"]["@qcw/editor"] == version
     mock = (web / "app" / "src" / "api" / "mock" / "mockApi.ts").read_text(encoding="utf-8")
     assert f'const VERSION = "{version}";' in mock
+    assert f'const ENGINE_VERSION = "{qchem_workbench.ENGINE_VERSION}";' in mock
 
 
 def test_the_readme_badge_reads_the_latest_release_and_names_no_version():

@@ -11,13 +11,12 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from .. import __version__
+from .. import DEFAULT_IMAGE
 from ..jobs.approval import ApprovalLimits
 from ..jobs.notices import NoticeKind
 from ..storage.files import open_no_follow, replace_text
 from .audit import record_change
 
-DEFAULT_IMAGE = f"qcw-engine:{__version__}"
 ALL_NOTICES: tuple[NoticeKind, ...] = ("job_finished", "job_failed", "job_cancelled",
                                        "set_ended", "approval_needed")
 

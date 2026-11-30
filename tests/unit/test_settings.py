@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from qchem_workbench import __version__
+from qchem_workbench import ENGINE_VERSION
 from qchem_workbench.jobs.approval import ApprovalLimits
 from qchem_workbench.service.audit import read_changes, record_change
 from qchem_workbench.service.home import Home, resolve_home
@@ -23,7 +23,7 @@ def test_an_explicit_folder_wins_over_qcw_home(monkeypatch, tmp_path):
 def test_missing_settings_give_the_defaults(tmp_path):
     settings = SettingsStore(tmp_path / "settings.json").load()
     assert settings == Settings()
-    assert settings.engine_image == f"qcw-engine:{__version__}"
+    assert settings.engine_image == f"qcw-engine:{ENGINE_VERSION}"
     assert settings.approval == ApprovalLimits(max_jobs_per_submission=20, max_atoms=50)
     assert settings.notifications.desktop is True and settings.notifications.email is None
 

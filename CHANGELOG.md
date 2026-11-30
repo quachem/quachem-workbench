@@ -2,6 +2,29 @@
 
 Each release has one entry, newest first, written from its GitHub release notes. The steps for a release are in [RELEASING.md](RELEASING.md).
 
+## 0.2.1 (early preview)
+
+Quachem Workbench 0.2.1 lets the validation suite fetch the corrected GMTKN55 pages again, and gives the engine image its own version so that this release needs no new engine build. [Release notes on GitHub](https://github.com/quachem/quachem-workbench/releases/tag/v0.2.1).
+
+### Fixes
+
+- The GMTKN55 maintainers corrected the r2SCAN-3c ACONF and Amino20x4 results pages on 2026-11-30 after the project's report. The checksums that 0.2.0 pinned refused the corrected pages, so `validation fetch` failed. The suite now pins the corrected pages and fetches them again.
+- The published validation run's tier A1 is rescored against the corrected pages, and Amino20x4 now passes 80 of 80 reactions. The rescored report is in [`docs/evidence/2026-11-28-validation-workstation/a1-rescored-2026-11-30/`](https://github.com/quachem/quachem-workbench/tree/v0.2.1/docs/evidence/2026-11-28-validation-workstation/a1-rescored-2026-11-30).
+
+### Upgrading
+
+- The engine image now has its own version, separate from the workbench version. The default image stays `qcw-engine:0.2.0`, so you do not need to run `qcw engine build` for this release, and the engine images already on your remote targets stay in use.
+
+### For contributors
+
+- An invariant test fails when the engine image's build inputs change without a new engine version, and RELEASING.md says when to bump it.
+- CI caches the Slurm test cluster image, and the image build retries failed package downloads.
+- `docs/principles.md` states the published-data rule more clearly: the project never runs Gaussian, and it uses published reference data from any program with a citation.
+
+### How it was tested
+
+- The host unit and invariant tests pass, and the engine-input hash is the same on Windows, Linux and the v0.2.0 tree.
+
 ## 0.2.0 (early preview)
 
 Quachem Workbench 0.2.0 makes the app easier to use, fixes CPU frequency jobs that could fail, and publishes the first full validation run. [Release notes on GitHub](https://github.com/quachem/quachem-workbench/releases/tag/v0.2.0).
