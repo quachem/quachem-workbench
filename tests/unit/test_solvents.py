@@ -20,3 +20,9 @@ def test_water_uses_the_engines_more_accurate_dielectric_constant():
 def test_an_unknown_solvent_is_refused_with_close_matches():
     with pytest.raises(SettingError, match="unknown solvent 'ethanl'.*ethanol"):
         find_solvent("ethanl")
+
+
+@pytest.mark.parametrize("text", ["", "   ", "	"])
+def test_an_empty_or_blank_solvent_name_is_refused_not_matched_to_the_placeholder(text):
+    with pytest.raises(SettingError, match="solvent name is empty"):
+        find_solvent(text)

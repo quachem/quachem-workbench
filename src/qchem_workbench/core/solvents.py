@@ -42,6 +42,8 @@ def _normalize(name: str) -> str:
 def find_solvent(text: str) -> Solvent:
     """The solvent a name refers to. Matching follows PySCF: case, spaces and hyphens are
     ignored, and abbreviations such as "dcm" and "thf" name their solvent."""
+    if not _normalize(text):
+        raise SettingError("the solvent name is empty")
     table = _table()
     name = table["keys"].get(_normalize(text))
     if name is None:
