@@ -11,7 +11,7 @@ from ..core.result import Result, is_stub
 
 
 def result_summary(result: Result) -> dict[str, Any]:
-    done = result.status == "completed"
+    done = result.status == "completed" or result.keeps_ground_state
     vib = result.vibrations
     warnings = [w for w in (vib.residual_gradient.warning if vib else None,
                             result.thermochemistry_warning) if w]
@@ -34,4 +34,5 @@ def result_summary(result: Result) -> dict[str, Any]:
         "methods_paragraph": methods_paragraph(result) if done else None,
         "citations": [asdict(c) for c in citations_for(result)] if done else [],
         "stand_in": is_stub(result),
+        "ground_state_kept": result.keeps_ground_state,
     }

@@ -607,6 +607,10 @@ class ResultSummary(BaseModel):
     citations: list[Citation]
     stand_in: bool = Field(description="True when the stub engine wrote the result: its values "
                                        "are stand-ins and no calculation was run.")
+    ground_state_kept: bool = Field(description=(
+        "True for a failed result whose ground-state task finished and whose UV-Vis step then "
+        "failed: it keeps the structure, energies, dipole, orbitals, frequencies and "
+        "thermochemistry, and the failure names the step."))
 
 
 class ResultOut(BaseModel):

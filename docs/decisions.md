@@ -234,6 +234,8 @@ The UV-Vis curve broadens each computed excitation with a Gaussian of 0.3 eV FWH
 
 When the ground-state task finishes and only the UV-Vis step fails, the job is failed with the step's reason, and its result keeps everything the ground-state task produced (the structure, energies, dipole, orbitals, frequencies and thermochemistry), plus the converged excited states when the reason is `excited_states_not_converged` (`runner/run.py`).
 
+The readers show what the failed result kept (`Result.keeps_ground_state`, `ground_state_kept` in the result summary). The job page shows the failure as "The UV-Vis step failed" and lists the kept energies, frequencies and thermochemistry under it, with the IR spectrum, Structure and Export tabs. The job's paper ZIP and the project archive include the kept data with a line that says the UV-Vis step failed and the ground-state results are complete. A job set's spectrum match and its predicted spectra use the kept frequencies. The set comparison never ranks the job, because its energy belongs to a job that did not complete, and its row says so.
+
 ## Design choices with non-obvious reasons
 
 ### Executor layer built on asyncssh

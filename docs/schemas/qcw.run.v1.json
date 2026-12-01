@@ -91,6 +91,11 @@
           ],
           "title": "Failure"
         },
+        "ground_state_kept": {
+          "default": false,
+          "title": "Ground State Kept",
+          "type": "boolean"
+        },
         "imaginary_count": {
           "anyOf": [
             {

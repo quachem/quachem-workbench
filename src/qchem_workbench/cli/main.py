@@ -340,30 +340,34 @@ def run(
                      else EXIT_OK)
 
 
+def _print_ground_state(entry: dict, label: str) -> None:
+    line = f"  {label}: E = {entry['energy_hartree']:.10f} hartree"
+    if entry["is_minimum"] is False:
+        cause = entry.get("not_minimum_cause")
+        line += (f"  NOT A MINIMUM: {cause}" if cause
+                 else "  " + not_minimum_label(entry["imaginary_count"]))
+    typer.echo(line)
+    if entry.get("stand_in"):
+        typer.echo("  STAND-IN VALUES from the stub engine: no calculation was run, so they "
+                   "must not be reported as results")
+    thermo = entry.get("thermochemistry")
+    if thermo:
+        typer.echo(
+            f"  thermochemistry at {thermo['temperature_k']:.10g} K and "
+            f"{thermo['pressure_pa']:.10g} Pa (point group {thermo['point_group']}, symmetry "
+            f"number {thermo['symmetry_number']}):")
+        rows = (("zero-point energy (a correction to E)", thermo["zpe_hartree"]),
+                ("enthalpy H (absolute, includes E)", thermo["enthalpy_hartree"]),
+                ("Gibbs energy G (absolute, includes E)", thermo["gibbs_hartree"]))
+        for name, value in rows:
+            typer.echo(f"    {name:<38} {value:.10f} hartree")
+    for warning in entry["warnings"]:
+        typer.echo(f"  warning: {warning}")
+
+
 def _print_job(entry: dict) -> None:
     if entry["status"] == "completed":
-        line = f"  completed: E = {entry['energy_hartree']:.10f} hartree"
-        if entry["is_minimum"] is False:
-            cause = entry.get("not_minimum_cause")
-            line += (f"  NOT A MINIMUM: {cause}" if cause
-                     else "  " + not_minimum_label(entry["imaginary_count"]))
-        typer.echo(line)
-        if entry.get("stand_in"):
-            typer.echo("  STAND-IN VALUES from the stub engine: no calculation was run, so they "
-                       "must not be reported as results")
-        thermo = entry.get("thermochemistry")
-        if thermo:
-            typer.echo(
-                f"  thermochemistry at {thermo['temperature_k']:.10g} K and "
-                f"{thermo['pressure_pa']:.10g} Pa (point group {thermo['point_group']}, symmetry "
-                f"number {thermo['symmetry_number']}):")
-            rows = (("zero-point energy (a correction to E)", thermo["zpe_hartree"]),
-                    ("enthalpy H (absolute, includes E)", thermo["enthalpy_hartree"]),
-                    ("Gibbs energy G (absolute, includes E)", thermo["gibbs_hartree"]))
-            for label, value in rows:
-                typer.echo(f"    {label:<38} {value:.10f} hartree")
-        for warning in entry["warnings"]:
-            typer.echo(f"  warning: {warning}")
+        _print_ground_state(entry, "completed")
         return
     # Result forbids a failed result without a failure (core/result.py, Result._consistent),
     # but an entry built from other paths can lack one, so the detail is optional here.
@@ -372,6 +376,11 @@ def _print_job(entry: dict) -> None:
     typer.echo(f"  {entry['status']} ({failure['reason']}): {failure['message']}")
     for suggestion in failure.get("suggestions", []):
         typer.echo(f"    - {suggestion}")
+    # A failed UV-Vis step keeps the finished ground-state task's results (Result.
+    # keeps_ground_state); they are printed after the failure, which stays the job's status.
+    if entry.get("ground_state_kept"):
+        typer.echo("  the ground-state calculation finished and its results are kept:")
+        _print_ground_state(entry, "ground state")
 
 
 @app.command(help="List the offered methods and the chemistry defaults with their sources.")

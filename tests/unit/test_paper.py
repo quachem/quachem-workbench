@@ -283,3 +283,33 @@ def test_the_readme_says_the_frequencies_headers_name_the_factors_source(finishe
             "factor the job's IR tab starts with (the one saved with the job, otherwise the "
             "workbench's fitted factor, otherwise a published one); the file's header names the "
             "factor and its source") in readme
+
+
+def test_the_paper_bundle_of_a_failed_uv_vis_step_holds_its_frequencies_and_says_so(
+    finished_water,
+):
+    from helpers import step_failed_result
+
+    z = _zip(paper_zip([entry(step_failed_result(finished_water))], set_name=None))
+    assert "water-frequencies.csv" in z.namelist()
+    assert z.read("water-frequencies.csv").decode().splitlines()[3].startswith("1,1636.55,")
+    summary = z.read("water-summary.txt").decode()
+    assert ("The UV-Vis step of this job failed; the ground-state results are complete and are "
+            "included. Reason: 3 of 5 excited states converged") in summary
+    assert "The UV-Vis step of this job failed. The ground-state results are complete" in (
+        z.read("README.txt").decode())
+
+
+def test_a_set_bundle_includes_a_failed_uv_vis_step_job_but_leaves_its_energy_out_of_the_ranking(
+    three_isomers,
+):
+    from helpers import step_failed_result
+
+    entries = [entry(r, n) for n, r in three_isomers[:2]] + [
+        entry(step_failed_result(three_isomers[2][1]), "oxirane")]
+    z = _zip(paper_zip(entries, set_name="C2H4O isomers"))
+    assert "oxirane/oxirane-frequencies.csv" in z.namelist()
+    ranked = z.read("comparison.csv").decode()
+    assert "acetaldehyde" in ranked and "vinyl alcohol" in ranked
+    assert [line for line in ranked.splitlines() if line.startswith("1,") or ",1," in line]
+    assert "-153.78" not in ranked

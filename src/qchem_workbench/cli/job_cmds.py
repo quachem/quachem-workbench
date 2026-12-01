@@ -358,8 +358,9 @@ def run_entry(client: ServiceClient, job: dict) -> dict:
         message = "; ".join(h["message"] for h in job["holds"]) or f"the job is {job['state']}"
     entry.update(status=status, energy_hartree=None, is_minimum=None, imaginary_count=None,
                  warnings=[], device=None, thermochemistry=None, methods_paragraph=None,
-                 citations=[], stand_in=False, failure={"reason": reason, "message": message,
-                                        "suggestions": [], "last_energy_hartree": None})
+                 citations=[], stand_in=False, ground_state_kept=False,
+                 failure={"reason": reason, "message": message, "suggestions": [],
+                          "last_energy_hartree": None})
     return entry
 
 

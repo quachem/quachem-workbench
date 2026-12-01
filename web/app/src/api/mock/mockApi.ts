@@ -799,6 +799,7 @@ export class MockWorkbench implements WorkbenchApi {
         charge: done ? r!.final_molecule?.charge ?? 0 : 0,
         multiplicity: done ? r!.final_molecule?.multiplicity ?? 1 : 1,
         pending: !TERMINAL.includes(job.out.state),
+        step_failed: result?.summary.ground_state_kept === true,
         grid_level: typeof grid === "number" ? grid : null,
         ecp: done ? r!.provenance.ecp ?? null : null,
         stand_in: done && result!.summary.stand_in,
@@ -819,7 +820,7 @@ export class MockWorkbench implements WorkbenchApi {
   /** The job's ZIP for a paper, built from the stored result as the service builds it (storage/paper.py). */
   async jobPaper(jobId: string): Promise<PaperLinkOut> {
     const out = await this.result(jobId);
-    if (out.summary.status !== "completed") {
+    if (out.summary.status !== "completed" && !out.summary.ground_state_kept) {
       throw new ApiError(409, `the calculation of job ${jobId} failed, so there is nothing to download for a paper`);
     }
     const job = this.findJob(jobId).out;
@@ -884,7 +885,7 @@ export class MockWorkbench implements WorkbenchApi {
     const rows = this.findSet(setId).job_ids.map((id) => {
       const job = this.jobsById.get(id)!;
       const result = job.out.state === "finished" ? RESULTS[job.result] : undefined;
-      const vib = result?.summary.status === "completed" ? result.result.vibrations : null;
+      const vib = result ? result.result.vibrations : null;
       if (!vib) {
         return { job_id: id, name: job.out.name, score: null, reason: result ? "no frequencies" : "no result yet" };
       }

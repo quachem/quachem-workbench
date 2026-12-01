@@ -458,3 +458,14 @@ def uv_result_for(water, block, status="completed", failure=None):
                   scf_converged=True, optimisation_converged=True, failure=failure,
                   excited_states=block,
                   provenance=make_provenance(water, task=Task.OPT, uv_vis={}))
+
+
+def step_failed_result(result):
+    """`result` as a job whose opt-freq finished and whose UV-Vis step then failed leaves it:
+    every ground-state field kept, status failed, and the step's reason."""
+    from qchem_workbench.core.result import Failure
+
+    return result.model_copy(update={
+        "status": "failed",
+        "failure": Failure(reason="excited_states_not_converged",
+                           message="3 of 5 excited states converged")})

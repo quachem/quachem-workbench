@@ -121,7 +121,7 @@ export function JobScreen({ jobId }: { jobId: string }) {
   const tabs: { id: Tab; label: string }[] = [{ id: "summary", label: "Summary" }];
   if (out?.result.final_molecule) tabs.push({ id: "structure", label: "Structure" });
   if (out?.result.vibrations) tabs.push({ id: "spectrum", label: "IR spectrum" });
-  if (out && out.summary.status === "completed") tabs.push({ id: "export", label: "Export" });
+  if (out && (out.summary.status === "completed" || out.summary.ground_state_kept)) tabs.push({ id: "export", label: "Export" });
   if (out) tabs.push({ id: "provenance", label: "Provenance" });
   const shown = tabs.some((t) => t.id === tab) ? tab : "summary";
   const crumbs = [{ label: "Projects", to: "#/projects" }, { label: j.project_name, to: `#/projects/${j.project_id}` },

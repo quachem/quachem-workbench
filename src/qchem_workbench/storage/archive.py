@@ -35,7 +35,7 @@ from typing import BinaryIO
 
 from ..core.ids import is_plain_id
 from ..core.methods_text import citations_for, methods_paragraph
-from ..core.result import read_result
+from ..core.result import UV_VIS_FAILED_LINE, read_result
 from .layout import BUNDLE_DIR, JOBS_DIR, PROJECT_FILE, SETS_DIR, TMP_PREFIX
 
 RESULT = Path(BUNDLE_DIR) / "output" / "result.json"
@@ -61,7 +61,8 @@ jobs/<job id>/bundle/   the job bundle: its input, and in output/ the result (re
                         its provenance and the raw engine output
 jobs/<job id>/researcher/ir.json   the measured IR peaks, measured spectrum, scale factor and
                         line width saved from the job page (absent when none were saved)
-METHODS.md             the methods paragraph and references of every completed result
+METHODS.md             the methods paragraph and references of every completed result, and of
+                        every job whose UV-Vis step failed after its ground-state task finished
 
 All results are gas-phase values. A result is never changed after it is written; a re-run is a
 new job. To work with the project in qchem-workbench, unpack the archive and add the folder
@@ -277,11 +278,12 @@ def methods_document(project_path: Path, renamed: Iterable[tuple[str, str]] = ()
             sections.append(heading + f"The result file could not be read ({type(error).__name__})"
                             ".\n")
             continue
-        if result.status != "completed":
+        if result.status != "completed" and not result.keeps_ground_state:
             continue
         count += 1
         refs = "\n".join(f"{i}. {c.full}" for i, c in enumerate(citations_for(result), 1))
-        body = f"{heading}{methods_paragraph(result)}\n"
+        step = f"{UV_VIS_FAILED_LINE}\n\n" if result.keeps_ground_state else ""
+        body = f"{heading}{step}{methods_paragraph(result)}\n"
         sections.append(body + (f"\nReferences:\n\n{refs}\n" if refs else ""))
     lines = "\n".join(f"- {original} is stored as {stored}" for original, stored in renamed)
     if lines:

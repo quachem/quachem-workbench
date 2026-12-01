@@ -168,7 +168,7 @@ def set_spectrum_match(set_id: str, body: SpectrumMatchIn, ctx: Ctx,
         measured = Peaks(body.peaks or [])
     rows = []
     for job, result in set_results(ctx, set_id):
-        vib = result.vibrations if result is not None and result.status == "completed" else None
+        vib = result.vibrations if result is not None else None
         if vib is None:
             reason = "no result yet" if result is None else "no frequencies"
             rows.append(SpectrumMatchRow(job_id=job.job_id, name=job.name, score=None,

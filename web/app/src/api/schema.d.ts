@@ -3832,6 +3832,11 @@ export interface components {
             /** Energy Hartree */
             energy_hartree: number | null;
             failure: components["schemas"]["Failure"] | null;
+            /**
+             * Ground State Kept
+             * @description True for a failed result whose ground-state task finished and whose UV-Vis step then failed: it keeps the structure, energies, dipole, orbitals, frequencies and thermochemistry, and the failure names the step.
+             */
+            ground_state_kept: boolean;
             /** Imaginary Count */
             imaginary_count: number | null;
             /** Is Minimum */

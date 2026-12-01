@@ -31,9 +31,33 @@ def test_a_failed_result_has_no_methods_paragraph_or_citations(completed_result)
     from qchem_workbench.core.result import Failure
 
     failed = completed_result.model_copy(update={
-        "status": "failed", "vibrations": None, "thermochemistry": None,
+        "status": "failed", "vibrations": None, "thermochemistry": None, "dipole_debye": None,
+        "dipole_origin": None, "orbitals": None,
         "failure": Failure(reason="scf_not_converged", message="no convergence")})
     summary = result_summary(failed)
     assert (summary["methods_paragraph"], summary["citations"], summary["warnings"]) == (
         None, [], [])
     assert summary["failure"]["reason"] == "scf_not_converged"
+
+
+def test_a_failed_uv_vis_step_keeps_the_frequencies_and_thermochemistry_in_the_summary(
+    completed_result,
+):
+    from helpers import step_failed_result
+
+    summary = result_summary(step_failed_result(completed_result))
+    assert summary["status"] == "failed" and summary["ground_state_kept"] is True
+    assert summary["failure"]["reason"] == "excited_states_not_converged"
+    assert (summary["is_minimum"], summary["imaginary_count"]) == (True, 0)
+    assert summary["thermochemistry"]["gibbs_hartree"] == -76.4148
+    assert "thermochemical" in summary["methods_paragraph"].lower()
+
+
+def test_a_failure_inside_the_ground_state_task_keeps_no_ground_state(completed_result):
+    from qchem_workbench.core.result import Failure
+
+    failed = completed_result.model_copy(update={
+        "status": "failed", "vibrations": None, "thermochemistry": None, "dipole_debye": None,
+        "dipole_origin": None, "orbitals": None,
+        "failure": Failure(reason="scf_not_converged", message="no convergence")})
+    assert result_summary(failed)["ground_state_kept"] is False

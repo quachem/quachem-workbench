@@ -33,6 +33,10 @@ export function resultSummaryText(job: JobOut, out: ResultOut, labels: SettingLa
   const s = out.summary;
   const lines = [`${job.name}: ${job.task}, ${job.method}/${job.basis}, job ${job.job_id}`];
   if (isStub(out)) lines.push(`STAND-IN DATA. ${STUB_NOTICE}`);
+  if (s.ground_state_kept && s.failure) {
+    lines.push(`The UV-Vis step of this job failed: ${s.failure.message}`,
+      "The ground-state results are complete.");
+  }
   lines.push("All results are gas-phase values.");
   if (s.energy_hartree !== null) lines.push(`Electronic energy: ${formatHartree(s.energy_hartree)}`);
   if (s.is_minimum === false) lines.push(notMinimumText(out));

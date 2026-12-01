@@ -115,7 +115,7 @@ def paper_download(stem: str, archive: PaperArchive) -> ZipDownload:
 
 def job_paper_download(ctx, job_id: str) -> ZipDownload:
     result = finished_result(ctx, job_id)
-    if result.status != "completed":
+    if result.status != "completed" and not result.keeps_ground_state:
         raise InvalidOperation(f"the calculation of job {job_id} failed, so there is nothing "
                                "to download for a paper")
     entry = paper_entry(ctx, job_id, result)

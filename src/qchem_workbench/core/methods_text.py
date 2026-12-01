@@ -202,7 +202,7 @@ def _level_key(result: Result) -> tuple:
 def _levels(results: Sequence[tuple[str, Result]]) -> list[list[tuple[str, Result]]]:
     groups: dict[tuple, list[tuple[str, Result]]] = {}
     for name, result in results:
-        if result.status == "completed":
+        if result.status == "completed" or result.keeps_ground_state:
             groups.setdefault(_level_key(result), []).append((name, result))
     return list(groups.values())
 
@@ -254,7 +254,8 @@ def set_methods_paragraph(results: Sequence[tuple[str, Result]]) -> str:
     molecule when every completed result used the same method, basis and settings
     ("Calculations on the three molecules acetaldehyde, vinyl alcohol and oxirane used ..."),
     and otherwise one paragraph per level of theory, each naming its molecules, separated by a
-    blank line. Results that did not complete are left out."""
+    blank line. Results that did not complete are left out, except a failed result that kept the
+    finished ground-state task (Result.keeps_ground_state)."""
     return "\n\n".join(_RUN.sub(_group, _set_template(g)) for g in _levels(results))
 
 

@@ -293,6 +293,10 @@ class ExcitedStates(BaseModel):
     gpu_mode: Literal["normal", "synchronous"] | None
 
 
+UV_VIS_FAILED_LINE = ("The UV-Vis step of this job failed; the ground-state results are complete "
+                      "and are included.")
+
+
 class Result(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -357,6 +361,17 @@ class Result(BaseModel):
             energies = [st.energy_ev for st in block.states if st.spin == spin]
             if energies != sorted(energies):
                 raise ValueError(f"the {spin} states must be in order of energy")
+
+    @property
+    def keeps_ground_state(self) -> bool:
+        """True for a failed result whose ground-state task finished and whose UV-Vis step then
+        failed (runner/run.py keeps its dipole, orbitals, frequencies and thermochemistry; a
+        failure inside the ground-state task keeps none of them). Such a result shows those
+        fields and its failure, takes part in a job set's spectrum match and goes into exports,
+        and its energy is never ranked."""
+        return self.status == "failed" and (
+            self.dipole_debye is not None or self.orbitals is not None
+            or self.vibrations is not None)
 
     @model_validator(mode="after")
     def _consistent(self) -> "Result":

@@ -660,7 +660,7 @@ def test_a_result_document_is_valid_under_its_published_schema(document, complet
         methods_paragraph="Calculations used PySCF 2.15.1.",
         citations=[{"key": "pyscf-2020", "short": "Sun et al., 2020",
                     "full": "Q. Sun et al., J. Chem. Phys. 153, 024109 (2020)."}],
-        stand_in=False)
+        stand_in=False, ground_state_kept=False)
     out = models.ResultOut(job_id=completed_result.job_id, summary=summary,
                            result=completed_result).model_dump(mode="json")
     assert out["result"]["vibrations"]["is_minimum"] is True

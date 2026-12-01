@@ -10,6 +10,7 @@
       "dipole_origin": "centre_of_mass",
       "dispersion_hartree": null,
       "energy_hartree": -152.95897624677204,
+      "excited_states": null,
       "failure": null,
       "final_molecule": {
         "bonds": [
@@ -110,6 +111,7 @@
         "actor": null,
         "device": "cpu",
         "ecp": null,
+        "edit": null,
         "engine_patches": [],
         "engine_versions": {
           "stub-engine": "stand-in values; no calculation was run"
@@ -215,14 +217,15 @@
             "value": 298.15
           }
         },
+        "settings_uv_vis": null,
         "started_at": "2026-11-24T02:00:00Z",
         "target": "stub",
         "task": "opt-freq",
-        "workbench_version": "0.1.0"
+        "workbench_version": "0.2.1"
       },
       "result_id": "r-job-acetaldehyde",
       "scf_converged": true,
-      "schema_version": 1,
+      "schema_version": 2,
       "status": "completed",
       "thermochemistry": {
         "enthalpy_hartree": -152.88779233507694,
@@ -325,6 +328,7 @@
       "device": "cpu",
       "energy_hartree": -152.95897624677204,
       "failure": null,
+      "ground_state_kept": false,
       "imaginary_count": 0,
       "is_minimum": true,
       "methods_paragraph": "These are stand-in values from the workbench's stub engine. No calculation was run, so they must not be reported as results.",
@@ -356,6 +360,7 @@
       "dipole_origin": "centre_of_mass",
       "dispersion_hartree": null,
       "energy_hartree": -76.13118346900815,
+      "excited_states": null,
       "failure": null,
       "final_molecule": {
         "bonds": null,
@@ -401,6 +406,7 @@
         "actor": null,
         "device": "cpu",
         "ecp": null,
+        "edit": null,
         "engine_patches": [],
         "engine_versions": {
           "stub-engine": "stand-in values; no calculation was run"
@@ -506,14 +512,15 @@
             "value": 298.15
           }
         },
+        "settings_uv_vis": null,
         "started_at": "2026-11-24T02:00:00Z",
         "target": "stub",
         "task": "freq",
-        "workbench_version": "0.1.0"
+        "workbench_version": "0.2.1"
       },
       "result_id": "r-job-not-minimum",
       "scf_converged": true,
-      "schema_version": 1,
+      "schema_version": 2,
       "status": "completed",
       "thermochemistry": null,
       "thermochemistry_warning": null,
@@ -563,6 +570,7 @@
       "device": "cpu",
       "energy_hartree": -76.13118346900815,
       "failure": null,
+      "ground_state_kept": false,
       "imaginary_count": 1,
       "is_minimum": false,
       "methods_paragraph": "These are stand-in values from the workbench's stub engine. No calculation was run, so they must not be reported as results.",
@@ -585,6 +593,7 @@
       "dipole_origin": "centre_of_mass",
       "dispersion_hartree": null,
       "energy_hartree": -152.9506191504273,
+      "excited_states": null,
       "failure": null,
       "final_molecule": {
         "bonds": [
@@ -690,6 +699,7 @@
         "actor": null,
         "device": "cpu",
         "ecp": null,
+        "edit": null,
         "engine_patches": [],
         "engine_versions": {
           "stub-engine": "stand-in values; no calculation was run"
@@ -795,14 +805,15 @@
             "value": 298.15
           }
         },
+        "settings_uv_vis": null,
         "started_at": "2026-11-24T02:00:00Z",
         "target": "stub",
         "task": "opt-freq",
-        "workbench_version": "0.1.0"
+        "workbench_version": "0.2.1"
       },
       "result_id": "r-job-oxirane",
       "scf_converged": true,
-      "schema_version": 1,
+      "schema_version": 2,
       "status": "completed",
       "thermochemistry": {
         "enthalpy_hartree": -152.87908934456064,
@@ -905,6 +916,7 @@
       "device": "cpu",
       "energy_hartree": -152.9506191504273,
       "failure": null,
+      "ground_state_kept": false,
       "imaginary_count": 0,
       "is_minimum": true,
       "methods_paragraph": "These are stand-in values from the workbench's stub engine. No calculation was run, so they must not be reported as results.",
@@ -932,6 +944,7 @@
       "dipole_origin": null,
       "dispersion_hartree": null,
       "energy_hartree": null,
+      "excited_states": null,
       "failure": {
         "last_energy_hartree": -76.2,
         "message": "the SCF did not converge in 100 cycles",
@@ -953,6 +966,7 @@
         "actor": "claude-code",
         "device": "cpu",
         "ecp": null,
+        "edit": null,
         "engine_patches": [],
         "engine_versions": {
           "stub-engine": "stand-in values; no calculation was run"
@@ -1058,14 +1072,15 @@
             "value": 298.15
           }
         },
+        "settings_uv_vis": null,
         "started_at": "2026-11-24T02:00:00Z",
         "target": "stub",
         "task": "single-point",
-        "workbench_version": "0.1.0"
+        "workbench_version": "0.2.1"
       },
       "result_id": "r-job-scf-failed",
       "scf_converged": null,
-      "schema_version": 1,
+      "schema_version": 2,
       "status": "failed",
       "thermochemistry": null,
       "thermochemistry_warning": null,
@@ -1084,6 +1099,7 @@
           "Start from a cleaned-up geometry."
         ]
       },
+      "ground_state_kept": false,
       "imaginary_count": null,
       "is_minimum": null,
       "methods_paragraph": null,
@@ -1106,6 +1122,7 @@
       "dipole_origin": "centre_of_mass",
       "dispersion_hartree": null,
       "energy_hartree": -152.9557773192538,
+      "excited_states": null,
       "failure": null,
       "final_molecule": {
         "bonds": [
@@ -1206,6 +1223,7 @@
         "actor": null,
         "device": "cpu",
         "ecp": null,
+        "edit": null,
         "engine_patches": [],
         "engine_versions": {
           "stub-engine": "stand-in values; no calculation was run"
@@ -1311,14 +1329,15 @@
             "value": 298.15
           }
         },
+        "settings_uv_vis": null,
         "started_at": "2026-11-24T02:00:00Z",
         "target": "stub",
         "task": "opt-freq",
-        "workbench_version": "0.1.0"
+        "workbench_version": "0.2.1"
       },
       "result_id": "r-job-vinyl-alcohol",
       "scf_converged": true,
-      "schema_version": 1,
+      "schema_version": 2,
       "status": "completed",
       "thermochemistry": {
         "enthalpy_hartree": -152.893256731801,
@@ -1421,6 +1440,7 @@
       "device": "cpu",
       "energy_hartree": -152.9557773192538,
       "failure": null,
+      "ground_state_kept": false,
       "imaginary_count": 0,
       "is_minimum": true,
       "methods_paragraph": "These are stand-in values from the workbench's stub engine. No calculation was run, so they must not be reported as results.",
@@ -1452,6 +1472,7 @@
       "dipole_origin": "centre_of_mass",
       "dispersion_hartree": null,
       "energy_hartree": -76.13053140794953,
+      "excited_states": null,
       "failure": null,
       "final_molecule": {
         "bonds": null,
@@ -1497,6 +1518,7 @@
         "actor": null,
         "device": "cpu",
         "ecp": null,
+        "edit": null,
         "engine_patches": [],
         "engine_versions": {
           "stub-engine": "stand-in values; no calculation was run"
@@ -1602,14 +1624,15 @@
             "value": 298.15
           }
         },
+        "settings_uv_vis": null,
         "started_at": "2026-11-24T02:00:00Z",
         "target": "stub",
         "task": "opt-freq",
-        "workbench_version": "0.1.0"
+        "workbench_version": "0.2.1"
       },
       "result_id": "r-job-water",
       "scf_converged": true,
-      "schema_version": 1,
+      "schema_version": 2,
       "status": "completed",
       "thermochemistry": {
         "enthalpy_hartree": -76.11340891222629,
@@ -1668,6 +1691,7 @@
       "device": "cpu",
       "energy_hartree": -76.13053140794953,
       "failure": null,
+      "ground_state_kept": false,
       "imaginary_count": 0,
       "is_minimum": true,
       "methods_paragraph": "These are stand-in values from the workbench's stub engine. No calculation was run, so they must not be reported as results.",

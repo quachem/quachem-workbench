@@ -287,3 +287,35 @@ describe("a structure edited in the 3D editor", () => {
     expect(await screen.findByRole("button", { name: "Edit as a new structure" })).toBeTruthy();
   });
 });
+
+describe("a job whose UV-Vis step failed after its ground-state task finished", () => {
+  async function failedStep() {
+    const mock = new MockWorkbench({ clock: { now: () => NINE } });
+    const water = await mock.result("job-water");
+    const failure = { reason: "excited_states_not_converged", message: "3 of 5 excited states converged", suggestions: [] };
+    vi.spyOn(mock, "result").mockResolvedValue({ ...water,
+      summary: { ...water.summary, status: "failed", failure, ground_state_kept: true },
+      result: { ...water.result, status: "failed", failure } } as typeof water);
+    return mock;
+  }
+
+  it("shows the IR spectrum tab with the kept frequencies", async () => {
+    setup("job-water", await failedStep());
+    await userEvent.click(await screen.findByRole("tab", { name: "IR spectrum" }));
+    expect(await screen.findByLabelText("Measured peaks")).toBeTruthy();
+  });
+
+  it("names the failed UV-Vis step and still shows the kept energy and thermochemistry", async () => {
+    setup("job-water", await failedStep());
+    expect(await screen.findByText(/The UV-Vis step failed: 3 of 5 excited states converged/)).toBeTruthy();
+    expect(screen.getByText("The ground-state calculation finished, so its results are shown below.")).toBeTruthy();
+    expect(screen.getByText("Electronic energy")).toBeTruthy();
+    expect(screen.getByText("Gibbs energy G")).toBeTruthy();
+  });
+
+  it("offers the Export tab, which says the ground-state results are complete", async () => {
+    setup("job-water", await failedStep());
+    await userEvent.click(await screen.findByRole("tab", { name: "Export" }));
+    expect(await screen.findByText(/The UV-Vis step of this job failed\. The downloads below hold its ground-state results/)).toBeTruthy();
+  });
+});

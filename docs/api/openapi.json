@@ -5637,6 +5637,11 @@
               }
             ]
           },
+          "ground_state_kept": {
+            "description": "True for a failed result whose ground-state task finished and whose UV-Vis step then failed: it keeps the structure, energies, dipole, orbitals, frequencies and thermochemistry, and the failure names the step.",
+            "title": "Ground State Kept",
+            "type": "boolean"
+          },
           "imaginary_count": {
             "anyOf": [
               {
@@ -5731,7 +5736,8 @@
           "failure",
           "methods_paragraph",
           "citations",
-          "stand_in"
+          "stand_in",
+          "ground_state_kept"
         ],
         "title": "ResultSummary",
         "type": "object"

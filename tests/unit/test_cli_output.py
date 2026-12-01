@@ -88,3 +88,17 @@ def test_the_plain_result_prints_the_dipole_and_the_frontier_orbitals(completed_
     assert "HOMO: -0.290000 hartree (-7.891 eV)" in out
     assert "LUMO: 0.050000 hartree (1.361 eV)" in out
     assert "HOMO-LUMO gap: 9.252 eV" in out
+
+
+def test_the_result_text_of_a_failed_uv_vis_step_names_the_failure_and_keeps_the_ground_state(
+        completed_result, capsys):
+    from helpers import step_failed_result
+
+    from qchem_workbench.api.summary import result_summary
+    from qchem_workbench.cli.main import _print_job
+    _print_job(result_summary(step_failed_result(completed_result)))
+    out = capsys.readouterr().out
+    assert "failed (excited_states_not_converged): 3 of 5 excited states converged" in out
+    assert "the ground-state calculation finished and its results are kept:" in out
+    assert "ground state: E = -76.4188858225 hartree" in out
+    assert "Gibbs energy G (absolute, includes E)  -76.4148000000 hartree" in out

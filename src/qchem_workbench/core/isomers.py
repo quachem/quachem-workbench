@@ -69,6 +69,9 @@ class IsomerInput(BaseModel):
     # True while the job has not ended, so a result may still come; False for a job that
     # finished, failed or was cancelled.
     pending: bool = False
+    # True for a job whose ground-state task finished and whose UV-Vis step failed: its energy
+    # is not compared, and the row says why.
+    step_failed: bool = False
     gibbs_hartree: float | None = None
     zpe_hartree: float | None = None
     enthalpy_hartree: float | None = None
@@ -136,7 +139,8 @@ def result_isomer_input(job_id: str, name: str, method: str, basis: str,
     has no energies, and `pending` says whether one may still come."""
     if result is None or result.status != "completed":
         return IsomerInput(job_id=job_id, name=name, method=method, basis=basis,
-                           elements=None, energy_hartree=None, pending=pending)
+                           elements=None, energy_hartree=None, pending=pending,
+                           step_failed=result is not None and result.keeps_ground_state)
     vib, thermo, molecule = result.vibrations, result.thermochemistry, result.final_molecule
     grid = result.provenance.settings.get("grid_level")
     return IsomerInput(
@@ -176,6 +180,8 @@ def _has_result(row: IsomerInput) -> bool:
 
 def _note(row: IsomerInput) -> str | None:
     if not _has_result(row):
+        if row.step_failed:
+            return "not compared: the UV-Vis step failed, so the job has no completed result"
         return "no result yet" if row.pending else "no result: the job ended without one"
     if row.is_minimum is False:
         return "not a minimum, so no Gibbs energy"

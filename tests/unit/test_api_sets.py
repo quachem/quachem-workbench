@@ -334,3 +334,51 @@ def test_the_comparison_of_a_set_without_results_has_no_methods_paragraph(api_en
     set_id = _post(api_env, ISOMERS, set_name="C2H4O isomers")["jobs"][0]["set_id"]
     body = _comparison(api_env, set_id)
     assert (body["methods_paragraph"], body["citations"]) == (None, [])
+
+
+# A job whose UV-Vis step failed after its ground-state task finished ----------------------------
+
+def _two_finished_and_one_step_failed(api_env, completed_result):
+    from helpers import step_failed_result
+
+    jobs = _post(api_env, ISOMERS, set_name="C2H4O isomers")["jobs"]
+    finished_isomer_set(api_env, completed_result, jobs[:2])
+    api_env.tick()
+    api_env.executor.finish(jobs[2]["job_id"], step_failed_result(completed_result.model_copy(
+        update={"energy_hartree": -153.78})))
+    api_env.tick()
+    return jobs
+
+
+def test_a_job_whose_uv_vis_step_failed_is_not_ranked_and_the_comparison_says_why(
+    api_env, completed_result,
+):
+    jobs = _two_finished_and_one_step_failed(api_env, completed_result)
+    [group] = _comparison(api_env, jobs[0]["set_id"])["groups"]
+    oxirane = next(r for r in group["rows"] if r["name"] == "oxirane")
+    assert [r["name"] for r in group["rows"] if r["rank"] is not None] == [
+        "acetaldehyde", "vinyl alcohol"]
+    assert (oxirane["rank"], oxirane["delta_e_kj"], oxirane["note"]) == (
+        None, None, "not compared: the UV-Vis step failed, so the job has no completed result")
+
+
+def test_a_job_whose_uv_vis_step_failed_still_has_its_ir_spectrum_matched(
+    api_env, completed_result,
+):
+    jobs = _two_finished_and_one_step_failed(api_env, completed_result)
+    rows = _match(api_env, jobs[0]["set_id"], peaks=[1748.0]).json()["rows"]
+    oxirane = next(r for r in rows if r["name"] == "oxirane")
+    assert oxirane["reason"] is None and oxirane["score"] is not None
+
+
+def test_a_job_whose_uv_vis_step_failed_has_a_paper_download_with_its_frequencies(
+    api_env, completed_result,
+):
+    import io
+    import zipfile
+
+    jobs = _two_finished_and_one_step_failed(api_env, completed_result)
+    response = api_env.client.get(f"/api/v1/jobs/{jobs[2]['job_id']}/paper",
+                                  headers=api_env.auth())
+    assert response.status_code == 200, response.text
+    assert "oxirane-frequencies.csv" in zipfile.ZipFile(io.BytesIO(response.content)).namelist()

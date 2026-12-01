@@ -71,6 +71,7 @@ class RunEntry(BaseModel):
     methods_paragraph: str | None
     citations: list[dict[str, Any]]
     stand_in: bool  # the stub engine wrote the result; no calculation was run
+    ground_state_kept: bool = False  # the UV-Vis step failed after the ground-state task finished
 
 
 class EditLine(BaseModel):

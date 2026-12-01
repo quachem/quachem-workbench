@@ -1838,3 +1838,14 @@ def test_every_excited_states_result_records_the_structure_it_was_computed_at_an
 def test_a_completed_result_never_shows_states_that_did_not_converge(water):
     with pytest.raises(ValidationError):
         uv_result_for(water, excited_block(water, [excited_state(converged=False)]))
+
+
+def test_a_failed_job_never_ranks_even_when_it_keeps_its_ground_state_energy(completed_result):
+    from helpers import step_failed_result
+
+    from qchem_workbench.core.isomers import result_isomer_input
+
+    kept = step_failed_result(completed_result)
+    row = result_isomer_input("job-1", "water", "hf", "def2-svp", kept)
+    assert kept.energy_hartree == -76.41888582246563 and kept.keeps_ground_state
+    assert (row.energy_hartree, row.elements) == (None, None)
