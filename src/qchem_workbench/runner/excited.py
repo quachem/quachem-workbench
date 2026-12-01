@@ -20,6 +20,7 @@ from ..core.spectrum import ev_to_nm, nm_to_ev
 from ..core.units import HARTREE_TO_EV
 from .engine import _mole, composite_3c_scf, run_scf, to_numpy
 from .errors import CalculationFailed
+from .overlap import overlap_lambda
 
 Spin = Literal["singlet", "triplet"]
 
@@ -119,7 +120,8 @@ def orbital_pairs(xy, mo_occ: np.ndarray, threshold: float = 0.1) -> list[list[O
 
 
 def build_states(spin: Spin, e: np.ndarray, f: np.ndarray, dip: np.ndarray, xy, conv: np.ndarray,
-                 mo_occ: np.ndarray, count: int) -> list[ExcitedState]:
+                 mo_occ: np.ndarray, count: int, lam: dict[int, float] | None = None
+                 ) -> list[ExcitedState]:
     """The first `count` states of one spin from the engine's arrays, in order of energy, with
     orbital pairs for the converged ones. A root with an excitation energy of zero or below
     means the ground state is unstable for this method, and fails the job. The check covers
@@ -142,7 +144,8 @@ def build_states(spin: Spin, e: np.ndarray, f: np.ndarray, dip: np.ndarray, xy, 
             index=k + 1, spin=spin, energy_ev=float(e_ev[k]), energy_hartree=float(e[k]),
             wavelength_nm=ev_to_nm(float(e_ev[k])), oscillator_strength=float(f[k]),
             transition_dipole_au=tuple(float(v) for v in dip[k]),
-            pairs=tuple(pairs.get(k, ())), overlap_lambda=None, converged=bool(conv[k]),
+            pairs=tuple(pairs.get(k, ())), overlap_lambda=(lam or {}).get(k),
+            converged=bool(conv[k]),
         )
         for k in range(count)
     ]
@@ -178,7 +181,10 @@ def _spin_states(mf, step, spin: Spin) -> tuple[list[ExcitedState], list[bool], 
             break
         n = min(limit, 2 * n)
     count = min(count, max_states, len(e))
-    reported = build_states(spin, e, f, dip, xy, conv, to_numpy(mf.mo_occ), count)
+    ok = [k for k in range(count) if conv[k]]
+    lam = dict(zip(ok, overlap_lambda(mf, [xy[k] for k in ok], step["approximation"].value),
+                   strict=True))
+    reported = build_states(spin, e, f, dip, xy, conv, to_numpy(mf.mo_occ), count, lam)
     return reported, [bool(c) for c in conv[n - extra:]], n, eps
 
 

@@ -55,6 +55,8 @@ def _fake_step(monkeypatch, converged, energies_hartree=None):
 
     monkeypatch.setattr(excited, "build_uv_vis_scf", lambda molecule, step, device: _FakeScf())
     monkeypatch.setattr(excited, "run_scf", lambda mf: -114.0)
+    # The host has no PySCF; the engine test checks the real Λ.
+    monkeypatch.setattr(excited, "overlap_lambda", lambda mf, xy, approximation: [0.5] * len(xy))
 
     def run(mf, step, *, spin, nstates):
         e = np.array([0.1 + 0.05 * k for k in range(nstates)])
