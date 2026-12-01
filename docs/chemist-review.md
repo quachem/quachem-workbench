@@ -78,7 +78,7 @@ VWN-RPA and VWN5 give slightly different energies, which matters when comparing 
 
 ### A8. ωB97X-3c: vDZP basis, ECPs and exact integrals
 
-It is the only range-separated hybrid without a GPU restriction, so the interface suggests it when a GPU is missing. On water, CPU and GPU agree to 9e-13 hartree, 4e-7 hartree/bohr and 0.2 cm⁻¹, and the GPU's analytic IR tensors differ from finite differences by 6.1e-5 au for an undiagnosed reason. The project lead approved it on 2026-11-23, before any chemist's review.
+It is the only range-separated hybrid without a GPU restriction, so the interface suggests it when a GPU is missing. On water, CPU and GPU agree to 9e-13 hartree, 4e-7 hartree/bohr and 0.2 cm⁻¹, and the GPU's analytic IR tensors differ from finite differences by 6.1e-5 au for an undiagnosed reason. The developer approved it on 2026-11-23, before any chemist's review.
 
 - Question: Is ωB97X-V without VV10, with D4, vDZP and exact integrals, consistent with the published ωB97X-3c and a good hybrid option for organics?
 - Answer:
@@ -121,11 +121,11 @@ The form offers def2-TZVP, def2-mTZVPP, def2-QZVP, def2-SVP, def2-TZVPP and vDZP
 
 | Item | Value now | Source recorded | Set in |
 |---|---|---|---|
-| B1 (priority) | Grid level 5 for r2SCAN-3c frequency jobs | PySCF 2.15.1's meta-GGA Hessian warning (`_check_mgga_grids`); project lead, 2026-11-23 | `core/methods.py` (`hessian_grid_level`); `docs/decisions.md`, "Calculation defaults" |
+| B1 (priority) | Grid level 5 for r2SCAN-3c frequency jobs | PySCF 2.15.1's meta-GGA Hessian warning (`_check_mgga_grids`); developer, 2026-11-23 | `core/methods.py` (`hessian_grid_level`); `docs/decisions.md`, "Calculation defaults" |
 | B2 (priority) | Grid level 3 for everything else | PySCF 2.15.1 default (`Grids.level`); no chemistry source | `core/defaults.py` (`DEFAULTS["grid_level"]`) |
 | B3 (priority) | SCF to 1e-9 hartree, at most 100 cycles, restricted, no stability check | PySCF 2.15.1 default (`conv_tol`); 100 cycles is a workbench choice (PySCF allows 50); no source for skipping stability | `core/defaults.py` (`scf_conv_tol`, `scf_max_cycle`); `runner/engine.py` (`run_scf`) |
 | B4 (priority) | geomeTRIC 1.1.1, 100 steps; energy 1e-6 hartree; gradient RMS 3e-4 and max 4.5e-4 hartree/bohr; step RMS 1.2e-3 and max 1.8e-3 bohr | PySCF 2.15.1 (`geometric_solver.kernel` docstring; geomeTRIC defaults) | `core/defaults.py` (`optimizer`, `opt_max_steps`, `opt_convergence`) |
-| B5 (priority) | Minimum: residual gradient RMS < 3e-4 and max < 4.5e-4 hartree/bohr, and no negative frequency | Project lead, 2026-11-23; geomeTRIC's `calcGradNorm`; no source for the thresholds or zero tolerance | `core/result.py` (`is_stationary`, `is_minimum`); `docs/decisions.md`, "Frequencies, thermochemistry and dipoles" |
+| B5 (priority) | Minimum: residual gradient RMS < 3e-4 and max < 4.5e-4 hartree/bohr, and no negative frequency | Developer, 2026-11-23; geomeTRIC's `calcGradNorm`; no source for the thresholds or zero tolerance | `core/result.py` (`is_stationary`, `is_minimum`); `docs/decisions.md`, "Frequencies, thermochemistry and dipoles" |
 | B6 (priority) | Symmetry within 0.01 bohr for the point group and σ | NWChem's `autosym` threshold (`threquiv`, 1d-2 au), read 2026-11-23 | `core/defaults.py` (`symmetry_tolerance_bohr`); `runner/symmetry.py`; `docs/decisions.md`, "Frequencies, thermochemistry and dipoles" |
 
 ### Priority: B1. DFT integration grid for r2SCAN-3c frequency jobs: level 5
@@ -303,7 +303,7 @@ Too large merges real neighbours and too small leaves duplicates. 0.001 Å is be
 | D3 (priority) | IR tab starts with a fitted factor, else a published one, else 1 | `docs/decisions.md`, "Scale factors on the IR tab (provisional)"; UX pass, 2026-11-28 | `core/scale_factors.py`; `core/data/published_scale_factors.toml`; `web/app/src/chem/startingFactor.ts` |
 | D4 | Lorentzian, 10 cm⁻¹ FWHM; one-to-one pairing within 60 cm⁻¹ with bands of at least 5% | `docs/decisions.md`, "Spectrum match score (provisional)" | `web/app/src/chem/spectrum.ts`; `core/spectrum_match.py` (`pair_peaks`) |
 | D5 | Analytic intensities without grid response | The project's water measurements (`docs/decisions.md`, "Calculation defaults") | `runner/frequencies.py`; `docs/decisions.md`, "Calculation defaults" and "GPU IR intensities use the workbench's own dipole derivatives" |
-| D6 | Dipole about the centre of mass | Project lead, 2026-11-23; not marked provisional | `runner/engine.py` (`scf_properties`); `docs/decisions.md`, "Frequencies, thermochemistry and dipoles" |
+| D6 | Dipole about the centre of mass | Developer, 2026-11-23; not marked provisional | `runner/engine.py` (`scf_properties`); `docs/decisions.md`, "Frequencies, thermochemistry and dipoles" |
 | D7 | Job-set ranking by ΔG, else ΔE, with Boltzmann populations | `docs/decisions.md`, "Job-set comparison (provisional)"; R from CODATA 2022 | `core/isomers.py` (`compare`); `web/app/src/sets/Ranking.tsx` |
 | D8 | Spectrum match score 0 to 1; best named only with a 0.10 lead | `docs/decisions.md`, "Spectrum match score (provisional)" | `core/spectrum_match.py` (`match_score`) |
 

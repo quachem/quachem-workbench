@@ -55,7 +55,7 @@ Each licence was read from the project's repository or the package metadata (`do
 
 The sketcher uses Indigo's no-render JavaScript build (`ketcher-standalone/dist/jsNoRender`), because the rendering build statically links cairo, FreeType and pixman, and the JavaScript build makes its worker from a blob: URL that the sandboxed frame allows.
 
-**The InChI exception.** Indigo 1.49.0 compiles in InChI 1.06, under the LGPL 2.1 with a modification. The project lead accepted it as the one exception to the rule that no GPL-style code ships. Its licence text is `web/licences/inchi-1.06-LICENCE.txt`, and the Settings page links to its source. The bundle check (`web/scripts/bundled.ts`) fails on any WebAssembly module whose SHA-256 is not in `web/bundled-components.json`. **Removal condition:** Indigo has agreed to move to InChI 1.07, which is MIT ([epam/Indigo#4075](https://github.com/epam/Indigo/issues/4075)). When a release ships it, upgrade Ketcher and Indigo and delete the registry entry, the licence file and the Settings notice.
+**The InChI exception.** Indigo 1.49.0 compiles in InChI 1.06, under the LGPL 2.1 with a modification. The developer accepted it as the one exception to the rule that no GPL-style code ships. Its licence text is `web/licences/inchi-1.06-LICENCE.txt`, and the Settings page links to its source. The bundle check (`web/scripts/bundled.ts`) fails on any WebAssembly module whose SHA-256 is not in `web/bundled-components.json`. **Removal condition:** Indigo has agreed to move to InChI 1.07, which is MIT ([epam/Indigo#4075](https://github.com/epam/Indigo/issues/4075)). When a release ships it, upgrade Ketcher and Indigo and delete the registry entry, the licence file and the Settings notice.
 
 ### Website dependencies
 

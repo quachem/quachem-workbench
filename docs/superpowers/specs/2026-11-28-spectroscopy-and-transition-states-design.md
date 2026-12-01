@@ -1,10 +1,10 @@
 # Design: UV-Vis spectra, NMR chemical shifts and transition-state searches
 
-Status: **drafted for the project lead's approval, 2026-11-28.** This document designs three features for version 1.0 of Quachem Workbench. It contains no implementation code. Each feature becomes its own implementation plan, in this order: UV-Vis spectra, then NMR chemical shifts, then transition-state searches. Every chemistry default in this document is provisional until the chemist collaborator reviews it, and each one records its source.
+Status: **drafted for the developer's approval, 2026-11-28.** This document designs three features for version 1.0 of Quachem Workbench. It contains no implementation code. Each feature becomes its own implementation plan, in this order: UV-Vis spectra, then NMR chemical shifts, then transition-state searches. Every chemistry default in this document is provisional until the chemist collaborator reviews it, and each one records its source.
 
 ## Summary
 
-- **UV-Vis spectra.** The workbench computes vertical excitation energies and oscillator strengths with linear-response TDDFT at a ground-state structure, broadens them into a spectrum, and overlays a measured spectrum or a list of measured band maxima. The provisional default is full TDDFT with CAM-B3LYP/def2-TZVP for 10 singlet states, at the structure from the ground-state method. Both engines provide TDDFT and the Tamm-Dancoff approximation (TDA). In an engine probe on 2026-11-27, every planned functional ran on both devices, and GPU and CPU excitation energies agreed to better than 1e-5 eV wherever both solvers returned the same states. Results are gas-phase values in version 1.0, because solvent models are planned for version 1.1 (spec section 5). Both engines already contain non-equilibrium PCM for TDDFT, so the project lead can choose to bring solvent forward for this feature.
+- **UV-Vis spectra.** The workbench computes vertical excitation energies and oscillator strengths with linear-response TDDFT at a ground-state structure, broadens them into a spectrum, and overlays a measured spectrum or a list of measured band maxima. The provisional default is full TDDFT with CAM-B3LYP/def2-TZVP for 10 singlet states, at the structure from the ground-state method. Both engines provide TDDFT and the Tamm-Dancoff approximation (TDA). In an engine probe on 2026-11-27, every planned functional ran on both devices, and GPU and CPU excitation energies agreed to better than 1e-5 eV wherever both solvers returned the same states. Results are gas-phase values in version 1.0, because solvent models are planned for version 1.1 (spec section 5). Both engines already contain non-equilibrium PCM for TDDFT, so the developer can choose to bring solvent forward for this feature.
 - **NMR chemical shifts.** The workbench computes GIAO shielding tensors with pyscf-properties on the CPU, or with GPU4PySCF on the GPU for global hybrids, and converts them to 1H and 13C shifts. Until the validation suite has fitted the workbench's own linear regression for the default level, the shift is taken against tetramethylsilane (TMS) computed at the same level. The provisional default is B3LYP/pcSseg-2 at the r2SCAN-3c structure. The probe showed that neither engine has a meta-GGA shielding code, that GPU4PySCF has no range-separated one, and that ωB97X-3c gives an unusable absolute carbon shielding, because its vDZP basis replaces the carbon core with an effective core potential. The workbench therefore refuses those methods for NMR.
 - **Transition-state searches.** The workbench searches for a first-order saddle point with geomeTRIC 1.1.1 (`transition=True`) from an analytic Hessian at the starting structure. It confirms exactly one imaginary frequency with its own frequency code, and it follows the intrinsic reaction coordinate (IRC) in both directions with geomeTRIC's IRC method. It then optimises both ends and compares them with the reactant and product. The probe found the HF/def2-SVP transition state of HCN to HNC in 6 gradient evaluations. geomeTRIC's IRC fails through PySCF's engine unless the runner builds the molecule's topology first; with that step it ran both directions in 63 evaluations. Barrier heights (ΔE‡, ΔH‡ and ΔG‡) come from a reaction job set.
 - **Validation.** Each feature gets the same tiers as the existing suite: CPU-against-GPU agreement (A0), reproduction of published numbers at the same level (A1), method error against high-level theory (B) and, where gas-phase data allow, comparison with experiment (C). The reference sets are QUEST and the TDDFT benchmark of Sarkar et al. for UV-Vis; Teale et al. and DELTA50 for NMR; and the closed-shell barrier subsets of GMTKN55 for transition states.
@@ -196,7 +196,7 @@ The TMS reference is an ordinary job, which the workbench creates on demand at t
 Shifts of flexible molecules depend on the conformer population. Version 1.0 handles this through job sets:
 
 - An **NMR conformer set** is a job set whose jobs are conformers of one molecule at the same levels. The set's view shows each conformer's shifts and the Boltzmann-weighted average. The weights come from the Gibbs energies when every conformer has frequencies and is a minimum, and otherwise from the electronic energies, at 298.15 K (provisional; the same temperature default as thermochemistry). The view states which energies were used.
-- The researcher builds the conformers in the 3D editor, with its bond-rotation tool, or imports them. Version 1.0 has no automatic conformer search, which is a documented limit. RDKit can generate conformers (ETKDG with force-field ranking), and section 6 asks the project lead whether to add that to the NMR plan.
+- The researcher builds the conformers in the 3D editor, with its bond-rotation tool, or imports them. Version 1.0 has no automatic conformer search, which is a documented limit. RDKit can generate conformers (ETKDG with force-field ranking), and section 6 asks the developer whether to add that to the NMR plan.
 - An **NMR candidate set** compares several candidate structures (isomers or diastereomers) against one list of measured shifts, and ranks them by mean absolute error and by the largest error for each nucleus. The DP4 method (Smith and Goodman, J. Am. Chem. Soc. 2010, 132, 12946) and its successor DP4+ give assignment probabilities, but their error distributions were fitted at specific levels of theory, so the workbench does not apply them at its own levels. Section 6 asks whether to fit DP4-style parameters in the validation suite.
 
 ### 3.6 Display and comparison with measured shifts
@@ -323,7 +323,7 @@ The paragraph states only what the result contains: without an IRC it says the c
 
 ## 5. Changes to the specification
 
-When the project lead approves this design, `docs/spec.md` changes as follows:
+When the developer approves this design, `docs/spec.md` changes as follows:
 
 - Section 2 adds jobs 5, 6 and 7 (section 1.1).
 - Section 4's data model adds property steps, reaction sets, NMR conformer and candidate sets, and the new result fields.
@@ -350,7 +350,7 @@ When the project lead approves this design, `docs/spec.md` changes as follows:
 11. Which standard state should barrier tables use by default for bimolecular steps, 1 atm or 1 mol/L?
 12. Is the bonding comparison of IRC end points enough to say that a transition state connects a reactant and a product, or is a geometry comparison also needed?
 
-### For the project lead
+### For the developer
 
 1. **Solvent for UV-Vis.** Measured UV-Vis spectra are almost always in solution, and both engines already provide non-equilibrium PCM for TDDFT. Bringing PCM forward into the UV-Vis plan makes the comparison with measured spectra more meaningful and enables tier C for UV-Vis, but it moves part of version 1.1's solvent work (validation data, the gas-phase invariant and labels) into this plan. The alternative keeps version 1.0 gas phase only, as the spec decided.
 2. **Conformer generation for NMR.** Adding RDKit conformer generation (ETKDG with force-field ranking) to the NMR plan would let a researcher get Boltzmann-averaged shifts of a flexible molecule without building each conformer by hand. RDKit is already a dependency, so no new dependency is needed, but it adds scope.
@@ -392,9 +392,9 @@ Citations taken from the project's reading rather than from the full text are ch
 
 ## Decisions on the open questions
 
-Decided on 2026-11-28 by Claude for the project lead, who delegated technical and chemistry calls; each chemistry choice stays provisional until the chemist collaborator reviews it.
+Decided on 2026-11-28 by Claude for the developer, who delegated technical and chemistry calls; each chemistry choice stays provisional until the chemist collaborator reviews it.
 
 - Solvent for UV-Vis: the UV-Vis plan includes the PCM solvent model now, because measured UV-Vis spectra are almost always recorded in solution and both engines already support PCM for excitation calculations. Gas phase remains available, the result states which was used, and the experimental comparison tier becomes possible.
 - Conformers for NMR: the NMR plan generates conformers with RDKit, which the workbench already depends on, and weights them by Boltzmann population at the computed level, so that a researcher does not have to build each conformer by hand.
 - Transition-state guesses: the editor and relaxed-scan routes are built first; interpolation between reactant and product (NEB) is added only if the planned test shows geomeTRIC's NEB working with PySCF's engine.
-- IRC: the topology-building workaround is kept and covered by an engine test. A report of the crash to geomeTRIC upstream is drafted for the project lead's approval before it is posted.
+- IRC: the topology-building workaround is kept and covered by an engine test. A report of the crash to geomeTRIC upstream is drafted for the developer's approval before it is posted.

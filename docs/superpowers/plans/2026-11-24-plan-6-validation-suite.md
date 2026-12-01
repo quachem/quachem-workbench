@@ -13,8 +13,8 @@
 ## Global Constraints
 
 - Independent identity: the project is described as an open quantum-chemistry workbench in its own name. Commercial packages are mentioned only for file-format interoperability, so no report, data file or comment written by this plan names one (CLAUDE.md, "Independent identity").
-- The project never runs Gaussian. Validation compares against published reference data, with sources cited (CLAUDE.md). The project lead confirmed on 2026-11-23 that validation may use published reference data whatever code produced it (spec section 6, tier A1).
-- The suite downloads reference files from their original sources when a source offers them, records a checksum and citation for each file, and commits the transcribed extracts it needs, each with its citation (spec section 6 as the project lead approved it on 2026-11-24; Task 1 applies the wording). "Just cite whatever you use" (the project lead, 2026-11-24): no data file, report or doc makes a copyright claim either way.
+- The project never runs Gaussian. Validation compares against published reference data, with sources cited (CLAUDE.md). The developer confirmed on 2026-11-23 that validation may use published reference data whatever code produced it (spec section 6, tier A1).
+- The suite downloads reference files from their original sources when a source offers them, records a checksum and citation for each file, and commits the transcribed extracts it needs, each with its citation (spec section 6 as the developer approved it on 2026-11-24; Task 1 applies the wording). "Just cite whatever you use" (the developer, 2026-11-24): no data file, report or doc makes a copyright claim either way.
 - What each reference source states about its terms of use is read from the source and recorded factually in `docs/decisions.md`, with a citation, before the suite downloads it (CLAUDE.md, "Licences checked before code").
 - Tier A0 tolerances (spec section 6): CPU against GPU, "1e-6 hartree in total energy, 1e-5 hartree/bohr in gradient and 0.5 cm⁻¹ in harmonic frequencies"; Hartree-Fock against Psi4 "to 1e-6 hartree, after the nuclear-repulsion energy matches to 1e-8 hartree"; DFT against Psi4 "to 5e-5 hartree".
 - Tier A1 tolerances (spec section 6): "0.10 kcal/mol per reaction, and each subset's mean absolute deviation to within 0.02 kcal/mol".
@@ -25,7 +25,7 @@
 - Tests are named for one behaviour and its outcome, use visible fixtures with literal expected values, and the invariants are named in plain English (spec section 7). Page layout and wording are checked by eye.
 - The host has no C compiler. Host commands use `python -m uv run --extra app ...`; engine tests run in the engine-test container with `bash scripts/engine-tests.sh <test path>`. Host tests must pass without PySCF.
 - Python `>=3.12`, line length 100, ruff rules E, F, I, B and UP (pyproject.toml).
-- Commits carry the project lead's identity only, with no co-author trailer and no generated-by footer. The project lead's standing go-ahead covers commits at milestones; ask before pushing.
+- Commits carry the developer's identity only, with no co-author trailer and no generated-by footer. The developer's standing go-ahead covers commits at milestones; ask before pushing.
 - READMEs keep each paragraph and list item on one line.
 - Prose follows the voice rules in `~/.claude/CLAUDE.md`: the true actor stays in the sentence, software gets literal verbs, no staged antitheses, complete sentences, no performative candor.
 - Plans 2 to 5 are being written in parallel. Task 2 adds two optional fields to `Result` and changes nothing else in `core`, so their code and older result files keep working.
@@ -89,15 +89,15 @@ Modified files:
 - `src/qchem_workbench/runner/run.py`: records the two energy terms.
 - `pyproject.toml` and `uv.lock`: the `validation` extra with pypdf.
 - `.gitignore`: `validation-cache/` and `validation-runs/`.
-- `docs/decisions.md`: what each source states, the project lead's decisions and the choices above.
-- `docs/spec.md` section 6: the two wording changes the project lead approved on 2026-11-24.
+- `docs/decisions.md`: what each source states, the developer's decisions and the choices above.
+- `docs/spec.md` section 6: the two wording changes the developer approved on 2026-11-24.
 - `README.md`: the validation commands.
 
 ---
 
-### Task 1: Record what each reference source states, the project lead's decisions, and the spec wording the project lead approved
+### Task 1: Record what each reference source states, the developer's decisions, and the spec wording the developer approved
 
-The project lead decided on 2026-11-24: "just cite whatever you use, it's so simple." Measured frequencies are facts, so the citation is what matters. This task records his four decisions, so no later task waits on them.
+The developer decided on 2026-11-24: "just cite whatever you use, it's so simple." Measured frequencies are facts, so the citation is what matters. This task records his four decisions, so no later task waits on them.
 
 **Files:**
 - Modify: `docs/decisions.md` (the Shimanouchi row of the "Validation data sources" table, and a new section after that table)
@@ -121,7 +121,7 @@ with:
 | [Shimanouchi, NSRDS-NBS 39](https://nvlpubs.nist.gov/nistpubs/Legacy/NSRDS/nbsnsrds39.pdf) | Experimental gas-phase vibrational fundamentals | T. Shimanouchi, Tables of Molecular Vibrational Frequencies, Consolidated Volume I, NSRDS-NBS 39 (National Bureau of Standards, 1972); cited wherever its values are used (see "Validation reference data" below) |
 ```
 
-- [ ] **Step 2: Apply the spec wording the project lead approved on 2026-11-24**
+- [ ] **Step 2: Apply the spec wording the developer approved on 2026-11-24**
 
 In `docs/spec.md` section 6, replace:
 
@@ -144,7 +144,7 @@ The validation suite downloads reference data from its original sources when it 
 with:
 
 ```markdown
-The validation suite downloads reference files from their original sources when it runs, where a source offers them, and records a checksum and citation for each file. It commits the transcribed extracts it needs, such as selected values from printed tables, each with its citation (approved by the project lead on 2026-11-24).
+The validation suite downloads reference files from their original sources when it runs, where a source offers them, and records a checksum and citation for each file. It commits the transcribed extracts it needs, such as selected values from printed tables, each with its citation (approved by the developer on 2026-11-24).
 ```
 
 - [ ] **Step 3: Add the section "Validation reference data"**
@@ -173,9 +173,9 @@ Findings from reading the files, which the parsers handle:
 - The Amino20x4 results pages shorten some system names (for example "HIS_xa" for "HIS_xaq"), so the parser matches results rows to reactions by position and by name prefix.
 - CCCBDB gives no experimental Cartesian coordinates for methylamine or acetaldehyde, so tier C starts those two from SMILES and compares no geometry for them.
 
-### the project lead's decisions (Plan 6)
+### the developer's decisions (Plan 6)
 
-Decided by the project lead on 2026-11-24: "just cite whatever you use, it's so simple." The citation is what matters. The project's documents make no copyright claims about the sources either way.
+Decided by the developer on 2026-11-24: "just cite whatever you use, it's so simple." The citation is what matters. The project's documents make no copyright claims about the sources either way.
 
 1. The Shimanouchi transcription is committed to the repository with a full citation of its source, table by table.
 2. The suite reads CCCBDB pages automatically, at least 15 seconds apart, and caches them.
@@ -184,7 +184,7 @@ Decided by the project lead on 2026-11-24: "just cite whatever you use, it's so 
 
 ### Validation suite choices
 
-Decided by the project lead on 2026-11-24 for Plan 6, provisional until the chemist collaborator reviews them. Plan 6 ("Choices this plan makes") gives the table of choices with their sources: the A0 molecules and cases, the A1 functionals, the tier B methods, the 22 tier C molecules, the rule that selects fundamentals for the fit (grades A to C, gas phase, no OC, CF or SF comment), pairing by frequency order, the scale-factor formulas, the CCCBDB structure classification and dipole choice, the CCCBDB request spacing and record checksums, and the CODATA 2018 energy conversion.
+Decided by the developer on 2026-11-24 for Plan 6, provisional until the chemist collaborator reviews them. Plan 6 ("Choices this plan makes") gives the table of choices with their sources: the A0 molecules and cases, the A1 functionals, the tier B methods, the 22 tier C molecules, the rule that selects fundamentals for the fit (grades A to C, gas phase, no OC, CF or SF comment), pairing by frequency order, the scale-factor formulas, the CCCBDB structure classification and dipole choice, the CCCBDB request spacing and record checksums, and the CODATA 2018 energy conversion.
 ```
 
 - [ ] **Step 4: Check the citations against their DOI records**
@@ -207,7 +207,7 @@ Open the GMTKN55 paper (Goerigk et al., Phys. Chem. Chem. Phys. 2017, 19, 32184,
 
 ```bash
 git add docs/decisions.md docs/spec.md
-git commit -m "Record what each validation source states and the project lead's decisions on citing them, and apply the spec wording the project lead approved"
+git commit -m "Record what each validation source states and the developer's decisions on citing them, and apply the spec wording the developer approved"
 ```
 
 ### Task 2: Record the nuclear-repulsion and dispersion energies in every result
@@ -1979,7 +1979,7 @@ git commit -m "Read CCCBDB experimental geometries and dipoles and compare inter
 ### Task 7: Add the Shimanouchi transcription, its inclusion rule and its PDF check
 
 **Files:**
-- Create: `src/qchem_workbench/validation/data/shimanouchi_fundamentals.toml` (committed with its citation, the project lead's decision 1 in Task 1), `src/qchem_workbench/validation/shimanouchi.py`
+- Create: `src/qchem_workbench/validation/data/shimanouchi_fundamentals.toml` (committed with its citation, the developer's decision 1 in Task 1), `src/qchem_workbench/validation/shimanouchi.py`
 - Test: `tests/validation/test_shimanouchi.py`
 
 **Interfaces:**
@@ -5425,7 +5425,7 @@ git commit -m "Generate the validation report, give the app the fitted scale fac
 
 ### Task 15: Fetch the reference data, check the transcription, and run the smoke profile
 
-This task runs on the development machine (RTX 3070, Docker Desktop with WSL2) and follows the project lead's decisions 2 and 3 in Task 1. It produces the first measured evidence and the timings that size the workstation run.
+This task runs on the development machine (RTX 3070, Docker Desktop with WSL2) and follows the developer's decisions 2 and 3 in Task 1. It produces the first measured evidence and the timings that size the workstation run.
 
 **Files:**
 - Create: `src/qchem_workbench/validation/data/cccbdb.lock.toml` (written by the `fetch` command)
@@ -5446,7 +5446,7 @@ Expected: one `qcw.engine-build.v1` document naming `qcw-engine:0.1.0.dev0` and 
 
 Run: `python -m uv run --extra app --extra validation python -m qchem_workbench.validation fetch --profile workstation --update-cccbdb-lock`
 
-Expected, after about eleven minutes (44 CCCBDB pages at 15-second spacing): `recorded 44 CCCBDB checksums in data/cccbdb.lock.toml`, then `all reference files for the workstation profile are in validation-cache`. If a file with a recorded checksum does not match, the command stops with `ChecksumMismatch` and keeps the download as `<name>.rejected`. Stop and report that to the project lead: a changed upstream file needs a look at what changed before its checksum is replaced.
+Expected, after about eleven minutes (44 CCCBDB pages at 15-second spacing): `recorded 44 CCCBDB checksums in data/cccbdb.lock.toml`, then `all reference files for the workstation profile are in validation-cache`. If a file with a recorded checksum does not match, the command stops with `ChecksumMismatch` and keeps the download as `<name>.rejected`. Stop and report that to the developer: a changed upstream file needs a look at what changed before its checksum is replaced.
 
 - [ ] **Step 3: Check what the suite reads from CCCBDB**
 
@@ -5501,7 +5501,7 @@ Expected: one `running ...` line per job (4 A0 device jobs, 2 Psi4 jobs, 2 GMTKN
 
 Run: `python -m uv run --extra app --extra validation python -m qchem_workbench.validation report --results validation-runs/results-smoke.json`
 
-Expected: `wrote docs/evidence/<run date>-validation-smoke/report.md and docs/evidence/<run date>-validation-smoke/results.json`. Read the report. Every A0 row and both Psi4 rows should read `pass`, and the ACONF row should show 1 of 1 reactions within tolerance and the result `incomplete`, because the smoke profile runs one reaction and so its MAD is not compared. If any row reads `FAIL`, stop: use superpowers:systematic-debugging to find the cause, and report the failing rows to the project lead before changing a tolerance or any code, since a tolerance changed to make a test pass would hide the problem it found.
+Expected: `wrote docs/evidence/<run date>-validation-smoke/report.md and docs/evidence/<run date>-validation-smoke/results.json`. Read the report. Every A0 row and both Psi4 rows should read `pass`, and the ACONF row should show 1 of 1 reactions within tolerance and the result `incomplete`, because the smoke profile runs one reaction and so its MAD is not compared. If any row reads `FAIL`, stop: use superpowers:systematic-debugging to find the cause, and report the failing rows to the developer before changing a tolerance or any code, since a tolerance changed to make a test pass would hide the problem it found.
 
 - [ ] **Step 8: Record the per-job timings**
 
@@ -5556,7 +5556,7 @@ Expected: the report and results in `docs/evidence/<run date>-validation-worksta
 Read the whole report and check:
 
 - Tier A0: every CPU-against-GPU row and every Psi4 row reads `pass`. A `FAIL` stops the task, as in Task 15 step 7.
-- Tier A1: for each subset, how many reactions are within 0.10 kcal/mol and whether the MAD is within 0.02 kcal/mol. A1 failures are findings, not code errors: r2SCAN-3c's published values come from other programs' implementations of the D4 and gCP corrections, grids and density fitting. Report them to the project lead with the size of the largest difference, and do not adjust anything to make them pass.
+- Tier A1: for each subset, how many reactions are within 0.10 kcal/mol and whether the MAD is within 0.02 kcal/mol. A1 failures are findings, not code errors: r2SCAN-3c's published values come from other programs' implementations of the D4 and gCP corrections, grids and density fitting. Report them to the developer with the size of the largest difference, and do not adjust anything to make them pass.
 - Tier B: one MD, MAD and RMSD row per subset and method, and no unexpected failed systems.
 - Tier C: a fitted factor for each of the six methods, beside the published ones where they exist; the per-mode tables, where any pair whose scaled harmonic frequency differs from its fundamental by more than 100 cm⁻¹ may be a wrongly ordered pair and goes on the list for the chemist collaborator; and the list of results that are not minima.
 
@@ -5568,7 +5568,7 @@ Expected: every host test passes; every engine test passes with the GPU visible;
 
 - [ ] **Step 5: Record the outcome in the docs**
 
-Add to `docs/decisions.md`, under "Validation reference data", a paragraph that names the workstation report, the engine image digest it ran on, and the fitted factor for each method, each marked provisional. In the summary for the project lead (step 7), propose for the open question "Where do validation runs too large for the RTX 3070 run" that the `full` profile runs on the development machine over several nights until Plan 3's Slurm executor can run it on a cluster.
+Add to `docs/decisions.md`, under "Validation reference data", a paragraph that names the workstation report, the engine image digest it ran on, and the fitted factor for each method, each marked provisional. In the summary for the developer (step 7), propose for the open question "Where do validation runs too large for the RTX 3070 run" that the `full` profile runs on the development machine over several nights until Plan 3's Slurm executor can run it on a cluster.
 
 - [ ] **Step 6: Commit**
 
@@ -5577,9 +5577,9 @@ git add docs/evidence/ src/qchem_workbench/core/data/frequency_scale_factors.jso
 git commit -m "Publish the workstation validation report and the workbench's fitted frequency scale factors"
 ```
 
-- [ ] **Step 7: Report to the project lead**
+- [ ] **Step 7: Report to the developer**
 
-Send the project lead a short summary: the pass counts for tiers A0 and A1, the tier B MAD of each method over the 225 reactions (in kcal/mol and kJ/mol), the fitted factors beside the published ones, every `FAIL` and every pair flagged for the chemist, and the link to the report. Ask before pushing.
+Send the developer a short summary: the pass counts for tiers A0 and A1, the tier B MAD of each method over the 225 reactions (in kcal/mol and kJ/mol), the fitted factors beside the published ones, every `FAIL` and every pair flagged for the chemist, and the link to the report. Ask before pushing.
 
 ## Self-review
 
