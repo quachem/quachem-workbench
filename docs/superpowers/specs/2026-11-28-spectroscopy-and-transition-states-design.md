@@ -110,7 +110,7 @@ The findings below come from the engine image at PySCF 2.15.1, GPU4PySCF 1.9.2 a
 
 - its energy in eV and hartree and its wavelength in nm;
 - its oscillator strength (dimensionless), its transition dipole in atomic units and its spin (singlet or triplet);
-- its dominant orbital pairs, each with its weight and with orbitals named relative to the HOMO and LUMO (for example "HOMO−1 → LUMO, 0.82"). A pair is listed when its weight is at least 0.1 (provisional, a workbench display choice). The weights are the squared amplitudes, normalised so that the weights of a state sum to 1 for TDA and the X² − Y² values do so for TDDFT;
+- its dominant orbital pairs, each with its weight and with orbitals named relative to the HOMO and LUMO (for example "HOMO−1 → LUMO, 0.82"). A pair is listed when its weight is at least 0.1 (provisional, a workbench display choice). The weights are the squared amplitudes, normalised so that the weights of a state sum to 1 for TDA; for TDDFT they are the positive X² − Y² values normalised to sum to 1 (provisional, because X² − Y² terms can be negative and normalising them as they are can give a single pair a weight above 1);
 - the overlap diagnostic Λ of Peach et al. (J. Chem. Phys. 2008, 128, 044118), computed on the DFT grid from the orbital pairs and their amplitudes. For a global hybrid, a state with Λ below 0.3 gets a warning that the method underestimates excitations of this character and that CAM-B3LYP is more reliable. Peach et al. proposed that threshold for B3LYP, so the threshold is provisional;
 - its convergence flag.
 

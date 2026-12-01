@@ -704,7 +704,8 @@
                 "engine_error",
                 "engine_crashed",
                 "engine_patch_record_invalid",
-                "excited_states_not_converged"
+                "excited_states_not_converged",
+                "ground_state_unstable"
               ],
               "type": "string"
             },
@@ -1043,13 +1044,14 @@
           "title": "Rms Gradient Hartree Per Bohr"
         },
         "stage": {
-          "description": "scf: the SCF on the starting structure. optimisation: the geometry optimisation; without a step, its first SCF and gradient are under way. final_scf: the SCF on the optimised structure. hessian: the Hessian of a frequency calculation. ir_intensities: the dipole derivatives that give the IR intensities.",
+          "description": "scf: the SCF on the starting structure. optimisation: the geometry optimisation; without a step, its first SCF and gradient are under way. final_scf: the SCF on the optimised structure. hessian: the Hessian of a frequency calculation. ir_intensities: the dipole derivatives that give the IR intensities. excited_states: the UV-Vis step's SCF and excited states.",
           "enum": [
             "scf",
             "optimisation",
             "final_scf",
             "hessian",
-            "ir_intensities"
+            "ir_intensities",
+            "excited_states"
           ],
           "title": "Stage",
           "type": "string"

@@ -151,7 +151,8 @@ class ProgressOut(BaseModel):
         "scf: the SCF on the starting structure. optimisation: the geometry optimisation; "
         "without a step, its first SCF and gradient are under way. final_scf: the SCF on the "
         "optimised structure. hessian: the Hessian of a frequency calculation. ir_intensities: "
-        "the dipole derivatives that give the IR intensities."))
+        "the dipole derivatives that give the IR intensities. excited_states: the UV-Vis "
+        "step's SCF and excited states."))
     step: int | None = Field(description=(
         "The optimisation step reached, counting each energy and gradient evaluation from 1 for "
         "the starting structure; null outside the optimisation."))

@@ -239,7 +239,7 @@ const THRESHOLDS = { energy_hartree: 1e-6, rms_gradient_hartree_per_bohr: 3e-4, 
   rms_displacement_angstrom: 1.2e-3, max_displacement_angstrom: 1.8e-3 };
 const STAGE_SUMMARY: Record<ProgressOut["stage"], string> = { scf: "SCF on the starting structure",
   optimisation: "optimisation: SCF and gradient on the starting structure", final_scf: "SCF on the optimised structure",
-  hessian: "frequencies (Hessian)", ir_intensities: "IR intensities" };
+  hessian: "frequencies (Hessian)", ir_intensities: "IR intensities", excited_states: "UV-Vis excited states" };
 const OPT_STEPS = 6;
 
 /** The stages each task runs, in the runner's order (core/progress.py, planned_stages). */

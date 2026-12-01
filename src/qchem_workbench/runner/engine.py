@@ -65,24 +65,26 @@ def _finish_composite_ecp(mol, method: str) -> None:
     check_ecp_applied(mol, needed_elements(name, elements)[1] if name else set())
 
 
+def composite_3c_scf(molecule: Molecule, xc: str, method: str, device: str):
+    """The restricted Kohn-Sham object of a composite 3c method. On the CPU it is PySCF's dft3c
+    object, with the method's corrections. GPU4PySCF selects the 3c corrections from the xc
+    name but not the basis, so on the GPU the molecule (basis and, for ωB97X-3c, effective core
+    potentials) comes from PySCF's dft3c setup."""
+    from pyscf import dft
+
+    base = dft.RKS(_mole(molecule, None)).dft3c(xc)
+    _finish_composite_ecp(base.mol, method)
+    if device == "cpu":
+        return base
+    from gpu4pyscf.dft import rks
+
+    return rks.RKS(base.mol, xc=xc)
+
+
 def build_scf(molecule: Molecule, calc: ResolvedCalculation, device: str):
     spec = METHODS[calc.value("method")]
     if spec.kind == "composite-3c":
-        if device == "cpu":
-            from pyscf import dft
-
-            mf = dft.RKS(_mole(molecule, None)).dft3c(spec.pyscf_xc)
-            _finish_composite_ecp(mf.mol, spec.name)
-        else:
-            # GPU4PySCF selects the 3c corrections from the xc name but not the basis, so the
-            # molecule (basis and, for ωB97X-3c, effective core potentials) comes from PySCF's
-            # dft3c setup.
-            from gpu4pyscf.dft import rks
-            from pyscf import dft
-
-            mol = dft.RKS(_mole(molecule, None)).dft3c(spec.pyscf_xc).mol
-            _finish_composite_ecp(mol, spec.name)
-            mf = rks.RKS(mol, xc=spec.pyscf_xc)
+        mf = composite_3c_scf(molecule, spec.pyscf_xc, spec.name, device)
     elif spec.kind == "dft":
         mol = _mole(molecule, calc.value("basis"))
         if device == "cpu":

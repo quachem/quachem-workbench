@@ -17,6 +17,7 @@ const ENDED: readonly JobOut["state"][] = ["finished", "failed", "cancelled"];
 const STAGE_LABEL: Record<ProgressOut["stage"], string> = {
   scf: "SCF on the starting structure", optimisation: "Geometry optimisation",
   final_scf: "SCF on the optimised structure", hessian: "Frequencies (Hessian)", ir_intensities: "IR intensities",
+  excited_states: "UV-Vis excited states",
 };
 
 /** Two significant figures: 3.4e-4. */

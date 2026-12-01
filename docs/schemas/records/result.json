@@ -350,7 +350,8 @@
             "engine_error",
             "engine_crashed",
             "engine_patch_record_invalid",
-            "excited_states_not_converged"
+            "excited_states_not_converged",
+            "ground_state_unstable"
           ],
           "title": "Reason",
           "type": "string"

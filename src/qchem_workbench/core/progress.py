@@ -29,8 +29,9 @@ MAX_READ_BYTES = 1 << 20
 # scf: the SCF on the starting structure (a single point or a frequency job). optimisation: the
 # geometry optimisation; a record without a step marks its start. final_scf: the SCF on the
 # optimised structure. hessian: the residual gradient and the Hessian of a frequency job.
-# ir_intensities: the dipole derivatives that give the IR intensities.
-Stage = Literal["scf", "optimisation", "final_scf", "hessian", "ir_intensities"]
+# ir_intensities: the dipole derivatives that give the IR intensities. excited_states: the
+# UV-Vis step, its own SCF and the excited states (runner/excited.py).
+Stage = Literal["scf", "optimisation", "final_scf", "hessian", "ir_intensities", "excited_states"]
 
 # The stages each task runs, in the runner's order: runner/run.py runs the optimisation, then the
 # SCF on the final structure ("final_scf", or "scf" without an optimisation), then for a
@@ -251,6 +252,7 @@ _STAGE_TEXT: dict[str, str] = {
     "final_scf": "SCF on the optimised structure",
     "hessian": "frequencies (Hessian)",
     "ir_intensities": "IR intensities",
+    "excited_states": "UV-Vis excited states",
 }
 
 
