@@ -1,7 +1,7 @@
 {
   "name": "@qcw/app",
   "private": true,
-  "version": "0.2.1",
+  "version": "0.2.2",
   "type": "module",
   "scripts": {
     "gen:api": "openapi-typescript ../../docs/api/openapi.json -o src/api/schema.d.ts",
@@ -16,7 +16,7 @@
     "screens": "playwright test --config playwright.screens.config.ts"
   },
   "dependencies": {
-    "@qcw/editor": "0.2.1",
+    "@qcw/editor": "0.2.2",
     "@radix-ui/react-slot": "1.5.0",
     "@radix-ui/react-tooltip": "1.4.1",
     "@tanstack/react-query": "5.108.4",
