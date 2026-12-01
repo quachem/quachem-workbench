@@ -56,7 +56,13 @@ def _fake_step(monkeypatch, converged, energies_hartree=None):
     monkeypatch.setattr(excited, "build_uv_vis_scf", lambda molecule, step, device: _FakeScf())
     monkeypatch.setattr(excited, "run_scf", lambda mf: -114.0)
     # The host has no PySCF; the engine test checks the real Λ.
-    monkeypatch.setattr(excited, "overlap_lambda", lambda mf, xy, approximation: [0.5] * len(xy))
+    excited.lambda_calls = []
+
+    def fake_lambda(mf, xy, approximation):
+        excited.lambda_calls.append(len(xy))
+        return [0.5] * len(xy)
+
+    monkeypatch.setattr(excited, "overlap_lambda", fake_lambda)
 
     def run(mf, step, *, spin, nstates):
         e = np.array([0.1 + 0.05 * k for k in range(nstates)])
@@ -85,6 +91,16 @@ def test_an_unconverged_reported_state_fails_the_step_and_the_partial_block_keep
     assert caught.value.reason == "excited_states_not_converged"
     assert caught.value.message.startswith("2 of the 5 requested excited states")
     assert [s.index for s in caught.value.partial_excited_states.states] == [1, 3, 5]
+    # Λ is computed for the 3 converged reported states only
+    assert excited.lambda_calls == [3]
+
+
+def test_unconverged_states_have_no_lambda_and_converged_ones_have_one(monkeypatch, water):
+    excited = _fake_step(monkeypatch, lambda n: [True, False, True, True, True, True, True, True])
+    states = excited._spin_states(excited.build_uv_vis_scf(water, None, "cpu"),
+                                  _step(states=5), "singlet")[0]
+    assert [s.overlap_lambda for s in states] == [0.5, None, 0.5, 0.5, 0.5]
+    assert excited.lambda_calls == [4]
 
 
 def test_unconverged_extra_states_count_only_the_extra_roots_when_min_wavelength_raised_the_count(  # noqa: E501
