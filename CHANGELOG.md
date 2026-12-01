@@ -2,6 +2,19 @@
 
 Each release has one entry, newest first, written from its GitHub release notes. The steps for a release are in [RELEASING.md](RELEASING.md).
 
+## 0.2.2 (early preview)
+
+Quachem Workbench 0.2.2 changes documentation only. The engine and the app behave as in 0.2.1. [Release notes on GitHub](https://github.com/quachem/quachem-workbench/releases/tag/v0.2.2).
+
+### Documentation
+
+- The chemist review packet is now a request for review. The items that benefit most from a chemist's review are labelled "Priority". The page is at https://quachem.org/docs/chemistry-review/.
+- The decision record states the resources that the engine image-build job uses.
+
+### Upgrading
+
+- No engine rebuild is needed.
+
 ## 0.2.1 (early preview)
 
 Quachem Workbench 0.2.1 lets the validation suite fetch the corrected GMTKN55 pages again, and gives the engine image its own version so that this release needs no new engine build. [Release notes on GitHub](https://github.com/quachem/quachem-workbench/releases/tag/v0.2.1).
