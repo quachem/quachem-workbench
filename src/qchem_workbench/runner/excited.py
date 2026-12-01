@@ -7,6 +7,7 @@ excitations use non-equilibrium solvation, the default of the engines' TDDFT() a
 PCM object, which takes the optical dielectric constant n² for the response (the same probe).
 """
 
+import math
 from typing import Literal
 
 import numpy as np
@@ -29,6 +30,10 @@ def build_uv_vis_scf(molecule: Molecule, step: dict[str, ResolvedSetting], devic
     m = UV_VIS_METHODS[step["method"].value]
     if m.kind == "composite-3c":
         mf = composite_3c_scf(molecule, m.pyscf_xc, m.name, device)
+        # The block records step["basis"]; the molecule's basis comes from dft3c.
+        if str(mf.mol.basis).lower() != step["basis"].value:
+            raise RuntimeError(f"{m.display} ran in {mf.mol.basis}, but the step resolved "
+                               f"{step['basis'].value}")
     else:
         mol = _mole(molecule, step["basis"].value)
         if m.kind == "hf":
@@ -61,10 +66,11 @@ def build_uv_vis_scf(molecule: Molecule, step: dict[str, ResolvedSetting], devic
 
 
 def run_excitations(mf, step: dict[str, ResolvedSetting], *, spin: Spin, nstates: int):
-    """(energies in hartree, oscillator strengths, transition dipoles (n, 3), xy, converged)
+    """(energies in hartree, oscillator strengths, transition dipoles (n, 3), xy, converged,
+    the dielectric constant of the TD calculation's solvent object or None in the gas phase)
     for nstates states; TDA, TDDFT, or for Hartree-Fock CIS (TDA) and TDHF (tddft); the
     excitations use non-equilibrium PCM when the SCF has a solvent (TDA() and TDDFT()
-    defaults)."""
+    defaults), so that dielectric constant is the optical one, n² (Task 2 probe)."""
     approx = step["approximation"].value
     hf = UV_VIS_METHODS[step["method"].value].kind == "hf"
     td = mf.TDA() if approx == "tda" else (mf.TDHF() if hf else mf.TDDFT())
@@ -77,7 +83,9 @@ def run_excitations(mf, step: dict[str, ResolvedSetting], *, spin: Spin, nstates
     f = to_numpy(td.oscillator_strength(gauge="length")) if spin == "singlet" else np.zeros_like(e)
     dip = to_numpy(td.transition_dipole()) if spin == "singlet" else np.zeros((len(e), 3))
     xy = [(to_numpy(x), to_numpy(y) if not isinstance(y, int) else None) for x, y in td.xy]
-    return e, f, dip, xy, np.atleast_1d(to_numpy(td.converged)).astype(bool)
+    solvent = getattr(td, "with_solvent", None)
+    eps = None if solvent is None else float(solvent.eps)
+    return e, f, dip, xy, np.atleast_1d(to_numpy(td.converged)).astype(bool), eps
 
 
 def _orbital_label(i: int, a: int, homo: int) -> str:
@@ -113,12 +121,14 @@ def orbital_pairs(xy, mo_occ: np.ndarray, threshold: float = 0.1) -> list[list[O
 def build_states(spin: Spin, e: np.ndarray, f: np.ndarray, dip: np.ndarray, xy, conv: np.ndarray,
                  mo_occ: np.ndarray, count: int) -> list[ExcitedState]:
     """The first `count` states of one spin from the engine's arrays, in order of energy, with
-    orbital pairs for the converged ones. A state with an excitation energy of zero or below
-    means the ground state is unstable for this method, and fails the job."""
+    orbital pairs for the converged ones. A root with an excitation energy of zero or below
+    means the ground state is unstable for this method, and fails the job. The check covers
+    every computed root, the unreported extra roots too; the roots are in order of energy, so
+    such a root is always the lowest and always reported."""
     if np.any(e <= 0):
         raise CalculationFailed(
             "ground_state_unstable",
-            f"A {spin} excited state has a negative excitation energy "
+            f"A {spin} excited state has a zero or negative excitation energy "
             f"({float(e.min()) * HARTREE_TO_EV:.4f} eV), so the ground state is unstable for this "
             "method.",
             suggestions=['Set approximation = "tda" in the [calculation.uv_vis] section; the '
@@ -138,10 +148,13 @@ def build_states(spin: Spin, e: np.ndarray, f: np.ndarray, dip: np.ndarray, xy, 
     ]
 
 
-def _spin_states(mf, step, spin: Spin) -> tuple[list[ExcitedState], list[bool], int]:
+def _spin_states(mf, step, spin: Spin) -> tuple[list[ExcitedState], list[bool], int,
+                                                float | None]:
     """The reported states of one spin with their convergence flags, the convergence flags of
-    the extra states, and the number of states computed. With min_wavelength_nm, the state
-    count is raised until the last reported state reaches the wavelength or the limit."""
+    the extra states, the number of states computed and the TD solvent object's dielectric
+    constant. With min_wavelength_nm, the state count is raised until the last reported state
+    reaches the wavelength or the limit. The extra states are the last `extra_states` roots
+    computed; states between the reported ones and those are neither reported nor extra."""
     states = step["states"].value
     extra = step["extra_states"].value
     max_states = step["max_states"].value
@@ -149,7 +162,7 @@ def _spin_states(mf, step, spin: Spin) -> tuple[list[ExcitedState], list[bool], 
     limit = max_states + extra
     n = states + extra
     while True:
-        e, f, dip, xy, conv = run_excitations(mf, step, spin=spin, nstates=n)
+        e, f, dip, xy, conv, eps = run_excitations(mf, step, spin=spin, nstates=n)
         order = np.argsort(e, kind="stable")
         e, f, dip, conv = e[order], f[order], dip[order], conv[order]
         xy = [xy[k] for k in order]
@@ -166,7 +179,16 @@ def _spin_states(mf, step, spin: Spin) -> tuple[list[ExcitedState], list[bool], 
         n = min(limit, 2 * n)
     count = min(count, max_states, len(e))
     reported = build_states(spin, e, f, dip, xy, conv, to_numpy(mf.mo_occ), count)
-    return reported, [bool(c) for c in conv[count:]], n
+    return reported, [bool(c) for c in conv[n - extra:]], n, eps
+
+
+def _ran(engine_value: float | None, setting: ResolvedSetting, name: str) -> float:
+    """The dielectric constant the engine used, after checking that it is the resolved one,
+    so the recorded block states what ran."""
+    if engine_value is None or not math.isclose(engine_value, setting.value, rel_tol=1e-9):
+        raise RuntimeError(f"the engine used {name} = {engine_value}, but the step resolved "
+                           f"{setting.value}")
+    return engine_value
 
 
 def excited_states(molecule: Molecule, step: dict[str, ResolvedSetting], device: str,
@@ -186,15 +208,22 @@ def excited_states(molecule: Molecule, step: dict[str, ResolvedSetting], device:
     reported: list[ExcitedState] = []
     extra_converged: list[bool] = []
     computed = 0
+    optical: list[float | None] = []
     for s in spins:
-        states, extras, n = _spin_states(mf, step, s)
+        states, extras, n, eps = _spin_states(mf, step, s)
         reported += states
         extra_converged += extras
         computed = max(computed, n)
+        optical.append(eps)
     solvent = step["solvent"].value
     solvation = None if solvent is None else Solvation(
-        model=step["solvent_model"].value, solvent=solvent, epsilon=step["epsilon"].value,
-        epsilon_optical=step["epsilon_optical"].value, equilibrium=step["solvation"].value)
+        model=step["solvent_model"].value, solvent=solvent,
+        epsilon=_ran(float(mf.with_solvent.eps), step["epsilon"], "epsilon"),
+        epsilon_optical=_ran(optical[0], step["epsilon_optical"], "epsilon_optical"),
+        equilibrium=step["solvation"].value)
+    if solvent is not None and len(set(optical)) != 1:
+        raise RuntimeError(f"the singlet and triplet runs used different optical dielectric "
+                           f"constants: {optical}")
 
     def block(states: list[ExcitedState]) -> ExcitedStates:
         return ExcitedStates(

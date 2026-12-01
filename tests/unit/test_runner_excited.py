@@ -42,3 +42,59 @@ def test_a_negative_excitation_energy_fails_the_job_as_an_unstable_ground_state(
 def test_unconverged_states_are_built_without_orbital_pairs():
     states = build_states("singlet", *_arrays([0.15, 0.2], [True, False]), MO_OCC, 2)
     assert [(s.converged, len(s.pairs)) for s in states] == [(True, 1), (False, 0)]
+
+
+class _FakeScf:
+    mo_occ = MO_OCC
+
+
+def _fake_step(monkeypatch, converged, energies_hartree=None):
+    """Replace the engine calls in runner.excited: the SCF returns -114.0 hartree and each TD
+    run returns `nstates` roots with the given convergence flags (as a function of nstates)."""
+    from qchem_workbench.runner import excited
+
+    monkeypatch.setattr(excited, "build_uv_vis_scf", lambda molecule, step, device: _FakeScf())
+    monkeypatch.setattr(excited, "run_scf", lambda mf: -114.0)
+
+    def run(mf, step, *, spin, nstates):
+        e = np.array([0.1 + 0.05 * k for k in range(nstates)])
+        x = np.array([[0.0, 0.0], [1.0, 0.0]])
+        return (e, np.full(nstates, 0.1), np.zeros((nstates, 3)), [(x, None)] * nstates,
+                np.array(converged(nstates)), None)
+
+    monkeypatch.setattr(excited, "run_excitations", run)
+    return excited
+
+
+def _step(**uv_vis):
+    from qchem_workbench.core.calculation import CalculationRequest, Task, resolve
+
+    return resolve(CalculationRequest(task=Task.SINGLE_POINT,
+                                      uv_vis={"basis": "def2-svp", **uv_vis})).uv_vis
+
+
+def test_an_unconverged_reported_state_fails_the_step_and_the_partial_block_keeps_exactly_the_converged_states(  # noqa: E501
+        monkeypatch, water):
+    # 5 states and 3 extra roots; states 2 and 4 did not converge.
+    excited = _fake_step(monkeypatch, lambda n: [True, False, True, False, True, True, True,
+                                                 True])
+    with pytest.raises(CalculationFailed) as caught:
+        excited.excited_states(water, _step(states=5), "cpu", "cpu", None, None, None)
+    assert caught.value.reason == "excited_states_not_converged"
+    assert caught.value.message.startswith("2 of the 5 requested excited states")
+    assert [s.index for s in caught.value.partial_excited_states.states] == [1, 3, 5]
+
+
+def test_unconverged_extra_states_count_only_the_extra_roots_when_min_wavelength_raised_the_count(  # noqa: E501
+        monkeypatch, water):
+    # Roots at 0.10 + 0.05 k hartree; 185 nm (6.70 eV) is first reached by root 4 (6.80 eV).
+    # The first run (5 roots) reports 2 below it, so the count doubles to 10 and 4 are
+    # reported. Roots 5 to 7 are neither reported nor extra; the extra roots are 8 to 10, and
+    # one of them did not converge.
+    def converged(n):
+        return [True] * n if n == 5 else [True] * 4 + [False] * 3 + [False, True, True]
+
+    excited = _fake_step(monkeypatch, converged)
+    block = excited.excited_states(water, _step(states=2, min_wavelength_nm=185.0), "cpu",
+                                   "cpu", None, None, None)
+    assert (len(block.states), block.states_computed, block.unconverged_extra_states) == (4, 10, 1)

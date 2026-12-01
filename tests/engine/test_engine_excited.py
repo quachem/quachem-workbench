@@ -73,6 +73,28 @@ def test_pcm_ethanol_energies_of_formaldehyde_match_a_direct_non_equilibrium_pys
     assert r.solvation.solvent == "ethanol" and r.solvation.epsilon == 24.852
 
 
+def test_the_pcm_block_records_the_dielectric_constants_the_engine_used():
+    r = excited_states(FORMALDEHYDE, step(solvent="ethanol", states=1), "cpu", "cpu", None,
+                       None, None)
+    # Read from PySCF's own solvent objects: the SCF's static value and the non-equilibrium TD
+    # object's optical value, n² of ethanol (Task 2 probe: 24.852 and 1.85259321).
+    mf = dft.RKS(gto.M(atom="He", verbose=0)).PCM()
+    mf.with_solvent.solvent = "ethanol"
+    assert (r.solvation.epsilon, r.solvation.epsilon_optical) == (
+        mf.with_solvent.eps, mf.TDDFT().with_solvent.eps)
+    assert (r.solvation.epsilon, r.solvation.epsilon_optical) == pytest.approx(
+        (24.852, 1.85259321), abs=1e-8)
+
+
+def test_wb97x_3c_resolves_the_basis_its_dft3c_molecule_is_built_in():
+    from qchem_workbench.runner.excited import build_uv_vis_scf
+
+    resolved = resolve(CalculationRequest(task=Task.SINGLE_POINT, device="cpu",
+                                          uv_vis={"method": "wb97x-3c"})).uv_vis
+    assert resolved["basis"].value == "grimme vdzp"
+    assert build_uv_vis_scf(FORMALDEHYDE, resolved, "cpu").mol.basis == "Grimme vDZP"
+
+
 def test_triplets_are_reported_with_zero_oscillator_strength():
     r = excited_states(FORMALDEHYDE, step(spin="triplet", states=2), "cpu", "cpu", None, None, None)
     assert [s.spin for s in r.states] == ["triplet", "triplet"]
@@ -102,5 +124,7 @@ def test_unconverged_states_fail_the_job_and_keep_the_converged_ones():
     with pytest.raises(CalculationFailed) as caught:
         excited_states(FORMALDEHYDE, step(max_cycle=1), "cpu", "cpu", None, None, None)
     assert caught.value.reason == "excited_states_not_converged"
-    assert all(s.converged for s in caught.value.partial_excited_states.states)
+    # One Davidson iteration converges none of the 8 roots, so the partial block is empty;
+    # tests/unit/test_runner_excited.py checks a block that keeps some states.
+    assert caught.value.partial_excited_states.states == ()
     assert any("max_cycle" in t or "TDA" in t for t in caught.value.suggestions)

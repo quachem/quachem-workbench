@@ -151,6 +151,7 @@ def test_what_the_writer_writes_the_reader_reads_back_unchanged(tmp_path):
     (ProgressRecord(at=AT, stage="final_scf"), "SCF on the optimised structure"),
     (ProgressRecord(at=AT, stage="hessian"), "frequencies (Hessian)"),
     (ProgressRecord(at=AT, stage="ir_intensities"), "IR intensities"),
+    (ProgressRecord(at=AT, stage="excited_states"), "UV-Vis excited states"),
     (step(12, -154.07312, -2.1e-5),
      "optimisation step 12: energy -154.0731 hartree, down 2.1e-5; max gradient 3.4e-4"),
     (step(13, -154.07311, 4.0e-6),
@@ -159,8 +160,8 @@ def test_what_the_writer_writes_the_reader_reads_back_unchanged(tmp_path):
     (step(2, -154.0, 0.0),
      "optimisation step 2: energy -154.0000 hartree, unchanged; max gradient 3.4e-4"),
     (ProgressRecord(at=AT, stage="optimisation", step=4), "optimisation step 4"),
-], ids=["scf", "opt-start", "final-scf", "hessian", "ir", "step-down", "step-up", "step-1",
-        "step-unchanged", "step-without-values"])
+], ids=["scf", "opt-start", "final-scf", "hessian", "ir", "excited", "step-down", "step-up",
+        "step-1", "step-unchanged", "step-without-values"])
 def test_each_progress_record_reads_as_one_plain_line(record, text):
     assert summary(record) == text
 
