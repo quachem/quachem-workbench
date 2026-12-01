@@ -2,6 +2,10 @@
 
 Each release has one entry, newest first, written from its GitHub release notes. The steps for a release are in [RELEASING.md](RELEASING.md).
 
+## 0.2.3 (early preview)
+
+Quachem Workbench 0.2.3 changes wording only: the docs, plans and chemist review packet say "the developer" where they said "the project lead". The engine and the app behave as in 0.2.2, and no engine rebuild is needed. [Release notes on GitHub](https://github.com/quachem/quachem-workbench/releases/tag/v0.2.3).
+
 ## 0.2.2 (early preview)
 
 Quachem Workbench 0.2.2 changes documentation only. The engine and the app behave as in 0.2.1. [Release notes on GitHub](https://github.com/quachem/quachem-workbench/releases/tag/v0.2.2).
