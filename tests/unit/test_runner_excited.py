@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from qchem_workbench.runner.errors import CalculationFailed
-from qchem_workbench.runner.excited import build_states, orbital_pairs
+from qchem_workbench.runner.excited import build_states, engine_eps, orbital_pairs
 
 # Two occupied and two virtual orbitals: HOMO is index 1 and LUMO index 2.
 MO_OCC = np.array([2.0, 2.0, 0.0, 0.0])
@@ -116,3 +116,37 @@ def test_unconverged_extra_states_count_only_the_extra_roots_when_min_wavelength
     block = excited.excited_states(water, _step(states=2, min_wavelength_nm=185.0), "cpu",
                                    "cpu", None, None, None)
     assert (len(block.states), block.states_computed, block.unconverged_extra_states) == (4, 10, 1)
+
+
+class _GpuPcm:
+    """GPU4PySCF 1.9.2's PCM: eps stays None after the solvent is named, and get_eps() returns
+    eps when it is set and otherwise the static constant from the solvent table."""
+
+    def __init__(self, eps=None):
+        self.eps = eps
+
+    def get_eps(self):
+        return 24.852 if self.eps is None else self.eps
+
+
+class _CpuPcm:
+    """PySCF 2.15.1's PCM: no get_eps(), and eps is stored when the solvent is named."""
+
+    def __init__(self, eps):
+        self.eps = eps
+
+
+def test_engine_eps_reads_get_eps_when_the_gpu_solvent_object_leaves_eps_unset():
+    assert engine_eps(_GpuPcm()) == 24.852
+
+
+def test_engine_eps_reads_the_optical_constant_the_gpu_td_object_sets_in_eps():
+    assert engine_eps(_GpuPcm(eps=1.852321)) == 1.852321
+
+
+def test_engine_eps_reads_eps_from_a_cpu_solvent_object_without_get_eps():
+    assert engine_eps(_CpuPcm(24.852)) == 24.852
+
+
+def test_engine_eps_is_none_when_the_solvent_object_has_no_constant():
+    assert engine_eps(_CpuPcm(None)) is None

@@ -237,16 +237,21 @@ _GPU_EVIDENCE = ("tests/engine/test_engine_excited_gpu.py; "
                  "docs/evidence/2026-11-28-uv-vis-gpu-agreement")
 
 
-def _gpu_source(basis: str, approximations: str, de: str, df: str) -> str:
-    return (f"Engine tests test_gpu_and_cpu_excitations_agree_in_the_gas_phase (formaldehyde, "
-            f"pyridine and ethylene in {basis}, {approximations}): largest differences {de} eV "
-            f"and {df} ({_GPU_EVIDENCE})")
+def _gpu_source(basis: str, approximations: str, de: str, df: str, triplet_de: str) -> str:
+    return (f"Engine tests test_gpu_and_cpu_excitations_agree_in_the_gas_phase and "
+            f"test_gpu_and_cpu_triplet_excitations_agree_in_the_gas_phase (formaldehyde, "
+            f"pyridine and ethylene in {basis}, {approximations}, singlets and triplets): largest "
+            f"differences {de} eV and {df} for singlets and {triplet_de} eV for triplets, whose "
+            f"oscillator strengths are zero on both devices ({_GPU_EVIDENCE})")
 
 
-def _pcm_gpu_source(basis: str, approximations: str, de: str, df: str) -> str:
-    return (f"Engine tests test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol (formaldehyde, "
-            f"pyridine and ethylene in {basis}, {approximations}, non-equilibrium IEF-PCM "
-            f"ethanol): largest differences {de} eV and {df} ({_GPU_EVIDENCE})")
+def _pcm_gpu_source(basis: str, approximations: str, de: str, df: str, triplet_de: str) -> str:
+    return (f"Engine tests test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol and "
+            f"test_gpu_and_cpu_triplet_excitations_agree_in_iefpcm_ethanol (formaldehyde, "
+            f"pyridine and ethylene in {basis}, {approximations}, singlets and triplets, "
+            f"non-equilibrium IEF-PCM ethanol): largest differences {de} eV and {df} for "
+            f"singlets and {triplet_de} eV for triplets, whose oscillator strengths are zero on "
+            f"both devices ({_GPU_EVIDENCE})")
 
 
 _YANAI = "Yanai, Tew and Handy, Chem. Phys. Lett. 2004, 393, 51; design 2026-11-28 section 2.2"
@@ -291,32 +296,32 @@ UV_VIS_METHODS: dict[str, UvVisMethod] = {m.name: m for m in (
         "This range-separated hybrid is the default because it handles charge-transfer and "
         "Rydberg excitations better than global hybrids. For ordinary valence excitations it "
         "tends to give somewhat higher energies than PBE0.",
-        (True, _gpu_source("def2-SVP", "TDDFT and TDA", "3.27e-6", "3.28e-6")),
-        (True, _pcm_gpu_source("def2-SVP", "TDDFT and TDA", "1.43e-5", "3.35e-6"))),
+        (True, _gpu_source("def2-SVP", "TDDFT and TDA", "3.27e-6", "3.28e-6", "2.95e-6")),
+        (True, _pcm_gpu_source("def2-SVP", "TDDFT and TDA", "1.43e-5", "3.35e-6", "1.62e-5"))),
     _uv("pbe0", "PBE0", "dft", "pbe0", "def2-tzvp", False, True, ("pbe0", "libxc"), _JACQUEMIN,
         "This global hybrid is often close to measured band maxima for valence excitations of "
         "organic molecules. It underestimates charge-transfer excitations; the workbench warns "
         "when a state looks like one.",
-        (True, _gpu_source("def2-SVP", "TDDFT and TDA", "1.82e-5", "9.22e-7")),
-        (True, _pcm_gpu_source("def2-SVP", "TDDFT and TDA", "1.95e-5", "2.34e-6"))),
+        (True, _gpu_source("def2-SVP", "TDDFT and TDA", "1.82e-5", "9.22e-7", "1.97e-5")),
+        (True, _pcm_gpu_source("def2-SVP", "TDDFT and TDA", "1.95e-5", "2.34e-6", "2.52e-5"))),
     _uv("b3lyp", "B3LYP", "dft", "b3lyp", "def2-tzvp", False, True, ("b3lyp", "lyp", "libxc"),
         _JACQUEMIN,
         "This is the most widely used global hybrid, useful for comparison with published work. "
         "It underestimates charge-transfer excitations; the workbench warns when a state looks "
         "like one.",
-        (True, _gpu_source("def2-SVP", "TDDFT and TDA", "1.77e-5", "7.45e-6")),
-        (True, _pcm_gpu_source("def2-SVP", "TDDFT and TDA", "3.20e-5", "2.12e-6"))),
+        (True, _gpu_source("def2-SVP", "TDDFT and TDA", "1.77e-5", "7.45e-6", "1.76e-5")),
+        (True, _pcm_gpu_source("def2-SVP", "TDDFT and TDA", "3.20e-5", "2.12e-6", "3.26e-5"))),
     _uv("wb97x-3c", "ωB97X-3c", "composite-3c", "wb97x-3c", "grimme vdzp", True, False,
         ("wb97x3c", "wb97xv"), _DESIGN,
         "This is a quick screening option. Its compact basis set has no diffuse functions, and "
         "the workbench has found no published excitation benchmark of it.",
-        (True, _gpu_source("vDZP", "TDDFT and TDA", "2.97e-5", "7.09e-6")),
-        (True, _pcm_gpu_source("vDZP", "TDDFT and TDA", "3.49e-5", "5.85e-6"))),
+        (True, _gpu_source("vDZP", "TDDFT and TDA", "2.97e-5", "7.09e-6", "2.90e-5")),
+        (True, _pcm_gpu_source("vDZP", "TDDFT and TDA", "3.49e-5", "5.85e-6", "3.69e-5"))),
     _uv("hf", "Hartree-Fock", "hf", None, "def2-tzvp", False, False, (), _DESIGN,
         "Hartree-Fock (CIS or TDHF) includes no electron correlation and overestimates "
         "excitation energies by about 1 eV or more. It is useful for teaching.",
-        (True, _gpu_source("def2-SVP", "TDHF and CIS", "7.61e-6", "3.30e-6")),
-        (True, _pcm_gpu_source("def2-SVP", "TDHF and CIS", "8.55e-6", "5.28e-6"))),
+        (True, _gpu_source("def2-SVP", "TDHF and CIS", "7.61e-6", "3.30e-6", "8.44e-6")),
+        (True, _pcm_gpu_source("def2-SVP", "TDHF and CIS", "8.55e-6", "5.28e-6", "1.76e-5"))),
 )}
 
 # Ground-state methods the UV-Vis step refuses, with the reason shown to the researcher.

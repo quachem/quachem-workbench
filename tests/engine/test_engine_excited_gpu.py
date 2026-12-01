@@ -1,7 +1,7 @@
-# tests/engine/test_engine_excited_gpu.py
-"""GPU against CPU for each UV-Vis method, in the gas phase and in IEF-PCM ethanol, with the
-step's real settings (5 reported states, 3 extra roots). The step runs on the GPU only for a
-method and phase whose test here passes (docs/evidence/2026-11-28-uv-vis-gpu-agreement)."""
+"""GPU against CPU for each UV-Vis method, in the gas phase and in IEF-PCM ethanol, for singlets
+and triplets, with the step's real settings (5 reported states, 3 extra roots). The step runs on
+the GPU only for a method and phase whose tests here pass
+(docs/evidence/2026-11-28-uv-vis-gpu-agreement)."""
 
 import pytest
 
@@ -40,8 +40,8 @@ ETHYLENE = Molecule.from_xyz(
 MOLECULES = {"formaldehyde": FORMALDEHYDE, "pyridine": PYRIDINE, "ethylene": ETHYLENE}
 
 
-def both(molecule, method, basis, approximation, solvent=None):
-    uv = {"method": method, "approximation": approximation, "states": 5}
+def both(molecule, method, basis, approximation, solvent=None, spin="singlet"):
+    uv = {"method": method, "approximation": approximation, "states": 5, "spin": spin}
     if basis:
         uv["basis"] = basis
     if solvent:
@@ -85,3 +85,35 @@ def test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol(molecule, method, basis
     assert gpu.solvation.epsilon == cpu.solvation.epsilon
     assert gpu.solvation.epsilon_optical == cpu.solvation.epsilon_optical
     check(cpu, gpu)
+
+
+def check_triplets(cpu, gpu):
+    """Triplet energies agree to 1e-4 eV, and both devices report zero oscillator strength,
+    since a singlet-to-triplet transition is spin-forbidden."""
+    assert [s.spin for s in cpu.states + gpu.states] == ["triplet"] * 10
+    assert [s.energy_ev for s in gpu.states] == pytest.approx(
+        [s.energy_ev for s in cpu.states], abs=1e-4)
+    assert [s.oscillator_strength for s in cpu.states + gpu.states] == [0.0] * 10
+
+
+@pytest.mark.parametrize("molecule", list(MOLECULES))
+@pytest.mark.parametrize("method,basis", METHODS)
+@pytest.mark.parametrize("approximation", ["tddft", "tda"])
+def test_gpu_and_cpu_triplet_excitations_agree_in_the_gas_phase(molecule, method, basis,
+                                                                approximation):
+    cpu, gpu = both(MOLECULES[molecule], method, basis, approximation, spin="triplet")
+    report(f"gas-triplet {molecule} {method} {approximation}", cpu, gpu)
+    check_triplets(cpu, gpu)
+
+
+@pytest.mark.parametrize("molecule", list(MOLECULES))
+@pytest.mark.parametrize("method,basis", METHODS)
+@pytest.mark.parametrize("approximation", ["tddft", "tda"])
+def test_gpu_and_cpu_triplet_excitations_agree_in_iefpcm_ethanol(molecule, method, basis,
+                                                                 approximation):
+    cpu, gpu = both(MOLECULES[molecule], method, basis, approximation, solvent="ethanol",
+                    spin="triplet")
+    report(f"pcm-triplet {molecule} {method} {approximation}", cpu, gpu)
+    assert gpu.solvation.epsilon == cpu.solvation.epsilon
+    assert gpu.solvation.epsilon_optical == cpu.solvation.epsilon_optical
+    check_triplets(cpu, gpu)

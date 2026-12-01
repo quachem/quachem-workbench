@@ -1,6 +1,6 @@
 # Engine probe for PCM excitations, TDHF and the solvent table
 
-Run on 2026-11-30 by Claude for the project lead, as the second probe for the UV-Vis plan. The probe of 2026-11-27 (`../2026-11-27-spectroscopy-ts-probe/`) covered gas-phase TDDFT and TDA only. This probe checks IEF-PCM excitations and TDHF on the CPU and the GPU. It is not a validation run, and its first GPU timings include one-time CuPy kernel compilation. Every case asked for 5 states with no extra roots.
+Run on 2026-11-30 by Claude for the developer, as the second probe for the UV-Vis plan. The probe of 2026-11-27 (`../2026-11-27-spectroscopy-ts-probe/`) covered gas-phase TDDFT and TDA only. This probe checks IEF-PCM excitations and TDHF on the CPU and the GPU. It is not a validation run, and its first GPU timings include one-time CuPy kernel compilation. Every case asked for 5 states with no extra roots.
 
 ## Machine and image
 
