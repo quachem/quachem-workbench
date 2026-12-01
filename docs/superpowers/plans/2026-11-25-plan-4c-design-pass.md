@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Give the browser interface the "Instrument" look the project lead chose (2026-11-25): Tailwind CSS 4 and shadcn components on the workbench's own theme, light and dark themes with a follow-the-system mode, four accent colours chosen in Settings, Inter and JetBrains Mono shipped with the bundle, and every screen of Plans 4a and 4b restyled, with no change to what the interface says or does.
+**Goal:** Give the browser interface the "Instrument" look the developer chose (2026-11-25): Tailwind CSS 4 and shadcn components on the workbench's own theme, light and dark themes with a follow-the-system mode, four accent colours chosen in Settings, Inter and JetBrains Mono shipped with the bundle, and every screen of Plans 4a and 4b restyled, with no change to what the interface says or does.
 
 **Architecture:** `web/app/src/ui/tokens.ts` stays the single source of the colours. A script writes them to `tokens.css` as CSS variables for each theme and accent, and Tailwind maps the variables to utility classes in `theme.css`, which Vite compiles to one static stylesheet. shadcn components are copied into `src/components/ui` with the shadcn CLI and adapted to the theme, the CSP and the approved dependencies. A classic script file loaded at the top of `<head>` puts the theme and accent classes on `<html>` before the first paint, from a cookie the Settings page writes.
 
@@ -23,21 +23,21 @@ No code in this plan has run in the repository.
 ## Global Constraints
 
 - Everything in Plan 4a's and Plan 4b's Global Constraints applies.
-- The interface page keeps its Content-Security-Policy, `default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`. The one exception is `font-src 'self'`, which Task 12 adds (decided 2026-11-25 by Claude for the project lead, so the approved Inter and JetBrains Mono files can load; fonts from any other origin stay blocked). Without it the browser refuses every font file, because `font-src` falls back to `default-src 'none'`.
+- The interface page keeps its Content-Security-Policy, `default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`. The one exception is `font-src 'self'`, which Task 12 adds (decided 2026-11-25 by Claude for the developer, so the approved Inter and JetBrains Mono files can load; fonts from any other origin stay blocked). Without it the browser refuses every font file, because `font-src` falls back to `default-src 'none'`.
 - No inline `<script>` or `<style>`, no created `<style>` element, no `insertRule`, and no `style` attribute in HTML. React `style` props are allowed, because React applies them through the CSSOM. `scripts/check-bundle.mjs` must pass.
 - Tailwind compiles at build time to a static CSS file. Only the interface entry imports `theme.css`; the sketcher page (`sketcher.html`) never loads Tailwind.
-- Runtime dependencies are only those approved: Tailwind CSS 4, Radix UI primitives, class-variance-authority, clsx, tailwind-merge, lucide-react, Inter and JetBrains Mono. Every other runtime package is a proposal for the project lead, and the plan uses none. The shadcn CLI installs `cn` and `radix-ui`; Task 1 removes both.
+- Runtime dependencies are only those approved: Tailwind CSS 4, Radix UI primitives, class-variance-authority, clsx, tailwind-merge, lucide-react, Inter and JetBrains Mono. Every other runtime package is a proposal for the developer, and the plan uses none. The shadcn CLI installs `cn` and `radix-ui`; Task 1 removes both.
 - Only Radix primitives that add no styles at run time are used: `@radix-ui/react-slot` and `@radix-ui/react-tooltip`. Dialog, AlertDialog, Popover, Select, DropdownMenu, ContextMenu, Menubar, Sheet and ScrollArea are never used.
 - WCAG 2.2: 4.5:1 for text and 3:1 for control borders, focus indicators and meaningful graphics, in both themes with every accent. `tokens.test.ts` checks every combination.
 - Every screen works from the keyboard. Existing keyboard behaviour (row navigation, tabs, `g` shortcuts, `?`, `/`, Alt+Up and Alt+Down, Escape) is unchanged.
 - Behaviour and wording do not change. These must stay exactly as they are: the stand-in label "Stand-in data: no calculation was run..." in every view and export, the empty citation lists, "Provisional defaults (pending expert review): ...", "NOT A MINIMUM: imaginary frequencies present", "All results are gas-phase values.", the connection display (colour, icon, text label and tooltip for each connection; a dropped connection never shows a job as failed), and the session-key rule (only `api/http.ts` reads it). The contract test and the invariants suite are not edited.
 - Existing tests keep passing. A test changes only when it asserts a class name, a CSS variable name or a DOM structure that this pass changes, and each such change is listed in its task with the reason.
 - The working name stays "qchem-workbench" with "working name" beside it. The look imitates no commercial chemistry product.
-- Commits carry the project lead's identity only: no co-author trailer and no "Generated with" footer. This plan's executor commits at each task's end under the project lead's standing go-ahead for milestone commits, and asks before pushing.
+- Commits carry the developer's identity only: no co-author trailer and no "Generated with" footer. This plan's executor commits at each task's end under the developer's standing go-ahead for milestone commits, and asks before pushing.
 
 ## The Instrument look
 
-Values come from the mockup `Main.dc.html` (`renderVals()`), which the project lead chose on 2026-11-25. The look is a calm slate-neutral desktop with one accent colour, a compact table and pill-shaped status badges.
+Values come from the mockup `Main.dc.html` (`renderVals()`), which the developer chose on 2026-11-25. The look is a calm slate-neutral desktop with one accent colour, a compact table and pill-shaped status badges.
 
 ### Layout
 
@@ -110,7 +110,7 @@ Plan 4b's `check-bundle.mjs` limits the JavaScript the interface page loads to 4
 - 19 lucide icons: about 7 kB;
 - Slot: about 2 kB.
 
-The page will load about 540 to 550 kB. Task 3 measures the real figure and sets the budget to it, rounded up to the next 10 kB plus 20 kB of headroom. That is a decision for the project lead (see "Decisions for the project lead"). The budget still catches what it was made for, which is the sketcher's 21 MB chunk reaching the interface page.
+The page will load about 540 to 550 kB. Task 3 measures the real figure and sets the budget to it, rounded up to the next 10 kB plus 20 kB of headroom. That is a decision for the developer (see "Decisions for the developer"). The budget still catches what it was made for, which is the sketcher's 21 MB chunk reaching the interface page.
 
 ---
 
@@ -730,7 +730,7 @@ Append to `docs/decisions.md`:
 ```markdown
 ## Interface design pass (Plan 4c)
 
-Decided 2026-11-25 by the project lead (the look, the accents, Inter and JetBrains Mono) and by Claude for the project lead (the rest). Each licence below was read from the project's own repository on <date of the run>.
+Decided 2026-11-25 by the developer (the look, the accents, Inter and JetBrains Mono) and by Claude for the developer (the rest). Each licence below was read from the project's own repository on <date of the run>.
 
 | Package (version) | Shipped | Licence | Source | Notes |
 |---|---|---|---|---|
@@ -743,7 +743,7 @@ Decided 2026-11-25 by the project lead (the look, the accents, Inter and JetBrai
 | lucide-react (1.80.0) | yes | ISC | [LICENSE](https://github.com/lucide-icons/lucide/blob/main/LICENSE) | The licence file also states that some icons derive from Feather, under the MIT licence; both notices are in the package's LICENSE. |
 | shadcn/ui components (CLI 4.23.0) | yes, as source | MIT | [LICENSE.md](https://github.com/shadcn-ui/ui/blob/main/LICENSE.md) | Copied into `web/app/src/components/ui` with `npx shadcn@4.23.0 add`, then adapted (below). The CLI is run with npx and is not a dependency. |
 
-- **The Instrument look.** The project lead chose it from three mockups on 2026-11-25. Its values are in `web/app/src/ui/tokens.ts`. Three failed WCAG 2.2 and were changed: light muted #64748b to #5e6e82 (4.34:1 on the header fill and three accent tints), light control #cbd5e1 to #7b8aa0 (1.48:1 against the surface; a control border needs 3:1), and dark control #334155 to #64748b (1.73:1). `dotError` (#dc2626 light, #f87171 dark) was added because the mockup had none. `tokens.test.ts` checks every pair in both themes with each of the four accents.
+- **The Instrument look.** The developer chose it from three mockups on 2026-11-25. Its values are in `web/app/src/ui/tokens.ts`. Three failed WCAG 2.2 and were changed: light muted #64748b to #5e6e82 (4.34:1 on the header fill and three accent tints), light control #cbd5e1 to #7b8aa0 (1.48:1 against the surface; a control border needs 3:1), and dark control #334155 to #64748b (1.73:1). `dotError` (#dc2626 light, #f87171 dark) was added because the mockup had none. `tokens.test.ts` checks every pair in both themes with each of the four accents.
 - **Only the workbench's colours exist as Tailwind utilities.** `theme.css` clears Tailwind's stock palette (`--color-*: initial`), so a class such as `bg-red-500` does nothing. Every colour on a screen is a theme token and is covered by the contrast test.
 - **Radix primitives.** Only Slot and Tooltip are used. The page policy refuses styles added at run time. `react-style-singleton` (through `react-remove-scroll`) creates `<style>` elements, and Dialog, AlertDialog, Popover, Select and the menus use it. Select and ScrollArea also render a `<style>` element. These were read from each package's built code on 2026-11-25. `src/test/components.test.ts` fails if a shipped Radix package reaches any of them. Native `<dialog>`, `<select>`, checkboxes and radio buttons stay in use. They are accessible as they are, they keep form semantics and the existing tests, and they keep the bundle small.
 - **How the shadcn components were adapted.** shadcn 4.23.0's components import `cn` from the npm package `cn` and primitives from the `radix-ui` bundle, and the CLI installs both. Neither is approved, so both were uninstalled. The imports now name `@/lib/utils` (clsx and tailwind-merge) and the individual `@radix-ui/react-*` packages. Other changes: the animation classes that need tw-animate-css were removed; the `dark:` variants were removed, because the theme variables carry both themes; the half-transparent focus ring (`ring-ring/50`, below 3:1) was replaced by a solid 2 px outline in the accent colour; controls are 32 px high; and the destructive button is an outline in the error colour, because white text on the dark theme's error colour gives 2.8:1. `components.test.ts` checks the first three of these.
@@ -1406,7 +1406,7 @@ The Approvals item's accessible name stays "Approvals (2)": the brackets are in 
 - [ ] **Step 5: Set the bundle budget from the measured size.** Run `cd web && npm run build`. If it fails with "the interface page loads N bytes of JavaScript, over its budget of 480000", set `MAIN_JS_BUDGET` in `web/app/scripts/check-bundle.mjs` to N rounded up to the next 10,000, plus 20,000. Replace the comment above it with: `/** The most JavaScript, in bytes, the interface page may load. It was 434 kB before the sketcher was added; the shared React chunk added a few kB; Plan 4c's Tailwind helpers, Radix Tooltip and lucide icons measured <N> bytes in all (docs/decisions.md), and the budget keeps 20 kB above that. */`. Run the build again.
 Expected: "bundle check passed (interface <N> bytes ...)".
 
-Add to the Plan 4c section of `docs/decisions.md`: `- **Bundle budget.** The interface page loaded <N> bytes of JavaScript after the design pass (453,191 before). Radix Tooltip with floating-ui accounts for about 53 kB, the class helpers for 29 kB and the icons for 7 kB. The budget is <budget> bytes; it still fails a build that pulls the sketcher's chunk into the interface page.` (the project lead approves the new figure; see "Decisions for the project lead".)
+Add to the Plan 4c section of `docs/decisions.md`: `- **Bundle budget.** The interface page loaded <N> bytes of JavaScript after the design pass (453,191 before). Radix Tooltip with floating-ui accounts for about 53 kB, the class helpers for 29 kB and the icons for 7 kB. The budget is <budget> bytes; it still fails a build that pulls the sketcher's chunk into the interface page.` (the developer approves the new figure; see "Decisions for the developer".)
 
 - [ ] **Step 6: Run the tests and look at the shell.** Run `cd web/app && npx vitest run && npm run e2e:mock`.
 Expected: PASS. In `npm run dev`, check from the keyboard: the skip link appears on the first Tab, Tab reaches each chip and its tooltip opens and closes with Escape, the theme button switches the theme, `g j` and `?` work, and the shortcut dialog closes with Escape.
@@ -2191,7 +2191,7 @@ Expected: PASS.
 - [ ] **Step 6: Record the decision.** Add to the Plan 4c section of `docs/decisions.md`:
 
 ```markdown
-- **Inter and JetBrains Mono.** Approved by the project lead on 2026-11-25. Inter 4.1 ([LICENSE.txt](https://github.com/rsms/inter/blob/v4.1/LICENSE.txt)) and JetBrains Mono 2.304 ([OFL.txt](https://github.com/JetBrains/JetBrainsMono/blob/v2.304/OFL.txt)) are under the SIL Open Font License 1.1, read on <date>. Neither names a Reserved Font Name. The OFL allows bundling the fonts with software when the licence goes with them, and the manifest and the Settings page carry both licence texts. The files come unmodified from the GitHub release archives (SHA-256 in `web/vendored.json`). Subsetting is allowed but not done: the host has no subsetting tool, and the three files (InterVariable.woff2, JetBrains Mono Regular and Medium, 538 kB together) are served from this computer. They are not npm packages, so `web/vendored.json` records them; `npm run check-licences` checks each file against its reviewed sum and each licence file's first line.
+- **Inter and JetBrains Mono.** Approved by the developer on 2026-11-25. Inter 4.1 ([LICENSE.txt](https://github.com/rsms/inter/blob/v4.1/LICENSE.txt)) and JetBrains Mono 2.304 ([OFL.txt](https://github.com/JetBrains/JetBrainsMono/blob/v2.304/OFL.txt)) are under the SIL Open Font License 1.1, read on <date>. Neither names a Reserved Font Name. The OFL allows bundling the fonts with software when the licence goes with them, and the manifest and the Settings page carry both licence texts. The files come unmodified from the GitHub release archives (SHA-256 in `web/vendored.json`). Subsetting is allowed but not done: the host has no subsetting tool, and the three files (InterVariable.woff2, JetBrains Mono Regular and Medium, 538 kB together) are served from this computer. They are not npm packages, so `web/vendored.json` records them; `npm run check-licences` checks each file against its reviewed sum and each licence file's first line.
 - **The shadcn component source** is MIT. Its licence text is `web/licences/shadcn-ui-LICENSE.md`, and `web/vendored.json` lists the copied files.
 ```
 
@@ -2295,7 +2295,7 @@ Add `"fonts.spec.ts"` to `testMatch` in `web/app/playwright.service.config.ts`.
 Run: `cd web && npm run build && cd app && npm run e2e:service`
 Expected: PASS, the demonstration path, the sketcher and the fonts.
 
-- [ ] **Step 5: Record the decision.** Add to the Plan 4c section of `docs/decisions.md`: `- **The interface page's policy allows fonts from the service** (font-src 'self'), approved by the project lead on <date>. Without it, default-src 'none' refuses the bundle's font files. The sketcher page's policy stays without font-src.`
+- [ ] **Step 5: Record the decision.** Add to the Plan 4c section of `docs/decisions.md`: `- **The interface page's policy allows fonts from the service** (font-src 'self'), approved by the developer on <date>. Without it, default-src 'none' refuses the bundle's font files. The sketcher page's policy stays without font-src.`
 
 - [ ] **Step 6: Commit.**
 
@@ -2306,7 +2306,7 @@ git commit -m "Load Inter and JetBrains Mono from the bundle, with font-src 'sel
 
 ---
 
-### Task 13: Light and dark screenshots for the project lead, and the final check
+### Task 13: Light and dark screenshots for the developer, and the final check
 
 **Files:**
 - Create: `web/app/e2e/screens.spec.ts`, `web/app/playwright.screens.config.ts`
@@ -2388,7 +2388,7 @@ In `web/app/package.json`, add `"screens": "playwright test --config playwright.
 - [ ] **Step 2: Take the screenshots.**
 
 Run: `cd web/app && npm run screens`
-Expected: 3 passed; 22 full-page screenshots in `screenshots/light-teal/` and `screenshots/dark-teal/`, and 8 of the selected job row in `screenshots/<theme>-<accent>/`. Give the project lead the folder path. Look through every image before sending: check the header, the navigation, the tables and the markings in both themes, and that no text is clipped at 1440 by 900.
+Expected: 3 passed; 22 full-page screenshots in `screenshots/light-teal/` and `screenshots/dark-teal/`, and 8 of the selected job row in `screenshots/<theme>-<accent>/`. Give the developer the folder path. Look through every image before sending: check the header, the navigation, the tables and the markings in both themes, and that no text is clipped at 1440 by 900.
 
 - [ ] **Step 3: Run the full check.**
 
@@ -2412,7 +2412,7 @@ git commit -m "Take light and dark screenshots of every main screen, and of the 
 
 ---
 
-## Decisions for the project lead
+## Decisions for the developer
 
 1. **`font-src 'self'` on the interface page's policy.** The approved fonts cannot load under the policy as it stands, because `font-src` falls back to `default-src 'none'`. Adding `font-src 'self'` allows only font files that the service itself serves. Task 12 waits for this. Without it the interface uses the system typefaces (Segoe UI and Cascadia Mono on Windows), and everything else in the plan works.
 2. **The JavaScript budget.** The interface page will load about 540 to 550 kB of JavaScript against Plan 4b's 480 kB limit. Radix Tooltip accounts for about 53 kB, tailwind-merge with the class helpers for 29 kB, and the icons for 7 kB. Task 3 sets the budget to the measured size plus 20 kB. The other option is to keep the hand-made CSS tooltip and add Escape handling to it. That saves about 53 kB, but it gives up Radix's positioning within the window and its hover rules for WCAG 1.4.13.

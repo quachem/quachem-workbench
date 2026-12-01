@@ -26,7 +26,7 @@
 - Host code runs on Windows, macOS and Linux. Host tests run in continuous integration on all three.
 - The existing `qcw` JSON contract stays as it is in Plan 2a: one JSON document per command, schemas named `qcw.<thing>.v1`, exit codes 0, 1, 2, 3, 4 and 130.
 - Tests are named for one behaviour and its outcome, and use visible fixtures with literal expected values. Invariant tests state each guarantee in plain English.
-- Commits carry the project lead's identity only, with no co-author trailer and no generated-by footer, and happen only with the project lead's go-ahead (CLAUDE.md and the standing go-ahead to commit at milestones).
+- Commits carry the developer's identity only, with no co-author trailer and no generated-by footer, and happen only with the developer's go-ahead (CLAUDE.md and the standing go-ahead to commit at milestones).
 - READMEs keep each paragraph and list item on one line.
 - The host has no C compiler. Engine code and engine tests run inside the container. Host tests pass without PySCF installed.
 
@@ -375,7 +375,7 @@ Append:
 ```markdown
 ## The engine image installs pinned, hashed packages and runs as an unprivileged user
 
-Decided 2026-11-24 by Claude for the project lead, from the Plan 1 final review.
+Decided 2026-11-24 by Claude for the developer, from the Plan 1 final review.
 
 - Ubuntu packages come from the Ubuntu snapshot service at a fixed time (`UBUNTU_SNAPSHOT` in `container/engine/Dockerfile`, read by apt from `http://snapshot.ubuntu.com/ubuntu/<time>`), and `container/engine/apt-packages.txt` pins `python3`, `python3-venv` and `ca-certificates`. apt verifies the snapshot with the Ubuntu archive keyring, so plain HTTP is safe. The CUDA apt source is removed, because the image installs no CUDA packages beyond the base. git is no longer installed.
 - Every Python package is installed with `pip install --require-hashes --no-deps` from `requirements.lock`, `build.lock` (hatchling 1.33.0 and setuptools 84.2.1) and, in the engine-test image only, `test.lock` (pytest 9.2.0), and the workbench itself is built with `--no-build-isolation`, so no step downloads an unpinned build tool. `pip check` confirms the set is complete. pip 24.0 comes from the pinned `python3-venv` package. pyscf-properties is installed from the archive of commit `4eee5a43`, because pip can hash an archive but not a git checkout.
@@ -882,7 +882,7 @@ Append:
 ```markdown
 ## Basis-set names and element coverage are checked on the host before a job is written
 
-Decided 2026-11-24 by Claude for the project lead, from the Plan 1 final review.
+Decided 2026-11-24 by Claude for the developer, from the Plan 1 final review.
 
 PySCF 2.15.1 accepts a basis name in three ways (`pyscf/gto/basis/__init__.py`, `load`): a name in its `ALIAS` table after `_format_basis_name` (lower case, without hyphens, underscores or spaces), a Pople name matching `_is_pople_basis`, or any name that basis-set-exchange knows, which PySCF asks when the first two fail. It also falls back to basis-set-exchange for an element that a PySCF basis file lacks. The host has no PySCF, so `scripts/basis_coverage.py` records PySCF's answer inside the engine image in `src/qchem_workbench/core/basis_coverage.json`: every `ALIAS` name with the version-1 elements that `load` returns, and every basis-set-exchange name with the elements in its metadata. `resolve()` rejects an unknown name with close matches, and `qcw run` rejects a basis that lacks an element of a molecule, before any bundle is written. `tests/engine/test_engine_basis.py` checks that the file was made with the pinned engine and that the host's key functions match PySCF and basis-set-exchange. Composed Pople names such as `6-31+G(2df,p)` are accepted by pattern, and the engine checks their element coverage, which is a documented limit. The auxiliary basis for density fitting is not checked on the host.
 ```
@@ -1624,7 +1624,7 @@ Append:
 ```markdown
 ## The local executor reports GONE and UNKNOWN, labels its containers and runs each job in an allocation
 
-Decided 2026-11-24 by Claude for the project lead, from the Plan 1 final review.
+Decided 2026-11-24 by Claude for the developer, from the Plan 1 final review.
 
 - `status()` reports `GONE` for a container that no longer exists and `UNKNOWN` (with the reason in `last_error`) when Docker cannot be asked; it never reports a job as failed because Docker was unreachable. The job manager settles a GONE job from its result file, and `run_to_completion` does the same.
 - The executor keeps no record of cancels. The job manager records a cancel in the job's history, so it survives a restart, and `cancel()` treats an already removed container as cancelled.
@@ -3150,7 +3150,7 @@ Append:
 ```markdown
 ## Project folders hold every record, and the SQLite index is rebuilt from them
 
-Decided 2026-11-24 by Claude for the project lead (spec section 4, Storage).
+Decided 2026-11-24 by Claude for the developer (spec section 4, Storage).
 
 - A project folder holds `project.json`, `sets/<set id>.json` and `jobs/<job id>/` with `job.json`, `events.jsonl` and the job bundle. `project.json`, set files and `job.json` are written once, atomically, and never changed. Everything that happens to a job is an event appended to `events.jsonl`, flushed and synced before the call returns, and the job's state is folded from those events. A crash mid-write leaves at most one torn last line, which readers ignore and the next append removes. A new job folder is written under a `.tmp-` name and renamed into place.
 - The workbench's own data folder holds `projects.json`, the list of registered project folders, beside the SQLite index. The index caches each project, set and job (its spec and folded status as JSON) for queries. It is rebuilt when its file is missing or corrupt, when its schema version differs, when the previous service run did not stop cleanly, and after any failed index write; `rebuild_index()` reports folders and jobs it could not read and continues with the rest.
@@ -3838,7 +3838,7 @@ Append:
 ```markdown
 ## Scheduling rules
 
-Decided 2026-11-24 by Claude for the project lead (spec section 3, Scheduling). `jobs/scheduler.py` applies them, and `tests/unit/test_scheduler.py` tests each one.
+Decided 2026-11-24 by Claude for the developer (spec section 3, Scheduling). `jobs/scheduler.py` applies them, and `tests/unit/test_scheduler.py` tests each one.
 
 - Each target's queue is ordered by priority (higher first), then queue position, then creation time. A job held for its own reason (its start time, a run window, a dependency, an approval, a nearly full disk, an unreachable target) does not block a later job that can start.
 - A target never runs more jobs at once than its `max_concurrent` setting, which is 1 for the local target by default, because one DFT job uses every core well.
@@ -5269,7 +5269,7 @@ Append:
 ```markdown
 ## The job manager settles jobs from their result files and reconciles them after a restart
 
-Decided 2026-11-24 by Claude for the project lead (spec sections 3 and 4).
+Decided 2026-11-24 by Claude for the developer (spec sections 3 and 4).
 
 - A job's state moves queued, submitted, running, then finished, failed or cancelled. FINISHED means the runner finished and the result file is readable; the job's outcome is the result's `status`, so a calculation that failed is a finished job whose outcome is `failed`. FAILED means the job produced no usable result: the target refused it (`submission_failed`), the engine stopped without a result (`engine_crashed`, or `disk_full` when the project's disk had less than its minimum free space), the container was removed first (`container_vanished`), the result could not be read (`result_unreadable`), or a dependency failed (`dependency_failed`).
 - When the target cannot be asked (`UNKNOWN`), the job keeps its last known state, the view marks it as not current, and `last_confirmed_at` says when it was last confirmed. No job fails because Docker or a connection is down.
@@ -5684,7 +5684,7 @@ Append to `docs/decisions.md`:
 ```markdown
 ## Host tests run in continuous integration on Windows, macOS and Linux
 
-Decided 2026-11-24 by Claude for the project lead. `.github/workflows/host-tests.yml` runs the host unit and invariant tests and ruff on Ubuntu 24.04, Windows Server 2025 and macOS 15 with Python 3.12 and the locked environment (`uv sync --locked`). The background service in Plan 2b has code for each operating system, and the RDKit embedding hash (`test_ethanol_embedding_matches_the_locked_rdkit_version`) needed a Linux run (Plan 1 final review). Engine and Docker tests stay on the development machine, because hosted runners have no NVIDIA GPU; the containerised Slurm cluster joins continuous integration in Plan 3.
+Decided 2026-11-24 by Claude for the developer. `.github/workflows/host-tests.yml` runs the host unit and invariant tests and ruff on Ubuntu 24.04, Windows Server 2025 and macOS 15 with Python 3.12 and the locked environment (`uv sync --locked`). The background service in Plan 2b has code for each operating system, and the RDKit embedding hash (`test_ethanol_embedding_matches_the_locked_rdkit_version`) needed a Linux run (Plan 1 final review). Engine and Docker tests stay on the development machine, because hosted runners have no NVIDIA GPU; the containerised Slurm cluster joins continuous integration in Plan 3.
 ```
 
 - [ ] **Step 6: Commit**
@@ -5694,10 +5694,10 @@ git add .github/workflows/host-tests.yml tests/invariants/test_invariants.py doc
 git commit -m "Add the job-state and storage invariants, run host tests on three operating systems, and record the Plan 2a test run"
 ```
 
-- [ ] **Step 7: Read the first CI run (after the project lead pushes the branch)**
+- [ ] **Step 7: Read the first CI run (after the developer pushes the branch)**
 
-Ask the project lead before pushing. After the push, run `gh run list --workflow host-tests.yml --limit 1` and `gh run view <run id> --log | grep -E "test_ethanol_embedding|passed|failed"`.
-Expected: all three jobs pass, including `test_ethanol_embedding_matches_the_locked_rdkit_version` on `ubuntu-24.04`. Add the run's URL and result to `docs/evidence/plan-2a-test-run.md`. If the ethanol hash differs on Linux or macOS, stop and report it to the project lead: it means RDKit embeds the same SMILES into different starting geometries on different operating systems, which affects reproducibility, and the fix needs his decision.
+Ask the developer before pushing. After the push, run `gh run list --workflow host-tests.yml --limit 1` and `gh run view <run id> --log | grep -E "test_ethanol_embedding|passed|failed"`.
+Expected: all three jobs pass, including `test_ethanol_embedding_matches_the_locked_rdkit_version` on `ubuntu-24.04`. Add the run's URL and result to `docs/evidence/plan-2a-test-run.md`. If the ethanol hash differs on Linux or macOS, stop and report it to the developer: it means RDKit embeds the same SMILES into different starting geometries on different operating systems, which affects reproducibility, and the fix needs his decision.
 
 ---
 

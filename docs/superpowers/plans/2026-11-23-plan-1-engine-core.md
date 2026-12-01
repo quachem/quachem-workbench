@@ -25,7 +25,7 @@
 - Every result is labelled as a gas-phase value.
 - r2SCAN-3c runs on the CPU only until a GPU4PySCF release passes the GPU-against-CPU engine tests (spec chemistry defaults table).
 - Tests are named for one behaviour and its outcome, and use visible fixtures with literal expected values.
-- Commits carry the project lead's identity only, with no co-author trailer and no generated-by footer, and they happen only when the project lead has said to go ahead (CLAUDE.md).
+- Commits carry the developer's identity only, with no co-author trailer and no generated-by footer, and they happen only when the developer has said to go ahead (CLAUDE.md).
 - READMEs keep each paragraph and list item on one line.
 - The host has no C compiler. Engine code and engine tests run inside the container. Host tests must pass without PySCF installed.
 
@@ -236,7 +236,7 @@ The setup below is verified on Windows 11 with Git Bash, Docker Desktop (WSL2 ba
 Run: `uv sync --extra app` and then `uv run pytest tests/unit/test_package.py -v`
 Expected: `1 passed`.
 
-- [ ] **Step 7: Commit (with the project lead's go-ahead)**
+- [ ] **Step 7: Commit (with the developer's go-ahead)**
 
 ```bash
 git add pyproject.toml uv.lock README.md LICENSE NOTICE .gitignore .dockerignore src tests
@@ -526,7 +526,7 @@ class Molecule(BaseModel):
 Run: `uv run pytest tests/unit/test_molecule.py -v`
 Expected: `14 passed`.
 
-- [ ] **Step 8: Commit (with the project lead's go-ahead)**
+- [ ] **Step 8: Commit (with the developer's go-ahead)**
 
 ```bash
 git add src/qchem_workbench/core tests/conftest.py tests/unit/test_molecule.py
@@ -842,7 +842,7 @@ METHODS: dict[str, MethodSpec] = {
         "potentials",
         citations=("wb97x3c", "wb97xv", "d4"),
         source="Müller, Hansen and Grimme, J. Chem. Phys. 2023, 158, 014103; approved by "
-        f"the project lead on 2026-11-23 ({_DEFS_TABLE}; docs/decisions.md)",
+        f"the developer on 2026-11-23 ({_DEFS_TABLE}; docs/decisions.md)",
         notes="A range-separated hybrid that runs on both the CPU and the GPU. It uses a "
         "compact basis set designed for it, which keeps it cheap; it is newer than the other "
         "options, so fewer published benchmarks use it.",
@@ -860,7 +860,7 @@ METHODS: dict[str, MethodSpec] = {
         "basis set {cite:def2}",
         citations=("wb97xv", "libxc", "vv10", "def2"),
         source="Mardirossian and Head-Gordon, Phys. Chem. Chem. Phys. 2014, 16, 9904; added "
-        "at the project lead's request on 2026-11-23 for researchers with a GPU",
+        "at the developer's request on 2026-11-23 for researchers with a GPU",
         notes="One of the most accurate hybrids in large benchmarks. Optimisations and "
         "frequencies need an NVIDIA GPU, because the CPU engine has no gradients for it; "
         "single-point energies also run on the CPU. Without a GPU, choose ωB97X-3c.",
@@ -1047,7 +1047,7 @@ def resolve(request: CalculationRequest) -> ResolvedCalculation:
 Run: `uv run pytest tests/unit/test_calculation.py tests/invariants -v`
 Expected: `11 passed`.
 
-- [ ] **Step 9: Commit (with the project lead's go-ahead)**
+- [ ] **Step 9: Commit (with the developer's go-ahead)**
 
 ```bash
 git add src/qchem_workbench/core tests/unit/test_calculation.py tests/invariants
@@ -1468,7 +1468,7 @@ def read_result(path: Path) -> Result:
 Run: `uv run pytest tests/unit tests/invariants -v`
 Expected: all pass.
 
-- [ ] **Step 7: Commit (with the project lead's go-ahead)**
+- [ ] **Step 7: Commit (with the developer's go-ahead)**
 
 ```bash
 git add src/qchem_workbench/core tests
@@ -1781,7 +1781,7 @@ def build_molecules(job: JobInput) -> list[Molecule]:
 Run: `uv run pytest tests/unit/test_inputfile.py tests/unit/test_smiles.py -v`
 Expected: `13 passed`.
 
-- [ ] **Step 8: Commit (with the project lead's go-ahead)**
+- [ ] **Step 8: Commit (with the developer's go-ahead)**
 
 ```bash
 git add src/qchem_workbench/core/inputfile.py src/qchem_workbench/chem examples tests/unit
@@ -1957,7 +1957,7 @@ def test_installed_engine_packages_match_the_pinned_versions():
 Run: `bash scripts/engine-tests.sh tests/engine/test_engine_image.py -v`
 Expected: the run fails at collection with `No module named 'qchem_workbench.runner'`, because `conftest.py` imports the runner, which Task 7 creates. That confirms the harness runs inside the container. Task 7 makes it pass.
 
-- [ ] **Step 8: Commit (with the project lead's go-ahead)**
+- [ ] **Step 8: Commit (with the developer's go-ahead)**
 
 ```bash
 git add container scripts tests/engine
@@ -2252,7 +2252,7 @@ and change the import line to `from qchem_workbench.runner.device import gpu_is_
 Run: `uv run pytest tests/unit/test_device.py -v` and then `bash scripts/engine-tests.sh tests/engine/test_engine_image.py -v`
 Expected: `12 passed` on the host and `1 passed` in the container.
 
-- [ ] **Step 8: Commit (with the project lead's go-ahead)**
+- [ ] **Step 8: Commit (with the developer's go-ahead)**
 
 ```bash
 git add src/qchem_workbench/runner tests/unit/test_device.py tests/engine/conftest.py
@@ -2445,7 +2445,7 @@ def scf_properties(mf) -> tuple[tuple[float, float, float], Orbitals]:
 Run: `bash scripts/engine-tests.sh tests/engine/test_engine_scf.py -v`
 Expected: `6 passed`.
 
-- [ ] **Step 5: Commit (with the project lead's go-ahead)**
+- [ ] **Step 5: Commit (with the developer's go-ahead)**
 
 ```bash
 git add src/qchem_workbench/runner/engine.py tests/engine/test_engine_scf.py
@@ -2545,7 +2545,7 @@ def optimise(molecule: Molecule, calc: ResolvedCalculation, device: str) -> Mole
 Run: `bash scripts/engine-tests.sh tests/engine/test_engine_optimise.py -v`
 Expected: `2 passed`.
 
-- [ ] **Step 5: Commit (with the project lead's go-ahead)**
+- [ ] **Step 5: Commit (with the developer's go-ahead)**
 
 ```bash
 git add src/qchem_workbench/runner/optimise.py tests/engine/test_engine_optimise.py
@@ -2800,7 +2800,7 @@ def harmonic_analysis_with_ir(mf, calc: ResolvedCalculation, device: str):
 Run: `bash scripts/engine-tests.sh tests/engine/test_engine_frequencies.py -v`
 Expected: `9 passed` on a machine with a usable GPU, or `5 passed, 4 skipped` without one. The two finite-difference tests take several minutes on the RTX 3070.
 
-- [ ] **Step 5: Commit (with the project lead's go-ahead)**
+- [ ] **Step 5: Commit (with the developer's go-ahead)**
 
 ```bash
 git add src/qchem_workbench/runner/frequencies.py tests/engine/test_engine_frequencies.py
@@ -3048,7 +3048,7 @@ if __name__ == "__main__":
 Run: `bash scripts/engine-tests.sh -v`
 Expected: all engine tests pass, with GPU tests skipped only when no usable GPU is present. `run_bundle` restores stdout and stderr when it returns, so pytest's report prints normally.
 
-- [ ] **Step 6: Commit (with the project lead's go-ahead)**
+- [ ] **Step 6: Commit (with the developer's go-ahead)**
 
 ```bash
 git add src/qchem_workbench/runner tests/engine/test_engine_run_bundle.py
@@ -3365,7 +3365,7 @@ Expected: all pass.
 Run (with the image built in Task 14, so run it again after Task 14): `QCW_DOCKER_TESTS=1 uv run pytest tests/docker -v`
 Expected: `1 passed`.
 
-- [ ] **Step 6: Commit (with the project lead's go-ahead)**
+- [ ] **Step 6: Commit (with the developer's go-ahead)**
 
 ```bash
 git add src/qchem_workbench/executors tests/unit/test_local_executor.py tests/invariants tests/docker
@@ -3523,7 +3523,7 @@ Expected: `3 passed`.
 
 For each entry in `core/citations.py`, open the DOI or arXiv page and check the authors, title, journal, volume, page and year. Correct any entry that differs, and record the check in `docs/decisions.md` under a new heading "Citation check" with the date and one line per corrected entry. The GPU4PySCF entries follow the References section of GPU4PySCF's README at tag v1.9.2.
 
-- [ ] **Step 6: Commit (with the project lead's go-ahead)**
+- [ ] **Step 6: Commit (with the developer's go-ahead)**
 
 ```bash
 git add src/qchem_workbench/core/methods_text.py src/qchem_workbench/core/citations.py tests docs/decisions.md
@@ -3861,7 +3861,7 @@ Expected: all pass.
 Run: `uv run qcw engine build`, then `uv run qcw run examples/water-opt-freq.toml --out results`, then `QCW_DOCKER_TESTS=1 uv run pytest tests/docker -v`
 Expected: the build succeeds and the run prints `completed: E = -76.4…` with no "NOT A MINIMUM" warning, followed by the gas-phase line. The run exits with code 0, and `results/water-*/output/result.json` exists, and running the same bundle folder again fails with `FileExistsError` rather than overwriting it. The Docker test reports `1 passed`.
 
-- [ ] **Step 6: Commit (with the project lead's go-ahead)**
+- [ ] **Step 6: Commit (with the developer's go-ahead)**
 
 ```bash
 git add src/qchem_workbench/cli tests/unit/test_cli.py
@@ -3888,7 +3888,7 @@ In `docs/spec.md` section 9, add a paragraph stating that the engine image is de
 
 Add the verified commands from Step 1 to the "Development setup" section, one line each, and note that `qcw run --json` prints the `qcw.run.v1` schema.
 
-- [ ] **Step 4: Commit (with the project lead's go-ahead)**
+- [ ] **Step 4: Commit (with the developer's go-ahead)**
 
 ```bash
 git add README.md docs

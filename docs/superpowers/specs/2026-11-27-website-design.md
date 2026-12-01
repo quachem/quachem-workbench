@@ -1,17 +1,17 @@
 # Website design: quachem.org
 
-Status: design agreed with the project lead on 27 November 2026; this document records it for review before planning.
+Status: design agreed with the developer on 27 November 2026; this document records it for review before planning.
 
 Update 2026-11-27: the website moved from `site/` in this repository to its own repository, [quachem/quachem-website](https://github.com/quachem/quachem-website), so that it deploys separately from the app and Cloudflare Pages has access to the website repository only. Cloudflare Pages builds that repository from its root. The decision record's "Website dependencies" entry records the move.
 
 ## Purpose and readers
 
-quachem.org is the marketing site for Quachem Workbench. It tells a visitor what the workbench is, shows what it looks like, says who uses it and how easy it is, and shows how to start. Behind the landing page sit the guides and the open-source information. The site serves three groups at once: researchers who would use the app, contributors and developers who find it through the open-source project, and collaborators such as a chemist reviewer or a research-computing group. The project lead also links to it from a portfolio and a blog post.
+quachem.org is the marketing site for Quachem Workbench. It tells a visitor what the workbench is, shows what it looks like, says who uses it and how easy it is, and shows how to start. Behind the landing page sit the guides and the open-source information. The site serves three groups at once: researchers who would use the app, contributors and developers who find it through the open-source project, and collaborators such as a chemist reviewer or a research-computing group. The developer also links to it from a portfolio and a blog post.
 
 ## Stack and hosting
 
-- Astro with the Starlight documentation theme (both MIT licence), in a `site/` folder of the repository, as build tools for the website only. The workbench never depends on them. The project lead approved both on 27 November 2026.
-- Cloudflare Pages builds `site/` on every push to `main` (build command `npm ci && npm run build`, output `dist`), gives each pull request a preview address, and serves quachem.org, whose DNS is in the project lead's Cloudflare account. The project lead connects the repository in the Cloudflare dashboard once `site/` exists.
+- Astro with the Starlight documentation theme (both MIT licence), in a `site/` folder of the repository, as build tools for the website only. The workbench never depends on them. The developer approved both on 27 November 2026.
+- Cloudflare Pages builds `site/` on every push to `main` (build command `npm ci && npm run build`, output `dist`), gives each pull request a preview address, and serves quachem.org, whose DNS is in the developer's Cloudflare account. The developer connects the repository in the Cloudflare dashboard once `site/` exists.
 - Cloudflare Web Analytics counts visits without cookies, so the site shows no cookie banner.
 - The site collects no personal data. A mailing list is left out until its storage and privacy terms are decided.
 
@@ -55,7 +55,7 @@ The first build uses current screenshots taken against the demo service with sta
 
 The site's own checks run in CI: the Astro build, a check that every internal link resolves, and an HTML check. The mesh, layout and wording are checked by eye at desktop and phone widths, in both colour schemes and with reduced motion on.
 
-## Open questions for the project lead
+## Open questions for the developer
 
-- Whether the site credits the project lead by name (the repository itself names no one).
+- Whether the site credits the developer by name (the repository itself names no one).
 - The final hero wording.

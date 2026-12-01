@@ -2,7 +2,7 @@
 //
 // Indigo's WebAssembly (in indigo-ketcher, which Ketcher runs for the sketcher) contains the
 // InChI library. InChI 1.06 is under the IUPAC/InChI-Trust InChI Licence No. 1.0, a modified GNU
-// Lesser General Public Licence 2.1. The project lead decided on 2026-11-25 to ship the sketcher
+// Lesser General Public Licence 2.1. The developer decided on 2026-11-25 to ship the sketcher
 // with that one component as a narrow, documented exception (docs/decisions.md, "The 2D sketcher
 // (Ketcher)"), until an Indigo release uses InChI 1.07 or later (MIT).
 //

@@ -2622,7 +2622,7 @@ git commit -m "Run the demonstration path against the service's stub target"
 
 ## Interface services (Plan 4b)
 
-Decided 2026-11-25 by Claude for the project lead.
+Decided 2026-11-25 by Claude for the developer.
 
 - The service serves the interface's bundle at `/` (`api/webapp.py`). The installed package carries it as `qchem_workbench/web`; a source checkout serves `web/app/dist`, and `QCW_WEB_DIR` names another folder. `/approvals` now opens the interface's Approvals page, which replaces Plan 2b's approvals page.
 - Ketcher (Apache-2.0, version 3.21.0) is the 2D sketcher. It needs `'unsafe-eval'`, inline styles and WebAssembly (checked in Chromium on 2026-11-24: without `'unsafe-eval'` it stops with "Evaluating a string as JavaScript violates the following Content Security Policy directive"). It therefore runs on its own page, `sketcher.html`, with its own policy (`script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'`), inside a frame sandboxed to an opaque origin (`sandbox="allow-scripts"`), so it cannot read the interface, its cookie or its session key. The two exchange only postMessage messages. Files under `/assets/` carry `Access-Control-Allow-Origin: *`, because the sandboxed frame fetches them from the opaque origin; they are the bundle's public code. Ketcher reads `localStorage` at start, which the sandbox refuses, so the sketcher page gives it an in-memory store. The main page's policy stays as Plan 2b set it, with `frame-src 'self'` added.
@@ -2643,4 +2643,4 @@ Decided 2026-11-25 by Claude for the project lead.
 | The service starts with the computer (spec section 4, Scheduling) | Tasks 4 and 8 |
 | Remote targets: SSH, Slurm over SSH, automation hosts, login prompts in the browser (spec section 3) | Plan 3 (Tasks 13, 15 and 16), not this plan |
 | Measured spectra imported by the researcher (spec section 6) | Task 6 (JCAMP-DX) |
-| One Playwright path against the stub engine (the project lead, 2026-11-25) | Task 9 |
+| One Playwright path against the stub engine (the developer, 2026-11-25) | Task 9 |

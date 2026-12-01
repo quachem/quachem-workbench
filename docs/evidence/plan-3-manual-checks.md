@@ -1,12 +1,12 @@
 # Plan 3 checks by hand
 
-Access to a university Slurm cluster for checks 1 to 6: not arranged yet. The project lead arranges access, including permission for automated test jobs, before those checks run (spec section 3, open question about a real-cluster test target). Record the arrangement and its date on this line when it is made.
+Access to a university Slurm cluster for checks 1 to 6: not arranged yet. The developer arranges access, including permission for automated test jobs, before those checks run (spec section 3, open question about a real-cluster test target). Record the arrangement and its date on this line when it is made.
 
 These checks cover what the in-process fake cluster (`tests/remote_fakes.py`) stands in for: a real login with keyboard-interactive authentication, a real Slurm, real Apptainer, and a real network that drops. Check 7 ran on 2026-11-27, as its row records. The others have not run, and nothing they would show is claimed here.
 
 The checks marked "needs the targets screen" use the workbench window, where the login prompts are answered; Plan 3 Task 16 built that screen on 2026-11-26.
 
-## For the project lead, on a university Slurm cluster
+## For the developer, on a university Slurm cluster
 
 Record the date, the host, what was seen, and pass or fail for each.
 
@@ -24,5 +24,5 @@ Record the date, the host, what was seen, and pass or fail for each.
 
 | Check | How | Expected | Date | Outcome |
 |---|---|---|---|---|
-| 8. Host tests on three systems | Push the branch (with the project lead's go-ahead) and read the GitHub Actions host-test job | Passes on Ubuntu 24.04, Windows Server 2025 and macOS 15, with the guard-script and job-script tests run under `sh` on Windows | | |
+| 8. Host tests on three systems | Push the branch (with the developer's go-ahead) and read the GitHub Actions host-test job | Passes on Ubuntu 24.04, Windows Server 2025 and macOS 15, with the guard-script and job-script tests run under `sh` on Windows | | |
 | 9. The automation node request (only if an automation node is wanted) | Follow `docs/guides/alliance-automation-node.md` and send its request text | Alliance accepts or declines `qcw-remote-guard`; record the answer and its date | | |

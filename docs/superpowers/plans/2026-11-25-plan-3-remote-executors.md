@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.12+, asyncssh 2.24 with its `bcrypt` extra (encrypted OpenSSH keys), cryptography, pydantic 2, FastAPI, typer, pytest, ruff, uv; POSIX `sh` for the job scripts, the workstation helper and the command whitelist; Slurm (`sbatch`, `squeue`, `sacct`, `scancel`, `scontrol`), Apptainer and Docker on the remote side.
 
-**Roadmap position:** roadmap plan 3 ([2026-11-23-roadmap.md](2026-11-23-roadmap.md)). It starts after Plans 2a and 2b are merged with their tests passing. Task 16 (the React interface) works in `web/app` from Plan 4a (branch `plan-4a`, to be merged to main) and takes over the remote-target parts of Plan 4b's Tasks 4, 5 and 8 (controller decision, 2026-11-25); every other task needs only Plans 2a and 2b. The containerised Slurm cluster in continuous integration that spec section 7 lists for the integration level is not part of this plan: by the project lead's instruction of 2026-11-25, heavy testing waits, and every flow here runs against the in-process fake cluster. Task 17 records that gap in `docs/decisions.md` so it is not lost.
+**Roadmap position:** roadmap plan 3 ([2026-11-23-roadmap.md](2026-11-23-roadmap.md)). It starts after Plans 2a and 2b are merged with their tests passing. Task 16 (the React interface) works in `web/app` from Plan 4a (branch `plan-4a`, to be merged to main) and takes over the remote-target parts of Plan 4b's Tasks 4, 5 and 8 (controller decision, 2026-11-25); every other task needs only Plans 2a and 2b. The containerised Slurm cluster in continuous integration that spec section 7 lists for the integration level is not part of this plan: by the developer's instruction of 2026-11-25, heavy testing waits, and every flow here runs against the in-process fake cluster. Task 17 records that gap in `docs/decisions.md` so it is not lost.
 
 ## Global Constraints
 
@@ -27,7 +27,7 @@
 - The app contains no code specific to one site. Alliance appears only in the setup guide and in sources.
 - Chemistry and technical defaults are provisional and record their source. This plan adds technical defaults only; each is marked "provisional" in code and in `docs/decisions.md`.
 - Tests are named for one behaviour and its outcome, use visible fixtures with literal expected values, and need no real cluster or network.
-- Prose follows the voice rules in `~/.claude/CLAUDE.md`. Commits carry the project lead's identity only, with no co-author trailer and no generated-by footer.
+- Prose follows the voice rules in `~/.claude/CLAUDE.md`. Commits carry the developer's identity only, with no co-author trailer and no generated-by footer.
 
 ## Sources read for this plan (2026-11-25)
 
@@ -798,7 +798,7 @@ Append:
 ```markdown
 ## Delayed starts on Slurm
 
-Decided 2026-11-25 by Claude for the project lead, from the Plan 2a scheduler review.
+Decided 2026-11-25 by Claude for the developer, from the Plan 2a scheduler review.
 
 - For a target that owns delayed starts, the scheduler hands a job over as soon as its other conditions hold, with a begin time that is the first instant at or after both now and the job's start time at which one of the target's run windows is open (`delayed_begin` in `jobs/scheduler.py`). With the window `daily 20:00-07:00` and a start time of 10:00 tomorrow, the job begins at 20:00 tomorrow. Slurm may start a job later than its begin time when the cluster is busy, possibly after the window has closed, so on Slurm run windows gate the earliest start; this is a documented limit.
 - The researcher chooses how a delayed job reaches Slurm with the target's `delayed_handover` setting (Task 3), because each choice has a caveat. With `early` (the default) the job is handed over at once and counts against the target's concurrency limit from handover until it ends, because Slurm starts it at its begin time whether or not the workbench is running; counting it only from its begin time would let more jobs run at once than the limit. With `at_start` the target does not own delayed starts: the workbench keeps the job, holds no slot for it, and submits it at its start time inside a run window, as for the local target, so the workbench must be running then.
@@ -806,7 +806,7 @@ Decided 2026-11-25 by Claude for the project lead, from the Plan 2a scheduler re
 
 ## Remote executors report job-scoped unknowns, confirmation times and the scheduler's failure reasons
 
-Decided 2026-11-25 by Claude for the project lead (spec sections 3 and 4).
+Decided 2026-11-25 by Claude for the developer (spec sections 3 and 4).
 
 - An executor can report `UNKNOWN` for one job only (`last_error_scope = "job"`), for example an agent-labelled job while only the automation host is connected. The target stays available, and that job's view states the reason in `unconfirmed_reason`.
 - An executor that answers from a cached poll reports when the target last confirmed each state (`confirmed_at`), and the view's freshness window is three times the longest polling interval (`max_poll_seconds`).
@@ -816,7 +816,7 @@ Decided 2026-11-25 by Claude for the project lead (spec sections 3 and 4).
 
 ## Agent-labelled jobs and automation hosts
 
-Decided 2026-11-25 by Claude for the project lead (spec section 3). A job carries an agent actor label when its actor label is set at all (`agent_labelled` in `executors/base.py`). The agent guide tells agents to set `QCW_ACTOR`. A person who sets an actor label on their own job loses only the automation host for that job. An agent that does not label itself cannot be detected; spec section 3 records that limit.
+Decided 2026-11-25 by Claude for the developer (spec section 3). A job carries an agent actor label when its actor label is set at all (`agent_labelled` in `executors/base.py`). The agent guide tells agents to set `QCW_ACTOR`. A person who sets an actor label on their own job loses only the automation host for that job. An agent that does not label itself cannot be detected; spec section 3 records that limit.
 ```
 
 - [ ] **Step 13: Commit**
@@ -1259,7 +1259,7 @@ Append:
 ```markdown
 ## Settings of SSH and Slurm targets
 
-Decided 2026-11-25 by Claude for the project lead (spec section 3).
+Decided 2026-11-25 by Claude for the developer (spec section 3).
 
 - A target is `local-docker`, `ssh` (a Linux workstation) or `slurm`. A remote target names its host, port, username, optional key file, whether to use the SSH agent and `~/.ssh/config`, a remote root folder, the container runtime (Apptainer, or Docker on a workstation), an optional image, modules to load, and its polling interval.
 - The remote root and every value that reaches a remote command are restricted to letters, digits and `_@%+=:,./-`, so commands need no quoting in any login shell and the guard script can check them word by word.
@@ -1403,7 +1403,7 @@ def test_the_probe_output_gives_the_user_cpus_tools_gpus_and_image():
         gpus=("0", "1"), image_stat="1048576:1764000000", image_digest="sha256:" + "a" * 64)
 ```
 
-`tests/unit/test_slurm_parsing.py`. The outputs follow the formats in the Slurm 26.11 man pages; Task 17 adds outputs recorded on a real cluster when the project lead runs the manual check.
+`tests/unit/test_slurm_parsing.py`. The outputs follow the formats in the Slurm 26.11 man pages; Task 17 adds outputs recorded on a real cluster when the developer runs the manual check.
 
 ```python
 import pytest
@@ -1857,7 +1857,7 @@ Append:
 ```markdown
 ## Remote commands
 
-Decided 2026-11-25 by Claude for the project lead (spec section 3).
+Decided 2026-11-25 by Claude for the developer (spec section 3).
 
 - Every command the remote executors send is a list of words from `A-Z a-z 0-9 _ @ % + = : , . / -`, joined by single spaces (`remote/commands.py`). No word needs quoting, so the command reads the same in bash, sh, csh and the guard script. The only exceptions are the probe (`bash -lc`), the image upload and the workstation helper, which go only over the interactive login of a host that has no guard.
 - Files move as tar archives over exec channels: `tar -xf - -C <job folder>` for the bundle and scripts, and `tar -cf - -C <job folder> output qcw-state` for the results. A key with a forced `command=` replaces subsystem requests, so SFTP could not be allowed command by command.
@@ -4559,7 +4559,7 @@ Append:
 ```markdown
 ## Host keys, prompts and keepalive
 
-Decided 2026-11-25 by Claude for the project lead (spec section 3).
+Decided 2026-11-25 by Claude for the developer (spec section 3).
 
 - The workbench keeps its own `known_hosts` file in its data folder and also reads `~/.ssh/known_hosts`, which it never writes. An unknown host key is shown in the browser with its algorithm and SHA-256 fingerprint and is trusted only when the researcher accepts it. A key that differs from a trusted one is refused, and the researcher removes the old key in the browser after checking the change with the host's administrators.
 - Keyboard-interactive and password prompts, and the passphrase of an encrypted key file, are relayed to the browser through the prompt broker (`remote/auth.py`). Answers go straight to the waiting login and are never stored or logged. A prompt expires after 300 s (provisional).
@@ -5732,7 +5732,7 @@ Append:
 ```markdown
 ## Polling Slurm and reconciling after a drop
 
-Decided 2026-11-25 by Claude for the project lead (spec section 3; Alliance Running jobs page: "Do not run sq or squeue from a script or program at high frequency").
+Decided 2026-11-25 by Claude for the developer (spec section 3; Alliance Running jobs page: "Do not run sq or squeue from a script or program at high frequency").
 
 - A poll of a Slurm target is one `squeue -u <user>` for every job the workbench tracks there, then one `sacct -j <ids>` for the jobs that have left the queue. When sacct reports that accounting is disabled, `scontrol -o show job <id>` replaces it; when neither knows a job, the workbench reads the job folder's `qcw-state/` (the runner's exit code). A job with no record anywhere and no exit code fails with `remote_record_missing`.
 - Polls start at least `poll_seconds` (120 s by default and at minimum) apart. The interval doubles after a poll that found no change, up to `max_poll_seconds` (600 s, provisional), and returns to the minimum after a change, a submission or a cancel. The last poll time is saved in the target's folder, so a restart does not poll early. A failed poll counts as a poll.
@@ -6162,7 +6162,7 @@ Append:
 ```markdown
 ## Remote workstations
 
-Decided 2026-11-25 by Claude for the project lead (spec section 3).
+Decided 2026-11-25 by Claude for the developer (spec section 3).
 
 - A workstation target is a Linux machine reached over SSH that runs the engine with Docker (by image ID, with `--network none`, the researcher's UID and the `qcw-cupy-cache` volume, as the local executor does) or Apptainer. Podman is not supported in version 1, because its GPU access uses CDI device names that differ from Docker's `--gpus`.
 - Each job is started detached by the helper `qcw-ws.sh` with `setsid nohup`, so it keeps running when the connection drops, and the helper reports `running`, `exited <code>`, `cancelled` or `vanished` (no exit code and no process, for example after a restart, which fails the job with `remote_process_vanished`).
@@ -6710,7 +6710,7 @@ Append:
 ```markdown
 ## Automation hosts
 
-Decided 2026-11-25 by Claude for the project lead (spec section 3; the Alliance Automation page as the controller read it on 2026-11-25).
+Decided 2026-11-25 by Claude for the developer (spec section 3; the Alliance Automation page as the controller read it on 2026-11-25).
 
 - A Slurm target can name an automation host with its own key. The workbench generates the key on request (`automation_ed25519` in the target's folder in the data folder, Ed25519, readable only by the researcher) and prints its `authorized_keys` line with the three restrictions: `restrict`, `from="<the researcher's fixed public addresses>"` and `command="<remote root>/bin/qcw-remote-guard <remote root> <user>"`.
 - `qcw-remote-guard` (`remote/scripts/`) is a POSIX sh script that runs the command in `SSH_ORIGINAL_COMMAND` only when it is exactly one of the workbench's automation commands, checked word by word: `mkdir -p`, `tar -xf - -C` and `tar -cf - -C ... output qcw-state` on a job folder under the remote root, `sbatch --parsable [--begin=now+<seconds>] <job folder>/job.sh`, `squeue -u <user> -h -o %i:%j:%T:%r`, `sacct -j <ids> -X -n -P -o JobID,JobName,State,ExitCode,Reason`, `scancel <id>`, `scontrol -o show job <id>`, and `scontrol update JobId=<id>` with `StartTime=now`, `StartTime=now+<seconds>` or `Nice=<0 to 10000>` (Task 9). Any other command, any character outside `A-Za-z0-9_@%+=:,./-` and space, and an empty command exit with status 126. The workbench installs it over the interactive login.
@@ -7175,7 +7175,7 @@ Append:
 ```markdown
 ## Engine images on remote targets
 
-Decided 2026-11-25 by Claude for the project lead (spec sections 3 and 8).
+Decided 2026-11-25 by Claude for the developer (spec sections 3 and 8).
 
 - `qcw targets image build <target>` puts the local engine image on a remote target over the interactive login. On a Docker workstation it streams `docker save` into `docker load`. For Apptainer it streams `docker save` to `<remote root>/images/qcw-engine-<12 hex>.tar` and runs `apptainer build --force <sif>.partial docker-archive://<tar>`: on a cluster inside a Slurm job (4 CPUs, 8 GB, 2 hours, provisional), because login nodes are shared, and on a workstation detached with `nohup`. The workbench checks the build's exit file every 120 s.
 - The built SIF file is named by the Docker image ID it came from, and `<sif>.digest` holds that ID, which every result then records as the image digest. A result from a cluster therefore names the same image ID as a local result from the same image. A SIF file the researcher supplies through `remote.image` is recorded by its SHA-256 instead, computed once over the interactive login and kept with the file's size and modification time.
@@ -8123,7 +8123,7 @@ Append:
 ```markdown
 ## The API for remote targets and login prompts
 
-Decided 2026-11-25 by Claude for the project lead (spec sections 3 and 4).
+Decided 2026-11-25 by Claude for the developer (spec sections 3 and 4).
 
 - Targets are created with `POST /api/v1/targets` and removed with `DELETE /api/v1/targets/{name}` (refused for the local target and for a target with queued or running jobs). A new Slurm target is added to the approval limits' `targets_requiring_approval`, because spec section 4 names cluster jobs as a reason for approval; adding a target only tightens the limits.
 - Any credential can ask a target to connect or disconnect, so the command line and agents can start a login. Only a browser session can read login prompts (`GET /api/v1/auth/prompts`), answer them, cancel them, or remove a trusted host key. The command line sees only the count of waiting prompts and the plain message, never the prompt text (spec section 4: "Password and Duo prompts appear in the workbench window and as a desktop notification, and never on the command line").
@@ -9717,7 +9717,7 @@ Append:
 ```markdown
 ## Remote executors: documented limits and deferred checks
 
-Recorded 2026-11-25 by Claude for the project lead.
+Recorded 2026-11-25 by Claude for the developer.
 
 Documented limits:
 
@@ -9728,10 +9728,10 @@ Documented limits:
 - Workstation targets are Linux machines with Docker or Apptainer; Podman is not supported in version 1.
 - A login whose server closes long-held connections needs the researcher's approval again after each drop, unless `auto_reconnect` is on and the host accepts the key alone (spec section 3, assumption of 2026-11-23).
 
-Deferred checks (heavy testing waits, by the project lead's instruction of 2026-11-25):
+Deferred checks (heavy testing waits, by the developer's instruction of 2026-11-25):
 
 - Spec section 7 lists integration tests against a containerised SSH server and Slurm cluster in continuous integration. This plan tests every flow against the in-process fake cluster (`tests/remote_fakes.py`) instead; the containerised cluster remains to be added.
-- The Slurm output in `tests/unit/test_slurm_parsing.py` follows the Slurm 26.11 man pages. Spec section 7 asks for recorded real outputs; they are added from the first manual check on a university Slurm cluster (`docs/evidence/plan-3-manual-checks.md`), which runs after the project lead arranges access.
+- The Slurm output in `tests/unit/test_slurm_parsing.py` follows the Slurm 26.11 man pages. Spec section 7 asks for recorded real outputs; they are added from the first manual check on a university Slurm cluster (`docs/evidence/plan-3-manual-checks.md`), which runs after the developer arranges access.
 - GNU tar's handling of absolute and `..` member names on extraction is to be confirmed from its manual (`https://www.gnu.org/software/tar/manual/html_node/absolute.html`), which returned HTTP 429 when this plan was written.
 
 Done on 2026-11-25: the controller read the Alliance Automation page in a real browser (Playwright), and the guide and its request text follow it ("Sources read for this plan" in the Plan 3 plan).
@@ -9739,14 +9739,14 @@ Done on 2026-11-25: the controller read the Alliance Automation page in a real b
 
 - [ ] **Step 7: Write the manual check record** `docs/evidence/plan-3-manual-checks.md`
 
-Create the file with a table of the checks the project lead runs by hand, each with the date, the host and the outcome to be filled in: connecting to the cluster (keyboard-interactive login with its generated user name) from the targets page; the probe's findings (`sbatch`, `squeue`, `sacct`, `apptainer` after `module load <apptainer module>`); a stub-engine job submitted, polled, finished and collected; the same job after pulling the network cable for five minutes (it stays running, then finishes after reconnecting); `qcw targets image build hpc` and one real CPU job (on the CPU when the cluster's GPUs are below GPU4PySCF's compute capability 7.0); and the real `squeue`, `sacct` and `scontrol -o` lines, copied into `tests/unit/test_slurm_parsing.py` as recorded fixtures with the date and Slurm version. Spec section 3's open question about a real-cluster test target still applies: the project lead arranges access, including permission for automated test jobs, before any of these checks runs, so the file's first line records that arrangement and its date, and the checks stay listed until then.
+Create the file with a table of the checks the developer runs by hand, each with the date, the host and the outcome to be filled in: connecting to the cluster (keyboard-interactive login with its generated user name) from the targets page; the probe's findings (`sbatch`, `squeue`, `sacct`, `apptainer` after `module load <apptainer module>`); a stub-engine job submitted, polled, finished and collected; the same job after pulling the network cable for five minutes (it stays running, then finishes after reconnecting); `qcw targets image build hpc` and one real CPU job (on the CPU when the cluster's GPUs are below GPU4PySCF's compute capability 7.0); and the real `squeue`, `sacct` and `scontrol -o` lines, copied into `tests/unit/test_slurm_parsing.py` as recorded fixtures with the date and Slurm version. Spec section 3's open question about a real-cluster test target still applies: the developer arranges access, including permission for automated test jobs, before any of these checks runs, so the file's first line records that arrangement and its date, and the checks stay listed until then.
 
 - [ ] **Step 8: Run every host test on all three systems**
 
 Run locally: `python -m uv run --extra app pytest tests/unit tests/invariants -q` and `python -m uv run ruff check .`
 Expected: all pass; ruff reports no problems.
 
-Push the branch (after the project lead's go-ahead) and confirm that the GitHub Actions host-test job passes on Ubuntu 24.04, Windows Server 2025 and macOS 15, which exercises asyncssh, the fake cluster, the job scripts under each system's `sh` and the guard script. If the Windows runner's `sh` is not on `PATH`, add `C:\Program Files\Git\usr\bin` to `PATH` in the workflow's Windows step so the guard and job-script tests run there instead of being skipped.
+Push the branch (after the developer's go-ahead) and confirm that the GitHub Actions host-test job passes on Ubuntu 24.04, Windows Server 2025 and macOS 15, which exercises asyncssh, the fake cluster, the job scripts under each system's `sh` and the guard script. If the Windows runner's `sh` is not on `PATH`, add `C:\Program Files\Git\usr\bin` to `PATH` in the workflow's Windows step so the guard and job-script tests run there instead of being skipped.
 
 - [ ] **Step 9: Update the roadmap**
 

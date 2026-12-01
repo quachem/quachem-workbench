@@ -36619,7 +36619,7 @@
       {
         "setting": "grid_level",
         "value": 5,
-        "source": "PySCF 2.15.1 (pyscf/hessian/rks.py, _check_mgga_grids) warns 'MGGA Hessian is sensitive to dft grids. grids.level {grids.level} may not be dense enough.' when a meta-GGA Hessian runs below grid level 5; workbench default for r2SCAN-3c frequency tasks, set by the project lead on 2026-11-23 for the chemist collaborator to review (Spec section 4, chemistry defaults table)",
+        "source": "PySCF 2.15.1 (pyscf/hessian/rks.py, _check_mgga_grids) warns 'MGGA Hessian is sensitive to dft grids. grids.level {grids.level} may not be dense enough.' when a meta-GGA Hessian runs below grid level 5; workbench default for r2SCAN-3c frequency tasks, set by the developer on 2026-11-23 for the chemist collaborator to review (Spec section 4, chemistry defaults table)",
         "methods": [
           "r2scan-3c"
         ]

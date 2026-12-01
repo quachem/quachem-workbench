@@ -68,4 +68,4 @@ A few thousand jobs therefore exceed the command line's 30-second start wait, so
 
 ## Checks by hand
 
-The checks a script could do ran on 2026-11-25. The checks that need a person (a sign-out, a reboot, sleep, an administrator terminal and seeing a notification) are listed for the project lead in docs/evidence/plan-2b-manual-checks.md.
+The checks a script could do ran on 2026-11-25. The checks that need a person (a sign-out, a reboot, sleep, an administrator terminal and seeing a notification) are listed for the developer in docs/evidence/plan-2b-manual-checks.md.

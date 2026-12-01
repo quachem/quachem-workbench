@@ -27,4 +27,4 @@ These rules govern how Quachem Workbench is built and what it claims. Every cont
 
 ## How the code is written
 
-The project lead directs the work, writes the specification and uses the app by hand. An AI coding assistant writes most of the code to written plans in `docs/superpowers/plans/`, and a separate AI review checks each group of changes against its plan before it is merged. The website's [How Quachem is built](https://quachem.org/docs/how-it-is-built/) page describes this for researchers.
+The developer directs the work, writes the specification and uses the app by hand. An AI coding assistant writes most of the code to written plans in `docs/superpowers/plans/`, and a separate AI review checks each group of changes against its plan before it is merged. The website's [How Quachem is built](https://quachem.org/docs/how-it-is-built/) page describes this for researchers.

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A browser interface that the project lead can show scientists after Task 5: projects, molecule input, job submission with scheduling, the job list with live status, and a result view with the energy, the structure, the IR spectrum, the thermochemistry and the methods paragraph, followed by the targets and queues, approvals and settings. It is built against the published API contract and runs against a mock of that contract whose results come from the workbench's stub engine.
+**Goal:** A browser interface that the developer can show scientists after Task 5: projects, molecule input, job submission with scheduling, the job list with live status, and a result view with the energy, the structure, the IR spectrum, the thermochemistry and the methods paragraph, followed by the targets and queues, approvals and settings. It is built against the published API contract and runs against a mock of that contract whose results come from the workbench's stub engine.
 
 **Architecture:** `web/` is the npm workspace that the interface (`web/app`) shares with the 3D editor (`web/editor`, Plan 5), with one lockfile and one licence check. The interface is a Vite, React and TypeScript single-page application whose types are generated from `docs/api/openapi.json`. Every screen reaches the workbench through one `WorkbenchApi` interface with two adapters: `MockWorkbench`, an in-memory simulation of the contract that returns stub-engine results, and `HttpWorkbench`, which talks to the service with the browser session's cookie and session key. A contract test validates every mock answer against the contract, so the interface moves to the real service, and its `stub` target, as soon as Plan 2b's handlers exist. TanStack Query caches server state, and the event stream keeps it current.
 
@@ -27,21 +27,21 @@
 - The connection-state display always shows each compute target's state with colour, icon, text label and a tooltip that says what happens next; a dropped connection never marks a job as failed, and a job whose state is not confirmed shows when it was last confirmed (spec sections 3 and 7).
 - Every screen works from the keyboard, and text reaches WCAG 2.2 contrast of 4.5:1 and control borders 3:1 in both themes (`tokens.test.ts`).
 - The interface and the 3D editor share `web/`, `web/package-lock.json` and the licence check of `web/scripts/licences.ts` (Plan 5a); no shipped npm package carries GPL, LGPL or AGPL code.
-- Testing is kept light (the project lead, 2026-11-25): simple unit tests with literal values, the invariants, the contract test, and one Playwright path. Layout and wording are checked by eye (CLAUDE.md).
-- Interface text follows the voice rules in `~/.claude/CLAUDE.md`. Commits carry the project lead's identity only, with no co-author trailer and no generated-by footer.
+- Testing is kept light (the developer, 2026-11-25): simple unit tests with literal values, the invariants, the contract test, and one Playwright path. Layout and wording are checked by eye (CLAUDE.md).
+- Interface text follows the voice rules in `~/.claude/CLAUDE.md`. Commits carry the developer's identity only, with no co-author trailer and no generated-by footer.
 
 ## Decisions this plan makes
 
 | Decision | Reason | Task |
 |---|---|---|
-| The interface uses Plan 5a's workspace files and licence check word for word (`web/scripts/licences.ts`, `check-licences.ts`, `web/licence-exceptions.json`) and adds only a manifest writer. isbot 5.2.4 (Unlicense, through TanStack Router) is a reviewed exception, because the shared policy does not list the Unlicense. | The project lead asked for one web root and one licence checker; whichever plan runs first creates the files. | 1 |
+| The interface uses Plan 5a's workspace files and licence check word for word (`web/scripts/licences.ts`, `check-licences.ts`, `web/licence-exceptions.json`) and adds only a manifest writer. isbot 5.2.4 (Unlicense, through TanStack Router) is a reviewed exception, because the shared policy does not list the Unlicense. | The developer asked for one web root and one licence checker; whichever plan runs first creates the files. | 1 |
 | The interface pins TypeScript 5.9.3 while the editor uses TypeScript 7; npm installs both in the workspace (checked). | openapi-typescript 7.13.0 declares a peer dependency on TypeScript 5. | 1 |
 | The mock is an in-memory simulation of the contract (holds, approvals, run windows, dependencies, late starts, unreachable targets, a dropped link), and its results are written by the stub engine's own `stub_result`. | Screens and flows work before Plan 2b's handlers exist, and the demo data carries the same stand-in labels as the service's `stub` target. | 2 |
 | The mock has two targets: `stub` for finished demonstration jobs and `local` for the jobs that show the scheduler's states. The new-job form preselects `stub` whenever the service has it, and labels it "stub (stand-in values, no calculation)". | A demonstration shows results within seconds without Docker, and the label keeps the choice visible. Controller to check: whether the service will name its stub target `stub`. | 2, 4 |
 | The live event stream is read with `fetch` and parsed in `sse.ts`, reconnecting with `Last-Event-ID`. | A browser session needs the `X-QCW-Session-Key` header, which `EventSource` cannot send. | 2 |
 | Pages are addressed in the URL's `#fragment`, and Vite builds with relative asset paths. | The service serves one `index.html` at any path prefix, such as a later Open OnDemand path, with no fallback route. | 3 |
 | The layout follows desktop scientific software: a header with the connection state, a section list on the left, dense tables and panels, and keyboard shortcuts (`g` then a letter, `n`, `/`, `?`, arrow keys in tables). | Researchers know this arrangement, and it keeps many jobs visible at once. | 3 |
-| The structure view is a light ball-and-stick SVG in `web/app/src/structure/StructureSlot.tsx`, which the researcher turns by dragging or with the arrow keys. It is the editor's slot: Plan 5's viewer replaces its body, and no other file changes. | The project lead asked for a clean slot for the editor, and the demonstration needs a structure before the editor exists. | 5 |
+| The structure view is a light ball-and-stick SVG in `web/app/src/structure/StructureSlot.tsx`, which the researcher turns by dragging or with the arrow keys. It is the editor's slot: Plan 5's viewer replaces its body, and no other file changes. | The developer asked for a clean slot for the editor, and the demonstration needs a structure before the editor exists. | 5 |
 | The IR spectrum is drawn as SVG by the interface's own code; the scale factor defaults to 1 (unscaled) and the line width to a 10 cm⁻¹ Lorentzian, both provisional. | The plot needs sticks, a curve, measured peaks and a trace on a reversed axis, and the workbench's fitted factors come from validation tier C. | 5 |
 | Isomer energies are compared only within one method and basis set, between structures of the same formula, and Gibbs energies only between minima at the same conditions. Conversions use CODATA 2022 (1 hartree = 2625.499639479 kJ/mol). | Energies outside those conditions are not comparable. | 4 |
 | Changing how the service starts needs a route that the contract lacks, so Plan 4b adds the route and the control; Task 8 shows the current mode and the sleep state. Remote-target settings also need routes and come in Plan 4b. | The interface calls only operations the contract declares. | 8 |
@@ -437,7 +437,7 @@ Expected: `wrote 19 shipped packages to app/public/third-party-licences.json` (t
 ```markdown
 ## Interface dependencies (Plan 4a)
 
-Decided 2026-11-24 by Claude for the project lead. Each licence below was read from the project's own repository on 2026-11-24. The interface shares the web workspace and its licence check (`web/scripts/licences.ts`, `npm run check-licences`) with the 3D editor (Plan 5a).
+Decided 2026-11-24 by Claude for the developer. Each licence below was read from the project's own repository on 2026-11-24. The interface shares the web workspace and its licence check (`web/scripts/licences.ts`, `npm run check-licences`) with the 3D editor (Plan 5a).
 
 | Package (version) | Shipped | Licence | Source | Notes |
 |---|---|---|---|---|
@@ -7029,7 +7029,7 @@ describe("invariants", () => {
 Run (in `web/app`): `npx vitest run src/invariants`
 Expected: PASS. (`Tests  10 passed`)
 
-- [ ] **Step 2: Write the demonstration path.** One browser test walks the path the project lead shows: create a project, submit a molecule to the stub target, watch it finish, and read the summary, structure, IR spectrum and methods paragraph with the stand-in label. It runs here against the mock; Plan 4b runs it against the service's stub target.
+- [ ] **Step 2: Write the demonstration path.** One browser test walks the path the developer shows: create a project, submit a molecule to the stub target, watch it finish, and read the summary, structure, IR spectrum and methods paragraph with the stand-in label. It runs here against the mock; Plan 4b runs it against the service's stub target.
 
 Create `web/app/playwright.config.ts`:
 
@@ -7138,13 +7138,13 @@ git commit -m "Add the interface invariants and the demonstration path in a brow
 
 ## Decisions to record
 
-Append to `docs/decisions.md` under `## Interface foundation (Plan 4a)`, with the line "Decided 2026-11-25 by Claude for the project lead." and one bullet for each row of the table "Decisions this plan makes", each stating the decision and its reason.
+Append to `docs/decisions.md` under `## Interface foundation (Plan 4a)`, with the line "Decided 2026-11-25 by Claude for the developer." and one bullet for each row of the table "Decisions this plan makes", each stating the decision and its reason.
 
 ## Self-review notes
 
 | Requirement | Where |
 |---|---|
-| A clickable demonstration early (the project lead, 2026-11-25): projects, molecule input, submission, live job list, result view with energy, structure, IR spectrum, thermochemistry and methods paragraph | Tasks 3 to 5 |
+| A clickable demonstration early (the developer, 2026-11-25): projects, molecule input, submission, live job list, result view with energy, structure, IR spectrum, thermochemistry and methods paragraph | Tasks 3 to 5 |
 | Stub-engine results labelled "stand-in data, no calculation was run", with citations hidden | Tasks 3, 5 and 9 (`isStub`, `StubNotice`, the invariant) |
 | Built against `docs/api/openapi.json`, with a mock of the contract until Plan 2b's handlers exist | Tasks 1 and 2 |
 | Session key in `sessionStorage`, sent as `X-QCW-Session-Key` with the cookie | Task 2 (`http.ts` and its tests) |

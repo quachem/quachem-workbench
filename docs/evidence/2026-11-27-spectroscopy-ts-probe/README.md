@@ -1,6 +1,6 @@
 # Engine probe for UV-Vis, NMR and transition-state searches
 
-Run on 2026-11-27 (local time; the container clock shows 2026-11-28 UTC) by Claude for the project lead, for the design in `docs/superpowers/specs/2026-11-28-spectroscopy-and-transition-states-design.md`. The probe checks what each engine supports at the pinned versions. It is not a validation run, and its timings include one-time CuPy kernel compilation on the GPU.
+Run on 2026-11-27 (local time; the container clock shows 2026-11-28 UTC) by Claude for the developer, for the design in `docs/superpowers/specs/2026-11-28-spectroscopy-and-transition-states-design.md`. The probe checks what each engine supports at the pinned versions. It is not a validation run, and its timings include one-time CuPy kernel compilation on the GPU.
 
 ## Machine and image
 
