@@ -80,7 +80,7 @@ describe("the jobs page paging", () => {
         '[calculation]\ntask = "single-point"\n\n[[molecule]]\nname = "late arrival"\nsmiles = "O"\n',
         files: {}, target: "local", device: null, not_before: null, after: [], priority: 0, set_name: null });
     });
-    expect(await screen.findByText("Showing 201 to 248 of 248")).toBeTruthy();
+    await vi.waitFor(() => expect(screen.getByText("Showing 201 to 249 of 249")).toBeTruthy());
     expect(screen.queryByText("late arrival")).toBeNull(); // it is at the top of page 1
   });
 
