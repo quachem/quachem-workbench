@@ -7,6 +7,7 @@ from itertools import pairwise
 
 import pytest
 from conftest import MST
+from helpers import excited_block, excited_state, uv_result_for
 from pydantic import ValidationError
 
 from qchem_workbench.core.calculation import CalculationRequest, Task, resolve
@@ -1824,3 +1825,16 @@ def test_every_uv_vis_method_records_its_source_citations_caveats_and_gpu_eviden
 def test_every_ground_state_method_either_maps_to_a_uv_vis_method_or_says_why_not():
     for name, spec in METHODS.items():
         assert (spec.uv_vis in UV_VIS_METHODS) != bool(spec.uv_vis_refusal.strip()), name
+
+
+def test_every_excited_states_result_records_the_structure_it_was_computed_at_and_that_is_the_final_structure(water):  # noqa: E501
+    block = excited_block(water, [excited_state()])
+    assert uv_result_for(water, block).excited_states.molecule_hash == water.content_hash
+    elsewhere = excited_block(water, [excited_state()], molecule_hash="sha256:" + "b" * 64)
+    with pytest.raises(ValidationError):
+        uv_result_for(water, elsewhere)
+
+
+def test_a_completed_result_never_shows_states_that_did_not_converge(water):
+    with pytest.raises(ValidationError):
+        uv_result_for(water, excited_block(water, [excited_state(converged=False)]))

@@ -252,6 +252,7 @@ The workbench builds its own executors on asyncssh, which runs on all three syst
 - `qcw` writes UTF-8, because Windows writes pipes in cp1252.
 - A command never asks a question when an actor label, `--no-input`, `QCW_NO_INPUT` or `--json` is set, or a stream is not a console, because agents cannot answer. Windows checks `GetConsoleMode`, because `isatty()` is true for the null device.
 - After a release, removing, renaming or narrowing a field of a published schema raises its version.
+- Result schema version 2 marks results that 0.1.0 and 0.2.x readers refuse because of their new fields (the model forbids unknown fields), such as `excited_states`; the reader accepts versions 1 and 2.
 
 ### The local HTTP API trusts the token file and browser sessions, and checks Host and Origin
 

@@ -327,7 +327,8 @@
                 "gpu_unavailable",
                 "engine_error",
                 "engine_crashed",
-                "engine_patch_record_invalid"
+                "engine_patch_record_invalid",
+                "excited_states_not_converged"
               ],
               "type": "string"
             },

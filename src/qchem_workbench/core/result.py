@@ -16,7 +16,7 @@ from .molecule import Molecule
 FailureReason = Literal[
     "scf_not_converged", "optimisation_not_converged", "gpu_out_of_memory",
     "device_unavailable", "gpu_unavailable", "engine_error", "engine_crashed",
-    "engine_patch_record_invalid",
+    "engine_patch_record_invalid", "excited_states_not_converged",
 ]
 
 
@@ -196,6 +196,8 @@ class Provenance(BaseModel):
     device: Literal["cpu", "gpu"] | None  # None: the job was refused before any device ran it
     gpu: GpuInfo | None
     gpu_mode: Literal["normal", "synchronous"] | None
+    # The resolved settings of the UV-Vis step, with their sources; None for a job without one.
+    settings_uv_vis: dict[str, ResolvedSetting] | None = None
     # The patches the engine image applied to its dependencies, from the image's record.
     # (): no record, either because the image applied none or because the result predates it.
     engine_patches: tuple[EnginePatch, ...] = ()
@@ -232,10 +234,71 @@ class OptimisationStep(BaseModel):
     rms_gradient_hartree_per_bohr: float
 
 
+class OrbitalPair(BaseModel):
+    """One occupied-to-virtual orbital pair of an excited state and its weight."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    occupied: int = Field(description="0-based index of the occupied molecular orbital.")
+    virtual: int = Field(description="0-based index of the virtual molecular orbital.")
+    label: str = Field(description="For example “HOMO−1 → LUMO”.")
+    weight: float = Field(ge=0, le=1.0000001)
+
+
+class ExcitedState(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    index: int = Field(ge=1, description="1-based, in order of energy within the step.")
+    spin: Literal["singlet", "triplet"]
+    energy_ev: float = Field(gt=0)
+    energy_hartree: float = Field(gt=0)
+    wavelength_nm: float = Field(gt=0)
+    oscillator_strength: float = Field(ge=0, description="0 for a triplet.")
+    transition_dipole_au: tuple[float, float, float]
+    pairs: tuple[OrbitalPair, ...] = Field(description="Pairs of weight 0.1 or more, "
+                                           "strongest first.")
+    overlap_lambda: float | None = Field(default=None, ge=0, le=1)
+    converged: bool
+
+
+class Solvation(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    model: Literal["IEF-PCM"]
+    solvent: str
+    epsilon: float
+    epsilon_optical: float
+    equilibrium: Literal["non-equilibrium"]
+
+
+class ExcitedStates(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    method: str = Field(description="A key of UV_VIS_METHODS.")
+    basis: str
+    approximation: Literal["tddft", "tda"]
+    solvation: Solvation | None = Field(description="None: gas phase.")
+    states: tuple[ExcitedState, ...]
+    states_requested: int
+    states_computed: int = Field(description="The requested number plus the extra states, "
+                                 "per spin.")
+    unconverged_extra_states: int = Field(description="Extra states that did not converge "
+                                          "and were dropped.")
+    ground_state_energy_hartree: float = Field(description="The step's own SCF energy, with "
+                                               "PCM when solvated.")
+    molecule_hash: str
+    device: Literal["cpu", "gpu"]
+    device_reason: str
+    gpu: GpuInfo | None
+    gpu_mode: Literal["normal", "synchronous"] | None
+
+
 class Result(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[1] = 1
+    # 2 marks a result that 0.1.0 and 0.2.x readers refuse, because the model forbids unknown
+    # fields and excited_states is new; the reader accepts both.
+    schema_version: Literal[1, 2] = 2
     result_id: str
     job_id: str
     status: Literal["completed", "failed"]
@@ -265,11 +328,39 @@ class Result(BaseModel):
     # were recorded. optimisation_steps is their number.
     optimisation_steps: int | None = Field(default=None, ge=0)
     optimisation_trajectory: tuple[OptimisationStep, ...] | None = None
+    excited_states: ExcitedStates | None = None
     failure: Failure | None = None
     provenance: Provenance
 
+    def _check_excited_states(self) -> None:
+        block = self.excited_states
+        if block is None:
+            return
+        if (self.final_molecule is None
+                or block.molecule_hash != self.final_molecule.content_hash):
+            raise ValueError("an excited-states block records the structure it was computed "
+                             "at, and that structure must be the result's final structure")
+        resolved = self.provenance.settings_uv_vis
+        if resolved is None:
+            raise ValueError("excited_states needs provenance.settings_uv_vis")
+        for key in ("method", "basis", "approximation"):
+            setting = resolved.get(key)
+            if setting is None or setting.value != getattr(block, key):
+                raise ValueError(
+                    f"excited_states.{key} ({getattr(block, key)!r}) must equal the resolved "
+                    f"setting ({setting.value if setting is not None else None!r})")
+        if any(not st.converged for st in block.states):
+            raise ValueError("a result carries only converged excited states")
+        if any(st.spin == "triplet" and st.oscillator_strength != 0 for st in block.states):
+            raise ValueError("every triplet state has an oscillator strength of 0")
+        for spin in ("singlet", "triplet"):
+            energies = [st.energy_ev for st in block.states if st.spin == spin]
+            if energies != sorted(energies):
+                raise ValueError(f"the {spin} states must be in order of energy")
+
     @model_validator(mode="after")
     def _consistent(self) -> "Result":
+        self._check_excited_states()
         if self.status == "failed" and self.failure is None:
             raise ValueError("a failed result needs a failure")
         if self.status == "completed" and self.failure is not None:
