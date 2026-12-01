@@ -1,10 +1,10 @@
 import os
 import subprocess
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
-from ..core.calculation import Task
+from ..core.calculation import ResolvedCalculation, Task
 from ..core.gpu import (  # noqa: F401  (MIN_COMPUTE_CAPABILITY and GpuProbe are re-exported)
     MIN_COMPUTE_CAPABILITY,
     GpuProbe,
@@ -12,8 +12,9 @@ from ..core.gpu import (  # noqa: F401  (MIN_COMPUTE_CAPABILITY and GpuProbe are
     launch_mode,
     no_gpu_reason,
     parse_probe_output,
+    uv_vis_gpu_enabled,
 )
-from ..core.methods import MethodSpec
+from ..core.methods import METHODS, UV_VIS_METHODS, MethodSpec, UvVisMethod
 from ..core.processes import hidden_window_options
 from ..core.result import EnginePatch, GpuInfo
 from .errors import DeviceUnavailable, GpuUnavailable
@@ -120,9 +121,86 @@ def choose_device(requested: str, method: MethodSpec, gpu: GpuInfo | None,
     return _gpu(gpu, "a usable GPU is present and the method is enabled on it", patches)
 
 
-def apply_gpu_mode(choice: DeviceChoice) -> None:
-    """Set the CUDA launch mode. It must run before CuPy creates a CUDA context."""
-    if choice.gpu_mode != "synchronous":
+def _step_gpu_evidence(method: UvVisMethod, solvated: bool) -> str:
+    """Why the step's method does not run on the GPU in this phase, with its evidence."""
+    if not method.gpu_enabled:
+        return (f"{method.display} excitations are not enabled on the GPU: "
+                f"{method.gpu_source}")
+    return (f"{method.display} excitations with PCM are not enabled on the GPU: "
+            f"{method.pcm_gpu_source}")
+
+
+def choose_step_device(requested: str, method: UvVisMethod, solvated: bool,
+                       gpu: GpuInfo | None, *, probe_reason: str | None,
+                       patches: tuple[EnginePatch, ...]) -> DeviceChoice:
+    """The UV-Vis step's device, by the job's requested device: "cpu" runs on the CPU, "gpu"
+    is refused unless the GPU is usable and the method is enabled on it (with PCM when
+    solvated), and "auto" uses the GPU when both hold and otherwise the CPU, with a reason that
+    names the method and its evidence. Every method runs its excitations on the CPU, so the
+    step has no CPU refusal."""
+    enabled = uv_vis_gpu_enabled(method, solvated)
+    if requested == "cpu":
+        return DeviceChoice("cpu", None, None, "the CPU was requested")
+    usable = gpu_is_usable(gpu)
+    if requested == "gpu":
+        if not usable:
+            raise DeviceUnavailable(
+                f"the GPU was requested but {no_gpu_reason(gpu, probe_reason)}",
+                suggestions=(_USE_AUTO_OR_CPU,),
+            )
+        if not enabled:
+            raise DeviceUnavailable(
+                f"the GPU was requested, but {_step_gpu_evidence(method, solvated)}",
+                suggestions=(_USE_AUTO_OR_CPU,),
+            )
+        return _gpu(gpu, "the GPU was requested", patches)
+    if not enabled:
+        return DeviceChoice("cpu", None, None, _step_gpu_evidence(method, solvated))
+    if not usable:
+        return DeviceChoice("cpu", None, None, no_gpu_reason(gpu, probe_reason))
+    return _gpu(gpu, "a usable GPU is present and the method is enabled on it", patches)
+
+
+@dataclass(frozen=True)
+class JobDevices:
+    """The devices of a job's ground-state task and of its UV-Vis step (None without one)."""
+
+    ground: DeviceChoice
+    step: DeviceChoice | None
+
+    @property
+    def first_gpu(self) -> DeviceChoice | None:
+        """The first GPU choice in the order the job runs, whose launch mode the job applies."""
+        return next((c for c in (self.ground, self.step)
+                     if c is not None and c.device == "gpu"), None)
+
+
+def choose_job_devices(requested: str, calc: ResolvedCalculation, gpu: GpuInfo | None, *,
+                       probe_reason: str | None,
+                       patches: tuple[EnginePatch, ...]) -> JobDevices:
+    """Both choices of a job, before either part runs. CUDA reads the launch mode once, when
+    CuPy creates its context, so the job applies one mode: when the two GPU choices would
+    need different modes, both use synchronous launches and record it."""
+    ground = choose_device(requested, METHODS[calc.value("method")], gpu, calc.task,
+                           probe_reason=probe_reason, patches=patches)
+    if calc.uv_vis is None:
+        return JobDevices(ground, None)
+    step = choose_step_device(
+        requested, UV_VIS_METHODS[calc.uv_vis["method"].value],
+        calc.uv_vis["solvent"].value is not None, gpu, probe_reason=probe_reason,
+        patches=patches,
+    )
+    modes = {c.gpu_mode for c in (ground, step) if c.device == "gpu"}
+    if len(modes) > 1:
+        ground = replace(ground, gpu_mode="synchronous")
+        step = replace(step, gpu_mode="synchronous")
+    return JobDevices(ground, step)
+
+
+def apply_gpu_mode(choice: DeviceChoice | None) -> None:
+    """Set the CUDA launch mode. It must run before CuPy creates a CUDA context. None (no GPU
+    choice) leaves the mode unchanged."""
+    if choice is None or choice.gpu_mode != "synchronous":
         return
     if os.environ.get("CUDA_LAUNCH_BLOCKING") == "1":
         return

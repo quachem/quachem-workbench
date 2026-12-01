@@ -3420,7 +3420,7 @@ export interface components {
             stage: "scf" | "optimisation" | "final_scf" | "hessian" | "ir_intensities" | "excited_states";
             /**
              * Stage Count
-             * @description How many stages the task runs: 1 for a single point, 2 for an optimisation, 3 for a frequency calculation and 4 for an optimisation then frequencies.
+             * @description How many stages the job runs: 1 for a single point, 2 for an optimisation, 3 for a frequency calculation and 4 for an optimisation then frequencies, and 1 more when the job has a UV-Vis step, whose excited_states stage runs last.
              */
             stage_count: number;
             /**

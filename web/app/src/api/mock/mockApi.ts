@@ -246,24 +246,30 @@ const OPT_STEPS = 6;
 const PLANNED: Record<Task, ProgressOut["stage"][]> = { "single-point": ["scf"], opt: ["optimisation", "final_scf"],
   freq: ["scf", "hessian", "ir_intensities"], "opt-freq": ["optimisation", "final_scf", "hessian", "ir_intensities"] };
 
+/** The stages a job runs: its task's, then "excited_states" when it has a UV-Vis step. */
+const planned = (task: Task, uvVis: boolean): ProgressOut["stage"][] =>
+  uvVis ? [...PLANNED[task], "excited_states"] : PLANNED[task];
+
 /** The progress a running job reports `elapsed` ms after it started running at `startedMs`, as
  *  the service's runner would: each stage of its task in turn, with six optimisation steps whose
  *  energy and gradient fall towards the stored result. The summary follows core/progress.py's
  *  wording, and the stage times and energies follow the trail the service keeps. */
-function mockProgress(task: Task, elapsed: number, finalEnergy: number, startedMs: number): ProgressOut {
+function mockProgress(task: Task, elapsed: number, finalEnergy: number, startedMs: number,
+                      uvVis = false): ProgressOut {
   const stages: { stage: ProgressOut["stage"]; step: number | null }[] = [];
   if (task === "opt" || task === "opt-freq") {
     stages.push({ stage: "optimisation", step: null }, ...Array.from({ length: OPT_STEPS }, (_, i) =>
       ({ stage: "optimisation" as const, step: i + 1 })), { stage: "final_scf", step: null });
   } else stages.push({ stage: "scf", step: null });
   if (task === "freq" || task === "opt-freq") stages.push({ stage: "hessian", step: null }, { stage: "ir_intensities", step: null });
+  if (uvVis) stages.push({ stage: "excited_states", step: null });
   const slot = (RUN_SECONDS[task] * 1000) / stages.length;
   const index = Math.min(stages.length - 1, Math.floor(elapsed / slot));
   const { stage, step } = stages[index]!;
   const first = stages.findIndex((s) => s.stage === stage);
   const energyAt = (n: number) => finalEnergy + 0.02 * 0.25 ** (n - 1);
   const stepsDone = stages.slice(0, index + 1).filter((s) => s.step !== null).length;
-  const trail = { stage_index: PLANNED[task].indexOf(stage) + 1, stage_count: PLANNED[task].length,
+  const trail = { stage_index: planned(task, uvVis).indexOf(stage) + 1, stage_count: planned(task, uvVis).length,
     stage_started_at: iso(startedMs + first * slot), job_started_at: iso(startedMs),
     measured_at: iso(startedMs + elapsed),
     energies_hartree: Array.from({ length: stepsDone }, (_, i) => energyAt(i + 1)) };
@@ -389,8 +395,10 @@ export class MockWorkbench implements WorkbenchApi {
           result_available: true, ...minimumMarking(result) });
       } else if (o.state === "running") {
         // Like the service: new progress goes out as a progress event, with no job event.
-        const progress = mockProgress(o.task, now - job.phaseSince,
-          RESULTS[job.result]!.result.energy_hartree ?? -76.0, job.phaseSince);
+        // A job has a UV-Vis step when the result it runs towards has excited states.
+        const stored = RESULTS[job.result]!.result;
+        const progress = mockProgress(o.task, now - job.phaseSince, stored.energy_hartree ?? -76.0,
+          job.phaseSince, stored.excited_states != null);
         if (progress.summary !== o.progress?.summary) {
           job.out = { ...o, progress };
           this.seq += 1;

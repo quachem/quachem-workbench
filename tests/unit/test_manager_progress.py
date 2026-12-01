@@ -151,3 +151,23 @@ def test_a_single_point_in_its_scf_reads_stage_1_of_1_since_the_job_started_runn
     p = view_progress(view)
     assert (p.stage_index, p.stage_count, p.stage_started_at, p.job_started_at,
             p.measured_at) == (1, 1, read_at, running_at, read_at)
+
+
+def test_a_job_with_a_uv_vis_step_in_its_excited_states_stage_reads_stage_2_of_2(manager_env):
+    from dataclasses import replace
+
+    from qchem_workbench.api.models import view_progress
+    from qchem_workbench.core.calculation import CalculationRequest, resolve
+
+    manager = manager_env.manager()
+    calc = resolve(CalculationRequest(task="single-point", method="hf", basis="def2-svp",
+                                      device="cpu", uv_vis={}))
+    [view] = manager.submit(replace(manager_env.request(1), calculation=calc))
+    job_id = view.spec.job_id
+    manager_env.tick(manager)
+    manager_env.tick(manager)
+    _append(manager_env, job_id, ProgressRecord(at=AT, stage="scf"),
+            ProgressRecord(at=AT, stage="excited_states"))
+    manager_env.tick(manager)
+    p = view_progress(manager.view(job_id))
+    assert (p.stage, p.stage_index, p.stage_count) == ("excited_states", 2, 2)

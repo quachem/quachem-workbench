@@ -178,6 +178,12 @@ def test_the_planned_stages_follow_the_runners_order(task, stages):
     assert planned_stages(task) == stages
 
 
+def test_a_job_with_a_uv_vis_step_plans_its_excited_states_stage_last():
+    assert planned_stages("opt-freq", uv_vis=True) == (
+        "optimisation", "final_scf", "hessian", "ir_intensities", "excited_states")
+    assert planned_stages("single-point", uv_vis=True) == ("scf", "excited_states")
+
+
 def test_a_trail_dates_its_stage_from_the_first_record_of_that_stage_on_the_service_clock():
     # The engine wrote its newest record at AT + 50 s on its clock; the service read it at
     # AT + 60 s on its own, so every record of the read moves 10 s later.

@@ -175,8 +175,9 @@ class ProgressOut(BaseModel):
         "them; null for a stage the task does not plan. The engine reports no fraction of a "
         "stage, so the stage, the step and the elapsed times are the whole of the progress."))
     stage_count: int = Field(description=(
-        "How many stages the task runs: 1 for a single point, 2 for an optimisation, 3 for a "
-        "frequency calculation and 4 for an optimisation then frequencies."))
+        "How many stages the job runs: 1 for a single point, 2 for an optimisation, 3 for a "
+        "frequency calculation and 4 for an optimisation then frequencies, and 1 more when "
+        "the job has a UV-Vis step, whose excited_states stage runs last."))
     stage_started_at: datetime = Field(description=(
         "When the engine reported the start of this stage, on the service's clock (UTC). The "
         "engine's own record times are moved onto that clock when the service reads them, so "
@@ -196,10 +197,11 @@ class ProgressOut(BaseModel):
 
 
 def progress_out(record: ProgressRecord, trail: ProgressTrail, task: str,
-                 history: Sequence[StateEntry], measured_at: datetime) -> ProgressOut:
-    """The latest progress of a running job, with its place among the task's stages, from the
-    trail the job manager keeps."""
-    stages = planned_stages(task)
+                 history: Sequence[StateEntry], measured_at: datetime,
+                 uv_vis: bool = False) -> ProgressOut:
+    """The latest progress of a running job, with its place among the job's stages, from the
+    trail the job manager keeps; uv_vis: the job has a UV-Vis step."""
+    stages = planned_stages(task, uv_vis)
     started = [h.at for h in history if h.state == JobState.RUNNING]
     return ProgressOut(**record.model_dump(exclude={"schema_version"}), summary=summary(record),
                        stage_index=(stages.index(record.stage) + 1 if record.stage in stages
@@ -214,7 +216,8 @@ def view_progress(view: JobView) -> ProgressOut | None:
     if view.progress is None or view.trail is None or view.viewed_at is None:
         return None
     return progress_out(view.progress, view.trail, view.spec.calculation.task,
-                        view.status.history, view.viewed_at)
+                        view.status.history, view.viewed_at,
+                        uv_vis=view.spec.calculation.uv_vis is not None)
 
 
 class JobOut(BaseModel):

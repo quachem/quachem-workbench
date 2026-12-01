@@ -1,17 +1,20 @@
 import json
 import subprocess
 import sys
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
 
-from qchem_workbench.core.calculation import Task
-from qchem_workbench.core.methods import METHODS
+from qchem_workbench.core.calculation import CalculationRequest, Task, resolve
+from qchem_workbench.core.methods import METHODS, UV_VIS_METHODS
 from qchem_workbench.core.result import GpuInfo
 from qchem_workbench.runner.device import (
     DeviceChoice,
     apply_gpu_mode,
     choose_device,
+    choose_job_devices,
+    choose_step_device,
     gpu_is_usable,
     probe_gpu_detailed,
 )
@@ -247,3 +250,94 @@ def test_probe_reports_a_last_line_that_is_not_json_as_no_gpu_with_that_line(mon
     assert result.gpu is None
     assert result.reason == ("the GPU probe's last line was not valid JSON: "
                              "Segmentation fault (core dumped)")
+
+
+# The UV-Vis step's device -----------------------------------------------------------------------
+
+@pytest.fixture
+def usable_gpu():
+    return A100_LINUX
+
+
+def test_an_auto_uv_vis_step_runs_on_the_cpu_while_its_method_is_not_enabled_on_the_gpu(
+    usable_gpu,
+):
+    m = replace(UV_VIS_METHODS["cam-b3lyp"], gpu_enabled=False)
+    choice = choose_step_device("auto", m, False, usable_gpu, probe_reason=None, patches=())
+    assert choice.device == "cpu" and "CAM-B3LYP" in choice.reason
+
+
+def test_an_auto_pcm_step_runs_on_the_cpu_when_only_gas_phase_excitations_are_enabled_on_the_gpu(
+    usable_gpu,
+):
+    m = replace(UV_VIS_METHODS["cam-b3lyp"], gpu_enabled=True, pcm_gpu_enabled=False)
+    assert choose_step_device("auto", m, True, usable_gpu, probe_reason=None,
+                              patches=()).device == "cpu"
+    assert choose_step_device("auto", m, False, usable_gpu, probe_reason=None,
+                              patches=()).device == "gpu"
+
+
+def test_a_gpu_uv_vis_step_for_a_method_not_enabled_on_the_gpu_is_refused_with_the_evidence(
+    usable_gpu,
+):
+    m = replace(UV_VIS_METHODS["pbe0"], gpu_enabled=False)
+    with pytest.raises(DeviceUnavailable, match="PBE0"):
+        choose_step_device("gpu", m, False, usable_gpu, probe_reason=None, patches=())
+
+
+def test_an_auto_pcm_step_on_the_cpu_names_the_pcm_evidence(usable_gpu):
+    m = replace(UV_VIS_METHODS["cam-b3lyp"], gpu_enabled=True, pcm_gpu_enabled=False,
+                pcm_gpu_source="PCM source X")
+    choice = choose_step_device("auto", m, True, usable_gpu, probe_reason=None, patches=())
+    assert "CAM-B3LYP" in choice.reason and "PCM source X" in choice.reason
+
+
+def test_an_auto_uv_vis_step_without_a_usable_gpu_runs_on_the_cpu_with_the_probe_reason():
+    m = replace(UV_VIS_METHODS["cam-b3lyp"], gpu_enabled=True)
+    choice = choose_step_device("auto", m, False, None, probe_reason="no driver", patches=())
+    assert choice.device == "cpu" and "no driver" in choice.reason
+
+
+def test_a_cpu_uv_vis_step_runs_on_the_cpu_even_with_an_enabled_method_and_a_gpu(usable_gpu):
+    m = replace(UV_VIS_METHODS["cam-b3lyp"], gpu_enabled=True, pcm_gpu_enabled=True)
+    assert choose_step_device("cpu", m, True, usable_gpu, probe_reason=None,
+                              patches=()).device == "cpu"
+
+
+def _uv_calc(device, method="hf", uv_method="cam-b3lyp"):
+    basis = None if method.endswith("-3c") else "def2-svp"
+    return resolve(CalculationRequest(task="single-point", method=method, basis=basis,
+                                      device=device, uv_vis={"method": uv_method}))
+
+
+def test_a_job_with_a_cpu_ground_state_and_a_gpu_step_launches_by_the_steps_mode(monkeypatch):
+    monkeypatch.setitem(UV_VIS_METHODS, "pbe0",
+                        replace(UV_VIS_METHODS["pbe0"], gpu_enabled=True))
+    calc = _uv_calc("auto", method="r2scan-3c", uv_method="pbe0")
+    devices = choose_job_devices("auto", calc, RTX3070_WSL2, probe_reason=None, patches=())
+    assert (devices.ground.device, devices.step.device) == ("cpu", "gpu")
+    assert devices.first_gpu is devices.step and devices.step.gpu_mode == "synchronous"
+
+
+def test_a_job_whose_two_gpu_choices_would_launch_differently_launches_both_synchronously(
+    monkeypatch,
+):
+    from qchem_workbench.runner import device
+
+    normal = DeviceChoice("gpu", A100_LINUX, "normal", "the step")
+    monkeypatch.setattr(device, "choose_step_device", lambda *a, **k: normal)
+    devices = choose_job_devices("auto", _uv_calc("auto", method="b3lyp-d3bj"), RTX3070_WSL2,
+                                 probe_reason=None, patches=())
+    assert (devices.ground.gpu_mode, devices.step.gpu_mode) == ("synchronous", "synchronous")
+
+
+def test_a_job_without_a_uv_vis_step_chooses_no_step_device():
+    calc = resolve(CalculationRequest(task="single-point", method="hf", basis="def2-svp",
+                                      device="cpu"))
+    devices = choose_job_devices("cpu", calc, None, probe_reason=None, patches=())
+    assert devices.step is None and devices.first_gpu is None
+
+
+def test_a_gpu_job_whose_step_is_not_enabled_on_the_gpu_is_refused_before_anything_runs():
+    with pytest.raises(DeviceUnavailable, match="CAM-B3LYP"):
+        choose_job_devices("gpu", _uv_calc("gpu"), A100_LINUX, probe_reason=None, patches=())

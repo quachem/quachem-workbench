@@ -11,7 +11,7 @@ from typing import Literal
 from pydantic import ValidationError
 
 from .calculation import ResolvedCalculation, Task
-from .methods import METHODS
+from .methods import METHODS, UV_VIS_METHODS, UvVisMethod
 from .patches import has_libxc_host_memory_patch
 from .result import EnginePatch, GpuInfo
 
@@ -88,11 +88,30 @@ def cuda_version_text(version: int) -> str:
     return f"{version // 1000}.{version % 1000 // 10}"
 
 
+def uv_vis_gpu_enabled(method: UvVisMethod, solvated: bool) -> bool:
+    """True when the UV-Vis method's excitations are enabled on the GPU, with PCM when the step
+    names a solvent."""
+    return method.gpu_enabled and (method.pcm_gpu_enabled or not solvated)
+
+
+def uv_vis_step_wants_gpu(calc: ResolvedCalculation) -> bool:
+    """True when the calculation has a UV-Vis step that may run on the GPU: the GPU was
+    requested (the probe explains a refusal), or the device is auto and the step's method is
+    enabled on the GPU for its phase (runner/device.py, choose_step_device)."""
+    if calc.uv_vis is None:
+        return False
+    device = calc.value("device")
+    method = UV_VIS_METHODS[calc.uv_vis["method"].value]
+    solvated = calc.uv_vis["solvent"].value is not None
+    return device == "gpu" or (device == "auto" and uv_vis_gpu_enabled(method, solvated))
+
+
 def calculation_wants_gpu(calc: ResolvedCalculation) -> bool:
-    """True when the runner probes or uses the GPU for this calculation, the same rule as the
-    runner's _needs_probe (runner/run.py): the GPU was requested (the probe explains a refusal),
-    the device is auto and the method is enabled on the GPU, or the method has no CPU gradients
-    for the task (the probe explains the refusal)."""
+    """True when the runner probes or uses the GPU for this calculation (runner/run.py,
+    _needs_probe): the GPU was requested (the probe explains a refusal), the device is auto and
+    the method is enabled on the GPU, the method has no CPU gradients for the task (the probe
+    explains the refusal), or the UV-Vis step may run on the GPU."""
     device, spec = calc.value("device"), METHODS[calc.value("method")]
     return (device == "gpu" or (device == "auto" and spec.gpu_enabled)
-            or (calc.task != Task.SINGLE_POINT and not spec.cpu_gradients))
+            or (calc.task != Task.SINGLE_POINT and not spec.cpu_gradients)
+            or uv_vis_step_wants_gpu(calc))
