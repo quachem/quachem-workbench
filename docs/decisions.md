@@ -270,7 +270,7 @@ A job with any actor label never uses the automation host, and a labelled reques
 
 ### Engine images on remote targets
 
-Apptainer builds run in a Slurm job, because login nodes are shared. The SIF is named by the Docker image ID, so a cluster result names the same image as a local one, and its size, time and SHA-256 are checked before each job.
+Apptainer builds run in a Slurm job, because login nodes are shared. The build job asks for 4 CPUs, 8 GB of memory and 2 hours (`BUILD_CPUS, BUILD_MEMORY, BUILD_TIME` in `remote/images.py`, provisional), and neither the code nor its history records a reason for these values. The SIF is named by the Docker image ID, so a cluster result names the same image as a local one, and its size, time and SHA-256 are checked before each job.
 
 ### Live progress of running jobs
 
