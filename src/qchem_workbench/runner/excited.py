@@ -85,8 +85,19 @@ def run_excitations(mf, step: dict[str, ResolvedSetting], *, spin: Spin, nstates
     dip = to_numpy(td.transition_dipole()) if spin == "singlet" else np.zeros((len(e), 3))
     xy = [(to_numpy(x), to_numpy(y) if not isinstance(y, int) else None) for x, y in td.xy]
     solvent = getattr(td, "with_solvent", None)
-    eps = None if solvent is None else float(solvent.eps)
+    eps = None if solvent is None else engine_eps(solvent)
     return e, f, dip, xy, np.atleast_1d(to_numpy(td.converged)).astype(bool), eps
+
+
+def engine_eps(solvent) -> float | None:
+    """The dielectric constant a solvent object's build() uses. PySCF's PCM stores it in eps
+    when the solvent is named. GPU4PySCF 1.9.2's PCM leaves eps as None unless the caller sets
+    it, and build() takes get_eps(), which returns eps or else the static constant from the
+    solvent table by the solvent's name (gpu4pyscf/solvent/pcm.py, PCM.get_eps and PCM.build;
+    docs/evidence/2026-11-28-uv-vis-gpu-agreement)."""
+    get_eps = getattr(solvent, "get_eps", None)
+    value = get_eps() if callable(get_eps) else solvent.eps
+    return None if value is None else float(value)
 
 
 def _orbital_label(i: int, a: int, homo: int) -> str:
@@ -224,7 +235,7 @@ def excited_states(molecule: Molecule, step: dict[str, ResolvedSetting], device:
     solvent = step["solvent"].value
     solvation = None if solvent is None else Solvation(
         model=step["solvent_model"].value, solvent=solvent,
-        epsilon=_ran(float(mf.with_solvent.eps), step["epsilon"], "epsilon"),
+        epsilon=_ran(engine_eps(mf.with_solvent), step["epsilon"], "epsilon"),
         epsilon_optical=_ran(optical[0], step["epsilon_optical"], "epsilon_optical"),
         equilibrium=step["solvation"].value)
     if solvent is not None and len(set(optical)) != 1:

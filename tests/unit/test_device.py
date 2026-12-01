@@ -352,6 +352,10 @@ def test_a_job_without_a_uv_vis_step_chooses_no_step_device():
     assert devices.step is None and devices.first_gpu is None
 
 
-def test_a_gpu_job_whose_step_is_not_enabled_on_the_gpu_is_refused_before_anything_runs():
+def test_a_gpu_job_whose_step_is_not_enabled_on_the_gpu_is_refused_before_anything_runs(
+    monkeypatch,
+):
+    monkeypatch.setitem(UV_VIS_METHODS, "cam-b3lyp",
+                        replace(UV_VIS_METHODS["cam-b3lyp"], gpu_enabled=False))
     with pytest.raises(DeviceUnavailable, match="CAM-B3LYP"):
         choose_job_devices("gpu", _uv_calc("gpu"), A100_LINUX, probe_reason=None, patches=())

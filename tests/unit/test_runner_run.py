@@ -248,6 +248,7 @@ def test_the_runner_probes_the_gpu_for_an_auto_job_whose_uv_vis_step_is_enabled_
     from qchem_workbench.core.methods import UV_VIS_METHODS
     from qchem_workbench.executors.local import wants_gpu
 
+    monkeypatch.setitem(UV_VIS_METHODS, "pbe0", replace(UV_VIS_METHODS["pbe0"], gpu_enabled=False))
     calc = dict(task="opt", method="r2scan-3c", device="auto", uv_vis={"method": "pbe0"})
     bundle = JobBundle(job_id="j1", created_at=datetime.now(UTC),
                        molecule=Molecule.from_xyz("H 0 0 0\nH 0 0 0.74"),
