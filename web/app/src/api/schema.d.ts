@@ -3425,7 +3425,7 @@ export interface components {
             stage_count: number;
             /**
              * Stage Index
-             * @description Which of the task's stages this is, counting from 1, in the order the engine runs them; null for a stage the task does not plan. The engine reports no fraction of a stage, so the stage, the step and the elapsed times are the whole of the progress.
+             * @description Which of the job's stages this is, counting from 1, in the order the engine runs them; null for a stage the job does not plan. The engine reports no fraction of a stage, so the stage, the step and the elapsed times are the whole of the progress.
              */
             stage_index: number | null;
             /**

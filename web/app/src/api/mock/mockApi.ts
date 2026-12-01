@@ -176,6 +176,8 @@ interface MockJob {
   result: string;
   atoms: number;
   phaseSince: number;
+  /** The job's input has a [calculation.uv_vis] section, so it plans the excited_states stage. */
+  uvVis: boolean;
 }
 
 interface MockSet {
@@ -202,19 +204,26 @@ function slug(text: string): string {
 
 /** The names and task of an input built by submit/jobInput.ts. */
 export function readSubmittedInput(text: string): { task: Task; method: string | null;
-  basis: string | null; molecules: { name: string; smiles: string | null; atoms: number }[] } {
+  basis: string | null; uvVis: boolean; molecules: { name: string; smiles: string | null; atoms: number }[] } {
   const value = (line: string) => JSON.parse(line.slice(line.indexOf("=") + 1).trim()) as unknown;
   let task: Task = "single-point";
   let method: string | null = null;
   let basis: string | null = null;
   const molecules: { name: string; smiles: string | null; atoms: number }[] = [];
+  let uvVis = false;
+  // The section a line belongs to, so that the UV-Vis step's method and basis are not read as
+  // the ground state's.
+  let section = "";
   for (const raw of text.split("\n")) {
     const line = raw.trim();
+    if (line.startsWith("[")) section = line;
+    if (line === "[calculation.uv_vis]") uvVis = true;
     if (line === "[[molecule]]") molecules.push({ name: "", smiles: null, atoms: 1 });
     const current = molecules[molecules.length - 1];
-    if (line.startsWith("task =")) task = value(line) as Task;
-    else if (line.startsWith("method =")) method = value(line) as string;
-    else if (line.startsWith("basis =")) basis = value(line) as string;
+    const ground = section === "[calculation]" || section === "";
+    if (ground && line.startsWith("task =")) task = value(line) as Task;
+    else if (ground && line.startsWith("method =")) method = value(line) as string;
+    else if (ground && line.startsWith("basis =")) basis = value(line) as string;
     else if (current && line.startsWith("name =")) current.name = value(line) as string;
     else if (current && line.startsWith("smiles =")) current.smiles = value(line) as string;
     else if (current && line.startsWith("xyz =")) {
@@ -224,7 +233,7 @@ export function readSubmittedInput(text: string): { task: Task; method: string |
   if (molecules.length === 0) {
     throw new ApiError(422, "the job input needs at least one [[molecule]] entry");
   }
-  return { task, method, basis, molecules };
+  return { task, method, basis, uvVis, molecules };
 }
 
 /** Which stored result a submitted molecule finishes with. */
@@ -246,7 +255,7 @@ const OPT_STEPS = 6;
 const PLANNED: Record<Task, ProgressOut["stage"][]> = { "single-point": ["scf"], opt: ["optimisation", "final_scf"],
   freq: ["scf", "hessian", "ir_intensities"], "opt-freq": ["optimisation", "final_scf", "hessian", "ir_intensities"] };
 
-/** The stages a job runs: its task's, then "excited_states" when it has a UV-Vis step. */
+/** The stages a job runs: its task's, then "excited_states" when its input has a UV-Vis step. */
 const planned = (task: Task, uvVis: boolean): ProgressOut["stage"][] =>
   uvVis ? [...PLANNED[task], "excited_states"] : PLANNED[task];
 
@@ -395,10 +404,8 @@ export class MockWorkbench implements WorkbenchApi {
           result_available: true, ...minimumMarking(result) });
       } else if (o.state === "running") {
         // Like the service: new progress goes out as a progress event, with no job event.
-        // A job has a UV-Vis step when the result it runs towards has excited states.
-        const stored = RESULTS[job.result]!.result;
-        const progress = mockProgress(o.task, now - job.phaseSince, stored.energy_hartree ?? -76.0,
-          job.phaseSince, stored.excited_states != null);
+        const progress = mockProgress(o.task, now - job.phaseSince,
+          RESULTS[job.result]!.result.energy_hartree ?? -76.0, job.phaseSince, job.uvVis);
         if (progress.summary !== o.progress?.summary) {
           job.out = { ...o, progress };
           this.seq += 1;
@@ -550,7 +557,7 @@ export class MockWorkbench implements WorkbenchApi {
       route: "interface", actor: null, approval_reasons: [], target: body.target ?? "local",
       not_before: body.not_before ?? null, after: body.after ?? [],
       priority: body.priority ?? 0, set_name: body.set_name ?? null,
-      method: input.method, basis: input.basis });
+      method: input.method, basis: input.basis, uvVis: input.uvVis });
     this.tick();
     return { ...out, jobs: out.jobs.map((j) => structuredClone(this.jobsById.get(j.job_id)!.out)) };
   }
@@ -751,7 +758,7 @@ export class MockWorkbench implements WorkbenchApi {
       molecules: [{ name: old.out.name, result: old.result, atoms: old.atoms }],
       route: "interface", actor: null, approval_reasons: [], target: target ?? old.out.target,
       not_before: null, after: [], priority: 0, set_name: null, rerun_of: jobId,
-      method: old.out.method, basis: old.out.basis });
+      method: old.out.method, basis: old.out.basis, uvVis: old.uvVis });
     this.tick();
     return out;
   }
@@ -1484,7 +1491,7 @@ export class MockWorkbench implements WorkbenchApi {
     actor: string | null; molecules: { name: string; result: string; atoms: number; reasons?: string[] }[];
     approval_reasons: string[]; submission_reasons?: string[]; target: string; not_before: string | null; after: string[];
     priority: number; set_name: string | null; rerun_of?: string; method?: string | null;
-    basis?: string | null }): SubmissionOut {
+    basis?: string | null; uvVis?: boolean }): SubmissionOut {
     const now = this.clock.now();
     const setId = spec.molecules.length > 1 || spec.set_name ? this.id("set") : null;
     const projectName = this.findProject(spec.project_id).name;
@@ -1516,7 +1523,8 @@ export class MockWorkbench implements WorkbenchApi {
         bundle_dir: `~/qchem-workbench/jobs/${spec.project_id}`, begin_at: null, unconfirmed_reason: null, result_available: false,
         is_minimum: null, imaginary_count: null, progress: null,
       };
-      const job: MockJob = { out, result: m.result, atoms: m.atoms, phaseSince: now };
+      const job: MockJob = { out, result: m.result, atoms: m.atoms, phaseSince: now,
+        uvVis: spec.uvVis ?? false };
       this.jobsById.set(out.job_id, job);
       this.emitJob(out);
       return out;
@@ -1572,7 +1580,7 @@ export class MockWorkbench implements WorkbenchApi {
         progress: null,
       };
       this.jobsById.set(seed.job_id, { out, result: seed.result, atoms: seed.atoms,
-        phaseSince: Date.parse(history[history.length - 1]!.at) });
+        phaseSince: Date.parse(history[history.length - 1]!.at), uvVis: false });
     });
     this.counter = 100;
     this.tick();

@@ -171,8 +171,8 @@ class ProgressOut(BaseModel):
         "The progress as one plain line, for example 'optimisation step 12: energy "
         "-154.0731 hartree, down 2.1e-5; max gradient 3.4e-4'."))
     stage_index: int | None = Field(description=(
-        "Which of the task's stages this is, counting from 1, in the order the engine runs "
-        "them; null for a stage the task does not plan. The engine reports no fraction of a "
+        "Which of the job's stages this is, counting from 1, in the order the engine runs "
+        "them; null for a stage the job does not plan. The engine reports no fraction of a "
         "stage, so the stage, the step and the elapsed times are the whole of the progress."))
     stage_count: int = Field(description=(
         "How many stages the job runs: 1 for a single point, 2 for an optimisation, 3 for a "

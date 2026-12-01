@@ -79,12 +79,10 @@ def _output_to(log_path: Path):
 
 def _execute(bundle: JobBundle, devices: JobDevices, fields: dict,
              progress: ProgressWriter) -> None:
-    """Run the task, then the UV-Vis step at the final structure when the job has one,
-    recording each finished stage in fields so that a later failure still leaves the earlier
-    stages (the optimised or last structure, the energy) available, and each stage as it starts
-    in the progress file (core/progress.py)."""
+    """Run the ground-state task, recording each finished stage in fields so that a later
+    failure still leaves the earlier stages (the optimised or last structure, the energy)
+    available, and each stage as it starts in the progress file (core/progress.py)."""
     from .engine import build_scf, ecp_names, energy_terms, run_scf, scf_properties
-    from .excited import excited_states
     from .frequencies import harmonic_analysis_with_ir
     from .optimise import optimise
 
@@ -113,10 +111,17 @@ def _execute(bundle: JobBundle, devices: JobDevices, fields: dict,
         (fields["vibrations"], fields["thermochemistry"],
          fields["thermochemistry_warning"]) = harmonic_analysis_with_ir(mf, calc, device,
                                                                          progress)
-    if calc.uv_vis is not None:
-        step = devices.step
-        fields["excited_states"] = excited_states(molecule, calc.uv_vis, step.device,
-                                                  step.reason, step.gpu, step.gpu_mode, progress)
+
+
+def _execute_step(bundle: JobBundle, devices: JobDevices, fields: dict,
+                  progress: ProgressWriter) -> None:
+    """Run the UV-Vis step at the ground-state task's final structure and record its block."""
+    from .excited import excited_states
+
+    step = devices.step
+    fields["excited_states"] = excited_states(fields["final_molecule"], bundle.calculation.uv_vis,
+                                              step.device, step.reason, step.gpu, step.gpu_mode,
+                                              progress)
 
 
 def run_bundle(bundle_dir: Path) -> int:
@@ -176,6 +181,7 @@ def _run(bundle: JobBundle, image: EngineImage, out: Path) -> int:
     patches: tuple[EnginePatch, ...] = ()
     fields: dict = {}
     failure: Failure | None = None
+    ground_completed = False  # the ground-state task finished; only the UV-Vis step may follow
     progress = ProgressWriter(out / PROGRESS_FILE)
     try:
         try:
@@ -199,6 +205,9 @@ def _run(bundle: JobBundle, image: EngineImage, out: Path) -> int:
         if devices.first_gpu is not None:
             start_gpu()
         _execute(bundle, devices, fields, progress)
+        ground_completed = True
+        if bundle.calculation.uv_vis is not None:
+            _execute_step(bundle, devices, fields, progress)
     except PatchRecordInvalid as exc:
         failure = Failure(reason="engine_patch_record_invalid",
                           message=f"The engine image's patch record cannot be trusted: {exc}",
@@ -234,15 +243,19 @@ def _run(bundle: JobBundle, image: EngineImage, out: Path) -> int:
                               suggestions=("See output/engine.log for the traceback.",))
 
     if failure is not None:
-        # A failed result keeps the structure reached and the energy of a finished SCF, not
-        # properties or frequencies from a calculation that did not finish. A UV-Vis step that
-        # failed on unconverged states keeps the states that converged, at the final structure.
-        kept = ("energy_hartree", "nuclear_repulsion_hartree", "dispersion_hartree",
-                "final_molecule", "optimisation_converged", "scf_converged", "ecp",
-                "optimisation_trajectory")
-        if failure.reason == "excited_states_not_converged":
-            kept += ("excited_states",)
-        fields = {k: v for k, v in fields.items() if k in kept}
+        # A failure in the ground-state task keeps the structure reached and the energy of a
+        # finished SCF, not properties or frequencies from a calculation that did not finish.
+        # A failure in the UV-Vis step keeps everything the completed ground-state task produced
+        # (docs/decisions.md, "A failed UV-Vis step"). Either way, excited states are kept only
+        # for excited_states_not_converged: the states that converged, at the final structure.
+        keep_states = failure.reason == "excited_states_not_converged"
+        if ground_completed:
+            fields = {k: v for k, v in fields.items() if k != "excited_states" or keep_states}
+        else:
+            kept = ("energy_hartree", "nuclear_repulsion_hartree", "dispersion_hartree",
+                    "final_molecule", "optimisation_converged", "scf_converged", "ecp",
+                    "optimisation_trajectory") + (("excited_states",) if keep_states else ())
+            fields = {k: v for k, v in fields.items() if k in kept}
     if fields.get("optimisation_trajectory") is not None:
         fields["optimisation_trajectory"] = tuple(fields["optimisation_trajectory"])
         fields["optimisation_steps"] = len(fields["optimisation_trajectory"])

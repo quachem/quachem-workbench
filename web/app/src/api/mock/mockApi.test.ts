@@ -25,7 +25,7 @@ describe("the mock API", () => {
   it("reads the molecules and task of an input built by the interface", () => {
     expect(readSubmittedInput('[calculation]\ntask = "opt"\nmethod = "hf"\n\n[[molecule]]\n' +
       'name = "a"\nsmiles = "CC=O"\n\n[[molecule]]\nname = "b"\nxyz = "O 0 0 0\\nH 0 0 1"\n'))
-      .toEqual({ task: "opt", method: "hf", basis: null, molecules: [
+      .toEqual({ task: "opt", method: "hf", basis: null, uvVis: false, molecules: [
         { name: "a", smiles: "CC=O", atoms: 1 }, { name: "b", smiles: null, atoms: 2 }] });
   });
 
@@ -47,6 +47,23 @@ describe("the mock API", () => {
     const page = await api.jobEntries({ q: "oxirane" });
     expect(page.items.map((e) => [e.kind, e.set?.members?.map((m) => m.name)]))
       .toEqual([["set", ["oxirane"]]]);
+  });
+
+  it("plans the excited_states stage last for a job whose input has a UV-Vis step, and only for that job", async () => {
+    const { api, advance } = setup("empty");
+    const withStep = '[calculation]\ntask = "single-point"\n\n[calculation.uv_vis]\nmethod = "pbe0"\n\n' +
+      '[[molecule]]\nname = "w"\nsmiles = "O"\n';
+    expect(readSubmittedInput(withStep)).toMatchObject({ method: null, uvVis: true });
+    const [uv] = (await api.submit(submission({ project: "Thesis chapter 3", input_toml: withStep }))).jobs;
+    advance(3);
+    advance(15);
+    const progress = (await api.job(uv!.job_id)).progress!;
+    expect([progress.stage, progress.stage_index, progress.stage_count]).toEqual(["excited_states", 2, 2]);
+    const other = setup("empty");
+    const [plain] = (await other.api.submit(submission({ project: "Thesis chapter 3" }))).jobs;
+    other.advance(3);
+    other.advance(15);
+    expect((await other.api.job(plain!.job_id)).progress).toMatchObject({ stage: "scf", stage_count: 1 });
   });
 
   it("runs a submitted job through submitted and running to finished", async () => {

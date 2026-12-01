@@ -230,6 +230,10 @@ The starting factor is the one saved with the job, else the workbench's fitted f
 
 The UV-Vis curve broadens each computed excitation with a Gaussian of 0.3 eV FWHM on the energy axis, shows 190 to 800 nm, pairs a measured band with a state only when the state's oscillator strength is at least 0.01, lists an orbital pair when its weight in the state is at least 0.1, and applies no energy shift unless you set one. A pair's weight is its positive X² − Y² term divided by the sum of the state's positive terms (X² for TDA), because X² − Y² terms can be negative and normalising them as they are can give a single pair a weight above 1. Each value is a workbench display choice, provisional until the chemist collaborator reviews it (design section 2.5, `docs/superpowers/specs/2026-11-28-spectroscopy-and-transition-states-design.md`). The arithmetic is in `core/spectrum.py`, with its constant sourced from Hilborn, Am. J. Phys. 1982, 50, 982, and tested against `tests/fixtures/uvvis-spectrum.json`.
 
+### A failed UV-Vis step
+
+When the ground-state task finishes and only the UV-Vis step fails, the job is failed with the step's reason, and its result keeps everything the ground-state task produced (the structure, energies, dipole, orbitals, frequencies and thermochemistry), plus the converged excited states when the reason is `excited_states_not_converged` (`runner/run.py`).
+
 ## Design choices with non-obvious reasons
 
 ### Executor layer built on asyncssh

@@ -328,6 +328,20 @@ def test_a_job_whose_two_gpu_choices_would_launch_differently_launches_both_sync
     monkeypatch.setattr(device, "choose_step_device", lambda *a, **k: normal)
     devices = choose_job_devices("auto", _uv_calc("auto", method="b3lyp-d3bj"), RTX3070_WSL2,
                                  probe_reason=None, patches=())
+    assert (devices.ground.device, devices.step.device) == ("gpu", "gpu")
+    assert (devices.ground.gpu_mode, devices.step.gpu_mode) == ("synchronous", "synchronous")
+
+
+def test_a_job_whose_ground_state_launches_normally_and_step_synchronously_runs_both_synchronously(
+    monkeypatch,
+):
+    from qchem_workbench.runner import device
+
+    synchronous = DeviceChoice("gpu", RTX3070_WSL2, "synchronous", "the step")
+    monkeypatch.setattr(device, "choose_step_device", lambda *a, **k: synchronous)
+    devices = choose_job_devices("auto", _uv_calc("auto", method="b3lyp-d3bj"), A100_LINUX,
+                                 probe_reason=None, patches=())
+    assert (devices.ground.device, devices.step.device) == ("gpu", "gpu")
     assert (devices.ground.gpu_mode, devices.step.gpu_mode) == ("synchronous", "synchronous")
 
 
