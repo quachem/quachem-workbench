@@ -7,6 +7,7 @@ import pytest
 
 from qchem_workbench.core.calculation import CalculationRequest, Task, resolve
 from qchem_workbench.core.molecule import Molecule
+from qchem_workbench.runner.errors import CalculationFailed
 from qchem_workbench.runner.excited import excited_states
 
 from .test_engine_excited import FORMALDEHYDE
@@ -40,14 +41,18 @@ ETHYLENE = Molecule.from_xyz(
 MOLECULES = {"formaldehyde": FORMALDEHYDE, "pyridine": PYRIDINE, "ethylene": ETHYLENE}
 
 
-def both(molecule, method, basis, approximation, solvent=None, spin="singlet"):
+def one(molecule, method, basis, approximation, solvent, spin, device):
     uv = {"method": method, "approximation": approximation, "states": 5, "spin": spin}
     if basis:
         uv["basis"] = basis
     if solvent:
         uv["solvent"] = solvent
     step = resolve(CalculationRequest(task=Task.SINGLE_POINT, uv_vis=uv)).uv_vis
-    return [excited_states(molecule, step, d, d, None, None, None) for d in ("cpu", "gpu")]
+    return excited_states(molecule, step, device, device, None, None, None)
+
+
+def both(molecule, method, basis, approximation, solvent=None, spin="singlet"):
+    return [one(molecule, method, basis, approximation, solvent, spin, d) for d in ("cpu", "gpu")]
 
 
 def report(label, cpu, gpu):
@@ -87,6 +92,23 @@ def test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol(molecule, method, basis
     check(cpu, gpu)
 
 
+# Restricted Hartree-Fock is unstable toward triplet excitations for these molecules, so TDHF
+# triplets fail on both devices (tests/engine/test_engine_excited_stability.py).
+TRIPLET_UNSTABLE = {("ethylene", "hf", "tddft", None), ("pyridine", "hf", "tddft", None),
+                    ("pyridine", "hf", "tddft", "ethanol")}
+
+
+def both_triplets(molecule, method, basis, approximation, solvent=None):
+    """Both devices' triplet blocks, or None after checking that both fail as unstable."""
+    if (molecule, method, approximation, solvent) not in TRIPLET_UNSTABLE:
+        return both(MOLECULES[molecule], method, basis, approximation, solvent, spin="triplet")
+    for device in ("cpu", "gpu"):
+        with pytest.raises(CalculationFailed) as caught:
+            one(MOLECULES[molecule], method, basis, approximation, solvent, "triplet", device)
+        assert caught.value.reason == "ground_state_unstable"
+    return None
+
+
 def check_triplets(cpu, gpu):
     """Triplet energies agree to 1e-4 eV, and both devices report zero oscillator strength,
     since a singlet-to-triplet transition is spin-forbidden."""
@@ -101,7 +123,10 @@ def check_triplets(cpu, gpu):
 @pytest.mark.parametrize("approximation", ["tddft", "tda"])
 def test_gpu_and_cpu_triplet_excitations_agree_in_the_gas_phase(molecule, method, basis,
                                                                 approximation):
-    cpu, gpu = both(MOLECULES[molecule], method, basis, approximation, spin="triplet")
+    blocks = both_triplets(molecule, method, basis, approximation)
+    if blocks is None:
+        return
+    cpu, gpu = blocks
     report(f"gas-triplet {molecule} {method} {approximation}", cpu, gpu)
     check_triplets(cpu, gpu)
 
@@ -111,8 +136,10 @@ def test_gpu_and_cpu_triplet_excitations_agree_in_the_gas_phase(molecule, method
 @pytest.mark.parametrize("approximation", ["tddft", "tda"])
 def test_gpu_and_cpu_triplet_excitations_agree_in_iefpcm_ethanol(molecule, method, basis,
                                                                  approximation):
-    cpu, gpu = both(MOLECULES[molecule], method, basis, approximation, solvent="ethanol",
-                    spin="triplet")
+    blocks = both_triplets(molecule, method, basis, approximation, "ethanol")
+    if blocks is None:
+        return
+    cpu, gpu = blocks
     report(f"pcm-triplet {molecule} {method} {approximation}", cpu, gpu)
     assert gpu.solvation.epsilon == cpu.solvation.epsilon
     assert gpu.solvation.epsilon_optical == cpu.solvation.epsilon_optical
