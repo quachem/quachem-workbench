@@ -1,5 +1,5 @@
 """The UV-Vis step's stability check on both devices. PySCF 2.15.1 and GPU4PySCF 1.9.2 drop
-imaginary TDHF roots without an error, so before this check a TDHF triplet job on ethylene
+TDHF roots with ω² ≤ 0 without an error, so before this check a TDHF triplet job on ethylene
 reported 8.642 eV as its lowest triplet where CIS gives 3.585 eV
 (docs/evidence/2026-11-28-uv-vis-gpu-agreement). The expected eigenvalues come from A and B
 built by PySCF's get_ab() on the CPU and diagonalised in full."""
@@ -14,10 +14,12 @@ from qchem_workbench.runner.engine import run_scf
 from qchem_workbench.runner.errors import CalculationFailed
 from qchem_workbench.runner.excited import (
     TDA_THRESHOLD,
+    _td,
     build_uv_vis_scf,
     excited_states,
-    response_stability,
+    lr_eig_module,
     run_excitations,
+    watch_subspace_solver,
 )
 
 from .test_engine_excited_gpu import ETHYLENE, PYRIDINE
@@ -66,17 +68,21 @@ def test_the_tda_threshold_is_the_engines_own_threshold_for_a_kept_root(device):
 @pytest.mark.parametrize("device", DEVICES)
 @pytest.mark.parametrize("spin", ["singlet", "triplet"])
 @pytest.mark.parametrize("molecule", ["ethylene", "pyridine"])
-def test_the_a_plus_b_eigenvalue_matches_the_full_diagonalisation_of_pyscf_get_ab(
+def test_the_tdhf_solve_drops_a_root_exactly_when_a_plus_b_from_pyscf_get_ab_has_a_negative_eigenvalue(  # noqa: E501
         device, spin, molecule, lowest_ab):
     s = step(approximation="tddft")
     mf = build_uv_vis_scf(MOLECULES[molecule], s, device)
     run_scf(mf)
-    xy = run_excitations(mf, s, spin=spin, nstates=8)[3]
-    lowest, converged = response_stability(mf, s, spin=spin, device=device, xy=xy)
-    print(f"\nSTABILITY {device} {molecule} {spin} tddft {lowest * EV:.6f} eV "
-          f"(get_ab {lowest_ab[molecule, spin, 'tddft'] * EV:.6f} eV)")
-    assert converged
-    assert lowest == pytest.approx(lowest_ab[molecule, spin, "tddft"], abs=1e-6)
+    td = _td(mf, s, spin)
+    td.nstates = 8
+    with watch_subspace_solver(lr_eig_module(device)) as record:
+        td.kernel()
+    lowest = lowest_ab[molecule, spin, "tddft"]
+    print(f"\nSTABILITY {device} {molecule} {spin} tddft calls={record.calls} "
+          f"dropped={record.dropped} failure={record.failure} "
+          f"(get_ab A + B lowest {lowest * EV:.6f} eV)")
+    assert record.calls > 0 and record.failure is None
+    assert bool(record.dropped) == (lowest < 0)
 
 
 @pytest.mark.parametrize("device", DEVICES)
@@ -87,7 +93,7 @@ def test_the_lowest_tda_root_of_the_step_is_the_lowest_eigenvalue_of_a(
     s = step(approximation="tda", states=2)
     mf = build_uv_vis_scf(MOLECULES[molecule], s, device)
     run_scf(mf)
-    e = run_excitations(mf, s, spin=spin, nstates=5)[0]
+    e = run_excitations(mf, s, spin=spin, nstates=5, device=device)[0]
     print(f"\nSTABILITY {device} {molecule} {spin} tda {min(e) * EV:.6f} eV "
           f"(get_ab {lowest_ab[molecule, spin, 'tda'] * EV:.6f} eV)")
     assert min(e) == pytest.approx(lowest_ab[molecule, spin, "tda"], abs=1e-6)
@@ -102,15 +108,9 @@ def test_tdhf_triplets_fail_the_step_as_an_unstable_ground_state(device, molecul
                        device, None, None, None)
     print(f"\nUNSTABLE {device} {molecule} {solvent or 'gas'}: {caught.value.message}")
     assert caught.value.reason == "ground_state_unstable"
-    assert "triplet" in caught.value.message
+    assert "found a triplet excitation whose squared energy is zero or negative" in (
+        caught.value.message)
     assert 'approximation = "tda"' in caught.value.suggestions[0]
-
-
-@pytest.mark.parametrize("device", DEVICES)
-def test_the_ethylene_tdhf_failure_states_the_negative_triplet_eigenvalue(device, lowest_ab):
-    with pytest.raises(CalculationFailed) as caught:
-        excited_states(ETHYLENE, step(spin="triplet"), device, device, None, None, None)
-    assert f"{lowest_ab['ethylene', 'triplet', 'tddft'] * EV:.4f} eV" in caught.value.message
 
 
 @pytest.mark.parametrize("device", DEVICES)
@@ -145,8 +145,8 @@ def test_tdhf_singlets_of_ethylene_still_run_and_start_at_7_94801_ev(device):
 
 @pytest.mark.parametrize("device", DEVICES)
 def test_hf_triplets_of_ethylene_in_ethanol_run_under_full_response(device):
-    # The lowest triplet eigenvalue of A + B is 1.0034e-3 hartree, a hundred times the step's
-    # 1e-5 hartree tolerance, and the lowest TDHF triplet is real at 0.4385 eV (probe 4).
+    # The lowest triplet eigenvalue of A + B is +1.0034e-3 hartree (probe 5), so the TDHF
+    # solve drops no root (probe 6), and the lowest TDHF triplet is real at 0.4385 eV.
     r = excited_states(ETHYLENE, step(spin="triplet", solvent="ethanol"), device, device,
                        None, None, None)
     print(f"\nSTABLE {device} ethylene hf ethanol triplet {r.states[0].energy_ev:.6f} eV")

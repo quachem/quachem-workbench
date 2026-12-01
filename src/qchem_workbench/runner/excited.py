@@ -8,6 +8,8 @@ PCM object, which takes the optical dielectric constant n² for the response (th
 """
 
 import math
+from contextlib import contextmanager
+from dataclasses import dataclass
 from typing import Literal
 
 import numpy as np
@@ -66,16 +68,18 @@ def build_uv_vis_scf(molecule: Molecule, step: dict[str, ResolvedSetting], devic
     return mf
 
 
-# The engines' threshold for a kept TDA root (PySCF 2.15.1 TDBase.positive_eig_threshold,
-# pyscf/tdscf/rhf.py, which GPU4PySCF 1.9.2 gpu4pyscf/tdscf/rhf.py copies). The TDA pickeig
-# of both engines drops the roots at or below it. The step keeps every root and fails the job
-# when the lowest one is below this value (check_stability; provisional, the engines' value).
+# The lowest TDA root the step reports, in hartree. Both engines' TDA pickeig drop the roots at
+# or below positive_eig_threshold (PySCF 2.15.1 TDBase.positive_eig_threshold,
+# pyscf/tdscf/rhf.py, which GPU4PySCF 1.9.2 gpu4pyscf/tdscf/rhf.py copies). The step turns
+# that filter off and fails the job itself when the lowest root is below this value
+# (check_tda_lowest_root). The workbench keeps the engines' value; provisional.
 TDA_THRESHOLD = 1e-3
 
 
 def _td(mf, step: dict[str, ResolvedSetting], spin: Spin):
     """The TD object of the step: TDA, TDDFT, or for Hartree-Fock CIS (TDA) and TDHF (tddft).
-    A TDA object keeps every root, so a root below TDA_THRESHOLD reaches check_stability."""
+    A TDA object keeps every root, so a root below TDA_THRESHOLD reaches
+    check_tda_lowest_root."""
     approx = step["approximation"].value
     hf = UV_VIS_METHODS[step["method"].value].kind == "hf"
     td = mf.TDA() if approx == "tda" else (mf.TDHF() if hf else mf.TDDFT())
@@ -95,48 +99,131 @@ _TDA_SUGGESTION = ('Set approximation = "tda" in the [calculation.uv_vis] sectio
 _CHECK_GROUND_STATE = "Check the ground state: the structure, the charge and the method."
 
 
-def _complex_instability(spin: Spin) -> CalculationFailed:
+def lr_eig_module(device: str):
+    """The engine module whose full-response solver (real_eig) calls
+    TDDFT_subspace_eigen_solver through its module-global name (PySCF 2.15.1
+    pyscf/tdscf/_lr_eig.py; GPU4PySCF 1.9.2 gpu4pyscf/tdscf/_lr_eig.py)."""
+    if device == "cpu":
+        from pyscf.tdscf import _lr_eig
+    else:
+        from gpu4pyscf.tdscf import _lr_eig
+    return _lr_eig
+
+
+@dataclass
+class SubspaceRecord:
+    """What the subspace solves of one full-response TD calculation showed: the number of
+    calls, the most roots one call dropped, and the first failure of the projected A − B."""
+    calls: int = 0
+    dropped: int = 0
+    failure: str | None = None
+
+
+@contextmanager
+def watch_subspace_solver(module):
+    """Replaces `module.TDDFT_subspace_eigen_solver` while the block runs, and restores it
+    afterwards, also after an error. The replacement calls the engine's function for every
+    root of the subspace (nroots = a.shape[0]), records the roots it drops and the failures of
+    the projected A − B, and returns the first `nroots` roots, which are the roots the engine
+    would have returned, so the TD calculation's results do not change.
+
+    The engine's function keeps only the roots with ω² > 0 and drops the others without an
+    error. In real_eig the projected matrices are a + b = (V+W)ᵀ(A+B)(V+W) and
+    a − b = (V−W)ᵀ(A−B)(V−W), and the matrix whose eigenvalues are ω² is congruent to a + b.
+    By Sylvester's law of inertia a dropped root therefore gives a vector u with
+    uᵀ(A+B)u ≤ 0, so the restricted ground state is unstable toward real orbital rotations of
+    the step's spin (Bauernschmitt and Ahlrichs, J. Chem. Phys. 1996, 104, 9047). A failed
+    Cholesky factorisation of the projected A − B likewise shows that A − B is not positive
+    definite, an instability toward complex rotations. PySCF 2.15.1 raises LinAlgError from
+    scipy.linalg.cholesky, which real_eig catches: on a fresh start it raises
+    RuntimeError("... a saddle-point solution."), and otherwise it restarts from the previous
+    Ritz vectors without an error. GPU4PySCF 1.9.2 raises RuntimeError("GGT matrix is not
+    positive definite ...") when the lowest eigenvalue of the matrix is below -1e-4 and
+    otherwise continues with NaN from CuPy's Cholesky factorisation. The record keeps the
+    first failure and the drops, so a later restart cannot hide them
+    (docs/evidence/2026-12-01-uv-vis-stability, probe 6)."""
+    original = module.TDDFT_subspace_eigen_solver
+    record = SubspaceRecord()
+
+    def solver(a, b, sigma, pi, nroots):
+        m = a.shape[0]
+        record.calls += 1
+        try:
+            omega, x, y = original(a, b, sigma, pi, m)
+        except np.linalg.LinAlgError as exc:  # scipy.linalg.LinAlgError is this class
+            record.failure = record.failure or f"the Cholesky factorisation failed: {exc}"
+            raise
+        except RuntimeError as exc:
+            if "not positive definite" in str(exc) and record.failure is None:
+                record.failure = "the projected A − B is not positive definite"
+            raise
+        if record.failure is None and not np.all(np.isfinite(to_numpy(omega))):
+            record.failure = "the subspace solve returned non-finite excitation energies"
+        if len(omega) < m:
+            record.dropped = max(record.dropped, m - len(omega))
+        return omega[:nroots], x[:, :nroots], y[:, :nroots]
+
+    module.TDDFT_subspace_eigen_solver = solver
+    try:
+        yield record
+    finally:
+        module.TDDFT_subspace_eigen_solver = original
+
+
+def _instability(spin: Spin, record: SubspaceRecord) -> CalculationFailed:
+    """The step's failure for a full-response TD calculation whose record shows an unstable
+    ground state."""
+    if record.failure is not None:
+        return CalculationFailed(
+            "ground_state_unstable",
+            "The restricted ground state is unstable for this method toward complex orbital "
+            f"rotations, so the full linear-response calculation of the {spin} states has no "
+            "real solution and the step cannot report them.",
+            suggestions=[_TDA_SUGGESTION, _CHECK_GROUND_STATE])
+    suggestions = [_CHECK_GROUND_STATE]
+    if spin == "triplet":
+        suggestions.insert(0, _TDA_SUGGESTION)
     return CalculationFailed(
         "ground_state_unstable",
-        "The restricted ground state is unstable for this method toward complex orbital "
-        f"rotations, so the full linear-response calculation of the {spin} states has no "
-        "real solution and the step cannot report them.",
-        suggestions=[_TDA_SUGGESTION, _CHECK_GROUND_STATE])
+        f"The restricted ground state is unstable for this method toward {spin} excitations: "
+        f"the linear-response calculation found a {spin} excitation whose squared energy is "
+        f"zero or negative, so it has no real energy for the lowest {spin} states and the "
+        "step cannot report them.",
+        suggestions=suggestions)
 
 
-def run_excitations(mf, step: dict[str, ResolvedSetting], *, spin: Spin, nstates: int):
+def run_excitations(mf, step: dict[str, ResolvedSetting], *, spin: Spin, nstates: int,
+                    device: str):
     """(energies in hartree, oscillator strengths, transition dipoles (n, 3), xy, converged,
     the dielectric constant of the TD calculation's solvent object or None in the gas phase)
     for nstates states; TDA, TDDFT, or for Hartree-Fock CIS (TDA) and TDHF (tddft); the
     excitations use non-equilibrium PCM when the SCF has a solvent (TDA() and TDDFT()
     defaults), so that dielectric constant is the optical one, n² (Task 2 probe).
 
-    The full-response solvers of both engines factorise the subspace projection of A − B,
-    which fails when A − B is not positive definite, that is when the restricted ground state
-    is unstable toward complex orbital rotations (Bauernschmitt and Ahlrichs, J. Chem. Phys.
-    1996, 104, 9047). PySCF 2.15.1 then raises LinAlgError from scipy.linalg.cholesky
-    (pyscf/tdscf/_lr_eig.py, TDDFT_subspace_eigen_solver). GPU4PySCF 1.9.2 raises a
-    RuntimeError ("GGT matrix is not positive definite") when the lowest eigenvalue is below
-    -1e-4 and otherwise continues with NaN from CuPy's Cholesky factorisation
-    (gpu4pyscf/tdscf/_lr_eig.py, the same function). The step fails the job with
-    ground_state_unstable in all three cases."""
+    A full-response calculation runs under watch_subspace_solver, and the step fails with
+    ground_state_unstable when the record shows a dropped root or a failure of the projected
+    A − B, also when the engine then raised an error or ended without one."""
     td = _td(mf, step, spin)
     td.nstates = nstates
-    full = step["approximation"].value != "tda"
-    try:
+    if step["approximation"].value == "tda":
         td.kernel()
-    except np.linalg.LinAlgError as exc:  # scipy.linalg.LinAlgError is this class
-        if not full:
-            raise
-        raise _complex_instability(spin) from exc
-    except RuntimeError as exc:
-        if not full or "not positive definite" not in str(exc):
-            raise
-        raise _complex_instability(spin) from exc
+    else:
+        with watch_subspace_solver(lr_eig_module(device)) as record:
+            try:
+                td.kernel()
+            except Exception as exc:
+                if record.failure is None and not record.dropped:
+                    raise
+                raise _instability(spin, record) from exc
+        if record.failure is not None or record.dropped:
+            raise _instability(spin, record)
+        if record.calls == 0:
+            # GPU4PySCF's CasidaTDDFT, used for functionals without exact exchange, solves
+            # for ω² without this function (gpu4pyscf/tdscf/rks.py); no offered method uses it.
+            raise RuntimeError("the full-response calculation did not call the subspace "
+                               "solver that the stability check reads")
     e = to_numpy(td.e)
     if not np.all(np.isfinite(e)):
-        if full:
-            raise _complex_instability(spin)
         raise RuntimeError(f"the {spin} TD calculation returned non-finite excitation energies")
     f = to_numpy(td.oscillator_strength(gauge="length")) if spin == "singlet" else np.zeros_like(e)
     dip = to_numpy(td.transition_dipole()) if spin == "singlet" else np.zeros((len(e), 3))
@@ -146,138 +233,26 @@ def run_excitations(mf, step: dict[str, ResolvedSetting], *, spin: Spin, nstates
     return e, f, dip, xy, np.atleast_1d(to_numpy(td.converged)).astype(bool), eps
 
 
-def lowest_eigenvalue(op, diag, *, nroots: int, extra=(), device: str, conv_tol: float,
-                      max_cycle: int, verbose) -> tuple[float, bool]:
-    """(the lowest eigenvalue, whether it converged) of a real symmetric operator, by the
-    engine's Hermitian Davidson solver (`_lr_eig.eigh`) on the device. The start vectors are
-    unit vectors on the `nroots` lowest diagonal entries, the vectors in `extra` (normalised)
-    and one random vector with a fixed seed, and the solver refines `nroots` roots, so each
-    symmetry block that a unit vector touches keeps a root of its own. The engines' eigh keeps
-    every start vector in the first iteration and then adds one correction vector per root
-    (GPU4PySCF 1.9.2 gpu4pyscf/tdscf/_lr_eig.py, eigh, space_inc = nroots). A one-root solve
-    therefore refines only the block that holds the lowest projected value at the start, and
-    in the probe of 2026-12-01 it stopped at 6.3607 eV for the lowest CIS singlet of pyridine,
-    where the full diagonalisation gives 6.1541 eV (docs/evidence/2026-12-01-uv-vis-stability,
-    probes 2 and 4)."""
-    if device == "cpu":
-        import numpy as xp
-        from pyscf.tdscf._lr_eig import eigh
-    else:
-        import cupy as xp
-        from gpu4pyscf.tdscf._lr_eig import eigh
-    n = diag.size
-    nroots = min(n, nroots)
-    x0 = np.zeros((nroots + len(extra) + 1, n))
-    x0[np.arange(nroots), to_numpy(xp.argsort(diag))[:nroots]] = 1.0
-    for k, z in enumerate(extra):
-        x0[nroots + k] = z / np.linalg.norm(z)
-    x0[-1] = np.random.default_rng(0).standard_normal(n)
-    x0[-1] /= np.linalg.norm(x0[-1])
-    x0 = xp.asarray(x0)
-
-    def precond(r, e, *args):
-        d = diag - xp.asarray(e).reshape(-1, 1) if r.ndim == 2 else diag - e
-        d[abs(d) < 1e-8] = 1e-8
-        return r / d
-
-    def keep_all(w, v, nroots, envs):
-        return w, v, np.arange(len(w))
-
-    conv, e, _ = eigh(op, x0, precond, tol_residual=conv_tol, nroots=nroots, pick=keep_all,
-                      max_cycle=max_cycle, verbose=verbose)
-    return float(to_numpy(e)[0]), bool(to_numpy(conv)[0])
-
-
-def response_stability(mf, step: dict[str, ResolvedSetting], *, spin: Spin, device: str,
-                       xy=()) -> tuple[float, bool]:
-    """(the lowest eigenvalue of A + B in hartree, whether it converged) for one spin of a
-    full-response step (TDDFT or TDHF), from the TD object's own matrix-vector product, so the
-    solvent response, the exchange-correlation kernel and the spin are those of the step.
-
-    A + B of a spin is the stability matrix of the restricted ground state against real
-    orbital rotations of that spin (Bauernschmitt and Ahlrichs, J. Chem. Phys. 1996, 104,
-    9047). By Sylvester's law of inertia, the ω² of the engines' full-response solver have as
-    many non-positive values as A + B, and the solver drops those roots without an error
-    (PySCF 2.15.1 pyscf/tdscf/_lr_eig.py and GPU4PySCF 1.9.2 gpu4pyscf/tdscf/_lr_eig.py,
-    TDDFT_subspace_eigen_solver, which keeps only ω² > 0), so the step runs this check
-    (docs/decisions.md, "A failed UV-Vis step").
-
-    `xy` holds the amplitudes of the roots the TD calculation found. The solve refines as many
-    roots as there are of them, from as many unit vectors as the TD calculation starts from,
-    with each root's X + Y as a further start vector, since (A + B)(X + Y) = ω(X − Y)."""
-    if step["approximation"].value == "tda":
-        raise ValueError("a TDA step checks its own lowest root, not A + B")
-    td = _td(mf, step, spin)
-    vind, hdiag = td.gen_vind(td._scf)
-    if device == "cpu":
-        xp = np
-    else:
-        import cupy as xp
-    hdiag = xp.asarray(hdiag).ravel()
-    mo_occ = to_numpy(mf.mo_occ)
-    nocc = int(np.count_nonzero(mo_occ > 0))
-    nov = nocc * (mo_occ.size - nocc)
-    if hdiag.size != 2 * nov:
-        # The check needs the stacked (X, Y) operator of TDHF and TDDFT. GPU4PySCF's
-        # CasidaTDDFT, used for functionals without exact exchange, has an operator of size
-        # nov whose eigenvalues are ω² (gpu4pyscf/tdscf/rks.py), which this check cannot use.
-        raise RuntimeError(f"the full-response operator has size {hdiag.size}, not the "
-                           f"stacked (X, Y) size {2 * nov}")
-
-    # vind maps (X, Y) to (AX + BY, −(BX + AY)), so X = Y = x gives (A + B)x on top.
-    def op(xs):
-        xs = xp.asarray(xs).reshape(-1, nov)
-        return vind(xp.hstack([xs, xs]))[:, :nov]
-
-    roots = [np.ravel(x) + np.ravel(y) for x, y in xy if y is not None]
-    # At least 100 iterations (the step's default max_cycle), so a job that lowers max_cycle
-    # fails on its excited states, which the researcher asked about, and not on this check.
-    return lowest_eigenvalue(
-        op, hdiag[:nov], nroots=max(len(xy), 1), extra=roots, device=device,
-        conv_tol=step["conv_tol"].value, max_cycle=max(100, step["max_cycle"].value),
-        verbose=td if device == "cpu" else td.verbose)
-
-
-def check_stability(spin: Spin, approximation: str, lowest: float, converged: bool,
-                    threshold: float) -> None:
-    """Fails the step with ground_state_unstable when the lowest eigenvalue (hartree) of the
-    step's matrix is below the threshold of its approximation, because the engine drops those
-    roots and the step would report a spectrum without its lowest states.
-
-    - TDA: `lowest` is the TD calculation's own lowest root, the lowest eigenvalue of A, and
-      the threshold is TDA_THRESHOLD, the engines' filter. An unconverged root above it is
-      left to the convergence check of the reported states.
-    - TDDFT and TDHF: `lowest` is the lowest eigenvalue of A + B from response_stability, and
-      the threshold is the check's residual tolerance (the step's conv_tol, provisional). The
-      engines drop a root when ω² ≤ 0, that is when A + B has an eigenvalue at or below zero.
-      A converged Davidson value lies within its residual norm of an eigenvalue (Weinstein,
-      Proc. Natl. Acad. Sci. USA 1934, 20, 529), so a value at or above the tolerance shows a
-      non-negative eigenvalue, and a value below it cannot rule out a negative one. A Davidson
-      value is an upper bound of the lowest eigenvalue, so an unconverged value below the
-      threshold still proves the instability; an unconverged value above it proves nothing
-      and raises an error."""
-    if lowest >= threshold:
-        if not converged and approximation != "tda":
-            raise RuntimeError(f"the {spin} stability check did not converge "
-                               f"(lowest eigenvalue {lowest:.6f} hartree so far)")
+def check_tda_lowest_root(spin: Spin, lowest: float) -> None:
+    """Fails a TDA step with ground_state_unstable when its lowest root (hartree), the lowest
+    eigenvalue of A, is below TDA_THRESHOLD. A root below zero shows that the restricted
+    ground state is unstable for the method. A root from zero up to the threshold is too
+    close to zero for the step to report reliably. A Davidson root is an upper bound of the
+    lowest eigenvalue, so an unconverged root below the threshold fails the step as well, and
+    an unconverged root above it is left to the convergence check of the reported states."""
+    if lowest >= TDA_THRESHOLD:
         return
     ev = lowest * HARTREE_TO_EV
-    if approximation == "tda":
+    if lowest < 0:
         message = (f"The lowest {spin} excitation energy of the Tamm-Dancoff calculation is "
-                   f"{ev:.4f} eV, {'below' if ev < 0 else 'close to'} zero, so the restricted "
-                   "ground state is unstable for this method and the step cannot report the "
-                   "lowest states.")
-        suggestions = [_CHECK_GROUND_STATE]
+                   f"{ev:.4f} eV, below zero, so the restricted ground state is unstable for "
+                   "this method and the step cannot report the lowest states.")
     else:
-        message = (f"The restricted ground state is unstable for this method toward {spin} "
-                   f"excitations: the stability analysis found an eigenvalue of {ev:.4f} eV, "
-                   "which is zero or negative within the accuracy of the calculation, so the "
-                   f"linear-response calculation has no real energy for the lowest {spin} "
-                   "states and the step cannot report them.")
-        suggestions = [_CHECK_GROUND_STATE]
-        if spin == "triplet":
-            suggestions.insert(0, _TDA_SUGGESTION)
-    raise CalculationFailed("ground_state_unstable", message, suggestions=suggestions)
+        message = (f"The lowest {spin} excitation energy of the Tamm-Dancoff calculation is "
+                   f"{ev:.4f} eV, below the workbench's limit of "
+                   f"{TDA_THRESHOLD * HARTREE_TO_EV:.4f} eV, which is too close to zero for "
+                   "the step to report it reliably.")
+    raise CalculationFailed("ground_state_unstable", message, suggestions=[_CHECK_GROUND_STATE])
 
 
 def engine_eps(solvent) -> float | None:
@@ -327,7 +302,7 @@ def build_states(spin: Spin, e: np.ndarray, f: np.ndarray, dip: np.ndarray, xy, 
     """The first `count` states of one spin from the engine's arrays, in order of energy, with
     orbital pairs for the converged ones. The engines drop the roots of a reference that is
     unstable for the step, so the step checks the reference with each TD calculation
-    (check_stability)."""
+    (run_excitations and check_tda_lowest_root)."""
     converged = [k for k in range(count) if conv[k]]
     pairs = dict(zip(converged, orbital_pairs([xy[k] for k in converged], mo_occ), strict=True))
     e_ev = e * HARTREE_TO_EV
@@ -350,8 +325,8 @@ def _spin_states(mf, step, spin: Spin, device: str) -> tuple[list[ExcitedState],
     constant. With min_wavelength_nm, the state count is raised until the last reported state
     reaches the wavelength or the limit. The extra states are the last `extra_states` roots
     computed; states between the reported ones and those are neither reported nor extra.
-    A TDA step checks its lowest root after each TD calculation, and a full-response step
-    checks A + B after the last one, starting from its roots (check_stability)."""
+    A TDA step checks its lowest root after each TD calculation (check_tda_lowest_root), and
+    run_excitations checks each full-response calculation as it runs."""
     states = step["states"].value
     extra = step["extra_states"].value
     max_states = step["max_states"].value
@@ -360,12 +335,13 @@ def _spin_states(mf, step, spin: Spin, device: str) -> tuple[list[ExcitedState],
     n = states + extra
     tda = step["approximation"].value == "tda"
     while True:
-        e, f, dip, xy, conv, eps = run_excitations(mf, step, spin=spin, nstates=n)
+        e, f, dip, xy, conv, eps = run_excitations(mf, step, spin=spin, nstates=n,
+                                                   device=device)
         order = np.argsort(e, kind="stable")
         e, f, dip, conv = e[order], f[order], dip[order], conv[order]
         xy = [xy[k] for k in order]
         if tda:
-            check_stability(spin, "tda", float(e[0]), bool(conv[0]), TDA_THRESHOLD)
+            check_tda_lowest_root(spin, float(e[0]))
         if min_nm is None:
             count = states
             break
@@ -377,10 +353,6 @@ def _spin_states(mf, step, spin: Spin, device: str) -> tuple[list[ExcitedState],
             count = n - extra
             break
         n = min(limit, 2 * n)
-    if not tda:
-        check_stability(spin, step["approximation"].value,
-                        *response_stability(mf, step, spin=spin, device=device, xy=xy),
-                        step["conv_tol"].value)
     count = min(count, max_states, len(e))
     ok = [k for k in range(count) if conv[k]]
     lam = dict(zip(ok, overlap_lambda(mf, [xy[k] for k in ok], step["approximation"].value),
