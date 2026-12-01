@@ -37,9 +37,9 @@ describe("the jobs page paging", () => {
     expect(screen.queryByRole("navigation", { name: "Pages of jobs" })).toBeNull();
   });
 
-  it("says Showing 200 of 247 and lists the newest jobs first", async () => {
+  it("says Showing 200 of 248 and lists the newest jobs first", async () => {
     setup(240);
-    expect(await screen.findByText("Showing 200 of 247")).toBeTruthy();
+    expect(await screen.findByText("Showing 200 of 248")).toBeTruthy();
     expect(rowCount()).toBe(200);
     const firstRow = within(screen.getByRole("treegrid", { name: "Jobs" })).getAllByRole("row")[1]!;
     expect(within(firstRow).getByText("mol-1")).toBeTruthy();
@@ -49,31 +49,31 @@ describe("the jobs page paging", () => {
   it("opens the next page with the Next page button and goes back with Previous page", async () => {
     setup(240);
     const user = userEvent.setup();
-    await screen.findByText("Showing 200 of 247");
+    await screen.findByText("Showing 200 of 248");
     await user.click(screen.getByRole("button", { name: "Next page" }));
-    expect(await screen.findByText("Showing 201 to 247 of 247")).toBeTruthy();
-    expect(rowCount()).toBe(47);
+    expect(await screen.findByText("Showing 201 to 248 of 248")).toBeTruthy();
+    expect(rowCount()).toBe(48);
     expect(screen.getByText("mol-201")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Next page" }) as HTMLButtonElement).disabled).toBe(true);
     await user.click(screen.getByRole("button", { name: "Previous page" }));
-    expect(await screen.findByText("Showing 200 of 247")).toBeTruthy();
+    expect(await screen.findByText("Showing 200 of 248")).toBeTruthy();
   });
 
   it("opens the next page when the focused Next page button is activated with the keyboard", async () => {
     setup(240);
     const user = userEvent.setup();
-    await screen.findByText("Showing 200 of 247");
+    await screen.findByText("Showing 200 of 248");
     screen.getByRole("button", { name: "Next page" }).focus();
     await user.keyboard("{Enter}");
-    expect(await screen.findByText("Showing 201 to 247 of 247")).toBeTruthy();
+    expect(await screen.findByText("Showing 201 to 248 of 248")).toBeTruthy();
   });
 
   it("stays on the page the researcher is reading when a job event arrives, and counts the new job", async () => {
     const { api, clock } = setup(240);
     const user = userEvent.setup();
-    await screen.findByText("Showing 200 of 247");
+    await screen.findByText("Showing 200 of 248");
     await user.click(screen.getByRole("button", { name: "Next page" }));
-    await screen.findByText("Showing 201 to 247 of 247");
+    await screen.findByText("Showing 201 to 248 of 248");
     clock.t += 60_000;
     await act(async () => {
       await api.submit({ project: "prj-thesis", input_toml:
@@ -86,8 +86,8 @@ describe("the jobs page paging", () => {
 
   it("says how many jobs there are beside the page title, and the pager says which ones are shown", async () => {
     setup(240);
-    expect(await screen.findByText("247 jobs and job sets")).toBeTruthy();
-    expect(screen.getAllByText("Showing 200 of 247")).toHaveLength(1);
+    expect(await screen.findByText("248 jobs and job sets")).toBeTruthy();
+    expect(screen.getAllByText("Showing 200 of 248")).toHaveLength(1);
   });
 
   it("gives the calculation cell its full text, which a screen reader reads, and shows it in the title", async () => {
@@ -113,7 +113,7 @@ describe("the jobs page search", { timeout: 20_000 }, () => {
     const { api } = setup(240);
     const spy = vi.spyOn(api, "jobEntries");
     const user = userEvent.setup();
-    await screen.findByText("Showing 200 of 247");
+    await screen.findByText("Showing 200 of 248");
     await user.type(screen.getByRole("searchbox"), "mol-2");
     expect(spy.mock.calls.filter(([q]) => q?.q !== undefined)).toEqual([]); // still inside the 300 ms pause
         // mol-2, mol-20 to mol-29 and mol-200 to mol-240 are 1 + 10 + 41 = 52 matches, all on one page.
@@ -124,7 +124,7 @@ describe("the jobs page search", { timeout: 20_000 }, () => {
   it("finds a job on a later page and counts all matches in the pager", async () => {
     setup(240);
     const user = userEvent.setup();
-    await screen.findByText("Showing 200 of 247");
+    await screen.findByText("Showing 200 of 248");
     await user.type(screen.getByRole("searchbox"), "mol-");
     expect(await screen.findByText("Showing 200 of 240")).toBeTruthy();
     expect(screen.queryByText(/only the jobs on this page/)).toBeNull();

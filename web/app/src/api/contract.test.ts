@@ -214,7 +214,7 @@ describe("the mock API answers as the contract says", () => {
 
   it("returns every stored demonstration result in the contract's shape", async () => {
     for (const id of ["job-water", "job-acetaldehyde", "job-vinyl-alcohol", "job-oxirane",
-      "job-not-minimum", "job-scf-failed"]) {
+      "job-not-minimum", "job-scf-failed", "job-uvvis-step-failed"]) {
       expectValid(responseSchema("result"), await api.result(id), id);
     }
   });

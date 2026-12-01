@@ -275,6 +275,7 @@ def _run(bundle: JobBundle, image: EngineImage, out: Path) -> int:
         result = Result(
             result_id=new_id(), job_id=bundle.job_id,
             status="failed" if failure else "completed", failure=failure,
+            ground_state_complete=ground_completed,
             provenance=provenance, **fields,
         )
         write_result(out / RESULT_FILE, result)

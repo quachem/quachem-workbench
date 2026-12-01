@@ -1,7 +1,9 @@
 """The download for a paper of one job or a whole job set (storage/paper.py)."""
 
 import csv
+import json
 import zipfile
+from pathlib import Path
 
 import pytest
 
@@ -294,8 +296,10 @@ def test_the_paper_bundle_of_a_failed_uv_vis_step_holds_its_frequencies_and_says
     assert "water-frequencies.csv" in z.namelist()
     assert z.read("water-frequencies.csv").decode().splitlines()[3].startswith("1,1636.55,")
     summary = z.read("water-summary.txt").decode()
-    assert ("The UV-Vis step of this job failed; the ground-state results are complete and are "
-            "included. Reason: 3 of 5 excited states converged") in summary
+    shared = json.loads((Path(__file__).parents[1] / "fixtures"
+                         / "step-failed-summary.json").read_text(encoding="utf-8"))
+    assert shared["failure"]["message"] == "3 of 5 excited states converged"
+    assert summary.splitlines()[1:3] == shared["lines_after_the_first"]
     assert "The UV-Vis step of this job failed. The ground-state results are complete" in (
         z.read("README.txt").decode())
 
@@ -309,7 +313,9 @@ def test_a_set_bundle_includes_a_failed_uv_vis_step_job_but_leaves_its_energy_ou
         entry(step_failed_result(three_isomers[2][1]), "oxirane")]
     z = _zip(paper_zip(entries, set_name="C2H4O isomers"))
     assert "oxirane/oxirane-frequencies.csv" in z.namelist()
-    ranked = z.read("comparison.csv").decode()
-    assert "acetaldehyde" in ranked and "vinyl alcohol" in ranked
-    assert [line for line in ranked.splitlines() if line.startswith("1,") or ",1," in line]
-    assert "-153.78" not in ranked
+    rows = {row["name"]: row for row in csv.DictReader(
+        line for line in z.read("comparison.csv").decode().splitlines()
+        if not line.startswith("#"))}
+    assert (rows["oxirane"]["rank"], rows["oxirane"]["dE_kJ_mol"]) == ("", "")
+    assert rows["oxirane"]["E_hartree"] == "" and rows["acetaldehyde"]["rank"] == "1"
+    assert rows["oxirane"]["note"] == "its energy is not compared because the UV-Vis step failed"

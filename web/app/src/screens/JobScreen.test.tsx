@@ -319,3 +319,13 @@ describe("a job whose UV-Vis step failed after its ground-state task finished", 
     expect(await screen.findByText(/The UV-Vis step of this job failed\. The downloads below hold its ground-state results/)).toBeTruthy();
   });
 });
+
+describe("the mock's job whose UV-Vis step failed", () => {
+  it("shows the failed-step banner above the kept ground-state results", async () => {
+    setup("job-uvvis-step-failed");
+    expect(await screen.findByText(/The UV-Vis step failed: 3 of 5 excited states converged/)).toBeTruthy();
+    expect(screen.getByText("The ground-state calculation finished, so its results are shown below.")).toBeTruthy();
+    expect(screen.getByText("Gibbs energy G")).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "IR spectrum" })).toBeTruthy();
+  });
+});

@@ -1209,6 +1209,11 @@
       ],
       "default": null
     },
+    "ground_state_complete": {
+      "default": false,
+      "title": "Ground State Complete",
+      "type": "boolean"
+    },
     "job_id": {
       "title": "Job Id",
       "type": "string"

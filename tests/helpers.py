@@ -466,6 +466,6 @@ def step_failed_result(result):
     from qchem_workbench.core.result import Failure
 
     return result.model_copy(update={
-        "status": "failed",
+        "status": "failed", "ground_state_complete": True,
         "failure": Failure(reason="excited_states_not_converged",
                            message="3 of 5 excited states converged")})

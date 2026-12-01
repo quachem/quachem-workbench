@@ -359,7 +359,7 @@ def test_a_job_whose_uv_vis_step_failed_is_not_ranked_and_the_comparison_says_wh
     assert [r["name"] for r in group["rows"] if r["rank"] is not None] == [
         "acetaldehyde", "vinyl alcohol"]
     assert (oxirane["rank"], oxirane["delta_e_kj"], oxirane["note"]) == (
-        None, None, "not compared: the UV-Vis step failed, so the job has no completed result")
+        None, None, "its energy is not compared because the UV-Vis step failed")
 
 
 def test_a_job_whose_uv_vis_step_failed_still_has_its_ir_spectrum_matched(

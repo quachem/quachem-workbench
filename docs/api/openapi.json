@@ -5426,6 +5426,11 @@
               }
             ]
           },
+          "ground_state_complete": {
+            "default": false,
+            "title": "Ground State Complete",
+            "type": "boolean"
+          },
           "job_id": {
             "title": "Job Id",
             "type": "string"
@@ -16628,7 +16633,7 @@
     },
     "/api/v1/sets/{set_id}/comparison": {
       "get": {
-        "description": "The set's energies compared, with the methods text of its completed results: one group\nper method and basis set, each ranked lowest\nfirst by ΔG when every job with a result has one and otherwise by ΔE, with ΔE+ZPE, ΔH,\nBoltzmann populations at the Gibbs energies' own temperature, a minimum check per job and a\nsentence in each unit that states the ranking. Jobs without a completed result are listed\nlast. Structures of different charge are not compared; different spin states, integration\ngrids and effective core potentials are compared with a warning.",
+        "description": "The set's energies compared, with the methods text of its completed results and of jobs\nwhose UV-Vis step failed after their ground-state task finished: one group\nper method and basis set, each ranked lowest\nfirst by ΔG when every job with a result has one and otherwise by ΔE, with ΔE+ZPE, ΔH,\nBoltzmann populations at the Gibbs energies' own temperature, a minimum check per job and a\nsentence in each unit that states the ranking. Jobs without a completed result are listed\nlast. Structures of different charge are not compared; different spin states, integration\ngrids and effective core potentials are compared with a warning.",
         "operationId": "set_comparison",
         "parameters": [
           {

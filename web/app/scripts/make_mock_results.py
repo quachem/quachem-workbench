@@ -70,6 +70,13 @@ def build() -> dict[str, dict]:
                                      "Start from a cleaned-up geometry."),
                         last_energy_hartree=-76.2),
         provenance=failed.provenance.model_copy(update={"route": "cli", "actor": "claude-code"}))
+    # A UV-Vis step that failed after its opt-freq finished: the ground-state results stay.
+    step = stub("job-uvvis-step-failed", WATER, Task.OPT_FREQ)
+    results["job-uvvis-step-failed"] = step.model_copy(update={
+        "status": "failed",
+        "failure": Failure(reason="excited_states_not_converged",
+                           message="3 of 5 excited states converged",
+                           suggestions=("Ask for fewer states or loosen the convergence.",))})
     # Validate every result as the service would read it.
     results = {k: Result.model_validate_json(v.model_dump_json()) for k, v in results.items()}
     return {

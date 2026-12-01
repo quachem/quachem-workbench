@@ -553,3 +553,28 @@ def test_sets_export_writes_one_methods_paragraph_for_the_set(cli_env, tmp_path)
     assert code == 0, body
     methods = zipfile.ZipFile(out).read("METHODS.md").decode()
     assert "Calculations on the two molecules water-1 and water-2 used" in methods
+
+
+def test_a_run_entry_of_a_failed_uv_vis_step_carries_its_summary_with_the_kept_flag():
+    from qchem_workbench.cli.job_cmds import run_entry
+
+    summary = {"status": "failed", "energy_hartree": -76.0266327, "ground_state_kept": True,
+               "failure": {"reason": "excited_states_not_converged", "message": "m"}}
+
+    class Client:
+        def get(self, path, **params):
+            return {"summary": summary}
+
+    job = {"job_id": "j-1", "name": "water", "bundle_dir": "/jobs/j-1", "state": "finished",
+           "provisional_defaults": []}
+    entry = run_entry(Client(), job)
+    assert (entry["status"], entry["ground_state_kept"], entry["energy_hartree"]) == (
+        "failed", True, -76.0266327)
+
+
+def test_a_run_entry_of_a_job_that_never_ran_keeps_no_ground_state():
+    from qchem_workbench.cli.job_cmds import run_entry
+
+    job = {"job_id": "j-1", "name": "water", "bundle_dir": "/jobs/j-1", "state": "cancelled",
+           "provisional_defaults": []}
+    assert run_entry(None, job)["ground_state_kept"] is False

@@ -334,7 +334,20 @@ class Result(BaseModel):
     optimisation_trajectory: tuple[OptimisationStep, ...] | None = None
     excited_states: ExcitedStates | None = None
     failure: Failure | None = None
+    # True when the ground-state task finished: always for a completed result, and for a failed
+    # one whose only failure is the UV-Vis step after it (runner/run.py). A failed result may
+    # carry a dipole, orbitals, vibrations or thermochemistry only when it is true. A result
+    # written before the field existed reads as false, unless it completed.
+    ground_state_complete: bool = False
     provenance: Provenance
+
+    @model_validator(mode="before")
+    @classmethod
+    def _completed_means_ground_state_complete(cls, data):
+        if (isinstance(data, dict) and data.get("status") == "completed"
+                and "ground_state_complete" not in data):
+            return {**data, "ground_state_complete": True}
+        return data
 
     def _check_excited_states(self) -> None:
         block = self.excited_states
@@ -365,13 +378,12 @@ class Result(BaseModel):
     @property
     def keeps_ground_state(self) -> bool:
         """True for a failed result whose ground-state task finished and whose UV-Vis step then
-        failed (runner/run.py keeps its dipole, orbitals, frequencies and thermochemistry; a
-        failure inside the ground-state task keeps none of them). Such a result shows those
+        failed (runner/run.py sets ground_state_complete and keeps its dipole, orbitals,
+        frequencies and thermochemistry; a failure inside the ground-state task keeps none of
+        them). Such a result shows those
         fields and its failure, takes part in a job set's spectrum match and goes into exports,
         and its energy is never ranked."""
-        return self.status == "failed" and (
-            self.dipole_debye is not None or self.orbitals is not None
-            or self.vibrations is not None)
+        return self.status == "failed" and self.ground_state_complete
 
     @model_validator(mode="after")
     def _consistent(self) -> "Result":
@@ -380,6 +392,13 @@ class Result(BaseModel):
             raise ValueError("a failed result needs a failure")
         if self.status == "completed" and self.failure is not None:
             raise ValueError("a completed result cannot carry a failure")
+        if self.status == "completed" and not self.ground_state_complete:
+            raise ValueError("a completed result has a finished ground-state task")
+        if self.status == "failed" and not self.ground_state_complete and any(
+                value is not None for value in (self.dipole_debye, self.orbitals,
+                                                self.vibrations, self.thermochemistry)):
+            raise ValueError("a failed result carries a dipole, orbitals, frequencies or "
+                             "thermochemistry only when its ground-state task finished")
         if (self.optimisation_steps != (None if self.optimisation_trajectory is None
                                         else len(self.optimisation_trajectory))):
             raise ValueError("optimisation_steps must count the steps of optimisation_trajectory")

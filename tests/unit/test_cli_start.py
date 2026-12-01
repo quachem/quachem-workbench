@@ -957,3 +957,16 @@ def test_pending_jobs_counts_the_running_jobs_on_the_demonstration_target():
             job(state="queued", target="stub")]
     assert pending_jobs(jobs, now=T0, demo_targets=frozenset({"stub"})) == Pending(
         running=2, queued=1, scheduled=0, demo_running=1)
+
+
+def test_a_failed_uv_vis_step_prints_its_message_and_says_the_ground_state_results_are_kept():
+    before = job(state="running", history=entries(("queued", 0), ("running", 2)))
+    after = job(state="finished", outcome="failed",
+                history=entries(("queued", 0), ("running", 2), ("finished", 3)))
+    summary = {"status": "failed", "energy_hartree": -76.0266327, "is_minimum": True,
+               "imaginary_count": 0, "stand_in": False, "ground_state_kept": True,
+               "failure": {"reason": "excited_states_not_converged",
+                           "message": "3 of 5 excited states converged"}}
+    assert lines_for(before, after, summary) == [
+        "12:03:00  water: the calculation failed: 3 of 5 excited states converged "
+        "The ground-state results are kept."]

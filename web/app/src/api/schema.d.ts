@@ -1095,7 +1095,8 @@ export interface paths {
         };
         /**
          * Set Comparison
-         * @description The set's energies compared, with the methods text of its completed results: one group
+         * @description The set's energies compared, with the methods text of its completed results and of jobs
+         *     whose UV-Vis step failed after their ground-state task finished: one group
          *     per method and basis set, each ranked lowest
          *     first by ΔG when every job with a result has one and otherwise by ΔE, with ΔE+ZPE, ΔH,
          *     Boltzmann populations at the Gibbs energies' own temperature, a minimum check per job and a
@@ -3774,6 +3775,11 @@ export interface components {
             excited_states?: components["schemas"]["ExcitedStates"] | null;
             failure?: components["schemas"]["Failure"] | null;
             final_molecule?: components["schemas"]["Molecule"] | null;
+            /**
+             * Ground State Complete
+             * @default false
+             */
+            ground_state_complete: boolean;
             /** Job Id */
             job_id: string;
             /** Nuclear Repulsion Hartree */

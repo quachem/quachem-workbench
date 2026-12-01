@@ -142,7 +142,8 @@ def summary_text(entry: PaperEntry) -> str:
     assert r is not None
     lines = [f"{entry.name}: {entry.task}, {entry.method}/{entry.basis}, job {entry.job_id}"]
     if r.keeps_ground_state and r.failure is not None:
-        lines.append(f"{UV_VIS_FAILED_LINE} Reason: {r.failure.message}")
+        lines += [f"The UV-Vis step of this job failed: {r.failure.message}",
+                  "The ground-state results are complete."]
     if is_stub(r):
         lines.append(f"STAND-IN DATA. {STAND_IN_LINE}")
     lines.append(GAS_PHASE)
@@ -393,7 +394,7 @@ def _readme(entries: Sequence[PaperEntry], done: Sequence[PaperEntry],
     if stepped:
         lines += ["", "The UV-Vis step of " + ", ".join(stepped) + " failed. The ground-state "
                   "results are complete and are in this archive, and the energy comparison "
-                  "leaves them out." if set_name else
+                  "leaves its energy out." if set_name else
                   "The UV-Vis step of this job failed. The ground-state results are complete "
                   "and are in this archive."]
     missing = [e.name for e in entries if not e.completed]

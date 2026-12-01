@@ -181,7 +181,7 @@ def _has_result(row: IsomerInput) -> bool:
 def _note(row: IsomerInput) -> str | None:
     if not _has_result(row):
         if row.step_failed:
-            return "not compared: the UV-Vis step failed, so the job has no completed result"
+            return "its energy is not compared because the UV-Vis step failed"
         return "no result yet" if row.pending else "no result: the job ended without one"
     if row.is_minimum is False:
         return "not a minimum, so no Gibbs energy"

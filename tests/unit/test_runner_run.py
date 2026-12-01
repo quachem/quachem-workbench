@@ -256,3 +256,26 @@ def test_the_runner_probes_the_gpu_for_an_auto_job_whose_uv_vis_step_is_enabled_
     assert (run._needs_probe(bundle), wants_gpu(bundle)) == (False, False)
     monkeypatch.setitem(UV_VIS_METHODS, "pbe0", replace(UV_VIS_METHODS["pbe0"], gpu_enabled=True))
     assert (run._needs_probe(bundle), wants_gpu(bundle)) == (True, True)
+
+
+def test_the_result_records_whether_the_ground_state_task_finished(
+    monkeypatch, tmp_path, water, image_env, completed_result,
+):
+    def step_fails(bundle, devices, fields, progress):
+        raise CalculationFailed("ground_state_unstable", "a negative excitation energy")
+
+    def ground_fails(bundle, devices, fields, progress):
+        _finish_opt_freq(completed_result)(bundle, devices, fields, progress)
+        raise RuntimeError("the frequency step failed")
+
+    request = dict(task="opt-freq", device="cpu", uv_vis={"method": "cam-b3lyp"})
+    monkeypatch.setattr(run_module, "_execute", _finish_opt_freq(completed_result))
+    monkeypatch.setattr(run_module, "_execute_step", lambda *args: None)
+    finished = run_bundle_for(tmp_path / "a", water, **request)
+    monkeypatch.setattr(run_module, "_execute_step", step_fails)
+    step_failed = run_bundle_for(tmp_path / "b", water, **request)
+    monkeypatch.setattr(run_module, "_execute", ground_fails)
+    ground_failed = run_bundle_for(tmp_path / "c", water, **request)
+    results = (finished, step_failed, ground_failed)
+    assert [(r.status, r.ground_state_complete) for r in results] == [
+        ("completed", True), ("failed", True), ("failed", False)]

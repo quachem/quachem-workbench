@@ -181,9 +181,9 @@ describe("the mock API's list order and paging", () => {
     const { api } = setup();
     const page = await api.jobs();
     expect(page.items.map((j) => j.job_id)).toEqual(["job-running", "job-awaiting", "job-after-tonight",
-      "job-tonight", "job-scf-failed", "job-not-minimum", "job-acetaldehyde", "job-vinyl-alcohol",
+      "job-tonight", "job-uvvis-step-failed", "job-scf-failed", "job-not-minimum", "job-acetaldehyde", "job-vinyl-alcohol",
       "job-oxirane", "job-water"]);
-    expect([page.total, page.limit, page.offset]).toEqual([10, 200, 0]);
+    expect([page.total, page.limit, page.offset]).toEqual([11, 200, 0]);
   });
 
   it("puts a job submitted now at the top of the list", async () => {
@@ -193,14 +193,14 @@ describe("the mock API's list order and paging", () => {
     expect((await api.jobs()).items[0]!.job_id).toBe(job!.job_id);
   });
 
-  it("returns 200 of 250 jobs on the first page, then the other 50 at offset 200", async () => {
+  it("returns 200 of 251 jobs on the first page, then the other 51 at offset 200", async () => {
     const { api } = setup();
     api.submitFromCommandLine("claude-code", many(240));
     const first = await api.jobs({ limit: 200 });
-    expect([first.items.length, first.total, first.limit, first.offset]).toEqual([200, 250, 200, 0]);
+    expect([first.items.length, first.total, first.limit, first.offset]).toEqual([200, 251, 200, 0]);
     expect([first.items[0]!.name, first.items[1]!.name, first.items[199]!.name]).toEqual(["mol-1", "mol-2", "mol-200"]);
     const second = await api.jobs({ limit: 200, offset: 200 });
-    expect([second.items.length, second.total, second.offset]).toEqual([50, 250, 200]);
+    expect([second.items.length, second.total, second.offset]).toEqual([51, 251, 200]);
     expect([second.items[0]!.name, second.items[39]!.name, second.items[40]!.job_id])
       .toEqual(["mol-201", "mol-240", "job-running"]);
   });

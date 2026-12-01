@@ -69,7 +69,7 @@ const hasResult = (m: IsomerInput) => m.energy_hartree !== null && m.elements !=
 
 function note(row: IsomerInput): string | null {
   if (!hasResult(row)) {
-    if (row.step_failed) return "not compared: the UV-Vis step failed, so the job has no completed result";
+    if (row.step_failed) return "its energy is not compared because the UV-Vis step failed";
     return row.pending ? "no result yet" : "no result: the job ended without one";
   }
   if (row.is_minimum === false) return "not a minimum, so no Gibbs energy";
