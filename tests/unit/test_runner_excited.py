@@ -31,8 +31,10 @@ def _arrays(energies, converged):
     return (e, np.zeros_like(e), np.zeros((len(e), 3)), [(X, Y)] * len(e), np.array(converged))
 
 
-# The engines' threshold for a kept root, PySCF 2.15.1 TDBase.positive_eig_threshold.
-THRESHOLD = 1e-3
+# The thresholds: TDA, the engines' filter for a kept TDA root (PySCF 2.15.1
+# TDBase.positive_eig_threshold); full response, the step's default conv_tol.
+TDA = 1e-3
+FULL = 1e-5
 
 
 def _unstable(*args):
@@ -44,41 +46,64 @@ def _unstable(*args):
 
 def test_a_negative_triplet_stability_eigenvalue_fails_tdhf_as_an_unstable_ground_state():
     # Ethylene HF/def2-SVP: the lowest triplet eigenvalue of A + B is -0.0015625 hartree.
-    failure = _unstable("triplet", "tddft", -0.0015625, True, THRESHOLD)
+    failure = _unstable("triplet", "tddft", -0.0015625, True, FULL)
     assert "-0.0425 eV" in failure.message and "triplet" in failure.message
 
 
+def test_the_full_response_failure_message_does_not_call_the_roots_imaginary():
+    failure = _unstable("triplet", "tddft", 0.000005, True, FULL)
+    assert "imaginary" not in failure.message
+
+
 def test_a_triplet_instability_in_full_tddft_suggests_tda_first():
-    failure = _unstable("triplet", "tddft", -0.0015625, True, THRESHOLD)
+    failure = _unstable("triplet", "tddft", -0.0015625, True, FULL)
     assert 'approximation = "tda"' in failure.suggestions[0]
 
 
 def test_a_singlet_instability_does_not_suggest_tda():
-    failure = _unstable("singlet", "tddft", -0.002, True, THRESHOLD)
+    failure = _unstable("singlet", "tddft", -0.002, True, FULL)
     assert not any("tda" in s for s in failure.suggestions)
 
 
-def test_a_tda_eigenvalue_below_zero_fails_the_step_with_the_tda_message():
-    failure = _unstable("triplet", "tda", -0.002, True, THRESHOLD)
+def test_a_tda_root_below_zero_fails_the_step_with_the_tda_message():
+    failure = _unstable("triplet", "tda", -0.002, True, TDA)
     assert "Tamm-Dancoff" in failure.message
     assert not any("tda" in s for s in failure.suggestions)
 
 
-def test_a_positive_eigenvalue_below_the_engine_threshold_fails_the_step():
-    _unstable("triplet", "tddft", 0.0009, True, THRESHOLD)
+def test_a_positive_tda_root_below_the_engine_threshold_fails_the_step():
+    _unstable("triplet", "tda", 0.0009, True, TDA)
 
 
-def test_an_eigenvalue_at_the_engine_threshold_passes():
-    assert check_stability("triplet", "tddft", THRESHOLD, True, THRESHOLD) is None
+def test_a_tda_root_at_the_engine_threshold_passes():
+    assert check_stability("triplet", "tda", TDA, True, TDA) is None
+
+
+def test_a_full_response_eigenvalue_of_0_0009_hartree_passes():
+    assert check_stability("triplet", "tddft", 0.0009, True, FULL) is None
+
+
+def test_the_hf_triplet_of_ethylene_in_ethanol_passes_under_full_response():
+    # Probe 3: the lowest triplet eigenvalue of A + B is 1.0033e-3 hartree (0.0273 eV), and
+    # the TDHF calculation reports a real lowest triplet at 0.4385 eV.
+    assert check_stability("triplet", "tddft", 1.0033e-3, True, FULL) is None
+
+
+def test_a_full_response_eigenvalue_below_the_residual_tolerance_fails_the_step():
+    _unstable("singlet", "tddft", 0.000009, True, FULL)
 
 
 def test_an_unconverged_eigenvalue_below_the_threshold_still_fails_the_step():
-    _unstable("triplet", "tddft", -0.0015625, False, THRESHOLD)
+    _unstable("triplet", "tddft", -0.0015625, False, FULL)
 
 
 def test_an_unconverged_eigenvalue_above_the_threshold_raises_an_engine_error():
     with pytest.raises(RuntimeError, match="stability check did not converge"):
-        check_stability("singlet", "tddft", 0.3, False, THRESHOLD)
+        check_stability("singlet", "tddft", 0.3, False, FULL)
+
+
+def test_an_unconverged_tda_root_above_the_threshold_is_left_to_the_convergence_check():
+    assert check_stability("singlet", "tda", 0.3, False, TDA) is None
 
 
 def test_unconverged_states_are_built_without_orbital_pairs():
@@ -90,12 +115,12 @@ class _FakeScf:
     mo_occ = MO_OCC
 
 
-def _fake_step(monkeypatch, converged, energies_hartree=None, lowest=None):
+def _fake_step(monkeypatch, converged, energies_hartree=None, lowest=None, first=0.1):
     """Replace the engine calls in runner.excited: the SCF returns -114.0 hartree, the
-    stability check returns the lowest eigenvalue `lowest[spin]` (0.1 hartree by default) and
-    each TD run returns `nstates` roots with the given convergence flags (as a function of
-    nstates). excited.stability_calls records the spin and the number of TD roots each
-    stability check starts from."""
+    full-response stability check returns the lowest eigenvalue `lowest[spin]` (0.1 hartree
+    by default) and each TD run returns `nstates` roots from `first` hartree in steps of 0.05
+    with the given convergence flags (as a function of nstates). excited.stability_calls
+    records the spin and the number of TD roots each stability check starts from."""
     from qchem_workbench.runner import excited
 
     lowest = {"singlet": 0.1, "triplet": 0.1, **(lowest or {})}
@@ -103,7 +128,7 @@ def _fake_step(monkeypatch, converged, energies_hartree=None, lowest=None):
 
     def stability(mf, step, *, spin, device, xy):
         excited.stability_calls.append((spin, len(xy)))
-        return lowest[spin], True, THRESHOLD
+        return lowest[spin], True
 
     monkeypatch.setattr(excited, "response_stability", stability)
 
@@ -119,7 +144,7 @@ def _fake_step(monkeypatch, converged, energies_hartree=None, lowest=None):
     monkeypatch.setattr(excited, "overlap_lambda", fake_lambda)
 
     def run(mf, step, *, spin, nstates):
-        e = np.array([0.1 + 0.05 * k for k in range(nstates)])
+        e = np.array([first + 0.05 * k for k in range(nstates)])
         x = np.array([[0.0, 0.0], [1.0, 0.0]])
         return (e, np.full(nstates, 0.1), np.zeros((nstates, 3)), [(x, None)] * nstates,
                 np.array(converged(nstates)), None)
@@ -198,6 +223,23 @@ def test_with_both_spins_a_triplet_instability_fails_the_step(monkeypatch, water
     assert [spin for spin, _ in excited.stability_calls] == ["singlet", "triplet"]
 
 
+def test_a_tda_step_fails_on_its_own_lowest_root_and_runs_no_separate_check(monkeypatch, water):
+    excited = _fake_step(monkeypatch, lambda n: [True] * n, first=-0.002)
+    with pytest.raises(CalculationFailed) as caught:
+        excited.excited_states(water, _step(states=5, approximation="tda"), "cpu", "cpu", None,
+                               None, None)
+    assert caught.value.reason == "ground_state_unstable"
+    assert "-0.0544 eV" in caught.value.message
+    assert excited.stability_calls == []
+
+
+def test_a_stable_tda_step_runs_no_separate_check(monkeypatch, water):
+    excited = _fake_step(monkeypatch, lambda n: [True] * n)
+    block = excited.excited_states(water, _step(states=5, approximation="tda"), "cpu", "cpu",
+                                   None, None, None)
+    assert len(block.states) == 5 and excited.stability_calls == []
+
+
 def test_a_stable_reference_reports_the_states_of_each_spin(monkeypatch, water):
     excited = _fake_step(monkeypatch, lambda n: [True] * n)
     block = excited.excited_states(water, _step(states=5, spin="both"), "cpu", "cpu", None,
@@ -237,3 +279,60 @@ def test_engine_eps_reads_eps_from_a_cpu_solvent_object_without_get_eps():
 
 def test_engine_eps_is_none_when_the_solvent_object_has_no_constant():
     assert engine_eps(_CpuPcm(None)) is None
+
+
+class _FailingTd:
+    """A TD object whose solve raises `error`, or returns the energies `e` (hartree)."""
+
+    def __init__(self, error=None, e=None):
+        self.error, self.e = error, e
+
+    def kernel(self):
+        if self.error is not None:
+            raise self.error
+
+
+def _run_with(monkeypatch, td, approximation="tddft"):
+    from qchem_workbench.runner import excited
+
+    monkeypatch.setattr(excited, "_td", lambda mf, step, spin: td)
+    return excited.run_excitations(None, _step(approximation=approximation), spin="singlet",
+                                   nstates=8)
+
+
+def _complex_unstable(monkeypatch, td):
+    with pytest.raises(CalculationFailed) as caught:
+        _run_with(monkeypatch, td)
+    assert caught.value.reason == "ground_state_unstable"
+    assert "complex orbital rotations" in caught.value.message
+    assert 'approximation = "tda"' in caught.value.suggestions[0]
+
+
+def test_a_cpu_cholesky_failure_of_a_minus_b_fails_the_step_as_an_unstable_ground_state(
+        monkeypatch):
+    # PySCF 2.15.1: scipy.linalg.cholesky raises numpy's LinAlgError.
+    _complex_unstable(monkeypatch, _FailingTd(np.linalg.LinAlgError(
+        "2-th leading minor of the array is not positive definite")))
+
+
+def test_the_gpu_error_for_a_minus_b_fails_the_step_as_an_unstable_ground_state(monkeypatch):
+    # GPU4PySCF 1.9.2 raises this when the subspace matrix has an eigenvalue below -1e-4.
+    _complex_unstable(monkeypatch, _FailingTd(RuntimeError(
+        "GGT matrix is not positive definite.\nSCF not correctly converged is likely to "
+        "cause this error.\n")))
+
+
+def test_non_finite_full_response_energies_fail_the_step_as_an_unstable_ground_state(
+        monkeypatch):
+    # GPU4PySCF 1.9.2 continues with NaN when CuPy's Cholesky factorisation fails quietly.
+    _complex_unstable(monkeypatch, _FailingTd(e=np.array([np.nan, 0.2])))
+
+
+def test_non_finite_tda_energies_raise_an_engine_error(monkeypatch):
+    with pytest.raises(RuntimeError, match="non-finite excitation energies"):
+        _run_with(monkeypatch, _FailingTd(e=np.array([np.nan, 0.2])), approximation="tda")
+
+
+def test_another_runtime_error_of_the_td_solve_stays_an_engine_error(monkeypatch):
+    with pytest.raises(RuntimeError, match="out of memory"):
+        _run_with(monkeypatch, _FailingTd(RuntimeError("out of memory")))

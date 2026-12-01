@@ -1,0 +1,4 @@
+P4 cpu pyridine A singlet: one-root=6.1541 eV conv=True | 13-root=6.1541 eV conv=True | get_ab=6.1541 eV
+P4 cpu pyridine A+B singlet, unit vectors only, 13 roots: 4.9469 eV conv=True | get_ab=4.9469 eV
+P4 cpu H2 CIS triplet: ground_state_unstable: The lowest triplet excitation energy of the Tamm-Dancoff calculation is -4.3567 eV, below zero, so the restricted ground state is unstable for this method and the step cannot report the lowest states. | get_ab A -4.3567 eV
+P4 cpu ethylene HF triplet ethanol: A+B lowest 0.0010035 hartree (0.0273 eV) conv=True; step reports [0.4385, 8.5252, 9.1237, 9.2667, 9.4481]
