@@ -159,7 +159,10 @@ def _low_lambda_states(result: Result) -> list[ExcitedState]:
             if st.overlap_lambda is not None and st.overlap_lambda < LAMBDA_WARNING_BELOW]
 
 
-def _uv_vis_sentences(result: Result, display: UvVisDisplay) -> list[str]:
+def _uv_vis_sentences(result: Result, display: UvVisDisplay,
+                      lambda_checked: bool | None = None) -> list[str]:
+    """The UV-Vis sentences of ``result``. ``lambda_checked`` says whether the Λ sentence is
+    included; it defaults to whether ``result`` itself has a state with a low Λ."""
     block = _uv_states(result)
     if block is None:
         return []
@@ -197,7 +200,7 @@ def _uv_vis_sentences(result: Result, display: UvVisDisplay) -> list[str]:
     if display.shift_ev:
         parts.append(f"A uniform empirical shift of {display.shift_ev:+g} eV was applied to "
                      "the excitation energies.")
-    if _low_lambda_states(result):
+    if _low_lambda_states(result) if lambda_checked is None else lambda_checked:
         parts.append("Charge-transfer character was checked with the Λ diagnostic "
                      "{cite:peach2008}.")
     return parts
@@ -305,11 +308,23 @@ def _subject(names: Sequence[str]) -> str:
     return f"the {count} molecules {_names(names)}"
 
 
+def _uv_key(result: Result) -> tuple | None:
+    """The UV-Vis step's settings when it finished with states, so that jobs differing only in
+    that step are described separately; None for a job without finished excited states."""
+    block = _uv_states(result)
+    if block is None:
+        return None
+    settings = tuple(sorted((k, repr(v.value))
+                            for k, v in result.provenance.settings_uv_vis.items()))
+    return (settings, block.method, block.basis, block.approximation, block.states_requested,
+            block.device, block.solvation.solvent if block.solvation else None)
+
+
 def _level_key(result: Result) -> tuple:
     """What two results share when one paragraph can describe both."""
     prov = result.provenance
     settings = tuple(sorted((k, repr(v.value)) for k, v in prov.settings.items()))
-    return (is_stub(result), settings, prov.task, prov.device,
+    return (is_stub(result), settings, _uv_key(result), prov.task, prov.device,
             prov.gpu.name if prov.gpu else None, prov.gpu_mode,
             tuple(sorted(prov.engine_versions.items())), prov.workbench_version)
 
@@ -333,8 +348,10 @@ def _set_template(group: Sequence[tuple[str, Result]]) -> str:
     for _, r in group:
         ecp.update(r.provenance.ecp or {})
     engine = _engine(first, any(r.provenance.engine_patches for _, r in group), "each job's")
+    solvated = _uv_states(first) is not None and first.excited_states.solvation is not None
+    scope = "the ground-state calculations are" if solvated else "all are"
     parts = [f"Calculations on {_subject(names)} used {engine}, run through "
-             f"qchem-workbench {prov.workbench_version}; all are gas-phase calculations.",
+             f"qchem-workbench {prov.workbench_version}; {scope} gas-phase calculations.",
              *_level_sentences(first, ecp)]
     if prov.task in (Task.FREQ, Task.OPT_FREQ):
         with_thermo = [n for n, r in group if r.thermochemistry is not None]
@@ -355,6 +372,10 @@ def _set_template(group: Sequence[tuple[str, Result]]) -> str:
             parts.append("Thermochemical corrections were not computed for "
                          f"{_names(no_symmetry)}, because the rotational symmetry number could "
                          "not be determined.")
+    # The set view has no display of its own, so the sentences state the default broadening.
+    parts.extend(_uv_vis_sentences(
+        first, UvVisDisplay(),
+        lambda_checked=any(_low_lambda_states(r) for _, r in group)))
     device = _device_sentence(first)
     if device:
         parts.append(device)

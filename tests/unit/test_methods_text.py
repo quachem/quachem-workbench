@@ -336,7 +336,8 @@ def test_a_gpu_step_cites_gpu4pyscf_and_a_triplet_step_says_triplet(water):
 
     text = methods_paragraph(build_uv_result(water, device="gpu", spin="both"))
     assert "lowest 10 singlet and triplet states" in text
-    assert "and GPU4PySCF" in text.split("Oscillator strengths")[0]
+    assert ("with PySCF 2.15.1 (Sun et al., 2020) and GPU4PySCF 1.9.2 (Wu et al., 2024; "
+            "Li et al., 2024).") in text.split(" The excitations")[0]
 
 
 def test_the_lambda_diagnostic_is_cited_only_when_its_warning_is_shown(
@@ -409,3 +410,83 @@ def test_a_failed_uv_vis_step_gets_no_excitation_sentences_or_warnings(uv_result
 def test_a_result_without_a_uv_vis_step_has_no_uv_vis_text(completed_result):
     assert uv_vis_warnings(completed_result) == []
     assert "excitation" not in methods_paragraph(completed_result).lower()
+
+
+# A job set's paragraph with UV-Vis steps.
+
+def test_a_set_with_a_pcm_uv_vis_job_states_the_solvent_and_not_that_all_are_gas_phase(
+    uv_result_pcm,
+):
+    from qchem_workbench.core.methods_text import set_methods_paragraph
+
+    text = set_methods_paragraph([("water", uv_result_pcm)])
+    assert "; the ground-state calculations are gas-phase calculations." in text
+    assert "all are gas-phase calculations" not in text
+    assert "Solvent effects of ethanol (ε = 24.852, n² = 1.85259) were included" in text
+    assert "The excitations refer to the gas phase." not in text
+    assert "Gaussian functions of 0.3 eV full width at half maximum" in text
+
+
+def test_a_set_with_a_gas_phase_uv_vis_job_states_the_excitation_settings(uv_result_cam):
+    from qchem_workbench.core.methods_text import set_citations, set_methods_paragraph
+
+    text = set_methods_paragraph([("water", uv_result_cam)])
+    assert "; all are gas-phase calculations." in text
+    assert ("Vertical excitation energies and oscillator strengths of the lowest 10 singlet "
+            "states were computed with linear-response time-dependent density functional "
+            "theory (Casida, 1995) using CAM-B3LYP (Yanai et al., 2004; Lehtola et al., 2018) "
+            "in the def2-TZVP basis set (Weigend and Ahlrichs, 2005)") in text
+    assert "The excitations refer to the gas phase." in text
+    assert "casida" in [c.key for c in set_citations([("water", uv_result_cam)])]
+
+
+def test_two_jobs_equal_in_ground_state_settings_but_different_in_uv_vis_method_form_two_groups(
+    water,
+):
+    from conftest import build_uv_result
+
+    from qchem_workbench.core.methods_text import set_methods_paragraph
+
+    cam = build_uv_result(water)
+    pbe0 = build_uv_result(water, method="pbe0")
+    first, second = set_methods_paragraph([("a", cam), ("b", pbe0)]).split("\n\n")
+    assert first.startswith("Calculations on the molecule a used")
+    assert "using CAM-B3LYP" in first and "PBE0" not in first
+    assert second.startswith("Calculations on the molecule b used")
+    assert "using PBE0" in second and "CAM-B3LYP" not in second
+
+
+def test_two_jobs_with_the_same_uv_vis_settings_share_one_paragraph(uv_result_cam):
+    from qchem_workbench.core.methods_text import set_methods_paragraph
+
+    text = set_methods_paragraph([("a", uv_result_cam), ("b", uv_result_cam)])
+    assert "\n\n" not in text
+    assert text.startswith("Calculations on the two molecules a and b used")
+
+
+def test_a_set_mixing_a_uv_vis_job_and_a_ground_state_job_describes_the_step_only_for_the_first(
+    uv_result_pcm, completed_result,
+):
+    from qchem_workbench.core.methods_text import set_methods_paragraph
+
+    plain = completed_result.model_copy(update={
+        "provenance": uv_result_pcm.provenance.model_copy(update={"settings_uv_vis": {}}),
+        "excited_states": None})
+    with_step, without = set_methods_paragraph(
+        [("solvated", uv_result_pcm), ("plain", plain)]).split("\n\n")
+    assert "Solvent effects of ethanol" in with_step
+    assert "the ground-state calculations are gas-phase" in with_step
+    assert "excitation" not in without.lower()
+    assert "all are gas-phase calculations" in without
+
+
+def test_a_set_with_a_failed_uv_vis_step_makes_no_uv_vis_claim(uv_result_pcm):
+    from helpers import step_failed_result
+
+    from qchem_workbench.core.methods_text import set_citations, set_methods_paragraph
+
+    pairs = [("water", step_failed_result(uv_result_pcm))]
+    text = set_methods_paragraph(pairs)
+    assert "excitation" not in text.lower() and "Solvent effects" not in text
+    assert "; all are gas-phase calculations." in text
+    assert not [c for c in set_citations(pairs) if c.key in ("casida", "iefpcm")]
