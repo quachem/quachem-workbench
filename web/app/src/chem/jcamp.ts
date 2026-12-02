@@ -79,7 +79,7 @@ function yKind(declared: string | undefined): TraceKind {
 function uvVisKind(declared: string | undefined): UvVisKind | "log-epsilon" {
   const units = (declared ?? "").trim().toUpperCase();
   if (units === "") return "absorbance";
-  if (/LOG/.test(units)) return "log-epsilon";
+  if (/^LOG(?:ARITHM)?\s*(?:\(\s*EPSILON\s*\)|EPSILON|Ε)$/.test(units)) return "log-epsilon";
   if (/MOLAR ABSORPTIVITY|L\/\(MOL\*CM\)|L\/MOL\/CM/.test(units)) return "epsilon";
   if (/ABSORB/.test(units) || units === "A") return "absorbance";
   throw new Error(`the y axis is in ${declared!.trim()}, which the comparison cannot read; it reads absorbance, molar absorptivity and log epsilon`);
@@ -179,7 +179,10 @@ export function parseJcamp(text: string, axis: JcampAxis): JcampSpectrum | Jcamp
   else if (/MICROMETER|MICRON|^UM$/.test(xUnits)) xNm = x.map((v) => v * 1000);
   else if (/1\/CM|CM-1|WAVENUMBER/.test(xUnits)) {
     if (x.some((v) => !(v > 0))) throw new Error("a wavenumber in the file is not positive, so it has no wavelength");
-    xNm = x.map((v) => NM_PER_CM1 / v);
+    // Wavenumber falls as wavelength rises, so the pairs are sorted to ascending nm, as parseUvVisTrace sorts.
+    const pairs = x.map((v, i) => [NM_PER_CM1 / v, y[i]!] as const).sort((p, q) => p[0] - q[0]);
+    xNm = pairs.map((p) => p[0]);
+    y = pairs.map((p) => p[1]);
   } else {
     throw new Error(`the x axis is in ${labels.get("XUNITS")}, and the UV-Vis comparison needs nanometres`);
   }

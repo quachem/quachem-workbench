@@ -42,4 +42,10 @@ describe("UV-Vis arithmetic shared with the service", () => {
     expect(parseUvVisTrace("nm,logE\n280,3.0\n254,4.0", "log-epsilon")).toEqual({ xNm: [254, 280], y: [10000, 1000] });
     expect(parseUvVisTrace("254 0.5\n280 0.25", "absorbance")).toEqual({ xNm: [254, 280], y: [0.5, 0.25] });
   });
+  it("refuses a trace row whose wavelength is zero or negative, and names its line", () => {
+    expect(() => parseUvVisTrace("254 0.5\n0 0.25\n280 0.1", "absorbance"))
+      .toThrow("line 2 has a wavelength of 0 nm, which is not positive");
+    expect(() => parseUvVisTrace("254 0.5\n-280 0.25", "absorbance"))
+      .toThrow("line 2 has a wavelength of -280 nm, which is not positive");
+  });
 });

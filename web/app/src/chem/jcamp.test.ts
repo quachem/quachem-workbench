@@ -54,6 +54,17 @@ describe("UV-Vis JCAMP-DX spectra in nanometres", () => {
       .toThrow("the x axis is in NANOMETERS, and the comparison needs wavenumbers in 1/cm");
   });
 
+  it("reads a wavenumber UV-Vis file in ascending nanometres with each y value kept beside its x", () => {
+    const s = parseJcamp("##XUNITS=1/CM\n##YUNITS=ABSORBANCE\n##PEAK TABLE=(XY..XY)\n20000,7 25000,4 50000,9\n##END=", "wavelength");
+    expect(s).toEqual({ title: "", x: [200, 400, 500], y: [9, 4, 7], kind: "absorbance" });
+  });
+
+  it("reads LOGARITHM ABSORBANCE as absorbance, not as log epsilon", () => {
+    const s = parseJcamp("##XUNITS=NANOMETERS\n##YUNITS=LOGARITHM ABSORBANCE\n##PEAK TABLE=(XY..XY)\n254,0.5\n##END=", "wavelength");
+    expect(s).toEqual({ title: "", x: [254], y: [0.5], kind: "absorbance" });
+  });
+
+  // This file is UV-Vis, so it is read here and is left out of expected.json, which lists IR spectra.
   it("reads the service's own UV-Vis export (tests/fixtures/jcamp/uvvis-service-export.jdx)", () => {
     // Written by uvvis_jcamp for sticks (5.0 eV, f 0.1) and (4.1 eV, f 0.02), 0.3 eV width, no shift.
     const s = parseJcamp(read("uvvis-service-export.jdx"), "wavelength");

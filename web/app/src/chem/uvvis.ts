@@ -129,12 +129,14 @@ export function parseBandList(text: string): { bands: MeasuredBand[]; problems: 
  */
 export function parseUvVisTrace(text: string, kind: UvVisKind | "log-epsilon"): { xNm: number[]; y: number[] } {
   const rows: [number, number][] = [];
-  for (const raw of text.split(/\r?\n/)) {
+  for (const [index, raw] of text.split(/\r?\n/).entries()) {
     const parts = raw.trim().split(/[\s,;]+/);
     if (parts.length < 2 || parts[0] === "" || parts[1] === "") continue;
     const a = Number(parts[0]);
     const b = Number(parts[1]);
-    if (Number.isFinite(a) && Number.isFinite(b)) rows.push([a, kind === "log-epsilon" ? 10 ** b : b]);
+    if (!Number.isFinite(a) || !Number.isFinite(b)) continue;
+    if (!(a > 0)) throw new Error(`line ${index + 1} has a wavelength of ${a} nm, which is not positive`);
+    rows.push([a, kind === "log-epsilon" ? 10 ** b : b]);
   }
   if (rows.length < 2) throw new Error("the file has fewer than two rows of two numbers (wavelength in nm, value)");
   rows.sort((p, q) => p[0] - q[0]);
