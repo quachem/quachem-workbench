@@ -4440,6 +4440,17 @@
             "title": "Atoms",
             "type": "array"
           },
+          "fix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fix"
+          },
           "message": {
             "title": "Message",
             "type": "string"

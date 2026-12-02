@@ -74,6 +74,26 @@ export const ACCENTS: Record<AccentName, { light: Accent; dark: Accent }> = {
   graphite: { light: accent("#334155", "#f1f5f9", "#1e293b", "#ffffff"), dark: accent("#e2e8f0", "#1b2531", "#e2e8f0", "#0b0f14") },
 };
 
+/**
+ * The colour-blind-safe colours (Settings, Colour vision). Finished turns blue and running turns
+ * violet, so no state depends on telling red from green, and waiting for approval turns magenta to
+ * stay apart from running. The chart series use the Okabe–Ito palette (Okabe and Ito, "Color
+ * Universal Design", 2008), which stays distinct with every common form of colour blindness, and
+ * keep their dash patterns.
+ */
+export interface Vision {
+  okBg: string; ok: string; busyBg: string; busy: string; reviewBg: string; review: string;
+  dotOk: string; dotBusy: string;
+  series0: string; series1: string; series2: string; series3: string;
+}
+
+export const CVD: { light: Vision; dark: Vision } = {
+  light: { okBg: "#e0ecf8", ok: "#0b4f8a", busyBg: "#f3e8ff", busy: "#6b21a8", reviewBg: "#fce7f3", review: "#9d174d",
+    dotOk: "#0072b2", dotBusy: "#7c3aed", series0: "#0072b2", series1: "#d55e00", series2: "#007a5a", series3: "#882255" },
+  dark: { okBg: "#0f2238", ok: "#7cc4ff", busyBg: "#251a3f", busy: "#c4b5fd", reviewBg: "#3b1530", review: "#f9a8d4",
+    dotOk: "#56b4e9", dotBusy: "#a78bfa", series0: "#56b4e9", series1: "#e69f00", series2: "#2bb58c", series3: "#cc79a7" },
+};
+
 /** Inter and JetBrains Mono ship with the bundle (docs/decisions.md); the system faces follow. */
 export const FONT_UI = '"Inter", ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 export const FONT_CODE = '"JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, "Liberation Mono", monospace';
@@ -97,6 +117,8 @@ export function themeCss(): string {
       `:root.light.accent-${name} { ${vars(ACCENTS[name].light)} }`,
       `:root.dark.accent-${name} { ${vars(ACCENTS[name].dark)} }`,
     ]),
+    `:root.light.cvd { ${vars(CVD.light)} }`,
+    `:root.dark.cvd { ${vars(CVD.dark)} }`,
   ].join("\n") + "\n";
 }
 

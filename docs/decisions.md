@@ -339,6 +339,9 @@ In `container/slurm-test/` the compute node has `CAP_SYS_ADMIN`, AppArmor unconf
 - React is overridden to one version, because Ketcher asks for React 18 and two copies break hooks. TypeScript stays at 5 for openapi-typescript 7.
 - A bundle budget is the measured size rounded up to 10 kB plus 20 kB (520,000 bytes for the interface page, 900,000 for the editor page).
 - Under `npm run dev` the sketcher never loads, because its sandboxed frame has origin "null", and allowing that origin would let any page read the dev server.
+- Spectrum charts draw at their shown width (`ui/chart.tsx`), so text keeps one size on a wide screen. On 2 December 2026 the developer found the set chart's 1.25 px dashed lines hard to see, so the job's IR curve is 1.5 px and the set's series 1.75 px; sticks and measured marks keep 1.25 px and 1 px.
+- The colour-blind-safe colours (Settings, Colour vision; `CVD` in `tokens.ts`) show finished in blue, running in violet and waiting for approval in magenta, and draw chart series in the Okabe–Ito palette (Okabe and Ito, "Color Universal Design", 2008) with their dash patterns. They pass the same contrast checks as the standard colours. Every state also has a text label, so colour is never the only cue.
+- Paragraphs, list items and hints are capped at 80 characters, and the methods paragraph at 100; charts, tables and panels use the full width.
 
 ### The 3D editor's command language runs on the service
 

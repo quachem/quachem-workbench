@@ -34,6 +34,8 @@ class CleanResult:
 class Problem:
     atoms: tuple[int, ...]  # 0-based
     message: str
+    # The editor command that fixes the problem, when one does.
+    fix: str | None = None
 
 
 def clean(s: Structure, fixed=()) -> CleanResult:
@@ -155,7 +157,7 @@ def _find_problems(s: Structure) -> tuple[Problem, ...]:
     if sum(n for _, n in unpaired) != expected:
         for i, _ in unpaired:
             problems.append(Problem((i,), f"atom {i + 1} ({s.elements[i]}) has fewer bonds than "
-                                          "its usual valence; add a bond or hydrogens"))
+                                          "its usual valence; add a bond or hydrogens", fix="addh"))
         if s.multiplicity > 1:
             problems.append(Problem((), f"the atoms have {sum(n for _, n in unpaired)} unpaired "
                                         f"electrons, but multiplicity {s.multiplicity} means "

@@ -10,3 +10,5 @@
 :root.dark.accent-violet { --accent: #a78bfa; --accent-tint: #221a3d; --accent-solid: #a78bfa; --accent-on: #1a1033; }
 :root.light.accent-graphite { --accent: #334155; --accent-tint: #f1f5f9; --accent-solid: #1e293b; --accent-on: #ffffff; }
 :root.dark.accent-graphite { --accent: #e2e8f0; --accent-tint: #1b2531; --accent-solid: #e2e8f0; --accent-on: #0b0f14; }
+:root.light.cvd { --ok-bg: #e0ecf8; --ok: #0b4f8a; --busy-bg: #f3e8ff; --busy: #6b21a8; --review-bg: #fce7f3; --review: #9d174d; --dot-ok: #0072b2; --dot-busy: #7c3aed; --series0: #0072b2; --series1: #d55e00; --series2: #007a5a; --series3: #882255; }
+:root.dark.cvd { --ok-bg: #0f2238; --ok: #7cc4ff; --busy-bg: #251a3f; --busy: #c4b5fd; --review-bg: #3b1530; --review: #f9a8d4; --dot-ok: #56b4e9; --dot-busy: #a78bfa; --series0: #56b4e9; --series1: #e69f00; --series2: #2bb58c; --series3: #cc79a7; }

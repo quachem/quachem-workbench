@@ -43,6 +43,28 @@ describe("a set's IR spectra", () => {
     expect((box as HTMLInputElement).value).toBe("0.95");
   });
 
+  it("zooms to a typed range and resets to 400 to 4000 cm-1", async () => {
+    await setup();
+    const user = userEvent.setup();
+    const from = screen.getByLabelText("From (cm⁻¹)");
+    await user.clear(from);
+    await user.type(from, "1500");
+    const to = screen.getByLabelText("To (cm⁻¹)");
+    await user.clear(to);
+    await user.type(to, "1800");
+    expect(screen.getByRole("img", { name: /overlaid, 1500 to 1800 cm⁻¹/ })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Reset zoom" }));
+    expect(screen.getByRole("img", { name: /overlaid, 400 to 4000 cm⁻¹/ })).toBeTruthy();
+  });
+
+  it("labels the intensity axis as relative when each spectrum is scaled to its strongest band", async () => {
+    await setup();
+    const chart = screen.getByRole("img", { name: /IR spectra/ });
+    expect(within(chart as unknown as HTMLElement).getByText("Intensity (km/mol)")).toBeTruthy();
+    await userEvent.setup().click(screen.getByRole("radio", { name: "Each scaled to its strongest band" }));
+    expect(within(chart as unknown as HTMLElement).getByText("Relative intensity")).toBeTruthy();
+  });
+
   it("stacks the curves when the researcher chooses Stacked", async () => {
     await setup();
     await userEvent.setup().click(screen.getByRole("radio", { name: "Stacked" }));

@@ -5,7 +5,7 @@
 import { useMutation, useQueries } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Field, Fieldset, Hint } from "@/components/app/layout";
+import { Field, Fieldset, Hint, Panel } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -19,11 +19,10 @@ import { commonFactor, startingFactorFor } from "../chem/startingFactor";
 import { ErrorNote, Marking } from "../ui/Badges";
 import { downloadText } from "../ui/download";
 import { setSpectraCsv } from "../chem/export";
+import { niceTicks, niceTop, RangeControls, tickLabel, useMeasuredWidth, ZoomSurface, type Range } from "../ui/chart";
 
-const W = 760;
-const PAD = { left: 48, right: 12, top: 12, bottom: 36 };
-const FROM = 400;
-const TO = 4000;
+const PAD = { left: 64, right: 16, top: 12, bottom: 40 };
+const FULL: Range = { from: 400, to: 4000 };
 // Four colours in workbench.css, each with its own dash, used in turn.
 const SERIES = ["series-0", "series-1", "series-2", "series-3"] as const;
 
@@ -38,6 +37,10 @@ export function SetSpectra({ setId, results }: { setId: string; results: readonl
   const [fwhmText, setFwhmText] = useState(String(DEFAULT_FWHM_CM1));
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const [stacked, setStacked] = useState(false);
+  const [relative, setRelative] = useState(false);
+  const [view, setView] = useState<Range>(FULL);
+  const [box, W] = useMeasuredWidth();
+  const viewValid = view.from >= 0 && view.from < view.to;
   const [peakText, setPeakText] = useState("");
   const [traceKind, setTraceKind] = useState<TraceKind>("transmittance");
   const [trace, setTrace] = useState<Trace | null>(null);
@@ -46,11 +49,14 @@ export function SetSpectra({ setId, results }: { setId: string; results: readonl
   const fwhm = Number(fwhmText);
   const valid = factor > 0 && fwhm > 0;
   const molecules = useMemo(() => results.filter((r) => r.out.result.vibrations), [results]);
-  const curves = useMemo(() => valid ? molecules.map((r, i) => {
+  // Each curve is computed over the part of the axis on show, about 1500 points across it, so a
+  // zoomed view keeps its detail.
+  const curves = useMemo(() => valid && viewValid ? molecules.map((r, i) => {
     const vib = r.out.result.vibrations!;
+    const step = Math.max(0.25, (view.to - view.from) / 1500);
     return { id: r.job.job_id, name: r.job.name, series: SERIES[i % SERIES.length]!,
-      ...broadened(scaleModes(vib.frequencies_cm1, vib.ir_intensities_km_mol, factor), fwhm, FROM, TO, 4) };
-  }) : [], [molecules, factor, fwhm, valid]);
+      ...broadened(scaleModes(vib.frequencies_cm1, vib.ir_intensities_km_mol, factor), fwhm, view.from, view.to, step) };
+  }) : [], [molecules, factor, fwhm, valid, view, viewValid]);
   // The page draws every curve with one factor, so it offers the factors of a level of theory only
   // when every molecule was computed at that one level; the job page offers each job its own.
   const levels = new Set(molecules.map((r) => r.job.method_display));
@@ -81,18 +87,23 @@ export function SetSpectra({ setId, results }: { setId: string; results: readonl
   const { peaks, problems } = parsePeakList(peakText);
   const match = useMutation({ mutationFn: ({ body }: { body: SpectrumMatchIn; label: string }) => api.spectrumMatch(setId, body) });
 
-  const bandHeight = stacked ? 90 : 260;
+  const bandHeight = stacked ? 100 : 300;
   const H = PAD.top + PAD.bottom + (stacked ? Math.max(1, shown.length) * bandHeight : bandHeight);
+  const FROM = view.from;
+  const TO = view.to;
   const sx = (v: number) => PAD.left + ((TO - v) / (TO - FROM)) * (W - PAD.left - PAD.right);
-  const overlaidMax = Math.max(1, ...shown.flatMap((c) => c.y));
+  // The height fits the strongest band on show. Relative intensities scale each spectrum to its own
+  // strongest band on show; absolute ones share one km/mol axis.
+  const peakOf = (y: readonly number[]) => y.reduce((m, v) => (v > m ? v : m), 0);
+  const overlaidTop = relative ? 1 : niceTop(Math.max(1e-9, ...shown.map((c) => peakOf(c.y))) * 1.04, 5);
+  const yTicks = stacked ? [] : niceTicks(0, overlaidTop, 5);
   const band = (index: number) => {
     const bottom = stacked ? PAD.top + (index + 1) * bandHeight : H - PAD.bottom;
     const top = stacked ? bottom - bandHeight + 14 : PAD.top;
     return { top, bottom, y: (fraction: number) => bottom - fraction * (bottom - top) };
   };
   const shownTrace = useMemo(() => trace && { ...trace, y: scaledTrace(trace.y, trace.kind) }, [trace]);
-  const ticks: number[] = [];
-  for (let v = 500; v <= TO; v += 500) ticks.push(v);
+  const ticks = niceTicks(FROM, TO, Math.max(4, Math.round(W / 110)));
   const traceLine = (b: ReturnType<typeof band>) => shownTrace
     ? shownTrace.x.map((x, i) => (x >= FROM && x <= TO ? `${sx(x)},${b.y(shownTrace.y[i]!)}` : "")).filter(Boolean).join(" ") : "";
 
@@ -116,8 +127,9 @@ export function SetSpectra({ setId, results }: { setId: string; results: readonl
 
   if (molecules.length === 0) return null;
   return (
-    <section aria-labelledby={`${ids.layout}-title`} className="spectrum my-4">
-      <h2 id={`${ids.layout}-title`}>IR spectra</h2>
+    <>
+    <Panel aria-labelledby={`${ids.layout}-title`} className="spectrum">
+      <h2 id={`${ids.layout}-title`} className="mb-2">IR spectra</h2>
       <div className="flex flex-wrap items-end gap-4">
         <Field label="Frequency scale factor" htmlFor={ids.factor}>
           <Input id={ids.factor} className="w-28" inputMode="decimal" value={factorText}
@@ -130,6 +142,13 @@ export function SetSpectra({ setId, results }: { setId: string; results: readonl
           <label className="flex items-center gap-2"><input type="radio" name={ids.layout} checked={!stacked} onChange={() => setStacked(false)} /> Overlaid</label>
           <label className="flex items-center gap-2"><input type="radio" name={ids.layout} checked={stacked} onChange={() => setStacked(true)} /> Stacked</label>
         </fieldset>
+        {!stacked && (
+          <fieldset className="mb-1 flex items-center gap-4">
+            <legend className="sr-only">Intensity scale</legend>
+            <label className="flex items-center gap-2"><input type="radio" name={ids.kind + "-scale"} checked={!relative} onChange={() => setRelative(false)} /> Intensity in km/mol</label>
+            <label className="flex items-center gap-2"><input type="radio" name={ids.kind + "-scale"} checked={relative} onChange={() => setRelative(true)} /> Each scaled to its strongest band</label>
+          </fieldset>
+        )}
       </div>
       {oneLevel && starts && common === null && (
         <Hint>The jobs start with different scale factors ({starts.map((s) => `${s.name} ${s.factor}`).join(", ")}), because the
@@ -155,8 +174,12 @@ export function SetSpectra({ setId, results }: { setId: string; results: readonl
           </label>
         ))}
       </fieldset>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img"
-        aria-label={`IR spectra of ${shown.length} molecule${shown.length === 1 ? "" : "s"}, ${stacked ? "stacked" : "overlaid"}, scale factor ${factor}`}>
+      <RangeControls view={view} full={FULL} unit="cm⁻¹" step={100} onChange={setView} />
+      {!viewValid && <Marking as="p" tone="error" role="alert">The range must run from a lower to a higher wavenumber.</Marking>}
+      <div ref={box}>
+      <ZoomSurface view={view} reversed plot={{ left: PAD.left, right: W - PAD.right, width: W }} onZoom={setView} onReset={() => setView(FULL)}>
+      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img"
+        aria-label={`IR spectra of ${shown.length} molecule${shown.length === 1 ? "" : "s"}, ${stacked ? "stacked" : "overlaid"}, ${FROM} to ${TO} cm⁻¹, scale factor ${factor}`}>
         <line className="axis" x1={PAD.left} y1={H - PAD.bottom} x2={W - PAD.right} y2={H - PAD.bottom} />
         {ticks.map((t) => (
           <g key={t}>
@@ -165,7 +188,14 @@ export function SetSpectra({ setId, results }: { setId: string; results: readonl
           </g>
         ))}
         <text className="tick" x={(W + PAD.left) / 2} y={H - 4} textAnchor="middle">Wavenumber (cm⁻¹)</text>
-        {!stacked && <text className="tick" x={12} y={H / 2} transform={`rotate(-90 12 ${H / 2})`} textAnchor="middle">Intensity (km/mol)</text>}
+        {!stacked && <line className="axis" x1={PAD.left} y1={PAD.top} x2={PAD.left} y2={H - PAD.bottom} />}
+        {yTicks.map((t) => (
+          <g key={`y-${t}`}>
+            <line className="grid" x1={PAD.left} x2={W - PAD.right} y1={band(0).y(t / overlaidTop)} y2={band(0).y(t / overlaidTop)} />
+            <text className="tick" x={PAD.left - 6} y={band(0).y(t / overlaidTop) + 4} textAnchor="end">{tickLabel(t)}</text>
+          </g>
+        ))}
+        {!stacked && <text className="tick" x={14} y={H / 2} transform={`rotate(-90 14 ${H / 2})`} textAnchor="middle">{relative ? "Relative intensity" : "Intensity (km/mol)"}</text>}
         {shownTrace && (stacked ? shown.map((_, i) => i) : [0]).map((i) => (
           <polyline key={`trace-${i}`} className="trace" points={traceLine(band(i))} />
         ))}
@@ -174,7 +204,7 @@ export function SetSpectra({ setId, results }: { setId: string; results: readonl
         ))}
         {shown.map((c, i) => {
           const b = band(stacked ? i : 0);
-          const max = stacked ? Math.max(1e-9, ...c.y) : overlaidMax;
+          const max = stacked || relative ? Math.max(1e-9, peakOf(c.y)) : overlaidTop;
           return (
             <g key={c.id}>
               <polyline className={`line ${c.series}`} points={c.x.map((x, k) => `${sx(x)},${b.y(c.y[k]! / max)}`).join(" ")} />
@@ -183,6 +213,8 @@ export function SetSpectra({ setId, results }: { setId: string; results: readonl
           );
         })}
       </svg>
+      </ZoomSurface>
+      </div>
       <div className="legend">
         <span>Predicted spectra:</span>
         {shown.map((c) => <span key={c.id}><LineSample className={c.series} />{c.name}</span>)}
@@ -192,21 +224,23 @@ export function SetSpectra({ setId, results }: { setId: string; results: readonl
       <p className="my-2"><Button type="button" variant="outline" disabled={!valid || molecules.length === 0}
         onClick={() => downloadText("spectra.csv", setSpectraCsv(molecules, factor, fwhm), "text/csv")}><Download />Download the spectra (CSV)</Button></p>
       {stacked && <Hint>Each stacked spectrum is scaled to its own strongest band.</Hint>}
+    </Panel>
 
-      <h2>Which isomer did I make?</h2>
-      <Hint>Load the spectrum you measured, or type its peaks, to rank the molecules by how well each predicted spectrum matches it.</Hint>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] gap-4">
+    <Panel aria-labelledby={`${ids.peaks}-title`}>
+      <h2 id={`${ids.peaks}-title`} className="mb-1">Which isomer did I make?</h2>
+      <Hint className="mb-3">Load the spectrum you measured, or type its peaks, to rank the molecules by how well each predicted spectrum matches it.</Hint>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] items-start gap-6">
         <div>
           <Field label="Measured peaks" htmlFor={ids.peaks}>
             <Textarea id={ids.peaks} rows={4} value={peakText} onChange={(e) => { setPeakText(e.target.value); match.reset(); }}
               placeholder={"One peak per line: wavenumber in cm-1, then an optional intensity (vs, s, m, w, vw, br) and label\n1715 s C=O\n2970 m"} /></Field>
           {problems.map((p) => <Hint key={p} className="text-warning">{p}</Hint>)}
-          <Button type="button" variant="outline" disabled={!valid || peaks.length === 0}
+          <Button type="button" variant="outline" className="mt-2" disabled={!valid || peaks.length === 0}
             onClick={() => compare({ factor, fwhm, peaks: peaks.map((p) => p.wavenumber) }, `${peaks.length} measured peak${peaks.length === 1 ? "" : "s"}`)}>
             Compare with the peak list</Button>
         </div>
         <div>
-          <Fieldset legend="Measured spectrum file (JCAMP-DX, or two columns: wavenumber, value)">
+          <Fieldset className="mt-2 mb-2" legend="Measured spectrum file (JCAMP-DX, or two columns: wavenumber, value)">
             <div className="my-1 flex flex-wrap items-center gap-4">
               <label className="flex items-center gap-2"><input type="radio" name={ids.kind} checked={traceKind === "transmittance"} onChange={() => setTraceKind("transmittance")} /> Transmittance</label>
               <label className="flex items-center gap-2"><input type="radio" name={ids.kind} checked={traceKind === "absorbance"} onChange={() => setTraceKind("absorbance")} /> Absorbance</label>
@@ -241,7 +275,8 @@ export function SetSpectra({ setId, results }: { setId: string; results: readonl
           <Hint>{match.data.note}</Hint>
         </>
       )}
-    </section>
+    </Panel>
+    </>
   );
 }
 

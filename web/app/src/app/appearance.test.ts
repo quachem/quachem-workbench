@@ -15,31 +15,35 @@ function boot(cookie: string, prefersDark: boolean): string[] {
   return [...document.documentElement.classList].sort();
 }
 
-describe("the theme and accent choice", () => {
+describe("the theme, accent and colour-vision choice", () => {
   it("reads a saved choice and falls back to following the system with the teal accent", () => {
-    expect(readAppearance("a=1; qcw_appearance=dark.violet; b=2")).toEqual({ theme: "dark", accent: "violet" });
-    expect(readAppearance("")).toEqual({ theme: "system", accent: "teal" });
-    expect(readAppearance("qcw_appearance=purple.neon")).toEqual({ theme: "system", accent: "teal" });
-    expect(readAppearance("qcw_appearance=light")).toEqual({ theme: "light", accent: "teal" });
+    expect(readAppearance("a=1; qcw_appearance=dark.violet; b=2")).toEqual({ theme: "dark", accent: "violet", vision: "standard" });
+    expect(readAppearance("")).toEqual({ theme: "system", accent: "teal", vision: "standard" });
+    expect(readAppearance("qcw_appearance=purple.neon.x")).toEqual({ theme: "system", accent: "teal", vision: "standard" });
+    expect(readAppearance("qcw_appearance=light")).toEqual({ theme: "light", accent: "teal", vision: "standard" });
+    expect(readAppearance("qcw_appearance=dark.blue.cvd")).toEqual({ theme: "dark", accent: "blue", vision: "cvd" });
   });
 
   it("saves the choice in a cookie for this site, kept for a year", () => {
-    expect(appearanceCookie({ theme: "light", accent: "graphite" }))
-      .toBe("qcw_appearance=light.graphite; Path=/; Max-Age=31536000; SameSite=Strict");
+    expect(appearanceCookie({ theme: "light", accent: "graphite", vision: "cvd" }))
+      .toBe("qcw_appearance=light.graphite.cvd; Path=/; Max-Age=31536000; SameSite=Strict");
   });
 
   it("puts exactly one theme class and one accent class on the page, resolving the system setting", () => {
-    expect(themeClasses({ theme: "system", accent: "blue" }, true)).toEqual(["dark", "accent-blue"]);
-    expect(themeClasses({ theme: "system", accent: "blue" }, false)).toEqual(["light", "accent-blue"]);
-    expect(themeClasses({ theme: "light", accent: "teal" }, true)).toEqual(["light", "accent-teal"]);
+    expect(themeClasses({ theme: "system", accent: "blue", vision: "standard" }, true)).toEqual(["dark", "accent-blue"]);
+    expect(themeClasses({ theme: "system", accent: "blue", vision: "standard" }, false)).toEqual(["light", "accent-blue"]);
+    expect(themeClasses({ theme: "light", accent: "teal", vision: "standard" }, true)).toEqual(["light", "accent-teal"]);
+    expect(themeClasses({ theme: "light", accent: "teal", vision: "cvd" }, false)).toEqual(["light", "accent-teal", "cvd"]);
   });
 
   it("gives the start-up script the same classes as the interface for every choice", () => {
     for (const theme of ["light", "dark", "system"] as ThemeChoice[]) {
       for (const accent of ACCENT_NAMES) {
         for (const prefersDark of [false, true]) {
-          expect(boot(`qcw_appearance=${theme}.${accent}`, prefersDark), `${theme} ${accent} ${prefersDark}`)
-            .toEqual(themeClasses({ theme, accent }, prefersDark).sort());
+          for (const vision of ["standard", "cvd"] as const) {
+            expect(boot(`qcw_appearance=${theme}.${accent}.${vision}`, prefersDark), `${theme} ${accent} ${vision} ${prefersDark}`)
+              .toEqual(themeClasses({ theme, accent, vision }, prefersDark).sort());
+          }
         }
       }
     }
