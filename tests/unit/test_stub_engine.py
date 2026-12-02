@@ -205,3 +205,13 @@ def test_a_stub_uv_vis_result_is_labelled_as_stand_in_values_with_no_citations()
     result = stub_result(_uv_bundle(), datetime.now(UTC))
     assert "No calculation was run" in methods_paragraph(result)
     assert citations_for(result) == []
+
+
+def test_the_cli_uv_vis_header_marks_stand_in_states():
+    from qchem_workbench.cli.job_cmds import uv_vis_lines
+
+    result = stub_result(_uv_bundle(), datetime.now(UTC))
+    raw = result.model_dump(mode="json")
+    header = uv_vis_lines({"status": "completed", "stand_in": True}, raw)[0]
+    real = uv_vis_lines({"status": "completed", "stand_in": False}, raw)[0]
+    assert header.endswith("(stand-in values)") and "stand-in" not in real

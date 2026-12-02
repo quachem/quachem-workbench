@@ -699,7 +699,8 @@ def uv_vis_lines(summary: dict, result: dict) -> list[str]:
              else f"IEF-PCM ({block.solvation.solvent})")
     lines = [f"UV-Vis: {uv_vis_level(block)}, {phase}, {len(block.states)} states "
              f"(qcw jobs spectrum {result.get('job_id', 'ID')} --kind uv-vis writes the "
-             "spectrum)"]
+             "spectrum)"
+             + ("  (stand-in values)" if summary.get("stand_in") else "")]
     for st in block.states:
         pair = st.pairs[0] if st.pairs else None
         pair_text = f"  {pair.label} ({pair.weight:.2f})" if pair else ""

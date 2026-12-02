@@ -44,6 +44,8 @@ from ..core.result import (
     is_stub,
     write_result,
 )
+from ..core.spectrum import HC_EV_NM
+from ..core.units import HARTREE_TO_EV
 from .base import (
     Allocation,
     Capacity,
@@ -105,8 +107,6 @@ def stub_progress(bundle: JobBundle) -> list[ProgressRecord]:
 # repeating, one HOMO -> LUMO pair of weight 1 and an overlap diagnostic of 0.6.
 _STUB_STATES = 10
 _STUB_OSCILLATOR_STRENGTHS = (0.0, 0.05, 0.3, 0.1, 0.02)
-_HARTREE_EV = 27.211386245981
-_HC_EV_NM = 1239.8419843320026
 
 
 def _stub_excited_states(bundle: JobBundle, energy: float) -> ExcitedStates:
@@ -118,8 +118,8 @@ def _stub_excited_states(bundle: JobBundle, energy: float) -> ExcitedStates:
     for i in range(_STUB_STATES):
         ev = round(4.0 + 0.6 * i, 6)
         states.append(ExcitedState(
-            index=i + 1, spin="singlet", energy_ev=ev, energy_hartree=ev / _HARTREE_EV,
-            wavelength_nm=_HC_EV_NM / ev,
+            index=i + 1, spin="singlet", energy_ev=ev, energy_hartree=ev / HARTREE_TO_EV,
+            wavelength_nm=HC_EV_NM / ev,
             oscillator_strength=_STUB_OSCILLATOR_STRENGTHS[i % len(_STUB_OSCILLATOR_STRENGTHS)],
             transition_dipole_au=(0.0, 0.0, 0.0),
             pairs=(OrbitalPair(occupied=homo, virtual=homo + 1, label="HOMO → LUMO", weight=1.0),),
