@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import type { WorkbenchApi } from "../api/port";
 import { SpectrumView } from "../results/SpectrumView";
+import { mockUvVisJob, renderUvVis } from "../results/UvVisView.test";
 import { PROVISIONAL_COLUMNS, Ranking } from "../sets/Ranking";
 import { LastChecked, StateBadge, StateConfirmation } from "../ui/Badges";
 import { downloadText } from "../ui/download";
@@ -352,5 +353,26 @@ describe("invariants: job-set comparison", () => {
   it("Every spectrum match the interface shows says that a score does not prove a structure", async () => {
     const out = await new MockWorkbench().spectrumMatch("set-c2h4o", { factor: 1, fwhm: 10, peaks: [1748] });
     expect(out.note).toContain("does not prove the structure");
+  });
+});
+
+describe("invariants: UV-Vis spectrum", () => {
+  it("every UV-Vis spectrum shown states its broadening width and any energy shift", async () => {
+    renderUvVis(mockUvVisJob({ fwhmEv: 0.45, shiftEv: 0.1 }));
+    expect(await screen.findByText(/Gaussian width 0.45 eV, shifted by \+0.10 eV/)).toBeTruthy();
+  });
+
+  it("a spectrum is never drawn for excited states that did not converge", async () => {
+    renderUvVis(mockUvVisJob({ failed: true }));
+    expect(await screen.findByText(/did not converge/)).toBeTruthy();
+    expect(screen.queryByRole("img", { name: /UV-Vis spectrum/ })).toBeNull();
+  });
+
+  it("every UV-Vis spectrum shown states whether it is a gas-phase or a solvent calculation", async () => {
+    const gas = renderUvVis(mockUvVisJob({ solvent: null }));
+    expect(await screen.findByText(/These are gas-phase vertical excitations/)).toBeTruthy();
+    gas.unmount();
+    renderUvVis(mockUvVisJob({ solvent: "ethanol" }));
+    expect(await screen.findByText(/continuum model of ethanol/)).toBeTruthy();
   });
 });

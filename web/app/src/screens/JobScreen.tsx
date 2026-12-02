@@ -15,6 +15,7 @@ import { ExportPanel, ProvenancePanel, ResultSummaryPanel, StructurePanel } from
 import { isStub } from "../chem/stub";
 import { OptimisationSteps } from "../results/OptimisationSteps";
 import { SpectrumView } from "../results/SpectrumView";
+import { UvVisView } from "../results/UvVisView";
 import { ErrorNote, HoldList, LastChecked, Marking, ProvisionalNote, StateBadge, StateConfirmation, StubNotice } from "../ui/Badges";
 import { ConfirmDialog } from "../ui/Dialog";
 import { ProgressPanel } from "../ui/Progress";
@@ -35,7 +36,7 @@ function approvalReasons(j: JobOut): string {
   return reasons.length ? `: ${reasons.join("; ")}` : "";
 }
 
-type Tab = "summary" | "structure" | "spectrum" | "export" | "provenance";
+type Tab = "summary" | "structure" | "spectrum" | "uvvis" | "export" | "provenance";
 
 function Tabs({ tabs, current, onChange }: { tabs: { id: Tab; label: string }[]; current: Tab;
   onChange: (t: Tab) => void }) {
@@ -121,6 +122,7 @@ export function JobScreen({ jobId }: { jobId: string }) {
   const tabs: { id: Tab; label: string }[] = [{ id: "summary", label: "Summary" }];
   if (out?.result.final_molecule) tabs.push({ id: "structure", label: "Structure" });
   if (out?.result.vibrations) tabs.push({ id: "spectrum", label: "IR spectrum" });
+  if (out?.result.excited_states) tabs.push({ id: "uvvis", label: "UV-Vis spectrum" });
   if (out && (out.summary.status === "completed" || out.summary.ground_state_kept)) tabs.push({ id: "export", label: "Export" });
   if (out) tabs.push({ id: "provenance", label: "Provenance" });
   const shown = tabs.some((t) => t.id === tab) ? tab : "summary";
@@ -178,6 +180,7 @@ export function JobScreen({ jobId }: { jobId: string }) {
             {shown === "summary" && <><ResultSummaryPanel out={out} onShowMode={out.result.vibrations ? showModes : undefined} /><OptimisationSteps result={out.result} /></>}
             {shown === "structure" && <StructurePanel job={j} out={out} />}
             {shown === "spectrum" && <SpectrumView job={j} out={out} highlightModes={highlightModes} />}
+            {shown === "uvvis" && <UvVisView job={j} out={out} />}
             {shown === "export" && <ExportPanel job={j} out={out} labels={labels} />}
             {shown === "provenance" && <ProvenancePanel job={j} out={out} labels={labels} />}
           </div>

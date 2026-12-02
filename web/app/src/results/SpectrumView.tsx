@@ -263,7 +263,7 @@ export function SpectrumView({ job, out, highlightModes = [] }: { job: JobOut; o
   );
 }
 
-const LABEL_ROW = 11; // viewBox units per row of measured-peak labels
+export const LABEL_ROW = 11; // viewBox units per row of measured-peak labels
 const LABEL_ROWS = 3;
 
 /**
@@ -294,7 +294,7 @@ function measuredText(peaks: readonly MeasuredPeak[]): string {
 }
 
 /** A short sample of a line of the plot, for its legend entry. */
-function LineSample({ className }: { className: string }) {
+export function LineSample({ className }: { className: string }) {
   return (
     <svg aria-hidden="true" width="24" height="8" viewBox="0 0 24 8"><line className={className} x1="0" y1="4" x2="24" y2="4" /></svg>
   );

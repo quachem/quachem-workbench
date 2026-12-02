@@ -30,6 +30,11 @@ td.num { font-family: var(--font-code); font-size: 12px; }
    every accent in lightness too (tokens.test.ts), so the two never differ by hue alone. */
 .spectrum .curve { stroke: var(--accent); fill: none; stroke-width: 1.25; vector-effect: non-scaling-stroke; }
 .spectrum .stick { stroke: var(--accent); stroke-width: 1.25; vector-effect: non-scaling-stroke; }
+.spectrum .stick.active { stroke-width: 3; }
+/* A triplet has no oscillator strength: a short mark on the axis, in the muted colour. */
+.spectrum .triplet-mark { stroke: var(--muted); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.spectrum .triplet-mark.active { stroke-width: 4; }
+table.rows tr[data-highlighted] td { background: var(--error-bg); font-weight: 600; }
 .spectrum .measured { stroke: var(--measured); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
 .spectrum .trace { stroke: var(--measured); fill: none; stroke-width: 1; stroke-dasharray: 7 3; vector-effect: non-scaling-stroke; }
 /* The set page's energy-level chart: one bar per structure, lowest first. */
