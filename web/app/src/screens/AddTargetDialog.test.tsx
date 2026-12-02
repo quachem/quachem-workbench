@@ -27,10 +27,10 @@ function show() {
 async function addClusterB(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole("button", { name: "Add a target" }));
   const dialog = await screen.findByRole("dialog", { name: "Add a target" });
-  await user.type(within(dialog).getByLabelText(/^Name/), "cluster-b");
-  await user.type(within(dialog).getByLabelText(/^Host/), "login.example.org");
-  await user.type(within(dialog).getByLabelText(/^Your user name there/), "you");
-  await user.type(within(dialog).getByLabelText(/^The workbench's folder there/), "/home/you/qcw");
+  await user.type(within(dialog).getByLabelText("Name"), "cluster-b");
+  await user.type(within(dialog).getByLabelText("Host"), "login.example.org");
+  await user.type(within(dialog).getByLabelText("Your user name there"), "you");
+  await user.type(within(dialog).getByLabelText("The workbench's folder there"), "/home/you/qcw");
   await user.click(within(dialog).getByRole("button", { name: "Add target" }));
   return dialog;
 }

@@ -18,10 +18,10 @@ describe("the remote-target form", () => {
     const user = userEvent.setup();
     render(<ApiProvider api={new MockWorkbench()}><QueryClientProvider client={new QueryClient()}>
       <AddRemoteTarget framed onSaved={onSaved} /></QueryClientProvider></ApiProvider>);
-    await user.type(screen.getByLabelText(/^Name/), "cluster-b");
-    await user.type(screen.getByLabelText(/^Host/), "login.example.org");
-    await user.type(screen.getByLabelText(/^Your user name there/), "you");
-    await user.type(screen.getByLabelText(/^The workbench's folder there/), "/home/you/qcw");
+    await user.type(screen.getByLabelText("Name"), "cluster-b");
+    await user.type(screen.getByLabelText("Host"), "login.example.org");
+    await user.type(screen.getByLabelText("Your user name there"), "you");
+    await user.type(screen.getByLabelText("The workbench's folder there"), "/home/you/qcw");
     await user.click(screen.getByRole("button", { name: "Add target" }));
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ name: "cluster-b" })));
     expect(screen.queryByRole("heading", { name: "Add a remote target" })).toBeNull();

@@ -83,10 +83,10 @@ for (const theme of ["light", "dark"]) {
     };
     await page.goto("/#/targets");
     const form = page.getByRole("form", { name: "Add a remote target" });
-    await form.getByRole("textbox", { name: /^Name/ }).fill("node2");
-    await form.getByRole("textbox", { name: /^Host/ }).fill("node2.example.org");
-    await form.getByRole("textbox", { name: /^Your user name there/ }).fill("clg_demo");
-    await form.getByRole("textbox", { name: /^The workbench's folder there/ }).fill("/home/clg_demo/scratch/qcw");
+    await form.getByRole("textbox", { name: "Name", exact: true }).fill("node2");
+    await form.getByRole("textbox", { name: "Host", exact: true }).fill("node2.example.org");
+    await form.getByRole("textbox", { name: "Your user name there", exact: true }).fill("clg_demo");
+    await form.getByRole("textbox", { name: "The workbench's folder there", exact: true }).fill("/home/clg_demo/scratch/qcw");
     await form.getByRole("textbox", { name: /^Partition \(optional\)/ }).fill("compute");
     await form.getByRole("textbox", { name: /^Modules to load \(optional\)/ }).fill("apptainer/1.4.5");
     await shot("targets-adding-slurm");

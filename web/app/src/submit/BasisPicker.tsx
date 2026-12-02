@@ -53,9 +53,11 @@ function useDebounced(value: string, ms: number): string {
   return later;
 }
 
-export function BasisPicker({ value, method, curated, molecules, onChange, onProblem }: {
+export function BasisPicker({ value, method, curated, molecules, onChange, onProblem, problemLabel = "Basis set" }: {
   value: string | null; method: Pick<MethodOut, "default_basis">; curated: readonly BasisOut[]; molecules: readonly DraftMolecule[];
   onChange: (basis: string | null) => void; onProblem?: (message: string | null) => void;
+  /** What the problem message starts with, such as "UV-Vis basis set" when the picker serves a UV-Vis step. */
+  problemLabel?: string;
 }) {
   const api = useApi();
   const ids = { select: useId(), search: useId(), matches: useId() };
@@ -75,7 +77,7 @@ export function BasisPicker({ value, method, curated, molecules, onChange, onPro
   const check = useQuery({ queryKey: ["basis-check", checkName, checkElements], queryFn: () => api.checkBasis(checkName, checkElements.split(" ")),
     enabled: checkElements !== "", staleTime: Infinity });
   const refused = settled && check.data && !check.data.ok ? check.data.message : null;
-  useEffect(() => { onProblem?.(refused ? `Basis set: ${refused}` : null); }, [refused, onProblem]);
+  useEffect(() => { onProblem?.(refused ? `${problemLabel}: ${refused}` : null); }, [refused, onProblem, problemLabel]);
   useEffect(() => () => onProblem?.(null), [onProblem]);
   const others = curated.filter((b) => b.name !== method.default_basis);
   return (

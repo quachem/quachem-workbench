@@ -141,8 +141,8 @@ describe("the UV-Vis step on the New job screen", () => {
     await user.type(await screen.findByLabelText("Name"), "ethanol");
     await user.type(screen.getByRole("textbox", { name: "SMILES" }), "CCO");
     await user.click(await screen.findByLabelText("Also compute a UV-Vis spectrum"));
-    await user.type(await screen.findByLabelText(/^Number of states/), "20");
-    await user.type(screen.getByLabelText(/^Solvent of your measurement/), "ethanol");
+    await user.type(await screen.findByLabelText("Number of states"), "20");
+    await user.type(screen.getByLabelText("Solvent of your measurement"), "ethanol");
     await user.click(screen.getByRole("button", { name: "ethanol" }));
     await user.click(screen.getByRole("button", { name: "Submit" }));
     await waitFor(async () => {

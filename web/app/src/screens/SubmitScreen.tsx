@@ -87,7 +87,7 @@ export function SubmitScreen({ project }: { project?: string }) {
   });
   const formProblems = [...draftProblems(draft), ...smilesProblems];
   const problems = [...formProblems, ...(listMode ? listProblems : []), ...(basisProblem ? [basisProblem] : []),
-    ...(d.uvVis?.enabled && uvBasisProblem ? [`UV-Vis ${uvBasisProblem.charAt(0).toLowerCase()}${uvBasisProblem.slice(1)}`] : [])];
+    ...(d.uvVis?.enabled && uvBasisProblem ? [uvBasisProblem] : [])];
   // A refusal that names a molecule is shown under that molecule.
   const refused = submit.error ? moleculeProblem(d, (submit.error as Error).message) : null;
   const send = (e: FormEvent) => {

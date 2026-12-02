@@ -23,7 +23,7 @@ test("each kind of control shows a 2 px solid accent outline when the keyboard r
   await page.goto("/#/submit");
   await page.getByRole("heading", { name: "New job", exact: true }).waitFor();
   const controls = [
-    page.getByRole("combobox", { name: /^Project/ }), // NativeSelect
+    page.getByRole("combobox", { name: "Project", exact: true }), // NativeSelect
     page.getByRole("textbox", { name: "Name", exact: true }), // Input
     page.getByRole("button", { name: "Draw it" }), // Button, outline variant
     page.getByRole("button", { name: "Submit" }), // Button, primary

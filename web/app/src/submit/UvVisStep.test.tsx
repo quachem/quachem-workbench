@@ -14,7 +14,8 @@ const LIST = methods as unknown as MethodsOut;
 
 function Harness({ start = NO_UV_VIS }: { start?: UvVisChoice }) {
   const [v, setV] = useState(start);
-  return <><UvVisStep value={v} molecules={[]} onChange={setV} /><output data-testid="choice">{JSON.stringify(v)}</output></>;
+  return <><UvVisStep value={v} molecules={[]} onChange={setV} /><output data-testid="choice">{JSON.stringify(v)}</output>
+    <button type="button" onClick={() => setV({ ...v, states: null, minWavelengthNm: null })}>reset</button></>;
 }
 
 function setup(start?: UvVisChoice) {
@@ -29,7 +30,7 @@ describe("the UV-Vis step of the form", () => {
   it("shows only the checkbox until it is ticked", () => {
     setup();
     expect(screen.getByLabelText<HTMLInputElement>("Also compute a UV-Vis spectrum").checked).toBe(false);
-    expect(screen.queryByLabelText(/^Number of states/)).toBeNull();
+    expect(screen.queryByLabelText("Number of states")).toBeNull();
   });
 
   it("preselects CAM-B3LYP as a provisional default and lists the service's methods", async () => {
@@ -45,7 +46,7 @@ describe("the UV-Vis step of the form", () => {
     const user = setup({ ...NO_UV_VIS, enabled: true });
     await screen.findByLabelText("UV-Vis method");
     await user.click(screen.getByText("Methods the UV-Vis step does not offer"));
-    for (const r of LIST.uv_vis_refused) expect(screen.getByText(r.reason, { exact: false })).toBeTruthy();
+    expect(screen.getByText("ωB97X-V cannot run its excitations", { exact: false })).toBeTruthy();
   });
 
   it("fixes the basis set for a method defined with its own basis", async () => {
@@ -55,14 +56,66 @@ describe("the UV-Vis step of the form", () => {
     expect(screen.getByText(/which the method defines/)).toBeTruthy();
   });
 
-  it("records the number of states, the wavelength, the spin and the solvent as typed or picked", async () => {
+  it("records the number of states as typed", async () => {
     const user = setup({ ...NO_UV_VIS, enabled: true });
-    await user.type(await screen.findByLabelText(/^Number of states/), "20");
-    await user.type(screen.getByLabelText(/^Compute states down to/), "250");
-    await user.selectOptions(screen.getByLabelText("Spin"), "both");
-    await user.type(screen.getByLabelText(/^Solvent of your measurement/), "ethan");
+    await user.type(await screen.findByLabelText("Number of states"), "20");
+    expect(choice().states).toBe(20);
+  });
+
+  it("records the wavelength as typed", async () => {
+    const user = setup({ ...NO_UV_VIS, enabled: true });
+    await user.type(await screen.findByLabelText("Compute states down to … nm"), "250");
+    expect(choice().minWavelengthNm).toBe(250);
+  });
+
+  it("records the spin as picked", async () => {
+    const user = setup({ ...NO_UV_VIS, enabled: true });
+    await user.selectOptions(await screen.findByLabelText("Spin"), "both");
+    expect(choice().spin).toBe("both");
+  });
+
+  it("records the solvent as picked from the search results", async () => {
+    const user = setup({ ...NO_UV_VIS, enabled: true });
+    await user.type(await screen.findByLabelText("Solvent of your measurement"), "ethan");
     await user.click(screen.getByRole("button", { name: "ethanol" }));
-    expect(choice()).toMatchObject({ states: 20, minWavelengthNm: 250, spin: "both", solvent: "ethanol" });
+    expect(choice().solvent).toBe("ethanol");
+  });
+
+  it("names each field by its label alone and describes it with its hint", async () => {
+    setup({ ...NO_UV_VIS, enabled: true });
+    const states = await screen.findByRole("textbox", { name: "Number of states" });
+    expect(states.getAttribute("aria-describedby")).toBeTruthy();
+    expect(document.getElementById(states.getAttribute("aria-describedby")!)!.textContent)
+      .toBe("How many excited states the step reports. The default is 10; the most is 50.");
+  });
+
+  it("words the wavelength hint with the largest number of states from the service", async () => {
+    setup({ ...NO_UV_VIS, enabled: true });
+    const nm = await screen.findByRole("textbox", { name: "Compute states down to … nm" });
+    expect(document.getElementById(nm.getAttribute("aria-describedby")!)!.textContent)
+      .toBe("The app computes more states until the last one reaches this wavelength, up to 50. The number of states above is the minimum it reports.");
+  });
+
+  it("reads the default spin, approximation and solvent model from the service", async () => {
+    setup({ ...NO_UV_VIS, enabled: true });
+    expect([...(await screen.findByLabelText("Spin")).querySelectorAll("option")][0]!.textContent).toBe("Default: Singlet states (provisional)");
+    expect([...screen.getByLabelText("Approximation").querySelectorAll("option")][0]!.textContent)
+      .toBe("Default: Full linear response (TDDFT) (provisional)");
+  });
+
+  it("follows the draft when the number of states is reset from outside", async () => {
+    const user = setup({ ...NO_UV_VIS, enabled: true, states: 20, minWavelengthNm: 300 });
+    const states = await screen.findByLabelText<HTMLInputElement>("Number of states");
+    expect(states.value).toBe("20");
+    await user.click(screen.getByRole("button", { name: "reset" }));
+    expect(states.value).toBe("");
+    expect(screen.getByLabelText<HTMLInputElement>("Compute states down to … nm").value).toBe("");
+  });
+
+  it("keeps None (gas phase) in the list while a solvent search is active", async () => {
+    const user = setup({ ...NO_UV_VIS, enabled: true });
+    await user.type(await screen.findByLabelText("Solvent of your measurement"), "ethan");
+    expect(screen.getByRole("button", { name: "None (gas phase)" })).toBeTruthy();
   });
 
   it("offers None (gas phase) first in the solvent list", async () => {

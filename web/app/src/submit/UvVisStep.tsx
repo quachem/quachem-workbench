@@ -2,7 +2,7 @@
 // methods the step refuses (with reasons) come from the service (GET /api/v1/methods). A setting left at
 // its default is written to no key in the job input, so the service applies the default and records it.
 import { useQuery } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Field, Hint } from "@/components/app/layout";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -15,6 +15,9 @@ import type { DraftMolecule } from "./draft";
 import type { UvVisChoice } from "./jobInput";
 
 const APPROXIMATION = { tddft: "Full linear response (TDDFT)", tda: "Tamm-Dancoff approximation (TDA)" } as const;
+/** The wording of a default: its value in words, and "(provisional)" until a chemist has reviewed it. */
+const provisionalMark = (d: { provisional: boolean } | undefined) => d?.provisional === false ? "" : " (provisional)";
+
 const SPIN = { singlet: "Singlet states", triplet: "Triplet states", both: "Singlet and triplet states" } as const;
 
 /** Text typed in a number field: empty leaves the setting to the default, a number is kept, and anything
@@ -49,11 +52,20 @@ export function UvVisStep({ value: v, molecules, onChange, onBasisProblem }: {
   const [statesText, setStatesText] = useState(v.states === null ? "" : String(v.states));
   const [nmText, setNmText] = useState(v.minWavelengthNm === null ? "" : String(v.minWavelengthNm));
   const [solventSearch, setSolventSearch] = useState("");
+  // The typed text follows the draft when something else changes it, such as a reset of the form.
+  useEffect(() => { setStatesText((t) => Object.is(parseNumber(t), v.states) ? t : v.states === null ? "" : String(v.states)); }, [v.states]);
+  useEffect(() => { setNmText((t) => Object.is(parseNumber(t), v.minWavelengthNm) ? t : v.minWavelengthNm === null ? "" : String(v.minWavelengthNm)); }, [v.minWavelengthNm]);
   const set = (fields: Partial<UvVisChoice>) => onChange({ ...v, ...fields });
   const data = list.data;
   const defaultMethod = data ? String(data.uv_vis_defaults.method?.value ?? "") : "";
   const chosen = data?.uv_vis_methods.find((m) => m.name === (v.method ?? defaultMethod));
   const left = data ? uvVisDefaultsLeft(data.uv_vis_defaults, v, chosen?.basis_fixed ?? false) : [];
+  const dv = data?.uv_vis_defaults ?? {};
+  const defaultStates = dv.states?.value === undefined ? "" : String(dv.states.value);
+  const maxStates = dv.max_states?.value === undefined ? "" : String(dv.max_states.value);
+  const defaultSpin = String(dv.spin?.value ?? "") as keyof typeof SPIN;
+  const defaultApproximation = String(dv.approximation?.value ?? "") as keyof typeof APPROXIMATION;
+  const solventModel = String(dv.solvent_model?.value ?? "");
   const matches = (data?.solvents ?? []).filter((s) => s.name.toLowerCase().includes(solventSearch.trim().toLowerCase()));
   return (
     <div className="mt-3 border-t border-border pt-3">
@@ -65,7 +77,7 @@ export function UvVisStep({ value: v, molecules, onChange, onBasisProblem }: {
         <div className="mt-2">
           <Field label="UV-Vis method" htmlFor={ids.method}>
             <NativeSelect id={ids.method} value={v.method ?? ""} onChange={(e) => set({ method: e.target.value || null, basis: null })}>
-              <NativeSelectOption value="">Default: {data.uv_vis_methods.find((m) => m.name === defaultMethod)?.display ?? defaultMethod} (provisional)</NativeSelectOption>
+              <NativeSelectOption value="">Default: {data.uv_vis_methods.find((m) => m.name === defaultMethod)?.display ?? defaultMethod}{provisionalMark(dv.method)}</NativeSelectOption>
               {data.uv_vis_methods.filter((m) => m.name !== defaultMethod).map((m) => <NativeSelectOption key={m.name} value={m.name}>{m.display}</NativeSelectOption>)}
             </NativeSelect></Field>
           {chosen && <Hint>{chosen.notes}</Hint>}
@@ -81,34 +93,32 @@ export function UvVisStep({ value: v, molecules, onChange, onBasisProblem }: {
             <Hint>Basis set: {data.bases.find((b) => b.name === chosen.default_basis)?.display ?? chosen.default_basis}, which the method defines.</Hint>
           ) : (
             <BasisPicker value={v.basis} method={chosen} curated={data.bases} molecules={molecules}
-              onChange={(basis) => set({ basis })} onProblem={onBasisProblem} />
+              onChange={(basis) => set({ basis })} onProblem={onBasisProblem} problemLabel="UV-Vis basis set" />
           ))}
-          <Field label="Number of states" htmlFor={ids.states} hint="How many excited states the step reports. The default is 10; the most is 50.">
-            <Input id={ids.states} className="w-24" inputMode="numeric" value={statesText} placeholder="10"
+          <Field label="Number of states" htmlFor={ids.states} hint={`How many excited states the step reports. The default is ${defaultStates}; the most is ${maxStates}.`}>
+            <Input id={ids.states} className="w-24" inputMode="numeric" value={statesText} placeholder={defaultStates}
               onChange={(e) => { setStatesText(e.target.value); set({ states: parseNumber(e.target.value) }); }} /></Field>
           <Field label="Compute states down to … nm" htmlFor={ids.nm}
-            hint="Leave empty to compute the number of states above. With a wavelength, the app computes more states until the last one reaches it, up to 50 states, and the number of states above is the fewest it reports.">
+            hint={`The app computes more states until the last one reaches this wavelength, up to ${maxStates}. The number of states above is the minimum it reports.`}>
             <Input id={ids.nm} className="w-24" inputMode="decimal" value={nmText}
               onChange={(e) => { setNmText(e.target.value); set({ minWavelengthNm: parseNumber(e.target.value) }); }} /></Field>
           <Field label="Spin" htmlFor={ids.spin}>
             <NativeSelect id={ids.spin} value={v.spin ?? ""} onChange={(e) => set({ spin: (e.target.value || null) as UvVisChoice["spin"] })}>
-              <NativeSelectOption value="">Default: singlet states (provisional)</NativeSelectOption>
+              <NativeSelectOption value="">Default: {SPIN[defaultSpin] ?? defaultSpin}{provisionalMark(dv.spin)}</NativeSelectOption>
               <NativeSelectOption value="triplet">{SPIN.triplet}</NativeSelectOption>
               <NativeSelectOption value="both">{SPIN.both}</NativeSelectOption>
             </NativeSelect></Field>
           <Field label="Approximation" htmlFor={ids.approximation}>
             <NativeSelect id={ids.approximation} value={v.approximation ?? ""}
               onChange={(e) => set({ approximation: (e.target.value || null) as UvVisChoice["approximation"] })}>
-              <NativeSelectOption value="">Default: {APPROXIMATION.tddft} (provisional)</NativeSelectOption>
+              <NativeSelectOption value="">Default: {APPROXIMATION[defaultApproximation] ?? defaultApproximation}{provisionalMark(dv.approximation)}</NativeSelectOption>
               <NativeSelectOption value="tda">{APPROXIMATION.tda}</NativeSelectOption>
             </NativeSelect></Field>
           <Field label="Solvent of your measurement" htmlFor={ids.search}
-            hint={v.solvent === null ? "None (gas phase) is chosen. Pick the solvent of your measurement to compare the spectrum with it." : `Chosen: ${v.solvent}, with the IEF-PCM solvent model.`}>
+            hint={v.solvent === null ? "None (gas phase) is chosen. Pick the solvent of your measurement to compare the spectrum with it." : `Chosen: ${v.solvent}, with the ${solventModel} solvent model.`}>
             <Input id={ids.search} value={solventSearch} placeholder="Search solvents" autoComplete="off" onChange={(e) => setSolventSearch(e.target.value)} /></Field>
           <ul aria-label="Solvents" className="m-0 mb-1 max-h-48 list-none overflow-auto rounded-md border border-border p-0">
-            {solventSearch.trim() === "" && (
-              <li><button type="button" aria-pressed={v.solvent === null} onClick={() => set({ solvent: null })} className={CHOICE_BUTTON}>None (gas phase)</button></li>
-            )}
+            <li><button type="button" aria-pressed={v.solvent === null} onClick={() => set({ solvent: null })} className={CHOICE_BUTTON}>None (gas phase)</button></li>
             {matches.map((s) => (
               <li key={s.name}><button type="button" aria-pressed={v.solvent === s.name} onClick={() => set({ solvent: s.name })} className={CHOICE_BUTTON}>{s.name}</button></li>
             ))}

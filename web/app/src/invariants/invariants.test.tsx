@@ -296,7 +296,7 @@ describe("invariants: molecules", () => {
     await user.click(await screen.findByRole("button", { name: "Use these molecules" }));
     await user.click(await screen.findByRole("button", { name: "Add each as its own molecule" }));
     await waitFor(() => expect(document.activeElement).toBe(screen.getByDisplayValue("H2O")));
-    await user.type(screen.getByLabelText(/^Job set name/), "water and methane");
+    await user.type(screen.getByLabelText("Job set name"), "water and methane");
     await user.click(screen.getByRole("button", { name: "Submit" }));
     await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
     const toml = submit.mock.calls[0]![0].input_toml;
