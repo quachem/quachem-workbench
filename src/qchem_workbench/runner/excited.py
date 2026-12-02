@@ -382,9 +382,10 @@ def build_states(spin: Spin, e: np.ndarray, f: np.ndarray, dip: np.ndarray, xy, 
 
 
 def label_states(mf, states: list[ExcitedState]) -> list[ExcitedState]:
-    """Each state with its irreducible representation in the input frame, from its strongest
-    orbital pair (validation/symmetry_labels.py, state_irrep). A state without pairs, or whose
-    orbitals have no single label, keeps None."""
+    """Each state with its irreducible representation in Mulliken's axis convention, from its
+    strongest orbital pair (validation/symmetry_labels.py, state_irrep). A state without pairs,
+    whose orbitals have no single label, or whose structure's axes the convention does not fix,
+    keeps None."""
     from ..validation.symmetry_labels import state_irrep
 
     labelled = []

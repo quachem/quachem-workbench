@@ -2,7 +2,7 @@ import pytest
 
 from qchem_workbench.core.result import ExcitedState, OrbitalPair
 from qchem_workbench.validation.quest import QuestState, match_quest
-from qchem_workbench.validation.symmetry_labels import normalise_label, relabel
+from qchem_workbench.validation.symmetry_labels import mulliken_frame, normalise_label, relabel
 
 
 def cs(index, label, energy, spin="singlet"):
@@ -40,7 +40,7 @@ def test_a_c2v_label_keeps_its_name_when_the_frames_agree():
         "A1", "A2", "B1", "B2"]
 
 
-def test_a_c2v_label_is_refused_when_the_c2_axis_is_not_the_input_z_axis():
+def test_a_c2v_label_is_refused_when_the_c2_axis_is_not_the_z_axis():
     with pytest.raises(ValueError, match="C2 axis"):
         relabel("B1", "C2v", (2, 1, 0))
 
@@ -93,3 +93,68 @@ def test_a_state_is_not_paired_above_an_unlabelled_computed_state_of_its_spin():
     assert first.computed.index == 1
     assert (second.computed, second.reason) == (
         None, "a computed singlet state without a label lies at or below 9.500 eV")
+
+
+# Literal structures in PySCF's standard frame (bohr), with covalent radii (bohr) of C 1.38,
+# N 1.34, O 1.25, F 1.08 and H 0.59 (pyscf.data.radii.COVALENT). For C2v, PySCF's z axis is the
+# C2 axis.
+R = {"C": 1.38, "N": 1.34, "O": 1.25, "F": 1.08, "H": 0.59}
+Z = {"C": 6, "N": 7, "O": 8, "F": 9, "H": 1}
+
+
+def frame(group, atoms):
+    return mulliken_frame(group, [Z[a] for a, _ in atoms], [xyz for _, xyz in atoms],
+                          [R[a] for a, _ in atoms])
+
+
+FORMALDEHYDE_XZ = [("C", (0, 0, -1.1)), ("O", (0, 0, 1.2)), ("H", (1.77, 0, -2.2)),
+                   ("H", (-1.77, 0, -2.2))]
+
+
+def test_a_planar_c2v_molecule_gets_its_x_axis_perpendicular_to_the_plane():
+    # Plane xz in PySCF's frame, so PySCF's y axis is Mulliken's x axis.
+    assert frame("C2v", FORMALDEHYDE_XZ) == (1, 0, 2)
+    yz = [(a, (y, x, z)) for a, (x, y, z) in FORMALDEHYDE_XZ]
+    assert frame("C2v", yz) == (0, 1, 2)
+
+
+def test_a_nonplanar_c2v_molecule_takes_the_plane_with_more_non_hydrogen_atoms():
+    # Diazirine: the CN2 ring in the xz plane, the hydrogens in the yz plane.
+    diazirine = [("C", (0, 0, -1.0)), ("N", (1.17, 0, 1.0)), ("N", (-1.17, 0, 1.0)),
+                 ("H", (0, 1.7, -1.9)), ("H", (0, -1.7, -1.9))]
+    assert frame("C2v", diazirine) == (1, 0, 2)
+
+
+def test_a_nonplanar_c2v_molecule_with_tied_heavy_atom_counts_takes_the_plane_with_more_bonds():
+    # Difluorodiazirine: C, N, N in the xz plane with three ring bonds; C, F, F in the yz plane
+    # with two C-F bonds.
+    difluoro = [("C", (0, 0, -1.0)), ("N", (1.17, 0, 1.0)), ("N", (-1.17, 0, 1.0)),
+                ("F", (0, 2.0, -2.3)), ("F", (0, -2.0, -2.3))]
+    assert frame("C2v", difluoro) == (1, 0, 2)
+
+
+def test_a_planar_d2h_molecule_gets_its_z_axis_through_the_most_atoms():
+    # Ethylene in PySCF's xy plane with C=C along PySCF's x axis: Mulliken's x is PySCF's z and
+    # Mulliken's z is PySCF's x.
+    ethylene = [("C", (1.26, 0, 0)), ("C", (-1.26, 0, 0)), ("H", (2.33, 1.74, 0)),
+                ("H", (2.33, -1.74, 0)), ("H", (-2.33, 1.74, 0)), ("H", (-2.33, -1.74, 0))]
+    assert frame("D2h", ethylene) == (2, 1, 0)
+    assert relabel("B3u", "D2h", frame("D2h", ethylene)) == "B1u"
+
+
+def test_a_d2h_molecule_whose_in_plane_axes_tie_on_atoms_and_bonds_is_refused():
+    # Rectangular cyclobutadiene: no atom on either in-plane axis, and each axis cuts two C-C
+    # bonds.
+    cyclobutadiene = [("C", (sx * 1.49, sy * 1.265, 0)) for sx in (1, -1) for sy in (1, -1)] + [
+        ("H", (sx * 2.93, sy * 2.71, 0)) for sx in (1, -1) for sy in (1, -1)]
+    with pytest.raises(ValueError, match="each passes through 0 atoms and cuts 2 bonds"):
+        frame("D2h", cyclobutadiene)
+
+
+def test_a_d2_molecule_is_refused_because_the_convention_does_not_fix_its_axes():
+    with pytest.raises(ValueError, match="D2 molecule"):
+        frame("D2", FORMALDEHYDE_XZ)
+
+
+def test_groups_whose_names_do_not_depend_on_the_axes_keep_pyscfs_frame():
+    assert [frame(g, FORMALDEHYDE_XZ) for g in ("Cs", "C2h", "C1")] == [(0, 1, 2)] * 3

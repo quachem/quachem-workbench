@@ -4,23 +4,23 @@ These notes are for the evidence README that Task 19 writes.
 
 ## The label check
 
-Tier B names each computed state by its irreducible representation in the frame of the QUESTDB structure and pairs it with QUESTDB's states of the same spin and representation. That assumes QUESTDB names each molecule's states in the frame of its XYZ file.
+Tier B names each computed state by its irreducible representation and pairs it with QUESTDB's states of the same spin and representation. In C2v and D2h the names of the B representations depend on which axis is called x, y or z, so the engine names them in the axis convention of R. S. Mulliken (J. Chem. Phys. 23, 1997 (1955), recommendations 5a and 5b), which QUESTDB's labels follow. The convention fixes the frame from the structure alone: in C2v, z lies along the C2 axis and x perpendicular to the molecular plane; in planar D2h, x lies perpendicular to the plane and z along the in-plane axis through the most atoms or, if that does not decide, cutting the most bonds. Mulliken's report leaves nonplanar molecules to an explicit statement of the axes, so for them the workbench takes the symmetry plane with the most non-hydrogen atoms, then the most bonds, as the molecular plane (provisional). `validation/symmetry_labels.py` works the frame out from the structure, so a label does not depend on how a structure's coordinates are oriented. Several of QUESTDB's XYZ files are not in Mulliken's frame: ethylene's has the C=C bond along y, and tetrazine lies in the xz plane.
 
-The engine test `tests/engine/test_engine_state_labels.py` (CAM-B3LYP/def2-SVP, 4 singlets, on 2026-12-02 in the engine-test image of this branch) gave the label QUESTDB gives for the lowest singlet of formaldehyde (A2) and of pyridine (B1). For ethylene, def2-SVP puts the ππ* valence state lowest, and the step labels it B2u where QUESTDB says ¹B₁u: `ethylene.xyz` has the C=C bond along y, and QUESTDB's labels place it along z. The ethylene case is a strict expected failure in that test.
+The engine test `tests/engine/test_engine_state_labels.py` (CAM-B3LYP/def2-SVP, 4 singlets) checks the label of the lowest computed singlet against QUESTDB's: A2 for formaldehyde, B1 for pyridine, B1u for ethylene (the ππ* state, which def2-SVP puts below the Rydberg state) and B3u for tetrazine. In the coordinates' frame the ethylene and tetrazine labels would both be B2u.
 
 ## The probe of every C2v and D2h molecule
 
-`label-frames.py` paired CAM-B3LYP/def2-SVPD states (TDA, 14 per spin, on the GPU) with QUESTDB's valence states under every relabelling of the B representations. `label-frames.txt` holds the output. The coordinates' frame fits best for every C2v and D2h molecule except five, for which another frame lowers the mean absolute deviation by more than 0.5 eV:
+`label-frames.py` paired CAM-B3LYP/def2-SVPD states (TDA, 14 per spin, on the GPU) with QUESTDB's valence states under every relabelling of the B representations, starting from labels in the frame of each structure's coordinates (the labelling of commit 7c7b724, before the engine used Mulliken's frame). `label-frames.txt` holds the output. The probe serves as a check of the convention and does not choose any molecule's frame.
 
-- diazirine (C2v): 1.42 eV in the coordinates' frame, 0.28 eV with B1 and B2 swapped.
-- difluorodiazirine (C2v): 2.01 eV against 0.26 eV with B1 and B2 swapped.
-- pyridinium (C2v): 1.05 eV against 0.44 eV with B1 and B2 swapped.
-- ethylene (D2h): 4.26 eV against 0.30 eV with another axis assignment.
-- tetrazine (D2h): 1.25 eV with one state unmatched, against 0.29 eV with another axis assignment.
+`mulliken-frames.py` sets the relabelling that takes each structure's coordinates to Mulliken's frame beside the relabelling the probe fitted best; `mulliken-frames.txt` holds the output. For each probed molecule:
 
-Pyrazine and cyclobutadiene (D2h) fit their coordinates' frame, so the problem belongs to individual molecules and not to a point group. Tier B leaves the five molecules out through `[excluded]` in `src/qchem_workbench/validation/data/uvvis_quest.toml`, and the report lists them with the reason. A map from each structure's frame to its labels' frame should come from an independent source, such as the axis conventions in the QUEST papers, because a map fitted to TDDFT results would bias the comparison.
+- Agrees with the probe, with the coordinates already in Mulliken's frame: borole, CCl2, CF2, cyclopentadiene, cyclopentadienethione, cyclopentadienone, cyclopropene, cyclopropenethione, cyclopropenone, formaldehyde, furan, methylenecyclopropene, pyrazine, pyridazine, pyridine, pyrimidine, pyrrole, SiCl2, silylidene, streptocyanine C1, streptocyanine C3 and thiophene.
+- Agrees with the probe, with the coordinates in another frame: diazirine (B1 and B2 swapped; probe MAD 0.28 eV against 1.42 eV in the coordinates' frame), difluorodiazirine (swapped; 0.26 against 2.01 eV), pyridinium (swapped; 0.44 against 1.05 eV), ethylene (B1u and B2u swapped; 0.30 against 4.26 eV) and tetrazine (B2u and B3u swapped; 0.29 against 1.25 eV with one state unmatched).
+- The probe fits both frames equally, because the compared valence states are A1 or A2: acetone, carbonic acid, carbonyl fluoride, diazomethane, isobutene, ketene, thioacetone and thioformaldehyde. The rule keeps their coordinates' frame.
+- The probe has no valence state to compare: water and hydrogen sulfide (Rydberg states only). The rule keeps their coordinates' frame.
+- The rule does not fix the frame: cyclobutadiene, because no atom lies on either in-plane axis and each axis cuts two bonds. The probe fits its coordinates' frame and one other equally well (0.35 eV), which cannot settle the choice either. Tier B leaves cyclobutadiene out through `[excluded]` in `src/qchem_workbench/validation/data/uvvis_quest.toml`, and the report gives the reason.
 
-The probe could not check two molecules and does not need to check another eight. Water and hydrogen sulfide have only Rydberg states in QUESTDB. For acetone, carbonic acid, carbonyl fluoride, diazomethane, isobutene, ketene, thioacetone and thioformaldehyde both frames fit equally, because their compared valence states are A1 or A2, whose names do not depend on the axes.
+So the rule agrees with the probe for all 27 molecules whose frame it fixes and the probe can tell apart.
 
 ## Smoke run
 

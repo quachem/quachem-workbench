@@ -12,21 +12,15 @@
 # listed under [[outside]]: their labels would need correlation tables to the abelian subgroup
 # PySCF works in, which the tier does not have.
 
-# Molecules tier B leaves out, with the reason the report gives. Tier B compares labels in the
-# frame of each QUESTDB structure, which assumes that QUESTDB names a molecule's states in the
-# frame of its XYZ file. The engine test tests/engine/test_engine_state_labels.py confirms this
-# for formaldehyde and pyridine and shows that it fails for ethylene. The probe in
-# docs/evidence/2026-11-28-uv-vis-validation/label-frames.txt paired CAM-B3LYP/def2-SVPD states with QUESTDB's valence
-# states under every relabelling of the B representations for each C2v and D2h molecule; for
-# the five molecules below another frame fits by more than 0.5 eV in mean absolute deviation.
-# They stay out until a map from each structure's frame to its labels' frame is taken from an
-# independent source.
+# Molecules tier B leaves out, with the reason the report gives. The engine names each computed
+# state in the axis convention of R. S. Mulliken (J. Chem. Phys. 23, 1997 (1955),
+# recommendations 5a and 5b), which fixes the frame from the structure alone
+# (validation/symmetry_labels.py). docs/evidence/2026-11-28-uv-vis-validation/mulliken-frames.txt
+# shows that this frame agrees with the frame a TDDFT probe fitted best (label-frames.txt) for
+# every C2v and D2h molecule the probe can tell apart. A molecule whose frame the convention
+# does not fix is left out.
 [excluded]
-diazirine = "QUESTDB names its states with B1 and B2 swapped relative to its structure's coordinates (docs/evidence/2026-11-28-uv-vis-validation/label-frames.txt)"
-difluorodiazirine = "QUESTDB names its states with B1 and B2 swapped relative to its structure's coordinates (docs/evidence/2026-11-28-uv-vis-validation/label-frames.txt)"
-pyridinium = "QUESTDB names its states with B1 and B2 swapped relative to its structure's coordinates (docs/evidence/2026-11-28-uv-vis-validation/label-frames.txt)"
-ethylene = "QUESTDB names its states in another frame than its structure's coordinates: the C=C bond is along y in the structure and along z for the labels (tests/engine/test_engine_state_labels.py; docs/evidence/2026-11-28-uv-vis-validation/label-frames.txt)"
-tetrazine = "QUESTDB names its states in another frame than its structure's coordinates (docs/evidence/2026-11-28-uv-vis-validation/label-frames.txt)"
+cyclobutadiene = "the Mulliken convention does not fix its in-plane axes, because no atom lies on them and each cuts two bonds, so its B labels have no agreed meaning"
 
 [[molecule]]
 id = "acetaldehyde"

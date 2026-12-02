@@ -260,8 +260,9 @@ class ExcitedState(BaseModel):
     overlap_lambda: float | None = Field(default=None, ge=0, le=1)
     converged: bool
     symmetry: str | None = Field(
-        default=None, description="The irreducible representation in the frame of the input "
-        "structure, for example \"B1u\". Set only by a validation job "
+        default=None, description="The irreducible representation, for example \"B1u\", in "
+        "the axis convention of Mulliken (J. Chem. Phys. 23, 1997 (1955)), which fixes the axes "
+        "from the structure. Set only by a validation job "
         "(validation_symmetry in [calculation.uv_vis]); None otherwise and for a state whose "
         "orbitals have no single label.")
 

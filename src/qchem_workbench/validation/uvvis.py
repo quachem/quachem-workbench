@@ -21,6 +21,7 @@ from pathlib import Path
 from ..core.methods import UV_VIS_METHODS
 from ..core.molecule import Molecule
 from ..core.result import ExcitedState, ExcitedStates
+from ..core.spectrum import ev_to_nm
 from .jobs import JobOutcome, JobSpec, job_problems
 from .quest import QuestState, match_quest, read_quest
 from .sources import DATA_DIR, Source
@@ -51,9 +52,9 @@ NO_A1_DATA = ("no reference data yet: the Sarkar et al. 2021 supporting-informat
               "still to be transcribed")
 # State matching of tier A1. A reference state that names its irreducible representation
 # (``irrep``) with index k is matched to the k-th computed singlet of that representation, in
-# energy order and in the frame of the input structure; the job then asks the UV-Vis step for
-# state labels (validation_symmetry). A reference state without one is matched to the k-th
-# computed singlet of any representation.
+# energy order and in Mulliken's axis convention (validation/symmetry_labels.py); the job then
+# asks the UV-Vis step for state labels (validation_symmetry). A reference state without one
+# is matched to the k-th computed singlet of any representation.
 MATCHING_NOTE = ("A reference state that names its irreducible representation is matched to "
                  "the computed singlet state of the same representation and the same position "
                  "in energy order within it. A reference state without a representation is "
@@ -89,7 +90,7 @@ class ReferenceState:
     label: str
     energy_ev: float
     oscillator_strength: float
-    irrep: str | None = None  # in PySCF's spelling and the input frame, for example "A2"
+    irrep: str | None = None  # in PySCF's spelling and Mulliken's frame, for example "A2"
 
 
 @dataclass(frozen=True)
@@ -153,11 +154,14 @@ def read_a1_cases(entries: list[dict], sources: dict[str, Source],
 
 def step_settings(method: str, *, basis: str | None, states: int,
                   solvent: str | None = None, spin: str = "singlet",
-                  labels: bool = False) -> dict:
+                  labels: bool = False, min_wavelength_nm: float | None = None) -> dict:
     """The [calculation.uv_vis] table of a validation job: states of one spin by TDDFT, with
-    their irreducible representations when ``labels`` is set (validation_symmetry)."""
+    their irreducible representations when ``labels`` is set (validation_symmetry), and more
+    states than ``states`` when needed to reach ``min_wavelength_nm``."""
     step: dict = {"method": method, "states": states, "spin": spin,
                   "approximation": "tddft"}
+    if min_wavelength_nm is not None:
+        step["min_wavelength_nm"] = min_wavelength_nm
     if basis is not None and not UV_VIS_METHODS[method].basis_fixed:
         step["basis"] = basis
     if solvent is not None:
@@ -365,15 +369,23 @@ B_METHODS = ("cam-b3lyp", "pbe0", "b3lyp", "wb97x-3c", "hf")
 B_BASES = ("def2-tzvp", "def2-tzvpd")
 B_CATEGORIES = ("valence singlets", "valence triplets", "Rydberg", "charge transfer",
                 "mixed valence-Rydberg", "partial double")
+# How far above a spin's highest QUESTDB estimate a tier B job computes states, so that a
+# computed state the method places higher than QUESTDB still falls in the list. Workbench
+# choice, provisional: the smoke run's Rydberg states in def2-TZVP lie about 1.1 eV high.
+B_REACH_MARGIN_EV = 1.5
 B_MATCHING_NOTE = (
     "Each job computes the states of one spin with their irreducible representations in the "
-    "frame of the QUESTDB structure. Within each spin and representation, the n-th QUESTDB "
-    "state in energy order is paired with the n-th computed state in energy order. A QUESTDB "
-    "state with no computed partner is reported as unmatched, and no other state is put in its "
-    "place.")
+    "axis convention of Mulliken (J. Chem. Phys. 23, 1997 (1955)), which fixes the axes from "
+    "the structure alone. Within each spin and representation, the n-th QUESTDB state in "
+    "energy order is paired with the n-th computed state in energy order. A QUESTDB state with "
+    "no computed partner is reported, and no other state is put in its place. It counts as not "
+    "reached when the job's computed states of that spin stop below its estimate plus "
+    f"{B_REACH_MARGIN_EV:g} eV, because the job reached the limit of 50 states, and as "
+    "unmatched otherwise.")
 B_CATEGORY_NOTE = (
     "Deviations are computed minus QUESTDB's TBE/AVTZ, in eV. A state flagged wCT or sCT counts "
-    "as charge transfer, a PD state as partial double, and the others by QUESTDB's nature: "
+    "as charge transfer even when it is also flagged PD, another PD state as partial double, "
+    "and the others by QUESTDB's nature: "
     "valence (singlets and triplets apart), Rydberg, or mixed. States QUESTDB marks as not safe "
     "(an estimate not within about 50 meV) are paired and shown but left out of the statistics "
     "and counted.")
@@ -381,6 +393,7 @@ _FLUORESCENCE = ("an emission energy at QUESTDB's excited-state structure, which
                  "geometry")
 _DOUBLE = ("a genuine double excitation (GD), which linear-response TDDFT cannot describe, so "
            "it is not paired with a computed state")
+HF_TRIPLET_UNSTABLE = "the Hartree-Fock reference is unstable for triplets"
 
 
 @dataclass(frozen=True)
@@ -450,6 +463,8 @@ def b_left_out(state: QuestState) -> str | None:
 
 
 def b_category(state: QuestState) -> str:
+    """The kind of state a deviation counts under. A state flagged as charge transfer (wCT or
+    sCT) counts as charge transfer even when it is also flagged PD."""
     if state.flags & {"wCT", "sCT"}:
         return "charge transfer"
     if "PD" in state.flags:
@@ -462,10 +477,27 @@ def b_category(state: QuestState) -> str:
 
 
 def b_states_requested(references: int) -> int:
-    """The states of one spin a tier B job asks for: one and a half times the QUESTDB states it
-    pairs, plus two, so that states the method orders differently are computed too (workbench
-    choice, provisional); at most 50, the step's limit."""
+    """The fewest states of one spin a tier B job asks for: one and a half times the QUESTDB
+    states it pairs, plus two, so that states the method orders differently are computed too
+    (workbench choice, provisional); at most 50, the step's limit."""
     return min(50, math.ceil(1.5 * references) + 2)
+
+
+def b_reach_ev(references: list[QuestState]) -> float:
+    """The energy a tier B job computes states up to: the highest QUESTDB estimate it pairs
+    plus B_REACH_MARGIN_EV. Pairing is per representation, and the computed states of the other
+    representations can push the last state of one representation beyond any fixed count, so
+    the job asks the step for states until one lies at or above this energy
+    (min_wavelength_nm), up to the step's limit of 50."""
+    return max(s.tbe_ev for s in references) + B_REACH_MARGIN_EV
+
+
+def _failure_reason(outcome: JobOutcome) -> str | None:
+    if outcome.failure:
+        return outcome.failure.get("reason")
+    if outcome.result is not None and outcome.result.failure is not None:
+        return outcome.result.failure.reason
+    return None
 
 
 def _b_states(outcome: JobOutcome, spin: str) -> tuple[list[ExcitedState] | None, str | None]:
@@ -485,7 +517,7 @@ def _b_states(outcome: JobOutcome, spin: str) -> tuple[list[ExcitedState] | None
 def _b_molecule(run, molecule: QuestMolecule, method: str, basis: str | None) -> dict:
     """One molecule of one plan: its paired states, the states left out, and any problems."""
     row: dict = {"molecule": molecule.id, "group": molecule.group, "states": [],
-                 "left_out": [], "problems": []}
+                 "left_out": [], "not_computed": [], "problems": []}
     paired = []
     for state in molecule.states:
         reason = b_left_out(state)
@@ -502,18 +534,33 @@ def _b_molecule(run, molecule: QuestMolecule, method: str, basis: str | None) ->
         outcome = run(JobSpec.make(
             TIER, f"{molecule.id} {method} {basis or 'own basis'} {name}", molecule.molecule,
             uv_vis=step_settings(method, basis=basis, states=b_states_requested(len(references)),
-                                 spin=name, labels=True),
+                                 spin=name, labels=True,
+                                 min_wavelength_nm=round(ev_to_nm(b_reach_ev(references)), 3)),
             device="gpu", **GROUND))
+        if (method == "hf" and spin == 3 and outcome.status != "completed"
+                and _failure_reason(outcome) == "ground_state_unstable"):
+            # An RHF reference that is unstable toward triplets is a result of the method
+            # (the triplet instability of TDHF), not a failure of the run.
+            row["not_computed"].append({"spin": name, "states": len(references),
+                                        "reason": HF_TRIPLET_UNSTABLE})
+            continue
         computed, problem = _b_states(outcome, name)
         if problem:
             row["problems"].append(f"{name} job: {problem}")
             continue
+        top = max((s.energy_ev for s in computed), default=None)
         for m in match_quest(computed, references):
             ref = m.reference
             entry = {"label": ref.label, "irrep": ref.irrep, "spin": name,
                      "category": b_category(ref), "tbe_ev": ref.tbe_ev, "safe": ref.safe,
                      "flags": sorted(ref.flags)}
-            if m.computed is None:
+            if m.computed is None and m.shortfall and (
+                    top is None or top < ref.tbe_ev + B_REACH_MARGIN_EV):
+                entry["not_reached"] = (
+                    f"{m.reason}; the computed {name} states stop at "
+                    + ("no state" if top is None else f"{top:.3f} eV")
+                    + f", below this state's estimate plus {B_REACH_MARGIN_EV:g} eV")
+            elif m.computed is None:
                 entry["unmatched"] = m.reason
             else:
                 entry.update(computed_index=m.computed.index, computed_ev=m.computed.energy_ev,
@@ -538,7 +585,10 @@ def b_statistics(rows: list[dict]) -> dict:
             "paired": sum("deviation_ev" in s for s in states),
             "unsafe_left_out": sum("deviation_ev" in s and not s["safe"] for s in states),
             "unmatched": sum("unmatched" in s for s in states),
+            "not_reached": sum("not_reached" in s for s in states),
             "not_paired": sum(len(r["left_out"]) for r in rows),
+            "not_computed_molecules": sum(bool(r["not_computed"]) for r in rows),
+            "not_computed_states": sum(n["states"] for r in rows for n in r["not_computed"]),
             "failed_molecules": sum(bool(r["problems"]) for r in rows)}
 
 

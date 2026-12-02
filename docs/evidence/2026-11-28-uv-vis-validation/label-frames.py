@@ -2,6 +2,10 @@
 with QUESTDB's valence states under the identity frame and under each relabelling of the B
 representations, and print the mean absolute deviation and unmatched count for each.
 
+The output in label-frames.txt was produced at commit 7c7b724, when state_irrep named states in
+the frame of the input coordinates; since then it names them in Mulliken's frame, so a rerun
+measures each relabelling from that frame instead (mulliken-frames.py compares the two).
+
 Run in the engine-test image with the GPU, the repository's src mounted at /src and an extract of
 QUESTDB at commit dc2ce7b5b26f9763c808cd06d7abd3de06974b6f (data/json/MAIN, geometries/xyz)
 mounted at /q: python label-frames.py [molecule ids]."""

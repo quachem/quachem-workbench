@@ -1,9 +1,11 @@
 """State labels of the UV-Vis step against QUESTDB's labels (UV-Vis tier B).
 
-The three structures are copies of QUESTDB's XYZ files (data/quest/, CC BY-SA 4.0, with the
-commit in each file's header). The tier compares labels in the frame of each QUESTDB structure,
-which assumes that QUESTDB names its states in the frame of its own coordinates. These tests
-check that assumption for one molecule of each kind of label the tier relies on.
+The four structures are copies of QUESTDB's XYZ files (data/quest/, CC BY-SA 4.0, with the
+commit in each file's header). The step names states in the axis convention of Mulliken
+(J. Chem. Phys. 23, 1997 (1955)), which fixes the axes from the structure, and the tier assumes
+that QUESTDB's labels follow the same convention. These tests check that for C2v molecules whose
+coordinates already follow it (formaldehyde, pyridine) and for D2h molecules whose coordinates do
+not (ethylene has its C=C bond along y, and tetrazine lies in the xz plane).
 """
 
 from pathlib import Path
@@ -17,7 +19,7 @@ from qchem_workbench.runner.excited import excited_states
 
 DATA = Path(__file__).parent / "data" / "quest"
 FILES = {"Formaldehyde": "formaldehyde_1.xyz", "Pyridine": "pyridine.xyz",
-         "Ethylene": "ethylene.xyz"}
+         "Ethylene": "ethylene.xyz", "Tetrazine": "tetrazine.xyz"}
 
 
 def _xyz_text(name: str) -> str:
@@ -35,19 +37,16 @@ def quest_xyz():
 
 
 # QUESTDB's label of the lowest singlet that CAM-B3LYP/def2-SVP finds (data/json/MAIN at the
-# same commit). For formaldehyde and pyridine that is QUESTDB's lowest singlet, ^1A_2 nπ* and
-# ^1B_1 nπ*. def2-SVP has no diffuse functions, so for ethylene the lowest computed singlet is
-# the ππ* valence state, ^1B_{1u} in QUESTDB, and its π→3s Rydberg state ^1B_{3u} lies above it.
-# QUESTDB's ethylene.xyz has the C=C bond along y, and ^1B_{1u} names a ππ* state polarised along
-# z, so QUESTDB names ethylene's states in another frame than its coordinates: the label computed
-# in the coordinates' frame is B2u. Tier B therefore leaves ethylene out, with the other
-# molecules whose labels a probe found in another frame ([excluded] in data/uvvis_quest.toml).
+# same commit). For formaldehyde, pyridine and tetrazine that is QUESTDB's lowest singlet,
+# ^1A_2, ^1B_1 and ^1B_{3u} nπ*. def2-SVP has no diffuse functions, so for ethylene the lowest
+# computed singlet is the ππ* valence state, ^1B_{1u} in QUESTDB, and its π→3s Rydberg state
+# ^1B_{3u} lies above it. In the frame of the coordinates the ethylene label would be B2u and
+# the tetrazine label B2u.
 @pytest.mark.parametrize("name,first_singlet", [
     ("Formaldehyde", "A2"),
     ("Pyridine", "B1"),
-    pytest.param("Ethylene", "B1u", marks=pytest.mark.xfail(
-        strict=True, reason="QUESTDB names ethylene's states with the C=C bond along z, and its "
-        "structure has the bond along y; the computed label is B2u")),
+    ("Ethylene", "B1u"),
+    ("Tetrazine", "B3u"),
 ])
 def test_the_first_singlet_has_the_label_quest_gives_it(name, first_singlet, quest_xyz):
     from pyscf import dft, gto

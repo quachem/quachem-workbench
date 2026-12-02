@@ -206,6 +206,16 @@ def test_tier_b_runs_one_labelled_gpu_job_per_spin_with_one_and_a_half_times_the
     assert {dict(s.calculation)["device"] for s in specs} == {"gpu"}
 
 
+def test_tier_b_asks_for_states_up_to_one_and_a_half_ev_above_the_highest_estimate_of_each_spin(
+        fake_run_quest):
+    specs = []
+    run = fake_run_quest(singlet=[("A2", 4.2)], triplet=[("A2", 3.4)])
+    _run(lambda spec: specs.append(spec) or run(spec))
+    # Singlets paired up to 9.0 eV and triplets up to 3.5 eV: 10.5 eV is 118.080 nm and 5.0 eV
+    # is 247.968 nm.
+    assert [dict(s.uv_vis)["min_wavelength_nm"] for s in specs] == [118.08, 247.968]
+
+
 def test_tier_b_asks_for_at_most_50_states():
     assert [b_states_requested(n) for n in (1, 4, 32, 40)] == [4, 8, 50, 50]
 
@@ -217,14 +227,29 @@ def test_tier_b_runs_a_method_that_defines_its_own_basis_once(fake_run_quest):
         ("wb97x-3c", "grimme vdzp"), ("hf", "def2-tzvp"), ("hf", "def2-tzvpd")]
 
 
-def test_tier_b_reports_a_state_with_no_computed_partner_as_unmatched(fake_run_quest):
-    run = fake_run_quest(singlet=[("A2", 4.2), ("B1", 7.4)], triplet=[("A2", 3.4)])
+def test_tier_b_reports_a_state_with_no_partner_below_the_last_computed_state_as_unmatched(
+        fake_run_quest):
+    run = fake_run_quest(singlet=[("A2", 4.2), ("B1", 7.4), ("B1", 10.6)],
+                         triplet=[("A2", 3.4)])
     [plan] = _run(run)["plans"]
     unmatched = [s for s in plan["rows"][0]["states"] if "unmatched" in s]
     assert [(s["label"], s["unmatched"]) for s in unmatched] == [
         ("^1B_2", "no computed singlet B2 state number 1: 0 were computed"),
         ("^1A_1", "no computed singlet A1 state number 1: 0 were computed")]
+    assert (plan["unmatched"], plan["not_reached"]) == (2, 0)
     assert "Rydberg" not in plan["stats"]
+
+
+def test_tier_b_reports_a_state_beyond_the_last_computed_state_as_not_reached(fake_run_quest):
+    run = fake_run_quest(singlet=[("A2", 4.2), ("B1", 7.4)], triplet=[("A2", 3.4)])
+    [plan] = _run(run)["plans"]
+    not_reached = [s for s in plan["rows"][0]["states"] if "not_reached" in s]
+    assert [(s["label"], s["not_reached"]) for s in not_reached] == [
+        ("^1B_2", "no computed singlet B2 state number 1: 0 were computed; the computed singlet "
+                  "states stop at 7.400 eV, below this state's estimate plus 1.5 eV"),
+        ("^1A_1", "no computed singlet A1 state number 1: 0 were computed; the computed singlet "
+                  "states stop at 7.400 eV, below this state's estimate plus 1.5 eV")]
+    assert (plan["unmatched"], plan["not_reached"]) == (0, 2)
 
 
 def test_tier_b_leaves_out_fluorescence_and_genuine_double_states_with_the_reason(
@@ -250,6 +275,10 @@ def test_charge_transfer_partial_double_and_mixed_states_are_kinds_of_their_own(
         "Rydberg"]
 
 
+def test_a_state_flagged_both_charge_transfer_and_partial_double_counts_as_charge_transfer():
+    assert b_category(_quest("^1A_1", 5.0, flags=("sCT", "PD"))) == "charge transfer"
+
+
 def test_a_failed_job_is_a_problem_of_its_molecule_and_an_error_of_the_report(fake_run_quest):
     section = _run(fake_run_quest(singlet=[("A2", 4.2)], triplet=None))
     [row] = section["plans"][0]["rows"]
@@ -259,6 +288,41 @@ def test_a_failed_job_is_a_problem_of_its_molecule_and_an_error_of_the_report(fa
     assert errors == ["UV-Vis tier B formaldehyde cam-b3lyp/def2-tzvp: triplet job: the gpu job "
                       "failed: ground_state_unstable: Unstable."]
     assert findings == []
+
+
+def test_an_unstable_hartree_fock_reference_for_triplets_is_not_computed_and_not_an_error(
+        fake_run_quest):
+    section = _run(fake_run_quest(singlet=[("A2", 4.2)], triplet=None), methods=("hf",))
+    [plan] = section["plans"]
+    [row] = plan["rows"]
+    assert row["problems"] == []
+    assert row["not_computed"] == [{"spin": "triplet", "states": 1, "reason": "the Hartree-Fock "
+                                    "reference is unstable for triplets"}]
+    assert (plan["not_computed_molecules"], plan["not_computed_states"],
+            plan["failed_molecules"]) == (1, 1, 0)
+    assert "valence triplets" not in plan["stats"]
+    assert report_problems({"tiers": {"uv-vis": {"b": section}}}) == ([], [])
+
+
+def test_an_unstable_hartree_fock_reference_for_singlets_stays_an_error(fake_run_quest):
+    section = _run(fake_run_quest(singlet=None, triplet=[("A2", 3.4)]), methods=("hf",))
+    [row] = section["plans"][0]["rows"]
+    assert (row["problems"], row["not_computed"]) == (
+        ["singlet job: the gpu job failed: ground_state_unstable: Unstable."], [])
+
+
+def test_the_report_counts_hartree_fock_triplets_not_computed_apart_from_errors(fake_run_quest):
+    section = _run(fake_run_quest(singlet=[("A2", 4.2)], triplet=None), methods=("hf",))
+    results = {"schema": RESULTS_SCHEMA, "profile": "p", "image_digest": "d",
+               "started_at": "t", "datasets": {}, "environment": {"target": "local"},
+               "tiers": {"uv-vis": {"b": section}}}
+    text = render_report(results)
+    assert ("hf/def2-tzvp: 1 triplet states of 1 molecules not computed: the Hartree-Fock "
+            "reference is unstable for triplets, which is a result of the method. They are left "
+            "out of the statistics and are not errors.") in text
+    assert ("| formaldehyde | 1 triplet states | not computed | n/a | n/a | n/a | the "
+            "Hartree-Fock reference is unstable for triplets |") in text
+    assert "No section failed with an error." in text
 
 
 def test_a_method_not_enabled_on_the_gpu_is_listed_as_skipped(fake_run_quest, monkeypatch):
@@ -293,8 +357,7 @@ def test_the_tier_b_data_names_abelian_molecules_whose_files_have_checksums():
     assert {e.id: e.charge for e in data.entries if e.charge} == {
         "pyridinium": 1, "streptocyanine_c1": 1, "streptocyanine_c3": 1}
     assert {i for i, _ in data.outside} >= {"benzene", "ammonia", "acetylene", "triazine"}
-    assert sorted(data.excluded) == ["diazirine", "difluorodiazirine", "ethylene", "pyridinium",
-                                     "tetrazine"]
+    assert sorted(data.excluded) == ["cyclobutadiene"]
 
 
 def test_the_report_states_tier_b_deviations_by_kind_and_lists_every_state(fake_run_quest):
@@ -308,8 +371,8 @@ def test_the_report_states_tier_b_deviations_by_kind_and_lists_every_state(fake_
     assert ("| cam-b3lyp | def2-tzvp | valence singlets | 1 | +0.200 | 0.200 | 0.200 | 0.200 |"
             in text)
     assert ("cam-b3lyp/def2-tzvp: 4 states paired, of which 1 not safe and left out of the "
-            "statistics; 0 QUESTDB states unmatched; 2 not paired by rule; 0 molecules with a "
-            "failed job.") in text
+            "statistics; 0 QUESTDB states unmatched; 0 not reached; 2 not paired by rule; 0 "
+            "molecules with a failed job.") in text
     assert "Left out: ethylene (D2h). Its labels use another frame." in text
     assert "Outside the tier, because their point groups are not abelian" in text
     assert "| formaldehyde | ^1A_1 | valence singlets | 9.000 | 9.300 | +0.300 | not safe |" in text

@@ -46,8 +46,10 @@ PROVISIONAL_CHOICES = (
     "UV-Vis tier A0 and A1 tolerances are those of design 2026-11-28 section 2.8, provisional "
     "until a pilot run and a chemist's review.",
     "UV-Vis tier B asks for one and a half times as many states of each spin as it pairs with "
-    "QUESTDB, plus two, leaves genuine double excitations unpaired, and counts PD states as a "
-    "kind of their own.",
+    "QUESTDB, plus two, and for more when needed to reach 1.5 eV above the highest QUESTDB "
+    "estimate, leaves genuine double excitations unpaired, counts PD states as a kind of their "
+    "own, and takes the molecular plane of a nonplanar C2v or D2h molecule as the symmetry "
+    "plane with the most non-hydrogen atoms, then the most bonds.",
 )
 
 
@@ -453,8 +455,15 @@ def _uvvis_b(b: dict | None) -> list[str]:
     for plan in b["plans"]:
         lines += [f"{plan['method']}/{plan['basis']}: {plan['paired']} states paired, of which "
                   f"{plan['unsafe_left_out']} not safe and left out of the statistics; "
-                  f"{plan['unmatched']} QUESTDB states unmatched; {plan['not_paired']} not "
+                  f"{plan['unmatched']} QUESTDB states unmatched; "
+                  f"{plan.get('not_reached', 0)} not reached; {plan['not_paired']} not "
                   f"paired by rule; {plan['failed_molecules']} molecules with a failed job.", ""]
+        if plan.get("not_computed_molecules"):
+            lines += [f"{plan['method']}/{plan['basis']}: {plan['not_computed_states']} triplet "
+                      f"states of {plan['not_computed_molecules']} molecules not computed: "
+                      "the Hartree-Fock reference is unstable for triplets, which is a result "
+                      "of the method. They are left out of the statistics and are not errors.",
+                      ""]
     for s in b["skipped"]:
         lines += [f"{s['method']} is not compared. The workbench records that it does not run "
                   f"on the GPU in this engine version: {s['reason']}.", ""]
@@ -476,13 +485,18 @@ def _uvvis_b_appendix(b: dict) -> list[str]:
         rows = []
         for r in plan["rows"]:
             for s in r["states"]:
-                note = s.get("unmatched") or ("" if s["safe"] else "not safe")
+                note = (s.get("unmatched") or (f"not reached: {s['not_reached']}"
+                                               if "not_reached" in s else "")
+                        or ("" if s["safe"] else "not safe"))
                 rows.append([r["molecule"], s["label"], s["category"], f"{s['tbe_ev']:.3f}",
                              _f(s.get("computed_ev"), ".3f"), _f(s.get("deviation_ev"), "+.3f"),
                              note])
             for s in r["left_out"]:
                 rows.append([r["molecule"], s["label"], "not paired", f"{s['tbe_ev']:.3f}",
                              "n/a", "n/a", s["reason"]])
+            for n in r.get("not_computed", []):
+                rows.append([r["molecule"], f"{n['states']} {n['spin']} states", "not computed",
+                             "n/a", "n/a", "n/a", n["reason"]])
             for problem in r["problems"]:
                 rows.append([r["molecule"], "n/a", "n/a", "n/a", "n/a", "n/a", problem])
         lines += [f"### UV-Vis tier B, {plan['method']}/{plan['basis']}", ""]

@@ -74,6 +74,9 @@ class Match:
     reference: QuestState
     computed: ExcitedState | None
     reason: str | None = None
+    # True when the reference has no partner because too few states of its spin and
+    # representation were computed (as against an unlabelled state below the partner).
+    shortfall: bool = False
 
 
 def match_quest(computed: list[ExcitedState], reference: list[QuestState]) -> list[Match]:
@@ -104,7 +107,8 @@ def match_quest(computed: list[ExcitedState], reference: list[QuestState]) -> li
         candidates = by_group.get(group, [])
         if n >= len(candidates):
             matches.append(Match(ref, None, f"no computed {ref.spin_name} {ref.irrep} state "
-                                            f"number {n + 1}: {len(candidates)} were computed"))
+                                            f"number {n + 1}: {len(candidates)} were computed",
+                                 shortfall=True))
             continue
         partner = candidates[n]
         if any(e <= partner.energy_ev for e in unlabelled.get(ref.spin_name, [])):
