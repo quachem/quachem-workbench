@@ -108,7 +108,7 @@ def test_an_email_without_names_states_only_the_kind_the_project_id_and_the_job_
     notifier.send(NOTICE)
     assert notifier.flush()
     [message] = smtp.messages
-    assert message["Subject"] == "[qchem-workbench] A workbench job set ended"
+    assert message["Subject"] == "[Quachem Workbench] A workbench job set ended"
     body = message.get_content()
     assert "Project ID: p-1" in body and "Job IDs: j-1, j-2" in body
     assert "tautomers" not in body and "Keto" not in body
@@ -120,7 +120,7 @@ def test_an_email_with_names_includes_the_title_and_message(tmp_path):
     notifier.send(NOTICE)
     assert notifier.flush()
     [message] = smtp.messages
-    assert message["Subject"] == "[qchem-workbench] Job set ended: tautomers"
+    assert message["Subject"] == "[Quachem Workbench] Job set ended: tautomers"
     assert NOTICE.message in message.get_content()
 
 
@@ -214,7 +214,7 @@ def test_five_hundred_finished_jobs_in_one_window_give_one_email_with_the_count(
     assert smtp.messages == []  # gathered until the window ends
     assert notifier.flush()
     [message] = smtp.messages
-    assert message["Subject"] == "[qchem-workbench] 500 workbench jobs finished"
+    assert message["Subject"] == "[Quachem Workbench] 500 workbench jobs finished"
     body = message.get_content()
     assert body.startswith("500 workbench jobs finished: water-1, water-2, water-3, water-4, "
                            "water-5 and 495 more.")
@@ -227,7 +227,7 @@ def test_a_digest_without_names_counts_the_jobs_and_lists_the_first_ids(tmp_path
         notifier.send(_finished(i))
     assert notifier.flush()
     [message] = smtp.messages
-    assert message["Subject"] == "[qchem-workbench] 30 workbench jobs finished"
+    assert message["Subject"] == "[Quachem Workbench] 30 workbench jobs finished"
     body = message.get_content()
     assert "Job IDs: j-1, j-2" in body and "j-20 and 10 more" in body and "water" not in body
 
@@ -251,7 +251,7 @@ def test_a_name_with_a_line_break_still_gives_a_valid_email(tmp_path):
                     "keto\nBcc: x@example.org in project Keto finished.", "p-1", ("j-1",),
                     names=("keto\nBcc: x@example.org",))
     message = email_message(named, notice)
-    assert message["Subject"] == "[qchem-workbench] Job finished: keto Bcc: x@example.org"
+    assert message["Subject"] == "[Quachem Workbench] Job finished: keto Bcc: x@example.org"
     assert message["Bcc"] is None
     assert message.get_content().startswith("keto Bcc: x@example.org in project Keto finished.")
 

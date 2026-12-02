@@ -167,13 +167,13 @@ def slurm_script(spec: RunSpec, slurm: SlurmConfig, *, begin_seconds: int | None
         header.append(f"#SBATCH --mail-type={','.join(slurm.mail.types)}")
         header.append(f"#SBATCH --mail-user={slurm.mail.user}")
     header += [f"#SBATCH {d}" for d in slurm.extra_directives]
-    header.append(f"# Written by qchem-workbench {version} for job {spec.job_id}.")
+    header.append(f"# Written by Quachem Workbench {version} for job {spec.job_id}.")
     return "\n".join([*header, *_body(spec, slurm=True)]) + "\n"
 
 
 def workstation_script(spec: RunSpec, *, version: str) -> str:
     _check(spec, None, version)
-    header = ["#!/bin/sh", f"# Written by qchem-workbench {version} for job {spec.job_id}."]
+    header = ["#!/bin/sh", f"# Written by Quachem Workbench {version} for job {spec.job_id}."]
     return "\n".join([*header, *_body(spec, slurm=False)]) + "\n"
 
 

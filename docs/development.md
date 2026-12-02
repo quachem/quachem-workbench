@@ -46,7 +46,7 @@ These are the commands for developing and testing Quachem Workbench. The setup i
 
 - Install the web tools with npm install in web/ (Node 24 or later).
 - Run the interface against the mock API with npm run dev in web/app and open http://localhost:5173/.
-- Build the interface with npm run build in web/ (it runs the licence check, which accepts exactly one reviewed LGPL-style component, the InChI library inside the 2D sketcher, and writes the third-party licence list); the service serves the built bundle at its own address, and `qcw open` signs the browser in to it.
+- Build the interface with npm run build in web/ (it runs the licence check, which accepts exactly one reviewed LGPL-style component, the InChI library inside the 2D sketcher, and writes the third-party licence list); the service serves the built bundle at its own address, and `qcw open` signs the browser in to it. In a source checkout, `qcw start` rebuilds the bundle first when any interface source file is newer than the last build, for example after a pull or a branch change (`cli/interface_build.py`).
 - Run the interface tests with npm test in web/app and the licence check with npm run check-licences in web/.
 - Run the browser tests with npm run e2e in web/app: npm run e2e:mock runs the demonstration path against the mock API, and npm run e2e:service runs it, and the 2D sketcher tests, against a real service started with `qcw service start --demo` on a temporary data folder (build the bundle first). The service and its folders are removed after the run, also when a test fails.
 - Run the interface against a running service with VITE_QCW_API=real npm run dev in web/app, after node scripts/dev-sign-in.mjs prints the sign-in link.

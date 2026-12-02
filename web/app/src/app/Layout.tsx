@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { useAppearance } from "./appearance";
 import { CurrentProjectProvider, useCurrentProject } from "./current-project";
 import { TONE_EDGE } from "../ui/icons";
+import quacken from "@/assets/quacken.svg";
 
 // Development only: the shipped bundle has no mock API, so it leaves the demo controls out.
 const DemoControls = import.meta.env.PROD ? () => null
@@ -30,20 +31,15 @@ const NAV: { to: string; label: string; icon: LucideIcon }[] = [
   { to: "/settings", label: "Settings", icon: Settings },
 ];
 
-/** The working name, shown until the final name is chosen (spec section 1). */
-export const APP_NAME = "qchem-workbench";
+/** The application's name (spec section 1). Code identifiers keep the earlier name qchem-workbench until Plan 7. */
+export const APP_NAME = "Quachem Workbench";
 
 function Brand() {
   return (
     <Link to="/jobs" aria-label={`${APP_NAME}, go to jobs`}
       className="flex items-center gap-2 text-sm font-semibold text-foreground no-underline">
-      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor"
-        strokeWidth="2" className="text-brand">
-        <circle cx="12" cy="12" r="3" /><circle cx="5" cy="6" r="2" /><circle cx="19" cy="6" r="2" />
-        <circle cx="12" cy="20" r="2" /><path d="M6.5 7.2 10 10.5M17.5 7.2 14 10.5M12 15v3" />
-      </svg>
+      <img src={quacken} alt="" width={28} height={24} />
       <span>{APP_NAME}</span>
-      <span className="text-xs font-normal text-muted-foreground">working name</span>
     </Link>
   );
 }

@@ -30,6 +30,8 @@ runner = CliRunner()
 def _scratch_home(tmp_path, monkeypatch):
     """qcw start writes its activity log in the data folder: a scratch one here."""
     monkeypatch.setenv("QCW_HOME", str(tmp_path / "qcw-home"))
+    # The checkout's own interface bundle is not under test here (tests/unit/test_interface_build.py).
+    monkeypatch.setattr(start_cmd, "serves_checkout_bundle", lambda: False)
 T0 = datetime(2026, 11, 26, 12, 0, 0, tzinfo=UTC)
 SINCE = T0 - timedelta(minutes=1)
 

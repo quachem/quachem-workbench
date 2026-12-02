@@ -44,7 +44,7 @@ def paragraph(prov, outcome="not_minimum") -> str:
 
 R2SCAN_OPT_FREQ_CPU = (
     "All calculations are gas-phase calculations performed with PySCF 2.15.1 "
-    "(Sun et al., 2020), run through qchem-workbench 0.1.0. The electronic structure "
+    "(Sun et al., 2020), run through Quachem Workbench 0.1.0. The electronic structure "
     "method was r2SCAN-3c (Grimme et al., 2021), which combines the r2SCAN functional "
     "(Furness et al., 2020) with the D4 dispersion correction (Caldeweyher et al., 2019) and "
     "the geometrical counterpoise correction gCP (Kruse and Grimme, 2012) in the def2-mTZVPP "
@@ -262,7 +262,7 @@ def test_a_gpu_paragraph_from_a_patched_engine_puts_the_patch_clause_after_gpu4p
     assert paragraph(prov).startswith(
         "All calculations are gas-phase calculations performed with PySCF 2.15.1 (Sun et al., "
         "2020) and GPU4PySCF 1.9.2 (Wu et al., 2024; Li et al., 2024), with the workbench's "
-        "patches listed in the job's provenance, run through qchem-workbench 0.1.0.")
+        "patches listed in the job's provenance, run through Quachem Workbench 0.1.0.")
 
 
 def test_a_paragraph_from_an_engine_with_only_the_pyscf_patch_also_names_the_patches(
@@ -288,7 +288,7 @@ def test_a_set_paragraph_with_a_patched_job_says_the_patches_are_in_each_jobs_pr
     assert set_methods_paragraph(members).startswith(
         "Calculations on the two molecules water and water again used PySCF 2.15.1 (Sun et "
         "al., 2020), with the workbench's patches listed in each job's provenance, run through "
-        "qchem-workbench 0.1.0; all are gas-phase calculations.")
+        "Quachem Workbench 0.1.0; all are gas-phase calculations.")
 
 
 # The UV-Vis step's sentences and warnings.

@@ -1,6 +1,6 @@
 # Branding
 
-The app's name is Quachem Workbench, and its mascot and icon is Quacken, a duck crossed with a kraken. The developer chose both on 27 November 2026, and the rename from the working name qchem-workbench is planned for Plan 7 (packaging). The command-line name `qcw` stays.
+The app's name is Quachem Workbench, and its mascot and icon is Quacken, a duck crossed with a kraken. The developer chose both on 27 November 2026. The interface, the command line's help, exported files and the methods paragraph use the name, and the interface header and browser icon show `quacken.svg` (copied to `web/app/src/assets/` and `web/app/public/favicon.svg`). Code identifiers such as the Python package, the data folders and the service's unit names keep the working name qchem-workbench until Plan 7 (packaging) renames them. The command-line name `qcw` stays.
 
 `quacken.png` is the logo, a teal duck-kraken with a coral beak. The developer made it on 27 November 2026 with ChatGPT's image generator (OpenAI). OpenAI's [Terms of Use](https://openai.com/policies/terms-of-use/) assign output rights to the user: "We hereby assign to you all our right, title, and interest, if any, in and to Output." The colours and shading are to be corrected before release.
 

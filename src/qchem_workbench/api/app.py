@@ -1672,7 +1672,7 @@ def _published_openapi(app: FastAPI) -> None:
 def create_app(ctx: ApiContext | None) -> FastAPI:
     """The API application. With ctx=None it serves only to build the OpenAPI document, and
     every route except /health answers 503."""
-    app = FastAPI(title="qchem-workbench local API (working name)", version=__version__,
+    app = FastAPI(title="Quachem Workbench local API", version=__version__,
                   description=DESCRIPTION, openapi_url="/api/v1/openapi.json", docs_url=None,
                   redoc_url=None,
                   # Each operation's ID is its handler's name, which generated clients use.

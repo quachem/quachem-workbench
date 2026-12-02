@@ -9,7 +9,7 @@ describe("the JCAMP-DX export of predicted frequencies", () => {
   it("writes a peak table of the scaled wavenumbers and intensities, without imaginary modes", () => {
     expect(frequenciesJcamp("water", MODES, 0.97)).toBe([
       "##TITLE=water", "##JCAMP-DX=4.24", "##DATA TYPE=INFRARED SPECTRUM",
-      "##ORIGIN=qchem-workbench (predicted harmonic frequencies)", "##OWNER=",
+      "##ORIGIN=Quachem Workbench (predicted harmonic frequencies)", "##OWNER=",
       "$$ Gas-phase values; harmonic frequencies; intensities are computed IR intensities in km/mol",
       "$$ Scale factor 0.97 (chosen by the researcher)",
       "##XUNITS=1/CM", "##YUNITS=INTENSITY (KM/MOL)", "##XFACTOR=1", "##YFACTOR=1", "##NPOINTS=2", "##PEAK TABLE=(XY..XY)",

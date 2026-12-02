@@ -42,7 +42,7 @@ BOOT_CAVEAT = {
              "system service, jobs also run before anyone logs in.",
 }
 UNIT_TEMPLATE = """[Unit]
-Description=qchem-workbench background service (working name)
+Description=Quachem Workbench background service
 
 [Service]
 ExecStart={command}
@@ -54,7 +54,7 @@ RestartPreventExitStatus=3
 WantedBy=default.target
 """
 SYSTEM_UNIT_TEMPLATE = """[Unit]
-Description=qchem-workbench background service (working name)
+Description=Quachem Workbench background service
 After=network-online.target docker.service
 
 [Service]
@@ -70,7 +70,7 @@ WantedBy=multi-user.target
 TASK_TEMPLATE = """<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
-    <Description>qchem-workbench background service (working name)</Description>
+    <Description>Quachem Workbench background service</Description>
   </RegistrationInfo>
   <Triggers>
     <BootTrigger><Enabled>true</Enabled></BootTrigger>

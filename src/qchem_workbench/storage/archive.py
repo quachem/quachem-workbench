@@ -50,7 +50,7 @@ _CREDENTIAL_PREFIXES = ("id_rsa", "id_dsa", "id_ecdsa", "id_ed25519", "signin-",
                         "secret")
 _CREDENTIAL_SUFFIXES = (".pem", ".key", ".p12", ".pfx", ".ppk", ".kdbx")
 _UNSAFE_CHARS = re.compile(r'[\x00-\x1f\x7f\\:*?"<>|]')
-README = """This archive holds one qchem-workbench project folder.
+README = """This archive holds one Quachem Workbench project folder.
 
 project.json            the project
 sets/<set id>.json      job sets, such as isomers compared by energy
@@ -65,7 +65,7 @@ METHODS.md             the methods paragraph and references of every completed r
                         every job whose UV-Vis step failed after its ground-state task finished
 
 All results are gas-phase values. A result is never changed after it is written; a re-run is a
-new job. To work with the project in qchem-workbench, unpack the archive and add the folder
+new job. To work with the project in Quachem Workbench, unpack the archive and add the folder
 with "Add an existing project folder" or qcw project register.
 """
 

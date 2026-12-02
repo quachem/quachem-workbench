@@ -69,7 +69,7 @@ export function uvVisJcamp(name: string, block: Block, level: string, fwhmEv: nu
     `##TITLE=${title}`,
     "##JCAMP-DX=4.24",
     "##DATA TYPE=UV/VIS SPECTRUM",
-    "##ORIGIN=qchem-workbench (computed vertical excitations, broadened)",
+    "##ORIGIN=Quachem Workbench (computed vertical excitations, broadened)",
     "##OWNER=",
     ...(stub ? [`$$ ${STUB_EXPORT_LINE}`] : []),
     `$$ Computed UV-Vis spectrum, ${level}, ${phaseLabel(block)}`,

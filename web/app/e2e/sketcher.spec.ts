@@ -165,7 +165,7 @@ test("the sketcher frame has an opaque origin and cannot reach the cookie, the s
 
 test("opened on its own, the sketcher page is sandboxed by the server, not only by the interface's frame", async ({ page, request }) => {
   await page.goto(signInLink("/"));
-  await expect(page.getByRole("link", { name: /qchem-workbench/ }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /Quachem Workbench/ }).first()).toBeVisible();
   const response = await page.goto(`${serviceUrl()}/sketcher.html`);
   expect(response!.headers()["content-security-policy"]).toMatch(/^sandbox allow-scripts; /);
   const seen = await page.evaluate(() => {
