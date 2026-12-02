@@ -19,6 +19,7 @@ import { isStub } from "../chem/stub";
 import { curveOn, epsilonAt, EV_TO_CM1, evToCm1, evToNm, matchBands, MIN_MATCH_F, nmToEv, parseBandList,
   parseUvVisTrace, type MeasuredBand } from "../chem/uvvis";
 import { phaseSentence, sticksOf, uvVisCsv, uvVisJcamp, uvVisLevel, uvVisStatesCsv } from "../chem/uvvisExport";
+import { niceTicks, niceTop, RangeControls, useMeasuredWidth, ZoomSurface } from "../ui/chart";
 import { downloadText } from "../ui/download";
 import { LABEL_ROW, LineSample, placeLabels } from "./SpectrumView";
 import { UvVisHover, type UvVisReading } from "./UvVisHover";
@@ -28,7 +29,6 @@ type Axis = "nm" | "ev" | "cm-1";
 type TraceKind = "absorbance" | "epsilon" | "log-epsilon";
 type SavedTrace = { name: string; kind: TraceKind; x_nm: number[]; y: number[] };
 
-const W = 760;
 const H = 320;
 const PAD = { left: 64, right: 56, top: 12, bottom: 56 };
 /** The longest trace and the most bands the service saves with a job (storage/annotations.py). */
@@ -71,27 +71,6 @@ function convertRange(from: Axis, to: Axis, range: { from: number; to: number })
   return { from: round(p!), to: round(q!) };
 }
 
-/** Round tick positions that cover 0 or `from` to `to`, about `count` of them. */
-function niceStep(span: number, count: number): number {
-  const raw = span / count;
-  const power = 10 ** Math.floor(Math.log10(raw));
-  const unit = [1, 2, 5, 10].find((m) => m * power >= raw)!;
-  return unit * power;
-}
-
-function niceTicks(from: number, to: number, count: number): number[] {
-  const step = niceStep(to - from, count);
-  const out: number[] = [];
-  for (let v = Math.ceil(from / step - 1e-9) * step; v <= to + 1e-9; v += step) out.push(Number(v.toPrecision(12)));
-  return out;
-}
-
-/** The top of a 0-based axis: the first round value from the ticks at or above `max`. */
-function niceTop(max: number, count: number): number {
-  const step = niceStep(max, count);
-  return Math.ceil(max / step - 1e-9) * step;
-}
-
 const group = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
 
 /** ε to three significant figures, with a no-break space between thousands: "11 800". */
@@ -122,7 +101,8 @@ function pairsText(state: ExcitedState, limit = 3): string {
 export function UvVisView({ job, out }: { job: JobOut; out: ResultOut }) {
   const block = out.result.excited_states!;
   const api = useApi();
-  const ids = { fwhm: useId(), shift: useId(), bands: useId(), from: useId(), to: useId() };
+  const ids = { fwhm: useId(), shift: useId(), bands: useId() };
+  const [box, W] = useMeasuredWidth();
   const failed = out.summary.status === "failed";
   const states = useMemo(() => block.states.filter((s) => s.converged), [block]);
   const sticks = useMemo(() => sticksOf(block), [block]);
@@ -323,12 +303,7 @@ export function UvVisView({ job, out }: { job: JobOut; out: ResultOut }) {
                   onChange={() => changeAxis(a)} /> {AXES[a].label}</label>
               ))}
             </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <label htmlFor={ids.from} className="flex items-center gap-2">From <Input id={ids.from} type="number" className="w-28" disabled={locked} value={range.from} step={AXES[axis].step}
-                onChange={(e) => setRange({ ...range, from: Number(e.target.value) })} /></label>
-              <label htmlFor={ids.to} className="flex items-center gap-2">to <Input id={ids.to} type="number" className="w-28" disabled={locked} value={range.to} step={AXES[axis].step}
-                onChange={(e) => setRange({ ...range, to: Number(e.target.value) })} /> {AXES[axis].unit}</label>
-            </div>
+            <RangeControls view={range} full={AXES[axis].defaults} unit={AXES[axis].unit} step={AXES[axis].step} onChange={setRange} disabled={locked} />
           </Fieldset>
           <Field label="Band width (FWHM, eV)" htmlFor={ids.fwhm}>
             <Input id={ids.fwhm} inputMode="decimal" value={fwhmText} disabled={locked} onChange={(e) => { changed.current = true; setFwhmText(e.target.value); }} /></Field>
@@ -368,10 +343,13 @@ export function UvVisView({ job, out }: { job: JobOut; out: ResultOut }) {
       </div>
       {valid && (
         <>
+          <div ref={box}>
+          <ZoomSurface view={range} reversed={false} plot={{ left: PAD.left, right: W - PAD.right, width: W }} onZoom={setRange}
+            onReset={() => setRange(AXES[axis].defaults)}>
           <UvVisHover from={range.from} to={range.to} step={AXES[axis].step} read={read} start={start} onState={setChartActive}
             plot={{ left: PAD.left, right: W - PAD.right, top: PAD.top, bottom: H - PAD.bottom, width: W, height: H }}
             tooltipTop={PAD.top + LABEL_ROW * (labelRows + 1)}>
-            <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={chartLabel}>
+            <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={chartLabel}>
               <line className="axis" x1={PAD.left} y1={H - PAD.bottom} x2={W - PAD.right} y2={H - PAD.bottom} />
               <line className="axis" x1={PAD.left} y1={PAD.top} x2={PAD.left} y2={H - PAD.bottom} />
               <line className="axis" x1={W - PAD.right} y1={PAD.top} x2={W - PAD.right} y2={H - PAD.bottom} />
@@ -421,6 +399,8 @@ export function UvVisView({ job, out }: { job: JobOut; out: ResultOut }) {
               ))}
             </svg>
           </UvVisHover>
+          </ZoomSurface>
+          </div>
           {/* Each entry shows a sample of its line; the words carry the meaning without the sample. */}
           <div className="legend">
             <span><LineSample className="curve" />Solid line: predicted spectrum, {legendWidth}</span>

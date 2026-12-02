@@ -21,11 +21,12 @@ import { useApi } from "../app/api-context";
 import { ScaleFactorChoice } from "./ScaleFactorChoice";
 import { startingFactorFor } from "../chem/startingFactor";
 import { SpectrumHover } from "./SpectrumHover";
+import { niceTicks, niceTop, RangeControls, tickLabel, useMeasuredWidth, ZoomSurface, type Range } from "../ui/chart";
 import { saveText, useSavedIr } from "./useSavedIr";
 
-const W = 760;
-const H = 300;
-const PAD = { left: 48, right: 12, top: 12, bottom: 36 };
+const H = 320;
+const PAD = { left: 64, right: 16, top: 12, bottom: 40 };
+const FULL: Range = { from: 400, to: 4000 };
 /** The longest trace the service saves with a job (storage/annotations.py). */
 const MAX_SAVED_TRACE_POINTS = 20000;
 
@@ -42,7 +43,8 @@ export function SpectrumView({ job, out, highlightModes = [] }: { job: JobOut; o
   const highlighted = useRef<HTMLTableRowElement | null>(null);
   useEffect(() => { highlighted.current?.scrollIntoView?.({ block: "center" }); }, []);
   const api = useApi();
-  const ids = { factor: useId(), fwhm: useId(), peaks: useId(), from: useId(), to: useId() };
+  const ids = { factor: useId(), fwhm: useId(), peaks: useId() };
+  const [box, W] = useMeasuredWidth();
   const [factorText, setFactorText] = useState(String(DEFAULT_SCALE_FACTOR));
   // The factor starts as the service's offer until the researcher sets one.
   const factorSet = useRef(false);
@@ -56,7 +58,7 @@ export function SpectrumView({ job, out, highlightModes = [] }: { job: JobOut; o
   const changed = useRef(false);
   const chooseFactor = (text: string) => { factorSet.current = true; changed.current = true; setFactorText(text); };
   const [fwhmText, setFwhmText] = useState(String(DEFAULT_FWHM_CM1));
-  const [range, setRange] = useState({ from: 400, to: 4000 });
+  const [range, setRange] = useState<Range>(FULL);
   const [peakText, setPeakText] = useState("");
   // The measured trace as the file gives it; the plot scales it to 0..1.
   const [trace, setTrace] = useState<SavedTrace | null>(null);
@@ -90,18 +92,19 @@ export function SpectrumView({ job, out, highlightModes = [] }: { job: JobOut; o
   const valid = factor > 0 && fwhm > 0 && range.from < range.to;
   const modes = useMemo(() => valid ? scaleModes(vib.frequencies_cm1, vib.ir_intensities_km_mol, factor) : [],
     [vib, factor, valid]);
-  const curve = useMemo(() => valid ? broadened(modes, fwhm, range.from, range.to, 2) : { x: [], y: [] },
+  const curve = useMemo(() => valid ? broadened(modes, fwhm, range.from, range.to, Math.max(0.25, (range.to - range.from) / 1500)) : { x: [], y: [] },
     [modes, fwhm, range, valid]);
   const { peaks, problems } = parsePeakList(peakText);
   const matches = matchPeaks(peaks, modes);
-  const maxY = Math.max(1, ...curve.y, ...modes.filter((m) => !m.imaginary).map((m) => m.intensity));
+  const inRange = (v: number) => v >= range.from && v <= range.to;
+  // The height fits the strongest band on show, so a zoomed view of weak bands fills the chart.
+  const maxY = niceTop(Math.max(1e-6, ...curve.y, ...modes.filter((m) => !m.imaginary && inRange(m.scaled)).map((m) => m.intensity)) * 1.04, 5);
+  const yTicks = niceTicks(0, maxY, 5);
   const sx = (v: number) => PAD.left + ((range.to - v) / (range.to - range.from)) * (W - PAD.left - PAD.right);
   const sy = (v: number) => H - PAD.bottom - (v / maxY) * (H - PAD.top - PAD.bottom);
-  const inRange = (v: number) => v >= range.from && v <= range.to;
   const labels = placeLabels(peaks.filter((p) => p.label && inRange(p.wavenumber)).map((p) => ({ x: sx(p.wavenumber), text: p.label })));
   const labelRows = Math.max(0, ...labels.map((l) => l.row + 1));
-  const ticks = [];
-  for (let v = Math.ceil(range.from / 500) * 500; v <= range.to; v += 500) ticks.push(v);
+  const ticks = valid ? niceTicks(range.from, range.to, Math.max(4, Math.round(W / 110))) : [];
   const imaginary = modes.filter((m) => m.imaginary);
 
   const loadTrace = async (file: File) => {
@@ -137,12 +140,6 @@ export function SpectrumView({ job, out, highlightModes = [] }: { job: JobOut; o
             <Input id={ids.fwhm} inputMode="decimal" value={fwhmText} disabled={locked} onChange={(e) => { changed.current = true; setFwhmText(e.target.value); }} /></Field>
           <Hint>The width of each predicted band, so close bands stay apart. {DEFAULT_FWHM_CM1} cm⁻¹ is the
             workbench&apos;s starting value (provisional).</Hint>
-          <div className="flex flex-wrap items-center gap-3">
-            <label htmlFor={ids.from} className="flex items-center gap-2">From <Input id={ids.from} type="number" className="w-24" value={range.from} step={100}
-              onChange={(e) => setRange({ ...range, from: Number(e.target.value) })} /></label>
-            <label htmlFor={ids.to} className="flex items-center gap-2">to <Input id={ids.to} type="number" className="w-24" value={range.to} step={100}
-              onChange={(e) => setRange({ ...range, to: Number(e.target.value) })} /> cm⁻¹</label>
-          </div>
           {!valid && <Marking as="p" tone="error" role="alert">The scale factor and line width must be
             positive numbers, and the range must run from a lower to a higher wavenumber.</Marking>}
         </div>
@@ -172,10 +169,13 @@ export function SpectrumView({ job, out, highlightModes = [] }: { job: JobOut; o
           </Fieldset>
         </div>
       </div>
+      <RangeControls view={range} full={FULL} unit="cm⁻¹" step={100} onChange={setRange} />
+      <div ref={box}>
+      <ZoomSurface view={range} reversed plot={{ left: PAD.left, right: W - PAD.right, width: W }} onZoom={setRange} onReset={() => setRange(FULL)}>
       <SpectrumHover from={range.from} to={range.to} modes={modes} peaks={peaks} curve={curve}
         plot={{ left: PAD.left, right: W - PAD.right, top: PAD.top, bottom: H - PAD.bottom, width: W, height: H }}
         tooltipTop={PAD.top + LABEL_ROW * (labelRows + 1)}>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img"
+      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img"
         aria-label={`Predicted IR spectrum of ${job.name}, ${modes.length} modes, scale factor ${factor}${measuredText(peaks)}`}>
         <line className="axis" x1={PAD.left} y1={H - PAD.bottom} x2={W - PAD.right} y2={H - PAD.bottom} />
         <line className="axis" x1={PAD.left} y1={PAD.top} x2={PAD.left} y2={H - PAD.bottom} />
@@ -186,7 +186,13 @@ export function SpectrumView({ job, out, highlightModes = [] }: { job: JobOut; o
           </g>
         ))}
         <text className="tick" x={(W + PAD.left) / 2} y={H - 4} textAnchor="middle">Wavenumber (cm⁻¹)</text>
-        <text className="tick" x={12} y={H / 2} transform={`rotate(-90 12 ${H / 2})`} textAnchor="middle">Intensity (km/mol)</text>
+        {yTicks.map((t) => (
+          <g key={`y-${t}`}>
+            <line className="grid" x1={PAD.left} x2={W - PAD.right} y1={sy(t)} y2={sy(t)} />
+            <text className="tick" x={PAD.left - 6} y={sy(t) + 4} textAnchor="end">{tickLabel(t)}</text>
+          </g>
+        ))}
+        <text className="tick" x={14} y={H / 2} transform={`rotate(-90 14 ${H / 2})`} textAnchor="middle">Intensity (km/mol)</text>
         {shownTrace && (
           <polyline className="trace" points={shownTrace.x.map((x, i) => inRange(x) ? `${sx(x)},${sy(shownTrace.y[i]! * maxY)}` : "")
             .filter(Boolean).join(" ")} />
@@ -205,6 +211,8 @@ export function SpectrumView({ job, out, highlightModes = [] }: { job: JobOut; o
         ))}
       </svg>
       </SpectrumHover>
+      </ZoomSurface>
+      </div>
       {/* Each entry shows a sample of its line; the words carry the meaning without the sample. */}
       <div className="legend">
         <span><LineSample className="curve" />Solid line: predicted spectrum ({factor === 1 ? "unscaled" : `scaled by ${factor}`})</span>

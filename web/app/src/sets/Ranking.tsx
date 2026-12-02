@@ -4,7 +4,7 @@
 // researcher's unit. ΔE+ZPE, ΔH and the populations are provisional (docs/decisions.md).
 import { Link } from "@tanstack/react-router";
 import { useId } from "react";
-import { Hint } from "@/components/app/layout";
+import { Hint, Panel } from "@/components/app/layout";
 import type { IsomerGroup, IsomerRow } from "../api/types";
 import { formatRelative, fromHartree, HARTREE_TO_KJ_PER_MOL, type EnergyUnit } from "../chem/units";
 import { Marking } from "../ui/Badges";
@@ -54,14 +54,15 @@ export function Ranking({ group, unit, by, onBy }: { group: IsomerGroup; unit: E
   const mixedSpin = new Set(group.rows.flatMap((r) => (r.spin_state ? [r.spin_state] : []))).size > 1;
   const mixedStub = new Set(group.rows.filter((r) => r.formula !== null).map((r) => r.stand_in)).size > 1;
   return (
-    <section aria-label={`Ranking, ${group.level_display}`} className="my-4">
-      <h2>{isomers ? "Which isomer is most stable?" : "Relative energies"}</h2>
-      <Hint>{formula ? `${formula}, ` : ""}{group.level_display}</Hint>
+    <Panel aria-label={`Ranking, ${group.level_display}`}>
+      <h2 className="mb-1">{isomers ? "Which isomer is most stable?" : "Relative energies"}</h2>
+      <Hint className="mb-3">{formula ? `${formula}, ` : ""}{group.level_display}</Hint>
       {group.warnings.map((w) => <Marking as="p" key={w} tone="warning" role="note">{w}</Marking>)}
       {group.summary_note && <p className="my-2">{group.summary_note}</p>}
       {isomers && (
         <>
-          <fieldset className="my-2">
+          {sentence && <p className="my-3 rounded-md border-l-4 border-accent bg-head px-4 py-3 text-base font-semibold text-foreground">{sentence}</p>}
+          <fieldset className="my-3">
             <legend className="sr-only">Rank by</legend>
             <div className="flex flex-wrap items-center gap-4">
               <label className="flex items-center gap-2"><input type="radio" name={name} checked={chosen === "dG"}
@@ -69,11 +70,10 @@ export function Ranking({ group, unit, by, onBy }: { group: IsomerGroup; unit: E
               <label className="flex items-center gap-2"><input type="radio" name={name} checked={chosen === "dE"}
                 onChange={() => onBy("dE")} /> Rank by electronic energy E</label>
             </div>
-            <Hint>E is the electronic energy of the structure.{group.conditions
+            <Hint className="mt-2">E is the electronic energy of the structure.{group.conditions
               ? ` G adds the zero-point energy and the effect of temperature and entropy at ${conditionsText(group.conditions)}, so it is the better guide to which isomer dominates at that temperature.`
               : ` ${group.rank_by_reason ?? ""}`}</Hint>
           </fieldset>
-          {sentence && <p className="my-2 font-medium text-foreground">{sentence}</p>}
           <EnergyChart bars={ranked.filter((r) => r.value !== null).map((r) => ({ name: r.row.name, value: convert(r.value!) }))}
             unit={unit} symbol={chosen === "dG" ? "G" : "E"} leadLabel={leadLabel} />
         </>
@@ -102,9 +102,9 @@ export function Ranking({ group, unit, by, onBy }: { group: IsomerGroup; unit: E
           ))}
         </tbody>
       </table>
-      <Hint>{PROVISIONAL_COLUMNS}</Hint>
-      {group.population_note && <Hint>{group.population_note}</Hint>}
-    </section>
+      <Hint className="mt-3">{PROVISIONAL_COLUMNS}</Hint>
+      {group.population_note && <Hint className="mt-1">{group.population_note}</Hint>}
+    </Panel>
   );
 }
 

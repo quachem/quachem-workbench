@@ -58,7 +58,7 @@ describe("a set's molecules side by side", () => {
   it("shows each molecule's dipole moment and HOMO-LUMO gap side by side", async () => {
     showIsomers();
     const region = await screen.findByRole("region", { name: "Side by side" });
-    expect(within(region).getAllByRole("heading").map((h) => h.textContent)).toEqual(["acetaldehyde", "vinyl alcohol", "oxirane"]);
+    expect(within(region).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["acetaldehyde", "vinyl alcohol", "oxirane"]);
     expect(within(region).getByText("Dipole moment 3.01 D")).toBeTruthy();
     expect(within(region).getByText("HOMO-LUMO gap 10.77 eV")).toBeTruthy();
   });

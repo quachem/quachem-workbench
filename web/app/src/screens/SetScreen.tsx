@@ -69,30 +69,33 @@ export function SetScreen({ setId }: { setId: string }) {
       {standIn && <StubNotice />}
       <ErrorNote error={comparison.error} />
       <Hint>{GAS_PHASE} Relative energies of tautomers can change between the gas phase and solution.</Hint>
-      {groups.map((g) => <Ranking key={g.level} group={g} unit={unit} by={by} onBy={setBy} />)}
-      <SideBySide results={results} groups={groups} unit={unit} />
-      <SetSpectra setId={setId} results={results} />
-      <h2>Export</h2>
+    </Panel>
+    {groups.map((g) => <Ranking key={g.level} group={g} unit={unit} by={by} onBy={setBy} />)}
+    <SideBySide results={results} groups={groups} unit={unit} />
+    <SetSpectra setId={setId} results={results} />
+    <Panel aria-labelledby="set-export-title">
+      <h2 id="set-export-title" className="mb-1">Export</h2>
+      <Hint className="mb-3">One ZIP with a folder per molecule (structure, summary, full result, frequencies and measured peaks),
+        every structure in one XYZ file, the energy table, the predicted spectra on one grid, and one methods
+        paragraph for the whole set with its references.</Hint>
       <div className="my-2 flex flex-wrap gap-2">
         <PaperDownload fetchLink={() => api.setPaper(setId)}>Download for a paper (ZIP)</PaperDownload>
       </div>
-      <Hint>One ZIP with a folder per molecule (structure, summary, full result, frequencies and measured peaks),
-        every structure in one XYZ file, the energy table, the predicted spectra on one grid, and one methods
-        paragraph for the whole set with its references.</Hint>
       {comparison.data?.methods_paragraph && (
         <>
-          <h3>Methods paragraph</h3>
+          <h3 className="mt-5 mb-2">Methods paragraph</h3>
           <CopyBlock label="methods paragraph" text={comparison.data.methods_paragraph} testId="set-methods-paragraph"
             className="methods rounded-md bg-head px-3 py-2 leading-relaxed whitespace-pre-line">{comparison.data.methods_paragraph}</CopyBlock>
           {!standIn && comparison.data.citations.length > 0 && (
             <>
-              <h3>References</h3>
+              <h3 className="mt-5 mb-2">References</h3>
               <CopyBlock as="ol" label="references" text={comparison.data.citations.map((c, i) => `${i + 1}. ${c.full}`).join("\n")}
                 className="list-decimal pl-5">{comparison.data.citations.map((c) => <li key={c.key}>{c.full}</li>)}</CopyBlock>
             </>
           )}
         </>
       )}
+      <h3 className="mt-5 mb-2">Other downloads</h3>
       <div className="my-2 flex flex-wrap gap-2">
         <Button type="button" variant="outline" disabled={results.length === 0} onClick={() => downloadText(`${name}-structures.xyz`,
           structuresXyz(results))}><Download />Download every structure (XYZ)</Button>
@@ -102,7 +105,9 @@ export function SetScreen({ setId }: { setId: string }) {
           JSON.stringify(results.map(({ out }) => out), null, 2) + "\n", "application/json")}><Download />Download the full results (JSON)</Button>
         <Button type="button" variant="outline" onClick={() => downloadText(`${name}-energies.csv`, csv(), "text/csv")}><Download />Download the energy table (CSV)</Button>
       </div>
-      <h2>Jobs</h2>
+    </Panel>
+    <Panel aria-labelledby="set-jobs-title">
+      <h2 id="set-jobs-title" className="mb-2">Jobs</h2>
       <ul className="my-2 flex flex-col gap-1.5">{jobs.map((j) => <li key={j.job_id} className="flex items-center gap-2"><Link to="/jobs/$jobId" params={{ jobId: j.job_id }}>{j.name}</Link> <StateBadge job={j} /></li>)}</ul>
       {jobs.some((j) => j.state === "queued") && (
         <Fieldset legend="Schedule the queued jobs of this set">
