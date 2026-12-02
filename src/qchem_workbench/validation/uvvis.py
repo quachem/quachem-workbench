@@ -170,6 +170,8 @@ def compare_devices(cpu: ExcitedStates, gpu: ExcitedStates) -> dict:
     """The per-state CPU-against-GPU differences of two UV-Vis blocks, states in energy order.
     A different number of singlet states is a problem."""
     a, b = singlets(cpu), singlets(gpu)
+    if not a and not b:
+        return {"problem": "no singlet states were computed on the cpu or the gpu"}
     if len(a) != len(b):
         return {"problem": f"{len(a)} singlet states on the cpu, {len(b)} on the gpu"}
     states = [{"index": k, "cpu_ev": x.energy_ev, "gpu_ev": y.energy_ev,
@@ -261,12 +263,13 @@ def compare_reference(reference: list[ReferenceState], block: ExcitedStates) -> 
             "passed": all(s["passed"] for s in states)}
 
 
-def a1_section(rows: list[dict], *, skipped_cases: list[str] | None = None,
+def a1_section(rows: list[dict], *, skipped: list[dict] | None = None,
+               skipped_cases: list[str] | None = None,
                no_reference_data: str | None = None) -> dict:
     section = {"tolerances": UV_VIS_A1_TOLERANCES, "tolerance_source": TOLERANCE_SOURCE,
                "basis": A1_BASIS, "matching_note": MATCHING_NOTE,
                "frozen_core_note": FROZEN_CORE_NOTE, "rows": rows,
-               "skipped_cases": skipped_cases or []}
+               "skipped": skipped or [], "skipped_cases": skipped_cases or []}
     if no_reference_data:
         section["no_reference_data"] = no_reference_data
     return section
@@ -278,9 +281,14 @@ def run_uvvis_a1(run: Callable[[JobSpec], JobOutcome], cases: list[A1Case] | Non
     reference data yet) runs nothing and says so in the section."""
     if not cases:
         return a1_section([], no_reference_data=NO_A1_DATA)
-    rows = []
+    rows, skipped = [], []
     for case in cases:
         for method in case.methods():
+            spec = UV_VIS_METHODS[method]
+            if not spec.gpu_enabled:
+                skipped.append({"molecule": case.id, "method": method,
+                                "reason": spec.gpu_source})
+                continue
             reference = [s for s in case.states if s.method == method]
             n = max(s.index for s in reference)
             outcome = run(JobSpec.make(
@@ -300,4 +308,4 @@ def run_uvvis_a1(run: Callable[[JobSpec], JobOutcome], cases: list[A1Case] | Non
             if problems:
                 row.update(passed=False, problem="; ".join(problems))
             rows.append(row)
-    return a1_section(rows)
+    return a1_section(rows, skipped=skipped)

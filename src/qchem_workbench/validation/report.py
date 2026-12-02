@@ -385,7 +385,7 @@ def _uvvis(section: dict) -> list[str]:
     if "error" in a1:
         lines += [f"The section failed: {a1['error']}", ""]
     if a1.get("no_reference_data"):
-        lines += [f"Tier A1 ran no jobs: {a1['no_reference_data']}.", ""]
+        lines += [f"Tier A1 ran no jobs because there is {a1['no_reference_data']}.", ""]
         if a1.get("skipped_cases"):
             lines += ["Cases the profile lists and the run skipped for that reason: "
                       f"{', '.join(a1['skipped_cases'])}.", ""]
@@ -411,6 +411,9 @@ def _uvvis(section: dict) -> list[str]:
                   f"{x['computed_ev']:.3f}", f"{x['reference_oscillator_strength']:.4f}",
                   f"{x['computed_oscillator_strength']:.4f}", _verdict(x["passed"])]
                  for x in r["states"]])
+    for s in a1.get("skipped", []):
+        lines += [f"{s['method']} for {s['molecule']} is not compared. The workbench records "
+                  f"that it does not run on the GPU in this engine version: {s['reason']}.", ""]
     return lines
 
 

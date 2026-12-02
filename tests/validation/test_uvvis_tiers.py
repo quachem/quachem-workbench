@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from qchem_workbench.core.inputfile import load_job_input
@@ -115,6 +117,14 @@ def test_uv_vis_a0_reports_different_state_counts_as_a_problem(fake_run_uv):
     assert section["rows"][0]["problem"] == "2 singlet states on the cpu, 1 on the gpu"
 
 
+def test_uv_vis_a0_reports_a_pair_with_no_singlet_states_on_either_device_as_a_problem(
+        fake_run_uv):
+    section = run_uvvis_a0(fake_run_uv(cpu=[], gpu=[]), [FORMALDEHYDE], ["cam-b3lyp"])
+    row = section["rows"][0]
+    assert row["passed"] is False
+    assert row["problem"] == "no singlet states were computed on the cpu or the gpu"
+
+
 def test_uv_vis_a0_states_are_compared_in_energy_order(fake_run_uv):
     section = run_uvvis_a0(fake_run_uv(cpu=[4.0, 8.6], gpu=[4.0, 8.6]), [FORMALDEHYDE],
                            ["cam-b3lyp"])
@@ -201,6 +211,22 @@ def test_uv_vis_a1_reports_a_reference_state_the_workbench_did_not_compute_as_a_
     section = run_uvvis_a1(fake_run_uv(cpu=[(4.0, 0.0)]), [case])
     assert section["rows"][0]["problem"] == ("the reference state 3 (third) has no computed "
                                              "singlet state: 1 were computed")
+
+
+def test_uv_vis_a1_lists_a_reference_method_not_enabled_on_the_gpu_as_skipped_and_runs_the_rest(
+        fake_run_uv, monkeypatch):
+    spec = UV_VIS_METHODS["b3lyp"]
+    monkeypatch.setitem(UV_VIS_METHODS, "b3lyp",
+                        replace(spec, gpu_enabled=False, gpu_source="test reason"))
+    specs = []
+    run = _recording(fake_run_uv(cpu=[(4.0, 0.0)]), specs)
+    case = _case(_ref(1, 4.0, 0.0, "b3lyp"), _ref(1, 4.0, 0.0, "pbe0"))
+    section = run_uvvis_a1(run, [case])
+    assert section["skipped"] == [{"molecule": "formaldehyde", "method": "b3lyp",
+                                   "reason": "test reason"}]
+    assert [s.label for s in specs] == ["formaldehyde pbe0 aug-cc-pvtz"]
+    assert [r["method"] for r in section["rows"]] == ["pbe0"]
+    assert section["rows"][0]["passed"] is True
 
 
 def test_uv_vis_a1_states_that_the_workbench_correlates_all_electrons_unlike_the_reference():
@@ -306,7 +332,7 @@ def test_the_report_states_that_tier_a1_has_no_reference_data_and_the_frozen_cor
     text = render_report(_smoke_results(tmp_path, fake_run_uv))
     assert "## UV-Vis, tier A0: CPU against GPU" in text
     assert "## UV-Vis, tier A1: published TDDFT excitations" in text
-    assert f"Tier A1 ran no jobs: {NO_A1_DATA}." in text
+    assert f"Tier A1 ran no jobs because there is {NO_A1_DATA}." in text
     assert "the workbench correlates all electrons" in text
     assert "| formaldehyde | cam-b3lyp | ethanol |" in text
 
