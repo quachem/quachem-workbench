@@ -6,7 +6,6 @@ for a paper."""
 
 import dataclasses
 import logging
-from datetime import UTC, datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query
@@ -105,12 +104,10 @@ def save_job_ir_annotations(job_id: str, body: IrAnnotationsIn, ctx: Ctx,
     try:
         record = IrAnnotations(
             peaks=body.peaks, trace=Trace(**body.trace.model_dump()) if body.trace else None,
-            scale_factor=body.scale_factor, fwhm=body.fwhm, updated_at=datetime.now(UTC),
-            route=who.route, actor=who.actor)
+            scale_factor=body.scale_factor, fwhm=body.fwhm, route=who.route, actor=who.actor)
     except ValidationError as exc:
         raise InputError(_validation_text(exc.errors())) from exc
-    store.save(record, base=body.base_updated_at)
-    return record
+    return store.save(record, base=body.base_updated_at)
 
 
 # The researcher's UV-Vis data saved with a job ----------------------------------------------
@@ -146,11 +143,10 @@ def save_job_uv_vis_annotations(job_id: str, body: UvVisAnnotationsIn, ctx: Ctx,
             bands=body.bands,
             trace=UvVisTrace(**body.trace.model_dump()) if body.trace else None,
             fwhm_ev=body.fwhm_ev, shift_ev=body.shift_ev, axis=body.axis,
-            updated_at=datetime.now(UTC), route=who.route, actor=who.actor)
+            route=who.route, actor=who.actor)
     except ValidationError as exc:
         raise InputError(_validation_text(exc.errors())) from exc
-    store.save(record, base=body.base_updated_at)
-    return record
+    return store.save(record, base=body.base_updated_at)
 
 
 # A job's spectra as files ------------------------------------------------------------------
