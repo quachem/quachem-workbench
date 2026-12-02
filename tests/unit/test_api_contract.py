@@ -558,7 +558,7 @@ EXAMPLES = [
                              "failed": 1, "cancelled": 0},
             "not_minimum": 0, "targets": ["local"],
             "calculations": [{"task": "single-point", "method": "hf", "basis": "def2-svp",
-                              "method_display": "HF/def2-SVP"}],
+                              "method_display": "HF/def2-SVP", "uv_vis_display": None}],
             "members": [FAILED_JOB]}}],
         "total": 2, "limit": 200, "offset": 0}),
     ("PriorityIn", {"priority": -3}),

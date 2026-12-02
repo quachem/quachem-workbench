@@ -13,7 +13,7 @@ export interface UvVisStep { method?: string; basis?: string; states?: number; s
   min_wavelength_nm?: number }
 
 /** A short description of a job's UV-Vis step, as the service writes uv_vis_display
- *  (uv_vis_description in src/qchem_workbench/core/uvvis.py). */
+ *  (uv_vis_description in src/qchem_workbench/core/spectrum_files.py). */
 export function uvVisDisplay(step: UvVisStep): string {
   const wanted = (step.method ?? "cam-b3lyp").toLowerCase();
   const spec = UV_VIS.uv_vis_methods.find((m) => m.name === wanted || m.display.toLowerCase() === wanted)

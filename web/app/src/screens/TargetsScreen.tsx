@@ -13,8 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { JobOut, TargetOut } from "../api/types";
 import { JOB_PAGE_SIZE } from "../api/port";
 import { useApi } from "../app/api-context";
-import { holdText, jobStatusText } from "../format/labels";
-import { TASK_LABEL } from "../format/labels";
+import { holdText, jobCalculation, jobStatusText } from "../format/labels";
 import { formatLocal } from "../format/time";
 import { targetView } from "../live/connection";
 import { useLink } from "../live/LiveProvider";
@@ -63,7 +62,7 @@ function Queue({ target }: { target: string }) {
         columns={[
           { header: "Order", cell: (j) => offset + rows.indexOf(j) + 1, className: "num" },
           { header: "Molecule", cell: (j) => j.name, fullText: (j) => j.name, className: "w-1/4" },
-          { header: "Calculation", cell: (j) => TASK_LABEL[j.task] },
+          { header: "Calculation", cell: (j) => jobCalculation(j), fullText: jobCalculation, className: "w-1/4" },
           { header: "Priority", cell: (j) => j.priority, className: "num" },
           { header: "Waits for", cell: (j) => <><StateBadge job={j} /> <span className="ml-1">{holdTexts(j).join("; ")}</span></>,
             fullText: waitsFor, className: "w-1/4" },

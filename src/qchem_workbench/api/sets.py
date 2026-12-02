@@ -7,6 +7,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 from fastapi.responses import Response
+from pydantic import TypeAdapter
 
 from ..core.bundle import OUTPUT_DIR, RESULT_FILE
 from ..core.errors import InputError
@@ -14,6 +15,8 @@ from ..core.isomers import IsomerInput, compare, result_isomer_input
 from ..core.methods import method_display
 from ..core.methods_text import set_citations, set_methods_paragraph
 from ..core.result import Result, is_stub, read_result
+from ..core.setting import ResolvedSetting
+from ..core.spectrum_files import uv_vis_description
 from ..core.spectrum_match import (
     BEST_MARGIN,
     COMMON_EXPLANATION,
@@ -101,12 +104,26 @@ def list_job_entries(ctx: Ctx, who: Who,
             job_count=sum(fact.state_counts.values()),
             state_counts=StateCounts(**fact.state_counts), not_minimum=fact.not_minimum,
             targets=fact.targets,
-            calculations=[SetCalculation(task=t, method=m, basis=b,
-                                         method_display=method_display(m, b))
-                          for t, m, b in fact.calculations],
+            calculations=_set_calculations(fact.calculations),
             members=members[key] if filtered else None)))
     return EntryPage(items=items, total=ctx.storage.entry_count(**filters), limit=limit,
                      offset=offset)
+
+
+_STEP = TypeAdapter(dict[str, ResolvedSetting])
+
+
+def _set_calculations(rows) -> list[SetCalculation]:
+    """The different calculations of a set's jobs: ground-state task and level plus the UV-Vis
+    step, each once, in the order of submission."""
+    found: dict[tuple[str, str, str, str | None], SetCalculation] = {}
+    for task, method, basis, step_json in rows:
+        step = (uv_vis_description(_STEP.validate_json(step_json))
+                if step_json is not None else None)
+        found.setdefault((task, method, basis, step), SetCalculation(
+            task=task, method=method, basis=basis, method_display=method_display(method, basis),
+            uv_vis_display=step))
+    return list(found.values())
 
 
 def _readable(ctx, job_id: str) -> Result | None:

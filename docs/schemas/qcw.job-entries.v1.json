@@ -782,13 +782,26 @@
         },
         "task": {
           "$ref": "#/$defs/Task"
+        },
+        "uv_vis_display": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A short description of the UV-Vis step the jobs of this calculation have, as on JobOut; null when they have none. A set whose jobs differ in the step lists each as its own calculation.",
+          "title": "Uv Vis Display"
         }
       },
       "required": [
         "task",
         "method",
         "basis",
-        "method_display"
+        "method_display",
+        "uv_vis_display"
       ],
       "title": "SetCalculation",
       "type": "object"

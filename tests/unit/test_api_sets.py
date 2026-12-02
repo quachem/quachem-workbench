@@ -1,10 +1,13 @@
 """The grouped job list: one entry per job outside a set and one per job set; and the
 comparison of a set's energies."""
 
+import json
 import math
 
 import pytest
 from helpers import finished_isomer_set
+
+from qchem_workbench.api.sets import _set_calculations
 
 ISOMERS = (("acetaldehyde", "CC=O"), ("vinyl alcohol", "C=CO"), ("oxirane", "C1CO1"))
 CALCULATION = ('[calculation]\ntask = "single-point"\nmethod = "hf"\nbasis = "def2-svp"\n'
@@ -66,7 +69,49 @@ def test_a_set_entry_names_the_targets_and_calculations_of_all_its_jobs(api_env)
     [entry] = _entries(api_env, q="oxirane")["items"]
     assert (entry["set"]["targets"], entry["set"]["calculations"]) == (
         ["local"], [{"task": "single-point", "method": "hf", "basis": "def2-svp",
-                     "method_display": "HF/def2-SVP"}])
+                     "method_display": "HF/def2-SVP", "uv_vis_display": None}])
+
+
+UV_VIS_STEP = '[calculation.uv_vis]\nsolvent = "ethanol"\n'
+
+
+def _post_with(api_env, step, molecules):
+    """A set of the given molecules with the UV-Vis step text after the calculation (or none)."""
+    text = CALCULATION + (step or "") + "".join(
+        f'[[molecule]]\nname = "{name}"\nsmiles = "{smiles}"\n' for name, smiles in molecules)
+    response = api_env.client.post(
+        "/api/v1/submissions", json={"project": api_env.project_id, "input_toml": text,
+                                     "set_name": "UV set"}, headers=api_env.auth())
+    assert response.status_code == 201, response.text
+
+
+def test_a_set_of_uv_vis_jobs_names_the_uv_vis_step_in_its_calculation(api_env):
+    _post_with(api_env, UV_VIS_STEP, ISOMERS)
+    [entry] = _entries(api_env)["items"]
+    assert [c["uv_vis_display"] for c in entry["set"]["calculations"]] == [
+        "UV-Vis, 10 singlet states, CAM-B3LYP/def2-TZVP, in ethanol (IEF-PCM)"]
+
+
+def test_a_set_of_jobs_without_a_uv_vis_step_has_no_uv_vis_display(api_env):
+    _isomers(api_env)
+    [entry] = _entries(api_env, q="oxirane")["items"]
+    assert [c["uv_vis_display"] for c in entry["set"]["calculations"]] == [None]
+
+
+def _stored_step(**request):
+    """A UV-Vis step as a job's stored spec holds it (what the index reads)."""
+    from qchem_workbench.core.calculation import CalculationRequest, resolve
+    calc = resolve(CalculationRequest(task="single-point", uv_vis=request))
+    return json.dumps({k: v.model_dump(mode="json") for k, v in calc.uv_vis.items()})
+
+
+def test_a_set_with_and_without_a_uv_vis_step_lists_two_calculations():
+    rows = [("single-point", "hf", "def2-svp", None),
+            ("single-point", "hf", "def2-svp", _stored_step(solvent="ethanol")),
+            ("single-point", "hf", "def2-svp", _stored_step(solvent="ethanol", states=10))]
+    assert [(c.method_display, c.uv_vis_display) for c in _set_calculations(rows)] == [
+        ("HF/def2-SVP", None),
+        ("HF/def2-SVP", "UV-Vis, 10 singlet states, CAM-B3LYP/def2-TZVP, in ethanol (IEF-PCM)")]
 
 
 def _statements(api_env, **params):

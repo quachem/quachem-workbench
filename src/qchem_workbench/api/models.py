@@ -559,6 +559,10 @@ class SetCalculation(BaseModel):
     method_display: str = Field(description=(
         "The method and basis set as researchers write them, such as r2SCAN-3c or "
         "B3LYP-D3(BJ)/def2-TZVP."))
+    uv_vis_display: str | None = Field(description=(
+        "A short description of the UV-Vis step the jobs of this calculation have, as on "
+        "JobOut; null when they have none. A set whose jobs differ in the step lists each "
+        "as its own calculation."))
 
 
 class SetSummaryOut(BaseModel):

@@ -4100,6 +4100,11 @@ export interface components {
              */
             method_display: string;
             task: components["schemas"]["Task"];
+            /**
+             * Uv Vis Display
+             * @description A short description of the UV-Vis step the jobs of this calculation have, as on JobOut; null when they have none. A set whose jobs differ in the step lists each as its own calculation.
+             */
+            uv_vis_display: string | null;
         };
         /** SetOut */
         SetOut: {

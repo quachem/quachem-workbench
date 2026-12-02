@@ -56,8 +56,10 @@ class SetFacts:
     state_counts: dict[str, int] = field(default_factory=dict)
     not_minimum: int = 0
     targets: list[str] = field(default_factory=list)
-    # (task, method, basis) of each different calculation, in the order of submission.
-    calculations: list[tuple[str, str, str]] = field(default_factory=list)
+    # (task, method, basis, UV-Vis step as stored JSON or None) of each different calculation, in
+    # the order of submission. The step is read from each job's stored spec, so an index built
+    # before the step was shown needs no migration.
+    calculations: list[tuple[str, str, str, str | None]] = field(default_factory=list)
 
 
 class Index:
@@ -253,16 +255,17 @@ class Index:
                 f"FROM jobs WHERE set_id IN ({marks}) GROUP BY set_id, state", ids):
             facts[set_id].state_counts[state] = count
             facts[set_id].not_minimum += not_minimum
-        for set_id, target, task, method, basis in self._db.execute(
+        for set_id, target, task, method, basis, uv_vis in self._db.execute(
                 "SELECT DISTINCT set_id, target, json_extract(spec_json, '$.calculation.task'), "
                 "json_extract(spec_json, '$.calculation.settings.method.value'), "
-                "json_extract(spec_json, '$.calculation.settings.basis.value') "
+                "json_extract(spec_json, '$.calculation.settings.basis.value'), "
+                "json_extract(spec_json, '$.calculation.uv_vis') "
                 f"FROM jobs WHERE set_id IN ({marks}) ORDER BY set_id, position", ids):
             fact = facts[set_id]
             if target not in fact.targets:
                 fact.targets.append(target)
-            if (task, method, basis) not in fact.calculations:
-                fact.calculations.append((task, method, basis))
+            if (task, method, basis, uv_vis) not in fact.calculations:
+                fact.calculations.append((task, method, basis, uv_vis))
         return facts
 
     def job_sets(self, set_ids: Iterable[str]) -> dict[str, JobSetRecord]:

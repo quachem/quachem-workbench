@@ -620,8 +620,10 @@ export class MockWorkbench implements WorkbenchApi {
         const ids = new Set(matching.filter((j) => j.set_id === set.set_id).map((j) => j.job_id));
         const calculations: SetSummaryOut["calculations"] = [];
         for (const j of all) {
-          if (!calculations.some((c) => c.task === j.task && c.method === j.method && c.basis === j.basis)) {
-            calculations.push({ task: j.task, method: j.method, basis: j.basis, method_display: j.method_display });
+          if (!calculations.some((c) => c.task === j.task && c.method === j.method && c.basis === j.basis
+            && c.uv_vis_display === j.uv_vis_display)) {
+            calculations.push({ task: j.task, method: j.method, basis: j.basis, method_display: j.method_display,
+              uv_vis_display: j.uv_vis_display });
           }
         }
         // As the service does: members only with a state filter or a search; GET /sets/{id} lists them otherwise.

@@ -8,7 +8,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useApi } from "../app/api-context";
 import type { JobEntry, JobOut, SetSummaryOut } from "../api/types";
-import { jobCalculation, setStateText, submittedFrom, TASK_LABEL } from "../format/labels";
+import { jobCalculation, setStateText, submittedFrom } from "../format/labels";
 import { formatLocal } from "../format/time";
 import { LastChecked, StateBadge, StatusBadge, type StatusTone } from "../ui/Badges";
 import { ProgressLine } from "../ui/Progress";
@@ -29,9 +29,9 @@ function setTone(s: SetSummaryOut): StatusTone {
 
 /** One calculation for a set whose jobs share it; otherwise the number of different ones. Every job
  *  of the set counts, whatever the filters show. */
-function setCalculation(s: SetSummaryOut): string {
+export function setCalculation(s: SetSummaryOut): string {
   const [only] = s.calculations;
-  return s.calculations.length === 1 && only ? `${TASK_LABEL[only.task]}, ${only.method_display}`
+  return s.calculations.length === 1 && only ? jobCalculation(only)
     : `${s.calculations.length} calculations`;
 }
 
