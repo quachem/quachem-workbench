@@ -346,6 +346,7 @@ def test_a_jobs_paper_bundle_draws_and_describes_the_uv_vis_spectrum_with_the_sa
     assert "+0.1 eV" in z.read("water-summary.txt").decode()
     readme = z.read("README.txt").decode()
     assert "water-uv-vis.csv: the computed UV-Vis spectrum" in readme
+    assert "a saved trace without them is not in this archive" in readme
 
 
 def test_a_jobs_paper_bundle_of_a_failed_uv_vis_step_has_no_uv_vis_files(uv_result_cam):

@@ -126,9 +126,11 @@ def uvvis_csv(sticks: Sequence[Stick], fwhm_ev: float, shift_ev: float, *,
 def jcamp_xydata(x: Sequence[float], y: Sequence[float], x_places: int) -> list[str]:
     """The ##FIRSTX to ##XYDATA lines of an equally spaced curve in JCAMP-DX 4.24 (McDonald and
     Wilks, Appl. Spectrosc. 1988, 42, 151): one X and one Y per line, in plain numbers (AFFN),
-    so any reader of the format reads the table without decompressing it."""
+    so any reader of the format reads the table without decompressing it. ##DELTAX is the
+    spacing of the equally spaced abscissa that strict readers expect with (X++(Y..Y))."""
     return [f"##FIRSTX={x[0]:.{x_places}f}", f"##LASTX={x[-1]:.{x_places}f}",
-            f"##NPOINTS={len(x)}", f"##FIRSTY={y[0]:.6g}", "##XYDATA=(X++(Y..Y))",
+            f"##DELTAX={x[1] - x[0]:.{x_places}f}", f"##NPOINTS={len(x)}",
+            f"##FIRSTY={y[0]:.6g}", "##XYDATA=(X++(Y..Y))",
             *(f"{a:.{x_places}f} {b:.6g}" for a, b in zip(x, y, strict=True))]
 
 
@@ -145,6 +147,7 @@ def uvvis_jcamp(sticks: Sequence[Stick], fwhm_ev: float, shift_ev: float, *, tit
         "##JCAMP-DX=4.24",
         "##DATA TYPE=UV/VIS SPECTRUM",
         "##ORIGIN=qchem-workbench (computed vertical excitations, broadened)",
+        "##OWNER=",
         *(f"$$ {' '.join(c.split())}" for c in comments),
         f"$$ Gaussian broadening, FWHM {_g(fwhm_ev)} eV, on the energy axis",
         shift_line,

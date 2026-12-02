@@ -1867,9 +1867,9 @@ def test_every_result_states_the_phase_of_each_of_its_calculations(uv_result_cam
     assert "gas phase" in methods_paragraph(uv_result_cam)
     from qchem_workbench.core.methods_text import set_methods_paragraph
 
-    gas_set = set_methods_paragraph([("water", uv_result_cam)])
+    gas_set = set_methods_paragraph([("water", uv_result_cam, None)])
     assert "all are gas-phase calculations" in gas_set and "gas phase" in gas_set
-    pcm_set = set_methods_paragraph([("water", uv_result_pcm)])
+    pcm_set = set_methods_paragraph([("water", uv_result_pcm, None)])
     assert "the ground-state calculations are gas-phase calculations" in pcm_set
     assert "all are gas-phase calculations" not in pcm_set
     assert "Solvent effects of ethanol" in pcm_set
@@ -1880,12 +1880,15 @@ def test_every_result_states_the_phase_of_each_of_its_calculations(uv_result_cam
 def test_every_uv_vis_spectrum_exported_states_its_broadening_width_and_any_energy_shift(
         api_env_with_uv_result):
     env, job_id = api_env_with_uv_result
+    base = None
     for fwhm, shift, line in ((0.3, 0.0, "# No energy shift"),
                               (0.5, -0.2, "# Uniform energy shift -0.2 eV (an empirical "
                                           "adjustment)")):
-        env.client.put(f"/api/v1/jobs/{job_id}/uv-vis-annotations", headers=env.auth(),
-                       json={"bands": [], "trace": None, "fwhm_ev": fwhm, "shift_ev": shift,
-                             "axis": "nm"})
+        saved = env.client.put(
+            f"/api/v1/jobs/{job_id}/uv-vis-annotations", headers=env.auth(),
+            json={"bands": [], "trace": None, "fwhm_ev": fwhm, "shift_ev": shift,
+                  "axis": "nm", "base_updated_at": base}).json()
+        base = saved["updated_at"]
         for fmt in ("csv", "jcamp"):
             text = env.client.get(f"/api/v1/jobs/{job_id}/spectrum", headers=env.auth(),
                                   params={"kind": "uv-vis", "format": fmt}).text

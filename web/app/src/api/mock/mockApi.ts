@@ -694,7 +694,7 @@ export class MockWorkbench implements WorkbenchApi {
   }
 
   /** The service's limits (storage/annotations.py): 2,000 bands, a trace of 20,000 points, a width of 0.01 to 2 eV
-   *  and a shift of -3 to 3 eV. A body without base_updated_at replaces whatever is saved. */
+   *  and a shift of -3 to 3 eV. A save based on an older record is refused with 409. */
   async saveUvVisAnnotations(jobId: string, body: UvVisAnnotationsIn): Promise<UvVisAnnotations> {
     this.ready();
     this.findJob(jobId);
@@ -714,7 +714,7 @@ export class MockWorkbench implements WorkbenchApi {
       throw new ApiError(422, `shift_ev: Value error, the energy shift must be between -3 and 3 eV; ${shift} eV was given`);
     }
     const savedAt = this.uvVisRecords.get(jobId)?.updated_at ?? null;
-    if (body.base_updated_at !== undefined && savedAt !== body.base_updated_at) {
+    if (savedAt !== (body.base_updated_at ?? null)) {
       throw new ApiError(409, "another window or the command line saved this job's UV-Vis data after it was read; " +
         "read it again and repeat the change");
     }

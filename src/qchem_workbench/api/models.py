@@ -1165,7 +1165,7 @@ class UvVisTraceIn(BaseModel):
     name: str = Field(max_length=200, description="The file the trace came from.")
     kind: Literal["absorbance", "epsilon", "log-epsilon"]
     # The service refuses more than 20,000 points with 413 (storage/annotations.py).
-    x_nm: list[FiniteFloat]
+    x_nm: list[Annotated[FiniteFloat, Field(gt=0)]]
     y: list[FiniteFloat]
 
 
@@ -1182,10 +1182,9 @@ class UvVisAnnotationsIn(BaseModel):
     shift_ev: FiniteFloat = Field(default=0.0, description=SHIFT_EV_DESCRIPTION,
                                   json_schema_extra=SHIFT_EV_LIMITS)
     axis: Literal["nm", "ev", "cm-1"] = Field(default="nm", description=AXIS_DESCRIPTION)
-    base_updated_at: datetime | None = Field(default=None, description=(
+    base_updated_at: datetime | None = Field(description=(
         "The updated_at of the record this change was based on, or null when it was based on "
-        "no saved record; the service answers 409 when the saved record has changed since. "
-        "Leave it out to replace whatever is saved."))
+        "no saved record. The service answers 409 when the saved record has changed since."))
 
     @field_validator("fwhm_ev")
     @classmethod

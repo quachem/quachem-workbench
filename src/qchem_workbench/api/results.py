@@ -26,7 +26,6 @@ from ..core.spectrum_files import (
 )
 from ..jobs.manager import InvalidOperation
 from ..storage.annotations import (
-    ANY_BASE,
     IrAnnotations,
     IrAnnotationStore,
     Trace,
@@ -150,8 +149,7 @@ def save_job_uv_vis_annotations(job_id: str, body: UvVisAnnotationsIn, ctx: Ctx,
             updated_at=datetime.now(UTC), route=who.route, actor=who.actor)
     except ValidationError as exc:
         raise InputError(_validation_text(exc.errors())) from exc
-    base = body.base_updated_at if "base_updated_at" in body.model_fields_set else ANY_BASE
-    store.save(record, base=base)
+    store.save(record, base=body.base_updated_at)
     return record
 
 

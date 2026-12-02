@@ -8021,7 +8021,7 @@
                 "type": "null"
               }
             ],
-            "description": "The updated_at of the record this change was based on, or null when it was based on no saved record; the service answers 409 when the saved record has changed since. Leave it out to replace whatever is saved.",
+            "description": "The updated_at of the record this change was based on, or null when it was based on no saved record. The service answers 409 when the saved record has changed since.",
             "title": "Base Updated At"
           },
           "fwhm_ev": {
@@ -8052,7 +8052,8 @@
           }
         },
         "required": [
-          "bands"
+          "bands",
+          "base_updated_at"
         ],
         "title": "UvVisAnnotationsIn",
         "type": "object"
@@ -8179,6 +8180,7 @@
           },
           "x_nm": {
             "items": {
+              "exclusiveMinimum": 0.0,
               "type": "number"
             },
             "title": "X Nm",
@@ -8222,6 +8224,7 @@
           },
           "x_nm": {
             "items": {
+              "exclusiveMinimum": 0.0,
               "type": "number"
             },
             "title": "X Nm",

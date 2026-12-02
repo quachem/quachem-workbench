@@ -394,7 +394,7 @@ def test_the_set_methods_paragraph_states_the_width_and_shift_saved_with_each_jo
     api_env.tick()
     api_env.client.put(f"/api/v1/jobs/{ids[1]}/uv-vis-annotations", headers=api_env.auth(),
                        json={"bands": [], "trace": None, "fwhm_ev": 0.5, "shift_ev": -0.2,
-                             "axis": "nm"})
+                             "axis": "nm", "base_updated_at": None})
     paragraphs = _comparison(api_env, submitted["set_id"])["methods_paragraph"].split("\n\n")
     assert len(paragraphs) == 2
     assert "0.3 eV full width" in paragraphs[0] and "shift" not in paragraphs[0]

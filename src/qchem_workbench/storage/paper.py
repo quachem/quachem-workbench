@@ -431,7 +431,9 @@ def _readme(entries: Sequence[PaperEntry], done: Sequence[PaperEntry],
     if missing:
         lines += ["", "These jobs have no completed result, so the archive holds no files for "
                   "them: " + ", ".join(missing) + "."]
-    lines += ["", "Files:", ""]
+    lines += ["", "A measured IR or UV-Vis trace saved with a job is exported only together with "
+              "measured peaks or bands: a saved trace without them is not in this archive.",
+              "", "Files:", ""]
     described = {
         "METHODS.md": "the methods paragraph and its numbered references",
         "README.txt": "this description",

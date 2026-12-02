@@ -4934,9 +4934,9 @@ export interface components {
             bands: components["schemas"]["Band"][];
             /**
              * Base Updated At
-             * @description The updated_at of the record this change was based on, or null when it was based on no saved record; the service answers 409 when the saved record has changed since. Leave it out to replace whatever is saved.
+             * @description The updated_at of the record this change was based on, or null when it was based on no saved record. The service answers 409 when the saved record has changed since.
              */
-            base_updated_at?: string | null;
+            base_updated_at: string | null;
             /**
              * Fwhm Ev
              * @description Gaussian broadening width (full width at half maximum) in eV, between 0.01 and 2.

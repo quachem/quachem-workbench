@@ -95,3 +95,11 @@ def test_an_unreadable_uv_vis_record_is_reported_with_its_file(tmp_path):
     (tmp_path / "researcher" / "uv-vis.json").write_text("{", encoding="utf-8")
     with pytest.raises(CorruptRecord, match="uv-vis.json is not a readable UV-Vis record"):
         UvVisAnnotationStore(tmp_path).load()
+
+
+@pytest.mark.parametrize("wavelength", [0.0, -250.0])
+def test_a_uv_vis_trace_point_at_or_below_zero_nm_is_refused(wavelength):
+    from qchem_workbench.storage.annotations import UvVisTrace
+
+    with pytest.raises(ValueError, match="greater than 0"):
+        UvVisTrace(name="t", kind="absorbance", x_nm=[300.0, wavelength], y=[0.1, 0.2])

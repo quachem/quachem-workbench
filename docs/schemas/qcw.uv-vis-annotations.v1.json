@@ -160,6 +160,7 @@
         },
         "x_nm": {
           "items": {
+            "exclusiveMinimum": 0,
             "type": "number"
           },
           "title": "X Nm",

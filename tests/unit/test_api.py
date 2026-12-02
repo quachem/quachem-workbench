@@ -1429,7 +1429,8 @@ def test_a_submission_whose_starting_record_bonds_an_atom_it_does_not_have_is_re
 # The researcher's UV-Vis data and a job's spectra ----------------------------------------------
 
 def _uv_put(env, job_id, **fields):
-    body = {"bands": [], "trace": None, "fwhm_ev": 0.3, "shift_ev": 0.0, "axis": "nm", **fields}
+    body = {"bands": [], "trace": None, "fwhm_ev": 0.3, "shift_ev": 0.0, "axis": "nm",
+            "base_updated_at": None, **fields}
     return env.client.put(f"/api/v1/jobs/{job_id}/uv-vis-annotations", json=body,
                           headers=env.auth())
 
@@ -1543,6 +1544,16 @@ def test_a_uv_vis_save_based_on_an_older_record_is_refused_with_409(api_env):
     assert (stale.status_code, saved["fwhm_ev"]) == (409, 0.5)
 
 
+def test_a_uv_vis_save_without_base_updated_at_is_refused_with_422_and_saves_nothing(api_env):
+    job_id = api_env.submit(1)["jobs"][0]["job_id"]
+    body = {"bands": [], "trace": None, "fwhm_ev": 0.5, "shift_ev": 0.0, "axis": "nm"}
+    r = api_env.client.put(f"/api/v1/jobs/{job_id}/uv-vis-annotations", json=body,
+                           headers=api_env.auth())
+    saved = api_env.client.get(f"/api/v1/jobs/{job_id}/uv-vis-annotations",
+                               headers=api_env.auth()).json()
+    assert (r.status_code, saved["fwhm_ev"], saved["updated_at"]) == (422, 0.3, None)
+
+
 def test_the_methods_route_lists_cam_b3lyp_for_uv_vis_and_not_for_ground_states(api_env):
     data = api_env.client.get("/api/v1/methods", headers=api_env.auth()).json()
     assert "cam-b3lyp" in [m["name"] for m in data["uv_vis_methods"]]
@@ -1551,3 +1562,9 @@ def test_the_methods_route_lists_cam_b3lyp_for_uv_vis_and_not_for_ground_states(
     assert {"name": "water", "epsilon": 78.3553, "refractive_index": 1.3328} in data["solvents"]
     assert (data["uv_vis_defaults"]["fwhm_ev"]["value"],
             data["uv_vis_defaults"]["fwhm_ev"]["provisional"]) == (0.3, True)
+
+
+def test_a_uv_vis_trace_with_a_wavelength_of_zero_is_refused_with_422(api_env):
+    job_id = api_env.submit(1)["jobs"][0]["job_id"]
+    trace = {"name": "t.csv", "kind": "absorbance", "x_nm": [0.0, 300.0], "y": [0.1, 0.2]}
+    assert _uv_put(api_env, job_id, trace=trace).status_code == 422

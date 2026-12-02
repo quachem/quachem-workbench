@@ -151,11 +151,8 @@ def finished_excited_states(result: Result) -> ExcitedStates | None:
     return block
 
 
-_uv_states = finished_excited_states
-
-
 def _low_lambda_states(result: Result) -> list[ExcitedState]:
-    block = _uv_states(result)
+    block = finished_excited_states(result)
     if block is None or not UV_VIS_METHODS[block.method].global_hybrid:
         return []
     return [st for st in block.states
@@ -166,7 +163,7 @@ def _uv_vis_sentences(result: Result, display: UvVisDisplay,
                       lambda_checked: bool | None = None) -> list[str]:
     """The UV-Vis sentences of ``result``. ``lambda_checked`` says whether the Λ sentence is
     included; it defaults to whether ``result`` itself has a state with a low Λ."""
-    block = _uv_states(result)
+    block = finished_excited_states(result)
     if block is None:
         return []
     uv = {k: v.value for k, v in result.provenance.settings_uv_vis.items()}
@@ -212,7 +209,7 @@ def _uv_vis_sentences(result: Result, display: UvVisDisplay,
 def uv_vis_warnings(result: Result) -> list[str]:
     """The warnings that go with a UV-Vis spectrum, in plain words; empty for a result without
     finished excited states."""
-    block = _uv_states(result)
+    block = finished_excited_states(result)
     if block is None:
         return []
     method = UV_VIS_METHODS[block.method]
@@ -245,7 +242,7 @@ def uv_vis_warnings(result: Result) -> list[str]:
 
 def _template(result: Result, display: UvVisDisplay | None = None) -> str:
     prov = result.provenance
-    block = _uv_states(result)
+    block = finished_excited_states(result)
     scope = ("The ground-state calculations are" if block is not None and block.solvation
              else "All calculations are")
     parts = [
@@ -314,7 +311,7 @@ def _subject(names: Sequence[str]) -> str:
 def _uv_key(result: Result) -> tuple | None:
     """The UV-Vis step's settings when it finished with states, so that jobs differing only in
     that step are described separately; None for a job without finished excited states."""
-    block = _uv_states(result)
+    block = finished_excited_states(result)
     if block is None:
         return None
     settings = tuple(sorted((k, repr(v.value))
@@ -323,9 +320,9 @@ def _uv_key(result: Result) -> tuple | None:
             block.device, block.solvation.solvent if block.solvation else None)
 
 
-# One job of a set: its name, its result and, optionally, the UV-Vis display saved with it
-# (None or left out: the default width and no shift).
-SetMember = tuple[str, Result] | tuple[str, Result, UvVisDisplay | None]
+# One job of a set: its name, its result and the UV-Vis display saved with it (None: the default
+# width and no shift).
+SetMember = tuple[str, Result, UvVisDisplay | None]
 
 
 def _level_key(result: Result, display: UvVisDisplay) -> tuple:
@@ -343,8 +340,8 @@ def _levels(results: Sequence[SetMember]
             ) -> list[tuple[list[tuple[str, Result]], UvVisDisplay]]:
     """The completed results grouped by level of theory, each group with its UV-Vis display."""
     groups: dict[tuple, tuple[list[tuple[str, Result]], UvVisDisplay]] = {}
-    for name, result, *rest in results:
-        display = (rest[0] if rest else None) or UvVisDisplay()
+    for name, result, saved in results:
+        display = saved or UvVisDisplay()
         if result.status == "completed" or result.keeps_ground_state:
             key = _level_key(result, display)
             groups.setdefault(key, ([], display))[0].append((name, result))
@@ -362,7 +359,8 @@ def _set_template(group: Sequence[tuple[str, Result]], display: UvVisDisplay) ->
     for _, r in group:
         ecp.update(r.provenance.ecp or {})
     engine = _engine(first, any(r.provenance.engine_patches for _, r in group), "each job's")
-    solvated = _uv_states(first) is not None and first.excited_states.solvation is not None
+    block = finished_excited_states(first)
+    solvated = block is not None and block.solvation is not None
     scope = "the ground-state calculations are" if solvated else "all are"
     parts = [f"Calculations on {_subject(names)} used {engine}, run through "
              f"qchem-workbench {prov.workbench_version}; {scope} gas-phase calculations.",

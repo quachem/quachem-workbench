@@ -653,7 +653,7 @@ def test_jobs_uv_vis_bands_lists_each_band_with_the_state_it_pairs_with(uv_cli_e
     job_id = _finished(tmp_path)
     runner.invoke(cli.app, ["jobs", "uv-vis-bands", job_id, "--set", "310 benzenoid"])
     out = runner.invoke(cli.app, ["jobs", "uv-vis-bands", job_id]).stdout
-    assert "  310 benzenoid  (state 1, +0.00 eV, -0 nm)" in out.splitlines()
+    assert "  310 benzenoid  (state 1, +0.00 eV, 0 nm)" in out.splitlines()
 
 
 def test_jobs_result_prints_a_uv_vis_section_with_one_line_per_state(uv_cli_env, tmp_path):
@@ -664,3 +664,9 @@ def test_jobs_result_prints_a_uv_vis_section_with_one_line_per_state(uv_cli_env,
     assert lines[first + 1] == ("    state  1    310.0 nm    4.000 eV  f = 0.1000  "
                                 "HOMO → LUMO (0.97)")
     assert len([line for line in lines if line.startswith("    state ")]) == 10
+
+
+def test_jobs_uv_vis_bands_refuses_an_overflowing_epsilon_with_a_message(cli_client):
+    code, body = _invoke("jobs", "uv-vis-bands", "job-1", "--set", "254 log e 400")
+    assert (code, body["error"]) == (2, '--set: line 1: "254 log e 400" has a molar absorption '
+                                        "coefficient too large to use")

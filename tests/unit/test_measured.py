@@ -60,3 +60,11 @@ def test_a_peak_list_reads_as_the_shared_fixture_says(case):
     from qchem_workbench.chem.measured import read_peak_entries
 
     assert [asdict(p) for p in read_peak_entries(case["text"])] == case["peaks"]
+
+
+@pytest.mark.parametrize("line", ["254 log e 400", "254 1e400"])
+def test_a_band_with_a_non_finite_epsilon_is_refused_with_its_line_number(line):
+    from qchem_workbench.chem.measured import read_band_entries
+
+    with pytest.raises(ValueError, match=f'line 2: "{line}" has a molar absorption coefficient'):
+        read_band_entries(f"205\n{line}")

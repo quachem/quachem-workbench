@@ -78,3 +78,9 @@ def test_the_ir_jcamp_reads_back_with_the_command_lines_jcamp_reader(completed_r
     assert (spectrum.x[0], spectrum.x[-1], len(spectrum.y), spectrum.kind) == (
         400.0, 4000.0, 1801, "absorbance")
     assert "##$QCW SCALE FACTOR=1" in text and "##$QCW LINE WIDTH=10 cm-1" in text
+
+
+def test_a_job_name_with_a_line_break_keeps_the_csv_column_line_fourth(uv_result_cam):
+    lines = uv_vis_csv("wa\nter", uv_result_cam, UvVisDisplay()).splitlines()
+    assert lines[0].startswith("# wa ter: computed UV-Vis spectrum")
+    assert lines[3] == "wavelength_nm,energy_ev,epsilon_l_per_mol_cm"

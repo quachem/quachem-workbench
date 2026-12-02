@@ -272,8 +272,15 @@ def read_band_entries(text: str) -> list[MeasuredBand]:
         rest = match.group(2).strip()
         epsilon = None
         if (log := _LOG_EPSILON.match(rest)) is not None:
-            epsilon, rest = 10 ** float(log.group(1)), log.group(2).strip()
+            try:
+                epsilon = 10 ** float(log.group(1))
+            except OverflowError:
+                epsilon = math.inf
+            rest = log.group(2).strip()
         elif (eps := _EPSILON.match(rest)) is not None:
             epsilon, rest = float(eps.group(1)), eps.group(2).strip()
+        if epsilon is not None and not math.isfinite(epsilon):
+            raise ValueError(f'line {index + 1}: "{line}" has a molar absorption coefficient '
+                             "too large to use")
         bands.append(MeasuredBand(wavelength_nm=value, epsilon=epsilon, label=rest))
     return bands

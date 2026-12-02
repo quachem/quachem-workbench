@@ -218,7 +218,7 @@ class UvVisTrace(BaseModel):
 
     name: str = Field(max_length=MAX_LABEL_CHARS, description="The file the trace came from.")
     kind: Literal["absorbance", "epsilon", "log-epsilon"]
-    x_nm: list[FiniteFloat]
+    x_nm: list[Annotated[FiniteFloat, Field(gt=0)]]
     y: list[FiniteFloat]
 
     @model_validator(mode="after")

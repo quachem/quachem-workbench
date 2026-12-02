@@ -108,6 +108,8 @@ export function frequenciesJcamp(name: string, modes: readonly Mode[], factor: n
     "##JCAMP-DX=4.24",
     "##DATA TYPE=INFRARED SPECTRUM",
     "##ORIGIN=qchem-workbench (predicted harmonic frequencies)",
+    // A peak table has no evenly spaced abscissa, so the file has no ##DELTAX.
+    "##OWNER=",
     ...(stub ? [`$$ ${STUB_EXPORT_LINE}`, `##LONG DATE=${STUB_EXPORT_LINE}`] : []),
     "$$ Gas-phase values; harmonic frequencies; intensities are computed IR intensities in km/mol",
     `$$ Scale factor ${factor} (${factor === 1 ? "unscaled" : "chosen by the researcher"})`,

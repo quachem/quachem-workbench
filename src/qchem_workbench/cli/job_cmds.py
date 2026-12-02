@@ -887,8 +887,9 @@ def _band_pairing(client: ServiceClient, job_id: str, bands: list[dict],
         if m.state_index is None:
             out.append(f"  (no computed state with f of {MIN_MATCH_F:g} or more)")
         else:
+            nm = round(m.difference_nm)  # an int, so a near-zero difference has no minus sign
             out.append(f"  (state {states[m.state_index]['index']}, {m.difference_ev:+.2f} eV, "
-                       f"{m.difference_nm:+.0f} nm)")
+                       f"{'0' if nm == 0 else f'{nm:+d}'} nm)")
     return out
 
 

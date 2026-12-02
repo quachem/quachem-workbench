@@ -120,6 +120,7 @@ def test_the_jcamp_export_gives_wavelength_in_nm_against_molar_absorptivity():
     assert (labels["FIRSTX"], labels["LASTX"], labels["NPOINTS"], len(rows)) == (
         "190.0", "800.0", "611", 611)
     assert rows[248 - 190] == (248.0, 8989.27)
+    assert (labels["DELTAX"], labels["OWNER"]) == ("1.0", "")
 
 
 def test_the_jcamp_export_states_the_width_and_the_shift_in_its_labels():

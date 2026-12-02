@@ -66,6 +66,7 @@ def _stub_lines(result: Result) -> list[str]:
 def uv_vis_csv(name: str, result: Result, display: UvVisDisplay) -> str:
     """The broadened UV-Vis spectrum as CSV, wavelength from 190 to 800 nm in 1 nm steps."""
     block = _block(name, result)
+    name = _flat(name)
     header = [*_stub_lines(result),
               f"{name}: computed UV-Vis spectrum, {uv_vis_level(block)}, {phase_label(block)}; "
               "epsilon in L mol-1 cm-1"]
@@ -84,6 +85,12 @@ def uv_vis_jcamp(name: str, result: Result, display: UvVisDisplay) -> str:
                        comments=comments)
 
 
+def _flat(text: str) -> str:
+    """One line: a job name with a line break must not push a non-comment line above the
+    column header."""
+    return " ".join(text.split())
+
+
 def _quoted(text: str) -> str:
     return '"' + text.replace('"', '""') + '"'
 
@@ -93,6 +100,7 @@ def uv_vis_states_csv(name: str, result: Result) -> str:
     oscillator strength, its Λ when the step computed one, whether it converged and its orbital
     pairs of weight 0.1 or more."""
     block = _block(name, result)
+    name = _flat(name)
     lines = [*(f"# {x}" for x in _stub_lines(result)),
              f"# {name}: computed vertical excitations, {uv_vis_level(block)}, "
              f"{phase_label(block)}",
@@ -130,6 +138,7 @@ def ir_csv(name: str, result: Result, factor: StartingFactor, fwhm: float) -> st
     """The broadened IR spectrum as CSV on a 2 cm-1 grid from 400 to 4000 cm-1, scaled by
     `factor`, imaginary modes left out."""
     x, y = _ir_curve(name, result, factor.factor, fwhm)
+    name = _flat(name)
     lines = [*(f"# {s}" for s in _stub_lines(result)),
              f"# {name}: predicted IR spectrum (Lorentzian bands, imaginary modes left out); "
              "gas-phase values; intensity in km/mol",
@@ -153,6 +162,7 @@ def ir_jcamp(name: str, result: Result, factor: StartingFactor, fwhm: float) -> 
         "##JCAMP-DX=4.24",
         "##DATA TYPE=INFRARED SPECTRUM",
         "##ORIGIN=qchem-workbench (predicted harmonic frequencies, broadened)",
+        "##OWNER=",
         *(f"$$ {c}" for c in comments),
         f"##$QCW SCALE FACTOR={factor.factor:g}",
         f"##$QCW LINE WIDTH={fwhm:g} cm-1",
