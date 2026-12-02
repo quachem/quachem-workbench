@@ -9,12 +9,13 @@ import type { JobOut, TargetOut } from "../api/types";
 import { useApi } from "../app/api-context";
 import { useRememberProject } from "../app/current-project";
 import { Breadcrumbs } from "../ui/Breadcrumbs";
-import { STATE_LABEL, submittedBy, TASK_LABEL } from "../format/labels";
+import { jobCalculation, STATE_LABEL, submittedBy } from "../format/labels";
 import { formatLocal, fromLocalInput, toLocalInput } from "../format/time";
 import { ExportPanel, ProvenancePanel, ResultSummaryPanel, StructurePanel } from "../results/ResultPanels";
 import { isStub } from "../chem/stub";
 import { OptimisationSteps } from "../results/OptimisationSteps";
 import { SpectrumView } from "../results/SpectrumView";
+import { UvVisView } from "../results/UvVisView";
 import { ErrorNote, HoldList, LastChecked, Marking, ProvisionalNote, StateBadge, StateConfirmation, StubNotice } from "../ui/Badges";
 import { ConfirmDialog } from "../ui/Dialog";
 import { ProgressPanel } from "../ui/Progress";
@@ -35,7 +36,7 @@ function approvalReasons(j: JobOut): string {
   return reasons.length ? `: ${reasons.join("; ")}` : "";
 }
 
-type Tab = "summary" | "structure" | "spectrum" | "export" | "provenance";
+type Tab = "summary" | "structure" | "spectrum" | "uvvis" | "export" | "provenance";
 
 function Tabs({ tabs, current, onChange }: { tabs: { id: Tab; label: string }[]; current: Tab;
   onChange: (t: Tab) => void }) {
@@ -121,6 +122,7 @@ export function JobScreen({ jobId }: { jobId: string }) {
   const tabs: { id: Tab; label: string }[] = [{ id: "summary", label: "Summary" }];
   if (out?.result.final_molecule) tabs.push({ id: "structure", label: "Structure" });
   if (out?.result.vibrations) tabs.push({ id: "spectrum", label: "IR spectrum" });
+  if (out?.result.excited_states) tabs.push({ id: "uvvis", label: "UV-Vis spectrum" });
   if (out && (out.summary.status === "completed" || out.summary.ground_state_kept)) tabs.push({ id: "export", label: "Export" });
   if (out) tabs.push({ id: "provenance", label: "Provenance" });
   const shown = tabs.some((t) => t.id === tab) ? tab : "summary";
@@ -155,7 +157,7 @@ export function JobScreen({ jobId }: { jobId: string }) {
           <p className="mb-2"><Link to="/sets/$setId" params={{ setId: j.set_id }}>Part of job set: {j.set_name}</Link></p>
         )}
         <Facts>
-          <dt>Calculation</dt><dd>{TASK_LABEL[j.task]}, {j.method_display}</dd>
+          <dt>Calculation</dt><dd>{jobCalculation(j)}</dd>
           <dt>Target</dt><dd>{j.target}</dd>
           <dt>Submitted</dt><dd>{formatLocal(j.created_at)}; {submittedBy(j)}</dd>
           {j.approval !== "not_required" && <><dt>Approval</dt><dd>{APPROVAL_TEXT[j.approval]}{approvalReasons(j)}</dd></>}
@@ -178,6 +180,7 @@ export function JobScreen({ jobId }: { jobId: string }) {
             {shown === "summary" && <><ResultSummaryPanel out={out} onShowMode={out.result.vibrations ? showModes : undefined} /><OptimisationSteps result={out.result} /></>}
             {shown === "structure" && <StructurePanel job={j} out={out} />}
             {shown === "spectrum" && <SpectrumView job={j} out={out} highlightModes={highlightModes} />}
+            {shown === "uvvis" && <UvVisView job={j} out={out} />}
             {shown === "export" && <ExportPanel job={j} out={out} labels={labels} />}
             {shown === "provenance" && <ProvenancePanel job={j} out={out} labels={labels} />}
           </div>

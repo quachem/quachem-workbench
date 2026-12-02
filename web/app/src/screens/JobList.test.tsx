@@ -8,6 +8,7 @@ import type { JobState, SetSummaryOut } from "../api/types";
 import { ApiProvider } from "../app/api-context";
 import { setStateText, submittedFrom } from "../format/labels";
 import { LiveProvider } from "../live/LiveProvider";
+import { setCalculation } from "./JobList";
 import { JobsScreen } from "./JobsScreen";
 
 const counts = (c: Partial<Record<JobState, number>>) => ({ queued: 0, submitted: 0, running: 0, finished: 0, failed: 0, cancelled: 0, ...c });
@@ -22,6 +23,24 @@ describe("the state of a job set in one line", () => {
     [counts({ finished: 3 }), 1, "3 of 3 finished, 1 not a minimum"],
   ])("reads %j with %i not minimum as %s", (state_counts, not_minimum, text) => {
     expect(setStateText({ job_count: 3, state_counts, not_minimum } as SetSummaryOut)).toBe(text);
+  });
+});
+
+describe("the calculation of a job set in one line", () => {
+  const hf = { task: "single-point", method: "hf", basis: "def2-svp", method_display: "HF/def2-SVP" } as const;
+  const step = "UV-Vis, 10 singlet states, CAM-B3LYP/def2-TZVP, in ethanol (IEF-PCM)";
+  const of = (calculations: SetSummaryOut["calculations"]) => ({ calculations }) as SetSummaryOut;
+
+  it("names the UV-Vis step of a set whose jobs all have it", () => {
+    expect(setCalculation(of([{ ...hf, uv_vis_display: step }]))).toBe(`Single point, HF/def2-SVP; then ${step}`);
+  });
+
+  it("names no step for a set whose jobs have none", () => {
+    expect(setCalculation(of([{ ...hf, uv_vis_display: null }]))).toBe("Single point, HF/def2-SVP");
+  });
+
+  it("counts two calculations for a set with and without the step", () => {
+    expect(setCalculation(of([{ ...hf, uv_vis_display: null }, { ...hf, uv_vis_display: step }]))).toBe("2 calculations");
   });
 });
 

@@ -6,7 +6,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "../api/port";
-import type { IrAnnotations, IrAnnotationsIn } from "../api/types";
+import type { WorkbenchApi } from "../api/port";
+import type { IrAnnotations, IrAnnotationsIn, UvVisAnnotations, UvVisAnnotationsIn } from "../api/types";
 import { useApi } from "../app/api-context";
 
 export const SAVE_PAUSE_MS = 1000;
@@ -14,19 +15,35 @@ export const SAVE_PAUSE_MS = 1000;
 export type SaveState = { kind: "idle" } | { kind: "saving" } | { kind: "saved" } | { kind: "conflict" }
   | { kind: "failed"; message: string };
 
-/** What the researcher reads about the saved IR data, or nothing before the first change. */
-export function saveText(state: SaveState): string {
+/** What the researcher reads about the saved data (IR data by default), or nothing before the first change. */
+export function saveText(state: SaveState, noun = "IR data"): string {
   switch (state.kind) {
     case "idle": return "";
     case "saving": return "Saving…";
     case "saved": return "Saved with the job";
-    case "conflict": return "Another window or the command line changed the IR data saved with this job, so the " +
+    case "conflict": return `Another window or the command line changed the ${noun} saved with this job, so the ` +
       "workbench shows the saved version. Repeat your change if you still want it.";
-    case "failed": return `The workbench could not save the IR data with the job: ${state.message}`;
+    case "failed": return `The workbench could not save the ${noun} with the job: ${state.message}`;
   }
 }
 
 export type IrChange = Omit<IrAnnotationsIn, "base_updated_at">;
+export type UvVisChange = Omit<UvVisAnnotationsIn, "base_updated_at">;
+
+/** The routes of one kind of saved record: the IR data and the UV-Vis data are read and saved the same way. */
+interface RecordRoutes<R, C> {
+  key: string;
+  read: (api: WorkbenchApi, jobId: string) => Promise<R>;
+  save: (api: WorkbenchApi, jobId: string, change: C, base: string | null, keepalive: boolean) => Promise<R>;
+}
+
+const IR_ROUTES: RecordRoutes<IrAnnotations, IrChange> = { key: "ir-annotations",
+  read: (api, id) => api.irAnnotations(id),
+  save: (api, id, change, base, keepalive) => api.saveIrAnnotations(id, { ...change, base_updated_at: base }, { keepalive }) };
+
+const UV_VIS_ROUTES: RecordRoutes<UvVisAnnotations, UvVisChange> = { key: "uv-vis-annotations",
+  read: (api, id) => api.uvVisAnnotations(id),
+  save: (api, id, change, base, keepalive) => api.saveUvVisAnnotations(id, { ...change, base_updated_at: base }, { keepalive }) };
 
 /**
  * Read the saved record once it is fetched after the tab opens and hand it to `apply`; save the
@@ -34,14 +51,23 @@ export type IrChange = Omit<IrAnnotationsIn, "base_updated_at">;
  * (`readError` says why).
  */
 export function useSavedIr(jobId: string, apply: (record: IrAnnotations) => void) {
+  return useSavedRecord(IR_ROUTES, jobId, apply);
+}
+
+/** The same for the UV-Vis data (GET and PUT /jobs/{job_id}/uv-vis-annotations). */
+export function useSavedUvVis(jobId: string, apply: (record: UvVisAnnotations) => void) {
+  return useSavedRecord(UV_VIS_ROUTES, jobId, apply);
+}
+
+function useSavedRecord<R extends { updated_at?: string | null }, C>(routes: RecordRoutes<R, C>, jobId: string, apply: (record: R) => void) {
   const api = useApi();
   const client = useQueryClient();
-  const saved = useQuery({ queryKey: ["ir-annotations", jobId], queryFn: () => api.irAnnotations(jobId),
+  const saved = useQuery({ queryKey: [routes.key, jobId], queryFn: () => routes.read(api, jobId),
     refetchOnMount: "always", retry: false });
   const fresh = saved.isFetchedAfterMount;
   const applied = useRef(false);
   const base = useRef<string | null>(null);
-  const pending = useRef<IrChange | null>(null);
+  const pending = useRef<C | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const chain = useRef<Promise<void>>(Promise.resolve());
   const mounted = useRef(true);
@@ -67,16 +93,16 @@ export function useSavedIr(jobId: string, apply: (record: IrAnnotations) => void
     chain.current = chain.current.then(async () => {
       show({ kind: "saving" });
       try {
-        const record = await api.saveIrAnnotations(jobId, { ...change, base_updated_at: base.current }, { keepalive });
+        const record = await routes.save(api, jobId, change, base.current, keepalive);
         base.current = record.updated_at ?? null;
-        client.setQueryData(["ir-annotations", jobId], record);
+        client.setQueryData([routes.key, jobId], record);
         show({ kind: "saved" });
       } catch (error) {
         if (error instanceof ApiError && error.status === 409) {
-          const record = await api.irAnnotations(jobId).catch(() => null);
+          const record = await routes.read(api, jobId).catch(() => null);
           if (record) {
             base.current = record.updated_at ?? null;
-            client.setQueryData(["ir-annotations", jobId], record);
+            client.setQueryData([routes.key, jobId], record);
             if (mounted.current) applyRef.current(record);
           }
           show({ kind: "conflict" });
@@ -85,7 +111,7 @@ export function useSavedIr(jobId: string, apply: (record: IrAnnotations) => void
         }
       }
     });
-  }, [api, client, jobId]);
+  }, [api, client, jobId, routes]);
 
   useEffect(() => {
     mounted.current = true;
@@ -98,7 +124,7 @@ export function useSavedIr(jobId: string, apply: (record: IrAnnotations) => void
     };
   }, [flush]);
 
-  const schedule = (change: IrChange) => {
+  const schedule = (change: C) => {
     pending.current = change;
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => flush(), SAVE_PAUSE_MS);

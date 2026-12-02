@@ -1,8 +1,19 @@
 """The researcher's IR data saved with a job (storage/annotations.py)."""
 
+from datetime import UTC, datetime, timedelta
+
 import pytest
 
-from qchem_workbench.storage.annotations import IrAnnotations, IrAnnotationStore, Peak, Trace
+from qchem_workbench.storage import annotations
+from qchem_workbench.storage.annotations import (
+    IrAnnotations,
+    IrAnnotationStore,
+    Peak,
+    StaleRecord,
+    Trace,
+    UvVisAnnotations,
+    UvVisAnnotationStore,
+)
 from qchem_workbench.storage.base import CorruptRecord
 
 
@@ -103,3 +114,30 @@ def test_a_uv_vis_trace_point_at_or_below_zero_nm_is_refused(wavelength):
 
     with pytest.raises(ValueError, match="greater than 0"):
         UvVisTrace(name="t", kind="absorbance", x_nm=[300.0, wavelength], y=[0.1, 0.2])
+
+
+TICK = datetime(2026, 12, 2, 8, 0, tzinfo=UTC)
+
+
+def test_two_saves_in_one_clock_tick_get_different_stamps(tmp_path, monkeypatch):
+    monkeypatch.setattr(annotations, "_now", lambda: TICK)
+    store = IrAnnotationStore(tmp_path)
+    first = store.save(IrAnnotations(scale_factor=0.97), base=None)
+    second = store.save(IrAnnotations(scale_factor=0.95), base=first.updated_at)
+    assert (first.updated_at, second.updated_at) == (TICK, TICK + timedelta(microseconds=1))
+
+
+def test_a_stale_save_in_the_same_clock_tick_as_a_newer_save_is_refused(tmp_path, monkeypatch):
+    monkeypatch.setattr(annotations, "_now", lambda: TICK)
+    store = IrAnnotationStore(tmp_path)
+    first = store.save(IrAnnotations(scale_factor=0.97), base=None)
+    store.save(IrAnnotations(scale_factor=0.95), base=first.updated_at)
+    with pytest.raises(StaleRecord):
+        store.save(IrAnnotations(scale_factor=0.90), base=first.updated_at)
+    assert store.load().scale_factor == 0.95
+
+
+def test_the_saved_record_carries_the_stamp_the_store_gave_it(tmp_path, monkeypatch):
+    monkeypatch.setattr(annotations, "_now", lambda: TICK)
+    saved = UvVisAnnotationStore(tmp_path).save(UvVisAnnotations(fwhm_ev=0.4), base=None)
+    assert (saved.updated_at, UvVisAnnotationStore(tmp_path).load().updated_at) == (TICK, TICK)

@@ -371,8 +371,9 @@ GPU_UNAVAILABLE_LINE = ("the job stopped before the calculation started, because
 
 
 def job_line(job: dict) -> str:
+    uv_vis = f"; then {job['uv_vis_display']}" if job.get("uv_vis_display") else ""
     line = (f"{job['job_id']}  {job['state']:<9}  {job['name']}  ({job['task']}, "
-            f"{job['method']}, target {job['target']})")
+            f"{job['method']}{uv_vis}, target {job['target']})")
     if job["outcome"] == "failed" and job.get("outcome_reason") == "gpu_unavailable":
         line += "  " + GPU_UNAVAILABLE_LINE
     elif job["outcome"] == "failed":

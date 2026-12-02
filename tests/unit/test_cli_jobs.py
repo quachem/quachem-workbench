@@ -670,3 +670,16 @@ def test_jobs_uv_vis_bands_refuses_an_overflowing_epsilon_with_a_message(cli_cli
     code, body = _invoke("jobs", "uv-vis-bands", "job-1", "--set", "254 log e 400")
     assert (code, body["error"]) == (2, '--set: line 1: "254 log e 400" has a molar absorption '
                                         "coefficient too large to use")
+
+
+def test_jobs_show_text_names_the_uv_vis_step_after_the_ground_state_method(cli_client, tmp_path):
+    path = tmp_path / "uv.toml"
+    path.write_text(_input(tmp_path).read_text(encoding="utf-8").replace(
+        "\n[[molecule]]", '\n[calculation.uv_vis]\nspin = "both"\n\n[[molecule]]', 1),
+        encoding="utf-8")
+    code, body = _invoke("submit", str(path), "--project", "Test")
+    assert code == 0, body
+    job_id = body["jobs"][0]["job_id"]
+    result = runner.invoke(cli.app, ["jobs", "show", job_id])
+    assert ("(single-point, hf; then UV-Vis, 10 singlet and triplet states, "
+            "CAM-B3LYP/def2-TZVP, target ") in result.stdout

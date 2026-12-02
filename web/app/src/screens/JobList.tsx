@@ -8,7 +8,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useApi } from "../app/api-context";
 import type { JobEntry, JobOut, SetSummaryOut } from "../api/types";
-import { setStateText, submittedFrom, TASK_LABEL } from "../format/labels";
+import { jobCalculation, setStateText, submittedFrom } from "../format/labels";
 import { formatLocal } from "../format/time";
 import { LastChecked, StateBadge, StatusBadge, type StatusTone } from "../ui/Badges";
 import { ProgressLine } from "../ui/Progress";
@@ -29,14 +29,10 @@ function setTone(s: SetSummaryOut): StatusTone {
 
 /** One calculation for a set whose jobs share it; otherwise the number of different ones. Every job
  *  of the set counts, whatever the filters show. */
-function setCalculation(s: SetSummaryOut): string {
+export function setCalculation(s: SetSummaryOut): string {
   const [only] = s.calculations;
-  return s.calculations.length === 1 && only ? `${TASK_LABEL[only.task]}, ${only.method_display}`
+  return s.calculations.length === 1 && only ? jobCalculation(only)
     : `${s.calculations.length} calculations`;
-}
-
-function jobCalculation(j: JobOut) {
-  return <>{TASK_LABEL[j.task]}, {j.method_display}</>;
 }
 
 function submitted(at: string, from: Pick<JobOut, "route" | "actor"> | undefined) {
@@ -77,7 +73,7 @@ export function JobList({ entries, label, empty, expandFirst = false }: {
       fullText: (r) => (r.kind === "set" ? r.set.name : r.job.name) },
     { header: "Calculation", className: "w-2/5",
       cell: (r) => (r.kind === "set" ? setCalculation(r.set) : jobCalculation(r.job)),
-      fullText: (r) => (r.kind === "set" ? setCalculation(r.set) : `${TASK_LABEL[r.job.task]}, ${r.job.method_display}`) },
+      fullText: (r) => (r.kind === "set" ? setCalculation(r.set) : jobCalculation(r.job)) },
     { header: "State", cell: (r) => (r.kind === "set"
       ? <StatusBadge tone={setTone(r.set)} data-testid="set-state">{setStateText(r.set)}</StatusBadge>
       : <><StateBadge job={r.job} /><ProgressLine job={r.job} /></>) },

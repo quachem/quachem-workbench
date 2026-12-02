@@ -17,7 +17,7 @@ describe("the JCAMP-DX export of predicted frequencies", () => {
   });
 
   it("reads back with the workbench's own JCAMP-DX reader", () => {
-    const s = parseJcamp(frequenciesJcamp("water", MODES, 0.97));
+    const s = parseJcamp(frequenciesJcamp("water", MODES, 0.97), "wavenumber");
     expect(s.x).toEqual([1588.9958, 3753.415]);
     expect(s.y).toEqual([77.262, 4.162]);
     expect(s.kind).toBe("absorbance"); // intensities in km/mol run up, like absorbance
@@ -27,10 +27,10 @@ describe("the JCAMP-DX export of predicted frequencies", () => {
     const text = frequenciesJcamp("water", MODES, 1);
     expect(text).toContain("##XUNITS=1/CM");
     expect(text).toContain("##YUNITS=INTENSITY (KM/MOL)");
-    expect(parseJcamp(text.replace("INTENSITY (KM/MOL)", "TRANSMITTANCE")).kind).toBe("transmittance");
-    expect(() => parseJcamp(text.replace("INTENSITY (KM/MOL)", "REFLECTANCE")))
+    expect(parseJcamp(text.replace("INTENSITY (KM/MOL)", "TRANSMITTANCE"), "wavenumber").kind).toBe("transmittance");
+    expect(() => parseJcamp(text.replace("INTENSITY (KM/MOL)", "REFLECTANCE"), "wavenumber"))
       .toThrow("the y axis is in REFLECTANCE, which the comparison cannot read");
-    expect(parseJcamp(text.replace(/##YUNITS=.*\n/, "")).kind).toBe("absorbance");
+    expect(parseJcamp(text.replace(/##YUNITS=.*\n/, ""), "wavenumber").kind).toBe("absorbance");
   });
 
   it("states that a stand-in result is stand-in data in the title, in a comment and in a data line", () => {
@@ -40,7 +40,7 @@ describe("the JCAMP-DX export of predicted frequencies", () => {
     expect(lines).toContain(`$$ ${STUB_EXPORT_LINE}`);
     expect(lines).toContain(`##LONG DATE=${STUB_EXPORT_LINE}`);
     expect(text).toContain("$$ Scale factor 1 (unscaled)");
-    expect(parseJcamp(text).title).toBe("STAND-IN DATA - water");
+    expect(parseJcamp(text, "wavenumber").title).toBe("STAND-IN DATA - water");
   });
 
   it("keeps a job name with line breaks on one line", () => {

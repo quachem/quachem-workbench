@@ -14,7 +14,7 @@ import type {
 import { nextOpening, parseWindow, windowOpen } from "../../schedule/windows";
 import basisJson from "./basis.json";
 import methodsJson from "./methods.json";
-import { methodDisplay } from "./methodDisplay";
+import { methodDisplay, uvVisDisplay, type UvVisStep } from "./methodDisplay";
 import depictionSvg from "./depiction.svg?raw";
 import preparedJson from "./prepared.json";
 import { zipFiles } from "./zip";
@@ -204,13 +204,14 @@ function slug(text: string): string {
 
 /** The names and task of an input built by submit/jobInput.ts. */
 export function readSubmittedInput(text: string): { task: Task; method: string | null;
-  basis: string | null; uvVis: boolean; molecules: { name: string; smiles: string | null; atoms: number }[] } {
+  basis: string | null; uvVis: boolean; uvVisDisplay: string | null; molecules: { name: string; smiles: string | null; atoms: number }[] } {
   const value = (line: string) => JSON.parse(line.slice(line.indexOf("=") + 1).trim()) as unknown;
   let task: Task = "single-point";
   let method: string | null = null;
   let basis: string | null = null;
   const molecules: { name: string; smiles: string | null; atoms: number }[] = [];
   let uvVis = false;
+  const step: UvVisStep = {};
   // The section a line belongs to, so that the UV-Vis step's method and basis are not read as
   // the ground state's.
   let section = "";
@@ -221,6 +222,11 @@ export function readSubmittedInput(text: string): { task: Task; method: string |
     if (line === "[[molecule]]") molecules.push({ name: "", smiles: null, atoms: 1 });
     const current = molecules[molecules.length - 1];
     const ground = section === "[calculation]" || section === "";
+    if (section === "[calculation.uv_vis]") {
+      for (const key of ["method", "basis", "states", "spin", "solvent", "min_wavelength_nm"] as const) {
+        if (line.startsWith(`${key} =`)) Object.assign(step, { [key]: value(line) });
+      }
+    }
     if (ground && line.startsWith("task =")) task = value(line) as Task;
     else if (ground && line.startsWith("method =")) method = value(line) as string;
     else if (ground && line.startsWith("basis =")) basis = value(line) as string;
@@ -233,7 +239,7 @@ export function readSubmittedInput(text: string): { task: Task; method: string |
   if (molecules.length === 0) {
     throw new ApiError(422, "the job input needs at least one [[molecule]] entry");
   }
-  return { task, method, basis, uvVis, molecules };
+  return { task, method, basis, uvVis, uvVisDisplay: uvVis ? uvVisDisplay(step) : null, molecules };
 }
 
 /** Which stored result a submitted molecule finishes with. */
@@ -558,7 +564,7 @@ export class MockWorkbench implements WorkbenchApi {
       route: "interface", actor: null, approval_reasons: [], target: body.target ?? "local",
       not_before: body.not_before ?? null, after: body.after ?? [],
       priority: body.priority ?? 0, set_name: body.set_name ?? null,
-      method: input.method, basis: input.basis, uvVis: input.uvVis });
+      method: input.method, basis: input.basis, uvVis: input.uvVis, uvVisDisplay: input.uvVisDisplay });
     this.tick();
     return { ...out, jobs: out.jobs.map((j) => structuredClone(this.jobsById.get(j.job_id)!.out)) };
   }
@@ -614,8 +620,10 @@ export class MockWorkbench implements WorkbenchApi {
         const ids = new Set(matching.filter((j) => j.set_id === set.set_id).map((j) => j.job_id));
         const calculations: SetSummaryOut["calculations"] = [];
         for (const j of all) {
-          if (!calculations.some((c) => c.task === j.task && c.method === j.method && c.basis === j.basis)) {
-            calculations.push({ task: j.task, method: j.method, basis: j.basis, method_display: j.method_display });
+          if (!calculations.some((c) => c.task === j.task && c.method === j.method && c.basis === j.basis
+            && c.uv_vis_display === j.uv_vis_display)) {
+            calculations.push({ task: j.task, method: j.method, basis: j.basis, method_display: j.method_display,
+              uv_vis_display: j.uv_vis_display });
           }
         }
         // As the service does: members only with a state filter or a search; GET /sets/{id} lists them otherwise.
@@ -798,7 +806,7 @@ export class MockWorkbench implements WorkbenchApi {
       molecules: [{ name: old.out.name, result: old.result, atoms: old.atoms }],
       route: "interface", actor: null, approval_reasons: [], target: target ?? old.out.target,
       not_before: null, after: [], priority: 0, set_name: null, rerun_of: jobId,
-      method: old.out.method, basis: old.out.basis, uvVis: old.uvVis });
+      method: old.out.method, basis: old.out.basis, uvVis: old.uvVis, uvVisDisplay: old.out.uv_vis_display });
     this.tick();
     return out;
   }
@@ -1532,7 +1540,7 @@ export class MockWorkbench implements WorkbenchApi {
     actor: string | null; molecules: { name: string; result: string; atoms: number; reasons?: string[] }[];
     approval_reasons: string[]; submission_reasons?: string[]; target: string; not_before: string | null; after: string[];
     priority: number; set_name: string | null; rerun_of?: string; method?: string | null;
-    basis?: string | null; uvVis?: boolean }): SubmissionOut {
+    basis?: string | null; uvVis?: boolean; uvVisDisplay?: string | null }): SubmissionOut {
     const now = this.clock.now();
     const setId = spec.molecules.length > 1 || spec.set_name ? this.id("set") : null;
     const projectName = this.findProject(spec.project_id).name;
@@ -1551,6 +1559,7 @@ export class MockWorkbench implements WorkbenchApi {
         target: spec.target, task: spec.task, method,
         basis: spec.basis ?? (method === "r2scan-3c" ? "def2-mtzvpp" : "def2-tzvp"),
         method_display: methodDisplay(method, spec.basis ?? (method === "r2scan-3c" ? "def2-mtzvpp" : "def2-tzvp")),
+        uv_vis_display: spec.uvVisDisplay ?? null,
         route: spec.route, actor: spec.actor, created_at: iso(now), state: "queued",
         outcome: null, failure: null, priority: spec.priority, position: lastPosition + i + 1,
         not_before: spec.not_before, approval: own.length || submissionReasons.length ? "pending" : "not_required",
@@ -1606,6 +1615,7 @@ export class MockWorkbench implements WorkbenchApi {
         set_id: seed.set_id, set_name: seed.set_id === null ? null : this.setsById.get(seed.set_id)!.name,
         name: seed.name,
         target: seed.target, task: seed.task, method: "r2scan-3c", basis: "def2-mtzvpp", method_display: "r2SCAN-3c",
+        uv_vis_display: seed.uv_vis_display ?? null,
         route: seed.route, actor: seed.actor, created_at: created, state: seed.state,
         outcome: seed.state === "finished" ? stored.result.status : null, failure: null,
         priority: 0, position: index + 1,

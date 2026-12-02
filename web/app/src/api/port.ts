@@ -302,7 +302,7 @@ export const NOT_USED: Record<string, string> = {
   "get /api/v1/projects/{project}/archive": "the interface downloads through a single-use link (archive-link); this route streams the same archive to the command line, which sends its token",
   "get /api/v1/jobs/{job_id}/paper": "the interface downloads through a single-use link (paper-link); this route sends the same ZIP to the command line, which sends its token",
   "get /api/v1/sets/{set_id}/paper": "the interface downloads through a single-use link (paper-link); this route sends the same ZIP to the command line, which sends its token",
-  "get /api/v1/jobs/{job_id}/spectrum": "the interface writes its spectrum files in the browser from the result and the saved settings (chem/export.ts, chem/uvvis.ts); this route serves the same spectra to the command line (qcw jobs spectrum)",
+  "get /api/v1/jobs/{job_id}/spectrum": "the interface writes its spectrum files in the browser from the result and the saved settings (chem/export.ts for the IR spectrum, chem/uvvisExport.ts for the UV-Vis spectrum and states, which tests/fixtures/uvvis-export.json keeps identical to the service's files); this route serves the same spectra to the command line (qcw jobs spectrum)",
   "get /api/v1/downloads/archive": "a browser follows this link itself, with the single-use token the link carries, so no call of the interface reaches it",
   "get /api/v1/events": "subscribe() reads it as Server-Sent Events; its data is a JobOut or, for event: target, a TargetOut, for event: project, a ProjectOut",
   "get /api/v1/editor/vocabulary": "the 3D editor (@qcw/editor) calls the editor routes through its own client",

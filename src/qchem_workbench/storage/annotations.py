@@ -12,7 +12,7 @@ files as they are (storage/archive.py).
 
 import math
 import threading
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -117,6 +117,11 @@ class IrAnnotations(BaseModel):
         return self
 
 
+def _now() -> datetime:
+    """The time a save is stamped with; tests replace it to put two saves in one clock tick."""
+    return datetime.now(UTC)
+
+
 class _RecordStore:
     """A researcher record of one job, saved as <job folder>/researcher/<file>."""
 
@@ -138,20 +143,27 @@ class _RecordStore:
             raise CorruptRecord(f"{self.path} is not a readable {self.what} record: "
                                 f"{exc}") from exc
 
-    def save(self, record: BaseModel, base: object = ANY_BASE) -> None:
-        """Replace the record. With `base`, the save goes ahead only while the saved record's
-        updated_at is still `base` (None: nothing saved yet); otherwise it raises StaleRecord, so
-        a save from one window never overwrites a later save from another."""
+    def save(self, record: BaseModel, base: object = ANY_BASE):
+        """Replace the record and return it as saved. With `base`, the save goes ahead only while
+        the saved record's updated_at is still `base` (None: nothing saved yet); otherwise it
+        raises StaleRecord, so a save from one window never overwrites a later save from another.
+        The store stamps updated_at itself, under the lock, with a time later than the previous
+        save's: two saves within one tick of the system clock would otherwise share a stamp, and
+        a stale save naming that stamp would be accepted."""
         with _lock(self.path):
-            if base is not ANY_BASE:
-                current = self._load()
-                saved_at = current.updated_at if current else None
-                if saved_at != base:
-                    raise StaleRecord(
-                        f"another window or the command line saved this job's {self.what} data "
-                        "after it was read; read it again and repeat the change")
+            current = self._load()
+            saved_at = current.updated_at if current else None
+            if base is not ANY_BASE and saved_at != base:
+                raise StaleRecord(
+                    f"another window or the command line saved this job's {self.what} data "
+                    "after it was read; read it again and repeat the change")
+            stamp = _now()
+            if saved_at is not None and stamp <= saved_at:
+                stamp = saved_at + timedelta(microseconds=1)
+            record = record.model_copy(update={"updated_at": stamp})
             self.path.parent.mkdir(exist_ok=True)
             replace_text(self.path, record.model_dump_json(indent=1) + "\n")
+            return record
 
 
 class IrAnnotationStore(_RecordStore):

@@ -26,7 +26,7 @@ describe("the mock API", () => {
   it("reads the molecules and task of an input built by the interface", () => {
     expect(readSubmittedInput('[calculation]\ntask = "opt"\nmethod = "hf"\n\n[[molecule]]\n' +
       'name = "a"\nsmiles = "CC=O"\n\n[[molecule]]\nname = "b"\nxyz = "O 0 0 0\\nH 0 0 1"\n'))
-      .toEqual({ task: "opt", method: "hf", basis: null, uvVis: false, molecules: [
+      .toEqual({ task: "opt", method: "hf", basis: null, uvVis: false, uvVisDisplay: null, molecules: [
         { name: "a", smiles: "CC=O", atoms: 1 }, { name: "b", smiles: null, atoms: 2 }] });
   });
 
@@ -54,7 +54,8 @@ describe("the mock API", () => {
     const { api, advance } = setup("empty");
     const withStep = '[calculation]\ntask = "single-point"\n\n[calculation.uv_vis]\nmethod = "pbe0"\n\n' +
       '[[molecule]]\nname = "w"\nsmiles = "O"\n';
-    expect(readSubmittedInput(withStep)).toMatchObject({ method: null, uvVis: true });
+    expect(readSubmittedInput(withStep)).toMatchObject({ method: null, uvVis: true,
+      uvVisDisplay: "UV-Vis, 10 singlet states, PBE0/def2-TZVP" });
     const [uv] = (await api.submit(submission({ project: "Thesis chapter 3", input_toml: withStep }))).jobs;
     advance(3);
     advance(15);
@@ -65,6 +66,13 @@ describe("the mock API", () => {
     other.advance(3);
     other.advance(15);
     expect((await other.api.job(plain!.job_id)).progress).toMatchObject({ stage: "scf", stage_count: 1 });
+  });
+
+  it("describes the UV-Vis step of the demo job in ethanol and leaves it null for a job without one", async () => {
+    const { api } = setup();
+    expect((await api.job("job-acetophenone-uvvis")).uv_vis_display).toBe(
+      "UV-Vis, 10 singlet states, CAM-B3LYP/def2-TZVP, in ethanol (IEF-PCM)");
+    expect((await api.job("job-water")).uv_vis_display).toBeNull();
   });
 
   it("runs a submitted job through submitted and running to finished", async () => {

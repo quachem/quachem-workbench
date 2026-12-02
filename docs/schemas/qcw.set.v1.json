@@ -850,6 +850,18 @@
             }
           ],
           "title": "Unconfirmed Reason"
+        },
+        "uv_vis_display": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A short description of the job's UV-Vis step, such as \"UV-Vis, 10 singlet states, CAM-B3LYP/def2-TZVP, in ethanol (IEF-PCM)\": the number and spin of the states, the step's own method and basis set, and the solvent model when the step is solvated. Null for a job without a UV-Vis step.",
+          "title": "Uv Vis Display"
         }
       },
       "required": [
@@ -873,6 +885,7 @@
         "position",
         "not_before",
         "method_display",
+        "uv_vis_display",
         "approval",
         "approval_reasons",
         "submission_id",

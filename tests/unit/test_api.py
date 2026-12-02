@@ -1568,3 +1568,27 @@ def test_a_uv_vis_trace_with_a_wavelength_of_zero_is_refused_with_422(api_env):
     job_id = api_env.submit(1)["jobs"][0]["job_id"]
     trace = {"name": "t.csv", "kind": "absorbance", "x_nm": [0.0, 300.0], "y": [0.1, 0.2]}
     assert _uv_put(api_env, job_id, trace=trace).status_code == 422
+
+
+# A job's UV-Vis step as the job screen describes it --------------------------------------------
+
+def _submit_with_uv_vis(env, step: str | None):
+    text = ('[calculation]\ntask = "single-point"\nmethod = "hf"\nbasis = "def2-svp"\n'
+            + (f"\n[calculation.uv_vis]\n{step}\n" if step is not None else "")
+            + '\n[[molecule]]\nname = "water"\nxyz = """\n3\nwater\n'
+              'O 0.0 0.0 0.1173\nH 0.0 0.7572 -0.4692\nH 0.0 -0.7572 -0.4692\n"""\n')
+    r = env.client.post("/api/v1/submissions", headers=env.auth(), json={
+        "project": env.project_id, "input_toml": text, "target": "stub"})
+    assert r.status_code == 201, r.text
+    return env.client.get(f"/api/v1/jobs/{r.json()['jobs'][0]['job_id']}",
+                          headers=env.auth()).json()
+
+
+def test_a_job_with_a_solvated_uv_vis_step_describes_it_in_uv_vis_display(demo_env):
+    job = _submit_with_uv_vis(demo_env, 'solvent = "ethanol"')
+    assert job["uv_vis_display"] == (
+        "UV-Vis, 10 singlet states, CAM-B3LYP/def2-TZVP, in ethanol (IEF-PCM)")
+
+
+def test_a_job_without_a_uv_vis_step_has_no_uv_vis_display(demo_env):
+    assert _submit_with_uv_vis(demo_env, None)["uv_vis_display"] is None

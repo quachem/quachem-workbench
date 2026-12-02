@@ -36,6 +36,8 @@ export interface SeedJob {
   depends_on?: string[];
   approval_reasons?: string[];
   atoms: number;
+  /** The job's UV-Vis step as the service describes it (uv_vis_display); absent for a job without one. */
+  uv_vis_display?: string;
   /** The measured UV-Vis bands the researcher saved with this job, so the demo shows the saved-data path. */
   uv_vis_saved?: { bands: { wavelength_nm: number; epsilon: number | null; label: string }[]; fwhm_ev: number;
     shift_ev: number };
@@ -69,10 +71,12 @@ export const SEED_JOBS: SeedJob[] = [
     result: "job-scf-failed", state: "finished", atoms: 3 },
   { job_id: "job-uvvis-step-failed", project_id: "prj-teaching", target: "stub", set_id: null,
     name: "water, UV-Vis", task: "opt-freq", route: "interface", actor: null, created: -350,
-    result: "job-uvvis-step-failed", state: "finished", atoms: 3 },
+    result: "job-uvvis-step-failed", state: "finished", atoms: 3,
+    uv_vis_display: "UV-Vis, 10 singlet states, CAM-B3LYP/def2-TZVP" },
   { job_id: "job-acetophenone-uvvis", project_id: "prj-teaching", target: "stub", set_id: null,
     name: "acetophenone, UV-Vis in ethanol", task: "opt-freq", route: "interface", actor: null,
     created: -300, result: "job-acetophenone-uvvis", state: "finished", atoms: 17,
+    uv_vis_display: "UV-Vis, 10 singlet states, CAM-B3LYP/def2-TZVP, in ethanol (IEF-PCM)",
     // The two bands below are invented for the demo. They are not literature data and have no
     // source, so their labels say so.
     uv_vis_saved: { bands: [{ wavelength_nm: 244, epsilon: 12000, label: "example maximum, illustrative value" },

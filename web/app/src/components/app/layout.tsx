@@ -1,5 +1,5 @@
 // The workbench's layout parts, so each screen gets the same panels, fields and hints (Plan 4c).
-import type { ComponentProps, ReactNode } from "react";
+import { cloneElement, useId, type ComponentProps, type ReactElement, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 const PANEL = "mb-4 rounded-lg border border-border bg-surface p-4";
@@ -20,16 +20,24 @@ export function PanelActions({ className, ...props }: ComponentProps<"div">) {
   return <div className={cn("ml-auto flex flex-wrap items-center gap-2", className)} {...props} />;
 }
 
-/** A labelled control: the label's text, the control, and an optional hint inside the label. */
+/** A labelled control: the label holds only the label text, so the control's accessible name is that text.
+ *  The hint follows the control and is its accessible description (aria-describedby). The control is the
+ *  one element passed as the child; it receives an id (its own, htmlFor, or a generated one) for the label. */
 export function Field({ label, hint, className, htmlFor, children }: {
-  label: ReactNode; hint?: ReactNode; className?: string; htmlFor?: string; children: ReactNode;
+  label: ReactNode; hint?: ReactNode; className?: string; htmlFor?: string; children: ReactElement;
 }) {
+  const generated = useId();
+  const hintId = useId();
+  const childProps = children.props as { id?: string; "aria-describedby"?: string };
+  const controlId = childProps.id ?? htmlFor ?? generated;
+  const describedBy = [childProps["aria-describedby"], hint ? hintId : undefined].filter(Boolean).join(" ") || undefined;
+  const control = cloneElement(children as ReactElement<Record<string, unknown>>, { id: controlId, "aria-describedby": describedBy });
   return (
-    <label htmlFor={htmlFor} className={cn("my-2 flex flex-col items-stretch gap-1", className)}>
-      <span className="font-medium text-foreground">{label}</span>
-      {children}
-      {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
-    </label>
+    <div className={cn("my-2 flex flex-col items-stretch gap-1", className)}>
+      <label htmlFor={controlId} className="font-medium text-foreground">{label}</label>
+      {control}
+      {hint && <span id={hintId} className="text-xs text-muted-foreground">{hint}</span>}
+    </div>
   );
 }
 

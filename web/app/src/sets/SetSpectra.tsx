@@ -100,7 +100,7 @@ export function SetSpectra({ setId, results }: { setId: string; results: readonl
     try {
       const text = await file.text();
       if (/\.(jdx|dx|jcamp)$/i.test(file.name) || text.trimStart().startsWith("##")) {
-        const j = parseJcamp(text); // JCAMP-DX states its own y units
+        const j = parseJcamp(text, "wavenumber"); // JCAMP-DX states its own y units
         setTraceKind(j.kind);
         setTrace({ x: j.x, y: j.y, kind: j.kind, name: j.title ? `${file.name} (${j.title})` : file.name });
       } else {

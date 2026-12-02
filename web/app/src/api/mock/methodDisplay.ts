@@ -3,11 +3,38 @@
 import basisJson from "./basis.json";
 import methodsJson from "./methods.json";
 
+const UV_VIS = methodsJson as unknown as {
+  uv_vis_methods: { name: string; display: string; default_basis: string; basis_fixed: boolean }[];
+  solvents: { name: string }[];
+};
+
+/** The UV-Vis step's settings as a job input gives them; each unset setting takes the step's default. */
+export interface UvVisStep { method?: string; basis?: string; states?: number; spin?: string; solvent?: string;
+  min_wavelength_nm?: number }
+
+/** A short description of a job's UV-Vis step, as the service writes uv_vis_display
+ *  (uv_vis_description in src/qchem_workbench/core/spectrum_files.py). */
+export function uvVisDisplay(step: UvVisStep): string {
+  const wanted = (step.method ?? "cam-b3lyp").toLowerCase();
+  const spec = UV_VIS.uv_vis_methods.find((m) => m.name === wanted || m.display.toLowerCase() === wanted)
+    ?? UV_VIS.uv_vis_methods[0]!;
+  const level = spec.basis_fixed ? spec.display : `${spec.display}/${basisShown(step.basis ?? spec.default_basis)}`;
+  const spin = step.spin ?? "singlet";
+  const kind = spin === "both" ? "singlet and triplet" : spin;
+  const states = step.min_wavelength_nm !== undefined ? `${kind} states down to ${step.min_wavelength_nm} nm`
+    : `${step.states ?? 10} ${kind} states`;
+  const solvent = step.solvent === undefined ? null
+    : UV_VIS.solvents.find((s) => s.name === step.solvent!.toLowerCase())?.name ?? step.solvent;
+  return `UV-Vis, ${states}, ${level}${solvent === null ? "" : `, in ${solvent} (IEF-PCM)`}`;
+}
+
+const basisShown = (basis: string): string =>
+  (basisJson as [string, string, string][]).find(([key]) => key === basis.toLowerCase())?.[1] ?? basis;
+
 export function methodDisplay(method: string, basis: string): string {
   const spec = (methodsJson as { methods: { name: string; display: string; basis_fixed: boolean }[] }).methods
     .find((m) => m.name === method);
   if (!spec) return `${method}/${basis}`;
   if (spec.basis_fixed) return spec.display;
-  const shown = (basisJson as [string, string, string][]).find(([key]) => key === basis.toLowerCase())?.[1] ?? basis;
-  return `${method === "hf" ? "HF" : spec.display}/${shown}`;
+  return `${method === "hf" ? "HF" : spec.display}/${basisShown(basis)}`;
 }
