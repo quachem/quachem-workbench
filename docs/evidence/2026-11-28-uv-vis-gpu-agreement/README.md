@@ -22,7 +22,7 @@ tail { print; next }
 
 - `engine-tests-singlets.txt` records the singlet run on image `sha256:5fb2de621747a0e0f470f4a3ffd17e62c16a1bd292868e905996f329492562d2`. The image was built before the enablement flags were set, and the flags do not affect a test that names the device.
 - `engine-tests-triplets.txt` records the triplet run (`-k triplet`) on image `sha256:b6fa4e46a95ec9dd714cdf44a495a0ef349fb91bd6ea40baa3fdf85604d19581`.
-- `engine-tests-full-suite.txt` records the full engine suite (`bash scripts/engine-tests.sh -v -s -rA`) on the final code, with the stability check of 2026-12-01 in place, on image `sha256:6f6fe36a519b8c6e3a0a5914f03638a09f01b0f3a46cc4dc2dd2f822e8d0d6f8`, with 399 passed and 1 expected failure in 3 h 36 min. Its filter also keeps the `STABILITY`, `UNSTABLE` and `STABLE` lines of the stability tests. Its 117 `MAXDIFF` lines give the maxima in the table below.
+- `engine-tests-full-suite.txt` records the full engine suite (`bash scripts/engine-tests.sh -v -s -rA`) on the final code, with the stability check of 2026-12-01 in place, on image `sha256:cb484726ad6d3f2b41983d5a23a094d50b1f70b4a9eaebd4786fb60e458787ac`, with 397 passed and 1 expected failure in 2 h 34 min. Its filter also keeps the `STABILITY`, `UNSTABLE` and `STABLE` lines of the stability tests. Its 117 `MAXDIFF` lines give the maxima in the table below.
 - `engine-tests-first-run-excerpt.txt` is an excerpt of the first singlet run, whose PCM cases failed (see below).
 
 Each `MAXDIFF` line gives the largest energy and oscillator-strength differences of one case, followed by both devices' energies.
@@ -33,7 +33,7 @@ All 60 singlet tests and all 60 triplet tests passed in the first runs (`engine-
 
 | Method | Gas singlets: ΔE (eV) / Δf | Gas triplets: ΔE (eV) | PCM singlets: ΔE (eV) / Δf | PCM triplets: ΔE (eV) | GPU enabled |
 |---|---|---|---|---|---|
-| CAM-B3LYP | 3.27e-6 / 3.28e-6 | 2.95e-6 | 1.43e-5 / 3.36e-6 | 1.62e-5 | gas and PCM |
+| CAM-B3LYP | 3.27e-6 / 3.28e-6 | 2.95e-6 | 1.43e-5 / 3.35e-6 | 1.62e-5 | gas and PCM |
 | PBE0 | 1.82e-5 / 9.22e-7 | 1.97e-5 | 1.95e-5 / 2.34e-6 | 2.52e-5 | gas and PCM |
 | B3LYP | 1.77e-5 / 7.45e-6 | 1.76e-5 | 3.20e-5 / 2.12e-6 | 3.26e-5 | gas and PCM |
 | ωB97X-3c | 2.97e-5 / 7.09e-6 | 2.90e-5 | 3.49e-5 / 5.85e-6 | 3.69e-5 | gas and PCM |
