@@ -36,6 +36,9 @@ export interface SeedJob {
   depends_on?: string[];
   approval_reasons?: string[];
   atoms: number;
+  /** The measured UV-Vis bands the researcher saved with this job, so the demo shows the saved-data path. */
+  uv_vis_saved?: { bands: { wavelength_nm: number; epsilon: number | null; label: string }[]; fwhm_ev: number;
+    shift_ev: number };
 }
 
 export const SEED_SETS = [
@@ -67,6 +70,11 @@ export const SEED_JOBS: SeedJob[] = [
   { job_id: "job-uvvis-step-failed", project_id: "prj-teaching", target: "stub", set_id: null,
     name: "water, UV-Vis", task: "opt-freq", route: "interface", actor: null, created: -350,
     result: "job-uvvis-step-failed", state: "finished", atoms: 3 },
+  { job_id: "job-acetophenone-uvvis", project_id: "prj-teaching", target: "stub", set_id: null,
+    name: "acetophenone, UV-Vis in ethanol", task: "opt-freq", route: "interface", actor: null,
+    created: -300, result: "job-acetophenone-uvvis", state: "finished", atoms: 17,
+    uv_vis_saved: { bands: [{ wavelength_nm: 244, epsilon: 12000, label: "measured maximum" },
+      { wavelength_nm: 280, epsilon: 1100, label: "measured shoulder" }], fwhm_ev: 0.3, shift_ev: 0 } },
   { job_id: "job-running", project_id: "prj-thesis", target: "local", set_id: null,
     name: "water, tight convergence", task: "opt-freq", route: "interface", actor: null,
     created: -1, result: "job-water", state: "running", atoms: 3 },

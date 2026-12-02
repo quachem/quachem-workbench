@@ -1622,6 +1622,11 @@ export class MockWorkbench implements WorkbenchApi {
       };
       this.jobsById.set(seed.job_id, { out, result: seed.result, atoms: seed.atoms,
         phaseSince: Date.parse(history[history.length - 1]!.at), uvVis: false });
+      if (seed.uv_vis_saved) {
+        // Saved when the job finished, so a later save has to carry this time as its base_updated_at.
+        this.uvVisRecords.set(seed.job_id, { schema_version: 1, ...structuredClone(seed.uv_vis_saved), trace: null,
+          axis: "nm", updated_at: at(seed.created + 4), route: "interface", actor: null });
+      }
     });
     this.counter = 100;
     this.tick();

@@ -24,16 +24,21 @@ from pathlib import Path
 
 from ..core.bundle import OUTPUT_DIR, RESULT_FILE, EngineImage, JobBundle
 from ..core.calculation import Task
+from ..core.elements import ATOMIC_NUMBER
 from ..core.ids import new_id
 from ..core.methods import METHODS
 from ..core.progress import PROGRESS_FILE, ProgressRecord, ProgressWriter
 from ..core.result import (
     STUB_ENGINE_KEY,
     STUB_NOTICE,
+    ExcitedState,
+    ExcitedStates,
+    OrbitalPair,
     Orbitals,
     Provenance,
     ResidualGradient,
     Result,
+    Solvation,
     Thermochemistry,
     Vibrations,
     is_stub,
@@ -96,6 +101,41 @@ def stub_progress(bundle: JobBundle) -> list[ProgressRecord]:
     return records
 
 
+# The stand-in excited states: singlets 0.6 eV apart from 4.0 eV, these oscillator strengths
+# repeating, one HOMO -> LUMO pair of weight 1 and an overlap diagnostic of 0.6.
+_STUB_STATES = 10
+_STUB_OSCILLATOR_STRENGTHS = (0.0, 0.05, 0.3, 0.1, 0.02)
+_HARTREE_EV = 27.211386245981
+_HC_EV_NM = 1239.8419843320026
+
+
+def _stub_excited_states(bundle: JobBundle, energy: float) -> ExcitedStates:
+    molecule = bundle.molecule
+    uv = {k: v.value for k, v in bundle.calculation.uv_vis.items()}
+    electrons = sum(ATOMIC_NUMBER[e] for e in molecule.elements) - molecule.charge
+    homo = electrons // 2 - 1
+    states = []
+    for i in range(_STUB_STATES):
+        ev = round(4.0 + 0.6 * i, 6)
+        states.append(ExcitedState(
+            index=i + 1, spin="singlet", energy_ev=ev, energy_hartree=ev / _HARTREE_EV,
+            wavelength_nm=_HC_EV_NM / ev,
+            oscillator_strength=_STUB_OSCILLATOR_STRENGTHS[i % len(_STUB_OSCILLATOR_STRENGTHS)],
+            transition_dipole_au=(0.0, 0.0, 0.0),
+            pairs=(OrbitalPair(occupied=homo, virtual=homo + 1, label="HOMO → LUMO", weight=1.0),),
+            overlap_lambda=0.6, converged=True))
+    solvation = None
+    if uv["solvent"] is not None:
+        solvation = Solvation(model="IEF-PCM", solvent=uv["solvent"], epsilon=uv["epsilon"],
+                              epsilon_optical=uv["epsilon_optical"], equilibrium="non-equilibrium")
+    return ExcitedStates(
+        method=uv["method"], basis=uv["basis"], approximation=uv["approximation"],
+        solvation=solvation, states=tuple(states), states_requested=_STUB_STATES,
+        states_computed=_STUB_STATES + uv["extra_states"], unconverged_extra_states=0,
+        ground_state_energy_hartree=energy, molecule_hash=molecule.content_hash, device="cpu",
+        device_reason="the stub engine runs no calculation", gpu=None, gpu_mode=None)
+
+
 def stub_result(bundle: JobBundle, started_at: datetime) -> Result:
     """Build the stand-in result for a bundle."""
     molecule = bundle.molecule
@@ -131,7 +171,8 @@ def stub_result(bundle: JobBundle, started_at: datetime) -> Result:
     optimised = calc.task in (Task.OPT, Task.OPT_FREQ)
     provenance = Provenance(
         workbench_version=_version(), engine_versions={STUB_ENGINE_KEY: STUB_NOTICE},
-        image=bundle.image, task=calc.task, settings=calc.settings, device="cpu", gpu=None,
+        image=bundle.image, task=calc.task, settings=calc.settings,
+        settings_uv_vis=calc.uv_vis, device="cpu", gpu=None,
         gpu_mode=None, molecule_hash=molecule.content_hash, target=bundle.target,
         route=bundle.route, actor=bundle.actor, started_at=started_at,
         finished_at=datetime.now(UTC))
@@ -144,7 +185,9 @@ def stub_result(bundle: JobBundle, started_at: datetime) -> Result:
         orbitals=Orbitals(homo_hartree=round(-0.25 - rng.uniform(0, 0.15), 4),
                           lumo_hartree=round(0.01 + rng.uniform(0, 0.1), 4)),
         vibrations=vibrations, thermochemistry=thermo, scf_converged=True,
-        optimisation_converged=True if optimised else None, provenance=provenance)
+        optimisation_converged=True if optimised else None,
+        excited_states=_stub_excited_states(bundle, energy) if calc.uv_vis is not None else None,
+        provenance=provenance)
 
 
 def _version() -> str:

@@ -181,9 +181,9 @@ describe("the mock API's list order and paging", () => {
     const { api } = setup();
     const page = await api.jobs();
     expect(page.items.map((j) => j.job_id)).toEqual(["job-running", "job-awaiting", "job-after-tonight",
-      "job-tonight", "job-uvvis-step-failed", "job-scf-failed", "job-not-minimum", "job-acetaldehyde", "job-vinyl-alcohol",
+      "job-tonight", "job-acetophenone-uvvis", "job-uvvis-step-failed", "job-scf-failed", "job-not-minimum", "job-acetaldehyde", "job-vinyl-alcohol",
       "job-oxirane", "job-water"]);
-    expect([page.total, page.limit, page.offset]).toEqual([11, 200, 0]);
+    expect([page.total, page.limit, page.offset]).toEqual([12, 200, 0]);
   });
 
   it("puts a job submitted now at the top of the list", async () => {
@@ -193,14 +193,14 @@ describe("the mock API's list order and paging", () => {
     expect((await api.jobs()).items[0]!.job_id).toBe(job!.job_id);
   });
 
-  it("returns 200 of 251 jobs on the first page, then the other 51 at offset 200", async () => {
+  it("returns 200 of 252 jobs on the first page, then the other 52 at offset 200", async () => {
     const { api } = setup();
     api.submitFromCommandLine("claude-code", many(240));
     const first = await api.jobs({ limit: 200 });
-    expect([first.items.length, first.total, first.limit, first.offset]).toEqual([200, 251, 200, 0]);
+    expect([first.items.length, first.total, first.limit, first.offset]).toEqual([200, 252, 200, 0]);
     expect([first.items[0]!.name, first.items[1]!.name, first.items[199]!.name]).toEqual(["mol-1", "mol-2", "mol-200"]);
     const second = await api.jobs({ limit: 200, offset: 200 });
-    expect([second.items.length, second.total, second.offset]).toEqual([51, 251, 200]);
+    expect([second.items.length, second.total, second.offset]).toEqual([52, 252, 200]);
     expect([second.items[0]!.name, second.items[39]!.name, second.items[40]!.job_id])
       .toEqual(["mol-201", "mol-240", "job-running"]);
   });
@@ -432,5 +432,29 @@ describe("the mock's download for a paper", () => {
     const api = new MockWorkbench();
     const link = await api.setPaper("set-c2h4o");
     expect(zipText(link.url)).toContain("# Scale factor 0.9688; line width 10 cm-1");
+  });
+});
+
+describe("the seeded UV-Vis job", () => {
+  it("finishes with stand-in excited states in ethanol, the stand-in notice and the solvent warning", async () => {
+    const { api } = setup();
+    const out = await api.result("job-acetophenone-uvvis");
+    expect(out.summary.stand_in).toBe(true);
+    expect(out.summary.methods_paragraph).toContain("No calculation was run");
+    expect(out.summary.warnings).toEqual(["These are vertical excitations in a continuum model of ethanol. " +
+      "Vibronic structure and specific interactions with the solvent, such as hydrogen bonds, are not modelled."]);
+    const block = out.result.excited_states!;
+    expect([block.solvation!.solvent, block.states.length, block.states[0]!.energy_ev]).toEqual(["ethanol", 10, 4]);
+  });
+
+  it("holds the saved bands and refuses a save that does not carry their time as base_updated_at", async () => {
+    const { api } = setup();
+    const saved = await api.uvVisAnnotations("job-acetophenone-uvvis");
+    expect(saved.bands!.map((b) => b.wavelength_nm)).toEqual([244, 280]);
+    expect(saved.updated_at).not.toBeNull();
+    const body = { bands: [], fwhm_ev: 0.3, shift_ev: 0, axis: "nm" as const };
+    await expect(api.saveUvVisAnnotations("job-acetophenone-uvvis", { ...body, base_updated_at: null })).rejects.toMatchObject({ status: 409 });
+    const again = await api.saveUvVisAnnotations("job-acetophenone-uvvis", { ...body, base_updated_at: saved.updated_at! });
+    expect(again.bands).toEqual([]);
   });
 });

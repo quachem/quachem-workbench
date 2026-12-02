@@ -170,3 +170,38 @@ def test_a_demo_run_time_that_is_not_0_to_86400_seconds_falls_back_to_three(monk
 
     monkeypatch.setenv(RUN_SECONDS_ENV, text)
     assert demo_run_seconds() == 3.0
+
+
+def _uv_bundle(solvent=None) -> JobBundle:
+    from qchem_workbench.core.uvvis import UvVisRequest
+
+    calc = resolve(CalculationRequest(task="opt-freq", uv_vis=UvVisRequest(solvent=solvent)))
+    return JobBundle(job_id="job-uv", created_at=datetime.now(UTC), molecule=WATER,
+                     calculation=calc, image=StubExecutor().image_reference())
+
+
+def test_a_stub_job_with_a_uv_vis_step_writes_stand_in_states_at_its_final_structure():
+    r = stub_result(_uv_bundle(), datetime.now(UTC))
+    states = r.excited_states.states
+    assert is_stub(r) and [s.energy_ev for s in states][:3] == [4.0, 4.6, 5.2]
+    assert [s.oscillator_strength for s in states][:6] == [0.0, 0.05, 0.3, 0.1, 0.02, 0.0]
+    assert len(states) == 10 and r.excited_states.solvation is None
+    assert r.excited_states.molecule_hash == r.final_molecule.content_hash
+    assert (states[0].overlap_lambda, states[0].pairs[0].label, states[0].pairs[0].weight) == (
+        0.6, "HOMO → LUMO", 1.0)
+    assert (r.excited_states.device, states[0].pairs[0].occupied) == ("cpu", 4)
+
+
+def test_a_stub_uv_vis_step_in_a_solvent_records_the_solvent_model():
+    block = stub_result(_uv_bundle("ethanol"), datetime.now(UTC)).excited_states
+    assert (block.solvation.solvent, block.solvation.model) == ("ethanol", "IEF-PCM")
+
+
+def test_a_stub_job_without_a_uv_vis_step_has_no_excited_states():
+    assert stub_result(_bundle(WATER, "opt-freq"), datetime.now(UTC)).excited_states is None
+
+
+def test_a_stub_uv_vis_result_is_labelled_as_stand_in_values_with_no_citations():
+    result = stub_result(_uv_bundle(), datetime.now(UTC))
+    assert "No calculation was run" in methods_paragraph(result)
+    assert citations_for(result) == []
