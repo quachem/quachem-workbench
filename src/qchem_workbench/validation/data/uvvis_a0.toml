@@ -1,0 +1,31 @@
+# Tier A0 of the UV-Vis validation: the molecules whose CPU and GPU excitations are compared.
+# Each molecule's coordinates are the CC3(Full)/aug-cc-pVTZ structure in QUESTDB (Veril et al.,
+# WIREs Comput. Mol. Sci. 2021, 11, e1517, CC-BY-SA-4.0) at commit
+# dc2ce7b5b26f9763c808cd06d7abd3de06974b6f. The suite downloads the file named by `source` at run
+# time and checks its SHA-256 in sources.toml, so this file names the files and holds no
+# coordinates. Formaldehyde uses QUESTDB's formaldehyde_1.xyz, the structure that
+# docs/decisions.md assigns to the A1 smoke case.
+
+[[molecule]]
+id = "formaldehyde"
+source = "quest/xyz/formaldehyde_1.xyz"
+
+[[molecule]]
+id = "ethylene"
+source = "quest/xyz/ethylene.xyz"
+
+[[molecule]]
+id = "pyridine"
+source = "quest/xyz/pyridine.xyz"
+
+[[molecule]]
+id = "acetone"
+source = "quest/xyz/acetone.xyz"
+
+[[molecule]]
+id = "water"
+source = "quest/xyz/water.xyz"
+
+[[molecule]]
+id = "benzene"
+source = "quest/xyz/benzene.xyz"

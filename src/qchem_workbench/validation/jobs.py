@@ -68,14 +68,21 @@ class JobSpec:
     label: str
     molecule: Molecule | str
     calculation: tuple[tuple[str, object], ...]  # sorted (key, value) pairs of [calculation]
+    # Sorted (key, value) pairs of [calculation.uv_vis], or None for a job without a UV-Vis step.
+    uv_vis: tuple[tuple[str, object], ...] | None = None
 
     @staticmethod
-    def make(tier: str, label: str, molecule: Molecule | str, **calculation) -> "JobSpec":
-        return JobSpec(tier, label, molecule, tuple(sorted(calculation.items())))
+    def make(tier: str, label: str, molecule: Molecule | str, uv_vis: dict | None = None,
+             **calculation) -> "JobSpec":
+        return JobSpec(tier, label, molecule, tuple(sorted(calculation.items())),
+                       None if uv_vis is None else tuple(sorted(uv_vis.items())))
 
     def input_toml(self) -> str:
         lines = ["# Written by the qchem-workbench validation suite.", "[calculation]"]
         lines += [f"{key} = {_toml_value(value, key)}" for key, value in self.calculation]
+        if self.uv_vis is not None:
+            lines += ["", "[calculation.uv_vis]"]
+            lines += [f"{key} = {_toml_value(value, key)}" for key, value in self.uv_vis]
         lines += ["", "[[molecule]]", f"name = {_toml_value(self.label)}"]
         if isinstance(self.molecule, str):
             lines.append(f"smiles = {_toml_value(self.molecule)}")

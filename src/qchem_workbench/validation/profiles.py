@@ -5,7 +5,9 @@ workstation with an 8 GB GPU: every tier A0 and tier C job, tier A1 and tier B f
 subset with the two 3c methods, and tier B with the four def2-TZVP methods on the subsets of 26
 atoms or fewer. ``full`` adds Amino20x4 (up to 36 atoms) for the def2-TZVP methods and the
 PBE0-D3(BJ)/def2-QZVP reproduction on every subset; it runs locally over several nights, or on
-a cluster once the Slurm executor (Plan 3) exists. Workbench choices, provisional.
+a cluster once the Slurm executor (Plan 3) exists. The UV-Vis tier ("uv-vis") runs formaldehyde
+with CAM-B3LYP in ``smoke`` and every tier A0 molecule and method in the other two profiles; its
+tier A1 cases wait for the transcribed reference data. Workbench choices, provisional.
 """
 
 from dataclasses import dataclass
@@ -37,6 +39,14 @@ class Profile:
     gmtkn: tuple[GmtknPlan, ...]
     c_molecules: tuple[str, ...] | None  # None: every molecule in the Shimanouchi selection
     c_methods: tuple[str, ...]
+    # UV-Vis (tier "uv-vis"). None means every molecule, method or case the suite has, and ()
+    # means none. Tiers B and C of the UV-Vis validation are added by later tasks, so no
+    # profile names anything for them yet.
+    uv_vis_a0_molecules: tuple[str, ...] | None = ()
+    uv_vis_a0_methods: tuple[str, ...] | None = ()
+    uv_vis_a1_cases: tuple[str, ...] | None = ()
+    uv_vis_b: tuple[str, ...] | None = ()
+    uv_vis_c: tuple[str, ...] | None = ()
 
 
 _R2SCAN_A1 = dict(published_page="r2SCAN-3c", published_column="r2SCAN-3c")
@@ -51,6 +61,9 @@ PROFILES: dict[str, Profile] = {
         gmtkn=(GmtknPlan("r2scan-3c", None, ("ACONF",), first_reactions=1, **_R2SCAN_A1),),
         c_molecules=("water",),
         c_methods=("b3lyp-d3bj",),
+        uv_vis_a0_molecules=("formaldehyde",),
+        uv_vis_a0_methods=("cam-b3lyp",),
+        uv_vis_a1_cases=("formaldehyde",),
     ),
     "workstation": Profile(
         name="workstation",
@@ -68,6 +81,9 @@ PROFILES: dict[str, Profile] = {
         ),
         c_molecules=None,
         c_methods=ALL_METHODS,
+        uv_vis_a0_molecules=None,
+        uv_vis_a0_methods=None,
+        uv_vis_a1_cases=None,
     ),
     "full": Profile(
         name="full",
@@ -85,5 +101,8 @@ PROFILES: dict[str, Profile] = {
         ),
         c_molecules=None,
         c_methods=ALL_METHODS,
+        uv_vis_a0_molecules=None,
+        uv_vis_a0_methods=None,
+        uv_vis_a1_cases=None,
     ),
 }

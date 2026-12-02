@@ -29,10 +29,10 @@ def test_sha256_of_hello_is_the_published_digest():
     assert sha256_of(b"hello") == HELLO_SHA256
 
 
-def test_the_source_list_names_31_files_from_three_datasets():
+def test_the_source_list_names_37_files_from_four_datasets():
     sources = load_sources()
-    assert len(sources) == 31
-    assert {s.dataset for s in sources.values()} == {"gmtkn55", "psi4", "shimanouchi"}
+    assert len(sources) == 37
+    assert {s.dataset for s in sources.values()} == {"gmtkn55", "psi4", "shimanouchi", "quest"}
     assert sources["gmtkn55/ISO34.tar"].sha256 == (
         "f9aa2508b0d611b4e4d74a1285821b0b767ab9a752272bb8148980d66bc301f0")
 

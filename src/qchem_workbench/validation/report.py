@@ -43,6 +43,8 @@ PROVISIONAL_CHOICES = (
     "CCCBDB geometry comments are classified as equilibrium, vibrationally averaged, "
     "substitution, mass-dependent or not stated; only comments that say re or equilibrium "
     "count as equilibrium structures.",
+    "UV-Vis tier A0 and A1 tolerances are those of design 2026-11-28 section 2.8, provisional "
+    "until a pilot run and a chemist's review.",
 )
 
 
@@ -129,7 +131,7 @@ def report_problems(results: dict) -> tuple[list[str], list[str]]:
     if target and target != "local":
         errors.append(f"Run: the jobs ran on the compute target {target}, not local; the "
                       "report's claims assume the workbench service's local executor")
-    names = {"a0": "Tier A0", "gmtkn": "Tier A1/B", "c": "Tier C"}
+    names = {"a0": "Tier A0", "gmtkn": "Tier A1/B", "c": "Tier C", "uv-vis": "UV-Vis"}
     for key, section in results["tiers"].items():
         tier = names.get(key, f"Tier {key}")
         if section.get("failed"):
@@ -178,6 +180,8 @@ def report_problems(results: dict) -> tuple[list[str], list[str]]:
                     for x in (a1 or {}).get("reactions_excluded", []):
                         findings.append(f"{where}, {s['name']}: reaction {x['index']} is left "
                                         "out of the A1 comparison by a recorded page erratum")
+        elif key == "uv-vis":
+            _uvvis_problems(tier, section, errors, findings)
         elif key == "c":
             for m in section.get("methods", []):
                 where = f"{tier} {m['method']}"
@@ -199,6 +203,22 @@ def report_problems(results: dict) -> tuple[list[str], list[str]]:
                     findings.append(f"{where}, mode count differs from Shimanouchi: "
                                     f"{', '.join(m['count_mismatch'])}")
     return errors, findings
+
+
+def _uvvis_problems(tier: str, section: dict, errors: list[str], findings: list[str]) -> None:
+    """Errors and findings of the UV-Vis tier. A tier A1 section without reference data is
+    neither: it states that nothing was compared."""
+    for part, name in (("a0", "tier A0"), ("a1", "tier A1")):
+        sub = section.get(part) or {}
+        if "error" in sub:
+            errors.append(f"{tier} {name}: {sub['error']}")
+        for r in sub.get("rows", []):
+            where = f"{tier} {name} {r['molecule']} {r['method']}" + (
+                f" in {r['solvent']}" if r.get("solvent") else "")
+            if "problem" in r:
+                errors.append(f"{where}: {r['problem']}")
+            elif not r.get("passed"):
+                findings.append(f"{where}: outside the tolerance")
 
 
 def _summary(results: dict) -> list[str]:
@@ -312,6 +332,85 @@ def _a0(section: dict) -> list[str]:
                      "Energy difference", "Result"], rows)
     lines += ["For DFT cases the workbench energy is shown without its dispersion term, which "
               "Psi4's reference does not include.", ""]
+    return lines
+
+
+def _uvvis(section: dict) -> list[str]:
+    lines = []
+    a0 = section.get("a0") or {}
+    tol = a0.get("tolerances", {})
+    lines += ["## UV-Vis, tier A0: CPU against GPU", ""]
+    if "tolerance_source" in a0:
+        lines += [f"Tolerances ({a0['tolerance_source']}): {tol['energy_ev']:g} eV per state "
+                  f"energy and {tol['oscillator_strength']:g} per oscillator strength between "
+                  "the CPU and the GPU.", ""]
+    if a0.get("states"):
+        lines += [f"Each job computes {a0['states']} singlet states by TDDFT in "
+                  f"{a0['basis']} (a method that defines its own basis keeps it), in the gas "
+                  f"phase and in {a0['solvent']} (IEF-PCM). Geometries are the QUESTDB "
+                  "CC3(Full)/aug-cc-pVTZ structures. States are compared in energy order.", ""]
+    if "error" in a0:
+        lines += [f"The section failed: {a0['error']}", ""]
+    elif not a0.get("rows"):
+        lines += ["No molecule and method of this profile ran in tier A0.", ""]
+    else:
+        rows = []
+        for r in a0["rows"]:
+            phase = r["solvent"] or "gas"
+            if "problem" in r:
+                rows.append([r["molecule"], r["method"], phase, "n/a", "n/a",
+                             f"FAIL ({r['problem']})"])
+                continue
+            rows.append([r["molecule"], r["method"], phase,
+                         _f(r["max_energy_difference_ev"], ".1e"),
+                         _f(r["max_oscillator_strength_difference"], ".1e"),
+                         _verdict(r["passed"])])
+        lines += _table(["Molecule", "Method", "Phase", "Largest energy difference (eV)",
+                         "Largest oscillator strength difference", "Result"], rows)
+    for s in a0.get("skipped", []):
+        lines += [f"{s['method']} in {s['solvent'] or 'the gas phase'} is not compared. The "
+                  f"workbench records that it does not run on the GPU in this engine "
+                  f"version: {s['reason']}.", ""]
+    a1 = section.get("a1") or {}
+    lines += ["## UV-Vis, tier A1: published TDDFT excitations", ""]
+    if "tolerance_source" in a1:
+        tol = a1["tolerances"]
+        lines += ["The reference is Sarkar et al., J. Chem. Theory Comput. 2021, 17, 1117-1132: "
+                  "TDDFT excitation energies and length-gauge oscillator strengths for "
+                  f"B3LYP, PBE0 and CAM-B3LYP in {a1['basis']}, computed with Gaussian 16 at "
+                  "the QUESTDB geometries (recorded as provenance only).", "",
+                  f"Tolerances ({a1['tolerance_source']}): {tol['energy_ev']:g} eV per state "
+                  f"energy and {tol['oscillator_strength']:g} per oscillator strength.", "",
+                  a1["matching_note"], "", a1["frozen_core_note"], ""]
+    if "error" in a1:
+        lines += [f"The section failed: {a1['error']}", ""]
+    if a1.get("no_reference_data"):
+        lines += [f"Tier A1 ran no jobs: {a1['no_reference_data']}.", ""]
+        if a1.get("skipped_cases"):
+            lines += ["Cases the profile lists and the run skipped for that reason: "
+                      f"{', '.join(a1['skipped_cases'])}.", ""]
+    elif a1.get("rows"):
+        rows = []
+        for r in a1["rows"]:
+            if "problem" in r:
+                rows.append([r["molecule"], r["method"], "n/a", "n/a", f"FAIL ({r['problem']})"])
+                continue
+            rows.append([r["molecule"], r["method"], _f(r["max_energy_difference_ev"], ".3f"),
+                         _f(r["max_oscillator_strength_difference"], ".4f"),
+                         _verdict(r["passed"])])
+        lines += _table(["Molecule", "Method", "Largest energy difference (eV)",
+                         "Largest oscillator strength difference", "Result"], rows)
+        for r in a1["rows"]:
+            if "states" not in r:
+                continue
+            lines += [f"### {r['molecule']}, {r['method']}", ""]
+            lines += _table(
+                ["State", "Reference (eV)", "Workbench (eV)", "Reference f", "Workbench f",
+                 "Result"],
+                [[f"{x['index']} {x['label']}", f"{x['reference_ev']:.3f}",
+                  f"{x['computed_ev']:.3f}", f"{x['reference_oscillator_strength']:.4f}",
+                  f"{x['computed_oscillator_strength']:.4f}", _verdict(x["passed"])]
+                 for x in r["states"]])
     return lines
 
 
@@ -531,6 +630,8 @@ def render_report(results: dict) -> str:
         lines += _gmtkn(tiers["gmtkn"])
     if "c" in tiers:
         lines += _c(tiers["c"])
+    if "uv-vis" in tiers:
+        lines += _uvvis(tiers["uv-vis"])
     lines += _appendix(tiers)
     return "\n".join(lines).rstrip("\n") + "\n"
 

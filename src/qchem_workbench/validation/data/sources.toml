@@ -231,3 +231,41 @@ key = "shimanouchi/nbsnsrds39.pdf"
 url = "https://nvlpubs.nist.gov/nistpubs/Legacy/NSRDS/nbsnsrds39.pdf"
 sha256 = "56f86947c83a2e83cdde665ced59c101de1b7d379a9ed1acadac0c61d8db8191"
 dataset = "shimanouchi"
+
+# QUESTDB CC3(Full)/aug-cc-pVTZ geometries used by UV-Vis tier A0. Checksums measured on 2026-12-02.
+
+[[file]]
+key = "quest/xyz/formaldehyde_1.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/formaldehyde_1.xyz"
+sha256 = "12aaa15993072edaca70ee7d1e06ef4f685d03f3cd1b6be28a81ca330e2f1c62"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/ethylene.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/ethylene.xyz"
+sha256 = "7e5c47ecd6fb50d6c9ca201fe272c65823e59e0f4d3c569a94177094680ac71c"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/pyridine.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/pyridine.xyz"
+sha256 = "17f85c3d3058bcb5b9b641289e5a31f36edeef99119bba0f3df6dcd6ec54871a"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/acetone.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/acetone.xyz"
+sha256 = "162e3d7b3e3bb2902fed6285737c99cebf74b87e7432a65fa7817c672e324bd0"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/water.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/water.xyz"
+sha256 = "95d73fec4cfc84a43fe01725301de07c5832ab8d3f1f6297a16168bb9b4eff7a"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/benzene.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/benzene.xyz"
+sha256 = "e49d40c1fe78c40b6a5a2a9da7547f86220b600dbf6f2907334c1394d0d0c13d"
+dataset = "quest"

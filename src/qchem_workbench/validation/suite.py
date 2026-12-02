@@ -4,6 +4,7 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 
+from ..core.methods import UV_VIS_METHODS
 from .fetch import ChecksumMismatch, Fetcher, FetchError
 from .jobs import JobRunError, QcwRunner
 from .profiles import Profile
@@ -22,8 +23,20 @@ from .tier_gmtkn import (
     run_plan,
 )
 from .tier_gmtkn import TOLERANCE_SOURCE as A1_SOURCE
+from .uvvis import TOLERANCE_SOURCE as UV_VIS_SOURCE
+from .uvvis import (
+    UV_VIS_A0_TOLERANCES,
+    UV_VIS_A1_TOLERANCES,
+    a1_section,
+    load_a0_entries,
+    load_a1_entries,
+    read_a1_cases,
+    read_xyz,
+    run_uvvis_a0,
+    run_uvvis_a1,
+)
 
-TIERS = ("a0", "gmtkn", "c")
+TIERS = ("a0", "gmtkn", "c", "uv-vis")
 RESULTS_SCHEMA = "qcw.validation.v1"
 
 
@@ -63,6 +76,26 @@ def profile_molecules(profile: Profile):
     return _select(load_fundamentals(FUNDAMENTALS_FILE), profile.c_molecules, "molecules")
 
 
+def _uvvis_a0_entries(profile: Profile):
+    return _select(load_a0_entries(), profile.uv_vis_a0_molecules, "UV-Vis A0 molecules")
+
+
+def _uvvis_a1_entries(profile: Profile) -> list[dict] | None:
+    """The profile's tier A1 cases from the reference file, or None when the file does not exist
+    yet (the profile's case names cannot be checked then, and the section says so)."""
+    entries = load_a1_entries()
+    if entries is None:
+        return None
+    ids = profile.uv_vis_a1_cases
+    if ids is None:
+        return entries
+    by_id = {e["id"]: e for e in entries}
+    missing = [i for i in ids if i not in by_id]
+    if missing:
+        raise ProfileError(f"the profile names unknown UV-Vis A1 cases: {missing}")
+    return [by_id[i] for i in ids]
+
+
 def _gmtkn_pages(profile: Profile, name: str) -> set[tuple[str, str]]:
     return {(p.published_page, p.published_column) for p in profile.gmtkn
             if p.published_page and name in p.subsets}
@@ -85,6 +118,11 @@ def fetch_profile(profile: Profile, fetcher: Fetcher, tiers: tuple[str, ...],
     if "gmtkn" in tiers:
         for name in _gmtkn_names(profile):
             load_subsets(fetcher, sources, [name], _gmtkn_pages(profile, name))
+    if "uv-vis" in tiers:
+        read_xyz(_uvvis_a0_entries(profile), sources, fetcher.file)
+        entries = _uvvis_a1_entries(profile)
+        if entries:
+            read_a1_cases(entries, sources, fetcher.file)
     if "c" in tiers:
         fetcher.file(sources["shimanouchi/nbsnsrds39.pdf"])
         data = load_cccbdb(fetcher, profile_molecules(profile), load_cccbdb_lock(),
@@ -162,6 +200,39 @@ def _run_c(profile, fetcher, runner, molecules) -> dict:
             "cccbdb_release": sorted({g.release for g in cccbdb.geometries.values()})}
 
 
+def _run_uvvis(profile, fetcher, runner, sources, a0_entries, a1_entries) -> dict:
+    """The UV-Vis tier: A0 (CPU against GPU) and A1 (Sarkar et al. 2021). A section that fails
+    to load or run keeps its error and the other section still runs."""
+    section: dict = {}
+    methods = (list(UV_VIS_METHODS) if profile.uv_vis_a0_methods is None
+               else list(profile.uv_vis_a0_methods))
+    try:
+        unknown = [m for m in methods if m not in UV_VIS_METHODS]
+        if unknown:
+            raise ProfileError(f"the profile names unknown UV-Vis methods: {unknown}")
+        section["a0"] = run_uvvis_a0(runner.run, read_xyz(a0_entries, sources, fetcher.file),
+                                     methods)
+    except (FetchError, ChecksumMismatch, JobRunError):
+        raise
+    except Exception as error:
+        section["a0"] = {"tolerances": UV_VIS_A0_TOLERANCES,
+                         "tolerance_source": UV_VIS_SOURCE, "rows": [], "skipped": [],
+                         "error": _failed(error)["error"]}
+    try:
+        if a1_entries is None:
+            section["a1"] = run_uvvis_a1(runner.run, None)
+            section["a1"]["skipped_cases"] = list(profile.uv_vis_a1_cases or [])
+        else:
+            section["a1"] = run_uvvis_a1(runner.run,
+                                         read_a1_cases(a1_entries, sources, fetcher.file))
+    except (FetchError, ChecksumMismatch, JobRunError):
+        raise
+    except Exception as error:
+        section["a1"] = {**a1_section([]), "tolerances": UV_VIS_A1_TOLERANCES,
+                         "error": _failed(error)["error"]}
+    return section
+
+
 def _compute(job_times: dict) -> dict | None:
     """The window and total time of the jobs this run used, from the jobs' own provenance, so a
     run that reuses finished jobs reports when they computed and not when it was resumed."""
@@ -181,13 +252,16 @@ def run_profile(profile: Profile, fetcher: Fetcher, runner: QcwRunner,
     and its reason; the other tiers still run."""
     sources = load_sources()
     datasets = load_datasets()
-    a0_molecules = a0_cases = c_molecules = None
+    a0_molecules = a0_cases = c_molecules = uv_a0 = uv_a1 = None
     if "a0" in tiers:
         molecules, cases = load_a0()
         a0_cases = _select(cases, profile.psi4_cases, "Psi4 cases")
         a0_molecules = _select(molecules, profile.a0_molecules, "A0 molecules")
     if "c" in tiers:
         c_molecules = profile_molecules(profile)
+    if "uv-vis" in tiers:
+        uv_a0 = _uvvis_a0_entries(profile)
+        uv_a1 = _uvvis_a1_entries(profile)
     started = datetime.now(UTC)
     results: dict = {"schema": RESULTS_SCHEMA, "profile": profile.name,
                      "image_digest": runner.image_digest, "started_at": started.isoformat(),
@@ -201,6 +275,9 @@ def run_profile(profile: Profile, fetcher: Fetcher, runner: QcwRunner,
     if "c" in tiers:
         results["tiers"]["c"] = _guarded(
             lambda: _run_c(profile, fetcher, runner, c_molecules), _failed)
+    if "uv-vis" in tiers:
+        results["tiers"]["uv-vis"] = _guarded(
+            lambda: _run_uvvis(profile, fetcher, runner, sources, uv_a0, uv_a1), _failed)
     finished = datetime.now(UTC)
     results["finished_at"] = finished.isoformat()
     results["compute"] = _compute(getattr(runner, "job_times", {}))
