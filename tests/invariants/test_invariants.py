@@ -14,7 +14,9 @@ from qchem_workbench.core.calculation import CalculationRequest, Task, resolve
 from qchem_workbench.core.citations import CITATIONS
 from qchem_workbench.core.defaults import DEFAULTS
 from qchem_workbench.core.methods import METHODS, UV_VIS_METHODS
+from qchem_workbench.core.methods_text import methods_paragraph
 from qchem_workbench.core.result import Result, Vibrations, write_result
+from qchem_workbench.core.spectrum import UvVisDisplay
 from qchem_workbench.executors.local import LocalDockerExecutor
 
 
@@ -84,7 +86,7 @@ def test_a_result_cannot_be_created_without_an_image_digest(completed_result, di
         Result.model_validate(data)
 
 
-def test_every_result_is_labelled_as_a_gas_phase_value(completed_result):
+def test_every_ground_state_result_is_labelled_as_a_gas_phase_value(completed_result):
     assert completed_result.phase == "gas"
     assert '"phase": "gas"' in completed_result.model_dump_json(indent=2)
 
@@ -1849,3 +1851,19 @@ def test_a_failed_job_never_ranks_even_when_it_keeps_its_ground_state_energy(com
     row = result_isomer_input("job-1", "water", "hf", "def2-svp", kept)
     assert kept.energy_hartree == -76.41888582246563 and kept.keeps_ground_state
     assert (row.energy_hartree, row.elements) == (None, None)
+
+
+def test_every_uv_vis_methods_paragraph_states_its_broadening_width_and_any_energy_shift(
+    uv_result_cam,
+):
+    for display in (UvVisDisplay(), UvVisDisplay(0.4, 0.15)):
+        text = methods_paragraph(uv_result_cam, display)
+        assert f"{display.fwhm_ev:g} eV full width at half maximum" in text
+        assert (f"{display.shift_ev:+g} eV" in text) == (display.shift_ev != 0)
+
+
+def test_every_result_states_the_phase_of_each_of_its_calculations(uv_result_cam, uv_result_pcm):
+    assert uv_result_cam.phase == "gas" and uv_result_pcm.phase == "gas"
+    assert "gas phase" in methods_paragraph(uv_result_cam)
+    assert "ethanol" in methods_paragraph(uv_result_pcm)
+    assert uv_result_pcm.excited_states.solvation.solvent == "ethanol"

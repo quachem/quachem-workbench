@@ -31,12 +31,12 @@ _ALL = [
              "polarizable continuum model: Theoretical background and applications to "
              "isotropic and anisotropic dielectrics, J. Chem. Phys. 107, 3032 (1997)."),
     Citation("pcm-noneq", "Cossi and Barone, 2000",
-             "M. Cossi, V. Barone, Separation between fast and slow polarizations in "
-             "continuum solvation models, J. Chem. Phys. 112, 2427 (2000)."),
+             "M. Cossi, V. Barone, Solvent effect on vertical electronic transitions by the "
+             "polarizable continuum model, J. Chem. Phys. 112, 2427 (2000)."),
     Citation("swig", "Lange and Herbert, 2010",
              "A. W. Lange, J. M. Herbert, A smooth, nonsingular, and faithful discretization "
-             "scheme for polarizable continuum models of solvation, J. Chem. Phys. 133, "
-             "244111 (2010)."),
+             "scheme for polarizable continuum models: The switching/Gaussian approach, "
+             "J. Chem. Phys. 133, 244111 (2010)."),
     Citation("pyscf", "Sun et al., 2020",
              "Q. Sun et al., Recent developments in the PySCF program package, "
              "J. Chem. Phys. 153, 024109 (2020)."),

@@ -44,6 +44,15 @@ def ev_to_cm1(e: float) -> float:
 
 
 @dataclass(frozen=True)
+class UvVisDisplay:
+    """How a spectrum is drawn from the computed states: the Gaussian full width at half maximum
+    and a uniform energy shift, both in eV. The methods paragraph states both."""
+
+    fwhm_ev: float = DEFAULT_FWHM_EV
+    shift_ev: float = 0.0
+
+
+@dataclass(frozen=True)
 class Stick:
     energy_ev: float
     f: float

@@ -5,7 +5,7 @@ The values are JSON-ready, so the command line can print the summary as it is.""
 from dataclasses import asdict
 from typing import Any
 
-from ..core.methods_text import citations_for, methods_paragraph
+from ..core.methods_text import citations_for, methods_paragraph, uv_vis_warnings
 from ..core.minimum import not_minimum_cause
 from ..core.result import Result, is_stub
 
@@ -15,6 +15,7 @@ def result_summary(result: Result) -> dict[str, Any]:
     vib = result.vibrations
     warnings = [w for w in (vib.residual_gradient.warning if vib else None,
                             result.thermochemistry_warning) if w]
+    warnings += uv_vis_warnings(result)
     return {
         "status": result.status,
         "phase": result.phase,

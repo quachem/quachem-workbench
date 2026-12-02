@@ -61,3 +61,20 @@ def test_a_failure_inside_the_ground_state_task_keeps_no_ground_state(completed_
         "dipole_origin": None, "orbitals": None, "ground_state_complete": False,
         "failure": Failure(reason="scf_not_converged", message="no convergence")})
     assert result_summary(failed)["ground_state_kept"] is False
+
+
+def test_the_summary_lists_the_uv_vis_warnings_and_its_methods_paragraph(
+    uv_result_b3lyp_low_lambda,
+):
+    summary = result_summary(uv_result_b3lyp_low_lambda)
+    assert any(w.startswith("State 2 (258 nm)") for w in summary["warnings"])
+    assert "Vertical excitation energies" in summary["methods_paragraph"]
+    assert "peach2008" in [c["key"] for c in summary["citations"]]
+
+
+def test_a_failed_uv_vis_step_adds_no_uv_vis_warnings_to_the_summary(uv_result_pcm):
+    from helpers import step_failed_result
+
+    summary = result_summary(step_failed_result(uv_result_pcm))
+    assert summary["warnings"] == []
+    assert "excitation" not in summary["methods_paragraph"].lower()
