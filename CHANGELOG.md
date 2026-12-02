@@ -2,6 +2,36 @@
 
 Each release has one entry, newest first, written from its GitHub release notes. The steps for a release are in [RELEASING.md](RELEASING.md).
 
+## 0.3.0 (early preview)
+
+Quachem Workbench 0.3.0 adds UV-Vis (excited-state) calculations to the engine, with the files and commands to export the spectra. The interface has no UV-Vis tab yet, and the UV-Vis results are not yet validated against reference data. Both come in later releases. This release needs a new engine image: run `qcw engine build`. [Release notes on GitHub](https://github.com/quachem/quachem-workbench/releases/tag/v0.3.0).
+
+### What changed
+
+- A job file can ask for excited states in a `[calculation.uv_vis]` section. The engine runs TDDFT, TDA (Tamm-Dancoff), TDHF or CIS on the CPU or the GPU, for singlets, triplets or both, in the gas phase or in an IEF-PCM solvent with non-equilibrium excitations. The defaults are CAM-B3LYP/def2-TZVP full TDDFT for 10 singlet states, with 3 extra states computed so that a state is not missed at the edge. The functionals are CAM-B3LYP, PBE0, B3LYP, ωB97X-3c and Hartree-Fock, and the step refuses r2SCAN-3c and ωB97X-V and says why.
+- The result records each state's energy, wavelength, oscillator strength, transition dipole, main orbital pairs and convergence, and the Λ diagnostic of Peach et al. for each state, which flags charge-transfer character. The result schema is now version 2.
+- The UV-Vis step runs after the ground-state task at the final structure. When the reference state is unstable for the spin the step computes, the step fails with `ground_state_unstable` and the job keeps the ground-state results. The job page, the summary, the command line, the paper ZIP and the project archive show those results. A job set's comparison does not rank such a job and states why.
+- The API serves a job's spectrum at `GET /jobs/{id}/spectrum` as CSV or JCAMP-DX, for UV-Vis and for IR, and saves a job's measured UV-Vis bands, trace, broadening width and energy shift. The default broadening is 0.3 eV (full width at half maximum).
+- The command line has `qcw jobs spectrum` to write a spectrum as CSV or JCAMP-DX, and `qcw jobs uv-vis-bands` to list or save measured bands, the width and the shift. `qcw methods` and `GET /methods` list the UV-Vis methods and solvents.
+- The methods paragraph of a job and of a job set states the UV-Vis method, basis set, solvent model, broadening width and any shift, cites the sources, and warns about charge-transfer states, missing short-wavelength bands and structures that are not minima. The paper ZIP includes the UV-Vis files.
+- The demo (`qcw start --demo`) has a UV-Vis job with illustrative bands, which are labelled as invented for the demo, and a job whose UV-Vis step failed.
+
+### What is not in this release
+
+- The interface has no UV-Vis tab. You can configure, run and export UV-Vis jobs from a job file, the API and the command line.
+- The UV-Vis results are not yet validated against published reference data. The chemistry defaults (the CAM-B3LYP/def2-TZVP method and basis set, the 0.3 eV broadening width, the three extra states and the stability thresholds) are provisional until a chemist has reviewed them.
+
+### Upgrading
+
+- The engine image version changed from 0.2.0 to 0.3.0. Run `qcw engine build` to build `qcw-engine:0.3.0`, which takes about half an hour. Remote targets name their copies by image ID, so they need the new image before they run UV-Vis jobs.
+
+### How it was tested
+
+- Host tests: `tests/unit/test_uvvis_resolve.py` (defaults and refusals), `tests/unit/test_spectrum.py` and `tests/unit/test_spectrum_files.py` (broadening, unit conversion and the CSV and JCAMP-DX files), `tests/unit/test_spectrum_match.py` (matching measured bands to states), `tests/unit/test_result_excited_states.py` (the result record) and `tests/unit/test_runner_excited.py` (the step's place in a job, and a failed step that keeps the ground-state results). The full host suite passes: 3910 passed and 30 skipped.
+- Engine tests, run inside the engine image: `tests/engine/test_engine_excited.py` checks the step against direct PySCF calculations, including the Λ diagnostic. `tests/engine/test_engine_excited_gpu.py` compares the GPU with the CPU for each method, for singlets and triplets, in the gas phase and in IEF-PCM ethanol. The 117 cases agree within 1e-4 eV in energy and 1e-4 in oscillator strength, and the GPU is enabled only for the combinations that agree. The record is in [`docs/evidence/2026-11-28-uv-vis-gpu-agreement`](https://github.com/quachem/quachem-workbench/tree/v0.3.0/docs/evidence/2026-11-28-uv-vis-gpu-agreement).
+- `tests/engine/test_engine_excited_stability.py` checks that the step detects an unstable ground state (for example the Hartree-Fock triplets of ethylene and pyridine, and stretched H2) on both devices and fails with `ground_state_unstable`. The probes and the full engine run (397 passed and 1 expected failure) are in [`docs/evidence/2026-12-01-uv-vis-stability`](https://github.com/quachem/quachem-workbench/tree/v0.3.0/docs/evidence/2026-12-01-uv-vis-stability) and the GPU agreement record. The check sees only the directions that the TD solve reaches, which is a documented limit.
+- The CAM-B3LYP, Tamm-Dancoff and Casida citations were checked against Crossref (authors, titles, journals, volumes, pages, years and DOIs).
+
 ## 0.2.3 (early preview)
 
 Quachem Workbench 0.2.3 changes wording only: the docs, plans and chemist review packet say "the developer" where they said "the project lead". The engine and the app behave as in 0.2.2, and no engine rebuild is needed. [Release notes on GitHub](https://github.com/quachem/quachem-workbench/releases/tag/v0.2.3).
