@@ -2991,6 +2991,11 @@ export interface components {
             task: components["schemas"]["Task"];
             /** Unconfirmed Reason */
             unconfirmed_reason: string | null;
+            /**
+             * Uv Vis Display
+             * @description A short description of the job's UV-Vis step, such as "UV-Vis, 10 singlet states, CAM-B3LYP/def2-TZVP, in ethanol (IEF-PCM)": the number and spin of the states, the step's own method and basis set, and the solvent model when the step is solvated. Null for a job without a UV-Vis step.
+             */
+            uv_vis_display: string | null;
         };
         /**
          * JobPage

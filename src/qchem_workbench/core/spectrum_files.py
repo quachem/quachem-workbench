@@ -14,6 +14,7 @@ from .methods import BASIS_DISPLAY, UV_VIS_METHODS
 from .methods_text import finished_excited_states
 from .result import ExcitedStates, Result, is_stub
 from .scale_factors import StartingFactor
+from .setting import ResolvedSetting
 from .spectrum import Stick, UvVisDisplay, jcamp_xydata, uvvis_csv, uvvis_jcamp
 from .spectrum_match import GRID_FROM_CM1, GRID_STEP_CM1, GRID_TO_CM1, predicted_curve
 
@@ -44,6 +45,26 @@ def uv_vis_level(block: ExcitedStates) -> str:
     if method.basis_fixed:
         return method.display
     return f"{method.display}/{BASIS_DISPLAY.get(block.basis, block.basis)}"
+
+
+def uv_vis_description(settings: dict[str, ResolvedSetting]) -> str:
+    """A short plain description of a resolved UV-Vis step, such as "UV-Vis, 10 singlet states,
+    CAM-B3LYP/def2-TZVP, in ethanol (IEF-PCM)". It is shown beside the job's ground-state
+    calculation. The solvent is named as phase_label names it; a gas-phase step names none."""
+    spin = settings["spin"].value
+    kind = "singlet and triplet" if spin == "both" else spin
+    reach = settings["min_wavelength_nm"].value
+    states = (f"{kind} states down to {reach:g} nm" if reach is not None
+              else f"{settings['states'].value} {kind} states")
+    method = UV_VIS_METHODS[settings["method"].value]
+    basis = settings["basis"].value
+    level = (method.display if method.basis_fixed
+             else f"{method.display}/{BASIS_DISPLAY.get(basis, basis)}")
+    text = f"UV-Vis, {states}, {level}"
+    solvent = settings["solvent"].value
+    if solvent is not None:
+        text += f", in {solvent} ({settings['solvent_model'].value})"
+    return text
 
 
 def phase_label(block: ExcitedStates) -> str:

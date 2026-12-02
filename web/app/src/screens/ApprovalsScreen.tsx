@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { ApprovalLimits, JobOut } from "../api/types";
 import { useApi } from "../app/api-context";
-import { TASK_LABEL } from "../format/labels";
+import { jobCalculation } from "../format/labels";
 import { formatLocal } from "../format/time";
 import { ErrorNote } from "../ui/Badges";
 
@@ -29,7 +29,7 @@ function Waiting({ job, onRefused }: { job: JobOut; onRefused: (error: unknown) 
   return (
     <tr>
       <td><Link to="/jobs/$jobId" params={{ jobId: job.job_id }}>{job.name}</Link></td>
-      <td>{TASK_LABEL[job.task]}, {job.method_display}</td>
+      <td>{jobCalculation(job)}</td>
       <td>{job.target}</td>
       <td>{job.actor ?? "not labelled"}</td>
       <td>{formatLocal(job.created_at)}</td>

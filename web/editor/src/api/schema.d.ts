@@ -625,9 +625,11 @@ export interface paths {
          * Job Paper
          * @description A finished job as one ZIP for a paper: the structure (XYZ), the summary (text), the full
          *     result (JSON), the frequencies scaled by the factor the IR tab starts with (CSV), the measured
-         *     peaks saved with it (JSON), METHODS.md with the methods paragraph and its numbered references,
-         *     and README.txt, which says what each file holds. 409 for a job without a completed result or
-         *     a ZIP above 200 MB.
+         *     peaks saved with it (JSON), the UV-Vis spectrum broadened with the saved width and shift and
+         *     the excited states (CSV, when the UV-Vis step finished with states), the measured UV-Vis bands
+         *     saved with it (JSON), METHODS.md with the methods paragraph and its numbered references, and
+         *     README.txt, which says what each file holds. 409 for a job without a completed result or a
+         *     ZIP above 200 MB.
          */
         get: operations["job_paper"];
         put?: never;
@@ -749,6 +751,63 @@ export interface paths {
          */
         get: operations["job_scale_factors"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/spectrum": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Job Spectrum
+         * @description A finished job's spectrum as a file. The UV-Vis spectrum uses the broadening width and
+         *     energy shift saved with the job; the IR spectrum uses the saved scale factor and line width,
+         *     otherwise the factor and width the IR tab starts with. Each file states its width, shift or
+         *     factor in its header. 404 when the result has no finished excited states (for uv-vis), for
+         *     example because its UV-Vis step failed, or no frequencies (for ir); 409 when the job has no
+         *     result.
+         */
+        get: operations["job_spectrum"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/uv-vis-annotations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Job Uv Vis Annotations
+         * @description The researcher's UV-Vis data saved with the job: measured bands, a measured trace, and
+         *     the broadening width, energy shift and axis chosen on the UV-Vis view. A job without saved
+         *     data answers a record of the defaults (0.3 eV width, no shift, wavelength axis) whose
+         *     updated_at is null.
+         */
+        get: operations["job_uv_vis_annotations"];
+        /**
+         * Save Job Uv Vis Annotations
+         * @description Save the researcher's UV-Vis data with the job, in place of what it had, as
+         *     <job folder>/researcher/uv-vis.json. The methods paragraph and the spectrum files then state
+         *     the saved width and shift. When the change names the updated_at of the record it was based
+         *     on (base_updated_at) and another window or the command line has saved since, the service
+         *     answers 409 and saves nothing. More than 2,000 bands or a trace of more than 20,000 points
+         *     is refused with 413 and the reason. A re-run job starts without the data.
+         */
+        put: operations["save_job_uv_vis_annotations"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1095,7 +1154,8 @@ export interface paths {
         };
         /**
          * Set Comparison
-         * @description The set's energies compared, with the methods text of its completed results: one group
+         * @description The set's energies compared, with the methods text of its completed results and of jobs
+         *     whose UV-Vis step failed after their ground-state task finished: one group
          *     per method and basis set, each ranked lowest
          *     first by ΔG when every job with a result has one and otherwise by ΔE, with ΔE+ZPE, ΔH,
          *     Boltzmann populations at the Gibbs energies' own temperature, a minimum check per job and a
@@ -1789,6 +1849,28 @@ export interface components {
             key_path: string;
             /** Public Key */
             public_key: string;
+        };
+        /**
+         * Band
+         * @description A measured absorption maximum: its wavelength, its molar absorption coefficient when the
+         *     researcher has one, and a label.
+         */
+        Band: {
+            /**
+             * Epsilon
+             * @description Molar absorption coefficient ε in L mol-1 cm-1; null when it was not measured.
+             */
+            epsilon?: number | null;
+            /**
+             * Label
+             * @default
+             */
+            label: string;
+            /**
+             * Wavelength Nm
+             * @description nm
+             */
+            wavelength_nm: number;
         };
         /** BasisCheckIn */
         BasisCheckIn: {
@@ -2909,6 +2991,11 @@ export interface components {
             task: components["schemas"]["Task"];
             /** Unconfirmed Reason */
             unconfirmed_reason: string | null;
+            /**
+             * Uv Vis Display
+             * @description A short description of the job's UV-Vis step, such as "UV-Vis, 10 singlet states, CAM-B3LYP/def2-TZVP, in ethanol (IEF-PCM)": the number and spin of the states, the step's own method and basis set, and the solvent model when the step is solvated. Null for a job without a UV-Vis step.
+             */
+            uv_vis_display: string | null;
         };
         /**
          * JobPage
@@ -3017,6 +3104,28 @@ export interface components {
             defaults: components["schemas"]["DefaultOut"][];
             /** Methods */
             methods: components["schemas"]["MethodOut"][];
+            /**
+             * Solvents
+             * @description The solvents a UV-Vis step can name, with the constants of the solvent model.
+             */
+            solvents: components["schemas"]["SolventOut"][];
+            /**
+             * Uv Vis Defaults
+             * @description The UV-Vis step's defaults by setting name, and the display defaults fwhm_ev and shift_ev, each with its source.
+             */
+            uv_vis_defaults: {
+                [key: string]: components["schemas"]["UvVisDefaultOut"];
+            };
+            /**
+             * Uv Vis Methods
+             * @description The methods the UV-Vis step offers, which differ from the ground-state methods.
+             */
+            uv_vis_methods: components["schemas"]["UvVisMethodOut"][];
+            /**
+             * Uv Vis Refused
+             * @description Ground-state methods the UV-Vis step refuses, each with the reason.
+             */
+            uv_vis_refused: components["schemas"]["UvVisRefusedOut"][];
         };
         /**
          * Molecule
@@ -3420,12 +3529,12 @@ export interface components {
             stage: "scf" | "optimisation" | "final_scf" | "hessian" | "ir_intensities" | "excited_states";
             /**
              * Stage Count
-             * @description How many stages the task runs: 1 for a single point, 2 for an optimisation, 3 for a frequency calculation and 4 for an optimisation then frequencies.
+             * @description How many stages the job runs: 1 for a single point, 2 for an optimisation, 3 for a frequency calculation and 4 for an optimisation then frequencies, and 1 more when the job has a UV-Vis step, whose excited_states stage runs last.
              */
             stage_count: number;
             /**
              * Stage Index
-             * @description Which of the task's stages this is, counting from 1, in the order the engine runs them; null for a stage the task does not plan. The engine reports no fraction of a stage, so the stage, the step and the elapsed times are the whole of the progress.
+             * @description Which of the job's stages this is, counting from 1, in the order the engine runs them; null for a stage the job does not plan. The engine reports no fraction of a stage, so the stage, the step and the elapsed times are the whole of the progress.
              */
             stage_index: number | null;
             /**
@@ -3774,6 +3883,11 @@ export interface components {
             excited_states?: components["schemas"]["ExcitedStates"] | null;
             failure?: components["schemas"]["Failure"] | null;
             final_molecule?: components["schemas"]["Molecule"] | null;
+            /**
+             * Ground State Complete
+             * @default false
+             */
+            ground_state_complete: boolean;
             /** Job Id */
             job_id: string;
             /** Nuclear Repulsion Hartree */
@@ -3832,6 +3946,11 @@ export interface components {
             /** Energy Hartree */
             energy_hartree: number | null;
             failure: components["schemas"]["Failure"] | null;
+            /**
+             * Ground State Kept
+             * @description True for a failed result whose ground-state task finished and whose UV-Vis step then failed: it keeps the structure, energies, dipole, orbitals, frequencies and thermochemistry, and the failure names the step.
+             */
+            ground_state_kept: boolean;
             /** Imaginary Count */
             imaginary_count: number | null;
             /** Is Minimum */
@@ -4208,6 +4327,24 @@ export interface components {
             model: "IEF-PCM";
             /** Solvent */
             solvent: string;
+        };
+        /** SolventOut */
+        SolventOut: {
+            /**
+             * Epsilon
+             * @description Static dielectric constant ε.
+             */
+            epsilon: number;
+            /**
+             * Name
+             * @description The name a job input gives in [calculation.uv_vis] solvent.
+             */
+            name: string;
+            /**
+             * Refractive Index
+             * @description Refractive index n; the optical dielectric constant is n².
+             */
+            refractive_index: number;
         };
         /** SpectrumMatchIn */
         SpectrumMatchIn: {
@@ -4737,6 +4874,188 @@ export interface components {
             kind: "absorbance" | "transmittance";
             /** X */
             x: number[];
+            /** Y */
+            y: number[];
+        };
+        /**
+         * UvVisAnnotations
+         * @description researcher/uv-vis.json: the researcher's UV-Vis data for one job.
+         */
+        UvVisAnnotations: {
+            /** Actor */
+            actor?: string | null;
+            /**
+             * Axis
+             * @description The axis the job page draws the spectrum on: wavelength in nm, energy in eV or wavenumber in cm-1.
+             * @default nm
+             * @enum {string}
+             */
+            axis: "nm" | "ev" | "cm-1";
+            /** Bands */
+            bands?: components["schemas"]["Band"][];
+            /**
+             * Fwhm Ev
+             * @description Gaussian broadening width (full width at half maximum) in eV, between 0.01 and 2.
+             * @default 0.3
+             */
+            fwhm_ev: number;
+            /** Route */
+            route?: ("cli" | "interface") | null;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+            /**
+             * Shift Ev
+             * @description Uniform energy shift in eV added to every excitation energy, between -3 and 3: an empirical adjustment, which every export and the methods paragraph state.
+             * @default 0
+             */
+            shift_ev: number;
+            trace?: components["schemas"]["UvVisTrace"] | null;
+            /**
+             * Updated At
+             * @description When the record was last saved; null for a job without saved UV-Vis data.
+             */
+            updated_at?: string | null;
+        };
+        /**
+         * UvVisAnnotationsIn
+         * @description The researcher's UV-Vis data for a job, saved in place of what the job had.
+         */
+        UvVisAnnotationsIn: {
+            /**
+             * Axis
+             * @description The axis the job page draws the spectrum on: wavelength in nm, energy in eV or wavenumber in cm-1.
+             * @default nm
+             * @enum {string}
+             */
+            axis: "nm" | "ev" | "cm-1";
+            /**
+             * Bands
+             * @description Measured absorption maxima; the service refuses more than 2,000 with 413.
+             */
+            bands: components["schemas"]["Band"][];
+            /**
+             * Base Updated At
+             * @description The updated_at of the record this change was based on, or null when it was based on no saved record. The service answers 409 when the saved record has changed since.
+             */
+            base_updated_at: string | null;
+            /**
+             * Fwhm Ev
+             * @description Gaussian broadening width (full width at half maximum) in eV, between 0.01 and 2.
+             * @default 0.3
+             */
+            fwhm_ev: number;
+            /**
+             * Shift Ev
+             * @description Uniform energy shift in eV added to every excitation energy, between -3 and 3: an empirical adjustment, which every export and the methods paragraph state.
+             * @default 0
+             */
+            shift_ev: number;
+            trace?: components["schemas"]["UvVisTraceIn"] | null;
+        };
+        /** UvVisDefaultOut */
+        UvVisDefaultOut: {
+            /**
+             * Provisional
+             * @description True until a chemist has reviewed the default.
+             */
+            provisional: boolean;
+            /** Source */
+            source: string;
+            /**
+             * Value
+             * @description The value the UV-Vis step uses when the job leaves the setting alone.
+             */
+            value: unknown;
+        };
+        /** UvVisMethodOut */
+        UvVisMethodOut: {
+            /**
+             * Basis Fixed
+             * @description True when the method is defined with its own basis set, so the basis cannot be chosen.
+             */
+            basis_fixed: boolean;
+            /** Default Basis */
+            default_basis: string;
+            /** Display */
+            display: string;
+            /**
+             * Gpu Enabled
+             * @description True when the UV-Vis step of this method may run on the GPU, because its GPU-against-CPU engine test passes.
+             */
+            gpu_enabled: boolean;
+            /** Name */
+            name: string;
+            /**
+             * Notes
+             * @description Plain-language caveats, shown wherever a researcher chooses a method.
+             */
+            notes: string;
+            /**
+             * Pcm Gpu Enabled
+             * @description True when the step with a solvent model may run on the GPU, because its own GPU-against-CPU engine test passes.
+             */
+            pcm_gpu_enabled: boolean;
+            /** Source */
+            source: string;
+        };
+        /** UvVisRefusedOut */
+        UvVisRefusedOut: {
+            /** Display */
+            display: string;
+            /**
+             * Name
+             * @description A ground-state method the UV-Vis step does not offer.
+             */
+            name: string;
+            /**
+             * Reason
+             * @description Why the UV-Vis step refuses it, in plain words.
+             */
+            reason: string;
+        };
+        /**
+         * UvVisTrace
+         * @description A measured UV-Vis spectrum as the researcher loaded it: wavelengths in nm and the file's
+         *     own values (absorbance, ε in L mol-1 cm-1, or log10 ε).
+         */
+        UvVisTrace: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "absorbance" | "epsilon" | "log-epsilon";
+            /**
+             * Name
+             * @description The file the trace came from.
+             */
+            name: string;
+            /** X Nm */
+            x_nm: number[];
+            /** Y */
+            y: number[];
+        };
+        /**
+         * UvVisTraceIn
+         * @description A measured UV-Vis spectrum to save with a job: wavelengths in nm and the file's own values
+         *     (absorbance, ε in L mol-1 cm-1, or log10 ε).
+         */
+        UvVisTraceIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "absorbance" | "epsilon" | "log-epsilon";
+            /**
+             * Name
+             * @description The file the trace came from.
+             */
+            name: string;
+            /** X Nm */
+            x_nm: number[];
             /** Y */
             y: number[];
         };
@@ -8368,6 +8687,313 @@ export interface operations {
             };
             /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    job_spectrum: {
+        parameters: {
+            query: {
+                /** @description uv-vis: the broadened UV-Vis spectrum, molar absorption coefficient in L mol-1 cm-1 from 190 to 800 nm; ir: the broadened IR spectrum from 400 to 4000 cm-1. */
+                kind: "uv-vis" | "ir";
+                /** @description csv for text/csv, jcamp for JCAMP-DX (chemical/x-jcamp-dx). */
+                format?: "csv" | "jcamp";
+            };
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The spectrum as CSV or JCAMP-DX text. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "chemical/x-jcamp-dx": string;
+                    "text/csv": string;
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description A project, job, job set, target or editor session named in the request does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The operation is not possible in the current state, or the project already exists. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request, its job input, a structure or a setting is not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    job_uv_vis_annotations: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UvVisAnnotations"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description A project, job, job set, target or editor session named in the request does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    save_job_uv_vis_annotations: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UvVisAnnotationsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UvVisAnnotations"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request is refused: a browser change without this service's Origin, or an operation the credential may not perform. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description A project, job, job set, target or editor session named in the request does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The operation is not possible in the current state, or the project already exists. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request, its job input, a structure or a setting is not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The storage holding the project is full. */
+            507: {
                 headers: {
                     [name: string]: unknown;
                 };

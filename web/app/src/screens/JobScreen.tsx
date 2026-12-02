@@ -9,7 +9,7 @@ import type { JobOut, TargetOut } from "../api/types";
 import { useApi } from "../app/api-context";
 import { useRememberProject } from "../app/current-project";
 import { Breadcrumbs } from "../ui/Breadcrumbs";
-import { STATE_LABEL, submittedBy, TASK_LABEL } from "../format/labels";
+import { jobCalculation, STATE_LABEL, submittedBy } from "../format/labels";
 import { formatLocal, fromLocalInput, toLocalInput } from "../format/time";
 import { ExportPanel, ProvenancePanel, ResultSummaryPanel, StructurePanel } from "../results/ResultPanels";
 import { isStub } from "../chem/stub";
@@ -157,7 +157,7 @@ export function JobScreen({ jobId }: { jobId: string }) {
           <p className="mb-2"><Link to="/sets/$setId" params={{ setId: j.set_id }}>Part of job set: {j.set_name}</Link></p>
         )}
         <Facts>
-          <dt>Calculation</dt><dd>{TASK_LABEL[j.task]}, {j.method_display}</dd>
+          <dt>Calculation</dt><dd>{jobCalculation(j)}</dd>
           <dt>Target</dt><dd>{j.target}</dd>
           <dt>Submitted</dt><dd>{formatLocal(j.created_at)}; {submittedBy(j)}</dd>
           {j.approval !== "not_required" && <><dt>Approval</dt><dd>{APPROVAL_TEXT[j.approval]}{approvalReasons(j)}</dd></>}

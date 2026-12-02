@@ -109,3 +109,35 @@ def test_an_unknown_key_in_the_uv_vis_sub_table_is_refused():
 def test_the_uv_vis_provisional_defaults_are_listed_with_their_step_prefix():
     calc = resolve(CalculationRequest(task=Task.OPT, uv_vis={}))
     assert "uv_vis.method" in calc.provisional_defaults()
+
+
+# The short description of a job's UV-Vis step, shown beside its ground-state task ---------
+
+def describe(**step):
+    from qchem_workbench.core.spectrum_files import uv_vis_description
+    return uv_vis_description(uv(**step))
+
+
+def test_the_description_of_an_empty_step_names_ten_singlet_states_and_the_default_level():
+    assert describe() == "UV-Vis, 10 singlet states, CAM-B3LYP/def2-TZVP"
+
+
+def test_the_description_of_a_solvated_step_names_the_solvent_and_its_model():
+    assert describe(solvent="ethanol", states=5) == (
+        "UV-Vis, 5 singlet states, CAM-B3LYP/def2-TZVP, in ethanol (IEF-PCM)")
+
+
+@pytest.mark.parametrize("spin,text", [
+    ("triplet", "UV-Vis, 10 triplet states, PBE0/def2-TZVP"),
+    ("both", "UV-Vis, 10 singlet and triplet states, PBE0/def2-TZVP")])
+def test_the_description_names_the_spin_of_the_states(spin, text):
+    assert describe(method="pbe0", spin=spin) == text
+
+
+def test_the_description_of_a_method_with_its_own_basis_shows_no_basis():
+    assert describe(method="wb97x-3c") == "UV-Vis, 10 singlet states, ωB97X-3c"
+
+
+def test_the_description_of_a_step_set_by_wavelength_names_the_wavelength():
+    assert describe(min_wavelength_nm=250) == (
+        "UV-Vis, singlet states down to 250 nm, CAM-B3LYP/def2-TZVP")

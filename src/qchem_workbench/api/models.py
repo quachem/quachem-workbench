@@ -41,6 +41,7 @@ from ..core.progress import (
 )
 from ..core.result import Failure, FailureReason, Result, Thermochemistry, read_result
 from ..core.spectrum import DEFAULT_FWHM_EV
+from ..core.spectrum_files import uv_vis_description
 from ..jobs.approval import ApprovalLimits as ApprovalLimits  # re-exported for the contract tests
 from ..jobs.manager import Confirmation, JobView
 from ..jobs.model import Approval, JobFailure, JobState, LateStart, Outcome, Route, StateEntry
@@ -256,6 +257,11 @@ class JobOut(BaseModel):
     method_display: str = Field(description=(
         "The method and basis set as researchers write them: r2SCAN-3c for a composite method, "
         "B3LYP-D3(BJ)/def2-TZVP otherwise."))
+    uv_vis_display: str | None = Field(description=(
+        "A short description of the job's UV-Vis step, such as \"UV-Vis, 10 singlet states, "
+        "CAM-B3LYP/def2-TZVP, in ethanol (IEF-PCM)\": the number and spin of the states, the "
+        "step's own method and basis set, and the solvent model when the step is solvated. Null "
+        "for a job without a UV-Vis step."))
     approval: Approval
     approval_reasons: list[str] = Field(description=(
         "Why this job waits for approval: its own molecule and target. The submission's reason "
@@ -395,6 +401,7 @@ def job_out(view: JobView, storage: FolderStorage,
         target=spec.target, task=calc.task, method=calc.value("method"),
         basis=calc.value("basis"),
         method_display=method_display(calc.value("method"), calc.value("basis")),
+        uv_vis_display=uv_vis_description(calc.uv_vis) if calc.uv_vis is not None else None,
         route=spec.route, actor=spec.actor,
         created_at=spec.created_at, state=status.state, outcome=status.outcome,
         failure=status.failure, priority=status.priority, position=status.position,

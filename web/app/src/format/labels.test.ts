@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HOLD_LABEL, notMinimumCause, notMinimumLabel } from "./labels";
+import { HOLD_LABEL, jobCalculation, notMinimumCause, notMinimumLabel } from "./labels";
 
 describe("the words for holds", () => {
   it("calls a rejected job's hold Rejected", () => {
@@ -22,5 +22,16 @@ describe("the reason a structure is not a minimum", () => {
   it("counts imaginary frequencies in the short label and stays plain without them", () => {
     expect([notMinimumLabel(1), notMinimumLabel(2), notMinimumLabel(0)])
       .toEqual(["NOT A MINIMUM: 1 imaginary frequency", "NOT A MINIMUM: 2 imaginary frequencies", "NOT A MINIMUM"]);
+  });
+});
+
+describe("what a job calculates", () => {
+  const ground = { task: "opt-freq" as const, method_display: "r2SCAN-3c" };
+  it("names the ground-state task and method for a job without a UV-Vis step", () => {
+    expect(jobCalculation({ ...ground, uv_vis_display: null })).toBe("Optimisation then frequencies, r2SCAN-3c");
+  });
+  it("adds the UV-Vis step after the ground state", () => {
+    expect(jobCalculation({ ...ground, uv_vis_display: "UV-Vis, 10 singlet states, CAM-B3LYP/def2-TZVP" })).toBe(
+      "Optimisation then frequencies, r2SCAN-3c; then UV-Vis, 10 singlet states, CAM-B3LYP/def2-TZVP");
   });
 });

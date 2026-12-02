@@ -115,6 +115,14 @@ export const TASK_LABEL: Record<JobOut["task"], string> = {
   "opt-freq": "Optimisation then frequencies",
 };
 
+/** What a job calculates, as one line: the ground-state task and method, then the UV-Vis step when the
+ *  job has one, such as "Optimisation then frequencies, r2SCAN-3c; then UV-Vis, 10 singlet states,
+ *  CAM-B3LYP/def2-TZVP". */
+export function jobCalculation(job: Pick<JobOut, "task" | "method_display" | "uv_vis_display">): string {
+  const ground = `${TASK_LABEL[job.task]}, ${job.method_display}`;
+  return job.uv_vis_display ? `${ground}; then ${job.uv_vis_display}` : ground;
+}
+
 /** True for a finished job whose result is not a minimum: it is never shown as plainly finished
  *  (spec section 4, "Error handling", and the section 7 invariant). */
 export function finishedNotMinimum(job: Pick<JobOut, "state" | "outcome" | "is_minimum">): boolean {
