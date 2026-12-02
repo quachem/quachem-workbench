@@ -113,37 +113,82 @@ def lr_eig_module(device: str):
 @dataclass
 class SubspaceRecord:
     """What the subspace solves of one full-response TD calculation showed: the number of
-    calls, the most roots one call dropped, and the first failure of the projected A − B."""
+    calls, the most roots one call dropped, and the first proven complex instability of A − B
+    (a description, or None)."""
     calls: int = 0
     dropped: int = 0
     failure: str | None = None
+
+
+class UnstableReference(Exception):
+    """Raised by the watched solver as soon as a call proves the ground state unstable, so the
+    TD calculation stops instead of finishing a spectrum that the step discards."""
+
+
+# A projected A − B with a lowest eigenvalue below -1e-5 hartree is taken as not positive
+# definite. This is the step's conv_tol (1e-5), a workbench choice, provisional: it is well
+# above the rounding error of an m × m matrix of hartree-sized entries (about 1e-12) and
+# below the -1e-4 at which GPU4PySCF 1.9.2 itself raises for the same matrix.
+A_MINUS_B_TOLERANCE = 1e-5
+
+
+def lowest_a_minus_b(a, b) -> float | None:
+    """The lowest eigenvalue of the projected A − B, or None when it cannot be computed."""
+    try:
+        return float(np.linalg.eigvalsh(to_numpy(a) - to_numpy(b))[0])
+    except (np.linalg.LinAlgError, ValueError, TypeError):
+        return None
+
+
+def failed_operation(exc: Exception) -> str:
+    """Names the operation that a linear-algebra error of the subspace solve came from."""
+    text = str(exc).lower()
+    if "positive definite" in text:
+        return "Cholesky factorisation"
+    if "singular" in text:
+        return "inverse"
+    return "linear-algebra operation"
 
 
 @contextmanager
 def watch_subspace_solver(module):
     """Replaces `module.TDDFT_subspace_eigen_solver` while the block runs, and restores it
     afterwards, also after an error. The replacement calls the engine's function for every
-    root of the subspace (nroots = a.shape[0]), records the roots it drops and the failures of
-    the projected A − B, and returns the first `nroots` roots, which are the roots the engine
-    would have returned, so the TD calculation's results do not change.
+    root of the subspace (nroots = a.shape[0]), checks the result, and returns the first
+    `nroots` roots, which are the roots the engine would have returned, so the results of a
+    stable TD calculation do not change.
 
     The engine's function keeps only the roots with ω² > 0 and drops the others without an
     error. In real_eig the projected matrices are a + b = (V+W)ᵀ(A+B)(V+W) and
     a − b = (V−W)ᵀ(A−B)(V−W), and the matrix whose eigenvalues are ω² is congruent to a + b.
     By Sylvester's law of inertia a dropped root therefore gives a vector u with
     uᵀ(A+B)u ≤ 0, so the restricted ground state is unstable toward real orbital rotations of
-    the step's spin (Bauernschmitt and Ahlrichs, J. Chem. Phys. 1996, 104, 9047). A failed
-    Cholesky factorisation of the projected A − B likewise shows that A − B is not positive
-    definite, an instability toward complex rotations. PySCF 2.15.1 raises LinAlgError from
-    scipy.linalg.cholesky, which real_eig catches: on a fresh start it raises
-    RuntimeError("... a saddle-point solution."), and otherwise it restarts from the previous
-    Ritz vectors without an error. GPU4PySCF 1.9.2 raises RuntimeError("GGT matrix is not
-    positive definite ...") when the lowest eigenvalue of the matrix is below -1e-4 and
-    otherwise continues with NaN from CuPy's Cholesky factorisation. The record keeps the
-    first failure and the drops, so a later restart cannot hide them
+    the step's spin (Bauernschmitt and Ahlrichs, J. Chem. Phys. 1996, 104, 9047). The wrapper
+    records the drop and raises UnstableReference, which stops the TD calculation.
+
+    The engine's function fails when the projected A − B is not positive definite: PySCF
+    2.15.1 raises LinAlgError from scipy.linalg.cholesky or from an inverse, which real_eig
+    catches (on a fresh start it raises RuntimeError("... a saddle-point solution."), and
+    otherwise it restarts from the previous Ritz vectors without an error); GPU4PySCF 1.9.2
+    raises RuntimeError("GGT matrix is not positive definite ...") when the lowest eigenvalue
+    is below -1e-4 and otherwise continues with inf or NaN from CuPy's inverse. A singular
+    trial subspace fails the same way, so the failure alone does not show an instability. The
+    wrapper therefore computes the eigenvalues of the small matrix a − b. When the lowest is
+    below -A_MINUS_B_TOLERANCE, a − b = (V−W)ᵀ(A−B)(V−W) shows a vector u = (V−W)z with
+    uᵀ(A−B)u < 0, an instability toward complex rotations however ill-conditioned the metric
+    is; the wrapper records it and raises UnstableReference. Otherwise it raises the original
+    error, or a RuntimeError for non-finite roots, and the step reports an engine error
     (docs/evidence/2026-12-01-uv-vis-stability, probe 6)."""
     original = module.TDDFT_subspace_eigen_solver
     record = SubspaceRecord()
+
+    def complex_instability(a, b, what: str, exc: Exception | None):
+        lowest = lowest_a_minus_b(a, b)
+        if lowest is None or lowest >= -A_MINUS_B_TOLERANCE:
+            return
+        record.failure = record.failure or (
+            f"the projected A − B has a lowest eigenvalue of {lowest:.3g} hartree and {what}")
+        raise UnstableReference(record.failure) from exc
 
     def solver(a, b, sigma, pi, nroots):
         m = a.shape[0]
@@ -151,16 +196,18 @@ def watch_subspace_solver(module):
         try:
             omega, x, y = original(a, b, sigma, pi, m)
         except np.linalg.LinAlgError as exc:  # scipy.linalg.LinAlgError is this class
-            record.failure = record.failure or f"the Cholesky factorisation failed: {exc}"
+            complex_instability(a, b, f"the {failed_operation(exc)} failed: {exc}", exc)
             raise
         except RuntimeError as exc:
-            if "not positive definite" in str(exc) and record.failure is None:
-                record.failure = "the projected A − B is not positive definite"
+            if "not positive definite" in str(exc):
+                complex_instability(a, b, "the Cholesky factorisation failed", exc)
             raise
-        if record.failure is None and not np.all(np.isfinite(to_numpy(omega))):
-            record.failure = "the subspace solve returned non-finite excitation energies"
+        if not np.all(np.isfinite(to_numpy(omega))):
+            complex_instability(a, b, "the subspace solve returned non-finite roots", None)
+            raise RuntimeError("the subspace solve returned non-finite excitation energies")
         if len(omega) < m:
             record.dropped = max(record.dropped, m - len(omega))
+            raise UnstableReference(f"the subspace solve dropped {m - len(omega)} root(s)")
         return omega[:nroots], x[:, :nroots], y[:, :nroots]
 
     module.TDDFT_subspace_eigen_solver = solver

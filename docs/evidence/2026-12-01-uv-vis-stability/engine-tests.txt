@@ -1,5 +1,5 @@
-#35 writing image sha256:cb484726ad6d3f2b41983d5a23a094d50b1f70b4a9eaebd4786fb60e458787ac done
-#35 naming to docker.io/library/qcw-engine-test:uvvis done
+#35 writing image sha256:83e6ea85339f105c6771fe79903610384f79646e69b3919f3e4a9b61d3f66fa3 done
+#35 naming to docker.io/library/qcw-engine-test:uvvis 0.0s done
 ============================= test session starts ==============================
 platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0 -- /opt/venv/bin/python
 rootdir: /repo
@@ -15,10 +15,10 @@ tests/engine/test_engine_excited_stability.py::test_the_tdhf_solve_drops_a_root_
 STABILITY gpu ethylene singlet tddft calls=9 dropped=0 failure=None (get_ab A + B lowest 8.528202 eV)
 PASSED
 tests/engine/test_engine_excited_stability.py::test_the_tdhf_solve_drops_a_root_exactly_when_a_plus_b_from_pyscf_get_ab_has_a_negative_eigenvalue[ethylene-triplet-cpu]
-STABILITY cpu ethylene triplet tddft calls=41 dropped=1 failure=None (get_ab A + B lowest -0.042579 eV)
+STABILITY cpu ethylene triplet tddft calls=4 dropped=1 failure=None (get_ab A + B lowest -0.042579 eV)
 PASSED
 tests/engine/test_engine_excited_stability.py::test_the_tdhf_solve_drops_a_root_exactly_when_a_plus_b_from_pyscf_get_ab_has_a_negative_eigenvalue[ethylene-triplet-gpu]
-STABILITY gpu ethylene triplet tddft calls=10 dropped=1 failure=None (get_ab A + B lowest -0.042579 eV)
+STABILITY gpu ethylene triplet tddft calls=2 dropped=1 failure=None (get_ab A + B lowest -0.042579 eV)
 PASSED
 tests/engine/test_engine_excited_stability.py::test_the_tdhf_solve_drops_a_root_exactly_when_a_plus_b_from_pyscf_get_ab_has_a_negative_eigenvalue[pyridine-singlet-cpu]
 STABILITY cpu pyridine singlet tddft calls=32 dropped=0 failure=None (get_ab A + B lowest 4.946907 eV)
@@ -27,10 +27,10 @@ tests/engine/test_engine_excited_stability.py::test_the_tdhf_solve_drops_a_root_
 STABILITY gpu pyridine singlet tddft calls=16 dropped=0 failure=None (get_ab A + B lowest 4.946907 eV)
 PASSED
 tests/engine/test_engine_excited_stability.py::test_the_tdhf_solve_drops_a_root_exactly_when_a_plus_b_from_pyscf_get_ab_has_a_negative_eigenvalue[pyridine-triplet-cpu]
-STABILITY cpu pyridine triplet tddft calls=45 dropped=1 failure=None (get_ab A + B lowest -0.711819 eV)
+STABILITY cpu pyridine triplet tddft calls=2 dropped=1 failure=None (get_ab A + B lowest -0.711819 eV)
 PASSED
 tests/engine/test_engine_excited_stability.py::test_the_tdhf_solve_drops_a_root_exactly_when_a_plus_b_from_pyscf_get_ab_has_a_negative_eigenvalue[pyridine-triplet-gpu]
-STABILITY gpu pyridine triplet tddft calls=15 dropped=1 failure=None (get_ab A + B lowest -0.711819 eV)
+STABILITY gpu pyridine triplet tddft calls=2 dropped=1 failure=None (get_ab A + B lowest -0.711819 eV)
 PASSED
 tests/engine/test_engine_excited_stability.py::test_the_lowest_tda_root_of_the_step_is_the_lowest_eigenvalue_of_a[ethylene-singlet-cpu]
 STABILITY cpu ethylene singlet tda 8.433413 eV (get_ab 8.433413 eV)
@@ -101,10 +101,8 @@ PASSED
 tests/engine/test_engine_excited_stability.py::test_tdhf_singlets_of_ethylene_still_run_and_start_at_7_94801_ev[gpu]
 PASSED
 tests/engine/test_engine_excited_stability.py::test_hf_triplets_of_ethylene_in_ethanol_run_under_full_response[cpu]
-STABLE cpu ethylene hf ethanol triplet 0.438486 eV
 PASSED
 tests/engine/test_engine_excited_stability.py::test_hf_triplets_of_ethylene_in_ethanol_run_under_full_response[gpu]
-STABLE gpu ethylene hf ethanol triplet 0.438468 eV
 PASSED
 tests/engine/test_engine_excited.py::test_cam_b3lyp_tddft_energies_of_formaldehyde_match_a_direct_pyscf_call
 PASSED
@@ -128,15 +126,6 @@ tests/engine/test_engine_excited.py::test_min_wavelength_raises_the_state_count_
 PASSED
 tests/engine/test_engine_excited.py::test_unconverged_states_fail_the_job_and_keep_the_converged_ones
 PASSED
-=============================== warnings summary ===============================
-../opt/venv/lib/python3.12/site-packages/_pytest/config/__init__.py:2489: 4 warnings
-tests/engine/test_engine_excited_stability.py: 36 warnings
-tests/engine/test_engine_excited.py: 13 warnings
-  /opt/venv/lib/python3.12/site-packages/_pytest/config/__init__.py:2489: PytestConfigWarning: Failed to import filter module 'starlette': ignore:Using `httpx` with `starlette.testclient` is deprecated:starlette.exceptions.StarletteDeprecationWarning:fastapi\.testclient
-    warnings.warn(
-
--- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-==================================== PASSES ====================================
 =========================== short test summary info ============================
 PASSED tests/engine/test_engine_excited_stability.py::test_the_tda_threshold_is_the_engines_own_threshold_for_a_kept_root[cpu]
 PASSED tests/engine/test_engine_excited_stability.py::test_the_tda_threshold_is_the_engines_own_threshold_for_a_kept_root[gpu]
@@ -187,10 +176,4 @@ PASSED tests/engine/test_engine_excited.py::test_hartree_fock_tddft_runs_as_tdhf
 PASSED tests/engine/test_engine_excited.py::test_orbital_pair_weights_of_each_state_sum_to_at_most_one_and_list_only_pairs_above_a_tenth
 PASSED tests/engine/test_engine_excited.py::test_min_wavelength_raises_the_state_count_until_the_last_state_reaches_it
 PASSED tests/engine/test_engine_excited.py::test_unconverged_states_fail_the_job_and_keep_the_converged_ones
-=========================== warnings summary (final) ===========================
-../opt/venv/lib/python3.12/site-packages/_pytest/config/__init__.py:2489
-  /opt/venv/lib/python3.12/site-packages/_pytest/config/__init__.py:2489: PytestConfigWarning: Failed to import filter module 'starlette': ignore:Using `httpx` with `starlette.testclient` is deprecated:starlette.exceptions.StarletteDeprecationWarning:fastapi\.testclient
-    warnings.warn(
-
--- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-================= 49 passed, 54 warnings in 487.86s (0:08:07) ==================
+======================== 49 passed in 363.80s (0:06:03) ========================

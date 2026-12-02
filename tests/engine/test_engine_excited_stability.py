@@ -14,6 +14,7 @@ from qchem_workbench.runner.engine import run_scf
 from qchem_workbench.runner.errors import CalculationFailed
 from qchem_workbench.runner.excited import (
     TDA_THRESHOLD,
+    UnstableReference,
     _td,
     build_uv_vis_scf,
     excited_states,
@@ -76,7 +77,10 @@ def test_the_tdhf_solve_drops_a_root_exactly_when_a_plus_b_from_pyscf_get_ab_has
     td = _td(mf, s, spin)
     td.nstates = 8
     with watch_subspace_solver(lr_eig_module(device)) as record:
-        td.kernel()
+        try:
+            td.kernel()
+        except UnstableReference:
+            pass  # the wrapper stops the TD calculation at the first dropped root
     lowest = lowest_ab[molecule, spin, "tddft"]
     print(f"\nSTABILITY {device} {molecule} {spin} tddft calls={record.calls} "
           f"dropped={record.dropped} failure={record.failure} "

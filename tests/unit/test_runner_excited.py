@@ -4,6 +4,7 @@ import pytest
 from qchem_workbench.runner.errors import CalculationFailed
 from qchem_workbench.runner.excited import (
     SubspaceRecord,
+    UnstableReference,
     build_states,
     check_tda_lowest_root,
     engine_eps,
@@ -241,71 +242,98 @@ class _FakeLrEig:
         return np.sqrt(w2), x, np.zeros_like(x)
 
 
-SUBSPACE = np.zeros((4, 4))
+# The projected a and b of a 4-dimensional subspace: a − b is positive definite for
+# B_STABLE (eigenvalues 1) and has the eigenvalue -1 for B_COMPLEX.
+SUBSPACE = np.eye(4)
+B_STABLE = np.zeros((4, 4))
+B_COMPLEX = 2 * np.eye(4)
+
+
+def solve_watched(module, b=B_STABLE, nroots=2):
+    return module.TDDFT_subspace_eigen_solver(SUBSPACE, b, None, None, nroots)
 
 
 def test_the_watched_solver_asks_for_every_root_and_returns_the_roots_the_engine_would_return():
     module = _FakeLrEig()
-    expected = module.solve(SUBSPACE, None, None, None, 2)
+    expected = module.solve(SUBSPACE, B_STABLE, None, None, 2)
     with watch_subspace_solver(module) as record:
-        omega, x, y = module.TDDFT_subspace_eigen_solver(SUBSPACE, None, None, None, 2)
+        omega, x, y = solve_watched(module)
     assert module.requested == [2, 4]
     assert np.array_equal(omega, [0.2, 0.3]) and np.array_equal(omega, expected[0])
     assert np.array_equal(x, expected[1]) and np.array_equal(y, expected[2])
     assert (record.calls, record.dropped, record.failure) == (1, 0, None)
 
 
-def test_a_root_with_zero_or_negative_omega_squared_is_recorded_and_the_output_is_unchanged():
+def test_a_root_with_zero_or_negative_omega_squared_is_recorded_and_stops_the_calculation():
     module = _FakeLrEig(omega2=(-0.001, 0.04, 0.09, 0.16))
-    expected = module.solve(SUBSPACE, None, None, None, 2)
-    with watch_subspace_solver(module) as record:
-        omega, x, _ = module.TDDFT_subspace_eigen_solver(SUBSPACE, None, None, None, 2)
-    assert np.array_equal(omega, [0.2, 0.3]) and np.array_equal(omega, expected[0])
-    assert np.array_equal(x, expected[1])
-    assert (record.dropped, record.failure) == (1, None)
+    with watch_subspace_solver(module) as record, pytest.raises(UnstableReference):
+        solve_watched(module)
+    assert (record.calls, record.dropped, record.failure) == (1, 1, None)
 
 
-def test_a_drop_stays_recorded_after_a_later_call_without_one():
-    module = _FakeLrEig(omega2=(-0.001, 0.04, 0.09, 0.16))
-    with watch_subspace_solver(module) as record:
-        module.TDDFT_subspace_eigen_solver(SUBSPACE, None, None, None, 2)
-        module.omega2 = (0.01, 0.04, 0.09, 0.16)
-        module.TDDFT_subspace_eigen_solver(SUBSPACE, None, None, None, 2)
-    assert (record.calls, record.dropped) == (2, 1)
-
-
-def test_a_cholesky_failure_of_the_subspace_is_recorded_and_raised_again():
+def test_a_cholesky_failure_with_a_negative_a_minus_b_is_recorded_as_a_complex_instability():
     # PySCF 2.15.1: scipy.linalg.cholesky raises numpy's LinAlgError.
     module = _FakeLrEig(error=np.linalg.LinAlgError(
         "2-th leading minor of the array is not positive definite"))
-    with watch_subspace_solver(module) as record, pytest.raises(np.linalg.LinAlgError):
-        module.TDDFT_subspace_eigen_solver(SUBSPACE, None, None, None, 2)
-    assert record.failure.startswith("the Cholesky factorisation failed")
+    with watch_subspace_solver(module) as record, pytest.raises(UnstableReference):
+        solve_watched(module, B_COMPLEX)
+    assert "lowest eigenvalue of -1 hartree and the Cholesky factorisation failed" in (
+        record.failure)
 
 
-def test_the_gpu_error_for_a_subspace_a_minus_b_that_is_not_positive_definite_is_recorded():
+def test_a_failed_inverse_with_a_negative_a_minus_b_names_the_inverse_in_the_record():
+    module = _FakeLrEig(error=np.linalg.LinAlgError("Singular matrix"))
+    with watch_subspace_solver(module) as record, pytest.raises(UnstableReference):
+        solve_watched(module, B_COMPLEX)
+    assert "the inverse failed" in record.failure and "Cholesky" not in record.failure
+
+
+def test_the_gpu_error_with_a_negative_a_minus_b_is_recorded_as_a_complex_instability():
     # GPU4PySCF 1.9.2 raises this when the subspace matrix has an eigenvalue below -1e-4.
     module = _FakeLrEig(error=RuntimeError(
         "GGT matrix is not positive definite.\nSCF not correctly converged is likely to "
         "cause this error.\n"))
-    with watch_subspace_solver(module) as record, pytest.raises(RuntimeError):
-        module.TDDFT_subspace_eigen_solver(SUBSPACE, None, None, None, 2)
-    assert record.failure == "the projected A − B is not positive definite"
+    with watch_subspace_solver(module) as record, pytest.raises(UnstableReference):
+        solve_watched(module, B_COMPLEX)
+    assert record.failure.startswith("the projected A − B has a lowest eigenvalue")
+
+
+def test_non_finite_roots_with_a_negative_a_minus_b_are_recorded_as_a_complex_instability():
+    # GPU4PySCF 1.9.2 continues with NaN or inf when CuPy's inverse of a singular factor
+    # fails quietly.
+    module = _FakeLrEig(omega2=(np.nan,) * 4)
+    with watch_subspace_solver(module) as record, pytest.raises(UnstableReference):
+        solve_watched(module, B_COMPLEX)
+    assert "non-finite roots" in record.failure
+
+
+def test_a_cholesky_failure_with_a_positive_definite_a_minus_b_is_raised_without_a_record():
+    # A singular metric of the trial subspace fails the same way and shows no instability.
+    module = _FakeLrEig(error=np.linalg.LinAlgError("Singular matrix"))
+    with watch_subspace_solver(module) as record, pytest.raises(np.linalg.LinAlgError):
+        solve_watched(module)
+    assert (record.dropped, record.failure) == (0, None)
+
+
+def test_the_gpu_error_with_a_positive_definite_a_minus_b_is_raised_without_a_record():
+    module = _FakeLrEig(error=RuntimeError("GGT matrix is not positive definite."))
+    with watch_subspace_solver(module) as record, pytest.raises(RuntimeError, match="GGT"):
+        solve_watched(module)
+    assert (record.dropped, record.failure) == (0, None)
+
+
+def test_non_finite_roots_with_a_positive_definite_a_minus_b_raise_an_engine_error():
+    module = _FakeLrEig(omega2=(np.nan,) * 4)
+    with watch_subspace_solver(module) as record, pytest.raises(RuntimeError, match="non-finite"):
+        solve_watched(module)
+    assert (record.dropped, record.failure) == (0, None)
 
 
 def test_another_runtime_error_of_the_subspace_solve_is_not_recorded():
     module = _FakeLrEig(error=RuntimeError("out of memory"))
     with watch_subspace_solver(module) as record, pytest.raises(RuntimeError):
-        module.TDDFT_subspace_eigen_solver(SUBSPACE, None, None, None, 2)
+        solve_watched(module, B_COMPLEX)
     assert (record.dropped, record.failure) == (0, None)
-
-
-def test_non_finite_roots_of_the_subspace_solve_are_recorded_as_a_failure():
-    # GPU4PySCF 1.9.2 continues with NaN when CuPy's Cholesky factorisation fails quietly.
-    module = _FakeLrEig(omega2=(np.nan, np.nan, np.nan, np.nan))
-    with watch_subspace_solver(module) as record:
-        module.TDDFT_subspace_eigen_solver(SUBSPACE, None, None, None, 2)
-    assert record.failure == "the subspace solve returned non-finite excitation energies"
 
 
 def test_the_engines_solver_is_restored_after_an_error_in_the_block():
@@ -322,14 +350,14 @@ class _FakeTd:
     True raises its RuntimeError, False restarts without an error, None lets the error out.
     `calls_solver` False skips the solver, as a TD object that solves for ω² another way."""
 
-    def __init__(self, module, e=(0.2, 0.3), fresh_start=None, calls_solver=True):
-        self.module, self.energies, self.fresh_start = module, e, fresh_start
+    def __init__(self, module, e=(0.2, 0.3), fresh_start=None, calls_solver=True, b=B_STABLE):
+        self.module, self.energies, self.fresh_start, self.b = module, e, fresh_start, b
         self.calls_solver = calls_solver
 
     def kernel(self):
         if self.calls_solver:
             try:
-                self.module.TDDFT_subspace_eigen_solver(SUBSPACE, None, None, None, 2)
+                self.module.TDDFT_subspace_eigen_solver(SUBSPACE, self.b, None, None, 2)
             except np.linalg.LinAlgError:
                 if self.fresh_start is None:
                     raise
@@ -386,22 +414,48 @@ def _complex(failure):
 def test_a_cpu_cholesky_failure_on_a_fresh_start_fails_the_step_as_a_complex_instability(
         monkeypatch):
     _complex(_unstable_run(monkeypatch, _FakeLrEig(error=np.linalg.LinAlgError("minor")),
-                           fresh_start=True))
+                           fresh_start=True, b=B_COMPLEX))
 
 
 def test_a_cpu_cholesky_failure_followed_by_a_quiet_restart_still_fails_the_step(monkeypatch):
     _complex(_unstable_run(monkeypatch, _FakeLrEig(error=np.linalg.LinAlgError("minor")),
-                           fresh_start=False))
+                           fresh_start=False, b=B_COMPLEX))
 
 
 def test_the_gpu_error_for_a_minus_b_fails_the_step_as_a_complex_instability(monkeypatch):
     _complex(_unstable_run(monkeypatch, _FakeLrEig(
-        error=RuntimeError("GGT matrix is not positive definite.\n"))))
+        error=RuntimeError("GGT matrix is not positive definite.\n")),
+                           b=B_COMPLEX))
 
 
 def test_non_finite_roots_of_the_gpu_subspace_solve_fail_the_step_as_a_complex_instability(
         monkeypatch):
-    _complex(_unstable_run(monkeypatch, _FakeLrEig(omega2=(np.nan,) * 4)))
+    _complex(_unstable_run(monkeypatch, _FakeLrEig(omega2=(np.nan,) * 4),
+                           b=B_COMPLEX))
+
+
+def test_a_failing_metric_with_a_positive_definite_a_minus_b_stays_an_engine_error(
+        monkeypatch):
+    module = _FakeLrEig(error=np.linalg.LinAlgError("Singular matrix"))
+    with pytest.raises(np.linalg.LinAlgError, match="Singular"):
+        _run_with(monkeypatch, _FakeTd(module), module)
+    assert module.TDDFT_subspace_eigen_solver == module.solve
+
+
+def test_the_tdhf_solve_stops_at_the_first_dropped_root_and_restores_the_solver(monkeypatch):
+    module = _FakeLrEig(omega2=(-0.001, 0.04, 0.09, 0.16))
+    td = _FakeTd(module)
+    kernel = td.kernel
+
+    def kernel_with_a_second_call():
+        kernel()
+        module.TDDFT_subspace_eigen_solver(SUBSPACE, B_STABLE, None, None, 2)
+
+    td.kernel = kernel_with_a_second_call
+    with pytest.raises(CalculationFailed):
+        _run_with(monkeypatch, td, module)
+    assert module.requested == [4]
+    assert module.TDDFT_subspace_eigen_solver == module.solve
 
 
 def test_another_runtime_error_of_the_td_solve_stays_an_engine_error(monkeypatch):
