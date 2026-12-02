@@ -3441,6 +3441,8 @@ export interface components {
         ProblemOut: {
             /** Atoms */
             atoms: number[];
+            /** Fix */
+            fix?: string | null;
             /** Message */
             message: string;
         };

@@ -420,8 +420,49 @@ describe("MoleculeEditor", () => {
     fireEvent.keyDown(screen.getByTestId("viewer"), { key: "]" });
     fireEvent.keyDown(screen.getByTestId("viewer"), { key: " " });
     const problems = await screen.findByTestId("problems");
-    expect(problems.textContent).toBe("chemistry check: atom 1 (H) has a valence of 2 <b>bold</b>");
+    expect(problems.querySelector("li")!.textContent).toBe("atom 1 (H) has a valence of 2 <b>bold</b>Select the atom");
     expect(problems.querySelector("b")).toBeNull();
+  });
+
+  it("selects a problem's atoms and runs the fix it offers from the problem list", async () => {
+    const missing: EditorStateOut = { ...H2, revision: 1, structures: [{ ...H2_STRUCTURE, chemistry_problems: [
+      { atoms: [0], message: "atom 1 (H) has fewer bonds than its usual valence; add a bond or hydrogens", fix: "addh" },
+      { atoms: [1], message: "atom 2 (H) has fewer bonds than its usual valence; add a bond or hydrogens", fix: "addh" },
+    ] }] };
+    // Selecting changes nothing in the structure, so its problems stay.
+    client.command.mockImplementation(async (_s: string, line: string) => outcome({ line, state: missing }));
+    await mount();
+    fireEvent.keyDown(screen.getByTestId("viewer"), { key: "]" });
+    fireEvent.keyDown(screen.getByTestId("viewer"), { key: " " });
+    const problems = await screen.findByTestId("problems");
+    expect(within(problems).getAllByRole("button", { name: "Add hydrogens" })).toHaveLength(1);
+    fireEvent.click(within(problems).getAllByRole("button", { name: "Select the atom" })[1]!);
+    await waitFor(() => expect(client.command).toHaveBeenLastCalledWith(SID, "select index 2", "mouse"));
+    fireEvent.click(within(problems).getByRole("button", { name: "Add hydrogens" }));
+    await waitFor(() => expect(client.command).toHaveBeenLastCalledWith(SID, "addh", "mouse"));
+  });
+
+  it("closes the key list on a press outside it, and keeps it open on a press inside it", async () => {
+    await mount();
+    fireEvent.click(screen.getByRole("button", { name: "Keys" }));
+    fireEvent.pointerDown(screen.getByTestId("keys"));
+    expect(screen.getByTestId("keys")).toBeTruthy();
+    fireEvent.pointerDown(document.body);
+    await waitFor(() => expect(screen.queryByTestId("keys")).toBeNull());
+  });
+
+  it("shows a hand over empty space, the move cursor over an atom and a closed hand while turning", async () => {
+    await mount();
+    const view = screen.getByTestId("viewer");
+    fireEvent.pointerMove(view, { clientX: 50, clientY: 100 });
+    expect(view.style.cursor).toBe("grab");
+    fireEvent.pointerMove(view, { clientX: 150, clientY: 100 });
+    expect(view.style.cursor).toBe("move");
+    fireEvent.pointerMove(view, { clientX: 50, clientY: 100 });
+    fireEvent.pointerDown(view, { clientX: 50, clientY: 100, button: 0 });
+    expect(view.style.cursor).toBe("grabbing");
+    await act(async () => { fireEvent.pointerUp(view, { clientX: 50, clientY: 100, button: 0 }); });
+    expect(view.style.cursor).toBe("grab");
   });
 
   it("names the structure of a scene and says plainly which ones are not checked yet", async () => {
