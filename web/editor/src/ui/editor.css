@@ -54,6 +54,9 @@
      is accent on panel in both themes. */
   border: 3px solid var(--surface);
   outline: none;
+  /* Dragging to turn the view must not select the atom labels drawn over it. */
+  -webkit-user-select: none;
+  user-select: none;
 }
 .qcw-viewer canvas {
   display: block;
