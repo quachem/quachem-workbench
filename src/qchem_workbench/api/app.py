@@ -53,6 +53,7 @@ from ..core.inputfile import parse_job_input
 from ..core.methods import METHODS
 from ..core.molecule import Molecule
 from ..core.result import Result, read_result
+from ..core.spectrum import UvVisDisplay
 from ..editor.errors import EditorError
 from ..editor.sessions import SessionNotFound, SessionsFull
 from ..executors.base import EngineUnavailable
@@ -92,7 +93,7 @@ from ..service.auth import TooManyCodes, UnsafeTokenFile, health_proof
 from ..service.home import default_projects_folder, default_projects_root
 from ..service.notify import KeyringUnavailable
 from ..service.settings import Settings, SettingsError
-from ..storage.annotations import RecordTooLarge, StaleRecord
+from ..storage.annotations import RecordTooLarge, StaleRecord, UvVisAnnotationStore
 from ..storage.base import CorruptRecord, NotFound, ProjectExists, StorageFull
 from ..storage.paper import NothingToDownload, PaperTooLarge
 from ..storage.records import JobSetRecord
@@ -788,7 +789,21 @@ def job_result(job_id: str, ctx: Ctx, who: Who) -> ResultOut:
     """A finished job's result with its summary. The provenance carries the molecule's history in
     the 3D editor from the job's record (provenance.edit), which the result file does not hold."""
     result = finished_result(ctx, job_id)
-    return ResultOut(job_id=job_id, summary=result_summary(result), result=result)
+    return ResultOut(job_id=job_id, summary=result_summary(result, uv_vis_display(ctx, job_id)),
+                     result=result)
+
+
+def uv_vis_display(ctx: ApiContext, job_id: str) -> UvVisDisplay:
+    """The broadening width and shift saved with the job, or the defaults when none are saved.
+    A record that cannot be read gives the defaults, which the methods paragraph and every export
+    then state, and the service log says why, so the result can still be read."""
+    try:
+        saved = UvVisAnnotationStore(ctx.storage.job_path(job_id)).load()
+    except CorruptRecord as exc:
+        log.warning("job %s uses the default UV-Vis broadening, because its saved UV-Vis data "
+                    "cannot be read: %s", job_id, exc)
+        return UvVisDisplay()
+    return saved.display if saved is not None else UvVisDisplay()
 
 
 def with_job_record(ctx: ApiContext, job_id: str, result: Result) -> Result:

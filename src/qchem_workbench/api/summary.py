@@ -8,9 +8,14 @@ from typing import Any
 from ..core.methods_text import citations_for, methods_paragraph, uv_vis_warnings
 from ..core.minimum import not_minimum_cause
 from ..core.result import Result, is_stub
+from ..core.spectrum import UvVisDisplay
 
 
-def result_summary(result: Result) -> dict[str, Any]:
+def result_summary(result: Result, uv_vis_display: UvVisDisplay | None = None
+                   ) -> dict[str, Any]:
+    """The summary of `result`. `uv_vis_display` is the broadening width and shift saved with
+    the job (None: the defaults), so the methods paragraph states the ones the job page draws
+    with."""
     done = result.status == "completed" or result.keeps_ground_state
     vib = result.vibrations
     warnings = [w for w in (vib.residual_gradient.warning if vib else None,
@@ -32,8 +37,9 @@ def result_summary(result: Result) -> dict[str, Any]:
         "thermochemistry": (result.thermochemistry.model_dump(mode="json")
                             if result.thermochemistry else None),
         "failure": result.failure.model_dump(mode="json") if result.failure else None,
-        "methods_paragraph": methods_paragraph(result) if done else None,
-        "citations": [asdict(c) for c in citations_for(result)] if done else [],
+        "methods_paragraph": methods_paragraph(result, uv_vis_display) if done else None,
+        "citations": ([asdict(c) for c in citations_for(result, uv_vis_display)] if done
+                      else []),
         "stand_in": is_stub(result),
         "ground_state_kept": result.keeps_ground_state,
     }

@@ -95,3 +95,36 @@ def test_a_csv_row_gives_wavelength_energy_and_absorptivity_to_the_stated_digits
 def test_a_zero_or_negative_wavelength_energy_or_step_is_refused(call):
     with pytest.raises(ValueError, match="must be positive"):
         call()
+
+
+def _jcamp_labels_and_rows(text: str) -> tuple[dict[str, str], list[tuple[float, float]]]:
+    labels, rows, table = {}, [], False
+    for line in text.splitlines():
+        if line.startswith("##"):
+            key, _, value = line[2:].partition("=")
+            labels[key] = value
+            table = key == "XYDATA"
+        elif table and line and not line.startswith("$$"):
+            x, y = line.split()
+            rows.append((float(x), float(y)))
+    return labels, rows
+
+
+def test_the_jcamp_export_gives_wavelength_in_nm_against_molar_absorptivity():
+    from qchem_workbench.core.spectrum import uvvis_jcamp
+
+    labels, rows = _jcamp_labels_and_rows(
+        uvvis_jcamp([Stick(5.0, 0.1)], 0.3, 0.0, title="water", comments=["job 1"]))
+    assert (labels["XUNITS"], labels["YUNITS"], labels["XYDATA"]) == (
+        "NANOMETERS", "MOLAR ABSORPTIVITY", "(X++(Y..Y))")
+    assert (labels["FIRSTX"], labels["LASTX"], labels["NPOINTS"], len(rows)) == (
+        "190.0", "800.0", "611", 611)
+    assert rows[248 - 190] == (248.0, 8989.27)
+
+
+def test_the_jcamp_export_states_the_width_and_the_shift_in_its_labels():
+    from qchem_workbench.core.spectrum import uvvis_jcamp
+
+    text = uvvis_jcamp([Stick(5.0, 0.1)], 0.5, -0.2, title="water", comments=[])
+    assert "##$QCW BROADENING=0.5 eV" in text and "##$QCW SHIFT=-0.2 eV" in text
+    assert "$$ Uniform energy shift -0.2 eV (an empirical adjustment)" in text

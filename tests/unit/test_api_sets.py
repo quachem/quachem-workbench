@@ -382,3 +382,20 @@ def test_a_job_whose_uv_vis_step_failed_has_a_paper_download_with_its_frequencie
                                   headers=api_env.auth())
     assert response.status_code == 200, response.text
     assert "oxirane-frequencies.csv" in zipfile.ZipFile(io.BytesIO(response.content)).namelist()
+
+
+def test_the_set_methods_paragraph_states_the_width_and_shift_saved_with_each_job(
+        api_env, uv_result_cam):
+    submitted = api_env.submit(2)
+    ids = [j["job_id"] for j in submitted["jobs"]]
+    for job_id in ids:  # the local target runs one job at a time
+        api_env.tick()
+        api_env.executor.finish(job_id, uv_result_cam)
+    api_env.tick()
+    api_env.client.put(f"/api/v1/jobs/{ids[1]}/uv-vis-annotations", headers=api_env.auth(),
+                       json={"bands": [], "trace": None, "fwhm_ev": 0.5, "shift_ev": -0.2,
+                             "axis": "nm"})
+    paragraphs = _comparison(api_env, submitted["set_id"])["methods_paragraph"].split("\n\n")
+    assert len(paragraphs) == 2
+    assert "0.3 eV full width" in paragraphs[0] and "shift" not in paragraphs[0]
+    assert "0.5 eV full width" in paragraphs[1] and "-0.2 eV was applied" in paragraphs[1]

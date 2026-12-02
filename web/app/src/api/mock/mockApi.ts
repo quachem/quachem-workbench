@@ -7,7 +7,7 @@ import { ApiError, JOB_PAGE_SIZE, REASON_MESSAGE, ServiceUnreachable, SET_PAGE_S
 import type { EntryQuery, JobQuery, LinkState, LiveEvent, SetQuery, WorkbenchApi } from "../port";
 import type {
   ApprovalLimits, EntryPage, HealthOut, HoldOut, JobEntry, SetSummaryOut, JobOut, JobPage, JobState, ArchiveLinkOut, PaperLinkOut, MethodsOut, BasisListOut, BasisCheckOut, NameLookupOut, NameMatch, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut, SetPage,
-  MoveIn, ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, ScaleFactorOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, StartMode, StartModeOut, ServiceOut, SetOut, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, Settings, SettingsPatch, SubmissionIn,
+  MoveIn, ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, ScaleFactorOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, UvVisAnnotations, UvVisAnnotationsIn, StartMode, StartModeOut, ServiceOut, SetOut, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetConfig, TargetOut, TargetPatch, Task, AuthAnswerIn, AuthPromptOut, AutomationKeyIn,
   AutomationSetupOut, ConnectionOut, ImageBuildIn, ImageStateOut, RemoteConfig, SlurmConfig,
 } from "../types";
@@ -319,6 +319,7 @@ export class MockWorkbench implements WorkbenchApi {
   private jobsById = new Map<string, MockJob>();
   /** The researcher's IR data saved with each job, as researcher/ir.json holds it in the service. */
   private irRecords = new Map<string, IrAnnotations>();
+  private uvVisRecords = new Map<string, UvVisAnnotations>();
   private setsById = new Map<string, MockSet>();
   private targetConfigs = new Map<string, TargetConfig>();
   private unavailable = new Map<string, string>();
@@ -682,6 +683,45 @@ export class MockWorkbench implements WorkbenchApi {
       intensity: p.intensity ?? null })), trace: body.trace ?? null, scale_factor: body.scale_factor ?? null, fwhm: body.fwhm ?? null,
       updated_at: this.nextSaveTime(savedAt), route: "interface", actor: null };
     this.irRecords.set(jobId, record);
+    return structuredClone(record);
+  }
+
+  async uvVisAnnotations(jobId: string): Promise<UvVisAnnotations> {
+    this.ready();
+    this.findJob(jobId);
+    return structuredClone(this.uvVisRecords.get(jobId) ?? { schema_version: 1, bands: [], trace: null, fwhm_ev: 0.3,
+      shift_ev: 0, axis: "nm", updated_at: null, route: null, actor: null });
+  }
+
+  /** The service's limits (storage/annotations.py): 2,000 bands, a trace of 20,000 points, a width of 0.01 to 2 eV
+   *  and a shift of -3 to 3 eV. A body without base_updated_at replaces whatever is saved. */
+  async saveUvVisAnnotations(jobId: string, body: UvVisAnnotationsIn): Promise<UvVisAnnotations> {
+    this.ready();
+    this.findJob(jobId);
+    if (body.bands.length > 2000) {
+      throw new ApiError(413, `the record has ${body.bands.length} measured bands; a job may save at most 2000 bands`);
+    }
+    if (body.trace && body.trace.x_nm.length > 20000) {
+      throw new ApiError(413, `the measured trace has ${body.trace.x_nm.length} points; a job may save a trace of at most ` +
+        "20000 points, so thin it or cut it to 190-800 nm first");
+    }
+    const fwhm = body.fwhm_ev ?? 0.3;
+    const shift = body.shift_ev ?? 0;
+    if (!(fwhm >= 0.01 && fwhm <= 2)) {
+      throw new ApiError(422, `fwhm_ev: Value error, the broadening width must be between 0.01 and 2 eV; ${fwhm} eV was given`);
+    }
+    if (!(shift >= -3 && shift <= 3)) {
+      throw new ApiError(422, `shift_ev: Value error, the energy shift must be between -3 and 3 eV; ${shift} eV was given`);
+    }
+    const savedAt = this.uvVisRecords.get(jobId)?.updated_at ?? null;
+    if (body.base_updated_at !== undefined && savedAt !== body.base_updated_at) {
+      throw new ApiError(409, "another window or the command line saved this job's UV-Vis data after it was read; " +
+        "read it again and repeat the change");
+    }
+    const record: UvVisAnnotations = { schema_version: 1, bands: body.bands.map((b) => ({ wavelength_nm: b.wavelength_nm,
+      epsilon: b.epsilon ?? null, label: b.label ?? "" })), trace: body.trace ?? null, fwhm_ev: fwhm, shift_ev: shift,
+      axis: body.axis ?? "nm", updated_at: this.nextSaveTime(savedAt), route: "interface", actor: null };
+    this.uvVisRecords.set(jobId, record);
     return structuredClone(record);
   }
 

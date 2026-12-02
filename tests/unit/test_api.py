@@ -1424,3 +1424,130 @@ def test_a_submission_whose_starting_record_bonds_an_atom_it_does_not_have_is_re
     assert r.json()["detail"].endswith(
         "molecules.0.edit_start: the starting structure is not one the 3D editor can open: "
         "bonds[0] is [0, 99, 1], and atom index 99 is outside 0 to 2 for a structure of 3 atoms")
+
+
+# The researcher's UV-Vis data and a job's spectra ----------------------------------------------
+
+def _uv_put(env, job_id, **fields):
+    body = {"bands": [], "trace": None, "fwhm_ev": 0.3, "shift_ev": 0.0, "axis": "nm", **fields}
+    return env.client.put(f"/api/v1/jobs/{job_id}/uv-vis-annotations", json=body,
+                          headers=env.auth())
+
+
+def _spectrum(env, job_id, kind="uv-vis", fmt="csv"):
+    return env.client.get(f"/api/v1/jobs/{job_id}/spectrum",
+                          params={"kind": kind, "format": fmt}, headers=env.auth())
+
+
+def test_the_methods_paragraph_uses_the_width_and_shift_saved_with_the_job(
+        api_env_with_uv_result):
+    env, job_id = api_env_with_uv_result
+    _uv_put(env, job_id, fwhm_ev=0.4, shift_ev=0.1)
+    text = env.client.get(f"/api/v1/jobs/{job_id}/result",
+                          headers=env.auth()).json()["summary"]["methods_paragraph"]
+    assert "0.4 eV full width" in text and "+0.1 eV" in text
+
+
+def test_the_uv_vis_csv_export_states_the_saved_width_in_its_header(api_env_with_uv_result):
+    env, job_id = api_env_with_uv_result
+    r = _spectrum(env, job_id)
+    assert r.headers["content-type"].startswith("text/csv")
+    assert "# Gaussian broadening, FWHM 0.3 eV, on the energy axis" in r.text
+
+
+def test_the_uv_vis_jcamp_export_is_served_as_jcamp_dx(api_env_with_uv_result):
+    env, job_id = api_env_with_uv_result
+    r = _spectrum(env, job_id, fmt="jcamp")
+    assert r.headers["content-type"].startswith("chemical/x-jcamp-dx")
+    assert "##XUNITS=NANOMETERS" in r.text and "##YUNITS=MOLAR ABSORPTIVITY" in r.text
+
+
+def test_a_uv_vis_spectrum_of_a_job_without_excited_states_is_404_with_the_reason(
+        api_env, completed_result):
+    job_id = _finished_water(api_env, completed_result)
+    r = _spectrum(api_env, job_id)
+    assert (r.status_code, r.json()["detail"]) == (
+        404, "water-1 has no UV-Vis spectrum: it has no computed excited states")
+
+
+def test_a_uv_vis_spectrum_of_a_job_whose_ground_state_was_unstable_is_404(
+        api_env, completed_result):
+    from qchem_workbench.core.result import Failure
+
+    unstable = completed_result.model_copy(update={
+        "status": "failed", "ground_state_complete": True,
+        "failure": Failure(reason="ground_state_unstable",
+                           message="the restricted ground state is unstable")})
+    job_id = _finished_water(api_env, unstable)
+    r = _spectrum(api_env, job_id)
+    assert r.status_code == 404 and "has no UV-Vis spectrum" in r.json()["detail"]
+
+
+def test_the_ir_spectrum_export_states_the_saved_scale_factor(api_env, completed_result):
+    job_id = _finished_water(api_env, completed_result)
+    api_env.client.put(f"/api/v1/jobs/{job_id}/ir-annotations", json=PEAKS_BODY,
+                       headers=api_env.auth())
+    lines = _spectrum(api_env, job_id, kind="ir").text.splitlines()
+    assert lines[1:3] == ["# Scale factor 0.9688 (saved with the job by the researcher)",
+                          "# Lorentzian line width 10 cm-1 (full width at half maximum)"]
+
+
+def test_a_spectrum_of_an_unknown_job_is_404(api_env):
+    assert _spectrum(api_env, "job-unknown").status_code == 404
+
+
+def test_a_job_without_saved_uv_vis_data_answers_the_default_width_and_no_shift(api_env):
+    job_id = api_env.submit(1)["jobs"][0]["job_id"]
+    body = api_env.client.get(f"/api/v1/jobs/{job_id}/uv-vis-annotations",
+                              headers=api_env.auth()).json()
+    assert (body["bands"], body["fwhm_ev"], body["shift_ev"], body["updated_at"]) == (
+        [], 0.3, 0.0, None)
+
+
+def test_saved_uv_vis_bands_read_back_through_the_api_with_the_route(api_env):
+    job_id = api_env.submit(1)["jobs"][0]["job_id"]
+    r = _uv_put(api_env, job_id, bands=[{"wavelength_nm": 254, "epsilon": 12000,
+                                         "label": "benzenoid"}], shift_ev=-0.2)
+    assert r.status_code == 200, r.text
+    body = api_env.client.get(f"/api/v1/jobs/{job_id}/uv-vis-annotations",
+                              headers=api_env.auth()).json()
+    assert (body["bands"], body["shift_ev"], body["route"]) == (
+        [{"wavelength_nm": 254.0, "epsilon": 12000.0, "label": "benzenoid"}], -0.2, "cli")
+
+
+def test_a_uv_vis_width_of_zero_is_refused_with_422_and_the_reason(api_env):
+    job_id = api_env.submit(1)["jobs"][0]["job_id"]
+    r = _uv_put(api_env, job_id, fwhm_ev=0.0)
+    assert r.status_code == 422 and "between 0.01 and 2 eV" in r.json()["detail"]
+
+
+def test_a_saved_uv_vis_trace_over_twenty_thousand_points_is_refused_with_413(api_env):
+    job_id = api_env.submit(1)["jobs"][0]["job_id"]
+    trace = {"name": "big.csv", "kind": "absorbance", "x_nm": [300.0] * 20001,
+             "y": [0.5] * 20001}
+    r = _uv_put(api_env, job_id, trace=trace)
+    assert r.status_code == 413 and "at most 20000 points" in r.json()["detail"]
+
+
+def test_uv_vis_data_of_an_unknown_job_is_refused_with_404(api_env):
+    assert _uv_put(api_env, "job-unknown").status_code == 404
+
+
+def test_a_uv_vis_save_based_on_an_older_record_is_refused_with_409(api_env):
+    job_id = api_env.submit(1)["jobs"][0]["job_id"]
+    first = _uv_put(api_env, job_id, base_updated_at=None).json()
+    _uv_put(api_env, job_id, fwhm_ev=0.5, base_updated_at=first["updated_at"])
+    stale = _uv_put(api_env, job_id, fwhm_ev=0.2, base_updated_at=first["updated_at"])
+    saved = api_env.client.get(f"/api/v1/jobs/{job_id}/uv-vis-annotations",
+                               headers=api_env.auth()).json()
+    assert (stale.status_code, saved["fwhm_ev"]) == (409, 0.5)
+
+
+def test_the_methods_route_lists_cam_b3lyp_for_uv_vis_and_not_for_ground_states(api_env):
+    data = api_env.client.get("/api/v1/methods", headers=api_env.auth()).json()
+    assert "cam-b3lyp" in [m["name"] for m in data["uv_vis_methods"]]
+    assert "cam-b3lyp" not in [m["name"] for m in data["methods"]]
+    assert {r["name"] for r in data["uv_vis_refused"]} == {"r2scan-3c", "wb97x-v"}
+    assert {"name": "water", "epsilon": 78.3553, "refractive_index": 1.3328} in data["solvents"]
+    assert (data["uv_vis_defaults"]["fwhm_ev"]["value"],
+            data["uv_vis_defaults"]["fwhm_ev"]["provisional"]) == (0.3, True)

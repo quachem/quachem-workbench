@@ -3,11 +3,13 @@
 For one job the ZIP holds the structure (XYZ), the summary as text, the full result (JSON), the
 frequencies scaled by the factor the IR tab starts with (CSV, when the result has frequencies;
 core/scale_factors.py, starting_factor), the measured peaks saved with the job (JSON, when there
-are any), METHODS.md with the methods paragraph and its numbered references, and README.txt,
-which says what each file holds. For a job set it holds one folder per molecule with those
-files, and beside them every structure in one XYZ file, the comparison of the set's energies
-(CSV), the broadened spectra of every molecule on one grid (CSV) and one METHODS.md whose
-paragraph names every molecule.
+are any), the UV-Vis spectrum broadened with the width and shift saved with the job and the
+table of excited states (CSV, when the UV-Vis step finished with states), the measured UV-Vis
+bands saved with the job (JSON, when there are any), METHODS.md with the methods paragraph and
+its numbered references, and README.txt, which says what each file holds. For a job set it
+holds one folder per molecule with those files, and beside them every structure in one XYZ file,
+the comparison of the set's energies (CSV), the broadened IR spectra of every molecule on one grid
+(CSV) and one METHODS.md whose paragraph names every molecule.
 
 The ZIP is written one file at a time into a spooled temporary file, which is held in memory up
 to SPOOL_BYTES and written to the system's temporary folder beyond that; the operating system
@@ -29,6 +31,7 @@ from ..core.isomers import IsomerGroup, compare, result_isomer_input
 from ..core.methods import method_display
 from ..core.methods_text import (
     citations_for,
+    finished_excited_states,
     methods_paragraph,
     set_citations,
     set_methods_paragraph,
@@ -37,14 +40,20 @@ from ..core.minimum import not_minimum_cause, not_minimum_label
 from ..core.molecule import Molecule
 from ..core.result import UV_VIS_FAILED_LINE, Result, is_stub
 from ..core.scale_factors import JobScaleFactors, StartingFactor, common_factor, starting_factor
+from ..core.spectrum import UvVisDisplay
+from ..core.spectrum_files import (
+    DEFAULT_IR_FWHM_CM1,
+    uv_vis_csv,
+    uv_vis_states_csv,
+)
 from ..core.spectrum_match import GRID_FROM_CM1, GRID_STEP_CM1, GRID_TO_CM1, predicted_curve
 from ..core.units import HARTREE_TO_EV
-from .annotations import IrAnnotations
+from .annotations import IrAnnotations, UvVisAnnotations
 
 MAX_PAPER_BYTES = 200 * 1024 * 1024
 SPOOL_BYTES = 4 * 1024 * 1024  # a ZIP larger than this is written to a temporary file on disk
 _CHUNK = 1024 * 1024
-DEFAULT_FWHM_CM1 = 10.0  # the IR tab's starting line width (web/app/src/chem/spectrum.ts)
+DEFAULT_FWHM_CM1 = DEFAULT_IR_FWHM_CM1
 GAS_PHASE = "All results are gas-phase values."
 STAND_IN_LINE = ("STAND-IN DATA: no calculation was run; these values must not be reported as "
                  "results.")
@@ -83,11 +92,11 @@ class PaperArchive:
 
 @dataclass(frozen=True)
 class PaperEntry:
-    """One job of the download: its name, what it calculated, its result, the IR data the
-    researcher saved with it and the scale factors the workbench offers for the result (None when
-    the result has no frequencies or the caller did not look them up). A job whose ground-state
-    task finished and whose UV-Vis step failed counts as completed here, so its files are written;
-    the set's comparison still leaves its energy out."""
+    """One job of the download: its name, what it calculated, its result, the IR and UV-Vis data
+    the researcher saved with it and the scale factors the workbench offers for the result (None
+    when the result has no frequencies or the caller did not look them up). A job whose
+    ground-state task finished and whose UV-Vis step failed counts as completed here, so its
+    files are written; the set's comparison still leaves its energy out."""
 
     job_id: str
     name: str
@@ -98,6 +107,12 @@ class PaperEntry:
     provisional_defaults: tuple[str, ...] = ()
     annotations: IrAnnotations | None = None
     offers: JobScaleFactors | None = None
+    uv_vis: UvVisAnnotations | None = None
+
+    @property
+    def uv_vis_display(self) -> UvVisDisplay:
+        """The broadening width and shift saved with the job, otherwise the defaults."""
+        return self.uv_vis.display if self.uv_vis is not None else UvVisDisplay()
 
     @property
     def completed(self) -> bool:
@@ -178,8 +193,8 @@ def summary_text(entry: PaperEntry) -> str:
     if entry.provisional_defaults:
         names = ", ".join(setting_label(k) for k in entry.provisional_defaults)
         lines.append(f"Provisional defaults, pending a chemist's review: {names}.")
-    lines += ["", "Methods", methods_paragraph(r)]
-    citations = citations_for(r)
+    lines += ["", "Methods", methods_paragraph(r, entry.uv_vis_display)]
+    citations = citations_for(r, entry.uv_vis_display)
     if citations:
         lines += ["", "References", *(f"{i}. {c.full}" for i, c in enumerate(citations, 1))]
     return "\n".join(lines) + "\n"
@@ -220,6 +235,16 @@ def _measured_json(entry: PaperEntry) -> str:
     return json.dumps(body, indent=1, ensure_ascii=False) + "\n"
 
 
+def _bands_json(entry: PaperEntry) -> str:
+    a = entry.uv_vis
+    assert a is not None
+    body = {"job_id": entry.job_id, "name": entry.name,
+            "bands": [b.model_dump(mode="json") for b in a.bands],
+            "fwhm_ev": a.fwhm_ev, "shift_ev": a.shift_ev,
+            "trace": a.trace.model_dump(mode="json") if a.trace else None}
+    return json.dumps(body, indent=1, ensure_ascii=False) + "\n"
+
+
 Files = dict[str, Callable[[], str]]  # each file's name and what writes its text
 
 
@@ -237,6 +262,11 @@ def _job_files(entry: PaperEntry, stem: str) -> Files:
         files[f"{stem}-frequencies.csv"] = lambda: frequencies_csv(entry)
     if entry.annotations is not None and entry.annotations.peaks:
         files[f"{stem}-measured-peaks.json"] = lambda: _measured_json(entry)
+    if finished_excited_states(r) is not None:
+        files[f"{stem}-uv-vis.csv"] = lambda: uv_vis_csv(entry.name, r, entry.uv_vis_display)
+        files[f"{stem}-uv-vis-states.csv"] = lambda: uv_vis_states_csv(entry.name, r)
+    if entry.uv_vis is not None and entry.uv_vis.bands:
+        files[f"{stem}-measured-bands.json"] = lambda: _bands_json(entry)
     return files
 
 
@@ -247,10 +277,10 @@ def _references(citations) -> str:
 def _methods_document(done: Sequence[PaperEntry], set_name: str | None) -> str:
     title = f"# Methods: {set_name}" if set_name else f"# Methods: {done[0].name}"
     if set_name is None:
-        r = done[0].result
-        paragraph, citations = methods_paragraph(r), citations_for(r)
+        r, display = done[0].result, done[0].uv_vis_display
+        paragraph, citations = methods_paragraph(r, display), citations_for(r, display)
     else:
-        pairs = [(e.name, e.result) for e in done]
+        pairs = [(e.name, e.result, e.uv_vis_display) for e in done]
         paragraph, citations = set_methods_paragraph(pairs), set_citations(pairs)
     refs = _references(citations)
     stepped = [e.name for e in done if e.step_failed]
@@ -420,6 +450,14 @@ def _readme(entries: Sequence[PaperEntry], done: Sequence[PaperEntry],
                                      "otherwise a published one); the file's header names the "
                                      "factor and its source"),
                 ("-measured-peaks.json", "the measured peaks saved with the job"),
+                ("-uv-vis.csv", "the computed UV-Vis spectrum, molar absorption coefficient "
+                                "against wavelength from 190 to 800 nm, broadened with the width "
+                                "and shift saved with the job; the file's header states both"),
+                ("-uv-vis-states.csv", "each computed excited state: energy, wavelength, "
+                                       "oscillator strength, the Lambda diagnostic when computed, "
+                                       "convergence and orbital pairs"),
+                ("-measured-bands.json", "the measured UV-Vis bands saved with the job, with the "
+                                         "broadening width and shift"),
                 (".xyz", "the final structure in ångström"))
     for name in sorted(files):
         text = described.get(name)

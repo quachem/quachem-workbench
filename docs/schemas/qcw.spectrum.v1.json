@@ -1,0 +1,67 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "bytes": {
+      "title": "Bytes",
+      "type": "integer"
+    },
+    "format": {
+      "enum": [
+        "csv",
+        "jcamp"
+      ],
+      "title": "Format",
+      "type": "string"
+    },
+    "job_id": {
+      "title": "Job Id",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "uv-vis",
+        "ir"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "path": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Path"
+    },
+    "schema": {
+      "const": "qcw.spectrum.v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "text": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Text"
+    }
+  },
+  "required": [
+    "schema",
+    "job_id",
+    "kind",
+    "format",
+    "path",
+    "bytes",
+    "text"
+  ],
+  "title": "SpectrumDocument",
+  "type": "object"
+}

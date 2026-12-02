@@ -319,3 +319,49 @@ def test_a_set_bundle_includes_a_failed_uv_vis_step_job_but_leaves_its_energy_ou
     assert (rows["oxirane"]["rank"], rows["oxirane"]["dE_kJ_mol"]) == ("", "")
     assert rows["oxirane"]["E_hartree"] == "" and rows["acetaldehyde"]["rank"] == "1"
     assert rows["oxirane"]["note"] == "its energy is not compared because the UV-Vis step failed"
+
+
+def test_a_jobs_paper_bundle_with_excited_states_adds_the_uv_vis_files(uv_result_cam):
+    names = sorted(_zip(paper_zip([entry(uv_result_cam)], set_name=None)).namelist())
+    assert names == ["METHODS.md", "README.txt", "water-result.json", "water-summary.txt",
+                     "water-uv-vis-states.csv", "water-uv-vis.csv", "water.xyz"]
+
+
+def test_a_jobs_paper_bundle_draws_and_describes_the_uv_vis_spectrum_with_the_saved_width(
+        uv_result_cam):
+    from qchem_workbench.storage.annotations import Band, UvVisAnnotations
+
+    saved = UvVisAnnotations(bands=[Band(wavelength_nm=254.0, epsilon=12000.0)], fwhm_ev=0.4,
+                             shift_ev=0.1)
+    e = PaperEntry(job_id="job-water", name="water", task="opt", method="hf", basis="def2-svp",
+                   result=uv_result_cam, uv_vis=saved)
+    z = _zip(paper_zip([e], set_name=None))
+    assert "water-measured-bands.json" in z.namelist()
+    assert json.loads(z.read("water-measured-bands.json"))["bands"] == [
+        {"wavelength_nm": 254.0, "epsilon": 12000.0, "label": ""}]
+    assert z.read("water-uv-vis.csv").decode().splitlines()[1:3] == [
+        "# Gaussian broadening, FWHM 0.4 eV, on the energy axis",
+        "# Uniform energy shift 0.1 eV (an empirical adjustment)"]
+    assert "0.4 eV full width" in z.read("METHODS.md").decode()
+    assert "+0.1 eV" in z.read("water-summary.txt").decode()
+    readme = z.read("README.txt").decode()
+    assert "water-uv-vis.csv: the computed UV-Vis spectrum" in readme
+
+
+def test_a_jobs_paper_bundle_of_a_failed_uv_vis_step_has_no_uv_vis_files(uv_result_cam):
+    from helpers import step_failed_result
+
+    names = _zip(paper_zip([entry(step_failed_result(uv_result_cam))], set_name=None)).namelist()
+    assert [n for n in names if "uv-vis" in n] == []
+
+
+def test_a_sets_methods_document_states_the_shift_saved_with_each_job(uv_result_cam):
+    from qchem_workbench.storage.annotations import UvVisAnnotations
+
+    entries = [PaperEntry(job_id=f"job-{n}", name=n, task="opt", method="hf", basis="def2-svp",
+                          result=uv_result_cam, uv_vis=UvVisAnnotations(shift_ev=s))
+               for n, s in (("water", 0.0), ("heavy water", 0.2))]
+    methods = _zip(paper_zip(entries, set_name="waters")).read("METHODS.md").decode()
+    assert "Calculations on the molecule water used" in methods
+    assert "Calculations on the molecule heavy water used" in methods
+    assert methods.count("+0.2 eV was applied") == 1

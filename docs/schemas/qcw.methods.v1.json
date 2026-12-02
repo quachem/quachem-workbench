@@ -18,12 +18,45 @@
       "const": "qcw.methods.v1",
       "title": "Schema",
       "type": "string"
+    },
+    "solvents": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Solvents",
+      "type": "array"
+    },
+    "uv_vis_defaults": {
+      "additionalProperties": true,
+      "title": "Uv Vis Defaults",
+      "type": "object"
+    },
+    "uv_vis_methods": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Uv Vis Methods",
+      "type": "array"
+    },
+    "uv_vis_refused": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Uv Vis Refused",
+      "type": "array"
     }
   },
   "required": [
     "schema",
     "methods",
-    "defaults"
+    "defaults",
+    "uv_vis_methods",
+    "uv_vis_refused",
+    "uv_vis_defaults",
+    "solvents"
   ],
   "title": "MethodsDocument",
   "type": "object"

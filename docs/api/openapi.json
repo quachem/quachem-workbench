@@ -513,6 +513,43 @@
         "title": "AutomationSetupOut",
         "type": "object"
       },
+      "Band": {
+        "additionalProperties": false,
+        "description": "A measured absorption maximum: its wavelength, its molar absorption coefficient when the\nresearcher has one, and a label.",
+        "properties": {
+          "epsilon": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Molar absorption coefficient ε in L mol-1 cm-1; null when it was not measured.",
+            "title": "Epsilon"
+          },
+          "label": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Label",
+            "type": "string"
+          },
+          "wavelength_nm": {
+            "description": "nm",
+            "exclusiveMinimum": 0.0,
+            "maximum": 5000.0,
+            "title": "Wavelength Nm",
+            "type": "number"
+          }
+        },
+        "required": [
+          "wavelength_nm"
+        ],
+        "title": "Band",
+        "type": "object"
+      },
       "BasisCheckIn": {
         "additionalProperties": false,
         "properties": {
@@ -3607,6 +3644,38 @@
             },
             "title": "Methods",
             "type": "array"
+          },
+          "solvents": {
+            "description": "The solvents a UV-Vis step can name, with the constants of the solvent model.",
+            "items": {
+              "$ref": "#/components/schemas/SolventOut"
+            },
+            "title": "Solvents",
+            "type": "array"
+          },
+          "uv_vis_defaults": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/UvVisDefaultOut"
+            },
+            "description": "The UV-Vis step's defaults by setting name, and the display defaults fwhm_ev and shift_ev, each with its source.",
+            "title": "Uv Vis Defaults",
+            "type": "object"
+          },
+          "uv_vis_methods": {
+            "description": "The methods the UV-Vis step offers, which differ from the ground-state methods.",
+            "items": {
+              "$ref": "#/components/schemas/UvVisMethodOut"
+            },
+            "title": "Uv Vis Methods",
+            "type": "array"
+          },
+          "uv_vis_refused": {
+            "description": "Ground-state methods the UV-Vis step refuses, each with the reason.",
+            "items": {
+              "$ref": "#/components/schemas/UvVisRefusedOut"
+            },
+            "title": "Uv Vis Refused",
+            "type": "array"
           }
         },
         "required": [
@@ -3615,7 +3684,11 @@
           "defaults",
           "default_method",
           "default_method_source",
-          "default_method_provisional"
+          "default_method_provisional",
+          "uv_vis_methods",
+          "uv_vis_refused",
+          "uv_vis_defaults",
+          "solvents"
         ],
         "title": "MethodsOut",
         "type": "object"
@@ -6496,6 +6569,32 @@
         "title": "Solvation",
         "type": "object"
       },
+      "SolventOut": {
+        "properties": {
+          "epsilon": {
+            "description": "Static dielectric constant ε.",
+            "title": "Epsilon",
+            "type": "number"
+          },
+          "name": {
+            "description": "The name a job input gives in [calculation.uv_vis] solvent.",
+            "title": "Name",
+            "type": "string"
+          },
+          "refractive_index": {
+            "description": "Refractive index n; the optical dielectric constant is n².",
+            "title": "Refractive Index",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "epsilon",
+          "refractive_index"
+        ],
+        "title": "SolventOut",
+        "type": "object"
+      },
       "SpectrumMatchIn": {
         "additionalProperties": false,
         "properties": {
@@ -7790,6 +7889,359 @@
           "kind"
         ],
         "title": "TraceIn",
+        "type": "object"
+      },
+      "UvVisAnnotations": {
+        "additionalProperties": false,
+        "description": "researcher/uv-vis.json: the researcher's UV-Vis data for one job.",
+        "properties": {
+          "actor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor"
+          },
+          "axis": {
+            "default": "nm",
+            "description": "The axis the job page draws the spectrum on: wavelength in nm, energy in eV or wavenumber in cm-1.",
+            "enum": [
+              "nm",
+              "ev",
+              "cm-1"
+            ],
+            "title": "Axis",
+            "type": "string"
+          },
+          "bands": {
+            "items": {
+              "$ref": "#/components/schemas/Band"
+            },
+            "title": "Bands",
+            "type": "array"
+          },
+          "fwhm_ev": {
+            "default": 0.3,
+            "description": "Gaussian broadening width (full width at half maximum) in eV, between 0.01 and 2.",
+            "maximum": 2.0,
+            "minimum": 0.01,
+            "title": "Fwhm Ev",
+            "type": "number"
+          },
+          "route": {
+            "anyOf": [
+              {
+                "enum": [
+                  "cli",
+                  "interface"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Route"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "shift_ev": {
+            "default": 0.0,
+            "description": "Uniform energy shift in eV added to every excitation energy, between -3 and 3: an empirical adjustment, which every export and the methods paragraph state.",
+            "maximum": 3.0,
+            "minimum": -3.0,
+            "title": "Shift Ev",
+            "type": "number"
+          },
+          "trace": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UvVisTrace"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the record was last saved; null for a job without saved UV-Vis data.",
+            "title": "Updated At"
+          }
+        },
+        "title": "UvVisAnnotations",
+        "type": "object"
+      },
+      "UvVisAnnotationsIn": {
+        "additionalProperties": false,
+        "description": "The researcher's UV-Vis data for a job, saved in place of what the job had.",
+        "properties": {
+          "axis": {
+            "default": "nm",
+            "description": "The axis the job page draws the spectrum on: wavelength in nm, energy in eV or wavenumber in cm-1.",
+            "enum": [
+              "nm",
+              "ev",
+              "cm-1"
+            ],
+            "title": "Axis",
+            "type": "string"
+          },
+          "bands": {
+            "description": "Measured absorption maxima; the service refuses more than 2,000 with 413.",
+            "items": {
+              "$ref": "#/components/schemas/Band"
+            },
+            "title": "Bands",
+            "type": "array"
+          },
+          "base_updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The updated_at of the record this change was based on, or null when it was based on no saved record; the service answers 409 when the saved record has changed since. Leave it out to replace whatever is saved.",
+            "title": "Base Updated At"
+          },
+          "fwhm_ev": {
+            "default": 0.3,
+            "description": "Gaussian broadening width (full width at half maximum) in eV, between 0.01 and 2.",
+            "maximum": 2.0,
+            "minimum": 0.01,
+            "title": "Fwhm Ev",
+            "type": "number"
+          },
+          "shift_ev": {
+            "default": 0.0,
+            "description": "Uniform energy shift in eV added to every excitation energy, between -3 and 3: an empirical adjustment, which every export and the methods paragraph state.",
+            "maximum": 3.0,
+            "minimum": -3.0,
+            "title": "Shift Ev",
+            "type": "number"
+          },
+          "trace": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UvVisTraceIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "bands"
+        ],
+        "title": "UvVisAnnotationsIn",
+        "type": "object"
+      },
+      "UvVisDefaultOut": {
+        "properties": {
+          "provisional": {
+            "description": "True until a chemist has reviewed the default.",
+            "title": "Provisional",
+            "type": "boolean"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "value": {
+            "description": "The value the UV-Vis step uses when the job leaves the setting alone.",
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "source",
+          "provisional"
+        ],
+        "title": "UvVisDefaultOut",
+        "type": "object"
+      },
+      "UvVisMethodOut": {
+        "properties": {
+          "basis_fixed": {
+            "description": "True when the method is defined with its own basis set, so the basis cannot be chosen.",
+            "title": "Basis Fixed",
+            "type": "boolean"
+          },
+          "default_basis": {
+            "title": "Default Basis",
+            "type": "string"
+          },
+          "display": {
+            "title": "Display",
+            "type": "string"
+          },
+          "gpu_enabled": {
+            "description": "True when the UV-Vis step of this method may run on the GPU, because its GPU-against-CPU engine test passes.",
+            "title": "Gpu Enabled",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "description": "Plain-language caveats, shown wherever a researcher chooses a method.",
+            "title": "Notes",
+            "type": "string"
+          },
+          "pcm_gpu_enabled": {
+            "description": "True when the step with a solvent model may run on the GPU, because its own GPU-against-CPU engine test passes.",
+            "title": "Pcm Gpu Enabled",
+            "type": "boolean"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "display",
+          "default_basis",
+          "basis_fixed",
+          "gpu_enabled",
+          "pcm_gpu_enabled",
+          "notes",
+          "source"
+        ],
+        "title": "UvVisMethodOut",
+        "type": "object"
+      },
+      "UvVisRefusedOut": {
+        "properties": {
+          "display": {
+            "title": "Display",
+            "type": "string"
+          },
+          "name": {
+            "description": "A ground-state method the UV-Vis step does not offer.",
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "description": "Why the UV-Vis step refuses it, in plain words.",
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "display",
+          "reason"
+        ],
+        "title": "UvVisRefusedOut",
+        "type": "object"
+      },
+      "UvVisTrace": {
+        "additionalProperties": false,
+        "description": "A measured UV-Vis spectrum as the researcher loaded it: wavelengths in nm and the file's\nown values (absorbance, ε in L mol-1 cm-1, or log10 ε).",
+        "properties": {
+          "kind": {
+            "enum": [
+              "absorbance",
+              "epsilon",
+              "log-epsilon"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "description": "The file the trace came from.",
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          },
+          "x_nm": {
+            "items": {
+              "type": "number"
+            },
+            "title": "X Nm",
+            "type": "array"
+          },
+          "y": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Y",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "x_nm",
+          "y"
+        ],
+        "title": "UvVisTrace",
+        "type": "object"
+      },
+      "UvVisTraceIn": {
+        "additionalProperties": false,
+        "description": "A measured UV-Vis spectrum to save with a job: wavelengths in nm and the file's own values\n(absorbance, ε in L mol-1 cm-1, or log10 ε).",
+        "properties": {
+          "kind": {
+            "enum": [
+              "absorbance",
+              "epsilon",
+              "log-epsilon"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "description": "The file the trace came from.",
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          },
+          "x_nm": {
+            "items": {
+              "type": "number"
+            },
+            "title": "X Nm",
+            "type": "array"
+          },
+          "y": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Y",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "x_nm",
+          "y"
+        ],
+        "title": "UvVisTraceIn",
         "type": "object"
       },
       "Vibrations": {
@@ -12656,7 +13108,7 @@
     },
     "/api/v1/jobs/{job_id}/paper": {
       "get": {
-        "description": "A finished job as one ZIP for a paper: the structure (XYZ), the summary (text), the full\nresult (JSON), the frequencies scaled by the factor the IR tab starts with (CSV), the measured\npeaks saved with it (JSON), METHODS.md with the methods paragraph and its numbered references,\nand README.txt, which says what each file holds. 409 for a job without a completed result or\na ZIP above 200 MB.",
+        "description": "A finished job as one ZIP for a paper: the structure (XYZ), the summary (text), the full\nresult (JSON), the frequencies scaled by the factor the IR tab starts with (CSV), the measured\npeaks saved with it (JSON), the UV-Vis spectrum broadened with the saved width and shift and\nthe excited states (CSV, when the UV-Vis step finished with states), the measured UV-Vis bands\nsaved with it (JSON), METHODS.md with the methods paragraph and its numbered references, and\nREADME.txt, which says what each file holds. 409 for a job without a completed result or a\nZIP above 200 MB.",
         "operationId": "job_paper",
         "parameters": [
           {
@@ -13809,6 +14261,518 @@
           }
         ],
         "summary": "Job Scale Factors"
+      }
+    },
+    "/api/v1/jobs/{job_id}/spectrum": {
+      "get": {
+        "description": "A finished job's spectrum as a file. The UV-Vis spectrum uses the broadening width and\nenergy shift saved with the job; the IR spectrum uses the saved scale factor and line width,\notherwise the factor and width the IR tab starts with. Each file states its width, shift or\nfactor in its header. 404 when the result has no finished excited states (for uv-vis), for\nexample because its UV-Vis step failed, or no frequencies (for ir); 409 when the job has no\nresult.",
+        "operationId": "job_spectrum",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "uv-vis: the broadened UV-Vis spectrum, molar absorption coefficient in L mol-1 cm-1 from 190 to 800 nm; ir: the broadened IR spectrum from 400 to 4000 cm-1.",
+            "in": "query",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "description": "uv-vis: the broadened UV-Vis spectrum, molar absorption coefficient in L mol-1 cm-1 from 190 to 800 nm; ir: the broadened IR spectrum from 400 to 4000 cm-1.",
+              "enum": [
+                "uv-vis",
+                "ir"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "description": "csv for text/csv, jcamp for JCAMP-DX (chemical/x-jcamp-dx).",
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "csv",
+              "description": "csv for text/csv, jcamp for JCAMP-DX (chemical/x-jcamp-dx).",
+              "enum": [
+                "csv",
+                "jcamp"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "chemical/x-jcamp-dx": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The spectrum as CSV or JCAMP-DX text."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The operation is not possible in the current state, or the project already exists."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request, its job input, a structure or a setting is not valid."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Job Spectrum"
+      }
+    },
+    "/api/v1/jobs/{job_id}/uv-vis-annotations": {
+      "get": {
+        "description": "The researcher's UV-Vis data saved with the job: measured bands, a measured trace, and\nthe broadening width, energy shift and axis chosen on the UV-Vis view. A job without saved\ndata answers a record of the defaults (0.3 eV width, no shift, wavelength axis) whose\nupdated_at is null.",
+        "operationId": "job_uv_vis_annotations",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UvVisAnnotations"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Job Uv Vis Annotations"
+      },
+      "put": {
+        "description": "Save the researcher's UV-Vis data with the job, in place of what it had, as\n<job folder>/researcher/uv-vis.json. The methods paragraph and the spectrum files then state\nthe saved width and shift. When the change names the updated_at of the record it was based\non (base_updated_at) and another window or the command line has saved since, the service\nanswers 409 and saves nothing. More than 2,000 bands or a trace of more than 20,000 points\nis refused with 413 and the reason. A re-run job starts without the data.",
+        "operationId": "save_job_uv_vis_annotations",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UvVisAnnotationsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UvVisAnnotations"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request is refused: a browser change without this service's Origin, or an operation the credential may not perform."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The operation is not possible in the current state, or the project already exists."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request, its job input, a structure or a setting is not valid."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          },
+          "507": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The storage holding the project is full."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Save Job Uv Vis Annotations"
       }
     },
     "/api/v1/lookup/name": {

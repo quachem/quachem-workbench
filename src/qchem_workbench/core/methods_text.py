@@ -6,7 +6,7 @@ from .calculation import Task
 from .citations import CITATIONS, ECP_CITATIONS, Citation
 from .elements import ATOMIC_NUMBER
 from .methods import BASIS_DISPLAY, METHODS, UV_VIS_METHODS
-from .result import ExcitedState, Result, is_stub
+from .result import ExcitedState, ExcitedStates, Result, is_stub
 from .spectrum import UvVisDisplay
 
 _TOKEN = re.compile(r"\{cite:([a-z0-9-]+)\}")
@@ -141,14 +141,17 @@ _UV_THEORY = {
 }
 
 
-def _uv_states(result: Result):
+def finished_excited_states(result: Result) -> ExcitedStates | None:
     """The excited-states block when the UV-Vis step finished and holds states; None for a job
-    without the step and for one whose step failed, so that no sentence or warning describes
-    excitations that the result does not hold."""
+    without the step and for one whose step failed, so that no sentence, warning or export
+    describes excitations that the result does not hold."""
     block = result.excited_states
     if result.status != "completed" or block is None or not block.states:
         return None
     return block
+
+
+_uv_states = finished_excited_states
 
 
 def _low_lambda_states(result: Result) -> list[ExcitedState]:
@@ -320,24 +323,35 @@ def _uv_key(result: Result) -> tuple | None:
             block.device, block.solvation.solvent if block.solvation else None)
 
 
-def _level_key(result: Result) -> tuple:
-    """What two results share when one paragraph can describe both."""
+# One job of a set: its name, its result and, optionally, the UV-Vis display saved with it
+# (None or left out: the default width and no shift).
+SetMember = tuple[str, Result] | tuple[str, Result, UvVisDisplay | None]
+
+
+def _level_key(result: Result, display: UvVisDisplay) -> tuple:
+    """What two results share when one paragraph can describe both. For results with finished
+    excited states this includes the broadening width and the shift the paragraph states."""
     prov = result.provenance
     settings = tuple(sorted((k, repr(v.value)) for k, v in prov.settings.items()))
-    return (is_stub(result), settings, _uv_key(result), prov.task, prov.device,
-            prov.gpu.name if prov.gpu else None, prov.gpu_mode,
+    uv = _uv_key(result)
+    return (is_stub(result), settings, uv, display if uv is not None else None, prov.task,
+            prov.device, prov.gpu.name if prov.gpu else None, prov.gpu_mode,
             tuple(sorted(prov.engine_versions.items())), prov.workbench_version)
 
 
-def _levels(results: Sequence[tuple[str, Result]]) -> list[list[tuple[str, Result]]]:
-    groups: dict[tuple, list[tuple[str, Result]]] = {}
-    for name, result in results:
+def _levels(results: Sequence[SetMember]
+            ) -> list[tuple[list[tuple[str, Result]], UvVisDisplay]]:
+    """The completed results grouped by level of theory, each group with its UV-Vis display."""
+    groups: dict[tuple, tuple[list[tuple[str, Result]], UvVisDisplay]] = {}
+    for name, result, *rest in results:
+        display = (rest[0] if rest else None) or UvVisDisplay()
         if result.status == "completed" or result.keeps_ground_state:
-            groups.setdefault(_level_key(result), []).append((name, result))
+            key = _level_key(result, display)
+            groups.setdefault(key, ([], display))[0].append((name, result))
     return list(groups.values())
 
 
-def _set_template(group: Sequence[tuple[str, Result]]) -> str:
+def _set_template(group: Sequence[tuple[str, Result]], display: UvVisDisplay) -> str:
     names = [n for n, _ in group]
     first = group[0][1]
     prov = first.provenance
@@ -372,10 +386,9 @@ def _set_template(group: Sequence[tuple[str, Result]]) -> str:
             parts.append("Thermochemical corrections were not computed for "
                          f"{_names(no_symmetry)}, because the rotational symmetry number could "
                          "not be determined.")
-    # The set view has no display of its own, so the sentences state the default broadening.
+    # Every job of the group has the same saved width and shift (_level_key).
     parts.extend(_uv_vis_sentences(
-        first, UvVisDisplay(),
-        lambda_checked=any(_low_lambda_states(r) for _, r in group)))
+        first, display, lambda_checked=any(_low_lambda_states(r) for _, r in group)))
     device = _device_sentence(first)
     if device:
         parts.append(device)
@@ -385,21 +398,23 @@ def _set_template(group: Sequence[tuple[str, Result]]) -> str:
     return " ".join(parts)
 
 
-def set_methods_paragraph(results: Sequence[tuple[str, Result]]) -> str:
-    """The methods text of a job set from each job's name and result: one paragraph naming every
-    molecule when every completed result used the same method, basis and settings
-    ("Calculations on the three molecules acetaldehyde, vinyl alcohol and oxirane used ..."),
-    and otherwise one paragraph per level of theory, each naming its molecules, separated by a
-    blank line. Results that did not complete are left out, except a failed result that kept the
-    finished ground-state task (Result.keeps_ground_state)."""
-    return "\n\n".join(_RUN.sub(_group, _set_template(g)) for g in _levels(results))
+def set_methods_paragraph(results: Sequence[SetMember]) -> str:
+    """The methods text of a job set from each job's name, result and saved UV-Vis display: one
+    paragraph naming every molecule when every completed result used the same method, basis and
+    settings ("Calculations on the three molecules acetaldehyde, vinyl alcohol and oxirane used
+    ..."), and otherwise one paragraph per level of theory, each naming its molecules, separated
+    by a blank line. Jobs whose spectra are drawn with different widths or shifts get separate
+    paragraphs, so each paragraph states its own. Results that did not complete are left out,
+    except a failed result that kept the finished ground-state task
+    (Result.keeps_ground_state)."""
+    return "\n\n".join(_RUN.sub(_group, _set_template(g, d)) for g, d in _levels(results))
 
 
-def set_citations(results: Sequence[tuple[str, Result]]) -> list[Citation]:
+def set_citations(results: Sequence[SetMember]) -> list[Citation]:
     """The references that set_methods_paragraph cites, in the order it first cites them."""
     seen: list[str] = []
-    for group in _levels(results):
-        for key in _TOKEN.findall(_set_template(group)):
+    for group, display in _levels(results):
+        for key in _TOKEN.findall(_set_template(group, display)):
             if key not in seen:
                 seen.append(key)
     return [CITATIONS[k] for k in seen]

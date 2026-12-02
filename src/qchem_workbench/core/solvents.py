@@ -53,3 +53,11 @@ def find_solvent(text: str) -> Solvent:
         raise SettingError(f"unknown solvent {text!r}{hint}")
     row = table["solvents"][name]
     return Solvent(name, row["epsilon"], row["refractive_index"])
+
+
+def all_solvents() -> list[Solvent]:
+    """Every named solvent of the table, in alphabetical order."""
+    table = _table()
+    return [Solvent(name, row["epsilon"], row["refractive_index"])
+            for name, row in sorted(table["solvents"].items())
+            if name and row["epsilon"] > 0]

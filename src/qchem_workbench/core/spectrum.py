@@ -121,3 +121,39 @@ def uvvis_csv(sticks: Sequence[Stick], fwhm_ev: float, shift_ev: float, *,
     x, y = curve_nm(sticks, fwhm_ev, shift_ev)
     lines += [f"{w:.1f},{nm_to_ev(w):.6f},{v:.6g}" for w, v in zip(x, y, strict=True)]
     return "\n".join(lines) + "\n"
+
+
+def jcamp_xydata(x: Sequence[float], y: Sequence[float], x_places: int) -> list[str]:
+    """The ##FIRSTX to ##XYDATA lines of an equally spaced curve in JCAMP-DX 4.24 (McDonald and
+    Wilks, Appl. Spectrosc. 1988, 42, 151): one X and one Y per line, in plain numbers (AFFN),
+    so any reader of the format reads the table without decompressing it."""
+    return [f"##FIRSTX={x[0]:.{x_places}f}", f"##LASTX={x[-1]:.{x_places}f}",
+            f"##NPOINTS={len(x)}", f"##FIRSTY={y[0]:.6g}", "##XYDATA=(X++(Y..Y))",
+            *(f"{a:.{x_places}f} {b:.6g}" for a, b in zip(x, y, strict=True))]
+
+
+def uvvis_jcamp(sticks: Sequence[Stick], fwhm_ev: float, shift_ev: float, *, title: str,
+                comments: Sequence[str]) -> str:
+    """The broadened spectrum as JCAMP-DX: wavelength in nm against ε in L mol-1 cm-1 from 190 to
+    800 nm in 1 nm steps. The width and the shift are stated in the ##$QCW BROADENING and
+    ##$QCW SHIFT labels and in comment lines, so a reader that skips either still sees them."""
+    x, y = curve_nm(sticks, fwhm_ev, shift_ev)
+    shift_line = (f"$$ Uniform energy shift {_g(shift_ev)} eV (an empirical adjustment)"
+                  if shift_ev else "$$ No energy shift")
+    return "\n".join([
+        f"##TITLE={' '.join(title.split())}",
+        "##JCAMP-DX=4.24",
+        "##DATA TYPE=UV/VIS SPECTRUM",
+        "##ORIGIN=qchem-workbench (computed vertical excitations, broadened)",
+        *(f"$$ {' '.join(c.split())}" for c in comments),
+        f"$$ Gaussian broadening, FWHM {_g(fwhm_ev)} eV, on the energy axis",
+        shift_line,
+        f"##$QCW BROADENING={_g(fwhm_ev)} eV",
+        f"##$QCW SHIFT={_g(shift_ev)} eV",
+        "##XUNITS=NANOMETERS",
+        "##YUNITS=MOLAR ABSORPTIVITY",
+        "##XFACTOR=1",
+        "##YFACTOR=1",
+        *jcamp_xydata(x, y, 1),
+        "##END=",
+    ]) + "\n"

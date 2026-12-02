@@ -946,3 +946,14 @@ def uv_result_b3lyp_low_lambda(water):
 @pytest.fixture
 def uv_result_cam_low_lambda(water):
     return build_uv_result(water, lambdas=(0.8, 0.21))
+
+
+@pytest.fixture
+def api_env_with_uv_result(api_env, uv_result_cam):
+    """api_env with one finished water job whose result holds ten UV-Vis singlet states from
+    4.0 eV (uv_result_cam). Gives (env, job_id)."""
+    job_id = api_env.submit(1)["jobs"][0]["job_id"]
+    api_env.tick()
+    api_env.executor.finish(job_id, uv_result_cam)
+    api_env.tick()
+    return api_env, job_id

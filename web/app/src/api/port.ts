@@ -2,7 +2,7 @@
 // http.ts talks to the service, and mock/mockApi.ts simulates it for development and tests.
 import type {
   ApprovalLimits, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, ArchiveLinkOut, PaperLinkOut, JobState, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut,
-  ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, StartMode, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, StartModeOut, ServiceOut, SetOut, SetPage, Settings, SettingsPatch, SubmissionIn,
+  ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, UvVisAnnotations, UvVisAnnotationsIn, StartMode, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, StartModeOut, ServiceOut, SetOut, SetPage, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn,
   TargetConfig,
 } from "./types";
@@ -116,6 +116,17 @@ export interface WorkbenchApi {
    * trace points. `keepalive` lets the request finish while the page closes.
    */
   saveIrAnnotations(jobId: string, body: IrAnnotationsIn, options?: { keepalive?: boolean }): Promise<IrAnnotations>;
+  /**
+   * The researcher's UV-Vis data saved with the job: measured bands, a measured trace, the broadening width, the
+   * energy shift and the axis. A job without saved data answers the defaults (0.3 eV, no shift) with updated_at null.
+   */
+  uvVisAnnotations(jobId: string): Promise<UvVisAnnotations>;
+  /**
+   * Save the researcher's UV-Vis data with the job, in place of what it had; the methods paragraph and the
+   * service's spectrum files then state the saved width and shift. The body names the updated_at it was based on;
+   * the service answers 409 when the saved record changed since, and 413 above 2,000 bands or 20,000 trace points.
+   */
+  saveUvVisAnnotations(jobId: string, body: UvVisAnnotationsIn, options?: { keepalive?: boolean }): Promise<UvVisAnnotations>;
   cancel(jobId: string): Promise<JobOut>;
   setPriority(jobId: string, priority: number): Promise<JobOut>;
   move(jobId: string, body: MoveIn): Promise<JobOut>;
@@ -229,6 +240,8 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
   scaleFactors: { method: "get", path: "/api/v1/jobs/{job_id}/scale-factors", status: 200 },
   irAnnotations: { method: "get", path: "/api/v1/jobs/{job_id}/ir-annotations", status: 200 },
   saveIrAnnotations: { method: "put", path: "/api/v1/jobs/{job_id}/ir-annotations", status: 200 },
+  uvVisAnnotations: { method: "get", path: "/api/v1/jobs/{job_id}/uv-vis-annotations", status: 200 },
+  saveUvVisAnnotations: { method: "put", path: "/api/v1/jobs/{job_id}/uv-vis-annotations", status: 200 },
   cancel: { method: "post", path: "/api/v1/jobs/{job_id}/cancel", status: 200 },
   setPriority: { method: "post", path: "/api/v1/jobs/{job_id}/priority", status: 200 },
   move: { method: "post", path: "/api/v1/jobs/{job_id}/move", status: 200 },
@@ -289,6 +302,7 @@ export const NOT_USED: Record<string, string> = {
   "get /api/v1/projects/{project}/archive": "the interface downloads through a single-use link (archive-link); this route streams the same archive to the command line, which sends its token",
   "get /api/v1/jobs/{job_id}/paper": "the interface downloads through a single-use link (paper-link); this route sends the same ZIP to the command line, which sends its token",
   "get /api/v1/sets/{set_id}/paper": "the interface downloads through a single-use link (paper-link); this route sends the same ZIP to the command line, which sends its token",
+  "get /api/v1/jobs/{job_id}/spectrum": "the interface writes its spectrum files in the browser from the result and the saved settings (chem/export.ts, chem/uvvis.ts); this route serves the same spectra to the command line (qcw jobs spectrum)",
   "get /api/v1/downloads/archive": "a browser follows this link itself, with the single-use token the link carries, so no call of the interface reaches it",
   "get /api/v1/events": "subscribe() reads it as Server-Sent Events; its data is a JobOut or, for event: target, a TargetOut, for event: project, a ProjectOut",
   "get /api/v1/editor/vocabulary": "the 3D editor (@qcw/editor) calls the editor routes through its own client",

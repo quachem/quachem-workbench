@@ -27,7 +27,7 @@ from ..core.spectrum_match import (
 from ..jobs.manager import InvalidOperation
 from ..jobs.model import JobState
 from ..storage.paper import paper_zip
-from .app import Ctx, Who, _set, errors, with_job_record
+from .app import Ctx, Who, _set, errors, uv_vis_display, with_job_record
 from .downloads import zip_response
 from .models import (
     GAS_PHASE,
@@ -143,7 +143,7 @@ def set_comparison(set_id: str, ctx: Ctx, who: Who) -> ComparisonOut:
     last. Structures of different charge are not compared; different spin states, integration
     grids and effective core potentials are compared with a warning."""
     pairs = set_results(ctx, set_id)
-    done = [(j.name, r) for j, r in pairs
+    done = [(j.name, r, uv_vis_display(ctx, j.job_id)) for j, r in pairs
             if r is not None and (r.status == "completed" or r.keeps_ground_state)]
     return ComparisonOut(groups=compare([isomer_input(j, r) for j, r in pairs]),
                          gas_phase=GAS_PHASE,

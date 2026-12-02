@@ -383,9 +383,15 @@ def _print_job(entry: dict) -> None:
         _print_ground_state(entry, "ground state")
 
 
-@app.command(help="List the offered methods and the chemistry defaults with their sources.")
+@app.command(help="List the offered methods, the UV-Vis methods and the ones the UV-Vis step "
+             "refuses with the reason, the chemistry defaults with their sources, and the "
+             "solvents a UV-Vis step can name.")
 def methods(as_json: Annotated[bool, typer.Option("--json", help="Print JSON (schema "
                                                   "qcw.methods.v1)")] = False) -> None:
+    from ..core.methods import UV_VIS_METHODS, UV_VIS_REFUSED
+    from ..core.solvents import all_solvents
+    from ..core.uvvis import uv_vis_defaults
+
     data = {
         "schema": "qcw.methods.v1",
         "methods": [{"name": m.name, "display": m.display, "default_basis": m.default_basis,
@@ -393,6 +399,15 @@ def methods(as_json: Annotated[bool, typer.Option("--json", help="Print JSON (sc
                      "notes": m.notes, "source": m.source}
                     for m in METHODS.values()],
         "defaults": {k: asdict(d) | {"label": setting_label(k)} for k, d in DEFAULTS.items()},
+        "uv_vis_methods": [{"name": m.name, "display": m.display,
+                            "default_basis": m.default_basis, "basis_fixed": m.basis_fixed,
+                            "gpu_enabled": m.gpu_enabled, "pcm_gpu_enabled": m.pcm_gpu_enabled,
+                            "notes": m.notes, "source": m.source}
+                           for m in UV_VIS_METHODS.values()],
+        "uv_vis_refused": [{"name": k, "display": METHODS[k].display, "reason": reason}
+                           for k, reason in UV_VIS_REFUSED.items()],
+        "uv_vis_defaults": {k: asdict(d) for k, d in uv_vis_defaults().items()},
+        "solvents": [asdict(s) for s in all_solvents()],
     }
     if as_json:
         typer.echo(json.dumps(data, indent=2))
@@ -406,6 +421,24 @@ def methods(as_json: Annotated[bool, typer.Option("--json", help="Print JSON (sc
             devices = "GPU and CPU"
         typer.echo(f"{m['name']:<12} {m['display']:<14} {devices}")
         typer.echo(f"    {m['notes']}")
+    typer.echo("")
+    typer.echo("UV-Vis methods ([calculation.uv_vis] method):")
+    for m in data["uv_vis_methods"]:
+        if not m["gpu_enabled"]:
+            devices = "CPU only"
+        elif not m["pcm_gpu_enabled"]:
+            devices = "GPU and CPU (CPU only with a solvent)"
+        else:
+            devices = "GPU and CPU, with or without a solvent"
+        typer.echo(f"{m['name']:<12} {m['display']:<14} {devices}")
+        typer.echo(f"    {m['notes']}")
+    typer.echo("")
+    typer.echo("Methods the UV-Vis step refuses:")
+    for r in data["uv_vis_refused"]:
+        typer.echo(f"{r['name']:<12} {r['display']:<14} {r['reason']}")
+    typer.echo("")
+    typer.echo(f"{len(data['solvents'])} solvents can be named for a UV-Vis step; qcw methods "
+               "--json lists them with their dielectric constants.")
 
 
 @engine_app.command("build", help="Build the engine image from this source checkout. "

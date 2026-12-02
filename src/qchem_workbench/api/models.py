@@ -11,7 +11,7 @@ import re
 from collections.abc import Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import (
     AfterValidator,
@@ -21,6 +21,7 @@ from pydantic import (
     RootModel,
     SecretStr,
     WithJsonSchema,
+    field_validator,
 )
 
 from ..core.bundle import OUTPUT_DIR, RESULT_FILE
@@ -39,6 +40,7 @@ from ..core.progress import (
     summary,
 )
 from ..core.result import Failure, FailureReason, Result, Thermochemistry, read_result
+from ..core.spectrum import DEFAULT_FWHM_EV
 from ..jobs.approval import ApprovalLimits as ApprovalLimits  # re-exported for the contract tests
 from ..jobs.manager import Confirmation, JobView
 from ..jobs.model import Approval, JobFailure, JobState, LateStart, Outcome, Route, StateEntry
@@ -46,6 +48,16 @@ from ..jobs.scheduler import HoldCode
 from ..jobs.targets import LOCAL_IMAGE_PATTERN, RemoteConfig, TargetConfig
 from ..service.settings import NotificationSettings
 from ..service.settings import Settings as Settings  # re-exported for the contract tests
+from ..storage.annotations import (
+    AXIS_DESCRIPTION,
+    FWHM_EV_DESCRIPTION,
+    FWHM_EV_LIMITS,
+    SHIFT_EV_DESCRIPTION,
+    SHIFT_EV_LIMITS,
+    check_fwhm_ev,
+    check_shift_ev,
+)
+from ..storage.annotations import Band as UvVisBand
 from ..storage.annotations import Peak as IrPeak
 from ..storage.base import NotFound
 from ..storage.folders import FolderStorage
@@ -1142,3 +1154,82 @@ class IrAnnotationsIn(BaseModel):
     base_updated_at: datetime | None = Field(description=(
         "The updated_at of the record this change was based on, or null when it was based on "
         "no saved record. The service answers 409 when the saved record has changed since."))
+
+
+class UvVisTraceIn(BaseModel):
+    """A measured UV-Vis spectrum to save with a job: wavelengths in nm and the file's own values
+    (absorbance, ε in L mol-1 cm-1, or log10 ε)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(max_length=200, description="The file the trace came from.")
+    kind: Literal["absorbance", "epsilon", "log-epsilon"]
+    # The service refuses more than 20,000 points with 413 (storage/annotations.py).
+    x_nm: list[FiniteFloat]
+    y: list[FiniteFloat]
+
+
+class UvVisAnnotationsIn(BaseModel):
+    """The researcher's UV-Vis data for a job, saved in place of what the job had."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    bands: list[UvVisBand] = Field(description=(
+        "Measured absorption maxima; the service refuses more than 2,000 with 413."))
+    trace: UvVisTraceIn | None = None
+    fwhm_ev: FiniteFloat = Field(default=DEFAULT_FWHM_EV, description=FWHM_EV_DESCRIPTION,
+                                 json_schema_extra=FWHM_EV_LIMITS)
+    shift_ev: FiniteFloat = Field(default=0.0, description=SHIFT_EV_DESCRIPTION,
+                                  json_schema_extra=SHIFT_EV_LIMITS)
+    axis: Literal["nm", "ev", "cm-1"] = Field(default="nm", description=AXIS_DESCRIPTION)
+    base_updated_at: datetime | None = Field(default=None, description=(
+        "The updated_at of the record this change was based on, or null when it was based on "
+        "no saved record; the service answers 409 when the saved record has changed since. "
+        "Leave it out to replace whatever is saved."))
+
+    @field_validator("fwhm_ev")
+    @classmethod
+    def _fwhm(cls, value: float) -> float:
+        return check_fwhm_ev(value)
+
+    @field_validator("shift_ev")
+    @classmethod
+    def _shift(cls, value: float) -> float:
+        return check_shift_ev(value)
+
+
+class UvVisMethodOut(BaseModel):
+    name: str
+    display: str
+    default_basis: str
+    basis_fixed: bool = Field(description="True when the method is defined with its own basis "
+                                          "set, so the basis cannot be chosen.")
+    gpu_enabled: bool = Field(description=(
+        "True when the UV-Vis step of this method may run on the GPU, because its "
+        "GPU-against-CPU engine test passes."))
+    pcm_gpu_enabled: bool = Field(description=(
+        "True when the step with a solvent model may run on the GPU, because its own "
+        "GPU-against-CPU engine test passes."))
+    notes: str = Field(description="Plain-language caveats, shown wherever a researcher chooses "
+                                   "a method.")
+    source: str
+
+
+class UvVisRefusedOut(BaseModel):
+    name: str = Field(description="A ground-state method the UV-Vis step does not offer.")
+    display: str
+    reason: str = Field(description="Why the UV-Vis step refuses it, in plain words.")
+
+
+class UvVisDefaultOut(BaseModel):
+    value: Any = Field(description="The value the UV-Vis step uses when the job leaves the "
+                                   "setting alone.")
+    source: str
+    provisional: bool = Field(description="True until a chemist has reviewed the default.")
+
+
+class SolventOut(BaseModel):
+    name: str = Field(description="The name a job input gives in [calculation.uv_vis] solvent.")
+    epsilon: float = Field(description="Static dielectric constant ε.")
+    refractive_index: float = Field(description="Refractive index n; the optical dielectric "
+                                                "constant is n².")

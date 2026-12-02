@@ -1875,3 +1875,34 @@ def test_every_result_states_the_phase_of_each_of_its_calculations(uv_result_cam
     assert "Solvent effects of ethanol" in pcm_set
     assert "ethanol" in methods_paragraph(uv_result_pcm)
     assert uv_result_pcm.excited_states.solvation.solvent == "ethanol"
+
+
+def test_every_uv_vis_spectrum_exported_states_its_broadening_width_and_any_energy_shift(
+        api_env_with_uv_result):
+    env, job_id = api_env_with_uv_result
+    for fwhm, shift, line in ((0.3, 0.0, "# No energy shift"),
+                              (0.5, -0.2, "# Uniform energy shift -0.2 eV (an empirical "
+                                          "adjustment)")):
+        env.client.put(f"/api/v1/jobs/{job_id}/uv-vis-annotations", headers=env.auth(),
+                       json={"bands": [], "trace": None, "fwhm_ev": fwhm, "shift_ev": shift,
+                             "axis": "nm"})
+        for fmt in ("csv", "jcamp"):
+            text = env.client.get(f"/api/v1/jobs/{job_id}/spectrum", headers=env.auth(),
+                                  params={"kind": "uv-vis", "format": fmt}).text
+            assert f"FWHM {fwhm:g} eV" in text or f"##$QCW BROADENING={fwhm:g} eV" in text
+            assert (line in text) if fmt == "csv" else (f"##$QCW SHIFT={shift:g} eV" in text)
+
+
+def test_no_uv_vis_file_is_written_for_a_result_without_finished_excited_states(
+        completed_result, uv_result_cam):
+    import zipfile
+
+    from helpers import step_failed_result
+
+    from qchem_workbench.storage.paper import PaperEntry, paper_zip
+
+    for result in (completed_result, step_failed_result(uv_result_cam)):
+        entry = PaperEntry(job_id="job-water", name="water", task="opt", method="hf",
+                           basis="def2-svp", result=result)
+        archive = paper_zip([entry], set_name=None)
+        assert not [n for n in zipfile.ZipFile(archive.file).namelist() if "uv-vis" in n]

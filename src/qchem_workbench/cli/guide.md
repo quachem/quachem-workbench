@@ -88,6 +88,13 @@ The workbench checks a remote target's jobs no more often than every two minutes
 qcw jobs rerun JOB_ID --json
 ```
 
+For a job with a UV-Vis step, the summary's methods paragraph states the broadening width and any energy shift saved with the job, and `qcw jobs spectrum` writes the spectrum with them. `qcw jobs uv-vis-bands` lists or saves the measured bands, the width (eV) and the shift (eV), as the job page's UV-Vis view does:
+
+```
+qcw jobs spectrum JOB_ID --kind uv-vis --format csv --out spectrum.csv --json
+qcw jobs uv-vis-bands JOB_ID --set "254 12000 benzenoid" --fwhm 0.3 --json
+```
+
 To build the 3D structure a job runs from a SMILES string or a MOL, SDF, PDB or XYZ file, to take a project out as one ZIP archive with its methods paragraphs, and to rename a project (its folder keeps its name):
 
 ```

@@ -11,6 +11,7 @@ from .errors import SettingError
 from .methods import BASIS_DISPLAY, UV_VIS_METHODS, uv_vis_method_name
 from .setting import ResolvedSetting
 from .solvents import SOLVENT_SOURCE, find_solvent
+from .spectrum import DEFAULT_FWHM_EV
 
 
 class UvVisRequest(BaseModel):
@@ -170,3 +171,17 @@ def resolve_uv_vis(
             provisional=False,
         )
     return settings
+
+
+_DISPLAY_SOURCE = ("Workbench display choice (docs/decisions.md, \"UV-Vis display defaults\"; "
+                   "design section 2.5)")
+
+
+def uv_vis_defaults() -> dict[str, Default]:
+    """The step's defaults and the display defaults the job page and the exports start with:
+    the broadening width (fwhm_ev) and the energy shift (shift_ev)."""
+    return {**UV_VIS_DEFAULTS,
+            "fwhm_ev": Default(DEFAULT_FWHM_EV, f"{_DISPLAY_SOURCE}: Gaussian broadening on the "
+                               "energy axis"),
+            "shift_ev": Default(0.0, f"{_DISPLAY_SOURCE}: no shift unless the researcher sets "
+                                "one")}

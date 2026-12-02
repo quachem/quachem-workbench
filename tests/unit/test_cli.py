@@ -364,3 +364,15 @@ def test_the_exit_codes_are_listed_once_in_the_top_level_help():
                                   ["start", "--help"], ["submit", "--help"]])
 def test_a_command_help_leaves_the_exit_codes_to_the_top_level_help(args):
     assert "Exit codes:" not in _help_text(args)
+
+
+def test_methods_json_lists_the_uv_vis_methods_and_the_refused_ones_with_their_reasons():
+    from qchem_workbench.cli.documents import document
+
+    data = json.loads(runner.invoke(cli.app, ["methods", "--json"]).stdout)
+    assert [m["name"] for m in data["uv_vis_methods"]] == [
+        "cam-b3lyp", "pbe0", "b3lyp", "wb97x-3c", "hf"]
+    assert {r["name"]: r["reason"].startswith(r["display"]) for r in data["uv_vis_refused"]} == {
+        "r2scan-3c": True, "wb97x-v": True}
+    assert data["uv_vis_defaults"]["method"]["value"] == "cam-b3lyp"
+    assert document("qcw.methods.v1", **{k: v for k, v in data.items() if k != "schema"})

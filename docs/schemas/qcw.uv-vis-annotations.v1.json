@@ -1,0 +1,208 @@
+{
+  "$defs": {
+    "Band": {
+      "additionalProperties": false,
+      "description": "A measured absorption maximum: its wavelength, its molar absorption coefficient when the\nresearcher has one, and a label.",
+      "properties": {
+        "epsilon": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Molar absorption coefficient \u03b5 in L mol-1 cm-1; null when it was not measured.",
+          "title": "Epsilon"
+        },
+        "label": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Label",
+          "type": "string"
+        },
+        "wavelength_nm": {
+          "description": "nm",
+          "exclusiveMinimum": 0,
+          "maximum": 5000,
+          "title": "Wavelength Nm",
+          "type": "number"
+        }
+      },
+      "required": [
+        "wavelength_nm"
+      ],
+      "title": "Band",
+      "type": "object"
+    },
+    "UvVisAnnotations": {
+      "additionalProperties": false,
+      "description": "researcher/uv-vis.json: the researcher's UV-Vis data for one job.",
+      "properties": {
+        "actor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Actor"
+        },
+        "axis": {
+          "default": "nm",
+          "description": "The axis the job page draws the spectrum on: wavelength in nm, energy in eV or wavenumber in cm-1.",
+          "enum": [
+            "nm",
+            "ev",
+            "cm-1"
+          ],
+          "title": "Axis",
+          "type": "string"
+        },
+        "bands": {
+          "items": {
+            "$ref": "#/$defs/Band"
+          },
+          "title": "Bands",
+          "type": "array"
+        },
+        "fwhm_ev": {
+          "default": 0.3,
+          "description": "Gaussian broadening width (full width at half maximum) in eV, between 0.01 and 2.",
+          "maximum": 2.0,
+          "minimum": 0.01,
+          "title": "Fwhm Ev",
+          "type": "number"
+        },
+        "route": {
+          "anyOf": [
+            {
+              "enum": [
+                "cli",
+                "interface"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Route"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "shift_ev": {
+          "default": 0.0,
+          "description": "Uniform energy shift in eV added to every excitation energy, between -3 and 3: an empirical adjustment, which every export and the methods paragraph state.",
+          "maximum": 3.0,
+          "minimum": -3.0,
+          "title": "Shift Ev",
+          "type": "number"
+        },
+        "trace": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UvVisTrace"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "updated_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "When the record was last saved; null for a job without saved UV-Vis data.",
+          "title": "Updated At"
+        }
+      },
+      "title": "UvVisAnnotations",
+      "type": "object"
+    },
+    "UvVisTrace": {
+      "additionalProperties": false,
+      "description": "A measured UV-Vis spectrum as the researcher loaded it: wavelengths in nm and the file's\nown values (absorbance, \u03b5 in L mol-1 cm-1, or log10 \u03b5).",
+      "properties": {
+        "kind": {
+          "enum": [
+            "absorbance",
+            "epsilon",
+            "log-epsilon"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "description": "The file the trace came from.",
+          "maxLength": 200,
+          "title": "Name",
+          "type": "string"
+        },
+        "x_nm": {
+          "items": {
+            "type": "number"
+          },
+          "title": "X Nm",
+          "type": "array"
+        },
+        "y": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Y",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "kind",
+        "x_nm",
+        "y"
+      ],
+      "title": "UvVisTrace",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "annotations": {
+      "$ref": "#/$defs/UvVisAnnotations"
+    },
+    "job_id": {
+      "title": "Job Id",
+      "type": "string"
+    },
+    "schema": {
+      "const": "qcw.uv-vis-annotations.v1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "job_id",
+    "annotations"
+  ],
+  "title": "UvVisAnnotationsDocument",
+  "type": "object"
+}

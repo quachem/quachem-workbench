@@ -32,7 +32,7 @@ from ..core.molecule import Molecule
 from ..core.result import Result
 from ..jobs.model import JobEvent, JobSpec
 from ..service.settings import Settings
-from ..storage.annotations import IrAnnotations
+from ..storage.annotations import IrAnnotations, UvVisAnnotations
 from ..storage.records import JobSetRecord, ProjectRecord
 
 _CONFIG = ConfigDict(extra="forbid", populate_by_name=True)
@@ -90,7 +90,11 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
     ErrorDocument,
     _document("qcw.run.v1", jobs=(list[RunEntry], ...), error=(ErrorDocument | None, None)),
     _document("qcw.methods.v1", methods=(list[dict[str, Any]], ...),
-              defaults=(dict[str, Any], ...)),
+              defaults=(dict[str, Any], ...),
+              uv_vis_methods=(list[dict[str, Any]], ...),
+              uv_vis_refused=(list[dict[str, Any]], ...),
+              uv_vis_defaults=(dict[str, Any], ...),
+              solvents=(list[dict[str, Any]], ...)),
     _document("qcw.engine-info.v1", image=(str, ...), digest=(str, ...),
               gpu=(dict[str, Any], ...)),
     _document("qcw.engine-build.v1", image=(str, ...), digest=(str, ...)),
@@ -117,6 +121,12 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
               result=(dict[str, Any], ...), annotations=(IrAnnotations | None, ...),
               annotations_problem=(str | None, None)),
     _document("qcw.ir-annotations.v1", job_id=(str, ...), annotations=(IrAnnotations, ...)),
+    _document("qcw.uv-vis-annotations.v1", job_id=(str, ...),
+              annotations=(UvVisAnnotations, ...)),
+    # A job's spectrum file: written to path, or printed and given in text when path is null.
+    _document("qcw.spectrum.v1", job_id=(str, ...), kind=(Literal["uv-vis", "ir"], ...),
+              format_=(Literal["csv", "jcamp"], Field(alias="format")),
+              path=(str | None, ...), bytes=(int, ...), text=(str | None, ...)),
     _document("qcw.scale-factors.v1", job_id=(str, ...), fitted=(ScaleFactorOut | None, ...),
               fitted_note=(str | None, ...), published=(list[ScaleFactorOut], ...)),
     # comparison: the set's energies compared (GET /sets/{set_id}/comparison), which
@@ -173,7 +183,7 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
 RECORDS: dict[str, type[BaseModel]] = {
     "result": Result, "job-bundle": JobBundle, "job-spec": JobSpec, "job-event": JobEvent,
     "project": ProjectRecord, "job-set": JobSetRecord, "molecule": Molecule,
-    "ir-annotations": IrAnnotations,
+    "ir-annotations": IrAnnotations, "uv-vis-annotations": UvVisAnnotations,
 }
 
 

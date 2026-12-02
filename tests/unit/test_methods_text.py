@@ -490,3 +490,32 @@ def test_a_set_with_a_failed_uv_vis_step_makes_no_uv_vis_claim(uv_result_pcm):
     assert "excitation" not in text.lower() and "Solvent effects" not in text
     assert "; all are gas-phase calculations." in text
     assert not [c for c in set_citations(pairs) if c.key in ("casida", "iefpcm")]
+
+
+def test_a_set_paragraph_states_the_width_and_shift_saved_with_its_jobs(uv_result_cam):
+    from qchem_workbench.core.methods_text import set_methods_paragraph
+    from qchem_workbench.core.spectrum import UvVisDisplay
+
+    text = set_methods_paragraph([("water", uv_result_cam, UvVisDisplay(0.45, -0.25))])
+    assert "Gaussian functions of 0.45 eV full width at half maximum" in text
+    assert "A uniform empirical shift of -0.25 eV was applied" in text
+
+
+def test_two_jobs_differing_only_in_their_saved_shift_form_two_groups(uv_result_cam):
+    from qchem_workbench.core.methods_text import set_methods_paragraph
+    from qchem_workbench.core.spectrum import UvVisDisplay
+
+    text = set_methods_paragraph([("water", uv_result_cam, UvVisDisplay(0.3, 0.0)),
+                                  ("heavy water", uv_result_cam, UvVisDisplay(0.3, 0.2))])
+    paragraphs = text.split("\n\n")
+    assert len(paragraphs) == 2
+    assert paragraphs[0].startswith("Calculations on the molecule water used")
+    assert "shift" not in paragraphs[0] and "+0.2 eV" in paragraphs[1]
+
+
+def test_a_set_member_without_a_saved_display_uses_the_default_width(uv_result_cam):
+    from qchem_workbench.core.methods_text import set_methods_paragraph
+    from qchem_workbench.core.spectrum import UvVisDisplay
+
+    assert set_methods_paragraph([("water", uv_result_cam)]) == set_methods_paragraph(
+        [("water", uv_result_cam, UvVisDisplay())])

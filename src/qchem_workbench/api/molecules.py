@@ -33,8 +33,10 @@ from ..core.basis import (
 )
 from ..core.defaults import DEFAULTS, FORM_SETTINGS, setting_label
 from ..core.errors import InputError, SettingError
-from ..core.methods import BASIS_DISPLAY, METHODS
+from ..core.methods import BASIS_DISPLAY, METHODS, UV_VIS_METHODS, UV_VIS_REFUSED
 from ..core.molecule import Molecule
+from ..core.solvents import all_solvents
+from ..core.uvvis import uv_vis_defaults
 from ..storage.archive import (
     ArchiveRefused,
     ArchiveTooLarge,
@@ -44,6 +46,7 @@ from ..storage.archive import (
 )
 from .app import Ctx, Who, errors
 from .downloads import ZipDownload, disposition, zip_response
+from .models import SolventOut, UvVisDefaultOut, UvVisMethodOut, UvVisRefusedOut
 
 router = APIRouter(prefix="/api/v1")
 MAX_STRUCTURE_CHARS = 1_000_000
@@ -124,6 +127,15 @@ class MethodsOut(BaseModel):
     default_method: str
     default_method_source: str
     default_method_provisional: bool
+    uv_vis_methods: list[UvVisMethodOut] = Field(description=(
+        "The methods the UV-Vis step offers, which differ from the ground-state methods."))
+    uv_vis_refused: list[UvVisRefusedOut] = Field(description=(
+        "Ground-state methods the UV-Vis step refuses, each with the reason."))
+    uv_vis_defaults: dict[str, UvVisDefaultOut] = Field(description=(
+        "The UV-Vis step's defaults by setting name, and the display defaults fwhm_ev and "
+        "shift_ev, each with its source."))
+    solvents: list[SolventOut] = Field(description=(
+        "The solvents a UV-Vis step can name, with the constants of the solvent model."))
 
 
 class PrepareIn(BaseModel):
@@ -185,7 +197,20 @@ def methods_out() -> MethodsOut:
                              tasks=list(FORM_SETTINGS[k]))
                   for k in FORM_SETTINGS],
         default_method=default.value, default_method_source=default.source,
-        default_method_provisional=default.provisional)
+        default_method_provisional=default.provisional,
+        uv_vis_methods=[UvVisMethodOut(name=m.name, display=m.display,
+                                       default_basis=m.default_basis, basis_fixed=m.basis_fixed,
+                                       gpu_enabled=m.gpu_enabled,
+                                       pcm_gpu_enabled=m.pcm_gpu_enabled, notes=m.notes,
+                                       source=m.source)
+                        for m in UV_VIS_METHODS.values()],
+        uv_vis_refused=[UvVisRefusedOut(name=k, display=METHODS[k].display, reason=reason)
+                        for k, reason in UV_VIS_REFUSED.items()],
+        uv_vis_defaults={k: UvVisDefaultOut(value=d.value, source=d.source,
+                                            provisional=d.provisional)
+                         for k, d in uv_vis_defaults().items()},
+        solvents=[SolventOut(name=s.name, epsilon=s.epsilon,
+                             refractive_index=s.refractive_index) for s in all_solvents()])
 
 
 @router.get("/methods", response_model=MethodsOut, responses=errors(validates=False))
