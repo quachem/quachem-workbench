@@ -87,8 +87,8 @@ for (const theme of ["light", "dark"]) {
     await form.getByRole("textbox", { name: "Host", exact: true }).fill("node2.example.org");
     await form.getByRole("textbox", { name: "Your user name there", exact: true }).fill("clg_demo");
     await form.getByRole("textbox", { name: "The workbench's folder there", exact: true }).fill("/home/clg_demo/scratch/qcw");
-    await form.getByRole("textbox", { name: /^Partition \(optional\)/ }).fill("compute");
-    await form.getByRole("textbox", { name: /^Modules to load \(optional\)/ }).fill("apptainer/1.4.5");
+    await form.getByRole("textbox", { name: "Partition (optional)", exact: true }).fill("compute");
+    await form.getByRole("textbox", { name: "Modules to load (optional)", exact: true }).fill("apptainer/1.4.5");
     await shot("targets-adding-slurm");
 
     await page.evaluate(() => window.__qcwMock!.demoLoginFlow("hpc", "cilogon", "waiting"));
