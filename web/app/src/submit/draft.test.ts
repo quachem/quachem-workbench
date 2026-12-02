@@ -179,3 +179,31 @@ describe("a structure from the 3D editor", () => {
       + "edit_start_charge = 0\nedit_end_charge = 0\n");
   });
 });
+
+describe("the UV-Vis step in the draft", () => {
+  const step = { enabled: true, method: null, basis: null, approximation: null, states: 20, minWavelengthNm: null, spin: null, solvent: "ethanol" };
+
+  it("sends the step in the job input", () => {
+    expect(toSubmission(draft({ uvVis: step })).input_toml).toBe('[calculation]\ntask = "opt-freq"\n\n[calculation.uv_vis]\n' +
+      'states = 20\nsolvent = "ethanol"\n\n[[molecule]]\nname = "acetaldehyde"\nsmiles = "CC=O"\n');
+  });
+
+  it("loads an older draft without the step as a job without UV-Vis", () => {
+    const older = draft();
+    expect("uvVis" in older).toBe(false);
+    expect(toSubmission(older).input_toml).not.toContain("uv_vis");
+    expect(draftProblems(older)).toEqual([]);
+  });
+
+  it("keeps the step when the draft is copied with other fields changed", () => {
+    expect({ ...draft({ uvVis: step }), task: "freq" as const }.uvVis).toEqual(step);
+  });
+
+  it("refuses a state count and a wavelength outside the service's ranges", () => {
+    expect(draftProblems(draft({ uvVis: { ...step, states: 51, minWavelengthNm: 40 } }))).toEqual([
+      "UV-Vis: the number of states must be a whole number from 1 to 50.",
+      "UV-Vis: the wavelength must be a number of nm between 50 and 2000."]);
+    expect(draftProblems(draft({ uvVis: { ...step, states: Number.NaN } }))).toHaveLength(1);
+    expect(draftProblems(draft({ uvVis: { ...step, enabled: false, states: 99 } }))).toEqual([]);
+  });
+});

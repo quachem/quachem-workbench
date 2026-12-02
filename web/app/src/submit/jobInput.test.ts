@@ -47,4 +47,25 @@ describe("the job input the interface sends", () => {
     expect(() => buildJobInput({ task: "opt", method: null, basis: null }, [])).toThrow(
       "a job input needs at least one molecule");
   });
+
+  const water = { name: "water", source: { kind: "smiles" as const, smiles: "O" }, charge: null };
+  const off = { enabled: false, method: null, basis: null, approximation: null, states: null, minWavelengthNm: null, spin: null, solvent: null };
+
+  it("writes the UV-Vis step with only the keys the researcher set", () => {
+    const text = buildJobInput({ task: "opt", method: null, basis: null }, [water], { ...off, enabled: true, states: 20, solvent: "ethanol" });
+    expect(text).toContain('[calculation.uv_vis]\nstates = 20\nsolvent = "ethanol"\n');
+  });
+
+  it("writes the UV-Vis step after every calculation key and before the first molecule", () => {
+    const text = buildJobInput({ task: "opt", method: "pbe0", basis: "def2-svp" }, [water],
+      { ...off, enabled: true, method: "wb97x-3c", approximation: "tda", minWavelengthNm: 250, spin: "both" });
+    expect(text).toBe('[calculation]\ntask = "opt"\nmethod = "pbe0"\nbasis = "def2-svp"\n\n[calculation.uv_vis]\n' +
+      'method = "wb97x-3c"\napproximation = "tda"\nmin_wavelength_nm = 250\nspin = "both"\n\n' +
+      '[[molecule]]\nname = "water"\nsmiles = "O"\n');
+  });
+
+  it("writes no UV-Vis step when the box is unticked or the form has none", () => {
+    expect(buildJobInput({ task: "opt", method: null, basis: null }, [water], off)).not.toContain("uv_vis");
+    expect(buildJobInput({ task: "opt", method: null, basis: null }, [water])).not.toContain("uv_vis");
+  });
 });

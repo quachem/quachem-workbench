@@ -133,3 +133,21 @@ describe("the Target list", () => {
     expect(await screen.findByRole("option", { name: "Made elsewhere" })).toBeTruthy();
   });
 });
+
+describe("the UV-Vis step on the New job screen", () => {
+  it("sends a UV-Vis step that the job page then describes", async () => {
+    const { api } = show();
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Name"), "ethanol");
+    await user.type(screen.getByRole("textbox", { name: "SMILES" }), "CCO");
+    await user.click(await screen.findByLabelText("Also compute a UV-Vis spectrum"));
+    await user.type(await screen.findByLabelText(/^Number of states/), "20");
+    await user.type(screen.getByLabelText(/^Solvent of your measurement/), "ethanol");
+    await user.click(screen.getByRole("button", { name: "ethanol" }));
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+    await waitFor(async () => {
+      const jobs = await api.jobs({});
+      expect(jobs.items.some((j) => j.uv_vis_display === "UV-Vis, 20 singlet states, CAM-B3LYP/def2-TZVP, in ethanol (IEF-PCM)")).toBe(true);
+    });
+  });
+});

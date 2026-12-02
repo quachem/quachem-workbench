@@ -35,6 +35,22 @@ export interface CalculationChoice {
   basis: string | null;
 }
 
+/** The UV-Vis step of the form. A null setting is left out of the job input, so the service applies its
+ *  provisional default and records it. */
+export interface UvVisChoice {
+  enabled: boolean;
+  method: string | null;
+  basis: string | null;
+  approximation: "tddft" | "tda" | null;
+  states: number | null;
+  minWavelengthNm: number | null;
+  spin: "singlet" | "triplet" | "both" | null;
+  solvent: string | null;
+}
+
+export const NO_UV_VIS: UvVisChoice = { enabled: false, method: null, basis: null, approximation: null, states: null,
+  minWavelengthNm: null, spin: null, solvent: null };
+
 /** A TOML basic string: quotes, backslashes and control characters are escaped. */
 export function tomlString(value: string): string {
   let out = '"';
@@ -76,13 +92,24 @@ export function tomlRecord(r: StructureRecord): string {
   return `{ ${fields.join(", ")} }`;
 }
 
-export function buildJobInput(calc: CalculationChoice, molecules: readonly MoleculeEntry[]): string {
+export function buildJobInput(calc: CalculationChoice, molecules: readonly MoleculeEntry[], uvVis?: UvVisChoice): string {
   if (molecules.length === 0) {
     throw new Error("a job input needs at least one molecule");
   }
   const lines = ["[calculation]", `task = ${tomlString(calc.task)}`];
   if (calc.method !== null) lines.push(`method = ${tomlString(calc.method)}`);
   if (calc.basis !== null) lines.push(`basis = ${tomlString(calc.basis)}`);
+  // The step's table follows every [calculation] key and precedes the first molecule, because TOML gives a key to the last table header.
+  if (uvVis?.enabled) {
+    lines.push("", "[calculation.uv_vis]");
+    if (uvVis.method !== null) lines.push(`method = ${tomlString(uvVis.method)}`);
+    if (uvVis.basis !== null) lines.push(`basis = ${tomlString(uvVis.basis)}`);
+    if (uvVis.approximation !== null) lines.push(`approximation = ${tomlString(uvVis.approximation)}`);
+    if (uvVis.states !== null) lines.push(`states = ${tomlNumber(uvVis.states)}`);
+    if (uvVis.minWavelengthNm !== null) lines.push(`min_wavelength_nm = ${tomlNumber(uvVis.minWavelengthNm)}`);
+    if (uvVis.spin !== null) lines.push(`spin = ${tomlString(uvVis.spin)}`);
+    if (uvVis.solvent !== null) lines.push(`solvent = ${tomlString(uvVis.solvent)}`);
+  }
   for (const m of molecules) {
     lines.push("", "[[molecule]]", `name = ${tomlString(m.name)}`);
     if (m.source.kind === "smiles") {

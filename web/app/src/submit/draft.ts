@@ -2,7 +2,7 @@
 // these checks give the researcher feedback before a round trip.
 import type { FragmentOut, StructureRecord, SubmissionIn } from "../api/types";
 import { logCommands } from "../editor/editLog";
-import { buildJobInput, type EditRecord, type MoleculeEntry, type Task } from "./jobInput";
+import { buildJobInput, type EditRecord, type MoleculeEntry, type Task, type UvVisChoice } from "./jobInput";
 
 export interface DraftMolecule {
   name: string;
@@ -31,6 +31,8 @@ export interface Draft {
   /** null leaves the method or basis set to the service's provisional defaults. */
   method: string | null;
   basis: string | null;
+  /** The optional UV-Vis step. A draft saved before the step existed has none, which reads as unticked. */
+  uvVis?: UvVisChoice;
   target: string;
   device: "auto" | "cpu" | "gpu";
   startAt: string | null; // ISO, or null to start as soon as possible
@@ -130,6 +132,15 @@ export function draftProblems(d: Draft): string[] {
       problems.push(`${which}: the charge must be a whole number.`);
     }
   });
+  const uv = d.uvVis;
+  if (uv?.enabled) {
+    if (uv.states !== null && !(Number.isInteger(uv.states) && uv.states >= 1 && uv.states <= 50)) {
+      problems.push("UV-Vis: the number of states must be a whole number from 1 to 50.");
+    }
+    if (uv.minWavelengthNm !== null && !(uv.minWavelengthNm > 50 && uv.minWavelengthNm < 2000)) {
+      problems.push("UV-Vis: the wavelength must be a number of nm between 50 and 2000.");
+    }
+  }
   if (!/^[+-]?\d+$/.test(d.priority.trim())) problems.push("The priority must be a whole number.");
   return problems;
 }
@@ -140,7 +151,7 @@ export function toSubmission(d: Draft): SubmissionIn {
     charge: m.charge.trim() === "" ? null : Number(m.charge), edit: m.edit }));
   return {
     project: d.project,
-    input_toml: buildJobInput({ task: d.task, method: d.method, basis: d.basis }, molecules),
+    input_toml: buildJobInput({ task: d.task, method: d.method, basis: d.basis }, molecules, d.uvVis),
     files: {},
     target: d.target,
     device: d.device === "auto" ? null : d.device,

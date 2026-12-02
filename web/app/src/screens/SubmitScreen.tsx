@@ -13,11 +13,12 @@ import { useApi } from "../app/api-context";
 import { TASK_LABEL } from "../format/labels";
 import { fromLocalInput } from "../format/time";
 import { draftProblems, emptyMolecule, moleculeProblem, toSubmission, type Draft, type DraftMolecule } from "../submit/draft";
-import type { Task } from "../submit/jobInput";
+import { NO_UV_VIS, type Task } from "../submit/jobInput";
 import { ErrorNote, Marking } from "../ui/Badges";
 import { AddTargetDialog } from "./AddTargetDialog";
 import { AfterPicker } from "../submit/AfterPicker";
 import { MethodPicker } from "../submit/MethodPicker";
+import { UvVisStep } from "../submit/UvVisStep";
 import { MoleculeList } from "../submit/MoleculeList";
 import { LookupNotice } from "../submit/MoleculeSources";
 import { MoleculeRow } from "../submit/MoleculeRow";
@@ -43,13 +44,14 @@ export function SubmitScreen({ project }: { project?: string }) {
   // A structure handed over by another screen (handoff.ts) is the first molecule; it is cleared
   // once the form holds it.
   const [d, setD] = useState<Draft>(() => ({ project: project ?? "", molecules: [handedStructure() ?? emptyMolecule()], task: "opt-freq",
-    method: null, basis: null, target: "", device: "auto", startAt: null, priority: "0", after: [], setName: "" }));
+    method: null, basis: null, uvVis: NO_UV_VIS, target: "", device: "auto", startAt: null, priority: "0", after: [], setName: "" }));
   useEffect(() => clearHandedStructure(), []);
   const [startText, setStartText] = useState("");
   // One molecule per row, or all the molecules of a job set as a list. Both edit the same draft.
   const [listMode, setListMode] = useState(false);
   const [listProblems, setListProblems] = useState<string[]>([]);
   const [basisProblem, setBasisProblem] = useState<string | null>(null);
+  const [uvBasisProblem, setUvBasisProblem] = useState<string | null>(null);
   const [listLines, setListLines] = useState<number[]>([]); // the list's line of each molecule written in it
   const [tried, setTried] = useState(false);
   const [addingTarget, setAddingTarget] = useState(false);
@@ -84,7 +86,8 @@ export function SubmitScreen({ project }: { project?: string }) {
       ? [`Molecule ${i + 1}: the SMILES string has a mistake, which its SMILES field explains.`] : [];
   });
   const formProblems = [...draftProblems(draft), ...smilesProblems];
-  const problems = [...formProblems, ...(listMode ? listProblems : []), ...(basisProblem ? [basisProblem] : [])];
+  const problems = [...formProblems, ...(listMode ? listProblems : []), ...(basisProblem ? [basisProblem] : []),
+    ...(d.uvVis?.enabled && uvBasisProblem ? [`UV-Vis ${uvBasisProblem.charAt(0).toLowerCase()}${uvBasisProblem.slice(1)}`] : [])];
   // A refusal that names a molecule is shown under that molecule.
   const refused = submit.error ? moleculeProblem(d, (submit.error as Error).message) : null;
   const send = (e: FormEvent) => {
@@ -142,6 +145,8 @@ export function SubmitScreen({ project }: { project?: string }) {
             ))}
             <MethodPicker method={d.method} basis={d.basis} task={d.task} device={d.device} molecules={d.molecules}
               onChange={(v) => setD({ ...d, ...v })} onBasisProblem={setBasisProblem} />
+            <UvVisStep value={d.uvVis ?? NO_UV_VIS} molecules={d.molecules} onChange={(uvVis) => setD({ ...d, uvVis })}
+              onBasisProblem={setUvBasisProblem} />
           </Fieldset>
           <Fieldset legend="Where and when">
             <Field label="Target">

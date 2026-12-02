@@ -54,7 +54,7 @@ function useDebounced(value: string, ms: number): string {
 }
 
 export function BasisPicker({ value, method, curated, molecules, onChange, onProblem }: {
-  value: string | null; method: MethodOut; curated: readonly BasisOut[]; molecules: readonly DraftMolecule[];
+  value: string | null; method: Pick<MethodOut, "default_basis">; curated: readonly BasisOut[]; molecules: readonly DraftMolecule[];
   onChange: (basis: string | null) => void; onProblem?: (message: string | null) => void;
 }) {
   const api = useApi();
