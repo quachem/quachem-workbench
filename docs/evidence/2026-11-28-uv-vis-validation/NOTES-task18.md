@@ -25,3 +25,5 @@ So the rule agrees with the probe for all 27 molecules whose frame it fixes and 
 ## Smoke run
 
 The smoke profile's uv-vis tier ran on the local RTX 3070 on 2026-12-02 in image `sha256:b003f338ee19...` (`qcw-engine:0.4.0`), with an isolated data folder. Tier A0 passed with the same differences as Task 17's run. Tier B ran formaldehyde with CAM-B3LYP/def2-TZVP in two jobs (singlets and triplets) and paired all 14 states. The MSD was +0.26 eV for the valence singlets, −0.55 eV for the valence triplets and +1.09 eV for the Rydberg states, which def2-TZVP describes poorly without diffuse functions. The total job time was 139 s for 6 jobs.
+
+After the labels moved to Mulliken's frame and tier B jobs began asking for states up to 1.5 eV above the highest QUESTDB estimate, the same profile ran again on 2026-12-02 in image `sha256:1288f04822e0...` (`qcw-engine:0.4.0`) with a fresh runs folder. Tier A0 passed with the same differences (3.3e-6 and 9.9e-7 eV), and tier B gave the same pairs and deviations, with no state unmatched or not reached. The total job time rose to 303 s for 6 jobs, because the tier B jobs compute more states to reach the higher energy.

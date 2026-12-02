@@ -41,14 +41,18 @@ def quest_xyz():
 # ^1A_2, ^1B_1 and ^1B_{3u} nπ*. def2-SVP has no diffuse functions, so for ethylene the lowest
 # computed singlet is the ππ* valence state, ^1B_{1u} in QUESTDB, and its π→3s Rydberg state
 # ^1B_{3u} lies above it. In the frame of the coordinates the ethylene label would be B2u and
-# the tetrazine label B2u.
-@pytest.mark.parametrize("name,first_singlet", [
-    ("Formaldehyde", "A2"),
-    ("Pyridine", "B1"),
-    ("Ethylene", "B1u"),
-    ("Tetrazine", "B3u"),
+# the tetrazine label B2u. Tetrazine uses TDA: PySCF 2.15.1's full TDDFT solver, diagonalising
+# each symmetry sector of its subspace, stops for tetrazine with "could not broadcast input
+# array from shape (242,) into shape (247,)" (pyscf/tdscf/_lr_eig.py, line 632). The
+# approximation does not change which representation a state belongs to.
+@pytest.mark.parametrize("name,first_singlet,approximation", [
+    ("Formaldehyde", "A2", "TDDFT"),
+    ("Pyridine", "B1", "TDDFT"),
+    ("Ethylene", "B1u", "TDDFT"),
+    ("Tetrazine", "B3u", "TDA"),
 ])
-def test_the_first_singlet_has_the_label_quest_gives_it(name, first_singlet, quest_xyz):
+def test_the_first_singlet_has_the_label_quest_gives_it(name, first_singlet, approximation,
+                                                        quest_xyz):
     from pyscf import dft, gto
 
     from qchem_workbench.runner.excited import orbital_pairs
@@ -58,11 +62,13 @@ def test_the_first_singlet_has_the_label_quest_gives_it(name, first_singlet, que
     mf = dft.RKS(mol, xc="camb3lyp")
     mf.grids.level = 3
     mf.kernel()
-    td = mf.TDDFT()
+    td = getattr(mf, approximation)()
     td.nstates = 4
     td.kernel()
     first = int(np.argmin(td.e))
-    pair = orbital_pairs([td.xy[first]], mf.mo_occ)[0][0]
+    x, y = td.xy[first]
+    # PySCF's TDA gives Y as the number 0; orbital_pairs takes None for a TDA state.
+    pair = orbital_pairs([(x, y if approximation == "TDDFT" else None)], mf.mo_occ)[0][0]
     assert state_irrep(mol, mf.mo_coeff, pair) == first_singlet
 
 
