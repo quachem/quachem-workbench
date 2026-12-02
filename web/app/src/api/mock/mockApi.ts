@@ -95,7 +95,7 @@ const MOCK_CHECKS: Record<string, CheckOut> = {
     fix: "Look the name up, or type the SMILES string; water is O.", position: 0 }] },
 };
 
-const VERSION = "0.2.3";
+const VERSION = "0.3.0";
 // The engine image's own version (ENGINE_VERSION in src/qchem_workbench/__init__.py).
 const ENGINE_VERSION = "0.3.0";
 /** The service's own wording for each start mode, as it gives it on Linux (api/admin.py). */
