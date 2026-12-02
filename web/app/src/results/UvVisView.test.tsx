@@ -206,4 +206,29 @@ describe("the labels of measured bands", () => {
     expect(placeBandLabels([{ x: 90, text: "B band" }, { x: 110, text: "" }], 64, 704))
       .toEqual([{ x: 93, text: "B…", anchor: "start" }]);
   });
+
+  it("leave out the text when the space beside the line holds not even one character and the ellipsis", () => {
+    // At the left edge: 2 viewBox units from the edge and 14 from the next line.
+    expect(placeBandLabels([{ x: 66, text: "B band" }, { x: 80, text: "" }], 64, 704)).toEqual([]);
+  });
+
+  it("end at a line near the right edge when the space before it holds them", () => {
+    expect(placeBandLabels([{ x: 700, text: "B band" }], 64, 704))
+      .toEqual([{ x: 697, text: "B band", anchor: "end" }]);
+  });
+
+  it("cut short on the side behind the line when that side has more room", () => {
+    expect(placeBandLabels([{ x: 120, text: "Long band name" }, { x: 130, text: "" }], 64, 704))
+      .toEqual([{ x: 117, text: "Long ban…", anchor: "end" }]);
+  });
+
+  it("keep three close bands apart, dropping the label that has no room", () => {
+    expect(placeBandLabels([{ x: 100, text: "AA" }, { x: 110, text: "BB" }, { x: 120, text: "CC" }], 64, 704))
+      .toEqual([{ x: 97, text: "AA", anchor: "end" }, { x: 123, text: "CC", anchor: "start" }]);
+  });
+
+  it("keep two coincident bands from overlapping", () => {
+    expect(placeBandLabels([{ x: 200, text: "B band" }, { x: 200.3, text: "E band" }], 64, 704))
+      .toEqual([{ x: 197, text: "B band", anchor: "end" }, { x: 203.3, text: "E band", anchor: "start" }]);
+  });
 });

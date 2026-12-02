@@ -74,10 +74,24 @@ describe("the provisional defaults of a UV-Vis job", () => {
     const note = await screen.findByText(/^Provisional defaults, pending a chemist's review: /);
     expect(note.textContent).toContain(
       "UV-Vis approximation, UV-Vis basis set, UV-Vis excited-state convergence threshold, UV-Vis density fitting, " +
-      "UV-Vis effective core potentials, UV-Vis extra states, UV-Vis integration grid, UV-Vis most excited-state iterations, " +
-      "UV-Vis most states, UV-Vis method, UV-Vis cavity discretisation, UV-Vis cavity grid order, UV-Vis cavity radii, " +
-      "UV-Vis SCF convergence threshold, UV-Vis most SCF iterations, UV-Vis solvation, UV-Vis solvent model, UV-Vis spin.");
+      "UV-Vis effective core potentials, UV-Vis extra states, UV-Vis integration grid, UV-Vis maximum excited-state iterations, " +
+      "UV-Vis maximum number of states, UV-Vis method, UV-Vis cavity discretisation, UV-Vis cavity Lebedev grid order, UV-Vis cavity radii, " +
+      "UV-Vis SCF convergence threshold, UV-Vis maximum SCF iterations, UV-Vis solvent response, UV-Vis solvent model, UV-Vis spin, UV-Vis number of states.");
     expect(note.textContent).not.toMatch(/uv vis|uv_vis/);
+  });
+
+  it("show no provisional line, and never a raw key, while the plain names are still loading", async () => {
+    const mock = new MockWorkbench({ clock: { now: () => NINE } });
+    const real = mock.methods.bind(mock);
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    vi.spyOn(mock, "methods").mockImplementation(async () => { await gate; return real(); });
+    setup("job-acetophenone-uvvis", mock);
+    await screen.findByRole("heading", { name: /acetophenone/i });
+    expect(screen.queryByText(/Provisional defaults/)).toBeNull();
+    expect(document.body.textContent).not.toMatch(/uv vis|uv_vis|conv tol/);
+    await act(async () => { release(); await gate; });
+    expect((await screen.findByText(/^Provisional defaults, pending a chemist's review: /)).textContent).toContain("UV-Vis method");
   });
 });
 

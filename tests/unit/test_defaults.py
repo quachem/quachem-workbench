@@ -35,3 +35,21 @@ def test_every_setting_a_resolved_uv_vis_step_records_has_a_plain_name():
                  {"validation_symmetry": True}):
         keys |= set(resolve(CalculationRequest(task=Task.OPT, uv_vis=step)).uv_vis)
     assert sorted(keys - set(UV_VIS_SETTING_LABEL)) == []
+
+
+def test_the_uv_vis_provisional_list_the_mock_uses_equals_the_service_s():
+    import importlib.util
+    import json
+    import tempfile
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    spec = importlib.util.spec_from_file_location(
+        "uvvis_provisional_fixture", root / "scripts" / "uvvis_provisional_fixture.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    with tempfile.TemporaryDirectory() as folder:
+        written = Path(folder) / "uvvis-provisional.json"
+        module.main(written)
+        committed = root / "tests" / "fixtures" / "uvvis-provisional.json"
+        assert json.loads(written.read_text("utf-8")) == json.loads(committed.read_text("utf-8"))

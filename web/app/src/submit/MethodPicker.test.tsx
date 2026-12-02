@@ -38,7 +38,7 @@ describe("the method picker", () => {
     setup();
     const user = userEvent.setup();
     await user.selectOptions(await screen.findByLabelText("Method"), "b3lyp-d3bj");
-    expect(await screen.findByText(/^Provisional defaults, pending a chemist's review: basis set def2-TZVP, density fitting, integration grid, SCF convergence threshold, most SCF iterations, optimiser, most optimisation steps, optimisation thresholds, effective core potentials, device\.$/)).toBeTruthy();
+    expect(await screen.findByText(/^Provisional defaults, pending a chemist's review: basis set def2-TZVP, density fitting, integration grid, SCF convergence threshold, maximum SCF iterations, optimiser, maximum optimisation steps, optimisation thresholds, effective core potentials, device\.$/)).toBeTruthy();
     await user.selectOptions(screen.getByLabelText("Basis set"), "def2-svp");
     expect((await screen.findByText(/^Provisional defaults, pending a chemist's review: integration grid,/))).toBeTruthy();
   });
@@ -88,7 +88,7 @@ describe("the method picker", () => {
     setup({ task: "single-point" });
     const user = userEvent.setup();
     await user.selectOptions(await screen.findByLabelText("Method"), "b3lyp-d3bj");
-    expect(await screen.findByText(/^Provisional defaults, pending a chemist's review: basis set def2-TZVP, density fitting, integration grid, SCF convergence threshold, most SCF iterations, effective core potentials, device\.$/)).toBeTruthy();
+    expect(await screen.findByText(/^Provisional defaults, pending a chemist's review: basis set def2-TZVP, density fitting, integration grid, SCF convergence threshold, maximum SCF iterations, effective core potentials, device\.$/)).toBeTruthy();
   });
 
   it("names the density fitting of a method whose basis is fixed when the workbench chose it provisionally", async () => {

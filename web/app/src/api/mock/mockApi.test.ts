@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { LiveEvent } from "../port";
 import { SEED_JOBS } from "./seed";
-import { hillFormula, MockWorkbench, PUBLISHED_FACTORS, readSubmittedInput } from "./mockApi";
+import uvVisProvisional from "../../../../../tests/fixtures/uvvis-provisional.json";
+import { hillFormula, MockWorkbench, PUBLISHED_FACTORS, readSubmittedInput, UV_VIS_PROVISIONAL } from "./mockApi";
 
 const NINE = Date.parse("2026-11-24T09:00:00Z");
 
@@ -465,5 +466,11 @@ describe("the seeded UV-Vis job", () => {
     await expect(api.saveUvVisAnnotations("job-acetophenone-uvvis", { ...body, base_updated_at: null })).rejects.toMatchObject({ status: 409 });
     const again = await api.saveUvVisAnnotations("job-acetophenone-uvvis", { ...body, base_updated_at: saved.updated_at! });
     expect(again.bands).toEqual([]);
+  });
+});
+
+describe("the mock's UV-Vis provisional settings", () => {
+  it("are the settings the service lists for a UV-Vis step left at its defaults", () => {
+    expect([...UV_VIS_PROVISIONAL].sort()).toEqual(uvVisProvisional);
   });
 });

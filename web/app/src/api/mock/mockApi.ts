@@ -113,11 +113,12 @@ const LATE_SECONDS = 120;
 const PROVISIONAL = ["device", "grid_level", "method", "opt_convergence", "opt_max_steps",
   "optimizer", "pressure_pa", "scf_conv_tol", "scf_max_cycle", "symmetry_tolerance_bohr",
   "temperature_k"];
-/** The UV-Vis step's settings a real job lists as provisional when it leaves them all at their defaults. */
-const UV_VIS_PROVISIONAL = ["uv_vis.approximation", "uv_vis.basis", "uv_vis.conv_tol", "uv_vis.density_fitting",
+/** The UV-Vis step's settings a real job lists as provisional when it names a solvent and leaves the rest at their defaults;
+ *  mockApi.test.ts checks this list against tests/fixtures/uvvis-provisional.json, made from the service. */
+export const UV_VIS_PROVISIONAL = ["uv_vis.approximation", "uv_vis.basis", "uv_vis.conv_tol", "uv_vis.density_fitting",
   "uv_vis.ecp", "uv_vis.extra_states", "uv_vis.grid_level", "uv_vis.max_cycle", "uv_vis.max_states", "uv_vis.method",
   "uv_vis.pcm_discretisation", "uv_vis.pcm_lebedev_order", "uv_vis.pcm_radii", "uv_vis.scf_conv_tol",
-  "uv_vis.scf_max_cycle", "uv_vis.solvation", "uv_vis.solvent_model", "uv_vis.spin"];
+  "uv_vis.scf_max_cycle", "uv_vis.solvation", "uv_vis.solvent_model", "uv_vis.spin", "uv_vis.states"];
 const TERMINAL: JobState[] = ["finished", "failed", "cancelled"];
 const ACTIVE: JobState[] = ["submitted", "running"];
 

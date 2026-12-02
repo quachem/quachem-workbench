@@ -15,16 +15,12 @@ class Default:
 SETTING_LABEL: dict[str, str] = {
     "method": "method", "basis": "basis set", "ecp": "effective core potentials",
     "device": "device", "scf_conv_tol": "SCF convergence threshold",
-    "scf_max_cycle": "most SCF iterations", "grid_level": "integration grid",
-    "optimizer": "optimiser", "opt_max_steps": "most optimisation steps",
+    "scf_max_cycle": "maximum SCF iterations", "grid_level": "integration grid",
+    "optimizer": "optimiser", "opt_max_steps": "maximum optimisation steps",
     "opt_convergence": "optimisation thresholds", "temperature_k": "temperature",
     "pressure_pa": "pressure", "symmetry_tolerance_bohr": "symmetry tolerance",
     "density_fitting": "density fitting",
 }
-
-
-def setting_label(key: str) -> str:
-    return SETTING_LABEL.get(key, key.replace("_", " "))
 
 
 DEFAULTS: dict[str, Default] = {

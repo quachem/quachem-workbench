@@ -481,17 +481,19 @@ const LABEL_GAP = 3;
  * Where each measured band's label goes. A dashed line runs the full height of the chart, so a label
  * that crosses another band's line cannot be moved to another row. The label starts at its own line when
  * the space up to the next line holds it, ends at its own line when only the space before it does, and is
- * cut short with an ellipsis when neither does.
+ * cut short with an ellipsis when neither does, on the side ahead of the line if that holds one character and the side behind it otherwise. A label with no room for one character
+ * and the ellipsis is left out; the band keeps its description for the tooltip and the screen reader.
+ * Every other band counts as a neighbour, even one within a pixel, so two labels never overlap.
  */
 export function placeBandLabels(bands: { x: number; text: string }[], left: number, right: number):
     { x: number; text: string; anchor: "start" | "end" }[] {
-  const lines = bands.map((b) => b.x).sort((a, b) => a - b);
+  const sorted = [...bands].sort((a, b) => a.x - b.x);
   const out: { x: number; text: string; anchor: "start" | "end" }[] = [];
   let taken = left; // the label before this one ends here
-  for (const band of [...bands].sort((a, b) => a.x - b.x)) {
-    if (!band.text) continue;
-    const after = lines.find((x) => x > band.x + 0.5) ?? right;
-    const before = Math.max(taken, [...lines].reverse().find((x) => x < band.x - 0.5) ?? left);
+  sorted.forEach((band, i) => {
+    if (!band.text) return;
+    const after = sorted[i + 1]?.x ?? right;
+    const before = Math.max(taken, sorted[i - 1]?.x ?? left);
     const width = band.text.length * LABEL_CHAR;
     const ahead = after - band.x - 2 * LABEL_GAP;
     const behind = band.x - before - 2 * LABEL_GAP;
@@ -502,10 +504,20 @@ export function placeBandLabels(bands: { x: number; text: string }[], left: numb
       out.push({ x: band.x - LABEL_GAP, text: band.text, anchor: "end" });
       taken = band.x;
     } else {
-      const chars = Math.max(1, Math.floor(ahead / LABEL_CHAR) - 1);
-      out.push({ x: band.x + LABEL_GAP, text: `${band.text.slice(0, chars)}…`, anchor: "start" });
-      taken = band.x + LABEL_GAP + (chars + 1) * LABEL_CHAR;
+      // The ellipsis goes on the ahead side when one character fits there, otherwise on the side behind.
+      const room = (space: number) => Math.floor(space / LABEL_CHAR) - 1;
+      const forward = room(ahead) >= 1;
+      const chars = forward ? room(ahead) : room(behind);
+      if (chars < 1) return;
+      const text = `${band.text.slice(0, chars).trimEnd()}…`;
+      if (forward) {
+        out.push({ x: band.x + LABEL_GAP, text, anchor: "start" });
+        taken = band.x + LABEL_GAP + (chars + 1) * LABEL_CHAR;
+      } else {
+        out.push({ x: band.x - LABEL_GAP, text, anchor: "end" });
+        taken = band.x;
+      }
     }
-  }
+  });
   return out;
 }
