@@ -126,18 +126,25 @@ class UnstableReference(Exception):
 
 
 # A projected A − B with a lowest eigenvalue below -1e-5 hartree is taken as not positive
-# definite. This is the step's conv_tol (1e-5), a workbench choice, provisional: it is well
+# definite. This is a fixed 1e-5 hartree (the default TD conv_tol), a workbench choice,
+# provisional: it is well
 # above the rounding error of an m × m matrix of hartree-sized entries (about 1e-12) and
 # below the -1e-4 at which GPU4PySCF 1.9.2 itself raises for the same matrix.
 A_MINUS_B_TOLERANCE = 1e-5
 
 
 def lowest_a_minus_b(a, b) -> float | None:
-    """The lowest eigenvalue of the projected A − B, or None when it cannot be computed."""
+    """The lowest eigenvalue of the projected A − B, or None when it cannot be computed. A
+    matrix with NaN or inf entries gives None: eigvalsh raises no error for one and may return
+    NaN or a finite but meaningless value, and diverged vectors are an engine error."""
     try:
-        return float(np.linalg.eigvalsh(to_numpy(a) - to_numpy(b))[0])
+        m = to_numpy(a) - to_numpy(b)
+        if not np.all(np.isfinite(m)):
+            return None
+        lowest = float(np.linalg.eigvalsh(m)[0])
     except (np.linalg.LinAlgError, ValueError, TypeError):
         return None
+    return lowest if np.isfinite(lowest) else None
 
 
 def failed_operation(exc: Exception) -> str:

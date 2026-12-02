@@ -329,6 +329,43 @@ def test_non_finite_roots_with_a_positive_definite_a_minus_b_raise_an_engine_err
     assert (record.dropped, record.failure) == (0, None)
 
 
+def test_a_cholesky_failure_with_nan_in_b_is_raised_without_a_record():
+    # eigvalsh returns NaN for a matrix with a NaN entry; diverged vectors are an engine error.
+    module = _FakeLrEig(error=np.linalg.LinAlgError("Singular matrix"))
+    b = B_COMPLEX.copy()
+    b[0, 0] = np.nan
+    with watch_subspace_solver(module) as record, pytest.raises(np.linalg.LinAlgError):
+        solve_watched(module, b)
+    assert (record.dropped, record.failure) == (0, None)
+
+
+def test_non_finite_roots_with_inf_in_b_raise_an_engine_error():
+    module = _FakeLrEig(omega2=(np.nan,) * 4)
+    b = B_COMPLEX.copy()
+    b[1, 1] = np.inf
+    with watch_subspace_solver(module) as record, pytest.raises(RuntimeError, match="non-finite"):
+        solve_watched(module, b)
+    assert (record.dropped, record.failure) == (0, None)
+
+
+def test_a_cholesky_failure_with_a_lowest_a_minus_b_inside_the_tolerance_is_not_recorded():
+    # a − b has the lowest eigenvalue -5e-6 hartree, above the -1e-5 tolerance.
+    module = _FakeLrEig(error=np.linalg.LinAlgError("Singular matrix"))
+    b = np.diag([1.000005, 0.0, 0.0, 0.0])
+    with watch_subspace_solver(module) as record, pytest.raises(np.linalg.LinAlgError):
+        solve_watched(module, b)
+    assert (record.dropped, record.failure) == (0, None)
+
+
+def test_a_cholesky_failure_with_a_lowest_a_minus_b_just_below_the_tolerance_is_recorded():
+    # a − b has the lowest eigenvalue -2e-5 hartree, below the -1e-5 tolerance.
+    module = _FakeLrEig(error=np.linalg.LinAlgError("Singular matrix"))
+    b = np.diag([1.00002, 0.0, 0.0, 0.0])
+    with watch_subspace_solver(module) as record, pytest.raises(UnstableReference):
+        solve_watched(module, b)
+    assert record.failure.startswith("the projected A − B has a lowest eigenvalue of -2e-05")
+
+
 def test_another_runtime_error_of_the_subspace_solve_is_not_recorded():
     module = _FakeLrEig(error=RuntimeError("out of memory"))
     with watch_subspace_solver(module) as record, pytest.raises(RuntimeError):
