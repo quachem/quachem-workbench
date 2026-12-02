@@ -21,7 +21,11 @@ def to_numpy(x) -> np.ndarray:
     return np.asarray(x.get() if hasattr(x, "get") else x)
 
 
-def _mole(molecule: Molecule, basis: str | None):
+def _mole(molecule: Molecule, basis: str | None, symmetry: bool = False):
+    """The PySCF molecule in the input coordinates. With ``symmetry``, PySCF 2.15.1 also finds
+    the point group and builds symmetry-adapted orbitals in the same coordinates
+    (gto/mole.py, _build_symmetry); only a validation job asks for it
+    (validation/symmetry_labels.py)."""
     from pyscf import gto
 
     kwargs = dict(
@@ -29,6 +33,8 @@ def _mole(molecule: Molecule, basis: str | None):
                                           strict=True)],
         unit="Angstrom", charge=molecule.charge, spin=molecule.multiplicity - 1, verbose=4,
     )
+    if symmetry:
+        kwargs["symmetry"] = True
     if basis is not None:
         kwargs["basis"] = engine_basis_name(basis)
         # A basis set defined together with an ECP for an element is built for that ECP
@@ -65,14 +71,15 @@ def _finish_composite_ecp(mol, method: str) -> None:
     check_ecp_applied(mol, needed_elements(name, elements)[1] if name else set())
 
 
-def composite_3c_scf(molecule: Molecule, xc: str, method: str, device: str):
+def composite_3c_scf(molecule: Molecule, xc: str, method: str, device: str,
+                     symmetry: bool = False):
     """The restricted Kohn-Sham object of a composite 3c method. On the CPU it is PySCF's dft3c
     object, with the method's corrections. GPU4PySCF selects the 3c corrections from the xc
     name but not the basis, so on the GPU the molecule (basis and, for ωB97X-3c, effective core
     potentials) comes from PySCF's dft3c setup."""
     from pyscf import dft
 
-    base = dft.RKS(_mole(molecule, None)).dft3c(xc)
+    base = dft.RKS(_mole(molecule, None, symmetry)).dft3c(xc)
     _finish_composite_ecp(base.mol, method)
     if device == "cpu":
         return base

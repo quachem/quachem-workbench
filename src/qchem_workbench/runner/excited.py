@@ -27,18 +27,27 @@ from .overlap import overlap_lambda
 Spin = Literal["singlet", "triplet"]
 
 
+def labels_wanted(step: dict[str, ResolvedSetting]) -> bool:
+    """True when a validation job asks for state labels (validation_symmetry)."""
+    setting = step.get("validation_symmetry")
+    return setting is not None and setting.value is True
+
+
 def build_uv_vis_scf(molecule: Molecule, step: dict[str, ResolvedSetting], device: str):
     """The step's SCF: the UV-Vis method in its basis, with equilibrium IEF-PCM when a solvent
-    is named (with_solvent.method = "IEF-PCM", with_solvent.solvent = <name>)."""
+    is named (with_solvent.method = "IEF-PCM", with_solvent.solvent = <name>). A validation job
+    that asks for state labels gets a molecule built with point-group symmetry, in the same
+    coordinates, so the energies do not change."""
     m = UV_VIS_METHODS[step["method"].value]
+    symmetry = labels_wanted(step)
     if m.kind == "composite-3c":
-        mf = composite_3c_scf(molecule, m.pyscf_xc, m.name, device)
+        mf = composite_3c_scf(molecule, m.pyscf_xc, m.name, device, symmetry)
         # The block records step["basis"]; the molecule's basis comes from dft3c.
         if str(mf.mol.basis).lower() != step["basis"].value:
             raise RuntimeError(f"{m.display} ran in {mf.mol.basis}, but the step resolved "
                                f"{step['basis'].value}")
     else:
-        mol = _mole(molecule, step["basis"].value)
+        mol = _mole(molecule, step["basis"].value, symmetry)
         if m.kind == "hf":
             if device == "cpu":
                 from pyscf import scf
@@ -372,6 +381,24 @@ def build_states(spin: Spin, e: np.ndarray, f: np.ndarray, dip: np.ndarray, xy, 
     ]
 
 
+def label_states(mf, states: list[ExcitedState]) -> list[ExcitedState]:
+    """Each state with its irreducible representation in the input frame, from its strongest
+    orbital pair (validation/symmetry_labels.py, state_irrep). A state without pairs, or whose
+    orbitals have no single label, keeps None."""
+    from ..validation.symmetry_labels import state_irrep
+
+    labelled = []
+    for state in states:
+        label = None
+        if state.pairs:
+            try:
+                label = state_irrep(mf.mol, mf.mo_coeff, state.pairs[0])
+            except ValueError:
+                label = None
+        labelled.append(state.model_copy(update={"symmetry": label}))
+    return labelled
+
+
 def _spin_states(mf, step, spin: Spin, device: str) -> tuple[list[ExcitedState], list[bool],
                                                              int, float | None]:
     """The reported states of one spin with their convergence flags, the convergence flags of
@@ -412,6 +439,8 @@ def _spin_states(mf, step, spin: Spin, device: str) -> tuple[list[ExcitedState],
     lam = dict(zip(ok, overlap_lambda(mf, [xy[k] for k in ok], step["approximation"].value),
                    strict=True))
     reported = build_states(spin, e, f, dip, xy, conv, to_numpy(mf.mo_occ), count, lam)
+    if labels_wanted(step):
+        reported = label_states(mf, reported)
     return reported, [bool(c) for c in conv[n - extra:]], n, eps
 
 

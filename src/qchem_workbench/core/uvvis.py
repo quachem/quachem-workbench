@@ -30,7 +30,15 @@ class UvVisRequest(BaseModel):
     max_cycle: int | None = Field(default=None, ge=1)
     grid_level: int | None = Field(default=None, ge=0, le=9)
     solvent: str | None = Field(default=None, min_length=1)
+    validation_symmetry: bool | None = Field(
+        default=None, description="Validation key, used by the validation suite and not "
+        "offered in the interface: true builds the step's molecule with point-group symmetry "
+        "and labels each state with its irreducible representation. The excitation energies "
+        "do not change.")
 
+
+VALIDATION_SYMMETRY_SOURCE = ("Validation key: the validation suite asks for state labels "
+                              "(UV-Vis tier B)")
 
 _TD = "PySCF 2.15.1 default"
 UV_VIS_DEFAULTS: dict[str, Default] = {
@@ -169,6 +177,12 @@ def resolve_uv_vis(
         settings["epsilon_optical"] = ResolvedSetting(
             value=solvent.refractive_index ** 2, origin="method", source=SOLVENT_SOURCE,
             provisional=False,
+        )
+    # A setting of its own only when a validation job asks for labels, so the resolved settings
+    # of every other job, and the defaults the interface shows, are unchanged.
+    if request.validation_symmetry:
+        settings["validation_symmetry"] = ResolvedSetting(
+            value=True, origin="user", source=VALIDATION_SYMMETRY_SOURCE, provisional=False
         )
     return settings
 

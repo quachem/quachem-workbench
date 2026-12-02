@@ -1,16 +1,18 @@
-"""UV-Vis validation, tiers A0 and A1.
+"""UV-Vis validation, tiers A0, A1 and B.
 
 Tier A0 compares the CPU and the GPU for the same UV-Vis step: five singlet states of each of
 six QUESTDB geometries, in the gas phase and in ethanol, for each UV-Vis method. Tier A1
 compares the workbench with the TDDFT excitation energies and oscillator strengths that
 Sarkar et al. (J. Chem. Theory Comput. 2021, 17, 1117) published for B3LYP, PBE0 and CAM-B3LYP
-in aug-cc-pVTZ at the QUESTDB geometries.
+in aug-cc-pVTZ at the QUESTDB geometries. Tier B reports each UV-Vis method's deviations from
+QUESTDB's theoretical best estimates, by kind of state, with no pass or fail.
 
 Tolerances come from design 2026-11-28 section 2.8 and are provisional until a pilot run and a
 chemist's review. Every comparison is inclusive (a difference equal to its tolerance passes) and
 absolute.
 """
 
+import math
 import tomllib
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -20,11 +22,14 @@ from ..core.methods import UV_VIS_METHODS
 from ..core.molecule import Molecule
 from ..core.result import ExcitedState, ExcitedStates
 from .jobs import JobOutcome, JobSpec, job_problems
+from .quest import QuestState, match_quest, read_quest
 from .sources import DATA_DIR, Source
+from .stats import deviation_stats
 
 TIER = "uv-vis"
 A0_FILE = DATA_DIR / "uvvis_a0.toml"
 A1_FILE = DATA_DIR / "uvvis_sarkar_a1.toml"
+B_FILE = DATA_DIR / "uvvis_quest.toml"
 
 TOLERANCE_SOURCE = ("Design 2026-11-28 section 2.8 (provisional until a pilot run and a "
                     "chemist's review)")
@@ -44,14 +49,17 @@ GROUND = {"task": "single-point", "method": "hf", "basis": "def2-svp"}
 A1_BASIS = "aug-cc-pvtz"
 NO_A1_DATA = ("no reference data yet: the Sarkar et al. 2021 supporting-information tables are "
               "still to be transcribed")
-# State matching of tier A1. Tier A1 should match a computed state to a reference state by its
-# irreducible representation (Task 18 of the UV-Vis plan). Until that exists, a reference
-# state of index k (1-based, in energy order within its spin, as listed in the reference file)
-# is matched to the k-th computed singlet state.
-MATCHING_NOTE = ("Each reference state is matched to the computed singlet state of the same "
-                 "position in energy order. The comparison does not yet match by irreducible "
-                 "representation, so a state that the workbench orders differently from the "
-                 "reference shows as a difference.")
+# State matching of tier A1. A reference state that names its irreducible representation
+# (``irrep``) with index k is matched to the k-th computed singlet of that representation, in
+# energy order and in the frame of the input structure; the job then asks the UV-Vis step for
+# state labels (validation_symmetry). A reference state without one is matched to the k-th
+# computed singlet of any representation.
+MATCHING_NOTE = ("A reference state that names its irreducible representation is matched to "
+                 "the computed singlet state of the same representation and the same position "
+                 "in energy order within it. A reference state without a representation is "
+                 "matched to the computed singlet state of the same position in energy order, "
+                 "so a state that the workbench orders differently from the reference shows "
+                 "as a difference.")
 # What PySCF 2.15.1 and GPU4PySCF 1.9.2 offer: PySCF's TD classes take a frozen-orbitals
 # argument (pyscf/tdscf/__init__.py, TDDFT(mf, frozen=None)), and GPU4PySCF 1.9.2's tdscf
 # package has none. The engine's UV-Vis step (runner/excited.py) passes none and runs on both
@@ -75,10 +83,13 @@ class UvVisMolecule:
 @dataclass(frozen=True)
 class ReferenceState:
     method: str
-    index: int  # 1-based, among the singlet states of the reference calculation
+    # 1-based, in energy order among the singlet states of the reference calculation, or among
+    # those of the representation ``irrep`` when it is given.
+    index: int
     label: str
     energy_ev: float
     oscillator_strength: float
+    irrep: str | None = None  # in PySCF's spelling and the input frame, for example "A2"
 
 
 @dataclass(frozen=True)
@@ -130,7 +141,8 @@ def read_a1_cases(entries: list[dict], sources: dict[str, Source],
         molecule = Molecule.from_xyz(file(sources[entry["source"]]).read_text(encoding="utf-8"),
                                      name=entry["id"])
         states = tuple(ReferenceState(s["method"], s["index"], s["label"], s["energy_ev"],
-                                      s["oscillator_strength"]) for s in entry["state"])
+                                      s["oscillator_strength"], s.get("irrep"))
+                       for s in entry["state"])
         for s in states:
             if s.method not in UV_VIS_METHODS:
                 raise ValueError(f"{entry['id']}: unknown UV-Vis method {s.method!r}")
@@ -140,14 +152,18 @@ def read_a1_cases(entries: list[dict], sources: dict[str, Source],
 
 
 def step_settings(method: str, *, basis: str | None, states: int,
-                  solvent: str | None = None) -> dict:
-    """The [calculation.uv_vis] table of a validation job: singlet states by TDDFT."""
-    step: dict = {"method": method, "states": states, "spin": "singlet",
+                  solvent: str | None = None, spin: str = "singlet",
+                  labels: bool = False) -> dict:
+    """The [calculation.uv_vis] table of a validation job: states of one spin by TDDFT, with
+    their irreducible representations when ``labels`` is set (validation_symmetry)."""
+    step: dict = {"method": method, "states": states, "spin": spin,
                   "approximation": "tddft"}
     if basis is not None and not UV_VIS_METHODS[method].basis_fixed:
         step["basis"] = basis
     if solvent is not None:
         step["solvent"] = solvent
+    if labels:
+        step["validation_symmetry"] = True
     return step
 
 
@@ -235,20 +251,50 @@ def run_uvvis_a0(run: Callable[[JobSpec], JobOutcome], molecules: list[UvVisMole
             "skipped": skipped}
 
 
+def _a1_partner(ref: ReferenceState, computed: list[ExcitedState]) -> ExcitedState | str:
+    """The computed singlet matched to ``ref`` (MATCHING_NOTE), or why there is none."""
+    if ref.irrep is None:
+        if ref.index > len(computed):
+            return (f"the reference state {ref.index} ({ref.label}) has no computed singlet "
+                    f"state: {len(computed)} were computed")
+        return computed[ref.index - 1]
+    same = [c for c in computed if c.symmetry == ref.irrep]
+    if ref.index > len(same):
+        return (f"the reference state {ref.index} {ref.irrep} ({ref.label}) has no computed "
+                f"singlet state: {len(same)} {ref.irrep} states were computed")
+    partner = same[ref.index - 1]
+    if any(c.symmetry is None and c.energy_ev <= partner.energy_ev for c in computed):
+        return (f"the reference state {ref.index} {ref.irrep} ({ref.label}) cannot be matched: "
+                f"a computed singlet without a label lies at or below {partner.energy_ev:.3f} eV")
+    return partner
+
+
+def a1_states_requested(reference: list[ReferenceState]) -> int:
+    """The singlet states a tier A1 job asks for: the last position of a state matched by
+    order, and for states matched by representation twice the sum of each representation's
+    last position, so that the states of other representations between them are computed too
+    (workbench choice, provisional); at most 50."""
+    by_order = [s.index for s in reference if s.irrep is None]
+    by_irrep: dict[str, int] = {}
+    for s in reference:
+        if s.irrep is not None:
+            by_irrep[s.irrep] = max(by_irrep.get(s.irrep, 0), s.index)
+    return min(50, max(max(by_order, default=0), 2 * sum(by_irrep.values())))
+
+
 def compare_reference(reference: list[ReferenceState], block: ExcitedStates) -> dict:
     """The per-state differences between a method's reference states and a computed block,
-    matched by position in energy order among the singlets (MATCHING_NOTE)."""
+    matched within the singlets by representation or by position (MATCHING_NOTE)."""
     computed = singlets(block)
     states = []
-    for ref in sorted(reference, key=lambda r: r.index):
-        if ref.index > len(computed):
-            return {"problem": f"the reference state {ref.index} ({ref.label}) has no computed "
-                               f"singlet state: {len(computed)} were computed"}
-        c = computed[ref.index - 1]
+    for ref in sorted(reference, key=lambda r: (r.irrep or "", r.index)):
+        c = _a1_partner(ref, computed)
+        if isinstance(c, str):
+            return {"problem": c}
         e_diff = abs(c.energy_ev - ref.energy_ev)
         f_diff = abs(c.oscillator_strength - ref.oscillator_strength)
         states.append({
-            "index": ref.index, "label": ref.label,
+            "index": ref.index, "label": ref.label, "irrep": ref.irrep,
             "reference_ev": ref.energy_ev, "computed_ev": c.energy_ev,
             "energy_difference_ev": e_diff,
             "reference_oscillator_strength": ref.oscillator_strength,
@@ -290,10 +336,11 @@ def run_uvvis_a1(run: Callable[[JobSpec], JobOutcome], cases: list[A1Case] | Non
                                 "reason": spec.gpu_source})
                 continue
             reference = [s for s in case.states if s.method == method]
-            n = max(s.index for s in reference)
+            labels = any(s.irrep is not None for s in reference)
             outcome = run(JobSpec.make(
                 TIER, f"{case.id} {method} {case.basis}", case.molecule,
-                uv_vis=step_settings(method, basis=case.basis, states=n),
+                uv_vis=step_settings(method, basis=case.basis,
+                                     states=a1_states_requested(reference), labels=labels),
                 device="gpu", **GROUND))
             row = {"molecule": case.id, "method": method, "basis": case.basis}
             problems = job_problems({"gpu": outcome})
@@ -309,3 +356,217 @@ def run_uvvis_a1(run: Callable[[JobSpec], JobOutcome], cases: list[A1Case] | Non
                 row.update(passed=False, problem="; ".join(problems))
             rows.append(row)
     return a1_section(rows, skipped=skipped)
+
+
+# Tier B: deviations from QUESTDB's theoretical best estimates (TBE/AVTZ), with no pass or fail.
+B_METHODS = ("cam-b3lyp", "pbe0", "b3lyp", "wb97x-3c", "hf")
+# def2-TZVP is the step's default basis; def2-TZVPD adds the diffuse functions that Rydberg
+# states need (global constraints of the UV-Vis plan).
+B_BASES = ("def2-tzvp", "def2-tzvpd")
+B_CATEGORIES = ("valence singlets", "valence triplets", "Rydberg", "charge transfer",
+                "mixed valence-Rydberg", "partial double")
+B_MATCHING_NOTE = (
+    "Each job computes the states of one spin with their irreducible representations in the "
+    "frame of the QUESTDB structure. Within each spin and representation, the n-th QUESTDB "
+    "state in energy order is paired with the n-th computed state in energy order. A QUESTDB "
+    "state with no computed partner is reported as unmatched, and no other state is put in its "
+    "place.")
+B_CATEGORY_NOTE = (
+    "Deviations are computed minus QUESTDB's TBE/AVTZ, in eV. A state flagged wCT or sCT counts "
+    "as charge transfer, a PD state as partial double, and the others by QUESTDB's nature: "
+    "valence (singlets and triplets apart), Rydberg, or mixed. States QUESTDB marks as not safe "
+    "(an estimate not within about 50 meV) are paired and shown but left out of the statistics "
+    "and counted.")
+_FLUORESCENCE = ("an emission energy at QUESTDB's excited-state structure, which is another "
+                 "geometry")
+_DOUBLE = ("a genuine double excitation (GD), which linear-response TDDFT cannot describe, so "
+           "it is not paired with a computed state")
+
+
+@dataclass(frozen=True)
+class QuestEntry:
+    id: str
+    json: str  # key in data/sources.toml
+    xyz: str  # key in data/sources.toml
+    group: str  # the structure's point group, found by PySCF 2.15.1
+    charge: int = 0
+
+
+@dataclass(frozen=True)
+class QuestData:
+    entries: list[QuestEntry]
+    # Molecules of QUESTDB's MAIN set with at most 6 non-hydrogen atoms whose point group is
+    # not abelian: (id, group).
+    outside: list[tuple[str, str]]
+    # Molecules tier B leaves out, by id, with the reason.
+    excluded: dict[str, str]
+
+
+@dataclass(frozen=True)
+class QuestMolecule:
+    id: str
+    molecule: Molecule
+    group: str
+    states: tuple[QuestState, ...]
+
+
+def load_b_data(path: Path = B_FILE) -> QuestData:
+    data = tomllib.loads(Path(path).read_text(encoding="utf-8"))
+    entries = [QuestEntry(m["id"], m["json"], m["xyz"], m["group"], m.get("charge", 0))
+               for m in data["molecule"]]
+    outside = [(m["id"], m["group"]) for m in data.get("outside", [])]
+    excluded = dict(data.get("excluded", {}))
+    unknown = sorted(set(excluded) - {e.id for e in entries})
+    if unknown:
+        raise ValueError(f"{path}: [excluded] names molecules it does not list: {unknown}")
+    return QuestData(entries, outside, excluded)
+
+
+def read_quest_molecules(entries: list[QuestEntry], sources: dict[str, Source],
+                         file: Callable[[Source], Path]) -> list[QuestMolecule]:
+    """Each entry's structure and states, from its QUESTDB files through ``file`` (the
+    fetcher, which checks each file's checksum)."""
+    molecules = []
+    for e in entries:
+        xyz = file(sources[e.xyz]).read_text(encoding="utf-8")
+        states = read_quest(file(sources[e.json]).read_text(encoding="utf-8"))
+        molecules.append(QuestMolecule(
+            e.id, Molecule.from_xyz(xyz, charge=e.charge, name=e.id), e.group, tuple(states)))
+    return molecules
+
+
+def b_left_out(state: QuestState) -> str | None:
+    """Why a QUESTDB state is not paired with a computed state, or None."""
+    if "FL" in state.flags:
+        return _FLUORESCENCE
+    if "GD" in state.flags:
+        return _DOUBLE
+    if state.spin not in (1, 3):
+        return f"multiplicity {state.spin}: the tier computes singlets and triplets"
+    if state.label_multiplicity != state.spin:
+        return (f"QUESTDB's label {state.label} gives multiplicity {state.label_multiplicity} "
+                f"and its Spin field {state.spin}")
+    return None
+
+
+def b_category(state: QuestState) -> str:
+    if state.flags & {"wCT", "sCT"}:
+        return "charge transfer"
+    if "PD" in state.flags:
+        return "partial double"
+    if state.nature == "R":
+        return "Rydberg"
+    if state.nature == "M":
+        return "mixed valence-Rydberg"
+    return "valence singlets" if state.spin == 1 else "valence triplets"
+
+
+def b_states_requested(references: int) -> int:
+    """The states of one spin a tier B job asks for: one and a half times the QUESTDB states it
+    pairs, plus two, so that states the method orders differently are computed too (workbench
+    choice, provisional); at most 50, the step's limit."""
+    return min(50, math.ceil(1.5 * references) + 2)
+
+
+def _b_states(outcome: JobOutcome, spin: str) -> tuple[list[ExcitedState] | None, str | None]:
+    problems = job_problems({"gpu": outcome})
+    if problems:
+        return None, "; ".join(problems)
+    block = outcome.result.excited_states
+    if block is None:
+        return None, "the gpu result has no excited states"
+    states = sorted((s for s in block.states if s.spin == spin), key=lambda s: s.energy_ev)
+    unconverged = [s.index for s in states if not s.converged]
+    if unconverged:
+        return None, f"the gpu result has unconverged states {unconverged}"
+    return states, None
+
+
+def _b_molecule(run, molecule: QuestMolecule, method: str, basis: str | None) -> dict:
+    """One molecule of one plan: its paired states, the states left out, and any problems."""
+    row: dict = {"molecule": molecule.id, "group": molecule.group, "states": [],
+                 "left_out": [], "problems": []}
+    paired = []
+    for state in molecule.states:
+        reason = b_left_out(state)
+        if reason:
+            row["left_out"].append({"label": state.label, "spin": state.spin_name,
+                                    "tbe_ev": state.tbe_ev, "reason": reason})
+        else:
+            paired.append(state)
+    for spin in (1, 3):
+        references = [s for s in paired if s.spin == spin]
+        if not references:
+            continue
+        name = references[0].spin_name
+        outcome = run(JobSpec.make(
+            TIER, f"{molecule.id} {method} {basis or 'own basis'} {name}", molecule.molecule,
+            uv_vis=step_settings(method, basis=basis, states=b_states_requested(len(references)),
+                                 spin=name, labels=True),
+            device="gpu", **GROUND))
+        computed, problem = _b_states(outcome, name)
+        if problem:
+            row["problems"].append(f"{name} job: {problem}")
+            continue
+        for m in match_quest(computed, references):
+            ref = m.reference
+            entry = {"label": ref.label, "irrep": ref.irrep, "spin": name,
+                     "category": b_category(ref), "tbe_ev": ref.tbe_ev, "safe": ref.safe,
+                     "flags": sorted(ref.flags)}
+            if m.computed is None:
+                entry["unmatched"] = m.reason
+            else:
+                entry.update(computed_index=m.computed.index, computed_ev=m.computed.energy_ev,
+                             deviation_ev=m.computed.energy_ev - ref.tbe_ev)
+            row["states"].append(entry)
+    return row
+
+
+def b_statistics(rows: list[dict]) -> dict:
+    """MSD, MAD, RMSD and the largest absolute deviation per category, over the paired states
+    QUESTDB marks as safe, and the counts of the states left out of them."""
+    stats = {}
+    states = [s for r in rows for s in r["states"]]
+    for category in B_CATEGORIES:
+        deviations = [s["deviation_ev"] for s in states
+                      if s["category"] == category and s["safe"] and "deviation_ev" in s]
+        if deviations:
+            d = deviation_stats(deviations)
+            stats[category] = {"n": d.n, "msd": d.md, "mad": d.mad, "rmsd": d.rmsd,
+                               "max_abs": d.max_abs}
+    return {"stats": stats,
+            "paired": sum("deviation_ev" in s for s in states),
+            "unsafe_left_out": sum("deviation_ev" in s and not s["safe"] for s in states),
+            "unmatched": sum("unmatched" in s for s in states),
+            "not_paired": sum(len(r["left_out"]) for r in rows),
+            "failed_molecules": sum(bool(r["problems"]) for r in rows)}
+
+
+def run_uvvis_b(run: Callable[[JobSpec], JobOutcome], molecules: list[QuestMolecule],
+                methods: list[str] | tuple[str, ...], bases: list[str] | tuple[str, ...],
+                data: QuestData, left_out: list[QuestEntry] | tuple[QuestEntry, ...] = ()
+                ) -> dict:
+    """Tier B: for each method and basis (a method that defines its own basis runs once in
+    it), each molecule's singlets and triplets on the GPU with state labels, paired with
+    QUESTDB's states (quest.match_quest) and summarised by kind of state. The molecules of
+    ``left_out``, and any of ``molecules`` that ``data.excluded`` names, are listed with the
+    reason and not run."""
+    excluded = [(e.id, e.group) for e in left_out] + [
+        (m.id, m.group) for m in molecules if m.id in data.excluded]
+    left = [{"molecule": i, "group": g, "reason": data.excluded[i]} for i, g in excluded]
+    included = [m for m in molecules if m.id not in data.excluded]
+    plans, skipped = [], []
+    for method in methods:
+        spec = UV_VIS_METHODS[method]
+        if not spec.gpu_enabled:
+            skipped.append({"method": method, "reason": spec.gpu_source})
+            continue
+        for basis in ((None,) if spec.basis_fixed else tuple(bases)):
+            rows = [_b_molecule(run, m, method, basis) for m in included]
+            plans.append({"method": method, "basis": basis or spec.default_basis, "rows": rows,
+                          **b_statistics(rows)})
+    return {"reference": "TBE/AVTZ", "methods": list(methods), "bases": list(bases),
+            "categories": list(B_CATEGORIES), "matching_note": B_MATCHING_NOTE,
+            "category_note": B_CATEGORY_NOTE, "plans": plans, "skipped": skipped,
+            "left_out_molecules": left,
+            "outside": [{"molecule": i, "group": g} for i, g in data.outside]}

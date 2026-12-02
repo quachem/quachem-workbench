@@ -1,0 +1,502 @@
+# UV-Vis tier B: the QUESTDB molecules whose states the workbench pairs with its own.
+# QUESTDB (Véril et al., WIREs Comput. Mol. Sci. 2021, 11, e1517; CC BY-SA 4.0) at commit
+# dc2ce7b5b26f9763c808cd06d7abd3de06974b6f. The suite downloads each molecule's JSON file
+# (data/json/MAIN) and XYZ file (geometries/xyz, the ground-state structure where QUESTDB has
+# several) at run time and checks their SHA-256 in sources.toml, so this file names the files
+# and holds no data from them.
+#
+# Selection: the closed-shell molecules of QUESTDB's MAIN set with at most 6 non-hydrogen atoms
+# (QUESTDB's "Size") whose point group is abelian. `group` is the point group PySCF 2.15.1
+# finds for the structure (gto.Mole.topgroup, in the engine image). Pyridinium and the two
+# streptocyanines are cations, so they carry `charge`. The molecules of non-abelian groups are
+# listed under [[outside]]: their labels would need correlation tables to the abelian subgroup
+# PySCF works in, which the tier does not have.
+
+# Molecules tier B leaves out, with the reason the report gives. Tier B compares labels in the
+# frame of each QUESTDB structure, which assumes that QUESTDB names a molecule's states in the
+# frame of its XYZ file. The engine test tests/engine/test_engine_state_labels.py confirms this
+# for formaldehyde and pyridine and shows that it fails for ethylene. The probe in
+# docs/evidence/2026-11-28-uv-vis-validation/label-frames.txt paired CAM-B3LYP/def2-SVPD states with QUESTDB's valence
+# states under every relabelling of the B representations for each C2v and D2h molecule; for
+# the five molecules below another frame fits by more than 0.5 eV in mean absolute deviation.
+# They stay out until a map from each structure's frame to its labels' frame is taken from an
+# independent source.
+[excluded]
+diazirine = "QUESTDB names its states with B1 and B2 swapped relative to its structure's coordinates (docs/evidence/2026-11-28-uv-vis-validation/label-frames.txt)"
+difluorodiazirine = "QUESTDB names its states with B1 and B2 swapped relative to its structure's coordinates (docs/evidence/2026-11-28-uv-vis-validation/label-frames.txt)"
+pyridinium = "QUESTDB names its states with B1 and B2 swapped relative to its structure's coordinates (docs/evidence/2026-11-28-uv-vis-validation/label-frames.txt)"
+ethylene = "QUESTDB names its states in another frame than its structure's coordinates: the C=C bond is along y in the structure and along z for the labels (tests/engine/test_engine_state_labels.py; docs/evidence/2026-11-28-uv-vis-validation/label-frames.txt)"
+tetrazine = "QUESTDB names its states in another frame than its structure's coordinates (docs/evidence/2026-11-28-uv-vis-validation/label-frames.txt)"
+
+[[molecule]]
+id = "acetaldehyde"
+json = "quest/json/MAIN/Acetaldehyde.json"
+xyz = "quest/xyz/acetaldehyde.xyz"
+group = "Cs"
+
+[[molecule]]
+id = "acetone"
+json = "quest/json/MAIN/Acetone.json"
+xyz = "quest/xyz/acetone.xyz"
+group = "C2v"
+
+[[molecule]]
+id = "acrolein"
+json = "quest/json/MAIN/Acrolein.json"
+xyz = "quest/xyz/acrolein.xyz"
+group = "Cs"
+
+[[molecule]]
+id = "borole"
+json = "quest/json/MAIN/Borole.json"
+xyz = "quest/xyz/borole.xyz"
+group = "C2v"
+
+[[molecule]]
+id = "butadiene"
+json = "quest/json/MAIN/Butadiene.json"
+xyz = "quest/xyz/butadiene.xyz"
+group = "C2h"
+
+[[molecule]]
+id = "ccl2"
+json = "quest/json/MAIN/CCl2.json"
+xyz = "quest/xyz/CCl2.xyz"
+group = "C2v"
+
+[[molecule]]
+id = "cclf"
+json = "quest/json/MAIN/CClF.json"
+xyz = "quest/xyz/CClF.xyz"
+group = "Cs"
+
+[[molecule]]
+id = "cf2"
+json = "quest/json/MAIN/CF2.json"
+xyz = "quest/xyz/CF2.xyz"
+group = "C2v"
+
+[[molecule]]
+id = "carbonic_acid"
+json = "quest/json/MAIN/Carbonic_acid.json"
+xyz = "quest/xyz/carbonic_acid.xyz"
+group = "C2v"
+
+[[molecule]]
+id = "carbonyl_fluoride"
+json = "quest/json/MAIN/Carbonyl_fluoride.json"
+xyz = "quest/xyz/carbonyl_fluoride.xyz"
+group = "C2v"
+
+[[molecule]]
+id = "criegee_intermediate"
+json = "quest/json/MAIN/Criegee_Intermediate.json"
+xyz = "quest/xyz/Criegee_intermediate.xyz"
+group = "Cs"
+
+[[molecule]]
+id = "cyanoformaldehyde"
+json = "quest/json/MAIN/Cyanoformaldehyde.json"
+xyz = "quest/xyz/cyanoformaldehyde.xyz"
+group = "Cs"
+
+[[molecule]]
+id = "cyclobutadiene"
+json = "quest/json/MAIN/Cyclobutadiene.json"
+xyz = "quest/xyz/cyclobutadiene.xyz"
+group = "D2h"
+
+[[molecule]]
+id = "cyclopentadiene"
+json = "quest/json/MAIN/Cyclopentadiene.json"
+xyz = "quest/xyz/cyclopentadiene.xyz"
+group = "C2v"
+
+[[molecule]]
+id = "cyclopentadienethione"
+json = "quest/json/MAIN/Cyclopentadienethione.json"
+xyz = "quest/xyz/cyclopentadienethione.xyz"
+group = "C2v"
+
+[[molecule]]
+id = "cyclopentadienone"
+json = "quest/json/MAIN/Cyclopentadienone.json"
+xyz = "quest/xyz/cyclopentadienone.xyz"
+group = "C2v"
+
+[[molecule]]
+id = "cyclopropene"
+json = "quest/json/MAIN/Cyclopropene.json"
+xyz = "quest/xyz/cyclopropene.xyz"
+group = "C2v"
+
+[[molecule]]
+id = "cyclopropenethione"
+json = "quest/json/MAIN/Cyclopropenethione.json"
+xyz = "quest/xyz/cyclopropenethione.xyz"
+group = "C2v"
+
+[[molecule]]
+id = "cyclopropenone"
+json = "quest/json/MAIN/Cyclopropenone.json"
+xyz = "quest/xyz/cyclopropenone.xyz"
+group = "C2v"
+
+[[molecule]]
+id = "diazete"
+json = "quest/json/MAIN/Diazete.json"
+xyz = "quest/xyz/diazete.xyz"
+group = "C2h"
+
+[[molecule]]
+id = "diazirine"
+json = "quest/json/MAIN/Diazirine.json"
+xyz = "quest/xyz/diazirine.xyz"
+group = "C2v"
+
+[[molecule]]
+id = "diazomethane"
+json = "quest/json/MAIN/Diazomethane.json"
+xyz = "quest/xyz/diazomethane_1.xyz"
+group = "C2v"
+
+[[molecule]]
+id = "difluorodiazirine"
+json = "quest/json/MAIN/Difluorodiazirine.json"
+xyz = "quest/xyz/difluorodiazirine.xyz"
+group = "C2v"
+
+[[molecule]]
+id = "ethylene"
+json = "quest/json/MAIN/Ethylene.json"
+xyz = "quest/xyz/ethylene.xyz"
+group = "D2h"
+
+[[molecule]]
+id = "formaldehyde"
+json = "quest/json/MAIN/Formaldehyde.json"
+xyz = "quest/xyz/formaldehyde_1.xyz"
+group = "C2v"
+
+[[molecule]]
+id = "formamide"
+json = "quest/json/MAIN/Formamide.json"
+xyz = "quest/xyz/formamide.xyz"
+group = "Cs"
+
+[[molecule]]
+id = "formylfluoride"
+json = "quest/json/MAIN/Formylfluoride.json"
+xyz = "quest/xyz/formylfluoride.xyz"
+group = "Cs"
+
+[[molecule]]
+id = "furan"
+json = "quest/json/MAIN/Furan.json"
+xyz = "quest/xyz/furan.xyz"
+group = "C2v"
+
+[[molecule]]
+id = "glyoxal"
+json = "quest/json/MAIN/Glyoxal.json"
+xyz = "quest/xyz/glyoxal.xyz"
+group = "C2h"
+
+[[molecule]]
+id = "hccl"
+json = "quest/json/MAIN/HCCl.json"
+xyz = "quest/xyz/HCCl.xyz"
+group = "Cs"
+
+[[molecule]]
+id = "hcf"
+json = "quest/json/MAIN/HCF.json"
+xyz = "quest/xyz/HCF.xyz"
+group = "Cs"
+
+[[molecule]]
+id = "hpo"
+json = "quest/json/MAIN/HPO.json"
+xyz = "quest/xyz/HPO.xyz"
+group = "Cs"
+
+[[molecule]]
+id = "hps"
+json = "quest/json/MAIN/HPS.json"
+xyz = "quest/xyz/HPS.xyz"
+group = "Cs"
+
+[[molecule]]
+id = "hsif"
+json = "quest/json/MAIN/HSiF.json"
+xyz = "quest/xyz/HSiF.xyz"
+group = "Cs"
+
+[[molecule]]
+id = "hexatriene"
+json = "quest/json/MAIN/Hexatriene.json"
+xyz = "quest/xyz/hexatriene.xyz"
+group = "C2h"
+
+[[molecule]]
+id = "hydrogen_peroxide"
+json = "quest/json/MAIN/Hydrogen_peroxide.json"
+xyz = "quest/xyz/hydrogen_peroxide.xyz"
+group = "C2"
+
+[[molecule]]
+id = "hydrogen_sulfide"
+json = "quest/json/MAIN/Hydrogen_sulfide.json"
+xyz = "quest/xyz/hydrogen_sulfide.xyz"
+group = "C2v"
+
+[[molecule]]
+id = "imidazole"
+json = "quest/json/MAIN/Imidazole.json"
+xyz = "quest/xyz/imidazole.xyz"
+group = "Cs"
+
+[[molecule]]
+id = "isobutene"
+json = "quest/json/MAIN/Isobutene.json"
+xyz = "quest/xyz/isobutene.xyz"
+group = "C2v"
+
+[[molecule]]
+id = "ketene"
+json = "quest/json/MAIN/Ketene.json"
+xyz = "quest/xyz/ketene_1.xyz"
+group = "C2v"
+
+[[molecule]]
+id = "methanimine"
+json = "quest/json/MAIN/Methanimine.json"
+xyz = "quest/xyz/methanimine.xyz"
+group = "Cs"
+
+[[molecule]]
+id = "methylenecyclopropene"
+json = "quest/json/MAIN/Methylenecyclopropene.json"
+xyz = "quest/xyz/methylenecyclopropene.xyz"
+group = "C2v"
+
+[[molecule]]
+id = "nitrosomethane"
+json = "quest/json/MAIN/Nitrosomethane.json"
+xyz = "quest/xyz/nitrosomethane_1.xyz"
+group = "Cs"
+
+[[molecule]]
+id = "nitrous_acid"
+json = "quest/json/MAIN/Nitrous_acid.json"
+xyz = "quest/xyz/nitrous_acid.xyz"
+group = "Cs"
+
+[[molecule]]
+id = "nitroxyl"
+json = "quest/json/MAIN/Nitroxyl.json"
+xyz = "quest/xyz/nitroxyl.xyz"
+group = "Cs"
+
+[[molecule]]
+id = "oxalyl_fluoride"
+json = "quest/json/MAIN/Oxalyl_fluoride.json"
+xyz = "quest/xyz/oxalyl_fluoride.xyz"
+group = "C2h"
+
+[[molecule]]
+id = "propynal"
+json = "quest/json/MAIN/Propynal.json"
+xyz = "quest/xyz/propynal.xyz"
+group = "Cs"
+
+[[molecule]]
+id = "pyrazine"
+json = "quest/json/MAIN/Pyrazine.json"
+xyz = "quest/xyz/pyrazine.xyz"
+group = "D2h"
+
+[[molecule]]
+id = "pyridazine"
+json = "quest/json/MAIN/Pyridazine.json"
+xyz = "quest/xyz/pyridazine.xyz"
+group = "C2v"
+
+[[molecule]]
+id = "pyridine"
+json = "quest/json/MAIN/Pyridine.json"
+xyz = "quest/xyz/pyridine.xyz"
+group = "C2v"
+
+[[molecule]]
+id = "pyridinium"
+json = "quest/json/MAIN/Pyridinium.json"
+xyz = "quest/xyz/pyridinium.xyz"
+group = "C2v"
+charge = 1
+
+[[molecule]]
+id = "pyrimidine"
+json = "quest/json/MAIN/Pyrimidine.json"
+xyz = "quest/xyz/pyrimidine.xyz"
+group = "C2v"
+
+[[molecule]]
+id = "pyrrole"
+json = "quest/json/MAIN/Pyrrole.json"
+xyz = "quest/xyz/pyrrole.xyz"
+group = "C2v"
+
+[[molecule]]
+id = "sicl2"
+json = "quest/json/MAIN/SiCl2.json"
+xyz = "quest/xyz/SiCl2.xyz"
+group = "C2v"
+
+[[molecule]]
+id = "silylidene"
+json = "quest/json/MAIN/Silylidene.json"
+xyz = "quest/xyz/silylidene.xyz"
+group = "C2v"
+
+[[molecule]]
+id = "streptocyanine_c1"
+json = "quest/json/MAIN/Streptocyanine-C1.json"
+xyz = "quest/xyz/streptocyanine-c1.xyz"
+group = "C2v"
+charge = 1
+
+[[molecule]]
+id = "streptocyanine_c3"
+json = "quest/json/MAIN/Streptocyanine-C3.json"
+xyz = "quest/xyz/streptocyanine-c3.xyz"
+group = "C2v"
+charge = 1
+
+[[molecule]]
+id = "tetrazine"
+json = "quest/json/MAIN/Tetrazine.json"
+xyz = "quest/xyz/tetrazine.xyz"
+group = "D2h"
+
+[[molecule]]
+id = "thioacetone"
+json = "quest/json/MAIN/Thioacetone.json"
+xyz = "quest/xyz/thioacetone.xyz"
+group = "C2v"
+
+[[molecule]]
+id = "thioacrolein"
+json = "quest/json/MAIN/Thioacrolein.json"
+xyz = "quest/xyz/thioacrolein.xyz"
+group = "Cs"
+
+[[molecule]]
+id = "thioformaldehyde_s_oxide"
+json = "quest/json/MAIN/Thioformaldehyde-S-oxide.json"
+xyz = "quest/xyz/thioformaldehyde-S-oxide.xyz"
+group = "Cs"
+
+[[molecule]]
+id = "thioformaldehyde"
+json = "quest/json/MAIN/Thioformaldehyde.json"
+xyz = "quest/xyz/thioformaldehyde_1.xyz"
+group = "C2v"
+
+[[molecule]]
+id = "thiophene"
+json = "quest/json/MAIN/Thiophene.json"
+xyz = "quest/xyz/thiophene.xyz"
+group = "C2v"
+
+[[molecule]]
+id = "thiopropynal"
+json = "quest/json/MAIN/Thiopropynal.json"
+xyz = "quest/xyz/thiopropynal.xyz"
+group = "Cs"
+
+[[molecule]]
+id = "water"
+json = "quest/json/MAIN/Water.json"
+xyz = "quest/xyz/water.xyz"
+group = "C2v"
+
+[[outside]]
+id = "acetylene"
+group = "D∞h"
+
+[[outside]]
+id = "ammonia"
+group = "C3v"
+
+[[outside]]
+id = "bf"
+group = "C∞v"
+
+[[outside]]
+id = "bh"
+group = "C∞v"
+
+[[outside]]
+id = "benzene"
+group = "D6h"
+
+[[outside]]
+id = "beryllium"
+group = "the full rotation group of an atom"
+
+[[outside]]
+id = "carbon_dimer"
+group = "D∞h"
+
+[[outside]]
+id = "carbon_dioxyde"
+group = "D∞h"
+
+[[outside]]
+id = "carbon_monoxide"
+group = "C∞v"
+
+[[outside]]
+id = "carbon_trimer"
+group = "D∞h"
+
+[[outside]]
+id = "cyanoacetylene"
+group = "C∞v"
+
+[[outside]]
+id = "cyanogen"
+group = "D∞h"
+
+[[outside]]
+id = "diacetylene"
+group = "D∞h"
+
+[[outside]]
+id = "dinitrogen"
+group = "D∞h"
+
+[[outside]]
+id = "hcn"
+group = "C∞v"
+
+[[outside]]
+id = "hcp"
+group = "C∞v"
+
+[[outside]]
+id = "hnc"
+group = "C∞v"
+
+[[outside]]
+id = "hydrogen_chloride"
+group = "C∞v"
+
+[[outside]]
+id = "nitrous_oxide"
+group = "C∞v"
+
+[[outside]]
+id = "triazine"
+group = "D3h"

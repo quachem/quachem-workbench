@@ -259,6 +259,11 @@ class ExcitedState(BaseModel):
                                            "strongest first.")
     overlap_lambda: float | None = Field(default=None, ge=0, le=1)
     converged: bool
+    symmetry: str | None = Field(
+        default=None, description="The irreducible representation in the frame of the input "
+        "structure, for example \"B1u\". Set only by a validation job "
+        "(validation_symmetry in [calculation.uv_vis]); None otherwise and for a state whose "
+        "orbitals have no single label.")
 
 
 class Solvation(BaseModel):

@@ -2377,6 +2377,11 @@ export interface components {
              * @enum {string}
              */
             spin: "singlet" | "triplet";
+            /**
+             * Symmetry
+             * @description The irreducible representation in the frame of the input structure, for example "B1u". Set only by a validation job (validation_symmetry in [calculation.uv_vis]); None otherwise and for a state whose orbitals have no single label.
+             */
+            symmetry?: string | null;
             /** Transition Dipole Au */
             transition_dipole_au: [
                 number,
@@ -4204,7 +4209,7 @@ export interface components {
             approval: components["schemas"]["ApprovalLimits"];
             /**
              * Engine Image
-             * @default qcw-engine:0.3.0
+             * @default qcw-engine:0.4.0
              */
             engine_image: string;
             /**

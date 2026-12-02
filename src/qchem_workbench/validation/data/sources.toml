@@ -269,3 +269,757 @@ key = "quest/xyz/benzene.xyz"
 url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/benzene.xyz"
 sha256 = "e49d40c1fe78c40b6a5a2a9da7547f86220b600dbf6f2907334c1394d0d0c13d"
 dataset = "quest"
+
+# QUESTDB files used by UV-Vis tier B (data/uvvis_quest.toml): each molecule's JSON file of
+# data/json/MAIN and its XYZ file. Checksums measured on 2026-12-02 from the blobs at the
+# pinned commit, which match the raw files (checked for formaldehyde_1.xyz).
+
+[[file]]
+key = "quest/json/MAIN/Acetaldehyde.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Acetaldehyde.json"
+sha256 = "284d8a1a40cc9b8ef749f4b9e65a72911d8b5a41b891849727c85b82b955838d"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/acetaldehyde.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/acetaldehyde.xyz"
+sha256 = "66dbc0e0810d95f6c820ac680de32ff3a82eddf7319f4e0b33e5959b6debaae7"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Acetone.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Acetone.json"
+sha256 = "fca63cc1acbffa04f992cfa1283ddc8e87ed7628a7b0212caa8847cada76839f"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Acrolein.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Acrolein.json"
+sha256 = "e8b0b5acdd4f2c056445154c3fefacfe40e43c7de1ca49fe82ef78fa7d16c585"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/acrolein.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/acrolein.xyz"
+sha256 = "6dff25881df842d57762b78080d032561de5ce2245fc7f0d426ae8e1f9eb2a13"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Borole.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Borole.json"
+sha256 = "34d3f43ee09a9fbf6090550c8c45ef53aa3d1f1f7f5b9d624991b80ba78688ce"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/borole.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/borole.xyz"
+sha256 = "5e8695301641442e48c3037621baa46e8dba2530453e92102bce13f0a357139a"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Butadiene.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Butadiene.json"
+sha256 = "1011b58b4d9bee2936543357584a2004ea169588d75fb0ec1e5303fd7d2fc58a"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/butadiene.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/butadiene.xyz"
+sha256 = "3e7eeb9b717270778b20255ebb0c57ab628e54af0d7db54db8970a2ddb759d36"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/CCl2.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/CCl2.json"
+sha256 = "2f70146b96fcbc2b19d7ea05015d886708d340952744b16887c3b6fdbd564faf"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/CCl2.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/CCl2.xyz"
+sha256 = "a6eb4789ef8d68c17a4d303b41177ada049e5643dcad8a7202f88c2d65d18ffa"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/CClF.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/CClF.json"
+sha256 = "ea32010ee55d87b851365f29b20d5c67399fc06a6342a2d71488628b4ffa2e8e"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/CClF.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/CClF.xyz"
+sha256 = "7594886f86276520704f1e96da7328fe05d05a045b54678756df4e2a26571b08"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/CF2.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/CF2.json"
+sha256 = "71b11676790146ee616df7f2bde2e6ea035a85156f199e0a8cffe8601e43daff"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/CF2.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/CF2.xyz"
+sha256 = "f009009b7eb54af9c07cc921c4c38000e7675244cbadf9f11c9775e867456442"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Carbonic_acid.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Carbonic_acid.json"
+sha256 = "2a905171bf14464a0677f6f38366b550253d795f34a7baa4b7854b03175c8e8e"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/carbonic_acid.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/carbonic_acid.xyz"
+sha256 = "aac726cb82a8c6b6316c786929cf515dff1f91fa10c35857bd6780d0535adb19"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Carbonyl_fluoride.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Carbonyl_fluoride.json"
+sha256 = "ff166b72541dfbbae6609081ead84651e9d46291bbb21d11898fd0bae318af33"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/carbonyl_fluoride.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/carbonyl_fluoride.xyz"
+sha256 = "c16b263795a63dd2accecab1b09a50e3bac51159cc09c51615dce76540bcfc23"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Criegee_Intermediate.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Criegee_Intermediate.json"
+sha256 = "12f849f3551dcb77879bd6988de708b8aca524834b0356d758194ec56a661af7"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/Criegee_intermediate.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/Criegee_intermediate.xyz"
+sha256 = "f0b6e316c886188793ac4d2a8e9eb52dea4d23d2ce9db65d1a7773a093b5d06e"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Cyanoformaldehyde.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Cyanoformaldehyde.json"
+sha256 = "6d400f2069a92676a0f56e7cab6e37ab22a040b6434d4902d4ada1a161b03eee"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/cyanoformaldehyde.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/cyanoformaldehyde.xyz"
+sha256 = "c1ba0ca88b1d18fe306c9e0c0155884b0f4799576ae88cf34e7adb7b6f7a4d68"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Cyclobutadiene.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Cyclobutadiene.json"
+sha256 = "6514bae138f721cef1c65902c319b0aceed6497cae928ecb31723b186f88e7a6"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/cyclobutadiene.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/cyclobutadiene.xyz"
+sha256 = "5d8c9d831b6e9d66a83f64da5fd36a895b064534e330d6913e4efb8bc513b537"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Cyclopentadiene.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Cyclopentadiene.json"
+sha256 = "6d2e39fd3fec13a55e8f4b1a7dca60e7d83ca691c65f7d6e69a65ebe902d5d01"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/cyclopentadiene.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/cyclopentadiene.xyz"
+sha256 = "0a0f04c43efea6cff33c9bd5ffd018c9adb119e5c7d5fd1cad07d3757fa980e9"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Cyclopentadienethione.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Cyclopentadienethione.json"
+sha256 = "b824777f44d178e138bc9bc71f2f7e2ff0e9cab50510fb44e44d447743950c63"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/cyclopentadienethione.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/cyclopentadienethione.xyz"
+sha256 = "7989af4b708b46dc7eb3027d35ec49ba8dce7b41d74124f6818bb8808369d148"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Cyclopentadienone.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Cyclopentadienone.json"
+sha256 = "b03776a0484966671aa562ba1d109d75379196dead7443c979340f684d2f8973"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/cyclopentadienone.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/cyclopentadienone.xyz"
+sha256 = "037345b5f5eaf55f39fb2dd19d482d489fde3df9c201eb6fdd86565f1907c690"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Cyclopropene.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Cyclopropene.json"
+sha256 = "9b82ca7e57c9bbff26d38f0a57906948bd97128af25110863e211e086f3ab65d"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/cyclopropene.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/cyclopropene.xyz"
+sha256 = "e95cd62dc3121a5105d437130e46d0344560d9c9a394951e1cb7baa4af642b3c"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Cyclopropenethione.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Cyclopropenethione.json"
+sha256 = "640fd6d22cf83cfc3a8ba88fa4ba05721883d7c01af180da14a6a3d0372b75b1"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/cyclopropenethione.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/cyclopropenethione.xyz"
+sha256 = "4b3c8e7594820535b77671224e859e8c8f063cad41260c5f288c8285d8adf098"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Cyclopropenone.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Cyclopropenone.json"
+sha256 = "797932a41c02b7595c8c8f91f8e65dc5f7be302171b42ad9eab12ecf302b5705"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/cyclopropenone.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/cyclopropenone.xyz"
+sha256 = "c126673edd49eb6dfe16daa6ac343190c680d40534656ac428c731ef72b698c6"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Diazete.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Diazete.json"
+sha256 = "d4ce22c109011dea8cd5f3a687f8291d26b0928ac1cfcaa46fe64d8ddfa16367"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/diazete.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/diazete.xyz"
+sha256 = "2397b9556154ae626defbb82695fc35c82d22694618f9a17ed87709398c87e54"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Diazirine.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Diazirine.json"
+sha256 = "65457a127bb8f63fbdd218576079a3b7883702e8991fb12889bc239a80432c7d"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/diazirine.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/diazirine.xyz"
+sha256 = "8485fa764e0aa958683e79240d3567f0ad84c37d55c3d1eb9b658940e097f80f"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Diazomethane.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Diazomethane.json"
+sha256 = "1012f730b2ee302f36dc3f6adb856eeb8841fb8afacff467ff5d624bca68af17"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/diazomethane_1.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/diazomethane_1.xyz"
+sha256 = "372210458f1d1e428536346ccd749b8ac107ae38d9792962ca182a0e12e6d437"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Difluorodiazirine.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Difluorodiazirine.json"
+sha256 = "9305f72941ebde55b48f25cf0730d6c7776118f8f6c0d163b7d4189c6bc9f8a4"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/difluorodiazirine.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/difluorodiazirine.xyz"
+sha256 = "b4ad55731657e452d3277f01dfbc9aaea522b9dc4ebd96b4b28ec0c74117508e"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Ethylene.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Ethylene.json"
+sha256 = "1c9fb980f33e79e4ae39e9f850f1430343c73fb71c4133fd0f48539a43d19253"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Formaldehyde.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Formaldehyde.json"
+sha256 = "5561156ccee89cf16fc87026994ecd8e99fa460ae09969b8fda3e94c0e1a1156"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Formamide.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Formamide.json"
+sha256 = "72de168cd8baaa4e4707d9ea86a8302ea81afc5ff3a7e87a55464b6a0d285426"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/formamide.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/formamide.xyz"
+sha256 = "f00f3a687b4b740bc5d7ca80f16bd04d3a1fddf36b4ffcf81e8d916db0a1db8d"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Formylfluoride.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Formylfluoride.json"
+sha256 = "af7c1ea70dae64e5bac5daeaf3ac1a51d608845b9a64923a3020ac688f199da9"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/formylfluoride.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/formylfluoride.xyz"
+sha256 = "4cfa945d483ab08db0a7a94a9345ae1bbebed8d437ac96948d61c180a0451103"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Furan.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Furan.json"
+sha256 = "6e30075e6c19a677101244e6f7911a1668c782c43d34270c3daf3cd1eba3c428"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/furan.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/furan.xyz"
+sha256 = "81569196e1f0a100f68aaefd07672141d6835be944bfb27faac44d3194e3dc92"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Glyoxal.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Glyoxal.json"
+sha256 = "482d3c023c072c070fb53e929d79ff5152649adcba0d084ce272f1b1a336225b"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/glyoxal.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/glyoxal.xyz"
+sha256 = "d4b612021f8ac8aea4c815ca621bf131dc26ab373086b20efbb0b43bfa44f09b"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/HCCl.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/HCCl.json"
+sha256 = "d8bae8e71779612429b95bef9133f18c78c39fb2d6ced36c2a2f9f0bdb89324d"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/HCCl.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/HCCl.xyz"
+sha256 = "49648a84850d0a76883349356e097eb45728a93a38cdf5bc73afef390d0f1daf"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/HCF.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/HCF.json"
+sha256 = "ff33f5073e8cb576510201c8033b2460c8d4e2dde1a4b5723f4f33521758842c"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/HCF.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/HCF.xyz"
+sha256 = "96d185fbf4d1de389f61223facda7adcf9561b0c99777180cbcc26fd8e2d6714"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/HPO.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/HPO.json"
+sha256 = "e313330c3d13afa1252a2f9c187e2c8da10635c47e1d22d92eb11e76f5b6f882"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/HPO.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/HPO.xyz"
+sha256 = "1195c9dcfebe546292158e9b8759a1c03b1b23e14b521e1bdc54a48043d53fdc"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/HPS.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/HPS.json"
+sha256 = "282206ca2ababdf5ec8013777fff6b2638c1fd40a2f9384714944a247ed2d657"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/HPS.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/HPS.xyz"
+sha256 = "46188e77578bf8660fb4fec6bf47f44ca5667337ac2bfa4b0de294777a225ea2"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/HSiF.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/HSiF.json"
+sha256 = "611eb5c61e53bdb150cfa2582b579c720eb569466fba9fea110db1a66a894a96"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/HSiF.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/HSiF.xyz"
+sha256 = "0436465748645583420336afe95d80a48c5deeb0ff9a54a3cf9bae31766d0426"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Hexatriene.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Hexatriene.json"
+sha256 = "44bdff39915c533c452d09c6c3f91aaf408f94ea628b2edc78a97ebf5f8da4b6"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/hexatriene.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/hexatriene.xyz"
+sha256 = "52d9d67d40de735f19b298d38edee3bc5a27ead4faf0f6ff33bff304c71b5c87"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Hydrogen_peroxide.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Hydrogen_peroxide.json"
+sha256 = "5efd7c1530d7438e3027bdb172bdaf25994067eb5331a643ee87e3fcecfdfe2e"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/hydrogen_peroxide.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/hydrogen_peroxide.xyz"
+sha256 = "abd9e7ceebd09ace671ca21b1d27660b1933391edd111c4e8d04fbf5e8894e87"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Hydrogen_sulfide.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Hydrogen_sulfide.json"
+sha256 = "5fc5fc21ccbfbeaa096d51f3870bbe26d5bd81909de2e53a5160bc15817791c5"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/hydrogen_sulfide.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/hydrogen_sulfide.xyz"
+sha256 = "2160f0c0cb94fe6c72be3e47c417bbcbfd6dc267c55cc83cf3d47996e6fe4e3c"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Imidazole.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Imidazole.json"
+sha256 = "20bab464ab6f881c2e931b3004d9f2e0958e28cfcd55c391ad18c5a7b43705b0"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/imidazole.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/imidazole.xyz"
+sha256 = "e21a90cfc72cc1e93540e33c12111d2a9458e2011a4e646eebf9aaedfb07c6ee"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Isobutene.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Isobutene.json"
+sha256 = "49f7c7c7821ea51935c201249bbce9f2ff272d153c21d2468e092365740ee941"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/isobutene.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/isobutene.xyz"
+sha256 = "55e953d8ea70603498e37b90b3a16c5e75b94166d4ef86e6a701d14e8559589b"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Ketene.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Ketene.json"
+sha256 = "d90201e7c2d7c03daf81f333d58e3756fea71d14eb9bd9031ef3cf6b406fe39e"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/ketene_1.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/ketene_1.xyz"
+sha256 = "64bea503b441176bf712948346daac1a8fdcf4e48141401fbc65b4a4a32f4147"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Methanimine.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Methanimine.json"
+sha256 = "3ec107060d69e39341bd8eb5d960f2cf369d44d79940be678e3ab78dabd17686"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/methanimine.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/methanimine.xyz"
+sha256 = "6edd2d3a9b8aaab3b81f1714fc629c72e64853e4ca4f270f94759fa2dd3ea502"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Methylenecyclopropene.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Methylenecyclopropene.json"
+sha256 = "8f2f05df062ff1d058fbc08a39bd2f36670fe154a16524164e1ba09cdb8a1e43"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/methylenecyclopropene.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/methylenecyclopropene.xyz"
+sha256 = "6cb59c4a45aed2360e459f41d99413a90232d8324d818117d59c1a8daca50357"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Nitrosomethane.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Nitrosomethane.json"
+sha256 = "6909bb397e2491bfd6b31595c748a1d76d12527b39a93f25fab5ad8420c7e595"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/nitrosomethane_1.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/nitrosomethane_1.xyz"
+sha256 = "f74fdd75d28172196aff184b219aefa2481d6cdd26c0bbbfded22d50d4403185"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Nitrous_acid.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Nitrous_acid.json"
+sha256 = "7ba22c02e4f7c866691d6cc63b357670ba00be46ced802b9f3053f821e341e6e"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/nitrous_acid.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/nitrous_acid.xyz"
+sha256 = "1f731cde3fd9d1280f8bcd20837a02d892e56c9cafde0b8785b48b24cb7c7613"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Nitroxyl.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Nitroxyl.json"
+sha256 = "693b3df4f3f82d8214ad12f02cc3e312e70c87ada1b181f480fb90f317420a73"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/nitroxyl.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/nitroxyl.xyz"
+sha256 = "b0bcc8767eee0aa6d45533a11fd96e58deb7cd1c3be27bb5ac28ae91d9618412"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Oxalyl_fluoride.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Oxalyl_fluoride.json"
+sha256 = "841426462c7135b1bd7f303d54ecb8e748366d34663da5a16de58a75fbed0ffc"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/oxalyl_fluoride.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/oxalyl_fluoride.xyz"
+sha256 = "d1579e1940552cad6de63375a585d55b2fec58c1a4e31acbe0e6fc2a35d8d31e"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Propynal.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Propynal.json"
+sha256 = "a19e2ed8ea724c6126d97bb2b9675a8ec162716b0a05dd5560429de5afe1067b"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/propynal.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/propynal.xyz"
+sha256 = "afcd814993c81560c0257f484ce12358360e663e513c63a9411a0a4b076c444d"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Pyrazine.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Pyrazine.json"
+sha256 = "d5074046677aec5bc2966e3fce94d22616a2b4fd3c596b1ab24cf16cea56a557"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/pyrazine.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/pyrazine.xyz"
+sha256 = "36341ad7c94dd7267aae841ae19724f0faf48638baea01d8fb5424c9de8e080e"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Pyridazine.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Pyridazine.json"
+sha256 = "485773bf269e36a0cd1af92683038571722d994edb670b4883a0def7854a3abe"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/pyridazine.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/pyridazine.xyz"
+sha256 = "5c03eb9c5a31fc5f3e02fb00035ab715246b65356e49c07e12850af3d302bd7d"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Pyridine.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Pyridine.json"
+sha256 = "32c39f26660eea596e1b3a41f83affe789b7f8caee81c0dde6dbef61c2cdf9cd"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Pyridinium.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Pyridinium.json"
+sha256 = "905d513ddb1bbca4d2ed8181dd55fce20c0e7194d7ba9d1d45e3f2264f4677ab"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/pyridinium.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/pyridinium.xyz"
+sha256 = "782b583fb65ce06d743966d5bd9f444f2aa24998c14368119412be98a09b47af"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Pyrimidine.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Pyrimidine.json"
+sha256 = "e5016634ba7f8fd1db4cb673dd94f199c7370b6579f07296ca0cb8c623e4a5b6"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/pyrimidine.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/pyrimidine.xyz"
+sha256 = "e3cb7babe53942641c523217bc9d1b853e5dcb30400d134149b5ded4f6eea5a6"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Pyrrole.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Pyrrole.json"
+sha256 = "08f0b6b71355f033585a53c2850888458ab1bd34695398d987219bc420ab2f71"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/pyrrole.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/pyrrole.xyz"
+sha256 = "3b1951001fac6b3ef9be34185af14cf51226f802d18200684c220187eaeec31c"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/SiCl2.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/SiCl2.json"
+sha256 = "90dac09d7673f843d1d666284cb3689e3951d6cbf005eea6f2791c752b7a007c"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/SiCl2.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/SiCl2.xyz"
+sha256 = "ea6b785620b50919f9e44d2ccb3c7898c5e31d4bbb0ddf45f79073a2f9ad5fb1"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Silylidene.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Silylidene.json"
+sha256 = "48e51646923ddb8b63434da8fc22c9570f2121aafd415812adb9277d95414ff5"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/silylidene.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/silylidene.xyz"
+sha256 = "ea689d48487e42699d6fe7dd004b08ba74f2ba5068d5c2091a056b1d02b861d4"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Streptocyanine-C1.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Streptocyanine-C1.json"
+sha256 = "d355680605d4196297f5571c79b2d5c2f018533fc492b23aa47051a2a9944507"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/streptocyanine-c1.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/streptocyanine-c1.xyz"
+sha256 = "4c4708f84658f5cd632d85a52e479e66774f2444339a6682512b09a120a41e7a"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Streptocyanine-C3.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Streptocyanine-C3.json"
+sha256 = "3b8f1ae8b6bb77f915394df2a531a9e02635e059795ae9ff85cc6b834ff74767"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/streptocyanine-c3.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/streptocyanine-c3.xyz"
+sha256 = "d0bbff5ea4d9a69ca728f01900f971ce9ecdd53b730e92ab8df2b29b629d92b1"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Tetrazine.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Tetrazine.json"
+sha256 = "6bcae9b7b5d122c0c49142f2c227e109ca368e448608769c6d3eaa25598c77f5"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/tetrazine.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/tetrazine.xyz"
+sha256 = "ba6f4ef315ecc632a8f04013aa25ac8f93cb98d814e8ef05aaa315738b98bc1a"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Thioacetone.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Thioacetone.json"
+sha256 = "ac2f681db3e8570169cb20b7f75c7afac25bfc594067406303579f2aa00c589c"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/thioacetone.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/thioacetone.xyz"
+sha256 = "579fea46c96d0fa44d479a0902c423409dd35e3a777347e01b566528f09f8030"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Thioacrolein.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Thioacrolein.json"
+sha256 = "05ec0330e70baf0c4c2a430c359fdff9cd00595b7bc0877affad88dbd88c734e"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/thioacrolein.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/thioacrolein.xyz"
+sha256 = "aff09556f88b1bba02313703a816b4f1fb5c4117a5fe2d832098eb15a65622cf"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Thioformaldehyde-S-oxide.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Thioformaldehyde-S-oxide.json"
+sha256 = "72d6961757ee5afc2cc91a5269604390c74192015cf9eda15d1810f05c13ef27"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/thioformaldehyde-S-oxide.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/thioformaldehyde-S-oxide.xyz"
+sha256 = "b460ed9212175b0b705ec707a5d5fcbc8be61a061eab40246bd10615fd73669a"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Thioformaldehyde.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Thioformaldehyde.json"
+sha256 = "7dde9bda718e0b7edcd61acc0f2bf11d3d803d8127d357ef0c4b75571436c05f"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/thioformaldehyde_1.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/thioformaldehyde_1.xyz"
+sha256 = "f5d5e3e34870a07d3cd2eb57d15b985c5089560db963a7d4d60eadc25544e24a"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Thiophene.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Thiophene.json"
+sha256 = "35edd646136d39ee105007e8b4740e5505ff391a3efbc0a774001694e96133a1"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/thiophene.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/thiophene.xyz"
+sha256 = "21f7098117c0c2f7317de12713c72b2827a8bbe78e757b16226a781a37855857"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Thiopropynal.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Thiopropynal.json"
+sha256 = "365fff68150d6550cea7095b46eade4f9d4a56e2a3316b01437a03f40bfc884b"
+dataset = "quest"
+
+[[file]]
+key = "quest/xyz/thiopropynal.xyz"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/geometries/xyz/thiopropynal.xyz"
+sha256 = "09a8b74907ccf4d77505b8009d615809875b81af791bd2146bf4bf6c0fa90e46"
+dataset = "quest"
+
+[[file]]
+key = "quest/json/MAIN/Water.json"
+url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Water.json"
+sha256 = "a59533efb9d2949b02da89eeb1fbb82f4f2d0dc221ccdcd6e1db45c95a7daec7"
+dataset = "quest"

@@ -45,6 +45,9 @@ PROVISIONAL_CHOICES = (
     "count as equilibrium structures.",
     "UV-Vis tier A0 and A1 tolerances are those of design 2026-11-28 section 2.8, provisional "
     "until a pilot run and a chemist's review.",
+    "UV-Vis tier B asks for one and a half times as many states of each spin as it pairs with "
+    "QUESTDB, plus two, leaves genuine double excitations unpaired, and counts PD states as a "
+    "kind of their own.",
 )
 
 
@@ -207,7 +210,8 @@ def report_problems(results: dict) -> tuple[list[str], list[str]]:
 
 def _uvvis_problems(tier: str, section: dict, errors: list[str], findings: list[str]) -> None:
     """Errors and findings of the UV-Vis tier. A tier A1 section without reference data is
-    neither: it states that nothing was compared."""
+    neither: it states that nothing was compared. Tier B has no pass or fail, so only its
+    failed jobs and its own failure are errors."""
     for part, name in (("a0", "tier A0"), ("a1", "tier A1")):
         sub = section.get(part) or {}
         if "error" in sub:
@@ -219,6 +223,14 @@ def _uvvis_problems(tier: str, section: dict, errors: list[str], findings: list[
                 errors.append(f"{where}: {r['problem']}")
             elif not r.get("passed"):
                 findings.append(f"{where}: outside the tolerance")
+    b = section.get("b") or {}
+    if "error" in b:
+        errors.append(f"{tier} tier B: {b['error']}")
+    for plan in b.get("plans", []):
+        for r in plan["rows"]:
+            for problem in r["problems"]:
+                errors.append(f"{tier} tier B {r['molecule']} {plan['method']}/{plan['basis']}: "
+                              f"{problem}")
 
 
 def _summary(results: dict) -> list[str]:
@@ -414,6 +426,68 @@ def _uvvis(section: dict) -> list[str]:
     for s in a1.get("skipped", []):
         lines += [f"{s['method']} for {s['molecule']} is not compared. The workbench records "
                   f"that it does not run on the GPU in this engine version: {s['reason']}.", ""]
+    return lines + _uvvis_b(section.get("b"))
+
+
+def _uvvis_b(b: dict | None) -> list[str]:
+    lines = ["## UV-Vis, tier B: QUESTDB theoretical best estimates", ""]
+    if b is None:
+        return lines + ["No tier B molecule ran in this profile.", ""]
+    if "error" in b:
+        return lines + [f"The section failed: {b['error']}", ""]
+    lines += ["The reference is QUESTDB's theoretical best estimate in aug-cc-pVTZ (TBE/AVTZ) at "
+              "QUESTDB's CC3/aug-cc-pVTZ structures. The tier reports deviations by kind of "
+              "state and has no pass or fail.", "", b["matching_note"], "", b["category_note"],
+              ""]
+    rows = []
+    for plan in b["plans"]:
+        for category in b["categories"]:
+            s = plan["stats"].get(category)
+            if s:
+                rows.append([plan["method"], plan["basis"], category, str(s["n"]),
+                             f"{s['msd']:+.3f}", f"{s['mad']:.3f}", f"{s['rmsd']:.3f}",
+                             f"{s['max_abs']:.3f}"])
+    if rows:
+        lines += _table(["Method", "Basis", "Kind of state", "States", "MSD (eV)", "MAD (eV)",
+                         "RMSD (eV)", "Largest (eV)"], rows)
+    for plan in b["plans"]:
+        lines += [f"{plan['method']}/{plan['basis']}: {plan['paired']} states paired, of which "
+                  f"{plan['unsafe_left_out']} not safe and left out of the statistics; "
+                  f"{plan['unmatched']} QUESTDB states unmatched; {plan['not_paired']} not "
+                  f"paired by rule; {plan['failed_molecules']} molecules with a failed job.", ""]
+    for s in b["skipped"]:
+        lines += [f"{s['method']} is not compared. The workbench records that it does not run "
+                  f"on the GPU in this engine version: {s['reason']}.", ""]
+    reasons: dict[str, list[str]] = {}
+    for m in b["left_out_molecules"]:
+        reasons.setdefault(m["reason"], []).append(f"{m['molecule']} ({m['group']})")
+    for reason, names in reasons.items():
+        lines += [f"Left out: {', '.join(names)}. {reason[0].upper()}{reason[1:]}.", ""]
+    if b["outside"]:
+        names = ", ".join(f"{m['molecule']} ({m['group']})" for m in b["outside"])
+        lines += [f"Outside the tier, because their point groups are not abelian and their "
+                  f"labels would need correlation tables the tier does not have: {names}.", ""]
+    return lines
+
+
+def _uvvis_b_appendix(b: dict) -> list[str]:
+    lines = []
+    for plan in b.get("plans", []):
+        rows = []
+        for r in plan["rows"]:
+            for s in r["states"]:
+                note = s.get("unmatched") or ("" if s["safe"] else "not safe")
+                rows.append([r["molecule"], s["label"], s["category"], f"{s['tbe_ev']:.3f}",
+                             _f(s.get("computed_ev"), ".3f"), _f(s.get("deviation_ev"), "+.3f"),
+                             note])
+            for s in r["left_out"]:
+                rows.append([r["molecule"], s["label"], "not paired", f"{s['tbe_ev']:.3f}",
+                             "n/a", "n/a", s["reason"]])
+            for problem in r["problems"]:
+                rows.append([r["molecule"], "n/a", "n/a", "n/a", "n/a", "n/a", problem])
+        lines += [f"### UV-Vis tier B, {plan['method']}/{plan['basis']}", ""]
+        lines += _table(["Molecule", "QUESTDB state", "Kind", "TBE/AVTZ (eV)", "Workbench (eV)",
+                         "Deviation (eV)", "Note"], rows)
     return lines
 
 
@@ -599,6 +673,9 @@ def _appendix(tiers: dict) -> list[str]:
                 lines += [f"### {r['molecule']}, {m['method']}", ""]
                 lines += _table(["Mode", "Fundamental (cm-1)", "Grade", "Harmonic (cm-1)",
                                  "In fit"], rows)
+    b = (tiers.get("uv-vis") or {}).get("b")
+    if b:
+        lines += _uvvis_b_appendix(b)
     return lines
 
 

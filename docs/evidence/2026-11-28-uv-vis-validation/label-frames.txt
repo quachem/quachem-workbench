@@ -1,0 +1,41 @@
+# UV-Vis tier B label-frame probe, 2026-12-02, image qcw-engine-test:uvvis (PySCF 2.15.1, GPU4PySCF 1.9.2), RTX 3070.
+# Script: label-frames.py in this folder. CAM-B3LYP/def2-SVPD TDA, 14 singlets and 14 triplets, GPU, with state labels.
+# For each relabelling of the B representations: mean absolute deviation (eV) from QUESTDB TBE/AVTZ over the paired valence states, and unmatched valence states.
+acetone C2v identity: MAD 0.19 unmatched 0/3 B1<->B2: MAD 0.19 unmatched 0/3 (98 s)
+borole C2v identity: MAD 0.17 unmatched 0/9 B1<->B2: MAD 1.35 unmatched 0/9 (81 s)
+ccl2 C2v identity: MAD 0.13 unmatched 0/4 B1<->B2: MAD 1.69 unmatched 0/4 (74 s)
+cf2 C2v identity: MAD 0.24 unmatched 0/2 B1<->B2: MAD 5.20 unmatched 0/2 (24 s)
+carbonic_acid C2v identity: MAD 0.34 unmatched 0/4 B1<->B2: MAD 0.34 unmatched 0/4 (59 s)
+carbonyl_fluoride C2v identity: MAD 0.34 unmatched 0/2 B1<->B2: MAD 0.34 unmatched 0/2 (32 s)
+cyclobutadiene D2h identity: MAD 0.35 unmatched 0/2 B1->B3->B2: MAD 0.35 unmatched 0/2 B2->B1->B3: MAD 3.43 unmatched 0/2 B2->B3->B1: MAD 4.61 unmatched 0/2 B3->B1->B2: MAD 3.43 unmatched 0/2 B3->B2->B1: MAD 4.61 unmatched 0/2 (45 s)
+cyclopentadiene C2v identity: MAD 0.24 unmatched 0/4 B1<->B2: MAD 1.49 unmatched 0/4 (89 s)
+cyclopentadienethione C2v identity: MAD 0.37 unmatched 0/8 B1<->B2: MAD 1.49 unmatched 0/8 (171 s)
+cyclopentadienone C2v identity: MAD 0.29 unmatched 1/7 B1<->B2: MAD 1.39 unmatched 1/7 (104 s)
+cyclopropene C2v identity: MAD 0.17 unmatched 0/4 B1<->B2: MAD 1.09 unmatched 0/4 (41 s)
+cyclopropenethione C2v identity: MAD 0.25 unmatched 0/8 B1<->B2: MAD 0.56 unmatched 0/8 (89 s)
+cyclopropenone C2v identity: MAD 0.37 unmatched 0/9 B1<->B2: MAD 0.97 unmatched 0/9 (46 s)
+diazirine C2v identity: MAD 1.42 unmatched 0/5 B1<->B2: MAD 0.28 unmatched 0/5 (37 s)   <-- another frame fits better
+diazomethane C2v identity: MAD 0.36 unmatched 0/5 B1<->B2: MAD 0.36 unmatched 0/5 (36 s)
+difluorodiazirine C2v identity: MAD 2.01 unmatched 0/5 B1<->B2: MAD 0.26 unmatched 0/5 (38 s)   <-- another frame fits better
+ethylene D2h identity: MAD 4.26 unmatched 0/2 B1->B3->B2: MAD 4.26 unmatched 0/2 B2->B1->B3: MAD 0.30 unmatched 0/2 B2->B3->B1: MAD 1.59 unmatched 0/2 B3->B1->B2: MAD 0.30 unmatched 0/2 B3->B2->B1: MAD 1.59 unmatched 0/2 (39 s)   <-- another frame fits better
+formaldehyde C2v identity: MAD 0.27 unmatched 0/6 B1<->B2: MAD 0.66 unmatched 0/6 (33 s)
+furan C2v identity: MAD 0.29 unmatched 0/4 B1<->B2: MAD 1.19 unmatched 0/4 (80 s)
+hydrogen_sulfide C2v identity: MAD nan unmatched 0/0 B1<->B2: MAD nan unmatched 0/0 (29 s)
+isobutene C2v identity: MAD 0.20 unmatched 0/1 B1<->B2: MAD 0.20 unmatched 0/1 (90 s)
+ketene C2v identity: MAD 0.29 unmatched 0/4 B1<->B2: MAD 0.29 unmatched 0/4 (41 s)
+methylenecyclopropene C2v identity: MAD 0.49 unmatched 0/4 B1<->B2: MAD 1.38 unmatched 0/4 (52 s)
+pyrazine D2h identity: MAD 0.23 unmatched 2/16 B1->B3->B2: MAD 0.46 unmatched 4/16 B2->B1->B3: MAD 0.72 unmatched 2/16 B2->B3->B1: MAD 1.00 unmatched 4/16 B3->B1->B2: MAD 0.86 unmatched 4/16 B3->B2->B1: MAD 0.82 unmatched 4/16 (95 s)
+pyridazine C2v identity: MAD 0.31 unmatched 0/12 B1<->B2: MAD 0.78 unmatched 1/12 (106 s)
+pyridine C2v identity: MAD 0.24 unmatched 1/13 B1<->B2: MAD 0.37 unmatched 2/13 (119 s)
+pyridinium C2v identity: MAD 1.05 unmatched 0/6 B1<->B2: MAD 0.44 unmatched 0/6 (104 s)   <-- another frame fits better
+pyrimidine C2v identity: MAD 0.14 unmatched 0/12 B1<->B2: MAD 0.48 unmatched 0/12 (105 s)
+pyrrole C2v identity: MAD 0.36 unmatched 0/4 B1<->B2: MAD 0.81 unmatched 0/4 (72 s)
+sicl2 C2v identity: MAD 0.16 unmatched 0/2 B1<->B2: MAD 2.41 unmatched 0/2 (67 s)
+silylidene C2v identity: MAD 0.18 unmatched 0/2 B1<->B2: MAD 0.96 unmatched 0/2 (58 s)
+streptocyanine_c1 C2v identity: MAD 0.60 unmatched 0/2 B1<->B2: MAD 3.12 unmatched 0/2 (47 s)
+streptocyanine_c3 C2v identity: MAD 0.61 unmatched 0/2 B1<->B2: MAD 3.14 unmatched 0/2 (80 s)
+tetrazine D2h identity: MAD 1.25 unmatched 1/15 B1->B3->B2: MAD 0.29 unmatched 0/15 B2->B1->B3: MAD 1.46 unmatched 1/15 B2->B3->B1: MAD 0.62 unmatched 0/15 B3->B1->B2: MAD 1.34 unmatched 1/15 B3->B2->B1: MAD 1.49 unmatched 1/15 (70 s)   <-- another frame fits better
+thioacetone C2v identity: MAD 0.21 unmatched 0/4 B1<->B2: MAD 0.21 unmatched 0/4 (125 s)
+thioformaldehyde C2v identity: MAD 0.25 unmatched 0/4 B1<->B2: MAD 0.25 unmatched 0/4 (61 s)
+thiophene C2v identity: MAD 0.33 unmatched 0/5 B1<->B2: MAD 0.79 unmatched 0/5 (122 s)
+water C2v identity: MAD nan unmatched 0/0 B1<->B2: MAD nan unmatched 0/0 (19 s)

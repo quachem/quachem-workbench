@@ -23,18 +23,23 @@ from .tier_gmtkn import (
     run_plan,
 )
 from .tier_gmtkn import TOLERANCE_SOURCE as A1_SOURCE
-from .uvvis import TOLERANCE_SOURCE as UV_VIS_SOURCE
 from .uvvis import (
+    B_BASES,
+    B_METHODS,
     UV_VIS_A0_TOLERANCES,
     UV_VIS_A1_TOLERANCES,
     a1_section,
     load_a0_entries,
     load_a1_entries,
+    load_b_data,
     read_a1_cases,
+    read_quest_molecules,
     read_xyz,
     run_uvvis_a0,
     run_uvvis_a1,
+    run_uvvis_b,
 )
+from .uvvis import TOLERANCE_SOURCE as UV_VIS_SOURCE
 
 TIERS = ("a0", "gmtkn", "c", "uv-vis")
 RESULTS_SCHEMA = "qcw.validation.v1"
@@ -80,6 +85,20 @@ def _uvvis_a0_entries(profile: Profile):
     return _select(load_a0_entries(), profile.uv_vis_a0_molecules, "UV-Vis A0 molecules")
 
 
+def _uvvis_b_entries(profile: Profile):
+    return _select(load_b_data().entries, profile.uv_vis_b, "UV-Vis B molecules")
+
+
+def _uvvis_b_plan(profile: Profile) -> tuple[list[str], list[str]]:
+    """The tier B methods and bases of the profile; an unknown method is a ProfileError."""
+    methods = list(B_METHODS if profile.uv_vis_b_methods is None else profile.uv_vis_b_methods)
+    bases = list(B_BASES if profile.uv_vis_b_bases is None else profile.uv_vis_b_bases)
+    unknown = [m for m in methods if m not in UV_VIS_METHODS]
+    if unknown:
+        raise ProfileError(f"the profile names unknown UV-Vis methods: {unknown}")
+    return methods, bases
+
+
 def _uvvis_a1_entries(profile: Profile) -> list[dict] | None:
     """The profile's tier A1 cases from the reference file, or None when the file does not exist
     yet (the profile's case names cannot be checked then, and the section says so)."""
@@ -123,6 +142,9 @@ def fetch_profile(profile: Profile, fetcher: Fetcher, tiers: tuple[str, ...],
         entries = _uvvis_a1_entries(profile)
         if entries:
             read_a1_cases(entries, sources, fetcher.file)
+        excluded = load_b_data().excluded
+        read_quest_molecules([e for e in _uvvis_b_entries(profile) if e.id not in excluded],
+                             sources, fetcher.file)
     if "c" in tiers:
         fetcher.file(sources["shimanouchi/nbsnsrds39.pdf"])
         data = load_cccbdb(fetcher, profile_molecules(profile), load_cccbdb_lock(),
@@ -200,9 +222,9 @@ def _run_c(profile, fetcher, runner, molecules) -> dict:
             "cccbdb_release": sorted({g.release for g in cccbdb.geometries.values()})}
 
 
-def _run_uvvis(profile, fetcher, runner, sources, a0_entries, a1_entries) -> dict:
-    """The UV-Vis tier: A0 (CPU against GPU) and A1 (Sarkar et al. 2021). A section that fails
-    to load or run keeps its error and the other section still runs."""
+def _run_uvvis(profile, fetcher, runner, sources, a0_entries, a1_entries, b_entries) -> dict:
+    """The UV-Vis tier: A0 (CPU against GPU), A1 (Sarkar et al. 2021) and B (QUESTDB). A
+    section that fails to load or run keeps its error and the other sections still run."""
     section: dict = {}
     methods = (list(UV_VIS_METHODS) if profile.uv_vis_a0_methods is None
                else list(profile.uv_vis_a0_methods))
@@ -230,6 +252,20 @@ def _run_uvvis(profile, fetcher, runner, sources, a0_entries, a1_entries) -> dic
     except Exception as error:
         section["a1"] = {**a1_section([]), "tolerances": UV_VIS_A1_TOLERANCES,
                          "error": _failed(error)["error"]}
+    try:
+        if b_entries:
+            data = load_b_data()
+            methods, bases = _uvvis_b_plan(profile)
+            # The files of a left-out molecule are not downloaded; the section lists the
+            # molecule with the reason.
+            included = [e for e in b_entries if e.id not in data.excluded]
+            section["b"] = run_uvvis_b(
+                runner.run, read_quest_molecules(included, sources, fetcher.file), methods,
+                bases, data, left_out=[e for e in b_entries if e.id in data.excluded])
+    except (FetchError, ChecksumMismatch, JobRunError):
+        raise
+    except Exception as error:
+        section["b"] = {"plans": [], "error": _failed(error)["error"]}
     return section
 
 
@@ -252,7 +288,7 @@ def run_profile(profile: Profile, fetcher: Fetcher, runner: QcwRunner,
     and its reason; the other tiers still run."""
     sources = load_sources()
     datasets = load_datasets()
-    a0_molecules = a0_cases = c_molecules = uv_a0 = uv_a1 = None
+    a0_molecules = a0_cases = c_molecules = uv_a0 = uv_a1 = uv_b = None
     if "a0" in tiers:
         molecules, cases = load_a0()
         a0_cases = _select(cases, profile.psi4_cases, "Psi4 cases")
@@ -262,6 +298,8 @@ def run_profile(profile: Profile, fetcher: Fetcher, runner: QcwRunner,
     if "uv-vis" in tiers:
         uv_a0 = _uvvis_a0_entries(profile)
         uv_a1 = _uvvis_a1_entries(profile)
+        uv_b = _uvvis_b_entries(profile)
+        _uvvis_b_plan(profile)
     started = datetime.now(UTC)
     results: dict = {"schema": RESULTS_SCHEMA, "profile": profile.name,
                      "image_digest": runner.image_digest, "started_at": started.isoformat(),
@@ -277,7 +315,7 @@ def run_profile(profile: Profile, fetcher: Fetcher, runner: QcwRunner,
             lambda: _run_c(profile, fetcher, runner, c_molecules), _failed)
     if "uv-vis" in tiers:
         results["tiers"]["uv-vis"] = _guarded(
-            lambda: _run_uvvis(profile, fetcher, runner, sources, uv_a0, uv_a1), _failed)
+            lambda: _run_uvvis(profile, fetcher, runner, sources, uv_a0, uv_a1, uv_b), _failed)
     finished = datetime.now(UTC)
     results["finished_at"] = finished.isoformat()
     results["compute"] = _compute(getattr(runner, "job_times", {}))

@@ -1741,6 +1741,18 @@
             "title": "Spin",
             "type": "string"
           },
+          "symmetry": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The irreducible representation in the frame of the input structure, for example \"B1u\". Set only by a validation job (validation_symmetry in [calculation.uv_vis]); None otherwise and for a state whose orbitals have no single label.",
+            "title": "Symmetry"
+          },
           "transition_dipole_au": {
             "maxItems": 3,
             "minItems": 3,
@@ -6278,7 +6290,7 @@
             }
           },
           "engine_image": {
-            "default": "qcw-engine:0.3.0",
+            "default": "qcw-engine:0.4.0",
             "title": "Engine Image",
             "type": "string"
           },

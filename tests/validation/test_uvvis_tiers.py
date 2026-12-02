@@ -43,8 +43,8 @@ def _case(*states, basis="aug-cc-pvtz"):
                   tuple(states))
 
 
-def _ref(index, energy, f, method="cam-b3lyp", label="x"):
-    return ReferenceState(method, index, label, energy, f)
+def _ref(index, energy, f, method="cam-b3lyp", label="x", irrep=None):
+    return ReferenceState(method, index, label, energy, f, irrep)
 
 
 def _recording(run, specs):
@@ -205,6 +205,59 @@ def test_uv_vis_a1_asks_for_as_many_states_as_the_last_reference_state_in_the_ca
     assert [r["method"] for r in section["rows"]] == ["b3lyp", "pbe0"]
 
 
+def test_uv_vis_a1_matches_a_state_that_names_its_irrep_within_that_irrep(make_result):
+    run = _labelled_run(make_result, [("A2", 4.0, 0.0), ("B2", 7.0, 0.04), ("A1", 8.0, 0.1),
+                                      ("A1", 9.0, 0.3)])
+    case = _case(_ref(2, 9.0, 0.3, label="2 1A1", irrep="A1"), _ref(1, 4.0, 0.0, irrep="A2"))
+    section = run_uvvis_a1(run, [case])
+    states = section["rows"][0]["states"]
+    assert [(s["irrep"], s["index"], s["computed_ev"]) for s in states] == [
+        ("A1", 2, 9.0), ("A2", 1, 4.0)]
+
+
+def test_uv_vis_a1_asks_for_labels_and_twice_the_states_of_the_irreps_it_matches(make_result):
+    specs = []
+    run = _recording(_labelled_run(make_result, [("A2", 4.0, 0.0), ("A1", 8.0, 0.1)]), specs)
+    run_uvvis_a1(run, [_case(_ref(1, 4.0, 0.0, irrep="A2"), _ref(1, 8.0, 0.1, irrep="A1"))])
+    step = dict(specs[0].uv_vis)
+    assert (step["states"], step["validation_symmetry"]) == (4, True)
+
+
+def test_uv_vis_a1_reports_a_missing_state_of_an_irrep_as_a_problem(make_result):
+    run = _labelled_run(make_result, [("A2", 4.0, 0.0), ("B1", 9.0, 0.0)])
+    section = run_uvvis_a1(run, [_case(_ref(1, 8.0, 0.1, label="1A1", irrep="A1"))])
+    assert section["rows"][0]["problem"] == ("the reference state 1 A1 (1A1) has no computed "
+                                             "singlet state: 0 A1 states were computed")
+
+
+def test_uv_vis_a1_does_not_match_by_irrep_above_an_unlabelled_computed_singlet(make_result):
+    run = _labelled_run(make_result, [(None, 4.0, 0.0), ("A1", 8.0, 0.1)])
+    section = run_uvvis_a1(run, [_case(_ref(1, 8.0, 0.1, label="1A1", irrep="A1"))])
+    assert section["rows"][0]["problem"] == (
+        "the reference state 1 A1 (1A1) cannot be matched: a computed singlet without a label "
+        "lies at or below 8.000 eV")
+
+
+def _labelled_run(make_result, states):
+    """A run(spec) that answers every job with these (label, energy, f) singlets on the GPU."""
+    from pathlib import Path
+
+    from helpers import excited_block, excited_state
+
+    from qchem_workbench.validation.jobs import JobOutcome
+
+    def run(spec):
+        block = excited_block(spec.molecule, [
+            excited_state(k, e, f).model_copy(update={"symmetry": label})
+            for k, (label, e, f) in enumerate(states, 1)]).model_copy(update={"device": "gpu"})
+        result = make_result(-114.0, method="hf", basis="def2-svp", device="gpu",
+                             molecule=spec.molecule)
+        return JobOutcome(spec, "completed", Path("completed-job"),
+                          result.model_copy(update={"excited_states": block}), None)
+
+    return run
+
+
 def test_uv_vis_a1_reports_a_reference_state_the_workbench_did_not_compute_as_a_problem(
         fake_run_uv):
     case = _case(_ref(3, 9.0, 0.3, label="third"))
@@ -245,6 +298,9 @@ def test_uv_vis_a1_reads_its_cases_from_literal_data(tmp_path):
     [case] = read_a1_cases(entries, load_sources(), lambda source: path)
     assert case.basis == "aug-cc-pvtz"
     assert case.states == (ReferenceState("b3lyp", 1, "1A2 n-pi*", 3.9, 0.0),)
+    entries[0]["state"][0]["irrep"] = "A2"
+    [case] = read_a1_cases(entries, load_sources(), lambda source: path)
+    assert case.states[0].irrep == "A2"
 
 
 def test_uv_vis_a1_data_may_name_only_uv_vis_methods(tmp_path):
@@ -267,15 +323,19 @@ def test_the_smoke_profile_runs_formaldehyde_with_cam_b3lyp_and_lists_one_a1_mol
     assert smoke.uv_vis_a0_molecules == ("formaldehyde",)
     assert smoke.uv_vis_a0_methods == ("cam-b3lyp",)
     assert smoke.uv_vis_a1_cases == ("formaldehyde",)
-    assert smoke.uv_vis_b == () and smoke.uv_vis_c == ()
+    assert (smoke.uv_vis_b, smoke.uv_vis_b_methods, smoke.uv_vis_b_bases) == (
+        ("formaldehyde",), ("cam-b3lyp",), ("def2-tzvp",))
+    assert smoke.uv_vis_c == ()
 
 
-def test_the_workstation_and_full_profiles_run_every_uv_vis_a0_and_a1_case():
+def test_the_workstation_and_full_profiles_run_every_uv_vis_a0_a1_and_b_case():
     for name in ("workstation", "full"):
         profile = PROFILES[name]
         assert profile.uv_vis_a0_molecules is None
         assert profile.uv_vis_a0_methods is None
         assert profile.uv_vis_a1_cases is None
+        assert (profile.uv_vis_b, profile.uv_vis_b_methods, profile.uv_vis_b_bases) == (
+            None, None, None)
 
 
 def test_every_profile_names_only_known_uv_vis_a0_molecules_and_methods():
@@ -291,8 +351,17 @@ class _TextFetcher:
 
     def file(self, source):
         path = self.tmp_path / source.key.replace("/", "_")
-        path.write_text(FORMALDEHYDE_XYZ, encoding="utf-8")
+        path.write_text(FORMALDEHYDE_JSON if source.key.endswith(".json") else FORMALDEHYDE_XYZ,
+                        encoding="utf-8")
         return path
+
+
+# Two literal QUESTDB-style records for the smoke profile's tier B molecule.
+FORMALDEHYDE_JSON = (
+    '[{"Molecule": "Formaldehyde ", "State": "^1A_2", "Spin": 1, "V/R": "V", "Type": "npi", '
+    '"TBE/AVTZ": 3.966, "Safe ? (~50 meV)": "Y"}, '
+    '{"Molecule": "Formaldehyde ", "State": "^3A_2", "Spin": 3, "V/R": "V", "Type": "npi", '
+    '"TBE/AVTZ": 3.572, "Safe ? (~50 meV)": "Y"}]')
 
 
 def _runner(run):
@@ -318,6 +387,9 @@ def test_the_smoke_profile_runs_its_uv_vis_a0_jobs_and_skips_a1_without_referenc
     assert section["a1"]["rows"] == []
     assert section["a1"]["no_reference_data"] == NO_A1_DATA
     assert section["a1"]["skipped_cases"] == ["formaldehyde"]
+    [plan] = section["b"]["plans"]
+    assert (plan["method"], plan["basis"], [r["molecule"] for r in plan["rows"]]) == (
+        "cam-b3lyp", "def2-tzvp", ["formaldehyde"])
 
 
 def test_a_profile_that_names_an_unknown_uv_vis_molecule_is_rejected(tmp_path, fake_run_uv):

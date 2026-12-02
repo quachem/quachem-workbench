@@ -6,8 +6,9 @@ subset with the two 3c methods, and tier B with the four def2-TZVP methods on th
 atoms or fewer. ``full`` adds Amino20x4 (up to 36 atoms) for the def2-TZVP methods and the
 PBE0-D3(BJ)/def2-QZVP reproduction on every subset; it runs locally over several nights, or on
 a cluster once the Slurm executor (Plan 3) exists. The UV-Vis tier ("uv-vis") runs formaldehyde
-with CAM-B3LYP in ``smoke`` and every tier A0 molecule and method in the other two profiles; its
-tier A1 cases wait for the transcribed reference data. Workbench choices, provisional.
+with CAM-B3LYP in ``smoke`` (tier A0, and tier B in def2-TZVP) and every tier A0 molecule and
+method and every tier B molecule, method and basis in the other two profiles; its tier A1 cases
+wait for the transcribed reference data. Workbench choices, provisional.
 """
 
 from dataclasses import dataclass
@@ -39,13 +40,16 @@ class Profile:
     gmtkn: tuple[GmtknPlan, ...]
     c_molecules: tuple[str, ...] | None  # None: every molecule in the Shimanouchi selection
     c_methods: tuple[str, ...]
-    # UV-Vis (tier "uv-vis"). None means every molecule, method or case the suite has, and ()
-    # means none. Tiers B and C of the UV-Vis validation are added by later tasks, so no
-    # profile names anything for them yet.
+    # UV-Vis (tier "uv-vis"). None means every molecule, method, basis or case the suite has,
+    # and () means none. uv_vis_b names tier B's molecules (data/uvvis_quest.toml), and its
+    # methods and bases default to validation/uvvis.py B_METHODS and B_BASES. Tier C of the
+    # UV-Vis validation is added by a later task, so no profile names anything for it yet.
     uv_vis_a0_molecules: tuple[str, ...] | None = ()
     uv_vis_a0_methods: tuple[str, ...] | None = ()
     uv_vis_a1_cases: tuple[str, ...] | None = ()
     uv_vis_b: tuple[str, ...] | None = ()
+    uv_vis_b_methods: tuple[str, ...] | None = None
+    uv_vis_b_bases: tuple[str, ...] | None = None
     uv_vis_c: tuple[str, ...] | None = ()
 
 
@@ -64,6 +68,9 @@ PROFILES: dict[str, Profile] = {
         uv_vis_a0_molecules=("formaldehyde",),
         uv_vis_a0_methods=("cam-b3lyp",),
         uv_vis_a1_cases=("formaldehyde",),
+        uv_vis_b=("formaldehyde",),
+        uv_vis_b_methods=("cam-b3lyp",),
+        uv_vis_b_bases=("def2-tzvp",),
     ),
     "workstation": Profile(
         name="workstation",
@@ -84,6 +91,7 @@ PROFILES: dict[str, Profile] = {
         uv_vis_a0_molecules=None,
         uv_vis_a0_methods=None,
         uv_vis_a1_cases=None,
+        uv_vis_b=None,
     ),
     "full": Profile(
         name="full",
@@ -104,5 +112,6 @@ PROFILES: dict[str, Profile] = {
         uv_vis_a0_molecules=None,
         uv_vis_a0_methods=None,
         uv_vis_a1_cases=None,
+        uv_vis_b=None,
     ),
 }
