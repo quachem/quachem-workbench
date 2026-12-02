@@ -64,7 +64,7 @@ def test_a_slurm_script_has_the_documented_directives_and_body():
 #SBATCH --mail-type=END,FAIL
 #SBATCH --mail-user=researcher@example.org
 #SBATCH --qos=normal
-# Written by qchem-workbench 0.1.0 for job {JOB}.
+# Written by Quachem Workbench 0.1.0 for job {JOB}.
 """ + BODY
 
 

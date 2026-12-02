@@ -189,7 +189,7 @@ def email_message(settings: EmailSettings, notice: Notice | Digest) -> EmailMess
     digest = notice if isinstance(notice, Digest) else Digest.of(notice)
     message = EmailMessage()
     if settings.include_names:
-        message["Subject"] = f"[qchem-workbench] {digest.title}"
+        message["Subject"] = f"[Quachem Workbench] {digest.title}"
         if digest.count == 1:
             body = digest.message
         else:
@@ -199,7 +199,7 @@ def email_message(settings: EmailSettings, notice: Notice | Digest) -> EmailMess
     else:
         text = (KIND_TEXT[digest.kind] if digest.count == 1
                 else DIGEST_TEXT[digest.kind].format(n=digest.count))
-        message["Subject"] = f"[qchem-workbench] {text}"
+        message["Subject"] = f"[Quachem Workbench] {text}"
         projects = "Project ID" + ("s" if len(digest.project_ids) > 1 else "")
         body = (f"{text}.\n{projects}: {', '.join(digest.project_ids)}\n"
                 f"Job IDs: {_listed(digest.job_ids, digest.job_ids_total)}")

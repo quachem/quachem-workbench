@@ -165,7 +165,7 @@ MODES_HELP = ("A command never asks a question when an actor label is set (QCW_A
               "pass. Only a person at a console is asked, and only before a consequential "
               "action.")
 app = typer.Typer(cls=QcwGroup, no_args_is_help=True, add_completion=False,
-                  help="qchem-workbench: run quantum-chemistry jobs (working name). "
+                  help="Quachem Workbench: run quantum-chemistry jobs. "
                   + MODES_HELP + " " + EXIT_HELP)
 
 
@@ -450,7 +450,7 @@ def engine_build(
 ) -> None:
     dockerfile = REPO_ROOT / "container" / "engine" / "Dockerfile"
     if not dockerfile.is_file():
-        _fail("engine build needs a source checkout of qchem-workbench", EXIT_ENGINE, as_json)
+        _fail("engine build needs a source checkout of Quachem Workbench", EXIT_ENGINE, as_json)
     command = ["docker", "build", "-f", str(dockerfile), "--target", "engine", "-t", tag,
                str(REPO_ROOT)]
     step = "starting the build"

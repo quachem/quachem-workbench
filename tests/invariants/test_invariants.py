@@ -1582,7 +1582,9 @@ def test_on_windows_no_child_process_of_the_service_opens_a_console_window():
                                 "calling it or as a parameter default")
     assert problems == []
     # The check found every launch site the workbench has; a new one is added here on purpose.
-    assert sites == {("cli/client.py", "start_detached"), ("cli/main.py", "engine_build"),
+    assert sites == {("cli/client.py", "start_detached"),
+                     ("cli/interface_build.py", "ensure_current"),
+                     ("cli/main.py", "engine_build"),
                      ("executors/local.py", "_default_runner"),
                      ("remote/images.py", "_check_disk"),
                      ("remote/images.py", "_local_image_id"),

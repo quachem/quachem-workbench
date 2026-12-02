@@ -12,6 +12,9 @@ that service runs code from another folder than this command line (cli/stale.py)
 says so, prints what a stop would do to the pending jobs, and offers to restart it; a restart
 stops the running service and runs this install's service in this terminal.
 
+In a source checkout, qcw start first rebuilds an interface bundle that is older than its source
+(cli/interface_build.py), so a pull or a branch change never leaves the browser on an old interface.
+
 The service's console children (docker and the other commands it runs) start with
 hidden_window_options (core/processes.py) as they do under autostart, so each gets a console
 with no window: no window opens, and a Ctrl+C in this terminal never reaches a docker command
@@ -50,6 +53,7 @@ from .client import (
     service_running,
 )
 from .common import EXIT_SERVICE, fail
+from .interface_build import ensure_current, serves_checkout_bundle
 from .service_cmds import DemoOption, _stop, has_demo_target, stop_warning
 from .stale import offer_restart
 
@@ -252,6 +256,8 @@ def _start(home: Home, no_browser: bool, demo: bool, restart_if_stale: bool = Fa
     if client is not None:
         _attach(client, no_browser, demo)
         return
+    if serves_checkout_bundle() and (problem := ensure_current(echo)) is not None:
+        fail(f"the workbench cannot show the current interface: {problem}", EXIT_SERVICE, False)
     code = _foreground(home, no_browser, demo)
     if code == EXIT_ALREADY_RUNNING:  # another service took the data folder meanwhile
         try:

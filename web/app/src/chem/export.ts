@@ -107,7 +107,7 @@ export function frequenciesJcamp(name: string, modes: readonly Mode[], factor: n
     `##TITLE=${title}`,
     "##JCAMP-DX=4.24",
     "##DATA TYPE=INFRARED SPECTRUM",
-    "##ORIGIN=qchem-workbench (predicted harmonic frequencies)",
+    "##ORIGIN=Quachem Workbench (predicted harmonic frequencies)",
     // A peak table has no evenly spaced abscissa, so the file has no ##DELTAX.
     "##OWNER=",
     ...(stub ? [`$$ ${STUB_EXPORT_LINE}`, `##LONG DATE=${STUB_EXPORT_LINE}`] : []),

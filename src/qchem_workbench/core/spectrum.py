@@ -146,7 +146,7 @@ def uvvis_jcamp(sticks: Sequence[Stick], fwhm_ev: float, shift_ev: float, *, tit
         f"##TITLE={' '.join(title.split())}",
         "##JCAMP-DX=4.24",
         "##DATA TYPE=UV/VIS SPECTRUM",
-        "##ORIGIN=qchem-workbench (computed vertical excitations, broadened)",
+        "##ORIGIN=Quachem Workbench (computed vertical excitations, broadened)",
         "##OWNER=",
         *(f"$$ {' '.join(c.split())}" for c in comments),
         f"$$ Gaussian broadening, FWHM {_g(fwhm_ev)} eV, on the energy axis",

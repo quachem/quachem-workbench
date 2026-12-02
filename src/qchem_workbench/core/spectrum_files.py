@@ -182,7 +182,7 @@ def ir_jcamp(name: str, result: Result, factor: StartingFactor, fwhm: float) -> 
         f"##TITLE={' '.join(title.split())}",
         "##JCAMP-DX=4.24",
         "##DATA TYPE=INFRARED SPECTRUM",
-        "##ORIGIN=qchem-workbench (predicted harmonic frequencies, broadened)",
+        "##ORIGIN=Quachem Workbench (predicted harmonic frequencies, broadened)",
         "##OWNER=",
         *(f"$$ {c}" for c in comments),
         f"##$QCW SCALE FACTOR={factor.factor:g}",
