@@ -3,7 +3,11 @@
 import os
 import subprocess
 
-from qchem_workbench.cli.interface_build import bundle_problem, ensure_current, serves_checkout_bundle
+from qchem_workbench.cli.interface_build import (
+    bundle_problem,
+    ensure_current,
+    serves_checkout_bundle,
+)
 
 T_BUILD = 1_800_000_000
 
@@ -13,7 +17,8 @@ def checkout(tmp_path, *, source_time: int, built_time: int | None, lock_time: i
     """A web/ folder with one interface source file, the lock file, and optionally a bundle and
     an npm install, each with a fixed modification time."""
     web = tmp_path / "web"
-    files = {"package.json": source_time, "app/src/main.tsx": source_time, "package-lock.json": lock_time}
+    files = {"package.json": source_time, "app/src/main.tsx": source_time,
+             "package-lock.json": lock_time}
     if built_time is not None:
         files["app/dist/index.html"] = built_time
     if installed_time is not None:
@@ -32,7 +37,8 @@ def test_a_bundle_newer_than_every_source_file_is_current(tmp_path):
 
 def test_a_source_file_changed_after_the_build_makes_the_bundle_stale(tmp_path):
     web = checkout(tmp_path, source_time=T_BUILD + 60, built_time=T_BUILD)
-    assert bundle_problem(web) == "the interface source has changed since the interface was last built"
+    assert bundle_problem(web) == (
+        "the interface source has changed since the interface was last built")
 
 
 def test_a_checkout_without_a_bundle_needs_a_build(tmp_path):
@@ -55,7 +61,7 @@ class Npm:
     def __init__(self, codes=None):
         self.calls, self.codes = [], codes or {}
 
-    def __call__(self, argv, cwd, capture_output, text):
+    def __call__(self, argv, cwd, capture_output, text, **options):
         self.calls.append(argv[1:])
         return subprocess.CompletedProcess(argv, self.codes.get(argv[1], 0), "", "boom")
 
