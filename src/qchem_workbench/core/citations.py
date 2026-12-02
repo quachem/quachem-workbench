@@ -8,8 +8,10 @@ class Citation:
     full: str
 
 
-# Each entry is checked against the publisher's page (DOI or arXiv) in Step 5 of Task 13,
-# before any methods paragraph is shown to a researcher.
+# Each entry is checked against the publisher's record (DOI or arXiv) before any methods
+# paragraph is shown to a researcher. Crossref confirmed on 2026-12-01: Yanai et al. 2004
+# (10.1016/j.cplett.2004.06.011), Hirata and Head-Gordon 1999 (10.1016/S0009-2614(99)01149-5)
+# and Casida 1995 (10.1142/9789812830586_0005, pp. 155-192).
 _ALL = [
     Citation("camb3lyp", "Yanai et al., 2004",
              "T. Yanai, D. P. Tew, N. C. Handy, A new hybrid exchange-correlation functional "
