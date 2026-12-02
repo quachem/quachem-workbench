@@ -4206,7 +4206,7 @@ export interface components {
             approval: components["schemas"]["ApprovalLimits"];
             /**
              * Engine Image
-             * @default qcw-engine:0.3.0
+             * @default qcw-engine:0.4.0
              */
             engine_image: string;
             /**

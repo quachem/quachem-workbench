@@ -16,6 +16,8 @@ import subprocess
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
+from ..core.processes import hidden_window_options
+
 CHECKOUT_WEB = Path(__file__).resolve().parents[3] / "web"
 
 # The inputs of `npm run build` in web/: the interface, the 3D editor package it bundles, their
@@ -64,7 +66,8 @@ def serves_checkout_bundle(web: Path = CHECKOUT_WEB) -> bool:
 
 def _needs_install(web: Path) -> bool:
     marker = web / "node_modules" / ".package-lock.json"
-    return not marker.is_file() or (web / "package-lock.json").stat().st_mtime > marker.stat().st_mtime
+    lock = web / "package-lock.json"
+    return not marker.is_file() or lock.stat().st_mtime > marker.stat().st_mtime
 
 
 def ensure_current(echo: Callable[[str], None], web: Path = CHECKOUT_WEB,
@@ -82,7 +85,7 @@ def ensure_current(echo: Callable[[str], None], web: Path = CHECKOUT_WEB,
     steps = ([["ci"]] if _needs_install(web) else []) + [["run", "build"]]
     echo(f"{problem}; rebuilding it with npm in {web} (about a minute)")
     for step in steps:
-        done = run([npm, *step], cwd=web, capture_output=True, text=True)
+        done = run([npm, *step], cwd=web, capture_output=True, text=True, **hidden_window_options())
         if done.returncode != 0:
             tail = "\n".join((done.stdout + done.stderr).strip().splitlines()[-15:])
             return f"`npm {' '.join(step)}` in {web} failed (exit {done.returncode}):\n{tail}"
