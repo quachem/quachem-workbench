@@ -4,11 +4,22 @@
 // (SQZ, DIF and DUP characters), and ##PEAK TABLE=(XY..XY) lists.
 import type { TraceKind } from "./spectrum";
 
+export type JcampAxis = "wavenumber" | "wavelength";
+export type UvVisKind = "absorbance" | "epsilon";
+
 export interface JcampSpectrum {
   title: string;
-  x: number[]; // cm-1
+  x: number[]; // cm-1 for the "wavenumber" axis, nm for the "wavelength" axis
   y: number[];
   kind: TraceKind;
+}
+
+/** A UV-Vis spectrum in nm; a log epsilon table has been converted to epsilon. */
+export interface JcampUvVisSpectrum {
+  title: string;
+  x: number[]; // nm
+  y: number[];
+  kind: UvVisKind;
 }
 
 const SQZ: Record<string, number> = { "@": 0, A: 1, B: 2, C: 3, D: 4, E: 5, F: 6, G: 7, H: 8, I: 9,
@@ -64,6 +75,18 @@ function yKind(declared: string | undefined): TraceKind {
   throw new Error(`the y axis is in ${declared!.trim()}, which the comparison cannot read; it reads transmittance, absorbance and intensity`);
 }
 
+/** What the y axis of a UV-Vis file means; a log epsilon table is reported as epsilon after conversion. */
+function uvVisKind(declared: string | undefined): UvVisKind | "log-epsilon" {
+  const units = (declared ?? "").trim().toUpperCase();
+  if (units === "") return "absorbance";
+  if (/LOG/.test(units)) return "log-epsilon";
+  if (/MOLAR ABSORPTIVITY|L\/\(MOL\*CM\)|L\/MOL\/CM/.test(units)) return "epsilon";
+  if (/ABSORB/.test(units) || units === "A") return "absorbance";
+  throw new Error(`the y axis is in ${declared!.trim()}, which the comparison cannot read; it reads absorbance, molar absorptivity and log epsilon`);
+}
+
+const NM_PER_CM1 = 1e7;
+
 const missing = (line: number) => new Error(`line ${line} has a missing value ("?"), which the comparison cannot read`);
 
 /**
@@ -73,7 +96,9 @@ const missing = (line: number) => new Error(`line ${line} has a missing value ("
  * (src/qchem_workbench/chem/measured.py) follows the same rules; tests/fixtures/jcamp/ holds the
  * files both are tested with.
  */
-export function parseJcamp(text: string): JcampSpectrum {
+export function parseJcamp(text: string, axis: "wavenumber"): JcampSpectrum;
+export function parseJcamp(text: string, axis: "wavelength"): JcampUvVisSpectrum;
+export function parseJcamp(text: string, axis: JcampAxis): JcampSpectrum | JcampUvVisSpectrum {
   const labels = new Map<string, string>();
   const tableLines: [number, string][] = []; // [line number from 1, text]
   let table: "xydata" | "peaks" | null = null;
@@ -142,9 +167,23 @@ export function parseJcamp(text: string): JcampSpectrum {
       }
     }
   }
-  const xUnits = (labels.get("XUNITS") ?? "1/CM").toUpperCase();
-  if (!/1\/CM|CM-1|WAVENUMBER/.test(xUnits)) {
-    throw new Error(`the x axis is in ${labels.get("XUNITS")}, and the comparison needs wavenumbers in 1/cm`);
+  const xUnits = (labels.get("XUNITS") ?? (axis === "wavenumber" ? "1/CM" : "NANOMETERS")).toUpperCase();
+  if (axis === "wavenumber") {
+    if (!/1\/CM|CM-1|WAVENUMBER/.test(xUnits)) {
+      throw new Error(`the x axis is in ${labels.get("XUNITS")}, and the comparison needs wavenumbers in 1/cm`);
+    }
+    return { title: labels.get("TITLE") ?? "", x, y, kind: yKind(labels.get("YUNITS")) };
   }
-  return { title: labels.get("TITLE") ?? "", x, y, kind: yKind(labels.get("YUNITS")) };
+  let xNm: number[];
+  if (/NANOMETER|^NM$/.test(xUnits)) xNm = x;
+  else if (/MICROMETER|MICRON|^UM$/.test(xUnits)) xNm = x.map((v) => v * 1000);
+  else if (/1\/CM|CM-1|WAVENUMBER/.test(xUnits)) {
+    if (x.some((v) => !(v > 0))) throw new Error("a wavenumber in the file is not positive, so it has no wavelength");
+    xNm = x.map((v) => NM_PER_CM1 / v);
+  } else {
+    throw new Error(`the x axis is in ${labels.get("XUNITS")}, and the UV-Vis comparison needs nanometres`);
+  }
+  const kind = uvVisKind(labels.get("YUNITS"));
+  const yOut = kind === "log-epsilon" ? y.map((v) => 10 ** v) : y;
+  return { title: labels.get("TITLE") ?? "", x: xNm, y: yOut, kind: kind === "log-epsilon" ? "epsilon" : kind };
 }

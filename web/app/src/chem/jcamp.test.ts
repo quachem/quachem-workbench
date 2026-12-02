@@ -18,7 +18,7 @@ describe("JCAMP-DX spectra", () => {
   });
 
   it.each(FILES.filter(([, want]) => !("error" in want)))("reads the shared file %s as expected", (name, want) => {
-    const s = parseJcamp(read(name));
+    const s = parseJcamp(read(name), "wavenumber");
     const w = want as { title: string; x: number[]; y: number[]; kind: string };
     expect([s.title, s.kind]).toEqual([w.title, w.kind]);
     s.x.forEach((v, i) => expect(v).toBeCloseTo(w.x[i]!, 9));
@@ -27,6 +27,38 @@ describe("JCAMP-DX spectra", () => {
   });
 
   it.each(FILES.filter(([, want]) => "error" in want))("refuses the shared file %s with a plain message", (name, want) => {
-    expect(() => parseJcamp(read(name))).toThrow((want as { error: string }).error);
+    expect(() => parseJcamp(read(name), "wavenumber")).toThrow((want as { error: string }).error);
+  });
+});
+
+describe("UV-Vis JCAMP-DX spectra in nanometres", () => {
+  it("reads a UV-Vis spectrum in nanometres with log epsilon as molar absorptivity", () => {
+    const s = parseJcamp("##TITLE=uv\n##XUNITS=NANOMETERS\n##YUNITS=LOGARITHM EPSILON\n##PEAK TABLE=(XY..XY)\n254,4.0 280,3.0\n##END=", "wavelength");
+    expect(s).toEqual({ title: "uv", x: [254, 280], y: [10000, 1000], kind: "epsilon" });
+  });
+
+  it("reads micrometres as nanometres and wavenumbers as wavelengths", () => {
+    const um = parseJcamp("##XUNITS=MICROMETERS\n##YUNITS=ABSORBANCE\n##PEAK TABLE=(XY..XY)\n0.25,0.5\n##END=", "wavelength");
+    expect([um.x, um.y, um.kind]).toEqual([[250], [0.5], "absorbance"]);
+    const cm = parseJcamp("##XUNITS=1/CM\n##YUNITS=L/(MOL*CM)\n##PEAK TABLE=(XY..XY)\n40000,100\n##END=", "wavelength");
+    expect([cm.x[0], cm.y, cm.kind]).toEqual([250, [100], "epsilon"]);
+  });
+
+  it("reads the NIST Chemistry WebBook spelling LOG(EPSILON)", () => {
+    const s = parseJcamp("##XUNITS=NANOMETERS\n##YUNITS=LOG(EPSILON)\n##PEAK TABLE=(XY..XY)\n254,2\n##END=", "wavelength");
+    expect([s.y, s.kind]).toEqual([[100], "epsilon"]);
+  });
+
+  it("still refuses a spectrum in nanometres where the IR comparison needs wavenumbers", () => {
+    expect(() => parseJcamp("##XUNITS=NANOMETERS\n##PEAK TABLE=(XY..XY)\n254,1\n##END=", "wavenumber"))
+      .toThrow("the x axis is in NANOMETERS, and the comparison needs wavenumbers in 1/cm");
+  });
+
+  it("reads the service's own UV-Vis export (tests/fixtures/jcamp/uvvis-service-export.jdx)", () => {
+    // Written by uvvis_jcamp for sticks (5.0 eV, f 0.1) and (4.1 eV, f 0.02), 0.3 eV width, no shift.
+    const s = parseJcamp(read("uvvis-service-export.jdx"), "wavelength");
+    expect([s.title, s.kind, s.x.length]).toEqual(["stand-in", "epsilon", 611]);
+    expect([s.x[0], s.x[57], s.x[58], s.x[610]]).toEqual([190, 247, 248, 800]);
+    expect([s.y[0], s.y[1], s.y[57], s.y[58]]).toEqual([6.59442e-28, 1.57813e-26, 8883.59, 8989.27]);
   });
 });

@@ -110,7 +110,7 @@ export function SpectrumView({ job, out, highlightModes = [] }: { job: JobOut; o
       changed.current = true;
       if (/\.(jdx|dx|jcamp)$/i.test(file.name) || text.trimStart().startsWith("##")) {
         // JCAMP-DX states its own units; the plot scales it to 0..1 the same way as a two-column file.
-        const j = parseJcamp(text);
+        const j = parseJcamp(text, "wavenumber");
         const rows = j.x.map((x, i) => `${x} ${j.y[i]}`).join("\n");
         setTraceKind(j.kind);
         setTrace({ ...readSpectrumRows(rows), kind: j.kind, name: (j.title ? `${file.name} (${j.title})` : file.name).slice(0, 200) });
