@@ -30,7 +30,7 @@ All probes ran in image `qcw-engine-test:uvvis` (PySCF 2.15.1, GPU4PySCF 1.9.2) 
 
 ## Engine tests
 
-`engine-tests.txt` records `bash scripts/engine-tests.sh tests/engine/test_engine_excited_stability.py tests/engine/test_engine_excited.py -v -s -rA` on image `sha256:83e6ea85339f105c6771fe79903610384f79646e69b3919f3e4a9b61d3f66fa3`, filtered by the awk program in `docs/evidence/2026-11-28-uv-vis-gpu-agreement/README.md` with `STABILITY`, `UNSTABLE` and `STABLE` lines added. It has 49 passed.
+`engine-tests.txt` records `bash scripts/engine-tests.sh tests/engine/test_engine_excited_stability.py tests/engine/test_engine_excited.py -v -s -rA` on image `sha256:f53fa28290b805e4cf0eea7408cd9a73649818db3bbf2dbe07f69859bc14027c`, filtered by the awk program in `docs/evidence/2026-11-28-uv-vis-gpu-agreement/README.md` with `STABILITY`, `UNSTABLE` and `STABLE` lines added. It has 49 passed.
 
 - On both devices, the TDHF solve drops a root exactly when A + B from a full diagonalisation of `get_ab()` has a negative eigenvalue, for singlets and triplets of ethylene and pyridine: the triplets drop one root each (−0.042579 eV and −0.711819 eV from `get_ab()`), and the singlets drop none. The lowest TDA root of the step matches the lowest eigenvalue of A from `get_ab()` to 1e-6 hartree for ethylene, pyridine and stretched H2.
 - TDHF triplets of ethylene (gas phase) and pyridine (gas phase and ethanol) fail with `ground_state_unstable` and a message that the linear-response calculation found a triplet excitation whose squared energy is zero or negative. The stretched-H2 CIS triplet fails with the TDA message, which states −4.3567 eV.

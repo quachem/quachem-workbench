@@ -1,4 +1,4 @@
-#35 writing image sha256:83e6ea85339f105c6771fe79903610384f79646e69b3919f3e4a9b61d3f66fa3 done
+#35 writing image sha256:f53fa28290b805e4cf0eea7408cd9a73649818db3bbf2dbe07f69859bc14027c done
 #35 naming to docker.io/library/qcw-engine-test:uvvis 0.0s done
 ============================= test session starts ==============================
 platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0 -- /opt/venv/bin/python
@@ -101,8 +101,10 @@ PASSED
 tests/engine/test_engine_excited_stability.py::test_tdhf_singlets_of_ethylene_still_run_and_start_at_7_94801_ev[gpu]
 PASSED
 tests/engine/test_engine_excited_stability.py::test_hf_triplets_of_ethylene_in_ethanol_run_under_full_response[cpu]
+STABLE cpu ethylene hf ethanol triplet 0.438486 eV
 PASSED
 tests/engine/test_engine_excited_stability.py::test_hf_triplets_of_ethylene_in_ethanol_run_under_full_response[gpu]
+STABLE gpu ethylene hf ethanol triplet 0.438468 eV
 PASSED
 tests/engine/test_engine_excited.py::test_cam_b3lyp_tddft_energies_of_formaldehyde_match_a_direct_pyscf_call
 PASSED
@@ -176,4 +178,4 @@ PASSED tests/engine/test_engine_excited.py::test_hartree_fock_tddft_runs_as_tdhf
 PASSED tests/engine/test_engine_excited.py::test_orbital_pair_weights_of_each_state_sum_to_at_most_one_and_list_only_pairs_above_a_tenth
 PASSED tests/engine/test_engine_excited.py::test_min_wavelength_raises_the_state_count_until_the_last_state_reaches_it
 PASSED tests/engine/test_engine_excited.py::test_unconverged_states_fail_the_job_and_keep_the_converged_ones
-======================== 49 passed in 363.80s (0:06:03) ========================
+======================== 49 passed in 364.24s (0:06:04) ========================
