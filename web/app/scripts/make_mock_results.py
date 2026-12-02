@@ -22,6 +22,7 @@ from qchem_workbench.core.bundle import EngineImage, JobBundle
 from qchem_workbench.core.calculation import CalculationRequest, Task, resolve
 from qchem_workbench.core.molecule import Molecule
 from qchem_workbench.core.result import Failure, Result, Vibrations
+from qchem_workbench.core.uvvis import UvVisRequest
 from qchem_workbench.executors.stub import _DIGEST, STUB_IMAGE, stub_result
 
 OUT = Path(__file__).resolve().parents[1] / "src" / "api" / "mock" / "results.json"
@@ -31,9 +32,9 @@ WATER = Molecule.from_xyz("O 0.0000 0.0000 0.1173\nH 0.0000 0.7572 -0.4692\n"
                           "H 0.0000 -0.7572 -0.4692", name="water")
 
 
-def stub(job_id: str, molecule: Molecule, task: Task) -> Result:
+def stub(job_id: str, molecule: Molecule, task: Task, uv_vis: UvVisRequest | None = None) -> Result:
     bundle = JobBundle(job_id=job_id, created_at=STARTED, molecule=molecule,
-                       calculation=resolve(CalculationRequest(task=task)),
+                       calculation=resolve(CalculationRequest(task=task, uv_vis=uv_vis)),
                        image=EngineImage(reference=STUB_IMAGE, digest=_DIGEST), target="stub",
                        route="interface")
     result = stub_result(bundle, STARTED)
@@ -60,6 +61,10 @@ def build() -> dict[str, dict]:
                                  ir_intensities_km_mol=vib.ir_intensities_km_mol,
                                  residual_gradient=vib.residual_gradient),
         "thermochemistry": None})
+    # A finished UV-Vis job: the stub engine's stand-in excited states, in ethanol.
+    results["job-acetophenone-uvvis"] = stub(
+        "job-acetophenone-uvvis", molecule_from_smiles("CC(=O)c1ccccc1", name="acetophenone"),
+        Task.OPT_FREQ, UvVisRequest(solvent="ethanol"))
     # A failed calculation, with the engine's reason and suggestions.
     failed = stub("job-scf-failed", WATER, Task.SINGLE_POINT)
     results["job-scf-failed"] = Result(
@@ -70,6 +75,13 @@ def build() -> dict[str, dict]:
                                      "Start from a cleaned-up geometry."),
                         last_energy_hartree=-76.2),
         provenance=failed.provenance.model_copy(update={"route": "cli", "actor": "claude-code"}))
+    # A UV-Vis step that failed after its opt-freq finished: the ground-state results stay.
+    step = stub("job-uvvis-step-failed", WATER, Task.OPT_FREQ)
+    results["job-uvvis-step-failed"] = step.model_copy(update={
+        "status": "failed",
+        "failure": Failure(reason="excited_states_not_converged",
+                           message="3 of 5 excited states converged",
+                           suggestions=("Ask for fewer states or loosen the convergence.",))})
     # Validate every result as the service would read it.
     results = {k: Result.model_validate_json(v.model_dump_json()) for k, v in results.items()}
     return {
@@ -82,5 +94,6 @@ def build() -> dict[str, dict]:
 if __name__ == "__main__":
     OUT.parent.mkdir(parents=True, exist_ok=True)
     data = build()
-    OUT.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    OUT.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8",
+                   newline="\n")
     print(f"wrote {len(data)} stub-engine results to {OUT}", file=sys.stderr)

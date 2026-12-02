@@ -22,6 +22,18 @@ SMILES = {"O": "water", "CC=O": "acetaldehyde", "C=CO": "vinyl alcohol", "C1CO1"
           "C=C": "ethene", "CO": "methanol", "O.C": "water and methane"}
 
 
+def basis_list_text() -> str:
+    """Every basis set name the service searches, with its display name and the elements it
+    covers, as the text of basis.json (the mock's basis set list and check)."""
+    data = basis._shipped()
+    shown = basis.searchable_names(data)
+    names = []
+    for _, (name, display) in shown.items():
+        elements = basis.basis_elements(name, data)
+        names.append([name, display, " ".join(sorted(elements)) if elements else ""])
+    return json.dumps(sorted(names), separators=(",", ":")) + "\n"
+
+
 def main() -> None:
     methods = methods_out()
     prepared = {}
@@ -31,17 +43,7 @@ def main() -> None:
     (FOLDER / "methods.json").write_text(
         json.dumps(methods.model_dump(mode="json"), indent=2, ensure_ascii=False) + "\n",
         encoding="utf-8", newline="\n")
-    # Every basis set name the service searches, with its display name and the elements it
-    # covers, for the mock's basis set list and check.
-    data = basis._shipped()
-    shown = basis.searchable_names(data)
-    names = []
-    for _, (name, display) in shown.items():
-        elements = basis.basis_elements(name, data)
-        names.append([name, display, " ".join(sorted(elements)) if elements else ""])
-    (FOLDER / "basis.json").write_text(
-        json.dumps(sorted(names), separators=(",", ":")) + "\n",
-        encoding="utf-8", newline="\n")
+    (FOLDER / "basis.json").write_text(basis_list_text(), encoding="utf-8", newline="\n")
     (FOLDER / "prepared.json").write_text(
         json.dumps({k: v.model_dump(mode="json") for k, v in prepared.items()}, indent=2) + "\n",
         encoding="utf-8", newline="\n")

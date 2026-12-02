@@ -12,7 +12,7 @@ import type { paths } from "./schema";
 import { readSse } from "./sse";
 import type {
   ApprovalLimits, ArchiveLinkOut, PaperLinkOut, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut, ProjectIn, ProjectPatch,
-  ProjectOut, RebuildOut, RegisterIn, ResultOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, StartMode, StartModeOut, ServiceOut, SetOut, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, SetPage, Settings, SettingsPatch, SubmissionIn, SubmissionOut, TargetOut,
+  ProjectOut, RebuildOut, RegisterIn, ResultOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, UvVisAnnotations, UvVisAnnotationsIn, StartMode, StartModeOut, ServiceOut, SetOut, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, SetPage, Settings, SettingsPatch, SubmissionIn, SubmissionOut, TargetOut,
   ProgressOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn, TargetConfig,
 } from "./types";
 
@@ -151,6 +151,13 @@ export class HttpWorkbench implements WorkbenchApi {
   }
   saveIrAnnotations(job_id: string, body: IrAnnotationsIn, options: { keepalive?: boolean } = {}): Promise<IrAnnotations> {
     return this.call(() => this.client.PUT("/api/v1/jobs/{job_id}/ir-annotations",
+      { params: { path: { job_id } }, body, keepalive: options.keepalive ?? false }));
+  }
+  uvVisAnnotations(job_id: string): Promise<UvVisAnnotations> {
+    return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/uv-vis-annotations", { params: { path: { job_id } } }));
+  }
+  saveUvVisAnnotations(job_id: string, body: UvVisAnnotationsIn, options: { keepalive?: boolean } = {}): Promise<UvVisAnnotations> {
+    return this.call(() => this.client.PUT("/api/v1/jobs/{job_id}/uv-vis-annotations",
       { params: { path: { job_id } }, body, keepalive: options.keepalive ?? false }));
   }
   cancel(job_id: string): Promise<JobOut> {

@@ -229,6 +229,28 @@
         "--no-input"
       ]
     },
+    "qcw jobs spectrum": {
+      "options": [
+        "--actor",
+        "--force",
+        "--format",
+        "--json",
+        "--kind",
+        "--no-input",
+        "--out"
+      ]
+    },
+    "qcw jobs uv-vis-bands": {
+      "options": [
+        "--actor",
+        "--clear",
+        "--fwhm",
+        "--json",
+        "--no-input",
+        "--set",
+        "--shift"
+      ]
+    },
     "qcw jobs wait": {
       "options": [
         "--actor",

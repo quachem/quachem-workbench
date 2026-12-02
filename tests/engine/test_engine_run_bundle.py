@@ -272,3 +272,16 @@ def test_gpu_frequency_job_on_planar_ammonia_is_not_a_minimum_and_has_no_thermoc
     assert result.vibrations.imaginary_count == 1
     assert result.vibrations.is_minimum is False
     assert result.thermochemistry is None
+
+
+def test_an_opt_job_with_a_uv_vis_step_writes_states_at_its_optimised_structure(make_bundle, water):
+    from qchem_workbench.core.result import read_result
+    from qchem_workbench.runner.run import run_bundle
+    bundle = make_bundle(water, task="opt", method="hf", basis="def2-svp", device="cpu",
+                         uv_vis={"method": "hf", "basis": "def2-svp", "states": 3})
+    assert run_bundle(bundle) == 0
+    r = read_result(bundle / "output" / "result.json")
+    assert r.excited_states.molecule_hash == r.final_molecule.content_hash
+    assert r.final_molecule.content_hash != water.content_hash
+    assert len(r.excited_states.states) == 3
+    assert r.provenance.settings_uv_vis["method"].value == "hf"

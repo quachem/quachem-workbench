@@ -44,3 +44,62 @@ def test_an_unreadable_record_is_reported_with_its_file(tmp_path):
     (tmp_path / "researcher" / "ir.json").write_text("{", encoding="utf-8")
     with pytest.raises(CorruptRecord, match="ir.json is not a readable IR record"):
         IrAnnotationStore(tmp_path).load()
+
+
+# The UV-Vis record ------------------------------------------------------------------------------
+
+def test_saved_uv_vis_bands_read_back_as_they_were_written(tmp_path):
+    from qchem_workbench.storage.annotations import Band, UvVisAnnotations, UvVisAnnotationStore
+
+    store = UvVisAnnotationStore(tmp_path)
+    store.save(UvVisAnnotations(bands=[Band(wavelength_nm=254.0, epsilon=12000.0,
+                                            label="benzenoid")],
+                                trace=None, fwhm_ev=0.25, shift_ev=-0.1, axis="nm"))
+    loaded = store.load()
+    assert (loaded.bands[0].wavelength_nm, loaded.fwhm_ev, loaded.shift_ev) == (254.0, 0.25, -0.1)
+    assert (tmp_path / "researcher" / "uv-vis.json").is_file()
+
+
+def test_a_broadening_width_of_zero_is_refused_with_the_reason():
+    from qchem_workbench.storage.annotations import UvVisAnnotations
+
+    with pytest.raises(ValueError, match="between 0.01 and 2 eV"):
+        UvVisAnnotations(bands=[], trace=None, fwhm_ev=0.0, shift_ev=0.0, axis="nm")
+
+
+def test_an_energy_shift_beyond_three_ev_is_refused_with_the_reason():
+    from qchem_workbench.storage.annotations import UvVisAnnotations
+
+    with pytest.raises(ValueError, match="between -3 and 3 eV"):
+        UvVisAnnotations(shift_ev=3.5)
+
+
+def test_a_uv_vis_trace_over_twenty_thousand_points_is_refused_with_the_reason():
+    from qchem_workbench.storage.annotations import UvVisTrace
+
+    with pytest.raises(ValueError, match="at most 20000 points, so thin it or cut it to 190-800"):
+        UvVisTrace(name="t", kind="absorbance", x_nm=[300.0] * 20001, y=[0.1] * 20001)
+
+
+def test_more_than_two_thousand_uv_vis_bands_are_refused_with_the_reason():
+    from qchem_workbench.storage.annotations import Band, UvVisAnnotations
+
+    with pytest.raises(ValueError, match="at most 2000 bands"):
+        UvVisAnnotations(bands=[Band(wavelength_nm=254.0)] * 2001)
+
+
+def test_an_unreadable_uv_vis_record_is_reported_with_its_file(tmp_path):
+    from qchem_workbench.storage.annotations import UvVisAnnotationStore
+
+    (tmp_path / "researcher").mkdir()
+    (tmp_path / "researcher" / "uv-vis.json").write_text("{", encoding="utf-8")
+    with pytest.raises(CorruptRecord, match="uv-vis.json is not a readable UV-Vis record"):
+        UvVisAnnotationStore(tmp_path).load()
+
+
+@pytest.mark.parametrize("wavelength", [0.0, -250.0])
+def test_a_uv_vis_trace_point_at_or_below_zero_nm_is_refused(wavelength):
+    from qchem_workbench.storage.annotations import UvVisTrace
+
+    with pytest.raises(ValueError, match="greater than 0"):
+        UvVisTrace(name="t", kind="absorbance", x_nm=[300.0, wavelength], y=[0.1, 0.2])

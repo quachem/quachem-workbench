@@ -108,6 +108,220 @@
       "title": "EnginePatch",
       "type": "object"
     },
+    "ExcitedState": {
+      "additionalProperties": false,
+      "properties": {
+        "converged": {
+          "title": "Converged",
+          "type": "boolean"
+        },
+        "energy_ev": {
+          "exclusiveMinimum": 0,
+          "title": "Energy Ev",
+          "type": "number"
+        },
+        "energy_hartree": {
+          "exclusiveMinimum": 0,
+          "title": "Energy Hartree",
+          "type": "number"
+        },
+        "index": {
+          "description": "1-based, in order of energy within the step.",
+          "minimum": 1,
+          "title": "Index",
+          "type": "integer"
+        },
+        "oscillator_strength": {
+          "description": "0 for a triplet.",
+          "minimum": 0,
+          "title": "Oscillator Strength",
+          "type": "number"
+        },
+        "overlap_lambda": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Overlap Lambda"
+        },
+        "pairs": {
+          "description": "Pairs of weight 0.1 or more, strongest first.",
+          "items": {
+            "$ref": "#/$defs/OrbitalPair"
+          },
+          "title": "Pairs",
+          "type": "array"
+        },
+        "spin": {
+          "enum": [
+            "singlet",
+            "triplet"
+          ],
+          "title": "Spin",
+          "type": "string"
+        },
+        "transition_dipole_au": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Transition Dipole Au",
+          "type": "array"
+        },
+        "wavelength_nm": {
+          "exclusiveMinimum": 0,
+          "title": "Wavelength Nm",
+          "type": "number"
+        }
+      },
+      "required": [
+        "index",
+        "spin",
+        "energy_ev",
+        "energy_hartree",
+        "wavelength_nm",
+        "oscillator_strength",
+        "transition_dipole_au",
+        "pairs",
+        "converged"
+      ],
+      "title": "ExcitedState",
+      "type": "object"
+    },
+    "ExcitedStates": {
+      "additionalProperties": false,
+      "properties": {
+        "approximation": {
+          "enum": [
+            "tddft",
+            "tda"
+          ],
+          "title": "Approximation",
+          "type": "string"
+        },
+        "basis": {
+          "title": "Basis",
+          "type": "string"
+        },
+        "device": {
+          "enum": [
+            "cpu",
+            "gpu"
+          ],
+          "title": "Device",
+          "type": "string"
+        },
+        "device_reason": {
+          "title": "Device Reason",
+          "type": "string"
+        },
+        "gpu": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GpuInfo"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "gpu_mode": {
+          "anyOf": [
+            {
+              "enum": [
+                "normal",
+                "synchronous"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Gpu Mode"
+        },
+        "ground_state_energy_hartree": {
+          "description": "The step's own SCF energy, with PCM when solvated.",
+          "title": "Ground State Energy Hartree",
+          "type": "number"
+        },
+        "method": {
+          "description": "A key of UV_VIS_METHODS.",
+          "title": "Method",
+          "type": "string"
+        },
+        "molecule_hash": {
+          "title": "Molecule Hash",
+          "type": "string"
+        },
+        "solvation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Solvation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "None: gas phase."
+        },
+        "states": {
+          "items": {
+            "$ref": "#/$defs/ExcitedState"
+          },
+          "title": "States",
+          "type": "array"
+        },
+        "states_computed": {
+          "description": "The requested number plus the extra states, per spin.",
+          "title": "States Computed",
+          "type": "integer"
+        },
+        "states_requested": {
+          "title": "States Requested",
+          "type": "integer"
+        },
+        "unconverged_extra_states": {
+          "description": "Extra states that did not converge and were dropped.",
+          "title": "Unconverged Extra States",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "method",
+        "basis",
+        "approximation",
+        "solvation",
+        "states",
+        "states_requested",
+        "states_computed",
+        "unconverged_extra_states",
+        "ground_state_energy_hartree",
+        "molecule_hash",
+        "device",
+        "device_reason",
+        "gpu",
+        "gpu_mode"
+      ],
+      "title": "ExcitedStates",
+      "type": "object"
+    },
     "Failure": {
       "properties": {
         "last_energy_hartree": {
@@ -135,7 +349,9 @@
             "gpu_unavailable",
             "engine_error",
             "engine_crashed",
-            "engine_patch_record_invalid"
+            "engine_patch_record_invalid",
+            "excited_states_not_converged",
+            "ground_state_unstable"
           ],
           "title": "Reason",
           "type": "string"
@@ -332,6 +548,41 @@
       "title": "OptimisationStep",
       "type": "object"
     },
+    "OrbitalPair": {
+      "additionalProperties": false,
+      "description": "One occupied-to-virtual orbital pair of an excited state and its weight.",
+      "properties": {
+        "label": {
+          "description": "For example \u201cHOMO\u22121 \u2192 LUMO\u201d.",
+          "title": "Label",
+          "type": "string"
+        },
+        "occupied": {
+          "description": "0-based index of the occupied molecular orbital.",
+          "title": "Occupied",
+          "type": "integer"
+        },
+        "virtual": {
+          "description": "0-based index of the virtual molecular orbital.",
+          "title": "Virtual",
+          "type": "integer"
+        },
+        "weight": {
+          "maximum": 1.0000001,
+          "minimum": 0,
+          "title": "Weight",
+          "type": "number"
+        }
+      },
+      "required": [
+        "occupied",
+        "virtual",
+        "label",
+        "weight"
+      ],
+      "title": "OrbitalPair",
+      "type": "object"
+    },
     "Orbitals": {
       "properties": {
         "homo_hartree": {
@@ -478,6 +729,21 @@
           "title": "Settings",
           "type": "object"
         },
+        "settings_uv_vis": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/ResolvedSetting"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Settings Uv Vis"
+        },
         "started_at": {
           "format": "date-time",
           "title": "Started At",
@@ -599,6 +865,42 @@
         "provisional"
       ],
       "title": "ResolvedSetting",
+      "type": "object"
+    },
+    "Solvation": {
+      "additionalProperties": false,
+      "properties": {
+        "epsilon": {
+          "title": "Epsilon",
+          "type": "number"
+        },
+        "epsilon_optical": {
+          "title": "Epsilon Optical",
+          "type": "number"
+        },
+        "equilibrium": {
+          "const": "non-equilibrium",
+          "title": "Equilibrium",
+          "type": "string"
+        },
+        "model": {
+          "const": "IEF-PCM",
+          "title": "Model",
+          "type": "string"
+        },
+        "solvent": {
+          "title": "Solvent",
+          "type": "string"
+        }
+      },
+      "required": [
+        "model",
+        "solvent",
+        "epsilon",
+        "epsilon_optical",
+        "equilibrium"
+      ],
+      "title": "Solvation",
       "type": "object"
     },
     "StructureRecord": {
@@ -874,6 +1176,17 @@
       "default": null,
       "title": "Energy Hartree"
     },
+    "excited_states": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ExcitedStates"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "failure": {
       "anyOf": [
         {
@@ -895,6 +1208,11 @@
         }
       ],
       "default": null
+    },
+    "ground_state_complete": {
+      "default": false,
+      "title": "Ground State Complete",
+      "type": "boolean"
     },
     "job_id": {
       "title": "Job Id",
@@ -989,8 +1307,11 @@
       "title": "Scf Converged"
     },
     "schema_version": {
-      "const": 1,
-      "default": 1,
+      "default": 2,
+      "enum": [
+        1,
+        2
+      ],
       "title": "Schema Version",
       "type": "integer"
     },

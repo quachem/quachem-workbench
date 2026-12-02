@@ -117,6 +117,33 @@ For a chemist checking the numbers:
 
 Every validation job goes through `qcw run --json` to a workbench service, because the suite exists to show that the researchers' path computes correct results. That service uses its own data folder (`validation-runs/service-home`). A job whose image digest differs from the pinned one stops the suite. The resume key leaves out the GPU model, which provenance records.
 
+### UV-Vis references and their programs
+
+Tier A1 for UV-Vis compares the workbench with the published TD-DFT excitation energies and oscillator strengths of Sarkar et al. 2021 for B3LYP, PBE0 and CAM-B3LYP in aug-cc-pVTZ. The authors computed these values with Gaussian 16 (Revision A.03), using a frozen core and the ultrafine grid, and the suite compares length-gauge oscillator strengths; the program is recorded as provenance only. Gaussian's B3LYP uses VWN functional III, the RPA fit ([gaussian.com/dft](https://gaussian.com/dft/)), which is the correlation in the workbench's B3LYP (Libxc 402, spec section 4), so tier A1 needs no VWN5 method. PySCF does not freeze the core by default, so the comparison either matches the paper's frozen core or states the difference.
+
+Geometries and state labels come from QUESTDB at commit `dc2ce7b5b26f9763c808cd06d7abd3de06974b6f`, which its `LICENSE` file licenses as CC BY-SA 4.0. The suite downloads the files at run time and does not redistribute them. The ten XYZ files below are CC3(Full)/aug-cc-pVTZ structures, the level the paper states. Figure 1 of the paper prints each state's symmetry without its spin, so the singlet valence assignments come from matching those labels in order to QUESTDB's singlet states.
+
+| Molecule | Singlet valence states | QUESTDB XYZ |
+|---|---|---|
+| Formaldehyde (smoke profile) | 1¹A₂ nπ*; second A₁ unconfirmed (QUESTDB's ππ* ¹A₁ only if the paper skips the ¹A₂ and ¹B₁ states between) | `formaldehyde_1.xyz` |
+| Ethylene | ¹B₁u ππ* | `ethylene.xyz` |
+| Ketene | 1¹A₂ ππ*, ¹A₁ ππ* | `ketene_1.xyz` |
+| Diazomethane | ¹A₂ ππ*, ¹A₁ ππ* | `diazomethane_1.xyz` |
+| Carbon monoxide | ¹Π nπ*, ¹Σ⁻ ππ*, ¹Δ ππ* | `carbon_monoxide.xyz` |
+| Diazirine | ¹B₁ nπ*, ¹A₂ σπ* | `diazirine.xyz` |
+| Difluorocarbene (CF2) | ¹B₁ | `CF2.xyz` |
+| Silylidene (H2CSi) | ¹A₂ ππ*, ¹B₂ nπ* | `silylidene.xyz` |
+| Hydrogen chloride | ¹Π | `hydrogen_chloride.xyz` |
+| Boron monofluoride | ¹Π nπ* | `BF.xyz` |
+
+The spectrum's absorptivity constant is 4.318999 × 10⁻⁹ in f = C ∫ε dν̃, with ε in L mol⁻¹ cm⁻¹ and ν̃ in cm⁻¹. It is derived as 1000 ln 10 / (N_A π r_e) with CODATA 2022 from the definition of f as the integrated absorption cross-section divided by a classical oscillator's (Hilborn 1982).
+
+The following items are open and must be confirmed from the supporting information before transcription:
+
+- The Sarkar et al. energies are in SI Table S6 and the oscillator strengths in SI Tables S10–S12, as the main text states. Each state's assignment, including formaldehyde's second A₁, must be confirmed there.
+- The QUESTDB coordinates must be checked against the SI coordinates.
+- The table in Jacquemin et al. 2009 or its SI that holds the experimental band maxima and solvents is not yet identified.
+
 ## Chemistry defaults (provisional)
 
 Every default here is provisional until the chemist collaborator reviews it. The code records each source beside its value (`DEFAULTS`, `MethodSpec`, `PREPARATION_DEFAULTS`), and `docs/chemist-review.md` lists them.
@@ -199,6 +226,28 @@ The starting factor is the one saved with the job, else the workbench's fitted f
 
 `spectra.csv` (`storage/paper.py`) uses one factor and line width per level of theory, so it never mixes scaled and unscaled curves at one level.
 
+### UV-Vis display defaults
+
+The UV-Vis curve broadens each computed excitation with a Gaussian of 0.3 eV FWHM on the energy axis, shows 190 to 800 nm, pairs a measured band with a state only when the state's oscillator strength is at least 0.01, lists an orbital pair when its weight in the state is at least 0.1, and applies no energy shift unless you set one. A pair's weight is its positive X² − Y² term divided by the sum of the state's positive terms (X² for TDA), because X² − Y² terms can be negative and normalising them as they are can give a single pair a weight above 1. Each value is a workbench display choice, provisional until the chemist collaborator reviews it (design section 2.5, `docs/superpowers/specs/2026-11-28-spectroscopy-and-transition-states-design.md`). The arithmetic is in `core/spectrum.py`, with its constant sourced from Hilborn, Am. J. Phys. 1982, 50, 982, and tested against `tests/fixtures/uvvis-spectrum.json`.
+
+The width and the shift you choose are saved with the job in `researcher/uv-vis.json`, with any measured bands and trace. The job's methods paragraph, the job set's methods text and every UV-Vis export (`GET /jobs/{job_id}/spectrum`, `qcw jobs spectrum` and the download for a paper) use the saved values and state them. The job set's methods text describes jobs with different widths or shifts in separate paragraphs. A result whose UV-Vis step failed has no UV-Vis export, and asking for one gives the reason (404 from the API).
+
+### A failed UV-Vis step
+
+The step fails with `ground_state_unstable` when the restricted ground state is unstable for the spin and approximation it computes. PySCF 2.15.1 and GPU4PySCF 1.9.2 drop such roots without an error: full response (TDDFT, TDHF) keeps only roots with ω² > 0, and TDA keeps only roots above `positive_eig_threshold`, 1e-3 hartree. Before this check, a TDHF triplet job on ethylene reported 8.642 eV as its lowest triplet where CIS gives 3.585 eV.
+
+The check depends on the approximation:
+
+- TDA: the step runs the TD calculation with the engines' filter turned off, so its own Davidson solve reports the lowest eigenvalue of A. A root below zero shows that the restricted ground state is unstable, and the job fails. A root from zero up to 1e-3 hartree is too close to zero for the step to report reliably, and the job fails with a message that says so. The 1e-3 hartree limit is a workbench choice that keeps the engines' value, provisional.
+- TDDFT and TDHF: the step reads the subspace solve of the TD calculation itself. While the calculation runs, the step replaces the engines' `TDDFT_subspace_eigen_solver` with a wrapper that asks for every root of the subspace, records any root that the ω² > 0 filter drops, and returns the roots the engine would have returned, so the spectrum does not change. The matrix whose eigenvalues are ω² is congruent to the projection of A + B, the stability matrix of the restricted ground state for real rotations of that spin (Bauernschmitt and Ahlrichs, J. Chem. Phys. 1996, 104, 9047), so by Sylvester's law of inertia a dropped root proves that A + B has a direction with a non-positive value. The job fails on any dropped root. The check uses the TD calculation's own matrix-vector product on the step's device, with the step's non-equilibrium solvent response and exchange-correlation kernel, and it adds no solve of its own.
+- A − B: when it is not positive definite, the ground state is unstable toward complex orbital rotations and the Cholesky factorisation of its projection fails. PySCF 2.15.1 catches the LinAlgError inside its solver and then raises a RuntimeError on a fresh start, or restarts from the previous Ritz vectors without an error. GPU4PySCF 1.9.2 raises a RuntimeError, or continues with NaN when the lowest eigenvalue is above -1e-4. A singular trial subspace fails the same way, so the wrapper computes the eigenvalues of the small projected matrix a − b and reports `ground_state_unstable` only when the lowest is below -1e-5 hartree (a fixed workbench choice equal to the default TD `conv_tol`, provisional), which proves the complex instability. Otherwise the engine handles its own error, and a non-finite result on the GPU ends as an engine error. The wrapper raises a private exception at the first dropped root or proven complex instability, so the TD calculation stops early.
+
+The workbench uses this check in place of PySCF's wavefunction stability analysis (`mf.stability`), which uses the equilibrium solvent response and has no test for the TDA matrix. A singlet job checks only the singlet matrices, so HF singlet spectra of molecules whose restricted ground state is triplet-unstable, such as ethylene, still run. A TDA job fails only when A itself has a low eigenvalue, so the failure for a full-response triplet or complex instability suggests TDA (Peach, Williamson and Tozer, J. Chem. Theory Comput. 2011, 7, 3578). The check sees only the directions that the TD calculation's Davidson solve reaches, so an instability in a direction that the solve never reaches goes undetected, the same limit as a root that the solve misses, which the step's three extra roots address. The probes and engine tests are in `docs/evidence/2026-12-01-uv-vis-stability`.
+
+When the ground-state task finishes and only the UV-Vis step fails, the job is failed with the step's reason, and its result keeps everything the ground-state task produced (the structure, energies, dipole, orbitals, frequencies and thermochemistry), plus the converged excited states when the reason is `excited_states_not_converged` (`runner/run.py`).
+
+The runner sets `ground_state_complete` on the result, and a failed result carries ground-state fields only when it is true, which the result model enforces. The readers show what the failed result kept (`Result.keeps_ground_state`, `ground_state_kept` in the result summary). The job page shows the failure as "The UV-Vis step failed" and lists the kept energies, frequencies and thermochemistry under it, with the IR spectrum, Structure and Export tabs. The job's paper ZIP and the project archive include the kept data with a line that says the UV-Vis step failed and the ground-state results are complete. A job set's spectrum match and its predicted spectra use the kept frequencies. The set comparison never ranks the job, because its energy belongs to a job that did not complete, and its row says so.
+
 ## Design choices with non-obvious reasons
 
 ### Executor layer built on asyncssh
@@ -221,6 +270,7 @@ The workbench builds its own executors on asyncssh, which runs on all three syst
 - `qcw` writes UTF-8, because Windows writes pipes in cp1252.
 - A command never asks a question when an actor label, `--no-input`, `QCW_NO_INPUT` or `--json` is set, or a stream is not a console, because agents cannot answer. Windows checks `GetConsoleMode`, because `isatty()` is true for the null device.
 - After a release, removing, renaming or narrowing a field of a published schema raises its version.
+- Result schema version 2 marks results that 0.1.0 and 0.2.x readers refuse because of their new fields (the model forbids unknown fields), such as `excited_states`; the reader accepts versions 1 and 2.
 
 ### The local HTTP API trusts the token file and browser sessions, and checks Host and Origin
 

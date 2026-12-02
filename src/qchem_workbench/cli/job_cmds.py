@@ -358,8 +358,9 @@ def run_entry(client: ServiceClient, job: dict) -> dict:
         message = "; ".join(h["message"] for h in job["holds"]) or f"the job is {job['state']}"
     entry.update(status=status, energy_hartree=None, is_minimum=None, imaginary_count=None,
                  warnings=[], device=None, thermochemistry=None, methods_paragraph=None,
-                 citations=[], stand_in=False, failure={"reason": reason, "message": message,
-                                        "suggestions": [], "last_energy_hartree": None})
+                 citations=[], stand_in=False, ground_state_kept=False,
+                 failure={"reason": reason, "message": message, "suggestions": [],
+                          "last_energy_hartree": None})
     return entry
 
 
@@ -666,10 +667,48 @@ def result(job_id: Annotated[str, typer.Argument(help="Job ID")],
         if annotations and annotations["peaks"]:
             typer.echo(f"  {len(annotations['peaks'])} measured peaks saved with the job "
                        f"(qcw jobs peaks {job_id} lists them)")
+        for line in uv_vis_lines(summary, body.get("result") or {}):
+            typer.echo(f"  {line}")
         if problem:
             typer.echo(f"  Warning: {problem}")
     emit(document("qcw.result.v1", **body, annotations=annotations,
                   annotations_problem=problem), as_json, text)
+
+
+def _finished_states(summary: dict, result: dict) -> dict | None:
+    """The excited-states block when the UV-Vis step finished with states, as the service's
+    exports read it (core/methods_text.py, finished_excited_states); None otherwise."""
+    block = result.get("excited_states")
+    if summary.get("status") != "completed" or not block or not block.get("states"):
+        return None
+    return block
+
+
+def uv_vis_lines(summary: dict, result: dict) -> list[str]:
+    """The UV-Vis section of `qcw jobs result`: the step's level and phase, then one line per
+    state with its wavelength, energy, oscillator strength, strongest orbital pair and Λ when
+    the step computed it. The warnings that go with the spectrum are among the summary's."""
+    from ..core.result import ExcitedStates
+    from ..core.spectrum_files import uv_vis_level
+
+    raw = _finished_states(summary, result)
+    if raw is None:
+        return []
+    block = ExcitedStates.model_validate(raw)
+    phase = ("gas phase" if block.solvation is None
+             else f"IEF-PCM ({block.solvation.solvent})")
+    lines = [f"UV-Vis: {uv_vis_level(block)}, {phase}, {len(block.states)} states "
+             f"(qcw jobs spectrum {result.get('job_id', 'ID')} --kind uv-vis writes the "
+             "spectrum)"
+             + ("  (stand-in values)" if summary.get("stand_in") else "")]
+    for st in block.states:
+        pair = st.pairs[0] if st.pairs else None
+        pair_text = f"  {pair.label} ({pair.weight:.2f})" if pair else ""
+        lam = f"  Λ = {st.overlap_lambda:.2f}" if st.overlap_lambda is not None else ""
+        spin = "  triplet" if st.spin == "triplet" else ""
+        lines.append(f"  state {st.index:>2}  {st.wavelength_nm:7.1f} nm  {st.energy_ev:7.3f} eV"
+                     f"  f = {st.oscillator_strength:.4f}{spin}{pair_text}{lam}")
+    return lines
 
 
 def property_lines(result: dict) -> list[str]:
@@ -741,9 +780,11 @@ def _write_paper(route: str, out: Path, force: bool, as_json: bool, **ids) -> No
 
 @jobs_app.command("export", help="Write a finished job as one ZIP for a paper: the structure "
                   "(XYZ), the summary, the full result (JSON), the frequencies scaled by the "
-                  "factor the IR tab starts with (CSV), the saved measured peaks, METHODS.md with "
-                  "the methods paragraph and its numbered references, and README.txt. Example: qcw "
-                  "jobs export 3f2a --out water.zip")
+                  "factor the IR tab starts with (CSV), the saved measured peaks, the UV-Vis "
+                  "spectrum with the saved width and shift and the excited states (CSV), the "
+                  "saved measured UV-Vis bands, METHODS.md with the methods paragraph and its "
+                  "numbered references, and README.txt. Example: qcw jobs export 3f2a --out "
+                  "water.zip")
 def export_job(job_id: Annotated[str, typer.Argument(help="Job ID")], out: PaperOutOption,
                force: ForceOption = False, as_json: JsonOption = False) -> None:
     _write_paper(_url("jobs", job_id, "paper"), out, force, as_json, job_id=job_id, set_id=None)
@@ -818,6 +859,150 @@ def peaks(job_id: Annotated[str, typer.Argument(help="Job ID")],
             typer.echo(f"  Measured trace {saved['trace']['name']} "
                        f"({len(saved['trace']['x'])} points)")
     emit(document("qcw.ir-annotations.v1", job_id=job_id, annotations=saved), as_json, text)
+
+
+def band_line(band: dict) -> str:
+    """One measured band as a band list line: "254 12000 benzenoid"."""
+    eps = band["epsilon"]
+    return " ".join(part for part in (f"{band['wavelength_nm']:g}",
+                                      "" if eps is None else f"{eps:g}", band["label"]) if part)
+
+
+def _band_pairing(client: ServiceClient, job_id: str, bands: list[dict],
+                  shift_ev: float) -> list[str]:
+    """For each saved band, the computed state the job page pairs it with, when the job has
+    finished excited states."""
+    from ..core.spectrum import MIN_MATCH_F, Stick, match_bands
+
+    try:
+        body = client.get(_url("jobs", job_id, "result"))
+    except ApiError:  # no finished result: the bands are listed without states
+        return [""] * len(bands)
+    block = _finished_states(body["summary"], body["result"])
+    if block is None:
+        return [""] * len(bands)
+    states = block["states"]
+    sticks = [Stick(st["energy_ev"], st["oscillator_strength"]) for st in states]
+    out = []
+    for m in match_bands([b["wavelength_nm"] for b in bands], sticks, MIN_MATCH_F, shift_ev):
+        if m.state_index is None:
+            out.append(f"  (no computed state with f of {MIN_MATCH_F:g} or more)")
+        else:
+            nm = round(m.difference_nm)  # an int, so a near-zero difference has no minus sign
+            out.append(f"  (state {states[m.state_index]['index']}, {m.difference_ev:+.2f} eV, "
+                       f"{'0' if nm == 0 else f'{nm:+d}'} nm)")
+    return out
+
+
+@jobs_app.command("uv-vis-bands", help="List or save the measured UV-Vis bands of a job, which "
+                  "the job page's UV-Vis view shows and saves too, and the broadening width and "
+                  "energy shift the spectrum is drawn with. Each --set value is one band: a "
+                  "wavelength in nm, then an optional molar absorption coefficient in L mol-1 "
+                  "cm-1 (or \"log ε\" and its value) and an optional label. --set replaces the "
+                  "saved bands and keeps the saved trace, width and shift. Example: qcw jobs "
+                  "uv-vis-bands ID --set \"254 12000 benzenoid\" --set \"205\"")
+def uv_vis_bands(job_id: Annotated[str, typer.Argument(help="Job ID")],
+                 set_: Annotated[list[str] | None, typer.Option(
+                     "--set", help="A measured band, such as \"254 12000 benzenoid\"; repeat "
+                     "for more")] = None,
+                 clear: Annotated[bool, typer.Option(
+                     "--clear", help="Remove every saved band")] = False,
+                 fwhm: Annotated[float | None, typer.Option(
+                     "--fwhm", help="Save this broadening width (full width at half maximum, "
+                     "0.01 to 2 eV) with the job")] = None,
+                 shift: Annotated[float | None, typer.Option(
+                     "--shift", help="Save this uniform energy shift (-3 to 3 eV), an "
+                     "empirical adjustment, with the job")] = None,
+                 actor: ActorOption = None, as_json: JsonOption = False) -> None:
+    from ..chem.measured import read_band_entries
+    from ..storage.annotations import MAX_PEAKS, check_fwhm_ev, check_shift_ev
+
+    if set_ and clear:
+        fail("give --set or --clear, not both", EXIT_INPUT, as_json)
+    for option, value, check in (("--fwhm", fwhm, check_fwhm_ev),
+                                 ("--shift", shift, check_shift_ev)):
+        if value is not None:
+            try:
+                check(value)
+            except ValueError as exc:
+                fail(f"{option} {value:g}: {exc}", EXIT_INPUT, as_json)
+    entries = None
+    if set_:
+        try:
+            entries = [b for line in set_ for b in read_band_entries(line)]
+        except ValueError as exc:
+            fail(f"--set: {exc}", EXIT_INPUT, as_json)
+        if len(entries) > MAX_PEAKS:
+            fail(f"--set gives {len(entries)} bands; a job may save at most {MAX_PEAKS}",
+                 EXIT_INPUT, as_json)
+    client = common.service(actor, as_json)
+    # Read the saved record first: the change names the version it is based on, so a save from
+    # the job page in between is never overwritten (the service answers 409).
+    saved = api(as_json, lambda: client.get(_url("jobs", job_id, "uv-vis-annotations")))
+    if entries is not None or clear or fwhm is not None or shift is not None:
+        new_bands = saved["bands"] if entries is None and not clear else [
+            {"wavelength_nm": b.wavelength_nm, "epsilon": b.epsilon, "label": b.label}
+            for b in entries or []]
+        body = {"bands": new_bands, "trace": saved["trace"],
+                "fwhm_ev": saved["fwhm_ev"] if fwhm is None else fwhm,
+                "shift_ev": saved["shift_ev"] if shift is None else shift,
+                "axis": saved["axis"], "base_updated_at": saved["updated_at"]}
+        if body["trace"] is not None:
+            body["trace"] = {k: body["trace"][k] for k in ("name", "kind", "x_nm", "y")}
+        saved = api(as_json, lambda: client.put(_url("jobs", job_id, "uv-vis-annotations"),
+                                                body))
+
+    def text() -> None:
+        bands = saved["bands"]
+        if not bands:
+            typer.echo("  No measured UV-Vis bands are saved with this job.")
+        pairing = _band_pairing(client, job_id, bands, saved["shift_ev"]) if bands else []
+        if any(pairing):
+            typer.echo("  Each band is followed by the computed state the job page pairs it "
+                       "with and the difference (provisional).")
+        for b, paired in zip(bands, pairing, strict=True):
+            typer.echo(f"  {band_line(b)}{paired}")
+        shift_text = (f"a uniform energy shift of {saved['shift_ev']:+g} eV (an empirical "
+                      "adjustment)" if saved["shift_ev"] else "no energy shift")
+        typer.echo(f"  Broadening width {saved['fwhm_ev']:g} eV, {shift_text}")
+        if saved["trace"] is not None:
+            typer.echo(f"  Measured trace {saved['trace']['name']} "
+                       f"({len(saved['trace']['x_nm'])} points)")
+    emit(document("qcw.uv-vis-annotations.v1", job_id=job_id, annotations=saved), as_json, text)
+
+
+SpectrumKind = Literal["uv-vis", "ir"]
+SpectrumFormat = Literal["csv", "jcamp"]
+
+
+@jobs_app.command("spectrum", help="Write a finished job's broadened spectrum as CSV or "
+                  "JCAMP-DX: the UV-Vis spectrum with the broadening width and energy shift "
+                  "saved with the job, or the IR spectrum with the saved scale factor and line "
+                  "width (otherwise the ones the IR tab starts with). The file's header states "
+                  "them. Without --out the file is printed. Example: qcw jobs spectrum ID --kind "
+                  "uv-vis --format jcamp --out water.jdx")
+def spectrum(job_id: Annotated[str, typer.Argument(help="Job ID")],
+             kind: Annotated[SpectrumKind, typer.Option(
+                 "--kind", help="uv-vis or ir")],
+             fmt: Annotated[SpectrumFormat, typer.Option(
+                 "--format", help="csv or jcamp")] = "csv",
+             out: Annotated[Path | None, typer.Option(
+                 "--out", help="The file to write; without it the spectrum is printed")] = None,
+             force: ForceOption = False, as_json: JsonOption = False) -> None:
+    client = common.service(None, as_json)
+    route = f"{_url('jobs', job_id, 'spectrum')}?kind={kind}&format={fmt}"
+    if out is not None:
+        out = out.resolve()
+        size, _ = common.write_download(client, route, out, force, as_json)
+        emit(document("qcw.spectrum.v1", job_id=job_id, kind=kind, format=fmt, path=str(out),
+                      bytes=size, text=None), as_json,
+             lambda: typer.echo(f"wrote {out} ({size} bytes)"))
+        return
+    response = api(as_json, lambda: client.request("GET", route, raw=True))
+    text = response.text
+    emit(document("qcw.spectrum.v1", job_id=job_id, kind=kind, format=fmt, path=None,
+                  bytes=len(response.content), text=text), as_json,
+         lambda: typer.echo(text, nl=False))
 
 
 @jobs_app.command("scale-factors", help="List the frequency scale factors on offer for a "

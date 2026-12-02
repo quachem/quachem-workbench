@@ -137,6 +137,21 @@
         },
         "task": {
           "$ref": "#/$defs/Task"
+        },
+        "uv_vis": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/ResolvedSetting"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Uv Vis"
         }
       },
       "required": [

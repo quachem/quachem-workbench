@@ -30,7 +30,7 @@ path = "src/qchem_workbench/__init__.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/qchem_workbench"]
-artifacts = ["src/qchem_workbench/core/basis_coverage.json", "src/qchem_workbench/cli/guide.md",
+artifacts = ["src/qchem_workbench/core/basis_coverage.json", "src/qchem_workbench/core/solvents.json", "src/qchem_workbench/cli/guide.md",
              "src/qchem_workbench/api/static/signin.js",
              "src/qchem_workbench/api/static/signin.css"]
 
@@ -67,8 +67,11 @@ filterwarnings = [
   'ignore:`(distance_matrix|minkowski_distance|minkowski_distance_p)` is deprecated:DeprecationWarning:gpu4pyscf\.dft\.gen_grid',
   # Starlette 1.10.0, starlette/testclient.py: importing the test client with httpx installed
   # warns that httpx is deprecated there in favour of httpx2. The workbench uses httpx (Plan 2b
-  # Task 1); only the API tests import the test client, through fastapi.testclient.
-  'ignore:Using `httpx` with `starlette.testclient` is deprecated:starlette.exceptions.StarletteDeprecationWarning:fastapi\.testclient',
+  # Task 1); only the API tests import the test client, through fastapi.testclient. The category is
+  # UserWarning, the base class of starlette.exceptions.StarletteDeprecationWarning,
+  # because the engine image has no Starlette and pytest cannot resolve a category it cannot
+  # import (PytestConfigWarning on every test).
+  'ignore:Using `httpx` with `starlette.testclient` is deprecated:UserWarning:fastapi\.testclient',
 ]
 
 [tool.ruff]

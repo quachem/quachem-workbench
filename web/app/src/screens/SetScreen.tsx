@@ -48,7 +48,9 @@ export function SetScreen({ setId }: { setId: string }) {
   const name = set.data?.name ?? setId;
   const results: SetResult[] = jobs.flatMap((job, i) => {
     const out = outs[i]?.data;
-    return out && out.summary.status === "completed" ? [{ job, out }] : [];
+    // A job whose UV-Vis step failed keeps its ground-state results, so its structure and IR
+    // spectrum are shown; the comparison leaves its energy out.
+    return out && (out.summary.status === "completed" || out.summary.ground_state_kept) ? [{ job, out }] : [];
   });
   return (
     <>

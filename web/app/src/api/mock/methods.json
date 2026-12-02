@@ -259,5 +259,1063 @@
   ],
   "default_method": "r2scan-3c",
   "default_method_source": "Grimme et al., J. Chem. Phys. 2021, 154, 064103; spec section 4, chemistry defaults table",
-  "default_method_provisional": true
+  "default_method_provisional": true,
+  "uv_vis_methods": [
+    {
+      "name": "cam-b3lyp",
+      "display": "CAM-B3LYP",
+      "default_basis": "def2-tzvp",
+      "basis_fixed": false,
+      "gpu_enabled": true,
+      "pcm_gpu_enabled": true,
+      "notes": "This range-separated hybrid is the default because it handles charge-transfer and Rydberg excitations better than global hybrids. For ordinary valence excitations it tends to give somewhat higher energies than PBE0.",
+      "source": "Yanai, Tew and Handy, Chem. Phys. Lett. 2004, 393, 51; design 2026-11-28 section 2.2"
+    },
+    {
+      "name": "pbe0",
+      "display": "PBE0",
+      "default_basis": "def2-tzvp",
+      "basis_fixed": false,
+      "gpu_enabled": true,
+      "pcm_gpu_enabled": true,
+      "notes": "This global hybrid is often close to measured band maxima for valence excitations of organic molecules. It underestimates charge-transfer excitations; the workbench warns when a state looks like one.",
+      "source": "Jacquemin, Wathelet, Perpète and Adamo, J. Chem. Theory Comput. 2009, 5, 2420; design section 2.2"
+    },
+    {
+      "name": "b3lyp",
+      "display": "B3LYP",
+      "default_basis": "def2-tzvp",
+      "basis_fixed": false,
+      "gpu_enabled": true,
+      "pcm_gpu_enabled": true,
+      "notes": "This is the most widely used global hybrid, useful for comparison with published work. It underestimates charge-transfer excitations; the workbench warns when a state looks like one.",
+      "source": "Jacquemin, Wathelet, Perpète and Adamo, J. Chem. Theory Comput. 2009, 5, 2420; design section 2.2"
+    },
+    {
+      "name": "wb97x-3c",
+      "display": "ωB97X-3c",
+      "default_basis": "grimme vdzp",
+      "basis_fixed": true,
+      "gpu_enabled": true,
+      "pcm_gpu_enabled": true,
+      "notes": "This is a quick screening option. Its compact basis set has no diffuse functions, and the workbench has found no published excitation benchmark of it.",
+      "source": "Design section 2.2"
+    },
+    {
+      "name": "hf",
+      "display": "Hartree-Fock",
+      "default_basis": "def2-tzvp",
+      "basis_fixed": false,
+      "gpu_enabled": true,
+      "pcm_gpu_enabled": true,
+      "notes": "Hartree-Fock (CIS or TDHF) includes no electron correlation and overestimates excitation energies by about 1 eV or more. It is useful for teaching.",
+      "source": "Design section 2.2"
+    }
+  ],
+  "uv_vis_refused": [
+    {
+      "name": "r2scan-3c",
+      "display": "r2SCAN-3c",
+      "reason": "r2SCAN-3c is a meta-GGA without exact exchange, a class that underestimates excitation energies; in the probe of 2026-11-27 it ran slowest and least reliably, 44 s and unconverged roots against 9 s for PBE0"
+    },
+    {
+      "name": "wb97x-v",
+      "display": "ωB97X-V",
+      "reason": "ωB97X-V cannot run its excitations: the CPU code cannot build its VV10 response, PySCF 2.15.1 `get_ab` raises NotImplementedError, so the CPU-against-GPU test cannot run"
+    }
+  ],
+  "uv_vis_defaults": {
+    "method": {
+      "value": "cam-b3lyp",
+      "source": "Yanai, Tew and Handy, Chem. Phys. Lett. 2004, 393, 51; design 2026-11-28 section 2.2",
+      "provisional": true
+    },
+    "basis": {
+      "value": "def2-tzvp",
+      "source": "Spec section 4 (the default basis of the higher-level methods); design section 2.2",
+      "provisional": true
+    },
+    "approximation": {
+      "value": "tddft",
+      "source": "Full linear response keeps the Thomas-Reiche-Kuhn sum rule in a complete basis (design section 2.3)",
+      "provisional": true
+    },
+    "states": {
+      "value": 10,
+      "source": "Design section 2.3: the visible and near-UV range of a medium-sized organic molecule",
+      "provisional": true
+    },
+    "extra_states": {
+      "value": 3,
+      "source": "Workbench choice: the probe of 2026-11-27 showed a Davidson solver missing a root when it asked only for the reported number (docs/evidence/2026-11-27-spectroscopy-ts-probe); design section 2.3",
+      "provisional": true
+    },
+    "max_states": {
+      "value": 50,
+      "source": "Workbench limit for min_wavelength_nm, design section 2.3",
+      "provisional": true
+    },
+    "min_wavelength_nm": {
+      "value": null,
+      "source": "Design section 2.3: unset, so the state count decides",
+      "provisional": false
+    },
+    "spin": {
+      "value": "singlet",
+      "source": "Spin-allowed absorption comes from singlet states (design section 2.3)",
+      "provisional": true
+    },
+    "conv_tol": {
+      "value": 1e-05,
+      "source": "PySCF 2.15.1 default (tdscf_rhf_TDA_conv_tol, pyscf/tdscf/rhf.py); the probe showed 1e-8 is often not reached",
+      "provisional": true
+    },
+    "max_cycle": {
+      "value": 100,
+      "source": "PySCF 2.15.1 default (tdscf_rhf_TDA_max_cycle, pyscf/tdscf/rhf.py)",
+      "provisional": true
+    },
+    "grid_level": {
+      "value": 3,
+      "source": "PySCF 2.15.1 default (dft.gen_grid.Grids.level)",
+      "provisional": true
+    },
+    "solvent": {
+      "value": null,
+      "source": "Workbench choice: the gas phase unless the job names the solvent of the measurement, because the workbench cannot know it (this plan, 'Points this plan settles' 2)",
+      "provisional": true
+    },
+    "solvent_model": {
+      "value": "IEF-PCM",
+      "source": "Cancès, Mennucci and Tomasi, J. Chem. Phys. 1997, 107, 3032; workbench choice among the engines' PCM variants",
+      "provisional": true
+    },
+    "solvation": {
+      "value": "non-equilibrium",
+      "source": "Cossi and Barone, J. Chem. Phys. 2000, 112, 2427; the engines' default for TDDFT() and TDA() (PySCF 2.15.1 solvent/_attach_solvent.py; GPU4PySCF 1.9.2 solvent/tdscf/pcm.py)",
+      "provisional": true
+    },
+    "pcm_radii": {
+      "value": "modified Bondi × 1.2",
+      "source": "PySCF 2.15.1 and GPU4PySCF 1.9.2 PCM defaults (solvent/pcm.py: modified_Bondi, vdw_scale = 1.2)",
+      "provisional": true
+    },
+    "pcm_lebedev_order": {
+      "value": 29,
+      "source": "PySCF 2.15.1 and GPU4PySCF 1.9.2 PCM default (lebedev_order = 29)",
+      "provisional": true
+    },
+    "pcm_discretisation": {
+      "value": "SWIG",
+      "source": "Lange and Herbert, J. Chem. Phys. 2010, 133, 244111; the engines' default surface_discretization_method",
+      "provisional": true
+    },
+    "fwhm_ev": {
+      "value": 0.3,
+      "source": "Workbench display choice (docs/decisions.md, \"UV-Vis display defaults\"; design section 2.5): Gaussian broadening on the energy axis",
+      "provisional": true
+    },
+    "shift_ev": {
+      "value": 0.0,
+      "source": "Workbench display choice (docs/decisions.md, \"UV-Vis display defaults\"; design section 2.5): no shift unless the researcher sets one",
+      "provisional": true
+    }
+  },
+  "solvents": [
+    {
+      "name": "1,1,1-trichloroethane",
+      "epsilon": 7.0826,
+      "refractive_index": 1.4379
+    },
+    {
+      "name": "1,1,2-trichloroethane",
+      "epsilon": 7.1937,
+      "refractive_index": 1.4717
+    },
+    {
+      "name": "1,2,4-trimethylbenzene",
+      "epsilon": 2.3653,
+      "refractive_index": 1.5048
+    },
+    {
+      "name": "1,2-dibromoethane",
+      "epsilon": 4.9313,
+      "refractive_index": 1.5387
+    },
+    {
+      "name": "1,2-dichloroethane",
+      "epsilon": 10.125,
+      "refractive_index": 1.4448
+    },
+    {
+      "name": "1,2-ethanediol",
+      "epsilon": 40.245,
+      "refractive_index": 1.4318
+    },
+    {
+      "name": "1,4-dioxane",
+      "epsilon": 2.2099,
+      "refractive_index": 1.4224
+    },
+    {
+      "name": "1-bromo-2-methylpropane",
+      "epsilon": 7.7792,
+      "refractive_index": 1.4348
+    },
+    {
+      "name": "1-bromooctane",
+      "epsilon": 5.0244,
+      "refractive_index": 1.4524
+    },
+    {
+      "name": "1-bromopentane",
+      "epsilon": 6.269,
+      "refractive_index": 1.4447
+    },
+    {
+      "name": "1-bromopropane",
+      "epsilon": 8.0496,
+      "refractive_index": 1.4343
+    },
+    {
+      "name": "1-butanol",
+      "epsilon": 17.332,
+      "refractive_index": 1.3993
+    },
+    {
+      "name": "1-chlorohexane",
+      "epsilon": 5.9491,
+      "refractive_index": 1.4199
+    },
+    {
+      "name": "1-chloropentane",
+      "epsilon": 6.5022,
+      "refractive_index": 1.4127
+    },
+    {
+      "name": "1-chloropropane",
+      "epsilon": 8.3548,
+      "refractive_index": 1.3879
+    },
+    {
+      "name": "1-decanol",
+      "epsilon": 7.5305,
+      "refractive_index": 1.4372
+    },
+    {
+      "name": "1-fluorooctane",
+      "epsilon": 3.89,
+      "refractive_index": 1.3935
+    },
+    {
+      "name": "1-heptanol",
+      "epsilon": 11.321,
+      "refractive_index": 1.4249
+    },
+    {
+      "name": "1-hexanol",
+      "epsilon": 12.51,
+      "refractive_index": 1.4178
+    },
+    {
+      "name": "1-hexene",
+      "epsilon": 2.0717,
+      "refractive_index": 1.3837
+    },
+    {
+      "name": "1-hexyne",
+      "epsilon": 2.615,
+      "refractive_index": 1.3989
+    },
+    {
+      "name": "1-iodobutane",
+      "epsilon": 6.173,
+      "refractive_index": 1.5001
+    },
+    {
+      "name": "1-iodohexadecane",
+      "epsilon": 3.5338,
+      "refractive_index": 1.4806
+    },
+    {
+      "name": "1-iodopentane",
+      "epsilon": 5.6973,
+      "refractive_index": 1.4959
+    },
+    {
+      "name": "1-iodopropane",
+      "epsilon": 6.9626,
+      "refractive_index": 1.5058
+    },
+    {
+      "name": "1-nitropropane",
+      "epsilon": 23.73,
+      "refractive_index": 1.4018
+    },
+    {
+      "name": "1-nonanol",
+      "epsilon": 8.5991,
+      "refractive_index": 1.4333
+    },
+    {
+      "name": "1-octanol",
+      "epsilon": 9.8629,
+      "refractive_index": 1.4295
+    },
+    {
+      "name": "1-pentanol",
+      "epsilon": 15.13,
+      "refractive_index": 1.4101
+    },
+    {
+      "name": "1-pentene",
+      "epsilon": 1.9905,
+      "refractive_index": 1.3715
+    },
+    {
+      "name": "1-propanol",
+      "epsilon": 20.524,
+      "refractive_index": 1.385
+    },
+    {
+      "name": "2,2,2-trifluoroethanol",
+      "epsilon": 26.726,
+      "refractive_index": 1.2907
+    },
+    {
+      "name": "2,2,4-trimethylpentane",
+      "epsilon": 1.9358,
+      "refractive_index": 1.3915
+    },
+    {
+      "name": "2,4-dimethylpentane",
+      "epsilon": 1.8939,
+      "refractive_index": 1.3815
+    },
+    {
+      "name": "2,4-dimethylpyridine",
+      "epsilon": 9.4176,
+      "refractive_index": 1.501
+    },
+    {
+      "name": "2,6-dimethylpyridine",
+      "epsilon": 7.1735,
+      "refractive_index": 1.4953
+    },
+    {
+      "name": "2-bromopropane",
+      "epsilon": 9.361,
+      "refractive_index": 1.4251
+    },
+    {
+      "name": "2-butanol",
+      "epsilon": 15.944,
+      "refractive_index": 1.3978
+    },
+    {
+      "name": "2-chlorobutane",
+      "epsilon": 8.393,
+      "refractive_index": 1.3971
+    },
+    {
+      "name": "2-heptanone",
+      "epsilon": 11.658,
+      "refractive_index": 1.4088
+    },
+    {
+      "name": "2-hexanone",
+      "epsilon": 14.136,
+      "refractive_index": 1.4007
+    },
+    {
+      "name": "2-methoxyethanol",
+      "epsilon": 17.2,
+      "refractive_index": 1.4024
+    },
+    {
+      "name": "2-methyl-1-propanol",
+      "epsilon": 16.777,
+      "refractive_index": 1.3955
+    },
+    {
+      "name": "2-methyl-2-propanol",
+      "epsilon": 12.47,
+      "refractive_index": 1.3878
+    },
+    {
+      "name": "2-methylpentane",
+      "epsilon": 1.89,
+      "refractive_index": 1.3715
+    },
+    {
+      "name": "2-methylpyridine",
+      "epsilon": 9.9533,
+      "refractive_index": 1.4957
+    },
+    {
+      "name": "2-nitropropane",
+      "epsilon": 25.654,
+      "refractive_index": 1.3944
+    },
+    {
+      "name": "2-octanone",
+      "epsilon": 9.4678,
+      "refractive_index": 1.4151
+    },
+    {
+      "name": "2-pentanone",
+      "epsilon": 15.2,
+      "refractive_index": 1.3895
+    },
+    {
+      "name": "2-propanol",
+      "epsilon": 19.264,
+      "refractive_index": 1.3776
+    },
+    {
+      "name": "2-propen-1-ol",
+      "epsilon": 19.011,
+      "refractive_index": 1.4135
+    },
+    {
+      "name": "3-methylpyridine",
+      "epsilon": 11.645,
+      "refractive_index": 1.504
+    },
+    {
+      "name": "3-pentanone",
+      "epsilon": 16.78,
+      "refractive_index": 1.3924
+    },
+    {
+      "name": "4-heptanone",
+      "epsilon": 12.257,
+      "refractive_index": 1.4069
+    },
+    {
+      "name": "4-methyl-2-pentanone",
+      "epsilon": 12.887,
+      "refractive_index": 1.3962
+    },
+    {
+      "name": "4-methylpyridine",
+      "epsilon": 11.957,
+      "refractive_index": 1.5037
+    },
+    {
+      "name": "5-nonanone",
+      "epsilon": 10.6,
+      "refractive_index": 1.4195
+    },
+    {
+      "name": "E-1,2-dichloroethene",
+      "epsilon": 2.14,
+      "refractive_index": 1.4454
+    },
+    {
+      "name": "E-2-pentene",
+      "epsilon": 2.051,
+      "refractive_index": 1.3793
+    },
+    {
+      "name": "N,N-dimethylacetamide",
+      "epsilon": 37.781,
+      "refractive_index": 1.438
+    },
+    {
+      "name": "N,N-dimethylformamide",
+      "epsilon": 37.219,
+      "refractive_index": 1.4305
+    },
+    {
+      "name": "N-methylaniline",
+      "epsilon": 5.96,
+      "refractive_index": 1.5684
+    },
+    {
+      "name": "N-methylformamide(E/Zmixture)",
+      "epsilon": 181.56,
+      "refractive_index": 1.4319
+    },
+    {
+      "name": "Z-1,2-dichloroethene",
+      "epsilon": 9.2,
+      "refractive_index": 1.449
+    },
+    {
+      "name": "a-chlorotoluene",
+      "epsilon": 6.7175,
+      "refractive_index": 1.5391
+    },
+    {
+      "name": "acetic acid",
+      "epsilon": 6.2528,
+      "refractive_index": 1.372
+    },
+    {
+      "name": "acetone",
+      "epsilon": 20.493,
+      "refractive_index": 1.3588
+    },
+    {
+      "name": "acetonitrile",
+      "epsilon": 35.688,
+      "refractive_index": 1.3442
+    },
+    {
+      "name": "acetophenone",
+      "epsilon": 17.44,
+      "refractive_index": 1.5372
+    },
+    {
+      "name": "aniline",
+      "epsilon": 6.8882,
+      "refractive_index": 1.5863
+    },
+    {
+      "name": "anisole",
+      "epsilon": 4.2247,
+      "refractive_index": 1.5174
+    },
+    {
+      "name": "benzaldehyde",
+      "epsilon": 18.22,
+      "refractive_index": 1.5463
+    },
+    {
+      "name": "benzene",
+      "epsilon": 2.2706,
+      "refractive_index": 1.5011
+    },
+    {
+      "name": "benzonitrile",
+      "epsilon": 25.592,
+      "refractive_index": 1.5289
+    },
+    {
+      "name": "benzylalcohol",
+      "epsilon": 12.457,
+      "refractive_index": 1.5396
+    },
+    {
+      "name": "bromobenzene",
+      "epsilon": 5.3954,
+      "refractive_index": 1.5597
+    },
+    {
+      "name": "bromoethane",
+      "epsilon": 9.01,
+      "refractive_index": 1.4239
+    },
+    {
+      "name": "bromoform",
+      "epsilon": 4.2488,
+      "refractive_index": 1.6005
+    },
+    {
+      "name": "butanal",
+      "epsilon": 13.45,
+      "refractive_index": 1.3843
+    },
+    {
+      "name": "butanoic acid",
+      "epsilon": 2.9931,
+      "refractive_index": 1.398
+    },
+    {
+      "name": "butanone",
+      "epsilon": 18.246,
+      "refractive_index": 1.3788
+    },
+    {
+      "name": "butanonitrile",
+      "epsilon": 24.291,
+      "refractive_index": 1.3842
+    },
+    {
+      "name": "butylamine",
+      "epsilon": 4.6178,
+      "refractive_index": 1.4031
+    },
+    {
+      "name": "butylethanoate",
+      "epsilon": 4.9941,
+      "refractive_index": 1.3941
+    },
+    {
+      "name": "butylether",
+      "epsilon": 3.0473,
+      "refractive_index": 1.3992
+    },
+    {
+      "name": "carbon disulfide",
+      "epsilon": 2.6105,
+      "refractive_index": 1.6319
+    },
+    {
+      "name": "carbon tetrachloride",
+      "epsilon": 2.228,
+      "refractive_index": 1.4601
+    },
+    {
+      "name": "chlorobenzene",
+      "epsilon": 5.6968,
+      "refractive_index": 1.5241
+    },
+    {
+      "name": "chloroform",
+      "epsilon": 4.7113,
+      "refractive_index": 1.4459
+    },
+    {
+      "name": "cis-1,2-dimethylcyclohexane",
+      "epsilon": 2.06,
+      "refractive_index": 1.436
+    },
+    {
+      "name": "cis-decalin",
+      "epsilon": 2.2139,
+      "refractive_index": 1.481
+    },
+    {
+      "name": "cyclohexane",
+      "epsilon": 2.0165,
+      "refractive_index": 1.4266
+    },
+    {
+      "name": "cyclohexanone",
+      "epsilon": 15.619,
+      "refractive_index": 1.4507
+    },
+    {
+      "name": "cyclopentane",
+      "epsilon": 1.9608,
+      "refractive_index": 1.4065
+    },
+    {
+      "name": "cyclopentanol",
+      "epsilon": 16.989,
+      "refractive_index": 1.453
+    },
+    {
+      "name": "cyclopentanone",
+      "epsilon": 13.58,
+      "refractive_index": 1.4366
+    },
+    {
+      "name": "decalin (cis/trans mixture)",
+      "epsilon": 2.196,
+      "refractive_index": 1.4753
+    },
+    {
+      "name": "dibromomethane",
+      "epsilon": 7.2273,
+      "refractive_index": 1.542
+    },
+    {
+      "name": "dichloromethane",
+      "epsilon": 8.93,
+      "refractive_index": 1.4242
+    },
+    {
+      "name": "diethylamine",
+      "epsilon": 3.5766,
+      "refractive_index": 1.3864
+    },
+    {
+      "name": "diethylether",
+      "epsilon": 4.24,
+      "refractive_index": 1.3526
+    },
+    {
+      "name": "diethylsulfide",
+      "epsilon": 5.723,
+      "refractive_index": 1.443
+    },
+    {
+      "name": "diiodomethane",
+      "epsilon": 5.32,
+      "refractive_index": 1.7425
+    },
+    {
+      "name": "diisopropyl ether",
+      "epsilon": 3.38,
+      "refractive_index": 1.3679
+    },
+    {
+      "name": "dimethyldisulfide",
+      "epsilon": 9.6,
+      "refractive_index": 1.5289
+    },
+    {
+      "name": "dimethylsulfoxide",
+      "epsilon": 46.826,
+      "refractive_index": 1.4783
+    },
+    {
+      "name": "diphenylether",
+      "epsilon": 3.73,
+      "refractive_index": 1.5787
+    },
+    {
+      "name": "dipropylamine",
+      "epsilon": 2.9112,
+      "refractive_index": 1.405
+    },
+    {
+      "name": "ethanethiol",
+      "epsilon": 6.667,
+      "refractive_index": 1.431
+    },
+    {
+      "name": "ethanol",
+      "epsilon": 24.852,
+      "refractive_index": 1.3611
+    },
+    {
+      "name": "ethylbenzene",
+      "epsilon": 2.4339,
+      "refractive_index": 1.4959
+    },
+    {
+      "name": "ethylethanoate",
+      "epsilon": 5.9867,
+      "refractive_index": 1.3723
+    },
+    {
+      "name": "ethylmethanoate",
+      "epsilon": 8.331,
+      "refractive_index": 1.3599
+    },
+    {
+      "name": "ethylphenylether",
+      "epsilon": 4.1797,
+      "refractive_index": 1.5076
+    },
+    {
+      "name": "fluorobenzene",
+      "epsilon": 5.42,
+      "refractive_index": 1.4684
+    },
+    {
+      "name": "formamide",
+      "epsilon": 108.94,
+      "refractive_index": 1.4472
+    },
+    {
+      "name": "formicacid",
+      "epsilon": 51.1,
+      "refractive_index": 1.3714
+    },
+    {
+      "name": "hexanoicacid",
+      "epsilon": 2.6,
+      "refractive_index": 1.4163
+    },
+    {
+      "name": "iodobenzene",
+      "epsilon": 4.547,
+      "refractive_index": 1.62
+    },
+    {
+      "name": "iodoethane",
+      "epsilon": 7.6177,
+      "refractive_index": 1.5133
+    },
+    {
+      "name": "iodomethane",
+      "epsilon": 6.865,
+      "refractive_index": 1.538
+    },
+    {
+      "name": "isopropylbenzene",
+      "epsilon": 2.3712,
+      "refractive_index": 1.4915
+    },
+    {
+      "name": "m-cresol",
+      "epsilon": 12.44,
+      "refractive_index": 1.5438
+    },
+    {
+      "name": "m-xylene",
+      "epsilon": 2.3478,
+      "refractive_index": 1.4972
+    },
+    {
+      "name": "mesitylene",
+      "epsilon": 2.265,
+      "refractive_index": 1.4994
+    },
+    {
+      "name": "methanol",
+      "epsilon": 32.613,
+      "refractive_index": 1.3288
+    },
+    {
+      "name": "methylbenzoate",
+      "epsilon": 6.7367,
+      "refractive_index": 1.5164
+    },
+    {
+      "name": "methylbutanoate",
+      "epsilon": 5.5607,
+      "refractive_index": 1.3878
+    },
+    {
+      "name": "methylcyclohexane",
+      "epsilon": 2.024,
+      "refractive_index": 1.4231
+    },
+    {
+      "name": "methylethanoate",
+      "epsilon": 6.8615,
+      "refractive_index": 1.3614
+    },
+    {
+      "name": "methylmethanoate",
+      "epsilon": 8.8377,
+      "refractive_index": 1.3433
+    },
+    {
+      "name": "methylpropanoate",
+      "epsilon": 6.0777,
+      "refractive_index": 1.3775
+    },
+    {
+      "name": "n-butylbenzene",
+      "epsilon": 2.36,
+      "refractive_index": 1.4898
+    },
+    {
+      "name": "n-decane",
+      "epsilon": 1.9846,
+      "refractive_index": 1.4102
+    },
+    {
+      "name": "n-dodecane",
+      "epsilon": 2.006,
+      "refractive_index": 1.4216
+    },
+    {
+      "name": "n-heptane",
+      "epsilon": 1.9113,
+      "refractive_index": 1.3878
+    },
+    {
+      "name": "n-hexadecane",
+      "epsilon": 2.0402,
+      "refractive_index": 1.4345
+    },
+    {
+      "name": "n-hexane",
+      "epsilon": 1.8819,
+      "refractive_index": 1.3749
+    },
+    {
+      "name": "n-nonane",
+      "epsilon": 1.9605,
+      "refractive_index": 1.4054
+    },
+    {
+      "name": "n-octane",
+      "epsilon": 1.9406,
+      "refractive_index": 1.3974
+    },
+    {
+      "name": "n-pentadecane",
+      "epsilon": 2.0333,
+      "refractive_index": 1.4315
+    },
+    {
+      "name": "n-pentane",
+      "epsilon": 1.8371,
+      "refractive_index": 1.3575
+    },
+    {
+      "name": "n-undecane",
+      "epsilon": 1.991,
+      "refractive_index": 1.4398
+    },
+    {
+      "name": "nitrobenzene",
+      "epsilon": 34.809,
+      "refractive_index": 1.5562
+    },
+    {
+      "name": "nitroethane",
+      "epsilon": 28.29,
+      "refractive_index": 1.3917
+    },
+    {
+      "name": "nitromethane",
+      "epsilon": 36.562,
+      "refractive_index": 1.3817
+    },
+    {
+      "name": "o-chlorotoluene",
+      "epsilon": 4.6331,
+      "refractive_index": 1.5268
+    },
+    {
+      "name": "o-cresol",
+      "epsilon": 6.76,
+      "refractive_index": 1.5361
+    },
+    {
+      "name": "o-dichlorobenzene",
+      "epsilon": 9.9949,
+      "refractive_index": 1.5515
+    },
+    {
+      "name": "o-nitrotoluene",
+      "epsilon": 25.669,
+      "refractive_index": 1.545
+    },
+    {
+      "name": "o-xylene",
+      "epsilon": 2.5454,
+      "refractive_index": 1.5055
+    },
+    {
+      "name": "p-isopropyltoluene",
+      "epsilon": 2.2322,
+      "refractive_index": 1.4909
+    },
+    {
+      "name": "p-xylene",
+      "epsilon": 2.2705,
+      "refractive_index": 1.4958
+    },
+    {
+      "name": "pentanal",
+      "epsilon": 10.0,
+      "refractive_index": 1.3944
+    },
+    {
+      "name": "pentanoic acid",
+      "epsilon": 2.6924,
+      "refractive_index": 1.4085
+    },
+    {
+      "name": "pentyl ethanoate",
+      "epsilon": 4.7297,
+      "refractive_index": 1.4023
+    },
+    {
+      "name": "pentylamine",
+      "epsilon": 4.201,
+      "refractive_index": 1.448
+    },
+    {
+      "name": "perfluorobenzene",
+      "epsilon": 2.029,
+      "refractive_index": 1.3777
+    },
+    {
+      "name": "propanal",
+      "epsilon": 18.5,
+      "refractive_index": 1.3636
+    },
+    {
+      "name": "propanoic acid",
+      "epsilon": 3.44,
+      "refractive_index": 1.3869
+    },
+    {
+      "name": "propanonitrile",
+      "epsilon": 29.324,
+      "refractive_index": 1.3655
+    },
+    {
+      "name": "propyl ethanoate",
+      "epsilon": 5.5205,
+      "refractive_index": 1.3842
+    },
+    {
+      "name": "propylamine",
+      "epsilon": 4.9912,
+      "refractive_index": 1.387
+    },
+    {
+      "name": "pyridine",
+      "epsilon": 12.978,
+      "refractive_index": 1.5095
+    },
+    {
+      "name": "sec-butylbenzene",
+      "epsilon": 2.3446,
+      "refractive_index": 1.4895
+    },
+    {
+      "name": "tert-butylbenzene",
+      "epsilon": 2.3447,
+      "refractive_index": 1.4927
+    },
+    {
+      "name": "tetrachloroethene",
+      "epsilon": 2.268,
+      "refractive_index": 1.5053
+    },
+    {
+      "name": "tetrahydrofuran",
+      "epsilon": 7.4257,
+      "refractive_index": 1.405
+    },
+    {
+      "name": "tetrahydrothiophene-S,S-dioxide",
+      "epsilon": 43.962,
+      "refractive_index": 1.4833
+    },
+    {
+      "name": "tetralin",
+      "epsilon": 2.771,
+      "refractive_index": 1.5413
+    },
+    {
+      "name": "thiophene",
+      "epsilon": 2.727,
+      "refractive_index": 1.5289
+    },
+    {
+      "name": "thiophenol",
+      "epsilon": 4.2728,
+      "refractive_index": 1.5893
+    },
+    {
+      "name": "toluene",
+      "epsilon": 2.3741,
+      "refractive_index": 1.4961
+    },
+    {
+      "name": "trans-decalin",
+      "epsilon": 2.1781,
+      "refractive_index": 1.4695
+    },
+    {
+      "name": "tributylphosphate",
+      "epsilon": 8.1781,
+      "refractive_index": 1.4224
+    },
+    {
+      "name": "trichloroethene",
+      "epsilon": 3.422,
+      "refractive_index": 1.4773
+    },
+    {
+      "name": "triethylamine",
+      "epsilon": 2.3832,
+      "refractive_index": 1.401
+    },
+    {
+      "name": "water",
+      "epsilon": 78.3553,
+      "refractive_index": 1.3328
+    },
+    {
+      "name": "xylene (mixture)",
+      "epsilon": 2.3879,
+      "refractive_index": 1.4995
+    }
+  ]
 }

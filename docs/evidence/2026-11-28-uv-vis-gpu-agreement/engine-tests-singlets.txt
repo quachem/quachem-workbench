@@ -1,0 +1,262 @@
+#35 writing image sha256:5fb2de621747a0e0f470f4a3ffd17e62c16a1bd292868e905996f329492562d2 done
+#35 naming to docker.io/library/qcw-engine-test:uvvis done
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0 -- /opt/venv/bin/python
+rootdir: /repo
+collecting ... collected 60 items
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-cam-b3lyp-def2-svp-formaldehyde]
+MAXDIFF gas formaldehyde cam-b3lyp tddft dE=3.27e-06 eV df=2.12e-06 cpu=[3.97146, 8.68392, 9.14561, 9.74082, 10.42601] gpu=[3.97146, 8.68392, 9.14561, 9.74082, 10.426]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-cam-b3lyp-def2-svp-pyridine]
+MAXDIFF gas pyridine cam-b3lyp tddft dE=2.28e-06 eV df=1.38e-06 cpu=[5.0511, 5.41027, 5.71677, 6.6015, 7.66051] gpu=[5.0511, 5.41027, 5.71677, 6.6015, 7.66051]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-cam-b3lyp-def2-svp-ethylene]
+MAXDIFF gas ethylene cam-b3lyp tddft dE=3.01e-06 eV df=3.28e-06 cpu=[8.14054, 8.36707, 8.79953, 9.22191, 9.67544] gpu=[8.14054, 8.36706, 8.79954, 9.22191, 9.67544]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-pbe0-def2-svp-formaldehyde]
+MAXDIFF gas formaldehyde pbe0 tddft dE=1.06e-06 eV df=4.33e-07 cpu=[3.99377, 8.54825, 9.1487, 9.70755, 10.37652] gpu=[3.99377, 8.54825, 9.1487, 9.70755, 10.37652]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-pbe0-def2-svp-pyridine]
+MAXDIFF gas pyridine pbe0 tddft dE=1.82e-05 eV df=1.10e-07 cpu=[4.84561, 5.15847, 5.71932, 6.57603, 7.6264] gpu=[4.84559, 5.15845, 5.71932, 6.57603, 7.6264]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-pbe0-def2-svp-ethylene]
+MAXDIFF gas ethylene pbe0 tddft dE=8.47e-07 eV df=6.15e-08 cpu=[8.1966, 8.28156, 8.84742, 9.26161, 9.66317] gpu=[8.1966, 8.28156, 8.84742, 9.26161, 9.66317]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-b3lyp-def2-svp-formaldehyde]
+MAXDIFF gas formaldehyde b3lyp tddft dE=6.99e-06 eV df=4.58e-07 cpu=[3.99714, 8.24276, 9.06857, 9.51074, 10.27837] gpu=[3.99713, 8.24275, 9.06857, 9.51074, 10.27838]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-b3lyp-def2-svp-pyridine]
+MAXDIFF gas pyridine b3lyp tddft dE=1.57e-05 eV df=7.45e-06 cpu=[4.78253, 5.04451, 5.64144, 6.48201, 7.53798] gpu=[4.78251, 5.0445, 5.64145, 6.48201, 7.53797]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-b3lyp-def2-svp-ethylene]
+MAXDIFF gas ethylene b3lyp tddft dE=1.77e-05 eV df=3.39e-08 cpu=[8.14356, 8.27167, 8.52993, 8.96791, 9.48916] gpu=[8.14357, 8.27165, 8.52994, 8.96792, 9.48916]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-wb97x-3c-None-formaldehyde]
+MAXDIFF gas formaldehyde wb97x-3c tddft dE=1.81e-05 eV df=1.14e-06 cpu=[4.00654, 7.72104, 9.15577, 9.17443, 9.91187] gpu=[4.00653, 7.72102, 9.15575, 9.17442, 9.91186]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-wb97x-3c-None-pyridine]
+MAXDIFF gas pyridine wb97x-3c tddft dE=2.97e-05 eV df=7.09e-06 cpu=[5.19921, 5.61815, 5.65037, 6.49889, 7.57884] gpu=[5.19922, 5.61814, 5.6504, 6.49889, 7.57884]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-wb97x-3c-None-ethylene]
+MAXDIFF gas ethylene wb97x-3c tddft dE=1.42e-06 eV df=2.61e-06 cpu=[7.81527, 7.83265, 8.30763, 8.50274, 8.7513] gpu=[7.81527, 7.83265, 8.30763, 8.50274, 8.7513]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-hf-def2-svp-formaldehyde]
+MAXDIFF gas formaldehyde hf tddft dE=7.29e-06 eV df=4.49e-07 cpu=[4.40655, 9.62844, 9.70396, 10.69868, 11.59599] gpu=[4.40655, 9.62843, 9.70396, 10.69868, 11.59599]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-hf-def2-svp-pyridine]
+MAXDIFF gas pyridine hf tddft dE=7.61e-06 eV df=3.46e-07 cpu=[5.9827, 6.11472, 6.33978, 7.39359, 8.09865] gpu=[5.98271, 6.11472, 6.33977, 7.3936, 8.09865]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-hf-def2-svp-ethylene]
+MAXDIFF gas ethylene hf tddft dE=1.60e-06 eV df=2.47e-07 cpu=[7.94801, 9.31801, 9.3569, 9.65689, 10.19085] gpu=[7.94801, 9.31801, 9.3569, 9.65689, 10.19085]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-cam-b3lyp-def2-svp-formaldehyde]
+MAXDIFF gas formaldehyde cam-b3lyp tda dE=3.27e-06 eV df=2.00e-08 cpu=[4.0017, 8.71225, 9.23617, 10.03571, 10.43849] gpu=[4.00169, 8.71225, 9.23617, 10.03571, 10.43849]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-cam-b3lyp-def2-svp-pyridine]
+MAXDIFF gas pyridine cam-b3lyp tda dE=2.34e-06 eV df=1.54e-07 cpu=[5.11611, 5.42226, 5.80612, 6.86729, 8.10151] gpu=[5.11611, 5.42225, 5.80612, 6.86729, 8.10152]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-cam-b3lyp-def2-svp-ethylene]
+MAXDIFF gas ethylene cam-b3lyp tda dE=3.00e-06 eV df=5.28e-07 cpu=[8.38761, 8.81039, 8.81169, 9.22883, 9.68835] gpu=[8.38761, 8.81039, 8.81169, 9.22884, 9.68834]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-pbe0-def2-svp-formaldehyde]
+MAXDIFF gas formaldehyde pbe0 tda dE=1.06e-06 eV df=2.45e-07 cpu=[4.02333, 8.57911, 9.23722, 9.9539, 10.38999] gpu=[4.02333, 8.57911, 9.23722, 9.9539, 10.38998]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-pbe0-def2-svp-pyridine]
+MAXDIFF gas pyridine pbe0 tda dE=1.80e-05 eV df=1.08e-07 cpu=[4.90349, 5.16609, 5.78823, 6.84069, 7.83135] gpu=[4.90347, 5.16607, 5.78823, 6.84069, 7.83135]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-pbe0-def2-svp-ethylene]
+MAXDIFF gas ethylene pbe0 tda dE=8.44e-07 eV df=9.22e-07 cpu=[8.29868, 8.85684, 8.89407, 9.26687, 9.67224] gpu=[8.29868, 8.85684, 8.89407, 9.26687, 9.67224]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-b3lyp-def2-svp-formaldehyde]
+MAXDIFF gas formaldehyde b3lyp tda dE=7.00e-06 eV df=2.82e-07 cpu=[4.02014, 8.27253, 9.1541, 9.70818, 10.28961] gpu=[4.02013, 8.27252, 9.1541, 9.70818, 10.28961]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-b3lyp-def2-svp-pyridine]
+MAXDIFF gas pyridine b3lyp tda dE=1.58e-05 eV df=2.78e-07 cpu=[4.83595, 5.05099, 5.70496, 6.74943, 7.7764] gpu=[4.83593, 5.05097, 5.70496, 6.74943, 7.7764]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-b3lyp-def2-svp-ethylene]
+MAXDIFF gas ethylene b3lyp tda dE=1.76e-05 eV df=2.05e-06 cpu=[8.28589, 8.53963, 8.85356, 8.97223, 9.49392] gpu=[8.28588, 8.53964, 8.85357, 8.97224, 9.49393]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-wb97x-3c-None-formaldehyde]
+MAXDIFF gas formaldehyde wb97x-3c tda dE=1.95e-05 eV df=1.35e-06 cpu=[4.03727, 7.73024, 9.22413, 9.26253, 10.10464] gpu=[4.03727, 7.73022, 9.22411, 9.26251, 10.10462]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-wb97x-3c-None-pyridine]
+MAXDIFF gas pyridine wb97x-3c tda dE=2.97e-05 eV df=2.53e-06 cpu=[5.26857, 5.66633, 5.74073, 6.74841, 7.66671] gpu=[5.26858, 5.66636, 5.74073, 6.74841, 7.66672]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-wb97x-3c-None-ethylene]
+MAXDIFF gas ethylene wb97x-3c tda dE=1.42e-06 eV df=4.04e-07 cpu=[7.81856, 8.3244, 8.4038, 8.5169, 8.76084] gpu=[7.81856, 8.3244, 8.4038, 8.5169, 8.76084]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-hf-def2-svp-formaldehyde]
+MAXDIFF gas formaldehyde hf tda dE=7.19e-06 eV df=3.62e-07 cpu=[4.5778, 9.87227, 10.24633, 10.72884, 11.64196] gpu=[4.5778, 9.87226, 10.24633, 10.72884, 11.64196]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-hf-def2-svp-pyridine]
+MAXDIFF gas pyridine hf tda dE=7.49e-06 eV df=3.30e-06 cpu=[6.15412, 6.36067, 6.68592, 7.47116, 8.73439] gpu=[6.15413, 6.36067, 6.68592, 7.47117, 8.73439]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-hf-def2-svp-ethylene]
+MAXDIFF gas ethylene hf tda dE=1.30e-06 eV df=3.17e-07 cpu=[8.43341, 9.34236, 9.40051, 9.70021, 10.28754] gpu=[8.43341, 9.34236, 9.40051, 9.70021, 10.28754]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-cam-b3lyp-def2-svp-formaldehyde]
+MAXDIFF pcm formaldehyde cam-b3lyp tddft dE=8.89e-07 eV df=2.00e-06 cpu=[4.0744, 8.95216, 9.3376, 9.92859, 10.34966] gpu=[4.0744, 8.95215, 9.3376, 9.92858, 10.34966]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-cam-b3lyp-def2-svp-pyridine]
+MAXDIFF pcm pyridine cam-b3lyp tddft dE=1.11e-05 eV df=3.35e-06 cpu=[5.22296, 5.63714, 5.69143, 6.5565, 7.51624] gpu=[5.22296, 5.63715, 5.69142, 6.5565, 7.51625]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-cam-b3lyp-def2-svp-ethylene]
+MAXDIFF pcm ethylene cam-b3lyp tddft dE=2.92e-06 eV df=2.28e-06 cpu=[7.93108, 8.25022, 8.98303, 9.41293, 9.6116] gpu=[7.93108, 8.25022, 8.98303, 9.41293, 9.61159]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-pbe0-def2-svp-formaldehyde]
+MAXDIFF pcm formaldehyde pbe0 tddft dE=1.94e-05 eV df=2.34e-06 cpu=[4.09469, 8.83786, 9.33577, 9.92562, 10.30751] gpu=[4.09467, 8.83784, 9.33575, 9.9256, 10.30753]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-pbe0-def2-svp-pyridine]
+MAXDIFF pcm pyridine pbe0 tddft dE=9.94e-06 eV df=1.10e-06 cpu=[5.0176, 5.37537, 5.69745, 6.53289, 7.48372] gpu=[5.01759, 5.37536, 5.69745, 6.53289, 7.48372]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-pbe0-def2-svp-ethylene]
+MAXDIFF pcm ethylene pbe0 tddft dE=1.31e-06 eV df=7.40e-07 cpu=[7.99202, 8.16049, 9.04552, 9.46762, 9.6053] gpu=[7.99202, 8.16049, 9.04552, 9.46762, 9.6053]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-b3lyp-def2-svp-formaldehyde]
+MAXDIFF pcm formaldehyde b3lyp tddft dE=3.20e-05 eV df=1.69e-06 cpu=[4.09257, 8.52222, 9.24862, 9.75097, 10.21073] gpu=[4.09254, 8.52218, 9.24859, 9.75095, 10.21074]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-b3lyp-def2-svp-pyridine]
+MAXDIFF pcm pyridine b3lyp tddft dE=1.23e-05 eV df=1.89e-06 cpu=[4.95839, 5.26464, 5.62144, 6.43917, 7.39579] gpu=[4.95837, 5.26463, 5.62144, 6.43917, 7.39578]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-b3lyp-def2-svp-ethylene]
+MAXDIFF pcm ethylene b3lyp tddft dE=1.84e-05 eV df=2.12e-06 cpu=[7.94097, 8.15931, 8.71203, 9.15469, 9.5456] gpu=[7.94098, 8.1593, 8.71203, 9.15468, 9.54559]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-wb97x-3c-None-formaldehyde]
+MAXDIFF pcm formaldehyde wb97x-3c tddft dE=1.42e-05 eV df=2.17e-06 cpu=[4.15947, 7.97045, 9.43182, 9.5154, 9.87267] gpu=[4.15948, 7.97046, 9.43183, 9.51542, 9.87268]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-wb97x-3c-None-pyridine]
+MAXDIFF pcm pyridine wb97x-3c tddft dE=3.49e-05 eV df=5.44e-06 cpu=[5.39544, 5.57989, 5.90974, 6.45344, 7.39909] gpu=[5.39544, 5.57987, 5.90978, 6.45344, 7.39909]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-wb97x-3c-None-ethylene]
+MAXDIFF pcm ethylene wb97x-3c tddft dE=2.70e-06 eV df=1.93e-06 cpu=[7.61796, 7.88935, 8.1944, 8.68122, 8.93641] gpu=[7.61796, 7.88935, 8.1944, 8.68121, 8.93641]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-hf-def2-svp-formaldehyde]
+MAXDIFF pcm formaldehyde hf tddft dE=3.88e-06 eV df=5.20e-07 cpu=[4.64141, 9.83479, 9.9501, 10.91065, 11.48516] gpu=[4.64141, 9.83478, 9.95009, 10.91065, 11.48516]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-hf-def2-svp-pyridine]
+MAXDIFF pcm pyridine hf tddft dE=8.55e-06 eV df=9.40e-07 cpu=[6.05334, 6.1945, 6.30234, 7.57418, 7.90029] gpu=[6.05333, 6.1945, 6.30234, 7.57418, 7.90029]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-hf-def2-svp-ethylene]
+MAXDIFF pcm ethylene hf tddft dE=1.80e-06 eV df=3.29e-07 cpu=[7.69839, 9.28477, 9.52596, 9.81672, 10.13564] gpu=[7.69838, 9.28477, 9.52596, 9.81673, 10.13564]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-cam-b3lyp-def2-svp-formaldehyde]
+MAXDIFF pcm formaldehyde cam-b3lyp tda dE=8.99e-07 eV df=5.87e-07 cpu=[4.10196, 8.96912, 9.41709, 10.31441, 10.36117] gpu=[4.10196, 8.96912, 9.41708, 10.31441, 10.36117]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-cam-b3lyp-def2-svp-pyridine]
+MAXDIFF pcm pyridine cam-b3lyp tda dE=1.43e-05 eV df=2.95e-06 cpu=[5.28107, 5.6491, 5.7888, 6.81363, 7.98628] gpu=[5.28107, 5.64911, 5.78879, 6.81362, 7.98627]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-cam-b3lyp-def2-svp-ethylene]
+MAXDIFF pcm ethylene cam-b3lyp tda dE=2.91e-06 eV df=2.52e-07 cpu=[8.2698, 8.51162, 8.99379, 9.41944, 9.62941] gpu=[8.2698, 8.51162, 8.9938, 9.41945, 9.62941]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-pbe0-def2-svp-formaldehyde]
+MAXDIFF pcm formaldehyde pbe0 tda dE=1.95e-05 eV df=1.84e-06 cpu=[4.12161, 8.85804, 9.41333, 10.25678, 10.32011] gpu=[4.1216, 8.85803, 9.41331, 10.25676, 10.32012]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-pbe0-def2-svp-pyridine]
+MAXDIFF pcm pyridine pbe0 tda dE=9.80e-06 eV df=4.33e-07 cpu=[5.0691, 5.3829, 5.77493, 6.78809, 7.7109] gpu=[5.06909, 5.3829, 5.77493, 6.78809, 7.71089]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-pbe0-def2-svp-ethylene]
+MAXDIFF pcm ethylene pbe0 tda dE=1.31e-06 eV df=3.42e-07 cpu=[8.1766, 8.60015, 9.05484, 9.47255, 9.61943] gpu=[8.1766, 8.60015, 9.05484, 9.47255, 9.61943]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-b3lyp-def2-svp-formaldehyde]
+MAXDIFF pcm formaldehyde b3lyp tda dE=3.20e-05 eV df=1.87e-06 cpu=[4.11349, 8.54088, 9.32326, 10.01429, 10.22106] gpu=[4.11346, 8.54084, 9.32324, 10.01427, 10.22107]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-b3lyp-def2-svp-pyridine]
+MAXDIFF pcm pyridine b3lyp tda dE=1.21e-05 eV df=5.90e-07 cpu=[5.0059, 5.27101, 5.69307, 6.6967, 7.66666] gpu=[5.00589, 5.271, 5.69307, 6.6967, 7.66666]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-b3lyp-def2-svp-ethylene]
+MAXDIFF pcm ethylene b3lyp tda dE=1.84e-05 eV df=1.57e-06 cpu=[8.17263, 8.55893, 8.72168, 9.15861, 9.55146] gpu=[8.17261, 8.55894, 8.72169, 9.15861, 9.55145]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-wb97x-3c-None-formaldehyde]
+MAXDIFF pcm formaldehyde wb97x-3c tda dE=1.43e-05 eV df=2.00e-06 cpu=[4.18688, 7.97593, 9.50822, 9.57362, 10.2237] gpu=[4.18689, 7.97594, 9.50823, 9.57364, 10.22371]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-wb97x-3c-None-pyridine]
+MAXDIFF pcm pyridine wb97x-3c tda dE=3.49e-05 eV df=5.85e-06 cpu=[5.45681, 5.71178, 5.92575, 6.69485, 7.84908] gpu=[5.45681, 5.71176, 5.92579, 6.69485, 7.84909]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-wb97x-3c-None-ethylene]
+MAXDIFF pcm ethylene wb97x-3c tda dE=2.68e-06 eV df=2.14e-06 cpu=[7.89198, 8.10614, 8.21655, 8.68839, 8.94529] gpu=[7.89198, 8.10614, 8.21655, 8.68839, 8.94529]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-hf-def2-svp-formaldehyde]
+MAXDIFF pcm formaldehyde hf tda dE=3.83e-06 eV df=8.24e-07 cpu=[4.79428, 10.1755, 10.35202, 10.92898, 11.5312] gpu=[4.79428, 10.1755, 10.35202, 10.92898, 11.53121]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-hf-def2-svp-pyridine]
+MAXDIFF pcm pyridine hf tda dE=8.44e-06 eV df=5.28e-06 cpu=[6.30505, 6.35461, 6.64629, 7.65366, 8.4512] gpu=[6.30505, 6.35462, 6.64629, 7.65367, 8.45119]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-hf-def2-svp-ethylene]
+MAXDIFF pcm ethylene hf tda dE=1.73e-06 eV df=2.76e-07 cpu=[8.11832, 9.33974, 9.54995, 9.84689, 10.24631] gpu=[8.11832, 9.33974, 9.54995, 9.84689, 10.24631]
+PASSED
+=============================== warnings summary ===============================
+../opt/venv/lib/python3.12/site-packages/_pytest/config/__init__.py:2489: 4 warnings
+tests/engine/test_engine_excited_gpu.py: 60 warnings
+  /opt/venv/lib/python3.12/site-packages/_pytest/config/__init__.py:2489: PytestConfigWarning: Failed to import filter module 'starlette': ignore:Using `httpx` with `starlette.testclient` is deprecated:starlette.exceptions.StarletteDeprecationWarning:fastapi\.testclient
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-cam-b3lyp-def2-svp-formaldehyde]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-cam-b3lyp-def2-svp-pyridine]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-cam-b3lyp-def2-svp-ethylene]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-pbe0-def2-svp-formaldehyde]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-pbe0-def2-svp-pyridine]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-pbe0-def2-svp-ethylene]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-b3lyp-def2-svp-formaldehyde]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-b3lyp-def2-svp-pyridine]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-b3lyp-def2-svp-ethylene]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-wb97x-3c-None-formaldehyde]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-wb97x-3c-None-pyridine]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-wb97x-3c-None-ethylene]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-hf-def2-svp-formaldehyde]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-hf-def2-svp-pyridine]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-hf-def2-svp-ethylene]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-cam-b3lyp-def2-svp-formaldehyde]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-cam-b3lyp-def2-svp-pyridine]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-cam-b3lyp-def2-svp-ethylene]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-pbe0-def2-svp-formaldehyde]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-pbe0-def2-svp-pyridine]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-pbe0-def2-svp-ethylene]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-b3lyp-def2-svp-formaldehyde]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-b3lyp-def2-svp-pyridine]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-b3lyp-def2-svp-ethylene]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-wb97x-3c-None-formaldehyde]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-wb97x-3c-None-pyridine]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-wb97x-3c-None-ethylene]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-hf-def2-svp-formaldehyde]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-hf-def2-svp-pyridine]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-hf-def2-svp-ethylene]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-cam-b3lyp-def2-svp-formaldehyde]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-cam-b3lyp-def2-svp-pyridine]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-cam-b3lyp-def2-svp-ethylene]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-pbe0-def2-svp-formaldehyde]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-pbe0-def2-svp-pyridine]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-pbe0-def2-svp-ethylene]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-b3lyp-def2-svp-formaldehyde]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-b3lyp-def2-svp-pyridine]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-b3lyp-def2-svp-ethylene]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-wb97x-3c-None-formaldehyde]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-wb97x-3c-None-pyridine]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-wb97x-3c-None-ethylene]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-hf-def2-svp-formaldehyde]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-hf-def2-svp-pyridine]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-hf-def2-svp-ethylene]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-cam-b3lyp-def2-svp-formaldehyde]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-cam-b3lyp-def2-svp-pyridine]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-cam-b3lyp-def2-svp-ethylene]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-pbe0-def2-svp-formaldehyde]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-pbe0-def2-svp-pyridine]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-pbe0-def2-svp-ethylene]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-b3lyp-def2-svp-formaldehyde]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-b3lyp-def2-svp-pyridine]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-b3lyp-def2-svp-ethylene]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-wb97x-3c-None-formaldehyde]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-wb97x-3c-None-pyridine]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-wb97x-3c-None-ethylene]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-hf-def2-svp-formaldehyde]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-hf-def2-svp-pyridine]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-hf-def2-svp-ethylene]
+=========================== warnings summary (final) ===========================
+../opt/venv/lib/python3.12/site-packages/_pytest/config/__init__.py:2489
+  /opt/venv/lib/python3.12/site-packages/_pytest/config/__init__.py:2489: PytestConfigWarning: Failed to import filter module 'starlette': ignore:Using `httpx` with `starlette.testclient` is deprecated:starlette.exceptions.StarletteDeprecationWarning:fastapi\.testclient
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================= 60 passed, 65 warnings in 3846.86s (1:04:06) =================

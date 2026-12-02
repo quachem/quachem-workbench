@@ -32,6 +32,10 @@ export function resultSummaryText(job: JobOut, out: ResultOut, labels: SettingLa
   const r = out.result;
   const s = out.summary;
   const lines = [`${job.name}: ${job.task}, ${job.method}/${job.basis}, job ${job.job_id}`];
+  if (s.ground_state_kept && s.failure) {
+    lines.push(`The UV-Vis step of this job failed: ${s.failure.message}`,
+      "The ground-state results are complete.");
+  }
   if (isStub(out)) lines.push(`STAND-IN DATA. ${STUB_NOTICE}`);
   lines.push("All results are gas-phase values.");
   if (s.energy_hartree !== null) lines.push(`Electronic energy: ${formatHartree(s.energy_hartree)}`);
@@ -104,6 +108,8 @@ export function frequenciesJcamp(name: string, modes: readonly Mode[], factor: n
     "##JCAMP-DX=4.24",
     "##DATA TYPE=INFRARED SPECTRUM",
     "##ORIGIN=qchem-workbench (predicted harmonic frequencies)",
+    // A peak table has no evenly spaced abscissa, so the file has no ##DELTAX.
+    "##OWNER=",
     ...(stub ? [`$$ ${STUB_EXPORT_LINE}`, `##LONG DATE=${STUB_EXPORT_LINE}`] : []),
     "$$ Gas-phase values; harmonic frequencies; intensities are computed IR intensities in km/mol",
     `$$ Scale factor ${factor} (${factor === 1 ? "unscaled" : "chosen by the researcher"})`,

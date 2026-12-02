@@ -1,0 +1,173 @@
+name, driver_version, memory.total [MiB]
+NVIDIA GeForce RTX 3070, 610.88, 8192 MiB
+ethanol row (n, n25, alpha, beta, gamma, epsilon, phi, psi): [1.3611, 1.3593, 0.37, 0.48, 31.62, 24.852, 0.0, 0.0]
+camb3lyp tddft gas [cpu] converged=True scf 1.9s td 9.4s eps=None
+   E/eV 3.97146 8.68392 9.14561 9.74082 10.42601
+   f    0.00000 0.14826 0.00156 0.01696 0.00000
+camb3lyp tddft gas [gpu] converged=True scf 14.8s td 45.5s eps=None
+   E/eV 3.97146 8.68392 9.14561 9.74082 10.42600
+   f    0.00000 0.14826 0.00156 0.01696 0.00000
+   CPU-GPU max |dE| 3.27e-06 eV, max |df| 8.77e-07
+camb3lyp tddft ethanol [cpu] converged=True scf 2.5s td 14.7s eps=1.85259321
+   solvent used by TD: equilibrium_solvation=False eps=1.85259321 eps_optical=1.85259321 (attributes: eps=1.85259321 eps_optical=1.85259321)
+   E/eV 4.07440 8.95216 9.33760 9.92859 10.34966
+   f    0.00000 0.16616 0.00087 0.05793 0.00000
+camb3lyp tddft ethanol [gpu] converged=True scf 9.1s td 6.0s eps=1.85259321
+   solvent used by TD: equilibrium_solvation=False eps=1.85259321 eps_optical=1.85259321 (attributes: eps=1.85259321 eps_optical=None)
+   E/eV 4.07440 8.95215 9.33760 9.92858 10.34966
+   f    0.00000 0.16616 0.00087 0.05794 0.00000
+   CPU-GPU max |dE| 8.90e-07 eV, max |df| 8.69e-07
+camb3lyp tddft ethanol equilibrium=True [cpu] converged=True scf 2.6s td 18.2s eps=24.852
+   solvent used by TD: equilibrium_solvation=True eps=24.852 eps_optical=1.85259321 (attributes: eps=24.852 eps_optical=1.85259321)
+   E/eV 4.06090 8.74448 9.30753 9.82503 10.32972
+   f    0.00000 0.20077 0.00099 0.10623 0.00000
+camb3lyp tddft ethanol equilibrium=True [gpu] converged=True scf 5.3s td 5.9s eps=24.852
+   solvent used by TD: equilibrium_solvation=True eps=24.852 eps_optical=1.85259321 (attributes: eps=None eps_optical=None)
+   E/eV 4.06090 8.74447 9.30753 9.82502 10.32972
+   f    0.00000 0.20077 0.00099 0.10623 0.00000
+   CPU-GPU max |dE| 8.02e-07 eV, max |df| 4.58e-07
+camb3lyp tda gas [cpu] converged=True scf 2.0s td 3.9s eps=None
+   E/eV 4.00170 8.71225 9.23617 10.03571 10.43849
+   f    0.00000 0.16435 0.00224 0.00040 0.00000
+camb3lyp tda gas [gpu] converged=True scf 5.1s td 7.4s eps=None
+   E/eV 4.00169 8.71225 9.23617 10.03571 10.43849
+   f    0.00000 0.16435 0.00224 0.00040 0.00000
+   CPU-GPU max |dE| 3.27e-06 eV, max |df| 6.73e-07
+camb3lyp tda ethanol [cpu] converged=True scf 2.2s td 4.7s eps=1.85259321
+   solvent used by TD: equilibrium_solvation=False eps=1.85259321 eps_optical=1.85259321 (attributes: eps=1.85259321 eps_optical=1.85259321)
+   E/eV 4.10196 8.96912 9.41709 10.31441 10.36117
+   f    0.00000 0.17798 0.00126 0.01275 0.00000
+camb3lyp tda ethanol [gpu] converged=True scf 5.3s td 6.7s eps=1.85259321
+   solvent used by TD: equilibrium_solvation=False eps=1.85259321 eps_optical=1.85259321 (attributes: eps=1.85259321 eps_optical=None)
+   E/eV 4.10196 8.96912 9.41708 10.31441 10.36117
+   f    0.00000 0.17799 0.00126 0.01275 0.00000
+   CPU-GPU max |dE| 8.99e-07 eV, max |df| 1.18e-06
+pbe0 tddft gas [cpu] converged=True scf 1.4s td 9.1s eps=None
+   E/eV 3.99377 8.54825 9.14870 9.70755 10.37652
+   f    0.00000 0.14748 0.00135 0.00711 0.00000
+pbe0 tddft gas [gpu] converged=True scf 3.6s td 2.5s eps=None
+   E/eV 3.99377 8.54825 9.14870 9.70755 10.37652
+   f    0.00000 0.14748 0.00135 0.00711 0.00000
+   CPU-GPU max |dE| 1.06e-06 eV, max |df| 1.17e-07
+pbe0 tddft ethanol [cpu] converged=True scf 1.8s td 13.4s eps=1.85259321
+   solvent used by TD: equilibrium_solvation=False eps=1.85259321 eps_optical=1.85259321 (attributes: eps=1.85259321 eps_optical=1.85259321)
+   E/eV 4.09469 8.83786 9.33577 9.92562 10.30751
+   f    0.00000 0.16589 0.00071 0.03770 0.00000
+pbe0 tddft ethanol [gpu] converged=True scf 4.1s td 3.8s eps=1.85259321
+   solvent used by TD: equilibrium_solvation=False eps=1.85259321 eps_optical=1.85259321 (attributes: eps=1.85259321 eps_optical=None)
+   E/eV 4.09467 8.83784 9.33575 9.92560 10.30753
+   f    0.00000 0.16589 0.00071 0.03770 0.00000
+   CPU-GPU max |dE| 1.94e-05 eV, max |df| 1.41e-06
+pbe0 tda gas [cpu] converged=True scf 1.9s td 5.3s eps=None
+   E/eV 4.02333 8.57911 9.23722 9.95390 10.38999
+   f    0.00000 0.16262 0.00198 0.00043 0.00000
+pbe0 tda gas [gpu] converged=True scf 3.9s td 2.9s eps=None
+   E/eV 4.02333 8.57911 9.23722 9.95390 10.38998
+   f    0.00000 0.16262 0.00198 0.00043 0.00000
+   CPU-GPU max |dE| 1.06e-06 eV, max |df| 1.25e-07
+pbe0 tda ethanol [cpu] converged=True scf 3.0s td 12.8s eps=1.85259321
+   solvent used by TD: equilibrium_solvation=False eps=1.85259321 eps_optical=1.85259321 (attributes: eps=1.85259321 eps_optical=1.85259321)
+   E/eV 4.12161 8.85804 9.41333 10.25678 10.32011
+   f    0.00000 0.17669 0.00106 0.00330 0.00000
+pbe0 tda ethanol [gpu] converged=True scf 3.4s td 3.6s eps=1.85259321
+   solvent used by TD: equilibrium_solvation=False eps=1.85259321 eps_optical=1.85259321 (attributes: eps=1.85259321 eps_optical=None)
+   E/eV 4.12160 8.85803 9.41331 10.25676 10.32012
+   f    0.00000 0.17669 0.00106 0.00330 0.00000
+   CPU-GPU max |dE| 1.95e-05 eV, max |df| 1.11e-06
+b3lyp tddft gas [cpu] converged=True scf 2.7s td 23.6s eps=None
+   E/eV 3.99714 8.24276 9.06857 9.51074 10.27837
+   f    0.00000 0.13636 0.00165 0.00087 0.00000
+b3lyp tddft gas [gpu] converged=True scf 4.6s td 3.4s eps=None
+   E/eV 3.99713 8.24275 9.06857 9.51074 10.27838
+   f    0.00000 0.13636 0.00165 0.00087 0.00000
+   CPU-GPU max |dE| 6.99e-06 eV, max |df| 1.00e-06
+b3lyp tddft ethanol [cpu] converged=True scf 2.0s td 17.0s eps=1.85259321
+   solvent used by TD: equilibrium_solvation=False eps=1.85259321 eps_optical=1.85259321 (attributes: eps=1.85259321 eps_optical=1.85259321)
+   E/eV 4.09257 8.52222 9.24862 9.75097 10.21073
+   f    0.00000 0.15377 0.00098 0.01527 0.00000
+b3lyp tddft ethanol [gpu] converged=True scf 3.5s td 3.0s eps=1.85259321
+   solvent used by TD: equilibrium_solvation=False eps=1.85259321 eps_optical=1.85259321 (attributes: eps=1.85259321 eps_optical=None)
+   E/eV 4.09254 8.52218 9.24859 9.75095 10.21074
+   f    0.00000 0.15377 0.00098 0.01527 0.00000
+   CPU-GPU max |dE| 3.20e-05 eV, max |df| 2.19e-06
+b3lyp tda gas [cpu] converged=True scf 1.3s td 3.6s eps=None
+   E/eV 4.02014 8.27253 9.15410 9.70818 10.28961
+   f    0.00000 0.15146 0.00236 0.00400 0.00000
+b3lyp tda gas [gpu] converged=True scf 3.6s td 2.7s eps=None
+   E/eV 4.02013 8.27252 9.15410 9.70818 10.28961
+   f    0.00000 0.15146 0.00236 0.00400 0.00000
+   CPU-GPU max |dE| 7.00e-06 eV, max |df| 2.25e-07
+b3lyp tda ethanol [cpu] converged=True scf 1.9s td 6.0s eps=1.85259321
+   solvent used by TD: equilibrium_solvation=False eps=1.85259321 eps_optical=1.85259321 (attributes: eps=1.85259321 eps_optical=1.85259321)
+   E/eV 4.11349 8.54088 9.32326 10.01429 10.22106
+   f    0.00000 0.16483 0.00142 0.00011 0.00000
+b3lyp tda ethanol [gpu] converged=True scf 3.8s td 3.3s eps=1.85259321
+   solvent used by TD: equilibrium_solvation=False eps=1.85259321 eps_optical=1.85259321 (attributes: eps=1.85259321 eps_optical=None)
+   E/eV 4.11346 8.54084 9.32324 10.01427 10.22107
+   f    0.00000 0.16483 0.00142 0.00011 0.00000
+   CPU-GPU max |dE| 3.20e-05 eV, max |df| 1.95e-06
+wb97x-3c tddft gas [cpu] converged=True scf 2.9s td 7.4s eps=None
+   E/eV 4.00654 7.72104 9.15577 9.91187 10.08070
+   f    0.00000 0.05314 0.02431 0.34526 0.04876
+wb97x-3c tddft gas [gpu] converged=True scf 8.3s td 7.6s eps=None
+   E/eV 4.00653 7.72102 9.15575 9.91186 10.08069
+   f    0.00000 0.05314 0.02431 0.34526 0.04876
+   CPU-GPU max |dE| 1.81e-05 eV, max |df| 1.14e-06
+wb97x-3c tddft ethanol [cpu] converged=True scf 3.7s td 10.5s eps=1.85259321
+   solvent used by TD: equilibrium_solvation=False eps=1.85259321 eps_optical=1.85259321 (attributes: eps=1.85259321 eps_optical=1.85259321)
+   E/eV 4.15947 7.97045 9.51540 9.87267 10.19842
+   f    0.00000 0.04552 0.02603 0.39043 0.07266
+wb97x-3c tddft ethanol [gpu] converged=True scf 8.8s td 9.1s eps=1.85259321
+   solvent used by TD: equilibrium_solvation=False eps=1.85259321 eps_optical=1.85259321 (attributes: eps=1.85259321 eps_optical=None)
+   E/eV 4.15948 7.97046 9.51542 9.87268 10.19843
+   f    0.00000 0.04552 0.02603 0.39043 0.07266
+   CPU-GPU max |dE| 1.42e-05 eV, max |df| 2.52e-06
+wb97x-3c tda gas [cpu] converged=True scf 2.9s td 4.2s eps=None
+   E/eV 4.03727 7.73024 9.22413 10.10464 10.38399
+   f    0.00000 0.05726 0.05572 0.05086 0.00000
+wb97x-3c tda gas [gpu] converged=True scf 8.4s td 10.1s eps=None
+   E/eV 4.03727 7.73022 9.22411 10.10462 10.38401
+   f    0.00000 0.05726 0.05572 0.05086 0.00000
+   CPU-GPU max |dE| 1.95e-05 eV, max |df| 1.36e-06
+wb97x-3c tda ethanol [cpu] converged=True scf 3.9s td 6.8s eps=1.85259321
+   solvent used by TD: equilibrium_solvation=False eps=1.85259321 eps_optical=1.85259321 (attributes: eps=1.85259321 eps_optical=1.85259321)
+   E/eV 4.18688 7.97593 9.57362 10.22370 10.32305
+   f    0.00000 0.04787 0.08942 0.07391 0.00000
+wb97x-3c tda ethanol [gpu] converged=True scf 8.7s td 13.1s eps=1.85259321
+   solvent used by TD: equilibrium_solvation=False eps=1.85259321 eps_optical=1.85259321 (attributes: eps=1.85259321 eps_optical=None)
+   E/eV 4.18689 7.97594 9.57364 10.22371 10.32305
+   f    0.00000 0.04787 0.08942 0.07391 0.00000
+   CPU-GPU max |dE| 1.43e-05 eV, max |df| 7.81e-07
+hf tddft gas [cpu] converged=True scf 0.1s td 5.7s eps=None
+   E/eV 4.40655 9.62844 9.70396 10.69868 11.59599
+   f    0.00000 0.00069 0.18095 0.25073 0.00000
+hf tddft gas [gpu] converged=True scf 3.6s td 3.2s eps=None
+   E/eV 4.40655 9.62843 9.70396 10.69868 11.59599
+   f    0.00000 0.00069 0.18095 0.25073 0.00000
+   CPU-GPU max |dE| 7.29e-06 eV, max |df| 2.44e-06
+hf tddft ethanol [cpu] converged=True scf 0.8s td 9.8s eps=1.85259321
+   solvent used by TD: equilibrium_solvation=False eps=1.85259321 eps_optical=1.85259321 (attributes: eps=1.85259321 eps_optical=1.85259321)
+   E/eV 4.64141 9.83479 9.95010 10.91065 11.48516
+   f    0.00000 0.22777 0.00011 0.27024 0.00000
+hf tddft ethanol [gpu] converged=True scf 3.8s td 4.3s eps=1.85259321
+   solvent used by TD: equilibrium_solvation=False eps=1.85259321 eps_optical=1.85259321 (attributes: eps=1.85259321 eps_optical=None)
+   E/eV 4.64141 9.83478 10.91065 11.48516 12.67976
+   f    0.00000 0.22777 0.27024 0.00000 0.03768
+   CPU-GPU max |dE| 1.19e+00 eV, max |df| 2.70e-01
+hf tda gas [cpu] converged=True scf 0.1s td 1.1s eps=None
+   E/eV 4.57780 9.87227 10.24633 10.72884 11.64196
+   f    0.00000 0.00108 0.21050 0.27163 0.00000
+hf tda gas [gpu] converged=True scf 3.1s td 6.0s eps=None
+   E/eV 4.57780 9.87226 10.24633 10.72884 11.64196
+   f    0.00000 0.00108 0.21050 0.27163 0.00000
+   CPU-GPU max |dE| 7.19e-06 eV, max |df| 8.42e-08
+hf tda ethanol [cpu] converged=True scf 0.7s td 2.4s eps=1.85259321
+   solvent used by TD: equilibrium_solvation=False eps=1.85259321 eps_optical=1.85259321 (attributes: eps=1.85259321 eps_optical=1.85259321)
+   E/eV 4.79428 10.17550 10.35202 10.92898 11.53120
+   f    0.00000 0.00022 0.27152 0.28368 0.00000
+hf tda ethanol [gpu] converged=True scf 3.6s td 6.2s eps=1.85259321
+   solvent used by TD: equilibrium_solvation=False eps=1.85259321 eps_optical=1.85259321 (attributes: eps=1.85259321 eps_optical=None)
+   E/eV 4.79428 10.17550 10.35202 10.92898 11.53121
+   f    0.00000 0.00022 0.27152 0.28368 0.00000
+   CPU-GPU max |dE| 3.83e-06 eV, max |df| 7.18e-07
+sha256:e5b3f43a2c17260f97d8263024891000e21639dd4dbedce4dbea75da9e24ec82

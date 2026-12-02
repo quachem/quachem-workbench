@@ -9,15 +9,14 @@ from pathlib import Path
 from .. import __version__
 from ..core.bundle import LOG_FILE, OUTPUT_DIR, RESULT_FILE, EngineImage, JobBundle
 from ..core.calculation import Task
+from ..core.gpu import calculation_wants_gpu
 from ..core.ids import new_id
-from ..core.methods import METHODS
 from ..core.progress import PROGRESS_FILE, ProgressWriter
 from ..core.result import EnginePatch, Failure, Provenance, Result, write_result
 from .device import (
-    DeviceChoice,
+    JobDevices,
     apply_gpu_mode,
-    choose_device,
-    cpu_cannot_run,
+    choose_job_devices,
     probe_gpu_detailed,
     start_gpu,
 )
@@ -78,15 +77,17 @@ def _output_to(log_path: Path):
             os.close(saved[1])
 
 
-def _execute(bundle: JobBundle, device: str, fields: dict, progress: ProgressWriter) -> None:
-    """Run the task, recording each finished stage in fields so that a later failure still
-    leaves the earlier stages (the optimised or last structure, the energy) available, and
-    each stage as it starts in the progress file (core/progress.py)."""
+def _execute(bundle: JobBundle, devices: JobDevices, fields: dict,
+             progress: ProgressWriter) -> None:
+    """Run the ground-state task, recording each finished stage in fields so that a later
+    failure still leaves the earlier stages (the optimised or last structure, the energy)
+    available, and each stage as it starts in the progress file (core/progress.py)."""
     from .engine import build_scf, ecp_names, energy_terms, run_scf, scf_properties
     from .frequencies import harmonic_analysis_with_ir
     from .optimise import optimise
 
     calc, molecule = bundle.calculation, bundle.molecule
+    device = devices.ground.device
     fields["optimisation_converged"] = None
     fields["ecp"] = ecp_names(molecule, calc)
     optimising = calc.task in (Task.OPT, Task.OPT_FREQ)
@@ -110,6 +111,17 @@ def _execute(bundle: JobBundle, device: str, fields: dict, progress: ProgressWri
         (fields["vibrations"], fields["thermochemistry"],
          fields["thermochemistry_warning"]) = harmonic_analysis_with_ir(mf, calc, device,
                                                                          progress)
+
+
+def _execute_step(bundle: JobBundle, devices: JobDevices, fields: dict,
+                  progress: ProgressWriter) -> None:
+    """Run the UV-Vis step at the ground-state task's final structure and record its block."""
+    from .excited import excited_states
+
+    step = devices.step
+    fields["excited_states"] = excited_states(fields["final_molecule"], bundle.calculation.uv_vis,
+                                              step.device, step.reason, step.gpu, step.gpu_mode,
+                                              progress)
 
 
 def run_bundle(bundle_dir: Path) -> int:
@@ -137,13 +149,12 @@ def run_bundle(bundle_dir: Path) -> int:
         return _run(bundle, image, out)
 
 
-def _needs_probe(requested: str, bundle: JobBundle) -> bool:
-    """Whether choose_device needs the GPU probe: an explicit GPU request (to explain a
-    refusal), an auto job for a method enabled on the GPU, or a task the CPU cannot run. The
-    local executor's wants_gpu applies the same rule to --gpus."""
-    spec = METHODS[bundle.calculation.value("method")]
-    return (requested == "gpu" or (requested == "auto" and spec.gpu_enabled)
-            or cpu_cannot_run(spec, bundle.calculation.task))
+def _needs_probe(bundle: JobBundle) -> bool:
+    """Whether choose_job_devices needs the GPU probe: an explicit GPU request (to explain a
+    refusal), an auto job whose method or UV-Vis step is enabled on the GPU, or a task the CPU
+    cannot run (core/gpu.py, calculation_wants_gpu). The executors apply the same rule to
+    --gpus."""
+    return calculation_wants_gpu(bundle.calculation)
 
 
 GPU_UNAVAILABLE_SUGGESTIONS = (
@@ -165,31 +176,38 @@ class PatchRecordInvalid(Exception):
 
 def _run(bundle: JobBundle, image: EngineImage, out: Path) -> int:
     started = datetime.now(UTC)
-    spec = METHODS[bundle.calculation.value("method")]
     requested = bundle.calculation.value("device")
-    choice: DeviceChoice | None = None  # stays None when the job is refused before a device runs it
+    devices: JobDevices | None = None  # stays None when the job is refused before a device runs it
     patches: tuple[EnginePatch, ...] = ()
     fields: dict = {}
     failure: Failure | None = None
+    ground_completed = False  # the ground-state task finished; only the UV-Vis step may follow
     progress = ProgressWriter(out / PROGRESS_FILE)
     try:
         try:
             patches = installed_patches()
         except ValueError as exc:
             raise PatchRecordInvalid(str(exc)) from exc
-        probe = probe_gpu_detailed() if _needs_probe(requested, bundle) else None
-        choice = choose_device(
-            requested, spec, probe.gpu if probe else None, bundle.calculation.task,
+        probe = probe_gpu_detailed() if _needs_probe(bundle) else None
+        # Both choices are made before either part runs, so a refused step refuses the job
+        # before any calculation, and the one launch mode is applied before CuPy starts.
+        devices = choose_job_devices(
+            requested, bundle.calculation, probe.gpu if probe else None,
             probe_reason=probe.reason if probe else None, patches=patches,
         )
-        print(f"[qcw] device: {choice.device} ({choice.reason}); mode: {choice.gpu_mode}")
+        for part, c in (("device", devices.ground), ("UV-Vis step device", devices.step)):
+            if c is not None:
+                print(f"[qcw] {part}: {c.device} ({c.reason}); mode: {c.gpu_mode}")
         if image.digest != bundle.image.digest:
             print(f"[qcw] note: the bundle names image {bundle.image.digest} but this runner "
                   f"is in {image.digest}; the result records the running image")
-        apply_gpu_mode(choice)
-        if choice.device == "gpu":
+        apply_gpu_mode(devices.first_gpu)
+        if devices.first_gpu is not None:
             start_gpu()
-        _execute(bundle, choice.device, fields, progress)
+        _execute(bundle, devices, fields, progress)
+        ground_completed = True
+        if bundle.calculation.uv_vis is not None:
+            _execute_step(bundle, devices, fields, progress)
     except PatchRecordInvalid as exc:
         failure = Failure(reason="engine_patch_record_invalid",
                           message=f"The engine image's patch record cannot be trusted: {exc}",
@@ -210,6 +228,8 @@ def _run(bundle: JobBundle, image: EngineImage, out: Path) -> int:
         if exc.partial_molecule is not None:
             fields["final_molecule"] = exc.partial_molecule
             fields["optimisation_converged"] = False
+        if exc.partial_excited_states is not None:
+            fields["excited_states"] = exc.partial_excited_states
     except Exception as exc:
         traceback.print_exc()
         # Matched by class name so the CPU path never imports CuPy to name cupy's error.
@@ -223,12 +243,19 @@ def _run(bundle: JobBundle, image: EngineImage, out: Path) -> int:
                               suggestions=("See output/engine.log for the traceback.",))
 
     if failure is not None:
-        # A failed result keeps the structure reached and the energy of a finished SCF, not
-        # properties or frequencies from a calculation that did not finish.
-        fields = {k: v for k, v in fields.items()
-                  if k in ("energy_hartree", "nuclear_repulsion_hartree", "dispersion_hartree",
-                           "final_molecule", "optimisation_converged", "scf_converged", "ecp",
-                           "optimisation_trajectory")}
+        # A failure in the ground-state task keeps the structure reached and the energy of a
+        # finished SCF, not properties or frequencies from a calculation that did not finish.
+        # A failure in the UV-Vis step keeps everything the completed ground-state task produced
+        # (docs/decisions.md, "A failed UV-Vis step"). Either way, excited states are kept only
+        # for excited_states_not_converged: the states that converged, at the final structure.
+        keep_states = failure.reason == "excited_states_not_converged"
+        if ground_completed:
+            fields = {k: v for k, v in fields.items() if k != "excited_states" or keep_states}
+        else:
+            kept = ("energy_hartree", "nuclear_repulsion_hartree", "dispersion_hartree",
+                    "final_molecule", "optimisation_converged", "scf_converged", "ecp",
+                    "optimisation_trajectory") + (("excited_states",) if keep_states else ())
+            fields = {k: v for k, v in fields.items() if k in kept}
     if fields.get("optimisation_trajectory") is not None:
         fields["optimisation_trajectory"] = tuple(fields["optimisation_trajectory"])
         fields["optimisation_steps"] = len(fields["optimisation_trajectory"])
@@ -236,8 +263,10 @@ def _run(bundle: JobBundle, image: EngineImage, out: Path) -> int:
         provenance = Provenance(
             workbench_version=__version__, engine_versions=_engine_versions(), image=image,
             task=bundle.calculation.task, settings=bundle.calculation.settings,
-            device=choice.device if choice else None, gpu=choice.gpu if choice else None,
-            gpu_mode=choice.gpu_mode if choice else None, engine_patches=patches,
+            settings_uv_vis=bundle.calculation.uv_vis,
+            device=devices.ground.device if devices else None,
+            gpu=devices.ground.gpu if devices else None,
+            gpu_mode=devices.ground.gpu_mode if devices else None, engine_patches=patches,
             ecp=fields.pop("ecp", None),
             molecule_hash=bundle.molecule.content_hash, target=bundle.target,
             route=bundle.route, actor=bundle.actor, started_at=started,
@@ -246,6 +275,7 @@ def _run(bundle: JobBundle, image: EngineImage, out: Path) -> int:
         result = Result(
             result_id=new_id(), job_id=bundle.job_id,
             status="failed" if failure else "completed", failure=failure,
+            ground_state_complete=ground_completed,
             provenance=provenance, **fields,
         )
         write_result(out / RESULT_FILE, result)

@@ -7,13 +7,16 @@ from itertools import pairwise
 
 import pytest
 from conftest import MST
+from helpers import excited_block, excited_state, uv_result_for
 from pydantic import ValidationError
 
 from qchem_workbench.core.calculation import CalculationRequest, Task, resolve
 from qchem_workbench.core.citations import CITATIONS
 from qchem_workbench.core.defaults import DEFAULTS
-from qchem_workbench.core.methods import METHODS
+from qchem_workbench.core.methods import METHODS, UV_VIS_METHODS
+from qchem_workbench.core.methods_text import methods_paragraph
 from qchem_workbench.core.result import Result, Vibrations, write_result
+from qchem_workbench.core.spectrum import UvVisDisplay
 from qchem_workbench.executors.local import LocalDockerExecutor
 
 
@@ -83,7 +86,7 @@ def test_a_result_cannot_be_created_without_an_image_digest(completed_result, di
         Result.model_validate(data)
 
 
-def test_every_result_is_labelled_as_a_gas_phase_value(completed_result):
+def test_every_ground_state_result_is_labelled_as_a_gas_phase_value(completed_result):
     assert completed_result.phase == "gas"
     assert '"phase": "gas"' in completed_result.model_dump_json(indent=2)
 
@@ -1812,3 +1815,97 @@ def test_a_save_of_ir_data_never_overwrites_a_later_save_it_did_not_see(tmp_path
     with pytest.raises(StaleRecord):
         store.save(IrAnnotations(scale_factor=0.9), base=None)
     assert store.load().scale_factor == 0.95
+
+
+def test_every_uv_vis_method_records_its_source_citations_caveats_and_gpu_evidence():
+    for name, m in UV_VIS_METHODS.items():
+        assert m.source.strip() and m.notes.strip(), name
+        assert m.gpu_source.strip() and m.pcm_gpu_source.strip(), name
+        assert all(k in CITATIONS for k in m.citations), name
+
+
+def test_every_ground_state_method_either_maps_to_a_uv_vis_method_or_says_why_not():
+    for name, spec in METHODS.items():
+        assert (spec.uv_vis in UV_VIS_METHODS) != bool(spec.uv_vis_refusal.strip()), name
+
+
+def test_every_excited_states_result_records_the_structure_it_was_computed_at_and_that_is_the_final_structure(water):  # noqa: E501
+    block = excited_block(water, [excited_state()])
+    assert uv_result_for(water, block).excited_states.molecule_hash == water.content_hash
+    elsewhere = excited_block(water, [excited_state()], molecule_hash="sha256:" + "b" * 64)
+    with pytest.raises(ValidationError):
+        uv_result_for(water, elsewhere)
+
+
+def test_a_completed_result_never_shows_states_that_did_not_converge(water):
+    with pytest.raises(ValidationError):
+        uv_result_for(water, excited_block(water, [excited_state(converged=False)]))
+
+
+def test_a_failed_job_never_ranks_even_when_it_keeps_its_ground_state_energy(completed_result):
+    from helpers import step_failed_result
+
+    from qchem_workbench.core.isomers import result_isomer_input
+
+    kept = step_failed_result(completed_result)
+    row = result_isomer_input("job-1", "water", "hf", "def2-svp", kept)
+    assert kept.energy_hartree == -76.41888582246563 and kept.keeps_ground_state
+    assert (row.energy_hartree, row.elements) == (None, None)
+
+
+def test_every_uv_vis_methods_paragraph_states_its_broadening_width_and_any_energy_shift(
+    uv_result_cam,
+):
+    for display in (UvVisDisplay(), UvVisDisplay(0.4, 0.15)):
+        text = methods_paragraph(uv_result_cam, display)
+        assert f"{display.fwhm_ev:g} eV full width at half maximum" in text
+        assert (f"{display.shift_ev:+g} eV" in text) == (display.shift_ev != 0)
+
+
+def test_every_result_states_the_phase_of_each_of_its_calculations(uv_result_cam, uv_result_pcm):
+    assert uv_result_cam.phase == "gas" and uv_result_pcm.phase == "gas"
+    assert "gas phase" in methods_paragraph(uv_result_cam)
+    from qchem_workbench.core.methods_text import set_methods_paragraph
+
+    gas_set = set_methods_paragraph([("water", uv_result_cam, None)])
+    assert "all are gas-phase calculations" in gas_set and "gas phase" in gas_set
+    pcm_set = set_methods_paragraph([("water", uv_result_pcm, None)])
+    assert "the ground-state calculations are gas-phase calculations" in pcm_set
+    assert "all are gas-phase calculations" not in pcm_set
+    assert "Solvent effects of ethanol" in pcm_set
+    assert "ethanol" in methods_paragraph(uv_result_pcm)
+    assert uv_result_pcm.excited_states.solvation.solvent == "ethanol"
+
+
+def test_every_uv_vis_spectrum_exported_states_its_broadening_width_and_any_energy_shift(
+        api_env_with_uv_result):
+    env, job_id = api_env_with_uv_result
+    base = None
+    for fwhm, shift, line in ((0.3, 0.0, "# No energy shift"),
+                              (0.5, -0.2, "# Uniform energy shift -0.2 eV (an empirical "
+                                          "adjustment)")):
+        saved = env.client.put(
+            f"/api/v1/jobs/{job_id}/uv-vis-annotations", headers=env.auth(),
+            json={"bands": [], "trace": None, "fwhm_ev": fwhm, "shift_ev": shift,
+                  "axis": "nm", "base_updated_at": base}).json()
+        base = saved["updated_at"]
+        for fmt in ("csv", "jcamp"):
+            text = env.client.get(f"/api/v1/jobs/{job_id}/spectrum", headers=env.auth(),
+                                  params={"kind": "uv-vis", "format": fmt}).text
+            assert f"FWHM {fwhm:g} eV" in text or f"##$QCW BROADENING={fwhm:g} eV" in text
+            assert (line in text) if fmt == "csv" else (f"##$QCW SHIFT={shift:g} eV" in text)
+
+
+def test_no_uv_vis_file_is_written_for_a_result_without_finished_excited_states(
+        completed_result, uv_result_cam):
+    import zipfile
+
+    from helpers import step_failed_result
+
+    from qchem_workbench.storage.paper import PaperEntry, paper_zip
+
+    for result in (completed_result, step_failed_result(uv_result_cam)):
+        entry = PaperEntry(job_id="job-water", name="water", task="opt", method="hf",
+                           basis="def2-svp", result=result)
+        archive = paper_zip([entry], set_name=None)
+        assert not [n for n in zipfile.ZipFile(archive.file).namelist() if "uv-vis" in n]

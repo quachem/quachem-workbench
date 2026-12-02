@@ -1,6 +1,8 @@
 from dataclasses import dataclass
 from typing import Literal
 
+from .errors import SettingError, UnknownMethodError
+
 PROBE = "Engine probe of 2026-11-23 (docs/evidence/2026-11-23-engine-probe)"
 
 
@@ -40,6 +42,10 @@ class MethodSpec:
     # True when methods_template already says which effective core potentials the method uses,
     # so the methods paragraph does not add a sentence about them.
     template_states_ecp: bool = False
+    # The UV-Vis method this ground-state method resolves to, or None when the UV-Vis step
+    # refuses it, in which case uv_vis_refusal says why.
+    uv_vis: str | None = None
+    uv_vis_refusal: str = ""
 
 
 _DEFS_TABLE = "Spec section 4, chemistry defaults table"
@@ -80,6 +86,11 @@ METHODS: dict[str, MethodSpec] = {
         has_dispersion_source=(
         "The methods_template of this method states that it includes the D4 dispersion "
         "correction (Grimme et al., J. Chem. Phys. 2021, 154, 064103)"),
+        uv_vis_refusal=(
+            "r2SCAN-3c is a meta-GGA without exact exchange, a class that underestimates "
+            "excitation energies; in the probe of 2026-11-27 it ran slowest and least "
+            "reliably, 44 s and unconverged roots against 9 s for PBE0"
+        ),
     ),
     "b3lyp-d3bj": MethodSpec(
         name="b3lyp-d3bj", display="B3LYP-D3(BJ)", kind="dft", pyscf_xc="b3lyp-d3bj",
@@ -109,6 +120,7 @@ METHODS: dict[str, MethodSpec] = {
         has_dispersion_source=(
         "The method is B3LYP with the D3 dispersion correction and Becke-Johnson "
         "damping, as its methods_template states"),
+        uv_vis="b3lyp",
     ),
     "pbe0-d3bj": MethodSpec(
         name="pbe0-d3bj", display="PBE0-D3(BJ)", kind="dft", pyscf_xc="pbe0-d3bj",
@@ -135,6 +147,7 @@ METHODS: dict[str, MethodSpec] = {
         has_dispersion_source=(
         "The method is PBE0 with the D3 dispersion correction and Becke-Johnson "
         "damping, as its methods_template states"),
+        uv_vis="pbe0",
     ),
     "wb97x-3c": MethodSpec(
         name="wb97x-3c", display="ωB97X-3c", kind="composite-3c", pyscf_xc="wb97x-3c",
@@ -162,6 +175,7 @@ METHODS: dict[str, MethodSpec] = {
         has_dispersion_source=(
         "The methods_template of this method states that it includes the D4 dispersion "
         "correction (Müller et al., J. Chem. Phys. 2023, 158, 014103)"),
+        uv_vis="wb97x-3c",
     ),
     "wb97x-v": MethodSpec(
         name="wb97x-v", display="ωB97X-V", kind="dft", pyscf_xc="wb97x-v",
@@ -188,6 +202,11 @@ METHODS: dict[str, MethodSpec] = {
         cpu_gradients=False,
         cpu_gradients_source=f"{PROBE} (probe 3): PySCF 2.15.1 raises NotImplementedError "
         "for the ωB97X-V CPU gradient",
+        uv_vis_refusal=(
+            "ωB97X-V cannot run its excitations: the CPU code cannot build its VV10 "
+            "response, PySCF 2.15.1 `get_ab` raises NotImplementedError, so the "
+            "CPU-against-GPU test cannot run"
+        ),
     ),
     "hf": MethodSpec(
         name="hf", display="Hartree-Fock", kind="hf", pyscf_xc=None,
@@ -210,7 +229,104 @@ METHODS: dict[str, MethodSpec] = {
             "frequencies are less accurate than the other options. It is mainly "
             "useful for teaching and for checking results."
         ),
+        uv_vis="hf",
     ),
+}
+
+_GPU_EVIDENCE = ("tests/engine/test_engine_excited_gpu.py; "
+                 "docs/evidence/2026-11-28-uv-vis-gpu-agreement")
+
+
+def _gpu_source(basis: str, approximations: str, de: str, df: str, triplet_de: str) -> str:
+    return (f"Engine tests test_gpu_and_cpu_excitations_agree_in_the_gas_phase and "
+            f"test_gpu_and_cpu_triplet_excitations_agree_in_the_gas_phase (formaldehyde, "
+            f"pyridine and ethylene in {basis}, {approximations}, singlets and triplets): largest "
+            f"differences {de} eV and {df} for singlets and {triplet_de} eV for triplets, whose "
+            f"oscillator strengths are zero on both devices ({_GPU_EVIDENCE})")
+
+
+def _pcm_gpu_source(basis: str, approximations: str, de: str, df: str, triplet_de: str) -> str:
+    return (f"Engine tests test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol and "
+            f"test_gpu_and_cpu_triplet_excitations_agree_in_iefpcm_ethanol (formaldehyde, "
+            f"pyridine and ethylene in {basis}, {approximations}, singlets and triplets, "
+            f"non-equilibrium IEF-PCM ethanol): largest differences {de} eV and {df} for "
+            f"singlets and {triplet_de} eV for triplets, whose oscillator strengths are zero on "
+            f"both devices ({_GPU_EVIDENCE})")
+
+
+_YANAI = "Yanai, Tew and Handy, Chem. Phys. Lett. 2004, 393, 51; design 2026-11-28 section 2.2"
+_JACQUEMIN = ("Jacquemin, Wathelet, Perpète and Adamo, J. Chem. Theory Comput. 2009, 5, 2420; "
+              "design section 2.2")
+_DESIGN = "Design section 2.2"
+
+
+@dataclass(frozen=True)
+class UvVisMethod:
+    name: str
+    display: str
+    kind: Literal["composite-3c", "dft", "hf"]
+    pyscf_xc: str | None
+    default_basis: str
+    basis_fixed: bool
+    # True for B3LYP and PBE0, whose charge-transfer underestimate triggers the Λ warning.
+    global_hybrid: bool
+    citations: tuple[str, ...]
+    source: str
+    notes: str
+    # True only when the GPU-against-CPU engine test passes (test_engine_excited_gpu.py).
+    gpu_enabled: bool
+    gpu_source: str
+    pcm_gpu_enabled: bool
+    pcm_gpu_source: str
+
+
+def _uv(name, display, kind, xc, basis, fixed, hybrid, citations, source, notes, gpu, pcm_gpu):
+    """gpu and pcm_gpu: (enabled, source) from the GPU-against-CPU engine tests."""
+    return UvVisMethod(
+        name=name, display=display, kind=kind, pyscf_xc=xc, default_basis=basis,
+        basis_fixed=fixed, global_hybrid=hybrid, citations=citations, source=source,
+        notes=notes, gpu_enabled=gpu[0], gpu_source=gpu[1], pcm_gpu_enabled=pcm_gpu[0],
+        pcm_gpu_source=pcm_gpu[1],
+    )
+
+
+UV_VIS_METHODS: dict[str, UvVisMethod] = {m.name: m for m in (
+    _uv("cam-b3lyp", "CAM-B3LYP", "dft", "camb3lyp", "def2-tzvp", False, False,
+        ("camb3lyp", "libxc"), _YANAI,
+        "This range-separated hybrid is the default because it handles charge-transfer and "
+        "Rydberg excitations better than global hybrids. For ordinary valence excitations it "
+        "tends to give somewhat higher energies than PBE0.",
+        (True, _gpu_source("def2-SVP", "TDDFT and TDA", "3.27e-6", "3.28e-6", "2.95e-6")),
+        (True, _pcm_gpu_source("def2-SVP", "TDDFT and TDA", "1.43e-5", "3.35e-6", "1.62e-5"))),
+    _uv("pbe0", "PBE0", "dft", "pbe0", "def2-tzvp", False, True, ("pbe0", "libxc"), _JACQUEMIN,
+        "This global hybrid is often close to measured band maxima for valence excitations of "
+        "organic molecules. It underestimates charge-transfer excitations; the workbench warns "
+        "when a state looks like one.",
+        (True, _gpu_source("def2-SVP", "TDDFT and TDA", "1.82e-5", "9.22e-7", "1.97e-5")),
+        (True, _pcm_gpu_source("def2-SVP", "TDDFT and TDA", "1.95e-5", "2.34e-6", "2.52e-5"))),
+    _uv("b3lyp", "B3LYP", "dft", "b3lyp", "def2-tzvp", False, True, ("b3lyp", "lyp", "libxc"),
+        _JACQUEMIN,
+        "This is the most widely used global hybrid, useful for comparison with published work. "
+        "It underestimates charge-transfer excitations; the workbench warns when a state looks "
+        "like one.",
+        (True, _gpu_source("def2-SVP", "TDDFT and TDA", "1.77e-5", "7.45e-6", "1.76e-5")),
+        (True, _pcm_gpu_source("def2-SVP", "TDDFT and TDA", "3.20e-5", "2.12e-6", "3.26e-5"))),
+    _uv("wb97x-3c", "ωB97X-3c", "composite-3c", "wb97x-3c", "grimme vdzp", True, False,
+        ("wb97x3c", "wb97xv"), _DESIGN,
+        "This is a quick screening option. Its compact basis set has no diffuse functions, and "
+        "the workbench has found no published excitation benchmark of it.",
+        (True, _gpu_source("vDZP", "TDDFT and TDA", "2.97e-5", "7.09e-6", "2.90e-5")),
+        (True, _pcm_gpu_source("vDZP", "TDDFT and TDA", "3.49e-5", "5.85e-6", "3.69e-5"))),
+    _uv("hf", "Hartree-Fock", "hf", None, "def2-tzvp", False, False, (), _DESIGN,
+        "Hartree-Fock (CIS or TDHF) includes no electron correlation and overestimates "
+        "excitation energies by about 1 eV or more. It is useful for teaching.",
+        (True, _gpu_source("def2-SVP", "TDHF and CIS", "7.61e-6", "3.30e-6", "8.44e-6")),
+        (True, _pcm_gpu_source("def2-SVP", "TDHF and CIS", "8.55e-6", "5.28e-6", "1.76e-5"))),
+)}
+
+# Ground-state methods the UV-Vis step refuses, with the reason shown to the researcher.
+UV_VIS_REFUSED: dict[str, str] = {
+    name: spec.uv_vis_refusal for name, spec in METHODS.items() if spec.uv_vis is None
 }
 
 BASIS_DISPLAY: dict[str, str] = {
@@ -241,3 +357,30 @@ def method_display(method: str, basis: str) -> str:
         return spec.display
     name = "HF" if spec.kind == "hf" else spec.display
     return f"{name}/{BASIS_DISPLAY.get(basis) or display_name(basis)}"
+
+
+def uv_vis_method_name(text: str) -> tuple[str, str | None]:
+    """(UV-Vis method name, resolution note) for a UV-Vis or ground-state name in any case;
+    the note says "B3LYP-D3(BJ) resolves to B3LYP ..." when dispersion was removed.
+    Raises SettingError for a refused method, with its reason, and UnknownMethodError otherwise."""
+    key = text.strip().lower()
+    for m in UV_VIS_METHODS.values():
+        if key in (m.name, m.display.lower()):
+            return m.name, None
+    ground = canonical_method_name(text)
+    if ground is not None:
+        spec = METHODS[ground]
+        if spec.uv_vis is None:
+            raise SettingError(spec.uv_vis_refusal)
+        m = UV_VIS_METHODS[spec.uv_vis]
+        note = None
+        if spec.has_dispersion and m.name != ground:
+            note = (
+                f"{spec.display} resolves to {m.display} for the excitations, because an "
+                "empirical dispersion term depends only on the nuclear positions and does not "
+                "change excitation energies (design section 1.3)"
+            )
+        return m.name, note
+    raise UnknownMethodError(
+        f"unknown UV-Vis method {text!r}; available methods: {', '.join(sorted(UV_VIS_METHODS))}"
+    )

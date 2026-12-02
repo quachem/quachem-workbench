@@ -27,20 +27,22 @@ import { handToNewJob } from "../submit/handoff";
 export function ResultSummaryPanel({ out, onShowMode }: { out: ResultOut; onShowMode?: (modes: number[]) => void }) {
   const s = out.summary;
   const r = out.result;
-  if (s.status === "failed" && s.failure) {
-    return (
-      <Marking tone="error" role="alert">
-        {/* gpu_unavailable: CUDA refused the GPU before any calculation ran (runner/run.py). */}
-        <strong>{s.failure.reason === "gpu_unavailable" ? "The job stopped before the calculation started" : "The calculation failed"}: {s.failure.message}</strong>
-        {s.failure.last_energy_hartree != null && <p>Last energy: {formatHartree(s.failure.last_energy_hartree)}</p>}
-        {s.failure.suggestions && s.failure.suggestions.length > 0 && (
-          <ul className="mt-1 list-disc pl-5 text-foreground">{s.failure.suggestions.map((x) => <li key={x}>{x}</li>)}</ul>
-        )}
-      </Marking>
-    );
-  }
+  const failure = s.status === "failed" ? s.failure : null;
+  const banner = failure && (
+    <Marking tone="error" role="alert">
+      {/* gpu_unavailable: CUDA refused the GPU before any calculation ran (runner/run.py). */}
+      <strong>{s.ground_state_kept ? "The UV-Vis step failed" : failure.reason === "gpu_unavailable" ? "The job stopped before the calculation started" : "The calculation failed"}: {failure.message}</strong>
+      {s.ground_state_kept && <p>The ground-state calculation finished, so its results are shown below.</p>}
+      {failure.last_energy_hartree != null && <p>Last energy: {formatHartree(failure.last_energy_hartree)}</p>}
+      {failure.suggestions && failure.suggestions.length > 0 && (
+        <ul className="mt-1 list-disc pl-5 text-foreground">{failure.suggestions.map((x) => <li key={x}>{x}</li>)}</ul>
+      )}
+    </Marking>
+  );
+  if (failure && !s.ground_state_kept) return banner;
   return (
     <>
+      {banner}
       <GasPhaseNote />
       {s.is_minimum === false && <NotMinimum count={s.imaginary_count} frequencies={r.vibrations?.frequencies_cm1}
         residualGradient={r.vibrations?.residual_gradient} onShowMode={onShowMode} />}
@@ -75,6 +77,7 @@ export function ExportPanel({ job, out, labels = {} }: { job: JobOut; out: Resul
   return (
     <>
       <GasPhaseNote />
+      {s.ground_state_kept && <Marking as="p" tone="warning" role="note">The UV-Vis step of this job failed. The downloads below hold its ground-state results, which are complete.</Marking>}
       <div className="my-2">
         <PaperDownload fetchLink={() => api.jobPaper(job.job_id)}>Download for a paper (ZIP)</PaperDownload>
         <Hint>One ZIP with the structure, the summary, the full result, the frequencies scaled by the factor

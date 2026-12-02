@@ -327,7 +327,9 @@
                 "gpu_unavailable",
                 "engine_error",
                 "engine_crashed",
-                "engine_patch_record_invalid"
+                "engine_patch_record_invalid",
+                "excited_states_not_converged",
+                "ground_state_unstable"
               ],
               "type": "string"
             },
@@ -666,19 +668,20 @@
           "title": "Rms Gradient Hartree Per Bohr"
         },
         "stage": {
-          "description": "scf: the SCF on the starting structure. optimisation: the geometry optimisation; without a step, its first SCF and gradient are under way. final_scf: the SCF on the optimised structure. hessian: the Hessian of a frequency calculation. ir_intensities: the dipole derivatives that give the IR intensities.",
+          "description": "scf: the SCF on the starting structure. optimisation: the geometry optimisation; without a step, its first SCF and gradient are under way. final_scf: the SCF on the optimised structure. hessian: the Hessian of a frequency calculation. ir_intensities: the dipole derivatives that give the IR intensities. excited_states: the UV-Vis step's SCF and excited states.",
           "enum": [
             "scf",
             "optimisation",
             "final_scf",
             "hessian",
-            "ir_intensities"
+            "ir_intensities",
+            "excited_states"
           ],
           "title": "Stage",
           "type": "string"
         },
         "stage_count": {
-          "description": "How many stages the task runs: 1 for a single point, 2 for an optimisation, 3 for a frequency calculation and 4 for an optimisation then frequencies.",
+          "description": "How many stages the job runs: 1 for a single point, 2 for an optimisation, 3 for a frequency calculation and 4 for an optimisation then frequencies, and 1 more when the job has a UV-Vis step, whose excited_states stage runs last.",
           "title": "Stage Count",
           "type": "integer"
         },
@@ -691,7 +694,7 @@
               "type": "null"
             }
           ],
-          "description": "Which of the task's stages this is, counting from 1, in the order the engine runs them; null for a stage the task does not plan. The engine reports no fraction of a stage, so the stage, the step and the elapsed times are the whole of the progress.",
+          "description": "Which of the job's stages this is, counting from 1, in the order the engine runs them; null for a stage the job does not plan. The engine reports no fraction of a stage, so the stage, the step and the elapsed times are the whole of the progress.",
           "title": "Stage Index"
         },
         "stage_started_at": {

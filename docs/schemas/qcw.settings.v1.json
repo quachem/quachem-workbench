@@ -141,7 +141,7 @@
           }
         },
         "engine_image": {
-          "default": "qcw-engine:0.2.0",
+          "default": "qcw-engine:0.3.0",
           "title": "Engine Image",
           "type": "string"
         },

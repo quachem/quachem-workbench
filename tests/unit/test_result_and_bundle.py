@@ -298,3 +298,38 @@ def test_provenance_records_the_core_potentials_it_used_and_defaults_to_none(
 
 def test_the_result_provenance_has_no_edit_history_until_the_service_adds_one(completed_result):
     assert completed_result.provenance.edit is None
+
+
+def test_a_failed_result_carries_ground_state_fields_only_when_its_ground_state_task_finished(
+    completed_result,
+):
+    from qchem_workbench.core.result import Failure, Result
+
+    data = completed_result.model_dump()
+    data.update(status="failed", failure=Failure(reason="engine_error", message="m").model_dump())
+    with pytest.raises(ValueError, match="ground-state task finished"):
+        Result.model_validate({**data, "ground_state_complete": False})
+    kept = Result.model_validate({**data, "ground_state_complete": True})
+    assert kept.keeps_ground_state and kept.vibrations is not None
+
+
+def test_a_completed_result_has_a_finished_ground_state_task(completed_result):
+    from qchem_workbench.core.result import Result
+
+    assert completed_result.ground_state_complete is True
+    with pytest.raises(ValueError, match="finished ground-state task"):
+        Result.model_validate({**completed_result.model_dump(), "ground_state_complete": False})
+
+
+def test_a_result_written_before_the_flag_existed_still_loads(completed_result):
+    from qchem_workbench.core.result import Failure, Result
+
+    old = completed_result.model_dump()
+    del old["ground_state_complete"]
+    old["schema_version"] = 1
+    assert Result.model_validate(old).ground_state_complete is True
+    failed = {**old, "status": "failed", "vibrations": None, "thermochemistry": None,
+              "dipole_debye": None, "dipole_origin": None, "orbitals": None,
+              "failure": Failure(reason="scf_not_converged", message="m").model_dump()}
+    loaded = Result.model_validate(failed)
+    assert (loaded.ground_state_complete, loaded.keeps_ground_state) == (False, False)

@@ -97,6 +97,9 @@ ROUTES = {
     "GET /api/v1/jobs/{job_id}/scale-factors": NO_INPUT | {404, 409},
     "GET /api/v1/jobs/{job_id}/ir-annotations": NO_INPUT | {404},
     "PUT /api/v1/jobs/{job_id}/ir-annotations": WITH_BODY | {404, 409, 507},
+    "GET /api/v1/jobs/{job_id}/uv-vis-annotations": NO_INPUT | {404},
+    "PUT /api/v1/jobs/{job_id}/uv-vis-annotations": WITH_BODY | {404, 409, 507},
+    "GET /api/v1/jobs/{job_id}/spectrum": BASE | {404, 409},
     "POST /api/v1/jobs/{job_id}/cancel": NO_INPUT_CHANGE | {404, 409, 507},
     "POST /api/v1/jobs/{job_id}/priority": WITH_BODY | {404, 409, 507},
     "POST /api/v1/jobs/{job_id}/move": WITH_BODY | {404, 409, 507},
@@ -660,7 +663,7 @@ def test_a_result_document_is_valid_under_its_published_schema(document, complet
         methods_paragraph="Calculations used PySCF 2.15.1.",
         citations=[{"key": "pyscf-2020", "short": "Sun et al., 2020",
                     "full": "Q. Sun et al., J. Chem. Phys. 153, 024109 (2020)."}],
-        stand_in=False)
+        stand_in=False, ground_state_kept=False)
     out = models.ResultOut(job_id=completed_result.job_id, summary=summary,
                            result=completed_result).model_dump(mode="json")
     assert out["result"]["vibrations"]["is_minimum"] is True

@@ -1,5 +1,5 @@
 from qchem_workbench.core.calculation import Task
-from qchem_workbench.core.methods_text import citations_for, methods_paragraph
+from qchem_workbench.core.methods_text import citations_for, methods_paragraph, uv_vis_warnings
 from qchem_workbench.core.result import (
     EnginePatch,
     GpuInfo,
@@ -8,6 +8,7 @@ from qchem_workbench.core.result import (
     Thermochemistry,
     Vibrations,
 )
+from qchem_workbench.core.spectrum import UvVisDisplay
 
 STATIONARY = ((0.0, 0.0, -2e-5), (0.0, 0.0, 1e-5), (0.0, 0.0, 1e-5))
 NOT_STATIONARY = ((0.0, 0.0, -5e-3), (0.0, 0.0, 2.5e-3), (0.0, 0.0, 2.5e-3))
@@ -283,7 +284,239 @@ def test_a_set_paragraph_with_a_patched_job_says_the_patches_are_in_each_jobs_pr
 
     plain = paragraph_result(make_prov(water), "thermochemistry")
     patched = paragraph_result(_patched(make_prov(water)), "thermochemistry")
-    assert set_methods_paragraph([("water", plain), ("water again", patched)]).startswith(
+    members = [("water", plain, None), ("water again", patched, None)]
+    assert set_methods_paragraph(members).startswith(
         "Calculations on the two molecules water and water again used PySCF 2.15.1 (Sun et "
         "al., 2020), with the workbench's patches listed in each job's provenance, run through "
         "qchem-workbench 0.1.0; all are gas-phase calculations.")
+
+
+# The UV-Vis step's sentences and warnings.
+
+def test_the_uv_vis_sentence_names_cam_b3lyp_def2_tzvp_full_tddft_and_the_gas_phase(uv_result_cam):
+    text = methods_paragraph(uv_result_cam)
+    assert ("Vertical excitation energies and oscillator strengths of the lowest 10 singlet "
+            "states were computed with linear-response time-dependent density functional "
+            "theory (Casida, 1995) using CAM-B3LYP (Yanai et al., 2004; Lehtola et al., 2018) "
+            "in the def2-TZVP basis set (Weigend and Ahlrichs, 2005), at the structure "
+            "described above, with PySCF") in text
+    assert "The excitations refer to the gas phase." in text
+    assert "Gaussian functions of 0.3 eV full width at half maximum" in text
+    assert text.startswith("All calculations are gas-phase calculations")
+    assert "empirical shift" not in text and "Λ diagnostic" not in text
+
+
+def test_a_shift_used_in_the_view_is_stated_in_the_methods_paragraph(uv_result_cam):
+    text = methods_paragraph(uv_result_cam, UvVisDisplay(fwhm_ev=0.25, shift_ev=-0.2))
+    assert "A uniform empirical shift of -0.2 eV was applied to the excitation energies." in text
+    assert "Gaussian functions of 0.25 eV" in text
+
+
+def test_a_pcm_step_states_the_solvent_and_its_dielectric_constants(uv_result_pcm):
+    text = methods_paragraph(uv_result_pcm)
+    assert "Solvent effects of ethanol (ε = 24.852, n² = 1.85259) were included" in text
+    assert "(Cancès et al., 1997)" in text and "(Cossi and Barone, 2000)" in text
+    assert text.startswith("The ground-state calculations are gas-phase calculations")
+    assert "The excitations refer to the gas phase." not in text
+
+
+def test_tda_and_hartree_fock_steps_name_their_theory(water):
+    from conftest import build_uv_result
+
+    tda = methods_paragraph(build_uv_result(water, approximation="tda"))
+    assert ("linear-response time-dependent density functional theory in the Tamm-Dancoff "
+            "approximation (Hirata and Head-Gordon, 1999) using CAM-B3LYP") in tda
+    hf = methods_paragraph(build_uv_result(water, method="hf", approximation="tda"))
+    assert "computed with configuration interaction singles in the def2-TZVP" in hf
+    hf = methods_paragraph(build_uv_result(water, method="hf"))
+    assert "computed with time-dependent Hartree-Fock in the def2-TZVP" in hf
+
+
+def test_a_gpu_step_cites_gpu4pyscf_and_a_triplet_step_says_triplet(water):
+    from conftest import build_uv_result
+
+    text = methods_paragraph(build_uv_result(water, device="gpu", spin="both"))
+    assert "lowest 10 singlet and triplet states" in text
+    assert ("with PySCF 2.15.1 (Sun et al., 2020) and GPU4PySCF 1.9.2 (Wu et al., 2024; "
+            "Li et al., 2024).") in text.split(" The excitations")[0]
+
+
+def test_the_lambda_diagnostic_is_cited_only_when_its_warning_is_shown(
+    uv_result_b3lyp_low_lambda, uv_result_cam_low_lambda
+):
+    assert "Λ diagnostic (Peach et al., 2008)" in methods_paragraph(uv_result_b3lyp_low_lambda)
+    assert "peach2008" in [c.key for c in citations_for(uv_result_b3lyp_low_lambda)]
+    assert "Λ diagnostic" not in methods_paragraph(uv_result_cam_low_lambda)
+
+
+def test_a_low_lambda_state_with_b3lyp_gets_the_charge_transfer_warning(
+    uv_result_b3lyp_low_lambda,
+):
+    [w] = [w for w in uv_vis_warnings(uv_result_b3lyp_low_lambda) if "Λ" in w]
+    assert w == ("State 2 (258 nm) has little overlap between the orbitals it moves an electron "
+                 "between (Λ = 0.21), which suggests charge-transfer character. B3LYP "
+                 "underestimates the energy of such states; CAM-B3LYP is more reliable for them.")
+
+
+def test_a_low_lambda_state_with_cam_b3lyp_gets_no_charge_transfer_warning(
+    uv_result_cam_low_lambda,
+):
+    assert not [w for w in uv_vis_warnings(uv_result_cam_low_lambda) if "Λ" in w]
+
+
+def test_a_highest_state_beyond_190_nm_warns_that_shorter_bands_are_missing(water):
+    from conftest import build_uv_result
+
+    [w] = [w for w in uv_vis_warnings(build_uv_result(water, last_ev=5.0))
+           if w.startswith("The highest")]
+    assert w == ("The highest computed state lies at 248 nm, so bands at shorter wavelengths are "
+                 "missing from the spectrum. To compute states down to 190 nm, set "
+                 "min_wavelength_nm = 190 in the job's [calculation.uv_vis] section.")
+    assert not [w for w in uv_vis_warnings(build_uv_result(water, last_ev=7.0))
+                if w.startswith("The highest")]
+
+
+def test_a_structure_that_is_not_a_minimum_warns_about_the_spectrum(uv_result_cam):
+    from conftest import _residual_gradient
+
+    vib = Vibrations(frequencies_cm1=[-120.0, 3800.0, 3900.0],
+                     ir_intensities_km_mol=[1.0, 2.0, 3.0],
+                     residual_gradient=_residual_gradient(STATIONARY))
+    warnings = uv_vis_warnings(uv_result_cam.model_copy(update={"vibrations": vib}))
+    assert ("The structure is not a minimum, so this spectrum belongs to a structure the "
+            "molecule does not settle in.") in warnings
+    assert not [w for w in uv_vis_warnings(uv_result_cam) if "not a minimum" in w]
+
+
+def test_the_phase_warning_names_the_gas_phase_or_the_solvent(uv_result_cam, uv_result_pcm):
+    assert uv_vis_warnings(uv_result_cam)[-1] == (
+        "These are gas-phase vertical excitations. Solvent effects and vibronic structure, "
+        "which move measured band maxima, are not modelled.")
+    assert uv_vis_warnings(uv_result_pcm)[-1] == (
+        "These are vertical excitations in a continuum model of ethanol. Vibronic structure and "
+        "specific interactions with the solvent, such as hydrogen bonds, are not modelled.")
+
+
+def test_a_failed_uv_vis_step_gets_no_excitation_sentences_or_warnings(uv_result_pcm):
+    from helpers import step_failed_result
+
+    failed = step_failed_result(uv_result_pcm)
+    text = methods_paragraph(failed)
+    assert "excitation" not in text.lower() and "Solvent effects" not in text
+    assert text.startswith("All calculations are gas-phase calculations")
+    assert uv_vis_warnings(failed) == []
+    assert not [c for c in citations_for(failed) if c.key in ("casida", "iefpcm")]
+
+
+def test_a_result_without_a_uv_vis_step_has_no_uv_vis_text(completed_result):
+    assert uv_vis_warnings(completed_result) == []
+    assert "excitation" not in methods_paragraph(completed_result).lower()
+
+
+# A job set's paragraph with UV-Vis steps.
+
+def test_a_set_with_a_pcm_uv_vis_job_states_the_solvent_and_not_that_all_are_gas_phase(
+    uv_result_pcm,
+):
+    from qchem_workbench.core.methods_text import set_methods_paragraph
+
+    text = set_methods_paragraph([("water", uv_result_pcm, None)])
+    assert "; the ground-state calculations are gas-phase calculations." in text
+    assert "all are gas-phase calculations" not in text
+    assert "Solvent effects of ethanol (ε = 24.852, n² = 1.85259) were included" in text
+    assert "The excitations refer to the gas phase." not in text
+    assert "Gaussian functions of 0.3 eV full width at half maximum" in text
+
+
+def test_a_set_with_a_gas_phase_uv_vis_job_states_the_excitation_settings(uv_result_cam):
+    from qchem_workbench.core.methods_text import set_citations, set_methods_paragraph
+
+    text = set_methods_paragraph([("water", uv_result_cam, None)])
+    assert "; all are gas-phase calculations." in text
+    assert ("Vertical excitation energies and oscillator strengths of the lowest 10 singlet "
+            "states were computed with linear-response time-dependent density functional "
+            "theory (Casida, 1995) using CAM-B3LYP (Yanai et al., 2004; Lehtola et al., 2018) "
+            "in the def2-TZVP basis set (Weigend and Ahlrichs, 2005)") in text
+    assert "The excitations refer to the gas phase." in text
+    assert "casida" in [c.key for c in set_citations([("water", uv_result_cam, None)])]
+
+
+def test_two_jobs_equal_in_ground_state_settings_but_different_in_uv_vis_method_form_two_groups(
+    water,
+):
+    from conftest import build_uv_result
+
+    from qchem_workbench.core.methods_text import set_methods_paragraph
+
+    cam = build_uv_result(water)
+    pbe0 = build_uv_result(water, method="pbe0")
+    first, second = set_methods_paragraph([("a", cam, None), ("b", pbe0, None)]).split("\n\n")
+    assert first.startswith("Calculations on the molecule a used")
+    assert "using CAM-B3LYP" in first and "PBE0" not in first
+    assert second.startswith("Calculations on the molecule b used")
+    assert "using PBE0" in second and "CAM-B3LYP" not in second
+
+
+def test_two_jobs_with_the_same_uv_vis_settings_share_one_paragraph(uv_result_cam):
+    from qchem_workbench.core.methods_text import set_methods_paragraph
+
+    text = set_methods_paragraph([("a", uv_result_cam, None), ("b", uv_result_cam, None)])
+    assert "\n\n" not in text
+    assert text.startswith("Calculations on the two molecules a and b used")
+
+
+def test_a_set_mixing_a_uv_vis_job_and_a_ground_state_job_describes_the_step_only_for_the_first(
+    uv_result_pcm, completed_result,
+):
+    from qchem_workbench.core.methods_text import set_methods_paragraph
+
+    plain = completed_result.model_copy(update={
+        "provenance": uv_result_pcm.provenance.model_copy(update={"settings_uv_vis": {}}),
+        "excited_states": None})
+    with_step, without = set_methods_paragraph(
+        [("solvated", uv_result_pcm, None), ("plain", plain, None)]).split("\n\n")
+    assert "Solvent effects of ethanol" in with_step
+    assert "the ground-state calculations are gas-phase" in with_step
+    assert "excitation" not in without.lower()
+    assert "all are gas-phase calculations" in without
+
+
+def test_a_set_with_a_failed_uv_vis_step_makes_no_uv_vis_claim(uv_result_pcm):
+    from helpers import step_failed_result
+
+    from qchem_workbench.core.methods_text import set_citations, set_methods_paragraph
+
+    pairs = [("water", step_failed_result(uv_result_pcm), None)]
+    text = set_methods_paragraph(pairs)
+    assert "excitation" not in text.lower() and "Solvent effects" not in text
+    assert "; all are gas-phase calculations." in text
+    assert not [c for c in set_citations(pairs) if c.key in ("casida", "iefpcm")]
+
+
+def test_a_set_paragraph_states_the_width_and_shift_saved_with_its_jobs(uv_result_cam):
+    from qchem_workbench.core.methods_text import set_methods_paragraph
+    from qchem_workbench.core.spectrum import UvVisDisplay
+
+    text = set_methods_paragraph([("water", uv_result_cam, UvVisDisplay(0.45, -0.25))])
+    assert "Gaussian functions of 0.45 eV full width at half maximum" in text
+    assert "A uniform empirical shift of -0.25 eV was applied" in text
+
+
+def test_two_jobs_differing_only_in_their_saved_shift_form_two_groups(uv_result_cam):
+    from qchem_workbench.core.methods_text import set_methods_paragraph
+    from qchem_workbench.core.spectrum import UvVisDisplay
+
+    text = set_methods_paragraph([("water", uv_result_cam, UvVisDisplay(0.3, 0.0)),
+                                  ("heavy water", uv_result_cam, UvVisDisplay(0.3, 0.2))])
+    paragraphs = text.split("\n\n")
+    assert len(paragraphs) == 2
+    assert paragraphs[0].startswith("Calculations on the molecule water used")
+    assert "shift" not in paragraphs[0] and "+0.2 eV" in paragraphs[1]
+
+
+def test_a_set_member_without_a_saved_display_uses_the_default_width(uv_result_cam):
+    from qchem_workbench.core.methods_text import set_methods_paragraph
+    from qchem_workbench.core.spectrum import UvVisDisplay
+
+    assert set_methods_paragraph([("water", uv_result_cam, None)]) == set_methods_paragraph(
+        [("water", uv_result_cam, UvVisDisplay())])

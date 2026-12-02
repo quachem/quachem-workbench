@@ -236,3 +236,51 @@ def read_peaks(text: str) -> list[float]:
     """Measured peak wavenumbers, one per line or separated by commas, read as
     ``read_peak_entries`` reads them."""
     return [p.wavenumber for p in read_peak_entries(text, split_commas=True)]
+
+
+@dataclass(frozen=True)
+class MeasuredBand:
+    wavelength_nm: float
+    epsilon: float | None  # L mol-1 cm-1
+    label: str
+
+
+_NUMBER = r"([0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)"
+_BAND = re.compile(r"^" + _NUMBER + r"\s*(?:nm)?(?=$|[\s,;])[\s,;]*(.*)$", re.IGNORECASE)
+_LOG_EPSILON = re.compile(r"^log\s*(?:ε|e|eps|epsilon)\s*[=:]?\s*" + _NUMBER
+                          + r"(?=$|[\s,;])[\s,;]*(.*)$", re.IGNORECASE)
+_EPSILON = re.compile(r"^(?:(?:ε|eps|epsilon)\s*[=:]?\s*)?" + _NUMBER
+                      + r"(?=$|[\s,;])[\s,;]*(.*)$", re.IGNORECASE)
+MAX_BAND_NM = 5000.0
+
+
+def read_band_entries(text: str) -> list[MeasuredBand]:
+    """Measured UV-Vis bands, one per line: a wavelength in nm, then an optional molar absorption
+    coefficient ε in L mol-1 cm-1 (or log ε, which is converted to ε), then an optional label, as
+    the job page reads them (web/app/src/chem/uvvis.ts, parseBandList). "254 nm",
+    "254, 12000, benzenoid" and "254 log ε 4.08" are read. Blank lines and lines starting with #
+    are skipped. A line without a wavelength is refused with its number."""
+    bands = []
+    for index, raw in enumerate(re.split(r"\r?\n", text)):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        match = _BAND.match(line)
+        value = float(match.group(1)) if match else math.nan
+        if not 0 < value <= MAX_BAND_NM:
+            raise ValueError(f'line {index + 1}: "{line}" does not start with a wavelength in nm')
+        rest = match.group(2).strip()
+        epsilon = None
+        if (log := _LOG_EPSILON.match(rest)) is not None:
+            try:
+                epsilon = 10 ** float(log.group(1))
+            except OverflowError:
+                epsilon = math.inf
+            rest = log.group(2).strip()
+        elif (eps := _EPSILON.match(rest)) is not None:
+            epsilon, rest = float(eps.group(1)), eps.group(2).strip()
+        if epsilon is not None and not math.isfinite(epsilon):
+            raise ValueError(f'line {index + 1}: "{line}" has a molar absorption coefficient '
+                             "too large to use")
+        bands.append(MeasuredBand(wavelength_nm=value, epsilon=epsilon, label=rest))
+    return bands

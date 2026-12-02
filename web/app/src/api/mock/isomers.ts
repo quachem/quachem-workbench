@@ -42,6 +42,8 @@ export interface IsomerInput {
   multiplicity: number;
   /** True while the job has not ended, so a result may still come. */
   pending: boolean;
+  /** True for a job whose ground-state task finished and whose UV-Vis step failed. */
+  step_failed?: boolean;
   gibbs_hartree: number | null;
   zpe_hartree: number | null;
   enthalpy_hartree: number | null;
@@ -66,7 +68,10 @@ function minimumCheck(row: IsomerInput): string {
 const hasResult = (m: IsomerInput) => m.energy_hartree !== null && m.elements !== null;
 
 function note(row: IsomerInput): string | null {
-  if (!hasResult(row)) return row.pending ? "no result yet" : "no result: the job ended without one";
+  if (!hasResult(row)) {
+    if (row.step_failed) return "its energy is not compared because the UV-Vis step failed";
+    return row.pending ? "no result yet" : "no result: the job ended without one";
+  }
   if (row.is_minimum === false) return "not a minimum, so no Gibbs energy";
   if (row.is_minimum === null) return "no frequencies, so no Gibbs energy";
   if (row.gibbs_hartree === null) return "no thermochemistry";

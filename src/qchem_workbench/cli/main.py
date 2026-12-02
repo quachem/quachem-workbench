@@ -340,30 +340,34 @@ def run(
                      else EXIT_OK)
 
 
+def _print_ground_state(entry: dict, label: str) -> None:
+    line = f"  {label}: E = {entry['energy_hartree']:.10f} hartree"
+    if entry["is_minimum"] is False:
+        cause = entry.get("not_minimum_cause")
+        line += (f"  NOT A MINIMUM: {cause}" if cause
+                 else "  " + not_minimum_label(entry["imaginary_count"]))
+    typer.echo(line)
+    if entry.get("stand_in"):
+        typer.echo("  STAND-IN VALUES from the stub engine: no calculation was run, so they "
+                   "must not be reported as results")
+    thermo = entry.get("thermochemistry")
+    if thermo:
+        typer.echo(
+            f"  thermochemistry at {thermo['temperature_k']:.10g} K and "
+            f"{thermo['pressure_pa']:.10g} Pa (point group {thermo['point_group']}, symmetry "
+            f"number {thermo['symmetry_number']}):")
+        rows = (("zero-point energy (a correction to E)", thermo["zpe_hartree"]),
+                ("enthalpy H (absolute, includes E)", thermo["enthalpy_hartree"]),
+                ("Gibbs energy G (absolute, includes E)", thermo["gibbs_hartree"]))
+        for name, value in rows:
+            typer.echo(f"    {name:<38} {value:.10f} hartree")
+    for warning in entry["warnings"]:
+        typer.echo(f"  warning: {warning}")
+
+
 def _print_job(entry: dict) -> None:
     if entry["status"] == "completed":
-        line = f"  completed: E = {entry['energy_hartree']:.10f} hartree"
-        if entry["is_minimum"] is False:
-            cause = entry.get("not_minimum_cause")
-            line += (f"  NOT A MINIMUM: {cause}" if cause
-                     else "  " + not_minimum_label(entry["imaginary_count"]))
-        typer.echo(line)
-        if entry.get("stand_in"):
-            typer.echo("  STAND-IN VALUES from the stub engine: no calculation was run, so they "
-                       "must not be reported as results")
-        thermo = entry.get("thermochemistry")
-        if thermo:
-            typer.echo(
-                f"  thermochemistry at {thermo['temperature_k']:.10g} K and "
-                f"{thermo['pressure_pa']:.10g} Pa (point group {thermo['point_group']}, symmetry "
-                f"number {thermo['symmetry_number']}):")
-            rows = (("zero-point energy (a correction to E)", thermo["zpe_hartree"]),
-                    ("enthalpy H (absolute, includes E)", thermo["enthalpy_hartree"]),
-                    ("Gibbs energy G (absolute, includes E)", thermo["gibbs_hartree"]))
-            for label, value in rows:
-                typer.echo(f"    {label:<38} {value:.10f} hartree")
-        for warning in entry["warnings"]:
-            typer.echo(f"  warning: {warning}")
+        _print_ground_state(entry, "completed")
         return
     # Result forbids a failed result without a failure (core/result.py, Result._consistent),
     # but an entry built from other paths can lack one, so the detail is optional here.
@@ -372,11 +376,22 @@ def _print_job(entry: dict) -> None:
     typer.echo(f"  {entry['status']} ({failure['reason']}): {failure['message']}")
     for suggestion in failure.get("suggestions", []):
         typer.echo(f"    - {suggestion}")
+    # A failed UV-Vis step keeps the finished ground-state task's results (Result.
+    # keeps_ground_state); they are printed after the failure, which stays the job's status.
+    if entry.get("ground_state_kept"):
+        typer.echo("  the ground-state calculation finished and its results are kept:")
+        _print_ground_state(entry, "ground state")
 
 
-@app.command(help="List the offered methods and the chemistry defaults with their sources.")
+@app.command(help="List the offered methods, the UV-Vis methods and the ones the UV-Vis step "
+             "refuses with the reason, the chemistry defaults with their sources, and the "
+             "solvents a UV-Vis step can name.")
 def methods(as_json: Annotated[bool, typer.Option("--json", help="Print JSON (schema "
                                                   "qcw.methods.v1)")] = False) -> None:
+    from ..core.methods import UV_VIS_METHODS, UV_VIS_REFUSED
+    from ..core.solvents import all_solvents
+    from ..core.uvvis import uv_vis_defaults
+
     data = {
         "schema": "qcw.methods.v1",
         "methods": [{"name": m.name, "display": m.display, "default_basis": m.default_basis,
@@ -384,6 +399,15 @@ def methods(as_json: Annotated[bool, typer.Option("--json", help="Print JSON (sc
                      "notes": m.notes, "source": m.source}
                     for m in METHODS.values()],
         "defaults": {k: asdict(d) | {"label": setting_label(k)} for k, d in DEFAULTS.items()},
+        "uv_vis_methods": [{"name": m.name, "display": m.display,
+                            "default_basis": m.default_basis, "basis_fixed": m.basis_fixed,
+                            "gpu_enabled": m.gpu_enabled, "pcm_gpu_enabled": m.pcm_gpu_enabled,
+                            "notes": m.notes, "source": m.source}
+                           for m in UV_VIS_METHODS.values()],
+        "uv_vis_refused": [{"name": k, "display": METHODS[k].display, "reason": reason}
+                           for k, reason in UV_VIS_REFUSED.items()],
+        "uv_vis_defaults": {k: asdict(d) for k, d in uv_vis_defaults().items()},
+        "solvents": [asdict(s) for s in all_solvents()],
     }
     if as_json:
         typer.echo(json.dumps(data, indent=2))
@@ -397,6 +421,24 @@ def methods(as_json: Annotated[bool, typer.Option("--json", help="Print JSON (sc
             devices = "GPU and CPU"
         typer.echo(f"{m['name']:<12} {m['display']:<14} {devices}")
         typer.echo(f"    {m['notes']}")
+    typer.echo("")
+    typer.echo("UV-Vis methods ([calculation.uv_vis] method):")
+    for m in data["uv_vis_methods"]:
+        if not m["gpu_enabled"]:
+            devices = "CPU only"
+        elif not m["pcm_gpu_enabled"]:
+            devices = "GPU and CPU (CPU only with a solvent)"
+        else:
+            devices = "GPU and CPU, with or without a solvent"
+        typer.echo(f"{m['name']:<12} {m['display']:<14} {devices}")
+        typer.echo(f"    {m['notes']}")
+    typer.echo("")
+    typer.echo("Methods the UV-Vis step refuses:")
+    for r in data["uv_vis_refused"]:
+        typer.echo(f"{r['name']:<12} {r['display']:<14} {r['reason']}")
+    typer.echo("")
+    typer.echo(f"{len(data['solvents'])} solvents can be named for a UV-Vis step; qcw methods "
+               "--json lists them with their dielectric constants.")
 
 
 @engine_app.command("build", help="Build the engine image from this source checkout. "

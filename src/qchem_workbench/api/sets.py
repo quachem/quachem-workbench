@@ -27,7 +27,7 @@ from ..core.spectrum_match import (
 from ..jobs.manager import InvalidOperation
 from ..jobs.model import JobState
 from ..storage.paper import paper_zip
-from .app import Ctx, Who, _set, errors, with_job_record
+from .app import Ctx, Who, _set, errors, uv_vis_display, with_job_record
 from .downloads import zip_response
 from .models import (
     GAS_PHASE,
@@ -134,7 +134,8 @@ def set_results(ctx, set_id: str) -> list[tuple[object, Result | None]]:
 @router.get("/sets/{set_id}/comparison", response_model=ComparisonOut,
             responses=errors(404, validates=False))
 def set_comparison(set_id: str, ctx: Ctx, who: Who) -> ComparisonOut:
-    """The set's energies compared, with the methods text of its completed results: one group
+    """The set's energies compared, with the methods text of its completed results and of jobs
+    whose UV-Vis step failed after their ground-state task finished: one group
     per method and basis set, each ranked lowest
     first by ΔG when every job with a result has one and otherwise by ΔE, with ΔE+ZPE, ΔH,
     Boltzmann populations at the Gibbs energies' own temperature, a minimum check per job and a
@@ -142,7 +143,8 @@ def set_comparison(set_id: str, ctx: Ctx, who: Who) -> ComparisonOut:
     last. Structures of different charge are not compared; different spin states, integration
     grids and effective core potentials are compared with a warning."""
     pairs = set_results(ctx, set_id)
-    done = [(j.name, r) for j, r in pairs if r is not None and r.status == "completed"]
+    done = [(j.name, r, uv_vis_display(ctx, j.job_id)) for j, r in pairs
+            if r is not None and (r.status == "completed" or r.keeps_ground_state)]
     return ComparisonOut(groups=compare([isomer_input(j, r) for j, r in pairs]),
                          gas_phase=GAS_PHASE,
                          stand_in=any(r is not None and is_stub(r) for _, r in pairs),
@@ -168,7 +170,7 @@ def set_spectrum_match(set_id: str, body: SpectrumMatchIn, ctx: Ctx,
         measured = Peaks(body.peaks or [])
     rows = []
     for job, result in set_results(ctx, set_id):
-        vib = result.vibrations if result is not None and result.status == "completed" else None
+        vib = result.vibrations if result is not None else None
         if vib is None:
             reason = "no result yet" if result is None else "no frequencies"
             rows.append(SpectrumMatchRow(job_id=job.job_id, name=job.name, score=None,

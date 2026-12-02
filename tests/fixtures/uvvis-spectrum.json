@@ -1,0 +1,18 @@
+{
+  "source": "Literal values from the formulas in core/spectrum.py and web/app/src/chem/uvvis.ts (FWHM 0.3 eV; hc = 1239.8419843320026 eV nm; 1 eV = 8065.543937349211 cm-1; F_PER_EPSILON_INTEGRAL = 1000 ln 10 / (N_A pi r_e), CODATA 2022)",
+  "f_per_epsilon_integral": 4.318999188193594e-9,
+  "ev_to_nm": [[5.0, 247.9683968664005]],
+  "nm_to_ev": [[248.0, 4.999362840048398]],
+  "epsilon": [
+    {"sticks": [[5.0, 0.1]], "fwhm_ev": 0.3, "shift_ev": 0.0, "at_ev": 5.0, "epsilon": 8989.380247800622},
+    {"sticks": [[5.0, 0.1]], "fwhm_ev": 0.3, "shift_ev": 0.0, "at_ev": 5.15, "epsilon": 4494.690123900312},
+    {"sticks": [[5.0, 0.1], [5.3, 0.2]], "fwhm_ev": 0.3, "shift_ev": 0.0, "at_ev": 5.15, "epsilon": 13484.070371700935},
+    {"sticks": [[5.0, 0.1]], "fwhm_ev": 0.3, "shift_ev": -0.15, "at_ev": 4.85, "epsilon": 8989.380247800622}
+  ],
+  "match": [
+    {"measured_nm": [250.0], "sticks": [[5.0, 0.1], [4.0, 0.005]], "min_f": 0.01,
+     "state_index": [0], "difference_ev": [0.04063206267198982], "difference_nm": [-2.0316031335995035], "shift_ev": 0.0},
+    {"measured_nm": [240.0], "sticks": [[5.0, 0.1], [5.3, 0.2]], "min_f": 0.01, "shift_ev": 0.1,
+     "state_index": [0], "difference_ev": [-0.06600826805001], "difference_nm": [3.106271437647564]}
+  ]
+}

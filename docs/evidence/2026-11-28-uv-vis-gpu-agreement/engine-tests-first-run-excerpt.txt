@@ -1,0 +1,131 @@
+# Excerpt of the first run (before the excited.py fix): the image line, the first of the 30 identical PCM failures, and the summary. Every GPU PCM case failed at the same line.
+#35 writing image sha256:ddec5a5d66075977f49583e3746ae0153cbd7824e569eb099234c4052510acf8 done
+...
+=================================== FAILURES ===================================
+_ test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-cam-b3lyp-def2-svp-formaldehyde] _
+
+molecule = 'formaldehyde', method = 'cam-b3lyp', basis = 'def2-svp'
+approximation = 'tddft'
+
+    @pytest.mark.parametrize("molecule", list(MOLECULES))
+    @pytest.mark.parametrize("method,basis", METHODS)
+    @pytest.mark.parametrize("approximation", ["tddft", "tda"])
+    def test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol(molecule, method, basis, approximation):
+>       cpu, gpu = both(MOLECULES[molecule], method, basis, approximation, solvent="ethanol")
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/engine/test_engine_excited_gpu.py:83: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/engine/test_engine_excited_gpu.py:50: in both
+    return [excited_states(molecule, step, d, d, None, None, None) for d in ("cpu", "gpu")]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+molecule = Molecule(schema_version=1, name='formaldehyde', elements=('C', 'O', 'H', 'H'), coordinates_angstrom=((0.0, 0.0, -0.528...0.0, 0.6775), (0.0, 0.9344, -1.1115), (0.0, -0.9344, -1.1115)), charge=0, multiplicity=1, bonds=None, parent_hash=None)
+step = {'method': ResolvedSetting(value='cam-b3lyp', origin='user', source='Set in the job input', provisional=False), 'basis...lue=False, origin='method', source='Workbench choice: exact Coulomb and exchange; provisional', provisional=True), ...}
+device = 'gpu', choice_reason = 'gpu', gpu = None, gpu_mode = None
+progress = None
+
+    def excited_states(molecule: Molecule, step: dict[str, ResolvedSetting], device: str,
+                       choice_reason: str, gpu, gpu_mode, progress) -> ExcitedStates:
+        """Runs the step for each requested spin, raises the state count for min_wavelength_nm,
+        checks convergence of every reported state and raises CalculationFailed
+        ("excited_states_not_converged") with the converged states attached.
+    
+        Each spin's states are numbered from 1 in order of energy.
+        With min_wavelength_nm, the step reports at least the requested number of states."""
+        if progress is not None:
+            progress.stage("excited_states")
+        mf = build_uv_vis_scf(molecule, step, device)
+        ground = run_scf(mf)
+        spin = step["spin"].value
+        spins: tuple[Spin, ...] = ("singlet", "triplet") if spin == "both" else (spin,)
+        reported: list[ExcitedState] = []
+        extra_converged: list[bool] = []
+        computed = 0
+        optical: list[float | None] = []
+        for s in spins:
+            states, extras, n, eps = _spin_states(mf, step, s)
+            reported += states
+            extra_converged += extras
+            computed = max(computed, n)
+            optical.append(eps)
+        solvent = step["solvent"].value
+        solvation = None if solvent is None else Solvation(
+            model=step["solvent_model"].value, solvent=solvent,
+>           epsilon=_ran(float(mf.with_solvent.eps), step["epsilon"], "epsilon"),
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^
+            epsilon_optical=_ran(optical[0], step["epsilon_optical"], "epsilon_optical"),
+            equilibrium=step["solvation"].value)
+E       TypeError: float() argument must be a string or a real number, not 'NoneType'
+
+/opt/venv/lib/python3.12/site-packages/qchem_workbench/runner/excited.py:227: TypeError
+...
+=========================== short test summary info ============================
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-cam-b3lyp-def2-svp-formaldehyde]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-cam-b3lyp-def2-svp-pyridine]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-cam-b3lyp-def2-svp-ethylene]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-pbe0-def2-svp-formaldehyde]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-pbe0-def2-svp-pyridine]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-pbe0-def2-svp-ethylene]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-b3lyp-def2-svp-formaldehyde]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-b3lyp-def2-svp-pyridine]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-b3lyp-def2-svp-ethylene]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-wb97x-3c-None-formaldehyde]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-wb97x-3c-None-pyridine]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-wb97x-3c-None-ethylene]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-hf-def2-svp-formaldehyde]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-hf-def2-svp-pyridine]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tddft-hf-def2-svp-ethylene]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-cam-b3lyp-def2-svp-formaldehyde]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-cam-b3lyp-def2-svp-pyridine]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-cam-b3lyp-def2-svp-ethylene]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-pbe0-def2-svp-formaldehyde]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-pbe0-def2-svp-pyridine]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-pbe0-def2-svp-ethylene]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-b3lyp-def2-svp-formaldehyde]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-b3lyp-def2-svp-pyridine]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-b3lyp-def2-svp-ethylene]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-wb97x-3c-None-formaldehyde]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-wb97x-3c-None-pyridine]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-wb97x-3c-None-ethylene]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-hf-def2-svp-formaldehyde]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-hf-def2-svp-pyridine]
+PASSED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_the_gas_phase[tda-hf-def2-svp-ethylene]
+FAILED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-cam-b3lyp-def2-svp-formaldehyde]
+FAILED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-cam-b3lyp-def2-svp-pyridine]
+FAILED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-cam-b3lyp-def2-svp-ethylene]
+FAILED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-pbe0-def2-svp-formaldehyde]
+FAILED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-pbe0-def2-svp-pyridine]
+FAILED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-pbe0-def2-svp-ethylene]
+FAILED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-b3lyp-def2-svp-formaldehyde]
+FAILED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-b3lyp-def2-svp-pyridine]
+FAILED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-b3lyp-def2-svp-ethylene]
+FAILED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-wb97x-3c-None-formaldehyde]
+FAILED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-wb97x-3c-None-pyridine]
+FAILED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-wb97x-3c-None-ethylene]
+FAILED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-hf-def2-svp-formaldehyde]
+FAILED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-hf-def2-svp-pyridine]
+FAILED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tddft-hf-def2-svp-ethylene]
+FAILED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-cam-b3lyp-def2-svp-formaldehyde]
+FAILED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-cam-b3lyp-def2-svp-pyridine]
+FAILED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-cam-b3lyp-def2-svp-ethylene]
+FAILED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-pbe0-def2-svp-formaldehyde]
+FAILED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-pbe0-def2-svp-pyridine]
+FAILED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-pbe0-def2-svp-ethylene]
+FAILED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-b3lyp-def2-svp-formaldehyde]
+FAILED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-b3lyp-def2-svp-pyridine]
+FAILED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-b3lyp-def2-svp-ethylene]
+FAILED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-wb97x-3c-None-formaldehyde]
+FAILED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-wb97x-3c-None-pyridine]
+FAILED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-wb97x-3c-None-ethylene]
+FAILED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-hf-def2-svp-formaldehyde]
+FAILED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-hf-def2-svp-pyridine]
+FAILED tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_agree_in_iefpcm_ethanol[tda-hf-def2-svp-ethylene]
+=========================== warnings summary (final) ===========================
+../opt/venv/lib/python3.12/site-packages/_pytest/config/__init__.py:2489
+  /opt/venv/lib/python3.12/site-packages/_pytest/config/__init__.py:2489: PytestConfigWarning: Failed to import filter module 'starlette': ignore:Using `httpx` with `starlette.testclient` is deprecated:starlette.exceptions.StarletteDeprecationWarning:fastapi\.testclient
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========== 30 failed, 30 passed, 65 warnings in 5894.60s (1:38:14) ============

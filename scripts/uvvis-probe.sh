@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Run the UV-Vis PCM probe in the engine-test image on the local GPU. Never on a rented GPU.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+tag="${QCW_ENGINE_TEST_TAG:-qcw-engine-test:dev}"
+lock="${TMPDIR:-${TEMP:-/tmp}}/qcw-engine-tests.lock"
+until mkdir "$lock" 2>/dev/null; do echo "waiting for the GPU lock: $(cat "$lock/owner" 2>/dev/null)" >&2; sleep 20; done
+echo "pid $$ uvvis-probe in $PWD" > "$lock/owner"; trap 'rm -rf "$lock"' EXIT
+docker build -f container/engine/Dockerfile --target engine-test -t "$tag" .
+repo="$PWD"; command -v cygpath >/dev/null && repo="$(cygpath -w "$PWD")"
+out=docs/evidence/2026-11-28-uv-vis-pcm-probe
+MSYS_NO_PATHCONV=1 docker run --rm --gpus all --network none -v "$repo":/repo -w /repo \
+  -e OMP_NUM_THREADS="$(nproc)" "$tag" bash -c \
+  "nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv; python -I $out/probe_pcm.py --gpu 2>&1" \
+  | tee "$out/probe-gpu.txt"
+docker image inspect --format '{{.Id}}' "$tag" >> "$out/probe-gpu.txt"

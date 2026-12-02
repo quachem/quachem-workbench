@@ -83,7 +83,9 @@ def _finished(job: dict, summary: dict | None) -> str:
         failure = summary.get("failure") or {}
         if failure.get("reason") == "gpu_unavailable":
             return f"{name}: {GPU_UNAVAILABLE_LINE}"
-        return f"{name}: the calculation failed: {first_line(failure.get('message'))}"
+        kept = (" The ground-state results are kept." if summary.get("ground_state_kept")
+                else "")
+        return f"{name}: the calculation failed: {first_line(failure.get('message'))}{kept}"
     text = f"{name}: finished"
     if summary.get("energy_hartree") is not None:
         text += f", E = {summary['energy_hartree']:.10f} hartree"

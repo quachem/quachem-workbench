@@ -1,0 +1,8 @@
+{
+  "note": "The lines a summary text opens with, after its first line, for a job whose UV-Vis step failed after its ground-state task finished. storage/paper.py (tests/unit/test_paper.py) and web/app/src/chem/export.ts (export.test.ts) must both write them.",
+  "failure": {"reason": "excited_states_not_converged", "message": "3 of 5 excited states converged"},
+  "lines_after_the_first": [
+    "The UV-Vis step of this job failed: 3 of 5 excited states converged",
+    "The ground-state results are complete."
+  ]
+}

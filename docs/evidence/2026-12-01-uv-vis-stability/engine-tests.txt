@@ -1,0 +1,181 @@
+#35 writing image sha256:f53fa28290b805e4cf0eea7408cd9a73649818db3bbf2dbe07f69859bc14027c done
+#35 naming to docker.io/library/qcw-engine-test:uvvis 0.0s done
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0 -- /opt/venv/bin/python
+rootdir: /repo
+collecting ... collected 49 items
+tests/engine/test_engine_excited_stability.py::test_the_tda_threshold_is_the_engines_own_threshold_for_a_kept_root[cpu]
+PASSED
+tests/engine/test_engine_excited_stability.py::test_the_tda_threshold_is_the_engines_own_threshold_for_a_kept_root[gpu]
+PASSED
+tests/engine/test_engine_excited_stability.py::test_the_tdhf_solve_drops_a_root_exactly_when_a_plus_b_from_pyscf_get_ab_has_a_negative_eigenvalue[ethylene-singlet-cpu]
+STABILITY cpu ethylene singlet tddft calls=20 dropped=0 failure=None (get_ab A + B lowest 8.528202 eV)
+PASSED
+tests/engine/test_engine_excited_stability.py::test_the_tdhf_solve_drops_a_root_exactly_when_a_plus_b_from_pyscf_get_ab_has_a_negative_eigenvalue[ethylene-singlet-gpu]
+STABILITY gpu ethylene singlet tddft calls=9 dropped=0 failure=None (get_ab A + B lowest 8.528202 eV)
+PASSED
+tests/engine/test_engine_excited_stability.py::test_the_tdhf_solve_drops_a_root_exactly_when_a_plus_b_from_pyscf_get_ab_has_a_negative_eigenvalue[ethylene-triplet-cpu]
+STABILITY cpu ethylene triplet tddft calls=4 dropped=1 failure=None (get_ab A + B lowest -0.042579 eV)
+PASSED
+tests/engine/test_engine_excited_stability.py::test_the_tdhf_solve_drops_a_root_exactly_when_a_plus_b_from_pyscf_get_ab_has_a_negative_eigenvalue[ethylene-triplet-gpu]
+STABILITY gpu ethylene triplet tddft calls=2 dropped=1 failure=None (get_ab A + B lowest -0.042579 eV)
+PASSED
+tests/engine/test_engine_excited_stability.py::test_the_tdhf_solve_drops_a_root_exactly_when_a_plus_b_from_pyscf_get_ab_has_a_negative_eigenvalue[pyridine-singlet-cpu]
+STABILITY cpu pyridine singlet tddft calls=32 dropped=0 failure=None (get_ab A + B lowest 4.946907 eV)
+PASSED
+tests/engine/test_engine_excited_stability.py::test_the_tdhf_solve_drops_a_root_exactly_when_a_plus_b_from_pyscf_get_ab_has_a_negative_eigenvalue[pyridine-singlet-gpu]
+STABILITY gpu pyridine singlet tddft calls=16 dropped=0 failure=None (get_ab A + B lowest 4.946907 eV)
+PASSED
+tests/engine/test_engine_excited_stability.py::test_the_tdhf_solve_drops_a_root_exactly_when_a_plus_b_from_pyscf_get_ab_has_a_negative_eigenvalue[pyridine-triplet-cpu]
+STABILITY cpu pyridine triplet tddft calls=2 dropped=1 failure=None (get_ab A + B lowest -0.711819 eV)
+PASSED
+tests/engine/test_engine_excited_stability.py::test_the_tdhf_solve_drops_a_root_exactly_when_a_plus_b_from_pyscf_get_ab_has_a_negative_eigenvalue[pyridine-triplet-gpu]
+STABILITY gpu pyridine triplet tddft calls=2 dropped=1 failure=None (get_ab A + B lowest -0.711819 eV)
+PASSED
+tests/engine/test_engine_excited_stability.py::test_the_lowest_tda_root_of_the_step_is_the_lowest_eigenvalue_of_a[ethylene-singlet-cpu]
+STABILITY cpu ethylene singlet tda 8.433413 eV (get_ab 8.433413 eV)
+PASSED
+tests/engine/test_engine_excited_stability.py::test_the_lowest_tda_root_of_the_step_is_the_lowest_eigenvalue_of_a[ethylene-singlet-gpu]
+STABILITY gpu ethylene singlet tda 8.433412 eV (get_ab 8.433413 eV)
+PASSED
+tests/engine/test_engine_excited_stability.py::test_the_lowest_tda_root_of_the_step_is_the_lowest_eigenvalue_of_a[ethylene-triplet-cpu]
+STABILITY cpu ethylene triplet tda 3.585462 eV (get_ab 3.585462 eV)
+PASSED
+tests/engine/test_engine_excited_stability.py::test_the_lowest_tda_root_of_the_step_is_the_lowest_eigenvalue_of_a[ethylene-triplet-gpu]
+STABILITY gpu ethylene triplet tda 3.585461 eV (get_ab 3.585462 eV)
+PASSED
+tests/engine/test_engine_excited_stability.py::test_the_lowest_tda_root_of_the_step_is_the_lowest_eigenvalue_of_a[pyridine-singlet-cpu]
+STABILITY cpu pyridine singlet tda 6.154119 eV (get_ab 6.154119 eV)
+PASSED
+tests/engine/test_engine_excited_stability.py::test_the_lowest_tda_root_of_the_step_is_the_lowest_eigenvalue_of_a[pyridine-singlet-gpu]
+STABILITY gpu pyridine singlet tda 6.154126 eV (get_ab 6.154119 eV)
+PASSED
+tests/engine/test_engine_excited_stability.py::test_the_lowest_tda_root_of_the_step_is_the_lowest_eigenvalue_of_a[pyridine-triplet-cpu]
+STABILITY cpu pyridine triplet tda 3.550547 eV (get_ab 3.550547 eV)
+PASSED
+tests/engine/test_engine_excited_stability.py::test_the_lowest_tda_root_of_the_step_is_the_lowest_eigenvalue_of_a[pyridine-triplet-gpu]
+STABILITY gpu pyridine triplet tda 3.550547 eV (get_ab 3.550547 eV)
+PASSED
+tests/engine/test_engine_excited_stability.py::test_the_lowest_tda_root_of_the_step_is_the_lowest_eigenvalue_of_a[stretched H2-singlet-cpu]
+STABILITY cpu stretched H2 singlet tda 5.771173 eV (get_ab 5.771173 eV)
+PASSED
+tests/engine/test_engine_excited_stability.py::test_the_lowest_tda_root_of_the_step_is_the_lowest_eigenvalue_of_a[stretched H2-singlet-gpu]
+STABILITY gpu stretched H2 singlet tda 5.771173 eV (get_ab 5.771173 eV)
+PASSED
+tests/engine/test_engine_excited_stability.py::test_the_lowest_tda_root_of_the_step_is_the_lowest_eigenvalue_of_a[stretched H2-triplet-cpu]
+STABILITY cpu stretched H2 triplet tda -4.356732 eV (get_ab -4.356732 eV)
+PASSED
+tests/engine/test_engine_excited_stability.py::test_the_lowest_tda_root_of_the_step_is_the_lowest_eigenvalue_of_a[stretched H2-triplet-gpu]
+STABILITY gpu stretched H2 triplet tda -4.356732 eV (get_ab -4.356732 eV)
+PASSED
+tests/engine/test_engine_excited_stability.py::test_tdhf_triplets_fail_the_step_as_an_unstable_ground_state[ethylene-None-cpu]
+UNSTABLE cpu ethylene gas: The restricted ground state is unstable for this method toward triplet excitations: the linear-response calculation found a triplet excitation whose squared energy is zero or negative, so it has no real energy for the lowest triplet states and the step cannot report them.
+PASSED
+tests/engine/test_engine_excited_stability.py::test_tdhf_triplets_fail_the_step_as_an_unstable_ground_state[ethylene-None-gpu]
+UNSTABLE gpu ethylene gas: The restricted ground state is unstable for this method toward triplet excitations: the linear-response calculation found a triplet excitation whose squared energy is zero or negative, so it has no real energy for the lowest triplet states and the step cannot report them.
+PASSED
+tests/engine/test_engine_excited_stability.py::test_tdhf_triplets_fail_the_step_as_an_unstable_ground_state[pyridine-None-cpu]
+UNSTABLE cpu pyridine gas: The restricted ground state is unstable for this method toward triplet excitations: the linear-response calculation found a triplet excitation whose squared energy is zero or negative, so it has no real energy for the lowest triplet states and the step cannot report them.
+PASSED
+tests/engine/test_engine_excited_stability.py::test_tdhf_triplets_fail_the_step_as_an_unstable_ground_state[pyridine-None-gpu]
+UNSTABLE gpu pyridine gas: The restricted ground state is unstable for this method toward triplet excitations: the linear-response calculation found a triplet excitation whose squared energy is zero or negative, so it has no real energy for the lowest triplet states and the step cannot report them.
+PASSED
+tests/engine/test_engine_excited_stability.py::test_tdhf_triplets_fail_the_step_as_an_unstable_ground_state[pyridine-ethanol-cpu]
+UNSTABLE cpu pyridine ethanol: The restricted ground state is unstable for this method toward triplet excitations: the linear-response calculation found a triplet excitation whose squared energy is zero or negative, so it has no real energy for the lowest triplet states and the step cannot report them.
+PASSED
+tests/engine/test_engine_excited_stability.py::test_tdhf_triplets_fail_the_step_as_an_unstable_ground_state[pyridine-ethanol-gpu]
+UNSTABLE gpu pyridine ethanol: The restricted ground state is unstable for this method toward triplet excitations: the linear-response calculation found a triplet excitation whose squared energy is zero or negative, so it has no real energy for the lowest triplet states and the step cannot report them.
+PASSED
+tests/engine/test_engine_excited_stability.py::test_cis_triplets_of_stretched_h2_fail_the_step_with_the_negative_root[cpu]
+UNSTABLE cpu stretched H2 tda: The lowest triplet excitation energy of the Tamm-Dancoff calculation is -4.3567 eV, below zero, so the restricted ground state is unstable for this method and the step cannot report the lowest states.
+PASSED
+tests/engine/test_engine_excited_stability.py::test_cis_triplets_of_stretched_h2_fail_the_step_with_the_negative_root[gpu]
+UNSTABLE gpu stretched H2 tda: The lowest triplet excitation energy of the Tamm-Dancoff calculation is -4.3567 eV, below zero, so the restricted ground state is unstable for this method and the step cannot report the lowest states.
+PASSED
+tests/engine/test_engine_excited_stability.py::test_cis_triplets_of_ethylene_still_run_and_start_at_the_lowest_eigenvalue_of_a[cpu]
+PASSED
+tests/engine/test_engine_excited_stability.py::test_cis_triplets_of_ethylene_still_run_and_start_at_the_lowest_eigenvalue_of_a[gpu]
+PASSED
+tests/engine/test_engine_excited_stability.py::test_tdhf_singlets_of_ethylene_still_run_and_start_at_7_94801_ev[cpu]
+PASSED
+tests/engine/test_engine_excited_stability.py::test_tdhf_singlets_of_ethylene_still_run_and_start_at_7_94801_ev[gpu]
+PASSED
+tests/engine/test_engine_excited_stability.py::test_hf_triplets_of_ethylene_in_ethanol_run_under_full_response[cpu]
+STABLE cpu ethylene hf ethanol triplet 0.438486 eV
+PASSED
+tests/engine/test_engine_excited_stability.py::test_hf_triplets_of_ethylene_in_ethanol_run_under_full_response[gpu]
+STABLE gpu ethylene hf ethanol triplet 0.438468 eV
+PASSED
+tests/engine/test_engine_excited.py::test_cam_b3lyp_tddft_energies_of_formaldehyde_match_a_direct_pyscf_call
+PASSED
+tests/engine/test_engine_excited.py::test_cam_b3lyp_tddft_oscillator_strengths_of_formaldehyde_match_a_direct_pyscf_call PASSED
+tests/engine/test_engine_excited.py::test_the_first_state_of_formaldehyde_is_the_dark_n_to_pi_star_state_near_4_ev PASSED
+tests/engine/test_engine_excited.py::test_the_step_computes_three_more_states_than_it_reports PASSED
+tests/engine/test_engine_excited.py::test_tda_energies_of_formaldehyde_match_a_direct_pyscf_call
+PASSED
+tests/engine/test_engine_excited.py::test_pcm_ethanol_energies_of_formaldehyde_match_a_direct_non_equilibrium_pyscf_call
+PASSED
+tests/engine/test_engine_excited.py::test_the_pcm_block_records_the_dielectric_constants_the_engine_used
+PASSED
+tests/engine/test_engine_excited.py::test_wb97x_3c_resolves_the_basis_its_dft3c_molecule_is_built_in
+PASSED
+tests/engine/test_engine_excited.py::test_triplets_are_reported_with_zero_oscillator_strength
+PASSED
+tests/engine/test_engine_excited.py::test_hartree_fock_tddft_runs_as_tdhf_and_tda_as_cis
+PASSED
+tests/engine/test_engine_excited.py::test_orbital_pair_weights_of_each_state_sum_to_at_most_one_and_list_only_pairs_above_a_tenth PASSED
+tests/engine/test_engine_excited.py::test_min_wavelength_raises_the_state_count_until_the_last_state_reaches_it
+PASSED
+tests/engine/test_engine_excited.py::test_unconverged_states_fail_the_job_and_keep_the_converged_ones
+PASSED
+=========================== short test summary info ============================
+PASSED tests/engine/test_engine_excited_stability.py::test_the_tda_threshold_is_the_engines_own_threshold_for_a_kept_root[cpu]
+PASSED tests/engine/test_engine_excited_stability.py::test_the_tda_threshold_is_the_engines_own_threshold_for_a_kept_root[gpu]
+PASSED tests/engine/test_engine_excited_stability.py::test_the_tdhf_solve_drops_a_root_exactly_when_a_plus_b_from_pyscf_get_ab_has_a_negative_eigenvalue[ethylene-singlet-cpu]
+PASSED tests/engine/test_engine_excited_stability.py::test_the_tdhf_solve_drops_a_root_exactly_when_a_plus_b_from_pyscf_get_ab_has_a_negative_eigenvalue[ethylene-singlet-gpu]
+PASSED tests/engine/test_engine_excited_stability.py::test_the_tdhf_solve_drops_a_root_exactly_when_a_plus_b_from_pyscf_get_ab_has_a_negative_eigenvalue[ethylene-triplet-cpu]
+PASSED tests/engine/test_engine_excited_stability.py::test_the_tdhf_solve_drops_a_root_exactly_when_a_plus_b_from_pyscf_get_ab_has_a_negative_eigenvalue[ethylene-triplet-gpu]
+PASSED tests/engine/test_engine_excited_stability.py::test_the_tdhf_solve_drops_a_root_exactly_when_a_plus_b_from_pyscf_get_ab_has_a_negative_eigenvalue[pyridine-singlet-cpu]
+PASSED tests/engine/test_engine_excited_stability.py::test_the_tdhf_solve_drops_a_root_exactly_when_a_plus_b_from_pyscf_get_ab_has_a_negative_eigenvalue[pyridine-singlet-gpu]
+PASSED tests/engine/test_engine_excited_stability.py::test_the_tdhf_solve_drops_a_root_exactly_when_a_plus_b_from_pyscf_get_ab_has_a_negative_eigenvalue[pyridine-triplet-cpu]
+PASSED tests/engine/test_engine_excited_stability.py::test_the_tdhf_solve_drops_a_root_exactly_when_a_plus_b_from_pyscf_get_ab_has_a_negative_eigenvalue[pyridine-triplet-gpu]
+PASSED tests/engine/test_engine_excited_stability.py::test_the_lowest_tda_root_of_the_step_is_the_lowest_eigenvalue_of_a[ethylene-singlet-cpu]
+PASSED tests/engine/test_engine_excited_stability.py::test_the_lowest_tda_root_of_the_step_is_the_lowest_eigenvalue_of_a[ethylene-singlet-gpu]
+PASSED tests/engine/test_engine_excited_stability.py::test_the_lowest_tda_root_of_the_step_is_the_lowest_eigenvalue_of_a[ethylene-triplet-cpu]
+PASSED tests/engine/test_engine_excited_stability.py::test_the_lowest_tda_root_of_the_step_is_the_lowest_eigenvalue_of_a[ethylene-triplet-gpu]
+PASSED tests/engine/test_engine_excited_stability.py::test_the_lowest_tda_root_of_the_step_is_the_lowest_eigenvalue_of_a[pyridine-singlet-cpu]
+PASSED tests/engine/test_engine_excited_stability.py::test_the_lowest_tda_root_of_the_step_is_the_lowest_eigenvalue_of_a[pyridine-singlet-gpu]
+PASSED tests/engine/test_engine_excited_stability.py::test_the_lowest_tda_root_of_the_step_is_the_lowest_eigenvalue_of_a[pyridine-triplet-cpu]
+PASSED tests/engine/test_engine_excited_stability.py::test_the_lowest_tda_root_of_the_step_is_the_lowest_eigenvalue_of_a[pyridine-triplet-gpu]
+PASSED tests/engine/test_engine_excited_stability.py::test_the_lowest_tda_root_of_the_step_is_the_lowest_eigenvalue_of_a[stretched H2-singlet-cpu]
+PASSED tests/engine/test_engine_excited_stability.py::test_the_lowest_tda_root_of_the_step_is_the_lowest_eigenvalue_of_a[stretched H2-singlet-gpu]
+PASSED tests/engine/test_engine_excited_stability.py::test_the_lowest_tda_root_of_the_step_is_the_lowest_eigenvalue_of_a[stretched H2-triplet-cpu]
+PASSED tests/engine/test_engine_excited_stability.py::test_the_lowest_tda_root_of_the_step_is_the_lowest_eigenvalue_of_a[stretched H2-triplet-gpu]
+PASSED tests/engine/test_engine_excited_stability.py::test_tdhf_triplets_fail_the_step_as_an_unstable_ground_state[ethylene-None-cpu]
+PASSED tests/engine/test_engine_excited_stability.py::test_tdhf_triplets_fail_the_step_as_an_unstable_ground_state[ethylene-None-gpu]
+PASSED tests/engine/test_engine_excited_stability.py::test_tdhf_triplets_fail_the_step_as_an_unstable_ground_state[pyridine-None-cpu]
+PASSED tests/engine/test_engine_excited_stability.py::test_tdhf_triplets_fail_the_step_as_an_unstable_ground_state[pyridine-None-gpu]
+PASSED tests/engine/test_engine_excited_stability.py::test_tdhf_triplets_fail_the_step_as_an_unstable_ground_state[pyridine-ethanol-cpu]
+PASSED tests/engine/test_engine_excited_stability.py::test_tdhf_triplets_fail_the_step_as_an_unstable_ground_state[pyridine-ethanol-gpu]
+PASSED tests/engine/test_engine_excited_stability.py::test_cis_triplets_of_stretched_h2_fail_the_step_with_the_negative_root[cpu]
+PASSED tests/engine/test_engine_excited_stability.py::test_cis_triplets_of_stretched_h2_fail_the_step_with_the_negative_root[gpu]
+PASSED tests/engine/test_engine_excited_stability.py::test_cis_triplets_of_ethylene_still_run_and_start_at_the_lowest_eigenvalue_of_a[cpu]
+PASSED tests/engine/test_engine_excited_stability.py::test_cis_triplets_of_ethylene_still_run_and_start_at_the_lowest_eigenvalue_of_a[gpu]
+PASSED tests/engine/test_engine_excited_stability.py::test_tdhf_singlets_of_ethylene_still_run_and_start_at_7_94801_ev[cpu]
+PASSED tests/engine/test_engine_excited_stability.py::test_tdhf_singlets_of_ethylene_still_run_and_start_at_7_94801_ev[gpu]
+PASSED tests/engine/test_engine_excited_stability.py::test_hf_triplets_of_ethylene_in_ethanol_run_under_full_response[cpu]
+PASSED tests/engine/test_engine_excited_stability.py::test_hf_triplets_of_ethylene_in_ethanol_run_under_full_response[gpu]
+PASSED tests/engine/test_engine_excited.py::test_cam_b3lyp_tddft_energies_of_formaldehyde_match_a_direct_pyscf_call
+PASSED tests/engine/test_engine_excited.py::test_cam_b3lyp_tddft_oscillator_strengths_of_formaldehyde_match_a_direct_pyscf_call
+PASSED tests/engine/test_engine_excited.py::test_the_first_state_of_formaldehyde_is_the_dark_n_to_pi_star_state_near_4_ev
+PASSED tests/engine/test_engine_excited.py::test_the_step_computes_three_more_states_than_it_reports
+PASSED tests/engine/test_engine_excited.py::test_tda_energies_of_formaldehyde_match_a_direct_pyscf_call
+PASSED tests/engine/test_engine_excited.py::test_pcm_ethanol_energies_of_formaldehyde_match_a_direct_non_equilibrium_pyscf_call
+PASSED tests/engine/test_engine_excited.py::test_the_pcm_block_records_the_dielectric_constants_the_engine_used
+PASSED tests/engine/test_engine_excited.py::test_wb97x_3c_resolves_the_basis_its_dft3c_molecule_is_built_in
+PASSED tests/engine/test_engine_excited.py::test_triplets_are_reported_with_zero_oscillator_strength
+PASSED tests/engine/test_engine_excited.py::test_hartree_fock_tddft_runs_as_tdhf_and_tda_as_cis
+PASSED tests/engine/test_engine_excited.py::test_orbital_pair_weights_of_each_state_sum_to_at_most_one_and_list_only_pairs_above_a_tenth
+PASSED tests/engine/test_engine_excited.py::test_min_wavelength_raises_the_state_count_until_the_last_state_reaches_it
+PASSED tests/engine/test_engine_excited.py::test_unconverged_states_fail_the_job_and_keep_the_converged_ones
+======================== 49 passed in 364.24s (0:06:04) ========================

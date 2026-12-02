@@ -29,13 +29,14 @@ MAX_READ_BYTES = 1 << 20
 # scf: the SCF on the starting structure (a single point or a frequency job). optimisation: the
 # geometry optimisation; a record without a step marks its start. final_scf: the SCF on the
 # optimised structure. hessian: the residual gradient and the Hessian of a frequency job.
-# ir_intensities: the dipole derivatives that give the IR intensities.
-Stage = Literal["scf", "optimisation", "final_scf", "hessian", "ir_intensities"]
+# ir_intensities: the dipole derivatives that give the IR intensities. excited_states: the
+# UV-Vis step, its own SCF and the excited states (runner/excited.py).
+Stage = Literal["scf", "optimisation", "final_scf", "hessian", "ir_intensities", "excited_states"]
 
 # The stages each task runs, in the runner's order: runner/run.py runs the optimisation, then the
 # SCF on the final structure ("final_scf", or "scf" without an optimisation), then for a
 # frequency task runner/frequencies.py reports "hessian" and, once the Hessian's orbital
-# response is solved, "ir_intensities".
+# response is solved, "ir_intensities". A job with a UV-Vis step then runs "excited_states".
 _PLANNED: dict[str, tuple[Stage, ...]] = {
     "single-point": ("scf",),
     "opt": ("optimisation", "final_scf"),
@@ -44,9 +45,10 @@ _PLANNED: dict[str, tuple[Stage, ...]] = {
 }
 
 
-def planned_stages(task: str) -> tuple[Stage, ...]:
-    """The stages a job of this task runs, in order."""
-    return _PLANNED[str(task)]
+def planned_stages(task: str, uv_vis: bool = False) -> tuple[Stage, ...]:
+    """The stages a job of this task runs, in order; uv_vis: the job has a UV-Vis step, which
+    runs last."""
+    return _PLANNED[str(task)] + (("excited_states",) if uv_vis else ())
 
 
 # How many optimisation energies the service keeps for a running job.
@@ -251,6 +253,7 @@ _STAGE_TEXT: dict[str, str] = {
     "final_scf": "SCF on the optimised structure",
     "hessian": "frequencies (Hessian)",
     "ir_intensities": "IR intensities",
+    "excited_states": "UV-Vis excited states",
 }
 
 

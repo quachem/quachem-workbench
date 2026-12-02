@@ -2265,6 +2265,93 @@ export interface components {
          *     blank line. The stream also sends ": keep-alive" comment lines, which carry no message.
          */
         EventMessage: components["schemas"]["JobMessage"] | components["schemas"]["TargetMessage"] | components["schemas"]["ProgressMessage"] | components["schemas"]["ProjectMessage"] | components["schemas"]["ResyncMessage"];
+        /** ExcitedState */
+        ExcitedState: {
+            /** Converged */
+            converged: boolean;
+            /** Energy Ev */
+            energy_ev: number;
+            /** Energy Hartree */
+            energy_hartree: number;
+            /**
+             * Index
+             * @description 1-based, in order of energy within the step.
+             */
+            index: number;
+            /**
+             * Oscillator Strength
+             * @description 0 for a triplet.
+             */
+            oscillator_strength: number;
+            /** Overlap Lambda */
+            overlap_lambda?: number | null;
+            /**
+             * Pairs
+             * @description Pairs of weight 0.1 or more, strongest first.
+             */
+            pairs: components["schemas"]["OrbitalPair"][];
+            /**
+             * Spin
+             * @enum {string}
+             */
+            spin: "singlet" | "triplet";
+            /** Transition Dipole Au */
+            transition_dipole_au: [
+                number,
+                number,
+                number
+            ];
+            /** Wavelength Nm */
+            wavelength_nm: number;
+        };
+        /** ExcitedStates */
+        ExcitedStates: {
+            /**
+             * Approximation
+             * @enum {string}
+             */
+            approximation: "tddft" | "tda";
+            /** Basis */
+            basis: string;
+            /**
+             * Device
+             * @enum {string}
+             */
+            device: "cpu" | "gpu";
+            /** Device Reason */
+            device_reason: string;
+            gpu: components["schemas"]["GpuInfo"] | null;
+            /** Gpu Mode */
+            gpu_mode: ("normal" | "synchronous") | null;
+            /**
+             * Ground State Energy Hartree
+             * @description The step's own SCF energy, with PCM when solvated.
+             */
+            ground_state_energy_hartree: number;
+            /**
+             * Method
+             * @description A key of UV_VIS_METHODS.
+             */
+            method: string;
+            /** Molecule Hash */
+            molecule_hash: string;
+            /** @description None: gas phase. */
+            solvation: components["schemas"]["Solvation"] | null;
+            /** States */
+            states: components["schemas"]["ExcitedState"][];
+            /**
+             * States Computed
+             * @description The requested number plus the extra states, per spin.
+             */
+            states_computed: number;
+            /** States Requested */
+            states_requested: number;
+            /**
+             * Unconverged Extra States
+             * @description Extra states that did not converge and were dropped.
+             */
+            unconverged_extra_states: number;
+        };
         /** ExportOut */
         ExportOut: {
             /** Active */
@@ -2290,7 +2377,7 @@ export interface components {
              * Reason
              * @enum {string}
              */
-            reason: "scf_not_converged" | "optimisation_not_converged" | "gpu_out_of_memory" | "device_unavailable" | "gpu_unavailable" | "engine_error" | "engine_crashed" | "engine_patch_record_invalid";
+            reason: "scf_not_converged" | "optimisation_not_converged" | "gpu_out_of_memory" | "device_unavailable" | "gpu_unavailable" | "engine_error" | "engine_crashed" | "engine_patch_record_invalid" | "excited_states_not_converged" | "ground_state_unstable";
             /**
              * Suggestions
              * @default []
@@ -2769,7 +2856,7 @@ export interface components {
              * Outcome Reason
              * @description For a finished job whose outcome is "failed": the reason in the result's own failure, for example gpu_unavailable when CUDA refused the GPU before the calculation started. Null otherwise, and when the result cannot be read.
              */
-            outcome_reason?: ("scf_not_converged" | "optimisation_not_converged" | "gpu_out_of_memory" | "device_unavailable" | "gpu_unavailable" | "engine_error" | "engine_crashed" | "engine_patch_record_invalid") | null;
+            outcome_reason?: ("scf_not_converged" | "optimisation_not_converged" | "gpu_out_of_memory" | "device_unavailable" | "gpu_unavailable" | "engine_error" | "engine_crashed" | "engine_patch_record_invalid" | "excited_states_not_converged" | "ground_state_unstable") | null;
             /** Position */
             position: number;
             /** Priority */
@@ -3077,6 +3164,29 @@ export interface components {
             /** Rms Gradient Hartree Per Bohr */
             rms_gradient_hartree_per_bohr: number;
         };
+        /**
+         * OrbitalPair
+         * @description One occupied-to-virtual orbital pair of an excited state and its weight.
+         */
+        OrbitalPair: {
+            /**
+             * Label
+             * @description For example “HOMO−1 → LUMO”.
+             */
+            label: string;
+            /**
+             * Occupied
+             * @description 0-based index of the occupied molecular orbital.
+             */
+            occupied: number;
+            /**
+             * Virtual
+             * @description 0-based index of the virtual molecular orbital.
+             */
+            virtual: number;
+            /** Weight */
+            weight: number;
+        };
         /** Orbitals */
         Orbitals: {
             /** Homo Hartree */
@@ -3304,10 +3414,10 @@ export interface components {
             rms_gradient_hartree_per_bohr: number | null;
             /**
              * Stage
-             * @description scf: the SCF on the starting structure. optimisation: the geometry optimisation; without a step, its first SCF and gradient are under way. final_scf: the SCF on the optimised structure. hessian: the Hessian of a frequency calculation. ir_intensities: the dipole derivatives that give the IR intensities.
+             * @description scf: the SCF on the starting structure. optimisation: the geometry optimisation; without a step, its first SCF and gradient are under way. final_scf: the SCF on the optimised structure. hessian: the Hessian of a frequency calculation. ir_intensities: the dipole derivatives that give the IR intensities. excited_states: the UV-Vis step's SCF and excited states.
              * @enum {string}
              */
-            stage: "scf" | "optimisation" | "final_scf" | "hessian" | "ir_intensities";
+            stage: "scf" | "optimisation" | "final_scf" | "hessian" | "ir_intensities" | "excited_states";
             /**
              * Stage Count
              * @description How many stages the task runs: 1 for a single point, 2 for an optimisation, 3 for a frequency calculation and 4 for an optimisation then frequencies.
@@ -3454,6 +3564,10 @@ export interface components {
             settings: {
                 [key: string]: components["schemas"]["ResolvedSetting"];
             };
+            /** Settings Uv Vis */
+            settings_uv_vis?: {
+                [key: string]: components["schemas"]["ResolvedSetting"];
+            } | null;
             /**
              * Started At
              * Format: date-time
@@ -3657,6 +3771,7 @@ export interface components {
             dispersion_hartree?: number | null;
             /** Energy Hartree */
             energy_hartree?: number | null;
+            excited_states?: components["schemas"]["ExcitedStates"] | null;
             failure?: components["schemas"]["Failure"] | null;
             final_molecule?: components["schemas"]["Molecule"] | null;
             /** Job Id */
@@ -3683,10 +3798,10 @@ export interface components {
             scf_converged?: boolean | null;
             /**
              * Schema Version
-             * @default 1
-             * @constant
+             * @default 2
+             * @enum {integer}
              */
-            schema_version: 1;
+            schema_version: 1 | 2;
             /**
              * Status
              * @enum {string}
@@ -3965,7 +4080,7 @@ export interface components {
             approval: components["schemas"]["ApprovalLimits"];
             /**
              * Engine Image
-             * @default qcw-engine:0.2.0
+             * @default qcw-engine:0.3.0
              */
             engine_image: string;
             /**
@@ -4074,6 +4189,25 @@ export interface components {
              * @description The 0-based index of the character at fault.
              */
             position: number | null;
+        };
+        /** Solvation */
+        Solvation: {
+            /** Epsilon */
+            epsilon: number;
+            /** Epsilon Optical */
+            epsilon_optical: number;
+            /**
+             * Equilibrium
+             * @constant
+             */
+            equilibrium: "non-equilibrium";
+            /**
+             * Model
+             * @constant
+             */
+            model: "IEF-PCM";
+            /** Solvent */
+            solvent: string;
         };
         /** SpectrumMatchIn */
         SpectrumMatchIn: {

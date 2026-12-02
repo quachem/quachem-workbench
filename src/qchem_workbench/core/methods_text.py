@@ -5,8 +5,9 @@ from .basis import display_name, pyscf_key
 from .calculation import Task
 from .citations import CITATIONS, ECP_CITATIONS, Citation
 from .elements import ATOMIC_NUMBER
-from .methods import BASIS_DISPLAY, METHODS
-from .result import Result, is_stub
+from .methods import BASIS_DISPLAY, METHODS, UV_VIS_METHODS
+from .result import ExcitedState, ExcitedStates, Result, is_stub
+from .spectrum import UvVisDisplay
 
 _TOKEN = re.compile(r"\{cite:([a-z0-9-]+)\}")
 _RUN = re.compile(r"\{cite:[a-z0-9-]+\}(?:\s+\{cite:[a-z0-9-]+\})*")
@@ -126,10 +127,126 @@ def _actor_sentence(result: Result) -> str | None:
             "label recorded with the job.")
 
 
-def _template(result: Result) -> str:
+# A global hybrid's states with a Λ below this value get the charge-transfer warning
+# (design section 1; provisional).
+LAMBDA_WARNING_BELOW = 0.3
+SHORTEST_WAVELENGTH_NM = 190
+
+_UV_THEORY = {
+    ("dft", "tddft"): "linear-response time-dependent density functional theory {cite:casida}",
+    ("dft", "tda"): ("linear-response time-dependent density functional theory in the "
+                     "Tamm-Dancoff approximation {cite:tda}"),
+    ("hf", "tddft"): "time-dependent Hartree-Fock",
+    ("hf", "tda"): "configuration interaction singles",
+}
+
+
+def finished_excited_states(result: Result) -> ExcitedStates | None:
+    """The excited-states block when the UV-Vis step finished and holds states; None for a job
+    without the step and for one whose step failed, so that no sentence, warning or export
+    describes excitations that the result does not hold."""
+    block = result.excited_states
+    if result.status != "completed" or block is None or not block.states:
+        return None
+    return block
+
+
+def _low_lambda_states(result: Result) -> list[ExcitedState]:
+    block = finished_excited_states(result)
+    if block is None or not UV_VIS_METHODS[block.method].global_hybrid:
+        return []
+    return [st for st in block.states
+            if st.overlap_lambda is not None and st.overlap_lambda < LAMBDA_WARNING_BELOW]
+
+
+def _uv_vis_sentences(result: Result, display: UvVisDisplay,
+                      lambda_checked: bool | None = None) -> list[str]:
+    """The UV-Vis sentences of ``result``. ``lambda_checked`` says whether the Λ sentence is
+    included; it defaults to whether ``result`` itself has a state with a low Λ."""
+    block = finished_excited_states(result)
+    if block is None:
+        return []
+    uv = {k: v.value for k, v in result.provenance.settings_uv_vis.items()}
+    method = UV_VIS_METHODS[block.method]
+    spin = {"singlet": "singlet", "triplet": "triplet", "both": "singlet and triplet"}[uv["spin"]]
+    kind = "hf" if method.kind == "hf" else "dft"
+    cites = "".join(f" {{cite:{k}}}" for k in method.citations)
+    # The theory names Hartree-Fock already.
+    using = "" if kind == "hf" else f" using {method.display}{cites}"
+    basis = BASIS_DISPLAY.get(block.basis, block.basis)
+    def2 = " {cite:def2}" if pyscf_key(block.basis).startswith("def2") else ""
+    v = result.provenance.engine_versions
+    engine = f"PySCF {v['pyscf']} {{cite:pyscf}}"
+    if block.device == "gpu":
+        engine += (f" and GPU4PySCF {v['gpu4pyscf-cuda12x']} {{cite:gpu4pyscf-2024a}} "
+                   "{cite:gpu4pyscf-2024b}")
+    parts = [f"Vertical excitation energies and oscillator strengths of the lowest "
+             f"{block.states_requested} {spin} states were computed with "
+             f"{_UV_THEORY[(kind, block.approximation)]}{using} in the {basis} basis set{def2}, "
+             f"at the structure described above, with {engine}."]
+    if block.solvation is not None:
+        sv = block.solvation
+        parts.append(
+            f"Solvent effects of {sv.solvent} (ε = {sv.epsilon:.6g}, n² = "
+            f"{sv.epsilon_optical:.6g}) were included with the integral-equation-formalism "
+            "polarizable continuum model {cite:iefpcm}, in equilibrium with the ground state "
+            "and in the non-equilibrium limit for the excitations {cite:pcm-noneq}, with the "
+            "switching Gaussian surface discretisation {cite:swig}.")
+    else:
+        parts.append("The excitations refer to the gas phase.")
+    parts.append("Oscillator strengths are in the length gauge. Spectra were broadened with "
+                 f"Gaussian functions of {display.fwhm_ev:g} eV full width at half maximum on "
+                 "the energy axis.")
+    if display.shift_ev:
+        parts.append(f"A uniform empirical shift of {display.shift_ev:+g} eV was applied to "
+                     "the excitation energies.")
+    if _low_lambda_states(result) if lambda_checked is None else lambda_checked:
+        parts.append("Charge-transfer character was checked with the Λ diagnostic "
+                     "{cite:peach2008}.")
+    return parts
+
+
+def uv_vis_warnings(result: Result) -> list[str]:
+    """The warnings that go with a UV-Vis spectrum, in plain words; empty for a result without
+    finished excited states."""
+    block = finished_excited_states(result)
+    if block is None:
+        return []
+    method = UV_VIS_METHODS[block.method]
+    out = [f"State {st.index} ({st.wavelength_nm:.0f} nm) has little overlap between the "
+           f"orbitals it moves an electron between (Λ = {st.overlap_lambda:.2f}), which suggests "
+           f"charge-transfer character. {method.display} underestimates the energy of such "
+           "states; CAM-B3LYP is more reliable for them."
+           for st in _low_lambda_states(result)]
+    singlets = [st for st in block.states if st.spin == "singlet"]
+    if singlets:
+        highest = min(st.wavelength_nm for st in singlets)
+        if highest > SHORTEST_WAVELENGTH_NM:
+            out.append(f"The highest computed state lies at {highest:.0f} nm, so bands at "
+                       "shorter wavelengths are missing from the spectrum. To compute states "
+                       f"down to {SHORTEST_WAVELENGTH_NM} nm, set min_wavelength_nm = "
+                       f"{SHORTEST_WAVELENGTH_NM} in the job's [calculation.uv_vis] section.")
+    vib = result.vibrations
+    if vib is not None and not vib.is_minimum:
+        out.append("The structure is not a minimum, so this spectrum belongs to a structure the "
+                   "molecule does not settle in.")
+    if block.solvation is None:
+        out.append("These are gas-phase vertical excitations. Solvent effects and vibronic "
+                   "structure, which move measured band maxima, are not modelled.")
+    else:
+        out.append(f"These are vertical excitations in a continuum model of "
+                   f"{block.solvation.solvent}. Vibronic structure and specific interactions "
+                   "with the solvent, such as hydrogen bonds, are not modelled.")
+    return out
+
+
+def _template(result: Result, display: UvVisDisplay | None = None) -> str:
     prov = result.provenance
+    block = finished_excited_states(result)
+    scope = ("The ground-state calculations are" if block is not None and block.solvation
+             else "All calculations are")
     parts = [
-        f"All calculations are gas-phase calculations performed with {_engine(result)}, run "
+        f"{scope} gas-phase calculations performed with {_engine(result)}, run "
         f"through qchem-workbench {prov.workbench_version}.",
         *_level_sentences(result, prov.ecp),
     ]
@@ -142,6 +259,7 @@ def _template(result: Result) -> str:
         elif result.vibrations is not None and not result.vibrations.is_minimum:
             parts.append("Thermochemical corrections were not computed, because the structure "
                          "is not a minimum.")
+    parts.extend(_uv_vis_sentences(result, display or UvVisDisplay()))
     parts.extend(x for x in (_device_sentence(result), _actor_sentence(result)) if x)
     return " ".join(parts)
 
@@ -151,22 +269,22 @@ def _group(match: re.Match) -> str:
     return "(" + "; ".join(CITATIONS[k].short for k in keys) + ")"
 
 
-def methods_paragraph(result: Result) -> str:
+def methods_paragraph(result: Result, uv_vis_display: UvVisDisplay | None = None) -> str:
     """The methods paragraph of ``result``, built from its provenance and from whether it has
     thermochemistry, so it never states corrections that were not computed. A stub-engine
     result gets a notice instead, because no calculation was run."""
     if is_stub(result):
         return ("These are stand-in values from the workbench's stub engine. No calculation "
                 "was run, so they must not be reported as results.")
-    text = _template(result)
+    text = _template(result, uv_vis_display)
     return _RUN.sub(_group, text)
 
 
-def citations_for(result: Result) -> list[Citation]:
+def citations_for(result: Result, uv_vis_display: UvVisDisplay | None = None) -> list[Citation]:
     if is_stub(result):
         return []
     seen: list[str] = []
-    for key in _TOKEN.findall(_template(result)):
+    for key in _TOKEN.findall(_template(result, uv_vis_display)):
         if key not in seen:
             seen.append(key)
     return [CITATIONS[k] for k in seen]
@@ -190,24 +308,47 @@ def _subject(names: Sequence[str]) -> str:
     return f"the {count} molecules {_names(names)}"
 
 
-def _level_key(result: Result) -> tuple:
-    """What two results share when one paragraph can describe both."""
+def _uv_key(result: Result) -> tuple | None:
+    """The UV-Vis step's settings when it finished with states, so that jobs differing only in
+    that step are described separately; None for a job without finished excited states."""
+    block = finished_excited_states(result)
+    if block is None:
+        return None
+    settings = tuple(sorted((k, repr(v.value))
+                            for k, v in result.provenance.settings_uv_vis.items()))
+    return (settings, block.method, block.basis, block.approximation, block.states_requested,
+            block.device, block.solvation.solvent if block.solvation else None)
+
+
+# One job of a set: its name, its result and the UV-Vis display saved with it (None: the default
+# width and no shift).
+SetMember = tuple[str, Result, UvVisDisplay | None]
+
+
+def _level_key(result: Result, display: UvVisDisplay) -> tuple:
+    """What two results share when one paragraph can describe both. For results with finished
+    excited states this includes the broadening width and the shift the paragraph states."""
     prov = result.provenance
     settings = tuple(sorted((k, repr(v.value)) for k, v in prov.settings.items()))
-    return (is_stub(result), settings, prov.task, prov.device,
-            prov.gpu.name if prov.gpu else None, prov.gpu_mode,
+    uv = _uv_key(result)
+    return (is_stub(result), settings, uv, display if uv is not None else None, prov.task,
+            prov.device, prov.gpu.name if prov.gpu else None, prov.gpu_mode,
             tuple(sorted(prov.engine_versions.items())), prov.workbench_version)
 
 
-def _levels(results: Sequence[tuple[str, Result]]) -> list[list[tuple[str, Result]]]:
-    groups: dict[tuple, list[tuple[str, Result]]] = {}
-    for name, result in results:
-        if result.status == "completed":
-            groups.setdefault(_level_key(result), []).append((name, result))
+def _levels(results: Sequence[SetMember]
+            ) -> list[tuple[list[tuple[str, Result]], UvVisDisplay]]:
+    """The completed results grouped by level of theory, each group with its UV-Vis display."""
+    groups: dict[tuple, tuple[list[tuple[str, Result]], UvVisDisplay]] = {}
+    for name, result, saved in results:
+        display = saved or UvVisDisplay()
+        if result.status == "completed" or result.keeps_ground_state:
+            key = _level_key(result, display)
+            groups.setdefault(key, ([], display))[0].append((name, result))
     return list(groups.values())
 
 
-def _set_template(group: Sequence[tuple[str, Result]]) -> str:
+def _set_template(group: Sequence[tuple[str, Result]], display: UvVisDisplay) -> str:
     names = [n for n, _ in group]
     first = group[0][1]
     prov = first.provenance
@@ -218,8 +359,11 @@ def _set_template(group: Sequence[tuple[str, Result]]) -> str:
     for _, r in group:
         ecp.update(r.provenance.ecp or {})
     engine = _engine(first, any(r.provenance.engine_patches for _, r in group), "each job's")
+    block = finished_excited_states(first)
+    solvated = block is not None and block.solvation is not None
+    scope = "the ground-state calculations are" if solvated else "all are"
     parts = [f"Calculations on {_subject(names)} used {engine}, run through "
-             f"qchem-workbench {prov.workbench_version}; all are gas-phase calculations.",
+             f"qchem-workbench {prov.workbench_version}; {scope} gas-phase calculations.",
              *_level_sentences(first, ecp)]
     if prov.task in (Task.FREQ, Task.OPT_FREQ):
         with_thermo = [n for n, r in group if r.thermochemistry is not None]
@@ -240,6 +384,9 @@ def _set_template(group: Sequence[tuple[str, Result]]) -> str:
             parts.append("Thermochemical corrections were not computed for "
                          f"{_names(no_symmetry)}, because the rotational symmetry number could "
                          "not be determined.")
+    # Every job of the group has the same saved width and shift (_level_key).
+    parts.extend(_uv_vis_sentences(
+        first, display, lambda_checked=any(_low_lambda_states(r) for _, r in group)))
     device = _device_sentence(first)
     if device:
         parts.append(device)
@@ -249,20 +396,23 @@ def _set_template(group: Sequence[tuple[str, Result]]) -> str:
     return " ".join(parts)
 
 
-def set_methods_paragraph(results: Sequence[tuple[str, Result]]) -> str:
-    """The methods text of a job set from each job's name and result: one paragraph naming every
-    molecule when every completed result used the same method, basis and settings
-    ("Calculations on the three molecules acetaldehyde, vinyl alcohol and oxirane used ..."),
-    and otherwise one paragraph per level of theory, each naming its molecules, separated by a
-    blank line. Results that did not complete are left out."""
-    return "\n\n".join(_RUN.sub(_group, _set_template(g)) for g in _levels(results))
+def set_methods_paragraph(results: Sequence[SetMember]) -> str:
+    """The methods text of a job set from each job's name, result and saved UV-Vis display: one
+    paragraph naming every molecule when every completed result used the same method, basis and
+    settings ("Calculations on the three molecules acetaldehyde, vinyl alcohol and oxirane used
+    ..."), and otherwise one paragraph per level of theory, each naming its molecules, separated
+    by a blank line. Jobs whose spectra are drawn with different widths or shifts get separate
+    paragraphs, so each paragraph states its own. Results that did not complete are left out,
+    except a failed result that kept the finished ground-state task
+    (Result.keeps_ground_state)."""
+    return "\n\n".join(_RUN.sub(_group, _set_template(g, d)) for g, d in _levels(results))
 
 
-def set_citations(results: Sequence[tuple[str, Result]]) -> list[Citation]:
+def set_citations(results: Sequence[SetMember]) -> list[Citation]:
     """The references that set_methods_paragraph cites, in the order it first cites them."""
     seen: list[str] = []
-    for group in _levels(results):
-        for key in _TOKEN.findall(_set_template(group)):
+    for group, display in _levels(results):
+        for key in _TOKEN.findall(_set_template(group, display)):
             if key not in seen:
                 seen.append(key)
     return [CITATIONS[k] for k in seen]

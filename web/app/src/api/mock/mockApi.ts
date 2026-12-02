@@ -7,7 +7,7 @@ import { ApiError, JOB_PAGE_SIZE, REASON_MESSAGE, ServiceUnreachable, SET_PAGE_S
 import type { EntryQuery, JobQuery, LinkState, LiveEvent, SetQuery, WorkbenchApi } from "../port";
 import type {
   ApprovalLimits, EntryPage, HealthOut, HoldOut, JobEntry, SetSummaryOut, JobOut, JobPage, JobState, ArchiveLinkOut, PaperLinkOut, MethodsOut, BasisListOut, BasisCheckOut, NameLookupOut, NameMatch, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut, SetPage,
-  MoveIn, ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, ScaleFactorOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, StartMode, StartModeOut, ServiceOut, SetOut, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, Settings, SettingsPatch, SubmissionIn,
+  MoveIn, ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, ScaleFactorOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, UvVisAnnotations, UvVisAnnotationsIn, StartMode, StartModeOut, ServiceOut, SetOut, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetConfig, TargetOut, TargetPatch, Task, AuthAnswerIn, AuthPromptOut, AutomationKeyIn,
   AutomationSetupOut, ConnectionOut, ImageBuildIn, ImageStateOut, RemoteConfig, SlurmConfig,
 } from "../types";
@@ -97,7 +97,7 @@ const MOCK_CHECKS: Record<string, CheckOut> = {
 
 const VERSION = "0.2.3";
 // The engine image's own version (ENGINE_VERSION in src/qchem_workbench/__init__.py).
-const ENGINE_VERSION = "0.2.0";
+const ENGINE_VERSION = "0.3.0";
 /** The service's own wording for each start mode, as it gives it on Linux (api/admin.py). */
 const START_MODE_HELP: Record<string, string> = {
   none: "The service starts when a command or the workbench window needs it, and stops when the computer restarts.",
@@ -176,6 +176,8 @@ interface MockJob {
   result: string;
   atoms: number;
   phaseSince: number;
+  /** The job's input has a [calculation.uv_vis] section, so it plans the excited_states stage. */
+  uvVis: boolean;
 }
 
 interface MockSet {
@@ -202,19 +204,26 @@ function slug(text: string): string {
 
 /** The names and task of an input built by submit/jobInput.ts. */
 export function readSubmittedInput(text: string): { task: Task; method: string | null;
-  basis: string | null; molecules: { name: string; smiles: string | null; atoms: number }[] } {
+  basis: string | null; uvVis: boolean; molecules: { name: string; smiles: string | null; atoms: number }[] } {
   const value = (line: string) => JSON.parse(line.slice(line.indexOf("=") + 1).trim()) as unknown;
   let task: Task = "single-point";
   let method: string | null = null;
   let basis: string | null = null;
   const molecules: { name: string; smiles: string | null; atoms: number }[] = [];
+  let uvVis = false;
+  // The section a line belongs to, so that the UV-Vis step's method and basis are not read as
+  // the ground state's.
+  let section = "";
   for (const raw of text.split("\n")) {
     const line = raw.trim();
+    if (line.startsWith("[")) section = line;
+    if (line === "[calculation.uv_vis]") uvVis = true;
     if (line === "[[molecule]]") molecules.push({ name: "", smiles: null, atoms: 1 });
     const current = molecules[molecules.length - 1];
-    if (line.startsWith("task =")) task = value(line) as Task;
-    else if (line.startsWith("method =")) method = value(line) as string;
-    else if (line.startsWith("basis =")) basis = value(line) as string;
+    const ground = section === "[calculation]" || section === "";
+    if (ground && line.startsWith("task =")) task = value(line) as Task;
+    else if (ground && line.startsWith("method =")) method = value(line) as string;
+    else if (ground && line.startsWith("basis =")) basis = value(line) as string;
     else if (current && line.startsWith("name =")) current.name = value(line) as string;
     else if (current && line.startsWith("smiles =")) current.smiles = value(line) as string;
     else if (current && line.startsWith("xyz =")) {
@@ -224,7 +233,7 @@ export function readSubmittedInput(text: string): { task: Task; method: string |
   if (molecules.length === 0) {
     throw new ApiError(422, "the job input needs at least one [[molecule]] entry");
   }
-  return { task, method, basis, molecules };
+  return { task, method, basis, uvVis, molecules };
 }
 
 /** Which stored result a submitted molecule finishes with. */
@@ -239,31 +248,37 @@ const THRESHOLDS = { energy_hartree: 1e-6, rms_gradient_hartree_per_bohr: 3e-4, 
   rms_displacement_angstrom: 1.2e-3, max_displacement_angstrom: 1.8e-3 };
 const STAGE_SUMMARY: Record<ProgressOut["stage"], string> = { scf: "SCF on the starting structure",
   optimisation: "optimisation: SCF and gradient on the starting structure", final_scf: "SCF on the optimised structure",
-  hessian: "frequencies (Hessian)", ir_intensities: "IR intensities" };
+  hessian: "frequencies (Hessian)", ir_intensities: "IR intensities", excited_states: "UV-Vis excited states" };
 const OPT_STEPS = 6;
 
 /** The stages each task runs, in the runner's order (core/progress.py, planned_stages). */
 const PLANNED: Record<Task, ProgressOut["stage"][]> = { "single-point": ["scf"], opt: ["optimisation", "final_scf"],
   freq: ["scf", "hessian", "ir_intensities"], "opt-freq": ["optimisation", "final_scf", "hessian", "ir_intensities"] };
 
+/** The stages a job runs: its task's, then "excited_states" when its input has a UV-Vis step. */
+const planned = (task: Task, uvVis: boolean): ProgressOut["stage"][] =>
+  uvVis ? [...PLANNED[task], "excited_states"] : PLANNED[task];
+
 /** The progress a running job reports `elapsed` ms after it started running at `startedMs`, as
  *  the service's runner would: each stage of its task in turn, with six optimisation steps whose
  *  energy and gradient fall towards the stored result. The summary follows core/progress.py's
  *  wording, and the stage times and energies follow the trail the service keeps. */
-function mockProgress(task: Task, elapsed: number, finalEnergy: number, startedMs: number): ProgressOut {
+function mockProgress(task: Task, elapsed: number, finalEnergy: number, startedMs: number,
+                      uvVis = false): ProgressOut {
   const stages: { stage: ProgressOut["stage"]; step: number | null }[] = [];
   if (task === "opt" || task === "opt-freq") {
     stages.push({ stage: "optimisation", step: null }, ...Array.from({ length: OPT_STEPS }, (_, i) =>
       ({ stage: "optimisation" as const, step: i + 1 })), { stage: "final_scf", step: null });
   } else stages.push({ stage: "scf", step: null });
   if (task === "freq" || task === "opt-freq") stages.push({ stage: "hessian", step: null }, { stage: "ir_intensities", step: null });
+  if (uvVis) stages.push({ stage: "excited_states", step: null });
   const slot = (RUN_SECONDS[task] * 1000) / stages.length;
   const index = Math.min(stages.length - 1, Math.floor(elapsed / slot));
   const { stage, step } = stages[index]!;
   const first = stages.findIndex((s) => s.stage === stage);
   const energyAt = (n: number) => finalEnergy + 0.02 * 0.25 ** (n - 1);
   const stepsDone = stages.slice(0, index + 1).filter((s) => s.step !== null).length;
-  const trail = { stage_index: PLANNED[task].indexOf(stage) + 1, stage_count: PLANNED[task].length,
+  const trail = { stage_index: planned(task, uvVis).indexOf(stage) + 1, stage_count: planned(task, uvVis).length,
     stage_started_at: iso(startedMs + first * slot), job_started_at: iso(startedMs),
     measured_at: iso(startedMs + elapsed),
     energies_hartree: Array.from({ length: stepsDone }, (_, i) => energyAt(i + 1)) };
@@ -304,6 +319,7 @@ export class MockWorkbench implements WorkbenchApi {
   private jobsById = new Map<string, MockJob>();
   /** The researcher's IR data saved with each job, as researcher/ir.json holds it in the service. */
   private irRecords = new Map<string, IrAnnotations>();
+  private uvVisRecords = new Map<string, UvVisAnnotations>();
   private setsById = new Map<string, MockSet>();
   private targetConfigs = new Map<string, TargetConfig>();
   private unavailable = new Map<string, string>();
@@ -390,7 +406,7 @@ export class MockWorkbench implements WorkbenchApi {
       } else if (o.state === "running") {
         // Like the service: new progress goes out as a progress event, with no job event.
         const progress = mockProgress(o.task, now - job.phaseSince,
-          RESULTS[job.result]!.result.energy_hartree ?? -76.0, job.phaseSince);
+          RESULTS[job.result]!.result.energy_hartree ?? -76.0, job.phaseSince, job.uvVis);
         if (progress.summary !== o.progress?.summary) {
           job.out = { ...o, progress };
           this.seq += 1;
@@ -542,7 +558,7 @@ export class MockWorkbench implements WorkbenchApi {
       route: "interface", actor: null, approval_reasons: [], target: body.target ?? "local",
       not_before: body.not_before ?? null, after: body.after ?? [],
       priority: body.priority ?? 0, set_name: body.set_name ?? null,
-      method: input.method, basis: input.basis });
+      method: input.method, basis: input.basis, uvVis: input.uvVis });
     this.tick();
     return { ...out, jobs: out.jobs.map((j) => structuredClone(this.jobsById.get(j.job_id)!.out)) };
   }
@@ -670,6 +686,45 @@ export class MockWorkbench implements WorkbenchApi {
     return structuredClone(record);
   }
 
+  async uvVisAnnotations(jobId: string): Promise<UvVisAnnotations> {
+    this.ready();
+    this.findJob(jobId);
+    return structuredClone(this.uvVisRecords.get(jobId) ?? { schema_version: 1, bands: [], trace: null, fwhm_ev: 0.3,
+      shift_ev: 0, axis: "nm", updated_at: null, route: null, actor: null });
+  }
+
+  /** The service's limits (storage/annotations.py): 2,000 bands, a trace of 20,000 points, a width of 0.01 to 2 eV
+   *  and a shift of -3 to 3 eV. A save based on an older record is refused with 409. */
+  async saveUvVisAnnotations(jobId: string, body: UvVisAnnotationsIn): Promise<UvVisAnnotations> {
+    this.ready();
+    this.findJob(jobId);
+    if (body.bands.length > 2000) {
+      throw new ApiError(413, `the record has ${body.bands.length} measured bands; a job may save at most 2000 bands`);
+    }
+    if (body.trace && body.trace.x_nm.length > 20000) {
+      throw new ApiError(413, `the measured trace has ${body.trace.x_nm.length} points; a job may save a trace of at most ` +
+        "20000 points, so thin it or cut it to 190-800 nm first");
+    }
+    const fwhm = body.fwhm_ev ?? 0.3;
+    const shift = body.shift_ev ?? 0;
+    if (!(fwhm >= 0.01 && fwhm <= 2)) {
+      throw new ApiError(422, `fwhm_ev: Value error, the broadening width must be between 0.01 and 2 eV; ${fwhm} eV was given`);
+    }
+    if (!(shift >= -3 && shift <= 3)) {
+      throw new ApiError(422, `shift_ev: Value error, the energy shift must be between -3 and 3 eV; ${shift} eV was given`);
+    }
+    const savedAt = this.uvVisRecords.get(jobId)?.updated_at ?? null;
+    if (savedAt !== (body.base_updated_at ?? null)) {
+      throw new ApiError(409, "another window or the command line saved this job's UV-Vis data after it was read; " +
+        "read it again and repeat the change");
+    }
+    const record: UvVisAnnotations = { schema_version: 1, bands: body.bands.map((b) => ({ wavelength_nm: b.wavelength_nm,
+      epsilon: b.epsilon ?? null, label: b.label ?? "" })), trace: body.trace ?? null, fwhm_ev: fwhm, shift_ev: shift,
+      axis: body.axis ?? "nm", updated_at: this.nextSaveTime(savedAt), route: "interface", actor: null };
+    this.uvVisRecords.set(jobId, record);
+    return structuredClone(record);
+  }
+
   async result(jobId: string): Promise<ResultOut> {
     this.ready();
     const job = this.findJob(jobId);
@@ -743,7 +798,7 @@ export class MockWorkbench implements WorkbenchApi {
       molecules: [{ name: old.out.name, result: old.result, atoms: old.atoms }],
       route: "interface", actor: null, approval_reasons: [], target: target ?? old.out.target,
       not_before: null, after: [], priority: 0, set_name: null, rerun_of: jobId,
-      method: old.out.method, basis: old.out.basis });
+      method: old.out.method, basis: old.out.basis, uvVis: old.uvVis });
     this.tick();
     return out;
   }
@@ -784,6 +839,7 @@ export class MockWorkbench implements WorkbenchApi {
         charge: done ? r!.final_molecule?.charge ?? 0 : 0,
         multiplicity: done ? r!.final_molecule?.multiplicity ?? 1 : 1,
         pending: !TERMINAL.includes(job.out.state),
+        step_failed: result?.summary.ground_state_kept === true,
         grid_level: typeof grid === "number" ? grid : null,
         ecp: done ? r!.provenance.ecp ?? null : null,
         stand_in: done && result!.summary.stand_in,
@@ -804,7 +860,7 @@ export class MockWorkbench implements WorkbenchApi {
   /** The job's ZIP for a paper, built from the stored result as the service builds it (storage/paper.py). */
   async jobPaper(jobId: string): Promise<PaperLinkOut> {
     const out = await this.result(jobId);
-    if (out.summary.status !== "completed") {
+    if (out.summary.status !== "completed" && !out.summary.ground_state_kept) {
       throw new ApiError(409, `the calculation of job ${jobId} failed, so there is nothing to download for a paper`);
     }
     const job = this.findJob(jobId).out;
@@ -869,7 +925,7 @@ export class MockWorkbench implements WorkbenchApi {
     const rows = this.findSet(setId).job_ids.map((id) => {
       const job = this.jobsById.get(id)!;
       const result = job.out.state === "finished" ? RESULTS[job.result] : undefined;
-      const vib = result?.summary.status === "completed" ? result.result.vibrations : null;
+      const vib = result ? result.result.vibrations : null;
       if (!vib) {
         return { job_id: id, name: job.out.name, score: null, reason: result ? "no frequencies" : "no result yet" };
       }
@@ -1476,7 +1532,7 @@ export class MockWorkbench implements WorkbenchApi {
     actor: string | null; molecules: { name: string; result: string; atoms: number; reasons?: string[] }[];
     approval_reasons: string[]; submission_reasons?: string[]; target: string; not_before: string | null; after: string[];
     priority: number; set_name: string | null; rerun_of?: string; method?: string | null;
-    basis?: string | null }): SubmissionOut {
+    basis?: string | null; uvVis?: boolean }): SubmissionOut {
     const now = this.clock.now();
     const setId = spec.molecules.length > 1 || spec.set_name ? this.id("set") : null;
     const projectName = this.findProject(spec.project_id).name;
@@ -1508,7 +1564,8 @@ export class MockWorkbench implements WorkbenchApi {
         bundle_dir: `~/qchem-workbench/jobs/${spec.project_id}`, begin_at: null, unconfirmed_reason: null, result_available: false,
         is_minimum: null, imaginary_count: null, progress: null,
       };
-      const job: MockJob = { out, result: m.result, atoms: m.atoms, phaseSince: now };
+      const job: MockJob = { out, result: m.result, atoms: m.atoms, phaseSince: now,
+        uvVis: spec.uvVis ?? false };
       this.jobsById.set(out.job_id, job);
       this.emitJob(out);
       return out;
@@ -1564,7 +1621,12 @@ export class MockWorkbench implements WorkbenchApi {
         progress: null,
       };
       this.jobsById.set(seed.job_id, { out, result: seed.result, atoms: seed.atoms,
-        phaseSince: Date.parse(history[history.length - 1]!.at) });
+        phaseSince: Date.parse(history[history.length - 1]!.at), uvVis: false });
+      if (seed.uv_vis_saved) {
+        // Saved when the job finished, so a later save has to carry this time as its base_updated_at.
+        this.uvVisRecords.set(seed.job_id, { schema_version: 1, ...structuredClone(seed.uv_vis_saved), trace: null,
+          axis: "nm", updated_at: at(seed.created + 4), route: "interface", actor: null });
+      }
     });
     this.counter = 100;
     this.tick();

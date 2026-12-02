@@ -9,6 +9,7 @@ from qchem_workbench.core.bundle import OUTPUT_DIR, RESULT_FILE, EngineImage, Jo
 from qchem_workbench.core.calculation import CalculationRequest, Task, resolve
 from qchem_workbench.core.molecule import Molecule
 from qchem_workbench.core.result import (
+    ExcitedStates,
     Orbitals,
     Provenance,
     ResidualGradient,
@@ -88,7 +89,8 @@ def make_provenance(molecule, task=Task.OPT_FREQ, device="cpu", gpu=None, gpu_mo
     return Provenance(
         workbench_version="0.1.0", engine_versions=ENGINE_VERSIONS,
         image=EngineImage(reference="qcw-engine:0.1.0", digest="sha256:" + "a" * 64),
-        task=task, settings=calc.settings, device=device, gpu=gpu, gpu_mode=gpu_mode,
+        task=task, settings=calc.settings, settings_uv_vis=calc.uv_vis, device=device,
+        gpu=gpu, gpu_mode=gpu_mode,
         molecule_hash=molecule.content_hash, target="local", route="cli", actor=None,
         started_at=FIXED_TIME, finished_at=FIXED_TIME,
     )
@@ -892,3 +894,66 @@ def browser_login(browser, name, answers=None, timeout=20.0):
             return kinds
         _time.sleep(0.02)
     raise AssertionError(f"target {name} did not connect")
+
+
+def build_uv_result(water, method="cam-b3lyp", solvent=None, lambdas=None, last_ev=11.2,
+                    approximation="tddft", basis="def2-tzvp", spin="singlet", device="cpu"):
+    """A completed water result with ten literal singlet states from 4.0 eV in steps of
+    (last_ev - 4.0) / 9 eV, the given Λ values for the first states, and the UV-Vis step of
+    `method` in `basis`, gas phase or in `solvent`."""
+    from helpers import excited_state
+
+    from qchem_workbench.core.result import Solvation
+
+    step = (last_ev - 4.0) / 9
+    states = [excited_state(i + 1, 4.0 + i * step, 0.1) for i in range(10)]
+    for i, value in enumerate(lambdas or ()):
+        states[i] = states[i].model_copy(update={"overlap_lambda": value})
+    solvation = (Solvation(model="IEF-PCM", solvent=solvent, epsilon=24.852,
+                           epsilon_optical=1.85259321, equilibrium="non-equilibrium")
+                 if solvent else None)
+    block = ExcitedStates(
+        method=method, basis=basis, approximation=approximation, solvation=solvation,
+        states=tuple(states), states_requested=10, states_computed=13,
+        unconverged_extra_states=0, ground_state_energy_hartree=-76.4, device=device,
+        molecule_hash=water.content_hash, device_reason="the CPU was requested", gpu=None,
+        gpu_mode=None)
+    uv = {"method": method, "basis": basis, "approximation": approximation, "spin": spin}
+    if solvent:
+        uv["solvent"] = solvent
+    return Result(result_id="11111111-1111-4111-8111-111111111111",
+                  job_id="22222222-2222-4222-8222-222222222222", status="completed",
+                  energy_hartree=-76.41888582246563, final_molecule=water, scf_converged=True,
+                  optimisation_converged=True, excited_states=block,
+                  provenance=make_provenance(water, task=Task.OPT, uv_vis=uv))
+
+
+@pytest.fixture
+def uv_result_cam(water):
+    return build_uv_result(water)
+
+
+@pytest.fixture
+def uv_result_pcm(water):
+    return build_uv_result(water, solvent="ethanol")
+
+
+@pytest.fixture
+def uv_result_b3lyp_low_lambda(water):
+    return build_uv_result(water, method="b3lyp", lambdas=(0.8, 0.21))
+
+
+@pytest.fixture
+def uv_result_cam_low_lambda(water):
+    return build_uv_result(water, lambdas=(0.8, 0.21))
+
+
+@pytest.fixture
+def api_env_with_uv_result(api_env, uv_result_cam):
+    """api_env with one finished water job whose result holds ten UV-Vis singlet states from
+    4.0 eV (uv_result_cam). Gives (env, job_id)."""
+    job_id = api_env.submit(1)["jobs"][0]["job_id"]
+    api_env.tick()
+    api_env.executor.finish(job_id, uv_result_cam)
+    api_env.tick()
+    return api_env, job_id

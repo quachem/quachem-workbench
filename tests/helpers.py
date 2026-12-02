@@ -11,8 +11,16 @@ from pathlib import Path
 from typer.testing import CliRunner
 
 from qchem_workbench.core.bundle import OUTPUT_DIR, RESULT_FILE, EngineImage, JobBundle
+from qchem_workbench.core.calculation import Task
 from qchem_workbench.core.gpu import GpuProbe
-from qchem_workbench.core.result import Failure, Result, write_result
+from qchem_workbench.core.result import (
+    ExcitedState,
+    ExcitedStates,
+    Failure,
+    OrbitalPair,
+    Result,
+    write_result,
+)
 from qchem_workbench.executors.base import ExecutionState, SubmissionFailed
 from qchem_workbench.executors.stub import RUN_SECONDS_ENV
 
@@ -421,3 +429,43 @@ def _run_in_a_pseudo_terminal(command, env):
     finally:
         os.close(leader)
     return process, b"".join(chunks).decode("utf-8", errors="replace")
+
+
+def excited_state(i=1, e=4.0, f=0.0, spin="singlet", converged=True):
+    return ExcitedState(index=i, spin=spin, energy_ev=e, energy_hartree=e / 27.211386245981,
+                        wavelength_nm=1239.8419843320026 / e, oscillator_strength=f,
+                        transition_dipole_au=(0.0, 0.0, 0.0),
+                        pairs=(OrbitalPair(occupied=7, virtual=8, label="HOMO → LUMO",
+                                           weight=0.97),),
+                        converged=converged)
+
+
+def excited_block(water, states, molecule_hash=None):
+    return ExcitedStates(method="cam-b3lyp", basis="def2-tzvp", approximation="tddft",
+                         solvation=None, states=tuple(states), states_requested=len(states),
+                         states_computed=len(states) + 3, unconverged_extra_states=0,
+                         ground_state_energy_hartree=-114.0,
+                         molecule_hash=molecule_hash or water.content_hash, device="cpu",
+                         device_reason="the CPU was requested", gpu=None, gpu_mode=None)
+
+
+def uv_result_for(water, block, status="completed", failure=None):
+    """A water result like the completed_result fixture, with an excited-states block."""
+    from conftest import make_provenance
+    return Result(result_id="11111111-1111-4111-8111-111111111111",
+                  job_id="22222222-2222-4222-8222-222222222222", status=status,
+                  energy_hartree=-76.41888582246563, final_molecule=water,
+                  scf_converged=True, optimisation_converged=True, failure=failure,
+                  excited_states=block,
+                  provenance=make_provenance(water, task=Task.OPT, uv_vis={}))
+
+
+def step_failed_result(result):
+    """`result` as a job whose opt-freq finished and whose UV-Vis step then failed leaves it:
+    every ground-state field kept, status failed, and the step's reason."""
+    from qchem_workbench.core.result import Failure
+
+    return result.model_copy(update={
+        "status": "failed", "ground_state_complete": True,
+        "failure": Failure(reason="excited_states_not_converged",
+                           message="3 of 5 excited states converged")})

@@ -1,6 +1,7 @@
 import json
 from datetime import datetime
 
+import pytest
 from typer.testing import CliRunner
 
 from qchem_workbench.cli import main as cli
@@ -553,3 +554,119 @@ def test_sets_export_writes_one_methods_paragraph_for_the_set(cli_env, tmp_path)
     assert code == 0, body
     methods = zipfile.ZipFile(out).read("METHODS.md").decode()
     assert "Calculations on the two molecules water-1 and water-2 used" in methods
+
+
+def test_a_run_entry_of_a_failed_uv_vis_step_carries_its_summary_with_the_kept_flag():
+    from qchem_workbench.cli.job_cmds import run_entry
+
+    summary = {"status": "failed", "energy_hartree": -76.0266327, "ground_state_kept": True,
+               "failure": {"reason": "excited_states_not_converged", "message": "m"}}
+
+    class Client:
+        def get(self, path, **params):
+            return {"summary": summary}
+
+    job = {"job_id": "j-1", "name": "water", "bundle_dir": "/jobs/j-1", "state": "finished",
+           "provisional_defaults": []}
+    entry = run_entry(Client(), job)
+    assert (entry["status"], entry["ground_state_kept"], entry["energy_hartree"]) == (
+        "failed", True, -76.0266327)
+
+
+def test_a_run_entry_of_a_job_that_never_ran_keeps_no_ground_state():
+    from qchem_workbench.cli.job_cmds import run_entry
+
+    job = {"job_id": "j-1", "name": "water", "bundle_dir": "/jobs/j-1", "state": "cancelled",
+           "provisional_defaults": []}
+    assert run_entry(None, job)["ground_state_kept"] is False
+
+
+# UV-Vis ------------------------------------------------------------------------------------------
+
+@pytest.fixture
+def uv_cli_env(cli_env, uv_result_cam):
+    """cli_env whose jobs finish with ten UV-Vis singlet states (uv_result_cam)."""
+    cli_env.executor.on_submit = lambda job_id: cli_env.executor.finish(job_id, uv_result_cam)
+    return cli_env
+
+
+def _finished(tmp_path) -> str:
+    job_id = _submit(tmp_path)["jobs"][0]["job_id"]
+    _invoke("jobs", "wait", job_id, "--timeout", "30")
+    return job_id
+
+
+def test_jobs_spectrum_prints_the_uv_vis_csv_with_its_column_line_fourth(uv_cli_env, tmp_path):
+    job_id = _finished(tmp_path)
+    out = runner.invoke(cli.app, ["jobs", "spectrum", job_id, "--kind", "uv-vis",
+                                  "--format", "csv"])
+    assert out.exit_code == 0, out.output
+    assert out.stdout.splitlines()[3] == "wavelength_nm,energy_ev,epsilon_l_per_mol_cm"
+
+
+def test_jobs_spectrum_writes_the_jcamp_file_named_by_out(uv_cli_env, tmp_path):
+    job_id = _finished(tmp_path)
+    target = tmp_path / "water.jdx"
+    code, body = _invoke("jobs", "spectrum", job_id, "--kind", "uv-vis", "--format", "jcamp",
+                         "--out", str(target))
+    text = target.read_text(encoding="utf-8")
+    assert (code, body["schema"], body["bytes"], body["text"]) == (
+        0, "qcw.spectrum.v1", len(text.encode("utf-8")), None)
+    assert "##XUNITS=NANOMETERS" in text
+
+
+def test_jobs_spectrum_of_a_job_without_excited_states_exits_with_the_reason(cli_env, tmp_path):
+    job_id = _finished(tmp_path)
+    target = tmp_path / "none.csv"
+    code, body = _invoke("jobs", "spectrum", job_id, "--kind", "uv-vis", "--out", str(target))
+    assert (code, body["error"]) == (
+        2, "water-1 has no UV-Vis spectrum: it has no computed excited states")
+    assert not target.exists() and not (tmp_path / "none.csv.part").exists()
+
+
+def test_jobs_uv_vis_bands_saves_a_band_that_reads_back_through_the_api(uv_cli_env, tmp_path):
+    job_id = _finished(tmp_path)
+    code, body = _invoke("jobs", "uv-vis-bands", job_id, "--set", "254 12000 benzenoid",
+                         "--set", "205", "--shift", "-0.1")
+    assert (code, body["schema"]) == (0, "qcw.uv-vis-annotations.v1")
+    saved = uv_cli_env.client.get(f"/api/v1/jobs/{job_id}/uv-vis-annotations",
+                                  headers=uv_cli_env.auth()).json()
+    assert (saved["bands"], saved["shift_ev"], saved["fwhm_ev"]) == (
+        [{"wavelength_nm": 254.0, "epsilon": 12000.0, "label": "benzenoid"},
+         {"wavelength_nm": 205.0, "epsilon": None, "label": ""}], -0.1, 0.3)
+
+
+def test_jobs_uv_vis_bands_clear_removes_the_bands_and_keeps_the_width(uv_cli_env, tmp_path):
+    job_id = _finished(tmp_path)
+    _invoke("jobs", "uv-vis-bands", job_id, "--set", "254", "--fwhm", "0.4")
+    code, body = _invoke("jobs", "uv-vis-bands", job_id, "--clear")
+    assert (code, body["annotations"]["bands"], body["annotations"]["fwhm_ev"]) == (0, [], 0.4)
+
+
+def test_jobs_uv_vis_bands_refuses_a_width_of_zero_before_reaching_the_service(cli_client):
+    code, body = _invoke("jobs", "uv-vis-bands", "job-1", "--fwhm", "0")
+    assert (code, body["error"]) == (
+        2, "--fwhm 0: the broadening width must be between 0.01 and 2 eV; 0 eV was given")
+
+
+def test_jobs_uv_vis_bands_lists_each_band_with_the_state_it_pairs_with(uv_cli_env, tmp_path):
+    job_id = _finished(tmp_path)
+    runner.invoke(cli.app, ["jobs", "uv-vis-bands", job_id, "--set", "310 benzenoid"])
+    out = runner.invoke(cli.app, ["jobs", "uv-vis-bands", job_id]).stdout
+    assert "  310 benzenoid  (state 1, +0.00 eV, 0 nm)" in out.splitlines()
+
+
+def test_jobs_result_prints_a_uv_vis_section_with_one_line_per_state(uv_cli_env, tmp_path):
+    job_id = _finished(tmp_path)
+    lines = runner.invoke(cli.app, ["jobs", "result", job_id]).stdout.splitlines()
+    first = next(i for i, line in enumerate(lines) if line.startswith("  UV-Vis: "))
+    assert lines[first].startswith("  UV-Vis: CAM-B3LYP/def2-TZVP, gas phase, 10 states")
+    assert lines[first + 1] == ("    state  1    310.0 nm    4.000 eV  f = 0.1000  "
+                                "HOMO → LUMO (0.97)")
+    assert len([line for line in lines if line.startswith("    state ")]) == 10
+
+
+def test_jobs_uv_vis_bands_refuses_an_overflowing_epsilon_with_a_message(cli_client):
+    code, body = _invoke("jobs", "uv-vis-bands", "job-1", "--set", "254 log e 400")
+    assert (code, body["error"]) == (2, '--set: line 1: "254 log e 400" has a molar absorption '
+                                        "coefficient too large to use")

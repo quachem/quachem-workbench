@@ -1,0 +1,948 @@
+{
+ "aliases": {
+  "acn": "acetonitrile",
+  "ccl4": "carbon tetrachloride",
+  "chcl3": "chloroform",
+  "dcm": "dichloromethane",
+  "dma": "N,N-dimethylacetamide",
+  "dmf": "N,N-dimethylformamide",
+  "dmso": "dimethylsulfoxide",
+  "et2o": "diethylether",
+  "ether": "diethylether",
+  "etoh": "ethanol",
+  "h2o": "water",
+  "mecn": "acetonitrile",
+  "meoh": "methanol",
+  "thf": "tetrahydrofuran"
+ },
+ "keys": {
+  "": "",
+  "1,1,1trichloroethane": "1,1,1-trichloroethane",
+  "1,1,2trichloroethane": "1,1,2-trichloroethane",
+  "1,2,4trimethylbenzene": "1,2,4-trimethylbenzene",
+  "1,2dibromoethane": "1,2-dibromoethane",
+  "1,2dichloroethane": "1,2-dichloroethane",
+  "1,2ethanediol": "1,2-ethanediol",
+  "1,4dioxane": "1,4-dioxane",
+  "1bromo2methylpropane": "1-bromo-2-methylpropane",
+  "1bromooctane": "1-bromooctane",
+  "1bromopentane": "1-bromopentane",
+  "1bromopropane": "1-bromopropane",
+  "1butanol": "1-butanol",
+  "1chlorohexane": "1-chlorohexane",
+  "1chloropentane": "1-chloropentane",
+  "1chloropropane": "1-chloropropane",
+  "1decanol": "1-decanol",
+  "1fluorooctane": "1-fluorooctane",
+  "1heptanol": "1-heptanol",
+  "1hexanol": "1-hexanol",
+  "1hexene": "1-hexene",
+  "1hexyne": "1-hexyne",
+  "1iodobutane": "1-iodobutane",
+  "1iodohexadecane": "1-iodohexadecane",
+  "1iodopentane": "1-iodopentane",
+  "1iodopropane": "1-iodopropane",
+  "1nitropropane": "1-nitropropane",
+  "1nonanol": "1-nonanol",
+  "1octanol": "1-octanol",
+  "1pentanol": "1-pentanol",
+  "1pentene": "1-pentene",
+  "1propanol": "1-propanol",
+  "2,2,2trifluoroethanol": "2,2,2-trifluoroethanol",
+  "2,2,4trimethylpentane": "2,2,4-trimethylpentane",
+  "2,4dimethylpentane": "2,4-dimethylpentane",
+  "2,4dimethylpyridine": "2,4-dimethylpyridine",
+  "2,6dimethylpyridine": "2,6-dimethylpyridine",
+  "2bromopropane": "2-bromopropane",
+  "2butanol": "2-butanol",
+  "2chlorobutane": "2-chlorobutane",
+  "2heptanone": "2-heptanone",
+  "2hexanone": "2-hexanone",
+  "2methoxyethanol": "2-methoxyethanol",
+  "2methyl1propanol": "2-methyl-1-propanol",
+  "2methyl2propanol": "2-methyl-2-propanol",
+  "2methylpentane": "2-methylpentane",
+  "2methylpyridine": "2-methylpyridine",
+  "2nitropropane": "2-nitropropane",
+  "2octanone": "2-octanone",
+  "2pentanone": "2-pentanone",
+  "2propanol": "2-propanol",
+  "2propen1ol": "2-propen-1-ol",
+  "3methylpyridine": "3-methylpyridine",
+  "3pentanone": "3-pentanone",
+  "4heptanone": "4-heptanone",
+  "4methyl2pentanone": "4-methyl-2-pentanone",
+  "4methylpyridine": "4-methylpyridine",
+  "5nonanone": "5-nonanone",
+  "aceticacid": "acetic acid",
+  "acetone": "acetone",
+  "acetonitrile": "acetonitrile",
+  "acetophenone": "acetophenone",
+  "achlorotoluene": "a-chlorotoluene",
+  "acn": "acetonitrile",
+  "aniline": "aniline",
+  "anisole": "anisole",
+  "benzaldehyde": "benzaldehyde",
+  "benzene": "benzene",
+  "benzonitrile": "benzonitrile",
+  "benzylalcohol": "benzylalcohol",
+  "bromobenzene": "bromobenzene",
+  "bromoethane": "bromoethane",
+  "bromoform": "bromoform",
+  "butanal": "butanal",
+  "butanoicacid": "butanoic acid",
+  "butanone": "butanone",
+  "butanonitrile": "butanonitrile",
+  "butylamine": "butylamine",
+  "butylbenzene": "n-butylbenzene",
+  "butylethanoate": "butylethanoate",
+  "butylether": "butylether",
+  "carbondisulfide": "carbon disulfide",
+  "carbontetrachloride": "carbon tetrachloride",
+  "ccl4": "carbon tetrachloride",
+  "chcl3": "chloroform",
+  "chlorobenzene": "chlorobenzene",
+  "chloroform": "chloroform",
+  "cis1,2dimethylcyclohexane": "cis-1,2-dimethylcyclohexane",
+  "cisdecalin": "cis-decalin",
+  "cyclohexane": "cyclohexane",
+  "cyclohexanone": "cyclohexanone",
+  "cyclopentane": "cyclopentane",
+  "cyclopentanol": "cyclopentanol",
+  "cyclopentanone": "cyclopentanone",
+  "dcm": "dichloromethane",
+  "decalin(cis/transmixture)": "decalin (cis/trans mixture)",
+  "decane": "n-decane",
+  "dibromomethane": "dibromomethane",
+  "dichloromethane": "dichloromethane",
+  "diethylamine": "diethylamine",
+  "diethylether": "diethylether",
+  "diethylsulfide": "diethylsulfide",
+  "diiodomethane": "diiodomethane",
+  "diisopropylether": "diisopropyl ether",
+  "dimethyldisulfide": "dimethyldisulfide",
+  "dimethylsulfoxide": "dimethylsulfoxide",
+  "diphenylether": "diphenylether",
+  "dipropylamine": "dipropylamine",
+  "dma": "N,N-dimethylacetamide",
+  "dmf": "N,N-dimethylformamide",
+  "dmso": "dimethylsulfoxide",
+  "dodecane": "n-dodecane",
+  "e1,2dichloroethene": "E-1,2-dichloroethene",
+  "e2pentene": "E-2-pentene",
+  "et2o": "diethylether",
+  "ethanethiol": "ethanethiol",
+  "ethanol": "ethanol",
+  "ether": "diethylether",
+  "ethylbenzene": "ethylbenzene",
+  "ethylethanoate": "ethylethanoate",
+  "ethylmethanoate": "ethylmethanoate",
+  "ethylphenylether": "ethylphenylether",
+  "etoh": "ethanol",
+  "fluorobenzene": "fluorobenzene",
+  "formamide": "formamide",
+  "formicacid": "formicacid",
+  "h2o": "water",
+  "heptane": "n-heptane",
+  "hexadecane": "n-hexadecane",
+  "hexane": "n-hexane",
+  "hexanoicacid": "hexanoicacid",
+  "iodobenzene": "iodobenzene",
+  "iodoethane": "iodoethane",
+  "iodomethane": "iodomethane",
+  "isopropylbenzene": "isopropylbenzene",
+  "mcresol": "m-cresol",
+  "mecn": "acetonitrile",
+  "meoh": "methanol",
+  "mesitylene": "mesitylene",
+  "methanol": "methanol",
+  "methylbenzoate": "methylbenzoate",
+  "methylbutanoate": "methylbutanoate",
+  "methylcyclohexane": "methylcyclohexane",
+  "methylethanoate": "methylethanoate",
+  "methylmethanoate": "methylmethanoate",
+  "methylpropanoate": "methylpropanoate",
+  "mxylene": "m-xylene",
+  "n,ndimethylacetamide": "N,N-dimethylacetamide",
+  "n,ndimethylformamide": "N,N-dimethylformamide",
+  "nbutylbenzene": "n-butylbenzene",
+  "ndecane": "n-decane",
+  "ndodecane": "n-dodecane",
+  "nheptane": "n-heptane",
+  "nhexadecane": "n-hexadecane",
+  "nhexane": "n-hexane",
+  "nitrobenzene": "nitrobenzene",
+  "nitroethane": "nitroethane",
+  "nitromethane": "nitromethane",
+  "nmethylaniline": "N-methylaniline",
+  "nmethylformamide(e/zmixture)": "N-methylformamide(E/Zmixture)",
+  "nnonane": "n-nonane",
+  "noctane": "n-octane",
+  "nonane": "n-nonane",
+  "npentadecane": "n-pentadecane",
+  "npentane": "n-pentane",
+  "nundecane": "n-undecane",
+  "ochlorotoluene": "o-chlorotoluene",
+  "ocresol": "o-cresol",
+  "octane": "n-octane",
+  "odichlorobenzene": "o-dichlorobenzene",
+  "onitrotoluene": "o-nitrotoluene",
+  "oxylene": "o-xylene",
+  "pentadecane": "n-pentadecane",
+  "pentanal": "pentanal",
+  "pentane": "n-pentane",
+  "pentanoicacid": "pentanoic acid",
+  "pentylamine": "pentylamine",
+  "pentylethanoate": "pentyl ethanoate",
+  "perfluorobenzene": "perfluorobenzene",
+  "pisopropyltoluene": "p-isopropyltoluene",
+  "propanal": "propanal",
+  "propanoicacid": "propanoic acid",
+  "propanonitrile": "propanonitrile",
+  "propylamine": "propylamine",
+  "propylethanoate": "propyl ethanoate",
+  "pxylene": "p-xylene",
+  "pyridine": "pyridine",
+  "secbutylbenzene": "sec-butylbenzene",
+  "tertbutylbenzene": "tert-butylbenzene",
+  "tetrachloroethene": "tetrachloroethene",
+  "tetrahydrofuran": "tetrahydrofuran",
+  "tetrahydrothiophenes,sdioxide": "tetrahydrothiophene-S,S-dioxide",
+  "tetralin": "tetralin",
+  "thf": "tetrahydrofuran",
+  "thiophene": "thiophene",
+  "thiophenol": "thiophenol",
+  "toluene": "toluene",
+  "transdecalin": "trans-decalin",
+  "tributylphosphate": "tributylphosphate",
+  "trichloroethene": "trichloroethene",
+  "triethylamine": "triethylamine",
+  "undecane": "n-undecane",
+  "water": "water",
+  "xylene(mixture)": "xylene (mixture)",
+  "z1,2dichloroethene": "Z-1,2-dichloroethene"
+ },
+ "pyscf": "2.15.1",
+ "solvents": {
+  "": {
+   "epsilon": 0,
+   "refractive_index": 0
+  },
+  "1,1,1-trichloroethane": {
+   "epsilon": 7.0826,
+   "refractive_index": 1.4379
+  },
+  "1,1,2-trichloroethane": {
+   "epsilon": 7.1937,
+   "refractive_index": 1.4717
+  },
+  "1,2,4-trimethylbenzene": {
+   "epsilon": 2.3653,
+   "refractive_index": 1.5048
+  },
+  "1,2-dibromoethane": {
+   "epsilon": 4.9313,
+   "refractive_index": 1.5387
+  },
+  "1,2-dichloroethane": {
+   "epsilon": 10.125,
+   "refractive_index": 1.4448
+  },
+  "1,2-ethanediol": {
+   "epsilon": 40.245,
+   "refractive_index": 1.4318
+  },
+  "1,4-dioxane": {
+   "epsilon": 2.2099,
+   "refractive_index": 1.4224
+  },
+  "1-bromo-2-methylpropane": {
+   "epsilon": 7.7792,
+   "refractive_index": 1.4348
+  },
+  "1-bromooctane": {
+   "epsilon": 5.0244,
+   "refractive_index": 1.4524
+  },
+  "1-bromopentane": {
+   "epsilon": 6.269,
+   "refractive_index": 1.4447
+  },
+  "1-bromopropane": {
+   "epsilon": 8.0496,
+   "refractive_index": 1.4343
+  },
+  "1-butanol": {
+   "epsilon": 17.332,
+   "refractive_index": 1.3993
+  },
+  "1-chlorohexane": {
+   "epsilon": 5.9491,
+   "refractive_index": 1.4199
+  },
+  "1-chloropentane": {
+   "epsilon": 6.5022,
+   "refractive_index": 1.4127
+  },
+  "1-chloropropane": {
+   "epsilon": 8.3548,
+   "refractive_index": 1.3879
+  },
+  "1-decanol": {
+   "epsilon": 7.5305,
+   "refractive_index": 1.4372
+  },
+  "1-fluorooctane": {
+   "epsilon": 3.89,
+   "refractive_index": 1.3935
+  },
+  "1-heptanol": {
+   "epsilon": 11.321,
+   "refractive_index": 1.4249
+  },
+  "1-hexanol": {
+   "epsilon": 12.51,
+   "refractive_index": 1.4178
+  },
+  "1-hexene": {
+   "epsilon": 2.0717,
+   "refractive_index": 1.3837
+  },
+  "1-hexyne": {
+   "epsilon": 2.615,
+   "refractive_index": 1.3989
+  },
+  "1-iodobutane": {
+   "epsilon": 6.173,
+   "refractive_index": 1.5001
+  },
+  "1-iodohexadecane": {
+   "epsilon": 3.5338,
+   "refractive_index": 1.4806
+  },
+  "1-iodopentane": {
+   "epsilon": 5.6973,
+   "refractive_index": 1.4959
+  },
+  "1-iodopropane": {
+   "epsilon": 6.9626,
+   "refractive_index": 1.5058
+  },
+  "1-nitropropane": {
+   "epsilon": 23.73,
+   "refractive_index": 1.4018
+  },
+  "1-nonanol": {
+   "epsilon": 8.5991,
+   "refractive_index": 1.4333
+  },
+  "1-octanol": {
+   "epsilon": 9.8629,
+   "refractive_index": 1.4295
+  },
+  "1-pentanol": {
+   "epsilon": 15.13,
+   "refractive_index": 1.4101
+  },
+  "1-pentene": {
+   "epsilon": 1.9905,
+   "refractive_index": 1.3715
+  },
+  "1-propanol": {
+   "epsilon": 20.524,
+   "refractive_index": 1.385
+  },
+  "2,2,2-trifluoroethanol": {
+   "epsilon": 26.726,
+   "refractive_index": 1.2907
+  },
+  "2,2,4-trimethylpentane": {
+   "epsilon": 1.9358,
+   "refractive_index": 1.3915
+  },
+  "2,4-dimethylpentane": {
+   "epsilon": 1.8939,
+   "refractive_index": 1.3815
+  },
+  "2,4-dimethylpyridine": {
+   "epsilon": 9.4176,
+   "refractive_index": 1.501
+  },
+  "2,6-dimethylpyridine": {
+   "epsilon": 7.1735,
+   "refractive_index": 1.4953
+  },
+  "2-bromopropane": {
+   "epsilon": 9.361,
+   "refractive_index": 1.4251
+  },
+  "2-butanol": {
+   "epsilon": 15.944,
+   "refractive_index": 1.3978
+  },
+  "2-chlorobutane": {
+   "epsilon": 8.393,
+   "refractive_index": 1.3971
+  },
+  "2-heptanone": {
+   "epsilon": 11.658,
+   "refractive_index": 1.4088
+  },
+  "2-hexanone": {
+   "epsilon": 14.136,
+   "refractive_index": 1.4007
+  },
+  "2-methoxyethanol": {
+   "epsilon": 17.2,
+   "refractive_index": 1.4024
+  },
+  "2-methyl-1-propanol": {
+   "epsilon": 16.777,
+   "refractive_index": 1.3955
+  },
+  "2-methyl-2-propanol": {
+   "epsilon": 12.47,
+   "refractive_index": 1.3878
+  },
+  "2-methylpentane": {
+   "epsilon": 1.89,
+   "refractive_index": 1.3715
+  },
+  "2-methylpyridine": {
+   "epsilon": 9.9533,
+   "refractive_index": 1.4957
+  },
+  "2-nitropropane": {
+   "epsilon": 25.654,
+   "refractive_index": 1.3944
+  },
+  "2-octanone": {
+   "epsilon": 9.4678,
+   "refractive_index": 1.4151
+  },
+  "2-pentanone": {
+   "epsilon": 15.2,
+   "refractive_index": 1.3895
+  },
+  "2-propanol": {
+   "epsilon": 19.264,
+   "refractive_index": 1.3776
+  },
+  "2-propen-1-ol": {
+   "epsilon": 19.011,
+   "refractive_index": 1.4135
+  },
+  "3-methylpyridine": {
+   "epsilon": 11.645,
+   "refractive_index": 1.504
+  },
+  "3-pentanone": {
+   "epsilon": 16.78,
+   "refractive_index": 1.3924
+  },
+  "4-heptanone": {
+   "epsilon": 12.257,
+   "refractive_index": 1.4069
+  },
+  "4-methyl-2-pentanone": {
+   "epsilon": 12.887,
+   "refractive_index": 1.3962
+  },
+  "4-methylpyridine": {
+   "epsilon": 11.957,
+   "refractive_index": 1.5037
+  },
+  "5-nonanone": {
+   "epsilon": 10.6,
+   "refractive_index": 1.4195
+  },
+  "E-1,2-dichloroethene": {
+   "epsilon": 2.14,
+   "refractive_index": 1.4454
+  },
+  "E-2-pentene": {
+   "epsilon": 2.051,
+   "refractive_index": 1.3793
+  },
+  "N,N-dimethylacetamide": {
+   "epsilon": 37.781,
+   "refractive_index": 1.438
+  },
+  "N,N-dimethylformamide": {
+   "epsilon": 37.219,
+   "refractive_index": 1.4305
+  },
+  "N-methylaniline": {
+   "epsilon": 5.96,
+   "refractive_index": 1.5684
+  },
+  "N-methylformamide(E/Zmixture)": {
+   "epsilon": 181.56,
+   "refractive_index": 1.4319
+  },
+  "Z-1,2-dichloroethene": {
+   "epsilon": 9.2,
+   "refractive_index": 1.449
+  },
+  "a-chlorotoluene": {
+   "epsilon": 6.7175,
+   "refractive_index": 1.5391
+  },
+  "acetic acid": {
+   "epsilon": 6.2528,
+   "refractive_index": 1.372
+  },
+  "acetone": {
+   "epsilon": 20.493,
+   "refractive_index": 1.3588
+  },
+  "acetonitrile": {
+   "epsilon": 35.688,
+   "refractive_index": 1.3442
+  },
+  "acetophenone": {
+   "epsilon": 17.44,
+   "refractive_index": 1.5372
+  },
+  "aniline": {
+   "epsilon": 6.8882,
+   "refractive_index": 1.5863
+  },
+  "anisole": {
+   "epsilon": 4.2247,
+   "refractive_index": 1.5174
+  },
+  "benzaldehyde": {
+   "epsilon": 18.22,
+   "refractive_index": 1.5463
+  },
+  "benzene": {
+   "epsilon": 2.2706,
+   "refractive_index": 1.5011
+  },
+  "benzonitrile": {
+   "epsilon": 25.592,
+   "refractive_index": 1.5289
+  },
+  "benzylalcohol": {
+   "epsilon": 12.457,
+   "refractive_index": 1.5396
+  },
+  "bromobenzene": {
+   "epsilon": 5.3954,
+   "refractive_index": 1.5597
+  },
+  "bromoethane": {
+   "epsilon": 9.01,
+   "refractive_index": 1.4239
+  },
+  "bromoform": {
+   "epsilon": 4.2488,
+   "refractive_index": 1.6005
+  },
+  "butanal": {
+   "epsilon": 13.45,
+   "refractive_index": 1.3843
+  },
+  "butanoic acid": {
+   "epsilon": 2.9931,
+   "refractive_index": 1.398
+  },
+  "butanone": {
+   "epsilon": 18.246,
+   "refractive_index": 1.3788
+  },
+  "butanonitrile": {
+   "epsilon": 24.291,
+   "refractive_index": 1.3842
+  },
+  "butylamine": {
+   "epsilon": 4.6178,
+   "refractive_index": 1.4031
+  },
+  "butylethanoate": {
+   "epsilon": 4.9941,
+   "refractive_index": 1.3941
+  },
+  "butylether": {
+   "epsilon": 3.0473,
+   "refractive_index": 1.3992
+  },
+  "carbon disulfide": {
+   "epsilon": 2.6105,
+   "refractive_index": 1.6319
+  },
+  "carbon tetrachloride": {
+   "epsilon": 2.228,
+   "refractive_index": 1.4601
+  },
+  "chlorobenzene": {
+   "epsilon": 5.6968,
+   "refractive_index": 1.5241
+  },
+  "chloroform": {
+   "epsilon": 4.7113,
+   "refractive_index": 1.4459
+  },
+  "cis-1,2-dimethylcyclohexane": {
+   "epsilon": 2.06,
+   "refractive_index": 1.436
+  },
+  "cis-decalin": {
+   "epsilon": 2.2139,
+   "refractive_index": 1.481
+  },
+  "cyclohexane": {
+   "epsilon": 2.0165,
+   "refractive_index": 1.4266
+  },
+  "cyclohexanone": {
+   "epsilon": 15.619,
+   "refractive_index": 1.4507
+  },
+  "cyclopentane": {
+   "epsilon": 1.9608,
+   "refractive_index": 1.4065
+  },
+  "cyclopentanol": {
+   "epsilon": 16.989,
+   "refractive_index": 1.453
+  },
+  "cyclopentanone": {
+   "epsilon": 13.58,
+   "refractive_index": 1.4366
+  },
+  "decalin (cis/trans mixture)": {
+   "epsilon": 2.196,
+   "refractive_index": 1.4753
+  },
+  "dibromomethane": {
+   "epsilon": 7.2273,
+   "refractive_index": 1.542
+  },
+  "dichloromethane": {
+   "epsilon": 8.93,
+   "refractive_index": 1.4242
+  },
+  "diethylamine": {
+   "epsilon": 3.5766,
+   "refractive_index": 1.3864
+  },
+  "diethylether": {
+   "epsilon": 4.24,
+   "refractive_index": 1.3526
+  },
+  "diethylsulfide": {
+   "epsilon": 5.723,
+   "refractive_index": 1.443
+  },
+  "diiodomethane": {
+   "epsilon": 5.32,
+   "refractive_index": 1.7425
+  },
+  "diisopropyl ether": {
+   "epsilon": 3.38,
+   "refractive_index": 1.3679
+  },
+  "dimethyldisulfide": {
+   "epsilon": 9.6,
+   "refractive_index": 1.5289
+  },
+  "dimethylsulfoxide": {
+   "epsilon": 46.826,
+   "refractive_index": 1.4783
+  },
+  "diphenylether": {
+   "epsilon": 3.73,
+   "refractive_index": 1.5787
+  },
+  "dipropylamine": {
+   "epsilon": 2.9112,
+   "refractive_index": 1.405
+  },
+  "ethanethiol": {
+   "epsilon": 6.667,
+   "refractive_index": 1.431
+  },
+  "ethanol": {
+   "epsilon": 24.852,
+   "refractive_index": 1.3611
+  },
+  "ethylbenzene": {
+   "epsilon": 2.4339,
+   "refractive_index": 1.4959
+  },
+  "ethylethanoate": {
+   "epsilon": 5.9867,
+   "refractive_index": 1.3723
+  },
+  "ethylmethanoate": {
+   "epsilon": 8.331,
+   "refractive_index": 1.3599
+  },
+  "ethylphenylether": {
+   "epsilon": 4.1797,
+   "refractive_index": 1.5076
+  },
+  "fluorobenzene": {
+   "epsilon": 5.42,
+   "refractive_index": 1.4684
+  },
+  "formamide": {
+   "epsilon": 108.94,
+   "refractive_index": 1.4472
+  },
+  "formicacid": {
+   "epsilon": 51.1,
+   "refractive_index": 1.3714
+  },
+  "hexanoicacid": {
+   "epsilon": 2.6,
+   "refractive_index": 1.4163
+  },
+  "iodobenzene": {
+   "epsilon": 4.547,
+   "refractive_index": 1.62
+  },
+  "iodoethane": {
+   "epsilon": 7.6177,
+   "refractive_index": 1.5133
+  },
+  "iodomethane": {
+   "epsilon": 6.865,
+   "refractive_index": 1.538
+  },
+  "isopropylbenzene": {
+   "epsilon": 2.3712,
+   "refractive_index": 1.4915
+  },
+  "m-cresol": {
+   "epsilon": 12.44,
+   "refractive_index": 1.5438
+  },
+  "m-xylene": {
+   "epsilon": 2.3478,
+   "refractive_index": 1.4972
+  },
+  "mesitylene": {
+   "epsilon": 2.265,
+   "refractive_index": 1.4994
+  },
+  "methanol": {
+   "epsilon": 32.613,
+   "refractive_index": 1.3288
+  },
+  "methylbenzoate": {
+   "epsilon": 6.7367,
+   "refractive_index": 1.5164
+  },
+  "methylbutanoate": {
+   "epsilon": 5.5607,
+   "refractive_index": 1.3878
+  },
+  "methylcyclohexane": {
+   "epsilon": 2.024,
+   "refractive_index": 1.4231
+  },
+  "methylethanoate": {
+   "epsilon": 6.8615,
+   "refractive_index": 1.3614
+  },
+  "methylmethanoate": {
+   "epsilon": 8.8377,
+   "refractive_index": 1.3433
+  },
+  "methylpropanoate": {
+   "epsilon": 6.0777,
+   "refractive_index": 1.3775
+  },
+  "n-butylbenzene": {
+   "epsilon": 2.36,
+   "refractive_index": 1.4898
+  },
+  "n-decane": {
+   "epsilon": 1.9846,
+   "refractive_index": 1.4102
+  },
+  "n-dodecane": {
+   "epsilon": 2.006,
+   "refractive_index": 1.4216
+  },
+  "n-heptane": {
+   "epsilon": 1.9113,
+   "refractive_index": 1.3878
+  },
+  "n-hexadecane": {
+   "epsilon": 2.0402,
+   "refractive_index": 1.4345
+  },
+  "n-hexane": {
+   "epsilon": 1.8819,
+   "refractive_index": 1.3749
+  },
+  "n-nonane": {
+   "epsilon": 1.9605,
+   "refractive_index": 1.4054
+  },
+  "n-octane": {
+   "epsilon": 1.9406,
+   "refractive_index": 1.3974
+  },
+  "n-pentadecane": {
+   "epsilon": 2.0333,
+   "refractive_index": 1.4315
+  },
+  "n-pentane": {
+   "epsilon": 1.8371,
+   "refractive_index": 1.3575
+  },
+  "n-undecane": {
+   "epsilon": 1.991,
+   "refractive_index": 1.4398
+  },
+  "nitrobenzene": {
+   "epsilon": 34.809,
+   "refractive_index": 1.5562
+  },
+  "nitroethane": {
+   "epsilon": 28.29,
+   "refractive_index": 1.3917
+  },
+  "nitromethane": {
+   "epsilon": 36.562,
+   "refractive_index": 1.3817
+  },
+  "o-chlorotoluene": {
+   "epsilon": 4.6331,
+   "refractive_index": 1.5268
+  },
+  "o-cresol": {
+   "epsilon": 6.76,
+   "refractive_index": 1.5361
+  },
+  "o-dichlorobenzene": {
+   "epsilon": 9.9949,
+   "refractive_index": 1.5515
+  },
+  "o-nitrotoluene": {
+   "epsilon": 25.669,
+   "refractive_index": 1.545
+  },
+  "o-xylene": {
+   "epsilon": 2.5454,
+   "refractive_index": 1.5055
+  },
+  "p-isopropyltoluene": {
+   "epsilon": 2.2322,
+   "refractive_index": 1.4909
+  },
+  "p-xylene": {
+   "epsilon": 2.2705,
+   "refractive_index": 1.4958
+  },
+  "pentanal": {
+   "epsilon": 10.0,
+   "refractive_index": 1.3944
+  },
+  "pentanoic acid": {
+   "epsilon": 2.6924,
+   "refractive_index": 1.4085
+  },
+  "pentyl ethanoate": {
+   "epsilon": 4.7297,
+   "refractive_index": 1.4023
+  },
+  "pentylamine": {
+   "epsilon": 4.201,
+   "refractive_index": 1.448
+  },
+  "perfluorobenzene": {
+   "epsilon": 2.029,
+   "refractive_index": 1.3777
+  },
+  "propanal": {
+   "epsilon": 18.5,
+   "refractive_index": 1.3636
+  },
+  "propanoic acid": {
+   "epsilon": 3.44,
+   "refractive_index": 1.3869
+  },
+  "propanonitrile": {
+   "epsilon": 29.324,
+   "refractive_index": 1.3655
+  },
+  "propyl ethanoate": {
+   "epsilon": 5.5205,
+   "refractive_index": 1.3842
+  },
+  "propylamine": {
+   "epsilon": 4.9912,
+   "refractive_index": 1.387
+  },
+  "pyridine": {
+   "epsilon": 12.978,
+   "refractive_index": 1.5095
+  },
+  "sec-butylbenzene": {
+   "epsilon": 2.3446,
+   "refractive_index": 1.4895
+  },
+  "tert-butylbenzene": {
+   "epsilon": 2.3447,
+   "refractive_index": 1.4927
+  },
+  "tetrachloroethene": {
+   "epsilon": 2.268,
+   "refractive_index": 1.5053
+  },
+  "tetrahydrofuran": {
+   "epsilon": 7.4257,
+   "refractive_index": 1.405
+  },
+  "tetrahydrothiophene-S,S-dioxide": {
+   "epsilon": 43.962,
+   "refractive_index": 1.4833
+  },
+  "tetralin": {
+   "epsilon": 2.771,
+   "refractive_index": 1.5413
+  },
+  "thiophene": {
+   "epsilon": 2.727,
+   "refractive_index": 1.5289
+  },
+  "thiophenol": {
+   "epsilon": 4.2728,
+   "refractive_index": 1.5893
+  },
+  "toluene": {
+   "epsilon": 2.3741,
+   "refractive_index": 1.4961
+  },
+  "trans-decalin": {
+   "epsilon": 2.1781,
+   "refractive_index": 1.4695
+  },
+  "tributylphosphate": {
+   "epsilon": 8.1781,
+   "refractive_index": 1.4224
+  },
+  "trichloroethene": {
+   "epsilon": 3.422,
+   "refractive_index": 1.4773
+  },
+  "triethylamine": {
+   "epsilon": 2.3832,
+   "refractive_index": 1.401
+  },
+  "water": {
+   "epsilon": 78.3553,
+   "refractive_index": 1.3328
+  },
+  "xylene (mixture)": {
+   "epsilon": 2.3879,
+   "refractive_index": 1.4995
+  }
+ }
+}

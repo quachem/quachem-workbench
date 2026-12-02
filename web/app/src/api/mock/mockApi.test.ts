@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LiveEvent } from "../port";
+import { SEED_JOBS } from "./seed";
 import { hillFormula, MockWorkbench, PUBLISHED_FACTORS, readSubmittedInput } from "./mockApi";
 
 const NINE = Date.parse("2026-11-24T09:00:00Z");
@@ -25,7 +26,7 @@ describe("the mock API", () => {
   it("reads the molecules and task of an input built by the interface", () => {
     expect(readSubmittedInput('[calculation]\ntask = "opt"\nmethod = "hf"\n\n[[molecule]]\n' +
       'name = "a"\nsmiles = "CC=O"\n\n[[molecule]]\nname = "b"\nxyz = "O 0 0 0\\nH 0 0 1"\n'))
-      .toEqual({ task: "opt", method: "hf", basis: null, molecules: [
+      .toEqual({ task: "opt", method: "hf", basis: null, uvVis: false, molecules: [
         { name: "a", smiles: "CC=O", atoms: 1 }, { name: "b", smiles: null, atoms: 2 }] });
   });
 
@@ -47,6 +48,23 @@ describe("the mock API", () => {
     const page = await api.jobEntries({ q: "oxirane" });
     expect(page.items.map((e) => [e.kind, e.set?.members?.map((m) => m.name)]))
       .toEqual([["set", ["oxirane"]]]);
+  });
+
+  it("plans the excited_states stage last for a job whose input has a UV-Vis step, and only for that job", async () => {
+    const { api, advance } = setup("empty");
+    const withStep = '[calculation]\ntask = "single-point"\n\n[calculation.uv_vis]\nmethod = "pbe0"\n\n' +
+      '[[molecule]]\nname = "w"\nsmiles = "O"\n';
+    expect(readSubmittedInput(withStep)).toMatchObject({ method: null, uvVis: true });
+    const [uv] = (await api.submit(submission({ project: "Thesis chapter 3", input_toml: withStep }))).jobs;
+    advance(3);
+    advance(15);
+    const progress = (await api.job(uv!.job_id)).progress!;
+    expect([progress.stage, progress.stage_index, progress.stage_count]).toEqual(["excited_states", 2, 2]);
+    const other = setup("empty");
+    const [plain] = (await other.api.submit(submission({ project: "Thesis chapter 3" }))).jobs;
+    other.advance(3);
+    other.advance(15);
+    expect((await other.api.job(plain!.job_id)).progress).toMatchObject({ stage: "scf", stage_count: 1 });
   });
 
   it("runs a submitted job through submitted and running to finished", async () => {
@@ -164,9 +182,9 @@ describe("the mock API's list order and paging", () => {
     const { api } = setup();
     const page = await api.jobs();
     expect(page.items.map((j) => j.job_id)).toEqual(["job-running", "job-awaiting", "job-after-tonight",
-      "job-tonight", "job-scf-failed", "job-not-minimum", "job-acetaldehyde", "job-vinyl-alcohol",
+      "job-tonight", "job-acetophenone-uvvis", "job-uvvis-step-failed", "job-scf-failed", "job-not-minimum", "job-acetaldehyde", "job-vinyl-alcohol",
       "job-oxirane", "job-water"]);
-    expect([page.total, page.limit, page.offset]).toEqual([10, 200, 0]);
+    expect([page.total, page.limit, page.offset]).toEqual([SEED_JOBS.length, 200, 0]);
   });
 
   it("puts a job submitted now at the top of the list", async () => {
@@ -176,14 +194,14 @@ describe("the mock API's list order and paging", () => {
     expect((await api.jobs()).items[0]!.job_id).toBe(job!.job_id);
   });
 
-  it("returns 200 of 250 jobs on the first page, then the other 50 at offset 200", async () => {
+  it("returns 200 jobs on the first page, then the rest at offset 200", async () => {
     const { api } = setup();
     api.submitFromCommandLine("claude-code", many(240));
     const first = await api.jobs({ limit: 200 });
-    expect([first.items.length, first.total, first.limit, first.offset]).toEqual([200, 250, 200, 0]);
+    expect([first.items.length, first.total, first.limit, first.offset]).toEqual([200, SEED_JOBS.length + 240, 200, 0]);
     expect([first.items[0]!.name, first.items[1]!.name, first.items[199]!.name]).toEqual(["mol-1", "mol-2", "mol-200"]);
     const second = await api.jobs({ limit: 200, offset: 200 });
-    expect([second.items.length, second.total, second.offset]).toEqual([50, 250, 200]);
+    expect([second.items.length, second.total, second.offset]).toEqual([SEED_JOBS.length + 40, SEED_JOBS.length + 240, 200]);
     expect([second.items[0]!.name, second.items[39]!.name, second.items[40]!.job_id])
       .toEqual(["mol-201", "mol-240", "job-running"]);
   });
@@ -415,5 +433,29 @@ describe("the mock's download for a paper", () => {
     const api = new MockWorkbench();
     const link = await api.setPaper("set-c2h4o");
     expect(zipText(link.url)).toContain("# Scale factor 0.9688; line width 10 cm-1");
+  });
+});
+
+describe("the seeded UV-Vis job", () => {
+  it("finishes with stand-in excited states in ethanol, the stand-in notice and the solvent warning", async () => {
+    const { api } = setup();
+    const out = await api.result("job-acetophenone-uvvis");
+    expect(out.summary.stand_in).toBe(true);
+    expect(out.summary.methods_paragraph).toContain("No calculation was run");
+    expect(out.summary.warnings).toEqual(["These are vertical excitations in a continuum model of ethanol. " +
+      "Vibronic structure and specific interactions with the solvent, such as hydrogen bonds, are not modelled."]);
+    const block = out.result.excited_states!;
+    expect([block.solvation!.solvent, block.states.length, block.states[0]!.energy_ev]).toEqual(["ethanol", 10, 4]);
+  });
+
+  it("holds the saved bands and refuses a save that does not carry their time as base_updated_at", async () => {
+    const { api } = setup();
+    const saved = await api.uvVisAnnotations("job-acetophenone-uvvis");
+    expect(saved.bands!.map((b) => b.wavelength_nm)).toEqual([244, 280]);
+    expect(saved.updated_at).not.toBeNull();
+    const body = { bands: [], fwhm_ev: 0.3, shift_ev: 0, axis: "nm" as const };
+    await expect(api.saveUvVisAnnotations("job-acetophenone-uvvis", { ...body, base_updated_at: null })).rejects.toMatchObject({ status: 409 });
+    const again = await api.saveUvVisAnnotations("job-acetophenone-uvvis", { ...body, base_updated_at: saved.updated_at! });
+    expect(again.bands).toEqual([]);
   });
 });

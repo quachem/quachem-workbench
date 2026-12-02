@@ -31,9 +31,50 @@ def test_a_failed_result_has_no_methods_paragraph_or_citations(completed_result)
     from qchem_workbench.core.result import Failure
 
     failed = completed_result.model_copy(update={
-        "status": "failed", "vibrations": None, "thermochemistry": None,
+        "status": "failed", "vibrations": None, "thermochemistry": None, "dipole_debye": None,
+        "dipole_origin": None, "orbitals": None, "ground_state_complete": False,
         "failure": Failure(reason="scf_not_converged", message="no convergence")})
     summary = result_summary(failed)
     assert (summary["methods_paragraph"], summary["citations"], summary["warnings"]) == (
         None, [], [])
     assert summary["failure"]["reason"] == "scf_not_converged"
+
+
+def test_a_failed_uv_vis_step_keeps_the_frequencies_and_thermochemistry_in_the_summary(
+    completed_result,
+):
+    from helpers import step_failed_result
+
+    summary = result_summary(step_failed_result(completed_result))
+    assert summary["status"] == "failed" and summary["ground_state_kept"] is True
+    assert summary["failure"]["reason"] == "excited_states_not_converged"
+    assert (summary["is_minimum"], summary["imaginary_count"]) == (True, 0)
+    assert summary["thermochemistry"]["gibbs_hartree"] == -76.4148
+    assert "thermochemical" in summary["methods_paragraph"].lower()
+
+
+def test_a_failure_inside_the_ground_state_task_keeps_no_ground_state(completed_result):
+    from qchem_workbench.core.result import Failure
+
+    failed = completed_result.model_copy(update={
+        "status": "failed", "vibrations": None, "thermochemistry": None, "dipole_debye": None,
+        "dipole_origin": None, "orbitals": None, "ground_state_complete": False,
+        "failure": Failure(reason="scf_not_converged", message="no convergence")})
+    assert result_summary(failed)["ground_state_kept"] is False
+
+
+def test_the_summary_lists_the_uv_vis_warnings_and_its_methods_paragraph(
+    uv_result_b3lyp_low_lambda,
+):
+    summary = result_summary(uv_result_b3lyp_low_lambda)
+    assert any(w.startswith("State 2 (258 nm)") for w in summary["warnings"])
+    assert "Vertical excitation energies" in summary["methods_paragraph"]
+    assert "peach2008" in [c["key"] for c in summary["citations"]]
+
+
+def test_a_failed_uv_vis_step_adds_no_uv_vis_warnings_to_the_summary(uv_result_pcm):
+    from helpers import step_failed_result
+
+    summary = result_summary(step_failed_result(uv_result_pcm))
+    assert summary["warnings"] == []
+    assert "excitation" not in summary["methods_paragraph"].lower()

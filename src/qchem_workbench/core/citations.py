@@ -8,9 +8,37 @@ class Citation:
     full: str
 
 
-# Each entry is checked against the publisher's page (DOI or arXiv) in Step 5 of Task 13,
-# before any methods paragraph is shown to a researcher.
+# Each entry is checked against the publisher's record (DOI or arXiv) before any methods
+# paragraph is shown to a researcher. Crossref confirmed on 2026-12-01: Yanai et al. 2004
+# (10.1016/j.cplett.2004.06.011), Hirata and Head-Gordon 1999 (10.1016/S0009-2614(99)01149-5)
+# and Casida 1995 (10.1142/9789812830586_0005, pp. 155-192).
 _ALL = [
+    Citation("camb3lyp", "Yanai et al., 2004",
+             "T. Yanai, D. P. Tew, N. C. Handy, A new hybrid exchange-correlation functional "
+             "using the Coulomb-attenuating method (CAM-B3LYP), Chem. Phys. Lett. 393, 51 "
+             "(2004)."),
+    Citation("casida", "Casida, 1995",
+             "M. E. Casida, Time-dependent density functional response theory for molecules, "
+             "in Recent Advances in Density Functional Methods, Part I, pp. 155-192 (World "
+             "Scientific, 1995)."),
+    Citation("tda", "Hirata and Head-Gordon, 1999",
+             "S. Hirata, M. Head-Gordon, Time-dependent density functional theory within the "
+             "Tamm-Dancoff approximation, Chem. Phys. Lett. 314, 291 (1999)."),
+    Citation("peach2008", "Peach et al., 2008",
+             "M. J. G. Peach, P. Benfield, T. Helgaker, D. J. Tozer, Excitation energies in "
+             "density functional theory: An evaluation and a diagnostic test, J. Chem. Phys. "
+             "128, 044118 (2008)."),
+    Citation("iefpcm", "Cancès et al., 1997",
+             "E. Cancès, B. Mennucci, J. Tomasi, A new integral equation formalism for the "
+             "polarizable continuum model: Theoretical background and applications to "
+             "isotropic and anisotropic dielectrics, J. Chem. Phys. 107, 3032 (1997)."),
+    Citation("pcm-noneq", "Cossi and Barone, 2000",
+             "M. Cossi, V. Barone, Solvent effect on vertical electronic transitions by the "
+             "polarizable continuum model, J. Chem. Phys. 112, 2427 (2000)."),
+    Citation("swig", "Lange and Herbert, 2010",
+             "A. W. Lange, J. M. Herbert, A smooth, nonsingular, and faithful discretization "
+             "scheme for polarizable continuum models: The switching/Gaussian approach, "
+             "J. Chem. Phys. 133, 244111 (2010)."),
     Citation("pyscf", "Sun et al., 2020",
              "Q. Sun et al., Recent developments in the PySCF program package, "
              "J. Chem. Phys. 153, 024109 (2020)."),

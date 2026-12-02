@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import results from "../api/mock/results.json";
+import shared from "../../../../tests/fixtures/step-failed-summary.json";
 import type { JobOut, ResultOut } from "../api/types";
 import { frequenciesCsv, moleculeXyz, resultSummaryText } from "./export";
 import { scaleModes } from "./spectrum";
@@ -47,5 +48,13 @@ describe("exports for a paper", () => {
       "# Scale factor 0.96 (chosen by the researcher); Lorentzian line width 10 cm-1 for display only\n" +
       "mode,harmonic_cm1,scaled_cm1,intensity_km_mol,imaginary\n" +
       "1,1636.55,1571.088,79.2,false\n2,-20,-19.2,1,true\n");
+  });
+});
+
+describe("the summary of a job whose UV-Vis step failed", () => {
+  it("opens with the lines the paper bundle's summary opens with (tests/fixtures/step-failed-summary.json)", () => {
+    const failure = { ...shared.failure, suggestions: [] };
+    const kept = { ...water, summary: { ...water.summary, status: "failed", failure, ground_state_kept: true } } as ResultOut;
+    expect(resultSummaryText(job, kept).split("\n").slice(1, 3)).toEqual(shared.lines_after_the_first);
   });
 });

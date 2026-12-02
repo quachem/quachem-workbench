@@ -2,13 +2,15 @@ class CalculationFailed(Exception):
     """A calculation ended without a usable result; the runner records it as a failed result."""
 
     def __init__(self, reason: str, message: str, suggestions=(), last_energy_hartree=None,
-                 partial_molecule=None):
+                 partial_molecule=None, partial_excited_states=None):
         super().__init__(message)
         self.reason = reason
         self.message = message
         self.suggestions = list(suggestions)
         self.last_energy_hartree = last_energy_hartree
         self.partial_molecule = partial_molecule
+        # The converged excited states of a UV-Vis step that failed (core/result.ExcitedStates).
+        self.partial_excited_states = partial_excited_states
 
 
 class DeviceUnavailable(Exception):

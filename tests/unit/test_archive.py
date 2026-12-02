@@ -603,3 +603,18 @@ def test_a_stream_nobody_iterates_starts_no_writer_and_gives_its_slot_back_when_
     stream.close()
     stream.close()
     assert done.is_set() and stream.writer is None
+
+
+def test_the_methods_document_of_a_failed_uv_vis_step_says_so_and_keeps_its_methods(tmp_path):
+    from qchem_workbench.core.result import Failure
+
+    root = _project(tmp_path)
+    kept = _result("job-2").model_copy(update={
+        "status": "failed", "failure": Failure(reason="excited_states_not_converged",
+                                               message="3 of 5 excited states converged")})
+    write_result(root / "jobs" / "job-2" / "bundle" / "output" / "result.json", kept)
+    report, archive = _export(root)
+    methods = archive.read("thesis-chapter-3/METHODS.md").decode()
+    assert report.results == 2
+    assert ("## water again (job job-2)\n\nThe UV-Vis step of this job failed; the ground-state "
+            "results are complete and are included.\n\nAll calculations are gas-phase") in methods
