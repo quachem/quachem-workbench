@@ -380,8 +380,8 @@ B_MATCHING_NOTE = (
     "energy order is paired with the n-th computed state in energy order. A QUESTDB state with "
     "no computed partner is reported, and no other state is put in its place. It counts as not "
     "reached when the job's computed states of that spin stop below its estimate plus "
-    f"{B_REACH_MARGIN_EV:g} eV, because the job reached the limit of 50 states, and as "
-    "unmatched otherwise.")
+    f"{B_REACH_MARGIN_EV:g} eV, which happens when the job reached the limit of 50 states or "
+    "the solver returned fewer states than the job asked for, and as unmatched otherwise.")
 B_CATEGORY_NOTE = (
     "Deviations are computed minus QUESTDB's TBE/AVTZ, in eV. A state flagged wCT or sCT counts "
     "as charge transfer even when it is also flagged PD, another PD state as partial double, "

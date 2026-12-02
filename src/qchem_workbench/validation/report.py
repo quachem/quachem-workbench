@@ -49,7 +49,10 @@ PROVISIONAL_CHOICES = (
     "QUESTDB, plus two, and for more when needed to reach 1.5 eV above the highest QUESTDB "
     "estimate, leaves genuine double excitations unpaired, counts PD states as a kind of their "
     "own, and takes the molecular plane of a nonplanar C2v or D2h molecule as the symmetry "
-    "plane with the most non-hydrogen atoms, then the most bonds.",
+    "plane with the most non-hydrogen atoms, then the most bonds. Mulliken's report leaves "
+    "such molecules to an explicit statement of the axes, so this rule is the workbench's; it "
+    "was written after the label probe had shown diazirine and difluorodiazirine, so the probe's "
+    "agreement for nonplanar molecules is consistency and not an independent check.",
 )
 
 

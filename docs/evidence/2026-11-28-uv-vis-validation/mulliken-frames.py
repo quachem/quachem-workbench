@@ -3,6 +3,12 @@ label from the frame of QUESTDB's coordinates to the frame of Mulliken's convent
 (validation/symmetry_labels.py, mulliken_axes), set beside the relabelling the TDDFT probe in
 label-frames.txt fitted best. The rule needs only the structure; the probe is the check.
 
+Each line also says which rule fixes the frame. Mulliken's recommendations 5a and 5b fix the frame
+of a planar molecule and were not chosen with the probe in view. The workbench's rule for a
+nonplanar molecule (the symmetry plane with the most non-hydrogen atoms, then the most bonds) was
+written after the probe had shown the frames of diazirine and difluorodiazirine, so the summary
+counts agreement for nonplanar molecules apart from agreement for planar ones.
+
 Run in the engine-test image (no GPU needed) with the repository's src mounted at /src, this
 folder at /e and QUESTDB's geometries/xyz at commit dc2ce7b5b26f9763c808cd06d7abd3de06974b6f
 mounted at /q/geometries/xyz: python /e/mulliken-frames.py."""
@@ -52,14 +58,21 @@ for line in open("/e/label-frames.txt", encoding="utf-8"):
     best = min(k for k, _ in keyed)
     probe[line.split()[0]] = sorted(name for k, name in keyed if k == best)
 
-agree = 0
-checked = 0
+ON_PLANE_BOHR = 1e-3
+agree = {"planar": 0, "nonplanar": 0}
+checked = {"planar": 0, "nonplanar": 0}
 for m in data["molecule"]:
     if m["group"] not in ("C2v", "D2h"):
         continue
     lines = open(f"/q/geometries/xyz/{m['xyz'].split('/')[-1]}").read().splitlines()
     atoms = "\n".join(lines[2:2 + int(lines[0])])
     mol = gto.M(atom=atoms, basis="sto-3g", symmetry=True, verbose=0, charge=m.get("charge", 0))
+    coords = (mol.atom_coords() - mol._symm_orig) @ np.asarray(mol._symm_axes).T
+    shape = ("planar" if any(np.all(np.abs(coords[:, k]) < ON_PLANE_BOHR) for k in range(3))
+             else "nonplanar")
+    source = "Mulliken 5a" if m["group"] == "C2v" else "Mulliken 5b"
+    if shape == "nonplanar":
+        source = "workbench nonplanar rule" + ("" if m["group"] == "C2v" else " and Mulliken 5b")
     try:
         rule = map_name(m["group"], coordinate_axes(mol), mulliken_axes(mol))
     except ValueError as e:
@@ -72,10 +85,14 @@ for m in data["molecule"]:
     elif len(best) > 1 and len(best) == (2 if m["group"] == "C2v" else 6):
         verdict = "the probe fits every frame equally"
     else:
-        checked += 1
-        agree += rule in best
+        checked[shape] += 1
+        agree[shape] += rule in best
         verdict = "agrees with the probe" if rule in best else "differs from the probe"
-    print(f"{m['id']} {m['group']}: rule {rule}; probe best {' or '.join(best or ['n/a'])}; "
-          f"{verdict}", flush=True)
+    print(f"{m['id']} {m['group']} {shape} ({source}): rule {rule}; "
+          f"probe best {' or '.join(best or ['n/a'])}; {verdict}", flush=True)
 print(f"# Of the molecules whose frame the rule fixes and the probe can tell apart, the rule "
-      f"agrees with the probe for {agree} of {checked}.")
+      f"agrees with the probe for {agree['planar']} of {checked['planar']} planar molecules, "
+      f"whose frame Mulliken's recommendations fix independently of the probe, and for "
+      f"{agree['nonplanar']} of {checked['nonplanar']} nonplanar molecules, whose frame the "
+      f"workbench rule fixes; that rule was written after the probe, so those agreements show "
+      f"consistency and are not independent checks.")

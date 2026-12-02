@@ -1,41 +1,42 @@
 # Mulliken frame against the label-frame probe, 2026-12-02, image qcw-engine-test:uvvis (PySCF 2.15.1). Script: mulliken-frames.py in this folder.
 # For each C2v and D2h molecule of tier B: the relabelling from the frame of QUESTDB's coordinates to Mulliken's frame (J. Chem. Phys. 23, 1997 (1955)), which the rule takes from the structure alone, and the relabelling the TDDFT probe in label-frames.txt fitted best.
-acetone C2v: rule identity; probe best B1<->B2 or identity; the probe fits every frame equally
-borole C2v: rule identity; probe best identity; agrees with the probe
-ccl2 C2v: rule identity; probe best identity; agrees with the probe
-cf2 C2v: rule identity; probe best identity; agrees with the probe
-carbonic_acid C2v: rule identity; probe best B1<->B2 or identity; the probe fits every frame equally
-carbonyl_fluoride C2v: rule identity; probe best B1<->B2 or identity; the probe fits every frame equally
-cyclobutadiene D2h: rule not fixed (the Mulliken convention does not fix the in-plane axes: each passes through 0 atoms and cuts 2 bonds); probe best B1->B3->B2 or identity; tier B leaves it out
-cyclopentadiene C2v: rule identity; probe best identity; agrees with the probe
-cyclopentadienethione C2v: rule identity; probe best identity; agrees with the probe
-cyclopentadienone C2v: rule identity; probe best identity; agrees with the probe
-cyclopropene C2v: rule identity; probe best identity; agrees with the probe
-cyclopropenethione C2v: rule identity; probe best identity; agrees with the probe
-cyclopropenone C2v: rule identity; probe best identity; agrees with the probe
-diazirine C2v: rule B1<->B2; probe best B1<->B2; agrees with the probe
-diazomethane C2v: rule identity; probe best B1<->B2 or identity; the probe fits every frame equally
-difluorodiazirine C2v: rule B1<->B2; probe best B1<->B2; agrees with the probe
-ethylene D2h: rule B2->B1->B3; probe best B2->B1->B3 or B3->B1->B2; agrees with the probe
-formaldehyde C2v: rule identity; probe best identity; agrees with the probe
-furan C2v: rule identity; probe best identity; agrees with the probe
-hydrogen_sulfide C2v: rule identity; probe best n/a; the probe has no valence state to check
-isobutene C2v: rule identity; probe best B1<->B2 or identity; the probe fits every frame equally
-ketene C2v: rule identity; probe best B1<->B2 or identity; the probe fits every frame equally
-methylenecyclopropene C2v: rule identity; probe best identity; agrees with the probe
-pyrazine D2h: rule identity; probe best identity; agrees with the probe
-pyridazine C2v: rule identity; probe best identity; agrees with the probe
-pyridine C2v: rule identity; probe best identity; agrees with the probe
-pyridinium C2v: rule B1<->B2; probe best B1<->B2; agrees with the probe
-pyrimidine C2v: rule identity; probe best identity; agrees with the probe
-pyrrole C2v: rule identity; probe best identity; agrees with the probe
-sicl2 C2v: rule identity; probe best identity; agrees with the probe
-silylidene C2v: rule identity; probe best identity; agrees with the probe
-streptocyanine_c1 C2v: rule identity; probe best identity; agrees with the probe
-streptocyanine_c3 C2v: rule identity; probe best identity; agrees with the probe
-tetrazine D2h: rule B1->B3->B2; probe best B1->B3->B2; agrees with the probe
-thioacetone C2v: rule identity; probe best B1<->B2 or identity; the probe fits every frame equally
-thioformaldehyde C2v: rule identity; probe best B1<->B2 or identity; the probe fits every frame equally
-thiophene C2v: rule identity; probe best identity; agrees with the probe
-water C2v: rule identity; probe best n/a; the probe has no valence state to check
-# Of the molecules whose frame the rule fixes and the probe can tell apart, the rule agrees with the probe for 27 of 27.
+# Each line names the rule that fixes the frame: Mulliken's 5a or 5b for a planar molecule, or the workbench rule for a nonplanar one (the symmetry plane with the most non-hydrogen atoms, then the most bonds), which was written after the probe had shown the frames of diazirine and difluorodiazirine.
+acetone C2v nonplanar (workbench nonplanar rule): rule identity; probe best B1<->B2 or identity; the probe fits every frame equally
+borole C2v planar (Mulliken 5a): rule identity; probe best identity; agrees with the probe
+ccl2 C2v planar (Mulliken 5a): rule identity; probe best identity; agrees with the probe
+cf2 C2v planar (Mulliken 5a): rule identity; probe best identity; agrees with the probe
+carbonic_acid C2v planar (Mulliken 5a): rule identity; probe best B1<->B2 or identity; the probe fits every frame equally
+carbonyl_fluoride C2v planar (Mulliken 5a): rule identity; probe best B1<->B2 or identity; the probe fits every frame equally
+cyclobutadiene D2h planar (Mulliken 5b): rule not fixed (the Mulliken convention does not fix the in-plane axes: each passes through 0 atoms and cuts 2 bonds); probe best B1->B3->B2 or identity; tier B leaves it out
+cyclopentadiene C2v nonplanar (workbench nonplanar rule): rule identity; probe best identity; agrees with the probe
+cyclopentadienethione C2v planar (Mulliken 5a): rule identity; probe best identity; agrees with the probe
+cyclopentadienone C2v planar (Mulliken 5a): rule identity; probe best identity; agrees with the probe
+cyclopropene C2v nonplanar (workbench nonplanar rule): rule identity; probe best identity; agrees with the probe
+cyclopropenethione C2v planar (Mulliken 5a): rule identity; probe best identity; agrees with the probe
+cyclopropenone C2v planar (Mulliken 5a): rule identity; probe best identity; agrees with the probe
+diazirine C2v nonplanar (workbench nonplanar rule): rule B1<->B2; probe best B1<->B2; agrees with the probe
+diazomethane C2v planar (Mulliken 5a): rule identity; probe best B1<->B2 or identity; the probe fits every frame equally
+difluorodiazirine C2v nonplanar (workbench nonplanar rule): rule B1<->B2; probe best B1<->B2; agrees with the probe
+ethylene D2h planar (Mulliken 5b): rule B2->B1->B3; probe best B2->B1->B3 or B3->B1->B2; agrees with the probe
+formaldehyde C2v planar (Mulliken 5a): rule identity; probe best identity; agrees with the probe
+furan C2v planar (Mulliken 5a): rule identity; probe best identity; agrees with the probe
+hydrogen_sulfide C2v planar (Mulliken 5a): rule identity; probe best n/a; the probe has no valence state to check
+isobutene C2v nonplanar (workbench nonplanar rule): rule identity; probe best B1<->B2 or identity; the probe fits every frame equally
+ketene C2v planar (Mulliken 5a): rule identity; probe best B1<->B2 or identity; the probe fits every frame equally
+methylenecyclopropene C2v planar (Mulliken 5a): rule identity; probe best identity; agrees with the probe
+pyrazine D2h planar (Mulliken 5b): rule identity; probe best identity; agrees with the probe
+pyridazine C2v planar (Mulliken 5a): rule identity; probe best identity; agrees with the probe
+pyridine C2v planar (Mulliken 5a): rule identity; probe best identity; agrees with the probe
+pyridinium C2v planar (Mulliken 5a): rule B1<->B2; probe best B1<->B2; agrees with the probe
+pyrimidine C2v planar (Mulliken 5a): rule identity; probe best identity; agrees with the probe
+pyrrole C2v planar (Mulliken 5a): rule identity; probe best identity; agrees with the probe
+sicl2 C2v planar (Mulliken 5a): rule identity; probe best identity; agrees with the probe
+silylidene C2v planar (Mulliken 5a): rule identity; probe best identity; agrees with the probe
+streptocyanine_c1 C2v planar (Mulliken 5a): rule identity; probe best identity; agrees with the probe
+streptocyanine_c3 C2v planar (Mulliken 5a): rule identity; probe best identity; agrees with the probe
+tetrazine D2h planar (Mulliken 5b): rule B1->B3->B2; probe best B1->B3->B2; agrees with the probe
+thioacetone C2v nonplanar (workbench nonplanar rule): rule identity; probe best B1<->B2 or identity; the probe fits every frame equally
+thioformaldehyde C2v planar (Mulliken 5a): rule identity; probe best B1<->B2 or identity; the probe fits every frame equally
+thiophene C2v planar (Mulliken 5a): rule identity; probe best identity; agrees with the probe
+water C2v planar (Mulliken 5a): rule identity; probe best n/a; the probe has no valence state to check
+# Of the molecules whose frame the rule fixes and the probe can tell apart, the rule agrees with the probe for 23 of 23 planar molecules, whose frame Mulliken's recommendations fix independently of the probe, and for 4 of 4 nonplanar molecules, whose frame the workbench rule fixes; that rule was written after the probe, so those agreements show consistency and are not independent checks.

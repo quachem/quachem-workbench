@@ -19,13 +19,19 @@ R. S. Mulliken's report on notation (J. Chem. Phys. 23, 1997 (1955), recommendat
   passes through the greater number of atoms or, if that does not decide, cuts the greater
   number of bonds (5b).
 
-Mulliken leaves nonplanar C2v and D2h molecules to an explicit statement of the axes (his
-recommendation 4). For them the workbench takes as the molecular plane the symmetry plane that
-holds the most non-hydrogen atoms or, if that does not decide, the most bonds, in the manner of
-his recommendation 5d for the planar ring of a nonplanar C4v or C6v molecule (workbench choice,
-provisional). A structure whose frame these rules do not fix (a D2
-molecule, or a D2h molecule whose in-plane axes pass through as many atoms and cut as many
-bonds as each other) gets no label. PySCF's ``_adjust_planar_c2v`` and ``_adjust_planar_d2h``
+Mulliken's report states that recommendations 5a to 5d do not fix the B labels of nonplanar
+C2v and D2h molecules, and leaves them to an explicit statement of the axes (recommendation 4).
+For them the workbench takes as the molecular plane the symmetry plane that holds the most
+non-hydrogen atoms or, if that does not decide, the most bonds. This is a workbench choice,
+provisional until a chemist's review. It counts atoms and then bonds as recommendation 5d does
+when it places the reflection planes of a nonplanar C4v or C6v molecule, but no recommendation
+of Mulliken's states it. It was written after the TDDFT probe in
+docs/evidence/2026-11-28-uv-vis-validation had shown the frames of diazirine and
+difluorodiazirine, so the probe's agreement for nonplanar molecules counts as consistency and
+not as an independent check. A structure whose frame these rules do not fix (a D2 molecule, a
+nonplanar molecule whose symmetry planes tie on non-hydrogen atoms and bonds, or a D2h molecule
+whose in-plane axes pass through as many atoms and cut as many bonds as each other) gets no
+label. PySCF's ``_adjust_planar_c2v`` and ``_adjust_planar_d2h``
 (pyscf/symm/geom.py) apply the planar rules without the bond count, and only to some
 orientations, so this module works the frame out from the structure itself.
 """
@@ -170,12 +176,21 @@ def mulliken_frame(group: str, charges, coords, radii) -> tuple[int, int, int]:
     return (0, 1, 2)
 
 
+def nuclear_charges(mol) -> np.ndarray:
+    """Each atom's nuclear charge, from its element. ``mol.atom_charges()`` subtracts the core
+    electrons an ECP replaces (iodine with a 28-electron ECP gives 25), which would look up the
+    wrong covalent radius."""
+    from pyscf import gto
+
+    return np.array([gto.charge(mol.atom_pure_symbol(i)) for i in range(mol.natm)])
+
+
 def mulliken_axes(mol) -> tuple[int, int, int]:
     """``mulliken_frame`` for a PySCF molecule built with symmetry."""
     from pyscf.data import radii
 
     coords = (mol.atom_coords() - mol._symm_orig) @ np.asarray(mol._symm_axes).T
-    charges = mol.atom_charges()
+    charges = nuclear_charges(mol)
     return mulliken_frame(mol.groupname, charges, coords,
                           [radii.COVALENT[int(z)] for z in charges])
 

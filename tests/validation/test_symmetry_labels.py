@@ -96,10 +96,10 @@ def test_a_state_is_not_paired_above_an_unlabelled_computed_state_of_its_spin():
 
 
 # Literal structures in PySCF's standard frame (bohr), with covalent radii (bohr) of C 1.38,
-# N 1.34, O 1.25, F 1.08 and H 0.59 (pyscf.data.radii.COVALENT). For C2v, PySCF's z axis is the
-# C2 axis.
-R = {"C": 1.38, "N": 1.34, "O": 1.25, "F": 1.08, "H": 0.59}
-Z = {"C": 6, "N": 7, "O": 8, "F": 9, "H": 1}
+# N 1.34, O 1.25, F 1.08, B 1.59 and H 0.59 (pyscf.data.radii.COVALENT). For C2v, PySCF's z axis
+# is the C2 axis.
+R = {"C": 1.38, "N": 1.34, "O": 1.25, "F": 1.08, "B": 1.59, "H": 0.59}
+Z = {"C": 6, "N": 7, "O": 8, "F": 9, "B": 5, "H": 1}
 
 
 def frame(group, atoms):
@@ -149,6 +149,44 @@ def test_a_d2h_molecule_whose_in_plane_axes_tie_on_atoms_and_bonds_is_refused():
         ("H", (sx * 2.93, sy * 2.71, 0)) for sx in (1, -1) for sy in (1, -1)]
     with pytest.raises(ValueError, match="each passes through 0 atoms and cuts 2 bonds"):
         frame("D2h", cyclobutadiene)
+
+
+def test_a_planar_d2h_molecule_with_no_atoms_on_its_axes_gets_z_along_the_axis_cutting_more_bonds():
+    # Biphenylene in PySCF's xy plane, long axis along PySCF's x: neither in-plane axis passes
+    # through an atom; the long axis cuts four C-C bonds (two in each benzene ring) and the short
+    # axis two (the bonds joining the rings). Mulliken's x is PySCF's z, his z PySCF's x.
+    biphenylene = []
+    for s in (1, -1):
+        biphenylene += [("C", (s * 1.425, 1.325, 0)), ("C", (s * 1.425, -1.325, 0)),
+                        ("C", (s * 3.72, 2.65, 0)), ("C", (s * 3.72, -2.65, 0)),
+                        ("C", (s * 6.015, 1.325, 0)), ("C", (s * 6.015, -1.325, 0)),
+                        ("H", (s * 3.72, 4.70, 0)), ("H", (s * 3.72, -4.70, 0)),
+                        ("H", (s * 7.79, 2.35, 0)), ("H", (s * 7.79, -2.35, 0))]
+    assert frame("D2h", biphenylene) == (2, 1, 0)
+    turned = [(a, (y, x, z)) for a, (x, y, z) in biphenylene]
+    assert frame("D2h", turned) == (1, 2, 0)
+
+
+def test_a_nonplanar_d2h_molecule_takes_the_plane_of_its_non_hydrogen_atoms():
+    # 1,4-Cyclohexadiene with its C6 ring in PySCF's xy plane and the CH2 hydrogens above and
+    # below it: the xy plane holds six carbons, the xz plane two. Then z goes along PySCF's x
+    # axis, which passes through the two CH2 carbons.
+    diene = [("C", (2.8, 0, 0)), ("C", (-2.8, 0, 0)), ("C", (1.27, 2.4, 0)),
+             ("C", (-1.27, 2.4, 0)), ("C", (1.27, -2.4, 0)), ("C", (-1.27, -2.4, 0)),
+             ("H", (3.9, 0, 1.7)), ("H", (3.9, 0, -1.7)), ("H", (-3.9, 0, 1.7)),
+             ("H", (-3.9, 0, -1.7)), ("H", (2.3, 4.2, 0)), ("H", (-2.3, 4.2, 0)),
+             ("H", (2.3, -4.2, 0)), ("H", (-2.3, -4.2, 0))]
+    assert frame("D2h", diene) == (2, 1, 0)
+
+
+def test_a_nonplanar_d2h_molecule_whose_planes_tie_on_atoms_and_bonds_is_refused():
+    # Diborane: both borons lie on the B-B axis, so the plane of the terminal hydrogens and the
+    # plane of the bridging hydrogens each hold two borons and five bonds (B-B and four B-H).
+    diborane = [("B", (1.67, 0, 0)), ("B", (-1.67, 0, 0)), ("H", (2.75, 1.95, 0)),
+                ("H", (2.75, -1.95, 0)), ("H", (-2.75, 1.95, 0)), ("H", (-2.75, -1.95, 0)),
+                ("H", (0, 0, 1.86)), ("H", (0, 0, -1.86))]
+    with pytest.raises(ValueError, match="no symmetry plane holds more"):
+        frame("D2h", diborane)
 
 
 def test_a_d2_molecule_is_refused_because_the_convention_does_not_fix_its_axes():

@@ -108,3 +108,18 @@ def test_the_gpu_step_gives_the_cpu_labels(formaldehyde):
     gpu = excited_states(formaldehyde, step, "gpu", "gpu", None, None, None)
     assert [s.symmetry for s in gpu.states] == [s.symmetry for s in cpu.states]
     assert None not in [s.symmetry for s in cpu.states]
+
+
+def test_the_frame_uses_nuclear_charges_when_an_ecp_replaces_core_electrons():
+    # Diiodomethane in def2-SVP with its ECP: iodine's ECP replaces 28 core electrons, so PySCF's
+    # atom_charges gives 25 (manganese), and the covalent radius must come from charge 53.
+    from pyscf import gto
+
+    from qchem_workbench.validation.symmetry_labels import mulliken_axes, nuclear_charges
+
+    mol = gto.M(atom="C 0 0 0.6; I 1.79 0 -0.35; I -1.79 0 -0.35; H 0 0.9 1.2; H 0 -0.9 1.2",
+                basis="def2-svp", ecp={"I": "def2-svp"}, symmetry=True, verbose=0)
+    assert mol.atom_charges().tolist() == [6, 25, 25, 1, 1]
+    assert nuclear_charges(mol).tolist() == [6, 53, 53, 1, 1]
+    # C and both I atoms lie in PySCF's xz plane, so Mulliken's x axis is PySCF's y axis.
+    assert (mol.groupname, mulliken_axes(mol)) == ("C2v", (1, 0, 2))

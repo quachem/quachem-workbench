@@ -34,7 +34,9 @@ class UvVisRequest(BaseModel):
         default=None, description="Validation key, used by the validation suite and not "
         "offered in the interface: true builds the step's molecule with point-group symmetry "
         "and labels each state with its irreducible representation. The excitation energies "
-        "do not change.")
+        "do not change. On the CPU, PySCF 2.15.1's full TDDFT solver can stop with an error "
+        "when the molecule has symmetry: it does for tetrazine, with a broadcast mismatch in "
+        "pyscf/tdscf/_lr_eig.py. A TDA job of tetrazine with this key runs on the CPU.")
 
 
 VALIDATION_SYMMETRY_SOURCE = ("Validation key: the validation suite asks for state labels "
