@@ -2,6 +2,38 @@
 
 Each release has one entry, newest first, written from its GitHub release notes. The steps for a release are in [RELEASING.md](RELEASING.md).
 
+## 0.4.0 (early preview)
+
+Quachem Workbench 0.4.0 adds the UV-Vis interface: a UV-Vis spectrum tab on the job page and a UV-Vis step in the New job form. It also fixes two bugs, one of which lets a stale save overwrite a newer one in releases up to 0.3.0. The UV-Vis results are not yet validated against reference data. The engine inputs are unchanged since 0.3.0, so `ENGINE_VERSION` stays 0.3.0 and this release needs no `qcw engine build` if you built the 0.3.0 engine. [Release notes on GitHub](https://github.com/quachem/quachem-workbench/releases/tag/v0.4.0).
+
+### What changed
+
+- A job with excited states has a "UV-Vis spectrum" tab. It draws the broadened spectrum against nm, eV or cm⁻¹ with a stick for each state, and a state table is linked to the chart: focusing a row highlights its stick, and the row of the state under the crosshair is highlighted. The legend states the broadening width and any shift. Tests: `web/app/src/results/UvVisView.test.tsx` and `web/app/src/chem/uvvis.test.ts`.
+- You can enter measured bands, or load a measured spectrum as a JCAMP-DX file (nm, µm or cm⁻¹ axes, with absorbance, molar absorptivity or log ε) or as two columns. The tab pairs each measured band with the nearest computed state that is strong enough to see, and you can apply a shift that the legend and the methods paragraph state. Tests: `web/app/src/results/UvVisView.test.tsx`, `web/app/src/chem/uvvis.test.ts` and `web/app/src/chem/uvvisExport.test.ts`.
+- The tab states whether the computed spectrum is for the gas phase or for a solvent, and offers the spectrum as CSV and JCAMP-DX and the states as CSV. The band list, width, axis and shift are saved with the job. Tests: `web/app/src/results/UvVisView.test.tsx` and `web/app/src/invariants/invariants.test.tsx`.
+- The files that the browser writes are identical, byte for byte, to the files that the service writes. Both sides read the shared fixture `tests/fixtures/uvvis-export.json`, which the service generates. Tests: `tests/unit/test_spectrum_files.py` (service) and `web/app/src/chem/uvvisExport.fixture.test.ts` (browser).
+- The New job form has a UV-Vis step with the method, the basis set, the number of states or the shortest wavelength, the spin, the approximation and the solvent of the measurement, and it writes the step to the job file. The defaults and their provisional marks come from `GET /methods`. Tests: `web/app/src/submit/UvVisStep.test.tsx`, `web/app/src/screens/SubmitScreen.test.tsx` and `tests/unit/test_api.py` (the methods route).
+- The job page, the jobs list, job sets and `qcw jobs show` name the UV-Vis step through one field of the job, `uv_vis_display`, for example "UV-Vis, 10 singlet states, CAM-B3LYP/def2-TZVP". The approvals page and the target queue use the same label. Tests: `tests/unit/test_api.py` and `tests/unit/test_api_sets.py` (the field and the set summary), `web/app/src/format/labels.test.ts` and `web/app/src/screens/JobList.test.tsx` (the labels), and `tests/unit/test_cli_jobs.py` (`qcw jobs show`).
+
+### Fixes
+
+- Two saves of a job's IR or UV-Vis data within one clock tick received the same timestamp, so a stale save from another window or from the command line could overwrite a newer save. The store now stamps each save under its lock, later than the previous save, and refuses a stale one. This bug is in 0.3.0 and earlier releases. Tests: `tests/unit/test_annotations.py`.
+- Every form field's accessible name included its hint text. The label now holds only the label, and the hint is linked as the field's description. Tests: `web/app/src/submit/UvVisStep.test.tsx`, `web/app/src/screens/SubmitScreen.test.tsx`, `web/app/src/screens/AddTargetDialog.test.tsx`, `web/app/src/screens/RemoteTargets.test.tsx` and `web/app/src/invariants/invariants.test.tsx`, which find each field by its label alone.
+
+### What is not in this release
+
+- The UV-Vis results are not yet validated against published reference data. The validation tiers are in progress, and the chemistry defaults stay provisional until a chemist has reviewed them.
+- The app shell does not yet fit phone-width screens. This is planned as Task 44 of the UX pass.
+
+### Upgrading
+
+- The engine image stays at version 0.3.0 because the engine inputs are unchanged since 0.3.0 (`tests/invariants/test_engine_version.py`). If you built `qcw-engine:0.3.0`, no rebuild is needed. If you have not built it yet, run `qcw engine build`.
+
+### How it was tested
+
+- Host tests and web tests are listed above. The full host suite passes: 3926 passed and 57 skipped (the skips need a Slurm test cluster, Docker, a Linux shell, POSIX permission bits or symbolic links, which this Windows host run does not have). The web suite passes: 1018 passed in 89 files.
+- The interface passes its typecheck, and the screenshot suite (`npm run screens`) renders every main screen in both themes.
+
 ## 0.3.0 (early preview)
 
 Quachem Workbench 0.3.0 adds UV-Vis (excited-state) calculations to the engine, with the files and commands to export the spectra. The interface has no UV-Vis tab yet, and the UV-Vis results are not yet validated against reference data. Both come in later releases. This release needs a new engine image: run `qcw engine build`. [Release notes on GitHub](https://github.com/quachem/quachem-workbench/releases/tag/v0.3.0).
