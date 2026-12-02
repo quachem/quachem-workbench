@@ -95,7 +95,8 @@ def structure_out(s: Structure, problems: tuple[Problem, ...] | None = ()) -> St
                         name_chosen=s.name_chosen,
                         content_hash=s.content_hash, electrons=s.electrons,
                         v1_issues=s.v1_issues(),
-                        chemistry_problems=[ProblemOut(atoms=list(p.atoms), message=p.message, fix=p.fix)
+                        chemistry_problems=[ProblemOut(atoms=list(p.atoms), message=p.message,
+                                                       fix=p.fix)
                                             for p in problems or ()],
                         chemistry_checked=problems is not None)
 
