@@ -18,7 +18,7 @@ const RESULT = (results as unknown as Record<string, ResultOut>)[JOB_ID]!;
 interface MockOptions { fwhmEv?: number; shiftEv?: number; solvent?: string | null; failed?: boolean; axis?: "nm" | "ev" | "cm-1" }
 
 /** The mock's UV-Vis job, with the width and shift the annotation route answers, the solvent, or a failed
- *  status with its first two converged states. Built without waiting, so a test renders it at once. */
+ *  status with its first two converged states and one that did not converge. Built without waiting, so a test renders it at once. */
 export function mockUvVisJob(options: MockOptions = {}) {
   const api = new MockWorkbench();
   const out = structuredClone(RESULT);
@@ -27,7 +27,8 @@ export function mockUvVisJob(options: MockOptions = {}) {
   else if (options.solvent) block.solvation = { ...block.solvation!, solvent: options.solvent };
   out.summary.warnings = [];
   if (options.failed) {
-    block.states = block.states.slice(0, 2);
+    // Two converged states and a third that did not converge, which the table leaves out.
+    block.states = block.states.slice(0, 3).map((st, i) => ({ ...st, converged: i < 2 }));
     out.summary.status = "failed";
     out.summary.failure = { reason: "excited_states_not_converged", message: "2 of 5 excited states converged",
       suggestions: ["Ask for fewer states or loosen the convergence."], last_energy_hartree: null };
@@ -145,8 +146,11 @@ describe("the UV-Vis data saved with the job", () => {
     const api = new MockWorkbench();
     const save = vi.spyOn(api, "saveUvVisAnnotations");
     await setup(api);
-    await new Promise((r) => setTimeout(r, 1200));
-    expect(save).not.toHaveBeenCalled();
+    vi.useFakeTimers();
+    try {
+      await act(async () => { await vi.advanceTimersByTimeAsync(1200); });
+      expect(save).not.toHaveBeenCalled();
+    } finally { vi.useRealTimers(); }
   });
 
   it("shows the saved version and says so when another window saved after the tab read the data", async () => {
@@ -169,10 +173,19 @@ describe("a failed result", () => {
 });
 
 describe("the files", () => {
+  it("keeps the downloads disabled until the method and basis set display names are read", async () => {
+    const api = new MockWorkbench();
+    vi.spyOn(api, "basisSets").mockReturnValue(new Promise(() => {}));
+    await setup(api);
+    for (const name of ["Download the spectrum (CSV)", "Download the spectrum (JCAMP-DX)", "Download the states (CSV)"]) {
+      expect((screen.getByRole("button", { name }) as HTMLButtonElement).disabled).toBe(true);
+    }
+  });
+
   it("offers the spectrum as CSV and JCAMP-DX and the states as CSV", async () => {
     await setup();
     for (const name of ["Download the spectrum (CSV)", "Download the spectrum (JCAMP-DX)", "Download the states (CSV)"]) {
-      expect(screen.getByRole("button", { name })).toBeTruthy();
+      await vi.waitFor(() => expect((screen.getByRole("button", { name }) as HTMLButtonElement).disabled).toBe(false));
     }
   });
 });

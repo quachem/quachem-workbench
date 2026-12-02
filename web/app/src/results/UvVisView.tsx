@@ -18,7 +18,7 @@ import { parseJcamp } from "../chem/jcamp";
 import { isStub } from "../chem/stub";
 import { curveOn, epsilonAt, EV_TO_CM1, evToCm1, evToNm, matchBands, MIN_MATCH_F, nmToEv, parseBandList,
   parseUvVisTrace, type MeasuredBand } from "../chem/uvvis";
-import { phaseSentence, sticksOf, uvVisCsv, uvVisJcamp, uvVisStatesCsv } from "../chem/uvvisExport";
+import { phaseSentence, sticksOf, uvVisCsv, uvVisJcamp, uvVisLevel, uvVisStatesCsv } from "../chem/uvvisExport";
 import { downloadText } from "../ui/download";
 import { LABEL_ROW, LineSample, placeLabels } from "./SpectrumView";
 import { UvVisHover, type UvVisReading } from "./UvVisHover";
@@ -128,11 +128,14 @@ export function UvVisView({ job, out }: { job: JobOut; out: ResultOut }) {
   const sticks = useMemo(() => sticksOf(block), [block]);
 
   const methods = useQuery({ queryKey: ["methods"], queryFn: () => api.methods(), staleTime: Infinity }).data;
+  // The curated list holds the display names the service writes in its files (BASIS_DISPLAY); a basis
+  // set outside it keeps its own name there too. Until both lists are read there is no level to write.
+  const curated = useQuery({ queryKey: ["basis-sets", "curated"], queryFn: () => api.basisSets(""), staleTime: Infinity }).data?.curated;
   const level = useMemo(() => {
     const m = methods?.uv_vis_methods.find((x) => x.name === block.method);
-    const name = m?.display ?? block.method;
-    return m?.basis_fixed ? name : `${name}/${block.basis}`;
-  }, [methods, block]);
+    if (!m || !curated) return null;
+    return uvVisLevel(m, curated.find((b) => b.name === block.basis)?.display ?? block.basis);
+  }, [methods, curated, block]);
 
   // A change by the researcher, as opposed to a value the workbench filled in, is saved with the job.
   const changed = useRef(false);
@@ -321,9 +324,9 @@ export function UvVisView({ job, out }: { job: JobOut; out: ResultOut }) {
               ))}
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <label htmlFor={ids.from} className="flex items-center gap-2">From <Input id={ids.from} type="number" className="w-28" value={range.from} step={AXES[axis].step}
+              <label htmlFor={ids.from} className="flex items-center gap-2">From <Input id={ids.from} type="number" className="w-28" disabled={locked} value={range.from} step={AXES[axis].step}
                 onChange={(e) => setRange({ ...range, from: Number(e.target.value) })} /></label>
-              <label htmlFor={ids.to} className="flex items-center gap-2">to <Input id={ids.to} type="number" className="w-28" value={range.to} step={AXES[axis].step}
+              <label htmlFor={ids.to} className="flex items-center gap-2">to <Input id={ids.to} type="number" className="w-28" disabled={locked} value={range.to} step={AXES[axis].step}
                 onChange={(e) => setRange({ ...range, to: Number(e.target.value) })} /> {AXES[axis].unit}</label>
             </div>
           </Fieldset>
@@ -348,9 +351,9 @@ export function UvVisView({ job, out }: { job: JobOut; out: ResultOut }) {
             the job: {saved.readError}</Hint>}
           <Fieldset legend="Measured spectrum file (JCAMP-DX, or two columns: wavelength in nm, value)">
             <div className="my-1 flex flex-wrap items-center gap-4">
-              <label className="flex items-center gap-2"><input type="radio" name="uv-trace-kind" checked={traceKind === "absorbance"} onChange={() => setTraceKind("absorbance")} /> Absorbance</label>
-              <label className="flex items-center gap-2"><input type="radio" name="uv-trace-kind" checked={traceKind === "epsilon"} onChange={() => setTraceKind("epsilon")} /> ε (L mol⁻¹ cm⁻¹)</label>
-              <label className="flex items-center gap-2"><input type="radio" name="uv-trace-kind" checked={traceKind === "log-epsilon"} onChange={() => setTraceKind("log-epsilon")} /> log ε</label>
+              <label className="flex items-center gap-2"><input type="radio" name="uv-trace-kind" checked={traceKind === "absorbance"} disabled={locked} onChange={() => setTraceKind("absorbance")} /> Absorbance</label>
+              <label className="flex items-center gap-2"><input type="radio" name="uv-trace-kind" checked={traceKind === "epsilon"} disabled={locked} onChange={() => setTraceKind("epsilon")} /> ε (L mol⁻¹ cm⁻¹)</label>
+              <label className="flex items-center gap-2"><input type="radio" name="uv-trace-kind" checked={traceKind === "log-epsilon"} disabled={locked} onChange={() => setTraceKind("log-epsilon")} /> log ε</label>
             </div>
             <input type="file" disabled={locked} accept=".jdx,.dx,.jcamp,.csv,.txt,.tsv,.dat" aria-label="Measured spectrum file" className="max-w-full text-[13px] text-text2 file:mr-3 file:h-8 file:cursor-pointer file:rounded-md file:border file:border-input file:bg-surface file:px-3 file:font-medium file:text-foreground hover:file:bg-head"
               onChange={(e) => { const f = e.target.files?.[0]; if (f) void loadTrace(f); }} />
@@ -460,12 +463,12 @@ export function UvVisView({ job, out }: { job: JobOut; out: ResultOut }) {
         </>
       )}
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button type="button" variant="outline" disabled={!valid} onClick={() => downloadText(`${job.name}-uv-vis.csv`,
-          uvVisCsv(job.name, block, level, fwhm, shift, stub), "text/csv")}><Download />Download the spectrum (CSV)</Button>
-        <Button type="button" variant="outline" disabled={!valid} onClick={() => downloadText(`${job.name}-uv-vis.jdx`,
-          uvVisJcamp(job.name, block, level, fwhm, shift, stub), "chemical/x-jcamp-dx")}><Download />Download the spectrum (JCAMP-DX)</Button>
-        <Button type="button" variant="outline" onClick={() => downloadText(`${job.name}-excited-states.csv`,
-          uvVisStatesCsv(job.name, block, level, stub), "text/csv")}><Download />Download the states (CSV)</Button>
+        <Button type="button" variant="outline" disabled={!valid || level === null} onClick={() => downloadText(`${job.name}-uv-vis.csv`,
+          uvVisCsv(job.name, block, level!, fwhm, shift, stub), "text/csv")}><Download />Download the spectrum (CSV)</Button>
+        <Button type="button" variant="outline" disabled={!valid || level === null} onClick={() => downloadText(`${job.name}-uv-vis.jdx`,
+          uvVisJcamp(job.name, block, level!, fwhm, shift, stub), "chemical/x-jcamp-dx")}><Download />Download the spectrum (JCAMP-DX)</Button>
+        <Button type="button" variant="outline" disabled={level === null} onClick={() => downloadText(`${job.name}-excited-states.csv`,
+          uvVisStatesCsv(job.name, block, level!, stub), "text/csv")}><Download />Download the states (CSV)</Button>
       </div>
     </div>
   );

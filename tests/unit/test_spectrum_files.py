@@ -84,3 +84,26 @@ def test_a_job_name_with_a_line_break_keeps_the_csv_column_line_fourth(uv_result
     lines = uv_vis_csv("wa\nter", uv_result_cam, UvVisDisplay()).splitlines()
     assert lines[0].startswith("# wa ter: computed UV-Vis spectrum")
     assert lines[3] == "wavelength_nm,energy_ev,epsilon_l_per_mol_cm"
+
+
+def _fixture_writer():
+    import importlib.util
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[2] / "scripts" / "uvvis_export_fixture.py"
+    spec = importlib.util.spec_from_file_location("uvvis_export_fixture", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_the_uv_vis_files_and_phase_sentences_equal_the_fixture_the_interface_is_tested_against(
+        tmp_path):
+    import json
+    from pathlib import Path
+
+    written = tmp_path / "uvvis-export.json"
+    _fixture_writer().main(written)
+    committed = Path(__file__).resolve().parents[1] / "fixtures" / "uvvis-export.json"
+    assert json.loads(written.read_text(encoding="utf-8")) == json.loads(
+        committed.read_text(encoding="utf-8"))

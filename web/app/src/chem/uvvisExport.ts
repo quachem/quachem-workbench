@@ -9,9 +9,15 @@ import { curveOn, nmToEv, type Stick } from "./uvvis";
 
 type Block = ExcitedStates;
 
-/** A number as Python's "g" format writes it, with `digits` significant digits. */
+/** A number as Python's "g" format writes it, with `digits` significant digits: plain notation for
+ * exponents from -4 up to `digits` - 1, otherwise d.ddde+XX with at least two exponent digits. */
 function g(x: number, digits = 10): string {
-  return String(Number(x.toPrecision(digits)));
+  if (x === 0) return "0";
+  const [mantissa, exp] = x.toExponential(digits - 1).split("e") as [string, string];
+  const e = Number(exp);
+  const trim = (t: string) => (t.includes(".") ? t.replace(/\.?0+$/, "") : t);
+  if (e < -4 || e >= digits) return `${trim(mantissa)}e${e < 0 ? "-" : "+"}${String(Math.abs(e)).padStart(2, "0")}`;
+  return trim(x.toFixed(Math.max(0, digits - 1 - e)));
 }
 
 const flat = (text: string) => text.split(/\s+/).filter(Boolean).join(" ");
@@ -34,10 +40,17 @@ export function phaseSentence(block: Block): string {
     : `These are vertical excitations in a continuum model of ${block.solvation.solvent}. Vibronic structure and specific interactions with the solvent, such as hydrogen bonds, are not modelled.`;
 }
 
+/** The step's method and basis set as researchers write them, such as "CAM-B3LYP/def2-TZVP"
+ * (uv_vis_level in the service). `basisDisplay` is the basis set's display name from the service's
+ * list of basis sets; a basis set the list does not know keeps its own name, as in the service. */
+export function uvVisLevel(method: { display: string; basis_fixed: boolean }, basisDisplay: string): string {
+  return method.basis_fixed ? method.display : `${method.display}/${basisDisplay}`;
+}
+
 const shiftLine = (shiftEv: number, comment: string) =>
   shiftEv ? `${comment} Uniform energy shift ${g(shiftEv)} eV (an empirical adjustment)` : `${comment} No energy shift`;
 
-/** `level` is the method and basis set as the tab names them, such as "CAM-B3LYP/def2-tzvp". */
+/** `level` is the method and basis set as the tab names them, such as "CAM-B3LYP/def2-TZVP". */
 export function uvVisCsv(name: string, block: Block, level: string, fwhmEv: number, shiftEv: number, stub = false): string {
   const { x, y } = curveOn("nm", sticksOf(block), fwhmEv, shiftEv, 190, 800, 611);
   const lines = [...(stub ? [`# ${STUB_EXPORT_LINE}`] : []),
