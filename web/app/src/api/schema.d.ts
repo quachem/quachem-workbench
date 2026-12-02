@@ -2379,7 +2379,7 @@ export interface components {
             spin: "singlet" | "triplet";
             /**
              * Symmetry
-             * @description The irreducible representation in the frame of the input structure, for example "B1u". Set only by a validation job (validation_symmetry in [calculation.uv_vis]); None otherwise and for a state whose orbitals have no single label.
+             * @description The irreducible representation, for example "B1u", in the axis convention of Mulliken (J. Chem. Phys. 23, 1997 (1955)), which fixes the axes from the structure. Set only by a validation job (validation_symmetry in [calculation.uv_vis]); None otherwise and for a state whose orbitals have no single label.
              */
             symmetry?: string | null;
             /** Transition Dipole Au */
@@ -3120,6 +3120,13 @@ export interface components {
              */
             uv_vis_defaults: {
                 [key: string]: components["schemas"]["UvVisDefaultOut"];
+            };
+            /**
+             * Uv Vis Labels
+             * @description The plain name of each UV-Vis step setting, by its name without the uv_vis. prefix.
+             */
+            uv_vis_labels: {
+                [key: string]: string;
             };
             /**
              * Uv Vis Methods

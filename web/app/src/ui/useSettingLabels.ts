@@ -6,5 +6,8 @@ import type { SettingLabels } from "../format/labels";
 export function useSettingLabels(): SettingLabels {
   const api = useApi();
   const list = useQuery({ queryKey: ["methods"], queryFn: () => api.methods(), staleTime: Infinity });
-  return Object.fromEntries((list.data?.defaults ?? []).map((d) => [d.key, d.label]));
+  return Object.fromEntries([
+    ...(list.data?.defaults ?? []).map((d) => [d.key, d.label] as const),
+    ...Object.entries(list.data?.uv_vis_labels ?? {}).map(([k, label]) => [`uv_vis.${k}`, label] as const),
+  ]);
 }

@@ -47,10 +47,11 @@ from typer.exceptions import Abort
 
 from .. import DEFAULT_IMAGE
 from ..core.calculation import DEVICES
-from ..core.defaults import DEFAULTS, setting_label
+from ..core.defaults import DEFAULTS
 from ..core.gpu import cuda_version_text, gpu_is_usable, launch_mode, no_gpu_reason
 from ..core.methods import METHODS
 from ..core.minimum import not_minimum_label
+from ..core.setting_names import setting_label
 from ..executors.base import EngineUnavailable
 from ..executors.local import LocalDockerExecutor
 from . import (

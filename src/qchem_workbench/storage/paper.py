@@ -26,7 +26,6 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import IO
 
-from ..core.defaults import setting_label
 from ..core.isomers import IsomerGroup, compare, result_isomer_input
 from ..core.methods import method_display
 from ..core.methods_text import (
@@ -40,6 +39,7 @@ from ..core.minimum import not_minimum_cause, not_minimum_label
 from ..core.molecule import Molecule
 from ..core.result import UV_VIS_FAILED_LINE, Result, is_stub
 from ..core.scale_factors import JobScaleFactors, StartingFactor, common_factor, starting_factor
+from ..core.setting_names import setting_label
 from ..core.spectrum import UvVisDisplay
 from ..core.spectrum_files import (
     DEFAULT_IR_FWHM_CM1,

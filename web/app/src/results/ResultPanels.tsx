@@ -209,8 +209,10 @@ export function ProvenancePanel({ job, out, labels = {} }: { job: JobOut; out: R
       <table className="rows">
         <thead><tr><th>Setting</th><th>Value</th><th>Origin</th><th>Source</th></tr></thead>
         <tbody>
-          {Object.entries(p.settings).sort(([a], [b]) => a.localeCompare(b)).map(([key, s]) => (
-            <tr key={key}><td>{plainSetting(key, labels)}<span className="block font-mono text-xs text-muted-foreground">{key} in the input</span></td>
+          {[...Object.entries(p.settings).map(([key, s]) => ({ key, s, where: "in the input", input: undefined as string | undefined })),
+            ...Object.entries(p.settings_uv_vis ?? {}).map(([key, s]) => ({ key: `uv_vis.${key}`, s, where: `in [calculation.uv_vis]`, input: key }))]
+            .sort((a, b) => a.key.localeCompare(b.key)).map(({ key, s, where, input }) => (
+            <tr key={key}><td>{plainSetting(key, labels)}<span className="block font-mono text-xs text-muted-foreground">{input ?? key} {where}</span></td>
               <td className="mono break-all">{JSON.stringify(s.value)}</td>
               <td>{ORIGIN_TEXT[s.origin]}{s.provisional ? ", provisional" : ""}</td><td>{s.source}</td></tr>
           ))}

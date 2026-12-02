@@ -68,6 +68,19 @@ describe("a job page's way back and on", () => {
   });
 });
 
+describe("the provisional defaults of a UV-Vis job", () => {
+  it("name every UV-Vis setting in plain words", async () => {
+    setup("job-acetophenone-uvvis");
+    const note = await screen.findByText(/^Provisional defaults, pending a chemist's review: /);
+    expect(note.textContent).toContain(
+      "UV-Vis approximation, UV-Vis basis set, UV-Vis excited-state convergence threshold, UV-Vis density fitting, " +
+      "UV-Vis effective core potentials, UV-Vis extra states, UV-Vis integration grid, UV-Vis most excited-state iterations, " +
+      "UV-Vis most states, UV-Vis method, UV-Vis cavity discretisation, UV-Vis cavity grid order, UV-Vis cavity radii, " +
+      "UV-Vis SCF convergence threshold, UV-Vis most SCF iterations, UV-Vis solvation, UV-Vis solvent model, UV-Vis spin.");
+    expect(note.textContent).not.toMatch(/uv vis|uv_vis/);
+  });
+});
+
 describe("cancelling a job", () => {
   it("cancels a job only after the researcher confirms", async () => {
     const mock = setup("job-tonight");

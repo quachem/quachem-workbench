@@ -31,10 +31,11 @@ from ..core.basis import (
     display_name,
     search_basis_names,
 )
-from ..core.defaults import DEFAULTS, FORM_SETTINGS, setting_label
+from ..core.defaults import DEFAULTS, FORM_SETTINGS
 from ..core.errors import InputError, SettingError
 from ..core.methods import BASIS_DISPLAY, METHODS, UV_VIS_METHODS, UV_VIS_REFUSED
 from ..core.molecule import Molecule
+from ..core.setting_names import UV_VIS_SETTING_LABEL, setting_label
 from ..core.solvents import all_solvents
 from ..core.uvvis import uv_vis_defaults
 from ..storage.archive import (
@@ -134,6 +135,8 @@ class MethodsOut(BaseModel):
     uv_vis_defaults: dict[str, UvVisDefaultOut] = Field(description=(
         "The UV-Vis step's defaults by setting name, and the display defaults fwhm_ev and "
         "shift_ev, each with its source."))
+    uv_vis_labels: dict[str, str] = Field(description=(
+        "The plain name of each UV-Vis step setting, by its name without the uv_vis. prefix."))
     solvents: list[SolventOut] = Field(description=(
         "The solvents a UV-Vis step can name, with the constants of the solvent model."))
 
@@ -209,6 +212,7 @@ def methods_out() -> MethodsOut:
         uv_vis_defaults={k: UvVisDefaultOut(value=d.value, source=d.source,
                                             provisional=d.provisional)
                          for k, d in uv_vis_defaults().items()},
+        uv_vis_labels=dict(UV_VIS_SETTING_LABEL),
         solvents=[SolventOut(name=s.name, epsilon=s.epsilon,
                              refractive_index=s.refractive_index) for s in all_solvents()])
 

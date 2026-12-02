@@ -9,7 +9,7 @@ import { MockWorkbench } from "../api/mock/mockApi";
 import results from "../api/mock/results.json";
 import type { JobOut, ResultOut, UvVisAnnotations } from "../api/types";
 import { ApiProvider } from "../app/api-context";
-import { UvVisView } from "./UvVisView";
+import { placeBandLabels, UvVisView } from "./UvVisView";
 
 const JOB_ID = "job-acetophenone-uvvis";
 const NAME = "acetophenone, UV-Vis in ethanol";
@@ -187,5 +187,23 @@ describe("the files", () => {
     for (const name of ["Download the spectrum (CSV)", "Download the spectrum (JCAMP-DX)", "Download the states (CSV)"]) {
       await vi.waitFor(() => expect((screen.getByRole("button", { name }) as HTMLButtonElement).disabled).toBe(false));
     }
+  });
+});
+
+describe("the labels of measured bands", () => {
+  it("end at their own line when the next band's line is too close for them to start there", () => {
+    // 254 nm and 280 nm on the default 190 to 800 nm axis, 27.5 viewBox units apart.
+    expect(placeBandLabels([{ x: 131, text: "B band" }, { x: 158.5, text: "" }], 64, 704))
+      .toEqual([{ x: 128, text: "B band", anchor: "end" }]);
+  });
+
+  it("start at their own line when the space up to the next line holds them", () => {
+    expect(placeBandLabels([{ x: 131, text: "B band" }, { x: 300, text: "E band" }], 64, 704))
+      .toEqual([{ x: 134, text: "B band", anchor: "start" }, { x: 303, text: "E band", anchor: "start" }]);
+  });
+
+  it("are cut short with an ellipsis when neither side has room", () => {
+    expect(placeBandLabels([{ x: 90, text: "B band" }, { x: 110, text: "" }], 64, 704))
+      .toEqual([{ x: 93, text: "B…", anchor: "start" }]);
   });
 });

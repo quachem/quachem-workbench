@@ -1750,7 +1750,7 @@
                 "type": "null"
               }
             ],
-            "description": "The irreducible representation in the frame of the input structure, for example \"B1u\". Set only by a validation job (validation_symmetry in [calculation.uv_vis]); None otherwise and for a state whose orbitals have no single label.",
+            "description": "The irreducible representation, for example \"B1u\", in the axis convention of Mulliken (J. Chem. Phys. 23, 1997 (1955)), which fixes the axes from the structure. Set only by a validation job (validation_symmetry in [calculation.uv_vis]); None otherwise and for a state whose orbitals have no single label.",
             "title": "Symmetry"
           },
           "transition_dipole_au": {
@@ -3686,6 +3686,14 @@
             "title": "Uv Vis Defaults",
             "type": "object"
           },
+          "uv_vis_labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The plain name of each UV-Vis step setting, by its name without the uv_vis. prefix.",
+            "title": "Uv Vis Labels",
+            "type": "object"
+          },
           "uv_vis_methods": {
             "description": "The methods the UV-Vis step offers, which differ from the ground-state methods.",
             "items": {
@@ -3713,6 +3721,7 @@
           "uv_vis_methods",
           "uv_vis_refused",
           "uv_vis_defaults",
+          "uv_vis_labels",
           "solvents"
         ],
         "title": "MethodsOut",

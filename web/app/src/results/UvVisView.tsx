@@ -20,7 +20,7 @@ import { curveOn, epsilonAt, EV_TO_CM1, evToCm1, evToNm, matchBands, MIN_MATCH_F
   parseUvVisTrace, type MeasuredBand } from "../chem/uvvis";
 import { phaseSentence, sticksOf, uvVisCsv, uvVisJcamp, uvVisLevel, uvVisStatesCsv } from "../chem/uvvisExport";
 import { downloadText } from "../ui/download";
-import { LABEL_ROW, LineSample, placeLabels } from "./SpectrumView";
+import { LABEL_ROW, LineSample } from "./SpectrumView";
 import { UvVisHover, type UvVisReading } from "./UvVisHover";
 import { saveText, useSavedUvVis } from "./useSavedIr";
 
@@ -219,8 +219,8 @@ export function UvVisView({ job, out }: { job: JobOut; out: ResultOut }) {
   const stateX = (s: ExcitedState) => sx(posOf(axis, s.energy_ev + shift));
   const bandX = (b: MeasuredBand) => sx(posOf(axis, nmToEv(b.wavelengthNm)));
   const bandsInRange = bands.filter((b) => inRange(posOf(axis, nmToEv(b.wavelengthNm))));
-  const labels = placeLabels(bandsInRange.filter((b) => b.label).map((b) => ({ x: bandX(b), text: b.label })));
-  const labelRows = Math.max(0, ...labels.map((l) => l.row + 1));
+  const labels = placeBandLabels(bandsInRange.map((b) => ({ x: bandX(b), text: b.label })), PAD.left, W - PAD.right);
+  const labelRows = labels.length > 0 ? 1 : 0;
   const stateWavelength = (s: ExcitedState) => s.energy_ev + shift > 0 ? evToNm(s.energy_ev + shift) : null;
 
   const read = useCallback((value: number): UvVisReading => {
@@ -417,7 +417,7 @@ export function UvVisView({ job, out }: { job: JobOut; out: ResultOut }) {
                 </line>
               ))}
               {labels.map((l, i) => (
-                <text key={i} className="measured-label" x={l.x + 3} y={PAD.top + LABEL_ROW * (l.row + 1) - 2}>{l.text}</text>
+                <text key={i} className="measured-label" x={l.x} y={PAD.top + LABEL_ROW - 2} textAnchor={l.anchor}>{l.text}</text>
               ))}
             </svg>
           </UvVisHover>
@@ -472,4 +472,40 @@ export function UvVisView({ job, out }: { job: JobOut; out: ResultOut }) {
       </div>
     </div>
   );
+}
+
+const LABEL_CHAR = 5.5; // viewBox units per character of a measured-band label (10px text)
+const LABEL_GAP = 3;
+
+/**
+ * Where each measured band's label goes. A dashed line runs the full height of the chart, so a label
+ * that crosses another band's line cannot be moved to another row. The label starts at its own line when
+ * the space up to the next line holds it, ends at its own line when only the space before it does, and is
+ * cut short with an ellipsis when neither does.
+ */
+export function placeBandLabels(bands: { x: number; text: string }[], left: number, right: number):
+    { x: number; text: string; anchor: "start" | "end" }[] {
+  const lines = bands.map((b) => b.x).sort((a, b) => a - b);
+  const out: { x: number; text: string; anchor: "start" | "end" }[] = [];
+  let taken = left; // the label before this one ends here
+  for (const band of [...bands].sort((a, b) => a.x - b.x)) {
+    if (!band.text) continue;
+    const after = lines.find((x) => x > band.x + 0.5) ?? right;
+    const before = Math.max(taken, [...lines].reverse().find((x) => x < band.x - 0.5) ?? left);
+    const width = band.text.length * LABEL_CHAR;
+    const ahead = after - band.x - 2 * LABEL_GAP;
+    const behind = band.x - before - 2 * LABEL_GAP;
+    if (width <= ahead) {
+      out.push({ x: band.x + LABEL_GAP, text: band.text, anchor: "start" });
+      taken = band.x + LABEL_GAP + width;
+    } else if (width <= behind) {
+      out.push({ x: band.x - LABEL_GAP, text: band.text, anchor: "end" });
+      taken = band.x;
+    } else {
+      const chars = Math.max(1, Math.floor(ahead / LABEL_CHAR) - 1);
+      out.push({ x: band.x + LABEL_GAP, text: `${band.text.slice(0, chars)}…`, anchor: "start" });
+      taken = band.x + LABEL_GAP + (chars + 1) * LABEL_CHAR;
+    }
+  }
+  return out;
 }
