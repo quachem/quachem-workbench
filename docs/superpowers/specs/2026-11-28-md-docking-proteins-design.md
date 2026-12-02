@@ -1,6 +1,6 @@
 # Molecular dynamics, docking and protein calculations: design
 
-Status: **design for the project lead's review, written 2026-11-27.** Nothing in this document is approved, and no code follows from it until the project lead approves it. Every chemistry default below is provisional until the chemist collaborator reviews it, and every new dependency waits for the project lead's yes, one at a time (section 8).
+Status: **design for the developer's review, written 2026-11-27.** Nothing in this document is approved, and no code follows from it until the developer approves it. Every chemistry default below is provisional until the chemist collaborator reviews it, and every new dependency waits for the developer's yes, one at a time (section 8).
 
 ## Summary
 
@@ -12,7 +12,7 @@ After version 1.0, Quachem Workbench adds three capabilities that researchers as
 - **Engines run as separate container images**: `qcw-md` for MD and protein preparation, and `qcw-dock` for docking, which needs no GPU and no NVIDIA base image. The existing executors (local Docker, SSH, Slurm with Apptainer) run any of them once a job bundle names its engine. QM/MM adds the OpenMM wheel (about 14 MB) to the existing engine image.
 - **Phasing**: MD first, because protein work depends on it, then docking, then protein workflows. Each becomes its own implementation plan.
 
-The decisions that most need the project lead's eye are collected in section 10.
+The decisions that most need the developer's eye are collected in section 10.
 
 ## 1. Who this is for and what they do
 

@@ -1,6 +1,6 @@
 # The patched Libxc on an A100 with concurrent managed access
 
-Measured 2026-11-27 (UTC; the evening of 2026-11-26 in the project lead's time zone) by Claude for the project lead, on a rented Lambda Cloud instance, from `main` as of 2026-11-26.
+Measured 2026-11-27 (UTC; the evening of 2026-11-26 in the developer's time zone) by Claude for the developer, on a rented Lambda Cloud instance, from `main` as of 2026-11-26.
 
 ## Machine
 

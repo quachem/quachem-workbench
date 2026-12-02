@@ -1,6 +1,6 @@
 # Plan 2b checks by hand
 
-These checks cover what unit tests replace with fakes: autostart, sleep prevention, notifications and the browser sign-in. The script `docs/evidence/2026-11-25-plan-2b-scripted-checks/checks.py` did the parts that need no person, and its full output is `result.json` beside it. The rest are listed for the project lead with their commands and expected results, and none of them is claimed here.
+These checks cover what unit tests replace with fakes: autostart, sleep prevention, notifications and the browser sign-in. The script `docs/evidence/2026-11-25-plan-2b-scripted-checks/checks.py` did the parts that need no person, and its full output is `result.json` beside it. The rest are listed for the developer with their commands and expected results, and none of them is claimed here.
 
 ## Done by script on 2026-11-25 (Windows 11, branch plan-2b as of 2026-11-25)
 
@@ -15,7 +15,7 @@ These checks cover what unit tests replace with fakes: autostart, sleep preventi
 
 Desktop notifications were switched off for the script's service, because a script cannot see a banner.
 
-## For the project lead, on the development machine
+## For the developer, on the development machine
 
 Record the date, what was seen, and pass or fail for each.
 

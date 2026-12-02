@@ -55,7 +55,7 @@ Each licence was read from the project's repository or the package metadata (`do
 
 The sketcher uses Indigo's no-render JavaScript build (`ketcher-standalone/dist/jsNoRender`), because the rendering build statically links cairo, FreeType and pixman, and the JavaScript build makes its worker from a blob: URL that the sandboxed frame allows.
 
-**The InChI exception.** Indigo 1.49.0 compiles in InChI 1.06, under the LGPL 2.1 with a modification. The project lead accepted it as the one exception to the rule that no GPL-style code ships. Its licence text is `web/licences/inchi-1.06-LICENCE.txt`, and the Settings page links to its source. The bundle check (`web/scripts/bundled.ts`) fails on any WebAssembly module whose SHA-256 is not in `web/bundled-components.json`. **Removal condition:** Indigo has agreed to move to InChI 1.07, which is MIT ([epam/Indigo#4075](https://github.com/epam/Indigo/issues/4075)). When a release ships it, upgrade Ketcher and Indigo and delete the registry entry, the licence file and the Settings notice.
+**The InChI exception.** Indigo 1.49.0 compiles in InChI 1.06, under the LGPL 2.1 with a modification. The developer accepted it as the one exception to the rule that no GPL-style code ships. Its licence text is `web/licences/inchi-1.06-LICENCE.txt`, and the Settings page links to its source. The bundle check (`web/scripts/bundled.ts`) fails on any WebAssembly module whose SHA-256 is not in `web/bundled-components.json`. **Removal condition:** Indigo has agreed to move to InChI 1.07, which is MIT ([epam/Indigo#4075](https://github.com/epam/Indigo/issues/4075)). When a release ships it, upgrade Ketcher and Indigo and delete the registry entry, the licence file and the Settings notice.
 
 ### Website dependencies
 
@@ -320,7 +320,7 @@ A job with any actor label never uses the automation host, and a labelled reques
 
 ### Engine images on remote targets
 
-Apptainer builds run in a Slurm job, because login nodes are shared. The SIF is named by the Docker image ID, so a cluster result names the same image as a local one, and its size, time and SHA-256 are checked before each job.
+Apptainer builds run in a Slurm job, because login nodes are shared. The build job asks for 4 CPUs, 8 GB of memory and 2 hours (`BUILD_CPUS, BUILD_MEMORY, BUILD_TIME` in `remote/images.py`, provisional), and neither the code nor its history records a reason for these values. The SIF is named by the Docker image ID, so a cluster result names the same image as a local one, and its size, time and SHA-256 are checked before each job.
 
 ### Live progress of running jobs
 

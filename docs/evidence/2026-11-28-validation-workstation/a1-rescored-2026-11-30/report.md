@@ -57,7 +57,7 @@ Provisional settings the jobs resolved, with their sources:
 - temperature_k = 298.15 (b3lyp-d3bj, hf, pbe0-d3bj, r2scan-3c, wb97x-3c, wb97x-v): IUPAC standard ambient temperature
 - density_fitting = False (wb97x-3c): Workbench choice: exact Coulomb and exchange; PySCF has no dedicated auxiliary basis for vDZP (pyscf/dft/dft3c.py); provisional
 - density_fitting = False (hf): Workbench choice: exact Coulomb and exchange; provisional
-- grid_level = 5 (r2scan-3c): PySCF 2.15.1 (pyscf/hessian/rks.py, _check_mgga_grids) warns 'MGGA Hessian is sensitive to dft grids. grids.level {grids.level} may not be dense enough.' when a meta-GGA Hessian runs below grid level 5; workbench default for r2SCAN-3c frequency tasks, set by the project lead on 2026-11-23 for the chemist collaborator to review (Spec section 4, chemistry defaults table)
+- grid_level = 5 (r2scan-3c): PySCF 2.15.1 (pyscf/hessian/rks.py, _check_mgga_grids) warns 'MGGA Hessian is sensitive to dft grids. grids.level {grids.level} may not be dense enough.' when a meta-GGA Hessian runs below grid level 5; workbench default for r2SCAN-3c frequency tasks, set by the developer on 2026-11-23 for the chemist collaborator to review (Spec section 4, chemistry defaults table)
 
 ## Run
 
