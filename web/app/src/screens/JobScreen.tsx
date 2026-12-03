@@ -78,7 +78,7 @@ function Schedule({ job }: { job: JobOut }) {
   return (
     <Fieldset legend="Schedule">
       <div className="flex flex-wrap items-end gap-2">
-        <label className="flex items-center gap-2"><span className="shrink-0">Start at</span> <DateTimePicker value={when} onChange={setWhen} placeholder="As soon as possible" /></label>
+        <label className="flex items-center gap-2"><span className="shrink-0">Start at</span> <DateTimePicker value={when} onChange={(v) => { setWhen(v); if (v === "" && job.not_before !== null) reschedule.mutate(null); }} placeholder="As soon as possible" noneLabel="As soon as possible" /></label>
         <Button type="button" variant="outline" disabled={when === ""} onClick={() => reschedule.mutate(fromLocalInput(when))}>Set start time</Button>
         <Button type="button" variant="outline" disabled={job.not_before === null} onClick={() => { setWhen(""); reschedule.mutate(null); }}>Start as soon as possible</Button>
       </div>

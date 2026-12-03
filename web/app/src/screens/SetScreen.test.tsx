@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from "@tanstack/react-router";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { MockWorkbench } from "../api/mock/mockApi";
@@ -24,6 +24,22 @@ async function setup(seeded?: string) {
     <LiveProvider api={mock}><RouterProvider router={router} /></LiveProvider></QueryClientProvider></ApiProvider>);
   return mock;
 }
+
+describe("scheduling a job set", () => {
+  it("sends no start time when As soon as possible is chosen in the picker", async () => {
+    const mock = await setup();
+    const rescheduleSet = vi.spyOn(mock, "rescheduleSet");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Start at" }));
+    await user.click(within(screen.getByRole("dialog", { name: "Choose a date and time" })).getByRole("button", { name: "Set" }));
+    await user.click(screen.getByRole("button", { name: "Set start time" }));
+    await waitFor(() => expect(rescheduleSet).toHaveBeenCalledTimes(1));
+    await user.click(screen.getByRole("button", { name: "Start at" }));
+    await user.click(within(screen.getByRole("dialog", { name: "Choose a date and time" })).getByRole("button", { name: "As soon as possible" }));
+    await waitFor(() => expect(rescheduleSet).toHaveBeenLastCalledWith(expect.any(String), null));
+    expect(screen.getByRole("button", { name: "Start at" }).textContent).toBe("As soon as possible");
+  });
+});
 
 describe("cancelling a job set", () => {
   it("cancels the set only after the researcher confirms", async () => {

@@ -103,8 +103,10 @@ function Calendar({ selected, onPick }: { selected: Date | null; onPick: (d: Dat
 }
 
 /** The field and its popover. `value` and `onChange` use local time as "YYYY-MM-DDTHH:MM", or "" for none. */
-export function DateTimePicker({ id, value, onChange, placeholder = "Not set", "aria-describedby": describedBy, className, disabled }: {
+export function DateTimePicker({ id, value, onChange, placeholder = "Not set", noneLabel, "aria-describedby": describedBy, className, disabled }: {
   id?: string; value: string; onChange: (value: string) => void; placeholder?: string; "aria-describedby"?: string;
+  /** For a time that may be left out ("As soon as possible"): a button at the top of the popover that clears the time and closes it. */
+  noneLabel?: string;
   className?: string; disabled?: boolean;
 }) {
   const current = parseValue(value);
@@ -142,6 +144,10 @@ export function DateTimePicker({ id, value, onChange, placeholder = "Not set", "
           e.preventDefault();
           (e.currentTarget as HTMLElement | null)?.querySelector<HTMLButtonElement>('[role="grid"] button[tabindex="0"]')?.focus();
         }}>
+        {noneLabel && (
+          <Button type="button" variant="outline" size="sm" className="mb-3 w-full" aria-pressed={value === ""}
+            onClick={() => { onChange(""); setOpen(false); }}>{noneLabel}</Button>
+        )}
         <form onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); apply(); }}>
           <Calendar selected={day} onPick={setDay} />
           <div className="mt-3 flex items-end gap-2 border-t border-dashed border-border pt-3">
@@ -149,7 +155,7 @@ export function DateTimePicker({ id, value, onChange, placeholder = "Not set", "
               <Input id={timeId} className="w-20 font-mono" inputMode="numeric" value={timeText} aria-invalid={time === null}
                 onChange={(e) => setTimeText(e.target.value)} /></label>
             <div className="ml-auto flex gap-1.5">
-              {value !== "" && <Button type="button" variant="ghost" size="sm" onClick={() => { onChange(""); setOpen(false); }}>Clear</Button>}
+              {!noneLabel && value !== "" && <Button type="button" variant="ghost" size="sm" onClick={() => { onChange(""); setOpen(false); }}>Clear</Button>}
               <Button type="submit" size="sm" disabled={!day || !time}>Set</Button>
             </div>
           </div>

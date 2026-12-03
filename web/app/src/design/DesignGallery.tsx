@@ -78,7 +78,7 @@ export function DesignGallery() {
               <SelectBoxItem value="r2scan">r2SCAN-3c</SelectBoxItem><SelectBoxItem value="b3lyp">B3LYP-D3(BJ)</SelectBoxItem>
             </SelectBox></Field>
           <Field label="Small select"><SelectBox size="sm" value={device} onValueChange={setDevice}><SelectBoxItem value="auto">Automatic</SelectBoxItem><SelectBoxItem value="cpu">CPU</SelectBoxItem><SelectBoxItem value="gpu">GPU</SelectBoxItem></SelectBox></Field>
-          <Field label="Date and time"><DateTimePicker value={start} onChange={setStart} placeholder="As soon as possible" /></Field>
+          <Field label="Date and time"><DateTimePicker value={start} onChange={setStart} placeholder="As soon as possible" noneLabel="As soon as possible" /></Field>
           <Field label="Textarea" className="md:col-span-2"><Textarea className="font-mono" rows={3} defaultValue={"O 0.0000 0.0000 0.1173\nH 0.0000 0.7572 -0.4692"} /></Field>
         </div>
       </Panel>

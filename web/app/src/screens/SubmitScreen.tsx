@@ -215,8 +215,8 @@ export function SubmitScreen({ project }: { project?: string }) {
               <summary className="w-fit font-medium">Scheduling</summary>
               <Hint className="mt-1">Start time, priority and jobs to wait for. Left alone, the job starts as soon as the target can run it.</Hint>
               <div className="grid gap-x-6 @min-[640px]:grid-cols-2">
-                <Field label="Start" hint="Leave empty to start as soon as the target has a free slot and its run window is open.">
-                  <DateTimePicker value={startText} onChange={setStartText} placeholder="As soon as possible" /></Field>
+                <Field label="Start" hint="Choose As soon as possible to start as soon as the target has a free slot and its run window is open.">
+                  <DateTimePicker value={startText} onChange={setStartText} placeholder="As soon as possible" noneLabel="As soon as possible" /></Field>
                 <Field label="Priority" hint="Higher numbers start first within a target's queue.">
                   <Input value={d.priority} onChange={(e) => setD({ ...d, priority: e.target.value })} inputMode="numeric" className="w-24" /></Field>
               </div>

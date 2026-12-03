@@ -196,6 +196,20 @@ describe("the layout of the New job form", () => {
     expect(within(scheduling).getByLabelText("Priority")).toBeTruthy();
   });
 
+  it("returns the start time to As soon as possible from the picker", async () => {
+    show();
+    const user = userEvent.setup();
+    await user.click(await screen.findByText("Scheduling"));
+    const field = screen.getByRole("button", { name: "Start" });
+    expect(field.textContent).toBe("As soon as possible");
+    await user.click(field);
+    await user.click(within(screen.getByRole("dialog", { name: "Choose a date and time" })).getByRole("button", { name: "Set" }));
+    expect(field.textContent).not.toBe("As soon as possible");
+    await user.click(field);
+    await user.click(within(screen.getByRole("dialog", { name: "Choose a date and time" })).getByRole("button", { name: "As soon as possible" }));
+    expect(field.textContent).toBe("As soon as possible");
+  });
+
   it("numbers the four sections in reading order", async () => {
     show();
     await screen.findByRole("textbox", { name: "SMILES" });

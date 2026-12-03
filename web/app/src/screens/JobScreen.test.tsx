@@ -128,6 +128,22 @@ describe("scheduling a queued job", () => {
   });
 });
 
+describe("returning a scheduled job to as soon as possible", () => {
+  it("sends no start time when As soon as possible is chosen in the picker", async () => {
+    const mock = setup("job-after-tonight");
+    const reschedule = vi.spyOn(mock, "reschedule");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Start at" }));
+    await user.click(within(screen.getByRole("dialog", { name: "Choose a date and time" })).getByRole("button", { name: "Set" }));
+    await user.click(screen.getByRole("button", { name: "Set start time" }));
+    await waitFor(() => expect(reschedule).toHaveBeenCalledTimes(1));
+    await user.click(screen.getByRole("button", { name: "Start at" }));
+    await user.click(within(screen.getByRole("dialog", { name: "Choose a date and time" })).getByRole("button", { name: "As soon as possible" }));
+    await waitFor(() => expect(reschedule).toHaveBeenLastCalledWith("job-after-tonight", null));
+    expect(screen.getByRole("button", { name: "Start at" }).textContent).toBe("As soon as possible");
+  });
+});
+
 describe("cancelling a job", () => {
   it("cancels a job only after the researcher confirms", async () => {
     const mock = setup("job-tonight");

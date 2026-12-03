@@ -61,6 +61,23 @@ describe("the date and time picker", () => {
     expect(onChange).toHaveBeenCalledWith("");
   });
 
+  it("with noneLabel, picks a time and then returns to the empty value from a button in the popover", async () => {
+    function Host() {
+      const [value, setValue] = useState("");
+      return <label>Start at <DateTimePicker value={value} onChange={setValue} placeholder="As soon as possible" noneLabel="As soon as possible" /></label>;
+    }
+    render(<Host />);
+    const user = userEvent.setup();
+    const field = screen.getByRole("button", { name: "Start at" });
+    await user.click(field);
+    await user.click(screen.getByRole("button", { name: "Set" }));
+    expect(field.textContent).not.toBe("As soon as possible");
+    await user.click(field);
+    await user.click(screen.getByRole("button", { name: "As soon as possible" }));
+    expect(field.textContent).toBe("As soon as possible");
+    expect(screen.queryByRole("dialog", { name: "Choose a date and time" })).toBeNull();
+  });
+
   it("refuses a time it cannot read, and says how to type one", async () => {
     show("2026-12-05T21:30");
     const user = userEvent.setup();
