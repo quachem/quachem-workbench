@@ -57,6 +57,10 @@ The workbench is an early preview that installs from source, and [Getting starte
 
 The [roadmap](https://quachem.org/roadmap/) has the details and what has changed on the main branch since the latest release.
 
+## Performance
+
+The wall time and peak GPU memory of the UV-Vis step for molecules of 10, 21 and 34 atoms, on one RTX 3070 and on the CPU, in the gas phase and in ethanol, are in docs/evidence/2026-11-28-uv-vis-benchmark.
+
 ## Validation and chemistry review
 
 The validation suite compares the workbench with the Psi4 test suite, published GMTKN55 results and reference values, and the NIST Shimanouchi and CCCBDB data. Its first full run, made on 27 and 28 November 2026 on one RTX 3070, is published in docs/evidence/2026-11-28-validation-workstation with its open findings. Chemists can review every default in docs/chemist-review.md or on the [chemistry review page](https://quachem.org/docs/chemistry-review/).
