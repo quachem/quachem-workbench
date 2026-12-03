@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { HOLD_LABEL, jobCalculation, notMinimumCause, notMinimumLabel, plainSetting, provisionalLine } from "./labels";
+import methods from "../api/mock/methods.json";
+import type { MethodsOut } from "../api/types";
+import { HOLD_LABEL, jobCalculation, notMinimumCause, notMinimumLabel, plainSetting, provisionalLine, settingLabels } from "./labels";
 
 describe("the words for holds", () => {
   it("calls a rejected job's hold Rejected", () => {
@@ -37,15 +39,16 @@ describe("what a job calculates", () => {
 });
 
 describe("the readable name of a setting", () => {
-  const labels = { grid_level: "integration grid", scf_conv_tol: "SCF convergence threshold", basis: "basis set" };
+  // As the service sends them (GET /api/v1/methods), through settingLabels.
+  const labels = settingLabels({
+    defaults: [{ key: "grid_level", label: "integration grid" }, { key: "scf_conv_tol", label: "SCF convergence threshold" }],
+    uv_vis_defaults: { approximation: { label: "UV-Vis approximation" }, pcm_lebedev_order: { label: "UV-Vis PCM Lebedev order" } },
+  } as unknown as Parameters<typeof settingLabels>[0]);
   it.each([
     ["grid_level", "integration grid"],
     ["scf_conv_tol", "SCF convergence threshold"],
     ["uv_vis.approximation", "UV-Vis approximation"],
     ["uv_vis.pcm_lebedev_order", "UV-Vis PCM Lebedev order"],
-    ["uv_vis.states", "UV-Vis number of states"],
-    ["uv_vis.fwhm_ev", "UV-Vis band width (FWHM)"],
-    ["uv_vis.grid_level", "UV-Vis integration grid"],
     ["uv_vis.new_setting_nm", "UV-Vis new setting"],
     ["pcm_surface_points", "PCM surface points"],
     ["temperature_k", "temperature"],
@@ -53,8 +56,11 @@ describe("the readable name of a setting", () => {
     expect(plainSetting(key, labels)).toBe(name);
   });
 
-  it("takes the service's name before its own", () => {
-    expect(plainSetting("uv_vis.spin", { "uv_vis.spin": "spin of the excited states" })).toBe("spin of the excited states");
+  it("names every UV-Vis default of the mock service by the label the service sends", () => {
+    const all = settingLabels(methods as unknown as MethodsOut);
+    expect(Object.keys(methods.uv_vis_defaults).map((k) => plainSetting(`uv_vis.${k}`, all)))
+      .toEqual(Object.values(methods.uv_vis_defaults).map((d) => d.label));
+    expect(plainSetting("uv_vis.fwhm_ev", all)).toBe("UV-Vis band width (FWHM)");
   });
 
   it("writes the job page's line with readable names", () => {

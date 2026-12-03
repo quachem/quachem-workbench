@@ -8,7 +8,6 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import type { MethodsOut } from "../api/types";
 import { useApi } from "../app/api-context";
-import { plainSetting } from "../format/labels";
 import { ErrorNote } from "../ui/Badges";
 import { BasisPicker } from "./BasisPicker";
 import type { DraftMolecule } from "./draft";
@@ -39,7 +38,7 @@ export function uvVisDefaultsLeft(defaults: Defaults, v: UvVisChoice, basisFixed
     ["states", v.states === null], ["spin", v.spin === null], ["solvent", v.solvent === null],
   ];
   return wanted.flatMap(([key, unset]) => unset && defaults[key]?.provisional
-    ? [{ name: plainSetting(`uv_vis.${key}`), source: defaults[key]!.source }] : []);
+    ? [{ name: defaults[key]!.label, source: defaults[key]!.source }] : []);
 }
 
 /** A checkbox drawn as a switch: the track is the input itself and the knob its ::before. */

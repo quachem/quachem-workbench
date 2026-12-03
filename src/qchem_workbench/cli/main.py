@@ -51,6 +51,7 @@ from ..core.defaults import DEFAULTS, setting_label
 from ..core.gpu import cuda_version_text, gpu_is_usable, launch_mode, no_gpu_reason
 from ..core.methods import METHODS
 from ..core.minimum import not_minimum_label
+from ..core.setting_labels import plain_setting_label, uv_vis_setting_label
 from ..executors.base import EngineUnavailable
 from ..executors.local import LocalDockerExecutor
 from . import (
@@ -331,7 +332,7 @@ def run(
         if error is not None:
             typer.echo(f"error: {error[0]}", err=True)
         if entries:
-            plain = ", ".join(setting_label(k) for k in entries[0]["provisional_defaults"])
+            plain = ", ".join(plain_setting_label(k) for k in entries[0]["provisional_defaults"])
             typer.echo("All results are gas-phase values. Provisional defaults, pending a "
                        f"chemist's review: {plain}.")
     if error is not None:
@@ -406,7 +407,8 @@ def methods(as_json: Annotated[bool, typer.Option("--json", help="Print JSON (sc
                            for m in UV_VIS_METHODS.values()],
         "uv_vis_refused": [{"name": k, "display": METHODS[k].display, "reason": reason}
                            for k, reason in UV_VIS_REFUSED.items()],
-        "uv_vis_defaults": {k: asdict(d) for k, d in uv_vis_defaults().items()},
+        "uv_vis_defaults": {k: asdict(d) | {"label": uv_vis_setting_label(k)}
+                            for k, d in uv_vis_defaults().items()},
         "solvents": [asdict(s) for s in all_solvents()],
     }
     if as_json:

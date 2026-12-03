@@ -1,7 +1,7 @@
 // The words the interface uses for job states, holds, routes and chemistry markings. Where the
 // command line prints a marking, the interface prints the same words (spec section 4, "Same
 // chemistry checks").
-import type { HoldCode, JobOut, JobState, SetSummaryOut } from "../api/types";
+import type { HoldCode, JobOut, JobState, MethodsOut, SetSummaryOut } from "../api/types";
 
 export const STATE_LABEL: Record<JobState, string> = {
   queued: "Queued",
@@ -57,17 +57,6 @@ export const HOLD_LABEL: Record<HoldCode, string> = {
 /** The plain name of each setting, as the service gives it (GET /api/v1/methods, `defaults`). */
 export type SettingLabels = Readonly<Record<string, string>>;
 
-/** Names for the UV-Vis step's settings, which the service lists without labels
- *  (GET /api/v1/methods, `uv_vis_defaults`). Keys as in core/uvvis.py. */
-const UV_VIS_SETTING: Readonly<Record<string, string>> = {
-  method: "method", basis: "basis set", approximation: "approximation", states: "number of states",
-  extra_states: "extra states searched", max_states: "most states", min_wavelength_nm: "wavelength limit",
-  spin: "spin", conv_tol: "convergence threshold", max_cycle: "most iterations", grid_level: "integration grid",
-  solvent: "solvent", solvent_model: "solvent model", solvation: "solvation regime", pcm_radii: "PCM radii",
-  pcm_lebedev_order: "PCM Lebedev order", pcm_discretisation: "PCM discretisation", fwhm_ev: "band width (FWHM)",
-  shift_ev: "energy shift",
-};
-
 const ACRONYMS: Readonly<Record<string, string>> = { scf: "SCF", pcm: "PCM", ecp: "ECP", fwhm: "FWHM", uv: "UV", tda: "TDA", tddft: "TDDFT" };
 /** Unit suffixes that a key carries for the input file but a reader does not need in the name. */
 const UNIT_SUFFIXES = new Set(["k", "pa", "nm", "ev", "bohr", "au"]);
@@ -80,16 +69,21 @@ function wordsOfKey(key: string): string {
 }
 
 /** A setting's readable name, from its key in the job input or a job's list of provisional defaults.
- *  The service's own name comes first. A UV-Vis setting ("uv_vis.approximation") reads "UV-Vis
- *  approximation", and a key nobody named is put into words. */
+ *  The service names every setting it lists (see `settingLabels`); a key it did not name is put into
+ *  words, with "UV-Vis" in front for a UV-Vis setting ("uv_vis.approximation"). */
 export function plainSetting(key: string, labels: SettingLabels = {}): string {
   const named = labels[key];
   if (named) return named;
-  if (key.startsWith("uv_vis.")) {
-    const own = key.slice("uv_vis.".length);
-    return `UV-Vis ${UV_VIS_SETTING[own] ?? labels[own] ?? wordsOfKey(own)}`;
-  }
-  return wordsOfKey(key);
+  return key.startsWith("uv_vis.") ? `UV-Vis ${wordsOfKey(key.slice("uv_vis.".length))}` : wordsOfKey(key);
+}
+
+/** The service's names for every setting (GET /api/v1/methods): the ground-state defaults by key, and
+ *  the UV-Vis step's by "uv_vis.<key>", as a job lists them among its provisional defaults. */
+export function settingLabels(list: Pick<MethodsOut, "defaults" | "uv_vis_defaults">): SettingLabels {
+  return Object.fromEntries([
+    ...list.defaults.map((d) => [d.key, d.label] as const),
+    ...Object.entries(list.uv_vis_defaults).map(([k, d]) => [`uv_vis.${k}`, d.label] as const),
+  ]);
 }
 
 /** The command line's own sentence (cli/main.py) for the settings left at their provisional defaults. */

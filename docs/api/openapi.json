@@ -8097,6 +8097,11 @@
       },
       "UvVisDefaultOut": {
         "properties": {
+          "label": {
+            "description": "The setting's plain name, as the interface prints it, such as \"UV-Vis approximation\".",
+            "title": "Label",
+            "type": "string"
+          },
           "provisional": {
             "description": "True until a chemist has reviewed the default.",
             "title": "Provisional",
@@ -8112,6 +8117,7 @@
           }
         },
         "required": [
+          "label",
           "value",
           "source",
           "provisional"

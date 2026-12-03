@@ -1232,6 +1232,8 @@ class UvVisRefusedOut(BaseModel):
 
 
 class UvVisDefaultOut(BaseModel):
+    label: str = Field(description="The setting's plain name, as the interface prints it, such "
+                                   "as \"UV-Vis approximation\".")
     value: Any = Field(description="The value the UV-Vis step uses when the job leaves the "
                                    "setting alone.")
     source: str
