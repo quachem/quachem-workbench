@@ -40,6 +40,9 @@ class RunSpec:
     isolate_network: bool = True
     gpu: str | None = None  # None, "all", or a device index
     stub_seconds: int = 5
+    # enroot: "digest" checks that the image's /qcw-image names the image ID (an image the
+    # workbench built); "exists" only that the file exists (an image named in the settings).
+    image_check: Literal["digest", "exists"] = "digest"
 
 
 def _plain(value: object, what: str) -> str:
@@ -115,9 +118,10 @@ def _enroot(spec: RunSpec, directory: str) -> list[str]:
              "--container-readonly", "--no-container-mount-home", "--no-container-remap-root"]
     if spec.isolate_network:
         parts.append("--container-unshare=net")
-    inner = (f"grep -qx {spec.image.digest} /qcw-image 2>/dev/null || {{ echo \"The job did "
-             f"not start inside the engine image.\" >&2; exit {NOT_IN_IMAGE_EXIT}; }}; exec "
-             "python -m qchem_workbench.runner /bundle")
+    check = (f"grep -qx {spec.image.digest} /qcw-image 2>/dev/null"
+             if spec.image_check == "digest" else "[ -e /qcw-image ]")
+    inner = (f"{check} || {{ echo \"The job did not start inside the engine image.\" >&2; "
+             f"exit {NOT_IN_IMAGE_EXIT}; }}; exec python -m qchem_workbench.runner /bundle")
     parts += ["/bin/sh", "-c", f"'{inner}'"]
     return [*lines, " ".join(parts)]
 

@@ -5,8 +5,9 @@
 # calls it as remote/jobscript.py writes the call, records the arguments in the job's
 # output/srun-argv.txt and stands in for the container start. The image's marker is
 # /qcw-image inside a squashfs file (read with unsquashfs) or a line "qcw-image=<id>" in a
-# stand-in file. When the marker names the image ID that the job's command checks, the
-# container "starts": the shim sleeps and exits as the stand-in file's "sleep=<n>" and
+# stand-in file. When the marker names the image ID that the job's command checks (or, for a
+# command that only checks that /qcw-image exists, when there is a marker), the container
+# "starts": the shim sleeps and exits as the stand-in file's "sleep=<n>" and
 # "exit=<n>" lines say (no sleep and 0 when they are absent, and for a squashfs file). Otherwise
 # it does what Pyxis does when a container fails to start: it prints an error and runs the
 # command on the node itself.
@@ -57,7 +58,13 @@ if marker=$(unsquashfs -cat "$image" qcw-image 2>/dev/null); then
 else
   marker=$(sed -n 's/^qcw-image=//p' "$image" | head -n 1)
 fi
-if [ -z "$expected" ] || [ "$marker" != "$expected" ]; then
+started=0
+if [ -n "$expected" ]; then
+  [ "$marker" = "$expected" ] && started=1
+elif [ "${3#\[ -e /qcw-image \] }" != "$3" ] && [ -n "$marker" ]; then
+  started=1  # an image named in the settings: any marker will do
+fi
+if [ $started = 0 ]; then
   echo "pyxis: container start failed (srun-shim: the image names ${marker:-no image ID})" >&2
   exec /bin/sh -c "$3"
 fi

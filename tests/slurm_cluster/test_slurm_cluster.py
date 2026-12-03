@@ -18,7 +18,7 @@ from qchem_workbench.executors.base import ExecutionState, Submission, TargetFai
 from qchem_workbench.remote import commands as rc
 from qchem_workbench.remote.slurm import parse_scontrol
 
-from .conftest import SHIM_DIGEST, TARGET, cluster_available, connect, remote_shell, target
+from .conftest import TARGET, cluster_available, connect, remote_shell, target
 
 pytestmark = [
     pytest.mark.slurm_cluster,
@@ -340,13 +340,12 @@ def test_an_enroot_job_runs_srun_with_the_container_options_the_job_script_write
         f"--container-mounts=/etc/slurm,{folder}:/bundle,{root}/cache:/cache",
         "--container-workdir=/bundle", "--container-readonly", "--no-container-mount-home",
         "--no-container-remap-root", "--container-unshare=net", "/bin/sh", "-c",
-        f"grep -qx {SHIM_DIGEST} /qcw-image 2>/dev/null || {{ echo \"The job did not start "
+        "[ -e /qcw-image ] || { echo \"The job did not start "
         "inside the engine image.\" >&2; exit 97; }; exec python -m qchem_workbench.runner "
         "/bundle", ""]
 
 
-@pytest.mark.parametrize("engine_world", [{"runtime": "enroot", "marker": "sha256:" + "cd" * 32}],
-                         indirect=True)
+@pytest.mark.parametrize("engine_world", [{"runtime": "enroot", "marker": None}], indirect=True)
 def test_an_enroot_job_that_ran_outside_the_engine_image_fails_with_exit_code_97(engine_world):
     submission = submit(engine_world)
     assert engine_world.poll_until(submission, FINAL) == ExecutionState.FAILED

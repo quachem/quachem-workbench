@@ -138,6 +138,14 @@ def test_an_enroot_slurm_job_runs_the_image_with_srun_and_checks_it_is_inside_it
     assert "#SBATCH --gres=gpu:1" in script and "apptainer" not in script
 
 
+def test_an_enroot_job_on_an_image_named_in_the_settings_checks_only_that_qcw_image_exists():
+    script = slurm_script(_spec(runtime="enroot", image=SQSH, image_check="exists"),
+                          SlurmConfig(), begin_seconds=None, gpus=0, version="0.1.0")
+    assert ("/bin/sh -c '[ -e /qcw-image ] || { echo \"The job did not start inside the engine "
+            "image.\" >&2; exit 97; }; exec python -m qchem_workbench.runner /bundle'\n") in script
+    assert "grep -qx" not in script
+
+
 def test_an_enroot_job_without_network_isolation_shares_the_node_network():
     script = slurm_script(_spec(runtime="enroot", image=SQSH, isolate_network=False),
                           SlurmConfig(), begin_seconds=None, gpus=0, version="0.1.0")
@@ -186,7 +194,9 @@ def test_the_job_script_records_the_runner_exit_code_and_exits_zero_only_when_it
 
 
 @pytest.mark.skipif(SH is None, reason="needs a POSIX sh")
-def test_an_enroot_job_that_pyxis_ran_on_the_node_itself_records_exit_code_97(tmp_path):
+@pytest.mark.parametrize("image_check", ["digest", "exists"])
+def test_an_enroot_job_that_pyxis_ran_on_the_node_itself_records_exit_code_97(tmp_path,
+                                                                               image_check):
     # When the container fails to start, Pyxis runs the command on the node, where /qcw-image
     # does not exist; this stand-in srun does the same by dropping every --container option.
     bin_dir = tmp_path / "bin"
@@ -196,7 +206,7 @@ def test_an_enroot_job_that_pyxis_ran_on_the_node_itself_records_exit_code_97(tm
                     encoding="utf-8", newline="\n")
     fake.chmod(0o755)
     spec = RunSpec(job_id=JOB, root=_posix(tmp_path), cpus=2, image=SQSH, engine="real",
-                   runtime="enroot")
+                   runtime="enroot", image_check=image_check)
     script = tmp_path / "job.sh"
     script.write_text(slurm_script(spec, SlurmConfig(), begin_seconds=None, gpus=0,
                                    version="0.1.0"), encoding="utf-8", newline="\n")

@@ -530,14 +530,15 @@ def test_an_enroot_image_is_exported_uploaded_with_its_environment_and_built_wit
                                        SQSH, IMAGE_ID)))
     state = provisioner.start("hpc", "qcw-engine:0.1.0", background=False)
     assert (state.state, state.reference, state.digest) == ("ready", SQSH, IMAGE_ID)
+    build = _build_job(cluster)
+    token = build.script.rsplit("/build-", 1)[1].removesuffix(".sh")
+    container = f"qcw-export-hpc-{token}"
     assert [c[1:] for c in docker.calls if c[1] in ("create", "export", "rm", "save")] == [
-        ["rm", "-f", "qcw-export-cccccccccccc"],
-        ["create", "--name", "qcw-export-cccccccccccc", "qcw-engine:0.1.0"],
-        ["export", "-o", str(saved[0]), "qcw-export-cccccccccccc"],
-        ["rm", "-f", "qcw-export-cccccccccccc"]]
+        ["create", "--name", container, "qcw-engine:0.1.0"],
+        ["export", "-o", str(saved[0]), container],
+        ["rm", "-f", container]]
     assert saved[0].name == "upload-cccccccccccc.rootfs.tar" and not saved[0].exists()
     assert cluster.path(ENV_FILE).read_text(encoding="utf-8") == ENROOT_ENVIRONMENT
-    build = _build_job(cluster)
     script = cluster.path(build.script).read_text(encoding="utf-8")
     assert f"tar -xf {ROOTFS_TAR} -C \"$ROOTFS\"" in script
     assert (f'mksquashfs "$ROOTFS" {SQSH}.partial -noappend -all-root -comp zstd '
@@ -590,8 +591,31 @@ def test_a_cancel_stops_docker_export_and_removes_its_container(hub, cluster):
                    "the cancel")
     assert state.message == ("You cancelled the image build while docker export wrote "
                              "qcw-engine:0.1.0.")
-    assert docker.calls[-1][1:] == ["rm", "-f", "qcw-export-cccccccccccc"]
+    created = next(c for c in docker.calls if c[1] == "create")[3]
+    assert docker.calls[-1][1:] == ["rm", "-f", created]
     assert saved == [] and not list(hub.target_dir("hpc").glob("upload-*.tar"))
+
+
+def test_builds_for_two_targets_use_their_own_export_containers_and_remove_only_their_own(
+        hub, cluster):
+    import re
+
+    for name in ("hpc", "hpc2"):
+        hub.set_config(slurm_target(cluster, name=name, remote_fields={"runtime": "enroot"}))
+        login(hub, name)
+    docker = _local_docker(b"archive")
+    for name in ("hpc", "hpc2"):
+        ImageProvisioner(hub, run=docker, popen=docker.popen, check_seconds=0,
+                         wait=_later(cluster, lambda s: cluster.complete_image_build(
+                             SQSH, IMAGE_ID))).start(name, "qcw-engine:0.1.0", background=False)
+    calls = [c[1:] for c in docker.calls if c[1] in ("create", "rm")]
+    names = [c[2] for c in calls if c[0] == "create"]
+    assert [bool(re.fullmatch(rf"qcw-export-{t}-cccccccccccc-[0-9a-f]{{8}}", n))
+            for t, n in zip(("hpc", "hpc2"), names, strict=True)] == [True, True]
+    assert calls == [["create", "--name", names[0], "qcw-engine:0.1.0"],
+                     ["rm", "-f", names[0]],
+                     ["create", "--name", names[1], "qcw-engine:0.1.0"],
+                     ["rm", "-f", names[1]]]
 
 
 def test_the_image_environment_leaves_out_the_nvidia_variables_and_sets_home_to_tmp():
@@ -630,8 +654,8 @@ def test_every_value_in_the_enroot_build_script_is_checked_before_it_is_written(
 
 
 SH = shutil.which("sh")
-# The programs the enroot build script runs besides mksquashfs.
-BUILD_TOOLS = ("rm", "mkdir", "tar", "grep", "cp", "chmod", "mv", "cat")
+# The programs the enroot build script runs besides mksquashfs, and sleep for the tests.
+BUILD_TOOLS = ("rm", "mkdir", "tar", "grep", "cp", "chmod", "mv", "cat", "sleep")
 POSIX_TOOLS = SH is not None and all(shutil.which(tool) for tool in BUILD_TOOLS)
 
 
@@ -640,10 +664,13 @@ def _posix(path) -> str:
     return "/" + text[0].lower() + text[2:] if text[1:2] == ":" else text  # Git for Windows
 
 
-def _enroot_build(tmp_path, environment: str, mksquashfs: bool):
+def _enroot_build(tmp_path, environment: str, mksquashfs: bool | str):
     """Run the real enroot build script with sh on a small root filesystem. Only the given
     programs are on PATH, each a wrapper around the real one, and mksquashfs is a stand-in
-    that writes the listing of the folder it packs and the files the build prepared."""
+    that writes the listing of the folder it packs and the files the build prepared. With
+    mksquashfs "hang" it writes part of the image and waits, and the build is sent SIGTERM
+    then, as scancel and the time limit send it to every process of the job; the exit code
+    is then the script's own, as it writes no exit file."""
     root = _posix(tmp_path / "qcw")
     images = tmp_path / "qcw" / "images"
     images.mkdir(parents=True)
@@ -664,7 +691,11 @@ def _enroot_build(tmp_path, environment: str, mksquashfs: bool):
         real = _posix(shutil.which(tool))
         (bin_dir / tool).write_text(f'#!/bin/sh\nexec "{real}" "$@"\n', encoding="utf-8",
                                     newline="\n")
-    if mksquashfs:
+    if mksquashfs == "hang":
+        (bin_dir / "mksquashfs").write_text(
+            '#!/bin/sh\necho partial > "$2"\necho $$ > "$2.pid"\nexec sleep 60\n',
+            encoding="utf-8", newline="\n")
+    elif mksquashfs:
         (bin_dir / "mksquashfs").write_text(
             '#!/bin/sh\n{ echo "$*"; cd "$1" && for d in */ */*/ */*/*/; do echo "$d"; done; '
             'cat etc/fstab etc/environment qcw-image; } > "$2"\n', encoding="utf-8",
@@ -679,8 +710,18 @@ def _enroot_build(tmp_path, environment: str, mksquashfs: bool):
     (images / "build.sh").write_text(script, encoding="utf-8", newline="\n")
     scratch = tmp_path / "node-tmp"
     scratch.mkdir()
+    env = {"PATH": _posix(bin_dir), "SLURM_TMPDIR": _posix(scratch)}
+    if mksquashfs == "hang":
+        pid_file = f"{sqsh}.partial.pid"
+        driver = (f'"{_posix(SH)}" {_posix(images / "build.sh")} & pid=$!\n'
+                  f"while [ ! -s {pid_file} ]; do sleep 0.1; done\n"
+                  f'kill -TERM "$(cat {pid_file})" "$pid"; wait "$pid"; echo "$?"\n')
+        proc = subprocess.run([SH, "-c", driver], capture_output=True, text=True, env=env,
+                              timeout=60)
+        (images / "qcw-engine-cccccccccccc.sqsh.partial.pid").unlink()
+        return proc, images, scratch, proc.stdout.strip()
     proc = subprocess.run([SH, str(images / "build.sh")], capture_output=True, text=True,
-                          env={"PATH": _posix(bin_dir), "SLURM_TMPDIR": _posix(scratch)})
+                          env=env)
     exit_file = images / f"build-{token}.exit"
     return proc, images, scratch, exit_file.read_text(encoding="utf-8").strip()
 
@@ -718,4 +759,12 @@ def test_the_enroot_build_script_refuses_an_environment_file_with_a_shell_line(t
                                                 mksquashfs=True)
     assert (proc.returncode, code) == (95, "95")
     assert not (images / "qcw-engine-cccccccccccc.sqsh").exists()
+    assert list(scratch.iterdir()) == []
+
+
+@pytest.mark.skipif(not POSIX_TOOLS, reason="needs a POSIX sh and its tools")
+def test_the_enroot_build_script_removes_its_work_when_slurm_stops_it_mid_build(tmp_path):
+    proc, images, scratch, code = _enroot_build(tmp_path, "HOME=/tmp\n", mksquashfs="hang")
+    assert code == "143", proc.stderr
+    assert sorted(p.name for p in images.iterdir()) == ["build.sh"]
     assert list(scratch.iterdir()) == []

@@ -427,6 +427,13 @@ def _enroot_build_script(root: str, token: str, image_id: str, tar: str, env: st
                                                   (sqsh, "image path")), slurm, modules)
     lines += [
         f'ROOTFS="${{SLURM_TMPDIR:-/tmp}}/qcw-image-{token}"',
+        # scancel and the time limit send SIGTERM; the unpacked root, the partial files and the
+        # uploads go then too (chmod first: unpacked folders may lack write permission).
+        f'cleanup() {{ chmod -R u+w "$ROOTFS" 2>/dev/null; rm -rf "$ROOTFS"; rm -f {sqsh}.partial '
+        f"{sqsh}.digest.partial {tar} {env}; }}",
+        "trap cleanup EXIT",
+        "trap 'exit 143' TERM",
+        "trap 'exit 130' INT",
         f"rm -f {sqsh}.partial {sqsh}.digest.partial",
         'rm -rf "$ROOTFS"',
         "if ! command -v mksquashfs >/dev/null 2>&1; then",
@@ -445,8 +452,6 @@ def _enroot_build_script(root: str, token: str, image_id: str, tar: str, env: st
         f"-processors {BUILD_CPUS}",
         "  rc=$?",
         "fi",
-        # Directories unpacked without write permission would stop rm.
-        'chmod -R u+w "$ROOTFS" 2>/dev/null; rm -rf "$ROOTFS"',
         *_finish(root, token, image_id, sqsh, f"{tar} {env}"),
     ]
     return "\n".join(lines) + "\n"
@@ -704,15 +709,13 @@ class ImageProvisioner:
             raise RuntimeError(f"The engine image {local_image} cannot be built for enroot: "
                                f"{exc}.") from None
 
-    def _export_local(self, name: str, local_image: str, stem: str) -> Path:
+    def _export_local(self, name: str, local_image: str, stem: str, token: str) -> Path:
         """Write the image's root filesystem to a file in the target's folder as one flat tar:
         docker create makes a stopped container from the image, docker export writes its
         files, and docker rm removes the container in every case. The container is named after
-        the image, so one that a stopped service left behind is removed first."""
+        the target and this build, so builds for other targets never touch it."""
         archive = self.hub.target_dir(name) / f"upload-{stem}.rootfs.tar"
-        container = f"qcw-export-{stem}"
-        self._run_local([self._docker, "rm", "-f", container], capture_output=True, text=True,
-                        **hidden_window_options())
+        container = _plain(f"qcw-export-{name}-{token}", "export container name")
         created = self._run_local([self._docker, "create", "--name", container, local_image],
                                   capture_output=True, text=True, **hidden_window_options())
         if created.returncode != 0 or not CONTAINER_ID.fullmatch(
@@ -807,11 +810,13 @@ class ImageProvisioner:
                                "connect from the workbench window.")
         image_id = self._local_image_id(local_image)
         stem = image_id.removeprefix("sha256:")[:12]
+        # Names this build's script, log, exit file and local export container.
+        token = f"{stem}-{new_id().replace('-', '')[:8]}"
         environment = None
         if remote.runtime == "enroot":
             environment = self._image_environment(local_image)
             self._check_disk(name, local_image, "docker export")
-            archive = self._export_local(name, local_image, stem)
+            archive = self._export_local(name, local_image, stem, token)
         else:
             self._check_disk(name, local_image)
             archive = self._save_local(name, local_image, stem)
@@ -822,7 +827,7 @@ class ImageProvisioner:
             if remote.runtime == "docker":
                 return self._load_on_docker(name, local_image, image_id, archive, host)
             return self._build_on_host(name, config, local_image, image_id, stem, archive,
-                                       host, root, environment)
+                                       host, root, environment, token)
         finally:
             try:
                 archive.unlink(missing_ok=True)
@@ -846,7 +851,7 @@ class ImageProvisioner:
                          reference=local_image, digest=image_id)
 
     def _build_on_host(self, name, config, local_image, image_id, stem, archive, host, root,
-                       environment: str | None) -> ImageState:
+                       environment: str | None, token: str) -> ImageState:
         """Upload the archive and build the image file from it: with apptainer build, or for
         enroot (environment is then the image's /etc/environment) with mksquashfs."""
         remote = config.remote
@@ -880,7 +885,6 @@ class ImageProvisioner:
             self._remove_partial(name, partial, host)
             raise
         self._command(name, ["mv", "-f", partial, tar], host)
-        token = f"{stem}-{new_id().replace('-', '')[:8]}"
         files = {}
         if environment is None:
             script = _build_script(root, token, image_id, tar, sif, remote.slurm, remote.modules)

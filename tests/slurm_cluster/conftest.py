@@ -355,7 +355,8 @@ def shim_image(info: ClusterInfo, remote_root: str, options: dict) -> str:
     "exit", and for the srun shim the "qcw-image" marker, by default the digest), and its
     digest file. With "runtime" enroot the file is a .sqsh. Returns the image path."""
     lines = [f"{k}={options[k]}" for k in ("sleep", "exit") if k in options]
-    lines.append(f"qcw-image={options.get('marker', SHIM_DIGEST)}")
+    if options.get("marker", SHIM_DIGEST) is not None:  # None: an image with no marker
+        lines.append(f"qcw-image={options.get('marker', SHIM_DIGEST)}")
     suffix = "sqsh" if options.get("runtime") == "enroot" else "sif"
     image = f"{remote_root}/images/engine.{suffix}"
     digest = SHIM_DIGEST
