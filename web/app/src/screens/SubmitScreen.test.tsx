@@ -203,10 +203,11 @@ describe("the layout of the New job form", () => {
     const field = screen.getByRole("button", { name: "Start" });
     expect(field.textContent).toBe("As soon as possible");
     await user.click(field);
+    await user.click(screen.getByRole("radio", { name: "At a set time" }));
     await user.click(within(screen.getByRole("dialog", { name: "Choose a date and time" })).getByRole("button", { name: "Set" }));
     expect(field.textContent).not.toBe("As soon as possible");
     await user.click(field);
-    await user.click(within(screen.getByRole("dialog", { name: "Choose a date and time" })).getByRole("button", { name: "As soon as possible" }));
+    await user.click(within(screen.getByRole("dialog", { name: "Choose a date and time" })).getByRole("radio", { name: "As soon as possible" }));
     expect(field.textContent).toBe("As soon as possible");
   });
 

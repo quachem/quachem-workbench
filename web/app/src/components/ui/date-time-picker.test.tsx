@@ -61,7 +61,7 @@ describe("the date and time picker", () => {
     expect(onChange).toHaveBeenCalledWith("");
   });
 
-  it("with noneLabel, picks a time and then returns to the empty value from a button in the popover", async () => {
+  it("with noneLabel, shows a choice of two options, reveals the calendar for a set time and returns to the empty value from the first", async () => {
     function Host() {
       const [value, setValue] = useState("");
       return <label>Start at <DateTimePicker value={value} onChange={setValue} placeholder="As soon as possible" noneLabel="As soon as possible" /></label>;
@@ -70,10 +70,15 @@ describe("the date and time picker", () => {
     const user = userEvent.setup();
     const field = screen.getByRole("button", { name: "Start at" });
     await user.click(field);
+    expect(screen.getByRole("radio", { name: "As soon as possible" }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.queryByRole("grid")).toBeNull();
+    await user.click(screen.getByRole("radio", { name: "At a set time" }));
+    expect(screen.getByRole("grid")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Set" }));
     expect(field.textContent).not.toBe("As soon as possible");
     await user.click(field);
-    await user.click(screen.getByRole("button", { name: "As soon as possible" }));
+    expect(screen.getByRole("radio", { name: "At a set time" }).getAttribute("aria-checked")).toBe("true");
+    await user.click(screen.getByRole("radio", { name: "As soon as possible" }));
     expect(field.textContent).toBe("As soon as possible");
     expect(screen.queryByRole("dialog", { name: "Choose a date and time" })).toBeNull();
   });

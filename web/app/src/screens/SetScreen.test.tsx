@@ -33,11 +33,12 @@ describe("scheduling a job set", () => {
     const schedule = await screen.findByRole("group", { name: "Schedule the queued jobs of this set" });
     expect(schedule.textContent).toContain("As soon as possible");
     await user.click(within(schedule).getByRole("button", { name: "Change start time" }));
+    await user.click(screen.getByRole("radio", { name: "At a set time" }));
     await user.click(within(screen.getByRole("dialog", { name: "Choose a date and time" })).getByRole("button", { name: "Set" }));
     await waitFor(() => expect(rescheduleSet).toHaveBeenCalledTimes(1));
     expect(rescheduleSet.mock.calls[0]![1]).toEqual(expect.any(String));
     await user.click(screen.getByRole("button", { name: "Change start time" }));
-    await user.click(within(screen.getByRole("dialog", { name: "Choose a date and time" })).getByRole("button", { name: "As soon as possible" }));
+    await user.click(within(screen.getByRole("dialog", { name: "Choose a date and time" })).getByRole("radio", { name: "As soon as possible" }));
     await waitFor(() => expect(rescheduleSet).toHaveBeenLastCalledWith(expect.any(String), null));
   });
 });

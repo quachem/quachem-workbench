@@ -125,6 +125,7 @@ describe("scheduling a queued job", () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "Change start time" }));
     const picker = screen.getByRole("dialog", { name: "Choose a date and time" });
+    await user.click(within(picker).getByRole("radio", { name: "At a set time" }));
     const time = within(picker).getByLabelText("Time");
     await user.clear(time);
     await user.type(time, "21:30");
@@ -141,7 +142,7 @@ describe("scheduling a queued job", () => {
     const reschedule = vi.spyOn(mock, "reschedule");
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "Change start time" }));
-    await user.click(within(screen.getByRole("dialog", { name: "Choose a date and time" })).getByRole("button", { name: "As soon as possible" }));
+    await user.click(within(screen.getByRole("dialog", { name: "Choose a date and time" })).getByRole("radio", { name: "As soon as possible" }));
     await waitFor(() => expect(reschedule).toHaveBeenLastCalledWith("job-tonight", null));
     await waitFor(() => expect(screen.getByRole("group", { name: "Schedule" }).textContent).toContain("As soon as possible"));
   });

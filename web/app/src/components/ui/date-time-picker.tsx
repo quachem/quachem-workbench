@@ -10,6 +10,7 @@ import { CalendarClock, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "./button";
 import { Input } from "./input";
+import { RadioGroup, RadioGroupItem } from "./radio-group";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -28,6 +29,11 @@ export function parseTime(text: string): string | null {
   if (!m) return null;
   const [h, min] = [Number(m[1]), Number(m[2])];
   return h < 24 && min < 60 ? `${pad(h)}:${pad(min)}` : null;
+}
+
+/** The next whole hour as "HH:MM", the starting time for a start that has none yet. */
+function nextHour(): string {
+  return `${pad((new Date().getHours() + 1) % 24)}:00`;
 }
 
 function parseValue(value: string): Date | null {
@@ -105,7 +111,7 @@ function Calendar({ selected, onPick }: { selected: Date | null; onPick: (d: Dat
 /** The field and its popover. `value` and `onChange` use local time as "YYYY-MM-DDTHH:MM", or "" for none. */
 export function DateTimePicker({ id, value, onChange, placeholder = "Not set", noneLabel, "aria-describedby": describedBy, className, disabled, trigger }: {
   id?: string; value: string; onChange: (value: string) => void; placeholder?: string; "aria-describedby"?: string;
-  /** For a time that may be left out ("As soon as possible"): a button at the top of the popover that clears the time and closes it. */
+  /** For a time that may be left out ("As soon as possible"): the popover opens with a choice between this and "At a set time". Choosing this clears the time and closes the popover; the calendar shows only for a set time. */
   noneLabel?: string;
   className?: string; disabled?: boolean;
   /** A button that opens the popover in place of the field, for a screen that shows the chosen time as text beside it. */
@@ -115,13 +121,17 @@ export function DateTimePicker({ id, value, onChange, placeholder = "Not set", n
   const [open, setOpen] = React.useState(false);
   // With no time set, the calendar starts on today, so typing a time alone sets one for today.
   const [day, setDay] = React.useState<Date | null>(current ?? new Date());
-  const [timeText, setTimeText] = React.useState(current ? `${pad(current.getHours())}:${pad(current.getMinutes())}` : "09:00");
+  const [timeText, setTimeText] = React.useState(current ? `${pad(current.getHours())}:${pad(current.getMinutes())}` : nextHour());
+  // Which option of the choice is selected; it matters only with noneLabel.
+  const [mode, setMode] = React.useState<"none" | "set">(current ? "set" : "none");
   const timeId = React.useId();
   const time = parseTime(timeText);
   const reset = () => {
     setDay(current ?? new Date());
-    setTimeText(current ? `${pad(current.getHours())}:${pad(current.getMinutes())}` : "09:00");
+    setTimeText(current ? `${pad(current.getHours())}:${pad(current.getMinutes())}` : nextHour());
+    setMode(current ? "set" : "none");
   };
+  const showCalendar = !noneLabel || mode === "set";
   const apply = () => {
     if (!day || !time) return;
     onChange(`${dayKey(day)}T${time}`);
@@ -144,15 +154,22 @@ export function DateTimePicker({ id, value, onChange, placeholder = "Not set", n
       <PopoverContent align="start" aria-label="Choose a date and time" className="w-auto"
         onOpenAutoFocus={(e) => {
           e.preventDefault();
-          (e.currentTarget as HTMLElement | null)?.querySelector<HTMLButtonElement>('[role="grid"] button[tabindex="0"]')?.focus();
+          (e.currentTarget as HTMLElement | null)?.querySelector<HTMLElement>('[role="radio"][data-state="checked"], [role="grid"] button[tabindex="0"]')?.focus();
         }}>
         {noneLabel && (
-          <Button type="button" variant="outline" size="sm" className="mb-3 w-full" aria-pressed={value === ""}
-            onClick={() => { onChange(""); setOpen(false); }}>{noneLabel}</Button>
+          <RadioGroup aria-label="Start" value={mode} className={cn("gap-1.5", showCalendar && "mb-3")}
+            onValueChange={(v) => { if (v === "none") { setMode("none"); onChange(""); setOpen(false); } else setMode("set"); }}>
+            {([["none", noneLabel], ["set", "At a set time"]] as const).map(([v, text]) => (
+              <label key={v} className={cn("flex w-full cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2 text-sm font-medium hover:bg-head",
+                mode === v ? "border-primary bg-head ring-1 ring-primary" : "border-input")}>
+                <RadioGroupItem value={v} />{text}
+              </label>
+            ))}
+          </RadioGroup>
         )}
         <form onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); apply(); }}>
-          <Calendar selected={day} onPick={setDay} />
-          <div className="mt-3 flex items-end gap-2 border-t border-dashed border-border pt-3">
+          {showCalendar && <Calendar selected={day} onPick={setDay} />}
+          {showCalendar && <div className="mt-3 flex items-end gap-2 border-t border-dashed border-border pt-3">
             <label htmlFor={timeId} className="flex flex-col gap-1 text-[13px] font-medium">Time
               <Input id={timeId} className="w-20 font-mono" inputMode="numeric" value={timeText} aria-invalid={time === null}
                 onChange={(e) => setTimeText(e.target.value)} /></label>
@@ -160,8 +177,8 @@ export function DateTimePicker({ id, value, onChange, placeholder = "Not set", n
               {!noneLabel && value !== "" && <Button type="button" variant="ghost" size="sm" onClick={() => { onChange(""); setOpen(false); }}>Clear</Button>}
               <Button type="submit" size="sm" disabled={!day || !time}>Set</Button>
             </div>
-          </div>
-          {time === null && <p className="mt-1 mb-0 text-xs text-error" role="alert">Type the time as HH:MM, for example 21:30.</p>}
+          </div>}
+          {showCalendar && time === null && <p className="mt-1 mb-0 text-xs text-error" role="alert">Type the time as HH:MM, for example 21:30.</p>}
         </form>
       </PopoverContent>
     </Popover>

@@ -79,7 +79,7 @@ describe("the Radix primitives the interface ships", () => {
   it("add no styles at run time, directly or through a dependency, except the popover's modal mode", () => {
     const app = process.cwd();
     const radix = Object.keys(manifest(app).dependencies ?? {}).filter((d) => d.startsWith("@radix-ui/"));
-    expect(radix.sort()).toEqual(["@radix-ui/react-popover", "@radix-ui/react-slot", "@radix-ui/react-tooltip"]);
+    expect(radix.sort()).toEqual(["@radix-ui/react-popover", "@radix-ui/react-radio-group", "@radix-ui/react-slot", "@radix-ui/react-tooltip"]);
     const reached = (d: string) => [...closure(d, app)].filter((x) => INJECTS.includes(x));
     expect(radix.filter((d) => d !== "@radix-ui/react-popover").flatMap(reached)).toEqual([]);
     // The popover reaches react-remove-scroll, which it renders only in modal mode.
