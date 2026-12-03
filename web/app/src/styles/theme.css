@@ -195,6 +195,26 @@
   from { opacity: 0; }
 }
 
+/* The notification bell: a short shake when something new waits, and a pulse of its count. */
+@media (prefers-reduced-motion: no-preference) {
+  .qcw-bell-shake { animation: qcw-bell-shake 700ms var(--ease-out); transform-origin: 50% 10%; }
+  .qcw-badge-pulse { animation: qcw-badge-pulse 900ms var(--ease-out); }
+}
+
+@keyframes qcw-bell-shake {
+  0%, 100% { transform: rotate(0); }
+  15% { transform: rotate(14deg); }
+  30% { transform: rotate(-12deg); }
+  45% { transform: rotate(8deg); }
+  60% { transform: rotate(-5deg); }
+  75% { transform: rotate(2deg); }
+}
+
+@keyframes qcw-badge-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--review) 55%, transparent); }
+  100% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--review) 0%, transparent); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }

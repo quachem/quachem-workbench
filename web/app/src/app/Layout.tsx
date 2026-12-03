@@ -1,4 +1,5 @@
-import { LoginPrompts } from "../live/LoginPrompts";
+import { LoginPromptDialog } from "../live/LoginPrompts";
+import { NotificationBell } from "./NotificationBell";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useNavigate } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useState } from "react";
@@ -98,6 +99,7 @@ function LayoutFrame() {
         <Brand />
         <div className="flex-1" />
         <ConnectionBar views={views} />
+        {link !== "signed-out" && <NotificationBell />}
         <ThemeButton />
       </header>
       {/* A strip of its own below the header, so the header stays one row with the mock too. */}
@@ -131,10 +133,10 @@ function LayoutFrame() {
           {api.kind === "mock" && <Suspense fallback={null}><DemoControls /></Suspense>}
         </nav>
         <main id="main" tabIndex={-1} className="relative min-w-0 flex-1 overflow-auto px-5 py-5 outline-none lg:px-8 lg:py-6">
-          {link !== "signed-out" && <LoginPrompts />}
           {link === "signed-out" ? <SignedOut /> : <Outlet />}
         </main>
       </div>
+      {link !== "signed-out" && <LoginPromptDialog />}
       {help && (
         <Dialog title="Keyboard shortcuts" size="sm" onClose={() => setHelp(false)}>
           <table className="rows">

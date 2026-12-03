@@ -7,13 +7,13 @@ import { MockWorkbench } from "../api/mock/mockApi";
 import type { WorkbenchApi } from "../api/port";
 import { ApiProvider } from "../app/api-context";
 import { LinkStore, LiveProvider } from "../live/LiveProvider";
-import { LoginPrompts } from "../live/LoginPrompts";
+import { LoginPromptDialog } from "../live/LoginPrompts";
 import { PromptHostProvider } from "../live/prompt-host";
 import { SubmitScreen } from "./SubmitScreen";
 
 function show() {
   const api = new MockWorkbench({ clock: { now: () => Date.parse("2026-11-24T09:00:00Z") } });
-  const root = createRootRoute({ component: () => <><LoginPrompts /><Outlet /></> });
+  const root = createRootRoute({ component: () => <><LoginPromptDialog /><Outlet /></> });
   const page = createRoute({ getParentRoute: () => root, path: "/submit", component: () => <SubmitScreen /> });
   const after = [createRoute({ getParentRoute: () => root, path: "/jobs/$jobId", component: () => null }),
     createRoute({ getParentRoute: () => root, path: "/sets/$setId", component: () => null })];
@@ -78,14 +78,14 @@ describe("adding a target from the New job form", () => {
     expect((screen.getByRole("textbox", { name: "SMILES" }) as HTMLInputElement).value).toBe("CCO");
   });
 
-  it("shows the new target's login prompt in the dialog and not in the page banner", async () => {
+  it("shows the new target's login prompt in the dialog and not in the Login needed dialog", async () => {
     const { api } = show();
     const user = userEvent.setup();
     const dialog = await addClusterB(user);
     await user.click(await within(dialog).findByRole("button", { name: "Connect" }));
     await user.click(await within(dialog).findByRole("button", { name: "Trust this key" }));
     expect(await within(dialog).findByRole("form", { name: "Login for cluster-b" })).toBeTruthy();
-    expect(screen.queryByRole("dialog", { name: "Login prompts" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Login needed" })).toBeNull();
     expect((await api.authPrompts()).map((p) => p.target)).toEqual(["cluster-b"]);
   });
 

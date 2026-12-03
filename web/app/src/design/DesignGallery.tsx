@@ -12,6 +12,7 @@ import { OptionCard } from "@/components/ui/option-card";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Textarea } from "@/components/ui/textarea";
 import { Marking, StatusBadge, type StatusTone } from "../ui/Badges";
+import { BellButton } from "../app/NotificationBell";
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -30,6 +31,7 @@ export function DesignGallery() {
   const [axis, setAxis] = useState("nm");
   const [task, setTask] = useState("opt-freq");
   const [on, setOn] = useState(true);
+  const [ring, setRing] = useState(0);
   return (
     <section aria-labelledby="design-title">
       <h1 id="design-title" className="mb-1">Components</h1>
@@ -137,6 +139,11 @@ export function DesignGallery() {
       <Panel aria-label="Status">
         <h2>Status</h2>
         <Row label="Badges">{TONES.map(([t, l]) => <StatusBadge key={t} tone={t}>{l}</StatusBadge>)}</Row>
+        <Row label="Bell">
+          <BellButton count={0} /><BellButton count={3} ring={ring} />
+          <Button variant="outline" size="sm" onClick={() => setRing(ring + 1)}>Ring it</Button>
+          <span className="text-xs text-muted-foreground">Shakes once on a new item, then about every 30 s while items wait; still under reduced motion.</span>
+        </Row>
         <Row label="Markings">
           <div className="grid w-full gap-2 md:grid-cols-3">
             <Marking tone="warning" role="note">Provisional default: a chemist has not reviewed it yet.</Marking>
