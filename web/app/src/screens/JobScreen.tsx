@@ -48,13 +48,15 @@ function Tabs({ tabs, current, onChange }: { tabs: { id: Tab; label: string }[];
     document.getElementById(`tab-${tab.id}`)?.focus();
   };
   return (
-    // Sticky, so the views stay in reach while the researcher scrolls through a long result; the
-    // surface fill keeps the content from showing through, and the margins stretch it to the panel's edges.
-    <div role="tablist" className="sticky top-0 z-10 -mx-4 mt-1 mb-3 flex gap-1 border-b border-border bg-surface px-4 lg:-mx-5 lg:px-5" aria-label="Result views">
+    // Folder tabs on the result card's top edge, sticky so the views stay in reach while the researcher
+    // scrolls through a long result. The row's bottom border is the card's top edge; the selected tab takes
+    // the card's surface and covers that border, so it joins the card, and the others stay recessed. The page colour behind them keeps the
+    // content from showing through, and its shadow in the page colour covers the scroll area's top padding.
+    <div role="tablist" className="sticky top-0 z-10 flex flex-wrap gap-1 border-b border-border bg-background pt-1 shadow-[0_-1.5rem_0_0_var(--background)]" aria-label="Result views">
       {tabs.map((t, i) => (
         <button key={t.id} id={`tab-${t.id}`} role="tab" type="button" aria-selected={t.id === current}
           aria-controls={`panel-${t.id}`} tabIndex={t.id === current ? 0 : -1}
-          className="relative -mb-px h-9 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 text-text2 hover:text-foreground aria-selected:border-brand aria-selected:font-semibold aria-selected:text-foreground"
+          className="relative -mb-px h-9 shrink-0 rounded-t-lg rounded-b-none border border-border bg-head px-3.5 text-muted-foreground shadow-field hover:text-foreground aria-selected:border-b-surface aria-selected:bg-surface aria-selected:font-semibold aria-selected:text-foreground aria-selected:shadow-none"
           onClick={() => onChange(t.id)} onKeyDown={(e) => keyDown(e, i)}>{t.label}</button>
       ))}
     </div>
@@ -96,7 +98,7 @@ function History({ job }: { job: JobOut }) {
     <ol aria-label="History" className="m-0 list-none p-0">
       {job.history.map((h, i) => (
         <li key={`${h.state}-${h.at}`} className="relative flex flex-wrap items-baseline gap-x-3 pb-1.5 pl-5 last:pb-0">
-          {i < last && <span aria-hidden="true" className="absolute top-[0.6rem] -bottom-[0.45rem] left-[3px] w-px bg-input/40" />}
+          {i < last && <span aria-hidden="true" className="absolute top-[0.6rem] -bottom-[0.45rem] left-[3px] w-px bg-input/70" />}
           <span aria-hidden="true" className={`absolute top-[0.45rem] left-0 size-[7px] rounded-full ${i === last ? "bg-brand" : "bg-input"}`} />
           <span className="min-w-[5.5rem] text-foreground">{STATE_LABEL[h.state]}</span>
           <span className="text-muted-foreground tabular-nums">{formatLocal(h.at)}</span>
@@ -192,18 +194,20 @@ export function JobScreen({ jobId }: { jobId: string }) {
         <ErrorNote error={cancel.error ?? rerun.error} />
       </Panel>
       {out && (
-        <Panel aria-label="Result">
-          {isStub(out) && <StubNotice />}
+        <div>
           <Tabs tabs={tabs} current={shown} onChange={setTab} />
-          <div role="tabpanel" id={`panel-${shown}`} aria-labelledby={`tab-${shown}`}>
-            {shown === "summary" && <><ResultSummaryPanel out={out} onShowMode={out.result.vibrations ? showModes : undefined} /><OptimisationSteps result={out.result} /></>}
-            {shown === "structure" && <StructurePanel job={j} out={out} />}
-            {shown === "spectrum" && <SpectrumView job={j} out={out} highlightModes={highlightModes} />}
-            {shown === "uvvis" && <UvVisView job={j} out={out} />}
-            {shown === "export" && <ExportPanel job={j} out={out} labels={labels} />}
-            {shown === "provenance" && <ProvenancePanel job={j} out={out} labels={labels} />}
-          </div>
-        </Panel>
+          <Panel aria-label="Result" className="rounded-t-none border-t-0">
+            {isStub(out) && <StubNotice />}
+            <div role="tabpanel" id={`panel-${shown}`} aria-labelledby={`tab-${shown}`}>
+              {shown === "summary" && <><ResultSummaryPanel out={out} onShowMode={out.result.vibrations ? showModes : undefined} /><OptimisationSteps result={out.result} /></>}
+              {shown === "structure" && <StructurePanel job={j} out={out} />}
+              {shown === "spectrum" && <SpectrumView job={j} out={out} highlightModes={highlightModes} />}
+              {shown === "uvvis" && <UvVisView job={j} out={out} />}
+              {shown === "export" && <ExportPanel job={j} out={out} labels={labels} />}
+              {shown === "provenance" && <ProvenancePanel job={j} out={out} labels={labels} />}
+            </div>
+          </Panel>
+        </div>
       )}
       <ErrorNote error={result.error} />
     </>
