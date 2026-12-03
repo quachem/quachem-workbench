@@ -47,7 +47,9 @@ KEEPALIVE_COUNT = 4
 # schedules when it has room (a cluster, 2026-11-26), so it is given half an hour; the researcher
 # can cancel it from the workbench window at any time.
 LOGIN_TIMEOUT_SECONDS = 1800.0
-CONNECT_TIMEOUT_SECONDS = 30.0  # provisional
+# Provisional: how long the host has to answer and finish the key exchange. It ends when the
+# sign-in starts, so a researcher's sign-in is bounded only by LOGIN_TIMEOUT_SECONDS.
+CONNECT_TIMEOUT_SECONDS = 30.0
 # A streamed copy checks for progress this often, and reads at most this much at a time.
 STREAM_TICK_SECONDS = 0.25
 # Provisional: the most data that can be on its way to the host after the last write returns:
@@ -120,16 +122,42 @@ def _sentence(reason: str) -> str:
     return reason if reason.endswith(".") else reason + "."
 
 
+async def until_reached(connecting, reached: asyncio.Event, timeout: float):
+    """Await a connection, allowing `timeout` seconds until `reached` is set and no limit after
+    it. asyncssh's own connect_timeout would also cover the sign-in, which a researcher may take
+    minutes over."""
+    task = asyncio.ensure_future(connecting)
+    waiter = asyncio.ensure_future(reached.wait())
+    try:
+        done, _ = await asyncio.wait({task, waiter}, timeout=timeout,
+                                     return_when=asyncio.FIRST_COMPLETED)
+        if not done:
+            raise TimeoutError(f"the host did not answer within {timeout:g} s")
+        return await task
+    finally:
+        waiter.cancel()
+        if not task.done():
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
+
 class _Client(asyncssh.SSHClient):
     """Each prompted method is tried once per login: asyncssh would otherwise ask again
     after every refusal for as long as the server allows. A researcher who mistyped connects
     again from the workbench window."""
 
-    def __init__(self, session: "SshSession", requested_by: str):
+    def __init__(self, session: "SshSession", requested_by: str,
+                 reached: asyncio.Event | None = None):
         self._session = session
         self._requested_by = requested_by
+        self._reached = reached
         self._kbdint_tried = False
         self._password_tried = False
+
+    def begin_auth(self, username):
+        # The host answered and the key exchange finished: the connect timeout no longer applies.
+        if self._reached is not None:
+            self._reached.set()
 
     def kbdint_auth_requested(self):
         # asyncssh calls this only when the server offers keyboard-interactive login.
@@ -269,15 +297,17 @@ class SshSession:
             if self._closing:
                 return
             ensure_local_user_name()
-            conn, _ = await asyncssh.create_connection(
-                lambda: _Client(self, requested_by), ep.host, ep.port, username=ep.username,
+            reached = asyncio.Event()
+            conn, _ = await until_reached(asyncssh.create_connection(
+                lambda: _Client(self, requested_by, reached), ep.host, ep.port,
+                username=ep.username,
                 known_hosts=([host_key], [], []), client_keys=client_keys,
                 agent_path=() if ep.use_agent else None,
                 config=() if ep.use_ssh_config else None,
                 preferred_auth="publickey,keyboard-interactive,password",
                 family=_FAMILY[ep.family],
                 keepalive_interval=KEEPALIVE_SECONDS, keepalive_count_max=KEEPALIVE_COUNT,
-                connect_timeout=CONNECT_TIMEOUT_SECONDS, login_timeout=LOGIN_TIMEOUT_SECONDS)
+                login_timeout=LOGIN_TIMEOUT_SECONDS), reached, CONNECT_TIMEOUT_SECONDS)
         except asyncio.CancelledError:
             self._set("closed", f"The login to {ep.host} was stopped before it finished.")
             raise
@@ -341,10 +371,14 @@ class SshSession:
     async def _fetch_host_key(self, algorithms: list[str]) -> asyncssh.SSHKey | None:
         ep = self.endpoint
         ensure_local_user_name()
-        return await asyncssh.get_server_host_key(
-            ep.host, ep.port, family=_FAMILY[ep.family],
-            config=() if ep.use_ssh_config else None,
-            server_host_key_algs=algorithms or ())
+        try:
+            return await asyncio.wait_for(asyncssh.get_server_host_key(
+                ep.host, ep.port, family=_FAMILY[ep.family],
+                config=() if ep.use_ssh_config else None,
+                server_host_key_algs=algorithms or ()), CONNECT_TIMEOUT_SECONDS)
+        except TimeoutError:
+            raise TimeoutError(f"the host did not answer within {CONNECT_TIMEOUT_SECONDS:g} s"
+                               ) from None
 
     async def _host_key(self, requested_by: str) -> asyncssh.SSHKey:
         ep = self.endpoint

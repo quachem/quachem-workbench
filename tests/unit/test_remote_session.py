@@ -1,4 +1,5 @@
 import logging
+import socket
 import threading
 import time
 
@@ -347,3 +348,42 @@ def test_an_unexpected_error_during_the_login_ends_it_rather_than_leaving_it_con
     _open(loop, session, broker, ANSWERS)
     assert (session.state, session.last_error) == (
         "closed", "The login to 127.0.0.1 failed: KeyError. The service log has the details.")
+
+
+def test_a_sign_in_slower_than_the_connect_timeout_still_logs_in(env, monkeypatch):
+    loop, broker, keys, cluster = env
+    monkeypatch.setattr("qchem_workbench.remote.session.CONNECT_TIMEOUT_SECONDS", 0.3)
+    keys.trust("127.0.0.1", cluster.port, cluster.host_key.convert_to_public())
+    session = SshSession("hpc", "interactive", _endpoint(cluster), broker, keys)
+    future = loop.submit(session.open("interface"))
+    answered = set()
+    while len(answered) < 2:
+        prompt = _wait_for(broker, "keyboard_interactive")
+        if prompt.prompt_id in answered:
+            time.sleep(0.01)
+            continue
+        time.sleep(0.6)  # the researcher takes longer than the connect timeout to answer
+        broker.respond(prompt.prompt_id, [ANSWERS[f.text] for f in prompt.fields])
+        answered.add(prompt.prompt_id)
+    future.result(20)
+    assert session.state == "open"
+
+
+def test_a_host_that_never_answers_ends_the_login_within_the_connect_timeout(env, monkeypatch):
+    loop, broker, keys, _ = env
+    monkeypatch.setattr("qchem_workbench.remote.session.CONNECT_TIMEOUT_SECONDS", 0.3)
+    silent = socket.socket()
+    silent.bind(("127.0.0.1", 0))
+    silent.listen()
+    try:
+        endpoint = Endpoint(host="127.0.0.1", port=silent.getsockname()[1], username="x",
+                            use_agent=False, use_ssh_config=False, load_default_keys=False)
+        session = SshSession("hpc", "interactive", endpoint, broker, keys)
+        started = time.monotonic()
+        loop.run(session.open("interface"), 20)
+        assert time.monotonic() - started < 5
+        assert session.state == "closed"
+        assert session.last_error.startswith("The workbench could not connect to 127.0.0.1")
+        assert session.retryable
+    finally:
+        silent.close()
