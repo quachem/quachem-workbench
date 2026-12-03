@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from "@tanstack/react-router";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { MockWorkbench } from "../api/mock/mockApi";
@@ -85,6 +85,28 @@ describe("the provisional defaults of a UV-Vis job", () => {
     expect(names.textContent).toMatch(/UV-Vis approximation, UV-Vis basis set, /);
     expect(names.textContent).toMatch(/UV-Vis PCM Lebedev order/);
     expect(names.textContent).not.toMatch(/uv vis|uv_vis/);
+  });
+});
+
+describe("a job waiting for approval", () => {
+  it("is approved from its own page, with Approve as the main action", async () => {
+    const mock = setup("job-awaiting");
+    const approve = vi.spyOn(mock, "approve");
+    const button = await screen.findByRole("button", { name: "Approve large ester" });
+    expect(button.getAttribute("data-variant")).toBe("default");
+    await userEvent.setup().click(button);
+    expect(approve).toHaveBeenCalledWith("job-awaiting");
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Approve large ester" })).toBeNull());
+  });
+
+  it("is rejected only after the researcher confirms, which cancels it", async () => {
+    const mock = setup("job-awaiting");
+    const reject = vi.spyOn(mock, "reject");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Reject large ester" }));
+    expect(reject).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Reject and cancel large ester" }));
+    expect(reject).toHaveBeenCalledWith("job-awaiting");
   });
 });
 

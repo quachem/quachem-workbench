@@ -2,7 +2,7 @@
 // targets and jobs waiting for approval), each answerable from the list the bell opens. The bell
 // shakes once and its count pulses when a new item arrives, and nudges about every 30 seconds
 // while items wait; theme.css leaves the motion out under prefers-reduced-motion.
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Bell } from "lucide-react";
 import { forwardRef, useEffect, useRef, useState, type ComponentProps } from "react";
@@ -13,6 +13,7 @@ import type { JobOut } from "../api/types";
 import { useApi } from "./api-context";
 import { ErrorNote } from "../ui/Badges";
 import { PromptList, useWaitingPrompts } from "../live/LoginPrompts";
+import { ApprovalActions } from "../ui/ApprovalActions";
 
 export const NUDGE_MS = 30_000;
 
@@ -49,29 +50,13 @@ export function useRing(count: number): number {
 }
 
 function ApprovalItem({ job }: { job: JobOut }) {
-  const api = useApi();
-  const client = useQueryClient();
-  const [confirm, setConfirm] = useState(false);
-  const settled = () => void client.invalidateQueries({ queryKey: ["approvals"] });
-  const approve = useMutation({ mutationFn: () => api.approve(job.job_id), onSettled: settled });
-  const reject = useMutation({ mutationFn: () => api.reject(job.job_id), onSettled: settled });
   const reasons = [...new Set([...job.submission_reasons, ...job.approval_reasons])];
   return (
     <li className="border-t border-dashed border-border py-2.5 first:border-t-0">
       <p className="m-0 font-medium"><Link to="/jobs/$jobId" params={{ jobId: job.job_id }}>{job.name}</Link>
         <span className="font-normal text-muted-foreground"> on {job.target}</span></p>
       {reasons.length > 0 && <p className="my-0.5 text-xs text-muted-foreground">{reasons.join("; ")}</p>}
-      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-        <Button type="button" size="sm" onClick={() => approve.mutate()} disabled={approve.isPending} aria-label={`Approve ${job.name}`}>Approve</Button>
-        {confirm ? (
-          <>
-            <Button type="button" size="sm" variant="destructive" autoFocus onClick={() => reject.mutate()}
-              aria-label={`Reject and cancel ${job.name}`}>Reject and cancel</Button>
-            <Button type="button" size="sm" variant="outline" onClick={() => setConfirm(false)}>Keep</Button>
-          </>
-        ) : <Button type="button" size="sm" variant="destructive" onClick={() => setConfirm(true)} aria-label={`Reject ${job.name}`}>Reject</Button>}
-      </div>
-      <ErrorNote error={approve.error ?? reject.error} />
+      <ApprovalActions job={job} className="mt-1.5" />
     </li>
   );
 }

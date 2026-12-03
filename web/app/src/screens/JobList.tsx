@@ -11,6 +11,7 @@ import type { JobEntry, JobOut, SetSummaryOut } from "../api/types";
 import { jobCalculation, setStateText, submittedFrom } from "../format/labels";
 import { formatLocal } from "../format/time";
 import { LastChecked, StateBadge, StatusBadge, type StatusTone } from "../ui/Badges";
+import { ApprovalActions, awaitsApproval } from "../ui/ApprovalActions";
 import { ProgressLine } from "../ui/Progress";
 import { RowTable, type Column } from "../ui/RowTable";
 import { useNow } from "../ui/useNow";
@@ -76,7 +77,8 @@ export function JobList({ entries, label, empty, expandFirst = false }: {
       fullText: (r) => (r.kind === "set" ? setCalculation(r.set) : jobCalculation(r.job)) },
     { header: "State", cell: (r) => (r.kind === "set"
       ? <StatusBadge tone={setTone(r.set)} data-testid="set-state">{setStateText(r.set)}</StatusBadge>
-      : <><StateBadge job={r.job} /><ProgressLine job={r.job} /></>) },
+      : <><StateBadge job={r.job} /><ProgressLine job={r.job} />
+        {awaitsApproval(r.job) && <ApprovalActions job={r.job} className="mt-1.5" />}</>) },
     { header: "Last checked", cell: (r) => (r.kind === "set" ? null : <LastChecked job={r.job} now={now} />) },
     { header: "Target", cell: (r) => (r.kind === "set" ? r.set.targets.join(", ") : r.job.target) },
     { header: "Submitted", className: "min-w-36 whitespace-normal", cell: (r) => (r.kind === "set" ? submitted(r.set.created_at, r.set)

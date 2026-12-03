@@ -17,6 +17,7 @@ import { OptimisationSteps } from "../results/OptimisationSteps";
 import { SpectrumView } from "../results/SpectrumView";
 import { UvVisView } from "../results/UvVisView";
 import { ErrorNote, HoldList, LastChecked, Marking, ProvisionalNote, StateBadge, StateConfirmation, StubNotice } from "../ui/Badges";
+import { ApprovalActions, awaitsApproval } from "../ui/ApprovalActions";
 import { ConfirmDialog } from "../ui/Dialog";
 import { ProgressPanel } from "../ui/Progress";
 import { useNow } from "../ui/useNow";
@@ -158,7 +159,8 @@ export function JobScreen({ jobId }: { jobId: string }) {
           <StateBadge job={j} />
           <LastChecked job={j} now={now} labelled />
           <PanelActions>
-            {!["finished", "failed", "cancelled"].includes(j.state) &&
+            {awaitsApproval(j) && <ApprovalActions job={j} size="default" />}
+            {!["finished", "failed", "cancelled"].includes(j.state) && !awaitsApproval(j) &&
               <Button type="button" variant="destructive" onClick={() => setConfirmCancel(true)}>Cancel the job</Button>}
             <Button type="button" variant="outline" onClick={() => rerun.mutate()}>Run again</Button>
             <Button asChild variant="outline"><Link to="/submit" search={{ project: j.project_id }}><Plus />New job in this project</Link></Button>
