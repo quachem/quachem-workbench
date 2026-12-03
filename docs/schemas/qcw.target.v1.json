@@ -541,7 +541,8 @@
           "default": "apptainer",
           "enum": [
             "apptainer",
-            "docker"
+            "docker",
+            "enroot"
           ],
           "title": "Runtime",
           "type": "string"

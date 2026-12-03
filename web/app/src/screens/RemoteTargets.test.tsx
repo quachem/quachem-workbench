@@ -56,6 +56,35 @@ describe("the remote-target form", () => {
       config.remote?.slurm?.partition, config.remote?.slurm?.delayed_handover]).toEqual(
       ["slurm", 8, "apptainer", ["apptainer/1.4.5"], "compute", "at_start"]);
   });
+
+  it("offers Apptainer and Pyxis with enroot for a Slurm target and sends the choice", async () => {
+    const api = new MockWorkbench();
+    const create = vi.spyOn(api, "createTarget");
+    const user = userEvent.setup();
+    render(<ApiProvider api={api}><QueryClientProvider client={new QueryClient()}>
+      <AddRemoteTarget framed /></QueryClientProvider></ApiProvider>);
+    const runtime = screen.getByRole("group", { name: "Container runtime" });
+    expect(within(runtime).getAllByRole("radio").map((r) => r.closest("label")?.textContent?.split("For a")[0]))
+      .toEqual(["Apptainer", "Pyxis and enroot"]);
+    await user.click(within(runtime).getByRole("radio", { name: /Pyxis and enroot/ }));
+    await user.type(screen.getByLabelText("Name"), "pyxis");
+    await user.type(screen.getByLabelText("Host"), "login.example.org");
+    await user.type(screen.getByLabelText("Your user name there"), "you");
+    await user.type(screen.getByLabelText("The workbench's folder there"), "/home/you/qcw");
+    await user.click(screen.getByRole("button", { name: "Add target" }));
+    await waitFor(() => expect(create).toHaveBeenCalled());
+    expect(create.mock.calls[0]?.[0].remote?.runtime).toBe("enroot");
+  });
+
+  it("offers Docker and Apptainer for a workstation", async () => {
+    const user = userEvent.setup();
+    render(<ApiProvider api={new MockWorkbench()}><QueryClientProvider client={new QueryClient()}>
+      <AddRemoteTarget framed /></QueryClientProvider></ApiProvider>);
+    await user.click(screen.getByRole("radio", { name: "Linux workstation over SSH" }));
+    const runtime = screen.getByRole("group", { name: "Container runtime" });
+    expect(within(runtime).getAllByRole("radio").map((r) => r.closest("label")?.textContent))
+      .toEqual(["Docker", "Apptainer"]);
+  });
 });
 
 function panel(target: TargetOut) {
