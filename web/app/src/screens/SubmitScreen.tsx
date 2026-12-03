@@ -6,6 +6,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 import { Field, Hint, Panel } from "@/components/app/layout";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Button } from "@/components/ui/button";
 import { OptionCard } from "@/components/ui/option-card";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -215,7 +216,7 @@ export function SubmitScreen({ project }: { project?: string }) {
               <Hint className="mt-1">Start time, priority and jobs to wait for. Left alone, the job starts as soon as the target can run it.</Hint>
               <div className="grid gap-x-6 @min-[640px]:grid-cols-2">
                 <Field label="Start" hint="Leave empty to start as soon as the target has a free slot and its run window is open.">
-                  <Input type="datetime-local" className="w-auto" value={startText} onChange={(e) => setStartText(e.target.value)} /></Field>
+                  <DateTimePicker value={startText} onChange={setStartText} placeholder="As soon as possible" /></Field>
                 <Field label="Priority" hint="Higher numbers start first within a target's queue.">
                   <Input value={d.priority} onChange={(e) => setD({ ...d, priority: e.target.value })} inputMode="numeric" className="w-24" /></Field>
               </div>

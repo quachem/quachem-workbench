@@ -110,6 +110,24 @@ describe("a job waiting for approval", () => {
   });
 });
 
+describe("scheduling a queued job", () => {
+  it("sets the start time chosen in the date and time picker", async () => {
+    const mock = setup("job-after-tonight");
+    const reschedule = vi.spyOn(mock, "reschedule");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Start at" }));
+    const picker = screen.getByRole("dialog", { name: "Choose a date and time" });
+    const time = within(picker).getByLabelText("Time");
+    await user.clear(time);
+    await user.type(time, "21:30");
+    await user.click(within(picker).getByRole("button", { name: "Set" }));
+    await user.click(screen.getByRole("button", { name: "Set start time" }));
+    const [id, at] = reschedule.mock.calls[0]!;
+    const local = new Date(at!);
+    expect([id, local.getHours(), local.getMinutes()]).toEqual(["job-after-tonight", 21, 30]);
+  });
+});
+
 describe("cancelling a job", () => {
   it("cancels a job only after the researcher confirms", async () => {
     const mock = setup("job-tonight");

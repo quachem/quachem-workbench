@@ -4,8 +4,8 @@ import { Link } from "@tanstack/react-router";
 import { Download, Plus } from "lucide-react";
 import { useState } from "react";
 import { Fieldset, Hint, Panel, PanelActions, PanelHead } from "@/components/app/layout";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { SelectBox, SelectBoxItem } from "@/components/ui/select";
 import { useApi } from "../app/api-context";
 import { useRememberProject } from "../app/current-project";
@@ -112,7 +112,7 @@ export function SetScreen({ setId }: { setId: string }) {
       {jobs.some((j) => j.state === "queued") && (
         <Fieldset legend="Schedule the queued jobs of this set">
           <div className="flex flex-wrap items-center gap-2">
-            <label className="flex items-center gap-2">Start at <Input type="datetime-local" className="w-auto" value={when} onChange={(e) => setWhen(e.target.value)} /></label>
+            <label className="flex items-center gap-2"><span className="shrink-0">Start at</span> <DateTimePicker value={when} onChange={setWhen} placeholder="Choose a time" /></label>
             <Button type="button" variant="outline" disabled={when === ""} onClick={() => reschedule.mutate(fromLocalInput(when))}>Set start time</Button>
             <Button type="button" variant="outline" onClick={() => reschedule.mutate(null)}>Start as soon as possible</Button>
           </div>

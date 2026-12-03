@@ -3,6 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { useState, type KeyboardEvent } from "react";
 import { Facts, Fieldset, Panel, PanelActions, PanelHead } from "@/components/app/layout";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { JobOut, TargetOut } from "../api/types";
@@ -77,7 +78,7 @@ function Schedule({ job }: { job: JobOut }) {
   return (
     <Fieldset legend="Schedule">
       <div className="flex flex-wrap items-end gap-2">
-        <label className="flex items-center gap-2">Start at <Input type="datetime-local" className="w-auto" value={when} onChange={(e) => setWhen(e.target.value)} /></label>
+        <label className="flex items-center gap-2"><span className="shrink-0">Start at</span> <DateTimePicker value={when} onChange={setWhen} placeholder="As soon as possible" /></label>
         <Button type="button" variant="outline" disabled={when === ""} onClick={() => reschedule.mutate(fromLocalInput(when))}>Set start time</Button>
         <Button type="button" variant="outline" disabled={job.not_before === null} onClick={() => { setWhen(""); reschedule.mutate(null); }}>Start as soon as possible</Button>
       </div>

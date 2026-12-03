@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 import { Box, PenLine, Plus, Trash2, Upload } from "lucide-react";
 import { Facts, Field, Fieldset, Hint, Panel, PanelActions, PanelHead } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
 import { SelectBox, SelectBoxItem } from "@/components/ui/select";
@@ -34,6 +35,7 @@ export function DesignGallery() {
   const [ring, setRing] = useState(0);
   const [method, setMethod] = useState("r2scan");
   const [device, setDevice] = useState("auto");
+  const [start, setStart] = useState("");
   return (
     <section aria-labelledby="design-title">
       <h1 id="design-title" className="mb-1">Components</h1>
@@ -76,6 +78,7 @@ export function DesignGallery() {
               <SelectBoxItem value="r2scan">r2SCAN-3c</SelectBoxItem><SelectBoxItem value="b3lyp">B3LYP-D3(BJ)</SelectBoxItem>
             </SelectBox></Field>
           <Field label="Small select"><SelectBox size="sm" value={device} onValueChange={setDevice}><SelectBoxItem value="auto">Automatic</SelectBoxItem><SelectBoxItem value="cpu">CPU</SelectBoxItem><SelectBoxItem value="gpu">GPU</SelectBoxItem></SelectBox></Field>
+          <Field label="Date and time"><DateTimePicker value={start} onChange={setStart} placeholder="As soon as possible" /></Field>
           <Field label="Textarea" className="md:col-span-2"><Textarea className="font-mono" rows={3} defaultValue={"O 0.0000 0.0000 0.1173\nH 0.0000 0.7572 -0.4692"} /></Field>
         </div>
       </Panel>
