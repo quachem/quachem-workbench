@@ -41,7 +41,7 @@ export function DesignGallery() {
           <Button>Submit</Button><Button><Plus aria-hidden="true" /> New job</Button><Button size="sm">Small</Button><Button disabled>Disabled</Button>
         </Row>
         <Row label="Secondary">
-          <Button variant="outline">Add another molecule</Button><Button variant="outline"><Upload aria-hidden="true" /> With an icon</Button>
+          <Button variant="outline"><Plus aria-hidden="true" /> Add another molecule</Button><Button variant="outline"><Upload aria-hidden="true" /> With an icon</Button>
           <Button variant="outline" size="sm">Small</Button><Button variant="outline" disabled>Disabled</Button>
         </Row>
         <Row label="Ghost">

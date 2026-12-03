@@ -19,7 +19,7 @@ import { isStub } from "../chem/stub";
 import { downloadText } from "../ui/download";
 import type { IrAnnotations, JobOut, ResultOut } from "../api/types";
 import { useApi } from "../app/api-context";
-import { ScaleFactorChoice } from "./ScaleFactorChoice";
+import { ScaleFactorField } from "./ScaleFactorChoice";
 import { startingFactorFor } from "../chem/startingFactor";
 import { SpectrumHover } from "./SpectrumHover";
 import { niceTicks, niceTop, RangeControls, tickLabel, useMeasuredWidth, ZoomSurface, type Range } from "../ui/chart";
@@ -131,16 +131,18 @@ export function SpectrumView({ job, out, highlightModes = [] }: { job: JobOut; o
     <div className="spectrum">
       <div className="grid grid-cols-[repeat(auto-fit,minmax(340px,1fr))] gap-4">
         <div>
-          <Field label="Frequency scale factor" htmlFor={ids.factor}>
-            <Input id={ids.factor} inputMode="decimal" value={factorText} disabled={locked} onChange={(e) => chooseFactor(e.target.value)} /></Field>
-          <ScaleFactorChoice factor={factor} offers={offers} onChoose={(f) => chooseFactor(String(f))} />
-          <Hint>Calculated harmonic frequencies are usually a few percent higher than measured ones,
-            because real vibrations are anharmonic. A scale factor below 1 corrects for this (published
-            factors are typically 0.96 to 0.98); 1 shows the frequencies unscaled. You can type any factor.</Hint>
-          <Field label="Line width (FWHM, cm⁻¹)" htmlFor={ids.fwhm}>
-            <Input id={ids.fwhm} inputMode="decimal" value={fwhmText} disabled={locked} onChange={(e) => { changed.current = true; setFwhmText(e.target.value); }} /></Field>
-          <Hint>The width of each predicted band, so close bands stay apart. {DEFAULT_FWHM_CM1} cm⁻¹ is the
-            workbench&apos;s starting value (provisional).</Hint>
+          <ScaleFactorField id={ids.factor} text={factorText} disabled={locked} onText={(e) => chooseFactor(e.target.value)}
+            factor={factor} offers={offers} onChoose={(f) => chooseFactor(String(f))} />
+          <div className="my-2.5 flex flex-col gap-1.5">
+            <label htmlFor={ids.fwhm} className="text-[13px] font-medium text-foreground">Line width (FWHM, cm⁻¹)</label>
+            <div className="flex flex-wrap items-center gap-2">
+              <Input id={ids.fwhm} className="w-28" inputMode="decimal" value={fwhmText} disabled={locked}
+                onChange={(e) => { changed.current = true; setFwhmText(e.target.value); }} />
+              <Button type="button" size="sm" variant="outline" disabled={locked || fwhm === DEFAULT_FWHM_CM1}
+                onClick={() => { changed.current = true; setFwhmText(String(DEFAULT_FWHM_CM1)); }}>Reset to {DEFAULT_FWHM_CM1}</Button>
+            </div>
+            <Hint className="my-0">The width of each predicted band; {DEFAULT_FWHM_CM1} cm⁻¹ is a provisional default.</Hint>
+          </div>
           {!valid && <Marking as="p" tone="error" role="alert">The scale factor and line width must be
             positive numbers, and the range must run from a lower to a higher wavenumber.</Marking>}
         </div>

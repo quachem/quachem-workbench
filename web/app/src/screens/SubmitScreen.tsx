@@ -4,6 +4,7 @@
 import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Plus } from "lucide-react";
 import { Field, Hint, Panel } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
 import { OptionCard } from "@/components/ui/option-card";
@@ -155,7 +156,7 @@ export function SubmitScreen({ project }: { project?: string }) {
                 onReplace={(ms) => { setD({ ...d, molecules: [...d.molecules.slice(0, i), ...ms, ...d.molecules.slice(i + 1)] }); setFocusRow(i); }}
                 onRemove={d.molecules.length > 1 ? () => setD({ ...d, molecules: d.molecules.filter((_, j) => j !== i) }) : undefined} />
             ))}
-            {!listMode && <Button type="button" variant="outline" onClick={() => setD({ ...d, molecules: [...d.molecules, emptyMolecule()] })}>Add another molecule</Button>}
+            {!listMode && <Button type="button" variant="outline" onClick={() => setD({ ...d, molecules: [...d.molecules, emptyMolecule()] })}><Plus aria-hidden="true" /> Add another molecule</Button>}
             {d.molecules.length > 1 && (
               <Field label="Job set name" hint="The molecules become one job set, so that their energies can be compared." className="max-w-md">
                 <Input value={d.setName} onChange={(e) => setD({ ...d, setName: e.target.value })} placeholder="for example, C2H4O isomers" /></Field>

@@ -48,7 +48,9 @@ function Tabs({ tabs, current, onChange }: { tabs: { id: Tab; label: string }[];
     document.getElementById(`tab-${tab.id}`)?.focus();
   };
   return (
-    <div role="tablist" className="mt-1 mb-3 flex gap-1 border-b border-border" aria-label="Result views">
+    // Sticky, so the views stay in reach while the researcher scrolls through a long result; the
+    // surface fill keeps the content from showing through, and the margins stretch it to the panel's edges.
+    <div role="tablist" className="sticky top-0 z-10 -mx-4 mt-1 mb-3 flex gap-1 border-b border-border bg-surface px-4 lg:-mx-5 lg:px-5" aria-label="Result views">
       {tabs.map((t, i) => (
         <button key={t.id} id={`tab-${t.id}`} role="tab" type="button" aria-selected={t.id === current}
           aria-controls={`panel-${t.id}`} tabIndex={t.id === current ? 0 : -1}
@@ -84,6 +86,23 @@ function Schedule({ job }: { job: JobOut }) {
       </div>
       <ErrorNote error={error} />
     </Fieldset>
+  );
+}
+
+/** The job's states in order, as a compact vertical timeline: a dot at each step on a line down the side. */
+function History({ job }: { job: JobOut }) {
+  const last = job.history.length - 1;
+  return (
+    <ol aria-label="History" className="m-0 list-none p-0">
+      {job.history.map((h, i) => (
+        <li key={`${h.state}-${h.at}`} className="relative flex flex-wrap items-baseline gap-x-3 pb-1.5 pl-5 last:pb-0">
+          {i < last && <span aria-hidden="true" className="absolute top-[0.6rem] -bottom-[0.45rem] left-[3px] w-px bg-input/40" />}
+          <span aria-hidden="true" className={`absolute top-[0.45rem] left-0 size-[7px] rounded-full ${i === last ? "bg-brand" : "bg-input"}`} />
+          <span className="min-w-[5.5rem] text-foreground">{STATE_LABEL[h.state]}</span>
+          <span className="text-muted-foreground tabular-nums">{formatLocal(h.at)}</span>
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -164,7 +183,7 @@ export function JobScreen({ jobId }: { jobId: string }) {
           {j.depends_on.length > 0 && <><dt>Starts after</dt><dd>{j.depends_on.map((id, i) => <span key={id}>{i > 0 && ", "}<Link to="/jobs/$jobId" params={{ jobId: id }}>{j.depends_on_names[i] ?? id}</Link></span>)}</dd></>}
           {j.not_before && <><dt>Start time</dt><dd>{formatLocal(j.not_before)}</dd></>}
           {j.rerun_of && <><dt>Re-run of</dt><dd><Link to="/jobs/$jobId" params={{ jobId: j.rerun_of }}>{j.rerun_of}</Link></dd></>}
-          <dt>History</dt><dd>{j.history.map((h) => `${STATE_LABEL[h.state]} ${formatLocal(h.at)}`).join(" → ")}</dd>
+          <dt>History</dt><dd><History job={j} /></dd>
           <dt>Job folder</dt><dd className="mono break-all">{j.bundle_dir}</dd>
           {j.remote_folder && <><dt>Job folder on {remoteHost(j.target, targets.data)}</dt><dd className="mono break-all">{j.remote_folder}</dd></>}
         </Facts>

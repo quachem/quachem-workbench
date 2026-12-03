@@ -497,13 +497,13 @@ export class MockWorkbench implements WorkbenchApi {
     const busy = [...this.jobsById.values()].some((j) =>
       j.out.state === "queued" || ACTIVE.includes(j.out.state));
     return { version: VERSION, pid: 4242, port: 8765, url: "http://127.0.0.1:8765",
-      started_at: iso(this.startedAt), code_dir: "~/qchem-workbench-src/src/qchem_workbench",
+      started_at: iso(this.startedAt), code_dir: "/home/researcher/qchem-workbench-src/src/qchem_workbench",
       reconciled: true, rebuilding_index: this.rebuilding,
       sleep: busy ? "sleep is prevented while jobs are queued or running"
         : "sleep is allowed: no job is queued or running",
       notifications: "desktop notifications are on", storage_problem: null,
       unavailable_targets: Object.fromEntries(this.unavailable),
-      default_projects_folder: "~/qchem-workbench" };
+      default_projects_folder: "/home/researcher/qchem-workbench" };
   }
 
   async projects(): Promise<ProjectOut[]> {
@@ -517,7 +517,7 @@ export class MockWorkbench implements WorkbenchApi {
       throw new ApiError(409, `a project named ${body.name} already exists`);
     }
     const project: ProjectOut = { project_id: this.id("prj"), name: body.name,
-      path: body.path ?? `~/qchem-workbench/${slug(body.name)}`, created_at: iso(this.clock.now()),
+      path: body.path ?? `/home/researcher/qchem-workbench/${slug(body.name)}`, created_at: iso(this.clock.now()),
       route: "interface", actor: null, available: true, job_count: 0, set_count: 0 };
     this.projectList.push(project);
     this.seq += 1;
@@ -1576,7 +1576,7 @@ export class MockWorkbench implements WorkbenchApi {
         history: [{ state: "queued", at: iso(now) }], confirmed_current: true, confirmation: "current",
         last_confirmed_at: iso(now),
         provisional_defaults: spec.method ? PROVISIONAL.filter((k) => k !== "method") : PROVISIONAL,
-        bundle_dir: `~/qchem-workbench/jobs/${spec.project_id}`, begin_at: null, unconfirmed_reason: null, result_available: false,
+        bundle_dir: `/home/researcher/qchem-workbench/jobs/${spec.project_id}`, begin_at: null, unconfirmed_reason: null, result_available: false,
         is_minimum: null, imaginary_count: null, progress: null,
       };
       const job: MockJob = { out, result: m.result, atoms: m.atoms, phaseSince: now,
@@ -1634,7 +1634,7 @@ export class MockWorkbench implements WorkbenchApi {
         provisional_defaults: seed.uv_vis_display
           ? [...PROVISIONAL, ...UV_VIS_PROVISIONAL, ...(seed.uv_vis_display.includes(" in ") ? UV_VIS_PCM_PROVISIONAL : [])].sort()
           : PROVISIONAL,
-        bundle_dir: `~/qchem-workbench/jobs/${seed.job_id}`,
+        bundle_dir: `/home/researcher/qchem-workbench/jobs/${seed.job_id}`,
         begin_at: null, unconfirmed_reason: null, result_available: seed.state === "finished",
         ...(seed.state === "finished" ? minimumMarking(stored) : { is_minimum: null, imaginary_count: null }),
         progress: null,

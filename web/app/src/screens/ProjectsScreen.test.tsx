@@ -28,7 +28,7 @@ describe("the projects page", () => {
     await user.type(screen.getByLabelText("Name"), "Keto-enol tautomers");
     await user.click(screen.getByRole("button", { name: "Create the project" }));
     const created = (await api.projects()).find((p) => p.name === "Keto-enol tautomers")!;
-    expect(created.path).toBe("~/qchem-workbench/keto-enol-tautomers");
+    expect(created.path).toBe("/home/researcher/qchem-workbench/keto-enol-tautomers");
     expect(await screen.findByText(`opened ${created.project_id}`)).toBeTruthy();
   });
 
@@ -49,7 +49,7 @@ describe("the projects page", () => {
   it("shows the folder a new project goes in as the Folder field's placeholder", async () => {
     setup();
     const field = await screen.findByLabelText("Folder (optional)");
-    await vi.waitFor(() => expect(field.getAttribute("placeholder")).toBe("~/qchem-workbench (the default)"));
+    await vi.waitFor(() => expect(field.getAttribute("placeholder")).toBe("/home/researcher/qchem-workbench (the default)"));
   });
 
   it("keeps a project's folder on one line, with the whole path in the cell's text and its title", async () => {
@@ -58,7 +58,7 @@ describe("the projects page", () => {
     const folder = row.querySelectorAll("td")[1]!;
     const shown = folder.querySelector("[title]")!;
     expect(shown.getAttribute("title")).toBe(folder.textContent);
-    expect(folder.textContent).toMatch(/^~\/qchem-workbench\//);
+    expect(folder.textContent).toMatch(/^\/home\/researcher\/qchem-workbench\//);
     expect(shown.classList.contains("truncate")).toBe(true);
   });
 });

@@ -57,24 +57,34 @@ describe("a job page's way back and on", () => {
       .toEqual(["Projects", "Thesis chapter 3", "C2H4O isomers", "vinyl alcohol"]);
   });
 
-  it("names the provisional defaults in plain words and links to the Provenance tab once, not on the Summary tab", async () => {
+  it("counts the provisional defaults in one line, names them in plain words behind a disclosure, and links to the Provenance tab", async () => {
     setup("job-vinyl-alcohol");
-    const notes = await screen.findAllByText(/^Provisional defaults, pending a chemist's review: /);
-    expect(notes).toHaveLength(1);
-    expect(notes[0]!.textContent).toMatch(/integration grid/);
-    expect(notes[0]!.textContent).not.toMatch(/grid_level/);
-    await userEvent.setup().click(await screen.findByRole("button", { name: "Provenance tab" }));
+    const lines = await screen.findAllByText(/settings? (is|are) provisional, pending a chemist's review\.$/);
+    expect(lines).toHaveLength(1);
+    const names = screen.getByTestId("provisional-names");
+    expect(names.closest("details")?.open).toBe(false);
+    expect(names.textContent).toMatch(/integration grid/);
+    expect(names.textContent).not.toMatch(/grid_level/);
+    await userEvent.setup().click(await screen.findByRole("button", { name: "See sources in Provenance" }));
     expect((await screen.findByRole("tab", { name: "Provenance" })).getAttribute("aria-selected")).toBe("true");
+  });
+});
+
+describe("a job's history", () => {
+  it("lists each state of a finished job as its own step, in order, from Queued to Finished", async () => {
+    setup("job-vinyl-alcohol");
+    const steps = within(await screen.findByRole("list", { name: "History" })).getAllByRole("listitem");
+    expect(steps.map((li) => li.textContent?.match(/^[A-Za-z ]+?(?=\d)/)?.[0])).toEqual(["Queued", "Submitted", "Running", "Finished"]);
   });
 });
 
 describe("the provisional defaults of a UV-Vis job", () => {
   it("names the UV-Vis step's settings in words that start with UV-Vis", async () => {
     setup("job-acetophenone-uvvis");
-    const note = (await screen.findAllByText(/^Provisional defaults, pending a chemist's review: /))[0]!;
-    expect(note.textContent).toMatch(/UV-Vis approximation, UV-Vis basis set, /);
-    expect(note.textContent).toMatch(/UV-Vis PCM Lebedev order/);
-    expect(note.textContent).not.toMatch(/uv vis|uv_vis/);
+    const names = await screen.findByTestId("provisional-names");
+    expect(names.textContent).toMatch(/UV-Vis approximation, UV-Vis basis set, /);
+    expect(names.textContent).toMatch(/UV-Vis PCM Lebedev order/);
+    expect(names.textContent).not.toMatch(/uv vis|uv_vis/);
   });
 });
 
