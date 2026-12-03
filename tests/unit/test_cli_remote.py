@@ -319,7 +319,9 @@ def test_image_build_then_cancel_cancels_the_slurm_build_job(cli_remote):
     with _Answering(env):
         assert _invoke("targets", "connect", "hpc", "--wait", "20")[0] == 0
     code, body = _invoke("targets", "image", "build", "hpc", "--image", "qcw-engine:0.1.0")
-    assert (code, body["target"]["image"]["state"]) == (0, "uploading")
+    # The reply reads the target after the background upload starts, so a fast run can show it
+    # already building.
+    assert code == 0 and body["target"]["image"]["state"] in ("uploading", "building")
     _until(lambda: _invoke("targets", "show", "hpc")[1]["target"]["image"]["build_job"],
            "the build job")
     code, body = _invoke("targets", "image", "build", "hpc")
