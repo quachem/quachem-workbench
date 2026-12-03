@@ -46,7 +46,7 @@ The workbench is an early preview that installs from source, and [Getting starte
 - Molecule input from SMILES, structure files, PubChem names and a 2D sketcher, with a 3D editor that runs in the app and from `qcw edit`.
 - Optimisations, harmonic frequencies, IR spectra compared with measured peaks, single points, and isomer ranking across a job set, for closed-shell organic molecules in the gas phase.
 - Six methods (r2SCAN-3c, B3LYP-D3(BJ), PBE0-D3(BJ), ωB97X-3c, ωB97X-V and Hartree-Fock), with every chemistry default marked provisional until a chemist reviews it.
-- Jobs on this computer's GPU or CPU, on Linux workstations over SSH, and on Slurm clusters with Apptainer, with a queue, approvals and scheduled starts.
+- Jobs on this computer's GPU or CPU, on Linux workstations over SSH, and on Slurm clusters with Apptainer, or with Pyxis and enroot (its real-engine check on a cluster is still to come), with a queue, approvals and scheduled starts.
 - Exports with a generated methods paragraph, and the provenance of every result.
 - A command line with an interactive mode for people and a non-interactive mode (`--actor`, `--no-input` or `--json`) for agents and scripts.
 

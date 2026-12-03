@@ -34,6 +34,8 @@ Each licence was read from the project's repository or the package metadata (`do
 | Other host packages in `uv.lock`, and pypdf | MIT, ISC, BSD, MIT-CMU, PSF-2.0 or Apache-2.0 from metadata; certifi and bidict MPL-2.0; [tzdata](https://github.com/python/tzdata/blob/0d4342c29e1f64211181cf8ad2276cfa59c094ce/LICENSE) Apache-2.0 | |
 | PubChem PUG REST | US government service, [NCBI policies](https://www.ncbi.nlm.nih.gov/home/about/policies/) | See "Molecule name lookup". |
 | Apptainer | BSD-3-Clause plus LBNL, [LICENSE.md](https://github.com/apptainer/apptainer/blob/264417fc7e6ed2e2392de72c7f8ad7bf11c5fb1c/LICENSE.md) | Run on remote targets, never distributed. |
+| Pyxis, enroot | Apache-2.0 ([pyxis](https://github.com/NVIDIA/pyxis/blob/0acccbe437027aa9b068362d8b475ecef5f0c7ee/LICENSE), [enroot](https://github.com/NVIDIA/enroot/blob/93864d643c67275b496088b5864a22fd309d5139/LICENSE)), read 2026-12-03 | The site's own software on remote targets, never distributed. |
+| squashfs-tools | GPL-2.0, [COPYING](https://github.com/plougher/squashfs-tools/blob/401c5785a8a7c0e5dddcb8ac31ae15304c3edf33/COPYING), read 2026-12-03 | Runs on remote targets, and in the Slurm test cluster's image (test infrastructure only, never distributed). |
 
 **Unidecode.** basis-set-exchange imports Unidecode whenever it loads, so r2SCAN-3c and ωB97X-3c jobs load a GPL module they never call. Its pull request [#386](https://github.com/MolSSI-BSE/basis_set_exchange/pull/386) drops Unidecode; move the pin to the first release that includes it.
 
@@ -340,7 +342,7 @@ The runner appends progress to `output/progress.jsonl`, because the engine conta
 
 ### The containerised Slurm test cluster
 
-In `container/slurm-test/` the compute node has `CAP_SYS_ADMIN`, AppArmor unconfined and a writable `/sys/fs/cgroup`, because slurmd creates its own cgroup scope without systemd, and Docker's init is PID 1, because Slurm reads PID 1's cgroup as the root. Slurm, munge and MariaDB are GPL; the project publishes only the Dockerfile and reaches the cluster over SSH, so its licence is unaffected ([GPL FAQ](https://www.gnu.org/licenses/gpl-faq.html#MereAggregation)).
+In `container/slurm-test/` the compute node has `CAP_SYS_ADMIN`, AppArmor unconfined and a writable `/sys/fs/cgroup`, because slurmd creates its own cgroup scope without systemd, and Docker's init is PID 1, because Slurm reads PID 1's cgroup as the root. The image also has squashfs-tools, pinned like the other packages, and an `srun` shim beside the `apptainer` shim: for a call with `--container-image` it checks the options a job script writes, records them, and either stands in for the container start or, when the image's `/qcw-image` marker differs, runs the command on the node as Pyxis does after a failed start; any other `srun` call goes to Slurm's own. Slurm, munge, MariaDB and squashfs-tools are GPL; the project publishes only the Dockerfile and reaches the cluster over SSH, so its licence is unaffected ([GPL FAQ](https://www.gnu.org/licenses/gpl-faq.html#MereAggregation)).
 
 ### Interface styles, components and bundle budgets
 
