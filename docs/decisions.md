@@ -296,7 +296,7 @@ The stub engine writes made-up, labelled results. The service offers the `stub` 
 
 ### Remote commands
 
-Remote commands are words from `A-Za-z0-9_@%+=:,./-` joined by single spaces (`remote/commands.py`), so no shell needs quoting and the guard script can check them word by word. Files move as tar over exec channels, because a forced `command=` key cannot allow SFTP command by command. Batch scripts carry `--no-requeue`, because a requeued job would run again over its own output. A transport error never fails a remote job, because the command may have taken effect. Workstations run the engine with Docker or Apptainer and Slurm jobs with Apptainer; Podman, and clusters that offer only Pyxis and enroot, are not supported.
+Remote commands are words from `A-Za-z0-9_@%+=:,./-` joined by single spaces (`remote/commands.py`), so no shell needs quoting and the guard script can check them word by word. Files move as tar over exec channels, because a forced `command=` key cannot allow SFTP command by command. Batch scripts carry `--no-requeue`, because a requeued job would run again over its own output. A transport error never fails a remote job, because the command may have taken effect. Workstations run the engine with Docker or Apptainer, and Slurm jobs run it with Apptainer or with Pyxis and enroot; Podman is not supported.
 
 ### Polling Slurm and reconciling after a drop
 
@@ -320,7 +320,19 @@ A job with any actor label never uses the automation host, and a labelled reques
 
 ### Engine images on remote targets
 
-Apptainer builds run in a Slurm job, because login nodes are shared. The build job asks for 4 CPUs, 8 GB of memory and 2 hours (`BUILD_CPUS, BUILD_MEMORY, BUILD_TIME` in `remote/images.py`, provisional), and neither the code nor its history records a reason for these values. The SIF is named by the Docker image ID, so a cluster result names the same image as a local one, and its size, time and SHA-256 are checked before each job.
+Apptainer builds run in a Slurm job, because login nodes are shared. The build job asks for 4 CPUs, 8 GB of memory and 2 hours (`BUILD_CPUS, BUILD_MEMORY, BUILD_TIME` in `remote/images.py`, provisional), and neither the code nor its history records a reason for these values. The image file (a SIF, or a `.sqsh` for enroot) is named by the Docker image ID, so a cluster result names the same image as a local one, and its size, time and SHA-256 are checked before each job.
+
+### Pyxis and enroot on Slurm
+
+Some university Slurm clusters run containers only through Pyxis and enroot (`srun --container-image=<file>.sqsh`), so a Slurm target's `runtime` may be `enroot`. SSH workstations keep Docker or Apptainer, because Pyxis runs containers only through `srun`. Probes on such a cluster set the design ([evidence](evidence/2026-12-03-pyxis-enroot-probes/README.md)):
+
+- `enroot import` fails on the compute nodes, so the workbench exports the engine image as one flat root filesystem (`docker create`, `docker export`), and a Slurm build job packs it with `mksquashfs -all-root -comp zstd` on the node's local disk. The job empties `etc/fstab`, because enroot mounts its entries, and writes the image's environment to `etc/environment`, which enroot reads.
+- Environment values may hold spaces, `<` and `>` besides the plain word characters, because the CUDA base image's `NVIDIA_REQUIRE_CUDA` holds them and `enroot import` writes it the same way. `$`, quotes and backslashes are refused on this computer and again in the build job.
+- A job mounts `/etc/slurm` when the node has it, because the site's task prolog runs inside the container. It runs the image read-only and without the home folder, and adds `--container-unshare=net` when `isolate_network` is on.
+- When the container fails to start, Pyxis runs the command on the node itself, so the job checks that `/qcw-image` names the image ID and exits 97 otherwise, which the workbench reports as a failure of its own. A `.sqsh` named in the settings needs the same `/qcw-image` marker, naming the image ID that its `.digest` file holds.
+- The target check reports `srun`, `enroot` and `mksquashfs` without requiring them, because login nodes may lack them.
+
+Documented limits: old images are not deleted, and each engine version adds a file of about 4–5 GB. GPUs through enroot are untested until a cluster with supported GPUs is available. A site whose compute nodes lack `mksquashfs` cannot build the image, and the image state says so. The real engine has not yet run through enroot: the probes, the unit tests and the test cluster's tests cover the build and the job line, and a manual check (a water single point and an optimisation with frequencies, compared with the same jobs run locally) is still to come.
 
 ### Live progress of running jobs
 

@@ -774,20 +774,28 @@ def cli_env(cli_client, completed_result, monkeypatch):
 IMAGE_ID = "sha256:" + "c" * 64
 
 
+ENGINE_ENV = ["PATH=/opt/venv/bin:/usr/local/cuda/bin:/usr/bin:/bin",
+              "NVIDIA_REQUIRE_CUDA=cuda>=12.6 brand=tesla,driver>=470,driver<471",
+              "HOME=/home/qcw", "CUPY_CACHE_DIR=/cache/cupy"]
+
+
 def local_docker(archive: bytes, saved: list | None = None, size: int | None = None,
-                 save_waits=None):
+                 save_waits=None, env: list | None = None):
     """A stand-in for the local docker CLI: `image inspect` gives IMAGE_ID for --format
-    {{.Id}} and the image's size for --format {{.Size}} (len(archive) unless size is given),
-    and `save -o FILE` writes `archive` to FILE, as docker save does. `saved` collects the
-    archive paths and `calls` on the returned function every command. `run.popen` stands in
-    for subprocess.Popen, which runs docker save: with save_waits (a threading.Event) the save
-    goes on until the event is set or the process is killed."""
+    {{.Id}}, the image's size for --format {{.Size}} (len(archive) unless size is given) and
+    `env` (ENGINE_ENV by default) for --format {{json .Config.Env}}. `save -o FILE` and `export
+    -o FILE CONTAINER` write `archive` to FILE, as docker save and docker export do; `create`
+    prints a container ID and `rm` succeeds. `saved` collects the archive paths and `calls` on
+    the returned function every command. `run.popen` stands in for subprocess.Popen, which runs
+    docker save and docker export: with save_waits (a threading.Event) the command goes on
+    until the event is set or the process is killed."""
+    import json
     import subprocess
 
     class Popen:
         def __init__(self, args, **kwargs):
             run.calls.append(list(args))
-            assert args[1:3] == ["save", "-o"]
+            assert args[1:3] in (["save", "-o"], ["export", "-o"])
             self.path, self.returncode, self.killed = Path(args[3]), None, False
 
         def communicate(self, timeout=None):
@@ -809,9 +817,14 @@ def local_docker(archive: bytes, saved: list | None = None, size: int | None = N
     def run(args, **kwargs):
         run.calls.append(list(args))
         if args[1:3] == ["image", "inspect"]:
-            out = IMAGE_ID if args[4] == "{{.Id}}" else str(len(archive) if size is None
-                                                            else size)
+            out = {"{{.Id}}": IMAGE_ID,
+                   "{{json .Config.Env}}": json.dumps(ENGINE_ENV if env is None else env)
+                   }.get(args[4], str(len(archive) if size is None else size))
             return subprocess.CompletedProcess(args, 0, stdout=out + "\n", stderr="")
+        if args[1] == "create":
+            return subprocess.CompletedProcess(args, 0, stdout="f" * 64 + "\n", stderr="")
+        if args[1] == "rm":
+            return subprocess.CompletedProcess(args, 0, stdout="", stderr="")
         assert args[1:3] == ["save", "-o"]
         Path(args[3]).write_bytes(archive)
         if saved is not None:

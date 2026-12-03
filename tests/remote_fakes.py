@@ -311,10 +311,12 @@ class FakeCluster:
     # Image builds -------------------------------------------------------------------------
 
     def complete_image_build(self, sif: str, image_id: str, rc: int = 0) -> None:
-        """Finish the latest image build the way its build script does: on success the SIF and
-        its digest file appear under their final names, and the exit code goes to the exit
-        file the script names. A failed build leaves no SIF."""
-        stem = sif.rsplit("/", 1)[1].removesuffix(".sif").removeprefix("qcw-engine-")
+        """Finish the latest image build the way its build script does: on success the image
+        file (a SIF or a .sqsh file) and its digest file appear under their final names, and
+        the exit code goes to the exit file the script names. A failed build leaves no image
+        file."""
+        stem = (sif.rsplit("/", 1)[1].removesuffix(".sif").removesuffix(".sqsh")
+                .removeprefix("qcw-engine-"))
         scripts = [j.script for j in self.jobs.values() if j.name == f"qcw-image-{stem}"]
         scripts += [b.split()[2] for b in self.image_builds if f"build-{stem}" in b]
         text = self.path(scripts[-1]).read_text(encoding="utf-8")
@@ -653,8 +655,8 @@ class FakeCluster:
 
     def _probe(self, script: str) -> tuple[bytes, str, int]:
         lines = [f"user={self.user}", "cpus=32"]
-        tools = (["sbatch", "squeue", "sacct", "scancel", "scontrol", "tar", "apptainer",
-                  "setsid"] if self.kind == "slurm"
+        tools = (["sbatch", "squeue", "sacct", "scancel", "scontrol", "srun", "tar",
+                  "apptainer", "setsid"] if self.kind == "slurm"
                  else ["tar", "docker", "apptainer", "setsid", "nvidia-smi"])
         lines += [f"tool={t}" for t in tools]
         if self.kind == "ssh":

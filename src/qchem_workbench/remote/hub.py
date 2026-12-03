@@ -377,14 +377,15 @@ class ConnectionHub:
                 link.facts = parse_probe(result.text)
 
     def image_path(self, name: str) -> str | None:
-        """The SIF file an Apptainer target runs: the one in its settings, or the last one the
-        workbench built and checked (remote/images.py, ready_state). A rebuild that runs or
-        failed leaves that one in use, and a partial file is never used."""
+        """The image file an Apptainer target (a SIF file) or an enroot target (a .sqsh file)
+        runs: the one in its settings, or the last one the workbench built and checked
+        (remote/images.py, ready_state). A rebuild that runs or failed leaves that one in use,
+        and a partial file is never used. A Docker target runs an image reference instead."""
         from .images import ready_state
 
         remote = self.config(name).remote
         assert remote is not None
-        if remote.runtime != "apptainer":
+        if remote.runtime not in ("apptainer", "enroot"):
             return None
         if remote.image is not None:
             return remote.image
