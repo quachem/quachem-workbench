@@ -2,6 +2,12 @@
 
 Each release has one entry, newest first, written from its GitHub release notes. The steps for a release are in [RELEASING.md](RELEASING.md).
 
+## Unreleased
+
+### Fixes
+
+- A sign-in to a cluster that takes longer than 30 seconds, such as an interactive or CILogon login, no longer fails with a timeout. Tests: `tests/unit/test_remote_session.py`.
+
 ## 0.4.0 (early preview)
 
 Quachem Workbench 0.4.0 adds the UV-Vis interface: a UV-Vis spectrum tab on the job page and a UV-Vis step in the New job form. It also fixes two bugs, one of which lets a stale save overwrite a newer one in releases up to 0.3.0. The UV-Vis results are not yet validated against reference data. The engine inputs are unchanged since 0.3.0, so `ENGINE_VERSION` stays 0.3.0 and this release needs no `qcw engine build` if you built the 0.3.0 engine. [Release notes on GitHub](https://github.com/quachem/quachem-workbench/releases/tag/v0.4.0).
