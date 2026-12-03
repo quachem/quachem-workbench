@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useState } from "react";
 import { Field, Hint } from "@/components/app/layout";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { SelectBox, SelectBoxItem } from "@/components/ui/select";
 import type { MethodsOut } from "../api/types";
 import { useApi } from "../app/api-context";
 import { ErrorNote } from "../ui/Badges";
@@ -84,10 +84,10 @@ export function UvVisStep({ value: v, molecules, onChange, onBasisProblem }: {
         <div role="group" aria-label="UV-Vis settings" className="mt-3 grid gap-x-5 border-l-2 border-brand pl-4 @min-[640px]:grid-cols-2">
           <div>
             <Field label="UV-Vis method" htmlFor={ids.method}>
-              <NativeSelect id={ids.method} value={v.method ?? ""} onChange={(e) => set({ method: e.target.value || null, basis: null })}>
-                <NativeSelectOption value="">Default: {data.uv_vis_methods.find((m) => m.name === defaultMethod)?.display ?? defaultMethod}{provisionalMark(dv.method)}</NativeSelectOption>
-                {data.uv_vis_methods.filter((m) => m.name !== defaultMethod).map((m) => <NativeSelectOption key={m.name} value={m.name}>{m.display}</NativeSelectOption>)}
-              </NativeSelect></Field>
+              <SelectBox id={ids.method} value={v.method ?? ""} onValueChange={(value) => set({ method: value || null, basis: null })}>
+                <SelectBoxItem value="">Default: {data.uv_vis_methods.find((m) => m.name === defaultMethod)?.display ?? defaultMethod}{provisionalMark(dv.method)}</SelectBoxItem>
+                {data.uv_vis_methods.filter((m) => m.name !== defaultMethod).map((m) => <SelectBoxItem key={m.name} value={m.name}>{m.display}</SelectBoxItem>)}
+              </SelectBox></Field>
             {chosen && <Hint>{chosen.notes}</Hint>}
             {data.uv_vis_refused.length > 0 && (
               <details className="my-1 text-xs text-muted-foreground">
@@ -114,17 +114,17 @@ export function UvVisStep({ value: v, molecules, onChange, onBasisProblem }: {
             <Input id={ids.nm} className="w-24" inputMode="decimal" value={nmText}
               onChange={(e) => { setNmText(e.target.value); set({ minWavelengthNm: parseNumber(e.target.value) }); }} /></Field>
           <Field label="Spin" htmlFor={ids.spin}>
-            <NativeSelect id={ids.spin} value={v.spin ?? ""} onChange={(e) => set({ spin: (e.target.value || null) as UvVisChoice["spin"] })}>
-              <NativeSelectOption value="">Default: {SPIN[defaultSpin] ?? defaultSpin}{provisionalMark(dv.spin)}</NativeSelectOption>
-              <NativeSelectOption value="triplet">{SPIN.triplet}</NativeSelectOption>
-              <NativeSelectOption value="both">{SPIN.both}</NativeSelectOption>
-            </NativeSelect></Field>
+            <SelectBox id={ids.spin} value={v.spin ?? ""} onValueChange={(value) => set({ spin: (value || null) as UvVisChoice["spin"] })}>
+              <SelectBoxItem value="">Default: {SPIN[defaultSpin] ?? defaultSpin}{provisionalMark(dv.spin)}</SelectBoxItem>
+              <SelectBoxItem value="triplet">{SPIN.triplet}</SelectBoxItem>
+              <SelectBoxItem value="both">{SPIN.both}</SelectBoxItem>
+            </SelectBox></Field>
           <Field label="Approximation" htmlFor={ids.approximation}>
-            <NativeSelect id={ids.approximation} value={v.approximation ?? ""}
-              onChange={(e) => set({ approximation: (e.target.value || null) as UvVisChoice["approximation"] })}>
-              <NativeSelectOption value="">Default: {APPROXIMATION[defaultApproximation] ?? defaultApproximation}{provisionalMark(dv.approximation)}</NativeSelectOption>
-              <NativeSelectOption value="tda">{APPROXIMATION.tda}</NativeSelectOption>
-            </NativeSelect></Field>
+            <SelectBox id={ids.approximation} value={v.approximation ?? ""}
+              onValueChange={(value) => set({ approximation: (value || null) as UvVisChoice["approximation"] })}>
+              <SelectBoxItem value="">Default: {APPROXIMATION[defaultApproximation] ?? defaultApproximation}{provisionalMark(dv.approximation)}</SelectBoxItem>
+              <SelectBoxItem value="tda">{APPROXIMATION.tda}</SelectBoxItem>
+            </SelectBox></Field>
           <div className="@min-[640px]:col-span-2">
             <Field label="Solvent of your measurement" htmlFor={ids.search}
               hint={v.solvent === null ? "None (gas phase) is chosen. Pick the solvent of your measurement to compare the spectrum with it." : `Chosen: ${v.solvent}, with the ${solventModel} solvent model.`}>

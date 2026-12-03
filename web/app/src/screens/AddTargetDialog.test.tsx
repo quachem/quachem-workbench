@@ -42,7 +42,7 @@ describe("adding a target from the New job form", () => {
     await screen.findByRole("textbox", { name: "SMILES" });
     const dialog = await addClusterB(user);
     await user.click(await within(dialog).findByRole("button", { name: "Done" }));
-    await waitFor(() => expect((screen.getByLabelText("Target") as HTMLSelectElement).value).toBe("cluster-b"));
+    await waitFor(() => expect(screen.getByLabelText("Target").textContent).toBe("cluster-b"));
     expect(screen.queryByRole("dialog", { name: "Add a target" })).toBeNull();
   });
 

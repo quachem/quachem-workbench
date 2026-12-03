@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Fieldset, Hint, Panel, PanelActions, PanelHead } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { SelectBox, SelectBoxItem } from "@/components/ui/select";
 import { useApi } from "../app/api-context";
 import { useRememberProject } from "../app/current-project";
 import { Breadcrumbs } from "../ui/Breadcrumbs";
@@ -61,8 +61,8 @@ export function SetScreen({ setId }: { setId: string }) {
       <PanelHead>
         <h1 id="set-title">{set.data?.name ?? "Job set"}</h1>
         <PanelActions>
-          <label className="flex items-center gap-2">Units <span className="w-32"><NativeSelect value={unit} onChange={(e) => setUnit(e.target.value as EnergyUnit)}>
-            <NativeSelectOption>kJ/mol</NativeSelectOption><NativeSelectOption>kcal/mol</NativeSelectOption><NativeSelectOption>eV</NativeSelectOption></NativeSelect></span></label>
+          <label className="flex items-center gap-2">Units <span className="w-32"><SelectBox value={unit} onValueChange={(value) => setUnit(value as EnergyUnit)}>
+            <SelectBoxItem value="kJ/mol">kJ/mol</SelectBoxItem><SelectBoxItem value="kcal/mol">kcal/mol</SelectBoxItem><SelectBoxItem value="eV">eV</SelectBoxItem></SelectBox></span></label>
           {projectId && <Button asChild variant="outline"><Link to="/submit" search={{ project: projectId }}><Plus />New job in this project</Link></Button>}
         </PanelActions>
       </PanelHead>

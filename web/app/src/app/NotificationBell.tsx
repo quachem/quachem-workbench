@@ -1,12 +1,13 @@
-// The bell in the top bar: how many things wait for the researcher (login prompts of remote
+// The bell in the top bar (its list on the non-modal Popover): how many things wait for the researcher (login prompts of remote
 // targets and jobs waiting for approval), each answerable from the list the bell opens. The bell
 // shakes once and its count pulses when a new item arrives, and nudges about every 30 seconds
 // while items wait; theme.css leaves the motion out under prefers-reduced-motion.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Bell } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { forwardRef, useEffect, useRef, useState, type ComponentProps } from "react";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import type { JobOut } from "../api/types";
 import { useApi } from "./api-context";
@@ -15,21 +16,21 @@ import { PromptList, useWaitingPrompts } from "../live/LoginPrompts";
 
 export const NUDGE_MS = 30_000;
 
-/** The bell button alone: the count badge, and `ring`, which restarts the shake and pulse each time it changes. */
-export function BellButton({ count, ring = 0, expanded, controls, onClick }: { count: number; ring?: number; expanded?: boolean;
-  controls?: string; onClick?: () => void }) {
-  const label = count === 0 ? "Nothing waits for you" : `${count} ${count === 1 ? "item waits" : "items wait"} for you`;
-  return (
-    <Button type="button" variant="outline" size="icon" className="relative size-8 rounded-full" aria-label={label} title={label}
-      aria-expanded={expanded} aria-controls={controls} aria-haspopup="dialog" onClick={onClick}>
-      <Bell key={`bell-${ring}`} aria-hidden="true" className={cn(ring > 0 && count > 0 && "qcw-bell-shake")} />
-      {count > 0 && (
-        <span key={`badge-${ring}`} aria-hidden="true" className={cn("absolute -top-1 -right-1 min-w-4 rounded-full bg-review px-1 text-center font-mono text-[10px] leading-4 font-semibold text-surface",
-          ring > 0 && "qcw-badge-pulse")}>{count}</span>
-      )}
-    </Button>
-  );
-}
+/** The bell button alone: the count badge, and `ring`, which restarts the shake and pulse each time it changes.
+ *  It passes other props and its ref to the button, so a PopoverTrigger can use it as its child. */
+export const BellButton = forwardRef<HTMLButtonElement, { count: number; ring?: number } & ComponentProps<"button">>(
+  function BellButton({ count, ring = 0, ...props }, ref) {
+    const label = count === 0 ? "Nothing waits for you" : `${count} ${count === 1 ? "item waits" : "items wait"} for you`;
+    return (
+      <Button ref={ref} type="button" variant="outline" size="icon" className="relative size-8 rounded-full" aria-label={label} title={label} {...props}>
+        <Bell key={`bell-${ring}`} aria-hidden="true" className={cn(ring > 0 && count > 0 && "qcw-bell-shake")} />
+        {count > 0 && (
+          <span key={`badge-${ring}`} aria-hidden="true" className={cn("absolute -top-1 -right-1 min-w-4 rounded-full bg-review px-1 text-center font-mono text-[10px] leading-4 font-semibold text-surface",
+            ring > 0 && "qcw-badge-pulse")}>{count}</span>
+        )}
+      </Button>
+    );
+  });
 
 /** Restarts the bell's motion when the count rises, and every NUDGE_MS while anything waits. */
 export function useRing(count: number): number {
@@ -75,7 +76,7 @@ function ApprovalItem({ job }: { job: JobOut }) {
   );
 }
 
-/** The bell with its list. The list closes on Escape, on a click outside it, and from the bell again. */
+/** The bell with its list, on the non-modal Popover: Escape, a click outside and the bell again close it. */
 export function NotificationBell() {
   const api = useApi();
   const { prompts, onAnswer, onCancel, error } = useWaitingPrompts();
@@ -84,28 +85,11 @@ export function NotificationBell() {
   const count = prompts.length + jobs.length;
   const ring = useRing(count);
   const [open, setOpen] = useState(false);
-  const panelId = useId();
-  const root = useRef<HTMLDivElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    panel.current?.focus();
-    const outside = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
-    const escape = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setOpen(false);
-      root.current?.querySelector("button")?.focus();
-    };
-    document.addEventListener("pointerdown", outside);
-    document.addEventListener("keydown", escape);
-    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
-  }, [open]);
   return (
-    <div ref={root} className="relative">
-      <BellButton count={count} ring={ring} expanded={open} controls={panelId} onClick={() => setOpen(!open)} />
-      {open && (
-        <div ref={panel} id={panelId} role="dialog" aria-label="Waiting for you" tabIndex={-1}
-          className="absolute top-full right-0 z-40 mt-2 max-h-[min(80vh,40rem)] w-[min(92vw,26rem)] overflow-y-auto rounded-xl border border-border bg-surface p-3 text-sm shadow-raised outline-none">
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild><BellButton count={count} ring={ring} /></PopoverTrigger>
+      <PopoverContent align="end" aria-label="Waiting for you"
+        className="max-h-[min(80vh,40rem)] w-[min(92vw,26rem)] overflow-y-auto">
           {count === 0 && <p className="m-0 text-muted-foreground">Nothing waits for you.</p>}
           {prompts.length > 0 && (
             <section aria-label="Logins">
@@ -121,8 +105,7 @@ export function NotificationBell() {
               <Link to="/approvals" className="text-xs" onClick={() => setOpen(false)}>Open Approvals</Link>
             </section>
           )}
-        </div>
-      )}
-    </div>
+      </PopoverContent>
+    </Popover>
   );
 }

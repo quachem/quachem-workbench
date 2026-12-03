@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { OptionCard } from "@/components/ui/option-card";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { SelectBox, SelectBoxItem, SelectSeparator } from "@/components/ui/select";
 import { useApi } from "../app/api-context";
 import { TASK_LABEL } from "../format/labels";
 import { fromLocalInput } from "../format/time";
@@ -139,14 +139,14 @@ export function SubmitScreen({ project }: { project?: string }) {
         <div className="flex min-w-0 flex-col gap-4">
           <Section n={1} title="Molecules" id="submit-molecules">
             <Field label="Project" className="max-w-md">
-              <NativeSelect value={chosen} onChange={(e) => {
-                if (e.target.value === NEW_PROJECT) setAddingProject(true);
-                else setD({ ...d, project: e.target.value, after: [] });
+              <SelectBox value={chosen} onValueChange={(value) => {
+                if (value === NEW_PROJECT) setAddingProject(true);
+                else setD({ ...d, project: value, after: [] });
               }}>
-                {(projects.data ?? []).map((p) => <NativeSelectOption key={p.project_id} value={p.project_id}>{p.name}</NativeSelectOption>)}
-                <hr />
-                <NativeSelectOption value={NEW_PROJECT}>New project…</NativeSelectOption>
-              </NativeSelect></Field>
+                {(projects.data ?? []).map((p) => <SelectBoxItem key={p.project_id} value={p.project_id}>{p.name}</SelectBoxItem>)}
+                <SelectSeparator />
+                <SelectBoxItem value={NEW_PROJECT}>New project…</SelectBoxItem>
+              </SelectBox></Field>
             <SegmentedControl label="How to enter the molecules" name="molecule-mode" className="my-2" value={listMode}
               options={[{ value: false, label: "One molecule per row" }, { value: true, label: "List of molecules" }]}
               onChange={(list) => {
@@ -197,18 +197,18 @@ export function SubmitScreen({ project }: { project?: string }) {
             <div className="grid gap-x-6 @min-[640px]:grid-cols-2">
               <div>
                 <Field label="Target">
-                  <NativeSelect value={target} onChange={(e) => setD({ ...d, target: e.target.value })}>
+                  <SelectBox value={target} onValueChange={(value) => setD({ ...d, target: value })}>
                     {targets.data
-                      ? targets.data.map((t) => <NativeSelectOption key={t.name} value={t.name}>{targetLabel(t)}</NativeSelectOption>)
-                      : <NativeSelectOption value="local">local</NativeSelectOption>}
-                  </NativeSelect></Field>
+                      ? targets.data.map((t) => <SelectBoxItem key={t.name} value={t.name}>{targetLabel(t)}</SelectBoxItem>)
+                      : <SelectBoxItem value="local">local</SelectBoxItem>}
+                  </SelectBox></Field>
                 <Button type="button" variant="outline" size="sm" onClick={() => setAddingTarget(true)}>Add a target</Button>
               </div>
               <Field label="Device" hint="Automatic uses the GPU when it can run the method, otherwise the CPU.">
-                <NativeSelect value={d.device} onChange={(e) => setD({ ...d, device: e.target.value as Draft["device"] })}>
-                  <NativeSelectOption value="auto">Automatic</NativeSelectOption>
-                  <NativeSelectOption value="cpu">CPU</NativeSelectOption><NativeSelectOption value="gpu">GPU</NativeSelectOption>
-                </NativeSelect></Field>
+                <SelectBox value={d.device} onValueChange={(value) => setD({ ...d, device: value as Draft["device"] })}>
+                  <SelectBoxItem value="auto">Automatic</SelectBoxItem>
+                  <SelectBoxItem value="cpu">CPU</SelectBoxItem><SelectBoxItem value="gpu">GPU</SelectBoxItem>
+                </SelectBox></Field>
             </div>
             <details className="mt-4 border-t border-border pt-3" open={schedulingOpen} onToggle={(e) => setSchedulingOpen(e.currentTarget.open)}>
               <summary className="w-fit font-medium">Scheduling</summary>

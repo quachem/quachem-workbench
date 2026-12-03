@@ -7,7 +7,7 @@ import { Facts, Field, Fieldset, Hint, Panel, PanelActions, PanelHead } from "@/
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { SelectBox, SelectBoxItem } from "@/components/ui/select";
 import { OptionCard } from "@/components/ui/option-card";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Textarea } from "@/components/ui/textarea";
@@ -32,6 +32,8 @@ export function DesignGallery() {
   const [task, setTask] = useState("opt-freq");
   const [on, setOn] = useState(true);
   const [ring, setRing] = useState(0);
+  const [method, setMethod] = useState("r2scan");
+  const [device, setDevice] = useState("auto");
   return (
     <section aria-labelledby="design-title">
       <h1 id="design-title" className="mb-1">Components</h1>
@@ -70,10 +72,10 @@ export function DesignGallery() {
           <Field label="Invalid"><Input defaultValue="1.2.3" aria-invalid /></Field>
           <Field label="Disabled"><Input defaultValue="Name lookup is off" disabled /></Field>
           <Field label="Select">
-            <NativeSelect defaultValue="r2scan">
-              <NativeSelectOption value="r2scan">r2SCAN-3c</NativeSelectOption><NativeSelectOption value="b3lyp">B3LYP-D3(BJ)</NativeSelectOption>
-            </NativeSelect></Field>
-          <Field label="Small select"><NativeSelect size="sm" defaultValue="a"><NativeSelectOption value="a">Automatic</NativeSelectOption></NativeSelect></Field>
+            <SelectBox value={method} onValueChange={setMethod}>
+              <SelectBoxItem value="r2scan">r2SCAN-3c</SelectBoxItem><SelectBoxItem value="b3lyp">B3LYP-D3(BJ)</SelectBoxItem>
+            </SelectBox></Field>
+          <Field label="Small select"><SelectBox size="sm" value={device} onValueChange={setDevice}><SelectBoxItem value="auto">Automatic</SelectBoxItem><SelectBoxItem value="cpu">CPU</SelectBoxItem><SelectBoxItem value="gpu">GPU</SelectBoxItem></SelectBox></Field>
           <Field label="Textarea" className="md:col-span-2"><Textarea className="font-mono" rows={3} defaultValue={"O 0.0000 0.0000 0.1173\nH 0.0000 0.7572 -0.4692"} /></Field>
         </div>
       </Panel>

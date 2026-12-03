@@ -10,6 +10,7 @@ import { LinkStore, LiveProvider } from "../live/LiveProvider";
 import { LOOKUP_NOTICE } from "../submit/MoleculeSources";
 import type { TargetOut } from "../api/types";
 import { SubmitScreen, targetLabel } from "./SubmitScreen";
+import { choose, optionNames } from "../test/select";
 
 function show(live = false) {
   const api = new MockWorkbench({ clock: { now: () => Date.parse("2026-11-24T09:00:00Z") } });
@@ -120,15 +121,15 @@ describe("the Project list", () => {
   it("creates a project from its New project item and chooses it", async () => {
     const { api } = show();
     const user = userEvent.setup();
-    const list = (await screen.findByLabelText("Project")) as HTMLSelectElement;
-    await waitFor(() => expect(list.value).toBe("prj-thesis"));
-    await user.selectOptions(list, "New project…");
+    const list = await screen.findByLabelText("Project");
+    await waitFor(() => expect(list.textContent).toBe("Thesis chapter 3"));
+    await choose(user, list, "New project…");
     const dialog = screen.getByRole("dialog", { name: "New project" });
     await user.type(within(dialog).getByLabelText("Name"), "Keto-enol tautomers");
     await user.click(within(dialog).getByRole("button", { name: "Create the project" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "New project" })).toBeNull());
-    const created = (await api.projects()).find((p) => p.name === "Keto-enol tautomers")!;
-    await waitFor(() => expect(list.value).toBe(created.project_id));
+    expect((await api.projects()).map((p) => p.name)).toContain("Keto-enol tautomers");
+    await waitFor(() => expect(list.textContent).toBe("Keto-enol tautomers"));
   });
 });
 
@@ -146,7 +147,8 @@ describe("the Target list", () => {
     const { api } = show(true);
     await screen.findByRole("textbox", { name: "SMILES" });
     await api.createProject({ name: "Made elsewhere" });
-    expect(await screen.findByRole("option", { name: "Made elsewhere" })).toBeTruthy();
+    const user = userEvent.setup();
+    await waitFor(async () => expect(await optionNames(user, screen.getByLabelText("Project"))).toContain("Made elsewhere"));
   });
 });
 
