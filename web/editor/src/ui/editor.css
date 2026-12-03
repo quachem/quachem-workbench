@@ -1,5 +1,5 @@
 /* The editor's panels use the interface's theme variables (web/app/src/ui/tokens.ts, the
-   Instrument look; tokens.test.ts checks the themes and accents, editorCss.test.ts checks the
+   brand palette; tokens.test.ts checks the themes and accents, editorCss.test.ts checks the
    pairs used here), so the editor follows the theme and accent the researcher chose. The 3D
    view's own colours come from the service's palette, and the viewer's canvas draws them. */
 .qcw-editor {
@@ -38,7 +38,7 @@
 }
 .qcw-toolbar button:focus-visible,
 .qcw-toolbar select:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: 1px;
 }
 .qcw-fragment {
@@ -51,7 +51,7 @@
   position: relative;
   min-height: 300px;
   /* The focus indicator is this border, drawn on the panel around the view, so its contrast
-     is accent on panel in both themes. */
+     is the focus colour on the panel in both themes. */
   border: 3px solid var(--surface);
   outline: none;
   /* Dragging to turn the view must not select the atom labels drawn over it. */
@@ -66,7 +66,7 @@
   inset: 0;
 }
 .qcw-viewer:focus-visible {
-  border-color: var(--accent);
+  border-color: var(--focus);
 }
 .qcw-labels {
   position: absolute;
@@ -139,7 +139,7 @@
 }
 .qcw-problems button:focus-visible,
 .qcw-keys-head button:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: 1px;
 }
 .qcw-output {
@@ -177,7 +177,7 @@
   font: inherit;
 }
 .qcw-commandline input:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: 1px;
 }
 .qcw-mode {

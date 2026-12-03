@@ -24,7 +24,8 @@ function failures(p: Palette): string[] {
   ];
   const graphics: [Key, Key][] = [
     ...SURFACES.map((bg) => ["control", bg] as [Key, Key]),
-    ...SURFACES.map((bg) => ["accent", bg] as [Key, Key]), // focus rings and the selected row's bar
+    ...SURFACES.map((bg) => ["accent", bg] as [Key, Key]), // the selected row's bar and the current page
+    ...SURFACES.map((bg) => ["focus", bg] as [Key, Key]), // focus rings
     ["accentSolid", "surface"], // the edge of a primary button
     ...(["dotOk", "dotBusy", "dotWarning", "dotError"] as Key[]).map((d) => [d, "surface"] as [Key, Key]),
   ];
