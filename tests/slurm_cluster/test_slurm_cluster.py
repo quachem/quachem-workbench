@@ -3,6 +3,8 @@ scontrol and scancel over a real sshd, through the workbench's own hub and execu
 section 7, integration tests). Skipped unless the cluster is up (tests/slurm_cluster/conftest.py).
 """
 
+import io
+import tarfile
 import time
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -12,11 +14,11 @@ from conftest import make_bundle
 
 from qchem_workbench.core.bundle import OUTPUT_DIR, RESULT_FILE
 from qchem_workbench.core.result import is_stub, read_result
-from qchem_workbench.executors.base import ExecutionState, Submission
+from qchem_workbench.executors.base import ExecutionState, Submission, TargetFailure
 from qchem_workbench.remote import commands as rc
 from qchem_workbench.remote.slurm import parse_scontrol
 
-from .conftest import TARGET, cluster_available, connect
+from .conftest import SHIM_DIGEST, TARGET, cluster_available, connect, remote_shell, target
 
 pytestmark = [
     pytest.mark.slurm_cluster,
@@ -57,8 +59,8 @@ def wait_in_accounting(world, submission, state: str, seconds: float = 90) -> No
 def test_connecting_probes_the_login_node_and_finds_every_slurm_tool(world):
     facts = world.hub.facts(TARGET)
     assert facts.user == world.info.username
-    assert {"sbatch", "squeue", "sacct", "scancel", "scontrol", "tar",
-            "apptainer"} <= facts.tools
+    assert {"sbatch", "squeue", "sacct", "scancel", "scontrol", "srun", "tar", "apptainer",
+            "mksquashfs"} <= facts.tools
     assert world.executor.capacity().cpus == 4
     assert world.executor.image_reference().reference == "qcw-stub-engine"
 
@@ -268,3 +270,90 @@ def test_a_job_that_neither_slurm_nor_a_folder_knows_is_gone(world):
     unknown = Submission(job_id=job_id, handle="slurm:999999998")
     assert world.poll_until(unknown, FINAL, timeout=10) == ExecutionState.GONE
     assert world.executor.failure(unknown).reason == "remote_record_missing"
+
+
+# Pyxis and enroot ----------------------------------------------------------------------------
+
+def _rootfs_tar() -> bytes:
+    """A small flat root filesystem, as docker export writes one."""
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w") as tar:
+        for name, text in (("etc/fstab", "/dev/cdrom /media/cdrom auto ro 0 0\n"),
+                           ("etc/environment", "OLD=1\n"), ("opt/venv/bin/python", "")):
+            info = tarfile.TarInfo(name)
+            info.size = len(text)
+            tar.addfile(info, io.BytesIO(text.encode()))
+    return buffer.getvalue()
+
+
+def test_the_enroot_image_build_packs_the_upload_with_mksquashfs_on_the_compute_node(
+        cluster_info, hub, relay, clock, remote_root, monkeypatch):
+    from conftest import ENGINE_ENV, IMAGE_ID, local_docker
+
+    from qchem_workbench.remote import images
+
+    # The test cluster's compute node has 2000 MB, less than the build job's provisional 8G.
+    monkeypatch.setattr(images, "BUILD_MEMORY", "1G")
+    hub.set_config(target(cluster_info, relay, remote_root, engine="real", runtime="enroot"))
+    assert connect(hub, cluster_info) == "open"
+    deadline = time.monotonic() + 300
+
+    def wait(seconds):
+        assert time.monotonic() < deadline, "the image build did not end within 300 s"
+        clock.advance()
+        time.sleep(2)
+    docker = local_docker(_rootfs_tar())
+    provisioner = images.ImageProvisioner(hub, run=docker, popen=docker.popen, check_seconds=0,
+                                          wait=wait)
+    state = provisioner.start(TARGET, "qcw-engine:0.1.0", background=False)
+    sqsh = f"{remote_root}/images/qcw-engine-{IMAGE_ID.removeprefix('sha256:')[:12]}.sqsh"
+    assert (state.state, state.reference, state.digest) == ("ready", sqsh, IMAGE_ID), \
+        state.message
+
+    def shell(command):
+        return remote_shell(cluster_info, command)
+    assert shell(f"unsquashfs -cat {sqsh} qcw-image") == IMAGE_ID + "\n"
+    assert shell(f"unsquashfs -cat {sqsh} etc/fstab") == ""
+    assert shell(f"unsquashfs -cat {sqsh} etc/environment") == "".join(
+        f"{line}\n" for line in ENGINE_ENV)
+    assert shell(f"cat {sqsh}.digest") == IMAGE_ID + "\n"
+    entries = [line for line in shell(f"unsquashfs -lls {sqsh}").splitlines()
+               if "squashfs-root" in line]
+    assert all(" root/root " in line for line in entries)
+    assert {line.rsplit(" ", 1)[1] for line in entries} >= {
+        "squashfs-root/bundle", "squashfs-root/cache", "squashfs-root/qcw-image"}
+    left = shell(f"ls {remote_root}/images").split()
+    assert not [name for name in left if name.endswith((".tar", ".env", ".partial"))]
+
+
+@pytest.mark.parametrize("engine_world", [{"runtime": "enroot"}], indirect=True)
+def test_an_enroot_job_runs_srun_with_the_container_options_the_job_script_writes(
+        engine_world):
+    submission = submit(engine_world)
+    assert engine_world.poll_until(submission, FINAL) == ExecutionState.COMPLETED
+    engine_world.executor.stage_out(submission, engine_world.bundles / submission.job_id)
+    argv = (engine_world.bundles / submission.job_id / OUTPUT_DIR /
+            "srun-argv.txt").read_text().split("\n")
+    root = engine_world.root
+    folder = f"{root}/jobs/{submission.job_id}"
+    assert argv == [
+        f"--container-image={root}/images/engine.sqsh",
+        f"--container-mounts=/etc/slurm,{folder}:/bundle,{root}/cache:/cache",
+        "--container-workdir=/bundle", "--container-readonly", "--no-container-mount-home",
+        "--no-container-remap-root", "--container-unshare=net", "/bin/sh", "-c",
+        f"grep -qx {SHIM_DIGEST} /qcw-image 2>/dev/null || {{ echo \"The job did not start "
+        "inside the engine image.\" >&2; exit 97; }; exec python -m qchem_workbench.runner "
+        "/bundle", ""]
+
+
+@pytest.mark.parametrize("engine_world", [{"runtime": "enroot", "marker": "sha256:" + "cd" * 32}],
+                         indirect=True)
+def test_an_enroot_job_that_ran_outside_the_engine_image_fails_with_exit_code_97(engine_world):
+    submission = submit(engine_world)
+    assert engine_world.poll_until(submission, FINAL) == ExecutionState.FAILED
+    assert engine_world.executor.failure(submission) == TargetFailure(
+        "scheduler_failed",
+        "The container did not start, so the job ran outside the engine image. The Slurm "
+        "output names the reason.")
+    engine_world.executor.stage_out(submission, engine_world.bundles / submission.job_id)
+    assert state_file(engine_world, submission, "exit_code") == "97"

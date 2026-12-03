@@ -632,6 +632,7 @@ def test_every_value_in_the_enroot_build_script_is_checked_before_it_is_written(
 SH = shutil.which("sh")
 # The programs the enroot build script runs besides mksquashfs.
 BUILD_TOOLS = ("rm", "mkdir", "tar", "grep", "cp", "chmod", "mv", "cat")
+POSIX_TOOLS = SH is not None and all(shutil.which(tool) for tool in BUILD_TOOLS)
 
 
 def _posix(path) -> str:
@@ -684,7 +685,7 @@ def _enroot_build(tmp_path, environment: str, mksquashfs: bool):
     return proc, images, scratch, exit_file.read_text(encoding="utf-8").strip()
 
 
-@pytest.mark.skipif(SH is None, reason="needs a POSIX sh")
+@pytest.mark.skipif(not POSIX_TOOLS, reason="needs a POSIX sh and its tools")
 def test_the_enroot_build_script_prepares_the_root_filesystem_packs_it_and_cleans_up(tmp_path):
     proc, images, scratch, code = _enroot_build(
         tmp_path, "PATH=/opt/venv/bin:/usr/bin\nHOME=/home/qcw\n", mksquashfs=True)
@@ -702,7 +703,7 @@ def test_the_enroot_build_script_prepares_the_root_filesystem_packs_it_and_clean
     assert list(scratch.iterdir()) == []
 
 
-@pytest.mark.skipif(SH is None, reason="needs a POSIX sh")
+@pytest.mark.skipif(not POSIX_TOOLS, reason="needs a POSIX sh and its tools")
 def test_the_enroot_build_script_exits_96_when_mksquashfs_is_missing(tmp_path):
     proc, images, scratch, code = _enroot_build(tmp_path, "HOME=/home/qcw\n", mksquashfs=False)
     assert (proc.returncode, code) == (96, "96")
@@ -711,7 +712,7 @@ def test_the_enroot_build_script_exits_96_when_mksquashfs_is_missing(tmp_path):
         "build-cccccccccccc-abcd1234.exit", "build.sh"]
 
 
-@pytest.mark.skipif(SH is None, reason="needs a POSIX sh")
+@pytest.mark.skipif(not POSIX_TOOLS, reason="needs a POSIX sh and its tools")
 def test_the_enroot_build_script_refuses_an_environment_file_with_a_shell_line(tmp_path):
     proc, images, scratch, code = _enroot_build(tmp_path, "HOME=/home/qcw\nA=$(id)\n",
                                                 mksquashfs=True)

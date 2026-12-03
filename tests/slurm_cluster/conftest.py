@@ -237,15 +237,16 @@ def hub(tmp_path, clock):
 
 def target(info: ClusterInfo, relay: Relay, remote_root: str, *, kind: str = "slurm",
            engine: str = "stub", image: str | None = None,
-           time_limit: str = "00:05:00") -> TargetConfig:
+           time_limit: str = "00:05:00", runtime: str = "apptainer") -> TargetConfig:
     """A Slurm target on the cluster, or (kind "ssh") a workstation target whose host is the
-    login node, which runs the job itself with the apptainer shim."""
+    login node, which runs the job itself with the apptainer shim. With runtime "enroot" a
+    Slurm job runs through the cluster's srun shim."""
     slurm = (SlurmConfig(partition=info.partition, time_limit=time_limit) if kind == "slurm"
              else None)
     remote = RemoteConfig(host="127.0.0.1", port=relay.port, username=info.username,
                           identity_file=str(info.key_file), use_agent=False,
                           use_ssh_config=False, remote_root=remote_root, image=image,
-                          runtime="apptainer", slurm=slurm)
+                          runtime=runtime, slurm=slurm)
     if kind == "slurm":
         return TargetConfig(name=TARGET, kind="slurm", cpus_per_job=1, max_concurrent=4,
                             engine=engine, remote=remote)
@@ -346,12 +347,18 @@ def world(cluster_info, hub, relay, clock, remote_root, tmp_path):
     return make_world(cluster_info, hub, relay, clock, remote_root, tmp_path)
 
 
+SHIM_DIGEST = "sha256:" + "ab" * 32
+
+
 def shim_image(info: ClusterInfo, remote_root: str, options: dict) -> str:
-    """Write the stand-in image file that the apptainer shim reads ("sleep" and "exit"), and
-    its digest file. Returns the image path."""
+    """Write the stand-in image file that the apptainer and srun shims read ("sleep" and
+    "exit", and for the srun shim the "qcw-image" marker, by default the digest), and its
+    digest file. With "runtime" enroot the file is a .sqsh. Returns the image path."""
     lines = [f"{k}={options[k]}" for k in ("sleep", "exit") if k in options]
-    image = f"{remote_root}/images/engine.sif"
-    digest = "sha256:" + "ab" * 32
+    lines.append(f"qcw-image={options.get('marker', SHIM_DIGEST)}")
+    suffix = "sqsh" if options.get("runtime") == "enroot" else "sif"
+    image = f"{remote_root}/images/engine.{suffix}"
+    digest = SHIM_DIGEST
     body = "\\n".join(["qcw-slurmtest stand-in image", *lines])
     remote_shell(info, f"mkdir -p {remote_root}/images && printf '{body}\\n' > {image} "
                        f"&& printf '{digest}' > {image}.digest")
@@ -360,12 +367,14 @@ def shim_image(info: ClusterInfo, remote_root: str, options: dict) -> str:
 
 @pytest.fixture
 def engine_world(cluster_info, hub, relay, clock, remote_root, tmp_path, request):
-    """A connected real-engine target whose image is a file for the cluster's apptainer shim.
-    Parametrise with indirect=True and a dict of "sleep", "exit" and "time_limit"."""
+    """A connected real-engine target whose image is a file for the cluster's apptainer shim,
+    or with "runtime" enroot for its srun shim. Parametrise with indirect=True and a dict of
+    "sleep", "exit", "time_limit", "runtime" and "marker"."""
     options = dict(getattr(request, "param", {}))
     image = shim_image(cluster_info, remote_root, options)
     return make_world(cluster_info, hub, relay, clock, remote_root, tmp_path, engine="real",
-                      image=image, time_limit=options.get("time_limit", "00:05:00"))
+                      image=image, time_limit=options.get("time_limit", "00:05:00"),
+                      runtime=options.get("runtime", "apptainer"))
 
 
 @pytest.fixture
