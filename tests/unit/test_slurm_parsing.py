@@ -55,9 +55,36 @@ def test_sacct_lines_give_state_exit_code_and_reason_and_drop_the_plus_and_cance
 
 
 # Source: sacct man page: step rows such as 4242.batch appear without -X.
-def test_sacct_lines_for_job_steps_are_ignored():
-    out = f"4242|{NAME}|COMPLETED|0:0|None\n4242.batch|batch|COMPLETED|0:0|\n"
-    assert set(parse_sacct(out)) == {"4242"}
+def test_sacct_lines_for_job_steps_give_the_step_states_of_their_job():
+    out = (f"4242|{NAME}|COMPLETED|0:0|None\n4242.batch|batch|COMPLETED|0:0|\n"
+           "4242.extern|extern|COMPLETED|0:0|\n4242.0|python|OUT_OF_MEMORY+|0:125|\n")
+    records = parse_sacct(out)
+    assert set(records) == {"4242"}
+    assert records["4242"].step_states == ("COMPLETED", "COMPLETED", "OUT_OF_MEMORY")
+
+
+# The states and exit codes recorded on a Slurm 26.05.6 cluster with Pyxis and enroot on
+# 2026-12-03, for a water job given the site's default of 500 MB (sacct -o JobID,State,ExitCode);
+# the job name, step names and reasons are placeholders in the workbench's sacct format.
+REAL_OOM_SACCT = (f"3659|{NAME}|FAILED|1:0|NonZeroExitCode\n"
+                  "3659.batch|batch|FAILED|1:0|\n"
+                  "3659.extern|extern|COMPLETED|0:0|\n"
+                  "3659.0|bash|OUT_OF_MEMORY|0:125|\n")
+
+
+def test_a_failed_job_whose_step_ran_out_of_memory_suggests_more_memory():
+    record = parse_sacct(REAL_OOM_SACCT)["3659"]
+    assert execution_state(record) == ExecutionState.FAILED
+    assert failure_for(record, "24:00:00") == TargetFailure(
+        "scheduler_out_of_memory",
+        "Slurm stopped job 3659 because it ran out of memory. Re-run it with a larger "
+        "mem_per_job for this target, or a smaller basis set.")
+
+
+def test_a_failed_job_whose_steps_did_not_run_out_of_memory_keeps_the_generic_failure():
+    out = (f"3660|{NAME}|FAILED|1:0|NonZeroExitCode\n3660.batch|batch|FAILED|1:0|\n"
+           "3660.0|bash|FAILED|1:0|\n")
+    assert failure_for(parse_sacct(out)["3660"], "24:00:00").reason == "scheduler_failed"
 
 
 # Source: scontrol man page, -o: one line of Key=Value pairs.

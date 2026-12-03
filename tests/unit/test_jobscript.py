@@ -69,8 +69,8 @@ def test_a_slurm_script_has_the_documented_directives_and_body():
 
 
 def test_a_cpu_slurm_job_without_options_has_only_the_required_directives():
-    script = slurm_script(_spec(gpu=None, modules=()), SlurmConfig(), begin_seconds=None,
-                          gpus=0, version="0.1.0")
+    script = slurm_script(_spec(gpu=None, modules=()), SlurmConfig(mem_per_job=None),
+                          begin_seconds=None, gpus=0, version="0.1.0")
     directives = [line for line in script.splitlines() if line.startswith("#SBATCH")]
     assert directives == [f"#SBATCH --job-name=qcw-{JOB}",
                           f"#SBATCH --output={ROOT}/jobs/{JOB}/qcw-state/slurm-%j.out",
@@ -79,6 +79,12 @@ def test_a_cpu_slurm_job_without_options_has_only_the_required_directives():
                           "#SBATCH --cpus-per-task=8",
                           "#SBATCH --time=24:00:00"]
     assert " --nv " not in script and "module load" not in script
+
+
+def test_a_slurm_target_with_default_settings_asks_for_16g_per_job():
+    script = slurm_script(_spec(gpu=None, modules=()), SlurmConfig(), begin_seconds=None,
+                          gpus=0, version="0.1.0")
+    assert "#SBATCH --mem=16G" in script.splitlines()
 
 
 def test_turning_off_network_isolation_drops_the_network_options():

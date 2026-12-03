@@ -24,9 +24,13 @@ JOB_SCRIPT = "job.sh"
 WS_HELPER = "qcw-ws.sh"
 GUARD = "qcw-remote-guard"
 # The version of remote/scripts/qcw-remote-guard, which the script states as GUARD_VERSION.
-# Version 2 added the progress read (tail_progress); copies installed before it carry no
-# version and are version 1.
-GUARD_VERSION = 2
+# Version 2 added the progress read (tail_progress), and version 3 the sacct that lists each
+# job's steps (sacct with steps=True); copies installed before version 2 carry no version and are
+# version 1.
+GUARD_VERSION = 3
+# The guard version that first allows each command the workbench sends only when the guard does.
+PROGRESS_READ_GUARD = 2
+SACCT_STEPS_GUARD = 3
 # Provisional: the largest Nice value the workbench sets (Slurm allows up to 2147483645). Any
 # positive value lowers a job against every other user's jobs, so the workbench never needs more
 # than enough to order the researcher's own jobs (docs/decisions.md, "Polling Slurm and
@@ -96,11 +100,14 @@ def squeue(user: str) -> list[str]:
     return ["squeue", "-u", _word(user), "-h", "-o", SQUEUE_FORMAT]
 
 
-def sacct(slurm_ids: Sequence[str]) -> list[str]:
+def sacct(slurm_ids: Sequence[str], *, steps: bool = True) -> list[str]:
+    """The accounting lines of the jobs, with a line for each job step after the job's own
+    line unless steps is False (-X). A step's state is the only place Slurm reports that the
+    step was killed for using too much memory when the job itself shows FAILED."""
     ids = ",".join(slurm_ids)
     if not SLURM_IDS.fullmatch(ids):
         raise UnsafeCommand(f"{ids!r} is not a list of Slurm job IDs")
-    return ["sacct", "-j", ids, "-X", "-n", "-P", "-o", SACCT_FIELDS]
+    return ["sacct", "-j", ids, *([] if steps else ["-X"]), "-n", "-P", "-o", SACCT_FIELDS]
 
 
 def _slurm_id(value: str) -> str:
@@ -171,6 +178,8 @@ def allowed_on_automation(argv: Sequence[str], root: str, user: str) -> bool:
                     and _is_job_dir(script[: -len(suffix)], root))
         case ["squeue", "-u", who, "-h", "-o", fmt]:
             return who == user and fmt == SQUEUE_FORMAT
+        case ["sacct", "-j", ids, "-n", "-P", "-o", fields]:
+            return bool(SLURM_IDS.fullmatch(ids)) and fields == SACCT_FIELDS
         case ["sacct", "-j", ids, "-X", "-n", "-P", "-o", fields]:
             return bool(SLURM_IDS.fullmatch(ids)) and fields == SACCT_FIELDS
         case ["scancel", slurm_id]:

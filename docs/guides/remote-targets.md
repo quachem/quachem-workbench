@@ -26,7 +26,8 @@ A cluster target is a Slurm cluster whose jobs run the engine with Apptainer, or
 - `--module M` loads a module before the job runs; repeat it for several.
 - `--partition P` and `--account A` set the partition and account.
 - `--cpus-per-job N` (default 8) and `--max-concurrent N` (default 4) set each job's CPUs and how many jobs go to Slurm at once.
-- `--time-limit T` sets sbatch's `--time` (default 24:00:00, provisional, for molecules up to about 50 atoms), and `--mem M` sets `--mem`, for example 16G.
+- `--time-limit T` sets sbatch's `--time` (default 24:00:00, provisional, for molecules up to about 50 atoms).
+- `--mem M` sets sbatch's `--mem`, the memory each job asks for (default 16G, provisional, for molecules up to about 50 atoms). `--no-mem` asks for none, so each job gets the cluster's default, which can be as little as 500 MB. `qcw targets set <target> --mem M` changes it later, and `qcw targets show` warns about a cluster target that asks for none. The engine plans its memory use for 75% of what the job receives.
 - `--gpus N` and `--gpu-type T` set each GPU job's GPUs and their type in `--gres`.
 - `--poll-seconds S` sets the seconds between job checks, at least 120.
 - `--mail ADDRESS` and `--mail-type` (default END and FAIL) ask Slurm, not the workbench, to send its email notices.

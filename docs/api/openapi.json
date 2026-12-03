@@ -372,7 +372,7 @@
         "description": "The automation host's qcw-remote-guard, when it refused a command this workbench's guard\nallows (docs/decisions.md, \"Live progress of running jobs\").",
         "properties": {
           "installed_version": {
-            "description": "The version of the guard on the host; 1 for a copy that states none.",
+            "description": "The newest version the guard on the host can be, from the commands it refused; 1 for a copy that states none.",
             "title": "Installed Version",
             "type": "integer"
           },
@@ -1543,6 +1543,40 @@
           "digest"
         ],
         "title": "EngineImage",
+        "type": "object"
+      },
+      "EngineMemory": {
+        "description": "The memory PySCF planned for (its max_memory) and the job's memory it was taken from\n(runner/memory.py; docs/decisions.md, \"Job memory\").",
+        "properties": {
+          "limit_mb": {
+            "description": "The memory the job could use, in MB.",
+            "minimum": 0.0,
+            "title": "Limit Mb",
+            "type": "integer"
+          },
+          "max_memory_mb": {
+            "description": "PySCF's max_memory, in MB.",
+            "minimum": 1.0,
+            "title": "Max Memory Mb",
+            "type": "integer"
+          },
+          "source": {
+            "description": "Where limit_mb comes from: the job's cgroup limit, the memory Slurm gave the job, or the memory the computer had available.",
+            "enum": [
+              "cgroup",
+              "slurm",
+              "system"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "max_memory_mb",
+          "limit_mb",
+          "source"
+        ],
+        "title": "EngineMemory",
         "type": "object"
       },
       "EnginePatch": {
@@ -4925,6 +4959,16 @@
           "image": {
             "$ref": "#/components/schemas/EngineImage"
           },
+          "memory": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngineMemory"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "molecule_hash": {
             "title": "Molecule Hash",
             "type": "string"
@@ -6507,6 +6551,7 @@
                 "type": "null"
               }
             ],
+            "default": "16G",
             "title": "Mem Per Job"
           },
           "partition": {
@@ -7574,7 +7619,7 @@
                 "type": "null"
               }
             ],
-            "description": "Set while the automation host's guard is outdated: it refused the progress read. Null otherwise, including for a target without an automation host."
+            "description": "Set while the automation host's guard is outdated: it refused the progress read or the sacct that lists job steps. Null otherwise, including for a target without an automation host."
           },
           "available": {
             "anyOf": [
