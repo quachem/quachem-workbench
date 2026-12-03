@@ -334,7 +334,7 @@ Some university Slurm clusters run containers only through Pyxis and enroot (`sr
 - When the container fails to start, Pyxis runs the command on the node itself, so the job checks that `/qcw-image` names the image ID and exits 97 otherwise, which the workbench reports as a failure of its own. For a `.sqsh` named in the settings, which the workbench did not build, the job checks only that `/qcw-image` exists, so a hand-built image must contain that file.
 - The target check reports `srun`, `enroot` and `mksquashfs` without requiring them, because login nodes may lack them.
 
-Documented limits: old images are not deleted, and each engine version adds a file of about 4–5 GB. GPUs through enroot are untested until a cluster with supported GPUs is available. A site whose compute nodes lack `mksquashfs` cannot build the image, and the image state says so. The real engine has not yet run through enroot: the probes, the unit tests and the test cluster's tests cover the build and the job line, and a manual check (a water single point and an optimisation with frequencies, compared with the same jobs run locally) is still to come.
+Documented limits: old images are not deleted, and each engine version adds a file of about 4–5 GB. GPUs through enroot are untested until a cluster with supported GPUs is available. A site whose compute nodes lack `mksquashfs` cannot build the image, and the image state says so. The real engine ran through enroot on a Pyxis cluster on 2026-12-03 (manual check 10): a water single point and an optimisation with frequencies matched the same jobs run locally to 6e-14 Eh ([evidence](evidence/plan-3-manual-checks.md)).
 
 ### Job memory
 

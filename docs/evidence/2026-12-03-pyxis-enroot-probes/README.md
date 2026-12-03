@@ -34,4 +34,4 @@ A university Slurm cluster runs containers only through Pyxis and enroot (`srun 
 ## What the probes do not show
 
 - No GPU job ran: the cluster's GPUs are below the compute capability that GPU4PySCF needs, so enroot's NVIDIA hook is untested.
-- The workbench's own engine image (about 9 GB) has not been built or run there. The manual check that does so is check 10 in `docs/evidence/plan-3-manual-checks.md`.
+- The probes did not build the workbench's own engine image. Check 10 in `docs/evidence/plan-3-manual-checks.md` did, later the same day.

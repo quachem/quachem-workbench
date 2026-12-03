@@ -86,7 +86,7 @@ Each job's folder on the host is `<root>/jobs/<job id>`, with its input, script,
 - Workstations need Docker or Apptainer; Podman is not supported in version 1.
 - A host that closes long-held connections needs your approval after each drop, unless `auto_reconnect` is on and the host accepts the key alone.
 - The workbench cannot stop a detached image build on a workstation; cancelling only stops the wait.
-- The real engine has not yet run through Pyxis and enroot on a cluster. The image build and the job's `srun` line are tested on the workbench's test cluster, and probes on a Pyxis cluster checked each step ([evidence](../evidence/2026-12-03-pyxis-enroot-probes/README.md)).
+- The real engine ran through Pyxis and enroot on a cluster on 2026-12-03, and its CPU energies matched local runs to 6e-14 Eh ([manual check 10](../evidence/plan-3-manual-checks.md)). Probes on that cluster checked each step ([evidence](../evidence/2026-12-03-pyxis-enroot-probes/README.md)).
 - GPU jobs through enroot keep their `--gres` request and rely on enroot's NVIDIA hook, which is untested until a cluster with supported GPUs is available.
 - A `.sqsh` file named with `--image` must contain a `/qcw-image` file (any content), because each job checks that the file exists to tell that it runs inside the image; without it every job fails as one that ran outside the engine image. Its files must be world-readable, because jobs run as you.
 - Old engine images are not deleted on the host; each engine version adds a file of about 4–5 GB.
