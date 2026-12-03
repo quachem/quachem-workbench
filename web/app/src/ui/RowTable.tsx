@@ -113,18 +113,18 @@ export function RowTable<T>({ rows, columns, rowKey, onOpen, rowHref, level, exp
   });
   // The class names depend only on the columns, so they are joined once per render, not once per
   // cell: a page of 200 jobs has 1,200 cells.
-  const rowClass = cn("h-9 border-t border-row-line text-text2 outline-none hover:bg-brand-tint/60",
+  const rowClass = cn("h-10 border-t border-row-line text-text2 outline-none transition-colors duration-100 hover:bg-head",
     "focus:bg-brand-tint focus:shadow-[inset_3px_0_0_var(--accent)]", onOpen && "cursor-pointer");
-  const cellClass = columns.map((c, i) => cn("px-3 py-1 align-middle whitespace-nowrap", i === 0 && "font-medium text-foreground",
+  const cellClass = columns.map((c, i) => cn("px-3.5 py-1.5 align-middle whitespace-nowrap", i === 0 && "font-medium text-foreground",
     c.fullText && "max-w-0 w-1/3", c.className));
   return (
-    <div className="overflow-x-auto rounded-lg border border-border bg-surface">
+    <div className="overflow-x-auto rounded-xl border border-border bg-surface shadow-card">
       <table className="w-full border-collapse text-[13px]" aria-label={label} role={outline ? "treegrid" : undefined}>
         <thead>
-          <tr className="h-8 bg-head">
+          <tr className="h-9 border-b border-border bg-head">
             {columns.map((c) => (
               <th key={c.header} scope="col"
-                className={cn("px-3 text-left text-[11px] [&.num]:text-right font-semibold tracking-[0.04em] whitespace-nowrap text-head-foreground uppercase", c.className)}>
+                className={cn("px-3.5 text-left text-xs [&.num]:text-right font-medium whitespace-nowrap text-head-foreground", c.className)}>
                 {c.header}</th>
             ))}
           </tr>

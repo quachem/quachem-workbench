@@ -2,7 +2,7 @@
    override them. Everything else on a screen is a Tailwind utility or a shadcn component; what stays
    here is the code type, the static tables of results, and the IR spectrum and structure figures.
    src/test/workbenchCss.test.ts fails on a rule whose class no screen uses. */
-.mono { font-family: var(--font-code); font-size: 12px; }
+.mono { font-family: var(--font-code); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 /* The methods paragraph wraps inside its panel at any width, even around a long unbroken name. */
 .methods { overflow-wrap: anywhere; white-space: normal; max-width: 100%; }
 /* Prose keeps a readable line length on a wide screen, while charts, tables and panels use the
@@ -12,21 +12,25 @@ main .methods { max-width: 100ch; }
 
 /* Static tables of results; the keyboard tables (RowTable) carry their own classes. */
 table.rows { border-collapse: collapse; width: 100%; font-size: 13px; }
-table.rows th { height: 32px; padding: 0 12px; text-align: left; background: var(--head); color: var(--head-text);
-  font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; }
-table.rows td { height: 36px; padding: 4px 12px; border-top: 1px solid var(--row-line); color: var(--text2); vertical-align: middle; }
+table.rows th { height: 36px; padding: 0 12px; text-align: left; background: var(--head); color: var(--head-text);
+  font-size: 12px; font-weight: 500; white-space: nowrap; border-bottom: 1px solid var(--border); }
+table.rows th:first-child { border-top-left-radius: 8px; border-bottom-left-radius: 0; }
+table.rows th:last-child { border-top-right-radius: 8px; }
+table.rows td { height: 40px; padding: 6px 12px; border-top: 1px solid var(--row-line); color: var(--text2); vertical-align: middle; }
+table.rows tbody tr { transition: background-color 100ms; }
+table.rows tbody tr:hover td { background: color-mix(in srgb, var(--head) 70%, transparent); }
 td.num, th.num, table.rows th.num { text-align: right; font-variant-numeric: tabular-nums; }
 td.num { font-family: var(--font-code); font-size: 12px; }
 
-.spectrum > svg, .zoom-surface > svg, .spectrum-chart > svg:not(.crosshair-layer) { width: 100%; height: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+.spectrum > svg, .zoom-surface > svg, .spectrum-chart > svg:not(.crosshair-layer) { width: 100%; height: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
 /* The job page's IR chart: a crosshair and a tooltip over the chart (results/SpectrumHover.tsx). */
-.spectrum-chart { position: relative; border-radius: 8px; }
+.spectrum-chart { position: relative; border-radius: 10px; }
 .spectrum-chart > svg:not(.crosshair-layer) { display: block; }
 .spectrum-chart .crosshair-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .spectrum-chart .crosshair { stroke: var(--text2); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .spectrum-tooltip { position: absolute; margin-top: 4px; pointer-events: none; white-space: nowrap; margin: 0 8px;
   padding: 4px 8px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text); background: var(--surface);
-  border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 1px 4px rgb(0 0 0 / 0.12); }
+  border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--qcw-shadow-raised); }
 .spectrum .measured-label { fill: var(--measured); font-size: 10px; font-family: var(--font-ui); }
 .spectrum .axis { stroke: var(--control); }
 .spectrum .grid { stroke: var(--border); stroke-width: 1; vector-effect: non-scaling-stroke; }
@@ -34,7 +38,7 @@ td.num { font-family: var(--font-code); font-size: 12px; }
 .zoom-surface { position: relative; cursor: crosshair; touch-action: none; user-select: none; }
 .zoom-selection { position: absolute; top: 0; bottom: 0; pointer-events: none; background: color-mix(in srgb, var(--accent) 16%, transparent);
   border-left: 1px solid var(--accent); border-right: 1px solid var(--accent); }
-.spectrum .tick { fill: var(--text2); font-size: 12px; font-family: var(--font-ui); }
+.spectrum .tick { fill: var(--text2); font-size: 12px; font-family: var(--font-ui); font-variant-numeric: tabular-nums; }
 /* Predicted: solid, in the accent. Measured: dashed, in the measured colour, which differs from
    every accent in lightness too (tokens.test.ts), so the two never differ by hue alone. */
 .spectrum .curve { stroke: var(--accent); fill: none; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
@@ -50,7 +54,8 @@ table.rows tr[data-highlighted] td { background: var(--error-bg); font-weight: 6
 .energy-chart { width: 100%; max-width: 640px; height: auto; margin: 8px 0; }
 .energy-chart .axis { stroke: var(--control); }
 .energy-chart .bar { fill: var(--accent); }
-.energy-chart .label, .energy-chart .value { fill: var(--text2); font-size: 12px; font-family: var(--font-ui); }
+.energy-chart .bar { rx: 3px; }
+.energy-chart .label, .energy-chart .value { fill: var(--text2); font-size: 12px; font-family: var(--font-ui); font-variant-numeric: tabular-nums; }
 /* A job set's spectra: four series, each with its own colour and dash, so two never differ by
    hue alone. */
 .spectrum .line { fill: none; stroke-width: 1.75; vector-effect: non-scaling-stroke; }
@@ -62,7 +67,7 @@ table.rows tr[data-highlighted] td { background: var(--error-bg); font-weight: 6
 .legend line { vector-effect: non-scaling-stroke; }
 .legend svg { display: inline-block; vertical-align: middle; margin-right: 6px; }
 
-.structure svg { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; touch-action: none; cursor: grab; -webkit-user-select: none; user-select: none; max-width: 100%; height: auto; }
+.structure svg { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; touch-action: none; cursor: grab; -webkit-user-select: none; user-select: none; max-width: 100%; height: auto; }
 .structure .bond { stroke: var(--muted); stroke-width: 5; stroke-linecap: round; }
 .structure .atom { stroke: var(--text); stroke-width: 1; }
 .structure .atom-label { font-size: 11px; fill: var(--atom-label); font-weight: 600; pointer-events: none; font-family: var(--font-ui); }

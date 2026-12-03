@@ -2,7 +2,7 @@
 import { cloneElement, useId, type ComponentProps, type ReactElement, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-const PANEL = "mb-4 rounded-lg border border-border bg-surface p-4";
+const PANEL = "mb-5 rounded-xl border border-border bg-surface p-4 shadow-card lg:p-5";
 
 export function Panel({ className, ...props }: ComponentProps<"section">) {
   return <section className={cn(PANEL, className)} {...props} />;
@@ -33,8 +33,8 @@ export function Field({ label, hint, className, htmlFor, children }: {
   const describedBy = [childProps["aria-describedby"], hint ? hintId : undefined].filter(Boolean).join(" ") || undefined;
   const control = cloneElement(children as ReactElement<Record<string, unknown>>, { id: controlId, "aria-describedby": describedBy });
   return (
-    <div className={cn("my-2 flex flex-col items-stretch gap-1", className)}>
-      <label htmlFor={controlId} className="font-medium text-foreground">{label}</label>
+    <div className={cn("my-2.5 flex flex-col items-stretch gap-1.5", className)}>
+      <label htmlFor={controlId} className="text-[13px] font-medium text-foreground">{label}</label>
       {control}
       {hint && <span id={hintId} className="text-xs text-muted-foreground">{hint}</span>}
     </div>
@@ -47,13 +47,13 @@ export function Hint({ as: As = "p", className, ...props }: { as?: "p" | "span" 
 
 export function Fieldset({ legend, className, children, ...props }: { legend: ReactNode } & ComponentProps<"fieldset">) {
   return (
-    <fieldset className={cn("my-3 rounded-md border border-border px-3 pt-1 pb-3", className)} {...props}>
-      <legend className="px-1 text-[11px] font-semibold tracking-[0.04em] text-head-foreground uppercase">{legend}</legend>
+    <fieldset className={cn("my-4 rounded-lg border border-border px-4 pt-1 pb-3", className)} {...props}>
+      <legend className="eyebrow px-1.5">{legend}</legend>
       {children}
     </fieldset>
   );
 }
 
 export function Facts({ className, ...props }: ComponentProps<"dl">) {
-  return <dl className={cn("my-2 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 [&_dt]:text-muted-foreground [&_dd]:m-0", className)} {...props} />;
+  return <dl className={cn("my-2 grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1.5 [&_dt]:text-muted-foreground [&_dd]:m-0", className)} {...props} />;
 }
