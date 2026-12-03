@@ -35,6 +35,7 @@ from ..core.defaults import DEFAULTS, FORM_SETTINGS, setting_label
 from ..core.errors import InputError, SettingError
 from ..core.methods import BASIS_DISPLAY, METHODS, UV_VIS_METHODS, UV_VIS_REFUSED
 from ..core.molecule import Molecule
+from ..core.setting_labels import uv_vis_setting_label
 from ..core.solvents import all_solvents
 from ..core.uvvis import uv_vis_defaults
 from ..storage.archive import (
@@ -206,7 +207,8 @@ def methods_out() -> MethodsOut:
                         for m in UV_VIS_METHODS.values()],
         uv_vis_refused=[UvVisRefusedOut(name=k, display=METHODS[k].display, reason=reason)
                         for k, reason in UV_VIS_REFUSED.items()],
-        uv_vis_defaults={k: UvVisDefaultOut(value=d.value, source=d.source,
+        uv_vis_defaults={k: UvVisDefaultOut(label=uv_vis_setting_label(k), value=d.value,
+                                            source=d.source,
                                             provisional=d.provisional)
                          for k, d in uv_vis_defaults().items()},
         solvents=[SolventOut(name=s.name, epsilon=s.epsilon,

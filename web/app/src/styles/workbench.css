@@ -36,6 +36,8 @@ td.num { font-family: var(--font-code); font-size: 12px; }
 .spectrum .grid { stroke: var(--border); stroke-width: 1; vector-effect: non-scaling-stroke; }
 /* Zooming by dragging across a chart (ui/chart.tsx): the band shows the part the drag selects. */
 .zoom-surface { position: relative; cursor: crosshair; touch-action: none; user-select: none; }
+.zoom-surface.zoomed { cursor: grab; }
+.zoom-surface.panning { cursor: grabbing; }
 .zoom-selection { position: absolute; top: 0; bottom: 0; pointer-events: none; background: color-mix(in srgb, var(--accent) 16%, transparent);
   border-left: 1px solid var(--accent); border-right: 1px solid var(--accent); }
 .spectrum .tick { fill: var(--text2); font-size: 12px; font-family: var(--font-ui); font-variant-numeric: tabular-nums; }

@@ -26,7 +26,6 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import IO
 
-from ..core.defaults import setting_label
 from ..core.isomers import IsomerGroup, compare, result_isomer_input
 from ..core.methods import method_display
 from ..core.methods_text import (
@@ -40,6 +39,7 @@ from ..core.minimum import not_minimum_cause, not_minimum_label
 from ..core.molecule import Molecule
 from ..core.result import UV_VIS_FAILED_LINE, Result, is_stub
 from ..core.scale_factors import JobScaleFactors, StartingFactor, common_factor, starting_factor
+from ..core.setting_labels import plain_setting_label
 from ..core.spectrum import UvVisDisplay
 from ..core.spectrum_files import (
     DEFAULT_IR_FWHM_CM1,
@@ -191,7 +191,7 @@ def summary_text(entry: PaperEntry) -> str:
                             r.thermochemistry_warning) if w]
     lines += [f"Warning: {w}" for w in warnings]
     if entry.provisional_defaults:
-        names = ", ".join(setting_label(k) for k in entry.provisional_defaults)
+        names = ", ".join(plain_setting_label(k) for k in entry.provisional_defaults)
         lines.append(f"Provisional defaults, pending a chemist's review: {names}.")
     lines += ["", "Methods", methods_paragraph(r, entry.uv_vis_display)]
     citations = citations_for(r, entry.uv_vis_display)

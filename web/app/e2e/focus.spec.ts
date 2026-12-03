@@ -22,6 +22,7 @@ async function outlineOf(page: Page) {
 test("each kind of control shows a 2 px solid outline in the focus colour when the keyboard reaches it", async ({ page }) => {
   await page.goto("/#/submit");
   await page.getByRole("heading", { name: "New job", exact: true }).waitFor();
+  await page.getByText("Scheduling", { exact: true }).click(); // the Start field is folded under Scheduling
   const controls = [
     page.getByRole("combobox", { name: "Project", exact: true }), // NativeSelect
     page.getByRole("textbox", { name: "Name", exact: true }), // Input

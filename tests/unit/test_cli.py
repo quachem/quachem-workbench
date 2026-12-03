@@ -349,6 +349,11 @@ def test_methods_json_gives_each_default_a_plain_label():
     assert data["defaults"]["grid_level"]["label"] == "integration grid"
 
 
+def test_methods_json_gives_each_uv_vis_default_a_plain_label():
+    data = json.loads(runner.invoke(cli.app, ["methods", "--json"]).stdout)
+    assert data["uv_vis_defaults"]["approximation"]["label"] == "UV-Vis approximation"
+
+
 def _help_text(args: list[str]) -> str:
     """The help output as plain words: Rich colours it and wraps it at the terminal's width,
     which differs between a developer's console and CI, so a phrase can break across lines."""
