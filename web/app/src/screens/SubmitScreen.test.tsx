@@ -116,6 +116,22 @@ describe("the molecules of a new job", () => {
   });
 });
 
+describe("the Project list", () => {
+  it("creates a project from its New project item and chooses it", async () => {
+    const { api } = show();
+    const user = userEvent.setup();
+    const list = (await screen.findByLabelText("Project")) as HTMLSelectElement;
+    await waitFor(() => expect(list.value).toBe("prj-thesis"));
+    await user.selectOptions(list, "New project…");
+    const dialog = screen.getByRole("dialog", { name: "New project" });
+    await user.type(within(dialog).getByLabelText("Name"), "Keto-enol tautomers");
+    await user.click(within(dialog).getByRole("button", { name: "Create the project" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "New project" })).toBeNull());
+    const created = (await api.projects()).find((p) => p.name === "Keto-enol tautomers")!;
+    await waitFor(() => expect(list.value).toBe(created.project_id));
+  });
+});
+
 describe("the Target list", () => {
   it("labels a Slurm target with the stub engine as stand-in values", () => {
     expect(targetLabel({ name: "cluster-a", config: { kind: "slurm", engine: "stub" } } as TargetOut))

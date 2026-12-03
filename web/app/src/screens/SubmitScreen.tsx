@@ -18,6 +18,7 @@ import { draftProblems, emptyMolecule, moleculeProblem, toSubmission, type Draft
 import { NO_UV_VIS, type Task } from "../submit/jobInput";
 import { ErrorNote, Marking } from "../ui/Badges";
 import { AddTargetDialog } from "./AddTargetDialog";
+import { NewProjectDialog } from "../submit/NewProjectDialog";
 import { AfterPicker } from "../submit/AfterPicker";
 import { MethodPicker } from "../submit/MethodPicker";
 import { UvVisStep } from "../submit/UvVisStep";
@@ -58,6 +59,9 @@ function showProvisionalDefaults() {
   panel.querySelector<HTMLElement>("summary")?.focus({ preventScroll: true });
 }
 
+/** The Project list's last item, which opens the New project dialog instead of choosing a project. */
+const NEW_PROJECT = "__new-project__";
+
 export function SubmitScreen({ project }: { project?: string }) {
   const api = useApi();
   const navigate = useNavigate();
@@ -77,6 +81,7 @@ export function SubmitScreen({ project }: { project?: string }) {
   const [listLines, setListLines] = useState<number[]>([]); // the list's line of each molecule written in it
   const [tried, setTried] = useState(false);
   const [addingTarget, setAddingTarget] = useState(false);
+  const [addingProject, setAddingProject] = useState(false);
   const methods = useQuery({ queryKey: ["methods"], queryFn: () => api.methods(), staleTime: Infinity });
   // Scheduling is folded away until one of its settings holds a value.
   const scheduled = startText !== "" || (d.priority.trim() !== "" && d.priority.trim() !== "0") || d.after.length > 0;
@@ -134,8 +139,13 @@ export function SubmitScreen({ project }: { project?: string }) {
         <div className="flex min-w-0 flex-col gap-4">
           <Section n={1} title="Molecules" id="submit-molecules">
             <Field label="Project" className="max-w-md">
-              <NativeSelect value={chosen} onChange={(e) => { setD({ ...d, project: e.target.value, after: [] }); }}>
+              <NativeSelect value={chosen} onChange={(e) => {
+                if (e.target.value === NEW_PROJECT) setAddingProject(true);
+                else setD({ ...d, project: e.target.value, after: [] });
+              }}>
                 {(projects.data ?? []).map((p) => <NativeSelectOption key={p.project_id} value={p.project_id}>{p.name}</NativeSelectOption>)}
+                <hr />
+                <NativeSelectOption value={NEW_PROJECT}>New project…</NativeSelectOption>
               </NativeSelect></Field>
             <SegmentedControl label="How to enter the molecules" name="molecule-mode" className="my-2" value={listMode}
               options={[{ value: false, label: "One molecule per row" }, { value: true, label: "List of molecules" }]}
@@ -238,6 +248,8 @@ export function SubmitScreen({ project }: { project?: string }) {
       </div>
     </form>
     {/* Outside the form, so that the dialog's own form never submits the job. */}
+    {addingProject && <NewProjectDialog onClose={() => setAddingProject(false)}
+      onCreated={(p) => { setD((cur) => ({ ...cur, project: p.project_id, after: [] })); setAddingProject(false); }} />}
     {addingTarget && <AddTargetDialog onClose={() => setAddingTarget(false)} onAdded={(name) => setD((cur) => ({ ...cur, target: name }))} />}
     </>
   );
