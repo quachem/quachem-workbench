@@ -14,6 +14,8 @@ import { useApi } from "../app/api-context";
 import { parseJcamp } from "../chem/jcamp";
 import { broadened, DEFAULT_FWHM_CM1, DEFAULT_SCALE_FACTOR, parsePeakList, readSpectrumRows, scaledTrace,
   scaleModes, type TraceKind } from "../chem/spectrum";
+import { WavenumberHover } from "../results/SpectrumHover";
+import { setHoverLines } from "./setReading";
 import { ScaleFactorChoice } from "../results/ScaleFactorChoice";
 import { commonFactor, startingFactorFor } from "../chem/startingFactor";
 import { ErrorNote, Marking } from "../ui/Badges";
@@ -54,8 +56,9 @@ export function SetSpectra({ setId, results }: { setId: string; results: readonl
   const curves = useMemo(() => valid && viewValid ? molecules.map((r, i) => {
     const vib = r.out.result.vibrations!;
     const step = Math.max(0.25, (view.to - view.from) / 1500);
-    return { id: r.job.job_id, name: r.job.name, series: SERIES[i % SERIES.length]!,
-      ...broadened(scaleModes(vib.frequencies_cm1, vib.ir_intensities_km_mol, factor), fwhm, view.from, view.to, step) };
+    const modes = scaleModes(vib.frequencies_cm1, vib.ir_intensities_km_mol, factor);
+    return { id: r.job.job_id, name: r.job.name, series: SERIES[i % SERIES.length]!, modes,
+      ...broadened(modes, fwhm, view.from, view.to, step) };
   }) : [], [molecules, factor, fwhm, valid, view, viewValid]);
   // The page draws every curve with one factor, so it offers the factors of a level of theory only
   // when every molecule was computed at that one level; the job page offers each job its own.
@@ -177,7 +180,10 @@ export function SetSpectra({ setId, results }: { setId: string; results: readonl
       <RangeControls view={view} full={FULL} unit="cm⁻¹" step={100} onChange={setView} />
       {!viewValid && <Marking as="p" tone="error" role="alert">The range must run from a lower to a higher wavenumber.</Marking>}
       <div ref={box}>
-      <ZoomSurface view={view} reversed plot={{ left: PAD.left, right: W - PAD.right, width: W }} onZoom={setView} onReset={() => setView(FULL)}>
+      <ZoomSurface view={view} full={FULL} reversed plot={{ left: PAD.left, right: W - PAD.right, width: W }} onZoom={setView} onReset={() => setView(FULL)}>
+      <WavenumberHover from={FROM} to={TO} start={(FROM + TO) / 2} plot={{ left: PAD.left, right: W - PAD.right, top: PAD.top, bottom: H - PAD.bottom, width: W, height: H }}
+        read={(w) => setHoverLines(w, shown.map((c) => ({ name: c.name, modes: c.modes, curve: { x: c.x, y: c.y } })), stacked || relative)}
+        label="IR spectra chart. Move the pointer over the chart, or use the Left and Right arrow keys (hold Shift for larger steps), to read each molecule's intensity at a wavenumber; the Home and End keys go to the ends of the axis.">
       <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img"
         aria-label={`IR spectra of ${shown.length} molecule${shown.length === 1 ? "" : "s"}, ${stacked ? "stacked" : "overlaid"}, ${FROM} to ${TO} cm⁻¹, scale factor ${factor}`}>
         <line className="axis" x1={PAD.left} y1={H - PAD.bottom} x2={W - PAD.right} y2={H - PAD.bottom} />
@@ -213,6 +219,7 @@ export function SetSpectra({ setId, results }: { setId: string; results: readonl
           );
         })}
       </svg>
+      </WavenumberHover>
       </ZoomSurface>
       </div>
       <div className="legend">

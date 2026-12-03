@@ -1,6 +1,6 @@
 // What the spectrum charts share: round axis ticks, a chart drawn at the width it is shown at (so
-// its text keeps one size and its lines stay sharp on a wide screen), and zooming along the x axis
-// by dragging across the chart, with typed limits, a zoom-out step and a reset.
+// its text keeps one size and its lines stay sharp on a wide screen), and moving and zooming along
+// the x axis by dragging or scrolling over the chart, with typed limits, a zoom-out step and a reset.
 import { RotateCcw, ZoomOut } from "lucide-react";
 import { useEffect, useId, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -81,47 +81,117 @@ export function useMeasuredWidth(fallback = 760, min = 360): [React.RefObject<HT
   return [ref, width];
 }
 
+/** True when `view` already shows all of `full`. */
+const showsAll = (view: Range, full: Range) => view.from <= full.from && view.to >= full.to;
+
+/** `view` moved so it stays inside `full`, keeping its width. */
+function within(from: number, width: number, full: Range): Range {
+  const start = Math.min(Math.max(from, full.from), full.to - width);
+  return { from: round(start), to: round(start + width) };
+}
+
 /**
- * Drag across the plot to zoom to that part of the x axis; a double click resets the zoom. The
- * plot area runs from `left` to `right` in a chart `width` wide (all in the chart's units, which
- * are pixels when the chart is drawn at its measured width).
+ * The view after a drag that moves the content by `deltaFraction` of the plot width (positive is
+ * to the right). The width stays the same and the view stays inside `full`.
  */
-export function ZoomSurface({ view, reversed, plot, onZoom, onReset, children }: {
-  view: Range; reversed: boolean; plot: { left: number; right: number; width: number };
+export function pannedRange(view: Range, full: Range, deltaFraction: number, reversed: boolean): Range {
+  if (showsAll(view, full)) return view;
+  const width = view.to - view.from;
+  // Content that moves right brings in what lies to the left: lower values, or higher ones on a reversed axis.
+  const shift = deltaFraction * width * (reversed ? 1 : -1);
+  return within(view.from + shift, width, full);
+}
+
+/**
+ * The view after a wheel zoom: `factor` times as wide (above 1 zooms out), with the value at
+ * `atFraction` of the plot width staying under the pointer. The width stays between 1% of `full`
+ * and all of it.
+ */
+export function wheelZoom(view: Range, full: Range, atFraction: number, factor: number, reversed: boolean): Range {
+  const fullWidth = full.to - full.from;
+  const width = Math.min(fullWidth, Math.max(fullWidth * 0.01, (view.to - view.from) * factor));
+  const f = Math.min(1, Math.max(0, atFraction));
+  const anchor = reversed ? view.to - f * (view.to - view.from) : view.from + f * (view.to - view.from);
+  const from = reversed ? anchor - (1 - f) * width : anchor - f * width;
+  return within(from, width, full);
+}
+
+/** How strongly a wheel step zooms: this much of a factor-e change per pixel of wheel travel. */
+const WHEEL_RATE = 0.002;
+
+type Gesture = { kind: "pan"; start: number; view: Range } | { kind: "select"; a: number; b: number };
+
+/**
+ * Drag across the plot to move along the x axis, Shift-drag to select a range to zoom to, and
+ * Ctrl-scroll (a trackpad pinch sends the same) to zoom about the pointer; a double click resets.
+ * The plot area runs from `left` to `right` in a chart `width` wide (all in the chart's units,
+ * which are pixels when the chart is drawn at its measured width).
+ */
+export function ZoomSurface({ view, full, reversed, plot, onZoom, onReset, children }: {
+  view: Range; full: Range; reversed: boolean; plot: { left: number; right: number; width: number };
   onZoom: (range: Range) => void; onReset: () => void; children: ReactNode;
 }) {
-  const [drag, setDrag] = useState<{ a: number; b: number } | null>(null);
-  const fraction = (e: PointerEvent<HTMLDivElement>) => {
-    const box = e.currentTarget.getBoundingClientRect();
+  const [gesture, setGesture] = useState<Gesture | null>(null);
+  const surface = useRef<HTMLDivElement | null>(null);
+  const fractionAt = (el: HTMLElement, clientX: number) => {
+    const box = el.getBoundingClientRect();
     if (box.width === 0) return null;
-    const x = ((e.clientX - box.left) / box.width) * plot.width;
+    const x = ((clientX - box.left) / box.width) * plot.width;
     return (x - plot.left) / (plot.right - plot.left);
   };
+  const fraction = (e: PointerEvent<HTMLDivElement>) => fractionAt(e.currentTarget, e.clientX);
+  const zoomable = !showsAll(view, full);
   const down = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
     const f = fraction(e);
     if (f === null || f < 0 || f > 1) return;
+    if (e.shiftKey) setGesture({ kind: "select", a: f, b: f });
+    else if (zoomable) setGesture({ kind: "pan", start: f, view });
+    else return;
     e.currentTarget.setPointerCapture?.(e.pointerId);
-    setDrag({ a: f, b: f });
   };
   const move = (e: PointerEvent<HTMLDivElement>) => {
-    if (!drag) return;
+    if (!gesture) return;
     const f = fraction(e);
-    if (f !== null) setDrag({ ...drag, b: Math.min(1, Math.max(0, f)) });
+    if (f === null) return;
+    if (gesture.kind === "select") setGesture({ ...gesture, b: Math.min(1, Math.max(0, f)) });
+    else onZoom(pannedRange(gesture.view, full, f - gesture.start, reversed));
   };
   const up = () => {
-    if (!drag) return;
-    const range = dragRange(view, drag.a, drag.b, reversed);
-    setDrag(null);
-    if (range) onZoom(range);
+    if (gesture?.kind === "select") {
+      const range = dragRange(view, gesture.a, gesture.b, reversed);
+      if (range) onZoom(range);
+    }
+    setGesture(null);
   };
-  const left = drag ? plot.left + Math.min(drag.a, drag.b) * (plot.right - plot.left) : 0;
-  const right = drag ? plot.left + Math.max(drag.a, drag.b) * (plot.right - plot.left) : 0;
+
+  // React's onWheel is passive and cannot stop the page scrolling, so Ctrl-scroll is a native listener.
+  const latest = useRef({ view, full, reversed, onZoom, fractionAt });
+  latest.current = { view, full, reversed, onZoom, fractionAt };
+  useEffect(() => {
+    const el = surface.current;
+    if (!el) return;
+    const wheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      const now = latest.current;
+      const f = now.fractionAt(el, e.clientX);
+      if (f === null) return;
+      now.onZoom(wheelZoom(now.view, now.full, f, Math.exp(e.deltaY * WHEEL_RATE), now.reversed));
+    };
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => el.removeEventListener("wheel", wheel);
+  }, []);
+
+  const select = gesture?.kind === "select" ? gesture : null;
+  const left = select ? plot.left + Math.min(select.a, select.b) * (plot.right - plot.left) : 0;
+  const right = select ? plot.left + Math.max(select.a, select.b) * (plot.right - plot.left) : 0;
+  const cursor = gesture?.kind === "pan" ? "panning" : zoomable ? "zoomed" : "";
   return (
-    <div className="zoom-surface" onPointerDown={down} onPointerMove={move} onPointerUp={up}
-      onPointerCancel={() => setDrag(null)} onDoubleClick={onReset}>
+    <div ref={surface} className={`zoom-surface ${cursor}`} onPointerDown={down} onPointerMove={move} onPointerUp={up}
+      onPointerCancel={() => setGesture(null)} onDoubleClick={onReset}>
       {children}
-      {drag && right > left && (
+      {select && right > left && (
         <div className="zoom-selection" aria-hidden="true"
           style={{ left: `${(left / plot.width) * 100}%`, width: `${((right - left) / plot.width) * 100}%` }} />
       )}
@@ -145,7 +215,7 @@ export function RangeControls({ view, full, unit, step, onChange, disabled }: {
         <ZoomOut />Zoom out</Button>
       <Button type="button" variant="outline" size="sm" disabled={disabled || whole} onClick={() => onChange(full)}>
         <RotateCcw />Reset zoom</Button>
-      <span className="text-xs text-muted-foreground">Drag across the chart to zoom in; double-click it to reset.</span>
+      <span className="text-xs text-muted-foreground">Drag to move along the chart, Shift-drag to zoom to a range, Ctrl-scroll or pinch to zoom, double-click to reset.</span>
     </div>
   );
 }
