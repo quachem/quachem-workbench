@@ -55,7 +55,7 @@ export function Dialog({ title, onClose, children, actions, maximisable, resizab
   return (
     <dialog ref={ref} aria-labelledby={titleId} aria-describedby={describeBody ? bodyId : undefined} data-maximised={String(maximised)}
       onClose={() => { if (!cleaning.current && !ref.current?.open) onClose(); }}
-      className={cn("qcw-dialog m-auto flex-col rounded-lg border border-input bg-surface p-5 text-foreground shadow-xl backdrop:bg-[rgb(0_0_0/0.45)] open:flex",
+      className={cn("qcw-dialog m-auto flex-col rounded-xl border border-border bg-surface p-6 text-foreground shadow-raised backdrop:bg-[rgb(6_20_22/0.5)] open:flex",
         maximised ? "qcw-dialog-max" : WIDTH[size], resizable && !maximised && "qcw-dialog-resizable", className)}>
       <div className="mb-2 flex items-start gap-2">
         <h2 id={titleId} ref={titleRef} tabIndex={titleFocusable ? -1 : undefined} className="m-0 flex-1 outline-none">{title}</h2>

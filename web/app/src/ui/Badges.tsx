@@ -34,7 +34,7 @@ export function StatusBadge({ tone, title, icon, children, "data-testid": testId
 }) {
   return (
     <Badge data-tone={tone} data-testid={testId} title={title}
-      className={cn("h-[22px] gap-1.5 rounded-full border-transparent px-2 text-xs font-medium", toneVariants({ tone }))}>
+      className={cn("h-[22px] gap-1.5 rounded-full border-transparent px-2.5 text-xs font-medium ring-1 ring-current/15 ring-inset", toneVariants({ tone }))}>
       {icon ?? <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />}{children}
     </Badge>
   );
@@ -52,7 +52,7 @@ export function Marking({ as: As = "div", tone, role, className, children, ...re
   as?: "div" | "p" | "ul"; tone: StatusTone; role?: "note" | "status" | "alert"; className?: string; children: ReactNode;
 } & Omit<HTMLAttributes<HTMLElement>, "role">) {
   return (
-    <As role={role} className={cn("my-2 rounded-md border border-current/25 px-3 py-2 [&_p]:mt-1 [&_p]:text-foreground [&_a]:text-current [&_a]:underline", toneVariants({ tone }), className)}
+    <As role={role} className={cn("my-2 rounded-lg border border-current/25 px-3.5 py-2.5 [&_p]:mt-1 [&_p]:text-foreground [&_a]:text-current [&_a]:underline", toneVariants({ tone }), className)}
       {...rest}>{children}</As>
   );
 }
