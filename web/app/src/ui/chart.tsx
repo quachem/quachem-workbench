@@ -200,16 +200,19 @@ export function ZoomSurface({ view, full, reversed, plot, onZoom, onReset, child
 }
 
 /** The x-axis limits as typed fields, with Zoom out and Reset zoom buttons. */
-export function RangeControls({ view, full, unit, step, onChange, disabled }: {
-  view: Range; full: Range; unit: string; step: number; onChange: (range: Range) => void; disabled?: boolean;
+export function RangeControls({ view, full, unit, step, digits = 0, onChange, disabled }: {
+  view: Range; full: Range; unit: string; step: number;
+  /** Decimal places the fields show; a drag or scroll leaves fractional limits. */
+  digits?: number; onChange: (range: Range) => void; disabled?: boolean;
 }) {
+  const shown = (v: number) => Number(v.toFixed(digits));
   const ids = { from: useId(), to: useId() };
   const whole = view.from <= full.from && view.to >= full.to;
   return (
     <div className="my-2 flex flex-wrap items-center gap-3">
-      <label htmlFor={ids.from} className="flex items-center gap-2">From <Input id={ids.from} aria-label={`From (${unit})`} type="number" className="w-28" value={view.from}
+      <label htmlFor={ids.from} className="flex items-center gap-2">From <Input id={ids.from} aria-label={`From (${unit})`} type="number" className="w-28" value={shown(view.from)}
         step={step} disabled={disabled} onChange={(e) => onChange({ ...view, from: Number(e.target.value) })} /></label>
-      <label htmlFor={ids.to} className="flex items-center gap-2">to <Input id={ids.to} aria-label={`To (${unit})`} type="number" className="w-28" value={view.to}
+      <label htmlFor={ids.to} className="flex items-center gap-2">to <Input id={ids.to} aria-label={`To (${unit})`} type="number" className="w-28" value={shown(view.to)}
         step={step} disabled={disabled} onChange={(e) => onChange({ ...view, to: Number(e.target.value) })} /> {unit}</label>
       <Button type="button" variant="outline" size="sm" disabled={disabled || whole} onClick={() => onChange(zoomedOut(view, full))}>
         <ZoomOut />Zoom out</Button>
