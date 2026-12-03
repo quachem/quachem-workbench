@@ -27,15 +27,25 @@ function setup(start?: UvVisChoice) {
 const choice = () => JSON.parse(screen.getByTestId("choice").textContent!) as UvVisChoice;
 
 describe("the UV-Vis step of the form", () => {
-  it("shows only the checkbox until it is ticked", () => {
+  it("shows only the UV-Vis card until its switch is on", () => {
     setup();
-    expect(screen.getByLabelText<HTMLInputElement>("Also compute a UV-Vis spectrum").checked).toBe(false);
+    expect(screen.getByRole<HTMLInputElement>("switch", { name: "UV-Vis spectrum" }).checked).toBe(false);
     expect(screen.queryByLabelText("Number of states")).toBeNull();
+  });
+
+  it("turns the step on with the keyboard and off with a click anywhere on the card", async () => {
+    const user = setup();
+    const toggle = screen.getByRole<HTMLInputElement>("switch", { name: "UV-Vis spectrum" });
+    toggle.focus();
+    await user.keyboard(" ");
+    expect([toggle.checked, choice().enabled]).toEqual([true, true]);
+    await user.click(screen.getByText("Excited states and the predicted UV-Vis spectrum, computed after the structure is ready."));
+    expect([toggle.checked, choice().enabled]).toEqual([false, false]);
   });
 
   it("preselects CAM-B3LYP as a provisional default and lists the service's methods", async () => {
     const user = setup();
-    await user.click(screen.getByLabelText("Also compute a UV-Vis spectrum"));
+    await user.click(screen.getByRole("switch", { name: "UV-Vis spectrum" }));
     const select = await screen.findByLabelText("UV-Vis method");
     expect([...select.querySelectorAll("option")][0]!.textContent).toBe("Default: CAM-B3LYP (provisional)");
     expect(choice().enabled).toBe(true);
@@ -127,8 +137,8 @@ describe("the UV-Vis step of the form", () => {
 
   it("names the settings left at provisional defaults, each with its source", () => {
     const left = uvVisDefaultsLeft(LIST.uv_vis_defaults, { ...NO_UV_VIS, enabled: true, spin: "both" }, false);
-    expect(left.map((l) => l.name)).toEqual(["the method", "the basis set", "the approximation", "the number of states",
-      "the gas phase when no solvent is chosen"]);
+    expect(left.map((l) => l.name)).toEqual(["UV-Vis method", "UV-Vis basis set", "UV-Vis approximation", "UV-Vis number of states",
+      "UV-Vis solvent"]);
     expect(left[0]!.source).toContain("Yanai, Tew and Handy");
   });
 });

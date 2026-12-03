@@ -4966,6 +4966,11 @@ export interface components {
         /** UvVisDefaultOut */
         UvVisDefaultOut: {
             /**
+             * Label
+             * @description The setting's plain name, as the interface prints it, such as "UV-Vis approximation".
+             */
+            label: string;
+            /**
              * Provisional
              * @description True until a chemist has reviewed the default.
              */

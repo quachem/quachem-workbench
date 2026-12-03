@@ -326,96 +326,115 @@
   ],
   "uv_vis_defaults": {
     "method": {
+      "label": "UV-Vis method",
       "value": "cam-b3lyp",
       "source": "Yanai, Tew and Handy, Chem. Phys. Lett. 2004, 393, 51; design 2026-11-28 section 2.2",
       "provisional": true
     },
     "basis": {
+      "label": "UV-Vis basis set",
       "value": "def2-tzvp",
       "source": "Spec section 4 (the default basis of the higher-level methods); design section 2.2",
       "provisional": true
     },
     "approximation": {
+      "label": "UV-Vis approximation",
       "value": "tddft",
       "source": "Full linear response keeps the Thomas-Reiche-Kuhn sum rule in a complete basis (design section 2.3)",
       "provisional": true
     },
     "states": {
+      "label": "UV-Vis number of states",
       "value": 10,
       "source": "Design section 2.3: the visible and near-UV range of a medium-sized organic molecule",
       "provisional": true
     },
     "extra_states": {
+      "label": "UV-Vis extra states searched",
       "value": 3,
       "source": "Workbench choice: the probe of 2026-11-27 showed a Davidson solver missing a root when it asked only for the reported number (docs/evidence/2026-11-27-spectroscopy-ts-probe); design section 2.3",
       "provisional": true
     },
     "max_states": {
+      "label": "UV-Vis most states",
       "value": 50,
       "source": "Workbench limit for min_wavelength_nm, design section 2.3",
       "provisional": true
     },
     "min_wavelength_nm": {
+      "label": "UV-Vis wavelength limit",
       "value": null,
       "source": "Design section 2.3: unset, so the state count decides",
       "provisional": false
     },
     "spin": {
+      "label": "UV-Vis spin",
       "value": "singlet",
       "source": "Spin-allowed absorption comes from singlet states (design section 2.3)",
       "provisional": true
     },
     "conv_tol": {
+      "label": "UV-Vis convergence threshold",
       "value": 1e-05,
       "source": "PySCF 2.15.1 default (tdscf_rhf_TDA_conv_tol, pyscf/tdscf/rhf.py); the probe showed 1e-8 is often not reached",
       "provisional": true
     },
     "max_cycle": {
+      "label": "UV-Vis most iterations",
       "value": 100,
       "source": "PySCF 2.15.1 default (tdscf_rhf_TDA_max_cycle, pyscf/tdscf/rhf.py)",
       "provisional": true
     },
     "grid_level": {
+      "label": "UV-Vis integration grid",
       "value": 3,
       "source": "PySCF 2.15.1 default (dft.gen_grid.Grids.level)",
       "provisional": true
     },
     "solvent": {
+      "label": "UV-Vis solvent",
       "value": null,
       "source": "Workbench choice: the gas phase unless the job names the solvent of the measurement, because the workbench cannot know it (this plan, 'Points this plan settles' 2)",
       "provisional": true
     },
     "solvent_model": {
+      "label": "UV-Vis solvent model",
       "value": "IEF-PCM",
       "source": "Cancès, Mennucci and Tomasi, J. Chem. Phys. 1997, 107, 3032; workbench choice among the engines' PCM variants",
       "provisional": true
     },
     "solvation": {
+      "label": "UV-Vis solvation regime",
       "value": "non-equilibrium",
       "source": "Cossi and Barone, J. Chem. Phys. 2000, 112, 2427; the engines' default for TDDFT() and TDA() (PySCF 2.15.1 solvent/_attach_solvent.py; GPU4PySCF 1.9.2 solvent/tdscf/pcm.py)",
       "provisional": true
     },
     "pcm_radii": {
+      "label": "UV-Vis PCM radii",
       "value": "modified Bondi × 1.2",
       "source": "PySCF 2.15.1 and GPU4PySCF 1.9.2 PCM defaults (solvent/pcm.py: modified_Bondi, vdw_scale = 1.2)",
       "provisional": true
     },
     "pcm_lebedev_order": {
+      "label": "UV-Vis PCM Lebedev order",
       "value": 29,
       "source": "PySCF 2.15.1 and GPU4PySCF 1.9.2 PCM default (lebedev_order = 29)",
       "provisional": true
     },
     "pcm_discretisation": {
+      "label": "UV-Vis PCM discretisation",
       "value": "SWIG",
       "source": "Lange and Herbert, J. Chem. Phys. 2010, 133, 244111; the engines' default surface_discretization_method",
       "provisional": true
     },
     "fwhm_ev": {
+      "label": "UV-Vis band width (FWHM)",
       "value": 0.3,
       "source": "Workbench display choice (docs/decisions.md, \"UV-Vis display defaults\"; design section 2.5): Gaussian broadening on the energy axis",
       "provisional": true
     },
     "shift_ev": {
+      "label": "UV-Vis energy shift",
       "value": 0.0,
       "source": "Workbench display choice (docs/decisions.md, \"UV-Vis display defaults\"; design section 2.5): no shift unless the researcher sets one",
       "provisional": true

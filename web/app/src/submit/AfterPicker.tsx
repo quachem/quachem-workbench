@@ -28,7 +28,7 @@ function Row({ id, checked, onToggle, name, detail, disabled }: {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="mt-2">
-      <h4 className="m-0 text-sm font-semibold">{title}</h4>
+      <h3 className="m-0 text-sm font-semibold">{title}</h3>
       {children}
     </div>
   );
