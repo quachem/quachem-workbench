@@ -1,7 +1,7 @@
 # The Slurm test cluster's node image (test infrastructure only; docs/decisions.md, "The
 # containerised Slurm test cluster"). Ubuntu 24.04, pinned by its index digest, with Ubuntu's
-# own Slurm 23.11, munge, MariaDB and OpenSSH packages at the versions in apt-packages.txt, read
-# from the Ubuntu snapshot service so a rebuild installs the same versions.
+# own Slurm 23.11, munge, MariaDB, OpenSSH and squashfs-tools packages at the versions in
+# apt-packages.txt, read from the Ubuntu snapshot service so a rebuild installs the same versions.
 FROM ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b
 
 ARG UBUNTU_SNAPSHOT=20261125T000000Z
@@ -33,5 +33,6 @@ COPY --chown=slurm:slurm --chmod=0600 slurmdbd.conf /etc/slurm/slurmdbd.conf
 COPY init.sql /etc/qcw-slurmtest/init.sql
 COPY sshd_config /etc/ssh/sshd_config
 COPY --chmod=0755 apptainer-shim /usr/local/bin/apptainer
+COPY --chmod=0755 srun-shim /usr/local/bin/srun
 COPY --chmod=0755 entrypoint.sh /usr/local/bin/qcw-slurmtest-entrypoint
 ENTRYPOINT ["/usr/local/bin/qcw-slurmtest-entrypoint"]

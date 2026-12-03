@@ -135,6 +135,22 @@ def test_a_time_limit_kill_fails_with_the_reason_from_sacct(slurm, cluster, remo
         "Re-run it with a longer time_limit for this target.")
 
 
+def test_an_enroot_job_that_ran_outside_the_engine_image_fails_with_its_own_message(
+        hub, cluster, tmp_path, remote_clock):
+    hub.set_config(slurm_target(cluster, engine="stub", remote_fields={"runtime": "enroot"}))
+    login(hub, "hpc")
+    bundles = tmp_path / "bundles"
+    executor = SlurmExecutor("hpc", hub, lambda job_id: bundles / job_id, clock=remote_clock)
+    submission = _submit(executor, bundles)
+    cluster.finish("4242", "FAILED", runner_rc=97, exit_code="97:0")
+    _later(remote_clock)
+    assert executor.status(submission) == ExecutionState.FAILED
+    assert executor.failure(submission) == TargetFailure(
+        "scheduler_failed",
+        "The container did not start, so the job ran outside the engine image. The Slurm "
+        "output names the reason.")
+
+
 def test_without_accounting_the_state_comes_from_scontrol(slurm, cluster, remote_clock):
     executor, bundles = slurm
     cluster.accounting = False

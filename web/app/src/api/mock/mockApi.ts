@@ -1808,7 +1808,7 @@ export class MockWorkbench implements WorkbenchApi {
       last_checked_at: r.lastChecked, next_check_at: r.lastChecked ? iso(Date.parse(r.lastChecked) + 120_000) : null,
       waiting_prompts: waiting,
       facts: r.interactive === "open" ? { user: config.remote.username, cpus: 32,
-        tools: ["apptainer", "sacct", "sbatch", "scancel", "scontrol", "squeue", "tar"], gpus: [] } : null,
+        tools: ["apptainer", "sacct", "sbatch", "scancel", "scontrol", "squeue", "srun", "tar"], gpus: [] } : null,
       host_key_fingerprints: r.trusted ? [DEMO_FINGERPRINT] : [], login_pod: r.pod,
       automation_check: r.automationCheck ?? null };
   }

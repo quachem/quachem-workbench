@@ -33,7 +33,7 @@ from ..core.gpu import calculation_wants_gpu
 from ..remote import commands as rc
 from ..remote.hub import ConnectionHub, NotConnected
 from ..remote.images import engine_image
-from ..remote.jobscript import RunSpec, slurm_script
+from ..remote.jobscript import NOT_IN_IMAGE_EXIT, RunSpec, slurm_script
 from ..remote.slurm import (
     SlurmRecord,
     accounting_disabled,
@@ -213,8 +213,9 @@ class SlurmExecutor(RemoteJobFolders, ExecutorDefaults):
         cpus = allocation.cpus if allocation is not None else config.cpus_per_job
         image = self.image_reference() if config.engine == "real" else None
         spec = RunSpec(job_id=bundle.job_id, root=remote.remote_root, cpus=cpus, image=image,
-                       engine=config.engine, runtime="apptainer", modules=remote.modules,
-                       isolate_network=remote.isolate_network, gpu="all" if gpus else None)
+                       engine=config.engine, runtime=remote.runtime, modules=remote.modules,
+                       isolate_network=remote.isolate_network, gpu="all" if gpus else None,
+                       image_check="exists" if remote.image is not None else "digest")
         # With "at_start" the scheduler submits the job at its start time, so it never asks
         # Slurm to hold it.
         if not self.owns_delayed_start:
@@ -572,6 +573,13 @@ class SlurmExecutor(RemoteJobFolders, ExecutorDefaults):
                 f"Slurm no longer has a record of job {record.slurm_id}, and its folder on "
                 f"{host} holds no exit code, so the workbench cannot tell how it ended. "
                 "Re-run the job.")
+        code = (record.exit_code or "").split(":")[0]
+        if (self.config.remote.runtime == "enroot" and record.state == "FAILED"
+                and code == str(NOT_IN_IMAGE_EXIT)):
+            return TargetFailure(
+                "scheduler_failed",
+                "The container did not start, so the job ran outside the engine image. The "
+                "Slurm output names the reason.")
         if record.source == "folder" and record.state == "FAILED":
             return TargetFailure(
                 "scheduler_failed",

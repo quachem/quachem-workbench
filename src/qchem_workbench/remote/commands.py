@@ -195,12 +195,14 @@ class RemoteFacts:
     cpus: int
     tools: frozenset[str]
     gpus: tuple[str, ...]
-    image_stat: str | None = None  # "<size>:<mtime>" of the SIF file, when there is one
-    image_digest: str | None = None  # the content of "<sif>.digest", when there is one
+    image_stat: str | None = None  # "<size>:<mtime>" of the image file, when there is one
+    image_digest: str | None = None  # the content of "<image>.digest", when there is one
 
 
-_TOOLS = ("sbatch", "squeue", "sacct", "scancel", "scontrol", "tar", "apptainer", "docker",
-          "setsid", "nvidia-smi")
+# Reported, not required: on a Pyxis cluster the login node may lack enroot and mksquashfs
+# while the compute nodes have them (docs/evidence/2026-12-03-pyxis-enroot-probes).
+_TOOLS = ("sbatch", "squeue", "sacct", "scancel", "scontrol", "srun", "tar", "apptainer",
+          "enroot", "mksquashfs", "docker", "setsid", "nvidia-smi")
 
 
 def probe_command(modules: Sequence[str], image_path: str | None) -> str:

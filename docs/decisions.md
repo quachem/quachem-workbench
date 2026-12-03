@@ -34,6 +34,8 @@ Each licence was read from the project's repository or the package metadata (`do
 | Other host packages in `uv.lock`, and pypdf | MIT, ISC, BSD, MIT-CMU, PSF-2.0 or Apache-2.0 from metadata; certifi and bidict MPL-2.0; [tzdata](https://github.com/python/tzdata/blob/0d4342c29e1f64211181cf8ad2276cfa59c094ce/LICENSE) Apache-2.0 | |
 | PubChem PUG REST | US government service, [NCBI policies](https://www.ncbi.nlm.nih.gov/home/about/policies/) | See "Molecule name lookup". |
 | Apptainer | BSD-3-Clause plus LBNL, [LICENSE.md](https://github.com/apptainer/apptainer/blob/264417fc7e6ed2e2392de72c7f8ad7bf11c5fb1c/LICENSE.md) | Run on remote targets, never distributed. |
+| Pyxis, enroot | Apache-2.0 ([pyxis](https://github.com/NVIDIA/pyxis/blob/0acccbe437027aa9b068362d8b475ecef5f0c7ee/LICENSE), [enroot](https://github.com/NVIDIA/enroot/blob/93864d643c67275b496088b5864a22fd309d5139/LICENSE)), read 2026-12-03 | The site's own software on remote targets, never distributed. |
+| squashfs-tools | GPL-2.0, [COPYING](https://github.com/plougher/squashfs-tools/blob/401c5785a8a7c0e5dddcb8ac31ae15304c3edf33/COPYING), read 2026-12-03 | Runs on remote targets, and in the Slurm test cluster's image (test infrastructure only, never distributed). |
 
 **Unidecode.** basis-set-exchange imports Unidecode whenever it loads, so r2SCAN-3c and ωB97X-3c jobs load a GPL module they never call. Its pull request [#386](https://github.com/MolSSI-BSE/basis_set_exchange/pull/386) drops Unidecode; move the pin to the first release that includes it.
 
@@ -296,7 +298,7 @@ The stub engine writes made-up, labelled results. The service offers the `stub` 
 
 ### Remote commands
 
-Remote commands are words from `A-Za-z0-9_@%+=:,./-` joined by single spaces (`remote/commands.py`), so no shell needs quoting and the guard script can check them word by word. Files move as tar over exec channels, because a forced `command=` key cannot allow SFTP command by command. Batch scripts carry `--no-requeue`, because a requeued job would run again over its own output. A transport error never fails a remote job, because the command may have taken effect. Workstations run the engine with Docker or Apptainer and Slurm jobs with Apptainer; Podman, and clusters that offer only Pyxis and enroot, are not supported.
+Remote commands are words from `A-Za-z0-9_@%+=:,./-` joined by single spaces (`remote/commands.py`), so no shell needs quoting and the guard script can check them word by word. Files move as tar over exec channels, because a forced `command=` key cannot allow SFTP command by command. Batch scripts carry `--no-requeue`, because a requeued job would run again over its own output. A transport error never fails a remote job, because the command may have taken effect. Workstations run the engine with Docker or Apptainer, and Slurm jobs run it with Apptainer or with Pyxis and enroot; Podman is not supported.
 
 ### Polling Slurm and reconciling after a drop
 
@@ -320,7 +322,19 @@ A job with any actor label never uses the automation host, and a labelled reques
 
 ### Engine images on remote targets
 
-Apptainer builds run in a Slurm job, because login nodes are shared. The build job asks for 4 CPUs, 8 GB of memory and 2 hours (`BUILD_CPUS, BUILD_MEMORY, BUILD_TIME` in `remote/images.py`, provisional), and neither the code nor its history records a reason for these values. The SIF is named by the Docker image ID, so a cluster result names the same image as a local one, and its size, time and SHA-256 are checked before each job.
+Apptainer builds run in a Slurm job, because login nodes are shared. The build job asks for 4 CPUs, 8 GB of memory and 2 hours (`BUILD_CPUS, BUILD_MEMORY, BUILD_TIME` in `remote/images.py`, provisional), and neither the code nor its history records a reason for these values. The image file (a SIF, or a `.sqsh` for enroot) is named by the Docker image ID, so a cluster result names the same image as a local one, and its size, time and SHA-256 are checked before each job.
+
+### Pyxis and enroot on Slurm
+
+Some university Slurm clusters run containers only through Pyxis and enroot (`srun --container-image=<file>.sqsh`), so a Slurm target's `runtime` may be `enroot`. SSH workstations keep Docker or Apptainer, because Pyxis runs containers only through `srun`. Probes on such a cluster set the design ([evidence](evidence/2026-12-03-pyxis-enroot-probes/README.md)):
+
+- `enroot import` fails on the compute nodes, so the workbench exports the engine image as one flat root filesystem (`docker create`, `docker export`), and a Slurm build job packs it with `mksquashfs -all-root -comp zstd` on the node's local disk. The job empties `etc/fstab`, because enroot mounts its entries, and writes the image's environment to `etc/environment`, which enroot reads. `-all-root` makes every file root-owned and jobs run as the user, so the image's files must be world-readable, as the engine image's are, and `-comp zstd` needs squashfs-tools built with zstd. A `trap` removes the unpacked root, the partial files and the uploads when `scancel` or the time limit stops the job.
+- The image's environment leaves out `NVIDIA_VISIBLE_DEVICES`, `NVIDIA_DRIVER_CAPABILITIES` and `NVIDIA_REQUIRE_CUDA`, so Pyxis and enroot decide GPU access from the job's allocation and a CPU-only node never runs enroot's NVIDIA hook. `HOME` is `/tmp`, because `/etc/environment` overrides the job's `HOME` and the image is read-only, while the container's `/tmp` is a private writable tmpfs. Every other value must be a plain word, checked on this computer and again in the build job.
+- A job's `srun` asks for the job's CPUs with `--cpus-per-task`, because since Slurm 22.05 a step inside a batch job does not take them from the job. It mounts `/etc/slurm` when the node has it, because the site's task prolog runs inside the container. It runs the image read-only and without the home folder, and adds `--container-unshare=net` when `isolate_network` is on.
+- When the container fails to start, Pyxis runs the command on the node itself, so the job checks that `/qcw-image` names the image ID and exits 97 otherwise, which the workbench reports as a failure of its own. For a `.sqsh` named in the settings, which the workbench did not build, the job checks only that `/qcw-image` exists, so a hand-built image must contain that file.
+- The target check reports `srun`, `enroot` and `mksquashfs` without requiring them, because login nodes may lack them.
+
+Documented limits: old images are not deleted, and each engine version adds a file of about 4–5 GB. GPUs through enroot are untested until a cluster with supported GPUs is available. A site whose compute nodes lack `mksquashfs` cannot build the image, and the image state says so. The real engine has not yet run through enroot: the probes, the unit tests and the test cluster's tests cover the build and the job line, and a manual check (a water single point and an optimisation with frequencies, compared with the same jobs run locally) is still to come.
 
 ### Live progress of running jobs
 
@@ -328,7 +342,7 @@ The runner appends progress to `output/progress.jsonl`, because the engine conta
 
 ### The containerised Slurm test cluster
 
-In `container/slurm-test/` the compute node has `CAP_SYS_ADMIN`, AppArmor unconfined and a writable `/sys/fs/cgroup`, because slurmd creates its own cgroup scope without systemd, and Docker's init is PID 1, because Slurm reads PID 1's cgroup as the root. Slurm, munge and MariaDB are GPL; the project publishes only the Dockerfile and reaches the cluster over SSH, so its licence is unaffected ([GPL FAQ](https://www.gnu.org/licenses/gpl-faq.html#MereAggregation)).
+In `container/slurm-test/` the compute node has `CAP_SYS_ADMIN`, AppArmor unconfined and a writable `/sys/fs/cgroup`, because slurmd creates its own cgroup scope without systemd, and Docker's init is PID 1, because Slurm reads PID 1's cgroup as the root. The image also has squashfs-tools, pinned like the other packages, and an `srun` shim beside the `apptainer` shim: for a call with `--container-image` it checks the options a job script writes, records them, and either stands in for the container start or, when the image's `/qcw-image` marker differs, runs the command on the node as Pyxis does after a failed start; any other `srun` call goes to Slurm's own. Slurm, munge, MariaDB and squashfs-tools are GPL; the project publishes only the Dockerfile and reaches the cluster over SSH, so its licence is unaffected ([GPL FAQ](https://www.gnu.org/licenses/gpl-faq.html#MereAggregation)).
 
 ### Interface styles, components and bundle budgets
 

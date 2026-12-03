@@ -28,7 +28,7 @@ export interface RemoteForm {
   username: string;
   identity_file: string;
   remote_root: string;
-  runtime: "apptainer" | "docker";
+  runtime: "apptainer" | "docker" | "enroot";
   image: string;
   modules: string;
   partition: string;
@@ -83,7 +83,7 @@ export function toConfig(f: RemoteForm): TargetConfig {
     min_free_disk_mb: 1024,
     remote: { host: f.host, port: f.port, username: f.username, identity_file: blank(f.identity_file),
       use_agent: true, use_ssh_config: true, remote_root: f.remote_root,
-      runtime: f.kind === "slurm" ? "apptainer" : f.runtime, image: blank(f.image),
+      runtime: f.runtime, image: blank(f.image),
       modules: f.modules.split(/\s+/).filter(Boolean), isolate_network: true,
       auto_reconnect: f.auto_reconnect, poll_seconds: f.poll_seconds, max_poll_seconds: Math.max(600, f.poll_seconds),
       command_timeout_seconds: 60, max_output_mb: 512, slurm, automation: null } };
@@ -134,13 +134,17 @@ export function AddRemoteTarget({ initial, onSaved, framed }: {
       {text("username", "Your user name there")}
       {text("remote_root", "The workbench's folder there", "An absolute path, for example /home/you/scratch/qcw. Job folders go in its jobs folder, and the workbench does not delete them.")}
       {text("identity_file", "Key file (optional)", "A private key on this computer. Without one, the workbench uses your SSH agent and your usual keys. Passwords, Duo codes and sign-ins are asked in this window at each login and never stored.")}
-      {f.kind === "ssh" && (
-        <Fieldset legend="Container runtime">
-          <Choice name="runtime" checked={f.runtime === "docker"} onChange={() => set("runtime", "docker")}>Docker</Choice>
-          <Choice name="runtime" checked={f.runtime === "apptainer"} onChange={() => set("runtime", "apptainer")}>Apptainer</Choice>
-        </Fieldset>
-      )}
-      {text("modules", "Modules to load (optional)", "For example apptainer/1.4.5; separate several with spaces.")}
+      <Fieldset legend="Container runtime">
+        {f.kind === "ssh" && <Choice name="runtime" checked={f.runtime === "docker"} onChange={() => set("runtime", "docker")}>Docker</Choice>}
+        <Choice name="runtime" checked={f.runtime === "apptainer"} onChange={() => set("runtime", "apptainer")}>Apptainer</Choice>
+        {f.kind === "slurm" && (
+          <Choice name="runtime" checked={f.runtime === "enroot"} onChange={() => set("runtime", "enroot")}>
+            Pyxis and enroot<Hint as="span" className="block">For a cluster that runs containers with srun --container-image instead of Apptainer.</Hint></Choice>
+        )}
+      </Fieldset>
+      {text("modules", "Modules to load (optional)", f.runtime === "apptainer"
+        ? "For example apptainer/1.4.5; separate several with spaces."
+        : "Modules your site asks you to load before a job runs; separate several with spaces.")}
       {f.kind === "slurm" && (
         <>
           {text("partition", "Partition (optional)")}

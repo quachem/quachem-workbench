@@ -628,6 +628,7 @@
         "--poll-seconds",
         "--port",
         "--root",
+        "--runtime",
         "--stub",
         "--time-limit",
         "--user"

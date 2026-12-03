@@ -3762,7 +3762,7 @@ export interface components {
              * @default apptainer
              * @enum {string}
              */
-            runtime: "apptainer" | "docker";
+            runtime: "apptainer" | "docker" | "enroot";
             slurm?: components["schemas"]["SlurmConfig"] | null;
             /**
              * Use Agent

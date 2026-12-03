@@ -565,8 +565,9 @@ def _created(actor: str | None, as_json: bool, body: dict) -> None:
 
 
 @targets_app.command("add-slurm", help="Add a Slurm cluster reached over SSH, whose jobs run the "
-                     "engine with Apptainer. Jobs from the command line on it wait for your "
-                     "approval in the workbench window. Example: qcw targets add-slurm hpc "
+                     "engine with Apptainer, or with Pyxis and enroot (--runtime enroot). Jobs "
+                     "from the command line on it wait for your approval in the workbench "
+                     "window. Example: qcw targets add-slurm hpc "
                      "--host hpc.example.org --user clg_x --root /home/clg_x/scratch/qcw "
                      "--partition compute --module apptainer/1.4.5")
 def add_slurm(
@@ -586,8 +587,11 @@ def add_slurm(
     gpus: Annotated[int, typer.Option("--gpus", help="GPUs each GPU job asks for")] = 0,
     gpu_type: Annotated[str | None, typer.Option(help="GPU type for --gres, for example "
                                                       "a100")] = None,
+    runtime: Annotated[str, typer.Option(help="apptainer, or enroot for a cluster that runs "
+                                              "containers with Pyxis (srun "
+                                              "--container-image)")] = "apptainer",
     module: Annotated[list[str] | None, typer.Option("--module", help="A module to load before "
-                                                     "Apptainer; repeat for several")] = None,
+                                                     "the job runs; repeat for several")] = None,
     mail: Annotated[str | None, typer.Option("--mail", help="Send Slurm's own email notices to "
                                                             "this address")] = None,
     mail_type: Annotated[list[str] | None, typer.Option(
@@ -596,9 +600,9 @@ def add_slurm(
     directive: Annotated[list[str] | None, typer.Option(
         "--directive", help="An extra #SBATCH option such as --qos=normal; repeat for "
                             "several")] = None,
-    image: Annotated[str | None, typer.Option(help="An absolute SIF path on the cluster; "
-                                                   "default: the one qcw targets image build "
-                                                   "makes")] = None,
+    image: Annotated[str | None, typer.Option(help="An absolute SIF path (apptainer) or .sqsh "
+                                                   "path (enroot) on the cluster; default: the "
+                                                   "one qcw targets image build makes")] = None,
     stub: StubOption = False, auto_reconnect: AutoReconnectOption = False,
     poll_seconds: Annotated[float | None, typer.Option(help="Seconds between checks of the "
                                                             "jobs, at least 120")] = None,
@@ -610,6 +614,8 @@ def add_slurm(
 ) -> None:
     if delayed_handover not in ("early", "at-start"):
         fail("--delayed-handover is early or at-start", EXIT_INPUT, as_json)
+    if runtime not in ("apptainer", "enroot"):
+        fail("--runtime is apptainer or enroot", EXIT_INPUT, as_json)
     slurm = {"partition": partition, "account": account, "time_limit": time_limit,
              "mem_per_job": mem, "gpus_per_job": gpus, "gpu_type": gpu_type,
              "extra_directives": directive or [],
@@ -618,7 +624,8 @@ def add_slurm(
     body = {"name": name, "kind": "slurm", "engine": "stub" if stub else "real",
             "cpus_per_job": cpus_per_job, "max_concurrent": max_concurrent,
             "remote": _remote(host, port, user, root, key, no_agent, no_ssh_config, module,
-                              image, auto_reconnect, poll_seconds, slurm=slurm)}
+                              image, auto_reconnect, poll_seconds, runtime=runtime,
+                              slurm=slurm)}
     _created(actor, as_json, body)
 
 
@@ -784,7 +791,8 @@ def automation_check(name: Annotated[str, typer.Argument(help="Target name")],
 
 @image_app.command("build", help="Put the local engine image on a remote target over your "
                    "login, in the background; qcw targets show follows it. On a cluster the "
-                   "Apptainer build runs as a Slurm job. Example: qcw targets image build hpc")
+                   "build (apptainer build, or mksquashfs for enroot) runs as a Slurm job. "
+                   "Example: qcw targets image build hpc")
 def image_build(name: Annotated[str, typer.Argument(help="Target name")],
                 image: Annotated[str | None, typer.Option(
                     help="Local engine image; default: the `engine_image` setting")] = None,

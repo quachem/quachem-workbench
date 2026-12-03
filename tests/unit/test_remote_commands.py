@@ -131,6 +131,13 @@ def test_the_probe_is_a_bash_login_command_that_loads_the_modules_first():
     assert f"stat -c %s:%Y {ROOT}/images/x.sif" in command
 
 
+def test_the_probe_looks_for_srun_enroot_and_mksquashfs_among_the_tools():
+    command = probe_command((), f"{ROOT}/images/x.sqsh")
+    assert ("for c in sbatch squeue sacct scancel scontrol srun tar apptainer enroot "
+            "mksquashfs docker setsid nvidia-smi; do") in command
+    assert f"stat -c %s:%Y {ROOT}/images/x.sqsh" in command
+
+
 def test_the_probe_output_gives_the_user_cpus_tools_gpus_and_image():
     out = ("user=clg_test\ncpus=32\ntool=sbatch\ntool=squeue\ntool=sacct\ntool=tar\n"
            "tool=apptainer\ngpu=0\ngpu=1\nimage_stat=1048576:1764000000\n"

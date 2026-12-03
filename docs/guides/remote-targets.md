@@ -18,11 +18,12 @@ A workstation is a Linux machine with Docker or Apptainer, which runs one detach
 
 ## Add a cluster
 
-A cluster target is a Slurm cluster whose jobs run the engine with Apptainer:
+A cluster target is a Slurm cluster whose jobs run the engine with Apptainer, or with Pyxis and enroot:
 
 `qcw targets add-slurm hpc --host hpc.example.org --user clg_x --root /home/clg_x/scratch/qcw --partition compute --module apptainer/1.4.5`
 
-- `--module M` loads a module before Apptainer runs; repeat it for several.
+- `--runtime enroot` is for a cluster that runs containers with `srun --container-image` instead of Apptainer, such as one whose `srun --help` lists `--container-image` and whose `apptainer` command is missing. The default is `--runtime apptainer`.
+- `--module M` loads a module before the job runs; repeat it for several.
 - `--partition P` and `--account A` set the partition and account.
 - `--cpus-per-job N` (default 8) and `--max-concurrent N` (default 4) set each job's CPUs and how many jobs go to Slurm at once.
 - `--time-limit T` sets sbatch's `--time` (default 24:00:00, provisional, for molecules up to about 50 atoms), and `--mem M` sets `--mem`, for example 16G.
@@ -59,6 +60,8 @@ A drop never marks a job failed. Each job shows its last known state, when it wa
 
 A cluster or Apptainer workstation needs the engine image as a SIF file. `qcw targets image build <target>` checks that this computer has room for the archive, uploads it over your login, checks its SHA-256 on the host and runs `apptainer build`, as a Slurm job on a cluster (4 CPUs, 8 GB, 2 hours, provisional) and detached on a workstation. On a Docker workstation it runs `docker load` and checks the image ID. `qcw targets show <target>` follows the build, `qcw targets image cancel <target>` cancels it, and building again retries. `--image` on `add-slurm` names a SIF file already on the cluster.
 
+An enroot cluster needs the engine image as a `.sqsh` file. The build exports the image's files with `docker export`, uploads them with the image's environment and checks both by SHA-256, and a Slurm job with the same resources packs them with `mksquashfs` (built with zstd, as Ubuntu's package is) on a compute node's local disk. The login node does not need `enroot` or `mksquashfs`, but the compute nodes need both; when `mksquashfs` is missing there, the image state says so. Each job checks that it runs inside the image, because Pyxis runs a job's command on the node itself when the container fails to start, and the workbench reports such a job as failed with that reason. The disk that holds `<root>` needs room for about twice the archive and 1 GB more; check it with `df -h <root>`, which the workbench uses too, rather than a site script such as `diskusage_report`.
+
 ## Demonstrations without an engine image
 
 `--stub` on `add-slurm` or `add-ssh` runs real remote jobs whose script only waits a moment, and the workbench writes a labelled stand-in result when it copies the output back.
@@ -82,4 +85,7 @@ Each job's folder on the host is `<root>/jobs/<job id>`, with its input, script,
 - Workstations need Docker or Apptainer; Podman is not supported in version 1.
 - A host that closes long-held connections needs your approval after each drop, unless `auto_reconnect` is on and the host accepts the key alone.
 - The workbench cannot stop a detached image build on a workstation; cancelling only stops the wait.
-- Cluster targets start the engine with Apptainer, so a cluster that runs containers only through Pyxis and enroot (`srun --container-image`) cannot run real-engine jobs, although stub-engine jobs run there.
+- The real engine has not yet run through Pyxis and enroot on a cluster. The image build and the job's `srun` line are tested on the workbench's test cluster, and probes on a Pyxis cluster checked each step ([evidence](../evidence/2026-12-03-pyxis-enroot-probes/README.md)).
+- GPU jobs through enroot keep their `--gres` request and rely on enroot's NVIDIA hook, which is untested until a cluster with supported GPUs is available.
+- A `.sqsh` file named with `--image` must contain a `/qcw-image` file (any content), because each job checks that the file exists to tell that it runs inside the image; without it every job fails as one that ran outside the engine image. Its files must be world-readable, because jobs run as you.
+- Old engine images are not deleted on the host; each engine version adds a file of about 4–5 GB.
