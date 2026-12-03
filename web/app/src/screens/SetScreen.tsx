@@ -3,8 +3,8 @@ import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Download, Plus } from "lucide-react";
 import { useState } from "react";
-import { Fieldset, Hint, Panel, PanelActions, PanelHead } from "@/components/app/layout";
-import { DateTimePicker } from "@/components/ui/date-time-picker";
+import { Hint, Panel, PanelActions, PanelHead } from "@/components/app/layout";
+import { SetSchedule } from "@/components/job/SchedulePanel";
 import { Button } from "@/components/ui/button";
 import { SelectBox, SelectBoxItem } from "@/components/ui/select";
 import { useApi } from "../app/api-context";
@@ -16,7 +16,6 @@ import { Ranking, type RankBy } from "../sets/Ranking";
 import { SetSpectra, type SetResult } from "../sets/SetSpectra";
 import { SideBySide } from "../sets/SideBySide";
 import { GAS_PHASE } from "../format/labels";
-import { fromLocalInput } from "../format/time";
 import { ErrorNote, StateBadge, StubNotice } from "../ui/Badges";
 import { ConfirmDialog } from "../ui/Dialog";
 import { resultSummaryText, setEnergiesCsv, structuresXyz } from "../chem/export";
@@ -27,7 +26,6 @@ export function SetScreen({ setId }: { setId: string }) {
   const api = useApi();
   const [unit, setUnit] = useState<EnergyUnit>("kJ/mol");
   const [by, setBy] = useState<RankBy>("dG");
-  const [when, setWhen] = useState("");
   const [confirmCancel, setConfirmCancel] = useState(false);
   const set = useQuery({ queryKey: ["set", setId], queryFn: () => api.set(setId) });
   const jobs = set.data?.jobs ?? [];
@@ -40,7 +38,6 @@ export function SetScreen({ setId }: { setId: string }) {
   const outs = useQueries({ queries: jobs.map((j) => ({ queryKey: ["result", j.job_id],
     queryFn: () => api.result(j.job_id), enabled: j.state === "finished" && j.result_available })) });
   const cancel = useMutation({ mutationFn: () => api.cancelSet(setId) });
-  const reschedule = useMutation({ mutationFn: (v: string | null) => api.rescheduleSet(setId, v) });
   if (set.error) return <ErrorNote error={set.error} />;
   const groups = comparison.data?.groups ?? [];
   const standIn = comparison.data?.stand_in ?? false;
@@ -110,13 +107,7 @@ export function SetScreen({ setId }: { setId: string }) {
       <h2 id="set-jobs-title" className="mb-2">Jobs</h2>
       <ul className="my-2 flex flex-col gap-1.5">{jobs.map((j) => <li key={j.job_id} className="flex items-center gap-2"><Link to="/jobs/$jobId" params={{ jobId: j.job_id }}>{j.name}</Link> <StateBadge job={j} /></li>)}</ul>
       {jobs.some((j) => j.state === "queued") && (
-        <Fieldset legend="Schedule the queued jobs of this set">
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="flex items-center gap-2"><span className="shrink-0">Start at</span> <DateTimePicker value={when} onChange={(v) => { setWhen(v); if (v === "") reschedule.mutate(null); }} placeholder="As soon as possible" noneLabel="As soon as possible" /></label>
-            <Button type="button" variant="outline" disabled={when === ""} onClick={() => reschedule.mutate(fromLocalInput(when))}>Set start time</Button>
-            <Button type="button" variant="outline" onClick={() => reschedule.mutate(null)}>Start as soon as possible</Button>
-          </div>
-        </Fieldset>
+        <SetSchedule setId={setId} jobs={jobs} />
       )}
       {jobs.some((j) => !["finished", "failed", "cancelled"].includes(j.state)) && (
         <p className="my-2"><Button type="button" variant="destructive" onClick={() => setConfirmCancel(true)}>Cancel the set</Button></p>
@@ -126,7 +117,7 @@ export function SetScreen({ setId }: { setId: string }) {
           body="The unfinished jobs stop, and any result they have not written is lost. Jobs that have not started are removed from the queue. Finished jobs keep their results."
           confirm="Cancel the set" cancel="Keep the set" onConfirm={() => cancel.mutate()} onClose={() => setConfirmCancel(false)} />
       )}
-      <ErrorNote error={cancel.error ?? reschedule.error} />
+      <ErrorNote error={cancel.error} />
     </Panel>
     </>
   );

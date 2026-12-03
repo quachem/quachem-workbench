@@ -1,17 +1,16 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { useState, type KeyboardEvent } from "react";
-import { Facts, Fieldset, Panel, PanelActions, PanelHead } from "@/components/app/layout";
-import { DateTimePicker } from "@/components/ui/date-time-picker";
+import { Facts, Panel, PanelActions, PanelHead } from "@/components/app/layout";
+import { JobSchedule } from "@/components/job/SchedulePanel";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import type { JobOut, TargetOut } from "../api/types";
 import { useApi } from "../app/api-context";
 import { useRememberProject } from "../app/current-project";
 import { Breadcrumbs } from "../ui/Breadcrumbs";
 import { jobCalculation, STATE_LABEL, submittedBy } from "../format/labels";
-import { formatLocal, fromLocalInput, toLocalInput } from "../format/time";
+import { formatLocal } from "../format/time";
 import { ExportPanel, ProvenancePanel, ResultSummaryPanel, StructurePanel } from "../results/ResultPanels";
 import { isStub } from "../chem/stub";
 import { OptimisationSteps } from "../results/OptimisationSteps";
@@ -62,34 +61,6 @@ function Tabs({ tabs, current, onChange }: { tabs: { id: Tab; label: string }[];
           onClick={() => onChange(t.id)} onKeyDown={(e) => keyDown(e, i)}>{t.label}</button>
       ))}
     </div>
-  );
-}
-
-function Schedule({ job }: { job: JobOut }) {
-  const api = useApi();
-  const client = useQueryClient();
-  const [when, setWhen] = useState(job.not_before ? toLocalInput(job.not_before) : "");
-  const [priority, setPriority] = useState(String(job.priority));
-  const done = (j: JobOut) => client.setQueryData(["job", j.job_id], j);
-  const reschedule = useMutation({ mutationFn: (v: string | null) => api.reschedule(job.job_id, v), onSuccess: done });
-  const prio = useMutation({ mutationFn: (p: number) => api.setPriority(job.job_id, p), onSuccess: done });
-  const move = useMutation({ mutationFn: (to: "top" | "bottom") => api.move(job.job_id, { to }), onSuccess: done });
-  const error = reschedule.error ?? prio.error ?? move.error;
-  return (
-    <Fieldset legend="Schedule">
-      <div className="flex flex-wrap items-end gap-2">
-        <label className="flex items-center gap-2"><span className="shrink-0">Start at</span> <DateTimePicker value={when} onChange={(v) => { setWhen(v); if (v === "" && job.not_before !== null) reschedule.mutate(null); }} placeholder="As soon as possible" noneLabel="As soon as possible" /></label>
-        <Button type="button" variant="outline" disabled={when === ""} onClick={() => reschedule.mutate(fromLocalInput(when))}>Set start time</Button>
-        <Button type="button" variant="outline" disabled={job.not_before === null} onClick={() => { setWhen(""); reschedule.mutate(null); }}>Start as soon as possible</Button>
-      </div>
-      <div className="mt-2 flex flex-wrap items-end gap-2">
-        <label className="flex items-center gap-2">Priority <Input type="number" className="w-24" value={priority} onChange={(e) => setPriority(e.target.value)} /></label>
-        <Button type="button" variant="outline" onClick={() => prio.mutate(Number(priority))}>Set priority</Button>
-        <Button type="button" variant="outline" onClick={() => move.mutate("top")}>Move to the top of the queue</Button>
-        <Button type="button" variant="outline" onClick={() => move.mutate("bottom")}>Move to the bottom</Button>
-      </div>
-      <ErrorNote error={error} />
-    </Fieldset>
   );
 }
 
@@ -193,7 +164,7 @@ export function JobScreen({ jobId }: { jobId: string }) {
           {j.remote_folder && <><dt>Job folder on {remoteHost(j.target, targets.data)}</dt><dd className="mono break-all">{j.remote_folder}</dd></>}
         </Facts>
         <ProvisionalNote keys={j.provisional_defaults} onOpenProvenance={tabs.some((t) => t.id === "provenance") ? () => setTab("provenance") : undefined} />
-        {j.state === "queued" && <Schedule job={j} />}
+        {j.state === "queued" && <JobSchedule job={j} />}
         <ErrorNote error={cancel.error ?? rerun.error} />
       </Panel>
       {out && (

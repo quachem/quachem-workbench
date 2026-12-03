@@ -103,11 +103,13 @@ function Calendar({ selected, onPick }: { selected: Date | null; onPick: (d: Dat
 }
 
 /** The field and its popover. `value` and `onChange` use local time as "YYYY-MM-DDTHH:MM", or "" for none. */
-export function DateTimePicker({ id, value, onChange, placeholder = "Not set", noneLabel, "aria-describedby": describedBy, className, disabled }: {
+export function DateTimePicker({ id, value, onChange, placeholder = "Not set", noneLabel, "aria-describedby": describedBy, className, disabled, trigger }: {
   id?: string; value: string; onChange: (value: string) => void; placeholder?: string; "aria-describedby"?: string;
   /** For a time that may be left out ("As soon as possible"): a button at the top of the popover that clears the time and closes it. */
   noneLabel?: string;
   className?: string; disabled?: boolean;
+  /** A button that opens the popover in place of the field, for a screen that shows the chosen time as text beside it. */
+  trigger?: React.ReactElement;
 }) {
   const current = parseValue(value);
   const [open, setOpen] = React.useState(false);
@@ -131,13 +133,13 @@ export function DateTimePicker({ id, value, onChange, placeholder = "Not set", n
   return (
     <Popover open={open} onOpenChange={(o) => { if (o) reset(); setOpen(o); }}>
       <PopoverTrigger asChild disabled={disabled}>
-        <button type="button" id={id} aria-describedby={describedBy} aria-haspopup="dialog"
+        {trigger ?? <button type="button" id={id} aria-describedby={describedBy} aria-haspopup="dialog"
           className={cn("flex h-9 w-full min-w-0 max-w-64 items-center gap-2 rounded-md border border-input bg-field px-3 py-1 text-left text-sm shadow-field outline-none hover:border-muted-foreground",
             "focus-visible:border-brand focus-visible:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid disabled:cursor-not-allowed disabled:opacity-50",
             className)}>
           <CalendarClock aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
           <span className={cn("truncate", !current && "text-muted-foreground")}>{shown}</span>
-        </button>
+        </button>}
       </PopoverTrigger>
       <PopoverContent align="start" aria-label="Choose a date and time" className="w-auto"
         onOpenAutoFocus={(e) => {

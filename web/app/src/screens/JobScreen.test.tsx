@@ -111,36 +111,60 @@ describe("a job waiting for approval", () => {
 });
 
 describe("scheduling a queued job", () => {
-  it("sets the start time chosen in the date and time picker", async () => {
+  it("shows the start time and priority as text, with the job's place in its target's queue", async () => {
+    setup("job-after-tonight");
+    const schedule = await screen.findByRole("group", { name: "Schedule" });
+    await waitFor(() => expect(schedule.textContent).toContain("2nd of 3 waiting on local"));
+    expect(schedule.textContent).toContain("As soon as possible");
+    expect(within(schedule).queryByRole("spinbutton")).toBeNull();
+  });
+
+  it("sets the start time chosen in the date and time picker at once", async () => {
     const mock = setup("job-after-tonight");
     const reschedule = vi.spyOn(mock, "reschedule");
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Start at" }));
+    await user.click(await screen.findByRole("button", { name: "Change start time" }));
     const picker = screen.getByRole("dialog", { name: "Choose a date and time" });
     const time = within(picker).getByLabelText("Time");
     await user.clear(time);
     await user.type(time, "21:30");
     await user.click(within(picker).getByRole("button", { name: "Set" }));
-    await user.click(screen.getByRole("button", { name: "Set start time" }));
+    await waitFor(() => expect(reschedule).toHaveBeenCalledTimes(1));
     const [id, at] = reschedule.mock.calls[0]!;
     const local = new Date(at!);
     expect([id, local.getHours(), local.getMinutes()]).toEqual(["job-after-tonight", 21, 30]);
+    await screen.findByText("Saved");
   });
-});
 
-describe("returning a scheduled job to as soon as possible", () => {
-  it("sends no start time when As soon as possible is chosen in the picker", async () => {
-    const mock = setup("job-after-tonight");
+  it("sends no start time when As soon as possible is chosen for a scheduled job", async () => {
+    const mock = setup("job-tonight");
     const reschedule = vi.spyOn(mock, "reschedule");
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Start at" }));
-    await user.click(within(screen.getByRole("dialog", { name: "Choose a date and time" })).getByRole("button", { name: "Set" }));
-    await user.click(screen.getByRole("button", { name: "Set start time" }));
-    await waitFor(() => expect(reschedule).toHaveBeenCalledTimes(1));
-    await user.click(screen.getByRole("button", { name: "Start at" }));
+    await user.click(await screen.findByRole("button", { name: "Change start time" }));
     await user.click(within(screen.getByRole("dialog", { name: "Choose a date and time" })).getByRole("button", { name: "As soon as possible" }));
-    await waitFor(() => expect(reschedule).toHaveBeenLastCalledWith("job-after-tonight", null));
-    expect(screen.getByRole("button", { name: "Start at" }).textContent).toBe("As soon as possible");
+    await waitFor(() => expect(reschedule).toHaveBeenLastCalledWith("job-tonight", null));
+    await waitFor(() => expect(screen.getByRole("group", { name: "Schedule" }).textContent).toContain("As soon as possible"));
+  });
+
+  it("raises and lowers the priority by one with the plus and minus buttons", async () => {
+    const mock = setup("job-tonight");
+    const setPriority = vi.spyOn(mock, "setPriority");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Raise priority" }));
+    await waitFor(() => expect(setPriority).toHaveBeenLastCalledWith("job-tonight", 1));
+    await waitFor(() => expect(screen.getByTestId("priority-value").textContent).toBe("1"));
+    await user.click(screen.getByRole("button", { name: "Lower priority" }));
+    await waitFor(() => expect(setPriority).toHaveBeenLastCalledWith("job-tonight", 0));
+  });
+
+  it("moves the job to the top or the bottom of the queue", async () => {
+    const mock = setup("job-tonight");
+    const move = vi.spyOn(mock, "move");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Move to the top of the queue" }));
+    await waitFor(() => expect(move).toHaveBeenLastCalledWith("job-tonight", { to: "top" }));
+    await user.click(screen.getByRole("button", { name: "Move to the bottom of the queue" }));
+    await waitFor(() => expect(move).toHaveBeenLastCalledWith("job-tonight", { to: "bottom" }));
   });
 });
 
@@ -258,7 +282,7 @@ describe("following a link from one job's page to another's", () => {
     await mock.setPriority("job-tonight", 5);
     const out: Parameters<typeof setup>[2] = {};
     setup("job-tonight", mock, out);
-    const priority = () => (screen.getByLabelText("Priority") as HTMLInputElement).value;
+    const priority = () => screen.getByTestId("priority-value").textContent;
     await vi.waitFor(() => expect(priority()).toBe("5"));
     await act(() => out.router!.navigate({ to: "/jobs/job-after-tonight" }));
     await vi.waitFor(() => expect(priority()).toBe("0"));

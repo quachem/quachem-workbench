@@ -26,18 +26,19 @@ async function setup(seeded?: string) {
 }
 
 describe("scheduling a job set", () => {
-  it("sends no start time when As soon as possible is chosen in the picker", async () => {
+  it("applies a chosen time at once, then sends no start time when As soon as possible is chosen", async () => {
     const mock = await setup();
     const rescheduleSet = vi.spyOn(mock, "rescheduleSet");
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Start at" }));
+    const schedule = await screen.findByRole("group", { name: "Schedule the queued jobs of this set" });
+    expect(schedule.textContent).toContain("As soon as possible");
+    await user.click(within(schedule).getByRole("button", { name: "Change start time" }));
     await user.click(within(screen.getByRole("dialog", { name: "Choose a date and time" })).getByRole("button", { name: "Set" }));
-    await user.click(screen.getByRole("button", { name: "Set start time" }));
     await waitFor(() => expect(rescheduleSet).toHaveBeenCalledTimes(1));
-    await user.click(screen.getByRole("button", { name: "Start at" }));
+    expect(rescheduleSet.mock.calls[0]![1]).toEqual(expect.any(String));
+    await user.click(screen.getByRole("button", { name: "Change start time" }));
     await user.click(within(screen.getByRole("dialog", { name: "Choose a date and time" })).getByRole("button", { name: "As soon as possible" }));
     await waitFor(() => expect(rescheduleSet).toHaveBeenLastCalledWith(expect.any(String), null));
-    expect(screen.getByRole("button", { name: "Start at" }).textContent).toBe("As soon as possible");
   });
 });
 
