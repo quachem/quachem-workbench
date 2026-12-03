@@ -84,6 +84,13 @@ class MailConfig(BaseModel):
     types: tuple[MailType, ...] = Field(default=("END", "FAIL"), min_length=1)
 
 
+# Provisional: the memory a new Slurm target's jobs ask for (sbatch --mem). By the project's
+# estimate, 16 GB holds the frequency calculation of a molecule of about 50 atoms in a
+# triple-zeta basis set, and with the default 8 CPUs it is 2 GB per CPU, below the memory per
+# core of typical cluster nodes (docs/decisions.md, "Job memory").
+DEFAULT_MEM_PER_JOB = "16G"
+
+
 class SlurmConfig(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -91,7 +98,9 @@ class SlurmConfig(BaseModel):
     account: str | None = Field(default=None, pattern=SLURM_NAME_PATTERN)
     # Provisional: one day, the project's own choice for molecules of up to about 50 atoms.
     time_limit: str = Field(default="24:00:00", pattern=TIME_LIMIT_PATTERN)
-    mem_per_job: str | None = Field(default=None, pattern=MEMORY_PATTERN)
+    # Provisional (docs/decisions.md, "Job memory"). None sends no --mem, so the job gets the
+    # cluster's default, which can be as little as 500 MB.
+    mem_per_job: str | None = Field(default=DEFAULT_MEM_PER_JOB, pattern=MEMORY_PATTERN)
     gpus_per_job: int = Field(default=0, ge=0, le=8)
     gpu_type: str | None = Field(default=None, pattern=SLURM_NAME_PATTERN)
     mail: MailConfig | None = None

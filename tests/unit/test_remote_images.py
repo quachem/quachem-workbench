@@ -273,7 +273,7 @@ def test_a_build_job_cancelled_outside_the_workbench_ends_the_wait_as_cancelled(
     assert (state.state, state.build_job) == ("cancelled", "4242")
     assert state.message == ("The image build job 4242 on 127.0.0.1 was cancelled outside the "
                              "workbench before it finished. Build the image again.")
-    assert "sacct -j 4242 -X -n -P -o JobID,JobName,State,ExitCode,Reason" in cluster.commands()
+    assert "sacct -j 4242 -n -P -o JobID,JobName,State,ExitCode,Reason" in cluster.commands()
 
 
 def test_a_build_job_that_slurm_stopped_at_its_time_limit_is_recorded_as_failed(hub, cluster):

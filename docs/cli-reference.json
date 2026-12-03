@@ -623,6 +623,7 @@
         "--module",
         "--no-agent",
         "--no-input",
+        "--no-mem",
         "--no-ssh-config",
         "--partition",
         "--poll-seconds",
@@ -748,8 +749,10 @@
         "--gpu-devices",
         "--json",
         "--max-concurrent",
+        "--mem",
         "--min-free-disk-mb",
         "--no-input",
+        "--no-mem",
         "--no-windows",
         "--remote-file",
         "--window"

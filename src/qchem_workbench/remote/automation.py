@@ -13,7 +13,7 @@ from pathlib import Path
 import asyncssh
 
 from ..storage.private import write_private_file
-from .commands import GUARD, GUARD_VERSION
+from .commands import GUARD, GUARD_VERSION, PROGRESS_READ_GUARD, SACCT_STEPS_GUARD
 
 KEY_NAME = "automation_ed25519"
 
@@ -23,15 +23,21 @@ def guard_script() -> str:
         encoding="utf-8")
 
 
-def guard_outdated_message(target: str, host: str) -> str:
-    """What the researcher reads when an automation host's guard refuses a command that this
-    workbench's guard allows."""
-    return (f"The automation host {host} of target {target} refused the workbench's progress "
-            f"read: its {GUARD} is older than version {GUARD_VERSION}, which this workbench "
-            "needs. Jobs are not affected, but their progress is shown only while you are "
-            f"logged in. Reinstall the guard while you are logged in, with: qcw targets "
-            f"automation guard {target} (docs/guides/alliance-automation-node.md). If the "
-            "cluster's support reviewed the script, send them the new copy.")
+def guard_outdated_message(target: str, host: str, installed: int) -> str:
+    """What the researcher reads when an automation host's guard, of version `installed` or
+    older, refuses a command that this workbench's guard allows."""
+    missing = []
+    if installed < PROGRESS_READ_GUARD:
+        missing.append("their progress is shown")
+    if installed < SACCT_STEPS_GUARD:
+        missing.append("a job that ran out of memory is reported as such")
+    return (f"The automation host {host} of target {target} refused a command of this "
+            f"workbench: its {GUARD} is older than version {GUARD_VERSION}, which this "
+            f"workbench needs. Jobs are not affected, but {', and '.join(missing)}"
+            f"{',' if len(missing) > 1 else ''} only while you are logged in. Reinstall the "
+            f"guard while you are logged in, with: qcw targets automation guard {target} "
+            "(docs/guides/alliance-automation-node.md). If the cluster's support reviewed the "
+            "script, send them the new copy.")
 
 
 def guard_path(root: str) -> str:

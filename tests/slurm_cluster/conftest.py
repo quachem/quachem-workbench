@@ -241,8 +241,11 @@ def target(info: ClusterInfo, relay: Relay, remote_root: str, *, kind: str = "sl
     """A Slurm target on the cluster, or (kind "ssh") a workstation target whose host is the
     login node, which runs the job itself with the apptainer shim. With runtime "enroot" a
     Slurm job runs through the cluster's srun shim."""
-    slurm = (SlurmConfig(partition=info.partition, time_limit=time_limit) if kind == "slurm"
-             else None)
+    # The test cluster's node has RealMemory=2000 (container/slurm-test/slurm.conf), so sbatch
+    # refuses the default --mem=16G; every job asks for 500M, which also sends --mem through a
+    # real sbatch.
+    slurm = (SlurmConfig(partition=info.partition, time_limit=time_limit, mem_per_job="500M")
+             if kind == "slurm" else None)
     remote = RemoteConfig(host="127.0.0.1", port=relay.port, username=info.username,
                           identity_file=str(info.key_file), use_agent=False,
                           use_ssh_config=False, remote_root=remote_root, image=image,

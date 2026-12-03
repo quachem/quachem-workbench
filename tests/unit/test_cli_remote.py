@@ -88,6 +88,41 @@ def test_add_slurm_creates_the_target_with_its_slurm_options(cli_remote):
         8, "stub")
 
 
+def test_add_slurm_asks_for_16g_per_job_unless_told_otherwise(cli_remote):
+    _, cluster = cli_remote
+    code, body = _add(cluster)
+    assert (code, body["target"]["config"]["remote"]["slurm"]["mem_per_job"]) == (0, "16G")
+    _invoke("targets", "remove", "hpc")
+    code, body = _add(cluster, "--mem", "32G")
+    assert body["target"]["config"]["remote"]["slurm"]["mem_per_job"] == "32G"
+    _invoke("targets", "remove", "hpc")
+    code, body = _add(cluster, "--no-mem")
+    assert body["target"]["config"]["remote"]["slurm"]["mem_per_job"] is None
+
+
+def test_targets_set_changes_and_clears_the_memory_per_job_of_a_slurm_target(cli_remote):
+    _, cluster = cli_remote
+    _add(cluster, "--no-mem")
+    code, body = _invoke("targets", "set", "hpc", "--mem", "24G")
+    assert (code, body["target"]["config"]["remote"]["slurm"]["mem_per_job"]) == (0, "24G")
+    code, body = _invoke("targets", "set", "hpc", "--no-mem")
+    assert (code, body["target"]["config"]["remote"]["slurm"]["mem_per_job"]) == (0, None)
+
+
+def test_targets_set_refuses_memory_per_job_for_a_target_that_is_not_slurm(cli_remote):
+    code, body = _invoke("targets", "set", "local", "--mem", "16G")
+    assert (code, body["error"]) == (
+        EXIT_INPUT, "--mem and --no-mem are for a Slurm target, and 'local' is not one")
+
+
+def test_a_slurm_target_without_memory_per_job_is_shown_with_a_warning(cli_remote):
+    _, cluster = cli_remote
+    _add(cluster, "--no-mem")
+    text = plain_text(runner.invoke(cli.app, ["targets", "show", "hpc"]).stdout)
+    assert ("warning: jobs ask Slurm for no memory, so each gets the cluster's default, which "
+            "can be as little as 500 MB. Set it with: qcw targets set hpc --mem 16G") in text
+
+
 def test_add_slurm_records_the_at_start_handover_choice(cli_remote):
     _, cluster = cli_remote
     code, body = _add(cluster, "--delayed-handover", "at-start")

@@ -405,7 +405,15 @@ class SlurmExecutor(RemoteJobFolders, ExecutorDefaults):
         return found, set(covered)
 
     def _accounting(self, ids: list[str], *, agent: bool) -> dict[str, SlurmRecord]:
-        result = self._run(rc.sacct(ids), agent=agent)
+        result = None
+        if not self._guard_refuses(rc.SACCT_STEPS_GUARD):
+            result = self._run(rc.sacct(ids), agent=agent)
+            if self._refused_by_guard(result, rc.SACCT_STEPS_GUARD):
+                result = None
+        if result is None:
+            # An automation host whose guard predates version 3 allows only the job lines, so
+            # a job whose step ran out of memory shows the job's own state there.
+            result = self._run(rc.sacct(ids, steps=False), agent=agent)
         if result.exit_status == 0:
             return parse_sacct(result.text)
         if not accounting_disabled(result.stderr):

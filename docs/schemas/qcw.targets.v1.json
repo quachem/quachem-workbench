@@ -122,7 +122,7 @@
       "description": "The automation host's qcw-remote-guard, when it refused a command this workbench's guard\nallows (docs/decisions.md, \"Live progress of running jobs\").",
       "properties": {
         "installed_version": {
-          "description": "The version of the guard on the host; 1 for a copy that states none.",
+          "description": "The newest version the guard on the host can be, from the commands it refused; 1 for a copy that states none.",
           "title": "Installed Version",
           "type": "integer"
         },
@@ -692,7 +692,7 @@
               "type": "null"
             }
           ],
-          "default": null,
+          "default": "16G",
           "title": "Mem Per Job"
         },
         "partition": {
@@ -827,7 +827,7 @@
               "type": "null"
             }
           ],
-          "description": "Set while the automation host's guard is outdated: it refused the progress read. Null otherwise, including for a target without an automation host."
+          "description": "Set while the automation host's guard is outdated: it refused the progress read or the sacct that lists job steps. Null otherwise, including for a target without an automation host."
         },
         "available": {
           "anyOf": [
