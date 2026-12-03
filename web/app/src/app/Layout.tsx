@@ -105,8 +105,10 @@ function LayoutFrame() {
         <p className="shrink-0 border-b border-border bg-warning-bg px-4 py-1 text-xs font-medium text-warning" role="note">
           Demonstration data: the mock service returns stored example results, and nothing is computed.</p>
       )}
+      {/* The nav and main are positioned, so screen-reader-only text inside them is placed and clipped
+          there; placed against the page, it made the window scroll as well as main. */}
       <div className="flex min-h-0 flex-1">
-        <nav className="flex w-50 shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-border bg-surface px-2 py-3" aria-label="Sections">
+        <nav className="relative flex w-50 shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-border bg-surface px-2 py-3" aria-label="Sections">
           <ul className="flex flex-col gap-0.5">
             {NAV.map((n) => (
               <li key={n.to}>
@@ -127,7 +129,7 @@ function LayoutFrame() {
           </Button>
           {api.kind === "mock" && <Suspense fallback={null}><DemoControls /></Suspense>}
         </nav>
-        <main id="main" tabIndex={-1} className="min-w-0 flex-1 overflow-auto px-6 py-5 outline-none">
+        <main id="main" tabIndex={-1} className="relative min-w-0 flex-1 overflow-auto px-6 py-5 outline-none">
           {link !== "signed-out" && <LoginPrompts />}
           {link === "signed-out" ? <SignedOut /> : <Outlet />}
         </main>
