@@ -11,12 +11,12 @@ const ACCENT_LABEL: Record<AccentName, string> = { teal: "Teal", blue: "Blue", v
 export function AppearanceSettings() {
   const { appearance, resolved, setAppearance } = useAppearance();
   return (
-    <section className="mb-4 rounded-lg border border-border bg-surface p-4" aria-labelledby="appearance-title">
+    <section className="mb-5 rounded-xl border border-border bg-surface p-5 shadow-card" aria-labelledby="appearance-title">
       <h2 id="appearance-title" className="mb-1">Appearance</h2>
       <p className="mb-3 text-xs text-muted-foreground">Changes apply at once and are kept in this browser.</p>
       <div className="flex flex-wrap gap-8">
         <fieldset>
-          <legend className="mb-2 text-[11px] font-semibold tracking-[0.04em] text-head-foreground uppercase">Theme</legend>
+          <legend className="eyebrow mb-2">Theme</legend>
           {(["light", "dark", "system"] as ThemeChoice[]).map((t) => (
             <label key={t} className="flex h-7 items-center gap-2">
               <input type="radio" name="appearance-theme" checked={appearance.theme === t}
@@ -26,7 +26,7 @@ export function AppearanceSettings() {
           ))}
         </fieldset>
         <fieldset>
-          <legend className="mb-2 text-[11px] font-semibold tracking-[0.04em] text-head-foreground uppercase">Accent colour</legend>
+          <legend className="eyebrow mb-2">Accent colour</legend>
           {ACCENT_NAMES.map((a) => (
             <label key={a} className="flex h-7 items-center gap-2">
               <input type="radio" name="appearance-accent" checked={appearance.accent === a}
@@ -39,7 +39,7 @@ export function AppearanceSettings() {
           ))}
         </fieldset>
         <fieldset className="max-w-sm">
-          <legend className="mb-2 text-[11px] font-semibold tracking-[0.04em] text-head-foreground uppercase">Colour vision</legend>
+          <legend className="eyebrow mb-2">Colour vision</legend>
           {(["standard", "cvd"] as VisionChoice[]).map((v) => (
             <label key={v} className="flex min-h-7 items-start gap-2 py-1">
               <input type="radio" className="mt-1" name="appearance-vision" checked={appearance.vision === v}

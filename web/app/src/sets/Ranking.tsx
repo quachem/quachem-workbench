@@ -61,7 +61,7 @@ export function Ranking({ group, unit, by, onBy }: { group: IsomerGroup; unit: E
       {group.summary_note && <p className="my-2">{group.summary_note}</p>}
       {isomers && (
         <>
-          {sentence && <p className="my-3 rounded-md border-l-4 border-accent bg-head px-4 py-3 text-base font-semibold text-foreground">{sentence}</p>}
+          {sentence && <p className="my-3 rounded-lg border-l-4 border-brand bg-head px-4 py-3 text-base font-semibold tracking-[-0.01em] text-foreground">{sentence}</p>}
           <fieldset className="my-3">
             <legend className="sr-only">Rank by</legend>
             <div className="flex flex-wrap items-center gap-4">
