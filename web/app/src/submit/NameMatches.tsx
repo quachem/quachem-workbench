@@ -35,7 +35,7 @@ export function NameMatches({ matches, onChoose, onCancel }: { matches: readonly
           const page = compoundPage(m.url);
           const id = `${group}-${i}`;
           return (
-            <li key={m.cid} className="flex items-center gap-3 rounded-md border border-border px-2 has-[:checked]:border-brand has-[:checked]:bg-brand-tint">
+            <li key={m.cid} className="option-card items-center py-1">
               <input id={id} type="radio" name={group} checked={chosen === i} onChange={() => setChosen(i)}
                 aria-label={`${m.title}, ${m.formula}, CID ${m.cid}`} />
               <label htmlFor={id} className="flex flex-1 cursor-pointer items-center gap-3">

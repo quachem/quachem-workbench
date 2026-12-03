@@ -59,7 +59,7 @@ export function JobsScreen() {
         {/* The total; the pager below says which of them this page shows. */}
         {total !== undefined && <span className="text-muted-foreground">{entriesText(total)}</span>}
         <div className="flex-1" />
-        <label className="flex h-9 w-72 items-center gap-2 rounded-md border border-input bg-surface px-3 text-muted-foreground shadow-control transition-colors hover:border-brand/70 focus-within:border-brand focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
+        <label className="flex h-9 w-72 items-center gap-2 rounded-md border border-input bg-field px-3 text-muted-foreground shadow-field transition-colors hover:border-muted-foreground focus-within:border-brand focus-within:bg-surface focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
           <Search aria-hidden="true" className="size-3.5 shrink-0" />
           <span className="sr-only">Search</span>
           <input id="job-search" type="search" value={text} onChange={(e) => setText(e.target.value)}
@@ -71,7 +71,7 @@ export function JobsScreen() {
       <fieldset className="flex flex-wrap items-center gap-2">
         <legend className="eyebrow float-left mr-2">Show states</legend>
         {STATES.map((s) => (
-          <label key={s} className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full border border-input bg-surface px-2.5 text-xs text-text2 has-[:checked]:border-brand has-[:checked]:bg-brand-tint has-[:checked]:text-brand">
+          <label key={s} className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-button px-2.5 text-xs font-medium text-text2 shadow-control transition-colors hover:bg-button-hover has-[:checked]:border-brand has-[:checked]:bg-brand-tint has-[:checked]:text-brand has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring">
             <input type="checkbox" className="size-3.5" checked={states.includes(s)} onChange={() => toggle(s)} /> {STATE_LABEL[s]}
           </label>
         ))}

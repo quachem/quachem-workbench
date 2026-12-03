@@ -42,10 +42,6 @@ export function uvVisDefaultsLeft(defaults: Defaults, v: UvVisChoice, basisFixed
 }
 
 /** A checkbox drawn as a switch: the track is the input itself and the knob its ::before. */
-const SWITCH = "relative mt-0.5 h-5 w-9 shrink-0 appearance-none rounded-full bg-input transition-colors checked:bg-primary " +
-  "before:absolute before:top-0.5 before:left-0.5 before:size-4 before:rounded-full before:bg-surface before:shadow-sm " +
-  "before:transition-transform before:content-[''] checked:before:translate-x-4";
-
 const CHOICE_BUTTON = "w-full cursor-pointer border-0 bg-transparent px-2 py-1 text-left hover:bg-brand-tint aria-pressed:bg-brand-tint aria-pressed:font-medium";
 
 export function UvVisStep({ value: v, molecules, onChange, onBasisProblem }: {
@@ -76,10 +72,10 @@ export function UvVisStep({ value: v, molecules, onChange, onBasisProblem }: {
   return (
     <div className="@container">
       <div className="grid gap-2 @min-[640px]:grid-cols-2">
-        <label className="flex cursor-pointer items-start gap-3 rounded-md border border-border p-2.5 has-[:checked]:border-brand has-[:checked]:bg-brand-tint">
+        <label className="option-card">
           <span className="flex-1"><strong id={ids.title}>UV-Vis spectrum</strong><br />
             <Hint as="span" id={ids.description}>Excited states and the predicted UV-Vis spectrum, computed after the structure is ready.</Hint></span>
-          <input id={ids.box} type="checkbox" role="switch" className={SWITCH} checked={v.enabled} aria-labelledby={ids.title}
+          <input id={ids.box} type="checkbox" role="switch" className="mt-0.5" checked={v.enabled} aria-labelledby={ids.title}
             aria-describedby={ids.description} onChange={(e) => set({ enabled: e.target.checked })} />
         </label>
       </div>

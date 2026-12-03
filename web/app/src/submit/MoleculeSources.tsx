@@ -8,6 +8,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Hint } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Box, PenLine, Upload } from "lucide-react";
 import { ApiError } from "../api/port";
 import type { FragmentOut, NameLookupOut, NameMatch, PrepareIn, PreparedOut } from "../api/types";
 import { useApi } from "../app/api-context";
@@ -109,6 +110,7 @@ export function MoleculeSources({ m, position = 1, onChange, onReplace, lookupRe
   const [sketchStart, setSketchStart] = useState<string | undefined>(undefined);
   const [opening, setOpening] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const [fileName, setFileName] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingMatches | null>(null);
   const [choice, setChoice] = useState<PendingChoice | null>(null);
   const [fileProblem, setFileProblem] = useState<string | null>(null);
@@ -131,7 +133,7 @@ export function MoleculeSources({ m, position = 1, onChange, onReplace, lookupRe
       keepTogether(p, name, from, where, fromFile, credit);
     } });
   // A structure that does not come from the chosen file replaces it, so the file input no longer names a file.
-  const clearFile = () => { if (fileInput.current) fileInput.current.value = ""; };
+  const clearFile = () => { if (fileInput.current) fileInput.current.value = ""; setFileName(null); };
   const keepTogether = (p: PreparedOut, name: string | null, from: string, where: string, fromFile: boolean,
     credit?: DraftMolecule["credit"]) => {
     if (p.xyz === null || p.molecule === null) return; // no shared 3D frame: the choice never offers this
@@ -251,13 +253,23 @@ export function MoleculeSources({ m, position = 1, onChange, onReplace, lookupRe
           <Hint>The dot in this SMILES string separates molecules. The workbench finds them and asks what to do with each.</Hint>
         </div>
       )}
-      <div className="my-2 flex flex-wrap items-center gap-2">
-        <label htmlFor={ids.file} className="font-medium">Read a structure file (XYZ, MOL, SDF or PDB)</label>
-        <input id={ids.file} ref={fileInput} type="file" accept=".xyz,.mol,.sdf,.sd,.pdb,.ent" className="max-w-full text-[13px] text-text2 file:mr-3 file:h-8 file:cursor-pointer file:rounded-md file:border file:border-input file:bg-surface file:px-3 file:font-medium file:text-foreground hover:file:bg-head"
-          onChange={(e) => { const f = e.target.files?.[0]; if (f) void readFile(f); }} />
-        <Button type="button" variant="outline" disabled={opening} onClick={() => void openSketcher()}>Draw it</Button>
-        <Button type="button" variant="outline" disabled={opening} onClick={() => void openEditor()}>Open in the 3D editor</Button>
+      <div className="mt-3 mb-1.5">
+        <p className="mb-1.5 text-[13px] font-medium text-foreground">Or start from</p>
+        {/* The native file input is hidden; the Upload a file button opens its dialog. */}
+        <input id={ids.file} ref={fileInput} type="file" accept=".xyz,.mol,.sdf,.sd,.pdb,.ent" className="hidden" tabIndex={-1}
+          aria-label="Read a structure file (XYZ, MOL, SDF or PDB)"
+          onChange={(e) => { const f = e.target.files?.[0]; setFileName(f?.name ?? null); if (f) void readFile(f); }} />
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(10.5rem,1fr))] gap-2">
+          <Button type="button" variant="source" aria-describedby={`${ids.file}-formats`} onClick={() => fileInput.current?.click()}>
+            <Upload aria-hidden="true" /> Upload a file</Button>
+          <Button type="button" variant="source" disabled={opening} onClick={() => void openSketcher()}>
+            <PenLine aria-hidden="true" /> Draw it</Button>
+          <Button type="button" variant="source" disabled={opening} onClick={() => void openEditor()}>
+            <Box aria-hidden="true" /> Open in the 3D editor</Button>
+        </div>
       </div>
+      {fileName && <Hint>Chosen file: <span className="font-mono">{fileName}</span></Hint>}
+      <Hint id={`${ids.file}-formats`}>Files: XYZ, MOL, SDF or PDB.</Hint>
       <Hint>Structure files and sketches are read on this computer with RDKit; nothing is sent elsewhere.</Hint>
       <div className="my-2 flex flex-wrap items-center gap-2">
         <label htmlFor={ids.name} className="font-medium">Look up a name</label>

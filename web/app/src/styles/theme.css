@@ -26,27 +26,37 @@
   --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
 
-/* Shadows, which are not colours and so not tokens: soft and layered in the light theme, as on the
-   landing page, and a dark edge only in the dark theme, where panels separate by their border. */
+/* Shadows, which are not colours and so not tokens. Light theme: panels float on a soft, layered
+   shadow; secondary buttons and the chosen segment are raised a little; fields are recessed by an
+   inset shadow. Dark theme: depth comes from a faint top highlight and darker insets. */
 :root {
-  --qcw-shadow-card: 0 1px 2px rgb(6 20 22 / 0.05), 0 1px 3px rgb(6 20 22 / 0.04);
-  --qcw-shadow-raised: 0 12px 28px -12px rgb(6 20 22 / 0.28), 0 4px 10px -6px rgb(6 20 22 / 0.16);
-  --qcw-shadow-control: 0 1px 1px rgb(6 20 22 / 0.05);
-  --qcw-shadow-primary: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 1px 2px rgb(6 20 22 / 0.18);
+  --qcw-shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 2px 8px -2px rgb(15 23 42 / 0.06);
+  --qcw-shadow-raised: 0 12px 28px -12px rgb(15 23 42 / 0.28), 0 4px 10px -6px rgb(15 23 42 / 0.16);
+  --qcw-shadow-control: 0 1px 2px rgb(15 23 42 / 0.07), inset 0 1px 0 rgb(255 255 255 / 0.7);
+  --qcw-shadow-field: inset 0 1px 2px rgb(15 23 42 / 0.07);
+  --qcw-shadow-segment: 0 1px 2px rgb(15 23 42 / 0.12), 0 1px 1px rgb(15 23 42 / 0.04);
+  --qcw-shadow-lift: 0 4px 12px -4px rgb(15 23 42 / 0.14), 0 1px 2px rgb(15 23 42 / 0.06);
+  --qcw-shadow-primary: inset 0 1px 0 rgb(255 255 255 / 0.16), 0 1px 2px rgb(15 23 42 / 0.22);
 }
 @media (prefers-color-scheme: dark) {
   :root:not(.light) {
     --qcw-shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
     --qcw-shadow-raised: 0 16px 36px -12px rgb(0 0 0 / 0.7), 0 4px 10px -6px rgb(0 0 0 / 0.5);
-    --qcw-shadow-control: none;
-    --qcw-shadow-primary: inset 0 1px 0 rgb(255 255 255 / 0.18);
+    --qcw-shadow-control: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 1px 1px rgb(0 0 0 / 0.35);
+    --qcw-shadow-field: inset 0 1px 3px rgb(0 0 0 / 0.45);
+    --qcw-shadow-segment: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 1px 2px rgb(0 0 0 / 0.5);
+    --qcw-shadow-lift: 0 6px 16px -6px rgb(0 0 0 / 0.6);
+    --qcw-shadow-primary: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 1px 2px rgb(0 0 0 / 0.4);
   }
 }
 :root.dark {
   --qcw-shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
   --qcw-shadow-raised: 0 16px 36px -12px rgb(0 0 0 / 0.7), 0 4px 10px -6px rgb(0 0 0 / 0.5);
-  --qcw-shadow-control: none;
-  --qcw-shadow-primary: inset 0 1px 0 rgb(255 255 255 / 0.18);
+  --qcw-shadow-control: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 1px 1px rgb(0 0 0 / 0.35);
+  --qcw-shadow-field: inset 0 1px 3px rgb(0 0 0 / 0.45);
+  --qcw-shadow-segment: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 1px 2px rgb(0 0 0 / 0.5);
+  --qcw-shadow-lift: 0 6px 16px -6px rgb(0 0 0 / 0.6);
+  --qcw-shadow-primary: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 1px 2px rgb(0 0 0 / 0.4);
 }
 
 @theme inline {
@@ -70,6 +80,9 @@
   --color-destructive: var(--error);
   --color-border: var(--border);
   --color-input: var(--control);
+  --color-field: var(--field);
+  --color-button: var(--button);
+  --color-button-hover: var(--button-hover);
   --color-ring: var(--focus);
   --color-focus: var(--focus);
   --color-head: var(--head);
@@ -99,6 +112,9 @@
   --shadow-card: var(--qcw-shadow-card);
   --shadow-raised: var(--qcw-shadow-raised);
   --shadow-control: var(--qcw-shadow-control);
+  --shadow-field: var(--qcw-shadow-field);
+  --shadow-segment: var(--qcw-shadow-segment);
+  --shadow-lift: var(--qcw-shadow-lift);
   --shadow-primary: var(--qcw-shadow-primary);
 }
 
@@ -137,28 +153,39 @@
   button:not(:disabled), [role="button"], a[href], select, [role="tab"], summary, label:has(> input[type="radio"]), label:has(> input[type="checkbox"]),
   input[type="file"]::file-selector-button, input[type="checkbox"], input[type="radio"] { cursor: pointer; }
   :disabled, [aria-disabled="true"] { cursor: not-allowed; }
-  /* Checkboxes and radio buttons drawn from the theme: a 3:1 control border, filled with the
-     accent when checked. The tick is two borders of a pseudo-element, so no image is loaded (the
+  /* Checkboxes and radio buttons drawn from the theme: a 3:1 control border on the recessed field
+     fill, filled with the accent when checked. The tick is two borders of a pseudo-element, so no image is loaded (the
      page policy allows images from the service only). */
   input[type="checkbox"], input[type="radio"] {
     appearance: none; flex-shrink: 0; display: inline-grid; place-content: center; width: 1rem; height: 1rem; margin: 0;
-    border: 1px solid var(--control); background: var(--surface); box-shadow: var(--qcw-shadow-control); vertical-align: -0.2em;
-    transition: background-color 120ms, border-color 120ms;
+    border: 1px solid var(--control); background: var(--field); box-shadow: var(--qcw-shadow-field); vertical-align: -0.2em;
+    transition: background-color 120ms, border-color 120ms, box-shadow 120ms;
   }
   input[type="checkbox"] { border-radius: 4px; }
   input[type="radio"] { border-radius: 9999px; }
   input[type="checkbox"]:hover:not(:disabled), input[type="radio"]:hover:not(:disabled) { border-color: var(--accent); }
-  input[type="checkbox"]:checked, input[type="checkbox"]:indeterminate { background: var(--accent-solid); border-color: var(--accent-solid); }
+  input[type="checkbox"]:checked, input[type="checkbox"]:indeterminate { background: var(--accent-solid); border-color: var(--accent-solid);
+    box-shadow: var(--qcw-shadow-primary); }
   input[type="checkbox"]::after { content: ""; width: 0.3rem; height: 0.55rem; margin-top: -0.12rem; border: solid var(--accent-on);
     border-width: 0 2px 2px 0; transform: rotate(45deg) scale(0); transition: transform 120ms; }
   input[type="checkbox"]:checked::after { transform: rotate(45deg) scale(1); }
   input[type="checkbox"]:indeterminate::after { width: 0.5rem; height: 0; margin: 0; border-width: 0 0 2px 0; transform: none; }
-  input[type="radio"]:checked { border-color: var(--accent-solid); background: radial-gradient(circle, var(--accent-solid) 0 0.25rem, var(--surface) calc(0.25rem + 0.5px)); }
+  input[type="radio"]:checked { border-color: var(--accent-solid); background: radial-gradient(circle, var(--accent-solid) 0 0.25rem, var(--field) calc(0.25rem + 0.5px)); }
+  /* A switch (role="switch"): a recessed track with the control border and a thumb in the control
+     colour (3:1 on the track); on, the track fills with the accent and the thumb moves right. */
+  input[type="checkbox"][role="switch"] { position: relative; width: 2.25rem; height: 1.25rem; border-radius: 9999px; display: inline-block; }
+  input[type="checkbox"][role="switch"]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; margin: 0;
+    border: 0; border-radius: 9999px; background: var(--control); transform: none; transition: transform 140ms var(--ease-out), background-color 140ms; }
+  input[type="checkbox"][role="switch"]:checked::after { transform: translateX(16px); background: var(--accent-on); box-shadow: var(--qcw-shadow-segment); }
+  /* The button of a native file input, drawn as a secondary button. */
+  input[type="file"]::file-selector-button { height: 2rem; margin-right: 0.75rem; padding: 0 0.75rem; border: 1px solid var(--border); border-radius: 6px;
+    background: var(--button); color: var(--text); font: inherit; font-weight: 500; box-shadow: var(--qcw-shadow-control); transition: background-color 120ms; }
+  input[type="file"]:hover:not(:disabled)::file-selector-button { background: var(--button-hover); }
   input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: 0.5; }
   /* In Windows' high-contrast mode the system draws the controls, so their state stays visible. */
   @media (forced-colors: active) {
     input[type="checkbox"], input[type="radio"] { appearance: auto; }
-    input[type="checkbox"]::after { display: none; }
+    input[type="checkbox"]::after, input[type="checkbox"][role="switch"]::after { display: none; }
   }
   /* Each new page fades in briefly. */
   main > * { animation: qcw-enter 160ms var(--ease-out); }

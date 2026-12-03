@@ -2,6 +2,7 @@
 // from high to low, as in measured IR spectra. The predicted spectrum is drawn as sticks and a
 // broadened curve in the accent colour; measured peaks are dashed lines, and an imported measured
 // trace is a dashed curve scaled to the same height, both in the measured colour (workbench.css).
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useQuery } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -154,11 +155,9 @@ export function SpectrumView({ job, out, highlightModes = [] }: { job: JobOut; o
           {saved.readError && <Hint className="text-error" role="alert">The workbench could not read the IR data saved with
             the job: {saved.readError}</Hint>}
           <Fieldset legend="Measured spectrum file (JCAMP-DX, or two columns: wavenumber, value)">
-            <div className="my-1 flex flex-wrap items-center gap-4">
-              <label className="flex items-center gap-2"><input type="radio" name="trace-kind" checked={traceKind === "transmittance"} onChange={() => setTraceKind("transmittance")} /> Transmittance</label>
-              <label className="flex items-center gap-2"><input type="radio" name="trace-kind" checked={traceKind === "absorbance"} onChange={() => setTraceKind("absorbance")} /> Absorbance</label>
-            </div>
-            <input type="file" disabled={locked} accept=".jdx,.dx,.jcamp,.csv,.txt,.tsv,.dat" aria-label="Measured spectrum file" className="max-w-full text-[13px] text-text2 file:mr-3 file:h-8 file:cursor-pointer file:rounded-md file:border file:border-input file:bg-surface file:px-3 file:font-medium file:text-foreground hover:file:bg-head"
+            <SegmentedControl label="Measured quantity" name="trace-kind" size="sm" className="my-1" value={traceKind}
+              options={[{ value: "transmittance", label: "Transmittance" }, { value: "absorbance", label: "Absorbance" }]} onChange={setTraceKind} />
+            <input type="file" disabled={locked} accept=".jdx,.dx,.jcamp,.csv,.txt,.tsv,.dat" aria-label="Measured spectrum file" className="max-w-full text-[13px] text-text2"
               onChange={(e) => { const f = e.target.files?.[0]; if (f) void loadTrace(f); }} />
             {traceError && <Hint className="text-error" role="alert">{traceError}</Hint>}
             {trace && <Hint>Showing {trace.name}, scaled to the height of the plot.</Hint>}

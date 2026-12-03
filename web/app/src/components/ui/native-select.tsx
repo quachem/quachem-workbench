@@ -16,8 +16,8 @@ function NativeSelect({
         data-slot="native-select"
         data-size={size}
         className={cn(
-          "h-9 w-full min-w-0 appearance-none rounded-md border border-input bg-surface px-3 py-1 pr-9 text-sm shadow-control transition-[color,border-color,box-shadow] hover:border-brand/70 outline-none selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed data-[size=sm]:h-8 data-[size=sm]:py-1",
-          "focus-visible:border-brand focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring",
+          "h-9 w-full min-w-0 appearance-none rounded-md border border-input bg-field px-3 py-1 pr-9 text-sm shadow-field transition-[color,background-color,border-color,box-shadow] hover:border-muted-foreground outline-none selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed data-[size=sm]:h-8 data-[size=sm]:py-1",
+          "focus-visible:border-brand focus-visible:bg-surface focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring",
           "aria-invalid:border-destructive",
           className
         )}

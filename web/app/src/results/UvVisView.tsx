@@ -4,6 +4,7 @@
 // oscillator strength f. Measured bands are dashed lines and an imported measured trace is a dashed
 // curve, both in the measured colour (workbench.css). A result whose excited states did not converge
 // gets the table of converged states and no chart.
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useQuery } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -297,12 +298,8 @@ export function UvVisView({ job, out }: { job: JobOut; out: ResultOut }) {
       <div className="grid grid-cols-[repeat(auto-fit,minmax(340px,1fr))] gap-4">
         <div>
           <Fieldset legend="Axis">
-            <div className="my-1 flex flex-wrap items-center gap-4">
-              {(Object.keys(AXES) as Axis[]).map((a) => (
-                <label key={a} className="flex items-center gap-2"><input type="radio" name="uv-axis" checked={axis === a} disabled={locked}
-                  onChange={() => changeAxis(a)} /> {AXES[a].label}</label>
-              ))}
-            </div>
+            <SegmentedControl label="Axis" name="uv-axis" size="sm" className="my-1" value={axis} disabled={locked}
+              options={(Object.keys(AXES) as Axis[]).map((a) => ({ value: a, label: AXES[a].label }))} onChange={changeAxis} />
             <RangeControls view={range} full={AXES[axis].defaults} unit={AXES[axis].unit} step={AXES[axis].step} digits={AXES[axis].digits} onChange={setRange} disabled={locked} />
           </Fieldset>
           <Field label="Band width (FWHM, eV)" htmlFor={ids.fwhm}>
@@ -325,12 +322,10 @@ export function UvVisView({ job, out }: { job: JobOut; out: ResultOut }) {
           {saved.readError && <Hint className="text-error" role="alert">The workbench could not read the UV-Vis data saved with
             the job: {saved.readError}</Hint>}
           <Fieldset legend="Measured spectrum file (JCAMP-DX, or two columns: wavelength in nm, value)">
-            <div className="my-1 flex flex-wrap items-center gap-4">
-              <label className="flex items-center gap-2"><input type="radio" name="uv-trace-kind" checked={traceKind === "absorbance"} disabled={locked} onChange={() => setTraceKind("absorbance")} /> Absorbance</label>
-              <label className="flex items-center gap-2"><input type="radio" name="uv-trace-kind" checked={traceKind === "epsilon"} disabled={locked} onChange={() => setTraceKind("epsilon")} /> ε (L mol⁻¹ cm⁻¹)</label>
-              <label className="flex items-center gap-2"><input type="radio" name="uv-trace-kind" checked={traceKind === "log-epsilon"} disabled={locked} onChange={() => setTraceKind("log-epsilon")} /> log ε</label>
-            </div>
-            <input type="file" disabled={locked} accept=".jdx,.dx,.jcamp,.csv,.txt,.tsv,.dat" aria-label="Measured spectrum file" className="max-w-full text-[13px] text-text2 file:mr-3 file:h-8 file:cursor-pointer file:rounded-md file:border file:border-input file:bg-surface file:px-3 file:font-medium file:text-foreground hover:file:bg-head"
+            <SegmentedControl label="Measured quantity" name="uv-trace-kind" size="sm" className="my-1" value={traceKind} disabled={locked}
+              options={[{ value: "absorbance", label: "Absorbance" }, { value: "epsilon", label: "ε (L mol⁻¹ cm⁻¹)" }, { value: "log-epsilon", label: "log ε" }]}
+              onChange={setTraceKind} />
+            <input type="file" disabled={locked} accept=".jdx,.dx,.jcamp,.csv,.txt,.tsv,.dat" aria-label="Measured spectrum file" className="max-w-full text-[13px] text-text2"
               onChange={(e) => { const f = e.target.files?.[0]; if (f) void loadTrace(f); }} />
             {traceError && <Hint className="text-error" role="alert">{traceError}</Hint>}
             {trace && <Hint>Showing {trace.name}{trace.kind === "absorbance" ? ", scaled to the height of the predicted curve" : ""}.</Hint>}

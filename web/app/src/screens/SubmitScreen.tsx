@@ -6,6 +6,8 @@ import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Field, Hint, Panel } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
+import { OptionCard } from "@/components/ui/option-card";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { useApi } from "../app/api-context";
@@ -134,17 +136,13 @@ export function SubmitScreen({ project }: { project?: string }) {
               <NativeSelect value={chosen} onChange={(e) => { setD({ ...d, project: e.target.value, after: [] }); }}>
                 {(projects.data ?? []).map((p) => <NativeSelectOption key={p.project_id} value={p.project_id}>{p.name}</NativeSelectOption>)}
               </NativeSelect></Field>
-            <div className="my-2 inline-flex rounded-md border border-input p-0.5" role="radiogroup" aria-label="How to enter the molecules">
-              {([[false, "One molecule per row"], [true, "List of molecules"]] as const).map(([list, label]) => (
-                <label key={label} className="flex h-7 items-center gap-1.5 rounded px-2.5 has-[:checked]:bg-brand-tint has-[:checked]:font-medium has-[:checked]:text-brand">
-                  <input type="radio" name="molecule-mode" checked={listMode === list}
-                    onChange={() => {
-                      setListMode(list);
-                      // Back to rows, the form always shows at least one row to fill in.
-                      if (!list && d.molecules.length === 0) setD({ ...d, molecules: [emptyMolecule()] });
-                    }} /> {label}</label>
-              ))}
-            </div>
+            <SegmentedControl label="How to enter the molecules" name="molecule-mode" className="my-2" value={listMode}
+              options={[{ value: false, label: "One molecule per row" }, { value: true, label: "List of molecules" }]}
+              onChange={(list) => {
+                setListMode(list);
+                // Back to rows, the form always shows at least one row to fill in.
+                if (!list && d.molecules.length === 0) setD({ ...d, molecules: [emptyMolecule()] });
+              }} />
             {listMode
               ? <Hint>Name lookup is available in the One molecule per row mode.</Hint>
               : <LookupNotice id="lookup-notice" />}
@@ -169,10 +167,8 @@ export function SubmitScreen({ project }: { project?: string }) {
               <legend className="mb-1.5 font-medium">Task</legend>
               <div className="grid gap-2 @min-[640px]:grid-cols-2">
                 {(Object.keys(TASK_LABEL) as Task[]).map((t) => (
-                  <label key={t} className="flex items-start gap-2 rounded-md border border-border p-2.5 has-[:checked]:border-brand has-[:checked]:bg-brand-tint">
-                    <input type="radio" name="task" className="mt-0.5 shrink-0" checked={d.task === t} onChange={() => setD({ ...d, task: t })} />
-                    <span><strong>{TASK_LABEL[t]}</strong><br /><Hint as="span">{TASK_HELP[t]}</Hint></span>
-                  </label>
+                  <OptionCard key={t} name="task" title={TASK_LABEL[t]} description={TASK_HELP[t]}
+                    checked={d.task === t} onChange={() => setD({ ...d, task: t })} />
                 ))}
               </div>
             </fieldset>
@@ -219,7 +215,7 @@ export function SubmitScreen({ project }: { project?: string }) {
 
         <Panel aria-labelledby="submit-summary" className="mb-0 @min-[1100px]:sticky @min-[1100px]:top-0">
           <h2 id="submit-summary">This job</h2>
-          <ul className="my-2 flex list-none flex-col gap-1.5 p-0">
+          <ul className="my-2 flex list-none flex-col divide-y divide-dashed divide-border p-0 [&>li]:py-1.5">
             {summaryLines(draft, methods.data, targets.data).map((line) => <li key={line}>{line}</li>)}
           </ul>
           {provisional > 0 && (
