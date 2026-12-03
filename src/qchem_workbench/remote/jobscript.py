@@ -108,7 +108,9 @@ def _enroot(spec: RunSpec, directory: str) -> list[str]:
              f"QCW_IMAGE_DIGEST={spec.image.digest}"]
     if spec.gpu is not None and spec.gpu != "all":
         lines.append(f"export CUDA_VISIBLE_DEVICES={spec.gpu}")
-    parts = ["srun", f"--container-image={spec.image.reference}",
+    # srun in a batch job does not take the job's --cpus-per-task (Slurm 22.05 and later).
+    parts = ["srun", f"--cpus-per-task={_plain(spec.cpus, 'cpus')}",
+             f"--container-image={spec.image.reference}",
              '--container-mounts="$MOUNTS"', "--container-workdir=/bundle",
              "--container-readonly", "--no-container-mount-home", "--no-container-remap-root"]
     if spec.isolate_network:

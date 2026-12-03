@@ -1,4 +1,5 @@
 import io
+import json
 import shutil
 import subprocess
 import tarfile
@@ -519,7 +520,7 @@ def _enroot_cluster(hub, cluster):
 
 def test_an_enroot_image_is_exported_uploaded_with_its_environment_and_built_with_mksquashfs(
         hub, cluster):
-    from conftest import ENGINE_ENV
+    from conftest import ENROOT_ENVIRONMENT
 
     _enroot_cluster(hub, cluster)
     saved = []
@@ -535,8 +536,7 @@ def test_an_enroot_image_is_exported_uploaded_with_its_environment_and_built_wit
         ["export", "-o", str(saved[0]), "qcw-export-cccccccccccc"],
         ["rm", "-f", "qcw-export-cccccccccccc"]]
     assert saved[0].name == "upload-cccccccccccc.rootfs.tar" and not saved[0].exists()
-    assert cluster.path(ENV_FILE).read_text(encoding="utf-8") == "".join(
-        f"{line}\n" for line in ENGINE_ENV)
+    assert cluster.path(ENV_FILE).read_text(encoding="utf-8") == ENROOT_ENVIRONMENT
     build = _build_job(cluster)
     script = cluster.path(build.script).read_text(encoding="utf-8")
     assert f"tar -xf {ROOTFS_TAR} -C \"$ROOTFS\"" in script
@@ -555,9 +555,8 @@ def test_an_image_environment_value_with_shell_characters_stops_the_build_before
         "hpc", "qcw-engine:0.1.0", background=False)
     assert (state.state, state.message) == ("failed", (
         "The engine image qcw-engine:0.1.0 cannot be built for enroot: the image's environment "
-        "variable 'GREETING' is not a plain NAME=value pair (a value may hold letters, digits, "
-        "spaces and _@%+=:,./<>- only), so the workbench does not write it into the enroot "
-        "image."))
+        "variable 'GREETING' is not a plain NAME=value pair (a value may hold letters, digits "
+        "and _@%+=:,./- only), so the workbench does not write it into the enroot image."))
     assert not [c for c in docker.calls if c[1] in ("create", "export")]
     assert not [c for c in cluster.commands() if c.startswith("sh -c")]
 
@@ -595,18 +594,19 @@ def test_a_cancel_stops_docker_export_and_removes_its_container(hub, cluster):
     assert saved == [] and not list(hub.target_dir("hpc").glob("upload-*.tar"))
 
 
-def test_the_image_environment_keeps_the_cuda_requirement_with_its_spaces_and_comparisons():
+def test_the_image_environment_leaves_out_the_nvidia_variables_and_sets_home_to_tmp():
+    from conftest import ENGINE_ENV, ENROOT_ENVIRONMENT
+
     from qchem_workbench.remote.images import image_environment
 
-    assert image_environment('["PATH=/opt/venv/bin:/usr/bin", "NVIDIA_REQUIRE_CUDA=cuda>=12.6 '
-                             'brand=tesla,driver>=470,driver<471", "EMPTY="]') == (
-        "PATH=/opt/venv/bin:/usr/bin\n"
-        "NVIDIA_REQUIRE_CUDA=cuda>=12.6 brand=tesla,driver>=470,driver<471\nEMPTY=\n")
-    assert image_environment("null") == ""
+    assert image_environment(json.dumps(ENGINE_ENV)) == ENROOT_ENVIRONMENT
+    assert image_environment('["EMPTY="]') == "EMPTY=\nHOME=/tmp\n"
+    assert image_environment("null") == "HOME=/tmp\n"
 
 
 @pytest.mark.parametrize("entry", ['A=`id`', 'A="quoted"', "A=back\\slash", "1A=x", "NOVALUE",
-                                   "A=line\nbreak", "A=semi;colon"])
+                                   "A=line\nbreak", "A=semi;colon", "A=with space",
+                                   "A=less<than"])
 def test_the_image_environment_refuses_an_entry_that_is_not_a_plain_name_value_pair(entry):
     import json
 

@@ -37,7 +37,7 @@ An enroot target (a Slurm cluster with Pyxis) runs a .sqsh file built the same w
 differences (docs/decisions.md, "Pyxis and enroot on Slurm"). `docker create` and `docker export`
 write the image's root filesystem as one flat tar, which is uploaded as
 `<root>/images/qcw-engine-<12 hex>.rootfs.tar`, and the image's environment goes with it as
-`qcw-engine-<12 hex>.env`, one NAME=value line each, checked against ENV_NAME and ENV_VALUE. The
+`qcw-engine-<12 hex>.env`, one NAME=value line each (image_environment). The
 build job unpacks the tar on the node's local disk, empties etc/fstab, writes the environment to
 etc/environment and the image ID to /qcw-image, and packs it with mksquashfs.
 
@@ -101,14 +101,19 @@ DISK_MARGIN_BYTES = 1 << 30
 # Provisional: the longest docker save the workbench waits for before it stops it.
 SAVE_TIMEOUT_SECONDS = 3600.0
 READY_STATE = "image-ready.json"
-# The environment of an enroot image, written to its /etc/environment as `enroot import` does.
-# The CUDA base image's NVIDIA_REQUIRE_CUDA holds spaces and the comparisons < and >, so a value
-# may hold those as well as the plain word characters; nothing that a shell or enroot would
-# expand ($, quotes, backslashes) is allowed. ENV_LINE_ERE is the same rule for grep -E in the
-# build job, which refuses the file again before using it.
+# The environment of an enroot image, written to its /etc/environment. Each value must be in
+# the plain word set, so nothing in it can be expanded; ENV_LINE_ERE is the same rule for grep -E
+# in the build job, which refuses the file again before using it.
 ENV_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,127}$")
-ENV_VALUE = re.compile(r"^[A-Za-z0-9_@%+=:,./<> -]{0,8192}$")
-ENV_LINE_ERE = "[A-Za-z_][A-Za-z0-9_]*=[A-Za-z0-9_@%+=:,./<> -]*"
+ENV_VALUE = re.compile(r"^[A-Za-z0-9_@%+=:,./-]{0,8192}$")
+ENV_LINE_ERE = "[A-Za-z_][A-Za-z0-9_]*=[A-Za-z0-9_@%+=:,./-]*"
+# Left out, so Pyxis and enroot decide GPU access from the job's allocation and a CPU-only node
+# never runs enroot's NVIDIA hook.
+ENV_LEFT_OUT = frozenset({"NVIDIA_VISIBLE_DEVICES", "NVIDIA_DRIVER_CAPABILITIES",
+                          "NVIDIA_REQUIRE_CUDA"})
+# /etc/environment overrides the job's HOME and the image is read-only, so HOME is the
+# container's private, writable /tmp.
+ENV_HOME = "/tmp"
 # The enroot build job's own exit codes, each reported in plain words.
 MKSQUASHFS_MISSING_EXIT, ENV_REFUSED_EXIT = 96, 95
 CONTAINER_ID = re.compile(r"^[0-9a-f]{12,64}$")
@@ -449,8 +454,8 @@ def _enroot_build_script(root: str, token: str, image_id: str, tar: str, env: st
 
 def image_environment(env_json: str) -> str:
     """The image's environment (docker image inspect's .Config.Env as JSON) as the lines of an
-    enroot /etc/environment file. Raises ValueError naming the first entry that is not a plain
-    NAME=value pair."""
+    enroot /etc/environment file, without ENV_LEFT_OUT and with HOME set to ENV_HOME. Raises
+    ValueError naming the first entry that is not a plain NAME=value pair."""
     try:
         entries = json.loads(env_json)
     except ValueError:
@@ -460,14 +465,19 @@ def image_environment(env_json: str) -> str:
         entries = []
     if not isinstance(entries, list) or not all(isinstance(e, str) for e in entries):
         raise ValueError("the image's environment is not a list of NAME=value entries")
+    lines = []
     for entry in entries:
         name, sep, value = entry.partition("=")
+        if name in ENV_LEFT_OUT or name == "HOME":
+            continue
         if not sep or not ENV_NAME.fullmatch(name) or not ENV_VALUE.fullmatch(value):
             raise ValueError(f"the image's environment variable {name or entry!r} is not a plain "
-                             "NAME=value pair (a value may hold letters, digits, spaces and "
-                             "_@%+=:,./<>- only), so the workbench does not write it into the "
+                             "NAME=value pair (a value may hold letters, digits and "
+                             "_@%+=:,./- only), so the workbench does not write it into the "
                              "enroot image")
-    return "".join(f"{entry}\n" for entry in entries)
+        lines.append(entry)
+    lines.append(f"HOME={ENV_HOME}")
+    return "".join(f"{line}\n" for line in lines)
 
 
 class ImageProvisioner:

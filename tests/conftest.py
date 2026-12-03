@@ -776,7 +776,11 @@ IMAGE_ID = "sha256:" + "c" * 64
 
 ENGINE_ENV = ["PATH=/opt/venv/bin:/usr/local/cuda/bin:/usr/bin:/bin",
               "NVIDIA_REQUIRE_CUDA=cuda>=12.6 brand=tesla,driver>=470,driver<471",
+              "NVIDIA_VISIBLE_DEVICES=all", "NVIDIA_DRIVER_CAPABILITIES=compute,utility",
               "HOME=/home/qcw", "CUPY_CACHE_DIR=/cache/cupy"]
+# ENGINE_ENV as the enroot image's /etc/environment (remote/images.py, image_environment).
+ENROOT_ENVIRONMENT = ("PATH=/opt/venv/bin:/usr/local/cuda/bin:/usr/bin:/bin\n"
+                      "CUPY_CACHE_DIR=/cache/cupy\nHOME=/tmp\n")
 
 
 def local_docker(archive: bytes, saved: list | None = None, size: int | None = None,

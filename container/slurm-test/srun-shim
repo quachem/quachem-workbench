@@ -13,9 +13,10 @@
 set -u
 real=/usr/bin/srun
 case " $* " in *" --container-image="*) ;; *) exec "$real" "$@";; esac
-args=("$@") image="" mounts="" workdir="" readonly=0 nohome=0 noremap=0
+args=("$@") cpus="" image="" mounts="" workdir="" readonly=0 nohome=0 noremap=0
 while [ $# -gt 0 ]; do
   case "$1" in
+    --cpus-per-task=*) cpus="${1#*=}";;
     --container-image=*) image="${1#*=}";;
     --container-mounts=*) mounts="${1#*=}";;
     --container-workdir=*) workdir="${1#*=}";;
@@ -31,9 +32,10 @@ done
 if [ $# -ne 3 ] || [ "$1" != /bin/sh ] || [ "$2" != -c ]; then
   echo "srun-shim: expected /bin/sh -c <command> after the options" >&2; exit 64
 fi
-if [ "$workdir" != /bundle ] || [ $readonly != 1 ] || [ $nohome != 1 ] || [ $noremap != 1 ]; then
-  echo "srun-shim: expected --container-workdir=/bundle --container-readonly" \
-       "--no-container-mount-home --no-container-remap-root" >&2; exit 64
+if [ "$workdir" != /bundle ] || [ $readonly != 1 ] || [ $nohome != 1 ] || [ $noremap != 1 ] \
+   || ! [[ "$cpus" =~ ^[0-9]+$ ]]; then
+  echo "srun-shim: expected --cpus-per-task=<n> --container-workdir=/bundle" \
+       "--container-readonly --no-container-mount-home --no-container-remap-root" >&2; exit 64
 fi
 bundle=""
 IFS=, read -ra parts <<< "$mounts"

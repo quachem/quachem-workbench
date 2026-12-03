@@ -288,7 +288,7 @@ def _rootfs_tar() -> bytes:
 
 def test_the_enroot_image_build_packs_the_upload_with_mksquashfs_on_the_compute_node(
         cluster_info, hub, relay, clock, remote_root, monkeypatch):
-    from conftest import ENGINE_ENV, IMAGE_ID, local_docker
+    from conftest import ENROOT_ENVIRONMENT, IMAGE_ID, local_docker
 
     from qchem_workbench.remote import images
 
@@ -314,8 +314,7 @@ def test_the_enroot_image_build_packs_the_upload_with_mksquashfs_on_the_compute_
         return remote_shell(cluster_info, command)
     assert shell(f"unsquashfs -cat {sqsh} qcw-image") == IMAGE_ID + "\n"
     assert shell(f"unsquashfs -cat {sqsh} etc/fstab") == ""
-    assert shell(f"unsquashfs -cat {sqsh} etc/environment") == "".join(
-        f"{line}\n" for line in ENGINE_ENV)
+    assert shell(f"unsquashfs -cat {sqsh} etc/environment") == ENROOT_ENVIRONMENT
     assert shell(f"cat {sqsh}.digest") == IMAGE_ID + "\n"
     entries = [line for line in shell(f"unsquashfs -lls {sqsh}").splitlines()
                if "squashfs-root" in line]
@@ -337,7 +336,7 @@ def test_an_enroot_job_runs_srun_with_the_container_options_the_job_script_write
     root = engine_world.root
     folder = f"{root}/jobs/{submission.job_id}"
     assert argv == [
-        f"--container-image={root}/images/engine.sqsh",
+        "--cpus-per-task=1", f"--container-image={root}/images/engine.sqsh",
         f"--container-mounts=/etc/slurm,{folder}:/bundle,{root}/cache:/cache",
         "--container-workdir=/bundle", "--container-readonly", "--no-container-mount-home",
         "--no-container-remap-root", "--container-unshare=net", "/bin/sh", "-c",

@@ -113,7 +113,7 @@ def test_a_workstation_apptainer_script_limits_the_gpu_with_cuda_visible_devices
 
 
 SQSH = EngineImage(reference=f"{ROOT}/images/qcw-engine-bbbbbbbbbbbb.sqsh", digest=DIGEST)
-SRUN = (f"srun --container-image={SQSH.reference} --container-mounts=\"$MOUNTS\" "
+SRUN = (f"srun --cpus-per-task=8 --container-image={SQSH.reference} --container-mounts=\"$MOUNTS\" "
         "--container-workdir=/bundle --container-readonly --no-container-mount-home "
         "--no-container-remap-root --container-unshare=net /bin/sh -c "
         f"'grep -qx {DIGEST} /qcw-image 2>/dev/null || {{ echo \"The job did not start inside "
