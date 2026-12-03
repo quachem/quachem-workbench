@@ -112,6 +112,47 @@ def test_a_workstation_apptainer_script_limits_the_gpu_with_cuda_visible_devices
     assert " --nv --env CUDA_VISIBLE_DEVICES=1 " in script
 
 
+SQSH = EngineImage(reference=f"{ROOT}/images/qcw-engine-bbbbbbbbbbbb.sqsh", digest=DIGEST)
+SRUN = (f"srun --container-image={SQSH.reference} --container-mounts=\"$MOUNTS\" "
+        "--container-workdir=/bundle --container-readonly --no-container-mount-home "
+        "--no-container-remap-root --container-unshare=net /bin/sh -c "
+        f"'grep -qx {DIGEST} /qcw-image 2>/dev/null || {{ echo \"The job did not start inside "
+        "the engine image.\" >&2; exit 97; }; exec python -m qchem_workbench.runner /bundle'")
+ENROOT_LINES = f"""\
+mkdir -p "$STATE" "$JOB/output" {ROOT}/cache
+echo "${{SLURM_JOB_ID:-}}" > "$STATE/slurm_job_id"
+date -u +%Y-%m-%dT%H:%M:%SZ > "$STATE/started_at"
+module load gcc/13
+MOUNTS={ROOT}/jobs/{JOB}:/bundle,{ROOT}/cache:/cache
+if [ -d /etc/slurm ]; then MOUNTS="/etc/slurm,$MOUNTS"; fi
+export OMP_NUM_THREADS=8 QCW_IMAGE_REFERENCE={SQSH.reference} QCW_IMAGE_DIGEST={DIGEST}
+{SRUN}
+rc=$?
+"""
+
+
+def test_an_enroot_slurm_job_runs_the_image_with_srun_and_checks_it_is_inside_it():
+    script = slurm_script(_spec(runtime="enroot", image=SQSH, modules=("gcc/13",)),
+                          SlurmConfig(), begin_seconds=None, gpus=1, version="0.1.0")
+    assert ENROOT_LINES in script
+    assert "#SBATCH --gres=gpu:1" in script and "apptainer" not in script
+
+
+def test_an_enroot_job_without_network_isolation_shares_the_node_network():
+    script = slurm_script(_spec(runtime="enroot", image=SQSH, isolate_network=False),
+                          SlurmConfig(), begin_seconds=None, gpus=0, version="0.1.0")
+    assert "--container-unshare" not in script and "--container-readonly" in script
+
+
+def test_an_enroot_script_refuses_an_image_path_with_shell_characters():
+    from qchem_workbench.remote.commands import UnsafeCommand
+
+    image = EngineImage(reference=f"{ROOT}/images/x.sqsh' $(id)", digest=DIGEST)
+    with pytest.raises(UnsafeCommand, match="image reference"):
+        slurm_script(_spec(runtime="enroot", image=image), SlurmConfig(), begin_seconds=None,
+                     gpus=0, version="0.1.0")
+
+
 SH = shutil.which("sh")
 
 
@@ -142,6 +183,29 @@ def test_the_job_script_records_the_runner_exit_code_and_exits_zero_only_when_it
     assert (state / "exit_code").read_text().strip() == str(runner_rc)
     assert (state / "slurm_job_id").read_text().strip() == "4242"
     assert (bin_dir / "args").read_text().split()[-1] == "/bundle"
+
+
+@pytest.mark.skipif(SH is None, reason="needs a POSIX sh")
+def test_an_enroot_job_that_pyxis_ran_on_the_node_itself_records_exit_code_97(tmp_path):
+    # When the container fails to start, Pyxis runs the command on the node, where /qcw-image
+    # does not exist; this stand-in srun does the same by dropping every --container option.
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    fake = bin_dir / "srun"
+    fake.write_text('#!/bin/sh\nwhile [ "${1#--}" != "$1" ]; do shift; done\nexec "$@"\n',
+                    encoding="utf-8", newline="\n")
+    fake.chmod(0o755)
+    spec = RunSpec(job_id=JOB, root=_posix(tmp_path), cpus=2, image=SQSH, engine="real",
+                   runtime="enroot")
+    script = tmp_path / "job.sh"
+    script.write_text(slurm_script(spec, SlurmConfig(), begin_seconds=None, gpus=0,
+                                   version="0.1.0"), encoding="utf-8", newline="\n")
+    env = {"PATH": f"{_posix(bin_dir)}:/usr/bin:/bin", "SLURM_JOB_ID": "4242"}
+    proc = subprocess.run([SH, str(script)], env=env, capture_output=True, text=True)
+    state = tmp_path / "jobs" / JOB / "qcw-state"
+    assert proc.returncode == 97
+    assert (state / "exit_code").read_text().strip() == "97"
+    assert "The job did not start inside the engine image." in proc.stderr
 
 
 @pytest.mark.skipif(SH is None or shutil.which("setsid") is None,
