@@ -131,7 +131,7 @@
   a { color: var(--accent); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px;
     transition: text-decoration-thickness 120ms; }
   a:hover { text-decoration-thickness: 2px; }
-  /* The focus ring: the brand's coral with the teal accent (tokens.ts, focus). */
+  /* The focus ring, in the accent (tokens.ts, focus). */
   :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   /* Tailwind's preflight gives clickable things the default arrow; these show the pointer. */
   button:not(:disabled), [role="button"], a[href], select, [role="tab"], summary, label:has(> input[type="radio"]), label:has(> input[type="checkbox"]),

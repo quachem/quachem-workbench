@@ -36,7 +36,7 @@ export interface Accent {
   accentTint: string; // the fill behind the current page and the selected row
   accentSolid: string; // primary buttons
   accentOn: string; // text on accentSolid
-  focus: string; // the focus ring: the brand's coral with the teal accent, the accent itself with the others
+  focus: string; // the focus ring: the accent itself, so a focused control never reads as an error
 }
 
 export const ACCENT_NAMES = ["teal", "blue", "violet", "graphite"] as const;
@@ -68,11 +68,11 @@ function accent(fg: string, tint: string, solid: string, onSolid: string, focus 
   return { accent: fg, accentTint: tint, accentSolid: solid, accentOn: onSolid, focus };
 }
 
-/** Teal is the brand: the logo's teal #0C7781 fills primary buttons, and the logo's coral draws the
- *  focus ring, a shade darker in the light theme so that it keeps 3:1 on every surface. */
+/** Teal is the brand: the logo's teal #0C7781 fills primary buttons. The logo's coral appears only in
+ *  the brand mark; the focus ring is the accent, so it never looks like an error. */
 export const ACCENTS: Record<AccentName, { light: Accent; dark: Accent }> = {
-  teal: { light: accent("#0a6c75", "#e2f0f0", "#0c7781", "#ffffff", "#d4553c"),
-    dark: accent("#82d5db", "#113539", "#5cc3ca", "#061416", "#f97760") },
+  teal: { light: accent("#0a6c75", "#e2f0f0", "#0c7781", "#ffffff"),
+    dark: accent("#82d5db", "#113539", "#5cc3ca", "#061416") },
   blue: { light: accent("#1d4ed8", "#e8f0fc", "#1d4ed8", "#ffffff"), dark: accent("#7cb4fb", "#13263f", "#7cb4fb", "#0a1517") },
   violet: { light: accent("#6d28d9", "#f1edfc", "#6d28d9", "#ffffff"), dark: accent("#b4a0fb", "#221c3f", "#b4a0fb", "#0a1517") },
   graphite: { light: accent("#263b3d", "#e7eeee", "#1b2c2e", "#ffffff"), dark: accent("#e8f0f0", "#1a2e31", "#e8f0f0", "#0a1517") },
