@@ -1,7 +1,7 @@
 // The set page's overlaid spectra and the match against a measured spectrum, with the mock's
 // three finished C2H4O isomers (stand-in results from the stub engine).
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { MockWorkbench } from "../api/mock/mockApi";
@@ -19,6 +19,15 @@ describe("a set's IR spectra", () => {
   it("draws one curve per molecule", async () => {
     await setup();
     expect(screen.getByRole("img", { name: /IR spectra of 3 molecules, overlaid/ })).toBeTruthy();
+  });
+
+  it("reads the wavenumber and each molecule's intensity under the keyboard crosshair", async () => {
+    await setup();
+    const chart = screen.getByRole("group", { name: /IR spectra chart/ });
+    fireEvent.focus(chart);
+    fireEvent.keyDown(chart, { key: "Home" });
+    expect(screen.getAllByText("4000 cm⁻¹").length).toBeGreaterThan(0);
+    expect(screen.getByText(/^oxirane: [\d.]+ km\/mol$/)).toBeTruthy();
   });
 
   it("hides a molecule's curve when its box is unticked", async () => {

@@ -171,7 +171,7 @@ export function SpectrumView({ job, out, highlightModes = [] }: { job: JobOut; o
       </div>
       <RangeControls view={range} full={FULL} unit="cm⁻¹" step={100} onChange={setRange} />
       <div ref={box}>
-      <ZoomSurface view={range} reversed plot={{ left: PAD.left, right: W - PAD.right, width: W }} onZoom={setRange} onReset={() => setRange(FULL)}>
+      <ZoomSurface view={range} full={FULL} reversed plot={{ left: PAD.left, right: W - PAD.right, width: W }} onZoom={setRange} onReset={() => setRange(FULL)}>
       <SpectrumHover from={range.from} to={range.to} modes={modes} peaks={peaks} curve={curve}
         plot={{ left: PAD.left, right: W - PAD.right, top: PAD.top, bottom: H - PAD.bottom, width: W, height: H }}
         tooltipTop={PAD.top + LABEL_ROW * (labelRows + 1)}>

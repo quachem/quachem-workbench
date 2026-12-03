@@ -303,7 +303,7 @@ export function UvVisView({ job, out }: { job: JobOut; out: ResultOut }) {
                   onChange={() => changeAxis(a)} /> {AXES[a].label}</label>
               ))}
             </div>
-            <RangeControls view={range} full={AXES[axis].defaults} unit={AXES[axis].unit} step={AXES[axis].step} onChange={setRange} disabled={locked} />
+            <RangeControls view={range} full={AXES[axis].defaults} unit={AXES[axis].unit} step={AXES[axis].step} digits={AXES[axis].digits} onChange={setRange} disabled={locked} />
           </Fieldset>
           <Field label="Band width (FWHM, eV)" htmlFor={ids.fwhm}>
             <Input id={ids.fwhm} inputMode="decimal" value={fwhmText} disabled={locked} onChange={(e) => { changed.current = true; setFwhmText(e.target.value); }} /></Field>
@@ -344,7 +344,7 @@ export function UvVisView({ job, out }: { job: JobOut; out: ResultOut }) {
       {valid && (
         <>
           <div ref={box}>
-          <ZoomSurface view={range} reversed={false} plot={{ left: PAD.left, right: W - PAD.right, width: W }} onZoom={setRange}
+          <ZoomSurface view={range} full={AXES[axis].defaults} reversed={false} plot={{ left: PAD.left, right: W - PAD.right, width: W }} onZoom={setRange}
             onReset={() => setRange(AXES[axis].defaults)}>
           <UvVisHover from={range.from} to={range.to} step={AXES[axis].step} read={read} start={start} onState={setChartActive}
             plot={{ left: PAD.left, right: W - PAD.right, top: PAD.top, bottom: H - PAD.bottom, width: W, height: H }}
