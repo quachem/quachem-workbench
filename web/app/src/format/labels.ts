@@ -57,9 +57,39 @@ export const HOLD_LABEL: Record<HoldCode, string> = {
 /** The plain name of each setting, as the service gives it (GET /api/v1/methods, `defaults`). */
 export type SettingLabels = Readonly<Record<string, string>>;
 
-/** A setting's plain name; a setting the service has no name for is shown with spaces for underscores. */
+/** Names for the UV-Vis step's settings, which the service lists without labels
+ *  (GET /api/v1/methods, `uv_vis_defaults`). Keys as in core/uvvis.py. */
+const UV_VIS_SETTING: Readonly<Record<string, string>> = {
+  method: "method", basis: "basis set", approximation: "approximation", states: "number of states",
+  extra_states: "extra states searched", max_states: "most states", min_wavelength_nm: "wavelength limit",
+  spin: "spin", conv_tol: "convergence threshold", max_cycle: "most iterations", grid_level: "integration grid",
+  solvent: "solvent", solvent_model: "solvent model", solvation: "solvation regime", pcm_radii: "PCM radii",
+  pcm_lebedev_order: "PCM Lebedev order", pcm_discretisation: "PCM discretisation", fwhm_ev: "band width (FWHM)",
+  shift_ev: "energy shift",
+};
+
+const ACRONYMS: Readonly<Record<string, string>> = { scf: "SCF", pcm: "PCM", ecp: "ECP", fwhm: "FWHM", uv: "UV", tda: "TDA", tddft: "TDDFT" };
+/** Unit suffixes that a key carries for the input file but a reader does not need in the name. */
+const UNIT_SUFFIXES = new Set(["k", "pa", "nm", "ev", "bohr", "au"]);
+
+/** A key the workbench has no name for, in words: "pcm_surface_points" reads "PCM surface points". */
+function wordsOfKey(key: string): string {
+  const words = key.split("_").filter(Boolean);
+  if (words.length > 1 && UNIT_SUFFIXES.has(words.at(-1)!)) words.pop();
+  return words.map((w) => ACRONYMS[w] ?? w).join(" ");
+}
+
+/** A setting's readable name, from its key in the job input or a job's list of provisional defaults.
+ *  The service's own name comes first. A UV-Vis setting ("uv_vis.approximation") reads "UV-Vis
+ *  approximation", and a key nobody named is put into words. */
 export function plainSetting(key: string, labels: SettingLabels = {}): string {
-  return labels[key] ?? key.replaceAll("_", " ");
+  const named = labels[key];
+  if (named) return named;
+  if (key.startsWith("uv_vis.")) {
+    const own = key.slice("uv_vis.".length);
+    return `UV-Vis ${UV_VIS_SETTING[own] ?? labels[own] ?? wordsOfKey(own)}`;
+  }
+  return wordsOfKey(key);
 }
 
 /** The command line's own sentence (cli/main.py) for the settings left at their provisional defaults. */

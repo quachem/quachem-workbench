@@ -68,6 +68,16 @@ describe("a job page's way back and on", () => {
   });
 });
 
+describe("the provisional defaults of a UV-Vis job", () => {
+  it("names the UV-Vis step's settings in words that start with UV-Vis", async () => {
+    setup("job-acetophenone-uvvis");
+    const note = (await screen.findAllByText(/^Provisional defaults, pending a chemist's review: /))[0]!;
+    expect(note.textContent).toMatch(/UV-Vis approximation, UV-Vis basis set, /);
+    expect(note.textContent).toMatch(/UV-Vis PCM Lebedev order/);
+    expect(note.textContent).not.toMatch(/uv vis|uv_vis/);
+  });
+});
+
 describe("cancelling a job", () => {
   it("cancels a job only after the researcher confirms", async () => {
     const mock = setup("job-tonight");

@@ -113,6 +113,12 @@ const LATE_SECONDS = 120;
 const PROVISIONAL = ["device", "grid_level", "method", "opt_convergence", "opt_max_steps",
   "optimizer", "pressure_pa", "scf_conv_tol", "scf_max_cycle", "symmetry_tolerance_bohr",
   "temperature_k"];
+/** A UV-Vis job also lists its step's provisional defaults, keyed as the service keys them
+ *  (core/calculation.py, provisional_defaults); a step in a solvent adds the PCM settings. */
+const UV_VIS_PROVISIONAL = ["uv_vis.approximation", "uv_vis.basis", "uv_vis.conv_tol", "uv_vis.extra_states", "uv_vis.grid_level",
+  "uv_vis.max_cycle", "uv_vis.max_states", "uv_vis.method", "uv_vis.spin", "uv_vis.states"];
+const UV_VIS_PCM_PROVISIONAL = ["uv_vis.pcm_discretisation", "uv_vis.pcm_lebedev_order", "uv_vis.pcm_radii", "uv_vis.solvation",
+  "uv_vis.solvent_model"];
 const TERMINAL: JobState[] = ["finished", "failed", "cancelled"];
 const ACTIVE: JobState[] = ["submitted", "running"];
 
@@ -1625,7 +1631,10 @@ export class MockWorkbench implements WorkbenchApi {
         cancel_requested: false,
         depends_on: seed.depends_on ?? [], depends_on_names: this.dependencyNames(seed.depends_on ?? []), rerun_of: null, holds: [], late_start: null, remote_folder: null, history,
         confirmed_current: true, confirmation: "current", last_confirmed_at: history[history.length - 1]!.at,
-        provisional_defaults: PROVISIONAL, bundle_dir: `~/qchem-workbench/jobs/${seed.job_id}`,
+        provisional_defaults: seed.uv_vis_display
+          ? [...PROVISIONAL, ...UV_VIS_PROVISIONAL, ...(seed.uv_vis_display.includes(" in ") ? UV_VIS_PCM_PROVISIONAL : [])].sort()
+          : PROVISIONAL,
+        bundle_dir: `~/qchem-workbench/jobs/${seed.job_id}`,
         begin_at: null, unconfirmed_reason: null, result_available: seed.state === "finished",
         ...(seed.state === "finished" ? minimumMarking(stored) : { is_minimum: null, imaginary_count: null }),
         progress: null,
