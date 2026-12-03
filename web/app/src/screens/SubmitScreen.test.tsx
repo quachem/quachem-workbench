@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from "@tanstack/react-router";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { MockWorkbench } from "../api/mock/mockApi";
@@ -140,7 +140,7 @@ describe("the UV-Vis step on the New job screen", () => {
     const user = userEvent.setup();
     await user.type(await screen.findByLabelText("Name"), "ethanol");
     await user.type(screen.getByRole("textbox", { name: "SMILES" }), "CCO");
-    await user.click(await screen.findByLabelText("Also compute a UV-Vis spectrum"));
+    await user.click(await screen.findByRole("switch", { name: "UV-Vis spectrum" }));
     await user.type(await screen.findByLabelText("Number of states"), "20");
     await user.type(screen.getByLabelText("Solvent of your measurement"), "ethanol");
     await user.click(screen.getByRole("button", { name: "ethanol" }));
@@ -149,5 +149,39 @@ describe("the UV-Vis step on the New job screen", () => {
       const jobs = await api.jobs({});
       expect(jobs.items.some((j) => j.uv_vis_display === "UV-Vis, 20 singlet states, CAM-B3LYP/def2-TZVP, in ethanol (IEF-PCM)")).toBe(true);
     });
+  });
+});
+
+describe("the layout of the New job form", () => {
+  it("summarises the job in plain words beside the sections", async () => {
+    show();
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Name"), "ethanol");
+    await user.click(await screen.findByRole("switch", { name: "UV-Vis spectrum" }));
+    const summary = screen.getByRole("region", { name: "This job" });
+    await waitFor(() => expect(within(summary).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "ethanol",
+      "Optimisation then frequencies, r2SCAN-3c",
+      "then UV-Vis: CAM-B3LYP, 10 singlet states, in the gas phase",
+      "Runs on stub (stand-in values, no calculation), on the GPU when it can run the method, otherwise the CPU",
+    ]));
+    expect(within(summary).getByRole("button", { name: "17 settings use provisional defaults" })).toBeTruthy();
+  });
+
+  it("keeps Start, Priority and the jobs to wait for folded under Scheduling until it is opened", async () => {
+    show();
+    const user = userEvent.setup();
+    const scheduling = (await screen.findByText("Scheduling")).closest("details")!;
+    expect(scheduling.open).toBe(false);
+    await user.click(screen.getByText("Scheduling"));
+    expect(scheduling.open).toBe(true);
+    expect(within(scheduling).getByLabelText("Priority")).toBeTruthy();
+  });
+
+  it("numbers the four sections in reading order", async () => {
+    show();
+    await screen.findByRole("textbox", { name: "SMILES" });
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent))
+      .toEqual(["1Molecules", "2Calculation", "3Spectra", "4Where and when", "This job"]);
   });
 });

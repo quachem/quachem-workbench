@@ -8,11 +8,12 @@ import { Field, Hint } from "@/components/app/layout";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import type { MethodOut, MethodsOut } from "../api/types";
 import { useApi } from "../app/api-context";
-import { plainSetting, provisionalSentence } from "../format/labels";
+import { plainSetting } from "../format/labels";
 import { ErrorNote, Marking } from "../ui/Badges";
 import { BasisPicker } from "./BasisPicker";
 import type { DraftMolecule } from "./draft";
 import type { Task } from "./jobInput";
+import { ProvisionalDefaults } from "./ProvisionalDefaults";
 
 /** A caveat about running `method` for `task` on `device`, or null. */
 export function deviceCaveat(method: MethodOut, task: Task, device: "auto" | "cpu" | "gpu"): string | null {
@@ -69,27 +70,29 @@ export function MethodPicker({ method, basis, task, device, molecules = [], onCh
   const caveat = chosen ? deviceCaveat(chosen, task, device) : null;
   const left = defaultsLeftInPlace(list.data, chosen, method, basis, task);
   return (
-    <div className="mt-3">
-      <Field label="Method" htmlFor={ids.method}>
-        <NativeSelect id={ids.method} value={method ?? ""} onChange={(e) => onChange({ method: e.target.value || null, basis: null })}>
-          <NativeSelectOption value="">Default: {list.data.methods.find((m) => m.name === list.data.default_method)?.display} (provisional)</NativeSelectOption>
-          {list.data.methods.map((m) => <NativeSelectOption key={m.name} value={m.name}>{methodLabel(m, list.data)}</NativeSelectOption>)}
-        </NativeSelect></Field>
-      {chosen && <Hint>{chosen.notes}</Hint>}
-      <p className="my-1 text-xs text-warning">{provisionalSentence(left.map((l) => l.name))}</p>
-
-      {chosen && (chosen.basis_fixed ? (
-        <Hint>Basis set: {list.data.bases.find((b) => b.name === chosen.default_basis)?.display ?? chosen.default_basis}, which
-          the method defines.</Hint>
-      ) : (
-        <BasisPicker value={basis} method={chosen} curated={list.data.bases} molecules={molecules}
-          onChange={(b) => onChange({ method, basis: b })} onProblem={onBasisProblem} />
-      ))}
+    <div className="mt-4 @container">
+      {/* Method and basis set side by side when the section is wide enough. */}
+      <div className="grid gap-x-6 @min-[640px]:grid-cols-2">
+        <div>
+          <Field label="Method" htmlFor={ids.method}>
+            <NativeSelect id={ids.method} value={method ?? ""} onChange={(e) => onChange({ method: e.target.value || null, basis: null })}>
+              <NativeSelectOption value="">Default: {list.data.methods.find((m) => m.name === list.data.default_method)?.display} (provisional)</NativeSelectOption>
+              {list.data.methods.map((m) => <NativeSelectOption key={m.name} value={m.name}>{methodLabel(m, list.data)}</NativeSelectOption>)}
+            </NativeSelect></Field>
+          {chosen && <Hint>{chosen.notes}</Hint>}
+        </div>
+        <div>
+          {chosen && (chosen.basis_fixed ? (
+            <Hint className="text-sm @min-[640px]:mt-9">Basis set: {list.data.bases.find((b) => b.name === chosen.default_basis)?.display ?? chosen.default_basis}, which
+              the method defines.</Hint>
+          ) : (
+            <BasisPicker value={basis} method={chosen} curated={list.data.bases} molecules={molecules}
+              onChange={(b) => onChange({ method, basis: b })} onProblem={onBasisProblem} />
+          ))}
+        </div>
+      </div>
       {caveat && <Marking as="p" tone="warning" role="note">{caveat}</Marking>}
-      <details className="my-1 text-xs text-muted-foreground">
-        <summary className="cursor-pointer">Sources</summary>
-        <ul className="my-1 list-disc pl-5">{left.map((l) => <li key={l.name}><strong>{l.name}:</strong> {l.source}</li>)}</ul>
-      </details>
+      <ProvisionalDefaults id="provisional-calculation" items={left} caption="Calculation settings at provisional defaults, with their sources" />
     </div>
   );
 }
