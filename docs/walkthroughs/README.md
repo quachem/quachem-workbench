@@ -2,6 +2,8 @@
 
 These walkthroughs follow a researcher's tasks through the running workbench, as docs/spec.md imagines them, so that you can repeat each one yourself and find the problems a researcher would meet. Each file states what the researcher wants to get done, gives numbered steps with the exact clicks, keys and text, says what the app shows after each step, and ends with "Where the app differs from the plan", which lists every mismatch found with the spec section it differs from and a one-line suggestion. Nothing in the code was changed.
 
+The walkthroughs and their screenshots show the app as it was on their recording dates. The app has changed since then, including its look, the New job form's layout and the spectrum charts' controls.
+
 ## How they were recorded
 
 Walkthroughs 1 to 12 were first performed on 25 November 2026 on main as of 2026-11-25 (Plan 4c merged), on Windows 11 with Git Bash and Docker Desktop, in a Playwright Chromium window 1280 pixels wide, as the browser tests in web/app/e2e do.
