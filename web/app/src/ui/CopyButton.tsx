@@ -32,7 +32,7 @@ export function CopyButton({ text, label, display = "text", className }:
   const Icon = copied ? Check : Copy;
   return (
     <span data-state={state} className={cn("relative inline-flex items-center gap-2", className)}>
-      <Button type="button" variant="outline" size={display === "icon" ? "icon" : "sm"}
+      <Button type="button" variant="outline" size={display === "icon" ? "icon-sm" : "sm"}
         aria-label={`Copy the ${label}`} title={`Copy the ${label}`} onClick={copy}>
         <Icon aria-hidden="true" />
         {display === "text" ? (copied ? "Copied" : `Copy the ${label}`) : null}

@@ -74,11 +74,11 @@ describe("a copy block", () => {
   it("places its button in the block's corner, with no relative position left to override it", () => {
     render(<CopyBlock label="summary" text="t">Text</CopyBlock>);
     const classes = screen.getByRole("button", { name: "Copy the summary" }).parentElement!.className.split(" ");
-    expect(["absolute", "relative", "top-1.5", "right-1.5"].map((c) => classes.includes(c))).toEqual([true, false, true, true]);
+    expect(["absolute", "relative", "top-1", "right-1"].map((c) => classes.includes(c))).toEqual([true, false, true, true]);
   });
 
   it("keeps the text clear of the corner button", () => {
     render(<CopyBlock label="summary" text="t" testId="block">Text</CopyBlock>);
-    expect(screen.getByTestId("block").className).toContain("pr-11");
+    expect(screen.getByTestId("block").className).toContain("pr-10");
   });
 });
