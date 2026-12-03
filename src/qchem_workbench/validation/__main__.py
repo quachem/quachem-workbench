@@ -5,6 +5,7 @@ Commands:
   check-shimanouchi  check the Shimanouchi transcription against the PDF's text layer
   run                run a profile's jobs through the workbench service and write
                      results-<profile>.json
+  (fetch and run take --uv-vis-b-only IDS: only UV-Vis tier B, for those molecules, to time a pilot)
   report             write the report and results into docs/evidence/<date>-validation-<profile>/;
                      --rescore-a1 scores tier A1 again with the current rule from the results'
                      reaction energies and the reference files in --cache
@@ -35,6 +36,7 @@ import argparse
 import json
 import sys
 import traceback
+from dataclasses import replace
 from pathlib import Path
 
 from .. import DEFAULT_IMAGE
@@ -75,6 +77,32 @@ def _tiers(text: str) -> tuple[str, ...]:
     return tiers
 
 
+def _molecule_ids(text: str) -> tuple[str, ...]:
+    ids = tuple(i.strip() for i in text.split(",") if i.strip())
+    if not ids:
+        raise argparse.ArgumentTypeError("name at least one molecule id")
+    return ids
+
+
+def _selected_profile(args: argparse.Namespace):
+    """The named profile, or with --uv-vis-b-only the profile's UV-Vis tier B restricted to
+    those molecules (its methods and bases unchanged) and its other UV-Vis tiers emptied, under
+    the name ``<profile>-b-only``, so a timing run never passes for a full profile."""
+    profile = PROFILES[args.profile]
+    if args.uv_vis_b_only is None:
+        return profile
+    return replace(profile, name=f"{profile.name}-b-only", uv_vis_b=args.uv_vis_b_only,
+                   uv_vis_a0_molecules=(), uv_vis_a0_methods=(), uv_vis_a1_cases=(),
+                   uv_vis_c=())
+
+
+def _add_b_only(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--uv-vis-b-only", type=_molecule_ids, default=None, metavar="IDS",
+                        help="comma-separated tier B molecule ids (data/uvvis_quest.toml): run "
+                             "only UV-Vis tier B for them, with the profile's methods and "
+                             "bases, for example to time a pilot subset")
+
+
 def _exit_for(results: dict) -> int:
     """3 when any section failed with an error, after listing each on standard error."""
     errors, _ = report_problems(results)
@@ -93,6 +121,7 @@ def main(argv: list[str] | None = None) -> int:
     fetch.add_argument("--profile", choices=sorted(PROFILES), required=True)
     fetch.add_argument("--tiers", type=_tiers, default=TIERS)
     fetch.add_argument("--cache", type=Path, default=DEFAULT_CACHE)
+    _add_b_only(fetch)
     fetch.add_argument("--update-cccbdb-lock", action="store_true",
                        help="record new checksums for the CCCBDB records instead of checking")
     check = sub.add_parser("check-shimanouchi", help="check the transcription against the PDF")
@@ -103,6 +132,7 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--image", default=DEFAULT_IMAGE)
     run.add_argument("--cache", type=Path, default=DEFAULT_CACHE)
     run.add_argument("--runs", type=Path, default=DEFAULT_RUNS)
+    _add_b_only(run)
     run.add_argument("--retry-failed", action="store_true",
                      help="run again the jobs an earlier session saved as failed (by default "
                           "a saved failed job is reused, as a finished one is)")
@@ -124,7 +154,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "fetch":
             fetcher = Fetcher(args.cache)
-            checksums = fetch_profile(PROFILES[args.profile], fetcher, args.tiers,
+            checksums = fetch_profile(_selected_profile(args), fetcher, args.tiers,
                                       args.update_cccbdb_lock)
             if checksums is not None:
                 write_cccbdb_lock(checksums)
@@ -151,7 +181,7 @@ def main(argv: list[str] | None = None) -> int:
                 with ServiceSession(home, args.image) as session:
                     runner = QcwRunner(args.runs, args.image, digest, env=session.env,
                                        retry_failed=args.retry_failed)
-                    results = run_profile(PROFILES[args.profile], Fetcher(args.cache), runner,
+                    results = run_profile(_selected_profile(args), Fetcher(args.cache), runner,
                                           args.tiers)
             except ServiceError as exc:
                 print(f"error: {exc}", file=sys.stderr)

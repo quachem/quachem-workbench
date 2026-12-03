@@ -587,3 +587,25 @@ def test_the_run_command_passes_retry_failed_to_the_runner(monkeypatch, tmp_path
     base = ["run", "--profile", "smoke", "--runs", str(tmp_path)]
     assert cli.main(base) == 0 and cli.main([*base, "--retry-failed"]) == 0
     assert seen == [False, True]
+
+
+def test_uv_vis_b_only_restricts_the_workstation_profile_to_tier_b_for_the_named_molecules():
+    args = cli.argparse.Namespace(profile="workstation", uv_vis_b_only=("formaldehyde", "pyridine"))
+    profile = cli._selected_profile(args)
+    assert profile.name == "workstation-b-only"
+    assert profile.uv_vis_b == ("formaldehyde", "pyridine")
+    assert profile.uv_vis_b_methods is None and profile.uv_vis_b_bases is None
+    assert profile.uv_vis_a0_molecules == () and profile.uv_vis_a1_cases == ()
+    assert profile.uv_vis_c == ()
+
+
+def test_without_uv_vis_b_only_the_named_profile_is_used_unchanged():
+    from qchem_workbench.validation.profiles import PROFILES
+    args = cli.argparse.Namespace(profile="smoke", uv_vis_b_only=None)
+    assert cli._selected_profile(args) is PROFILES["smoke"]
+
+
+def test_uv_vis_b_only_accepts_a_comma_separated_list_and_rejects_an_empty_one():
+    assert cli._molecule_ids("formaldehyde, pyridine") == ("formaldehyde", "pyridine")
+    with pytest.raises(cli.argparse.ArgumentTypeError):
+        cli._molecule_ids(" , ")

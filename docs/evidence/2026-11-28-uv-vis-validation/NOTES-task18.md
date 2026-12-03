@@ -27,3 +27,24 @@ So the rules agree with the probe for all 27 molecules whose frame they fix and 
 The smoke profile's uv-vis tier ran on the local RTX 3070 on 2026-12-02 in image `sha256:b003f338ee19...` (`qcw-engine:0.4.0`), with an isolated data folder. Tier A0 passed with the same differences as Task 17's run. Tier B ran formaldehyde with CAM-B3LYP/def2-TZVP in two jobs (singlets and triplets) and paired all 14 states. The MSD was +0.26 eV for the valence singlets, −0.55 eV for the valence triplets and +1.09 eV for the Rydberg states, which def2-TZVP describes poorly without diffuse functions. The total job time was 139 s for 6 jobs.
 
 After the labels moved to Mulliken's frame and tier B jobs began asking for states up to 1.5 eV above the highest QUESTDB estimate, the same profile ran again on 2026-12-02 in image `sha256:1288f04822e0...` (`qcw-engine:0.4.0`) with a fresh runs folder. Tier A0 passed with the same differences (3.3e-6 and 9.9e-7 eV), and tier B gave the same pairs and deviations, with no state unmatched or not reached. The total job time rose to 303 s for 6 jobs, because the tier B jobs compute more states to reach the higher energy.
+
+## Pilot timing of tier B (plan Task 18, Step 5a)
+
+The workstation profile's tier B ran for four molecules on the local RTX 3070 on 2026-12-03, in image `sha256:8d18c527d1ffb2bf6e953acdce2294ae41722854e106b591d5dcff50a7e3befb` (`qcw-engine:0.4.0`), with the new option `--uv-vis-b-only formaldehyde,pyridine,tetrazine,pyrazine` (it keeps the profile's methods and bases and leaves out the other UV-Vis tiers) and an isolated data folder. The molecules span the set: formaldehyde (4 atoms, 14 reference states), pyridine and tetrazine (6 heavy atoms, 22 and 16 reference states) and pyrazine (6 heavy atoms, 24 reference states, 8 of them Rydberg). Every tier B method ran in def2-TZVP and def2-TZVPD (ωB97X-3c once, in its own basis), for singlets and triplets: 72 jobs, 66 completed and 6 stopped with `ground_state_unstable`. The six are Hartree-Fock triplet jobs for pyridine, pyrazine and tetrazine, which the report records as not computed.
+
+Job time is the difference of `finished_at` and `started_at` in each result's provenance. The whole run took 2.77 hours, 11 per cent more than the sum of the job times (2.49 hours) because of the time between jobs.
+
+| Molecule | Jobs | Job time (hours) | Highest state count computed (reported) |
+|---|---|---|---|
+| formaldehyde | 18 | 0.19 | 32 (14) |
+| tetrazine | 18 | 0.56 | 38 (19) |
+| pyrazine | 18 | 0.80 | 53 (38) |
+| pyridine | 18 | 0.94 | 52 (32) |
+
+Each job's time and state counts (computed and reported) are in pilot-tier-b-timing.json; the largest single jobs were CAM-B3LYP/def2-TZVPD singlets of pyridine (521 s, 52 states computed) and pyrazine (450 s, 53 states computed). By method and basis the 72 jobs took, in minutes: CAM-B3LYP 17.9 (TZVP) and 36.1 (TZVPD), B3LYP 18.8 and 22.0, PBE0 9.7 and 21.5, Hartree-Fock 6.8 and 9.1, ωB97X-3c 7.4. def2-TZVPD accounts for 59 per cent of the time.
+
+**Estimate for the 64 included molecules.** The four molecules average 0.62 hours of job time. Scaled to 64 molecules that is about 40 hours of job time and, with the 11 per cent between jobs, about 44 hours of running time. If the set were all formaldehyde-sized or all pyridine-sized, the figure would be 12 or 60 hours, so the estimate rests on the pilot's mix of sizes, which was chosen by hand and not by the set's distribution. At 10 to 12 hours a night the full run needs four nights.
+
+**Proposed split.** The suite reuses a finished job (the job folder is keyed by its input, the workbench version and the image), so a run that stops resumes where it stopped, and the full run can be started on four consecutive evenings and stopped each morning with Ctrl+C. A cleaner split by content needs a way to choose the bases from the command line, which does not exist. Two parts of about 18 hours (def2-TZVP and ωB97X-3c, 41 per cent) and 26 hours (def2-TZVPD, 59 per cent) would fit that option, and a trimmed workstation profile that drops def2-TZVPD for Hartree-Fock and B3LYP would save about 4 hours. The profile was not changed.
+
+**Tetrazine with full TDDFT and symmetry on the GPU.** The jobs completed. CAM-B3LYP/def2-TZVP singlets with `validation_symmetry` ran in 181 s on the GPU with full TDDFT (not TDA), computed 19 states and labelled them (B3u, Au, B1g, Au, B2u, B2g, B2g, B3u for the first eight), and the B3LYP, PBE0 and Hartree-Fock singlets completed too. The PySCF 2.15.1 failure in its symmetry-sector solver therefore affects only the CPU solver.
