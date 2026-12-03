@@ -39,11 +39,13 @@ function Chip({ view }: { view: ConnectionView }) {
     <Tooltip>
       <TooltipTrigger asChild>
         <ChipLink to="/targets" description={description} data-testid={`connection-${view.key}`} data-tone={view.tone}
-          className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-xs text-text2 no-underline transition-colors hover:border-control hover:bg-head">
+          className="relative inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-xs text-text2 no-underline transition-colors hover:border-control hover:bg-head">
           <Glyph aria-hidden="true" className={cn("size-3.5", TONE_TEXT[view.tone])} strokeWidth={2.25} />
           <span className="text-foreground">{view.name}</span>
-          <span aria-hidden="true" className="text-muted-foreground">·</span>
-          <span className="font-semibold">{view.label}</span>
+          {/* Below 1280 px the chip shows the icon and the name only, so the header stays one row; the
+              state stays in the chip's accessible name, and its tooltip explains it. */}
+          <span aria-hidden="true" className="text-muted-foreground max-xl:hidden">·</span>
+          <span className="font-semibold max-xl:sr-only">{" "}{view.label}</span>
         </ChipLink>
       </TooltipTrigger>
       <TooltipContent side="bottom" align="end">{view.tooltip}</TooltipContent>
