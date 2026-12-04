@@ -351,3 +351,18 @@ def test_service_stop_says_first_what_the_stop_does_to_a_running_job(cli_client,
         "1 job is running. If the service stops now, running jobs continue in their containers "
         "and are checked at the next start.",
         "the workbench service has stopped"]
+
+
+def test_a_windows_folder_without_a_drive_is_refused_instead_of_landing_at_the_drive_root():
+    from pathlib import Path
+
+    import pytest
+    import typer
+
+    with pytest.raises(typer.Exit):
+        common.folder_path(Path("/qcw/projects"), False, windows=True)
+
+
+def test_a_folder_with_a_drive_or_on_another_system_is_resolved(tmp_path):
+    assert common.folder_path(tmp_path, False, windows=True) == tmp_path.resolve()
+    assert common.folder_path(tmp_path, False, windows=False) == tmp_path.resolve()
