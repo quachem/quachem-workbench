@@ -36,10 +36,12 @@ Each licence was read from the project's repository or the package metadata (`do
 | Apptainer | BSD-3-Clause plus LBNL, [LICENSE.md](https://github.com/apptainer/apptainer/blob/264417fc7e6ed2e2392de72c7f8ad7bf11c5fb1c/LICENSE.md) | Run on remote targets, never distributed. |
 | Pyxis, enroot | Apache-2.0 ([pyxis](https://github.com/NVIDIA/pyxis/blob/0acccbe437027aa9b068362d8b475ecef5f0c7ee/LICENSE), [enroot](https://github.com/NVIDIA/enroot/blob/93864d643c67275b496088b5864a22fd309d5139/LICENSE)), read 2026-12-03 | The site's own software on remote targets, never distributed. |
 | squashfs-tools | GPL-2.0, [COPYING](https://github.com/plougher/squashfs-tools/blob/401c5785a8a7c0e5dddcb8ac31ae15304c3edf33/COPYING), read 2026-12-03 | Runs on remote targets, and in the Slurm test cluster's image (test infrastructure only, never distributed). |
+| CUTLASS v3.6.0 (Phase 2 of the arm64 plan) | BSD-3-Clause, [LICENSE.txt](https://github.com/NVIDIA/cutlass/blob/bf9da7b76c766d7ee7d536afc77880a4ef1f1156/LICENSE.txt), read 2026-12-04 | Header code compiled into GPU4PySCF in the arm64 image; ship its licence text. |
+| Docker buildx | Apache-2.0, [LICENSE](https://github.com/docker/buildx/blob/c50d72e5c7474323ce579173263956fafa6921de/LICENSE), read 2026-12-04 | Preinstalled on GitHub's runners and used only in CI to build and publish the engine image, never distributed. |
 
 **Unidecode.** basis-set-exchange imports Unidecode whenever it loads, so r2SCAN-3c and ωB97X-3c jobs load a GPL module they never call. Its pull request [#386](https://github.com/MolSSI-BSE/basis_set_exchange/pull/386) drops Unidecode; move the pin to the first release that includes it.
 
-**Publishing an engine image** (undecided, spec section 8) needs NVIDIA's terms, the NOTICE files, the LGPL texts with the rebuildable image definition, Unidecode's GPL text with an offer of source, geomeTRIC's clause 4, the bundled licence files and the Libxc sources. GPU4PySCF's wheel contents are not yet verified.
+**Publishing an engine image** (decided: see "Published engine images on GHCR") needs NVIDIA's terms, the NOTICE files, the LGPL texts with the rebuildable image definition, Unidecode's GPL text with an offer of source, geomeTRIC's clause 4, the bundled licence files and the Libxc sources. GPU4PySCF's wheel contents are not yet verified.
 
 ### Browser dependencies
 
@@ -323,6 +325,15 @@ A job with any actor label never uses the automation host, and a labelled reques
 ### Engine images on remote targets
 
 Apptainer builds run in a Slurm job, because login nodes are shared. The build job asks for 4 CPUs, 8 GB of memory and 2 hours (`BUILD_CPUS, BUILD_MEMORY, BUILD_TIME` in `remote/images.py`, provisional), and neither the code nor its history records a reason for these values. The image file (a SIF, or a `.sqsh` for enroot) is named by the Docker image ID, so a cluster result names the same image as a local one, and its size, time and SHA-256 are checked before each job.
+
+### Published engine images on GHCR
+
+The developer approved on 2026-12-04 that the project publishes built engine images on the GitHub Container Registry under the quachem organisation. GitHub Actions builds them from tagged releases on native amd64 and arm64 runners: `ghcr.io/quachem/engine:<ENGINE_VERSION>` holds amd64 (CPU and GPU) and arm64 (CPU) under one multi-architecture tag, and `<ENGINE_VERSION>-gh200` holds the arm64 GH200 image. The name leaves out the app's name, so the rename does not move it.
+
+- The builds use the runners' own `docker buildx` with registry layer caching and push with the workflow's token, so no third-party action and no new runtime dependency is added.
+- A published tag is never replaced. Each release attaches `engine-images.json` with every image's manifest digest and image ID, and lists the images in its notes. `qcw engine build` pulls by digest and checks the image ID; `--from-source` builds locally.
+- Remote targets pull from GHCR where they can reach it (`docker pull`, `apptainer pull`, or a checked layer download in the enroot build job) and fall back to the upload from the researcher's computer.
+- Design and plan: `docs/superpowers/specs/2026-12-04-arm64-engine-design.md`, `docs/superpowers/plans/2026-12-04-arm64-engine.md`.
 
 ### Pyxis and enroot on Slurm
 
