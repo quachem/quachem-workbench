@@ -5,7 +5,8 @@ Commands:
   check-shimanouchi  check the Shimanouchi transcription against the PDF's text layer
   run                run a profile's jobs through the workbench service and write
                      results-<profile>.json
-  (fetch and run take --uv-vis-b-only IDS: only UV-Vis tier B, for those molecules, to time a pilot)
+  (fetch and run take --uv-vis-b-only IDS: only UV-Vis tier B, for those molecules, to time a pilot,
+   and --uv-vis-a-only: only UV-Vis tiers A0 and A1, with the profile's molecules and methods)
   report             write the report and results into docs/evidence/<date>-validation-<profile>/;
                      --rescore-a1 scores tier A1 again with the current rule from the results'
                      reaction energies and the reference files in --cache
@@ -90,6 +91,8 @@ def _selected_profile(args: argparse.Namespace):
     the name ``<profile>-b-only`` and marked as a pilot, so a timing run never passes for a full
     profile."""
     profile = PROFILES[args.profile]
+    if getattr(args, "uv_vis_a_only", False):
+        return replace(profile, name=f"{profile.name}-a-only", uv_vis_b=(), uv_vis_c=())
     if args.uv_vis_b_only is None:
         return profile
     return replace(profile, name=f"{profile.name}-b-only", uv_vis_b=args.uv_vis_b_only,
@@ -102,6 +105,9 @@ def _add_b_only(parser: argparse.ArgumentParser) -> None:
                         help="comma-separated tier B molecule ids (data/uvvis_quest.toml): run "
                              "only UV-Vis tier B for them, with the profile's methods and "
                              "bases, for example to time a pilot subset")
+    parser.add_argument("--uv-vis-a-only", action="store_true",
+                        help="run only UV-Vis tiers A0 and A1 (with --tiers uv-vis), leaving out "
+                             "tiers B and C; the results are named <profile>-a-only")
 
 
 def _exit_for(results: dict) -> int:

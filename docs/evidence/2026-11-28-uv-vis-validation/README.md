@@ -6,7 +6,7 @@ This folder holds the evidence for the UV-Vis validation tiers A0, A1, B and C (
 
 | Tier | What it compares | Status |
 |---|---|---|
-| A0 | GPU against CPU, six QUESTDB geometries, every UV-Vis method, gas phase and ethanol | Smoke run passed for formaldehyde with CAM-B3LYP; the full run is pending. |
+| A0 | GPU against CPU, six QUESTDB geometries, every UV-Vis method, gas phase and ethanol | Smoke run passed for formaldehyde with CAM-B3LYP; the full run is pending (estimated about 10 hours, mostly CPU time). |
 | A1 | Sarkar et al. 2021 TD-DFT values for B3LYP, PBE0 and CAM-B3LYP in aug-cc-pVTZ | Reference data transcribed from SI Tables S6 and S12 (10 molecules, 79 state values, `validation/data/uvvis_sarkar_a1.toml`); not yet run. |
 | B | QUESTDB theoretical best estimates for 64 molecules, five methods, def2-TZVP and def2-TZVPD | Smoke run and a timed pilot of four molecules; the full run (about 44 hours on the local RTX 3070) is pending. |
 | C | Measured band maxima in solution from Jacquemin et al. 2009, gas phase and IEF-PCM | Reference data transcribed from the SI's Experiment columns (30 dyes, eight solvents, `validation/data/uvvis_experiment.toml`); not yet run. |
@@ -20,6 +20,10 @@ The state labels follow Mulliken's axis convention (docs/decisions.md, "UV-Vis r
 ## Tier B pilot
 
 **The pilot timed tier B on four molecules. Its numbers are not the tier B result.** `pilot-tier-b-timing.json` and `NOTES-task18.md` record it: the workstation profile's tier B for formaldehyde, pyridine, tetrazine and pyrazine on 3 December 2026, every method in def2-TZVP and def2-TZVPD, singlets and triplets, 72 jobs in 2.77 hours. Scaled to the 64 compared molecules, the full run needs about 44 hours on the local RTX 3070. A report written from a pilot's results (`validation run --uv-vis-b-only`) carries a note at its top and in its tier B section that it is a pilot and not the full tier B result.
+
+## Tier A0 and A1 run attempt of 3 December 2026
+
+The image `qcw-engine:0.4.0` was rebuilt from the engine inputs of this branch on 3 December 2026 (image ID `sha256:1b1ab36f63fa462d221d043df6cb87ac4ac80870158e37289288c00cae23a010`), and tiers A0 and A1 were started on the local RTX 3070 with the new option `--uv-vis-a-only` (the workstation profile without tiers B and C). The run was stopped after 16 minutes, because tier A0 would take far longer than the 3 hours planned for A0 and A1. A0 runs every job on the CPU as well as the GPU: formaldehyde took about 1 minute and ethylene about 2 minutes on the CPU, but pyridine (11 atoms, CAM-B3LYP/def2-SVP, 5 singlets) had not finished its CPU job after 13 minutes. Acetone and benzene are as large or larger, so each method and phase needs roughly an hour of CPU time and the 5 methods in two phases need about 10 hours, before tier A1's 30 GPU jobs. No A0 or A1 result was recorded, and the tolerances are unchanged.
 
 ## Pending runs
 

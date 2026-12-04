@@ -599,6 +599,15 @@ def test_uv_vis_b_only_restricts_the_workstation_profile_to_tier_b_for_the_named
     assert profile.uv_vis_c == ()
 
 
+def test_uv_vis_a_only_leaves_out_tiers_b_and_c_and_keeps_the_a_tiers_of_the_workstation_profile():
+    args = cli.argparse.Namespace(profile="workstation", uv_vis_b_only=None, uv_vis_a_only=True)
+    profile = cli._selected_profile(args)
+    assert profile.name == "workstation-a-only"
+    assert profile.uv_vis_b == () and profile.uv_vis_c == ()
+    assert profile.uv_vis_a0_molecules is None and profile.uv_vis_a1_cases is None
+    assert profile.pilot is False
+
+
 def test_without_uv_vis_b_only_the_named_profile_is_used_unchanged():
     from qchem_workbench.validation.profiles import PROFILES
     args = cli.argparse.Namespace(profile="smoke", uv_vis_b_only=None)
