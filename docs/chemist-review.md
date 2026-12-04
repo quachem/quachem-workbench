@@ -6,6 +6,8 @@ We would really appreciate chemists validating our defaults to ensure the app gi
 
 To answer an item, type after its `Answer:` line, in this file or a copy: "agree", or "change to ..." with a short reason and a reference where you can. The project records the reviewer's source beside each value it keeps.
 
+Section F covers the UV-Vis step, whose validation results are still pending: tiers A0, B and C have their code, tier B has a timed pilot of four molecules, and tiers A1 and C wait for reference data to be transcribed.
+
 Paths are under `src/qchem_workbench/` unless they start with `web/`, `tests/` or `docs/`.
 
 The validation suite's first full run, made on 27 and 28 November 2026 on one RTX 3070, is reported with its open findings in `docs/evidence/2026-11-28-validation-workstation/README.md`, and items D3, E1, E3, E4, E6 and E7 quote its results. Polling intervals, PubChem throttling and archive limits are also marked provisional, but they have no chemical content and are not listed here.
@@ -432,4 +434,71 @@ A1 runs r2SCAN-3c on all six subsets and PBE0-D3(BJ)/def2-QZVP on ACONF, and all
 The edition changes no conclusion, so it matters only that the app and the report agree, which a test checks.
 
 - Question: Which CODATA edition and calorie should the project use?
+- Answer:
+
+## F. UV-Vis spectra
+
+These items cover the UV-Vis step (`[calculation.uv_vis]`, design `docs/superpowers/specs/2026-11-28-spectroscopy-and-transition-states-design.md`, section 2) and its validation tiers. Every value is recorded with its source in `core/uvvis.py` (`uv_vis_defaults`).
+
+| Item | Value now | Source recorded | Set in |
+|---|---|---|---|
+| F1 (priority) | CAM-B3LYP/def2-TZVP by default; PBE0, B3LYP, ωB97X-3c (screening) and Hartree-Fock offered; r2SCAN-3c and ωB97X-V refused | Yanai, Tew and Handy, Chem. Phys. Lett. 2004, 393, 51; design section 2.2 | `core/uvvis.py`; `core/methods.py` (`UV_VIS_METHODS`, `UV_VIS_REFUSED`) |
+| F2 (priority) | Full TDDFT (TDHF for Hartree-Fock), TDA offered; length-gauge oscillator strengths | Design section 2.3; Hirata and Head-Gordon, Chem. Phys. Lett. 1999, 314, 291 | `core/uvvis.py` (`approximation`); `runner/excited.py` |
+| F3 (priority) | The step runs at the job's structure, by default r2SCAN-3c | Design section 1.2 | `runner/run.py` (`_execute_step`) |
+| F4 (priority) | Gaussian broadening of 0.3 eV FWHM on the energy axis; a labelled uniform shift, 0 eV by default | `docs/decisions.md`, "UV-Vis display defaults" | `core/spectrum.py`; `web/app/src/chem/uvvis.ts` |
+| F5 | 10 states reported, 3 more computed, up to 50 with `min_wavelength_nm`; singlets by default | Design section 2.3; the 2026-11-27 probe | `core/uvvis.py` |
+| F6 | Gas phase unless the job names a solvent | Workbench choice (`docs/decisions.md`, "UV-Vis step: solvent, model and device rules") | `core/uvvis.py` (`solvent`) |
+| F7 | IEF-PCM with the engines' cavity: modified Bondi radii × 1.2, Lebedev order 29, SWIG; non-equilibrium for the excitations | Cancès, Mennucci and Tomasi 1997; Cossi and Barone 2000; Lange and Herbert 2010; PySCF 2.15.1 and GPU4PySCF 1.9.2 defaults | `core/uvvis.py`; `runner/excited.py` |
+| F8 | Λ below 0.3 warns of charge transfer for B3LYP and PBE0 | Peach, Benfield, Helgaker and Tozer, J. Chem. Phys. 2008, 128, 044118 | `runner/overlap.py`; `core/methods_text.py` |
+| F9 | Measured bands pair with states of f ≥ 0.01; orbital pairs listed at weight ≥ 0.1 | `docs/decisions.md`, "UV-Vis display defaults" | `core/spectrum.py`; `web/app/src/chem/uvvis.ts` |
+| F10 | Tier C compares the lowest state with f ≥ 0.1 with the measured λmax | `docs/decisions.md`, "UV-Vis references and their programs" | `validation/uvvis.py` (`C_BRIGHT_F`) |
+| F11 | Validation tolerances: A0 1e-4 eV and 1e-4 in f; A1 0.02 eV and 0.005 in f | Design section 2.8 | `validation/uvvis.py` |
+
+### Priority: F1. Default UV-Vis method: CAM-B3LYP/def2-TZVP
+
+A range-separated hybrid avoids the worst underestimates of charge-transfer states, and PBE0 is often closer for local valence excitations. The tier B results will show both against QUESTDB once the full run is made.
+
+- Question: Is CAM-B3LYP/def2-TZVP the right default for UV-Vis spectra of organic molecules? Should the interface suggest a functional from the Λ diagnostic?
+- Answer:
+
+### Priority: F2. Full TDDFT or TDA, and the gauge of the oscillator strengths
+
+Full linear response keeps the Thomas-Reiche-Kuhn sum rule in a complete basis; TDA is cheaper on the CPU and more robust near an instability, and the failure message for an unstable ground state suggests it.
+
+- Question: Is full TDDFT or TDA the better default, and should velocity-gauge oscillator strengths be shown beside the length-gauge values?
+- Answer:
+
+### Priority: F3. The structure the step runs at
+
+The step uses the job's final structure, so a default job computes excitations at an r2SCAN-3c geometry.
+
+- Question: Are r2SCAN-3c structures suitable for excitation energies of conjugated molecules, or should the UV-Vis default use a hybrid geometry?
+- Answer:
+
+### Priority: F4. Broadening width and the energy shift
+
+The width and the shift you choose are saved with the job and stated in the methods paragraph and every export.
+
+- Question: Is a 0.3 eV Gaussian width a sensible default for comparison with measured spectra, and is a labelled uniform shift acceptable?
+- Answer:
+
+### F6. Gas phase when no solvent is named
+
+Most UV-Vis spectra are measured in solution, but the workbench cannot know which solvent, so a job without one runs in the gas phase and every view says so. The New job form asks for the solvent of the measurement.
+
+- Question: Should the step default to the gas phase when the researcher names no solvent, or ask for one every time?
+- Answer:
+
+### F7. IEF-PCM with the engines' default cavity
+
+The step uses the engines' cavity settings unchanged and non-equilibrium solvation for vertical excitations.
+
+- Question: Does IEF-PCM with these cavity settings suit organic dyes, or should the radii or the scaling change?
+- Answer:
+
+### F10. The tier C rule for the measured band
+
+Tier C pairs the measured λmax with the lowest computed singlet of f ≥ 0.1 and reports a molecule without one as "no bright state computed".
+
+- Question: Is this rule sound for the lowest bright band, or should the tier pair by oscillator strength within an energy window?
 - Answer:

@@ -18,12 +18,13 @@ The working names are therefore not published to PyPI.
 
 The first version serves experimental chemists first and computational chemists second. The graphical interface and the defaults are designed for experimentalists, who run occasional calculations and will not learn an engine's input syntax. The same declarative input files and job records give computational chemists a scriptable route.
 
-The first version supports four jobs:
+The first version supports five jobs:
 
 1. **Check a structure by IR.** A synthetic chemist draws or imports a candidate product, optimises it, computes vibrational frequencies, and compares the scaled predicted IR spectrum with the peaks they measured.
 2. **Rank isomers by energy.** A chemist enters several isomers, tautomers or conformers, optimises each, and gets a table of relative energies (electronic, and Gibbs free energy when frequencies are computed) in kJ/mol. This job requires the data model to group related jobs into a set.
 3. **Geometry and properties for a paper.** A chemist optimises a molecule and exports the coordinates, the energy, the dipole moment and the frontier orbital energies, together with a generated methods paragraph that states the engine version, method, basis set and settings.
 4. **Scripted batch runs.** A computational chemist runs one declarative input over a set of molecules from the command line and gets machine-readable results, each with full provenance.
+5. **Check a structure by UV-Vis.** A chemist adds a UV-Vis step to a job, optionally in the solvent of their measurement, and compares the predicted spectrum with the bands or the spectrum they measured, with a methods paragraph that states the width, any energy shift and the phase.
 
 ## 3. Delivery and compute
 
@@ -201,10 +202,10 @@ All records are versioned JSON validated by schemas generated from the Python mo
 
 - **Project:** a named folder that holds molecules, jobs, job sets and results.
 - **Molecule:** an immutable structure (elements, 3D coordinates, charge, spin multiplicity and optional bonds) with a content hash. Editing a molecule creates a new molecule that records its parent, so a result always points at the exact structure it used.
-- **Calculation:** the method, basis set, task (single point, optimisation, frequencies, or optimisation then frequencies) and settings. The declarative input file states a calculation and one or more molecules.
+- **Calculation:** the method, basis set, task (single point, optimisation, frequencies, or optimisation then frequencies) and settings, and optionally a property step that runs after the task at its final structure. The UV-Vis step (`[calculation.uv_vis]`) is the first property step; it resolves its own method, basis and settings, each with its source. The declarative input file states a calculation and one or more molecules.
 - **Job:** one calculation on one molecule, sent to one compute target. It holds its state history, each entry timestamped, and its state only moves forward.
 - **Job set:** a named group of jobs, such as the isomers of job 2 or the molecules of a batch run, with the comparison it produces.
-- **Result:** the outputs of one job (energies, geometry, frequencies and intensities, dipole moment about the centre of mass, orbital energies, thermochemistry, convergence information) plus its provenance. A result is never modified after it is written.
+- **Result:** the outputs of one job (energies, geometry, frequencies and intensities, dipole moment about the centre of mass, orbital energies, thermochemistry, convergence information, and for a UV-Vis step the `excited_states` block with each state's energy, oscillator strength, orbital pairs, convergence flag and the phase of the step) plus its provenance, which records the step's resolved settings under `settings_uv_vis`. A result is never modified after it is written. Result schema version 2 marks results with fields that earlier readers refuse; the reader accepts versions 1 and 2.
 
 ### Provenance
 
@@ -225,6 +226,11 @@ Every default is provisional until the chemist collaborator reviews it, and each
 | Frequency scale factor | The workbench's own fitted factor for each method, with published factors shown beside it | Validation tier C. |
 | B3LYP variant | PySCF `b3lyp`, which the engine probe showed resolves to Libxc functional 402 (`HYB_GGA_XC_B3LYP`, the VWN-RPA variant, identical to PySCF's `b3lypg`). Provenance names the variant; `b3lyp5` (VWN5) is available for reproducing results from codes that use it. | PySCF documentation; engine probe of 2026-11-23. |
 | Molecule size target | Up to about 50 atoms on an 8 GB GPU | Provisional until benchmarked on the development machine. |
+| UV-Vis method and basis | CAM-B3LYP/def2-TZVP; PBE0, B3LYP, ωB97X-3c (screening) and Hartree-Fock offered, a dispersion-corrected ground-state method resolving to its base functional. r2SCAN-3c is refused for the step (a meta-GGA without exact exchange, slowest and least reliable in the 2026-11-27 probe) and ωB97X-V too (PySCF 2.15.1 cannot build its VV10 response on the CPU, so the CPU-against-GPU test cannot run). | Yanai, Tew and Handy, Chem. Phys. Lett. 2004, 393, 51; design 2026-11-28 section 2.2; `core/methods.py` (`UV_VIS_METHODS`, `UV_VIS_REFUSED`). |
+| UV-Vis approximation and states | Full TDDFT (TDHF for Hartree-Fock), TDA offered; 10 singlet states reported, 3 more computed, raised up to 50 when `min_wavelength_nm` is set; `spin` may be `"triplet"` or `"both"`; convergence 1e-5 and 100 iterations; grid level 3; length-gauge oscillator strengths. An unconverged reported state fails the job, and an unstable restricted ground state fails it with `ground_state_unstable`. | Design section 2.3; PySCF 2.15.1 defaults (`tdscf_rhf_TDA_conv_tol`, `tdscf_rhf_TDA_max_cycle`, `dft.gen_grid.Grids.level`); `docs/decisions.md`, "A failed UV-Vis step". |
+| UV-Vis solvent | Gas phase unless the job names a solvent; then IEF-PCM with equilibrium solvation for the step's SCF and non-equilibrium solvation for the excitations, ε and n from the engines' solvent table, modified Bondi radii × 1.2, Lebedev order 29 and SWIG discretisation. | Cancès, Mennucci and Tomasi, J. Chem. Phys. 1997, 107, 3032; Cossi and Barone, J. Chem. Phys. 2000, 112, 2427; Lange and Herbert, J. Chem. Phys. 2010, 133, 244111; PySCF 2.15.1 and GPU4PySCF 1.9.2 defaults; `docs/decisions.md`, "UV-Vis step: solvent, model and device rules". |
+| UV-Vis device | The step chooses its own device: the GPU only for a method whose GPU-against-CPU engine tests pass at the pinned versions (1e-4 eV and 1e-4 in oscillator strength), with a separate test for PCM, and otherwise the CPU. All five offered methods pass in the gas phase and in PCM. | `core/methods.py` (`gpu_source`); `docs/evidence/2026-11-28-uv-vis-gpu-agreement`. |
+| UV-Vis display | Gaussian broadening of 0.3 eV FWHM on the energy axis, 190 to 800 nm, ε from f = 4.318999 × 10⁻⁹ ∫ε dν̃, a labelled uniform shift of 0 eV by default, measured bands paired with states of f ≥ 0.01, orbital pairs listed at weight ≥ 0.1, and a charge-transfer warning for B3LYP and PBE0 states with Λ below 0.3. | `docs/decisions.md`, "UV-Vis display defaults"; Hilborn, Am. J. Phys. 1982, 50, 982; Peach, Benfield, Helgaker and Tozer, J. Chem. Phys. 2008, 128, 044118. |
 
 ### Error handling
 
@@ -240,11 +246,11 @@ The runner and the job manager handle the failures that real use will meet:
 
 ## 5. First-version scope
 
-Version 1 includes the four jobs in section 2, the full molecule input and 3D editing in section 4, and the three executors in section 3, for closed-shell organic molecules in the gas phase with the methods in section 4's defaults table.
+Version 1 includes the five jobs in section 2, the full molecule input and 3D editing in section 4, and the three executors in section 3, for closed-shell organic molecules in the gas phase with the methods in section 4's defaults table.
 
-Version 1.0 also includes UV-Vis spectra, NMR chemical shifts and transition-state searches (the design is in `docs/superpowers/specs/2026-11-28-spectroscopy-and-transition-states-design.md`), each with its own validation before the workbench presents its results; none of the three is built yet. Version 1 leaves out transition metals and open-shell systems. Molecular dynamics, docking and proteins come after version 1.0.
+Version 1.0 also includes UV-Vis spectra, NMR chemical shifts and transition-state searches (the design is in `docs/superpowers/specs/2026-11-28-spectroscopy-and-transition-states-design.md`), each with its own validation before the workbench presents its results. Excited states and UV-Vis spectra of closed-shell molecules are built (job 5); NMR chemical shifts and transition-state searches are not built yet. Version 1 leaves out transition metals and open-shell systems. Molecular dynamics, docking and proteins come after version 1.0.
 
-Solvent models are planned for version 1.1, after the validation pipeline exists and can be extended with solvation reference data. Version 1 computes every result in the gas phase, and the interface, exported results and generated methods paragraph label each result as a gas-phase value. This matters most for job 2, because the relative stability of tautomers can change between the gas phase and solution.
+Solvent models for ground-state calculations are planned for version 1.1, after the validation pipeline exists and can be extended with solvation reference data (the decision of 2026-11-23 stands for them). The UV-Vis step offers IEF-PCM now, because measured UV-Vis spectra are almost always recorded in solution. Every ground-state result is a gas-phase value, and the interface, exported results and generated methods paragraph state the phase of each calculation: the ground state in the gas phase, and a UV-Vis step in the gas phase or in a named continuum solvent. This matters most for job 2, because the relative stability of tautomers can change between the gas phase and solution.
 
 ## 6. Verification, validation and evaluation
 
@@ -252,7 +258,7 @@ The plan has three layers:
 
 - **Verification** checks that the software does what it says, including a test that the workbench reproduces a direct PySCF call exactly for the same molecule and settings.
 - **Validation** checks that the numbers are scientifically right, first against published calculations with the same method (a tight tolerance) and then against experimental data from NIST CCCBDB (measuring and reporting each method's error).
-- **Evaluation** checks that the workbench is useful to master's and PhD students, through task-based usability sessions built on the four jobs, with success thresholds set before testing.
+- **Evaluation** checks that the workbench is useful to master's and PhD students, through task-based usability sessions built on the five jobs, with success thresholds set before testing.
 
 ### Validation tiers (tolerances provisional until a chemist's review)
 
@@ -264,6 +270,8 @@ Research sources are recorded in [decisions.md](decisions.md#validation-referenc
 - **Tier A1, reproduction of published DFT relative energies.** The workbench reproduces published GMTKN55 per-reaction results for the same functional, basis and geometry to 0.10 kcal/mol per reaction, and each subset's mean absolute deviation to within 0.02 kcal/mol. Validation may use published reference data whatever code produced it, with sources cited. The project never runs Gaussian.
 - **Tier B, method error against high-level theory (job 2).** For the GMTKN55 isomer and conformer subsets ISO34, TAUT15, ACONF, SCONF, BUT14DIOL and Amino20x4 (about 225 reactions, all closed-shell neutral organics of 50 atoms or fewer), the report states each method's mean deviation, mean absolute deviation and root-mean-square deviation from the reference values. This tier has no pass or fail threshold; it tells users how far to trust energy rankings. PCONF21 and MCONF follow once runs of 30 to 45 atoms are routine.
 - **Tier C, comparison with experiment (jobs 1 and 3).** Scaled harmonic frequencies are compared with the gas-phase fundamentals in T. Shimanouchi, Tables of Molecular Vibrational Frequencies, Consolidated Volume I, NSRDS-NBS 39 (National Bureau of Standards, 1972), for 20 to 30 small organic molecules. The workbench fits its own frequency scale factor for each default method against those fundamentals and reports it beside published factors. Geometries and dipole moments are compared with NIST CCCBDB experimental values, recording whether each reference geometry is an equilibrium or a vibrationally averaged structure.
+
+- **UV-Vis tiers (job 5).** Tier A0 compares the GPU with the CPU for each UV-Vis method on six QUESTDB geometries, five singlet states in def2-SVP, in the gas phase and in ethanol, to 1e-4 eV per state energy and 1e-4 per oscillator strength. Tier A1 reproduces the TD-DFT excitation energies and oscillator strengths that Sarkar, Boggio-Pasqua, Loos and Jacquemin published for B3LYP, PBE0 and CAM-B3LYP in aug-cc-pVTZ (J. Chem. Theory Comput. 2021, 17, 1117; computed by the authors with Gaussian 16 at the QUESTDB geometries) to 0.02 eV and 0.005; its reference values are still to be transcribed from the paper's supporting information. Tier B reports each method's MSD, MAD and RMSD from QUESTDB's theoretical best estimates (Véril et al., WIREs Comput. Mol. Sci. 2021, 11, e1517, at a pinned commit) for the 65 closed-shell molecules of up to six non-hydrogen atoms with abelian point groups, of which it compares 64 (cyclobutadiene is left out because the axis convention does not fix its state labels), by kind of state, in def2-TZVP and def2-TZVPD, with no pass or fail. Tier C compares the lowest bright state (f ≥ 0.1) of the default step, in the gas phase and in the solvent of the measurement, with measured band maxima in solution from the experimental set of Jacquemin, Wathelet, Perpète and Adamo (J. Chem. Theory Comput. 2009, 5, 2420), with no pass or fail; its values are still to be transcribed. Tolerances and rules are provisional, and `docs/evidence/2026-11-28-uv-vis-validation` holds the results.
 
 The validation suite downloads reference files from their original sources when it runs, where a source offers them, and records a checksum and citation for each file. It commits the transcribed extracts it needs, such as selected values from printed tables, each with its citation. In the app, researchers import whatever reference data they choose, such as their own measured spectra or downloaded files.
 
@@ -312,7 +320,12 @@ The invariants suite holds one test per guarantee, named in plain English:
 - A frequency result always records the residual gradient at its geometry.
 - A structure that is not at a stationary point is never presented as a minimum.
 - Thermochemistry is reported only for a result that is a minimum.
-- Every result exported or shown is labelled as a gas-phase value.
+- Every result exported or shown states the phase of each of its calculations: the ground state is a gas-phase value, and an excited-states step is a gas-phase or a named continuum-solvent value.
+- Every excited-states result records the structure it was computed at, and that structure is the result's final structure.
+- A completed result never shows excited states that did not converge, and no spectrum is drawn for them.
+- Every UV-Vis methods paragraph, every UV-Vis spectrum shown and every UV-Vis spectrum exported states its broadening width and any energy shift.
+- No UV-Vis file is written for a result without finished excited states.
+- Every UV-Vis method records its source, citations, caveats and GPU evidence, and every ground-state method either maps to a UV-Vis method or says why not.
 - Every chemistry default records its source.
 - Deleting the search index loses no data: the app rebuilds it from the project folders.
 - The runner makes no network calls.

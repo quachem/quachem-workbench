@@ -4,12 +4,24 @@ Each release has one entry, newest first, written from its GitHub release notes.
 
 ## Unreleased
 
+### What changed
+
+- The validation suite has UV-Vis tiers. Tier A0 compares the GPU with the CPU for every UV-Vis method on six QUESTDB geometries, in the gas phase and in ethanol. Tier A1 compares with the published TD-DFT values of Sarkar et al. 2021 once they are transcribed. Tier B reports each method's deviations from QUESTDB's theoretical best estimates by kind of state. Tier C compares the default step, in the gas phase and in the solvent of the measurement, with measured band maxima in solution from Jacquemin et al. 2009 once they are transcribed. The full runs are pending; the smoke runs, the state-label checks and a timed pilot of tier B are in `docs/evidence/2026-11-28-uv-vis-validation`. Tests: `tests/validation/test_uvvis_tiers.py`, `tests/validation/test_quest.py` and `tests/validation/test_symmetry_labels.py`.
+- A validation job can ask the UV-Vis step to name each state's irreducible representation in Mulliken's axis convention (`validation_symmetry`, a validation key of `[calculation.uv_vis]`), and the result records it. Tests: `tests/validation/test_symmetry_labels.py` and `tests/engine/test_engine_state_labels.py`.
+- `python -m qchem_workbench.validation run --uv-vis-b-only IDS` runs only tier B for the named molecules, to time a pilot, and its report says on its first line and in its tier B section that it is a pilot and not the full tier B result. Tests: `tests/validation/test_uvvis_tiers.py`.
+- Every UV-Vis setting has a plain name, such as "UV-Vis maximum number of states", in the interface, the command line and the paper summary, and the job page waits for the names instead of showing raw keys. Tests: `tests/unit/test_setting_labels.py`, `tests/unit/test_defaults.py` and `web/app/src/screens/JobScreen.test.tsx`.
+- The time and GPU memory of the UV-Vis step for molecules of 10, 21 and 34 atoms on the RTX 3070 and on the CPU are recorded in `docs/evidence/2026-11-28-uv-vis-benchmark`.
+
 ### Fixes
 
 - A sign-in to a cluster that takes longer than 30 seconds, such as an interactive or CILogon login, no longer fails with a timeout. Tests: `tests/unit/test_remote_session.py`.
 - A Slurm job whose step ran out of memory, while the job itself shows FAILED, now fails with the out-of-memory message. The automation guard script is now version 3; reinstall it to get this while you are logged out. Tests: `tests/unit/test_slurm_parsing.py` and `tests/unit/test_slurm_executor.py`.
 - The engine sets PySCF's `max_memory` to 75% (provisional) of the memory the job can use, instead of PySCF's default of 4000 MB, and records it in the result's provenance. Tests: `tests/unit/test_runner_memory.py`.
 - New Slurm targets ask for 16G per job (provisional) instead of the cluster's default, which can be 500 MB. `qcw targets set <target> --mem` changes it, and a target that asks for no memory shows a warning. Tests: `tests/unit/test_cli_remote.py` and `web/app/src/screens/RemoteTargets.test.tsx`.
+
+### Upgrading
+
+- The engine image is now version 0.4.0, because the UV-Vis state labels and the job memory change the engine inputs. Run `qcw engine build` after upgrading.
 
 ## 0.4.0 (early preview)
 

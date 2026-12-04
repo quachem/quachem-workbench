@@ -45,6 +45,7 @@ The workbench is an early preview that installs from source, and [Getting starte
 
 - Molecule input from SMILES, structure files, PubChem names and a 2D sketcher, with a 3D editor that runs in the app and from `qcw edit`.
 - Optimisations, harmonic frequencies, IR spectra compared with measured peaks, single points, and isomer ranking across a job set, for closed-shell organic molecules in the gas phase.
+- UV-Vis spectra from TDDFT or TDA in the gas phase or in a solvent (IEF-PCM), compared with measured bands or a measured spectrum; their validation runs are still pending.
 - Six methods (r2SCAN-3c, B3LYP-D3(BJ), PBE0-D3(BJ), ωB97X-3c, ωB97X-V and Hartree-Fock), with every chemistry default marked provisional until a chemist reviews it.
 - Jobs on this computer's GPU or CPU, on Linux workstations over SSH, and on Slurm clusters with Apptainer, or with Pyxis and enroot, with a queue, approvals and scheduled starts.
 - Exports with a generated methods paragraph, and the provenance of every result.
@@ -52,7 +53,7 @@ The workbench is an early preview that installs from source, and [Getting starte
 
 ## Roadmap
 
-- **Before 1.0:** predicted UV-Vis spectra, then NMR chemical shifts, then transition-state searches for reaction barriers, plus an installer that needs no source checkout and a chemist's review of every default.
+- **Before 1.0:** the UV-Vis validation runs, then NMR chemical shifts, then transition-state searches for reaction barriers, plus an installer that needs no source checkout and a chemist's review of every default.
 - **After 1.0:** molecular dynamics, docking, protein calculations and larger molecules, in an order that chemists' feedback will set.
 
 The [roadmap](https://quachem.org/roadmap/) has the details and what has changed on the main branch since the latest release.
@@ -63,7 +64,7 @@ The wall time and peak GPU memory of the UV-Vis step for molecules of 10, 21 and
 
 ## Validation and chemistry review
 
-The validation suite compares the workbench with the Psi4 test suite, published GMTKN55 results and reference values, and the NIST Shimanouchi and CCCBDB data. Its first full run, made on 27 and 28 November 2026 on one RTX 3070, is published in docs/evidence/2026-11-28-validation-workstation with its open findings. Chemists can review every default in docs/chemist-review.md or on the [chemistry review page](https://quachem.org/docs/chemistry-review/).
+The validation suite compares the workbench with the Psi4 test suite, published GMTKN55 results and reference values, and the NIST Shimanouchi and CCCBDB data. Its first full run, made on 27 and 28 November 2026 on one RTX 3070, is published in docs/evidence/2026-11-28-validation-workstation with its open findings. The UV-Vis tiers, their smoke runs and a timed pilot of tier B are in docs/evidence/2026-11-28-uv-vis-validation, and their full runs are pending. Chemists can review every default in docs/chemist-review.md or on the [chemistry review page](https://quachem.org/docs/chemistry-review/).
 
 ## Development
 

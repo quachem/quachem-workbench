@@ -301,3 +301,16 @@ def test_a_starting_record_with_aromatic_bonds_in_range_is_accepted():
                           '= [[0, 0, 0], [0, 0, 1.4]], bonds = [[0, 1, 1.5]] }\n',
                           Path("job.toml"))
     assert job.molecules[0].edit_history().start.bonds == ((0, 1, 1.5),)
+
+
+@pytest.mark.parametrize("path", sorted((Path(__file__).parents[2] / "examples").glob("*.toml")),
+                         ids=lambda p: p.name)
+def test_every_example_job_file_parses(path):
+    assert load_job_input(path).molecules
+
+
+def test_the_uv_vis_example_computes_its_spectrum_in_ethanol_down_to_200_nm():
+    job = load_job_input(EXAMPLE.parent / "uv-vis-acetophenone-ethanol.toml")
+    step = job.calculation.uv_vis
+    assert (job.calculation.task, step.solvent, step.min_wavelength_nm) == (
+        Task.OPT_FREQ, "ethanol", 200)
