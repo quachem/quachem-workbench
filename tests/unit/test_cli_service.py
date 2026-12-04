@@ -364,5 +364,6 @@ def test_a_windows_folder_without_a_drive_is_refused_instead_of_landing_at_the_d
 
 
 def test_a_folder_with_a_drive_or_on_another_system_is_resolved(tmp_path):
-    assert common.folder_path(tmp_path, False, windows=True) == tmp_path.resolve()
+    with_drive = Path("C:/qcw/projects")
+    assert common.folder_path(with_drive, False, windows=True) == with_drive.resolve()
     assert common.folder_path(tmp_path, False, windows=False) == tmp_path.resolve()
