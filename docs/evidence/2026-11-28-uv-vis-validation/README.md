@@ -1,0 +1,30 @@
+# UV-Vis validation
+
+This folder holds the evidence for the UV-Vis validation tiers A0, A1, B and C (`validation/uvvis.py`, plan `docs/superpowers/plans/2026-11-28-uv-vis.md`, Tasks 17 to 19). The full workstation run has not been made yet, so the only measured results here are the smoke runs, the state-label checks and a timed pilot of tier B. Each numbered result below names the run it comes from.
+
+## Status of each tier
+
+| Tier | What it compares | Status |
+|---|---|---|
+| A0 | GPU against CPU, six QUESTDB geometries, every UV-Vis method, gas phase and ethanol | Smoke run passed for formaldehyde with CAM-B3LYP; the full run is pending. |
+| A1 | Sarkar et al. 2021 TD-DFT values for B3LYP, PBE0 and CAM-B3LYP in aug-cc-pVTZ | No reference data yet: SI Tables S6 and S10 to S12 are still to be transcribed. |
+| B | QUESTDB theoretical best estimates for 64 molecules, five methods, def2-TZVP and def2-TZVPD | Smoke run and a timed pilot of four molecules; the full run (about 44 hours on the local RTX 3070) is pending. |
+| C | Measured band maxima in solution from Jacquemin et al. 2009, gas phase and IEF-PCM | Code and tests in place; the values are still to be transcribed, because the table that holds them is not yet identified. |
+
+## Smoke runs and the state-label checks
+
+`NOTES-task18.md` records the smoke runs of 2 December 2026 on the local RTX 3070 in `qcw-engine:0.4.0`. Tier A0 passed for formaldehyde with CAM-B3LYP, with largest differences of 3.3e-6 eV in energy and 9.9e-7 in oscillator strength, and tier B paired all 14 QUESTDB states of formaldehyde in def2-TZVP. A smoke run checks the pipeline and is not a validation result.
+
+The state labels follow Mulliken's axis convention (docs/decisions.md, "UV-Vis references and their programs"). `label-frames.txt` and `mulliken-frames.txt`, written by the scripts beside them, show that the convention's frame agrees with the frame a TDDFT probe prefers for all 27 C2v and D2h molecules whose frame the rules fix and the probe can tell apart: 23 planar molecules as independent checks and 4 nonplanar ones as a consistency check. The engine test `tests/engine/test_engine_state_labels.py` checks the first singlet's label of formaldehyde, pyridine, ethylene and tetrazine.
+
+## Tier B pilot
+
+**The pilot timed tier B on four molecules. Its numbers are not the tier B result.** `pilot-tier-b-timing.json` and `NOTES-task18.md` record it: the workstation profile's tier B for formaldehyde, pyridine, tetrazine and pyrazine on 3 December 2026, every method in def2-TZVP and def2-TZVPD, singlets and triplets, 72 jobs in 2.77 hours. Scaled to the 64 compared molecules, the full run needs about 44 hours on the local RTX 3070. A report written from a pilot's results (`validation run --uv-vis-b-only`) carries a note at its top and in its tier B section that it is a pilot and not the full tier B result.
+
+## Pending runs
+
+- Tier B, full: `python -m qchem_workbench.validation run --profile workstation --tiers uv-vis` with the tier A1 and C data still empty runs tiers A0 and B, about 44 hours of local GPU time for tier B (four nights at 10 to 12 hours; the suite resumes where a stopped run stopped).
+- Tier C, once the values are transcribed: 30 molecules of up to 30 atoms, each optimised once with r2SCAN-3c on the CPU and run twice with the default UV-Vis step. From the times in `docs/evidence/2026-11-28-uv-vis-benchmark`, that is about 20 to 25 hours on the local workstation with the RTX 3070, or several hundred hours on the CPU alone.
+- The image `qcw-engine:0.4.0` must be rebuilt before either run, because the engine inputs changed after the pilot's image was built.
+
+The report and `results.json` of each run go into a folder `docs/evidence/<date>-validation-<profile>/`, written by `python -m qchem_workbench.validation report`, and this README will then give the tables per tier.

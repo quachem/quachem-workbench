@@ -1,0 +1,21 @@
+# Tier C of the UV-Vis validation: measured band maxima in solution (dataset jacquemin2009 in
+# sources.toml). The values come from the experimental set of D. Jacquemin, V. Wathelet,
+# E. A. Perpete and C. Adamo, J. Chem. Theory Comput. 2009, 5, 2420
+# (https://doi.org/10.1021/ct900298e), each with the primary reference that paper gives for it.
+# The paper's TD-DFT values are not used.
+#
+# Each entry:
+#   id, name        the molecule's id in the report and its name
+#   smiles          the structure the tier optimises with the default ground-state method
+#   solvent         the solvent of the measurement, a name core/solvents.py accepts
+#   lambda_max_nm   the measured band maximum in nm
+#   source          the primary reference, as Jacquemin et al. 2009 give it
+#   band            "lowest bright": the tier compares it with the lowest computed singlet
+#                   state whose oscillator strength is at least 0.1 (provisional rule)
+#
+# Selection (plan 2026-11-28, Task 19): 30 rigid closed-shell organic molecules with one clear
+# lowest bright band, at most 30 atoms, elements of core/elements.py, spread over at least five
+# solvents and five dye families. The entries are still to be transcribed: the table in the
+# paper or its supporting information that holds the experimental values is not yet identified
+# (docs/decisions.md, "UV-Vis references and their programs"). Until then the tier runs no jobs
+# and the report says so.

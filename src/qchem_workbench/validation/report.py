@@ -214,9 +214,10 @@ def report_problems(results: dict) -> tuple[list[str], list[str]]:
 
 
 def _uvvis_problems(tier: str, section: dict, errors: list[str], findings: list[str]) -> None:
-    """Errors and findings of the UV-Vis tier. A tier A1 section without reference data is
-    neither: it states that nothing was compared. Tier B has no pass or fail, so only its
-    failed jobs and its own failure are errors."""
+    """Errors and findings of the UV-Vis tier. A tier A1 or C section without reference data is
+    neither: it states that nothing was compared. Tiers B and C have no pass or fail, so only
+    their failed jobs and their own failure are errors; a tier C phase with no bright state is a
+    finding."""
     for part, name in (("a0", "tier A0"), ("a1", "tier A1")):
         sub = section.get(part) or {}
         if "error" in sub:
@@ -228,6 +229,21 @@ def _uvvis_problems(tier: str, section: dict, errors: list[str], findings: list[
                 errors.append(f"{where}: {r['problem']}")
             elif not r.get("passed"):
                 findings.append(f"{where}: outside the tolerance")
+    c = section.get("c") or {}
+    if "error" in c:
+        errors.append(f"{tier} tier C: {c['error']}")
+    for r in c.get("rows", []):
+        where = f"{tier} tier C {r['molecule']}"
+        if "problem" in r:
+            errors.append(f"{where}: {r['problem']}")
+            continue
+        for phase in ("gas", "pcm"):
+            result = r.get(phase) or {}
+            place = "the gas phase" if phase == "gas" else f"{r['solvent']} (IEF-PCM)"
+            if "problem" in result:
+                errors.append(f"{where} in {place}: {result['problem']}")
+            elif "no_bright_state" in result:
+                findings.append(f"{where} in {place}: {result['no_bright_state']}")
     b = section.get("b") or {}
     if "error" in b:
         errors.append(f"{tier} tier B: {b['error']}")
@@ -352,7 +368,7 @@ def _a0(section: dict) -> list[str]:
     return lines
 
 
-def _uvvis(section: dict) -> list[str]:
+def _uvvis(section: dict, pilot: dict | None = None) -> list[str]:
     lines = []
     a0 = section.get("a0") or {}
     tol = a0.get("tolerances", {})
@@ -431,11 +447,67 @@ def _uvvis(section: dict) -> list[str]:
     for s in a1.get("skipped", []):
         lines += [f"{s['method']} for {s['molecule']} is not compared. The workbench records "
                   f"that it does not run on the GPU in this engine version: {s['reason']}.", ""]
-    return lines + _uvvis_b(section.get("b"))
+    lines += _uvvis_b(section.get("b"), pilot)
+    if "c" in section:
+        lines += _uvvis_c(section["c"])
+    return lines
 
 
-def _uvvis_b(b: dict | None) -> list[str]:
-    lines = ["## UV-Vis, tier B: QUESTDB theoretical best estimates", ""]
+def _pilot(pilot: dict | None) -> list[str]:
+    """The note that marks a pilot run (validation run --uv-vis-b-only), or nothing."""
+    if not pilot:
+        return []
+    names = pilot.get("uv_vis_b", [])
+    return [f"**This is a pilot run of tier B for {len(names)} molecules ({', '.join(names)}), "
+            "made to time the full run. Its numbers are not the full tier B result and must not "
+            "be quoted as the workbench's tier B deviations.**", ""]
+
+
+def _uvvis_c(c: dict) -> list[str]:
+    lines = ["## UV-Vis, tier C: measured band maxima in solution", ""]
+    if "error" in c:
+        return lines + [f"The section failed: {c['error']}", ""]
+    lines += ["The reference values are the measured band maxima of the experimental set of "
+              "Jacquemin et al., J. Chem. Theory Comput. 2009, 5, 2420, each with its primary "
+              "reference; the paper's TD-DFT values are not used. The tier reports deviations "
+              "and has no pass or fail.", "", f"{c['bright_source']}.", "", c["note"], ""]
+    if c.get("no_reference_data"):
+        return lines + [f"Tier C ran no jobs because there is {c['no_reference_data']}.", ""]
+    rows = []
+    for r in c["rows"]:
+        if "problem" in r:
+            rows.append([r["molecule"], r["solvent"], f"{r['lambda_max_nm']:.1f}",
+                         f"{r['measured_ev']:.3f}", "n/a", "n/a", "n/a", "n/a",
+                         f"{r['source']}; FAIL ({r['problem']})"])
+            continue
+        cells, notes = [], []
+        for phase in ("gas", "pcm"):
+            x = r.get(phase) or {}
+            if "deviation_ev" in x:
+                cells += [f"{x['computed_ev']:.3f}", f"{x['deviation_ev']:+.3f}"]
+            else:
+                cells += ["n/a", "n/a"]
+                notes.append(("gas phase: " if phase == "gas" else "solvent: ")
+                             + (x.get("no_bright_state") or x.get("problem") or "not run"))
+        rows.append([r["molecule"], r["solvent"], f"{r['lambda_max_nm']:.1f}",
+                     f"{r['measured_ev']:.3f}", *cells, "; ".join([r["source"], *notes])])
+    lines += _table(["Molecule", "Solvent", "Measured λmax (nm)", "Measured (eV)",
+                     "Gas phase (eV)", "Gas-phase deviation (eV)", "IEF-PCM (eV)",
+                     "IEF-PCM deviation (eV)", "Source"], rows)
+    stats = []
+    for phase, name in (("gas", "Gas phase"), ("pcm", "IEF-PCM, solvent of the measurement")):
+        s = c.get(phase) or {}
+        if s.get("n"):
+            stats.append([name, str(s["n"]), f"{s['msd_ev']:+.3f}", f"{s['mad_ev']:.3f}",
+                          f"{s['rmsd_ev']:.3f}", f"{s['max_abs_ev']:.3f}"])
+        else:
+            stats.append([name, "0", "n/a", "n/a", "n/a", "n/a"])
+    return lines + _table(["Phase", "Molecules", "MSD (eV)", "MAD (eV)", "RMSD (eV)",
+                           "Largest (eV)"], stats)
+
+
+def _uvvis_b(b: dict | None, pilot: dict | None = None) -> list[str]:
+    lines = ["## UV-Vis, tier B: QUESTDB theoretical best estimates", ""] + _pilot(pilot)
     if b is None:
         return lines + ["No tier B molecule ran in this profile.", ""]
     if "error" in b:
@@ -713,6 +785,7 @@ def _provenance_sentence(results: dict) -> str:
 
 def render_report(results: dict) -> str:
     lines = [f"# Validation report ({results['profile']} profile)", ""]
+    lines += _pilot(results.get("pilot"))
     lines += _summary(results) + _flags(results)
     lines += [_provenance_sentence(results) + " Reference values come from the sources cited "
               "under Reference data.", "",
@@ -728,7 +801,7 @@ def render_report(results: dict) -> str:
     if "c" in tiers:
         lines += _c(tiers["c"])
     if "uv-vis" in tiers:
-        lines += _uvvis(tiers["uv-vis"])
+        lines += _uvvis(tiers["uv-vis"], results.get("pilot"))
     lines += _appendix(tiers)
     return "\n".join(lines).rstrip("\n") + "\n"
 

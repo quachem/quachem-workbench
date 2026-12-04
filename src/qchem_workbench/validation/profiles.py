@@ -7,8 +7,9 @@ atoms or fewer. ``full`` adds Amino20x4 (up to 36 atoms) for the def2-TZVP metho
 PBE0-D3(BJ)/def2-QZVP reproduction on every subset; it runs locally over several nights, or on
 a cluster once the Slurm executor (Plan 3) exists. The UV-Vis tier ("uv-vis") runs formaldehyde
 with CAM-B3LYP in ``smoke`` (tier A0, and tier B in def2-TZVP) and every tier A0 molecule and
-method and every tier B molecule, method and basis in the other two profiles; its tier A1 cases
-wait for the transcribed reference data. Workbench choices, provisional.
+method, every tier B molecule, method and basis and every tier C molecule in the other two
+profiles; its tier A1 and tier C cases wait for the transcribed reference data. Workbench
+choices, provisional.
 """
 
 from dataclasses import dataclass
@@ -42,8 +43,8 @@ class Profile:
     c_methods: tuple[str, ...]
     # UV-Vis (tier "uv-vis"). None means every molecule, method, basis or case the suite has,
     # and () means none. uv_vis_b names tier B's molecules (data/uvvis_quest.toml), and its
-    # methods and bases default to validation/uvvis.py B_METHODS and B_BASES. Tier C of the
-    # UV-Vis validation is added by a later task, so no profile names anything for it yet.
+    # methods and bases default to validation/uvvis.py B_METHODS and B_BASES, and uv_vis_c
+    # names tier C's molecules (data/uvvis_experiment.toml).
     uv_vis_a0_molecules: tuple[str, ...] | None = ()
     uv_vis_a0_methods: tuple[str, ...] | None = ()
     uv_vis_a1_cases: tuple[str, ...] | None = ()
@@ -51,6 +52,9 @@ class Profile:
     uv_vis_b_methods: tuple[str, ...] | None = None
     uv_vis_b_bases: tuple[str, ...] | None = None
     uv_vis_c: tuple[str, ...] | None = ()
+    # A pilot run (validation run --uv-vis-b-only) times tier B on a few molecules; its results
+    # and report say so, so they are never read as the full tier B result.
+    pilot: bool = False
 
 
 _R2SCAN_A1 = dict(published_page="r2SCAN-3c", published_column="r2SCAN-3c")
@@ -92,6 +96,7 @@ PROFILES: dict[str, Profile] = {
         uv_vis_a0_methods=None,
         uv_vis_a1_cases=None,
         uv_vis_b=None,
+        uv_vis_c=None,
     ),
     "full": Profile(
         name="full",
@@ -113,5 +118,6 @@ PROFILES: dict[str, Profile] = {
         uv_vis_a0_methods=None,
         uv_vis_a1_cases=None,
         uv_vis_b=None,
+        uv_vis_c=None,
     ),
 }

@@ -1,11 +1,14 @@
-"""UV-Vis validation, tiers A0, A1 and B.
+"""UV-Vis validation, tiers A0, A1, B and C.
 
 Tier A0 compares the CPU and the GPU for the same UV-Vis step: five singlet states of each of
 six QUESTDB geometries, in the gas phase and in ethanol, for each UV-Vis method. Tier A1
 compares the workbench with the TDDFT excitation energies and oscillator strengths that
 Sarkar et al. (J. Chem. Theory Comput. 2021, 17, 1117) published for B3LYP, PBE0 and CAM-B3LYP
 in aug-cc-pVTZ at the QUESTDB geometries. Tier B reports each UV-Vis method's deviations from
-QUESTDB's theoretical best estimates, by kind of state, with no pass or fail.
+QUESTDB's theoretical best estimates, by kind of state, with no pass or fail. Tier C compares the
+default UV-Vis step, in the gas phase and in the solvent of the measurement, with measured band
+maxima in solution from the experimental set of Jacquemin et al. (J. Chem. Theory Comput. 2009,
+5, 2420), also with no pass or fail.
 
 Tolerances come from design 2026-11-28 section 2.8 and are provisional until a pilot run and a
 chemist's review. Every comparison is inclusive (a difference equal to its tolerance passes) and
@@ -21,7 +24,8 @@ from pathlib import Path
 from ..core.methods import UV_VIS_METHODS
 from ..core.molecule import Molecule
 from ..core.result import ExcitedState, ExcitedStates
-from ..core.spectrum import ev_to_nm
+from ..core.solvents import find_solvent
+from ..core.spectrum import ev_to_nm, nm_to_ev
 from .jobs import JobOutcome, JobSpec, job_problems
 from .quest import QuestState, match_quest, read_quest
 from .sources import DATA_DIR, Source
@@ -31,6 +35,7 @@ TIER = "uv-vis"
 A0_FILE = DATA_DIR / "uvvis_a0.toml"
 A1_FILE = DATA_DIR / "uvvis_sarkar_a1.toml"
 B_FILE = DATA_DIR / "uvvis_quest.toml"
+C_FILE = DATA_DIR / "uvvis_experiment.toml"
 
 TOLERANCE_SOURCE = ("Design 2026-11-28 section 2.8 (provisional until a pilot run and a "
                     "chemist's review)")
@@ -620,3 +625,128 @@ def run_uvvis_b(run: Callable[[JobSpec], JobOutcome], molecules: list[QuestMolec
             "category_note": B_CATEGORY_NOTE, "plans": plans, "skipped": skipped,
             "left_out_molecules": left,
             "outside": [{"molecule": i, "group": g} for i, g in data.outside]}
+
+
+# Tier C: measured band maxima in solution, with no pass or fail.
+C_BAND = "lowest bright"
+# The lowest computed singlet with at least this oscillator strength stands for the measured
+# lowest bright band (workbench rule, provisional, for the chemist's review).
+C_BRIGHT_F = 0.1
+C_BRIGHT_SOURCE = ("Workbench rule, provisional: the lowest computed singlet state with an "
+                   "oscillator strength of at least 0.1 stands for the measured lowest bright "
+                   "band")
+NO_C_DATA = ("no reference data yet: the measured band maxima of Jacquemin et al. 2009 are "
+             "still to be transcribed from the paper's supporting information")
+NO_BRIGHT_STATE = "no bright state computed"
+C_NOTE = (
+    "The reference values are measured band maxima in solution, which differ from vertical "
+    "excitation energies. The workbench models neither vibronic structure nor specific "
+    "interactions between solute and solvent, such as hydrogen bonds, and the gas-phase values "
+    "model no solvent at all, so the report shows what IEF-PCM changes. Each structure is "
+    "optimised with the default ground-state method, and each UV-Vis step uses the step's "
+    "defaults.")
+
+
+@dataclass(frozen=True)
+class ExperimentEntry:
+    id: str
+    name: str
+    smiles: str
+    solvent: str  # the solvent table's name for it (core/solvents.py)
+    lambda_max_nm: float
+    source: str  # the primary reference, as Jacquemin et al. 2009 give it
+    band: str = C_BAND
+
+
+def load_c_entries(path: Path = C_FILE) -> list[ExperimentEntry]:
+    """The molecules of data/uvvis_experiment.toml. An entry whose solvent the workbench does
+    not know, whose value has no source, or whose band is not the lowest bright one is refused,
+    because the tier could not compare it as the file states."""
+    data = tomllib.loads(Path(path).read_text(encoding="utf-8"))
+    entries, seen = [], set()
+    for m in data.get("molecule", []):
+        where = f"{Path(path).name}, {m.get('id', '?')}"
+        if m["id"] in seen:
+            raise ValueError(f"{where}: the id is listed twice")
+        seen.add(m["id"])
+        try:
+            solvent = find_solvent(m["solvent"]).name
+        except Exception as error:
+            raise ValueError(f"{where}: unknown solvent {m['solvent']!r}: {error}") from None
+        if not str(m.get("source", "")).strip():
+            raise ValueError(f"{where}: the value has no source")
+        band = m.get("band", C_BAND)
+        if band != C_BAND:
+            raise ValueError(f"{where}: the band is {band!r}; the tier compares only "
+                             f"{C_BAND!r} bands")
+        nm = float(m["lambda_max_nm"])
+        if not math.isfinite(nm) or nm <= 0:
+            raise ValueError(f"{where}: lambda_max_nm must be a positive number")
+        entries.append(ExperimentEntry(m["id"], m["name"], m["smiles"], solvent, nm,
+                                       m["source"], band))
+    return entries
+
+
+def lowest_bright(block: ExcitedStates) -> ExcitedState | None:
+    return next((s for s in singlets(block) if s.oscillator_strength >= C_BRIGHT_F), None)
+
+
+def _c_phase(outcome: JobOutcome, measured_ev: float) -> dict:
+    problems = job_problems({"UV-Vis": outcome}, check_device=False)
+    if problems:
+        return {"problem": "; ".join(problems)}
+    block, problem = _block(outcome, "UV-Vis")
+    if problem:
+        return {"problem": problem}
+    bright = lowest_bright(block)
+    if bright is None:
+        return {"no_bright_state": NO_BRIGHT_STATE, "states": len(singlets(block))}
+    return {"state_index": bright.index, "computed_ev": bright.energy_ev,
+            "computed_nm": ev_to_nm(bright.energy_ev),
+            "oscillator_strength": bright.oscillator_strength,
+            "deviation_ev": bright.energy_ev - measured_ev}
+
+
+def _c_statistics(rows: list[dict], phase: str) -> dict:
+    deviations = [r[phase]["deviation_ev"] for r in rows
+                  if "deviation_ev" in (r.get(phase) or {})]
+    if not deviations:
+        return {"n": 0}
+    d = deviation_stats(deviations)
+    return {"n": d.n, "msd_ev": d.md, "mad_ev": d.mad, "rmsd_ev": d.rmsd,
+            "max_abs_ev": d.max_abs}
+
+
+def run_uvvis_c(run: Callable[[JobSpec], JobOutcome],
+                entries: list[ExperimentEntry] | None) -> dict:
+    """Tier C: each entry's structure from SMILES, optimised once with the default ground-state
+    method, then the default UV-Vis step at that structure in the gas phase and in the solvent
+    of the measurement (IEF-PCM). The lowest bright state of each is compared with the measured
+    band maximum, and the section gives MSD, MAD and RMSD in eV for each phase. No entries (no
+    reference data yet) runs nothing and says so."""
+    section: dict = {"band": C_BAND, "bright_threshold": C_BRIGHT_F,
+                     "bright_source": C_BRIGHT_SOURCE, "note": C_NOTE, "rows": []}
+    if not entries:
+        section["no_reference_data"] = NO_C_DATA
+        section["gas"] = section["pcm"] = {"n": 0}
+        return section
+    for entry in entries:
+        measured = nm_to_ev(entry.lambda_max_nm)
+        row: dict = {"molecule": entry.id, "name": entry.name, "solvent": entry.solvent,
+                     "lambda_max_nm": entry.lambda_max_nm, "measured_ev": measured,
+                     "source": entry.source}
+        structure = run(JobSpec.make(TIER, f"{entry.id} structure", entry.smiles, task="opt"))
+        problems = job_problems({"structure": structure}, check_device=False)
+        if problems or structure.result.final_molecule is None:
+            row["problem"] = "; ".join(problems) or "the structure job has no final structure"
+            section["rows"].append(row)
+            continue
+        molecule = structure.result.final_molecule
+        for phase, step in (("gas", {}), ("pcm", {"solvent": entry.solvent})):
+            label = f"{entry.id} {'gas' if phase == 'gas' else 'solvent'}"
+            row[phase] = _c_phase(run(JobSpec.make(TIER, label, molecule, uv_vis=step,
+                                                   **GROUND)), measured)
+        section["rows"].append(row)
+    section["gas"] = _c_statistics(section["rows"], "gas")
+    section["pcm"] = _c_statistics(section["rows"], "pcm")
+    return section

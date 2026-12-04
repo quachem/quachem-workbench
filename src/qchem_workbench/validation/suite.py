@@ -32,12 +32,14 @@ from .uvvis import (
     load_a0_entries,
     load_a1_entries,
     load_b_data,
+    load_c_entries,
     read_a1_cases,
     read_quest_molecules,
     read_xyz,
     run_uvvis_a0,
     run_uvvis_a1,
     run_uvvis_b,
+    run_uvvis_c,
 )
 from .uvvis import TOLERANCE_SOURCE as UV_VIS_SOURCE
 
@@ -87,6 +89,10 @@ def _uvvis_a0_entries(profile: Profile):
 
 def _uvvis_b_entries(profile: Profile):
     return _select(load_b_data().entries, profile.uv_vis_b, "UV-Vis B molecules")
+
+
+def _uvvis_c_entries(profile: Profile):
+    return _select(load_c_entries(), profile.uv_vis_c, "UV-Vis C molecules")
 
 
 def _uvvis_b_plan(profile: Profile) -> tuple[list[str], list[str]]:
@@ -222,9 +228,12 @@ def _run_c(profile, fetcher, runner, molecules) -> dict:
             "cccbdb_release": sorted({g.release for g in cccbdb.geometries.values()})}
 
 
-def _run_uvvis(profile, fetcher, runner, sources, a0_entries, a1_entries, b_entries) -> dict:
-    """The UV-Vis tier: A0 (CPU against GPU), A1 (Sarkar et al. 2021) and B (QUESTDB). A
-    section that fails to load or run keeps its error and the other sections still run."""
+def _run_uvvis(profile, fetcher, runner, sources, a0_entries, a1_entries, b_entries,
+               c_entries) -> dict:
+    """The UV-Vis tier: A0 (CPU against GPU), A1 (Sarkar et al. 2021), B (QUESTDB) and C
+    (measured band maxima, Jacquemin et al. 2009). A section that fails to load or run keeps its
+    error and the other sections still run. Tier C runs when the profile names its molecules
+    (None or a list), and says so when the data file has none yet."""
     section: dict = {}
     methods = (list(UV_VIS_METHODS) if profile.uv_vis_a0_methods is None
                else list(profile.uv_vis_a0_methods))
@@ -266,6 +275,13 @@ def _run_uvvis(profile, fetcher, runner, sources, a0_entries, a1_entries, b_entr
         raise
     except Exception as error:
         section["b"] = {"plans": [], "error": _failed(error)["error"]}
+    try:
+        if profile.uv_vis_c != ():
+            section["c"] = run_uvvis_c(runner.run, c_entries)
+    except (FetchError, ChecksumMismatch, JobRunError):
+        raise
+    except Exception as error:
+        section["c"] = {"rows": [], "error": _failed(error)["error"]}
     return section
 
 
@@ -288,7 +304,7 @@ def run_profile(profile: Profile, fetcher: Fetcher, runner: QcwRunner,
     and its reason; the other tiers still run."""
     sources = load_sources()
     datasets = load_datasets()
-    a0_molecules = a0_cases = c_molecules = uv_a0 = uv_a1 = uv_b = None
+    a0_molecules = a0_cases = c_molecules = uv_a0 = uv_a1 = uv_b = uv_c = None
     if "a0" in tiers:
         molecules, cases = load_a0()
         a0_cases = _select(cases, profile.psi4_cases, "Psi4 cases")
@@ -300,10 +316,14 @@ def run_profile(profile: Profile, fetcher: Fetcher, runner: QcwRunner,
         uv_a1 = _uvvis_a1_entries(profile)
         uv_b = _uvvis_b_entries(profile)
         _uvvis_b_plan(profile)
+        uv_c = _uvvis_c_entries(profile)
     started = datetime.now(UTC)
     results: dict = {"schema": RESULTS_SCHEMA, "profile": profile.name,
                      "image_digest": runner.image_digest, "started_at": started.isoformat(),
                      "datasets": {k: vars(v) for k, v in datasets.items()}, "tiers": {}}
+    if profile.pilot:
+        # A pilot times tier B on a few molecules; the report marks it so (report.py, _pilot).
+        results["pilot"] = {"uv_vis_b": [e.id for e in uv_b or []]}
     if "a0" in tiers:
         results["tiers"]["a0"] = _guarded(
             lambda: _run_a0(profile, fetcher, runner, sources, a0_molecules, a0_cases), _failed)
@@ -315,7 +335,8 @@ def run_profile(profile: Profile, fetcher: Fetcher, runner: QcwRunner,
             lambda: _run_c(profile, fetcher, runner, c_molecules), _failed)
     if "uv-vis" in tiers:
         results["tiers"]["uv-vis"] = _guarded(
-            lambda: _run_uvvis(profile, fetcher, runner, sources, uv_a0, uv_a1, uv_b), _failed)
+            lambda: _run_uvvis(profile, fetcher, runner, sources, uv_a0, uv_a1, uv_b, uv_c),
+            _failed)
     finished = datetime.now(UTC)
     results["finished_at"] = finished.isoformat()
     results["compute"] = _compute(getattr(runner, "job_times", {}))

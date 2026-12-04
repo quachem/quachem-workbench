@@ -87,13 +87,14 @@ def _molecule_ids(text: str) -> tuple[str, ...]:
 def _selected_profile(args: argparse.Namespace):
     """The named profile, or with --uv-vis-b-only the profile's UV-Vis tier B restricted to
     those molecules (its methods and bases unchanged) and its other UV-Vis tiers emptied, under
-    the name ``<profile>-b-only``, so a timing run never passes for a full profile."""
+    the name ``<profile>-b-only`` and marked as a pilot, so a timing run never passes for a full
+    profile."""
     profile = PROFILES[args.profile]
     if args.uv_vis_b_only is None:
         return profile
     return replace(profile, name=f"{profile.name}-b-only", uv_vis_b=args.uv_vis_b_only,
                    uv_vis_a0_molecules=(), uv_vis_a0_methods=(), uv_vis_a1_cases=(),
-                   uv_vis_c=())
+                   uv_vis_c=(), pilot=True)
 
 
 def _add_b_only(parser: argparse.ArgumentParser) -> None:

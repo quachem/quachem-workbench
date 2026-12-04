@@ -459,3 +459,220 @@ def test_a_uv_vis_job_file_reads_back_through_qcw_as_the_step_that_was_written(t
     job = load_job_input(path)
     assert job.calculation.uv_vis.solvent == "ethanol"
     assert job.calculation.uv_vis.states == 5
+
+
+# Tier C: measured band maxima in solution (Jacquemin et al. 2009, with each value's primary
+# reference). The entries below are literal test data, not transcriptions.
+def _c_entry(id_, nm, solvent="ethanol", smiles="O=Cc1ccccc1"):
+    from qchem_workbench.validation.uvvis import ExperimentEntry
+    return ExperimentEntry(id=id_, name=id_, smiles=smiles, solvent=solvent,
+                           lambda_max_nm=nm, source=f"primary reference of {id_}")
+
+
+def _c_run(make_result, states_by_label, failed=()):
+    """A run(spec) for tier C: an "opt" job answers with FORMALDEHYDE as its final structure,
+    and a UV-Vis job answers with the (energy in eV, oscillator strength) singlets listed under
+    its label. A label in ``failed`` fails."""
+    from helpers import excited_block, excited_state
+
+    from qchem_workbench.validation.jobs import JobOutcome
+
+    def run(spec):
+        from pathlib import Path
+        if spec.label in failed:
+            return JobOutcome(spec, "failed", Path("failed-job"), None,
+                              {"reason": "engine_error", "message": "The engine stopped."})
+        if dict(spec.calculation)["task"] == "opt":
+            result = make_result(-114.0, method="r2scan-3c", molecule=FORMALDEHYDE.molecule)
+            return JobOutcome(spec, "completed", Path("completed-job"), result, None)
+        states = [excited_state(k, e, f)
+                  for k, (e, f) in enumerate(states_by_label[spec.label], 1)]
+        result = make_result(-114.0, method="hf", basis="def2-svp", molecule=spec.molecule)
+        block = excited_block(spec.molecule, states)
+        return JobOutcome(spec, "completed", Path("completed-job"),
+                          result.model_copy(update={"excited_states": block}), None)
+
+    return run
+
+
+def test_uv_vis_c_reports_the_msd_and_mad_of_the_lowest_bright_states_against_measured_maxima(
+        make_result):
+    from qchem_workbench.validation.uvvis import run_uvvis_c
+    states = {"a gas": [(2.5, 0.01), (3.10, 0.4)], "a solvent": [(3.0, 0.5)],
+              "b gas": [(2.90, 0.2), (3.5, 0.9)], "b solvent": [(2.8, 0.3)]}
+    section = run_uvvis_c(_c_run(make_result, states), [_c_entry("a", 400.0),
+                                                        _c_entry("b", 430.0)])
+    assert section["gas"]["msd_ev"] == pytest.approx(0.00852079361755198)
+    assert section["gas"]["mad_ev"] == pytest.approx(0.00852079361755198)
+    assert section["gas"]["n"] == 2
+    [a, _] = section["rows"]
+    assert a["measured_ev"] == pytest.approx(3.0996049608)
+    assert (a["gas"]["computed_ev"], a["gas"]["state_index"]) == (3.10, 2)
+    assert a["pcm"]["deviation_ev"] == pytest.approx(3.0 - 3.0996049608)
+
+
+def test_uv_vis_c_reports_a_molecule_with_no_bright_state_and_leaves_it_out_of_the_statistics(
+        make_result):
+    from qchem_workbench.validation.uvvis import NO_BRIGHT_STATE, run_uvvis_c
+    states = {"a gas": [(3.10, 0.4)], "a solvent": [(3.0, 0.5)],
+              "b gas": [(2.5, 0.05), (2.9, 0.09)], "b solvent": [(2.8, 0.3)]}
+    section = run_uvvis_c(_c_run(make_result, states), [_c_entry("a", 400.0),
+                                                        _c_entry("b", 430.0)])
+    assert section["rows"][1]["gas"] == {"no_bright_state": NO_BRIGHT_STATE, "states": 2}
+    assert NO_BRIGHT_STATE == "no bright state computed"
+    assert (section["gas"]["n"], section["pcm"]["n"]) == (1, 2)
+
+
+def test_uv_vis_c_optimises_each_structure_once_and_runs_the_default_step_gas_phase_and_solvent(
+        make_result):
+    from qchem_workbench.validation.uvvis import run_uvvis_c
+    specs = []
+    states = {"a gas": [(3.1, 0.4)], "a solvent": [(3.0, 0.4)]}
+    run_uvvis_c(_recording(_c_run(make_result, states), specs),
+                [_c_entry("a", 400.0, solvent="acetonitrile")])
+    opt, gas, solvent = specs
+    assert (opt.molecule, dict(opt.calculation), opt.uv_vis) == (
+        "O=Cc1ccccc1", {"task": "opt"}, None)
+    assert gas.molecule == FORMALDEHYDE.molecule and solvent.molecule == FORMALDEHYDE.molecule
+    assert (gas.uv_vis, solvent.uv_vis) == ((), (("solvent", "acetonitrile"),))
+    assert dict(gas.calculation) == {"task": "single-point", "method": "hf", "basis": "def2-svp"}
+
+
+def test_uv_vis_c_reports_a_failed_structure_job_as_a_problem_and_runs_no_uv_vis_job(
+        make_result):
+    from qchem_workbench.validation.uvvis import run_uvvis_c
+    specs = []
+    section = run_uvvis_c(_recording(_c_run(make_result, {}, failed=("a structure",)), specs),
+                          [_c_entry("a", 400.0)])
+    assert len(specs) == 1
+    assert section["rows"][0]["problem"].startswith("the structure job failed")
+    assert section["gas"]["n"] == 0
+
+
+def test_uv_vis_c_with_no_reference_data_runs_nothing_and_says_so():
+    from qchem_workbench.validation.uvvis import NO_C_DATA, run_uvvis_c
+    section = run_uvvis_c(lambda spec: pytest.fail("no job should run"), [])
+    assert section["rows"] == [] and section["no_reference_data"] == NO_C_DATA
+
+
+def test_the_uv_vis_c_section_states_what_the_comparison_leaves_out():
+    from qchem_workbench.validation.uvvis import C_NOTE, run_uvvis_c
+    section = run_uvvis_c(lambda spec: None, [])
+    assert section["note"] == C_NOTE
+    assert "vibronic structure" in C_NOTE and "band maxima" in C_NOTE
+    assert section["bright_threshold"] == 0.1
+
+
+def test_a_uv_vis_job_file_with_an_empty_step_reads_back_as_the_default_step(tmp_path):
+    spec = JobSpec.make("uv-vis", "a gas", FORMALDEHYDE.molecule, uv_vis={},
+                        task="single-point", method="hf", basis="def2-svp")
+    path = tmp_path / "input.toml"
+    path.write_text(spec.input_toml(), encoding="utf-8")
+    assert load_job_input(path).calculation.uv_vis is not None
+
+
+_C_TOML = '''
+[[molecule]]
+id = "a"
+name = "Molecule a"
+smiles = "O=Cc1ccccc1"
+solvent = "{solvent}"
+lambda_max_nm = 400.0
+source = "{source}"
+band = "{band}"
+'''
+
+
+def test_the_uv_vis_c_data_reads_each_entry_with_its_solvent_and_source(tmp_path):
+    from qchem_workbench.validation.uvvis import load_c_entries
+    path = tmp_path / "c.toml"
+    path.write_text(_C_TOML.format(solvent="Ethanol", source="Ref. 1", band="lowest bright"),
+                    encoding="utf-8")
+    [entry] = load_c_entries(path)
+    assert (entry.id, entry.solvent, entry.lambda_max_nm, entry.source) == (
+        "a", "ethanol", 400.0, "Ref. 1")
+
+
+@pytest.mark.parametrize("solvent,source,band,message", [
+    ("unobtainium", "Ref. 1", "lowest bright", "unknown solvent"),
+    ("ethanol", "", "lowest bright", "no source"),
+    ("ethanol", "Ref. 1", "brightest", "band"),
+])
+def test_the_uv_vis_c_data_refuses_an_entry_it_cannot_compare(tmp_path, solvent, source, band,
+                                                              message):
+    from qchem_workbench.validation.uvvis import load_c_entries
+    path = tmp_path / "c.toml"
+    path.write_text(_C_TOML.format(solvent=solvent, source=source, band=band), encoding="utf-8")
+    with pytest.raises(ValueError, match=message):
+        load_c_entries(path)
+
+
+def test_the_committed_uv_vis_c_data_loads_and_cites_its_dataset():
+    from qchem_workbench.validation.sources import load_datasets
+    from qchem_workbench.validation.uvvis import C_FILE, load_c_entries
+    entries = load_c_entries()
+    assert len({e.id for e in entries}) == len(entries)
+    assert "jacquemin2009" in C_FILE.read_text(encoding="utf-8")
+    assert "jacquemin2009" in load_datasets()
+
+
+def test_the_workstation_and_full_profiles_run_every_uv_vis_c_molecule():
+    for name in ("workstation", "full"):
+        assert PROFILES[name].uv_vis_c is None
+
+
+def _c_results(section):
+    return {"schema": RESULTS_SCHEMA, "profile": "p", "image_digest": "d", "started_at": "t",
+            "datasets": {}, "environment": {"target": "local"},
+            "tiers": {"uv-vis": {"c": section}}}
+
+
+def test_the_report_shows_tier_c_gas_phase_beside_the_solvent(make_result):
+    from qchem_workbench.validation.uvvis import run_uvvis_c
+    states = {"a gas": [(3.10, 0.4)], "a solvent": [(3.0, 0.5)]}
+    text = render_report(_c_results(run_uvvis_c(_c_run(make_result, states),
+                                                [_c_entry("a", 400.0)])))
+    assert "## UV-Vis, tier C: measured band maxima in solution" in text
+    assert ("| a | ethanol | 400.0 | 3.100 | 3.100 | +0.000 | 3.000 | -0.100 | "
+            "primary reference of a |") in text
+    assert "| Gas phase | 1 | +0.000 | 0.000 | 0.000 | 0.000 |" in text
+
+
+def test_the_report_states_that_tier_c_has_no_reference_data():
+    from qchem_workbench.validation.uvvis import NO_C_DATA, run_uvvis_c
+    text = render_report(_c_results(run_uvvis_c(lambda spec: None, [])))
+    assert f"Tier C ran no jobs because there is {NO_C_DATA}." in text
+
+
+def test_a_tier_c_row_with_a_problem_is_an_error_and_one_with_no_bright_state_a_finding():
+    section = {"rows": [{"molecule": "a", "solvent": "ethanol",
+                         "problem": "the structure job failed"},
+                        {"molecule": "b", "solvent": "ethanol",
+                         "gas": {"no_bright_state": "no bright state computed", "states": 10},
+                         "pcm": {"no_bright_state": "no bright state computed", "states": 10}}]}
+    errors, findings = report_problems({"tiers": {"uv-vis": {"c": section}}})
+    assert errors == ["UV-Vis tier C a: the structure job failed"]
+    assert findings == ["UV-Vis tier C b in the gas phase: no bright state computed",
+                        "UV-Vis tier C b in ethanol (IEF-PCM): no bright state computed"]
+
+
+def test_a_pilot_run_is_marked_as_a_pilot_in_the_report_and_its_tier_b_section():
+    results = {"schema": RESULTS_SCHEMA, "profile": "workstation-b-only", "image_digest": "d",
+               "started_at": "t", "datasets": {}, "environment": {"target": "local"},
+               "pilot": {"uv_vis_b": ["formaldehyde", "pyridine"]},
+               "tiers": {"uv-vis": {"b": {"plans": [], "skipped": [], "left_out_molecules": [],
+                                          "outside": [], "categories": [],
+                                          "matching_note": "m", "category_note": "c"}}}}
+    text = render_report(results)
+    assert text.count("This is a pilot run of tier B for 2 molecules (formaldehyde, pyridine)") == 2
+    assert "not the full tier B result" in text
+
+
+def test_a_b_only_profile_records_in_its_results_that_it_is_a_pilot(tmp_path, fake_run_uv):
+    from dataclasses import replace as _replace
+    profile = _replace(PROFILES["smoke"], name="smoke-b-only", uv_vis_a0_molecules=(),
+                       uv_vis_a0_methods=(), uv_vis_a1_cases=(), pilot=True)
+    runner = _runner(fake_run_uv(cpu=[(4.0, 0.0), (8.0, 0.1)]))
+    results = run_profile(profile, _TextFetcher(tmp_path), runner, ("uv-vis",))
+    assert results["pilot"] == {"uv_vis_b": ["formaldehyde"]}
+    assert "pilot" not in _smoke_results(tmp_path, fake_run_uv)
