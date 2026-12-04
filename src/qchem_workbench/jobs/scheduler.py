@@ -49,7 +49,11 @@ class TargetView:
     available: bool = True
     unavailable_reason: str | None = None
     running: int = 0  # jobs submitted or running on the target
+    # GPUs that can take no further job: a job holds every GPU it was started with ("all"),
+    # and a device that runs config.jobs_per_gpu jobs is full.
     gpus_in_use: frozenset[str] = field(default_factory=frozenset)
+    # The GPU jobs running on each device, for a target whose jobs_per_gpu is above 1.
+    gpu_jobs: Mapping[str, int] = field(default_factory=dict)
     gpu_devices: tuple[str, ...] = ()
     # True when the target is set up to give jobs a GPU. A GPU job then waits while
     # gpu_devices is empty (the GPUs could not be listed) and never starts on the CPU.
@@ -140,6 +144,19 @@ def _own_holds(c: Candidate, view: TargetView, now: datetime, is_open: bool,
     return holds, begin_at
 
 
+def gpu_slots(view: TargetView) -> list[str]:
+    """The free places for GPU jobs on the target, one entry per job that can still start,
+    ordered so that new jobs go to the least-loaded GPU first."""
+    per_gpu = view.config.jobs_per_gpu
+    load = {d: view.gpu_jobs.get(d, 0) for d in view.gpu_devices if d not in view.gpus_in_use}
+    slots = []
+    while open_ := [d for d in load if load[d] < per_gpu]:
+        device = min(open_, key=lambda d: load[d])  # ties go to the first listed GPU
+        slots.append(device)
+        load[device] += 1
+    return slots
+
+
 def plan(now: datetime, candidates: Sequence[Candidate], targets: Mapping[str, TargetView],
          dependencies: Mapping[str, DepState], tz: tzinfo | None = None) -> Plan:
     starts: list[Start] = []
@@ -163,7 +180,7 @@ def plan(now: datetime, candidates: Sequence[Candidate], targets: Mapping[str, T
         config = view.config
         is_open = window_open(config.windows(), now, tz)
         free = config.max_concurrent - view.running
-        free_gpus = [d for d in view.gpu_devices if d not in view.gpus_in_use]
+        free_gpus = gpu_slots(view)
         for c in queue:
             own, begin_at = _own_holds(c, view, now, is_open, dependencies, tz)
             if own:

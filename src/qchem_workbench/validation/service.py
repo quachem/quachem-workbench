@@ -6,7 +6,10 @@ has a data folder of its own (``validation-runs/service-home`` by default), so a
 projects, settings and approvals are never touched. ``ServiceSession`` starts that service when
 none answers in the folder, sets the engine image and turns desktop notifications off through
 ``qcw settings set``, and stops the service again at the end, also after a failure or Ctrl+C.
-A service that already answered in the folder is used as it is found, apart from those two
+It also sets the service's local target to run ``parallel`` jobs at once, with that many
+jobs per GPU and the CPUs shared among them (``qcw targets set``), so ``run --parallel N`` runs
+N jobs at once and ``--parallel 1`` one job at a time with every CPU and a GPU of its own. A
+service that already answered in the folder is used as it is found, apart from those
 settings, and is left running.
 """
 
@@ -37,12 +40,13 @@ def _run(args: list[str], env: dict) -> subprocess.CompletedProcess:
 class ServiceSession:
     """Use a workbench service with its own data folder for the length of a ``with`` block."""
 
-    def __init__(self, home: Path, image: str, demo: bool = False,
+    def __init__(self, home: Path, image: str, demo: bool = False, parallel: int = 1,
                  command: Callable[[list[str], dict], subprocess.CompletedProcess] = _run,
                  log: Callable[[str], None] = print):
         self.home = Path(home).resolve()
         self.image = image
         self.demo = demo
+        self.parallel = parallel
         self.command = command
         self.log = log
         # True once this session started the service, which makes it the session's to stop.
@@ -86,6 +90,9 @@ class ServiceSession:
             self._qcw("service", "start", *(["--demo"] if self.demo else []), autostart=True)
         try:
             self._qcw("settings", "set", "--engine-image", self.image, "--desktop", "off")
+            if not self.demo:  # the demonstration target already runs several stub jobs
+                self._qcw("targets", "set", "local", "--max-concurrent", str(self.parallel),
+                          "--jobs-per-gpu", str(self.parallel), "--all-cpus")
         except BaseException:
             self.stop()
             raise

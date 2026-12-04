@@ -105,7 +105,7 @@ describe("the mock's engine image of a new target", () => {
     const { api } = setup();
     expect((await hpc(api)).image?.state).toBe("stand_in");
     await api.createTarget({ name: "real", kind: "slurm", engine: "real", max_concurrent: 2, cpus_per_job: 8,
-      gpu_devices: null, run_windows: [], min_free_disk_mb: 1024,
+      gpu_devices: null, jobs_per_gpu: 1, run_windows: [], min_free_disk_mb: 1024,
       remote: (await hpc(api)).config.remote! });
     const real = (await api.targets()).find((t) => t.name === "real")!;
     expect([real.image?.state, real.image?.message]).toEqual(["missing",
@@ -118,7 +118,7 @@ describe("the mock's engine image builds", () => {
     const { api } = setup();
     await api.patchTarget("hpc", {});
     await api.createTarget({ name: "real", kind: "slurm", engine: "real", max_concurrent: 2, cpus_per_job: 8,
-      gpu_devices: null, run_windows: [], min_free_disk_mb: 1024,
+      gpu_devices: null, jobs_per_gpu: 1, run_windows: [], min_free_disk_mb: 1024,
       remote: (await hpc(api)).config.remote! });
     expect((await api.buildImage("real", { image: null })).image?.build_job).toBe("4242");
     await expect(api.buildImage("real", { image: null })).rejects.toMatchObject({ status: 409 });

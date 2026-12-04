@@ -441,6 +441,36 @@ def test_gpu_jobs_never_share_a_gpu_and_never_exceed_the_free_gpus():
                                if s.job_id not in gpu_jobs), key
 
 
+
+def test_a_shared_gpu_never_runs_more_jobs_than_its_target_allows():
+    from collections import Counter
+    from datetime import UTC, datetime
+
+    from qchem_workbench.jobs.scheduler import Candidate, TargetView, plan
+    from qchem_workbench.jobs.targets import TargetConfig
+
+    now = datetime(2026, 11, 24, 19, 0, tzinfo=UTC)
+    devices = ("0", "1")
+    for per_gpu in (1, 2, 3):
+        for load0 in range(per_gpu + 1):
+            for load1 in range(per_gpu + 1):
+                for queued in range(0, 8):
+                    loads = {"0": load0, "1": load1}
+                    candidates = [Candidate(job_id=f"j{i}", target="local", priority=0,
+                                            position=float(i), created_at=now, wants_gpu=True)
+                                  for i in range(queued)]
+                    targets = {"local": TargetView(
+                        config=TargetConfig(name="local", max_concurrent=16,
+                                            jobs_per_gpu=per_gpu),
+                        running=load0 + load1, gpu_devices=devices, gpu_jobs=loads,
+                        gpus_in_use=frozenset(d for d in devices if loads[d] >= per_gpu))}
+                    starts = plan(now, candidates, targets, {}).starts
+                    total = Counter(loads) + Counter(s.gpu_device for s in starts)
+                    key = (per_gpu, load0, load1, queued)
+                    assert all(total[d] <= per_gpu for d in devices), key
+                    assert len(starts) == min(queued, 2 * per_gpu - load0 - load1), key
+
+
 def _state_event(seq, state):
     from datetime import UTC, datetime
 

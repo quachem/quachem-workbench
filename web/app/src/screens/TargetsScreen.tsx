@@ -83,17 +83,24 @@ function TargetSettings({ t }: { t: TargetOut }) {
   const api = useApi();
   const client = useQueryClient();
   const [max, setMax] = useState(String(t.config.max_concurrent ?? 1));
+  // A Slurm cluster allocates its own GPUs, so only other targets share a GPU between jobs.
+  const sharesGpus = t.config.kind !== "slurm";
+  const [perGpu, setPerGpu] = useState(String(t.config.jobs_per_gpu ?? 1));
   const [windows, setWindows] = useState((t.config.run_windows ?? []).join("\n"));
   const lines = windows.split("\n").map((w) => w.trim()).filter(Boolean);
   const problems = lines.map(windowProblem).filter((p): p is string => p !== null);
-  const save = useMutation({ mutationFn: () => api.patchTarget(t.name, { max_concurrent: Number(max), run_windows: lines }),
+  const save = useMutation({ mutationFn: () => api.patchTarget(t.name, { max_concurrent: Number(max), run_windows: lines,
+    ...(sharesGpus ? { jobs_per_gpu: Number(perGpu) } : {}) }),
     onSuccess: () => void client.invalidateQueries({ queryKey: ["targets"] }) });
-  const valid = /^\d+$/.test(max) && Number(max) >= 1 && Number(max) <= 64 && problems.length === 0;
+  const perGpuValid = !sharesGpus || (/^\d+$/.test(perGpu) && Number(perGpu) >= 1 && Number(perGpu) <= 16);
+  const valid = /^\d+$/.test(max) && Number(max) >= 1 && Number(max) <= 64 && perGpuValid && problems.length === 0;
   const submit = (e: FormEvent) => { e.preventDefault(); if (valid) save.mutate(); };
   return (
     <form onSubmit={submit} aria-label={`Settings of target ${t.name}`}>
       <Field label="Jobs at once (1 to 64)">
         <Input className="w-24" value={max} onChange={(e) => setMax(e.target.value)} inputMode="numeric" /></Field>
+      {sharesGpus && <Field label="GPU jobs per GPU (1 to 16)" hint="With more than 1, several small GPU jobs share one GPU; each still counts towards the jobs at once.">
+        <Input className="w-24" value={perGpu} onChange={(e) => setPerGpu(e.target.value)} inputMode="numeric" /></Field>}
       <Field label="Run windows, one per line" hint={<>Jobs start only inside a window, in this computer's local time; a running job is not
           stopped when its window closes. Leave empty to start jobs at any time. Form: {WINDOW_FORM}.</>}>
         <Textarea className="font-mono" rows={3} value={windows} onChange={(e) => setWindows(e.target.value)}

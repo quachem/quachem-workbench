@@ -42,7 +42,7 @@ const CALLS: Record<Operation, (api: WorkbenchApi) => Promise<unknown>> = {
   jobPaper: (a) => a.jobPaper("j"),
   setPaper: (a) => a.setPaper("s"),
   createTarget: (a) => a.createTarget({ name: "ws", kind: "ssh", engine: "stub", max_concurrent: 1, cpus_per_job: null,
-    gpu_devices: null, run_windows: [], min_free_disk_mb: 1024, remote: null }),
+    gpu_devices: null, jobs_per_gpu: 1, run_windows: [], min_free_disk_mb: 1024, remote: null }),
   deleteTarget: (a) => a.deleteTarget("ws"), connectTarget: (a) => a.connectTarget("ws"),
   disconnectTarget: (a) => a.disconnectTarget("ws"), authPrompts: (a) => a.authPrompts(),
   answerPrompt: (a) => a.answerPrompt("p1", { responses: [] }), cancelPrompt: (a) => a.cancelPrompt("p1"),

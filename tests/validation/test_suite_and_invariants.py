@@ -211,9 +211,13 @@ def test_the_compute_window_and_job_time_come_from_the_jobs_own_times(
     fetcher = TextFetcher(tmp_path, {"psi4/scf1/input.dat":
                                      "nucenergy = 2.6458860533\nrefenergy = -25.1035468956\n"})
     results = run_profile(profile, fetcher, _sessions_runner(fake_runner, make_result), ("a0",))
-    assert results["compute"] == {"started_at": "2026-11-24T20:00:00+00:00",
-                                  "finished_at": "2026-11-24T20:25:00+00:00",
-                                  "job_seconds": 1800.0, "jobs": 2}
+    assert results["compute"] == {
+        "started_at": "2026-11-24T20:00:00+00:00", "finished_at": "2026-11-24T20:25:00+00:00",
+        "job_seconds": 1800.0, "wall_seconds": 1500.0, "jobs": 2,
+        "per_job": [{"job": "b", "key": "b", "started_at": "2026-11-24T20:05:00+00:00",
+                     "seconds": 1200.0},
+                    {"job": "a", "key": "a", "started_at": "2026-11-24T20:00:00+00:00",
+                     "seconds": 600.0}]}
     assert [(s["jobs_run"], s["jobs_reused"]) for s in results["sessions"]] == [(0, 2)]
     assert results["sessions"][0]["started_at"] == results["started_at"]
 

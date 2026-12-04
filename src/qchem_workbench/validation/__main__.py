@@ -4,7 +4,7 @@ Commands:
   fetch              download and verify the reference files a profile needs
   check-shimanouchi  check the Shimanouchi transcription against the PDF's text layer
   run                run a profile's jobs through the workbench service and write
-                     results-<profile>.json
+                     results-<profile>.json; --parallel N runs N jobs at once
   (fetch and run take --uv-vis-b-only IDS: only UV-Vis tier B, for those molecules, to time a pilot,
    and --uv-vis-a-only: only UV-Vis tiers A0 and A1, with the profile's molecules and methods)
   report             write the report and results into docs/evidence/<date>-validation-<profile>/;
@@ -78,6 +78,16 @@ def _tiers(text: str) -> tuple[str, ...]:
     return tiers
 
 
+def _positive(text: str) -> int:
+    try:
+        value = int(text)
+    except ValueError:
+        value = 0
+    if not 1 <= value <= 16:
+        raise argparse.ArgumentTypeError(f"give a whole number from 1 to 16, not {text!r}")
+    return value
+
+
 def _molecule_ids(text: str) -> tuple[str, ...]:
     ids = tuple(i.strip() for i in text.split(",") if i.strip())
     if not ids:
@@ -143,6 +153,10 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--retry-failed", action="store_true",
                      help="run again the jobs an earlier session saved as failed (by default "
                           "a saved failed job is reused, as a finished one is)")
+    run.add_argument("--parallel", type=_positive, default=1, metavar="N",
+                     help="run N jobs at once on this computer (default 1, one at a time). The "
+                          "service runs N jobs at once with N jobs per GPU and gives each job "
+                          "the CPU threads divided by N; the results are the same as with 1")
     run.add_argument("--service-home", type=Path, default=None,
                      help="data folder of the workbench service the jobs run through (default: "
                           "service-home inside --runs); a service already running there is used "
@@ -185,11 +199,11 @@ def main(argv: list[str] | None = None) -> int:
                 return 4
             home = args.service_home or args.runs / "service-home"
             try:
-                with ServiceSession(home, args.image) as session:
+                with ServiceSession(home, args.image, parallel=args.parallel) as session:
                     runner = QcwRunner(args.runs, args.image, digest, env=session.env,
                                        retry_failed=args.retry_failed)
                     results = run_profile(_selected_profile(args), Fetcher(args.cache), runner,
-                                          args.tiers)
+                                          args.tiers, parallel=args.parallel)
             except ServiceError as exc:
                 print(f"error: {exc}", file=sys.stderr)
                 return 4

@@ -458,7 +458,7 @@ PROJECT = {"project_id": "44444444-4444-4444-8444-444444444444", "name": "Tautom
            "created_at": "2026-11-24T12:00:00Z", "route": "interface", "actor": None,
            "available": True, "job_count": 3, "set_count": 1}
 TARGET_CONFIG = {"name": "local", "kind": "local-docker", "engine": "real", "max_concurrent": 2,
-                 "cpus_per_job": None, "gpu_devices": ["0"],
+                 "cpus_per_job": None, "gpu_devices": ["0"], "jobs_per_gpu": 1,
                  "run_windows": ["daily 20:00-07:00"], "min_free_disk_mb": 1024,
                  "remote": None}
 SIF = "/home/clg_x/qcw/images/qcw-engine-cccccccccccc.sif"
@@ -467,7 +467,7 @@ HPC_DEVICE_TEXT = ("Authenticate at\n-----------------\nhttps://cilogon.org/devi
 REMOTE_TARGET = {
     "name": "hpc",
     "config": {"name": "hpc", "kind": "slurm", "engine": "real", "max_concurrent": 4,
-               "cpus_per_job": 8, "gpu_devices": None, "run_windows": [],
+               "cpus_per_job": 8, "gpu_devices": None, "jobs_per_gpu": 1, "run_windows": [],
                "min_free_disk_mb": 1024,
                "remote": {"host": "hpc.example.org", "port": 22, "username": "clg_x",
                           "identity_file": None, "use_agent": True, "use_ssh_config": True,
@@ -572,9 +572,11 @@ EXAMPLES = [
                    "automation_guard": None}),
     ("TargetOut", REMOTE_TARGET),
     ("TargetPatch", {"max_concurrent": 2, "cpus_per_job": None, "gpu_devices": None,
+                     "jobs_per_gpu": None,
                      "run_windows": ["daily 20:00-07:00"], "min_free_disk_mb": None,
                      "engine": None, "remote": None, "clear": ["cpus_per_job"]}),
     ("TargetPatch", {"max_concurrent": None, "cpus_per_job": None, "gpu_devices": None,
+                     "jobs_per_gpu": None,
                      "run_windows": None, "min_free_disk_mb": None, "engine": "stub",
                      "remote": REMOTE_TARGET["config"]["remote"], "clear": []}),
     ("AuthPromptOut", {"prompt_id": "0f8fad5b-d9cb-469f-a165-70867728950e",

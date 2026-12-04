@@ -138,22 +138,38 @@ def _same_folder(a: str | Path, b: Path) -> bool:
         return False
 
 
-def project_for_folder(client: ServiceClient, folder: Path) -> str:
-    """The project in `folder`: registered already, registered now, or created there. A new
-    project is named after the folder; when another project has that name, the parent folder's
-    name is added, then a number."""
-    folder = Path(folder).resolve()
+def _registered_project(client: ServiceClient, folder: Path) -> str | None:
     for project in client.get("/projects"):
         if _same_folder(project["path"], folder):
             return project["project_id"]
-    if (folder / "project.json").is_file():
-        return client.post("/projects/register", {"path": str(folder)})["project_id"]
+    return None
+
+
+def project_for_folder(client: ServiceClient, folder: Path) -> str:
+    """The project in `folder`: registered already, registered now, or created there. A new
+    project is named after the folder; when another project has that name, the parent folder's
+    name is added, then a number. Several `qcw run --out` commands for one new folder can run at
+    once: when another command creates or registers the project first, the service refuses this
+    one with 409, and the project the other command made is used."""
+    folder = Path(folder).resolve()
+    found = _registered_project(client, folder)
+    if found is not None:
+        return found
+    try:
+        if (folder / "project.json").is_file():
+            return client.post("/projects/register", {"path": str(folder)})["project_id"]
+    except ApiError as exc:
+        if exc.status == 409 and (found := _registered_project(client, folder)) is not None:
+            return found
+        raise
     names = [folder.name, f"{folder.parent.name}-{folder.name}",
              *(f"{folder.name}-{i}" for i in range(2, 100))]
     for name in names:
         try:
             return client.post("/projects", {"name": name, "path": str(folder)})["project_id"]
         except ApiError as exc:
+            if exc.status == 409 and (found := _registered_project(client, folder)) is not None:
+                return found
             if exc.status != 409 or not exc.message.startswith(NAME_TAKEN):
                 raise
     raise ApiError(409, f"every project name tried for {folder} is in use; create the project "

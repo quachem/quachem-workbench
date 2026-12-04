@@ -16,6 +16,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -157,26 +158,62 @@ def _stop(proc: "subprocess.Popen", grace_s: float) -> None:
         proc.communicate()
 
 
+class Children:
+    """The ``qcw run`` children running at once, so Ctrl-C in the suite can stop every one of
+    them (a child in a process group of its own does not receive the console's Ctrl-C)."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._procs: set = set()  # the running Popen objects
+
+    def add(self, proc: "subprocess.Popen") -> None:
+        with self._lock:
+            self._procs.add(proc)
+
+    def discard(self, proc: "subprocess.Popen") -> None:
+        with self._lock:
+            self._procs.discard(proc)
+
+    def stop_all(self, grace_s: float = GRACE_S) -> None:
+        """Interrupt every running child as Ctrl-C would, give them grace_s together to cancel
+        their jobs, then kill any that still run."""
+        with self._lock:
+            procs = list(self._procs)
+        for proc in procs:
+            _interrupt(proc)
+        for proc in procs:
+            try:
+                proc.wait(timeout=grace_s)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+
+
 def run_command(args: list[str], timeout_s: float = DEFAULT_TIMEOUT_S,
-                grace_s: float = GRACE_S, env: dict | None = None
-                ) -> subprocess.CompletedProcess:
+                grace_s: float = GRACE_S, env: dict | None = None,
+                children: Children | None = None) -> subprocess.CompletedProcess:
     """Run args and capture its output.
 
     ``timeout_s`` defaults to 48 hours because tier B jobs can run for hours. When it passes,
     the child is interrupted as Ctrl-C would, given ``grace_s`` seconds to cancel its container,
     then killed, and subprocess.TimeoutExpired is raised. A KeyboardInterrupt in this process
     stops the child the same way before it is re-raised. ``env`` replaces the child's
-    environment (the suite's service home is set there).
+    environment (the suite's service home is set there). ``children`` holds the child while it
+    runs, so another thread can stop it.
     """
     flags = subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0
     proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                             encoding="utf-8", errors="replace", creationflags=flags,
                             env={**(os.environ if env is None else env), "PYTHONUTF8": "1"})
+    if children is not None:
+        children.add(proc)
     try:
         stdout, stderr = proc.communicate(timeout=timeout_s)
     except (subprocess.TimeoutExpired, KeyboardInterrupt):
         _stop(proc, grace_s)
         raise
+    finally:
+        if children is not None:
+            children.discard(proc)
     return subprocess.CompletedProcess(args, proc.returncode, stdout, stderr)
 
 
@@ -200,7 +237,8 @@ class QcwRunner:
     """Runs JobSpecs with ``qcw run --json`` through the workbench service.
 
     A saved outcome is reused when its job folder and result can still be read. A saved failed
-    outcome is run again only when ``retry_failed`` is set.
+    outcome is run again only when ``retry_failed`` is set, and at most once per session.
+    ``run`` may be called from several threads at once (validation/parallel.py).
     """
 
     def __init__(self, runs_dir: Path, image: str, image_digest: str,
@@ -213,7 +251,9 @@ class QcwRunner:
         self.timeout_s = timeout_s
         self.env = env
         self.target = target
-        self.command = command or (lambda args: run_command(args, self.timeout_s, env=self.env))
+        self.children = Children()
+        self.command = command or (lambda args: run_command(args, self.timeout_s, env=self.env,
+                                                            children=self.children))
         self.log = log
         self.retry_failed = retry_failed
         # What the results report about where they ran, for the report's environment section.
@@ -223,19 +263,46 @@ class QcwRunner:
         self.jobs_run = 0
         self.jobs_reused = 0
         self.job_times: dict[str, tuple] = {}
+        # Each used job's tier and label, keyed by job key, for the per-job times.
+        self.job_names: dict[str, str] = {}
+        # The keys of the jobs this session ran, which are never run twice in one session.
+        self._ran: set[str] = set()
+        self._lock = threading.RLock()
 
     def folder(self, spec: JobSpec) -> Path:
         return self.runs_dir / spec.tier / spec.key(self.image_digest)
 
     def run(self, spec: JobSpec) -> JobOutcome:
+        outcome = self.reusable(spec)
+        if outcome is not None:
+            if not self.ran(spec):
+                with self._lock:
+                    self.jobs_reused += 1
+            return outcome
+        return self.execute(spec)
+
+    def ran(self, spec: JobSpec) -> bool:
+        """True when this session ran the job."""
+        with self._lock:
+            return spec.key(self.image_digest) in self._ran
+
+    def reusable(self, spec: JobSpec) -> JobOutcome | None:
+        """The saved outcome of the job when it can be used without running the job, else None.
+        Nothing is counted, so a planning pass (validation/parallel.py) can ask freely."""
+        document = self._saved_document(self.folder(spec) / RUN_DOCUMENT)
+        if document is None:
+            return None
+        outcome = self._outcome(spec, document)
+        if outcome is None:
+            return None
+        if outcome.status == "failed" and self.retry_failed and not self.ran(spec):
+            return None
+        return outcome
+
+    def execute(self, spec: JobSpec) -> JobOutcome:
+        """Run the job with qcw run and save its document, whatever was saved before."""
         folder = self.folder(spec)
         document_path = folder / RUN_DOCUMENT
-        document = self._saved_document(document_path)
-        if document is not None:
-            outcome = self._outcome(spec, document)
-            if outcome is not None and not (outcome.status == "failed" and self.retry_failed):
-                self.jobs_reused += 1
-                return outcome
         folder.mkdir(parents=True, exist_ok=True)
         (folder / INPUT_FILE).write_text(spec.input_toml(), encoding="utf-8")
         self.log(f"running {spec.tier} {spec.label}")
@@ -268,7 +335,9 @@ class QcwRunner:
         outcome = self._outcome(spec, document)
         if outcome is None:
             raise JobRunError(f"the job run for {spec.label} left no readable job folder or result")
-        self.jobs_run += 1
+        with self._lock:
+            self._ran.add(spec.key(self.image_digest))
+            self.jobs_run += 1
         return outcome
 
     @staticmethod
@@ -317,9 +386,12 @@ class QcwRunner:
             return None
         if result is not None:
             self._check_image(spec, result)
-            self._record_environment(result)
-            self.job_times[spec.key(self.image_digest)] = (
-                result.provenance.started_at, result.provenance.finished_at)
+            with self._lock:
+                self._record_environment(result)
+                key = spec.key(self.image_digest)
+                self.job_times[key] = (result.provenance.started_at,
+                                       result.provenance.finished_at)
+                self.job_names[key] = f"{spec.tier} {spec.label}"
         return JobOutcome(spec, status, directory, result, job.get("failure"))
 
     def _check_image(self, spec: JobSpec, result: Result) -> None:

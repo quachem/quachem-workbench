@@ -747,6 +747,7 @@
         "--cpus-per-job",
         "--engine",
         "--gpu-devices",
+        "--jobs-per-gpu",
         "--json",
         "--max-concurrent",
         "--mem",

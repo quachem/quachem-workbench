@@ -11,7 +11,7 @@ const VIEW: ConnectionView = { key: "service", name: "Workbench service", tone: 
 
 const TARGET: TargetOut = { name: "local", available: null, unavailable_reason: null, running: 0, queued: 1,
   checked_at: null, checking: false, config: { name: "local", kind: "local-docker", max_concurrent: 1, cpus_per_job: null,
-    gpu_devices: null, run_windows: [], min_free_disk_mb: 1024, engine: "real", remote: null },
+    gpu_devices: null, jobs_per_gpu: 1, run_windows: [], min_free_disk_mb: 1024, engine: "real", remote: null },
   connection: null, image: null, automation_guard: null };
 
 function renderBar(views: ConnectionView[] = [VIEW]) {

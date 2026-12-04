@@ -68,6 +68,8 @@ def _print_target(t: dict) -> None:
         gpus = "none"  # a Slurm job asks for no GPU, so a job on this target runs on CPUs
     else:
         gpus = "every GPU"
+    if c.get("jobs_per_gpu", 1) > 1:
+        gpus += f", {c['jobs_per_gpu']} jobs per GPU"
     typer.echo(f"{t['name']} ({c['kind']}): {target_state(t)}")
     typer.echo(f"  {t['running']} running, {t['queued']} queued; at most {c['max_concurrent']} "
                f"at once; {cpus}; GPUs: {gpus}; starts {windows}; holds new jobs below "
@@ -143,6 +145,9 @@ def set_target(
                                                          "0,1")] = None,
     all_gpus: Annotated[bool, typer.Option("--all-gpus", help="Use every GPU (the default)")
                         ] = False,
+    jobs_per_gpu: Annotated[int | None, typer.Option(help="GPU jobs that share one GPU at "
+                                                          "once (1, the default, gives each "
+                                                          "its own)")] = None,
     window: Annotated[list[str] | None, typer.Option("--window", help="A run window such as "
                       "'mon-fri 20:00-07:00'; repeat for several")] = None,
     no_windows: Annotated[bool, typer.Option("--no-windows", help="Allow starts at any time")
@@ -184,6 +189,8 @@ def set_target(
         body["gpu_devices"] = [d.strip() for d in gpu_devices.split(",") if d.strip()]
     if all_gpus:
         body["clear"].append("gpu_devices")
+    if jobs_per_gpu is not None:
+        body["jobs_per_gpu"] = jobs_per_gpu
     if window:
         body["run_windows"] = window
     if no_windows:

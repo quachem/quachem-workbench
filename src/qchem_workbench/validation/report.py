@@ -292,13 +292,18 @@ def _environment(results: dict) -> list[str]:
                      f"{compute['finished_at']}.")
         lines.append(f"- Total job time: {compute['job_seconds']:.0f} s across "
                      f"{compute['jobs']} jobs.")
+        if "wall_seconds" in compute:
+            lines.append(f"- Wall-clock time from the first job's start to the last job's end: "
+                         f"{compute['wall_seconds']:.0f} s.")
     else:
         lines.append("- Compute window and job time: not recorded in these results.")
     sessions = results.get("sessions")
     if sessions:
         lines.append("- Sessions of the suite that wrote these results:")
         lines += [f"  - {s['started_at']} to {s['finished_at']}: {s['jobs_run']} jobs run, "
-                  f"{s['jobs_reused']} reused." for s in sessions]
+                  f"{s['jobs_reused']} reused"
+                  + (f", {s['parallel']} at a time" if s.get("parallel", 1) > 1 else "") + "."
+                  for s in sessions]
     else:
         lines.append(f"- Started {results['started_at']}, finished "
                      f"{results.get('finished_at', 'n/a')}.")

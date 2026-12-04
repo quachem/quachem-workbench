@@ -406,7 +406,7 @@ def test_the_run_command_exits_3_when_a_section_failed_with_an_error(monkeypatch
 
     failed = _broken(**{"tiers/a0/devices_error": "RuntimeError: boom"})
     monkeypatch.setattr("qchem_workbench.executors.local.LocalDockerExecutor", Engine)
-    monkeypatch.setattr(cli, "run_profile", lambda *args: failed)
+    monkeypatch.setattr(cli, "run_profile", lambda *args, **kwargs: failed)
     assert cli.main(["run", "--profile", "smoke", "--runs", str(tmp_path)]) == 3
     assert (tmp_path / "results-smoke.json").is_file()
 
@@ -420,7 +420,7 @@ def test_the_run_command_exits_0_when_no_section_failed(monkeypatch, tmp_path):
             return type("Reference", (), {"digest": "sha256:" + "a" * 64})()
 
     monkeypatch.setattr("qchem_workbench.executors.local.LocalDockerExecutor", Engine)
-    monkeypatch.setattr(cli, "run_profile", lambda *args: RESULTS)
+    monkeypatch.setattr(cli, "run_profile", lambda *args, **kwargs: RESULTS)
     assert cli.main(["run", "--profile", "smoke", "--runs", str(tmp_path)]) == 0
 
 
@@ -563,6 +563,33 @@ def test_results_that_do_not_record_a_target_make_no_claim_about_how_they_were_c
     assert "its local executor in the pinned engine image" not in report
 
 
+def test_the_run_command_hands_parallel_to_the_service_session_and_the_suite(monkeypatch,
+                                                                             tmp_path):
+    from qchem_workbench.executors.stub import StubExecutor
+
+    class DockerThere:
+        def __init__(self, image):
+            pass
+
+        def image_reference(self):
+            return StubExecutor().image_reference()
+
+    seen = []
+
+    def stop(profile, fetcher, runner, tiers, parallel=1):
+        seen.append(parallel)
+        return {"profile": "smoke", "tiers": {}}
+
+    monkeypatch.setattr("qchem_workbench.executors.local.LocalDockerExecutor", DockerThere)
+    monkeypatch.setattr(cli.ServiceSession, "start", lambda self: seen.append(self.parallel))
+    monkeypatch.setattr(cli.ServiceSession, "stop", lambda self: None)
+    monkeypatch.setattr(cli, "run_profile", stop)
+    monkeypatch.setattr(cli, "write_results", lambda results, runs: tmp_path / "r.json")
+    base = ["run", "--profile", "smoke", "--runs", str(tmp_path)]
+    assert cli.main(base) == 0 and cli.main([*base, "--parallel", "3"]) == 0
+    assert seen == [1, 1, 3, 3]
+
+
 def test_the_run_command_passes_retry_failed_to_the_runner(monkeypatch, tmp_path):
     from qchem_workbench.executors.stub import StubExecutor
 
@@ -575,7 +602,7 @@ def test_the_run_command_passes_retry_failed_to_the_runner(monkeypatch, tmp_path
 
     seen = []
 
-    def stop(profile, fetcher, runner, tiers):
+    def stop(profile, fetcher, runner, tiers, parallel=1):
         seen.append(runner.retry_failed)
         return {"profile": "smoke", "tiers": {}}
 

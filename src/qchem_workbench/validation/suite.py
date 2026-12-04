@@ -7,6 +7,7 @@ from pathlib import Path
 from ..core.methods import UV_VIS_METHODS
 from .fetch import ChecksumMismatch, Fetcher, FetchError
 from .jobs import JobRunError, QcwRunner
+from .parallel import run_in_waves
 from .profiles import Profile
 from .shimanouchi import FUNDAMENTALS_FILE, load_fundamentals
 from .sources import load_cccbdb_lock, load_datasets, load_sources
@@ -285,23 +286,33 @@ def _run_uvvis(profile, fetcher, runner, sources, a0_entries, a1_entries, b_entr
     return section
 
 
-def _compute(job_times: dict) -> dict | None:
+def _compute(job_times: dict, job_names: dict | None = None) -> dict | None:
     """The window and total time of the jobs this run used, from the jobs' own provenance, so a
-    run that reuses finished jobs reports when they computed and not when it was resumed."""
+    run that reuses finished jobs reports when they computed and not when it was resumed.
+    ``wall_seconds`` is the length of the window; with jobs run at once it is shorter than
+    ``job_seconds``. ``per_job`` lists each job's own time, longest first."""
     if not job_times:
         return None
     spans = list(job_times.values())
-    return {"started_at": min(s for s, _ in spans).isoformat(),
-            "finished_at": max(f for _, f in spans).isoformat(),
+    first, last = min(s for s, _ in spans), max(f for _, f in spans)
+    names = job_names or {}
+    per_job = sorted(({"job": names.get(key, key), "key": key, "started_at": s.isoformat(),
+                       "seconds": round((f - s).total_seconds(), 3)}
+                      for key, (s, f) in job_times.items()),
+                     key=lambda j: (-j["seconds"], j["job"]))
+    return {"started_at": first.isoformat(), "finished_at": last.isoformat(),
             "job_seconds": sum((f - s).total_seconds() for s, f in spans),
-            "jobs": len(spans)}
+            "wall_seconds": (last - first).total_seconds(), "jobs": len(spans),
+            "per_job": per_job}
 
 
 def run_profile(profile: Profile, fetcher: Fetcher, runner: QcwRunner,
-                tiers: tuple[str, ...]) -> dict:
+                tiers: tuple[str, ...], parallel: int = 1,
+                log=print) -> dict:
     """Run the tiers in order. A profile that names unknown molecules or cases is rejected
     before any job runs. A tier that fails to load or run becomes a section with ``failed``
-    and its reason; the other tiers still run."""
+    and its reason; the other tiers still run. With ``parallel`` above 1 the jobs run that many
+    at a time, in waves (validation/parallel.py), and the results are the same."""
     sources = load_sources()
     datasets = load_datasets()
     a0_molecules = a0_cases = c_molecules = uv_a0 = uv_a1 = uv_b = uv_c = None
@@ -324,24 +335,34 @@ def run_profile(profile: Profile, fetcher: Fetcher, runner: QcwRunner,
     if profile.pilot:
         # A pilot times tier B on a few molecules; the report marks it so (report.py, _pilot).
         results["pilot"] = {"uv_vis_b": [e.id for e in uv_b or []]}
-    if "a0" in tiers:
-        results["tiers"]["a0"] = _guarded(
-            lambda: _run_a0(profile, fetcher, runner, sources, a0_molecules, a0_cases), _failed)
-    if "gmtkn" in tiers:
-        results["tiers"]["gmtkn"] = _guarded(
-            lambda: _run_gmtkn(profile, fetcher, runner, sources), _failed)
-    if "c" in tiers:
-        results["tiers"]["c"] = _guarded(
-            lambda: _run_c(profile, fetcher, runner, c_molecules), _failed)
-    if "uv-vis" in tiers:
-        results["tiers"]["uv-vis"] = _guarded(
-            lambda: _run_uvvis(profile, fetcher, runner, sources, uv_a0, uv_a1, uv_b, uv_c),
-            _failed)
+
+    def compute(runner) -> dict:
+        sections: dict = {}
+        if "a0" in tiers:
+            sections["a0"] = _guarded(
+                lambda: _run_a0(profile, fetcher, runner, sources, a0_molecules, a0_cases),
+                _failed)
+        if "gmtkn" in tiers:
+            sections["gmtkn"] = _guarded(
+                lambda: _run_gmtkn(profile, fetcher, runner, sources), _failed)
+        if "c" in tiers:
+            sections["c"] = _guarded(
+                lambda: _run_c(profile, fetcher, runner, c_molecules), _failed)
+        if "uv-vis" in tiers:
+            sections["uv-vis"] = _guarded(
+                lambda: _run_uvvis(profile, fetcher, runner, sources, uv_a0, uv_a1, uv_b,
+                                   uv_c), _failed)
+        return sections
+
+    results["tiers"] = run_in_waves(compute, runner, parallel, log=log)
     finished = datetime.now(UTC)
     results["finished_at"] = finished.isoformat()
-    results["compute"] = _compute(getattr(runner, "job_times", {}))
+    results["compute"] = _compute(getattr(runner, "job_times", {}),
+                                  getattr(runner, "job_names", {}))
     results["sessions"] = [{"started_at": started.isoformat(),
                             "finished_at": finished.isoformat(),
+                            "wall_seconds": (finished - started).total_seconds(),
+                            "parallel": parallel,
                             "jobs_run": getattr(runner, "jobs_run", 0),
                             "jobs_reused": getattr(runner, "jobs_reused", 0)}]
     results["environment"] = runner.environment

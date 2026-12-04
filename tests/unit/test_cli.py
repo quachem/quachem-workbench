@@ -381,3 +381,25 @@ def test_methods_json_lists_the_uv_vis_methods_and_the_refused_ones_with_their_r
         "r2scan-3c": True, "wb97x-v": True}
     assert data["uv_vis_defaults"]["method"]["value"] == "cam-b3lyp"
     assert document("qcw.methods.v1", **{k: v for k, v in data.items() if k != "schema"})
+
+
+def test_a_run_whose_project_folder_another_run_creates_first_uses_that_project(tmp_path):
+    from qchem_workbench.cli.client import ApiError
+    from qchem_workbench.cli.job_cmds import project_for_folder
+
+    folder = (tmp_path / "results").resolve()
+
+    class RacingClient:
+        """The other `qcw run --out` creates the project between this one's list and create."""
+
+        def __init__(self):
+            self.projects = []
+
+        def get(self, path):
+            return list(self.projects)
+
+        def post(self, path, body):
+            self.projects = [{"project_id": "made-by-the-other-run", "path": str(folder)}]
+            raise ApiError(409, f"{folder} already exists and is not empty; choose a new folder")
+
+    assert project_for_folder(RacingClient(), folder) == "made-by-the-other-run"

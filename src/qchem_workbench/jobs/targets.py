@@ -252,6 +252,10 @@ class TargetConfig(BaseModel):
     cpus_per_job: int | None = Field(default=None, ge=1)
     # None: every GPU the executor finds. Not allowed for a Slurm target.
     gpu_devices: tuple[str, ...] | None = None
+    # How many GPU jobs share one GPU at once. 1 gives each GPU job a GPU of its own. Each job
+    # then plans its batches from the GPU memory free at that moment (docs/decisions.md,
+    # "Several jobs on one GPU"). A Slurm target leaves GPUs to the cluster and keeps 1.
+    jobs_per_gpu: int = Field(default=1, ge=1, le=16)
     run_windows: tuple[str, ...] = ()
     min_free_disk_mb: int = Field(default=1024, ge=0)
     remote: RemoteConfig | None = None
@@ -290,6 +294,9 @@ class TargetConfig(BaseModel):
                              "enroot (runtime apptainer or enroot)")
         if self.cpus_per_job is None:
             raise ValueError("a slurm target must set cpus_per_job, the CPUs each job asks for")
+        if self.jobs_per_gpu != 1:
+            raise ValueError("a slurm target cannot set jobs_per_gpu, because the cluster "
+                             "allocates GPUs")
         if self.gpu_devices is not None:
             raise ValueError("a slurm target cannot list gpu_devices, because the cluster "
                              "allocates GPUs; set gpus_per_job in its Slurm settings")

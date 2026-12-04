@@ -4,7 +4,7 @@ import { serviceView, targetView } from "./connection";
 
 const local: TargetOut = { name: "local", available: true, unavailable_reason: null, running: 1,
   queued: 2, checked_at: "2026-11-24T20:00:00", checking: false, config: { name: "local", kind: "local-docker", max_concurrent: 1, cpus_per_job: null,
-    gpu_devices: null, run_windows: [], min_free_disk_mb: 1024, engine: "real", remote: null },
+    gpu_devices: null, jobs_per_gpu: 1, run_windows: [], min_free_disk_mb: 1024, engine: "real", remote: null },
   connection: null, image: null, automation_guard: null };
 const at = new Date(2026, 10, 24, 20, 5, 9).getTime();
 
@@ -95,7 +95,7 @@ function remote(summary: NonNullable<TargetOut["connection"]>["summary"]): Targe
     name: "hpc", available: true, unavailable_reason: null, running: 1, queued: 0,
     checked_at: "2026-11-25T10:00:00Z", checking: false,
     config: { name: "hpc", kind: "slurm", engine: "stub", max_concurrent: 4, cpus_per_job: 8,
-      gpu_devices: null, run_windows: [], min_free_disk_mb: 1024, remote: null },
+      gpu_devices: null, jobs_per_gpu: 1, run_windows: [], min_free_disk_mb: 1024, remote: null },
     image: null, automation_guard: null,
     connection: { interactive: "closed", automation: "not_configured", summary, message: "M.",
       connected_since: null, last_error: null, automation_error: null,

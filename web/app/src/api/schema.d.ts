@@ -4746,6 +4746,11 @@ export interface components {
             /** Gpu Devices */
             gpu_devices?: string[] | null;
             /**
+             * Jobs Per Gpu
+             * @default 1
+             */
+            jobs_per_gpu: number;
+            /**
              * Kind
              * @default local-docker
              * @enum {string}
@@ -4833,6 +4838,8 @@ export interface components {
             engine?: ("real" | "stub") | null;
             /** Gpu Devices */
             gpu_devices?: string[] | null;
+            /** Jobs Per Gpu */
+            jobs_per_gpu?: number | null;
             /** Max Concurrent */
             max_concurrent?: number | null;
             /** Min Free Disk Mb */

@@ -10,10 +10,13 @@ Each release has one entry, newest first, written from its GitHub release notes.
 - A validation job can ask the UV-Vis step to name each state's irreducible representation in Mulliken's axis convention (`validation_symmetry`, a validation key of `[calculation.uv_vis]`), and the result records it. Tests: `tests/validation/test_symmetry_labels.py` and `tests/engine/test_engine_state_labels.py`.
 - `python -m qchem_workbench.validation run --uv-vis-b-only IDS` runs only tier B for the named molecules, to time a pilot, and its report says on its first line and in its tier B section that it is a pilot and not the full tier B result. Tests: `tests/validation/test_uvvis_tiers.py`.
 - Every UV-Vis setting has a plain name, such as "UV-Vis maximum number of states", in the interface, the command line and the paper summary, and the job page waits for the names instead of showing raw keys. Tests: `tests/unit/test_setting_labels.py`, `tests/unit/test_defaults.py` and `web/app/src/screens/JobScreen.test.tsx`.
+- A compute target can let several GPU jobs share one GPU: `qcw targets set local --jobs-per-gpu 3`, or "GPU jobs per GPU" on the targets page. Small molecules leave a large GPU mostly idle, so this runs more of them at once. Tests: `tests/unit/test_scheduler.py`, `tests/unit/test_manager_tick.py` and `tests/invariants/test_invariants.py`.
+- `python -m qchem_workbench.validation run --parallel N` runs N validation jobs at once on one computer, with the CPU threads divided among them, and gives the same results as a run one job at a time. The results record each job's time and the wall-clock time. Tests: `tests/validation/test_parallel.py` and `tests/validation/test_service.py`.
 - The time and GPU memory of the UV-Vis step for molecules of 10, 21 and 34 atoms on the RTX 3070 and on the CPU are recorded in `docs/evidence/2026-11-28-uv-vis-benchmark`.
 
 ### Fixes
 
+- Several `qcw run --out` commands that start at once for a new project folder no longer fail when another one creates the project first. Tests: `tests/unit/test_cli.py`.
 - A sign-in to a cluster that takes longer than 30 seconds, such as an interactive or CILogon login, no longer fails with a timeout. Tests: `tests/unit/test_remote_session.py`.
 - A Slurm job whose step ran out of memory, while the job itself shows FAILED, now fails with the out-of-memory message. The automation guard script is now version 3; reinstall it to get this while you are logged out. Tests: `tests/unit/test_slurm_parsing.py` and `tests/unit/test_slurm_executor.py`.
 - The engine sets PySCF's `max_memory` to 75% (provisional) of the memory the job can use, instead of PySCF's default of 4000 MB, and records it in the result's provenance. Tests: `tests/unit/test_runner_memory.py`.

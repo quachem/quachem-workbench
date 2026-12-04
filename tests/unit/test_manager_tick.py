@@ -630,6 +630,20 @@ def test_an_adopted_container_keeps_the_gpu_its_labels_name_and_the_scheduler_co
                                                Allocation(cpus=4, gpu_device="0"))]
 
 
+def test_with_two_jobs_per_gpu_two_gpu_jobs_start_on_one_gpu_and_a_third_waits(manager_env):
+    from qchem_workbench.executors.base import Allocation
+
+    manager_env.executor.gpu_devices = ("0",)
+    manager = manager_env.manager(max_concurrent=4, jobs_per_gpu=2)
+    jobs = [manager.submit(_gpu_request(manager_env))[0] for _ in range(3)]
+    manager_env.tick(manager)
+    assert [a for _, a in manager_env.executor.submitted] == [
+        Allocation(cpus=manager_env.executor.capacity().cpus // 4, gpu_device="0")] * 2
+    waiting = [j for j in jobs if manager.view(j.spec.job_id).status.state == JobState.QUEUED]
+    assert [[h.code for h in manager.view(j.spec.job_id).holds] for j in waiting] == [
+        ["gpu_busy"]]
+
+
 def test_an_adopted_gpu_job_whose_device_is_unknown_counts_as_using_every_gpu(
     manager_env, monkeypatch,
 ):

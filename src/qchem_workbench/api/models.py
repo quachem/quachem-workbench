@@ -866,6 +866,7 @@ class TargetPatch(BaseModel):
     cpus_per_job: int | None = Field(default=None, ge=1)
     gpu_devices: list[Annotated[str, Field(min_length=1, max_length=MAX_ID_CHARS)]] | None = (
         Field(default=None, max_length=MAX_TARGET_LIST_ITEMS))
+    jobs_per_gpu: int | None = Field(default=None, ge=1, le=16)
     run_windows: list[Annotated[str, Field(min_length=1, max_length=MAX_WINDOW_CHARS)]] | None = (
         Field(default=None, max_length=MAX_TARGET_LIST_ITEMS))
     min_free_disk_mb: int | None = Field(default=None, ge=0)

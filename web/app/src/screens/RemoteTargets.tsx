@@ -85,7 +85,7 @@ export function toConfig(f: RemoteForm): TargetConfig {
     gpu_type: null, mail: f.mail_user ? { user: f.mail_user, types: ["END", "FAIL"] as ("END" | "FAIL")[] } : null,
     extra_directives: [], delayed_handover: f.delayed_handover } : null;
   return { name: f.name, kind: f.kind, engine: f.stub ? "stub" : "real", max_concurrent: f.max_concurrent,
-    cpus_per_job: f.kind === "slurm" ? f.cpus_per_job : null, gpu_devices: null, run_windows: [],
+    cpus_per_job: f.kind === "slurm" ? f.cpus_per_job : null, gpu_devices: null, jobs_per_gpu: 1, run_windows: [],
     min_free_disk_mb: 1024,
     remote: { host: f.host, port: f.port, username: f.username, identity_file: blank(f.identity_file),
       use_agent: true, use_ssh_config: true, remote_root: f.remote_root,

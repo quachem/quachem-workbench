@@ -13,7 +13,7 @@ import dataclasses
 import logging
 import shutil
 import threading
-from collections import deque
+from collections import Counter, deque
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -1437,13 +1437,18 @@ class JobManager:
             used = [("all" if st.gpu_device is None and calculation_wants_gpu(s.calculation)
                      else st.gpu_device) for s, st in active]
             used += [a.gpu_device for a in orphans]
-            in_use = set(devices if "all" in used else (d for d in used if d))
+            # A device takes config.jobs_per_gpu jobs (docs/decisions.md, "Several jobs on one
+            # GPU"); with the default of 1 every GPU job holds its device.
+            gpu_jobs = Counter(d for d in used if d and d != "all")
+            in_use = set(devices if "all" in used else
+                         (d for d, n in gpu_jobs.items() if n >= config.jobs_per_gpu))
             if executor is not None and name in probes:
                 self._set_problem(name, problem)
             views[name] = TargetView(
                 config=config, available=problem is None, unavailable_reason=problem,
                 running=len(active) + len(orphans),
-                gpus_in_use=frozenset(in_use), gpu_devices=devices, gpu_runtime=gpu_runtime,
+                gpus_in_use=frozenset(in_use), gpu_jobs=dict(gpu_jobs), gpu_devices=devices,
+                gpu_runtime=gpu_runtime,
                 owns_delayed_start=executor.owns_delayed_start if executor else False)
         return views
 

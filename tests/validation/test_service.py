@@ -58,6 +58,22 @@ def test_the_suite_sets_the_engine_image_and_turns_desktop_notifications_off(tmp
     assert ["settings", "set", "--engine-image", IMAGE, "--desktop", "off"] in commands.words
 
 
+def test_the_suite_sets_the_local_target_to_one_job_at_a_time_by_default(tmp_path):
+    commands = FakeQcwCommands()
+    with _session(tmp_path, commands):
+        pass
+    assert ["targets", "set", "local", "--max-concurrent", "1", "--jobs-per-gpu", "1",
+            "--all-cpus"] in commands.words
+
+
+def test_parallel_sets_the_local_target_to_n_jobs_at_once_n_per_gpu_and_cpus_shared(tmp_path):
+    commands = FakeQcwCommands()
+    with _session(tmp_path, commands, parallel=3):
+        pass
+    assert ["targets", "set", "local", "--max-concurrent", "3", "--jobs-per-gpu", "3",
+            "--all-cpus"] in commands.words
+
+
 def test_the_commands_that_use_the_service_never_start_one_of_their_own(tmp_path):
     session = _session(tmp_path, FakeQcwCommands())
     assert session.env["QCW_NO_AUTOSTART"] == "1"

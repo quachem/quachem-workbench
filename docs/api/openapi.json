@@ -7547,6 +7547,13 @@
             ],
             "title": "Gpu Devices"
           },
+          "jobs_per_gpu": {
+            "default": 1,
+            "maximum": 16.0,
+            "minimum": 1.0,
+            "title": "Jobs Per Gpu",
+            "type": "integer"
+          },
           "kind": {
             "default": "local-docker",
             "enum": [
@@ -7792,6 +7799,19 @@
               }
             ],
             "title": "Gpu Devices"
+          },
+          "jobs_per_gpu": {
+            "anyOf": [
+              {
+                "maximum": 16.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jobs Per Gpu"
           },
           "max_concurrent": {
             "anyOf": [

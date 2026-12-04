@@ -363,11 +363,11 @@ export class MockWorkbench implements WorkbenchApi {
     this.startedAt = this.clock.now();
     for (const name of ["local", "stub"]) this.checkedAt.set(name, this.startedAt);
     this.targetConfigs.set("local", { name: "local", kind: "local-docker", max_concurrent: 1,
-      cpus_per_job: null, gpu_devices: null, run_windows: [], min_free_disk_mb: 1024,
+      cpus_per_job: null, gpu_devices: null, jobs_per_gpu: 1, run_windows: [], min_free_disk_mb: 1024,
       engine: "real", remote: null });
     // The service's demonstration target: the stub engine, which writes stand-in results.
     this.targetConfigs.set("stub", { name: "stub", kind: "stub", max_concurrent: 4,
-      cpus_per_job: null, gpu_devices: null, run_windows: [], min_free_disk_mb: 0,
+      cpus_per_job: null, gpu_devices: null, jobs_per_gpu: 1, run_windows: [], min_free_disk_mb: 0,
       engine: "real", remote: null });
     this.currentSettings = {
       schema_version: 1, port: 8765, engine_image: `qcw-engine:${ENGINE_VERSION}`, projects_root: null,
@@ -379,7 +379,7 @@ export class MockWorkbench implements WorkbenchApi {
     // A demonstration Slurm target on the stub engine: it logs in through a host-key prompt, a
     // password prompt and a Duo prompt, as a cluster with MFA does (spec section 3).
     this.targetConfigs.set("hpc", { name: "hpc", kind: "slurm", engine: "stub",
-      max_concurrent: 4, cpus_per_job: 8, gpu_devices: null, run_windows: [],
+      max_concurrent: 4, cpus_per_job: 8, gpu_devices: null, jobs_per_gpu: 1, run_windows: [],
       min_free_disk_mb: 1024, remote: remoteSettings("hpc.example.org", "clg_demo", slurmSettings()) });
     this.remotes.set("hpc", this.newRemote(this.targetConfigs.get("hpc")!));
     this.checkedAt.set("hpc", this.startedAt);
@@ -1013,6 +1013,7 @@ export class MockWorkbench implements WorkbenchApi {
     if (body.max_concurrent != null) next.max_concurrent = body.max_concurrent;
     if (body.cpus_per_job != null) next.cpus_per_job = body.cpus_per_job;
     if (body.gpu_devices != null) next.gpu_devices = body.gpu_devices;
+    if (body.jobs_per_gpu != null) next.jobs_per_gpu = body.jobs_per_gpu;
     if (body.run_windows != null) next.run_windows = body.run_windows;
     if (body.min_free_disk_mb != null) next.min_free_disk_mb = body.min_free_disk_mb;
     for (const key of body.clear ?? []) next[key] = null;

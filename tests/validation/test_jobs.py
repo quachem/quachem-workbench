@@ -133,7 +133,7 @@ def test_the_runner_hands_its_service_environment_to_the_default_command(tmp_pat
                                                                          monkeypatch):
     seen = {}
 
-    def fake_run_command(args, timeout_s, env=None):
+    def fake_run_command(args, timeout_s, env=None, children=None):
         seen["env"] = env
         raise RuntimeError("stop")
 
