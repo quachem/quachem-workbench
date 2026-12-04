@@ -335,7 +335,7 @@ The project is licensed under Apache-2.0. Findings and sources are recorded in [
 
 Consequences already reflected in this specification:
 
-- The project publishes its container definitions (Dockerfile and Apptainer definition). Whether it also publishes built images, which must carry NVIDIA's terms beside the project's licence, is decided before the first release.
+- The project publishes its container definitions (Dockerfile and Apptainer definition) and built engine images on GHCR, which carry NVIDIA's terms beside the project's licence ([decisions.md](decisions.md#published-engine-images-on-ghcr)).
 - Every result records the container image digest, because NVIDIA deletes base-image tags six months after end of life.
 - The PubChem client limits itself to PubChem's published request rate, respects its throttling header, caches lookups and attributes PubChem.
 - The build generates a third-party licence manifest for the Python and JavaScript bundles, and the repository carries a NOTICE file and a citation list for PySCF, Libxc, XCFun, GPU4PySCF and the chosen viewer and editor.
