@@ -33,7 +33,7 @@ Every calculation is a self-contained job bundle, made up of the declarative inp
 
 - **Local:** the researcher's own machine, using an NVIDIA GPU when one is available and the CPU otherwise.
 - **SSH:** a remote workstation reached over SSH.
-- **Slurm over SSH:** a cluster where the workbench writes a batch script, submits it with `sbatch`, polls the job and copies the results back. Clusters run the container with Apptainer.
+- **Slurm over SSH:** a cluster where the workbench writes a batch script, submits it with `sbatch`, polls the job and copies the results back. Clusters run the container with Apptainer, or with Pyxis and enroot (`srun --container-image`) where the site offers no Apptainer.
 
 The app contains no code specific to one site. A later version can be packaged as an Open OnDemand app for clusters that host it.
 

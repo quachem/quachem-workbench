@@ -104,7 +104,7 @@ def test_a_finished_job_is_read_from_sacct_and_its_output_is_copied_back(
     cluster.finish("4242")
     _later(remote_clock)
     assert executor.status(submission) == ExecutionState.COMPLETED
-    assert ("sacct -j 4242 -X -n -P -o JobID,JobName,State,ExitCode,Reason"
+    assert ("sacct -j 4242 -n -P -o JobID,JobName,State,ExitCode,Reason"
             in cluster.commands())
     executor.stage_out(submission, bundles / JOB_A)
     result = read_result(bundles / JOB_A / OUTPUT_DIR / RESULT_FILE)
@@ -133,6 +133,59 @@ def test_a_time_limit_kill_fails_with_the_reason_from_sacct(slurm, cluster, remo
         "scheduler_time_limit",
         "Slurm stopped job 4242 at its time limit (24:00:00) before the engine wrote a result. "
         "Re-run it with a longer time_limit for this target.")
+
+
+def test_an_enroot_job_that_ran_outside_the_engine_image_fails_with_its_own_message(
+        hub, cluster, tmp_path, remote_clock):
+    hub.set_config(slurm_target(cluster, engine="stub", remote_fields={"runtime": "enroot"}))
+    login(hub, "hpc")
+    bundles = tmp_path / "bundles"
+    executor = SlurmExecutor("hpc", hub, lambda job_id: bundles / job_id, clock=remote_clock)
+    submission = _submit(executor, bundles)
+    cluster.finish("4242", "FAILED", runner_rc=97, exit_code="97:0")
+    _later(remote_clock)
+    assert executor.status(submission) == ExecutionState.FAILED
+    assert executor.failure(submission) == TargetFailure(
+        "scheduler_failed",
+        "The container did not start, so the job ran outside the engine image. The Slurm "
+        "output names the reason.")
+
+
+def test_a_failed_job_whose_step_ran_out_of_memory_fails_as_out_of_memory(
+        slurm, cluster, remote_clock):
+    executor, bundles = slurm
+    submission = _submit(executor, bundles)
+    cluster.finish("4242", "FAILED", runner_rc=None, exit_code="1:0",
+                   steps=(("batch", "FAILED", "1:0"), ("extern", "COMPLETED", "0:0"),
+                          ("0", "OUT_OF_MEMORY", "0:125")))
+    _later(remote_clock)
+    assert executor.status(submission) == ExecutionState.FAILED
+    assert executor.failure(submission) == TargetFailure(
+        "scheduler_out_of_memory",
+        "Slurm stopped job 4242 because it ran out of memory. Re-run it with a larger "
+        "mem_per_job for this target, or a smaller basis set.")
+
+
+def test_an_automation_guard_older_than_version_3_gets_the_sacct_without_steps(
+        hub, cluster, tmp_path, remote_clock, monkeypatch):
+    hub.set_config(slurm_target(cluster, engine="stub"))
+    login(hub, "hpc")
+    bundles = tmp_path / "bundles"
+    executor = SlurmExecutor("hpc", hub, lambda job_id: bundles / job_id, clock=remote_clock)
+    submission = _submit(executor, bundles)
+    hub.set_config(slurm_target(cluster, engine="stub", remote_fields={
+        "automation": _automation(hub, cluster, tmp_path)}))
+    hub.disconnect("hpc")  # only the automation host is open
+    allows = cluster.guard_allows  # a version 2 guard: the sacct without -X is refused
+    monkeypatch.setattr(cluster, "guard_allows", lambda command: allows(command) and not (
+        command.startswith("sacct ") and " -X " not in command))
+    cluster.finish("4242")
+    _later(remote_clock)
+    assert executor.status(submission) == ExecutionState.COMPLETED
+    sacct = [c for c in cluster.commands("automation") if "sacct" in c]
+    assert sacct == ["REFUSED sacct -j 4242 -n -P -o JobID,JobName,State,ExitCode,Reason",
+                     "sacct -j 4242 -X -n -P -o JobID,JobName,State,ExitCode,Reason"]
+    assert hub.guard_installed_version("hpc") == 2
 
 
 def test_without_accounting_the_state_comes_from_scontrol(slurm, cluster, remote_clock):
@@ -335,8 +388,8 @@ def test_a_job_whose_state_is_final_is_not_polled_again(slurm, cluster, remote_c
     assert executor.status(b) == ExecutionState.COMPLETED
     assert executor.status(a) == ExecutionState.COMPLETED
     assert [c for c in cluster.commands() if c.startswith("sacct")] == [
-        "sacct -j 4242 -X -n -P -o JobID,JobName,State,ExitCode,Reason",
-        "sacct -j 4243 -X -n -P -o JobID,JobName,State,ExitCode,Reason"]
+        "sacct -j 4242 -n -P -o JobID,JobName,State,ExitCode,Reason",
+        "sacct -j 4243 -n -P -o JobID,JobName,State,ExitCode,Reason"]
 
 
 def test_confirmed_at_is_the_time_of_the_poll_that_gave_the_answer(slurm, cluster, remote_clock):
@@ -446,7 +499,7 @@ def test_an_agent_jobs_ids_never_reach_the_automation_host_when_the_login_drops_
     assert executor.status(agent) == ExecutionState.UNKNOWN
     assert executor.last_error_scope == "job"
     assert cluster.commands("automation") == [
-        "sacct -j 4243 -X -n -P -o JobID,JobName,State,ExitCode,Reason"]
+        "sacct -j 4243 -n -P -o JobID,JobName,State,ExitCode,Reason"]
 
 
 # Review fix round: large and slow copies -----------------------------------------------------

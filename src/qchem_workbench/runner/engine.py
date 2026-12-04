@@ -14,6 +14,7 @@ from .ecp import (
     r2scan_3c_auxbasis,
 )
 from .errors import CalculationFailed
+from .memory import job_engine_memory
 
 
 def to_numpy(x) -> np.ndarray:
@@ -29,6 +30,9 @@ def _mole(molecule: Molecule, basis: str | None):
                                           strict=True)],
         unit="Angstrom", charge=molecule.charge, spin=molecule.multiplicity - 1, verbose=4,
     )
+    # PySCF plans for 4000 MB unless told the job's own memory (runner/memory.py).
+    if (memory := job_engine_memory()) is not None:
+        kwargs["max_memory"] = memory.max_memory_mb
     if basis is not None:
         kwargs["basis"] = engine_basis_name(basis)
         # A basis set defined together with an ECP for an element is built for that ECP

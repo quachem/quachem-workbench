@@ -429,11 +429,14 @@ def _target_out(ctx: ApiContext, name: str) -> TargetOut:
 
 def _guard_out(ctx: ApiContext, config: TargetConfig) -> AutomationGuardOut | None:
     remote = config.remote
-    if remote is None or ctx.remote is None or not ctx.remote.hub.guard_outdated(config.name):
+    installed = (ctx.remote.hub.guard_installed_version(config.name)
+                 if remote is not None and ctx.remote is not None else None)
+    if installed is None:
         return None
     host = remote.automation.host if remote.automation is not None else remote.host
-    return AutomationGuardOut(installed_version=1, required_version=GUARD_VERSION,
-                              outdated=True, message=guard_outdated_message(config.name, host))
+    return AutomationGuardOut(installed_version=installed, required_version=GUARD_VERSION,
+                              outdated=True,
+                              message=guard_outdated_message(config.name, host, installed))
 
 
 def _remote_target(ctx: ApiContext, name: str):

@@ -11,8 +11,8 @@
 # argument is the workbench's folder on this cluster, and the second is the cluster user.
 set -f
 # The version this script is (remote/commands.py, GUARD_VERSION). Version 2 added the progress
-# read; a copy without this line is version 1.
-GUARD_VERSION=2
+# read, and version 3 the sacct that lists job steps; a copy without this line is version 1.
+GUARD_VERSION=3
 ROOT=$1
 USER_NAME=$2
 refuse() {
@@ -94,6 +94,11 @@ case "$#:$1" in
   6:squeue)
     [ "$2" = -u ] && [ "$3" = "$USER_NAME" ] && [ "$4" = -h ] && [ "$5" = -o ] \
       && [ "$6" = %i:%j:%T:%r ] && exec squeue -u "$3" -h -o %i:%j:%T:%r ;;
+  7:sacct)
+    # Version 3: each job's steps as well, so a step killed for its memory use is seen.
+    [ "$2" = -j ] && is_numbers "$3" && [ "$4" = -n ] && [ "$5" = -P ] && [ "$6" = -o ] \
+      && [ "$7" = JobID,JobName,State,ExitCode,Reason ] \
+      && exec sacct -j "$3" -n -P -o JobID,JobName,State,ExitCode,Reason ;;
   8:sacct)
     [ "$2" = -j ] && is_numbers "$3" && [ "$4" = -X ] && [ "$5" = -n ] && [ "$6" = -P ] \
       && [ "$7" = -o ] && [ "$8" = JobID,JobName,State,ExitCode,Reason ] \

@@ -56,6 +56,48 @@ describe("the remote-target form", () => {
       config.remote?.slurm?.partition, config.remote?.slurm?.delayed_handover]).toEqual(
       ["slurm", 8, "apptainer", ["apptainer/1.4.5"], "compute", "at_start"]);
   });
+
+  it("asks for 16G per job unless the memory is changed or left empty", () => {
+    const base = { ...emptyRemote("slurm"), name: "hpc", host: "hpc.example.org", username: "clg_x", remote_root: "/home/clg_x/qcw" };
+    expect(toConfig(base).remote?.slurm?.mem_per_job).toBe("16G");
+    expect(toConfig({ ...base, mem_per_job: "32G" }).remote?.slurm?.mem_per_job).toBe("32G");
+    expect(toConfig({ ...base, mem_per_job: " " }).remote?.slurm?.mem_per_job).toBeNull();
+  });
+
+  it("names a memory per job that sbatch would not take", () => {
+    expect(remoteProblems({ ...emptyRemote("slurm"), name: "hpc", host: "hpc.example.org", username: "clg_x",
+      remote_root: "/home/clg_x/qcw", mem_per_job: "16 GB" })).toEqual([
+      "Write the memory per job as sbatch --mem does, for example 16G, or leave it empty."]);
+  });
+
+  it("offers Apptainer and Pyxis with enroot for a Slurm target and sends the choice", async () => {
+    const api = new MockWorkbench();
+    const create = vi.spyOn(api, "createTarget");
+    const user = userEvent.setup();
+    render(<ApiProvider api={api}><QueryClientProvider client={new QueryClient()}>
+      <AddRemoteTarget framed /></QueryClientProvider></ApiProvider>);
+    const runtime = screen.getByRole("group", { name: "Container runtime" });
+    expect(within(runtime).getAllByRole("radio").map((r) => r.closest("label")?.textContent?.split("For a")[0]))
+      .toEqual(["Apptainer", "Pyxis and enroot"]);
+    await user.click(within(runtime).getByRole("radio", { name: /Pyxis and enroot/ }));
+    await user.type(screen.getByLabelText("Name"), "pyxis");
+    await user.type(screen.getByLabelText("Host"), "login.example.org");
+    await user.type(screen.getByLabelText("Your user name there"), "you");
+    await user.type(screen.getByLabelText("The workbench's folder there"), "/home/you/qcw");
+    await user.click(screen.getByRole("button", { name: "Add target" }));
+    await waitFor(() => expect(create).toHaveBeenCalled());
+    expect(create.mock.calls[0]?.[0].remote?.runtime).toBe("enroot");
+  });
+
+  it("offers Docker and Apptainer for a workstation", async () => {
+    const user = userEvent.setup();
+    render(<ApiProvider api={new MockWorkbench()}><QueryClientProvider client={new QueryClient()}>
+      <AddRemoteTarget framed /></QueryClientProvider></ApiProvider>);
+    await user.click(screen.getByRole("radio", { name: "Linux workstation over SSH" }));
+    const runtime = screen.getByRole("group", { name: "Container runtime" });
+    expect(within(runtime).getAllByRole("radio").map((r) => r.closest("label")?.textContent))
+      .toEqual(["Docker", "Apptainer"]);
+  });
 });
 
 function panel(target: TargetOut) {
@@ -96,19 +138,42 @@ describe("a remote target's connection", () => {
     panel(await hpc({}));
     expect(screen.getByText(DELAYED_HANDOVER_CAVEATS.early)).toBeTruthy();
   });
+
+  it("warns about a Slurm target whose jobs ask for no memory and names the command that sets it", async () => {
+    const target = await hpc({});
+    const slurm = { ...target.config.remote!.slurm!, mem_per_job: null };
+    panel({ ...target, config: { ...target.config, remote: { ...target.config.remote!, slurm } } });
+    const note = screen.getByRole("status");
+    expect(note.textContent).toBe(
+      "Jobs on this target ask Slurm for no memory, so each gets the cluster's default, which can be as little as " +
+      "500 MB. Run qcw targets set hpc --mem 16G to set it.");
+    expect(within(note).getByText("qcw targets set hpc --mem 16G").tagName).toBe("CODE");
+  });
+
+  it("shows the memory per job of a Slurm target without a warning", async () => {
+    panel(await hpc({}));
+    expect(screen.getByText("16G")).toBeTruthy();
+    expect(screen.queryByText(/ask Slurm for no memory/)).toBeNull();
+  });
 });
 
 describe("an outdated automation guard", () => {
-  const guard = { installed_version: 1, required_version: 2, outdated: true,
-    message: "The automation host robot.hpc.example of target hpc refused the workbench's progress read." };
+  const guard = { installed_version: 1, required_version: 3, outdated: true,
+    message: "The automation host robot.hpc.example of target hpc refused a command of this workbench." };
 
   it("names the host, says what the workbench cannot read, and names the button before the command", () => {
     render(<GuardWarning name="hpc" host="robot.hpc.example" guard={guard} />);
     const note = screen.getByRole("status");
     expect(note.textContent).toBe(
-      "The guard script on robot.hpc.example is outdated, so the workbench cannot read progress there. Connect, " +
-      "then choose Install the guard script in the Automation host section, or run qcw targets automation guard hpc.");
+      "The guard script on robot.hpc.example is outdated, so the workbench cannot read progress or which jobs ran " +
+      "out of memory there. Connect, then choose Install the guard script in the Automation host section, or run " +
+      "qcw targets automation guard hpc.");
     expect(within(note).getByText("qcw targets automation guard hpc").tagName).toBe("CODE");
+  });
+
+  it("names only the out-of-memory reason for a guard of version 2", () => {
+    render(<GuardWarning name="hpc" host="robot.hpc.example" guard={{ ...guard, installed_version: 2 }} />);
+    expect(screen.getByRole("status").textContent).toContain("cannot read which jobs ran out of memory there.");
   });
 
   it("shows nothing while the guard is current", () => {
@@ -140,7 +205,7 @@ describe("the request to the cluster's support", () => {
   const setup = { authorized_keys_line: key, fingerprint: "f", guard_installed: true, guard_version: 2, guard_path: "/g", key_path: "/k", public_key: "ssh-ed25519 AAAAtest" };
 
   it("is the guide's text with the researcher's host, folder, user name, addresses and key line filled in", () => {
-    expect(supportRequestText(target, setup)).toBe("I would like access to robot.example.org for unattended job management by Quachem Workbench, an open-source quantum-chemistry workbench (https://github.com/quachem/quachem-workbench). It runs on my workstation at 203.0.113.*, which has a fixed public address, and uses the Python SSH library asyncssh. The key below carries restrict, from=\"203.0.113.*\" and command=\"/home/u/qcw/bin/qcw-remote-guard /home/u/qcw u\". I attach qcw-remote-guard, a POSIX sh script that runs only the following commands and refuses every other one. To copy a job's input in, it runs mkdir -p and tar -xf - -C on a job folder /home/u/qcw/jobs/<job id>. To copy a job's results out, it runs tar -cf - -C /home/u/qcw/jobs/<job id> output qcw-state. To submit a job, it runs sbatch --parsable /home/u/qcw/jobs/<job id>/job.sh, or sbatch --parsable --begin=now+<seconds> /home/u/qcw/jobs/<job id>/job.sh for a job with a later start time. To follow my jobs, it runs squeue -u u -h -o %i:%j:%T:%r, sacct -j <ids> -X -n -P -o JobID,JobName,State,ExitCode,Reason and scontrol -o show job <id>. To change a waiting job, it runs scontrol update JobId=<id> StartTime=now, scontrol update JobId=<id> StartTime=now+<seconds> and scontrol update JobId=<id> Nice=<0 to 10000>. To cancel a job, it runs scancel <id>. To show a running job's progress, it runs tail -c +<byte offset> /home/u/qcw/jobs/<job id>/output/progress.jsonl. Alliance's Slurm wrapper does not allow tar or sacct, which is why I ask you to accept this script. The workbench checks my jobs no more often than every two minutes. Jobs and requests that carry an agent's actor label never use the automation node, and I run agents only with their label set. Public key: restrict,from=\"203.0.113.*\",command=\"/home/u/qcw/bin/qcw-remote-guard /home/u/qcw u\" ssh-ed25519 AAAAtest");
+    expect(supportRequestText(target, setup)).toBe("I would like access to robot.example.org for unattended job management by Quachem Workbench, an open-source quantum-chemistry workbench (https://github.com/quachem/quachem-workbench). It runs on my workstation at 203.0.113.*, which has a fixed public address, and uses the Python SSH library asyncssh. The key below carries restrict, from=\"203.0.113.*\" and command=\"/home/u/qcw/bin/qcw-remote-guard /home/u/qcw u\". I attach qcw-remote-guard, a POSIX sh script that runs only the following commands and refuses every other one. To copy a job's input in, it runs mkdir -p and tar -xf - -C on a job folder /home/u/qcw/jobs/<job id>. To copy a job's results out, it runs tar -cf - -C /home/u/qcw/jobs/<job id> output qcw-state. To submit a job, it runs sbatch --parsable /home/u/qcw/jobs/<job id>/job.sh, or sbatch --parsable --begin=now+<seconds> /home/u/qcw/jobs/<job id>/job.sh for a job with a later start time. To follow my jobs, it runs squeue -u u -h -o %i:%j:%T:%r, sacct -j <ids> -n -P -o JobID,JobName,State,ExitCode,Reason (also with -X) and scontrol -o show job <id>. To change a waiting job, it runs scontrol update JobId=<id> StartTime=now, scontrol update JobId=<id> StartTime=now+<seconds> and scontrol update JobId=<id> Nice=<0 to 10000>. To cancel a job, it runs scancel <id>. To show a running job's progress, it runs tail -c +<byte offset> /home/u/qcw/jobs/<job id>/output/progress.jsonl. Alliance's Slurm wrapper does not allow tar or sacct, which is why I ask you to accept this script. The workbench checks my jobs no more often than every two minutes. Jobs and requests that carry an agent's actor label never use the automation node, and I run agents only with their label set. Public key: restrict,from=\"203.0.113.*\",command=\"/home/u/qcw/bin/qcw-remote-guard /home/u/qcw u\" ssh-ed25519 AAAAtest");
   });
 
   it("leaves the host and the addresses as blanks to fill in when the researcher has entered none", () => {

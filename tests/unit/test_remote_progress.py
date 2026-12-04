@@ -125,10 +125,11 @@ def test_an_outdated_guard_is_named_once_with_its_host_and_the_reinstall_command
         assert executor.read_progress(submission, bundles / JOB_A, 0).records == ()
     warnings = [r.getMessage() for r in caplog.records if "qcw-remote-guard" in r.getMessage()]
     assert warnings == [
-        "The automation host 127.0.0.1 of target hpc refused the workbench's progress read: "
-        "its qcw-remote-guard is older than version 2, which this workbench needs. Jobs are not "
-        "affected, but their progress is shown only while you are logged in. Reinstall the "
-        "guard while you are logged in, with: qcw targets automation guard hpc "
+        "The automation host 127.0.0.1 of target hpc refused a command of this workbench: "
+        "its qcw-remote-guard is older than version 3, which this workbench needs. Jobs are not "
+        "affected, but their progress is shown, and a job that ran out of memory is reported "
+        "as such, only while you are logged in. Reinstall the guard while you are logged in, "
+        "with: qcw targets automation guard hpc "
         "(docs/guides/alliance-automation-node.md). If the cluster's support reviewed the "
         "script, send them the new copy."]
     # After one refusal the read is not sent to the automation host again within the hour.
@@ -139,7 +140,7 @@ def test_the_guard_script_declares_the_version_the_workbench_expects():
     from qchem_workbench.remote.automation import guard_script
     from qchem_workbench.remote.commands import GUARD_VERSION
 
-    assert GUARD_VERSION == 2
+    assert GUARD_VERSION == 3
     assert f"\nGUARD_VERSION={GUARD_VERSION}\n" in guard_script()
 
 

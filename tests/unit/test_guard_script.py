@@ -23,6 +23,8 @@ INJECTIONS = [
     " scancel 4242",
     "scancel 4242 ",
     "sacct -j 1234567890123 -X -n -P -o JobID,JobName,State,ExitCode,Reason",  # 13 digits
+    "sacct -j 1234567890123 -n -P -o JobID,JobName,State,ExitCode,Reason",
+    "sacct -j 4242 -n -P -o JobID,JobName,State,ExitCode,Reason,MaxRSS",
     "sacct -j " + ",".join(["1"] * 1001) + " -X -n -P -o JobID,JobName,State,ExitCode,Reason",
 ]
 

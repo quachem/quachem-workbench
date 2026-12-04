@@ -824,7 +824,8 @@ class AutomationGuardOut(BaseModel):
     allows (docs/decisions.md, "Live progress of running jobs")."""
 
     installed_version: int = Field(description=(
-        "The version of the guard on the host; 1 for a copy that states none."))
+        "The newest version the guard on the host can be, from the commands it refused; 1 for "
+        "a copy that states none."))
     required_version: int = Field(description="The version this workbench's commands need.")
     outdated: bool
     message: str = Field(description=(
@@ -852,8 +853,9 @@ class TargetOut(BaseModel):
     connection: ConnectionOut | None = Field(description="None for a local target")
     image: ImageStateOut | None = Field(description="None for a local target")
     automation_guard: AutomationGuardOut | None = Field(description=(
-        "Set while the automation host's guard is outdated: it refused the progress read. Null "
-        "otherwise, including for a target without an automation host."))
+        "Set while the automation host's guard is outdated: it refused the progress read or "
+        "the sacct that lists job steps. Null otherwise, including for a target without an "
+        "automation host."))
 
 
 class TargetPatch(BaseModel):

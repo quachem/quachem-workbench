@@ -4,6 +4,11 @@ Both record in qcw-state/ when the job started and finished and the runner's exi
 workbench can reconcile a job from its folder when the scheduler no longer knows it. Both exit 0
 when the runner exits 0 (completed result) or 2 (failed calculation), so Slurm reports a job
 that finished as COMPLETED, as the local executor does.
+
+With the enroot runtime the job runs `srun --container-image=<sqsh>` through Pyxis. When the
+container fails to start, Pyxis prints an error and runs the command on the node itself
+(docs/evidence/2026-12-03-pyxis-enroot-probes), so the command first checks that /qcw-image in
+the image names the expected image ID and exits NOT_IN_IMAGE_EXIT otherwise.
 """
 
 import re
@@ -18,6 +23,9 @@ from .commands import STATE_DIR, WORD, UnsafeCommand, job_dir, job_name
 STAMP = "date -u +%Y-%m-%dT%H:%M:%SZ"
 GPU_VALUE = re.compile(r"^(?:all|[0-9]{1,3})$")
 VERSION = re.compile(r"^[A-Za-z0-9_.+-]{1,64}$")
+# The exit code of an enroot job that started outside the engine image (executors/slurm.py
+# reports it as a failure of its own).
+NOT_IN_IMAGE_EXIT = 97
 
 
 @dataclass(frozen=True)
@@ -27,11 +35,14 @@ class RunSpec:
     cpus: int
     image: EngineImage | None
     engine: Literal["real", "stub"]
-    runtime: Literal["apptainer", "docker"]
+    runtime: Literal["apptainer", "docker", "enroot"]
     modules: tuple[str, ...] = ()
     isolate_network: bool = True
     gpu: str | None = None  # None, "all", or a device index
     stub_seconds: int = 5
+    # enroot: "digest" checks that the image's /qcw-image names the image ID (an image the
+    # workbench built); "exists" only that the file exists (an image named in the settings).
+    image_check: Literal["digest", "exists"] = "digest"
 
 
 def _plain(value: object, what: str) -> str:
@@ -90,6 +101,31 @@ def _apptainer(spec: RunSpec, directory: str) -> str:
     return " ".join(parts)
 
 
+def _enroot(spec: RunSpec, directory: str) -> list[str]:
+    """The lines that run the engine through Pyxis. The job's exported variables reach the
+    container; the site's task prolog runs inside it and needs /etc/slurm mounted."""
+    assert spec.image is not None
+    lines = [f"MOUNTS={directory}:/bundle,{spec.root}/cache:/cache",
+             'if [ -d /etc/slurm ]; then MOUNTS="/etc/slurm,$MOUNTS"; fi',
+             f"export OMP_NUM_THREADS={spec.cpus} QCW_IMAGE_REFERENCE={spec.image.reference} "
+             f"QCW_IMAGE_DIGEST={spec.image.digest}"]
+    if spec.gpu is not None and spec.gpu != "all":
+        lines.append(f"export CUDA_VISIBLE_DEVICES={spec.gpu}")
+    # srun in a batch job does not take the job's --cpus-per-task (Slurm 22.05 and later).
+    parts = ["srun", f"--cpus-per-task={_plain(spec.cpus, 'cpus')}",
+             f"--container-image={spec.image.reference}",
+             '--container-mounts="$MOUNTS"', "--container-workdir=/bundle",
+             "--container-readonly", "--no-container-mount-home", "--no-container-remap-root"]
+    if spec.isolate_network:
+        parts.append("--container-unshare=net")
+    check = (f"grep -qx {spec.image.digest} /qcw-image 2>/dev/null"
+             if spec.image_check == "digest" else "[ -e /qcw-image ]")
+    inner = (f"{check} || {{ echo \"The job did not start inside the engine image.\" >&2; "
+             f"exit {NOT_IN_IMAGE_EXIT}; }}; exec python -m qchem_workbench.runner /bundle")
+    parts += ["/bin/sh", "-c", f"'{inner}'"]
+    return [*lines, " ".join(parts)]
+
+
 def _docker(spec: RunSpec, directory: str) -> str:
     assert spec.image is not None
     parts = ["docker", "run", "--rm", "--name", job_name(spec.job_id),
@@ -108,7 +144,7 @@ def _body(spec: RunSpec, *, slurm: bool) -> list[str]:
     directory = job_dir(spec.root, spec.job_id)
     real = spec.engine == "real"
     folders = '"$STATE" "$JOB/output"'
-    if real and spec.runtime == "apptainer":
+    if real and spec.runtime in ("apptainer", "enroot"):
         folders += f" {spec.root}/cache"
     lines = [f"JOB={directory}", f'STATE="$JOB/{STATE_DIR}"', f"mkdir -p {folders}"]
     if slurm:
@@ -116,8 +152,12 @@ def _body(spec: RunSpec, *, slurm: bool) -> list[str]:
     lines.append(f'{STAMP} > "$STATE/started_at"')
     if real:
         lines += [f"module load {m}" for m in spec.modules]
-        lines.append(_apptainer(spec, directory) if spec.runtime == "apptainer"
-                     else _docker(spec, directory))
+        if spec.runtime == "apptainer":
+            lines.append(_apptainer(spec, directory))
+        elif spec.runtime == "enroot":
+            lines += _enroot(spec, directory)
+        else:
+            lines.append(_docker(spec, directory))
     else:
         lines.append(f"sleep {spec.stub_seconds}")
     lines += [

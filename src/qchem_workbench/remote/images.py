@@ -33,6 +33,14 @@ checks. A check sends one sacct for the build job (an scontrol when accounting i
 reads the build's exit file only once Slurm reports the job as ended; on a workstation it reads
 the exit file.
 
+An enroot target (a Slurm cluster with Pyxis) runs a .sqsh file built the same way, with these
+differences (docs/decisions.md, "Pyxis and enroot on Slurm"). `docker create` and `docker export`
+write the image's root filesystem as one flat tar, which is uploaded as
+`<root>/images/qcw-engine-<12 hex>.rootfs.tar`, and the image's environment goes with it as
+`qcw-engine-<12 hex>.env`, one NAME=value line each (image_environment). The
+build job unpacks the tar on the node's local disk, empties etc/fstab, writes the environment to
+etc/environment and the image ID to /qcw-image, and packs it with mksquashfs.
+
 A rebuild leaves the verified image in use: image-ready.json records the last SIF that a build
 recorded and checked, and jobs keep using it while a new build runs and after one fails, until
 a new build is recorded in its place. cancel() stops a build during its upload, cancels
@@ -93,6 +101,22 @@ DISK_MARGIN_BYTES = 1 << 30
 # Provisional: the longest docker save the workbench waits for before it stops it.
 SAVE_TIMEOUT_SECONDS = 3600.0
 READY_STATE = "image-ready.json"
+# The environment of an enroot image, written to its /etc/environment. Each value must be in
+# the plain word set, so nothing in it can be expanded; ENV_LINE_ERE is the same rule for grep -E
+# in the build job, which refuses the file again before using it.
+ENV_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,127}$")
+ENV_VALUE = re.compile(r"^[A-Za-z0-9_@%+=:,./-]{0,8192}$")
+ENV_LINE_ERE = "[A-Za-z_][A-Za-z0-9_]*=[A-Za-z0-9_@%+=:,./-]*"
+# Left out, so Pyxis and enroot decide GPU access from the job's allocation and a CPU-only node
+# never runs enroot's NVIDIA hook.
+ENV_LEFT_OUT = frozenset({"NVIDIA_VISIBLE_DEVICES", "NVIDIA_DRIVER_CAPABILITIES",
+                          "NVIDIA_REQUIRE_CUDA"})
+# /etc/environment overrides the job's HOME and the image is read-only, so HOME is the
+# container's private, writable /tmp.
+ENV_HOME = "/tmp"
+# The enroot build job's own exit codes, each reported in plain words.
+MKSQUASHFS_MISSING_EXIT, ENV_REFUSED_EXIT = 96, 95
+CONTAINER_ID = re.compile(r"^[0-9a-f]{12,64}$")
 # The watcher's name at the target's PollGate, where it takes turns with the job poll.
 GATE_PARTY = "image-build"
 # scancel's answers for a job that has already ended (executors/slurm.py).
@@ -109,7 +133,8 @@ class ImageState:
     digest: str | None  # the Docker image ID the image was built from
     message: str
     updated_at: datetime | None
-    sif_sha256: str | None = None  # the built SIF file's own SHA-256, checked before use
+    # The built image file's own SHA-256 (a SIF or a .sqsh file), checked before use.
+    sif_sha256: str | None = None
     sif_stat: str | None = None  # its "<size>:<mtime>" when that SHA-256 was taken
     build_job: str | None = None  # the Slurm job ID of a cluster build
     build_token: str | None = None  # names the build's script, log and exit file
@@ -137,7 +162,14 @@ def _free_bytes(path: Path) -> int:
 
 
 def managed_sif(root: str, image_id: str) -> str:
-    return f"{root}/images/qcw-engine-{image_id.removeprefix('sha256:')[:12]}.sif"
+    return managed_image(root, image_id, "apptainer")
+
+
+def managed_image(root: str, image_id: str, runtime: str) -> str:
+    """The image file the workbench builds for a runtime: a SIF file for Apptainer and a .sqsh
+    file for enroot."""
+    suffix = "sqsh" if runtime == "enroot" else "sif"
+    return f"{root}/images/qcw-engine-{image_id.removeprefix('sha256:')[:12]}.{suffix}"
 
 
 # Serialises every read and write of image-build.json and image.json in this process. The API
@@ -283,7 +315,7 @@ def _engine_image(hub, name: str) -> EngineImage:
 
 
 def _checked_build(hub, name: str, path: str, built: ImageState, facts) -> EngineImage:
-    """A SIF file the workbench built, used only while it is the file the build recorded: its
+    """An image file the workbench built, used only while it is the file the build recorded: its
     digest file names the recorded image ID, and its size and modification time match, or else
     its SHA-256 matches the one taken when the build ended."""
     host = hub.config(name).remote.host
@@ -295,7 +327,7 @@ def _checked_build(hub, name: str, path: str, built: ImageState, facts) -> Engin
     if facts.image_stat != built.sif_stat:
         sha = remote_sha256(hub, name, path)
         if sha != built.sif_sha256:
-            raise EngineUnavailable(f"The SIF file {path} on {host} differs from the one the "
+            raise EngineUnavailable(f"The image file {path} on {host} differs from the one the "
                                     f"workbench built: its SHA-256 is {sha}, not "
                                     f"{built.sif_sha256}. {again}")
         from dataclasses import replace
@@ -328,15 +360,12 @@ def _docker_image(hub, name: str, image: str | None) -> EngineImage:
     return EngineImage(reference=image, digest=digest)
 
 
-def _build_script(root: str, token: str, image_id: str, tar: str, sif: str, slurm,
-                  modules) -> str:
-    """The build job's script. Every value in it is checked against the plain word set first
-    (remote/jobscript.py), so the script needs no quoting. The SIF is written as <sif>.partial
-    and renamed only after apptainer build succeeded, so a failed or cut-off build never leaves
-    a SIF file under its final name."""
+def _build_header(root: str, token: str, image_id: str, paths, slurm, modules) -> list[str]:
+    """The first lines of a build job's script, after every value in the script is checked
+    against the plain word set (remote/jobscript.py), so the script needs no quoting."""
     if not DIGEST_PATTERN.fullmatch(image_id) or not token.replace("-", "").isalnum():
         raise ValueError("the image ID or the build token is not in the expected form")
-    for value, what in ((root, "remote root"), (tar, "archive path"), (sif, "SIF path")):
+    for value, what in ((root, "remote root"), *paths):
         _plain(value, what)
     for module in modules:
         _plain(module, "module")
@@ -349,21 +378,111 @@ def _build_script(root: str, token: str, image_id: str, tar: str, sif: str, slur
         lines.append(f"#SBATCH --partition={_plain(slurm.partition, 'partition')}")
     if slurm is not None and slurm.account:
         lines.append(f"#SBATCH --account={_plain(slurm.account, 'account')}")
-    lines += [f"module load {m}" for m in modules]
+    return lines + [f"module load {m}" for m in modules]
+
+
+def _finish(root: str, token: str, image_id: str, image: str, removed: str) -> list[str]:
+    """The last lines of a build job's script: on success the digest file and the image file
+    get their final names; in every case the partial files and the upload are removed and the
+    exit code goes to the exit file."""
+    return [
+        'if [ "$rc" -eq 0 ]; then',
+        f"  echo {image_id} > {image}.digest.partial && mv -f {image}.digest.partial "
+        f"{image}.digest && mv -f {image}.partial {image}",
+        "  rc=$?",
+        "fi",
+        f"rm -f {image}.partial {image}.digest.partial {removed}",
+        f'echo "$rc" > {root}/images/build-{token}.exit',
+        'exit "$rc"',
+    ]
+
+
+def _build_script(root: str, token: str, image_id: str, tar: str, sif: str, slurm,
+                  modules) -> str:
+    """The Apptainer build job's script. The SIF is written as <sif>.partial and renamed only
+    after apptainer build succeeded, so a failed or cut-off build never leaves a SIF file under
+    its final name."""
+    lines = _build_header(root, token, image_id, ((tar, "archive path"), (sif, "SIF path")),
+                          slurm, modules)
     lines += [
         f"rm -f {sif}.partial {sif}.digest.partial",
         f"apptainer build --force {sif}.partial docker-archive://{tar}",
         "rc=$?",
-        'if [ "$rc" -eq 0 ]; then',
-        f"  echo {image_id} > {sif}.digest.partial && mv -f {sif}.digest.partial {sif}.digest"
-        f" && mv -f {sif}.partial {sif}",
-        "  rc=$?",
-        "fi",
-        f"rm -f {sif}.partial {sif}.digest.partial {tar}",
-        f'echo "$rc" > {images}/build-{token}.exit',
-        'exit "$rc"',
+        *_finish(root, token, image_id, sif, tar),
     ]
     return "\n".join(lines) + "\n"
+
+
+def _enroot_build_script(root: str, token: str, image_id: str, tar: str, env: str, sqsh: str,
+                         slurm, modules) -> str:
+    """The enroot build job's script (docs/decisions.md, "Pyxis and enroot on Slurm"). It
+    unpacks the flat root filesystem on the node's local disk, prepares it for enroot and packs
+    it with mksquashfs into <sqsh>.partial, renamed only when every step succeeded. enroot
+    mounts the entries of the image's /etc/fstab, so that file is emptied, and it sets the
+    container's environment from /etc/environment. /qcw-image holds the image ID, which a job
+    checks before it runs (remote/jobscript.py). The unpacked folder, the tar and the
+    environment file are removed in every case."""
+    lines = _build_header(root, token, image_id, ((tar, "archive path"),
+                                                  (env, "environment file path"),
+                                                  (sqsh, "image path")), slurm, modules)
+    lines += [
+        f'ROOTFS="${{SLURM_TMPDIR:-/tmp}}/qcw-image-{token}"',
+        # scancel and the time limit send SIGTERM; the unpacked root, the partial files and the
+        # uploads go then too (chmod first: unpacked folders may lack write permission).
+        f'cleanup() {{ chmod -R u+w "$ROOTFS" 2>/dev/null; rm -rf "$ROOTFS"; rm -f {sqsh}.partial '
+        f"{sqsh}.digest.partial {tar} {env}; }}",
+        "trap cleanup EXIT",
+        "trap 'exit 143' TERM",
+        "trap 'exit 130' INT",
+        f"rm -f {sqsh}.partial {sqsh}.digest.partial",
+        'rm -rf "$ROOTFS"',
+        "if ! command -v mksquashfs >/dev/null 2>&1; then",
+        '  echo "mksquashfs is not on the compute node." >&2',
+        f"  rc={MKSQUASHFS_MISSING_EXIT}",
+        f"elif grep -qvxE '{ENV_LINE_ERE}' {env}; then",
+        '  echo "The environment file holds a line that is not a plain NAME=value pair." >&2',
+        f"  rc={ENV_REFUSED_EXIT}",
+        "else",
+        f'  mkdir -p "$ROOTFS" && tar -xf {tar} -C "$ROOTFS" \\',
+        '    && rm -f "$ROOTFS/etc/fstab" "$ROOTFS/etc/environment" "$ROOTFS/qcw-image" \\',
+        f'    && : > "$ROOTFS/etc/fstab" && cp {env} "$ROOTFS/etc/environment" \\',
+        f'    && echo {image_id} > "$ROOTFS/qcw-image" \\',
+        '    && mkdir -p "$ROOTFS/bundle" "$ROOTFS/cache" \\',
+        f'    && mksquashfs "$ROOTFS" {sqsh}.partial -noappend -all-root -comp zstd '
+        f"-processors {BUILD_CPUS}",
+        "  rc=$?",
+        "fi",
+        *_finish(root, token, image_id, sqsh, f"{tar} {env}"),
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def image_environment(env_json: str) -> str:
+    """The image's environment (docker image inspect's .Config.Env as JSON) as the lines of an
+    enroot /etc/environment file, without ENV_LEFT_OUT and with HOME set to ENV_HOME. Raises
+    ValueError naming the first entry that is not a plain NAME=value pair."""
+    try:
+        entries = json.loads(env_json)
+    except ValueError:
+        raise ValueError("docker image inspect did not print the image's environment as "
+                         "JSON") from None
+    if entries is None:
+        entries = []
+    if not isinstance(entries, list) or not all(isinstance(e, str) for e in entries):
+        raise ValueError("the image's environment is not a list of NAME=value entries")
+    lines = []
+    for entry in entries:
+        name, sep, value = entry.partition("=")
+        if name in ENV_LEFT_OUT or name == "HOME":
+            continue
+        if not sep or not ENV_NAME.fullmatch(name) or not ENV_VALUE.fullmatch(value):
+            raise ValueError(f"the image's environment variable {name or entry!r} is not a plain "
+                             "NAME=value pair (a value may hold letters, digits and "
+                             "_@%+=:,./- only), so the workbench does not write it into the "
+                             "enroot image")
+        lines.append(entry)
+    lines.append(f"HOME={ENV_HOME}")
+    return "".join(f"{line}\n" for line in lines)
 
 
 class ImageProvisioner:
@@ -539,9 +658,9 @@ class ImageProvisioner:
         finally:
             self._release(name)
 
-    def _check_disk(self, name: str, local_image: str) -> None:
-        """Refuse the build before docker save when the disk that holds the target's folder
-        has less free space than the image's size plus DISK_MARGIN_BYTES."""
+    def _check_disk(self, name: str, local_image: str, step: str = "docker save") -> None:
+        """Refuse the build before docker save (or docker export) when the disk that holds the
+        target's folder has less free space than the image's size plus DISK_MARGIN_BYTES."""
         folder = self.hub.target_dir(name)
         inspect = self._run_local([self._docker, "image", "inspect", "--format", "{{.Size}}",
                                    local_image], capture_output=True, text=True,
@@ -554,7 +673,7 @@ class ImageProvisioner:
         need, free = size + DISK_MARGIN_BYTES, self._free_bytes(folder)
         if free < need:
             raise RuntimeError(
-                f"docker save needs about {_gb(need)} free on the disk that holds {folder}: "
+                f"{step} needs about {_gb(need)} free on the disk that holds {folder}: "
                 f"the image takes about {_gb(size)}, and the workbench keeps "
                 f"{_gb(DISK_MARGIN_BYTES)} more free. The disk has {_gb(free)} free. Free some "
                 "space there and build the image again.")
@@ -570,13 +689,57 @@ class ImageProvisioner:
         return image_id
 
     def _save_local(self, name: str, local_image: str, stem: str) -> Path:
-        """docker save the image to a file in the target's folder. A cancel stops it, and so
-        does SAVE_TIMEOUT_SECONDS (provisional); either removes the partial file."""
+        """docker save the image to a file in the target's folder."""
         archive = self.hub.target_dir(name) / f"upload-{stem}.tar"
+        return self._write_local(name, [self._docker, "save", "-o", str(archive), local_image],
+                                 archive, "docker save", local_image)
+
+    def _image_environment(self, local_image: str) -> str:
+        """The local image's environment as the lines of an enroot /etc/environment file
+        (image_environment)."""
+        inspect = self._run_local([self._docker, "image", "inspect", "--format",
+                                   "{{json .Config.Env}}", local_image], capture_output=True,
+                                  text=True, **hidden_window_options())
+        if inspect.returncode != 0:
+            raise RuntimeError(f"The environment of the local engine image {local_image} could "
+                               f"not be read: {(inspect.stderr or '').strip()}")
+        try:
+            return image_environment(inspect.stdout or "")
+        except ValueError as exc:
+            raise RuntimeError(f"The engine image {local_image} cannot be built for enroot: "
+                               f"{exc}.") from None
+
+    def _export_local(self, name: str, local_image: str, stem: str, token: str) -> Path:
+        """Write the image's root filesystem to a file in the target's folder as one flat tar:
+        docker create makes a stopped container from the image, docker export writes its
+        files, and docker rm removes the container in every case. The container is named after
+        the target and this build, so builds for other targets never touch it."""
+        archive = self.hub.target_dir(name) / f"upload-{stem}.rootfs.tar"
+        container = _plain(f"qcw-export-{name}-{token}", "export container name")
+        created = self._run_local([self._docker, "create", "--name", container, local_image],
+                                  capture_output=True, text=True, **hidden_window_options())
+        if created.returncode != 0 or not CONTAINER_ID.fullmatch(
+                (created.stdout or "").strip()):
+            raise RuntimeError(f"docker create {local_image} failed: "
+                               f"{(created.stderr or created.stdout or '').strip()}")
+        try:
+            return self._write_local(name, [self._docker, "export", "-o", str(archive),
+                                            container], archive, "docker export", local_image)
+        finally:
+            removed = self._run_local([self._docker, "rm", "-f", container],
+                                      capture_output=True, text=True,
+                                      **hidden_window_options())
+            if removed.returncode != 0:
+                log.warning("the container %s was not removed: %s", container,
+                            (removed.stderr or "").strip())
+
+    def _write_local(self, name: str, command: list[str], archive: Path, step: str,
+                     local_image: str) -> Path:
+        """Run docker save or docker export, which writes archive. A cancel stops it, and so
+        does SAVE_TIMEOUT_SECONDS (provisional); either removes the partial file."""
         archive.unlink(missing_ok=True)
-        proc = self._popen([self._docker, "save", "-o", str(archive), local_image],
-                           stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
-                           **hidden_window_options())
+        proc = self._popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                           text=True, **hidden_window_options())
         deadline = time.monotonic() + SAVE_TIMEOUT_SECONDS
         while True:
             try:
@@ -585,10 +748,10 @@ class ImageProvisioner:
             except subprocess.TimeoutExpired:
                 stop = None
                 if self._cancelled(name):
-                    stop = BuildCancelled("You cancelled the image build while docker save "
+                    stop = BuildCancelled(f"You cancelled the image build while {step} "
                                           f"wrote {local_image}.")
                 elif time.monotonic() >= deadline:
-                    stop = RuntimeError(f"docker save {local_image} did not finish within "
+                    stop = RuntimeError(f"{step} {local_image} did not finish within "
                                         f"{SAVE_TIMEOUT_SECONDS:g} s, so the workbench "
                                         "stopped it. Build the image again.")
                 if stop is not None:
@@ -598,7 +761,7 @@ class ImageProvisioner:
                     raise stop from None
         if proc.returncode != 0 or not archive.is_file():
             archive.unlink(missing_ok=True)
-            raise RuntimeError(f"docker save {local_image} failed: {(stderr or '').strip()}")
+            raise RuntimeError(f"{step} {local_image} failed: {(stderr or '').strip()}")
         return archive
 
     def _send(self, name: str, command, archive: Path, local_image: str, host: str):
@@ -647,16 +810,24 @@ class ImageProvisioner:
                                "connect from the workbench window.")
         image_id = self._local_image_id(local_image)
         stem = image_id.removeprefix("sha256:")[:12]
-        self._check_disk(name, local_image)
-        archive = self._save_local(name, local_image, stem)
+        # Names this build's script, log, exit file and local export container.
+        token = f"{stem}-{new_id().replace('-', '')[:8]}"
+        environment = None
+        if remote.runtime == "enroot":
+            environment = self._image_environment(local_image)
+            self._check_disk(name, local_image, "docker export")
+            archive = self._export_local(name, local_image, stem, token)
+        else:
+            self._check_disk(name, local_image)
+            archive = self._save_local(name, local_image, stem)
         try:
             if self._cancelled(name):
                 raise BuildCancelled(f"You cancelled the image build before its upload to "
                                      f"{host}.")
             if remote.runtime == "docker":
                 return self._load_on_docker(name, local_image, image_id, archive, host)
-            return self._build_with_apptainer(name, config, local_image, image_id, stem,
-                                              archive, host, root)
+            return self._build_on_host(name, config, local_image, image_id, stem, archive,
+                                       host, root, environment, token)
         finally:
             try:
                 archive.unlink(missing_ok=True)
@@ -679,11 +850,16 @@ class ImageProvisioner:
         return self._set(name, "ready", f"{local_image} is loaded on {host}.",
                          reference=local_image, digest=image_id)
 
-    def _build_with_apptainer(self, name, config, local_image, image_id, stem, archive, host,
-                              root) -> ImageState:
+    def _build_on_host(self, name, config, local_image, image_id, stem, archive, host, root,
+                       environment: str | None, token: str) -> ImageState:
+        """Upload the archive and build the image file from it: with apptainer build, or for
+        enroot (environment is then the image's /etc/environment) with mksquashfs."""
         remote = config.remote
         images = f"{root}/images"
-        tar, sif = f"{images}/qcw-engine-{stem}.tar", managed_sif(root, image_id)
+        sif = managed_image(root, image_id, remote.runtime)
+        tar = (f"{images}/qcw-engine-{stem}.rootfs.tar" if environment is not None
+               else f"{images}/qcw-engine-{stem}.tar")
+        env = f"{images}/qcw-engine-{stem}.env"
         partial = f"{tar}.partial"
         _plain(partial, "archive path")
         self._command(name, mkdir(images), host)
@@ -709,16 +885,27 @@ class ImageProvisioner:
             self._remove_partial(name, partial, host)
             raise
         self._command(name, ["mv", "-f", partial, tar], host)
-        token = f"{stem}-{new_id().replace('-', '')[:8]}"
-        script = _build_script(root, token, image_id, tar, sif, remote.slurm, remote.modules)
+        files = {}
+        if environment is None:
+            script = _build_script(root, token, image_id, tar, sif, remote.slurm, remote.modules)
+        else:
+            script = _enroot_build_script(root, token, image_id, tar, env, sif, remote.slurm,
+                                          remote.modules)
+            files[env.rsplit("/", 1)[1]] = (environment.encode(), 0o644)
         script_path = f"{images}/build-{token}.sh"
-        archive_in = pack_stage_in({f"build-{token}.sh": (script.encode(), 0o755)},
-                                   folders=False)
-        uploaded = self.hub.upload(name, untar_into(images), archive_in, agent=False,
-                                   idle_seconds=UPLOAD_IDLE_SECONDS)
+        files[f"build-{token}.sh"] = (script.encode(), 0o755)
+        uploaded = self.hub.upload(name, untar_into(images), pack_stage_in(files, folders=False),
+                                   agent=False, idle_seconds=UPLOAD_IDLE_SECONDS)
         if uploaded.exit_status != 0:
             raise RuntimeError(f"The build script could not be written on {host}: "
                                f"{uploaded.stderr.strip()}")
+        if environment is not None:
+            local_sha = "sha256:" + hashlib.sha256(environment.encode()).hexdigest()
+            remote_sha = remote_sha256(self.hub, name, env)
+            if remote_sha != local_sha:
+                raise RuntimeError(f"The image's environment file arrived damaged on {host}: "
+                                   f"{env} has the SHA-256 {remote_sha}, not {local_sha}. "
+                                   "Build the image again.")
         if self._cancelled(name):
             raise BuildCancelled(f"You cancelled the image build before it started on {host}.")
         build_job = None
@@ -750,7 +937,7 @@ class ImageProvisioner:
 
     def _check_remote_disk(self, name: str, folder: str, size: int, host: str) -> None:
         """Refuse the upload when the disk that holds folder on the host has less free space
-        than the archive and the SIF file built from it need: about twice the archive, plus
+        than the archive and the image file built from it need: about twice the archive, plus
         DISK_MARGIN_BYTES (provisional). df -Pk prints POSIX columns in kilobytes. When df
         cannot answer, the upload goes ahead and a full disk is reported when it happens."""
         result = self.hub.run(name, ["df", "-Pk", folder], agent=False, interactive_only=True)
@@ -765,7 +952,7 @@ class ImageProvisioner:
             raise RuntimeError(
                 f"The disk that holds {folder} on {host} has {_gb(free)} free, and the upload "
                 f"and the build need about {_gb(need)}: {_gb(size)} for the archive, about as "
-                f"much again for the SIF file, and {_gb(DISK_MARGIN_BYTES)} more. Free some "
+                f"much again for the image file, and {_gb(DISK_MARGIN_BYTES)} more. Free some "
                 "space there, or choose a remote_root on a larger disk, and build the image "
                 "again.")
 
@@ -864,9 +1051,9 @@ class ImageProvisioner:
                           **kept)
             if code is not None:
                 if code != "0":
-                    return self._set(name, "failed",
-                                     f"apptainer build exited with code {code} on {host}. Its "
-                                     f"output is in {log_file}.", reference=sif)
+                    return self._set(name, "failed", self._build_failed(name, code, host,
+                                                                        log_file),
+                                     reference=sif)
                 return self._record_ready(name, host, sif, image_id)
             if ended is None:
                 continue
@@ -890,14 +1077,30 @@ class ImageProvisioner:
                              f"{ended.state} before the build finished{limit}. Its output is "
                              f"in {log_file}. Build the image again.", **kept)
 
+    def _build_failed(self, name: str, code: str, host: str, log_file: str) -> str:
+        if self.hub.config(name).remote.runtime != "enroot":
+            return (f"apptainer build exited with code {code} on {host}. Its output is in "
+                    f"{log_file}.")
+        if code == str(MKSQUASHFS_MISSING_EXIT):
+            return (f"mksquashfs is not on the compute node, so the image could not be built on "
+                    f"{host}. Ask the site for squashfs-tools on its compute nodes, or use the "
+                    f"Apptainer runtime if the cluster offers it. The build's output is in "
+                    f"{log_file}.")
+        if code == str(ENV_REFUSED_EXIT):
+            return (f"The image's environment file on {host} holds a line that is not a plain "
+                    f"NAME=value pair, so the build stopped. Its output is in {log_file}. Build "
+                    "the image again.")
+        return (f"The enroot image build exited with code {code} on {host}. Its output is in "
+                f"{log_file}.")
+
     @staticmethod
     def _building_message(sif: str, host: str, build_job: str | None) -> str:
         return f"Building {sif} on {host}" + (f" in Slurm job {build_job}." if build_job
                                               else ".")
 
     def _record_ready(self, name, host, sif, image_id) -> ImageState:
-        """Record the built SIF by its own SHA-256, size and modification time, after checking
-        that its digest file names the image it was built from."""
+        """Record the built image file by its own SHA-256, size and modification time, after
+        checking that its digest file names the image it was built from."""
         self.hub.refresh_facts(name, sif)  # the probe now finds the SIF and its digest file
         facts = self.hub.facts(name)
         if facts is None or facts.image_stat is None or facts.image_digest != image_id:

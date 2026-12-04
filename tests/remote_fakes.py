@@ -75,6 +75,9 @@ class FakeJob:
     in_accounting: bool = True
     updates: list[str] = field(default_factory=list)  # scontrol update changes, in order
     script: str = ""  # the remote path of the batch script
+    # (step, state, exit code) of each step that sacct lists without -X, such as ("0",
+    # "OUT_OF_MEMORY", "0:125").
+    steps: tuple[tuple[str, str, str], ...] = ()
 
 
 class _Server(asyncssh.SSHServer):
@@ -283,9 +286,10 @@ class FakeCluster:
         write_result(out / RESULT_FILE, stub_result(bundle, self.clock()))
 
     def finish(self, slurm_id: str, state: str = "COMPLETED", *, runner_rc: int | None = 0,
-               write_result: bool = True, exit_code: str | None = None) -> None:
+               write_result: bool = True, exit_code: str | None = None,
+               steps: tuple[tuple[str, str, str], ...] = ()) -> None:
         """End a job in `state`. runner_rc is what the job script recorded (None when Slurm
-        killed the script before the runner returned)."""
+        killed the script before the runner returned); steps are the job's step lines."""
         job = self.jobs[slurm_id]
         if job.state == "PENDING":
             self.start_job(slurm_id)
@@ -294,7 +298,7 @@ class FakeCluster:
             (self._state_dir(job) / "exit_code").write_text(f"{runner_rc}\n", encoding="utf-8")
             if write_result and runner_rc in (0, 2):
                 self._write_result(folder)
-        job.state = state
+        job.state, job.steps = state, steps
         job.reason = {"TIMEOUT": "None", "FAILED": "NonZeroExitCode"}.get(state, "None")
         job.exit_code = exit_code or {"COMPLETED": "0:0", "TIMEOUT": "0:15",
                                       "OUT_OF_MEMORY": "0:125"}.get(state, "1:0")
@@ -311,10 +315,12 @@ class FakeCluster:
     # Image builds -------------------------------------------------------------------------
 
     def complete_image_build(self, sif: str, image_id: str, rc: int = 0) -> None:
-        """Finish the latest image build the way its build script does: on success the SIF and
-        its digest file appear under their final names, and the exit code goes to the exit
-        file the script names. A failed build leaves no SIF."""
-        stem = sif.rsplit("/", 1)[1].removesuffix(".sif").removeprefix("qcw-engine-")
+        """Finish the latest image build the way its build script does: on success the image
+        file (a SIF or a .sqsh file) and its digest file appear under their final names, and
+        the exit code goes to the exit file the script names. A failed build leaves no image
+        file."""
+        stem = (sif.rsplit("/", 1)[1].removesuffix(".sif").removesuffix(".sqsh")
+                .removeprefix("qcw-engine-"))
         scripts = [j.script for j in self.jobs.values() if j.name == f"qcw-image-{stem}"]
         scripts += [b.split()[2] for b in self.image_builds if f"build-{stem}" in b]
         text = self.path(scripts[-1]).read_text(encoding="utf-8")
@@ -501,11 +507,17 @@ class FakeCluster:
                          for j in self.jobs.values()
                          if j.in_controller and j.state in _LISTED and user == self.user]
                 return "".join(lines).encode(), "", 0
-            case ["sacct", "-j", ids, "-X", "-n", "-P", "-o", fields] if fields == SACCT_FIELDS:
+            case ["sacct", "-j", ids, *flags, "-n", "-P", "-o", fields] if (
+                    fields == SACCT_FIELDS and flags in ([], ["-X"])):
                 if not self.accounting:
                     return b"", "sacct: error: Slurm accounting storage is disabled\n", 1
-                lines = [f"{j.slurm_id}|{j.name}|{j.state}|{j.exit_code}|{j.reason}\n"
-                         for i in ids.split(",") if (j := self.jobs.get(i)) and j.in_accounting]
+                lines = []
+                for i in ids.split(","):
+                    if (j := self.jobs.get(i)) and j.in_accounting:
+                        lines.append(f"{j.slurm_id}|{j.name}|{j.state}|{j.exit_code}|{j.reason}\n")
+                        if not flags:
+                            lines.extend(f"{j.slurm_id}.{step}|{step}|{state}|{code}|\n"
+                                         for step, state, code in j.steps)
                 return "".join(lines).encode(), "", 0
             case ["scontrol", "-o", "show", "job", slurm_id]:
                 job = self.jobs.get(slurm_id)
@@ -653,8 +665,8 @@ class FakeCluster:
 
     def _probe(self, script: str) -> tuple[bytes, str, int]:
         lines = [f"user={self.user}", "cpus=32"]
-        tools = (["sbatch", "squeue", "sacct", "scancel", "scontrol", "tar", "apptainer",
-                  "setsid"] if self.kind == "slurm"
+        tools = (["sbatch", "squeue", "sacct", "scancel", "scontrol", "srun", "tar",
+                  "apptainer", "setsid"] if self.kind == "slurm"
                  else ["tar", "docker", "apptainer", "setsid", "nvidia-smi"])
         lines += [f"tool={t}" for t in tools]
         if self.kind == "ssh":

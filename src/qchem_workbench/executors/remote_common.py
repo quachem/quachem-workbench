@@ -37,8 +37,9 @@ NO_EXIT_STATUS = 255
 # qcw-remote-guard's exit status for a command it refuses, and the start of its message.
 GUARD_REFUSED_STATUS = 126
 GUARD_REFUSED = "qcw-remote-guard: refused"
-# Provisional: after an automation host's guard refuses the progress read, how long the read is
-# not sent there again while only that host is open, in case the guard is reinstalled.
+# Provisional: after an automation host's guard refuses the progress read or the sacct that lists
+# job steps, how long that command is not sent there again while only that host is open, in case
+# the guard is reinstalled.
 GUARD_RETRY = timedelta(hours=1)
 
 
@@ -150,9 +151,7 @@ class RemoteJobFolders:
         reads = self.__dict__.setdefault("_progress_read_at", {})
         if polled is None or reads.get(job_id) == polled:
             return ProgressRead((), offset)
-        refused_at = self.__dict__.get("_guard_refused_at")
-        if (refused_at is not None and not self.hub.interactive_open(self.name)
-                and self._clock() - refused_at < GUARD_RETRY):
+        if self._guard_refuses(rc.PROGRESS_READ_GUARD):
             return ProgressRead((), offset)  # the automation host's guard refuses the read
         result = self._run(rc.tail_progress(self._dir(job_id), offset),
                            agent=self._actor_is_agent(job_id))
@@ -160,22 +159,39 @@ class RemoteJobFolders:
             raise EngineUnavailable(f"the connection to {self.config.remote.host} broke while "
                                     f"the progress of job {job_id} was read")
         reads[job_id] = polled
-        if (result.via == "automation" and result.exit_status == GUARD_REFUSED_STATUS
-                and GUARD_REFUSED in result.stderr):
-            # The target shows the outdated guard (TargetOut.automation_guard); the log says it
-            # once per target, not on every poll.
-            if self.hub.record_guard_refusal(self.name):
-                auto = self.config.remote.automation
-                log.warning("%s", guard_outdated_message(self.name, auto.host))
-            self.__dict__["_guard_refused_at"] = self._clock()
+        if self._refused_by_guard(result, rc.PROGRESS_READ_GUARD):
             return ProgressRead((), offset)
-        if result.via == "automation":
-            self.__dict__.pop("_guard_refused_at", None)
-            self.hub.record_guard_allowed(self.name)
         if result.exit_status != 0:
             return ProgressRead((), offset)  # no progress file yet
         records, end = parse_progress(result.stdout[:MAX_READ_BYTES], offset)
         return ProgressRead(tuple(records), end)
+
+    def _guard_refuses(self, needs: int) -> bool:
+        """Whether the automation host's guard refused, within GUARD_RETRY, a command that guard
+        version `needs` first allows, while only that host is open. Such a command is not sent
+        there again until then, in case the guard is reinstalled."""
+        refused_at = self.__dict__.get("_guard_refused_at", {}).get(needs)
+        return (refused_at is not None and not self.hub.interactive_open(self.name)
+                and self._clock() - refused_at < GUARD_RETRY)
+
+    def _refused_by_guard(self, result, needs: int) -> bool:
+        """Whether the automation host's guard refused the command of `result`, which guard
+        version `needs` first allows. The target then shows the outdated guard
+        (TargetOut.automation_guard), and the log says so once per target and version, not on
+        every poll. A command allowed there clears what an older refusal recorded."""
+        refused_at = self.__dict__.setdefault("_guard_refused_at", {})
+        if (result.via == "automation" and result.exit_status == GUARD_REFUSED_STATUS
+                and GUARD_REFUSED in result.stderr):
+            if self.hub.record_guard_refusal(self.name, needs):
+                auto = self.config.remote.automation
+                log.warning("%s", guard_outdated_message(
+                    self.name, auto.host, self.hub.guard_installed_version(self.name)))
+            refused_at[needs] = self._clock()
+            return True
+        if result.via == "automation":
+            refused_at.pop(needs, None)
+            self.hub.record_guard_allowed(self.name, needs)
+        return False
 
     def _remote_state(self, job_id: str, agent: bool) -> dict[str, str] | None:
         """The job folder's qcw-state/ files, or None when the folder does not exist."""

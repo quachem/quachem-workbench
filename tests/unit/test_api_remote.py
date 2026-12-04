@@ -554,7 +554,7 @@ def test_the_guide_order_of_connect_key_and_guard_keeps_one_interactive_login(ap
     assert _target(env)["connection"]["summary"] == "connected"
     r = env.client.post("/api/v1/targets/hpc/automation/guard", headers=env.auth())
     assert (r.status_code, r.json()["guard_installed"], r.json()["guard_version"]) == (
-        200, True, 2)
+        200, True, 3)
     assert cluster.path(f"{ROOT}/bin/qcw-remote-guard").is_file()
     assert cluster.logins == ["interactive"]
 
@@ -796,13 +796,14 @@ def test_a_refused_progress_read_marks_the_targets_guard_outdated_until_a_read_i
     hub = env.ctx.remote.hub
     assert _target(env)["automation_guard"] is None
     env.published.clear()
-    hub.record_guard_refusal("hpc")
+    hub.record_guard_refusal("hpc", 2)
     assert _target(env)["automation_guard"] == {
-        "installed_version": 1, "required_version": 2, "outdated": True,
-        "message": "The automation host 127.0.0.1 of target hpc refused the workbench's "
-                   "progress read: its qcw-remote-guard is older than version 2, which this "
-                   "workbench needs. Jobs are not affected, but their progress is shown only "
-                   "while you are logged in. Reinstall the guard while you are logged in, with: "
+        "installed_version": 1, "required_version": 3, "outdated": True,
+        "message": "The automation host 127.0.0.1 of target hpc refused a command of this "
+                   "workbench: its qcw-remote-guard is older than version 3, which this "
+                   "workbench needs. Jobs are not affected, but their progress is shown, and a "
+                   "job that ran out of memory is reported as such, only while you are logged "
+                   "in. Reinstall the guard while you are logged in, with: "
                    "qcw targets automation guard hpc "
                    "(docs/guides/alliance-automation-node.md). If the cluster's support "
                    "reviewed the script, send them the new copy."}

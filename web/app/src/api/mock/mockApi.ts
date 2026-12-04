@@ -157,7 +157,7 @@ interface MockRemote {
 }
 
 export function slurmSettings(): SlurmConfig {
-  return { partition: "compute", account: null, time_limit: "24:00:00", mem_per_job: null,
+  return { partition: "compute", account: null, time_limit: "24:00:00", mem_per_job: "16G",
     gpus_per_job: 0, gpu_type: null, mail: null, extra_directives: [], delayed_handover: "early" };
 }
 
@@ -1808,7 +1808,7 @@ export class MockWorkbench implements WorkbenchApi {
       last_checked_at: r.lastChecked, next_check_at: r.lastChecked ? iso(Date.parse(r.lastChecked) + 120_000) : null,
       waiting_prompts: waiting,
       facts: r.interactive === "open" ? { user: config.remote.username, cpus: 32,
-        tools: ["apptainer", "sacct", "sbatch", "scancel", "scontrol", "squeue", "tar"], gpus: [] } : null,
+        tools: ["apptainer", "sacct", "sbatch", "scancel", "scontrol", "squeue", "srun", "tar"], gpus: [] } : null,
       host_key_fingerprints: r.trusted ? [DEMO_FINGERPRINT] : [], login_pod: r.pod,
       automation_check: r.automationCheck ?? null };
   }
@@ -1819,7 +1819,7 @@ export class MockWorkbench implements WorkbenchApi {
     return { key_path: auto.identity_file, public_key: DEMO_KEY, fingerprint: "SHA256:demonstration-key",
       authorized_keys_line: `restrict,from="${auto.source_addresses.join(",")}",command="${remote.remote_root}/bin/qcw-remote-guard ${remote.remote_root} ${auto.username ?? remote.username}" ${DEMO_KEY}`,
       guard_path: `${remote.remote_root}/bin/qcw-remote-guard`, guard_installed: installed,
-      guard_version: installed ? 2 : null };
+      guard_version: installed ? 3 : null };
   }
 
   private targetOut(name: string): TargetOut {

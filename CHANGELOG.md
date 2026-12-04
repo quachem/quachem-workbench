@@ -2,6 +2,15 @@
 
 Each release has one entry, newest first, written from its GitHub release notes. The steps for a release are in [RELEASING.md](RELEASING.md).
 
+## Unreleased
+
+### Fixes
+
+- A sign-in to a cluster that takes longer than 30 seconds, such as an interactive or CILogon login, no longer fails with a timeout. Tests: `tests/unit/test_remote_session.py`.
+- A Slurm job whose step ran out of memory, while the job itself shows FAILED, now fails with the out-of-memory message. The automation guard script is now version 3; reinstall it to get this while you are logged out. Tests: `tests/unit/test_slurm_parsing.py` and `tests/unit/test_slurm_executor.py`.
+- The engine sets PySCF's `max_memory` to 75% (provisional) of the memory the job can use, instead of PySCF's default of 4000 MB, and records it in the result's provenance. Tests: `tests/unit/test_runner_memory.py`.
+- New Slurm targets ask for 16G per job (provisional) instead of the cluster's default, which can be 500 MB. `qcw targets set <target> --mem` changes it, and a target that asks for no memory shows a warning. Tests: `tests/unit/test_cli_remote.py` and `web/app/src/screens/RemoteTargets.test.tsx`.
+
 ## 0.4.0 (early preview)
 
 Quachem Workbench 0.4.0 adds the UV-Vis interface: a UV-Vis spectrum tab on the job page and a UV-Vis step in the New job form. It also fixes two bugs, one of which lets a stale save overwrite a newer one in releases up to 0.3.0. The UV-Vis results are not yet validated against reference data. The engine inputs are unchanged since 0.3.0, so `ENGINE_VERSION` stays 0.3.0 and this release needs no `qcw engine build` if you built the 0.3.0 engine. [Release notes on GitHub](https://github.com/quachem/quachem-workbench/releases/tag/v0.4.0).

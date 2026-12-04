@@ -12,7 +12,7 @@ from urllib.parse import quote
 import typer
 
 from .. import DEFAULT_IMAGE
-from ..jobs.targets import DELAYED_HANDOVER_CAVEATS
+from ..jobs.targets import DEFAULT_MEM_PER_JOB, DELAYED_HANDOVER_CAVEATS
 from ..service.settings import ALL_NOTICES
 from . import common
 from .common import (
@@ -98,6 +98,10 @@ def _print_target(t: dict) -> None:
     if t.get("image"):
         state = IMAGE_STATE_WORDS.get(t["image"]["state"], t["image"]["state"])
         typer.echo(f"  engine image {state}: {t['image']['message']}")
+    if slurm and not slurm.get("mem_per_job"):
+        typer.echo(f"  warning: jobs ask Slurm for no memory, so each gets the cluster's "
+                   f"default, which can be as little as 500 MB. Set it with: qcw targets set "
+                   f"{t['name']} --mem {DEFAULT_MEM_PER_JOB}")
     guard = t.get("automation_guard")
     if guard:
         typer.echo(f"  automation guard version {guard['installed_version']} is outdated "
@@ -147,6 +151,12 @@ def set_target(
                                                               "free disk")] = None,
     engine: Annotated[str | None, typer.Option(help="For a remote target: real, or stub for "
                                                     "the stand-in engine")] = None,
+    mem: Annotated[str | None, typer.Option("--mem", help="For a Slurm target: sbatch --mem, "
+                                            "the memory each job asks for, for example 16G")
+                   ] = None,
+    no_mem: Annotated[bool, typer.Option("--no-mem", help="For a Slurm target: ask for no "
+                                         "memory, so each job gets the cluster's default")
+                      ] = False,
     remote_file: Annotated[Path | None, typer.Option(
         "--remote-file", help="A JSON file with the whole remote settings of an SSH or Slurm "
                               "target, as qcw targets show --json prints them under "
@@ -159,6 +169,10 @@ def set_target(
         fail("give --gpu-devices or --all-gpus, not both", EXIT_INPUT, as_json)
     if window and no_windows:
         fail("give --window or --no-windows, not both", EXIT_INPUT, as_json)
+    if mem is not None and no_mem:
+        fail("give --mem or --no-mem, not both", EXIT_INPUT, as_json)
+    if (mem is not None or no_mem) and remote_file is not None:
+        fail("give --mem or --no-mem, or --remote-file, not both", EXIT_INPUT, as_json)
     body: dict = {"clear": []}
     if max_concurrent is not None:
         body["max_concurrent"] = max_concurrent
@@ -189,12 +203,25 @@ def set_target(
         except ValueError as exc:
             fail(f"the remote settings file {remote_file} is not a JSON document ({exc})",
                  EXIT_INPUT, as_json)
+    client = common.service(actor, as_json)
+    if mem is not None or no_mem:
+        body["remote"] = _remote_with_mem(client, name, None if no_mem else mem, as_json)
     if body == {"clear": []}:
         fail("give at least one setting to change; qcw targets set --help lists them",
              EXIT_INPUT, as_json)
-    client = common.service(actor, as_json)
     target = api(as_json, lambda: client.patch(f"/targets/{quote(name, safe='')}", body))
     emit(document("qcw.target.v1", target=target), as_json, lambda: _print_target(target))
+
+
+def _remote_with_mem(client, name: str, mem: str | None, as_json: bool) -> dict:
+    """The target's remote settings with mem_per_job changed; only a Slurm target has it."""
+    targets = api(as_json, lambda: client.get("/targets"))
+    target = next((t for t in targets if t["name"] == name), None)
+    remote = (target or {}).get("config", {}).get("remote") or {}
+    if not remote.get("slurm"):
+        fail(f"--mem and --no-mem are for a Slurm target, and {name!r} is not one",
+             EXIT_INPUT, as_json)
+    return {**remote, "slurm": {**remote["slurm"], "mem_per_job": mem}}
 
 
 def _print_settings(s: dict) -> None:
@@ -565,8 +592,9 @@ def _created(actor: str | None, as_json: bool, body: dict) -> None:
 
 
 @targets_app.command("add-slurm", help="Add a Slurm cluster reached over SSH, whose jobs run the "
-                     "engine with Apptainer. Jobs from the command line on it wait for your "
-                     "approval in the workbench window. Example: qcw targets add-slurm hpc "
+                     "engine with Apptainer, or with Pyxis and enroot (--runtime enroot). Jobs "
+                     "from the command line on it wait for your approval in the workbench "
+                     "window. Example: qcw targets add-slurm hpc "
                      "--host hpc.example.org --user clg_x --root /home/clg_x/scratch/qcw "
                      "--partition compute --module apptainer/1.4.5")
 def add_slurm(
@@ -581,13 +609,19 @@ def add_slurm(
     time_limit: Annotated[str, typer.Option(help="sbatch --time, for example 24:00:00 or "
                                                  "2-00:00:00 (provisional default)")
                           ] = "24:00:00",
-    mem: Annotated[str | None, typer.Option("--mem", help="sbatch --mem, for example 16G")
-                   ] = None,
+    mem: Annotated[str, typer.Option("--mem", help="sbatch --mem, the memory each job asks "
+                                     "for (provisional default)")] = DEFAULT_MEM_PER_JOB,
+    no_mem: Annotated[bool, typer.Option("--no-mem", help="Ask for no memory, so each job gets "
+                                         "the cluster's default, which can be very small")
+                      ] = False,
     gpus: Annotated[int, typer.Option("--gpus", help="GPUs each GPU job asks for")] = 0,
     gpu_type: Annotated[str | None, typer.Option(help="GPU type for --gres, for example "
                                                       "a100")] = None,
+    runtime: Annotated[str, typer.Option(help="apptainer, or enroot for a cluster that runs "
+                                              "containers with Pyxis (srun "
+                                              "--container-image)")] = "apptainer",
     module: Annotated[list[str] | None, typer.Option("--module", help="A module to load before "
-                                                     "Apptainer; repeat for several")] = None,
+                                                     "the job runs; repeat for several")] = None,
     mail: Annotated[str | None, typer.Option("--mail", help="Send Slurm's own email notices to "
                                                             "this address")] = None,
     mail_type: Annotated[list[str] | None, typer.Option(
@@ -596,9 +630,9 @@ def add_slurm(
     directive: Annotated[list[str] | None, typer.Option(
         "--directive", help="An extra #SBATCH option such as --qos=normal; repeat for "
                             "several")] = None,
-    image: Annotated[str | None, typer.Option(help="An absolute SIF path on the cluster; "
-                                                   "default: the one qcw targets image build "
-                                                   "makes")] = None,
+    image: Annotated[str | None, typer.Option(help="An absolute SIF path (apptainer) or .sqsh "
+                                                   "path (enroot) on the cluster; default: the "
+                                                   "one qcw targets image build makes")] = None,
     stub: StubOption = False, auto_reconnect: AutoReconnectOption = False,
     poll_seconds: Annotated[float | None, typer.Option(help="Seconds between checks of the "
                                                             "jobs, at least 120")] = None,
@@ -610,15 +644,18 @@ def add_slurm(
 ) -> None:
     if delayed_handover not in ("early", "at-start"):
         fail("--delayed-handover is early or at-start", EXIT_INPUT, as_json)
+    if runtime not in ("apptainer", "enroot"):
+        fail("--runtime is apptainer or enroot", EXIT_INPUT, as_json)
     slurm = {"partition": partition, "account": account, "time_limit": time_limit,
-             "mem_per_job": mem, "gpus_per_job": gpus, "gpu_type": gpu_type,
+             "mem_per_job": None if no_mem else mem, "gpus_per_job": gpus, "gpu_type": gpu_type,
              "extra_directives": directive or [],
              "delayed_handover": delayed_handover.replace("-", "_"),
              "mail": {"user": mail, "types": mail_type or ["END", "FAIL"]} if mail else None}
     body = {"name": name, "kind": "slurm", "engine": "stub" if stub else "real",
             "cpus_per_job": cpus_per_job, "max_concurrent": max_concurrent,
             "remote": _remote(host, port, user, root, key, no_agent, no_ssh_config, module,
-                              image, auto_reconnect, poll_seconds, slurm=slurm)}
+                              image, auto_reconnect, poll_seconds, runtime=runtime,
+                              slurm=slurm)}
     _created(actor, as_json, body)
 
 
@@ -784,7 +821,8 @@ def automation_check(name: Annotated[str, typer.Argument(help="Target name")],
 
 @image_app.command("build", help="Put the local engine image on a remote target over your "
                    "login, in the background; qcw targets show follows it. On a cluster the "
-                   "Apptainer build runs as a Slurm job. Example: qcw targets image build hpc")
+                   "build (apptainer build, or mksquashfs for enroot) runs as a Slurm job. "
+                   "Example: qcw targets image build hpc")
 def image_build(name: Annotated[str, typer.Argument(help="Target name")],
                 image: Annotated[str | None, typer.Option(
                     help="Local engine image; default: the `engine_image` setting")] = None,

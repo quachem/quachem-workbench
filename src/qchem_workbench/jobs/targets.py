@@ -4,8 +4,9 @@ A target's kind names the executor that runs its jobs: "local-docker" runs the e
 Docker on this computer; "stub" runs the stub engine (executors/stub.py), which writes labelled
 stand-in results without running a calculation (docs/decisions.md, "The demonstration
 target"); "ssh" is a Linux workstation reached over SSH; and "slurm" is a Slurm cluster reached
-over SSH whose jobs run the engine with Apptainer (spec section 3). Defaults marked
-"provisional" are the project's own technical choices, recorded in docs/decisions.md.
+over SSH whose jobs run the engine with Apptainer or with Pyxis and enroot (spec section 3).
+Defaults marked "provisional" are the project's own technical choices, recorded in
+docs/decisions.md.
 """
 
 import json
@@ -83,6 +84,13 @@ class MailConfig(BaseModel):
     types: tuple[MailType, ...] = Field(default=("END", "FAIL"), min_length=1)
 
 
+# Provisional: the memory a new Slurm target's jobs ask for (sbatch --mem). By the project's
+# estimate, 16 GB holds the frequency calculation of a molecule of about 50 atoms in a
+# triple-zeta basis set, and with the default 8 CPUs it is 2 GB per CPU, below the memory per
+# core of typical cluster nodes (docs/decisions.md, "Job memory").
+DEFAULT_MEM_PER_JOB = "16G"
+
+
 class SlurmConfig(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -90,7 +98,9 @@ class SlurmConfig(BaseModel):
     account: str | None = Field(default=None, pattern=SLURM_NAME_PATTERN)
     # Provisional: one day, the project's own choice for molecules of up to about 50 atoms.
     time_limit: str = Field(default="24:00:00", pattern=TIME_LIMIT_PATTERN)
-    mem_per_job: str | None = Field(default=None, pattern=MEMORY_PATTERN)
+    # Provisional (docs/decisions.md, "Job memory"). None sends no --mem, so the job gets the
+    # cluster's default, which can be as little as 500 MB.
+    mem_per_job: str | None = Field(default=DEFAULT_MEM_PER_JOB, pattern=MEMORY_PATTERN)
     gpus_per_job: int = Field(default=0, ge=0, le=8)
     gpu_type: str | None = Field(default=None, pattern=SLURM_NAME_PATTERN)
     mail: MailConfig | None = None
@@ -171,12 +181,15 @@ class RemoteConfig(BaseModel):
     use_agent: bool = True
     use_ssh_config: bool = True  # read ~/.ssh/config, for example for ProxyJump
     remote_root: str = Field(pattern=REMOTE_PATH_PATTERN, max_length=1024)
-    runtime: Literal["apptainer", "docker"] = "apptainer"
-    # An absolute SIF path (Apptainer) or an image reference (Docker) on the remote host. None:
-    # the image that `qcw targets image build` puts under <remote_root>/images.
+    # "enroot" runs jobs with Pyxis (srun --container-image) and only on a Slurm target.
+    runtime: Literal["apptainer", "docker", "enroot"] = "apptainer"
+    # An absolute SIF path (Apptainer), an absolute .sqsh path (enroot) or an image reference
+    # (Docker) on the remote host. None: the image that `qcw targets image build` puts under
+    # <remote_root>/images.
     image: str | None = Field(default=None, pattern=IMAGE_PATTERN)
     modules: tuple[str, ...] = Field(default=(), max_length=10)  # `module load` before the run
-    isolate_network: bool = True  # apptainer --net --network none
+    # apptainer --net --network none, or srun --container-unshare=net with enroot
+    isolate_network: bool = True
     # Reconnect by itself after a drop, never answering a prompt. Off by default: spec section
     # 3 opens no new unattended connections to an interactive login host.
     auto_reconnect: bool = False
@@ -208,7 +221,7 @@ class RemoteConfig(BaseModel):
         for module in value:
             if not re.fullmatch(MODULE_PATTERN, module):
                 raise ValueError(f"module {module!r} must be a plain module name such as "
-                                 "apptainer/1.4.5")
+                                 "apptainer/1.4.5 or gcc/13")
         return value
 
     @model_validator(mode="after")
@@ -266,11 +279,15 @@ class TargetConfig(BaseModel):
                 raise ValueError("an ssh target has no Slurm settings; use kind slurm")
             if self.remote.automation is not None:
                 raise ValueError("only a Slurm target can name an automation host")
+            if self.remote.runtime == "enroot":
+                raise ValueError("an ssh target runs the engine with Docker or Apptainer; "
+                                 "Pyxis and enroot run jobs only through Slurm")
             return self
         if self.remote.slurm is None:
             raise ValueError("a slurm target needs its Slurm settings")
-        if self.remote.runtime != "apptainer":
-            raise ValueError("a slurm target runs the engine with Apptainer")
+        if self.remote.runtime not in ("apptainer", "enroot"):
+            raise ValueError("a slurm target runs the engine with Apptainer or with Pyxis and "
+                             "enroot (runtime apptainer or enroot)")
         if self.cpus_per_job is None:
             raise ValueError("a slurm target must set cpus_per_job, the CPUs each job asks for")
         if self.gpu_devices is not None:
