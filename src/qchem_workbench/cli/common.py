@@ -3,10 +3,11 @@ client."""
 
 import errno
 import json
+import os
 import re
 from collections.abc import Callable
 from enum import StrEnum
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Annotated, Any, NoReturn
 
 import typer
@@ -170,6 +171,18 @@ def count_line(shown: int, total: int, offset: int, noun: str) -> str:
     if offset and shown:
         text += f", from number {offset + 1}"
     return text
+
+
+def folder_path(path: Path, as_json: bool, *, windows: bool = os.name == "nt") -> Path:
+    """The absolute form of a folder the researcher typed. On Windows a path such as
+    /qcw/projects has a root but no drive, and resolve() would silently place it on the
+    current drive (C:\qcw\projects); it is refused with the drive-letter form to use."""
+    if windows:
+        win = PureWindowsPath(str(path))
+        if win.root and not win.drive:
+            fail(f"{path} names no drive, so it would be created at the top of the current "
+                 f"drive; give the full path, for example C:{win}", EXIT_INPUT, as_json)
+    return path.resolve()
 
 
 def write_download(client, path: str, out: Path, force: bool, as_json: bool):
