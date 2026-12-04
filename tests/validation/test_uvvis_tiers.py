@@ -155,8 +155,7 @@ def test_uv_vis_a1_with_no_reference_data_runs_nothing_and_says_so():
     assert calls == []
     assert section["rows"] == []
     assert section["no_reference_data"] == NO_A1_DATA == (
-        "no reference data yet: the Sarkar et al. 2021 supporting-information tables are still "
-        "to be transcribed")
+        "no reference data: the run has no tier A1 cases")
 
 
 def test_uv_vis_a1_passes_states_within_0_02_ev_and_0_005_in_oscillator_strength(fake_run_uv):
@@ -376,7 +375,7 @@ def _smoke_results(tmp_path, fake_run_uv):
     return run_profile(PROFILES["smoke"], _TextFetcher(tmp_path), runner, ("uv-vis",))
 
 
-def test_the_smoke_profile_runs_its_uv_vis_a0_jobs_and_skips_a1_without_reference_data(
+def test_the_smoke_profile_runs_its_uv_vis_a0_jobs_and_the_a1_formaldehyde_case(
         tmp_path, fake_run_uv):
     results = _smoke_results(tmp_path, fake_run_uv)
     assert results["schema"] == RESULTS_SCHEMA
@@ -384,9 +383,10 @@ def test_the_smoke_profile_runs_its_uv_vis_a0_jobs_and_skips_a1_without_referenc
     assert [(r["molecule"], r["method"], r["solvent"], r["passed"])
             for r in section["a0"]["rows"]] == [("formaldehyde", "cam-b3lyp", None, True),
                                                 ("formaldehyde", "cam-b3lyp", "ethanol", True)]
-    assert section["a1"]["rows"] == []
-    assert section["a1"]["no_reference_data"] == NO_A1_DATA
-    assert section["a1"]["skipped_cases"] == ["formaldehyde"]
+    assert [(r["molecule"], r["method"], r["basis"]) for r in section["a1"]["rows"]] == [
+        ("formaldehyde", "b3lyp", "aug-cc-pvtz"), ("formaldehyde", "pbe0", "aug-cc-pvtz"),
+        ("formaldehyde", "cam-b3lyp", "aug-cc-pvtz")]
+    assert "no_reference_data" not in section["a1"]
     [plan] = section["b"]["plans"]
     assert (plan["method"], plan["basis"], [r["molecule"] for r in plan["rows"]]) == (
         "cam-b3lyp", "def2-tzvp", ["formaldehyde"])
@@ -399,14 +399,69 @@ def test_a_profile_that_names_an_unknown_uv_vis_molecule_is_rejected(tmp_path, f
         run_profile(profile, _TextFetcher(tmp_path), runner, ("uv-vis",))
 
 
+def test_the_smoke_profile_without_an_a1_data_file_skips_a1_and_names_its_cases(
+        tmp_path, fake_run_uv, monkeypatch):
+    monkeypatch.setattr("qchem_workbench.validation.suite.load_a1_entries", lambda: None)
+    section = _smoke_results(tmp_path, fake_run_uv)["tiers"]["uv-vis"]
+    assert section["a1"]["rows"] == []
+    assert section["a1"]["no_reference_data"] == NO_A1_DATA
+    assert section["a1"]["skipped_cases"] == ["formaldehyde"]
+
+
 def test_the_report_states_that_tier_a1_has_no_reference_data_and_the_frozen_core_difference(
-        tmp_path, fake_run_uv):
+        tmp_path, fake_run_uv, monkeypatch):
+    monkeypatch.setattr("qchem_workbench.validation.suite.load_a1_entries", lambda: None)
     text = render_report(_smoke_results(tmp_path, fake_run_uv))
     assert "## UV-Vis, tier A0: CPU against GPU" in text
     assert "## UV-Vis, tier A1: published TDDFT excitations" in text
     assert f"Tier A1 ran no jobs because there is {NO_A1_DATA}." in text
     assert "the workbench correlates all electrons" in text
     assert "| formaldehyde | cam-b3lyp | ethanol |" in text
+
+
+def _committed_a1():
+    from qchem_workbench.validation.uvvis import load_a1_entries
+    return {c["id"]: c for c in load_a1_entries()}
+
+
+def test_the_committed_uv_vis_a1_data_holds_ten_cases_whose_geometries_are_cited_sources():
+    cases = _committed_a1()
+    assert list(cases) == ["formaldehyde", "ethylene", "ketene", "diazomethane", "diazirine",
+                           "cf2", "silylidene", "cyclopropene", "thioformaldehyde", "hcf"]
+    assert sum(len(c["state"]) for c in cases.values()) == 79
+    sources = load_sources()
+    assert all(sources[c["source"]].dataset == "quest" for c in cases.values())
+    assert {s["method"] for c in cases.values() for s in c["state"]} == {
+        "b3lyp", "pbe0", "cam-b3lyp"}
+
+
+def test_the_committed_uv_vis_a1_formaldehyde_states_are_sarkar_tables_s6_and_s12():
+    states = [(s["irrep"], s["index"], s["energy_ev"], s["oscillator_strength"])
+              for s in _committed_a1()["formaldehyde"]["state"] if s["method"] == "cam-b3lyp"]
+    assert states == [("A2", 1, 3.914, 0.0), ("B2", 1, 6.885, 0.019), ("B2", 2, 7.750, 0.036),
+                      ("A1", 1, 7.777, 0.045), ("A1", 2, 9.328, 0.125)]
+
+
+def test_the_committed_uv_vis_a1_data_leaves_out_the_two_misprinted_values():
+    cases = _committed_a1()
+    formaldehyde = {(s["method"], s["irrep"], s["index"]) for s in cases["formaldehyde"]["state"]}
+    ethylene = {(s["method"], s["irrep"]) for s in cases["ethylene"]["state"]}
+    assert ("b3lyp", "B2", 1) not in formaldehyde and ("pbe0", "B2", 1) in formaldehyde
+    assert ("pbe0", "B1u") not in ethylene and ("b3lyp", "B1u") in ethylene
+
+
+def test_the_committed_uv_vis_a1_thioformaldehyde_rydberg_state_is_named_b2_as_in_questdb():
+    [state] = [s for s in _committed_a1()["thioformaldehyde"]["state"]
+               if s["method"] == "pbe0" and s["label"].startswith("1B2")]
+    assert (state["irrep"], state["energy_ev"], state["oscillator_strength"]) == (
+        "B2", 5.647, 0.006)
+
+
+def test_the_committed_uv_vis_a1_cases_read_with_their_methods_in_file_order(tmp_path):
+    entries = list(_committed_a1().values())
+    cases = read_a1_cases(entries, load_sources(), _TextFetcher(tmp_path).file)
+    assert [c.methods() for c in cases] == [["b3lyp", "pbe0", "cam-b3lyp"]] * 10
+    assert {c.basis for c in cases} == {"aug-cc-pvtz"}
 
 
 def test_the_report_lists_the_a1_states_beside_their_references(fake_run_uv):
@@ -614,6 +669,53 @@ def test_the_committed_uv_vis_c_data_loads_and_cites_its_dataset():
     assert len({e.id for e in entries}) == len(entries)
     assert "jacquemin2009" in C_FILE.read_text(encoding="utf-8")
     assert "jacquemin2009" in load_datasets()
+
+
+def test_a_uv_vis_c_entry_given_in_ev_keeps_that_value_and_converts_it_to_nm(tmp_path):
+    from qchem_workbench.validation.uvvis import load_c_entries
+    path = tmp_path / "c.toml"
+    path.write_text(_C_TOML.replace("lambda_max_nm = 400.0", "measured_ev = 2.55").format(
+        solvent="ethanol", source="Ref. 1", band="lowest bright"), encoding="utf-8")
+    [entry] = load_c_entries(path)
+    assert entry.measured_ev == 2.55 and entry.energy_ev() == 2.55
+    assert entry.lambda_max_nm == pytest.approx(486.2125428753)
+
+
+@pytest.mark.parametrize("value", ["", "lambda_max_nm = 400.0\nmeasured_ev = 3.1"])
+def test_a_uv_vis_c_entry_with_neither_or_both_values_is_refused(tmp_path, value):
+    from qchem_workbench.validation.uvvis import load_c_entries
+    path = tmp_path / "c.toml"
+    path.write_text(_C_TOML.replace("lambda_max_nm = 400.0", value).format(
+        solvent="ethanol", source="Ref. 1", band="lowest bright"), encoding="utf-8")
+    with pytest.raises(ValueError, match="either measured_ev or lambda_max_nm"):
+        load_c_entries(path)
+
+
+def test_uv_vis_c_compares_with_the_measured_value_in_ev_when_the_entry_gives_one(make_result):
+    from qchem_workbench.validation.uvvis import ExperimentEntry, run_uvvis_c
+    entry = ExperimentEntry(id="a", name="a", smiles="O=Cc1ccccc1", solvent="ethanol",
+                            lambda_max_nm=486.2125428753, source="Ref. 1", measured_ev=2.55)
+    states = {"a gas": [(2.70, 0.4)], "a solvent": [(2.60, 0.5)]}
+    [row] = run_uvvis_c(_c_run(make_result, states), [entry])["rows"]
+    assert row["measured_ev"] == 2.55
+    assert row["gas"]["deviation_ev"] == pytest.approx(0.15)
+    assert row["pcm"]["deviation_ev"] == pytest.approx(0.05)
+
+
+def test_the_committed_uv_vis_c_data_holds_30_molecules_from_the_jacquemin_2009_si():
+    from qchem_workbench.validation.uvvis import load_c_entries
+    entries = {e.id: e for e in load_c_entries()}
+    assert len(entries) == 30
+    assert len({e.solvent for e in entries.values()}) == 8
+    aq = entries["aq_1_nh2"]
+    assert (aq.solvent, aq.measured_ev, aq.smiles) == (
+        "ethanol", 2.55, "Nc1cccc2C(=O)c3ccccc3C(=O)c12")
+    assert aq.source.startswith("J. Fabian and M. Nepras, Coll. Czech. Chem. Comm. 45, 2605")
+    assert "SI Table IX, row 1-NH2, ref. 22" in aq.source
+    ni = entries["ni_4_nhme_me"]
+    assert (ni.solvent, ni.measured_ev) == ("ethanol", 2.84)
+    assert (entries["ab_4_cn"].solvent, entries["ab_4_cn"].measured_ev) == ("acetonitrile", 3.86)
+    assert (entries["co_7_oh"].solvent, entries["co_7_oh"].measured_ev) == ("water", 3.83)
 
 
 def test_the_workstation_and_full_profiles_run_every_uv_vis_c_molecule():

@@ -1,21 +1,303 @@
 # Tier C of the UV-Vis validation: measured band maxima in solution (dataset jacquemin2009 in
 # sources.toml). The values come from the experimental set of D. Jacquemin, V. Wathelet,
 # E. A. Perpete and C. Adamo, J. Chem. Theory Comput. 2009, 5, 2420
-# (https://doi.org/10.1021/ct900298e), each with the primary reference that paper gives for it.
-# The paper's TD-DFT values are not used.
+# (https://doi.org/10.1021/ct900298e), supporting information ct900298e_si_001.pdf
+# (https://pubs.acs.org/doi/suppl/10.1021/ct900298e, read 2026-12-03, SHA-256
+# 92c83e0e7cdb9bdc2f3926564be463021a0dcef55c23b555293341258ea1a690), column "Experiment" of
+# Tables VII to X, XV and XVI, each with the primary reference the table's column "Reference"
+# gives, as the SI's reference list spells it. The SI tabulates the band maxima in eV to two
+# decimals, so each entry gives measured_ev and the tier converts it to nm for the report. The
+# paper's TD-DFT values are not used.
 #
 # Each entry:
 #   id, name        the molecule's id in the report and its name
-#   smiles          the structure the tier optimises with the default ground-state method
-#   solvent         the solvent of the measurement, a name core/solvents.py accepts
-#   lambda_max_nm   the measured band maximum in nm
-#   source          the primary reference, as Jacquemin et al. 2009 give it
+#   smiles          the structure the tier optimises with the default ground-state method; each
+#                   was checked against PubChem's structure for the name where PubChem has one
+#   solvent         the solvent of the measurement, a name core/solvents.py accepts (the SI's
+#                   acronyms: EtOH ethanol, MeOH methanol, ACN acetonitrile, CH cyclohexane,
+#                   DCM dichloromethane, CHL chloroform, Hex hexane, Wat water)
+#   measured_ev     the measured band maximum in eV, as the SI gives it
+#   source          the primary reference, then the SI table, its row and the reference number
 #   band            "lowest bright": the tier compares it with the lowest computed singlet
 #                   state whose oscillator strength is at least 0.1 (provisional rule)
 #
-# Selection (plan 2026-11-28, Task 19): 30 rigid closed-shell organic molecules with one clear
-# lowest bright band, at most 30 atoms, elements of core/elements.py, spread over at least five
-# solvents and five dye families. The entries are still to be transcribed: the table in the
-# paper or its supporting information that holds the experimental values is not yet identified
-# (docs/decisions.md, "UV-Vis references and their programs"). Until then the tier runs no jobs
-# and the report says so.
+# Selection (plan 2026-11-28, Task 19): 30 rigid closed-shell organic molecules of at most 30
+# atoms in six dye families: anthraquinones (Table IX, 8), azobenzenes (Table VII, main pi-pi*
+# band of the E isomer, 6), coumarins in their neutral enol form (Table X, 5),
+# 1,4-naphthoquinones (Table XVI, 4), 1,8-naphthalimides (Table XV, 5) and acridines (Table
+# VIII, 2), measured in eight solvents. The anthraquinones are hydroxy, methoxy and amino
+# derivatives, whose first significant absorption is a strong charge-transfer band. Unsubstituted
+# anthraquinone and 1,4-naphthoquinone and their alkyl derivatives are left out, because their
+# first significant band is weak and lies close to dark n-pi* states. Molecules above 30 atoms,
+# cations, anions, tautomer-prone hydroxy-amino quinones and the acridines measured in water
+# (proflavine and 9-aminoacridine, which are protonated near neutral pH) are left out.
+
+[[molecule]]
+id = "aq_1_oh"
+name = "1-hydroxyanthraquinone"
+smiles = "Oc1cccc2C(=O)c3ccccc3C(=O)c12"
+solvent = "ethanol"
+measured_ev = 3.08
+source = "R. H. Thomson, Naturally Occurring Quinones, 2nd ed. (Academic Press, London, 1971) (SI Table IX, row 1-OH, ref. 18)"
+band = "lowest bright"
+
+[[molecule]]
+id = "aq_1_nh2"
+name = "1-aminoanthraquinone"
+smiles = "Nc1cccc2C(=O)c3ccccc3C(=O)c12"
+solvent = "ethanol"
+measured_ev = 2.55
+source = "J. Fabian and M. Nepras, Coll. Czech. Chem. Comm. 45, 2605 (1980) (SI Table IX, row 1-NH2, ref. 22)"
+band = "lowest bright"
+
+[[molecule]]
+id = "aq_2_nh2"
+name = "2-aminoanthraquinone"
+smiles = "Nc1ccc2C(=O)c3ccccc3C(=O)c2c1"
+solvent = "ethanol"
+measured_ev = 2.76
+source = "J. Fabian and M. Nepras, Coll. Czech. Chem. Comm. 45, 2605 (1980) (SI Table IX, row 2-NH2, ref. 22)"
+band = "lowest bright"
+
+[[molecule]]
+id = "aq_2_oh"
+name = "2-hydroxyanthraquinone"
+smiles = "Oc1ccc2C(=O)c3ccccc3C(=O)c2c1"
+solvent = "ethanol"
+measured_ev = 3.28
+source = "R. H. Thomson, Naturally Occurring Quinones, 2nd ed. (Academic Press, London, 1971) (SI Table IX, row 2-OH, ref. 18)"
+band = "lowest bright"
+
+[[molecule]]
+id = "aq_1_ome"
+name = "1-methoxyanthraquinone"
+smiles = "COc1cccc2C(=O)c3ccccc3C(=O)c12"
+solvent = "ethanol"
+measured_ev = 3.28
+source = "R. H. Thomson, Naturally Occurring Quinones, 2nd ed. (Academic Press, London, 1971) (SI Table IX, row 1-OMe, ref. 18)"
+band = "lowest bright"
+
+[[molecule]]
+id = "aq_1_8_oh"
+name = "1,8-dihydroxyanthraquinone"
+smiles = "Oc1cccc2C(=O)c3cccc(O)c3C(=O)c12"
+solvent = "ethanol"
+measured_ev = 2.89
+source = "R. C. Weast, Handbook of Chemistry and Physics, 51st ed. (The Chemical Rubber Company, Cleveland, 1970); R. H. Thomson, Naturally Occurring Quinones, 2nd ed. (Academic Press, London, 1971) (SI Table IX, row 1,8-OH, ref. 12, 18)"
+band = "lowest bright"
+
+[[molecule]]
+id = "aq_1_4_oh"
+name = "1,4-dihydroxyanthraquinone"
+smiles = "Oc1ccc(O)c2C(=O)c3ccccc3C(=O)c12"
+solvent = "ethanol"
+measured_ev = 2.58
+source = "R. H. Thomson, Naturally Occurring Quinones, 2nd ed. (Academic Press, London, 1971) (SI Table IX, row 1,4-OH, ref. 18)"
+band = "lowest bright"
+
+[[molecule]]
+id = "aq_1_4_nh2"
+name = "1,4-diaminoanthraquinone"
+smiles = "Nc1ccc(N)c2C(=O)c3ccccc3C(=O)c12"
+solvent = "ethanol"
+measured_ev = 2.09
+source = "R. C. Weast, Handbook of Chemistry and Physics, 51st ed. (The Chemical Rubber Company, Cleveland, 1970) (SI Table IX, row 1,4-NH2, ref. 12)"
+band = "lowest bright"
+
+[[molecule]]
+id = "ab_h"
+name = "(E)-azobenzene"
+smiles = "c1ccc(cc1)/N=N/c1ccccc1"
+solvent = "ethanol"
+measured_ev = 3.87
+source = "P. H. Gore and O. H. Wheeler, J. Org. Chem. 26, 3295 (1961) (SI Table VII, row None, ref. 5)"
+band = "lowest bright"
+
+[[molecule]]
+id = "ab_4_cn"
+name = "(E)-4-cyanoazobenzene"
+smiles = "N#Cc1ccc(cc1)/N=N/c1ccccc1"
+solvent = "acetonitrile"
+measured_ev = 3.86
+source = "B. Uno, Y. Matsuhisa, K. Kano and T. Kubota, Chem. Pharm. Bull. 32, 1691 (1984) (SI Table VII, row 4-CN, ref. 6)"
+band = "lowest bright"
+
+[[molecule]]
+id = "ab_4_cl"
+name = "(E)-4-chloroazobenzene"
+smiles = "Clc1ccc(cc1)/N=N/c1ccccc1"
+solvent = "cyclohexane"
+measured_ev = 3.83
+source = "J. Fabian and H. Hartmann, Light Absorption of Organic Colorants (Springer-Verlag, Berlin, 1980) (SI Table VII, row 4-Cl, ref. 7)"
+band = "lowest bright"
+
+[[molecule]]
+id = "ab_4_nh2"
+name = "(E)-4-aminoazobenzene"
+smiles = "Nc1ccc(cc1)/N=N/c1ccccc1"
+solvent = "methanol"
+measured_ev = 3.21
+source = "F. J. Green, The Sigma-Aldrich Handbook of Stains, Dyes and Indicators (Aldrich, Milwaukee, 1990) (SI Table VII, row 4-NH2, ref. 11)"
+band = "lowest bright"
+
+[[molecule]]
+id = "ab_4_no2"
+name = "(E)-4-nitroazobenzene"
+smiles = "O=[N+]([O-])c1ccc(cc1)/N=N/c1ccccc1"
+solvent = "ethanol"
+measured_ev = 3.71
+source = "J. Fabian and H. Hartmann, Light Absorption of Organic Colorants (Springer-Verlag, Berlin, 1980); P. P. Birnbaum, J. H. Linford and D. W. G. Style, Trans. Faraday Soc. 49, 735 (1953); R. C. Weast, Handbook of Chemistry and Physics, 51st ed. (The Chemical Rubber Company, Cleveland, 1970); R. M. Christie, Colour Chemistry (The Royal Society of Chemistry, Cambridge, 1991), p. 228; J. Kleps and T. Prot, Roczniki Chemii 48, 1525 (1974); J. Griffiths, Colour and Constitution of Organic Molecules (Academic Press, London, 1976) (SI Table VII, row 4-NO2, ref. 7, 10, 12, 13, 14, 15)"
+band = "lowest bright"
+
+[[molecule]]
+id = "ab_4_ome"
+name = "(E)-4-methoxyazobenzene"
+smiles = "COc1ccc(cc1)/N=N/c1ccccc1"
+solvent = "ethanol"
+measured_ev = 3.60
+source = "P. H. Gore and O. H. Wheeler, J. Org. Chem. 26, 3295 (1961); R. C. Weast, Handbook of Chemistry and Physics, 51st ed. (The Chemical Rubber Company, Cleveland, 1970) (SI Table VII, row 4-OMe, ref. 5, 12)"
+band = "lowest bright"
+
+[[molecule]]
+id = "co_h"
+name = "coumarin"
+smiles = "O=c1ccc2ccccc2o1"
+solvent = "ethanol"
+measured_ev = 4.00
+source = "B. K. Ganguly and P. Bagchi, J. Org. Chem. 21, 1415 (1956); C. E. Wheelcock, J. Am. Chem. Soc. 81, 1348 (1959); B. N. Mattoo, Trans. Faraday Soc. 1184 (1956); B. S. Kirkiacharian, M. Ptak and C. Helene, C. R. Acad. Sc. Paris, Ser. C 266, 1548 (1968); J. J. Aaron, M. Buna, C. Parkanyi, M. S. Antonious, A. T. Tine and L. Cisse, J. Fluoresc. 5, 337 (1995) (SI Table X, row None (first row), ref. 25, 26, 27, 28, 29)"
+band = "lowest bright"
+
+[[molecule]]
+id = "co_7_oh"
+name = "7-hydroxycoumarin"
+smiles = "Oc1ccc2ccc(=O)oc2c1"
+solvent = "water"
+measured_ev = 3.83
+source = "T. Moriya, Bull. Chem. Soc. Jpn. 61, 1873 (1988); S. Kumar, V. C. Rao and R. C. Rastogi, Spectrochim. Acta A 57, 41 (2001); J. R. Heldt, J. Helds, M. Ston and H. A. Diehl, Spectrochim. Acta A 51, 1549 (1995); K. Azuma, S. Suzuki, S. Uchiyama, T. Kajiro, T. Santa and K. Imai, Photochem. Photobiol. Sci. 2, 443 (2003) (SI Table X, row 7-OH, ref. 32, 33, 34, 35)"
+band = "lowest bright"
+
+[[molecule]]
+id = "co_7_ome"
+name = "7-methoxycoumarin"
+smiles = "COc1ccc2ccc(=O)oc2c1"
+solvent = "water"
+measured_ev = 3.83
+source = "J. R. Heldt, J. Helds, M. Ston and H. A. Diehl, Spectrochim. Acta A 51, 1549 (1995); K. Azuma, S. Suzuki, S. Uchiyama, T. Kajiro, T. Santa and K. Imai, Photochem. Photobiol. Sci. 2, 443 (2003) (SI Table X, row 7-OMe, ref. 34, 35)"
+band = "lowest bright"
+
+[[molecule]]
+id = "co_6_7_oh"
+name = "6,7-dihydroxycoumarin"
+smiles = "Oc1cc2ccc(=O)oc2cc1O"
+solvent = "methanol"
+measured_ev = 3.56
+source = "D. G. Crosby and R. V. Berthold, Anal. Biochem. 4, 349 (1962) (SI Table X, row 6,7-OH, ref. 37)"
+band = "lowest bright"
+
+[[molecule]]
+id = "co_3_cn_7_oh"
+name = "3-cyano-7-hydroxycoumarin"
+smiles = "N#Cc1cc2ccc(O)cc2oc1=O"
+solvent = "methanol"
+measured_ev = 3.49
+source = "O. S. Wolfbeis, Z. Naturforsch. A 32, 1065 (1977) (SI Table X, row 3-CN,7-OH, ref. 38)"
+band = "lowest bright"
+
+[[molecule]]
+id = "nq_2_3_cl"
+name = "2,3-dichloro-1,4-naphthoquinone"
+smiles = "ClC1=C(Cl)C(=O)c2ccccc2C1=O"
+solvent = "methanol"
+measured_ev = 3.68
+source = "J. G. Grasselli, Atlas of Spectral Data and Physical Constants for Organic Compounds (The Chemical Rubber Company, Cleveland, 1973) (SI Table XVI, row 2,3-Cl, ref. 20)"
+band = "lowest bright"
+
+[[molecule]]
+id = "nq_5_nh2"
+name = "5-amino-1,4-naphthoquinone"
+smiles = "Nc1cccc2C(=O)C=CC(=O)c12"
+solvent = "cyclohexane"
+measured_ev = 2.56
+source = "K. Y. Chu and J. Griffiths, J. Chem. Res. 180 (1978) (SI Table XVI, row 5-NH2, ref. 90)"
+band = "lowest bright"
+
+[[molecule]]
+id = "nq_5_ome"
+name = "5-methoxy-1,4-naphthoquinone"
+smiles = "COc1cccc2C(=O)C=CC(=O)c12"
+solvent = "chloroform"
+measured_ev = 3.13
+source = "R. H. Thomson, Naturally Occurring Quinones, 2nd ed. (Academic Press, London, 1971); I. Singh, R. T. Ogata, R. E. Moore, C. W. J. Chang and P. J. Scheuer, Tetrahedron 24, 6053 (1968) (SI Table XVI, row 5-OMe, ref. 18, 89)"
+band = "lowest bright"
+
+[[molecule]]
+id = "nq_2_nhme_3_cl"
+name = "2-chloro-3-(methylamino)-1,4-naphthoquinone"
+smiles = "CNC1=C(Cl)C(=O)c2ccccc2C1=O"
+solvent = "cyclohexane"
+measured_ev = 2.73
+source = "K. Y. Chu and J. Griffiths, J. Chem. Soc. Perkin Trans. 1, 1083 (1978) (SI Table XVI, row 2-NHMe,3-Cl, ref. 91)"
+band = "lowest bright"
+
+[[molecule]]
+id = "ni_h"
+name = "1,8-naphthalimide"
+smiles = "O=C1NC(=O)c2cccc3cccc1c23"
+solvent = "n-hexane"
+measured_ev = 3.60
+source = "V. Wintgens, P. Valat, J. Kossanyi, L. Biczok, A. Demeter and T. Berces, J. Chem. Soc. Faraday Trans. 90, 411 (1994) (SI Table XV, row 9-H, ref. 86)"
+band = "lowest bright"
+
+[[molecule]]
+id = "ni_me"
+name = "N-methyl-1,8-naphthalimide"
+smiles = "CN1C(=O)c2cccc3cccc(C1=O)c23"
+solvent = "n-hexane"
+measured_ev = 3.63
+source = "V. Wintgens, P. Valat, J. Kossanyi, L. Biczok, A. Demeter and T. Berces, J. Chem. Soc. Faraday Trans. 90, 411 (1994) (SI Table XV, row 9-Me, ref. 86)"
+band = "lowest bright"
+
+[[molecule]]
+id = "ni_3_oh_me"
+name = "3-hydroxy-N-methyl-1,8-naphthalimide"
+smiles = "CN1C(=O)c2cc(O)cc3cccc(C1=O)c23"
+solvent = "dichloromethane"
+measured_ev = 3.42
+source = "L. Niczok, P. Valat and V. Wintgens, Phys. Chem. Chem. Phys. 1, 4759 (1999) (SI Table XV, row 3-OH, 9-Me, ref. 88)"
+band = "lowest bright"
+
+[[molecule]]
+id = "ni_4_oh_me"
+name = "4-hydroxy-N-methyl-1,8-naphthalimide"
+smiles = "CN1C(=O)c2ccc(O)c3cccc(C1=O)c23"
+solvent = "dichloromethane"
+measured_ev = 3.30
+source = "L. Niczok, P. Valat and V. Wintgens, Phys. Chem. Chem. Phys. 1, 4759 (1999) (SI Table XV, row 4-OH, 9-Me, ref. 88)"
+band = "lowest bright"
+
+[[molecule]]
+id = "ni_4_nhme_me"
+name = "4-(methylamino)-N-methyl-1,8-naphthalimide"
+smiles = "CNc1ccc2C(=O)N(C)C(=O)c3cccc1c23"
+solvent = "ethanol"
+measured_ev = 2.84
+source = "M. S. Alexiou, V. Tychopoulos, S. Ghorbanian, J. H. P. Tyman, R. G. Brown and P. I. Brittain, J. Chem. Soc. Perkin Trans. 2, 837 (1990) (SI Table XV, row 4-NHMe, 9-Me, ref. 87)"
+band = "lowest bright"
+
+[[molecule]]
+id = "acr_h"
+name = "acridine"
+smiles = "c1ccc2nc3ccccc3cc2c1"
+solvent = "ethanol"
+measured_ev = 3.53
+source = "H. H. Perkampus, UV/Vis Atlas of Organic Compounds, 2nd ed. (VCH, Weinheim, 1992) (SI Table VIII, row N, CH; None (first row), ref. 17)"
+band = "lowest bright"
+
+[[molecule]]
+id = "acr_one"
+name = "9(10H)-acridone"
+smiles = "O=c1c2ccccc2[nH]c2ccccc12"
+solvent = "ethanol"
+measured_ev = 3.94
+source = "H. H. Perkampus, UV/Vis Atlas of Organic Compounds, 2nd ed. (VCH, Weinheim, 1992) (SI Table VIII, row O, NH; None, ref. 17)"
+band = "lowest bright"

@@ -35,13 +35,13 @@ terms_source = "https://github.com/pfloos/QUESTDB/blob/dc2ce7b5b26f9763c808cd06d
 
 [dataset.sarkar2021]
 citation = "R. Sarkar, M. Boggio-Pasqua, P.-F. Loos and D. Jacquemin, Benchmarking TD-DFT and Wave Function Methods for Oscillator Strengths and Excited-State Dipole Moments, J. Chem. Theory Comput. 2021, 17, 1117-1132, https://doi.org/10.1021/acs.jctc.0c01228 (TD-DFT values computed by the authors with Gaussian 16, Revision A.03, in aug-cc-pVTZ at CC3/aug-cc-pVTZ geometries, which QUESTDB also holds)"
-terms = "Published values transcribed into validation/data/uvvis_sarkar_a1.toml with this citation; the paper is not redistributed."
-terms_source = "https://doi.org/10.1021/acs.jctc.0c01228"
+terms = "Published values from supporting-information Tables S6 and S12 transcribed into validation/data/uvvis_sarkar_a1.toml with this citation; the paper and its supporting information are not redistributed."
+terms_source = "https://pubs.acs.org/doi/suppl/10.1021/acs.jctc.0c01228"
 
 [dataset.jacquemin2009]
 citation = "D. Jacquemin, V. Wathelet, E. A. Perpète and C. Adamo, Extensive TD-DFT Benchmark: Singlet-Excited States of Organic Molecules, J. Chem. Theory Comput. 2009, 5, 2420-2435, https://doi.org/10.1021/ct900298e (experimental values with their primary references)"
-terms = "Experimental band maxima and solvents transcribed into validation/data/uvvis_experiment.toml with this citation and each value's primary reference; the paper's TD-DFT values are not used."
-terms_source = "https://doi.org/10.1021/ct900298e"
+terms = "Experimental band maxima and solvents from the supporting information's Experiment columns transcribed into validation/data/uvvis_experiment.toml with this citation and each value's primary reference; the paper's TD-DFT values are not used, and the paper and its supporting information are not redistributed."
+terms_source = "https://pubs.acs.org/doi/suppl/10.1021/ct900298e"
 
 # GMTKN55 serves these files over HTTP only: HTTPS connections to www.thch.uni-bonn.de were
 # refused on 2026-11-24. The recorded checksums protect the downloads.

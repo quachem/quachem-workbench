@@ -1,0 +1,717 @@
+# Tier A1 of the UV-Vis validation: published TD-DFT excitations (dataset sarkar2021 in
+# sources.toml). R. Sarkar, M. Boggio-Pasqua, P.-F. Loos and D. Jacquemin, J. Chem. Theory
+# Comput. 2021, 17, 1117, https://doi.org/10.1021/acs.jctc.0c01228, supporting information
+# ct0c01228_si_001.pdf (https://pubs.acs.org/doi/suppl/10.1021/acs.jctc.0c01228, read
+# 2026-12-03, SHA-256 5c616408baee83c7b737d8ca42a75d03b0d846175f52ee1e89421677b2e53969).
+# The authors computed these values with Gaussian 16 in aug-cc-pVTZ; the workbench never runs
+# Gaussian and uses the published numbers as cited reference data.
+#
+# energy_ev            Table S6 (vertical transition energies, aug-cc-pVTZ), columns B3LYP,
+#                      PBE0 and CAM-B3LYP.
+# oscillator_strength  Table S12 (TD-DFT oscillator strengths, aug-cc-pVTZ), length gauge (LG).
+#                      Table S12 omits the states whose transition is dipole-forbidden by
+#                      symmetry (A2 in C2v); they are entered as 0.000.
+# irrep, index         The state's irreducible representation in Mulliken's axis convention and
+#                      its position in energy order among the excited singlets of that
+#                      representation, taken from QUESTDB's labels of the same states (Veril et
+#                      al., WIREs Comput. Mol. Sci. 2021, 11, e1517, commit
+#                      dc2ce7b5b26f9763c808cd06d7abd3de06974b6f, data/json/MAIN). The positions
+#                      assume that each listed state is the lowest of its representation not
+#                      listed before it, as in QUESTDB; a TD-DFT calculation that orders them
+#                      differently shows as a difference (validation/uvvis.py, MATCHING_NOTE).
+# label                QUESTDB's state, its excitation type and its valence or Rydberg nature.
+# source               The QUESTDB XYZ file of the case's structure. The coordinates in SI
+#                      section S7 (CC3(full)/aug-cc-pVTZ, bohr) agree with these files to 1.3e-6
+#                      angstrom in every interatomic distance.
+#
+# Selection (plan 2026-11-28, Task 1, Step 2): ten molecules of Tables S6 and S12 whose point
+# group is abelian, so the engine can label their states (validation/symmetry_labels.py):
+# formaldehyde (smoke profile), ethylene, ketene, diazomethane, diazirine, CF2, silylidene,
+# cyclopropene, thioformaldehyde and HCF. The linear molecules of the tables (BF, BH, CO, N2,
+# HCl) are left out, because the engine does not label states in linear point groups and
+# matching by position would have to count the degenerate components of each state. Every
+# state the two tables list for the ten molecules is transcribed, Rydberg states included,
+# because tier A1 reproduces the same TD-DFT calculation in the same basis set.
+#
+# Corrections and omissions, each checked against QUESTDB and the other columns of Table S6:
+# - Thioformaldehyde n-3s: Tables S6 and S12 print B1. QUESTDB labels the state 1B2 (5.917 eV),
+#   and an excitation from sulfur's in-plane lone pair to 3s is B2 when x is perpendicular to
+#   the molecular plane (Mulliken) and the SI coordinates place the molecule in the yz plane.
+# - Formaldehyde 1B2 with B3LYP: Table S6 prints 4.483 eV, 2.2 eV below PBE0 (6.734) and
+#   CAM-B3LYP (6.885) for the same state, so it is taken as a misprint and left out.
+# - Ethylene 1B1u with PBE0: Table S6 prints 5.507 eV, 1.9 eV below B3LYP (7.385) and CAM-B3LYP
+#   (7.462), so it is taken as a misprint and left out.
+
+[[case]]
+id = "formaldehyde"
+source = "quest/xyz/formaldehyde_1.xyz"
+
+[[case.state]]
+method = "b3lyp"
+irrep = 'A2'
+index = 1
+label = "1A2 n-pi* (valence)"
+energy_ev = 3.918
+oscillator_strength = 0.000  # dipole-forbidden by symmetry; Table S12 omits it
+# b3lyp 1B2 n-3s (Rydberg): left out, Table S6 prints 4.483 eV (see header)
+
+[[case.state]]
+method = "b3lyp"
+irrep = 'B2'
+index = 2
+label = "2B2 n-3p (Rydberg)"
+energy_ev = 7.471
+oscillator_strength = 0.026
+
+[[case.state]]
+method = "b3lyp"
+irrep = 'A1'
+index = 1
+label = "2A1 n-3p (Rydberg)"
+energy_ev = 7.305
+oscillator_strength = 0.038
+
+[[case.state]]
+method = "b3lyp"
+irrep = 'A1'
+index = 2
+label = "3A1 pi-pi* (valence)"
+energy_ev = 9.178
+oscillator_strength = 0.102
+
+[[case.state]]
+method = "pbe0"
+irrep = 'A2'
+index = 1
+label = "1A2 n-pi* (valence)"
+energy_ev = 3.926
+oscillator_strength = 0.000  # dipole-forbidden by symmetry; Table S12 omits it
+
+[[case.state]]
+method = "pbe0"
+irrep = 'B2'
+index = 1
+label = "1B2 n-3s (Rydberg)"
+energy_ev = 6.734
+oscillator_strength = 0.025
+
+[[case.state]]
+method = "pbe0"
+irrep = 'B2'
+index = 2
+label = "2B2 n-3p (Rydberg)"
+energy_ev = 7.700
+oscillator_strength = 0.026
+
+[[case.state]]
+method = "pbe0"
+irrep = 'A1'
+index = 1
+label = "2A1 n-3p (Rydberg)"
+energy_ev = 7.565
+oscillator_strength = 0.038
+
+[[case.state]]
+method = "pbe0"
+irrep = 'A1'
+index = 2
+label = "3A1 pi-pi* (valence)"
+energy_ev = 9.345
+oscillator_strength = 0.120
+
+[[case.state]]
+method = "cam-b3lyp"
+irrep = 'A2'
+index = 1
+label = "1A2 n-pi* (valence)"
+energy_ev = 3.914
+oscillator_strength = 0.000  # dipole-forbidden by symmetry; Table S12 omits it
+
+[[case.state]]
+method = "cam-b3lyp"
+irrep = 'B2'
+index = 1
+label = "1B2 n-3s (Rydberg)"
+energy_ev = 6.885
+oscillator_strength = 0.019
+
+[[case.state]]
+method = "cam-b3lyp"
+irrep = 'B2'
+index = 2
+label = "2B2 n-3p (Rydberg)"
+energy_ev = 7.750
+oscillator_strength = 0.036
+
+[[case.state]]
+method = "cam-b3lyp"
+irrep = 'A1'
+index = 1
+label = "2A1 n-3p (Rydberg)"
+energy_ev = 7.777
+oscillator_strength = 0.045
+
+[[case.state]]
+method = "cam-b3lyp"
+irrep = 'A1'
+index = 2
+label = "3A1 pi-pi* (valence)"
+energy_ev = 9.328
+oscillator_strength = 0.125
+
+[[case]]
+id = "ethylene"
+source = "quest/xyz/ethylene.xyz"
+
+[[case.state]]
+method = "b3lyp"
+irrep = 'B3u'
+index = 1
+label = "1B3u pi-3s (Rydberg)"
+energy_ev = 6.628
+oscillator_strength = 0.063
+
+[[case.state]]
+method = "b3lyp"
+irrep = 'B1u'
+index = 1
+label = "1B1u pi-pi* (valence)"
+energy_ev = 7.385
+oscillator_strength = 0.319
+
+[[case.state]]
+method = "pbe0"
+irrep = 'B3u'
+index = 1
+label = "1B3u pi-3s (Rydberg)"
+energy_ev = 6.878
+oscillator_strength = 0.065
+# pbe0 1B1u pi-pi* (valence): left out, Table S6 prints 5.507 eV (see header)
+
+[[case.state]]
+method = "cam-b3lyp"
+irrep = 'B3u'
+index = 1
+label = "1B3u pi-3s (Rydberg)"
+energy_ev = 6.933
+oscillator_strength = 0.071
+
+[[case.state]]
+method = "cam-b3lyp"
+irrep = 'B1u'
+index = 1
+label = "1B1u pi-pi* (valence)"
+energy_ev = 7.462
+oscillator_strength = 0.342
+
+[[case]]
+id = "ketene"
+source = "quest/xyz/ketene_1.xyz"
+
+[[case.state]]
+method = "b3lyp"
+irrep = 'A2'
+index = 1
+label = "1A2 pi-pi* (valence)"
+energy_ev = 3.877
+oscillator_strength = 0.000  # dipole-forbidden by symmetry; Table S12 omits it
+
+[[case.state]]
+method = "b3lyp"
+irrep = 'B1'
+index = 1
+label = "1B1 pi-3s (Rydberg)"
+energy_ev = 5.622
+oscillator_strength = 0.032
+
+[[case.state]]
+method = "b3lyp"
+irrep = 'A2'
+index = 2
+label = "2A2 pi-3p (Rydberg)"
+energy_ev = 6.592
+oscillator_strength = 0.000  # dipole-forbidden by symmetry; Table S12 omits it
+
+[[case.state]]
+method = "b3lyp"
+irrep = 'A1'
+index = 1
+label = "2A1 pi-pi* (valence)"
+energy_ev = 7.001
+oscillator_strength = 0.107
+
+[[case.state]]
+method = "pbe0"
+irrep = 'A2'
+index = 1
+label = "1A2 pi-pi* (valence)"
+energy_ev = 3.934
+oscillator_strength = 0.000  # dipole-forbidden by symmetry; Table S12 omits it
+
+[[case.state]]
+method = "pbe0"
+irrep = 'B1'
+index = 1
+label = "1B1 pi-3s (Rydberg)"
+energy_ev = 5.852
+oscillator_strength = 0.034
+
+[[case.state]]
+method = "pbe0"
+irrep = 'A2'
+index = 2
+label = "2A2 pi-3p (Rydberg)"
+energy_ev = 6.839
+oscillator_strength = 0.000  # dipole-forbidden by symmetry; Table S12 omits it
+
+[[case.state]]
+method = "pbe0"
+irrep = 'A1'
+index = 1
+label = "2A1 pi-pi* (valence)"
+energy_ev = 7.179
+oscillator_strength = 0.115
+
+[[case.state]]
+method = "cam-b3lyp"
+irrep = 'A2'
+index = 1
+label = "1A2 pi-pi* (valence)"
+energy_ev = 3.881
+oscillator_strength = 0.000  # dipole-forbidden by symmetry; Table S12 omits it
+
+[[case.state]]
+method = "cam-b3lyp"
+irrep = 'B1'
+index = 1
+label = "1B1 pi-3s (Rydberg)"
+energy_ev = 5.855
+oscillator_strength = 0.033
+
+[[case.state]]
+method = "cam-b3lyp"
+irrep = 'A2'
+index = 2
+label = "2A2 pi-3p (Rydberg)"
+energy_ev = 6.926
+oscillator_strength = 0.000  # dipole-forbidden by symmetry; Table S12 omits it
+
+[[case.state]]
+method = "cam-b3lyp"
+irrep = 'A1'
+index = 1
+label = "2A1 pi-pi* (valence)"
+energy_ev = 7.183
+oscillator_strength = 0.131
+
+[[case]]
+id = "diazomethane"
+source = "quest/xyz/diazomethane_1.xyz"
+
+[[case.state]]
+method = "b3lyp"
+irrep = 'A2'
+index = 1
+label = "1A2 pi-pi* (valence)"
+energy_ev = 2.997
+oscillator_strength = 0.000  # dipole-forbidden by symmetry; Table S12 omits it
+
+[[case.state]]
+method = "b3lyp"
+irrep = 'B1'
+index = 1
+label = "1B1 pi-3s (Rydberg)"
+energy_ev = 5.157
+oscillator_strength = 0.016
+
+[[case.state]]
+method = "b3lyp"
+irrep = 'A1'
+index = 1
+label = "2A1 pi-pi* (valence)"
+energy_ev = 5.769
+oscillator_strength = 0.187
+
+[[case.state]]
+method = "pbe0"
+irrep = 'A2'
+index = 1
+label = "1A2 pi-pi* (valence)"
+energy_ev = 3.035
+oscillator_strength = 0.000  # dipole-forbidden by symmetry; Table S12 omits it
+
+[[case.state]]
+method = "pbe0"
+irrep = 'B1'
+index = 1
+label = "1B1 pi-3s (Rydberg)"
+energy_ev = 5.356
+oscillator_strength = 0.017
+
+[[case.state]]
+method = "pbe0"
+irrep = 'A1'
+index = 1
+label = "2A1 pi-pi* (valence)"
+energy_ev = 5.898
+oscillator_strength = 0.195
+
+[[case.state]]
+method = "cam-b3lyp"
+irrep = 'A2'
+index = 1
+label = "1A2 pi-pi* (valence)"
+energy_ev = 2.972
+oscillator_strength = 0.000  # dipole-forbidden by symmetry; Table S12 omits it
+
+[[case.state]]
+method = "cam-b3lyp"
+irrep = 'B1'
+index = 1
+label = "1B1 pi-3s (Rydberg)"
+energy_ev = 5.343
+oscillator_strength = 0.015
+
+[[case.state]]
+method = "cam-b3lyp"
+irrep = 'A1'
+index = 1
+label = "2A1 pi-pi* (valence)"
+energy_ev = 5.826
+oscillator_strength = 0.212
+
+[[case]]
+id = "diazirine"
+source = "quest/xyz/diazirine.xyz"
+
+[[case.state]]
+method = "b3lyp"
+irrep = 'B1'
+index = 1
+label = "1B1 n-pi* (valence)"
+energy_ev = 3.891
+oscillator_strength = 0.002
+
+[[case.state]]
+method = "b3lyp"
+irrep = 'A2'
+index = 1
+label = "1A2 sigma-pi* (valence)"
+energy_ev = 7.145
+oscillator_strength = 0.000  # dipole-forbidden by symmetry; Table S12 omits it
+
+[[case.state]]
+method = "b3lyp"
+irrep = 'B2'
+index = 1
+label = "1B2 n-3s (Rydberg)"
+energy_ev = 6.781
+oscillator_strength = 0.000
+
+[[case.state]]
+method = "b3lyp"
+irrep = 'A1'
+index = 1
+label = "2A1 n-3p (Rydberg)"
+energy_ev = 7.521
+oscillator_strength = 0.103
+
+[[case.state]]
+method = "pbe0"
+irrep = 'B1'
+index = 1
+label = "1B1 n-pi* (valence)"
+energy_ev = 3.941
+oscillator_strength = 0.001
+
+[[case.state]]
+method = "pbe0"
+irrep = 'A2'
+index = 1
+label = "1A2 sigma-pi* (valence)"
+energy_ev = 7.193
+oscillator_strength = 0.000  # dipole-forbidden by symmetry; Table S12 omits it
+
+[[case.state]]
+method = "pbe0"
+irrep = 'B2'
+index = 1
+label = "1B2 n-3s (Rydberg)"
+energy_ev = 7.005
+oscillator_strength = 0.002
+
+[[case.state]]
+method = "pbe0"
+irrep = 'A1'
+index = 1
+label = "2A1 n-3p (Rydberg)"
+energy_ev = 7.723
+oscillator_strength = 0.110
+
+[[case.state]]
+method = "cam-b3lyp"
+irrep = 'B1'
+index = 1
+label = "1B1 n-pi* (valence)"
+energy_ev = 3.887
+oscillator_strength = 0.002
+
+[[case.state]]
+method = "cam-b3lyp"
+irrep = 'A2'
+index = 1
+label = "1A2 sigma-pi* (valence)"
+energy_ev = 7.207
+oscillator_strength = 0.000  # dipole-forbidden by symmetry; Table S12 omits it
+
+[[case.state]]
+method = "cam-b3lyp"
+irrep = 'B2'
+index = 1
+label = "1B2 n-3s (Rydberg)"
+energy_ev = 7.125
+oscillator_strength = 0.005
+
+[[case.state]]
+method = "cam-b3lyp"
+irrep = 'A1'
+index = 1
+label = "2A1 n-3p (Rydberg)"
+energy_ev = 7.800
+oscillator_strength = 0.119
+
+[[case]]
+id = "cf2"
+source = "quest/xyz/CF2.xyz"
+
+[[case.state]]
+method = "b3lyp"
+irrep = 'B1'
+index = 1
+label = "1B1 n-pi* (valence)"
+energy_ev = 4.790
+oscillator_strength = 0.033
+
+[[case.state]]
+method = "pbe0"
+irrep = 'B1'
+index = 1
+label = "1B1 n-pi* (valence)"
+energy_ev = 4.779
+oscillator_strength = 0.032
+
+[[case.state]]
+method = "cam-b3lyp"
+irrep = 'B1'
+index = 1
+label = "1B1 n-pi* (valence)"
+energy_ev = 4.773
+oscillator_strength = 0.033
+
+[[case]]
+id = "silylidene"
+source = "quest/xyz/silylidene.xyz"
+
+[[case.state]]
+method = "b3lyp"
+irrep = 'A2'
+index = 1
+label = "1A2 pi-pi* (valence)"
+energy_ev = 2.176
+oscillator_strength = 0.000  # dipole-forbidden by symmetry; Table S12 omits it
+
+[[case.state]]
+method = "b3lyp"
+irrep = 'B2'
+index = 1
+label = "1B2 n-pi* (valence)"
+energy_ev = 3.795
+oscillator_strength = 0.035
+
+[[case.state]]
+method = "pbe0"
+irrep = 'A2'
+index = 1
+label = "1A2 pi-pi* (valence)"
+energy_ev = 2.240
+oscillator_strength = 0.000  # dipole-forbidden by symmetry; Table S12 omits it
+
+[[case.state]]
+method = "pbe0"
+irrep = 'B2'
+index = 1
+label = "1B2 n-pi* (valence)"
+energy_ev = 3.793
+oscillator_strength = 0.036
+
+[[case.state]]
+method = "cam-b3lyp"
+irrep = 'A2'
+index = 1
+label = "1A2 pi-pi* (valence)"
+energy_ev = 2.223
+oscillator_strength = 0.000  # dipole-forbidden by symmetry; Table S12 omits it
+
+[[case.state]]
+method = "cam-b3lyp"
+irrep = 'B2'
+index = 1
+label = "1B2 n-pi* (valence)"
+energy_ev = 3.808
+oscillator_strength = 0.036
+
+[[case]]
+id = "cyclopropene"
+source = "quest/xyz/cyclopropene.xyz"
+
+[[case.state]]
+method = "b3lyp"
+irrep = 'B1'
+index = 1
+label = "1B1 sigma-pi* (valence)"
+energy_ev = 6.363
+oscillator_strength = 0.004
+
+[[case.state]]
+method = "b3lyp"
+irrep = 'B2'
+index = 1
+label = "1B2 pi-pi* (valence)"
+energy_ev = 6.151
+oscillator_strength = 0.064
+
+[[case.state]]
+method = "pbe0"
+irrep = 'B1'
+index = 1
+label = "1B1 sigma-pi* (valence)"
+energy_ev = 6.462
+oscillator_strength = 0.004
+
+[[case.state]]
+method = "pbe0"
+irrep = 'B2'
+index = 1
+label = "1B2 pi-pi* (valence)"
+energy_ev = 6.252
+oscillator_strength = 0.066
+
+[[case.state]]
+method = "cam-b3lyp"
+irrep = 'B1'
+index = 1
+label = "1B1 sigma-pi* (valence)"
+energy_ev = 6.457
+oscillator_strength = 0.001
+
+[[case.state]]
+method = "cam-b3lyp"
+irrep = 'B2'
+index = 1
+label = "1B2 pi-pi* (valence)"
+energy_ev = 6.267
+oscillator_strength = 0.072
+
+[[case]]
+id = "thioformaldehyde"
+source = "quest/xyz/thioformaldehyde_1.xyz"
+
+[[case.state]]
+method = "b3lyp"
+irrep = 'A2'
+index = 1
+label = "1A2 n-pi* (valence)"
+energy_ev = 2.194
+oscillator_strength = 0.000  # dipole-forbidden by symmetry; Table S12 omits it
+
+[[case.state]]
+method = "b3lyp"
+irrep = 'B2'
+index = 1
+label = "1B2 n-3s (Rydberg); Tables S6 and S12 print B1"
+energy_ev = 5.394
+oscillator_strength = 0.005
+
+[[case.state]]
+method = "b3lyp"
+irrep = 'A1'
+index = 1
+label = "2A1 pi-pi* (valence)"
+energy_ev = 6.206
+oscillator_strength = 0.103
+
+[[case.state]]
+method = "pbe0"
+irrep = 'A2'
+index = 1
+label = "1A2 n-pi* (valence)"
+energy_ev = 2.215
+oscillator_strength = 0.000  # dipole-forbidden by symmetry; Table S12 omits it
+
+[[case.state]]
+method = "pbe0"
+irrep = 'B2'
+index = 1
+label = "1B2 n-3s (Rydberg); Tables S6 and S12 print B1"
+energy_ev = 5.647
+oscillator_strength = 0.006
+
+[[case.state]]
+method = "pbe0"
+irrep = 'A1'
+index = 1
+label = "2A1 pi-pi* (valence)"
+energy_ev = 6.289
+oscillator_strength = 0.187
+
+[[case.state]]
+method = "cam-b3lyp"
+irrep = 'A2'
+index = 1
+label = "1A2 n-pi* (valence)"
+energy_ev = 2.182
+oscillator_strength = 0.000  # dipole-forbidden by symmetry; Table S12 omits it
+
+[[case.state]]
+method = "cam-b3lyp"
+irrep = 'B2'
+index = 1
+label = "1B2 n-3s (Rydberg); Tables S6 and S12 print B1"
+energy_ev = 5.784
+oscillator_strength = 0.014
+
+[[case.state]]
+method = "cam-b3lyp"
+irrep = 'A1'
+index = 1
+label = "2A1 pi-pi* (valence)"
+energy_ev = 6.188
+oscillator_strength = 0.199
+
+[[case]]
+id = "hcf"
+source = "quest/xyz/HCF.xyz"
+
+[[case.state]]
+method = "b3lyp"
+irrep = 'A"'
+index = 1
+label = "1A'' n-pi* (valence)"
+energy_ev = 2.265
+oscillator_strength = 0.006
+
+[[case.state]]
+method = "pbe0"
+irrep = 'A"'
+index = 1
+label = "1A'' n-pi* (valence)"
+energy_ev = 2.207
+oscillator_strength = 0.005
+
+[[case.state]]
+method = "cam-b3lyp"
+irrep = 'A"'
+index = 1
+label = "1A'' n-pi* (valence)"
+energy_ev = 2.193
+oscillator_strength = 0.005

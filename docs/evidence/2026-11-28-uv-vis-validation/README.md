@@ -7,9 +7,9 @@ This folder holds the evidence for the UV-Vis validation tiers A0, A1, B and C (
 | Tier | What it compares | Status |
 |---|---|---|
 | A0 | GPU against CPU, six QUESTDB geometries, every UV-Vis method, gas phase and ethanol | Smoke run passed for formaldehyde with CAM-B3LYP; the full run is pending. |
-| A1 | Sarkar et al. 2021 TD-DFT values for B3LYP, PBE0 and CAM-B3LYP in aug-cc-pVTZ | No reference data yet: SI Tables S6 and S10 to S12 are still to be transcribed. |
+| A1 | Sarkar et al. 2021 TD-DFT values for B3LYP, PBE0 and CAM-B3LYP in aug-cc-pVTZ | Reference data transcribed from SI Tables S6 and S12 (10 molecules, 79 state values, `validation/data/uvvis_sarkar_a1.toml`); not yet run. |
 | B | QUESTDB theoretical best estimates for 64 molecules, five methods, def2-TZVP and def2-TZVPD | Smoke run and a timed pilot of four molecules; the full run (about 44 hours on the local RTX 3070) is pending. |
-| C | Measured band maxima in solution from Jacquemin et al. 2009, gas phase and IEF-PCM | Code and tests in place; the values are still to be transcribed, because the table that holds them is not yet identified. |
+| C | Measured band maxima in solution from Jacquemin et al. 2009, gas phase and IEF-PCM | Reference data transcribed from the SI's Experiment columns (30 dyes, eight solvents, `validation/data/uvvis_experiment.toml`); not yet run. |
 
 ## Smoke runs and the state-label checks
 
@@ -23,8 +23,8 @@ The state labels follow Mulliken's axis convention (docs/decisions.md, "UV-Vis r
 
 ## Pending runs
 
-- Tier B, full: `python -m qchem_workbench.validation run --profile workstation --tiers uv-vis` with the tier A1 and C data still empty runs tiers A0 and B, about 44 hours of local GPU time for tier B (four nights at 10 to 12 hours; the suite resumes where a stopped run stopped).
-- Tier C, once the values are transcribed: 30 molecules of up to 30 atoms, each optimised once with r2SCAN-3c on the CPU and run twice with the default UV-Vis step. From the times in `docs/evidence/2026-11-28-uv-vis-benchmark`, that is about 20 to 25 hours on the local workstation with the RTX 3070, or several hundred hours on the CPU alone.
+- Tier B, full: `python -m qchem_workbench.validation run --profile workstation --tiers uv-vis` runs every UV-Vis tier; tier B takes about 44 hours of local GPU time (four nights at 10 to 12 hours; the suite resumes where a stopped run stopped).
+- Tier C: 30 molecules of up to 30 atoms, each optimised once with r2SCAN-3c on the CPU and run twice with the default UV-Vis step. From the times in `docs/evidence/2026-11-28-uv-vis-benchmark`, that is about 20 to 25 hours on the local workstation with the RTX 3070, or several hundred hours on the CPU alone.
 - The image `qcw-engine:0.4.0` must be rebuilt before either run, because the engine inputs changed after the pilot's image was built.
 
 The report and `results.json` of each run go into a folder `docs/evidence/<date>-validation-<profile>/`, written by `python -m qchem_workbench.validation report`, and this README will then give the tables per tier.

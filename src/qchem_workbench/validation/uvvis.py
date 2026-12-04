@@ -53,8 +53,7 @@ A0_SOLVENT = "ethanol"
 GROUND = {"task": "single-point", "method": "hf", "basis": "def2-svp"}
 
 A1_BASIS = "aug-cc-pvtz"
-NO_A1_DATA = ("no reference data yet: the Sarkar et al. 2021 supporting-information tables are "
-              "still to be transcribed")
+NO_A1_DATA = "no reference data: the run has no tier A1 cases"
 # State matching of tier A1. A reference state that names its irreducible representation
 # (``irrep``) with index k is matched to the k-th computed singlet of that representation, in
 # energy order and in Mulliken's axis convention (validation/symmetry_labels.py); the job then
@@ -333,7 +332,7 @@ def a1_section(rows: list[dict], *, skipped: list[dict] | None = None,
 def run_uvvis_a1(run: Callable[[JobSpec], JobOutcome], cases: list[A1Case] | None) -> dict:
     """Tier A1: each case's reference methods as UV-Vis singlet states at the case's geometry,
     compared state by state with the published values. ``None`` or an empty list of cases (no
-    reference data yet) runs nothing and says so in the section."""
+    reference data) runs nothing and says so in the section."""
     if not cases:
         return a1_section([], no_reference_data=NO_A1_DATA)
     rows, skipped = [], []
@@ -635,8 +634,7 @@ C_BRIGHT_F = 0.1
 C_BRIGHT_SOURCE = ("Workbench rule, provisional: the lowest computed singlet state with an "
                    "oscillator strength of at least 0.1 stands for the measured lowest bright "
                    "band")
-NO_C_DATA = ("no reference data yet: the measured band maxima of Jacquemin et al. 2009 are "
-             "still to be transcribed from the paper's supporting information")
+NO_C_DATA = "no reference data: the run has no tier C molecules"
 NO_BRIGHT_STATE = "no bright state computed"
 C_NOTE = (
     "The reference values are measured band maxima in solution, which differ from vertical "
@@ -656,12 +654,20 @@ class ExperimentEntry:
     lambda_max_nm: float
     source: str  # the primary reference, as Jacquemin et al. 2009 give it
     band: str = C_BAND
+    # The band maximum in eV when the source tabulates it in eV (Jacquemin et al. 2009 do);
+    # lambda_max_nm is then converted from it, and the tier compares with this value.
+    measured_ev: float | None = None
+
+    def energy_ev(self) -> float:
+        return self.measured_ev if self.measured_ev is not None else nm_to_ev(self.lambda_max_nm)
 
 
 def load_c_entries(path: Path = C_FILE) -> list[ExperimentEntry]:
-    """The molecules of data/uvvis_experiment.toml. An entry whose solvent the workbench does
-    not know, whose value has no source, or whose band is not the lowest bright one is refused,
-    because the tier could not compare it as the file states."""
+    """The molecules of data/uvvis_experiment.toml. Each entry gives the band maximum as its
+    source tabulates it, either ``measured_ev`` or ``lambda_max_nm``. An entry whose solvent the
+    workbench does not know, whose value has no source, whose band is not the lowest bright one,
+    or that gives both values or neither is refused, because the tier could not compare it as
+    the file states."""
     data = tomllib.loads(Path(path).read_text(encoding="utf-8"))
     entries, seen = [], set()
     for m in data.get("molecule", []):
@@ -679,11 +685,16 @@ def load_c_entries(path: Path = C_FILE) -> list[ExperimentEntry]:
         if band != C_BAND:
             raise ValueError(f"{where}: the band is {band!r}; the tier compares only "
                              f"{C_BAND!r} bands")
-        nm = float(m["lambda_max_nm"])
-        if not math.isfinite(nm) or nm <= 0:
-            raise ValueError(f"{where}: lambda_max_nm must be a positive number")
+        if ("measured_ev" in m) == ("lambda_max_nm" in m):
+            raise ValueError(f"{where}: give either measured_ev or lambda_max_nm")
+        key = "measured_ev" if "measured_ev" in m else "lambda_max_nm"
+        value = float(m[key])
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError(f"{where}: {key} must be a positive number")
+        ev = value if key == "measured_ev" else None
+        nm = ev_to_nm(value) if key == "measured_ev" else value
         entries.append(ExperimentEntry(m["id"], m["name"], m["smiles"], solvent, nm,
-                                       m["source"], band))
+                                       m["source"], band, ev))
     return entries
 
 
@@ -723,7 +734,7 @@ def run_uvvis_c(run: Callable[[JobSpec], JobOutcome],
     method, then the default UV-Vis step at that structure in the gas phase and in the solvent
     of the measurement (IEF-PCM). The lowest bright state of each is compared with the measured
     band maximum, and the section gives MSD, MAD and RMSD in eV for each phase. No entries (no
-    reference data yet) runs nothing and says so."""
+    reference data) runs nothing and says so."""
     section: dict = {"band": C_BAND, "bright_threshold": C_BRIGHT_F,
                      "bright_source": C_BRIGHT_SOURCE, "note": C_NOTE, "rows": []}
     if not entries:
@@ -731,7 +742,7 @@ def run_uvvis_c(run: Callable[[JobSpec], JobOutcome],
         section["gas"] = section["pcm"] = {"n": 0}
         return section
     for entry in entries:
-        measured = nm_to_ev(entry.lambda_max_nm)
+        measured = entry.energy_ev()
         row: dict = {"molecule": entry.id, "name": entry.name, "solvent": entry.solvent,
                      "lambda_max_nm": entry.lambda_max_nm, "measured_ev": measured,
                      "source": entry.source}
