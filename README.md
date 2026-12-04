@@ -45,6 +45,7 @@ The workbench is an early preview that installs from source, and [Getting starte
 
 - Molecule input from SMILES, structure files, PubChem names and a 2D sketcher, with a 3D editor that runs in the app and from `qcw edit`.
 - Optimisations, harmonic frequencies, IR spectra compared with measured peaks, single points, and isomer ranking across a job set, for closed-shell organic molecules in the gas phase.
+- UV-Vis spectra from TDDFT, TDA, TDHF or CIS, in the gas phase or an implicit solvent, compared with measured bands or a measured spectrum. These results are not yet validated against published reference data.
 - Six methods (r2SCAN-3c, B3LYP-D3(BJ), PBE0-D3(BJ), ωB97X-3c, ωB97X-V and Hartree-Fock), with every chemistry default marked provisional until a chemist reviews it.
 - Jobs on this computer's GPU or CPU, on Linux workstations over SSH, and on Slurm clusters with Apptainer, or with Pyxis and enroot, with a queue, approvals and scheduled starts.
 - Exports with a generated methods paragraph, and the provenance of every result.
@@ -52,7 +53,7 @@ The workbench is an early preview that installs from source, and [Getting starte
 
 ## Roadmap
 
-- **Before 1.0:** predicted UV-Vis spectra, then NMR chemical shifts, then transition-state searches for reaction barriers, plus an installer that needs no source checkout and a chemist's review of every default.
+- **Before 1.0:** validation of the UV-Vis spectra, saving a job as a PySCF script, then NMR chemical shifts, then transition-state searches for reaction barriers, plus an installer that needs no source checkout and a chemist's review of every default.
 - **After 1.0:** molecular dynamics, docking, protein calculations and larger molecules, in an order that chemists' feedback will set.
 
 The [roadmap](https://quachem.org/roadmap/) has the details and what has changed on the main branch since the latest release.
@@ -63,7 +64,7 @@ The validation suite compares the workbench with the Psi4 test suite, published 
 
 ## Development
 
-docs/development.md gives the commands for the host, engine, validation, interface and Slurm cluster tests, the 3D editor, remote targets and the recorded test runs. docs/guides/remote-targets.md is the setup guide for workstations and clusters, and docs/walkthroughs/ follows a researcher's tasks through the app. The website at [quachem.org](https://quachem.org) is developed in [quachem/quachem-website](https://github.com/quachem/quachem-website).
+docs/development.md gives the commands for the host, engine, validation, interface and Slurm cluster tests, the 3D editor, remote targets and the recorded test runs. docs/guides/remote-targets.md is the setup guide for workstations and clusters, and docs/walkthroughs/ follows a researcher's tasks through the app as it was in November 2026. The website at [quachem.org](https://quachem.org) is developed in [quachem/quachem-website](https://github.com/quachem/quachem-website).
 
 ## Licence
 
