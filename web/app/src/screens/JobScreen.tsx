@@ -1,22 +1,23 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { useState, type KeyboardEvent } from "react";
-import { Facts, Fieldset, Panel, PanelActions, PanelHead } from "@/components/app/layout";
+import { Facts, Panel, PanelActions, PanelHead } from "@/components/app/layout";
+import { JobSchedule } from "@/components/job/SchedulePanel";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import type { JobOut, TargetOut } from "../api/types";
 import { useApi } from "../app/api-context";
 import { useRememberProject } from "../app/current-project";
 import { Breadcrumbs } from "../ui/Breadcrumbs";
 import { jobCalculation, STATE_LABEL, submittedBy } from "../format/labels";
-import { formatLocal, fromLocalInput, toLocalInput } from "../format/time";
+import { formatLocal } from "../format/time";
 import { ExportPanel, ProvenancePanel, ResultSummaryPanel, StructurePanel } from "../results/ResultPanels";
 import { isStub } from "../chem/stub";
 import { OptimisationSteps } from "../results/OptimisationSteps";
 import { SpectrumView } from "../results/SpectrumView";
 import { UvVisView } from "../results/UvVisView";
 import { ErrorNote, HoldList, LastChecked, Marking, ProvisionalNote, StateBadge, StateConfirmation, StubNotice } from "../ui/Badges";
+import { ApprovalActions, awaitsApproval } from "../ui/ApprovalActions";
 import { ConfirmDialog } from "../ui/Dialog";
 import { ProgressPanel } from "../ui/Progress";
 import { useNow } from "../ui/useNow";
@@ -48,42 +49,35 @@ function Tabs({ tabs, current, onChange }: { tabs: { id: Tab; label: string }[];
     document.getElementById(`tab-${tab.id}`)?.focus();
   };
   return (
-    <div role="tablist" className="mt-1 mb-3 flex gap-1 border-b border-border" aria-label="Result views">
+    // Folder tabs on the result card's top edge, sticky so the views stay in reach while the researcher
+    // scrolls through a long result. The row's bottom border is the card's top edge; the selected tab takes
+    // the card's surface and covers that border, so it joins the card, and the others stay recessed. The page colour behind them keeps the
+    // content from showing through, and its shadow in the page colour covers the scroll area's top padding.
+    <div role="tablist" className="sticky top-0 z-10 flex flex-wrap gap-1 border-b border-border bg-background pt-1 shadow-[0_-1.5rem_0_0_var(--background)]" aria-label="Result views">
       {tabs.map((t, i) => (
         <button key={t.id} id={`tab-${t.id}`} role="tab" type="button" aria-selected={t.id === current}
           aria-controls={`panel-${t.id}`} tabIndex={t.id === current ? 0 : -1}
-          className="relative -mb-px h-9 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 text-text2 hover:text-foreground aria-selected:border-brand aria-selected:font-semibold aria-selected:text-foreground"
+          className="relative -mb-px h-9 shrink-0 rounded-t-lg rounded-b-none border border-border bg-head px-3.5 text-muted-foreground shadow-field hover:text-foreground aria-selected:border-b-surface aria-selected:bg-surface aria-selected:font-semibold aria-selected:text-foreground aria-selected:shadow-none"
           onClick={() => onChange(t.id)} onKeyDown={(e) => keyDown(e, i)}>{t.label}</button>
       ))}
     </div>
   );
 }
 
-function Schedule({ job }: { job: JobOut }) {
-  const api = useApi();
-  const client = useQueryClient();
-  const [when, setWhen] = useState(job.not_before ? toLocalInput(job.not_before) : "");
-  const [priority, setPriority] = useState(String(job.priority));
-  const done = (j: JobOut) => client.setQueryData(["job", j.job_id], j);
-  const reschedule = useMutation({ mutationFn: (v: string | null) => api.reschedule(job.job_id, v), onSuccess: done });
-  const prio = useMutation({ mutationFn: (p: number) => api.setPriority(job.job_id, p), onSuccess: done });
-  const move = useMutation({ mutationFn: (to: "top" | "bottom") => api.move(job.job_id, { to }), onSuccess: done });
-  const error = reschedule.error ?? prio.error ?? move.error;
+/** The job's states in order, as a compact vertical timeline: a dot at each step on a line down the side. */
+function History({ job }: { job: JobOut }) {
+  const last = job.history.length - 1;
   return (
-    <Fieldset legend="Schedule">
-      <div className="flex flex-wrap items-end gap-2">
-        <label className="flex items-center gap-2">Start at <Input type="datetime-local" className="w-auto" value={when} onChange={(e) => setWhen(e.target.value)} /></label>
-        <Button type="button" variant="outline" disabled={when === ""} onClick={() => reschedule.mutate(fromLocalInput(when))}>Set start time</Button>
-        <Button type="button" variant="outline" disabled={job.not_before === null} onClick={() => { setWhen(""); reschedule.mutate(null); }}>Start as soon as possible</Button>
-      </div>
-      <div className="mt-2 flex flex-wrap items-end gap-2">
-        <label className="flex items-center gap-2">Priority <Input type="number" className="w-24" value={priority} onChange={(e) => setPriority(e.target.value)} /></label>
-        <Button type="button" variant="outline" onClick={() => prio.mutate(Number(priority))}>Set priority</Button>
-        <Button type="button" variant="outline" onClick={() => move.mutate("top")}>Move to the top of the queue</Button>
-        <Button type="button" variant="outline" onClick={() => move.mutate("bottom")}>Move to the bottom</Button>
-      </div>
-      <ErrorNote error={error} />
-    </Fieldset>
+    <ol aria-label="History" className="m-0 list-none p-0">
+      {job.history.map((h, i) => (
+        <li key={`${h.state}-${h.at}`} className="relative flex flex-wrap items-baseline gap-x-3 pb-1.5 pl-5 last:pb-0">
+          {i < last && <span aria-hidden="true" className="absolute top-[0.6rem] -bottom-[0.45rem] left-[3px] w-px bg-input/70" />}
+          <span aria-hidden="true" className={`absolute top-[0.45rem] left-0 size-[7px] rounded-full ${i === last ? "bg-brand" : "bg-input"}`} />
+          <span className="min-w-[5.5rem] text-foreground">{STATE_LABEL[h.state]}</span>
+          <span className="text-muted-foreground tabular-nums">{formatLocal(h.at)}</span>
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -137,7 +131,8 @@ export function JobScreen({ jobId }: { jobId: string }) {
           <StateBadge job={j} />
           <LastChecked job={j} now={now} labelled />
           <PanelActions>
-            {!["finished", "failed", "cancelled"].includes(j.state) &&
+            {awaitsApproval(j) && <ApprovalActions job={j} size="default" />}
+            {!["finished", "failed", "cancelled"].includes(j.state) && !awaitsApproval(j) &&
               <Button type="button" variant="destructive" onClick={() => setConfirmCancel(true)}>Cancel the job</Button>}
             <Button type="button" variant="outline" onClick={() => rerun.mutate()}>Run again</Button>
             <Button asChild variant="outline"><Link to="/submit" search={{ project: j.project_id }}><Plus />New job in this project</Link></Button>
@@ -164,27 +159,29 @@ export function JobScreen({ jobId }: { jobId: string }) {
           {j.depends_on.length > 0 && <><dt>Starts after</dt><dd>{j.depends_on.map((id, i) => <span key={id}>{i > 0 && ", "}<Link to="/jobs/$jobId" params={{ jobId: id }}>{j.depends_on_names[i] ?? id}</Link></span>)}</dd></>}
           {j.not_before && <><dt>Start time</dt><dd>{formatLocal(j.not_before)}</dd></>}
           {j.rerun_of && <><dt>Re-run of</dt><dd><Link to="/jobs/$jobId" params={{ jobId: j.rerun_of }}>{j.rerun_of}</Link></dd></>}
-          <dt>History</dt><dd>{j.history.map((h) => `${STATE_LABEL[h.state]} ${formatLocal(h.at)}`).join(" → ")}</dd>
+          <dt>History</dt><dd><History job={j} /></dd>
           <dt>Job folder</dt><dd className="mono break-all">{j.bundle_dir}</dd>
           {j.remote_folder && <><dt>Job folder on {remoteHost(j.target, targets.data)}</dt><dd className="mono break-all">{j.remote_folder}</dd></>}
         </Facts>
         <ProvisionalNote keys={j.provisional_defaults} onOpenProvenance={tabs.some((t) => t.id === "provenance") ? () => setTab("provenance") : undefined} />
-        {j.state === "queued" && <Schedule job={j} />}
+        {j.state === "queued" && <JobSchedule job={j} />}
         <ErrorNote error={cancel.error ?? rerun.error} />
       </Panel>
       {out && (
-        <Panel aria-label="Result">
-          {isStub(out) && <StubNotice />}
+        <div>
           <Tabs tabs={tabs} current={shown} onChange={setTab} />
-          <div role="tabpanel" id={`panel-${shown}`} aria-labelledby={`tab-${shown}`}>
-            {shown === "summary" && <><ResultSummaryPanel out={out} onShowMode={out.result.vibrations ? showModes : undefined} /><OptimisationSteps result={out.result} /></>}
-            {shown === "structure" && <StructurePanel job={j} out={out} />}
-            {shown === "spectrum" && <SpectrumView job={j} out={out} highlightModes={highlightModes} />}
-            {shown === "uvvis" && <UvVisView job={j} out={out} />}
-            {shown === "export" && <ExportPanel job={j} out={out} labels={labels} />}
-            {shown === "provenance" && <ProvenancePanel job={j} out={out} labels={labels} />}
-          </div>
-        </Panel>
+          <Panel aria-label="Result" className="rounded-t-none border-t-0">
+            {isStub(out) && <StubNotice />}
+            <div role="tabpanel" id={`panel-${shown}`} aria-labelledby={`tab-${shown}`}>
+              {shown === "summary" && <><ResultSummaryPanel out={out} onShowMode={out.result.vibrations ? showModes : undefined} /><OptimisationSteps result={out.result} /></>}
+              {shown === "structure" && <StructurePanel job={j} out={out} />}
+              {shown === "spectrum" && <SpectrumView job={j} out={out} highlightModes={highlightModes} />}
+              {shown === "uvvis" && <UvVisView job={j} out={out} />}
+              {shown === "export" && <ExportPanel job={j} out={out} labels={labels} />}
+              {shown === "provenance" && <ProvenancePanel job={j} out={out} labels={labels} />}
+            </div>
+          </Panel>
+        </div>
       )}
       <ErrorNote error={result.error} />
     </>

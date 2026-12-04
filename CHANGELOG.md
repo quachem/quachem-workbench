@@ -4,6 +4,16 @@ Each release has one entry, newest first, written from its GitHub release notes.
 
 ## Unreleased
 
+### What changed
+
+- The interface has a new design: a grey palette, the colour-blind-safe chart colours on every chart, and controls with depth. Tests: `web/app/src/ui/tokens.test.ts` and `web/app/src/app/appearance.test.ts`.
+- Lists use the workbench's own select, and start times use its own date and time picker, where you choose "As soon as possible" or "At a set time". Tests: `web/app/src/components/ui/date-time-picker.test.tsx` and `web/app/src/submit/MethodPicker.test.tsx`.
+- A bell lists login prompts and jobs waiting for approval, and each new login prompt opens as a dialog. Tests: `web/app/src/app/NotificationBell.test.tsx`.
+- You can approve or reject a waiting job on its own page or from its row in the job lists. Tests: `web/app/src/screens/JobScreen.test.tsx` and `web/app/src/screens/JobsScreen.test.tsx`.
+- A queued job's Schedule panel shows its start time, priority and place in the queue, and its controls apply at once. Tests: `web/app/src/screens/JobScreen.test.tsx` and `web/app/src/screens/SetScreen.test.tsx`.
+- An optimisation shows a plain verdict, the remaining force against the convergence limit, and a chart of the energy at each step in kJ/mol. Tests: `web/app/src/results/OptimisationSteps.test.tsx`.
+- The New job form can create a project, and the job page shows its result views as tabs. Tests: `web/app/src/screens/SubmitScreen.test.tsx` and `web/app/src/screens/JobScreen.test.tsx`.
+
 ### Fixes
 
 - A sign-in to a cluster that takes longer than 30 seconds, such as an interactive or CILogon login, no longer fails with a timeout. Tests: `tests/unit/test_remote_session.py`.

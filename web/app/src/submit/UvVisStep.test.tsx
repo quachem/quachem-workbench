@@ -9,6 +9,7 @@ import type { MethodsOut } from "../api/types";
 import { ApiProvider } from "../app/api-context";
 import { NO_UV_VIS, type UvVisChoice } from "./jobInput";
 import { UvVisStep, uvVisDefaultsLeft } from "./UvVisStep";
+import { choose } from "../test/select";
 
 const LIST = methods as unknown as MethodsOut;
 
@@ -46,8 +47,7 @@ describe("the UV-Vis step of the form", () => {
   it("preselects CAM-B3LYP as a provisional default and lists the service's methods", async () => {
     const user = setup();
     await user.click(screen.getByRole("switch", { name: "UV-Vis spectrum" }));
-    const select = await screen.findByLabelText("UV-Vis method");
-    expect([...select.querySelectorAll("option")][0]!.textContent).toBe("Default: CAM-B3LYP (provisional)");
+    expect((await screen.findByLabelText("UV-Vis method")).textContent).toBe("Default: CAM-B3LYP (provisional)");
     expect(choice().enabled).toBe(true);
     expect(choice().method).toBeNull();
   });
@@ -61,7 +61,7 @@ describe("the UV-Vis step of the form", () => {
 
   it("fixes the basis set for a method defined with its own basis", async () => {
     const user = setup({ ...NO_UV_VIS, enabled: true });
-    await user.selectOptions(await screen.findByLabelText("UV-Vis method"), "ωB97X-3c");
+    await choose(user, await screen.findByLabelText("UV-Vis method"), "ωB97X-3c");
     expect(screen.queryByLabelText("Basis set")).toBeNull();
     expect(screen.getByText(/which the method defines/)).toBeTruthy();
   });
@@ -80,7 +80,7 @@ describe("the UV-Vis step of the form", () => {
 
   it("records the spin as picked", async () => {
     const user = setup({ ...NO_UV_VIS, enabled: true });
-    await user.selectOptions(await screen.findByLabelText("Spin"), "both");
+    await choose(user, await screen.findByLabelText("Spin"), "Singlet and triplet states");
     expect(choice().spin).toBe("both");
   });
 
@@ -108,8 +108,8 @@ describe("the UV-Vis step of the form", () => {
 
   it("reads the default spin, approximation and solvent model from the service", async () => {
     setup({ ...NO_UV_VIS, enabled: true });
-    expect([...(await screen.findByLabelText("Spin")).querySelectorAll("option")][0]!.textContent).toBe("Default: Singlet states (provisional)");
-    expect([...screen.getByLabelText("Approximation").querySelectorAll("option")][0]!.textContent)
+    expect((await screen.findByLabelText("Spin")).textContent).toBe("Default: Singlet states (provisional)");
+    expect(screen.getByLabelText("Approximation").textContent)
       .toBe("Default: Full linear response (TDDFT) (provisional)");
   });
 

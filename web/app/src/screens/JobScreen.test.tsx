@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from "@tanstack/react-router";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { MockWorkbench } from "../api/mock/mockApi";
@@ -57,24 +57,115 @@ describe("a job page's way back and on", () => {
       .toEqual(["Projects", "Thesis chapter 3", "C2H4O isomers", "vinyl alcohol"]);
   });
 
-  it("names the provisional defaults in plain words and links to the Provenance tab once, not on the Summary tab", async () => {
+  it("counts the provisional defaults in one line, names them in plain words behind a disclosure, and links to the Provenance tab", async () => {
     setup("job-vinyl-alcohol");
-    const notes = await screen.findAllByText(/^Provisional defaults, pending a chemist's review: /);
-    expect(notes).toHaveLength(1);
-    expect(notes[0]!.textContent).toMatch(/integration grid/);
-    expect(notes[0]!.textContent).not.toMatch(/grid_level/);
-    await userEvent.setup().click(await screen.findByRole("button", { name: "Provenance tab" }));
+    const lines = await screen.findAllByText(/settings? (is|are) provisional, pending a chemist's review\.$/);
+    expect(lines).toHaveLength(1);
+    const names = screen.getByTestId("provisional-names");
+    expect(names.closest("details")?.open).toBe(false);
+    expect(names.textContent).toMatch(/integration grid/);
+    expect(names.textContent).not.toMatch(/grid_level/);
+    await userEvent.setup().click(await screen.findByRole("button", { name: "See sources in Provenance" }));
     expect((await screen.findByRole("tab", { name: "Provenance" })).getAttribute("aria-selected")).toBe("true");
+  });
+});
+
+describe("a job's history", () => {
+  it("lists each state of a finished job as its own step, in order, from Queued to Finished", async () => {
+    setup("job-vinyl-alcohol");
+    const steps = within(await screen.findByRole("list", { name: "History" })).getAllByRole("listitem");
+    expect(steps.map((li) => li.textContent?.match(/^[A-Za-z ]+?(?=\d)/)?.[0])).toEqual(["Queued", "Submitted", "Running", "Finished"]);
   });
 });
 
 describe("the provisional defaults of a UV-Vis job", () => {
   it("names the UV-Vis step's settings in words that start with UV-Vis", async () => {
     setup("job-acetophenone-uvvis");
-    const note = (await screen.findAllByText(/^Provisional defaults, pending a chemist's review: /))[0]!;
-    expect(note.textContent).toMatch(/UV-Vis approximation, UV-Vis basis set, /);
-    expect(note.textContent).toMatch(/UV-Vis PCM Lebedev order/);
-    expect(note.textContent).not.toMatch(/uv vis|uv_vis/);
+    const names = await screen.findByTestId("provisional-names");
+    expect(names.textContent).toMatch(/UV-Vis approximation, UV-Vis basis set, /);
+    expect(names.textContent).toMatch(/UV-Vis PCM Lebedev order/);
+    expect(names.textContent).not.toMatch(/uv vis|uv_vis/);
+  });
+});
+
+describe("a job waiting for approval", () => {
+  it("is approved from its own page, with Approve as the main action", async () => {
+    const mock = setup("job-awaiting");
+    const approve = vi.spyOn(mock, "approve");
+    const button = await screen.findByRole("button", { name: "Approve large ester" });
+    expect(button.getAttribute("data-variant")).toBe("default");
+    await userEvent.setup().click(button);
+    expect(approve).toHaveBeenCalledWith("job-awaiting");
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Approve large ester" })).toBeNull());
+  });
+
+  it("is rejected only after the researcher confirms, which cancels it", async () => {
+    const mock = setup("job-awaiting");
+    const reject = vi.spyOn(mock, "reject");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Reject large ester" }));
+    expect(reject).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Reject and cancel large ester" }));
+    expect(reject).toHaveBeenCalledWith("job-awaiting");
+  });
+});
+
+describe("scheduling a queued job", () => {
+  it("shows the start time and priority as text, with the job's place in its target's queue", async () => {
+    setup("job-after-tonight");
+    const schedule = await screen.findByRole("group", { name: "Schedule" });
+    await waitFor(() => expect(schedule.textContent).toContain("2nd of 3 waiting on local"));
+    expect(schedule.textContent).toContain("As soon as possible");
+    expect(within(schedule).queryByRole("spinbutton")).toBeNull();
+  });
+
+  it("sets the start time chosen in the date and time picker at once", async () => {
+    const mock = setup("job-after-tonight");
+    const reschedule = vi.spyOn(mock, "reschedule");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Change start time" }));
+    const picker = screen.getByRole("dialog", { name: "Choose a date and time" });
+    await user.click(within(picker).getByRole("radio", { name: "At a set time" }));
+    const time = within(picker).getByLabelText("Time");
+    await user.clear(time);
+    await user.type(time, "21:30");
+    await user.click(within(picker).getByRole("button", { name: "Set" }));
+    await waitFor(() => expect(reschedule).toHaveBeenCalledTimes(1));
+    const [id, at] = reschedule.mock.calls[0]!;
+    const local = new Date(at!);
+    expect([id, local.getHours(), local.getMinutes()]).toEqual(["job-after-tonight", 21, 30]);
+    await screen.findByText("Saved");
+  });
+
+  it("sends no start time when As soon as possible is chosen for a scheduled job", async () => {
+    const mock = setup("job-tonight");
+    const reschedule = vi.spyOn(mock, "reschedule");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Change start time" }));
+    await user.click(within(screen.getByRole("dialog", { name: "Choose a date and time" })).getByRole("radio", { name: "As soon as possible" }));
+    await waitFor(() => expect(reschedule).toHaveBeenLastCalledWith("job-tonight", null));
+    await waitFor(() => expect(screen.getByRole("group", { name: "Schedule" }).textContent).toContain("As soon as possible"));
+  });
+
+  it("raises and lowers the priority by one with the plus and minus buttons", async () => {
+    const mock = setup("job-tonight");
+    const setPriority = vi.spyOn(mock, "setPriority");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Raise priority" }));
+    await waitFor(() => expect(setPriority).toHaveBeenLastCalledWith("job-tonight", 1));
+    await waitFor(() => expect(screen.getByTestId("priority-value").textContent).toBe("1"));
+    await user.click(screen.getByRole("button", { name: "Lower priority" }));
+    await waitFor(() => expect(setPriority).toHaveBeenLastCalledWith("job-tonight", 0));
+  });
+
+  it("moves the job to the top or the bottom of the queue", async () => {
+    const mock = setup("job-tonight");
+    const move = vi.spyOn(mock, "move");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Move to the top of the queue" }));
+    await waitFor(() => expect(move).toHaveBeenLastCalledWith("job-tonight", { to: "top" }));
+    await user.click(screen.getByRole("button", { name: "Move to the bottom of the queue" }));
+    await waitFor(() => expect(move).toHaveBeenLastCalledWith("job-tonight", { to: "bottom" }));
   });
 });
 
@@ -192,7 +283,7 @@ describe("following a link from one job's page to another's", () => {
     await mock.setPriority("job-tonight", 5);
     const out: Parameters<typeof setup>[2] = {};
     setup("job-tonight", mock, out);
-    const priority = () => (screen.getByLabelText("Priority") as HTMLInputElement).value;
+    const priority = () => screen.getByTestId("priority-value").textContent;
     await vi.waitFor(() => expect(priority()).toBe("5"));
     await act(() => out.router!.navigate({ to: "/jobs/job-after-tonight" }));
     await vi.waitFor(() => expect(priority()).toBe("0"));

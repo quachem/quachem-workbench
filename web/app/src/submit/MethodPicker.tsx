@@ -5,7 +5,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useId } from "react";
 import { Field, Hint } from "@/components/app/layout";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { SelectBox, SelectBoxItem } from "@/components/ui/select";
 import type { MethodOut, MethodsOut } from "../api/types";
 import { useApi } from "../app/api-context";
 import { plainSetting } from "../format/labels";
@@ -75,10 +75,10 @@ export function MethodPicker({ method, basis, task, device, molecules = [], onCh
       <div className="grid gap-x-6 @min-[640px]:grid-cols-2">
         <div>
           <Field label="Method" htmlFor={ids.method}>
-            <NativeSelect id={ids.method} value={method ?? ""} onChange={(e) => onChange({ method: e.target.value || null, basis: null })}>
-              <NativeSelectOption value="">Default: {list.data.methods.find((m) => m.name === list.data.default_method)?.display} (provisional)</NativeSelectOption>
-              {list.data.methods.map((m) => <NativeSelectOption key={m.name} value={m.name}>{methodLabel(m, list.data)}</NativeSelectOption>)}
-            </NativeSelect></Field>
+            <SelectBox id={ids.method} value={method ?? ""} onValueChange={(value) => onChange({ method: value || null, basis: null })}>
+              <SelectBoxItem value="">Default: {list.data.methods.find((m) => m.name === list.data.default_method)?.display} (provisional)</SelectBoxItem>
+              {list.data.methods.map((m) => <SelectBoxItem key={m.name} value={m.name}>{methodLabel(m, list.data)}</SelectBoxItem>)}
+            </SelectBox></Field>
           {chosen && <Hint>{chosen.notes}</Hint>}
         </div>
         <div>

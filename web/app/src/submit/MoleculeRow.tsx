@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { Field, Fieldset, Hint } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Textarea } from "@/components/ui/textarea";
 import { Marking } from "../ui/Badges";
 import { withKind, withTypedName, withTypedText, type DraftMolecule } from "./draft";
@@ -26,10 +27,9 @@ export function MoleculeRow({ m, index, onChange, onRemove, onReplace, problem, 
           data-molecule-name={index}
           aria-describedby={m.nameNote ? noteId : undefined} /></Field>
       {m.nameNote && <Hint id={noteId} role="status" className="-mt-1">{m.nameNote}</Hint>}
-      <div className="my-2 inline-flex rounded-md border border-input p-0.5" role="radiogroup" aria-label={`Molecule ${index + 1} input`}>
-        <label className="flex h-7 items-center gap-1.5 rounded px-2.5 has-[:checked]:bg-brand-tint has-[:checked]:font-medium has-[:checked]:text-brand"><input type="radio" name={`kind-${index}`} checked={m.kind === "smiles"} onChange={() => onChange(withKind(m, "smiles"))} /> SMILES</label>
-        <label className="flex h-7 items-center gap-1.5 rounded px-2.5 has-[:checked]:bg-brand-tint has-[:checked]:font-medium has-[:checked]:text-brand"><input type="radio" name={`kind-${index}`} checked={m.kind === "xyz"} onChange={() => onChange(withKind(m, "xyz"))} /> XYZ coordinates (ångström)</label>
-      </div>
+      <SegmentedControl label={`Molecule ${index + 1} input`} name={`kind-${index}`} className="my-2" value={m.kind}
+        options={[{ value: "smiles", label: "SMILES" }, { value: "xyz", label: "XYZ coordinates (ångström)" }] as const}
+        onChange={(kind) => onChange(withKind(m, kind))} />
       {m.kind === "smiles" ? (
         <SmilesField label="SMILES" value={m.text} onChange={(text) => onChange(withTypedText(m, text))}
           onLookUp={(name) => setLookup({ name, n: (lookup?.n ?? 0) + 1 })} />

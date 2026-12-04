@@ -6,7 +6,7 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useState } from "react";
 import { Field, Hint } from "@/components/app/layout";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { SelectBox, SelectBoxItem } from "@/components/ui/select";
 import type { BasisOut, MethodOut } from "../api/types";
 import { useApi } from "../app/api-context";
 import { Marking } from "../ui/Badges";
@@ -83,16 +83,16 @@ export function BasisPicker({ value, method, curated, molecules, onChange, onPro
   return (
     <>
       <Field label="Basis set" htmlFor={ids.select}>
-        <NativeSelect id={ids.select} value={searching ? OTHER : value ?? ""}
-          onChange={(e) => {
-            if (e.target.value === OTHER) { setSearching(true); return; }
+        <SelectBox id={ids.select} value={searching ? OTHER : value ?? ""}
+          onValueChange={(value) => {
+            if (value === OTHER) { setSearching(true); return; }
             setSearching(false);
-            onChange(e.target.value || null);
+            onChange(value || null);
           }}>
-          <NativeSelectOption value="">{defaultDisplay} (default, provisional)</NativeSelectOption>
-          {others.map((b) => <NativeSelectOption key={b.name} value={b.name}>{b.display}</NativeSelectOption>)}
-          <NativeSelectOption value={OTHER}>Other basis set...</NativeSelectOption>
-        </NativeSelect>
+          <SelectBoxItem value="">{defaultDisplay} (default, provisional)</SelectBoxItem>
+          {others.map((b) => <SelectBoxItem key={b.name} value={b.name}>{b.display}</SelectBoxItem>)}
+          <SelectBoxItem value={OTHER}>Other basis set...</SelectBoxItem>
+        </SelectBox>
       </Field>
       <Hint>The list of basis sets offered first is provisional, pending a chemist's review.</Hint>
       {searching && (

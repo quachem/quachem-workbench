@@ -1,5 +1,5 @@
 // Controls for trying the interface against the mock API: they simulate an agent submitting
-// from the command line, Docker Desktop stopping, the service link dropping and a signed-out
+// from the command line, a remote target asking for a login, Docker Desktop stopping, the service link dropping and a signed-out
 // browser. They are not part of the bundle the service ships, which has no mock.
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,9 @@ export function DemoControls() {
       <Button type="button" variant="outline" size="sm" className="mt-1.5 w-full justify-start" onClick={() => mock.submitFromCommandLine("claude-code",
         [{ name: "porphyrin fragment", atoms: 72 }])}>
         Submit a large job from the command line
+      </Button>
+      <Button type="button" variant="outline" size="sm" className="mt-1.5 w-full justify-start" onClick={() => void mock.connectTarget("hpc")}>
+        Ask for a login to hpc
       </Button>
       <Button type="button" variant="outline" size="sm" className="mt-1.5 w-full justify-start" onClick={() => { mock.setTargetAvailable("local", !docker); setDocker(!docker); }}>
         {docker ? "Stop Docker Desktop" : "Start Docker Desktop"}

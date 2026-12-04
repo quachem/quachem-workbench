@@ -61,21 +61,35 @@ describe("the focus outline of the copied components", () => {
   });
 });
 
-describe("the native select", () => {
+describe("the select", () => {
   it("draws its chevron at full strength in the muted colour, which reaches 3:1 as a graphic", () => {
-    const chevron = /<ChevronDownIcon[^>]*className="([^"]*)"/.exec(source("native-select.tsx"))?.[1] ?? "";
+    const chevron = /<ChevronDownIcon[^>]*className="([^"]*)"/.exec(source("select.tsx"))?.[1] ?? "";
     expect(chevron).toContain("text-muted-foreground");
-    expect(chevron).not.toMatch(/\bopacity-/);
+    expect(chevron).not.toMatch(/opacity-/);
   });
 });
 
+/** Every source file of the interface, for finding which ones import a package. */
+function sources(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? sources(join(dir, e.name))
+    : /\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name) ? [join(dir, e.name)] : []);
+}
+
 describe("the Radix primitives the interface ships", () => {
-  it("add no styles at run time, directly or through a dependency", () => {
+  it("add no styles at run time, directly or through a dependency, except the popover's modal mode", () => {
     const app = process.cwd();
     const radix = Object.keys(manifest(app).dependencies ?? {}).filter((d) => d.startsWith("@radix-ui/"));
-    expect(radix.sort()).toEqual(["@radix-ui/react-slot", "@radix-ui/react-tooltip"]);
-    const reached = radix.flatMap((d) => [...closure(d, app)]);
-    expect(reached.filter((d) => INJECTS.includes(d))).toEqual([]);
+    expect(radix.sort()).toEqual(["@radix-ui/react-popover", "@radix-ui/react-radio-group", "@radix-ui/react-slot", "@radix-ui/react-tooltip"]);
+    const reached = (d: string) => [...closure(d, app)].filter((x) => INJECTS.includes(x));
+    expect(radix.filter((d) => d !== "@radix-ui/react-popover").flatMap(reached)).toEqual([]);
+    // The popover reaches react-remove-scroll, which it renders only in modal mode.
+    expect(reached("@radix-ui/react-popover")).toEqual(["react-remove-scroll", "react-style-singleton"]);
+  });
+
+  it("open every popover non-modal, through the one wrapper that forces it", () => {
+    expect(source("popover.tsx")).toMatch(/<PopoverPrimitive\.Root data-slot="popover" \{\.\.\.props\} modal=\{false\} \/>/);
+    const importers = sources(join(process.cwd(), "src")).filter((f) => readFileSync(f, "utf8").includes("@radix-ui/react-popover"));
+    expect(importers.map((f) => f.replaceAll("\\", "/").split("/src/")[1])).toEqual(["components/ui/popover.tsx"]);
   });
 });
 

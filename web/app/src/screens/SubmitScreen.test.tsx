@@ -10,6 +10,7 @@ import { LinkStore, LiveProvider } from "../live/LiveProvider";
 import { LOOKUP_NOTICE } from "../submit/MoleculeSources";
 import type { TargetOut } from "../api/types";
 import { SubmitScreen, targetLabel } from "./SubmitScreen";
+import { choose, optionNames } from "../test/select";
 
 function show(live = false) {
   const api = new MockWorkbench({ clock: { now: () => Date.parse("2026-11-24T09:00:00Z") } });
@@ -116,6 +117,22 @@ describe("the molecules of a new job", () => {
   });
 });
 
+describe("the Project list", () => {
+  it("creates a project from its New project item and chooses it", async () => {
+    const { api } = show();
+    const user = userEvent.setup();
+    const list = await screen.findByLabelText("Project");
+    await waitFor(() => expect(list.textContent).toBe("Thesis chapter 3"));
+    await choose(user, list, "New project…");
+    const dialog = screen.getByRole("dialog", { name: "New project" });
+    await user.type(within(dialog).getByLabelText("Name"), "Keto-enol tautomers");
+    await user.click(within(dialog).getByRole("button", { name: "Create the project" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "New project" })).toBeNull());
+    expect((await api.projects()).map((p) => p.name)).toContain("Keto-enol tautomers");
+    await waitFor(() => expect(list.textContent).toBe("Keto-enol tautomers"));
+  });
+});
+
 describe("the Target list", () => {
   it("labels a Slurm target with the stub engine as stand-in values", () => {
     expect(targetLabel({ name: "cluster-a", config: { kind: "slurm", engine: "stub" } } as TargetOut))
@@ -130,7 +147,8 @@ describe("the Target list", () => {
     const { api } = show(true);
     await screen.findByRole("textbox", { name: "SMILES" });
     await api.createProject({ name: "Made elsewhere" });
-    expect(await screen.findByRole("option", { name: "Made elsewhere" })).toBeTruthy();
+    const user = userEvent.setup();
+    await waitFor(async () => expect(await optionNames(user, screen.getByLabelText("Project"))).toContain("Made elsewhere"));
   });
 });
 
@@ -176,6 +194,21 @@ describe("the layout of the New job form", () => {
     await user.click(screen.getByText("Scheduling"));
     expect(scheduling.open).toBe(true);
     expect(within(scheduling).getByLabelText("Priority")).toBeTruthy();
+  });
+
+  it("returns the start time to As soon as possible from the picker", async () => {
+    show();
+    const user = userEvent.setup();
+    await user.click(await screen.findByText("Scheduling"));
+    const field = screen.getByRole("button", { name: "Start" });
+    expect(field.textContent).toBe("As soon as possible");
+    await user.click(field);
+    await user.click(screen.getByRole("radio", { name: "At a set time" }));
+    await user.click(within(screen.getByRole("dialog", { name: "Choose a date and time" })).getByRole("button", { name: "Set" }));
+    expect(field.textContent).not.toBe("As soon as possible");
+    await user.click(field);
+    await user.click(within(screen.getByRole("dialog", { name: "Choose a date and time" })).getByRole("radio", { name: "As soon as possible" }));
+    expect(field.textContent).toBe("As soon as possible");
   });
 
   it("numbers the four sections in reading order", async () => {

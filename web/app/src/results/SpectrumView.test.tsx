@@ -35,13 +35,13 @@ describe("the scale factor on the IR tab", () => {
     const api = new MockWorkbench();
     vi.spyOn(api, "scaleFactors").mockResolvedValue(FITTED);
     await setup(api);
-    expect(await screen.findByText("Scale factor 0.9702, fitted by the workbench's validation against measured fundamentals (provisional).")).toBeTruthy();
+    expect(await screen.findByText("Fitted by the workbench's validation against measured fundamentals (provisional).")).toBeTruthy();
     expect(factorField().value).toBe("0.9702");
   });
 
   it("starts with the published factor and names its source when the workbench has fitted none", async () => {
     await setup();
-    expect(await screen.findByText("Scale factor 0.9688, published by Tikhonov et al. 2024 for r2SCAN-3c (provisional).")).toBeTruthy();
+    expect(await screen.findByText("Published by Tikhonov et al. 2024 for r2SCAN-3c (provisional).")).toBeTruthy();
     expect(factorField().value).toBe("0.9688");
     expect(screen.getByText("The workbench has not fitted a factor for r2SCAN-3c yet.")).toBeTruthy();
   });
@@ -49,20 +49,30 @@ describe("the scale factor on the IR tab", () => {
   it("applies a published factor when the researcher chooses it", async () => {
     await setup();
     const user = userEvent.setup();
-    await screen.findByText(/^Scale factor 0\.9688/);
+    await screen.findByText(/^Published by Tikhonov et al\. 2024/);
     await user.clear(factorField());
     await user.type(factorField(), "0.95");
-    await user.click(screen.getByRole("button", { name: "Use 0.9688 (Tikhonov et al. 2024)" }));
+    await user.click(screen.getByRole("button", { name: "Use published 0.9688" }));
     expect(factorField().value).toBe("0.9688");
   });
 
   it("keeps the researcher's own factor and says it is theirs", async () => {
     await setup();
     const user = userEvent.setup();
-    await screen.findByText(/^Scale factor 0\.9688/);
+    await screen.findByText(/^Published by Tikhonov et al\. 2024/);
     await user.clear(factorField());
     await user.type(factorField(), "0.97");
-    expect(screen.getByText("Scale factor 0.97, your own value.")).toBeTruthy();
+    expect(screen.getByText("Your own value.")).toBeTruthy();
+  });
+
+  it("resets the line width to the default with the button beside the field", async () => {
+    await setup();
+    const user = userEvent.setup();
+    const width = screen.getByLabelText("Line width (FWHM, cm⁻¹)") as HTMLInputElement;
+    await user.clear(width);
+    await user.type(width, "25");
+    await user.click(screen.getByRole("button", { name: "Reset to 10" }));
+    expect(width.value).toBe("10");
   });
 
   it("stays unscaled at 1 when no factor is on offer", async () => {
@@ -108,7 +118,7 @@ describe("measured peaks saved with the job", () => {
     const api = new MockWorkbench();
     const save = vi.spyOn(api, "saveIrAnnotations");
     await setup(api);
-    await screen.findByText(/^Scale factor 0\.9688/);
+    await screen.findByText(/^Published by Tikhonov et al\. 2024/);
     await new Promise((r) => setTimeout(r, 1200));
     expect(save).not.toHaveBeenCalled();
   });

@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { Facts, Field, Fieldset, Hint, Panel, PanelForm } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { SelectBox, SelectBoxItem } from "@/components/ui/select";
 import type { NotificationSettings, Settings } from "../api/types";
 import { useApi } from "../app/api-context";
 import { ErrorNote, Marking } from "../ui/Badges";
@@ -78,8 +78,8 @@ function SettingsForm({ s, defaultRoot }: { s: Settings; defaultRoot: string }) 
           <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-x-4">
             <Field label="SMTP server"><Input value={email.smtp_host} onChange={(e) => setEmail({ ...email, smtp_host: e.target.value })} /></Field>
             <Field label="Port"><Input className="w-24" value={String(email.smtp_port)} inputMode="numeric" onChange={(e) => setEmail({ ...email, smtp_port: Number(e.target.value) })} /></Field>
-            <Field label="Security"><NativeSelect value={email.security} onChange={(e) => setEmail({ ...email, security: e.target.value as "starttls" | "ssl" })}>
-              <NativeSelectOption value="starttls">STARTTLS</NativeSelectOption><NativeSelectOption value="ssl">TLS from the start</NativeSelectOption></NativeSelect></Field>
+            <Field label="Security"><SelectBox value={email.security} onValueChange={(value) => setEmail({ ...email, security: value as "starttls" | "ssl" })}>
+              <SelectBoxItem value="starttls">STARTTLS</SelectBoxItem><SelectBoxItem value="ssl">TLS from the start</SelectBoxItem></SelectBox></Field>
             <Field label="User name"><Input value={email.username} onChange={(e) => setEmail({ ...email, username: e.target.value })} /></Field>
             <Field label="From"><Input value={email.from_address} onChange={(e) => setEmail({ ...email, from_address: e.target.value })} /></Field>
             <Field label="To"><Input value={email.to_address} onChange={(e) => setEmail({ ...email, to_address: e.target.value })} /></Field>

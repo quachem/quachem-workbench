@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from "@tanstack/react-router";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { MockWorkbench } from "../api/mock/mockApi";
@@ -24,6 +24,24 @@ async function setup(seeded?: string) {
     <LiveProvider api={mock}><RouterProvider router={router} /></LiveProvider></QueryClientProvider></ApiProvider>);
   return mock;
 }
+
+describe("scheduling a job set", () => {
+  it("applies a chosen time at once, then sends no start time when As soon as possible is chosen", async () => {
+    const mock = await setup();
+    const rescheduleSet = vi.spyOn(mock, "rescheduleSet");
+    const user = userEvent.setup();
+    const schedule = await screen.findByRole("group", { name: "Schedule the queued jobs of this set" });
+    expect(schedule.textContent).toContain("As soon as possible");
+    await user.click(within(schedule).getByRole("button", { name: "Change start time" }));
+    await user.click(screen.getByRole("radio", { name: "At a set time" }));
+    await user.click(within(screen.getByRole("dialog", { name: "Choose a date and time" })).getByRole("button", { name: "Set" }));
+    await waitFor(() => expect(rescheduleSet).toHaveBeenCalledTimes(1));
+    expect(rescheduleSet.mock.calls[0]![1]).toEqual(expect.any(String));
+    await user.click(screen.getByRole("button", { name: "Change start time" }));
+    await user.click(within(screen.getByRole("dialog", { name: "Choose a date and time" })).getByRole("radio", { name: "As soon as possible" }));
+    await waitFor(() => expect(rescheduleSet).toHaveBeenLastCalledWith(expect.any(String), null));
+  });
+});
 
 describe("cancelling a job set", () => {
   it("cancels the set only after the researcher confirms", async () => {

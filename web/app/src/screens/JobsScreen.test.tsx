@@ -161,3 +161,13 @@ describe("the jobs page progress", () => {
     expect(fetches).not.toHaveBeenCalled();
   });
 });
+
+describe("a job waiting for approval in the jobs list", () => {
+  it("is approved from its row without opening the job", async () => {
+    const { api } = setup(0);
+    const approve = vi.spyOn(api, "approve");
+    const row = (await screen.findByText("large ester")).closest("tr")!;
+    await userEvent.setup().click(within(row).getByRole("button", { name: "Approve large ester" }));
+    expect(approve).toHaveBeenCalledWith("job-awaiting");
+  });
+});
