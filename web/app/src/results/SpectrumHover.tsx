@@ -13,7 +13,7 @@ const STEP = 2;
 export const ANNOUNCE_PAUSE_MS = 300;
 const BIG_STEP = 20;
 
-const km = (v: number) => v >= 10 ? v.toFixed(0) : v.toFixed(1);
+export const km = (v: number) => v >= 10 ? v.toFixed(0) : v.toFixed(1);
 
 /** The tooltip's lines for one reading. */
 export function hoverLines(r: PointReading): string[] {
@@ -25,17 +25,21 @@ export function hoverLines(r: PointReading): string[] {
   return lines;
 }
 
-export function SpectrumHover({ from, to, modes, peaks, curve, plot, children, tooltipTop }: {
-  from: number; to: number; modes: readonly Mode[]; peaks: readonly MeasuredPeak[];
-  curve: { x: readonly number[]; y: readonly number[] }; plot: PlotBox; children: ReactNode;
+/**
+ * The crosshair, tooltip, keyboard and live region of an IR chart whose x axis is wavenumber,
+ * high on the left. `read` gives the tooltip's lines at a wavenumber, and `start` is where the
+ * crosshair first goes when the chart is focused.
+ */
+export function WavenumberHover({ from, to, read, start, label, plot, children, tooltipTop }: {
+  from: number; to: number; read: (wavenumber: number) => string[]; start: number; label: string;
+  plot: PlotBox; children: ReactNode;
   /** Where the tooltip's top edge goes, in viewBox units: below the measured-peak labels. */
   tooltipTop?: number;
 }) {
   const [cursor, setCursor] = useState<number | null>(null);
   const clamp = (v: number) => Math.min(to, Math.max(from, v));
   const toX = (v: number) => plot.left + ((to - v) / (to - from)) * (plot.right - plot.left);
-  const reading = cursor === null ? null : nearestAt(cursor, modes, peaks, curve);
-  const lines = reading ? hoverLines(reading) : [];
+  const lines = cursor === null ? [] : read(cursor);
   const spoken = lines.join(". ");
   const [announced, setAnnounced] = useState("");
   useEffect(() => {
@@ -55,9 +59,7 @@ export function SpectrumHover({ from, to, modes, peaks, curve, plot, children, t
   };
   const focus = () => {
     if (cursor !== null || pressed.current) { pressed.current = false; return; }
-    const real = modes.filter((m) => !m.imaginary && m.scaled >= from && m.scaled <= to);
-    const strongest = real.reduce<Mode | null>((best, m) => (best === null || m.intensity > best.intensity ? m : best), null);
-    setCursor(strongest ? strongest.scaled : (from + to) / 2);
+    setCursor(clamp(start));
   };
   const keys = (e: KeyboardEvent) => {
     const step = e.shiftKey ? BIG_STEP : STEP;
@@ -74,7 +76,7 @@ export function SpectrumHover({ from, to, modes, peaks, curve, plot, children, t
   const flip = x > plot.width * 0.6;
   return (
     <div role="group" tabIndex={0} className="spectrum-chart"
-      aria-label="IR spectrum chart. Move the pointer over the chart, or use the Left and Right arrow keys (hold Shift for larger steps), to read the wavenumber and intensity; the Home and End keys go to the ends of the axis."
+      aria-label={label}
       onPointerMove={pointer} onPointerDown={(e) => { pressed.current = true; pointer(e); }} onFocus={focus} onKeyDown={keys} onBlur={() => setCursor(null)}
       // A keyboard user keeps the crosshair when the pointer passes over the chart and leaves it.
       onPointerLeave={(e) => { if (document.activeElement !== e.currentTarget) setCursor(null); }}>
@@ -87,11 +89,28 @@ export function SpectrumHover({ from, to, modes, peaks, curve, plot, children, t
           <div className="spectrum-tooltip" aria-hidden="true"
             style={{ top: `${((tooltipTop ?? plot.top) / plot.height) * 100}%`,
               ...(flip ? { right: `${100 - (x / plot.width) * 100}%` } : { left: `${(x / plot.width) * 100}%` }) }}>
-            {lines.map((l) => <div key={l}>{l}</div>)}
+            {lines.map((l, i) => <div key={`${i}-${l}`}>{l}</div>)}
           </div>
         </>
       )}
       <div role="status" className="sr-only">{announced}</div>
     </div>
+  );
+}
+
+export function SpectrumHover({ from, to, modes, peaks, curve, plot, children, tooltipTop }: {
+  from: number; to: number; modes: readonly Mode[]; peaks: readonly MeasuredPeak[];
+  curve: { x: readonly number[]; y: readonly number[] }; plot: PlotBox; children: ReactNode;
+  /** Where the tooltip's top edge goes, in viewBox units: below the measured-peak labels. */
+  tooltipTop?: number;
+}) {
+  const real = modes.filter((m) => !m.imaginary && m.scaled >= from && m.scaled <= to);
+  const strongest = real.reduce<Mode | null>((best, m) => (best === null || m.intensity > best.intensity ? m : best), null);
+  return (
+    <WavenumberHover from={from} to={to} plot={plot} tooltipTop={tooltipTop} start={strongest ? strongest.scaled : (from + to) / 2}
+      read={(w) => hoverLines(nearestAt(w, modes, peaks, curve))}
+      label="IR spectrum chart. Move the pointer over the chart, or use the Left and Right arrow keys (hold Shift for larger steps), to read the wavenumber and intensity; the Home and End keys go to the ends of the axis.">
+      {children}
+    </WavenumberHover>
   );
 }

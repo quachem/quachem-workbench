@@ -31,6 +31,19 @@ class GpuInfo(BaseModel):
     runtime_version: int
 
 
+class EngineMemory(BaseModel):
+    """The memory PySCF planned for (its max_memory) and the job's memory it was taken from
+    (runner/memory.py; docs/decisions.md, "Job memory")."""
+
+    model_config = ConfigDict(frozen=True)
+
+    max_memory_mb: int = Field(ge=1, description="PySCF's max_memory, in MB.")
+    limit_mb: int = Field(ge=0, description="The memory the job could use, in MB.")
+    source: Literal["cgroup", "slurm", "system"] = Field(description=(
+        "Where limit_mb comes from: the job's cgroup limit, the memory Slurm gave the job, or "
+        "the memory the computer had available."))
+
+
 class EnginePatch(BaseModel):
     """A patch that the engine image applied to one of its dependencies, as the image's record
     (/opt/qcw/engine-patches.json) states it."""
@@ -207,6 +220,9 @@ class Provenance(BaseModel):
     # predates ECP assignment or because the job failed or was refused before the molecule was
     # built; a failed result's failure says which.
     ecp: dict[str, str] | None = None
+    # PySCF's max_memory and where it came from. None: the result predates it, or the runner
+    # found no memory figure and left PySCF's own default.
+    memory: EngineMemory | None = None
     molecule_hash: str
     target: str
     route: Literal["cli", "interface"]

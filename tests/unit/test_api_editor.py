@@ -318,8 +318,8 @@ def test_every_structure_in_the_state_carries_rdkits_chemistry_problems(api_env)
                                json={"line": "bond 2, 3"}, headers=api_env.auth()).json()
     problems = body["state"]["structures"][0]["chemistry_problems"]
     assert problems == [
-        {"atoms": [1], "message": "atom 2 (H) has a valence of 2, more than H allows"},
-        {"atoms": [2], "message": "atom 3 (H) has a valence of 2, more than H allows"}]
+        {"atoms": [1], "message": "atom 2 (H) has a valence of 2, more than H allows", "fix": None},
+        {"atoms": [2], "message": "atom 3 (H) has a valence of 2, more than H allows", "fix": None}]
 
 
 def _scene_of_neon(count: int, atoms: int):

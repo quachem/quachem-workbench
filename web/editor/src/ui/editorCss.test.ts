@@ -22,8 +22,9 @@ const TEXT: [string, string][] = [
 const GRAPHICS: [string, string][] = [
   ["control", "background"], // the input's border
   ["control", "surface"], // the hotkey list's border
-  ["accent", "background"], // the input's focus outline
-  ["accent", "surface"], // the 3D view's focus border, drawn on the panel around the view
+  ["accent", "surface"], // the pressed toolbar button's border
+  ["focus", "background"], // the input's focus outline
+  ["focus", "surface"], // focus outlines on the panels and the 3D view's focus border
 ];
 const DECORATIVE = ["border"]; // dividers; WCAG does not require contrast for them
 const FONTS = ["font-ui", "font-code"];

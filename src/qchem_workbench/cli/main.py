@@ -51,7 +51,7 @@ from ..core.defaults import DEFAULTS
 from ..core.gpu import cuda_version_text, gpu_is_usable, launch_mode, no_gpu_reason
 from ..core.methods import METHODS
 from ..core.minimum import not_minimum_label
-from ..core.setting_names import setting_label
+from ..core.setting_names import setting_label, uv_vis_setting_label
 from ..executors.base import EngineUnavailable
 from ..executors.local import LocalDockerExecutor
 from . import (
@@ -166,7 +166,7 @@ MODES_HELP = ("A command never asks a question when an actor label is set (QCW_A
               "pass. Only a person at a console is asked, and only before a consequential "
               "action.")
 app = typer.Typer(cls=QcwGroup, no_args_is_help=True, add_completion=False,
-                  help="qchem-workbench: run quantum-chemistry jobs (working name). "
+                  help="Quachem Workbench: run quantum-chemistry jobs. "
                   + MODES_HELP + " " + EXIT_HELP)
 
 
@@ -407,7 +407,8 @@ def methods(as_json: Annotated[bool, typer.Option("--json", help="Print JSON (sc
                            for m in UV_VIS_METHODS.values()],
         "uv_vis_refused": [{"name": k, "display": METHODS[k].display, "reason": reason}
                            for k, reason in UV_VIS_REFUSED.items()],
-        "uv_vis_defaults": {k: asdict(d) for k, d in uv_vis_defaults().items()},
+        "uv_vis_defaults": {k: asdict(d) | {"label": uv_vis_setting_label(k)}
+                            for k, d in uv_vis_defaults().items()},
         "solvents": [asdict(s) for s in all_solvents()],
     }
     if as_json:
@@ -451,7 +452,7 @@ def engine_build(
 ) -> None:
     dockerfile = REPO_ROOT / "container" / "engine" / "Dockerfile"
     if not dockerfile.is_file():
-        _fail("engine build needs a source checkout of qchem-workbench", EXIT_ENGINE, as_json)
+        _fail("engine build needs a source checkout of Quachem Workbench", EXIT_ENGINE, as_json)
     command = ["docker", "build", "-f", str(dockerfile), "--target", "engine", "-t", tag,
                str(REPO_ROOT)]
     step = "starting the build"

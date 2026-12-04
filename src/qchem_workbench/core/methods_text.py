@@ -247,7 +247,7 @@ def _template(result: Result, display: UvVisDisplay | None = None) -> str:
              else "All calculations are")
     parts = [
         f"{scope} gas-phase calculations performed with {_engine(result)}, run "
-        f"through qchem-workbench {prov.workbench_version}.",
+        f"through Quachem Workbench {prov.workbench_version}.",
         *_level_sentences(result, prov.ecp),
     ]
     if prov.task in (Task.FREQ, Task.OPT_FREQ):
@@ -363,7 +363,7 @@ def _set_template(group: Sequence[tuple[str, Result]], display: UvVisDisplay) ->
     solvated = block is not None and block.solvation is not None
     scope = "the ground-state calculations are" if solvated else "all are"
     parts = [f"Calculations on {_subject(names)} used {engine}, run through "
-             f"qchem-workbench {prov.workbench_version}; {scope} gas-phase calculations.",
+             f"Quachem Workbench {prov.workbench_version}; {scope} gas-phase calculations.",
              *_level_sentences(first, ecp)]
     if prov.task in (Task.FREQ, Task.OPT_FREQ):
         with_thermo = [n for n, r in group if r.thermochemistry is not None]

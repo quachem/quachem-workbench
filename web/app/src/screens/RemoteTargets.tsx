@@ -20,6 +20,9 @@ export const DELAYED_HANDOVER_CAVEATS = {
   at_start: "The workbench keeps the job and hands it to Slurm at its start time, so it takes no place in the limit of jobs at once before then. This computer must be on, awake and running the workbench at that time, or the job starts late.",
 } as const;
 
+/** DEFAULT_MEM_PER_JOB in jobs/targets.py: the provisional memory a new Slurm target's jobs ask for. */
+export const DEFAULT_MEM_PER_JOB = "16G";
+
 export interface RemoteForm {
   kind: "slurm" | "ssh";
   name: string;
@@ -28,7 +31,7 @@ export interface RemoteForm {
   username: string;
   identity_file: string;
   remote_root: string;
-  runtime: "apptainer" | "docker";
+  runtime: "apptainer" | "docker" | "enroot";
   image: string;
   modules: string;
   partition: string;
@@ -48,7 +51,7 @@ export interface RemoteForm {
 export function emptyRemote(kind: "slurm" | "ssh"): RemoteForm {
   return { kind, name: "", host: "", port: 22, username: "", identity_file: "", remote_root: "",
     runtime: kind === "slurm" ? "apptainer" : "docker", image: "", modules: "", partition: "",
-    account: "", time_limit: "24:00:00", mem_per_job: "", cpus_per_job: 8, gpus_per_job: 0,
+    account: "", time_limit: "24:00:00", mem_per_job: DEFAULT_MEM_PER_JOB, cpus_per_job: 8, gpus_per_job: 0,
     max_concurrent: kind === "slurm" ? 4 : 1, mail_user: "", delayed_handover: "early",
     stub: false, auto_reconnect: false, poll_seconds: 120 };
 }
@@ -65,6 +68,9 @@ export function remoteProblems(f: RemoteForm): string[] {
   }
   if (f.kind === "slurm" && !/^(?:\d{1,3}-\d{1,2}(?::\d{2}){0,2}|\d{1,5}(?::\d{2}){0,2})$/.test(f.time_limit)) {
     p.push("Write the time limit as sbatch does, for example 24:00:00 or 2-00:00:00.");
+  }
+  if (f.kind === "slurm" && f.mem_per_job.trim() !== "" && !/^\d{1,7}[KMGT]?$/.test(f.mem_per_job.trim())) {
+    p.push("Write the memory per job as sbatch --mem does, for example 16G, or leave it empty.");
   }
   if (f.poll_seconds < 120) p.push("The workbench checks a remote target at most every 120 seconds.");
   if (f.kind === "slurm" && !(f.cpus_per_job >= 1)) p.push("Give the CPUs each job asks Slurm for, at least 1.");
@@ -83,7 +89,7 @@ export function toConfig(f: RemoteForm): TargetConfig {
     min_free_disk_mb: 1024,
     remote: { host: f.host, port: f.port, username: f.username, identity_file: blank(f.identity_file),
       use_agent: true, use_ssh_config: true, remote_root: f.remote_root,
-      runtime: f.kind === "slurm" ? "apptainer" : f.runtime, image: blank(f.image),
+      runtime: f.runtime, image: blank(f.image),
       modules: f.modules.split(/\s+/).filter(Boolean), isolate_network: true,
       auto_reconnect: f.auto_reconnect, poll_seconds: f.poll_seconds, max_poll_seconds: Math.max(600, f.poll_seconds),
       command_timeout_seconds: 60, max_output_mb: 512, slurm, automation: null } };
@@ -134,19 +140,23 @@ export function AddRemoteTarget({ initial, onSaved, framed }: {
       {text("username", "Your user name there")}
       {text("remote_root", "The workbench's folder there", "An absolute path, for example /home/you/scratch/qcw. Job folders go in its jobs folder, and the workbench does not delete them.")}
       {text("identity_file", "Key file (optional)", "A private key on this computer. Without one, the workbench uses your SSH agent and your usual keys. Passwords, Duo codes and sign-ins are asked in this window at each login and never stored.")}
-      {f.kind === "ssh" && (
-        <Fieldset legend="Container runtime">
-          <Choice name="runtime" checked={f.runtime === "docker"} onChange={() => set("runtime", "docker")}>Docker</Choice>
-          <Choice name="runtime" checked={f.runtime === "apptainer"} onChange={() => set("runtime", "apptainer")}>Apptainer</Choice>
-        </Fieldset>
-      )}
-      {text("modules", "Modules to load (optional)", "For example apptainer/1.4.5; separate several with spaces.")}
+      <Fieldset legend="Container runtime">
+        {f.kind === "ssh" && <Choice name="runtime" checked={f.runtime === "docker"} onChange={() => set("runtime", "docker")}>Docker</Choice>}
+        <Choice name="runtime" checked={f.runtime === "apptainer"} onChange={() => set("runtime", "apptainer")}>Apptainer</Choice>
+        {f.kind === "slurm" && (
+          <Choice name="runtime" checked={f.runtime === "enroot"} onChange={() => set("runtime", "enroot")}>
+            Pyxis and enroot<Hint as="span" className="block">For a cluster that runs containers with srun --container-image instead of Apptainer.</Hint></Choice>
+        )}
+      </Fieldset>
+      {text("modules", "Modules to load (optional)", f.runtime === "apptainer"
+        ? "For example apptainer/1.4.5; separate several with spaces."
+        : "Modules your site asks you to load before a job runs; separate several with spaces.")}
       {f.kind === "slurm" && (
         <>
           {text("partition", "Partition (optional)")}
           {text("account", "Account (optional)")}
           {text("time_limit", "Time limit per job", "As sbatch writes it. 24:00:00 is the workbench's provisional default.")}
-          {text("mem_per_job", "Memory per job (optional)", "For example 16G.")}
+          {text("mem_per_job", "Memory per job", `As sbatch --mem writes it. ${DEFAULT_MEM_PER_JOB} is the workbench's provisional default. Leave it empty to take the cluster's default, which can be as little as 500 MB.`)}
           {text("cpus_per_job", "CPUs per job")}
           {text("gpus_per_job", "GPUs per GPU job")}
           {text("mail_user", "Slurm's own emails to (optional)", "Slurm, not the workbench, sends these when a job ends or fails.")}
@@ -182,13 +192,17 @@ function Wrapper({ framed, onSubmit, children }: { framed?: boolean; onSubmit: (
 }
 
 /** The connection, automation host and engine image of one SSH or Slurm target. */
-/** An automation host whose qcw-remote-guard refused the progress read (TargetOut.automation_guard). */
+/** An automation host whose qcw-remote-guard refused a command of this workbench (TargetOut.automation_guard). */
 export function GuardWarning({ name, host, guard }: { name: string; host: string; guard: TargetOut["automation_guard"] }) {
   if (!guard?.outdated) return null;
+  const missing = [
+    ...(guard.installed_version < 2 ? ["progress"] : []),
+    "which jobs ran out of memory",
+  ].join(" or ");
   return (
     <>
       <Marking as="p" tone="warning" role="status">
-        The guard script on {host} is outdated, so the workbench cannot read progress there. Connect, then choose
+        The guard script on {host} is outdated, so the workbench cannot read {missing} there. Connect, then choose
         Install the guard script in the Automation host section, or run <code>qcw targets automation guard {name}</code>.
       </Marking>
       <Hint>Jobs are not affected. If the cluster&apos;s support reviewed the script, send them the new copy (docs/guides/alliance-automation-node.md).</Hint>
@@ -217,6 +231,12 @@ export function RemotePanel({ t }: { t: TargetOut }) {
       {c.login_pod === "unavailable" && c.last_error
         ? <Marking tone="warning" role="status"><strong>No login pod capacity right now.</strong><p>{c.last_error}</p></Marking>
         : c.last_error && <Marking as="p" tone="error" role="note">Last error: {c.last_error}</Marking>}
+      {slurm && !slurm.mem_per_job && (
+        <Marking as="p" tone="warning" role="status">
+          Jobs on this target ask Slurm for no memory, so each gets the cluster&apos;s default, which can be as little as 500 MB.
+          Run <code>qcw targets set {t.name} --mem {DEFAULT_MEM_PER_JOB}</code> to set it.
+        </Marking>
+      )}
       <Facts>
         <dt>Host</dt><dd>{remote.username}@{remote.host}, port {remote.port}</dd>
         <dt>Jobs last checked</dt><dd>{c.last_checked_at ? formatLocal(c.last_checked_at) : "not yet"}</dd>
@@ -224,6 +244,7 @@ export function RemotePanel({ t }: { t: TargetOut }) {
         <dt>Trusted host key</dt><dd>{c.host_key_fingerprints.length
           ? c.host_key_fingerprints.map((fp) => <code key={fp} className="block break-all">{fp}</code>)
           : "none yet; the first login asks you to check it"}</dd>
+        {slurm && <><dt>Memory per job</dt><dd>{slurm.mem_per_job ?? "not set"}</dd></>}
         {slurm && <><dt>Later start times</dt><dd>{slurm.delayed_handover === "early"
           ? <>Handed to Slurm at once. <span className="text-muted-foreground">{DELAYED_HANDOVER_CAVEATS.early}</span></>
           : <>Kept here until their start time. <span className="text-muted-foreground">{DELAYED_HANDOVER_CAVEATS.at_start}</span></>}</dd></>}
@@ -265,7 +286,7 @@ export function supportRequestText(t: TargetOut, setup: AutomationSetupOut): str
   const root = remote.remote_root;
   const user = remote.username;
   const keyLine = setup.authorized_keys_line;
-  return `I would like access to ${host} for unattended job management by qchem-workbench, an open-source quantum-chemistry workbench (${REPOSITORY}). It runs on my workstation at ${sources}, which has a fixed public address, and uses the Python SSH library asyncssh. The key below carries restrict, from="${sources}" and command="${root}/bin/qcw-remote-guard ${root} ${user}". I attach qcw-remote-guard, a POSIX sh script that runs only the following commands and refuses every other one. To copy a job's input in, it runs mkdir -p and tar -xf - -C on a job folder ${root}/jobs/<job id>. To copy a job's results out, it runs tar -cf - -C ${root}/jobs/<job id> output qcw-state. To submit a job, it runs sbatch --parsable ${root}/jobs/<job id>/job.sh, or sbatch --parsable --begin=now+<seconds> ${root}/jobs/<job id>/job.sh for a job with a later start time. To follow my jobs, it runs squeue -u ${user} -h -o %i:%j:%T:%r, sacct -j <ids> -X -n -P -o JobID,JobName,State,ExitCode,Reason and scontrol -o show job <id>. To change a waiting job, it runs scontrol update JobId=<id> StartTime=now, scontrol update JobId=<id> StartTime=now+<seconds> and scontrol update JobId=<id> Nice=<0 to 10000>. To cancel a job, it runs scancel <id>. To show a running job's progress, it runs tail -c +<byte offset> ${root}/jobs/<job id>/output/progress.jsonl. Alliance's Slurm wrapper does not allow tar or sacct, which is why I ask you to accept this script. The workbench checks my jobs no more often than every two minutes. Jobs and requests that carry an agent's actor label never use the automation node, and I run agents only with their label set. Public key: ${keyLine}`;
+  return `I would like access to ${host} for unattended job management by Quachem Workbench, an open-source quantum-chemistry workbench (${REPOSITORY}). It runs on my workstation at ${sources}, which has a fixed public address, and uses the Python SSH library asyncssh. The key below carries restrict, from="${sources}" and command="${root}/bin/qcw-remote-guard ${root} ${user}". I attach qcw-remote-guard, a POSIX sh script that runs only the following commands and refuses every other one. To copy a job's input in, it runs mkdir -p and tar -xf - -C on a job folder ${root}/jobs/<job id>. To copy a job's results out, it runs tar -cf - -C ${root}/jobs/<job id> output qcw-state. To submit a job, it runs sbatch --parsable ${root}/jobs/<job id>/job.sh, or sbatch --parsable --begin=now+<seconds> ${root}/jobs/<job id>/job.sh for a job with a later start time. To follow my jobs, it runs squeue -u ${user} -h -o %i:%j:%T:%r, sacct -j <ids> -n -P -o JobID,JobName,State,ExitCode,Reason (also with -X) and scontrol -o show job <id>. To change a waiting job, it runs scontrol update JobId=<id> StartTime=now, scontrol update JobId=<id> StartTime=now+<seconds> and scontrol update JobId=<id> Nice=<0 to 10000>. To cancel a job, it runs scancel <id>. To show a running job's progress, it runs tail -c +<byte offset> ${root}/jobs/<job id>/output/progress.jsonl. Alliance's Slurm wrapper does not allow tar or sacct, which is why I ask you to accept this script. The workbench checks my jobs no more often than every two minutes. Jobs and requests that carry an agent's actor label never use the automation node, and I run agents only with their label set. Public key: ${keyLine}`;
 }
 
 /** The two steps that happen outside the workbench, as the exact text to send or run. */

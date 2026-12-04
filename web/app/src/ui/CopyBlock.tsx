@@ -8,9 +8,9 @@ export function CopyBlock({ label, text, children, as: Tag = "p", className = ""
   { label: string; text: string; children: ReactNode; as?: "p" | "pre" | "ol"; className?: string; testId?: string }) {
   return (
     <div className="group relative">
-      <Tag className={`${className} pr-11`} data-testid={testId}>{children}</Tag>
+      <Tag className={`${className} pr-10`} data-testid={testId}>{children}</Tag>
       <CopyButton text={text} label={label} display="icon"
-        className="absolute top-1.5 right-1.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 data-[state=copied]:opacity-100 data-[state=refused]:opacity-100 [@media(hover:none)]:opacity-100" />
+        className="absolute top-1 right-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 data-[state=copied]:opacity-100 data-[state=refused]:opacity-100 [@media(hover:none)]:opacity-100" />
     </div>
   );
 }

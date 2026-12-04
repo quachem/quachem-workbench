@@ -21,6 +21,7 @@ from .device import (
     start_gpu,
 )
 from .errors import CalculationFailed, DeviceUnavailable, GpuUnavailable
+from .memory import job_engine_memory
 from .patches import installed_patches
 
 IMAGE_REFERENCE_VAR = "QCW_IMAGE_REFERENCE"
@@ -201,6 +202,9 @@ def _run(bundle: JobBundle, image: EngineImage, out: Path) -> int:
         if image.digest != bundle.image.digest:
             print(f"[qcw] note: the bundle names image {bundle.image.digest} but this runner "
                   f"is in {image.digest}; the result records the running image")
+        if (memory := job_engine_memory()) is not None:
+            print(f"[qcw] memory: max_memory {memory.max_memory_mb} MB of {memory.limit_mb} MB "
+                  f"({memory.source})")
         apply_gpu_mode(devices.first_gpu)
         if devices.first_gpu is not None:
             start_gpu()
@@ -267,7 +271,7 @@ def _run(bundle: JobBundle, image: EngineImage, out: Path) -> int:
             device=devices.ground.device if devices else None,
             gpu=devices.ground.gpu if devices else None,
             gpu_mode=devices.ground.gpu_mode if devices else None, engine_patches=patches,
-            ecp=fields.pop("ecp", None),
+            ecp=fields.pop("ecp", None), memory=job_engine_memory(),
             molecule_hash=bundle.molecule.content_hash, target=bundle.target,
             route=bundle.route, actor=bundle.actor, started_at=started,
             finished_at=datetime.now(UTC),

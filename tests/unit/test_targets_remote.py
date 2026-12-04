@@ -74,9 +74,21 @@ def test_a_slurm_target_must_set_the_cpus_for_each_job():
         TargetConfig(name="hpc", kind="slurm", remote=HPC)
 
 
-def test_a_slurm_target_must_run_the_engine_with_apptainer():
-    with pytest.raises(ValidationError, match="runs the engine with Apptainer"):
+def test_a_slurm_target_refuses_the_docker_runtime():
+    with pytest.raises(ValidationError, match="runs the engine with Apptainer or with Pyxis"):
         _slurm(remote=HPC.model_copy(update={"runtime": "docker"}))
+
+
+def test_a_slurm_target_accepts_the_enroot_runtime():
+    target = _slurm(remote=HPC.model_copy(update={"runtime": "enroot"}))
+    assert target.remote.runtime == "enroot"
+
+
+def test_an_ssh_target_refuses_the_enroot_runtime():
+    remote = RemoteConfig(host="ws.example.org", username="alex", remote_root="/home/alex/qcw",
+                          runtime="enroot")
+    with pytest.raises(ValidationError, match="Pyxis and enroot run jobs only through Slurm"):
+        TargetConfig(name="ws", kind="ssh", remote=remote)
 
 
 def test_a_slurm_target_cannot_list_gpu_devices_because_the_cluster_allocates_them():

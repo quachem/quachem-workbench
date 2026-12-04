@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { LiveEvent } from "../port";
 import { SEED_JOBS } from "./seed";
-import uvVisProvisional from "../../../../../tests/fixtures/uvvis-provisional.json";
-import { hillFormula, MockWorkbench, PUBLISHED_FACTORS, readSubmittedInput, UV_VIS_PROVISIONAL } from "./mockApi";
+import serviceLists from "../../../../../tests/fixtures/uvvis-provisional.json";
+import { hillFormula, MockWorkbench, PUBLISHED_FACTORS, readSubmittedInput, uvVisProvisional } from "./mockApi";
 
 const NINE = Date.parse("2026-11-24T09:00:00Z");
 
@@ -470,7 +470,9 @@ describe("the seeded UV-Vis job", () => {
 });
 
 describe("the mock's UV-Vis provisional settings", () => {
-  it("are the settings the service lists for a UV-Vis step left at its defaults", () => {
-    expect([...UV_VIS_PROVISIONAL].sort()).toEqual(uvVisProvisional);
+  it("are the settings the service lists for a UV-Vis step left at its defaults, in the gas phase and in a solvent", () => {
+    expect([...uvVisProvisional("UV-Vis, 10 singlet states, CAM-B3LYP/def2-TZVP")].sort()).toEqual(serviceLists.gas);
+    expect([...uvVisProvisional("UV-Vis, 10 singlet states, CAM-B3LYP/def2-TZVP, in ethanol (IEF-PCM)")].sort())
+      .toEqual(serviceLists.solvent);
   });
 });

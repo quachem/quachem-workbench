@@ -19,7 +19,7 @@ function TooltipContent({ className, sideOffset = 6, collisionPadding = 8, child
   return (
     <TooltipPrimitive.Portal>
       <TooltipPrimitive.Content data-slot="tooltip-content" sideOffset={sideOffset} collisionPadding={collisionPadding}
-        className={cn("z-50 max-w-80 rounded-md border border-input bg-surface px-3 py-2 text-xs leading-snug text-foreground shadow-md", className)}
+        className={cn("z-50 max-w-80 rounded-lg border border-border bg-surface px-3 py-2 text-xs leading-snug text-foreground shadow-raised", className)}
         {...props}>
         {children}
       </TooltipPrimitive.Content>

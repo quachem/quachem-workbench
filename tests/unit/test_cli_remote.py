@@ -88,11 +88,62 @@ def test_add_slurm_creates_the_target_with_its_slurm_options(cli_remote):
         8, "stub")
 
 
+def test_add_slurm_asks_for_16g_per_job_unless_told_otherwise(cli_remote):
+    _, cluster = cli_remote
+    code, body = _add(cluster)
+    assert (code, body["target"]["config"]["remote"]["slurm"]["mem_per_job"]) == (0, "16G")
+    _invoke("targets", "remove", "hpc")
+    code, body = _add(cluster, "--mem", "32G")
+    assert body["target"]["config"]["remote"]["slurm"]["mem_per_job"] == "32G"
+    _invoke("targets", "remove", "hpc")
+    code, body = _add(cluster, "--no-mem")
+    assert body["target"]["config"]["remote"]["slurm"]["mem_per_job"] is None
+
+
+def test_targets_set_changes_and_clears_the_memory_per_job_of_a_slurm_target(cli_remote):
+    _, cluster = cli_remote
+    _add(cluster, "--no-mem")
+    code, body = _invoke("targets", "set", "hpc", "--mem", "24G")
+    assert (code, body["target"]["config"]["remote"]["slurm"]["mem_per_job"]) == (0, "24G")
+    code, body = _invoke("targets", "set", "hpc", "--no-mem")
+    assert (code, body["target"]["config"]["remote"]["slurm"]["mem_per_job"]) == (0, None)
+
+
+def test_targets_set_refuses_memory_per_job_for_a_target_that_is_not_slurm(cli_remote):
+    code, body = _invoke("targets", "set", "local", "--mem", "16G")
+    assert (code, body["error"]) == (
+        EXIT_INPUT, "--mem and --no-mem are for a Slurm target, and 'local' is not one")
+
+
+def test_a_slurm_target_without_memory_per_job_is_shown_with_a_warning(cli_remote):
+    _, cluster = cli_remote
+    _add(cluster, "--no-mem")
+    text = plain_text(runner.invoke(cli.app, ["targets", "show", "hpc"]).stdout)
+    assert ("warning: jobs ask Slurm for no memory, so each gets the cluster's default, which "
+            "can be as little as 500 MB. Set it with: qcw targets set hpc --mem 16G") in text
+
+
 def test_add_slurm_records_the_at_start_handover_choice(cli_remote):
     _, cluster = cli_remote
     code, body = _add(cluster, "--delayed-handover", "at-start")
     assert code == 0
     assert body["target"]["config"]["remote"]["slurm"]["delayed_handover"] == "at_start"
+
+
+def test_add_slurm_runs_jobs_with_apptainer_unless_the_runtime_is_enroot(cli_remote):
+    _, cluster = cli_remote
+    code, body = _add(cluster)
+    assert (code, body["target"]["config"]["remote"]["runtime"]) == (0, "apptainer")
+    _invoke("targets", "remove", "hpc")
+    code, body = _add(cluster, "--runtime", "enroot")
+    assert (code, body["target"]["config"]["remote"]["runtime"]) == (0, "enroot")
+
+
+def test_add_slurm_refuses_the_docker_runtime(cli_remote):
+    _, cluster = cli_remote
+    code, body = _add(cluster, "--runtime", "docker")
+    assert (code, body["code"]) == (EXIT_INPUT, EXIT_INPUT)
+    assert body["error"] == "--runtime is apptainer or enroot"
 
 
 def test_add_slurm_refuses_a_handover_choice_it_does_not_know(cli_remote):
@@ -319,7 +370,9 @@ def test_image_build_then_cancel_cancels_the_slurm_build_job(cli_remote):
     with _Answering(env):
         assert _invoke("targets", "connect", "hpc", "--wait", "20")[0] == 0
     code, body = _invoke("targets", "image", "build", "hpc", "--image", "qcw-engine:0.1.0")
-    assert (code, body["target"]["image"]["state"]) == (0, "uploading")
+    # The reply reads the target after the background upload starts, so a fast run can show it
+    # already building.
+    assert code == 0 and body["target"]["image"]["state"] in ("uploading", "building")
     _until(lambda: _invoke("targets", "show", "hpc")[1]["target"]["image"]["build_job"],
            "the build job")
     code, body = _invoke("targets", "image", "build", "hpc")

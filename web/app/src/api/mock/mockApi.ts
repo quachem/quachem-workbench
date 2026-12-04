@@ -95,7 +95,7 @@ const MOCK_CHECKS: Record<string, CheckOut> = {
     fix: "Look the name up, or type the SMILES string; water is O.", position: 0 }] },
 };
 
-const VERSION = "0.3.0";
+const VERSION = "0.4.0";
 // The engine image's own version (ENGINE_VERSION in src/qchem_workbench/__init__.py).
 const ENGINE_VERSION = "0.4.0";
 /** The service's own wording for each start mode, as it gives it on Linux (api/admin.py). */
@@ -113,12 +113,21 @@ const LATE_SECONDS = 120;
 const PROVISIONAL = ["device", "grid_level", "method", "opt_convergence", "opt_max_steps",
   "optimizer", "pressure_pa", "scf_conv_tol", "scf_max_cycle", "symmetry_tolerance_bohr",
   "temperature_k"];
-/** The UV-Vis step's settings a real job lists as provisional when it names a solvent and leaves the rest at their defaults;
- *  mockApi.test.ts checks this list against tests/fixtures/uvvis-provisional.json, made from the service. */
-export const UV_VIS_PROVISIONAL = ["uv_vis.approximation", "uv_vis.basis", "uv_vis.conv_tol", "uv_vis.density_fitting",
+/** The UV-Vis step's settings a real job lists as provisional when it leaves the step at its defaults (core/calculation.py,
+ *  provisional_defaults): the shared ones, then the gas phase itself when no solvent is named, or the PCM settings when one is.
+ *  mockApi.test.ts checks both lists against tests/fixtures/uvvis-provisional.json, made from the service. */
+const UV_VIS_PROVISIONAL = ["uv_vis.approximation", "uv_vis.basis", "uv_vis.conv_tol", "uv_vis.density_fitting",
   "uv_vis.ecp", "uv_vis.extra_states", "uv_vis.grid_level", "uv_vis.max_cycle", "uv_vis.max_states", "uv_vis.method",
-  "uv_vis.pcm_discretisation", "uv_vis.pcm_lebedev_order", "uv_vis.pcm_radii", "uv_vis.scf_conv_tol",
-  "uv_vis.scf_max_cycle", "uv_vis.solvation", "uv_vis.solvent_model", "uv_vis.spin", "uv_vis.states"];
+  "uv_vis.scf_conv_tol", "uv_vis.scf_max_cycle", "uv_vis.spin", "uv_vis.states"];
+const UV_VIS_GAS_PROVISIONAL = ["uv_vis.solvent"];
+const UV_VIS_PCM_PROVISIONAL = ["uv_vis.pcm_discretisation", "uv_vis.pcm_lebedev_order", "uv_vis.pcm_radii", "uv_vis.solvation",
+  "uv_vis.solvent_model"];
+
+/** The UV-Vis keys a job lists as provisional, from its step's one-line summary ("... in ethanol" names a solvent). */
+export function uvVisProvisional(display: string | null | undefined): string[] {
+  if (!display) return [];
+  return [...UV_VIS_PROVISIONAL, ...(display.includes(" in ") ? UV_VIS_PCM_PROVISIONAL : UV_VIS_GAS_PROVISIONAL)];
+}
 const TERMINAL: JobState[] = ["finished", "failed", "cancelled"];
 const ACTIVE: JobState[] = ["submitted", "running"];
 
@@ -157,7 +166,7 @@ interface MockRemote {
 }
 
 export function slurmSettings(): SlurmConfig {
-  return { partition: "compute", account: null, time_limit: "24:00:00", mem_per_job: null,
+  return { partition: "compute", account: null, time_limit: "24:00:00", mem_per_job: "16G",
     gpus_per_job: 0, gpu_type: null, mail: null, extra_directives: [], delayed_handover: "early" };
 }
 
@@ -1576,7 +1585,7 @@ export class MockWorkbench implements WorkbenchApi {
         history: [{ state: "queued", at: iso(now) }], confirmed_current: true, confirmation: "current",
         last_confirmed_at: iso(now),
         provisional_defaults: [...(spec.method ? PROVISIONAL.filter((k) => k !== "method") : PROVISIONAL),
-          ...(spec.uvVisDisplay ? UV_VIS_PROVISIONAL : [])].sort(),
+          ...uvVisProvisional(spec.uvVisDisplay)].sort(),
         bundle_dir: `~/qchem-workbench/jobs/${spec.project_id}`, begin_at: null, unconfirmed_reason: null, result_available: false,
         is_minimum: null, imaginary_count: null, progress: null,
       };
@@ -1632,7 +1641,7 @@ export class MockWorkbench implements WorkbenchApi {
         cancel_requested: false,
         depends_on: seed.depends_on ?? [], depends_on_names: this.dependencyNames(seed.depends_on ?? []), rerun_of: null, holds: [], late_start: null, remote_folder: null, history,
         confirmed_current: true, confirmation: "current", last_confirmed_at: history[history.length - 1]!.at,
-        provisional_defaults: seed.uv_vis_display ? [...PROVISIONAL, ...UV_VIS_PROVISIONAL].sort() : PROVISIONAL,
+        provisional_defaults: seed.uv_vis_display ? [...PROVISIONAL, ...uvVisProvisional(seed.uv_vis_display)].sort() : PROVISIONAL,
         bundle_dir: `~/qchem-workbench/jobs/${seed.job_id}`,
         begin_at: null, unconfirmed_reason: null, result_available: seed.state === "finished",
         ...(seed.state === "finished" ? minimumMarking(stored) : { is_minimum: null, imaginary_count: null }),
@@ -1807,7 +1816,7 @@ export class MockWorkbench implements WorkbenchApi {
       last_checked_at: r.lastChecked, next_check_at: r.lastChecked ? iso(Date.parse(r.lastChecked) + 120_000) : null,
       waiting_prompts: waiting,
       facts: r.interactive === "open" ? { user: config.remote.username, cpus: 32,
-        tools: ["apptainer", "sacct", "sbatch", "scancel", "scontrol", "squeue", "tar"], gpus: [] } : null,
+        tools: ["apptainer", "sacct", "sbatch", "scancel", "scontrol", "squeue", "srun", "tar"], gpus: [] } : null,
       host_key_fingerprints: r.trusted ? [DEMO_FINGERPRINT] : [], login_pod: r.pod,
       automation_check: r.automationCheck ?? null };
   }
@@ -1818,7 +1827,7 @@ export class MockWorkbench implements WorkbenchApi {
     return { key_path: auto.identity_file, public_key: DEMO_KEY, fingerprint: "SHA256:demonstration-key",
       authorized_keys_line: `restrict,from="${auto.source_addresses.join(",")}",command="${remote.remote_root}/bin/qcw-remote-guard ${remote.remote_root} ${auto.username ?? remote.username}" ${DEMO_KEY}`,
       guard_path: `${remote.remote_root}/bin/qcw-remote-guard`, guard_installed: installed,
-      guard_version: installed ? 2 : null };
+      guard_version: installed ? 3 : null };
   }
 
   private targetOut(name: string): TargetOut {

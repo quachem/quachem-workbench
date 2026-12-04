@@ -1,0 +1,439 @@
+########## Probe 1 ##########
+# Recorded 2026-12-03T052239Z from host alias <host> by probe-enroot.sh
+<CILogon device-code sign-in removed>
+
+=== login node
+login-node-clg-user
+slurm 26.05.6
+enroot       not found
+mksquashfs   not found
+unsquashfs   not found
+apptainer    not found
+singularity  not found
+module       not found
+srun         /usr/bin/srun
+sbatch       /usr/bin/sbatch
+
+=== enroot version and import help
+bash: line 12: enroot: command not found
+bash: line 12: enroot: command not found
+
+=== pyxis options in srun --help
+Container options:
+      --container=path        Container path
+      --container-id=id       Container identifier
+      --container-type=type   Container Type
+      --container-image=[USER@][REGISTRY#]IMAGE[:TAG]|PATH
+                              [pyxis] the image to use for the container
+      --container-mounts=SRC:DST[:FLAGS][,SRC:DST...]
+                              [pyxis] bind mount[s] inside the container. Mount
+      --container-workdir=PATH
+                              [pyxis] working directory inside the container
+      --container-name=NAME   [pyxis] name to use for saving and loading the
+                              container on the host. Unnamed containers are
+                              containers are not. If a container with this name
+                              already exists, the existing container is used and
+      --container-save=PATH   [pyxis] Save the container state to a squashfs
+      --container-mount-home  [pyxis] bind mount the user's home directory.
+      --no-container-mount-home
+      --container-remap-root  [pyxis] ask to be remapped to root inside the
+                              container. Does not grant elevated system
+      --no-container-remap-root
+                              [pyxis] do not remap to root inside the container
+      --container-entrypoint  [pyxis] execute the entrypoint from the container
+      --no-container-entrypoint
+                              container image
+      --container-entrypoint-log
+      --container-writable    [pyxis] make the container filesystem writable
+      --container-readonly    [pyxis] make the container filesystem read-only
+      --container-env=NAME[,NAME...]
+                              environment variables are set in the container
+      --container-unshare=NS[,NS...]
+                              [pyxis] create new namespaces for the container.
+
+=== the site image used by this login
+login job: 3473
+image: <site image>.sqsh
+-rw-r--r-- 1 nobody nogroup 4578316288 Nov 25 16:30 <site image>.sqsh
+
+=== job A
+#!/bin/bash
+#SBATCH --job-name=qcw-probe-A
+#SBATCH --output=/home/clg_user/qcw-enroot-probe/A.out
+#SBATCH --account=<account>
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=1
+#SBATCH --mem=1G
+#SBATCH --time=00:05:00
+#SBATCH --no-requeue
+
+echo "node: $(hostname)"
+for t in enroot mksquashfs apptainer singularity; do printf '%-12s %s\n' "$t" "$(command -v "$t" 2>/dev/null || echo 'not found')"; done
+if command -v curl >/dev/null; then curl -sS -m 8 -o /dev/null -w 'internet from the node: HTTP %{http_code}\n' https://pypi.org/simple/ 2>&1 || echo "internet from the node: no"; else echo "no curl on the node"; fi
+echo "--- inside the container"
+srun --container-image=<site image>.sqsh --container-mounts=/home/clg_user/qcw-enroot-probe/bundle:/bundle --no-container-remap-root sh -c 'id; head -2 /etc/os-release; ls -l /bundle; cat /bundle/hello.txt; echo written > /bundle/from-container.txt && echo "wrote to /bundle"'
+echo "srun exit: $?"
+--- sbatch --wait
+Submitted batch job 3644
+--- job output
+node: node2
+enroot       /usr/bin/enroot
+mksquashfs   /usr/bin/mksquashfs
+apptainer    not found
+singularity  not found
+internet from the node: HTTP 200
+--- inside the container
+[2026-12-03T05:22:50.289] error: run_command: slurm task_prolog can not be executed (/etc/slurm/task_prolog.sh) No such file or directory
+[2026-12-03T05:22:50.289] error: slurm task_prolog did not exit normally. reason: Run command failed - configuration error
+[2026-12-03T05:22:50.289] error: TaskProlog failed status=1
+srun: error: node2: task 0: Exited with exit code 1
+srun exit: 1
+total 1
+-rw-r--r-- 1 clg_user clg_user 26 Dec  3 05:22 hello.txt
+
+=== job B skipped: the site image is 4578316288 bytes
+
+=== clean up
+removed /home/clg_user/qcw-enroot-probe
+
+=== done
+
+########## Probe 2 ##########
+# Recorded 2026-12-03T052422Z from host alias <host> by probe-enroot-2.sh
+<CILogon device-code sign-in removed>
+
+=== how the login pod was started
+   Partition=login AllocNode:Sid=192.0.2.1:1201379
+   ReqTRES=cpu=4,mem=8G,node=1,billing=4
+   AllocTRES=cpu=4,mem=8G,node=1,billing=4
+   Command=/usr/bin/srun
+   SubmitLine=/usr/bin/salloc -p login -J login-clg_user --cpus-per-task=4 --mem=8G -t 7-00:00:00 -x <login nodes> /usr/bin/srun --overlap --export=ALL --container-image=<site image>.sqsh --container-mounts=<site mounts> --container-unshare=uts --container-env=<site variables> /usr/local/bin/container-sshd-entrypoint
+   WorkDir=/tmp
+
+=== storage seen from the login pod
+Filesystem                                                   Size  Used Avail Use% Mounted on
+192.0.2.10:/<export>/home/clg_user  5.0G  1.0M  5.0G   1% /home/clg_user
+192.0.2.10:/<export>/cvmfs                  6.0T   43G  6.0T   1% /cache
+tmpfs                                                         63G   44K   63G   1% /tmp
+/cache: drwxrwxrwx 6 nobody nogroup 23 Nov 25 16:32 /cache
+  writable
+Filesystem / Path                  Used      Avail      Total   Use%
+---------------------------- ---------- ---------- ---------- ------
+home (/home/clg_user)       1.0M       5.0G       5.0G     1%
+
+=== slurm task prolog setting
+NamespaceType           = job_container/tmpfs
+PlugStackConfig         = /etc/slurm/plugstack.conf
+Prolog[0]               = prolog.sh
+PrologEpilogTimeout     = 65534
+PrologFlags             = Alloc,Contain,X11
+ResvProlog              = (null)
+SrunProlog              = (null)
+TaskProlog              = /etc/slurm/task_prolog.sh
+
+=== batch job
+Submitted batch job 3645
+node: node2
+
+--- task prolog file on the node
+total 36
+-rw-r--r-- 1 root root    84 Oct  4 04:35 cgroup.conf
+-rw-r--r-- 1 root root   129 Oct  4 04:35 gres.conf
+-rw-r--r-- 1 root root 12492 Oct  4 04:35 job_submit.lua
+-rw-r--r-- 1 root root    33 Oct  4 04:35 plugstack.conf
+drwxr-xr-x 2 root root    60 Oct  4 04:35 plugstack.d
+-rw-r--r-- 1 root root  2784 Oct  4 04:35 slurm.conf
+-rwxr-xr-x 1 root root   634 Oct  5 21:58 task_prolog.sh
+
+--- storage on the node
+Filesystem                                                   Size  Used Avail Use% Mounted on
+192.0.2.10:/<export>/home/clg_user  5.0G  1.0M  5.0G   1% /home/clg_user
+/dev/sda4                                                    398G   14M  378G   1% /tmp
+/dev/sda4                                                    398G   14M  378G   1% /tmp
+SLURM_TMPDIR=/tmp TMPDIR=/tmp
+/localscratch not writable
+/scratch not writable
+/tmp writable
+/tmp writable
+
+--- enroot on the node
+4.2.1
+Usage: enroot import [options] [--] URI
+
+Import a container image from a specific location.
+
+ Schemes:
+   docker://[USER@][REGISTRY#]IMAGE[:TAG]  Import a Docker image from a registry
+   dockerd://IMAGE[:TAG]                   Import a Docker image from the Docker daemon
+   podman://IMAGE[:TAG]                    Import a Docker image from a local podman repository
+
+ Options:
+   -a, --arch    Architecture of the image (defaults to host architecture)
+   -o, --output  Name of the output image file (defaults to "URI.sqsh")
+
+--- plain srun, no container
+plain srun ok on node2
+exit: 0
+
+--- srun with a tiny public image (alpine)
+pyxis: importing docker image: docker://alpine:3.20
+[2026-12-03T05:24:35.147] error: pyxis: child 1101956 failed with error code: 1
+[2026-12-03T05:24:35.147] error: pyxis: failed to import docker image: docker://alpine:3.20
+[2026-12-03T05:24:35.147] error: pyxis: printing enroot log file:
+[2026-12-03T05:24:35.147] error: pyxis:     [INFO] Querying registry for permission grant
+[2026-12-03T05:24:35.147] error: pyxis:     [INFO] Authenticating with user: <anonymous>
+[2026-12-03T05:24:35.147] error: pyxis:     [INFO] Authentication succeeded
+[2026-12-03T05:24:35.147] error: pyxis:     [INFO] Fetching image manifest list
+[2026-12-03T05:24:35.147] error: pyxis:     [INFO] Fetching image manifest
+[2026-12-03T05:24:35.147] error: pyxis:     [INFO] Downloading 1 missing layers...
+[2026-12-03T05:24:35.147] error: pyxis:     [INFO] Extracting image layers...
+[2026-12-03T05:24:35.147] error: pyxis:     [INFO] Converting whiteouts...
+[2026-12-03T05:24:35.147] error: pyxis:     enroot-aufs2ovlfs: failed to set capabilities: Operation not permitted
+uid=1000(clg_user) gid=1000(clg_user) groups=1000(clg_user)
+PRETTY_NAME="Ubuntu 24.04.5 LTS"
+NAME="Ubuntu"
+cat: /bundle/hello.txt: No such file or directory
+/usr/bin/sh: 1: cannot create /bundle/from-container.txt: Directory nonexistent
+[2026-12-03T05:24:35.224] error: pyxis: child 1102187 failed with error code: 1
+srun: error: node2: task 0: Exited with exit code 2
+exit: 2
+
+--- enroot directly, without srun
+[INFO] Extracting image layers...
+[INFO] Converting whiteouts...
+enroot-aufs2ovlfs: failed to set capabilities: Operation not permitted
+ls: cannot access 'alpine.sqsh': No such file or directory
+exit: 2
+total 1
+-rw-r--r-- 1 clg_user clg_user 26 Dec  3 05:24 hello.txt
+
+=== clean up
+removed /home/clg_user/qcw-enroot-probe2
+
+=== done
+
+########## Probe 3 ##########
+# Recorded 2026-12-03T052645Z from host alias <host> by probe-enroot-3.sh
+<CILogon device-code sign-in removed>
+site image: <site image>.sqsh
+
+=== batch job
+Submitted batch job 3646
+node: node2
+
+--- A: site image with /etc/slurm mounted
+uid=1000(clg_user) gid=1000(clg_user) groups=1000(clg_user)
+PRETTY_NAME="Ubuntu 24.04.5 LTS"
+NAME="Ubuntu"
+a file the job should see
+wrote to /bundle
+exit: 0
+
+--- B: build a .sqsh with mksquashfs from a flat rootfs tarball
+-rw-r--r-- 1 clg_user clg_user 3490290 Dec  3 05:27 /tmp/qcw-build/rootfs.tar.gz
+tar exit: 0
+Number of uids 1
+	root (0)
+Number of gids 1
+	root (0)
+
+real	0m1.049s
+user	0m2.016s
+sys	0m0.055s
+-rw-r--r-- 1 clg_user clg_user 3252224 Dec  3 05:27 /tmp/qcw-build/alpine.sqsh
+8fe871e7081ac7b8ceb2dd1c69b8b83b24775360341c04ff82d6eb5c46443a44  /tmp/qcw-build/alpine.sqsh
+
+--- C: run the built .sqsh with /etc/slurm mounted
+[2026-12-03T05:27:03.910] error: pyxis: container start failed with error code: 1
+[2026-12-03T05:27:03.910] error: pyxis: printing enroot log file:
+[2026-12-03T05:27:03.910] error: pyxis:     enroot-mount: failed to mount: /dev/cdrom at /tmp/cache/enroot/overlay/media/cdrom: Operation not permitted
+[2026-12-03T05:27:03.910] error: pyxis: container was not started successfully by another task
+uid=1000(clg_user) gid=1000(clg_user) groups=1000(clg_user)
+PRETTY_NAME="Ubuntu 24.04.5 LTS"
+NAME="Ubuntu"
+cat: /bundle/hello.txt: No such file or directory
+/usr/bin/sh: 1: cannot create /bundle/from-C.txt: Directory nonexistent
+srun: error: node2: task 0: Exited with exit code 2
+exit: 2
+
+--- D: the built .sqsh with the container filesystem read-only and no home mount
+[2026-12-03T05:27:04.410] error: pyxis: container start failed with error code: 1
+[2026-12-03T05:27:04.410] error: pyxis: printing enroot log file:
+[2026-12-03T05:27:04.410] error: pyxis:     enroot-mount: failed to mount: /dev/cdrom at /tmp/cache/enroot/overlay/media/cdrom: Operation not permitted
+[2026-12-03T05:27:04.410] error: pyxis: container was not started successfully by another task
+touch: cannot touch '/etc/x': Permission denied
+root filesystem is read-only
+<home folder entries>
+exit: 0
+
+--- E: the .sqsh copied to /cache would be visible on every node
+drwxrwxrwx 6 root root 23 Dec  3 05:24 /cache
+total 1
+-rw-r--r-- 1 clg_user clg_user  2 Dec  3 05:27 from-A.txt
+-rw-r--r-- 1 clg_user clg_user 26 Dec  3 05:26 hello.txt
+
+=== clean up
+removed /home/clg_user/qcw-enroot-probe3
+
+=== done
+
+########## Probe 4 ##########
+# Recorded 2026-12-03T052950Z from host alias <host> by probe-enroot-4.sh
+<CILogon device-code sign-in removed>
+site image: <site image>.sqsh
+
+=== batch job
+Submitted batch job 3647
+node: node2
+
+--- A: site image with /etc/slurm mounted
+uid=1000(clg_user) gid=1000(clg_user) groups=1000(clg_user)
+PRETTY_NAME="Ubuntu 24.04.5 LTS"
+NAME="Ubuntu"
+a file the job should see
+wrote to /bundle
+exit: 0
+
+--- B: build a .sqsh with mksquashfs from a flat rootfs tarball
+-rw-r--r-- 1 clg_user clg_user 3490290 Dec  3 05:30 /tmp/qcw-build/rootfs.tar.gz
+tar exit: 0
+Number of uids 1
+	root (0)
+Number of gids 1
+	root (0)
+
+real	0m1.095s
+user	0m2.058s
+sys	0m0.106s
+-rw-r--r-- 1 clg_user clg_user 3252224 Dec  3 05:30 /tmp/qcw-build/alpine.sqsh
+80cf407167c22fe139ecd58b77748fe708a9ce92fd3cfc23e8c4d3f239ec4abd  /tmp/qcw-build/alpine.sqsh
+
+--- C: run the built .sqsh with /etc/slurm mounted
+[2026-12-03T05:30:04.727] error: TaskProlog failed status=127
+srun: error: node2: task 0: Exited with exit code 127
+exit: 127
+
+--- D: the built .sqsh with the container filesystem read-only and no home mount
+[2026-12-03T05:30:06.198] error: TaskProlog failed status=127
+srun: error: node2: task 0: Exited with exit code 127
+exit: 127
+
+--- E: the .sqsh copied to /cache would be visible on every node
+drwxrwxrwx 6 root root 23 Dec  3 05:24 /cache
+total 1
+-rw-r--r-- 1 clg_user clg_user  2 Dec  3 05:30 from-A.txt
+-rw-r--r-- 1 clg_user clg_user 26 Dec  3 05:30 hello.txt
+
+=== clean up
+removed /home/clg_user/qcw-enroot-probe4
+
+=== done
+
+########## Probe 5 ##########
+# Recorded 2026-12-03T054435Z from host alias <host> by probe-enroot-5.sh
+<CILogon device-code sign-in removed>
+site image: <site image>.sqsh
+
+=== batch job
+Submitted batch job 3648
+node: node2
+
+--- the site task prolog
+<the site's task prolog: a bash script that prints exports setting SLURM_TMPDIR=/tmp, XDG_CACHE_HOME and XDG_RUNTIME_DIR under /tmp/cache, and SLURM_CONF, and creates /tmp/cache>
+
+--- A: site image with /etc/slurm mounted
+uid=1000(clg_user) gid=1000(clg_user) groups=1000(clg_user)
+PRETTY_NAME="Ubuntu 24.04.5 LTS"
+NAME="Ubuntu"
+a file the job should see
+wrote to /bundle
+exit: 0
+
+--- B: build a .sqsh with mksquashfs from a flat rootfs tarball
+-rw-r--r-- 1 clg_user clg_user 29983772 Dec  3 05:44 /tmp/qcw-build/rootfs.tar.gz
+tar exit: 0
+Number of uids 1
+	root (0)
+Number of gids 1
+	root (0)
+
+real	0m8.865s
+user	0m17.337s
+sys	0m0.280s
+-rw-r--r-- 1 clg_user clg_user 27021312 Dec  3 05:45 /tmp/qcw-build/ubuntu.sqsh
+b88a61a0809bca1b878f160a757df8432f68fe0bc5b534c980aaa4710a66f9fb  /tmp/qcw-build/ubuntu.sqsh
+
+--- C: run the built .sqsh with /etc/slurm mounted
+engine
+uid=1000(clg_user) gid=1000(clg_user) groups=1000(clg_user)
+PRETTY_NAME="Ubuntu 24.04.3 LTS"
+NAME="Ubuntu"
+a file the job should see
+wrote to /bundle
+exit: 0
+
+--- D: the built .sqsh with the container filesystem read-only and no home mount
+touch: cannot touch '/etc/x': Read-only file system
+root filesystem is read-only
+exit: 0
+
+--- E: the .sqsh copied to /cache would be visible on every node
+drwxrwxrwx 6 root root 23 Dec  3 05:24 /cache
+total 2
+-rw-r--r-- 1 clg_user clg_user  2 Dec  3 05:44 from-A.txt
+-rw-r--r-- 1 clg_user clg_user  2 Dec  3 05:45 from-C.txt
+-rw-r--r-- 1 clg_user clg_user 26 Dec  3 05:44 hello.txt
+
+=== clean up
+removed /home/clg_user/qcw-enroot-probe5
+
+=== done
+
+########## Probe 6 (run in an interactive session) ##########
+<CILogon device-code sign-in removed>
+=== session ready on login-node-clg-user
+=== probe6 start
+Submitted batch job 3649
+[======================================-                       ] 1800/2872  62%[=============================================================/] 2872/2872 100%
+
+--- A env and workdir
+/bundle
+sha256:test
+HOME=/home/qcw
+OMP_NUM_THREADS=2
+PATH=/opt/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+QCW_FROM_IMAGE=yes
+QCW_FROM_JOB=yes
+SLURM_JOB_ID=3649
+exit 0
+
+--- B readonly: write /tmp, /bundle, /
+tmp-ok
+bundle-ok
+/usr/bin/sh: 1: cannot create /x: Read-only file system
+root-readonly
+overlay on / type overlay (ro,nosuid,nodev,relatime,lowerdir=/tmp/cache/enroot/overlay/lower,upperdir=/tmp/cache/enroot/overlay/upper,workdir=/tmp/cache/enroot/overlay/work,redirect_dir=nofollow,uuid=on,xino=off,userxattr)
+tmpfs on /tmp type tmpfs (rw,nosuid,nodev,relatime,mode=755,uid=1000,gid=1000,inode64)
+exit 0
+
+--- C unshare net
+    lo
+exit 0
+
+--- D container-env
+QCW_FROM_JOB=yes PATH=/opt/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+exit 0
+=== probe6 end
+
+########## SSH channels (scripts/channels.py) ##########
+<CILogon device-code sign-in removed>
+connected
+sequential 1: exit 0 out 'seq1 login-node-clg-user' err ''
+sequential 2: exit 0 out 'seq2 login-node-clg-user' err ''
+sequential 3: exit 0 out 'seq3 login-node-clg-user' err ''
+concurrent B: exit 0 out 'B' err ''
+concurrent A: exit 0 out 'A' err ''
+sftp: /home/clg_user
+after all: exit 0 out 'still ok' err ''
+exit 0

@@ -11,7 +11,7 @@ export function OptimisationSteps({ result }: { result: Pick<Result, "optimisati
   return (
     <section role="region" aria-label={title} tabIndex={0} className="my-3 max-h-64 overflow-auto rounded-md border border-border">
       <table aria-label={title} className="w-full border-collapse text-[13px] [&_td]:px-3 [&_td]:py-0.5 [&_th]:px-3 [&_th]:text-left">
-        <caption className="px-3 py-1 text-left text-[11px] font-semibold tracking-[0.04em] text-head-foreground uppercase">{title}</caption>
+        <caption className="eyebrow px-3 py-1.5 text-left">{title}</caption>
         <thead><tr className="bg-head text-[11px] text-head-foreground">
           <th scope="col">Step</th><th scope="col">Energy (hartree)</th><th scope="col">Change (hartree)</th>
           <th scope="col">Max gradient (hartree/bohr)</th><th scope="col">RMS gradient (hartree/bohr)</th>

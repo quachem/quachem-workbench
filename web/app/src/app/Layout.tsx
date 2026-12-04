@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { useAppearance } from "./appearance";
 import { CurrentProjectProvider, useCurrentProject } from "./current-project";
 import { TONE_EDGE } from "../ui/icons";
+import quacken from "@/assets/quacken.svg";
 
 // Development only: the shipped bundle has no mock API, so it leaves the demo controls out.
 const DemoControls = import.meta.env.PROD ? () => null
@@ -30,20 +31,15 @@ const NAV: { to: string; label: string; icon: LucideIcon }[] = [
   { to: "/settings", label: "Settings", icon: Settings },
 ];
 
-/** The working name, shown until the final name is chosen (spec section 1). */
-export const APP_NAME = "qchem-workbench";
+/** The application's name (spec section 1). Code identifiers keep the earlier name qchem-workbench until Plan 7. */
+export const APP_NAME = "Quachem Workbench";
 
 function Brand() {
   return (
     <Link to="/jobs" aria-label={`${APP_NAME}, go to jobs`}
-      className="flex items-center gap-2 text-sm font-semibold text-foreground no-underline">
-      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor"
-        strokeWidth="2" className="text-brand">
-        <circle cx="12" cy="12" r="3" /><circle cx="5" cy="6" r="2" /><circle cx="19" cy="6" r="2" />
-        <circle cx="12" cy="20" r="2" /><path d="M6.5 7.2 10 10.5M17.5 7.2 14 10.5M12 15v3" />
-      </svg>
+      className="flex items-center gap-2.5 rounded-md text-[15px] font-semibold tracking-[-0.015em] text-foreground no-underline">
+      <img src={quacken} alt="" width={30} height={26} className="dark:drop-shadow-[0_0_1px_rgb(255_255_255/0.55)]" />
       <span>{APP_NAME}</span>
-      <span className="text-xs font-normal text-muted-foreground">working name</span>
     </Link>
   );
 }
@@ -52,7 +48,7 @@ function ThemeButton() {
   const { appearance, resolved, setAppearance } = useAppearance();
   const next = resolved === "dark" ? "light" : "dark";
   return (
-    <Button variant="outline" size="icon" aria-label={`Switch to the ${next} theme`} title={`Switch to the ${next} theme`}
+    <Button variant="outline" size="icon" className="size-8 rounded-full" aria-label={`Switch to the ${next} theme`} title={`Switch to the ${next} theme`}
       onClick={() => setAppearance({ ...appearance, theme: next })}>
       {resolved === "dark" ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
     </Button>
@@ -61,7 +57,7 @@ function ThemeButton() {
 
 function SignedOut() {
   return (
-    <section className="max-w-2xl rounded-lg border border-border bg-surface p-4" aria-labelledby="signed-out-title">
+    <section className="max-w-2xl rounded-xl border border-border bg-surface p-5 shadow-card" aria-labelledby="signed-out-title">
       <h1 id="signed-out-title" className="mb-2">Sign this browser in</h1>
       <p>This browser is not signed in to the workbench running on this computer. Open a terminal and run:</p>
       <div className="my-3"><CopyBlock as="pre" label="command" text="qcw open" className="rounded-md bg-head px-3 py-2"><code>qcw open</code></CopyBlock></div>
@@ -98,7 +94,7 @@ function LayoutFrame() {
     <div className="flex h-screen flex-col">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-1.5">
         Skip to the main content</a>
-      <header className={cn("flex min-h-12 shrink-0 flex-wrap items-center gap-4 border-b-2 bg-surface px-4 py-1.5", TONE_EDGE[worstTone(views)])}>
+      <header className={cn("flex min-h-14 shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b-2 bg-surface px-5 py-2", TONE_EDGE[worstTone(views)])}>
         <Brand />
         <div className="flex-1" />
         <ConnectionBar views={views} />
@@ -106,32 +102,35 @@ function LayoutFrame() {
       </header>
       {/* A strip of its own below the header, so the header stays one row with the mock too. */}
       {api.kind === "mock" && (
-        <p className="shrink-0 border-b border-border bg-warning-bg px-4 py-1 text-xs font-medium text-warning" role="note">
+        <p className="shrink-0 border-b border-border bg-warning-bg px-5 py-1.5 text-xs font-medium text-warning" role="note">
           Demonstration data: the mock service returns stored example results, and nothing is computed.</p>
       )}
+      {/* The nav and main are positioned, so screen-reader-only text inside them is placed and clipped
+          there; placed against the page, it made the window scroll as well as main. */}
       <div className="flex min-h-0 flex-1">
-        <nav className="flex w-50 shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-border bg-surface px-2 py-3" aria-label="Sections">
-          <ul className="flex flex-col gap-0.5">
+        <nav className="relative flex w-52 shrink-0 flex-col gap-0.5 xl:w-56 overflow-y-auto border-r border-border bg-surface px-2 py-4" aria-label="Sections">
+          <ul className="flex flex-col gap-1">
             {NAV.map((n) => (
               <li key={n.to}>
                 <Link to={n.to} search={n.to === "/submit" && projectId ? { project: projectId } : undefined} activeProps={{ "aria-current": "page" }}
-                  className="flex h-8 items-center gap-2 rounded-md px-2.5 text-text2 no-underline hover:bg-head data-[status=active]:bg-brand-tint data-[status=active]:font-semibold data-[status=active]:text-brand">
-                  <n.icon aria-hidden="true" className="size-4" />
+                  className="group/nav relative flex h-9 items-center gap-2.5 rounded-lg px-3 font-medium text-text2 no-underline transition-colors hover:bg-head hover:text-foreground data-[status=active]:bg-brand-tint data-[status=active]:font-semibold data-[status=active]:text-brand data-[status=active]:before:absolute data-[status=active]:before:inset-y-2 data-[status=active]:before:-left-2 data-[status=active]:before:w-[3px] data-[status=active]:before:rounded-r-full data-[status=active]:before:bg-brand">
+                  <n.icon aria-hidden="true" className="size-4 text-muted-foreground transition-colors group-hover/nav:text-foreground group-data-[status=active]/nav:text-brand" />
                   <span className="flex-1">{n.label}</span>
                   {n.to === "/approvals" && waiting > 0 && (
-                    <span className="rounded-full bg-review-bg px-1.5 text-xs font-semibold text-review">
+                    <span className="min-w-5 rounded-full bg-review-bg px-1.5 text-center font-mono text-[11px] leading-5 font-semibold text-review">
                       <span className="sr-only">(</span>{waiting}<span className="sr-only">)</span></span>
                   )}
                 </Link>
               </li>
             ))}
           </ul>
-          <Button variant="ghost" className="mt-2 justify-start px-2.5" onClick={() => setHelp(true)}>
-            <Keyboard aria-hidden="true" /> Shortcuts <Kbd>?</Kbd>
+          <hr aria-hidden="true" className="my-3 border-border" />
+          <Button variant="ghost" className="justify-start gap-2.5 rounded-lg px-3 font-medium" onClick={() => setHelp(true)}>
+            <Keyboard aria-hidden="true" className="text-muted-foreground" /> Shortcuts <Kbd className="ml-auto">?</Kbd>
           </Button>
           {api.kind === "mock" && <Suspense fallback={null}><DemoControls /></Suspense>}
         </nav>
-        <main id="main" tabIndex={-1} className="min-w-0 flex-1 overflow-auto px-6 py-5 outline-none">
+        <main id="main" tabIndex={-1} className="relative min-w-0 flex-1 overflow-auto px-5 py-5 outline-none lg:px-8 lg:py-6">
           {link !== "signed-out" && <LoginPrompts />}
           {link === "signed-out" ? <SignedOut /> : <Outlet />}
         </main>

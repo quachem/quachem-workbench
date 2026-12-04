@@ -1,7 +1,7 @@
 // A job set's molecules side by side: each structure as a thumbnail with its dipole moment, its
 // HOMO-LUMO gap and its electronic energy relative to the lowest (spec section 2, job 2). The
 // relative energy is the service's (GET /sets/{set_id}/comparison) in the set page's unit.
-import { Hint } from "@/components/app/layout";
+import { Hint, Panel } from "@/components/app/layout";
 import type { IsomerGroup } from "../api/types";
 import { dipoleMagnitude, formatRelative, fromHartree, HARTREE_TO_KJ_PER_MOL, type EnergyUnit } from "../chem/units";
 import { StructureSlot } from "../structure/StructureSlot";
@@ -15,9 +15,9 @@ export function SideBySide({ results, groups, unit }: { results: readonly SetRes
   const withStructure = results.filter((r) => r.out.result.final_molecule);
   if (withStructure.length === 0) return null;
   return (
-    <>
-      <h2 id="side-by-side">Side by side</h2>
-      <section aria-labelledby="side-by-side" className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3">
+    <Panel aria-labelledby="side-by-side-title">
+      <h2 id="side-by-side-title" className="mb-3">Side by side</h2>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3">
         {withStructure.map(({ job, out }) => {
           const r = out.result;
           const row = rows.get(job.job_id);
@@ -37,7 +37,7 @@ export function SideBySide({ results, groups, unit }: { results: readonly SetRes
             </article>
           );
         })}
-      </section>
-    </>
+      </div>
+    </Panel>
   );
 }

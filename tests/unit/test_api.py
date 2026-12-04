@@ -1564,6 +1564,13 @@ def test_the_methods_route_lists_cam_b3lyp_for_uv_vis_and_not_for_ground_states(
             data["uv_vis_defaults"]["fwhm_ev"]["provisional"]) == (0.3, True)
 
 
+def test_the_methods_route_gives_each_uv_vis_default_a_plain_label(api_env):
+    data = api_env.client.get("/api/v1/methods", headers=api_env.auth()).json()
+    assert (data["uv_vis_defaults"]["pcm_lebedev_order"]["label"]
+            == "UV-Vis cavity Lebedev grid order")
+    assert all(d["label"].startswith("UV-Vis ") for d in data["uv_vis_defaults"].values())
+
+
 def test_a_uv_vis_trace_with_a_wavelength_of_zero_is_refused_with_422(api_env):
     job_id = api_env.submit(1)["jobs"][0]["job_id"]
     trace = {"name": "t.csv", "kind": "absorbance", "x_nm": [0.0, 300.0], "y": [0.1, 0.2]}

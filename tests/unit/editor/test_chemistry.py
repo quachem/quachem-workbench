@@ -77,6 +77,16 @@ def test_a_carbon_with_three_bonds_is_reported_as_missing_a_bond():
                                "or hydrogens")
 
 
+def test_a_missing_bond_offers_addh_as_its_fix():
+    [problem] = chemistry_problems(METHYL)
+    assert problem.fix == "addh"
+
+
+def test_a_carbon_with_five_bonds_has_no_automatic_fix():
+    [problem] = chemistry_problems(FIVE_BONDED_CARBON)
+    assert problem.fix is None
+
+
 def test_a_charge_the_atoms_do_not_carry_is_reported():
     [problem] = chemistry_problems(AMMONIUM.derive(charge=0))
     assert problem.message == "the atoms' charges add up to 1, but the structure's charge is 0"

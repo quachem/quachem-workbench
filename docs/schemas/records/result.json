@@ -67,6 +67,40 @@
       "title": "EngineImage",
       "type": "object"
     },
+    "EngineMemory": {
+      "description": "The memory PySCF planned for (its max_memory) and the job's memory it was taken from\n(runner/memory.py; docs/decisions.md, \"Job memory\").",
+      "properties": {
+        "limit_mb": {
+          "description": "The memory the job could use, in MB.",
+          "minimum": 0,
+          "title": "Limit Mb",
+          "type": "integer"
+        },
+        "max_memory_mb": {
+          "description": "PySCF's max_memory, in MB.",
+          "minimum": 1,
+          "title": "Max Memory Mb",
+          "type": "integer"
+        },
+        "source": {
+          "description": "Where limit_mb comes from: the job's cgroup limit, the memory Slurm gave the job, or the memory the computer had available.",
+          "enum": [
+            "cgroup",
+            "slurm",
+            "system"
+          ],
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "max_memory_mb",
+        "limit_mb",
+        "source"
+      ],
+      "title": "EngineMemory",
+      "type": "object"
+    },
     "EnginePatch": {
       "description": "A patch that the engine image applied to one of its dependencies, as the image's record\n(/opt/qcw/engine-patches.json) states it.",
       "properties": {
@@ -722,6 +756,17 @@
         },
         "image": {
           "$ref": "#/$defs/EngineImage"
+        },
+        "memory": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EngineMemory"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "molecule_hash": {
           "title": "Molecule Hash",

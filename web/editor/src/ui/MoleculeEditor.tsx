@@ -8,6 +8,7 @@ import { EditorApiError, structureRecord, type EditorClient } from "../api/clien
 import type { ActionOut, CommandOut, EditorSessionIn, EditorStateOut, FeedbackOut, InputOut, PreviewOut, Source, StructureOut, VocabularyOut } from "../api/types";
 import { drawingFrom, MoleculeViewer, type DisplayStyle, type Drawing, type Pick, type Vec3 } from "../view/viewer";
 import { DrawKeys } from "./drawkeys";
+import { viewerCursor, type CursorInput } from "./cursor";
 import { chordOf, Keymap } from "./keymap";
 import { previewMove, previewValue, valueFromDrag } from "./preview";
 import "./editor.css";
@@ -62,6 +63,14 @@ interface DragStart {
 
 const round4 = (v: number) => Number(v.toFixed(4));
 
+/** The buttons for the commands that fix a chemistry problem, named for what they do. */
+const FIX_LABELS: Readonly<Record<string, string>> = { addh: "Add hydrogens" };
+
+/** Each fix command the problems offer, once. */
+export function fixes(problems: readonly { fix?: string | null }[]): string[] {
+  return [...new Set(problems.flatMap((p) => (p.fix ? [p.fix] : [])))];
+}
+
 export function MoleculeEditor({ client, open, keymapOverrides, onChange }: MoleculeEditorProps) {
   const [drawing, setDrawing] = useState<Drawing | null>(null);
   const [elements, setElements] = useState<ReadonlySet<string>>(new Set());
@@ -74,6 +83,11 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
   const [tool, setTool] = useState<Tool>("select");
   const [focusAtom, setFocusAtom] = useState<number | null>(null);
   const [showKeys, setShowKeys] = useState(false);
+  const keysPanel = useRef<HTMLDivElement | null>(null);
+  const keysButton = useRef<HTMLButtonElement | null>(null);
+  // What the pointer is over and the drag under way, which set the pointer's shape.
+  const [hover, setHover] = useState<{ over: CursorInput["over"]; modifier: boolean }>({ over: "empty", modifier: false });
+  const [dragKind, setDragKind] = useState<CursorInput["drag"]>(null);
   const [preview, setPreview] = useState<Vec3[] | null>(null);
   const [, setDrawTick] = useState(0);
   // Counts display changes (style, colours, shown parts), so the view draws again for them.
@@ -145,6 +159,26 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
 
   useEffect(() => openSession(open), [open, openSession]);
   useEffect(() => () => closeReopened.current?.(), []);
+  // The key list closes on a press anywhere outside it (its own button toggles it).
+  useEffect(() => {
+    if (!showKeys) return;
+    const outside = (event: globalThis.PointerEvent) => {
+      const target = event.target as Node | null;
+      if (target && !keysPanel.current?.contains(target) && !keysButton.current?.contains(target)) setShowKeys(false);
+    };
+    document.addEventListener("pointerdown", outside, true);
+    return () => document.removeEventListener("pointerdown", outside, true);
+  }, [showKeys]);
+  // Shift and Ctrl change the pointer over an atom as soon as they are pressed or let go.
+  useEffect(() => {
+    const keys = (event: globalThis.KeyboardEvent) => {
+      const modifier = event.shiftKey || event.ctrlKey || event.metaKey;
+      setHover((h) => (h.modifier === modifier ? h : { ...h, modifier }));
+    };
+    window.addEventListener("keydown", keys);
+    window.addEventListener("keyup", keys);
+    return () => { window.removeEventListener("keydown", keys); window.removeEventListener("keyup", keys); };
+  }, []);
 
   useEffect(() => {
     if (!drawing || !viewerHost.current) return;
@@ -459,11 +493,21 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
       viewer.rotationEnabled = false;
     }
     drag.current = start;
+    setDragKind(start.motion ? { kind: "value" } : start.atoms ? { kind: "atoms" }
+      : start.drawFrom !== undefined ? { kind: "bond" } : { kind: "view", button: event.button });
   };
 
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const start = drag.current;
-    if (!start || !active) return;
+    if (!start) {
+      const viewer = viewerRef.current;
+      if (!viewer || !active) return;
+      const kind = viewer.pick(event.clientX, event.clientY).kind;
+      const modifier = event.shiftKey || event.ctrlKey || event.metaKey;
+      setHover((h) => (h.over === kind && h.modifier === modifier ? h : { over: kind, modifier }));
+      return;
+    }
+    if (!active) return;
     if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > DRAG_THRESHOLD_PX) start.moved = true;
     if (!start.moved) return;
     if (start.motion) {
@@ -480,6 +524,7 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
     const viewer = viewerRef.current;
     const start = drag.current;
     drag.current = null;
+    setDragKind(null);
     if (!viewer || !start || !active) return;
     viewer.rotationEnabled = true;
     if (start.moved && start.motion && start.value !== undefined) {
@@ -570,7 +615,7 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
             {fragments.map((f) => <option key={f} value={f}>{f}</option>)}
           </select>
         </label>
-        <button type="button" onClick={() => setShowKeys((shown) => !shown)} aria-expanded={showKeys}>Keys</button>
+        <button type="button" ref={keysButton} onClick={() => setShowKeys((shown) => !shown)} aria-expanded={showKeys}>Keys</button>
       </div>
       <div
         className="qcw-viewer"
@@ -583,6 +628,10 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
+        onPointerCancel={() => { drag.current = null; setDragKind(null); if (viewerRef.current) viewerRef.current.rotationEnabled = true; }}
+        onPointerLeave={() => { if (!drag.current) setHover((h) => ({ ...h, over: "empty" })); }}
+        style={{ cursor: viewerCursor({ tool, over: hover.over, modifier: hover.modifier, drag: dragKind,
+          valuePrompt: Boolean(prompting.preview && prompting.expects?.kind === "number") }) }}
         onContextMenu={(e) => e.preventDefault()}
       />
       <div className="qcw-status" data-testid="status">
@@ -598,7 +647,25 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
         {state && <span>{state.selection.length} selected</span>}
         {focused !== null && active && <span data-testid="focused-atom">atom {focused + 1}: {active.elements[focused]}</span>}
         {active && active.chemistry_problems.length > 0 && (
-          <span className="qcw-problems" data-testid="problems">chemistry check: {active.chemistry_problems.map((p) => p.message).join("; ")}</span>
+          <div className="qcw-problems" data-testid="problems">
+            <div className="qcw-problems-head">
+              <span>Chemistry check</span>
+              {fixes(active.chemistry_problems).map((fix) => (
+                <button key={fix} type="button" onClick={() => void run(fix, "mouse")}>{FIX_LABELS[fix] ?? fix}</button>
+              ))}
+            </div>
+            <ul>
+              {active.chemistry_problems.map((p, i) => (
+                <li key={i}>
+                  {p.message}
+                  {p.atoms.length > 0 && (
+                    <button type="button" className="qcw-link" onClick={() => void run(`select index ${p.atoms.map((a) => a + 1).join("+")}`, "mouse")}>
+                      {p.atoms.length === 1 ? "Select the atom" : "Select the atoms"}</button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
         {unchecked.length > 0 && (
           <span data-testid="unchecked">
@@ -629,8 +696,11 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
         </span>
       </div>
       {showKeys && (
-        <div className="qcw-keys" role="dialog" aria-label="Editor keys" data-testid="keys">
-          <h2>Editor keys</h2>
+        <div className="qcw-keys" role="dialog" aria-label="Editor keys" data-testid="keys" ref={keysPanel}>
+          <div className="qcw-keys-head">
+            <h2>Editor keys</h2>
+            <button type="button" aria-label="Close the key list" onClick={() => setShowKeys(false)}>×</button>
+          </div>
           <table>
             <tbody>
               {keymap.entries().map(([chord, line]) => (
@@ -641,7 +711,7 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
           <p>In the 3D view: arrows rotate, Shift+Up and Shift+Down zoom, ] and [ move between atoms, Space selects, Enter picks the atom for a prompt or accepts the prompt's default.</p>
           <p>On an empty command line, ? shows this list.</p>
           <p>In the Draw tool: type an element symbol, or 1, 2 or 3 for the bond order. Press / to type a command.</p>
-          <p>Change a hotkey with <code>bind ctrl+k, dihedral</code>, or remove one with <code>bind ctrl+k, none</code>. Press Escape to close.</p>
+          <p>Change a hotkey with <code>bind ctrl+k, dihedral</code>, or remove one with <code>bind ctrl+k, none</code>. Press Escape or click outside this list to close it.</p>
         </div>
       )}
     </div>

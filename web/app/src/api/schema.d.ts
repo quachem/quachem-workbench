@@ -1786,7 +1786,7 @@ export interface components {
         AutomationGuardOut: {
             /**
              * Installed Version
-             * @description The version of the guard on the host; 1 for a copy that states none.
+             * @description The newest version the guard on the host can be, from the commands it refused; 1 for a copy that states none.
              */
             installed_version: number;
             /**
@@ -2279,6 +2279,29 @@ export interface components {
             digest: string;
             /** Reference */
             reference: string;
+        };
+        /**
+         * EngineMemory
+         * @description The memory PySCF planned for (its max_memory) and the job's memory it was taken from
+         *     (runner/memory.py; docs/decisions.md, "Job memory").
+         */
+        EngineMemory: {
+            /**
+             * Limit Mb
+             * @description The memory the job could use, in MB.
+             */
+            limit_mb: number;
+            /**
+             * Max Memory Mb
+             * @description PySCF's max_memory, in MB.
+             */
+            max_memory_mb: number;
+            /**
+             * Source
+             * @description Where limit_mb comes from: the job's cgroup limit, the memory Slurm gave the job, or the memory the computer had available.
+             * @enum {string}
+             */
+            source: "cgroup" | "slurm" | "system";
         };
         /**
          * EnginePatch
@@ -3453,6 +3476,8 @@ export interface components {
         ProblemOut: {
             /** Atoms */
             atoms: number[];
+            /** Fix */
+            fix?: string | null;
             /** Message */
             message: string;
         };
@@ -3674,6 +3699,7 @@ export interface components {
             /** Gpu Mode */
             gpu_mode: ("normal" | "synchronous") | null;
             image: components["schemas"]["EngineImage"];
+            memory?: components["schemas"]["EngineMemory"] | null;
             /** Molecule Hash */
             molecule_hash: string;
             /**
@@ -3772,7 +3798,7 @@ export interface components {
              * @default apptainer
              * @enum {string}
              */
-            runtime: "apptainer" | "docker";
+            runtime: "apptainer" | "docker" | "enroot";
             slurm?: components["schemas"]["SlurmConfig"] | null;
             /**
              * Use Agent
@@ -4298,8 +4324,11 @@ export interface components {
              */
             gpus_per_job: number;
             mail?: components["schemas"]["MailConfig"] | null;
-            /** Mem Per Job */
-            mem_per_job?: string | null;
+            /**
+             * Mem Per Job
+             * @default 16G
+             */
+            mem_per_job: string | null;
             /** Partition */
             partition?: string | null;
             /**
@@ -4772,7 +4801,7 @@ export interface components {
          *     remote target's connection, login prompts, polling or engine image changes.
          */
         TargetOut: {
-            /** @description Set while the automation host's guard is outdated: it refused the progress read. Null otherwise, including for a target without an automation host. */
+            /** @description Set while the automation host's guard is outdated: it refused the progress read or the sacct that lists job steps. Null otherwise, including for a target without an automation host. */
             automation_guard: components["schemas"]["AutomationGuardOut"] | null;
             /** Available */
             available: boolean | null;
@@ -4975,6 +5004,11 @@ export interface components {
         };
         /** UvVisDefaultOut */
         UvVisDefaultOut: {
+            /**
+             * Label
+             * @description The setting's plain name, as the interface prints it, such as "UV-Vis approximation".
+             */
+            label: string;
             /**
              * Provisional
              * @description True until a chemist has reviewed the default.

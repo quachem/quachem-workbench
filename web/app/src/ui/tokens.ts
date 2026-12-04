@@ -1,9 +1,9 @@
-// The workbench's own colours: the "Instrument" look (chosen 2026-11-25), in a light and a dark
-// theme, each with four accent colours the researcher chooses in Settings. tokens.test.ts checks
-// every text, control and focus pair of each theme with each accent against WCAG 2.2, so
-// readable contrast is a tested property. Three values differ from the mockup because they failed
-// (docs/decisions.md, "Interface styles, components and bundle budgets"): light muted #64748b -> #5e6e82, light
-// control #cbd5e1 -> #7b8aa0, dark control #334155 -> #64748b. dotError is new.
+// The workbench's own colours, taken from the Quachem brand (the Quacken logo's teal #0C7781 and
+// coral #F97760, and the landing page's teal-tinted neutrals and ink-teal darks; adopted
+// 2026-12-02, docs/decisions.md, "Interface styles, components and bundle budgets"). There is a
+// light and a dark theme, each with four accent colours the researcher chooses in Settings; teal is
+// the brand and the default. tokens.test.ts checks every text, control and focus pair of each theme
+// with each accent against WCAG 2.2, so readable contrast is a tested property.
 
 export interface Theme {
   background: string; // the page
@@ -36,42 +36,66 @@ export interface Accent {
   accentTint: string; // the fill behind the current page and the selected row
   accentSolid: string; // primary buttons
   accentOn: string; // text on accentSolid
+  focus: string; // the focus ring: the accent itself, so a focused control never reads as an error
 }
 
 export const ACCENT_NAMES = ["teal", "blue", "violet", "graphite"] as const;
 export type AccentName = (typeof ACCENT_NAMES)[number];
 
 export const LIGHT: Theme = {
-  background: "#f8fafc", surface: "#ffffff", border: "#e2e8f0", control: "#7b8aa0", head: "#f1f5f9",
-  headText: "#475569", rowLine: "#f1f5f9", text: "#0f172a", text2: "#334155", muted: "#5e6e82",
-  okBg: "#dcfce7", ok: "#166534", busyBg: "#dbeafe", busy: "#1e40af", idleBg: "#f1f5f9", idle: "#334155",
-  warningBg: "#fef3c7", warning: "#92400e", errorBg: "#fee2e2", error: "#991b1b",
-  reviewBg: "#ede9fe", review: "#5b21b6", standinBg: "#fef3c7", standin: "#78350f",
+  background: "#eef2f2", surface: "#ffffff", border: "#d5dfdf", control: "#71878a", head: "#f3f6f6",
+  headText: "#42585a", rowLine: "#e5ecec", text: "#0a1a1c", text2: "#263b3d", muted: "#52686a",
+  okBg: "#dcf5e4", ok: "#166534", busyBg: "#dde9fb", busy: "#1e40af", idleBg: "#e7eeee", idle: "#2f4446",
+  warningBg: "#fcf0cc", warning: "#8a3d0b", errorBg: "#fde3df", error: "#a32a17",
+  reviewBg: "#ece8fb", review: "#5b21b6", standinBg: "#fcf0cc", standin: "#73340c",
   dotOk: "#16a34a", dotBusy: "#2563eb", dotWarning: "#d97706", dotError: "#dc2626",
-  measured: "#7b8aa0",
-  atomLabel: "#ffffff", atomLabelDark: "#14202b",
+  measured: "#7a8f91",
+  atomLabel: "#ffffff", atomLabelDark: "#0a1a1c",
 };
 
 export const DARK: Theme = {
-  background: "#0b0f14", surface: "#111820", border: "#1f2a36", control: "#64748b", head: "#151e29",
-  headText: "#a3b1c2", rowLine: "#18222d", text: "#e5e9f0", text2: "#c3ccd8", muted: "#94a3b8",
-  okBg: "#0f2a1c", ok: "#4ade80", busyBg: "#10213b", busy: "#60a5fa", idleBg: "#1a232e", idle: "#cbd5e1",
-  warningBg: "#33260a", warning: "#fbbf24", errorBg: "#3a1515", error: "#f87171",
-  reviewBg: "#251a3f", review: "#c4b5fd", standinBg: "#33260a", standin: "#fcd34d",
+  background: "#0a1517", surface: "#0f1f22", border: "#203538", control: "#648286", head: "#13282b",
+  headText: "#a2b5b6", rowLine: "#182d30", text: "#e8f0f0", text2: "#c3d2d3", muted: "#93a9aa",
+  okBg: "#0f2a1f", ok: "#4ade80", busyBg: "#102339", busy: "#6fb0fb", idleBg: "#182b2e", idle: "#cbd9da",
+  warningBg: "#30260c", warning: "#fbbf24", errorBg: "#3a1814", error: "#ff8f7f",
+  reviewBg: "#241c3d", review: "#c4b5fd", standinBg: "#30260c", standin: "#fcd34d",
   dotOk: "#4ade80", dotBusy: "#60a5fa", dotWarning: "#fbbf24", dotError: "#f87171",
-  measured: "#64748b",
-  atomLabel: "#ffffff", atomLabelDark: "#14202b",
+  measured: "#6a8588",
+  atomLabel: "#ffffff", atomLabelDark: "#0a1a1c",
 };
 
-function accent(fg: string, tint: string, solid: string, onSolid: string): Accent {
-  return { accent: fg, accentTint: tint, accentSolid: solid, accentOn: onSolid };
+function accent(fg: string, tint: string, solid: string, onSolid: string, focus = fg): Accent {
+  return { accent: fg, accentTint: tint, accentSolid: solid, accentOn: onSolid, focus };
 }
 
+/** Teal is the brand: the logo's teal #0C7781 fills primary buttons. The logo's coral appears only in
+ *  the brand mark; the focus ring is the accent, so it never looks like an error. */
 export const ACCENTS: Record<AccentName, { light: Accent; dark: Accent }> = {
-  teal: { light: accent("#0f766e", "#f0fdfa", "#0f766e", "#ffffff"), dark: accent("#2dd4bf", "#0e2b29", "#2dd4bf", "#062421") },
-  blue: { light: accent("#1d4ed8", "#eff6ff", "#1d4ed8", "#ffffff"), dark: accent("#60a5fa", "#12233d", "#60a5fa", "#0b1a30") },
-  violet: { light: accent("#6d28d9", "#f5f3ff", "#6d28d9", "#ffffff"), dark: accent("#a78bfa", "#221a3d", "#a78bfa", "#1a1033") },
-  graphite: { light: accent("#334155", "#f1f5f9", "#1e293b", "#ffffff"), dark: accent("#e2e8f0", "#1b2531", "#e2e8f0", "#0b0f14") },
+  teal: { light: accent("#0a6c75", "#e2f0f0", "#0c7781", "#ffffff"),
+    dark: accent("#82d5db", "#113539", "#5cc3ca", "#061416") },
+  blue: { light: accent("#1d4ed8", "#e8f0fc", "#1d4ed8", "#ffffff"), dark: accent("#7cb4fb", "#13263f", "#7cb4fb", "#0a1517") },
+  violet: { light: accent("#6d28d9", "#f1edfc", "#6d28d9", "#ffffff"), dark: accent("#b4a0fb", "#221c3f", "#b4a0fb", "#0a1517") },
+  graphite: { light: accent("#263b3d", "#e7eeee", "#1b2c2e", "#ffffff"), dark: accent("#e8f0f0", "#1a2e31", "#e8f0f0", "#0a1517") },
+};
+
+/**
+ * The colour-blind-safe colours (Settings, Colour vision). Finished turns blue and running turns
+ * violet, so no state depends on telling red from green, and waiting for approval turns magenta to
+ * stay apart from running. The chart series use the Okabe–Ito palette (Okabe and Ito, "Color
+ * Universal Design", 2008), which stays distinct with every common form of colour blindness, and
+ * keep their dash patterns.
+ */
+export interface Vision {
+  okBg: string; ok: string; busyBg: string; busy: string; reviewBg: string; review: string;
+  dotOk: string; dotBusy: string;
+  series0: string; series1: string; series2: string; series3: string;
+}
+
+export const CVD: { light: Vision; dark: Vision } = {
+  light: { okBg: "#e0ecf8", ok: "#0b4f8a", busyBg: "#f3e8ff", busy: "#6b21a8", reviewBg: "#fce7f3", review: "#9d174d",
+    dotOk: "#0072b2", dotBusy: "#7c3aed", series0: "#0072b2", series1: "#d55e00", series2: "#007a5a", series3: "#882255" },
+  dark: { okBg: "#0f2238", ok: "#7cc4ff", busyBg: "#251a3f", busy: "#c4b5fd", reviewBg: "#3b1530", review: "#f9a8d4",
+    dotOk: "#56b4e9", dotBusy: "#a78bfa", series0: "#56b4e9", series1: "#e69f00", series2: "#2bb58c", series3: "#cc79a7" },
 };
 
 /** Inter and JetBrains Mono ship with the bundle (docs/decisions.md); the system faces follow. */
@@ -97,6 +121,8 @@ export function themeCss(): string {
       `:root.light.accent-${name} { ${vars(ACCENTS[name].light)} }`,
       `:root.dark.accent-${name} { ${vars(ACCENTS[name].dark)} }`,
     ]),
+    `:root.light.cvd { ${vars(CVD.light)} }`,
+    `:root.dark.cvd { ${vars(CVD.dark)} }`,
   ].join("\n") + "\n";
 }
 

@@ -74,7 +74,7 @@ describe("the UV-Vis chart", () => {
   it("converts the range to energy when the researcher chooses eV", async () => {
     await setup();
     await userEvent.setup().click(screen.getByLabelText("Energy (eV)"));
-    expect([(screen.getByLabelText("From") as HTMLInputElement).value, (screen.getByLabelText(/^to/) as HTMLInputElement).value])
+    expect([(screen.getByLabelText("From (eV)") as HTMLInputElement).value, (screen.getByLabelText("To (eV)") as HTMLInputElement).value])
       .toEqual(["1.55", "6.53"]);
     expect(screen.getByRole("img", { name: /10 states, 1.55 to 6.53 eV/ })).toBeTruthy();
   });

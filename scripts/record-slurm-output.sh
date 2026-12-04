@@ -35,7 +35,7 @@ J=$(sacct -u "$USER" -X -n -P -S now-60days -o JobID 2>/dev/null | grep -E '^[0-
 echo "job id: ${J:-none found}"
 if [ -n "${J:-}" ]; then
   section "sacct -j (the workbench's format)"
-  sacct -j "$J" -X -n -P -o JobID,JobName,State,ExitCode,Reason 2>&1
+  sacct -j "$J" -n -P -o JobID,JobName,State,ExitCode,Reason 2>&1
   section "scontrol -o show job (may be gone once Slurm forgets the job)"
   scontrol -o show job "$J" 2>&1 | head -c 2000; echo
 fi

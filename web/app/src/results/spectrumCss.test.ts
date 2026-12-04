@@ -29,11 +29,10 @@ describe("the IR spectrum's lines", () => {
     }
   });
 
-  it("draws the predicted line thin and at the same width at any size of the chart", () => {
-    for (const s of [".spectrum .curve", ".spectrum .stick"]) {
-      expect(rule(s)).toContain("stroke-width: 1.25");
-      expect(rule(s)).toContain("vector-effect: non-scaling-stroke");
-    }
+  it("draws the predicted curve at 1.5 px and its sticks at 1.25 px at any size of the chart", () => {
+    expect(rule(".spectrum .curve")).toContain("stroke-width: 1.5;");
+    expect(rule(".spectrum .stick")).toContain("stroke-width: 1.25;");
+    for (const s of [".spectrum .curve", ".spectrum .stick"]) expect(rule(s)).toContain("vector-effect: non-scaling-stroke");
   });
 
   it("draws the measured marks at 1 px at any size of the chart", () => {
@@ -43,9 +42,9 @@ describe("the IR spectrum's lines", () => {
     }
   });
 
-  it("draws every line of a job set's comparison chart at 1.25 px at any size of the chart", () => {
+  it("draws every line of a job set's comparison chart at 1.75 px at any size of the chart", () => {
     for (const s of [".spectrum .line", ".spectrum .series-0", ".spectrum .series-1", ".spectrum .series-2", ".spectrum .series-3"]) {
-      expect(rule(s)).toContain("stroke-width: 1.25");
+      expect(rule(s)).toContain("stroke-width: 1.75;");
       expect(rule(s)).toContain("vector-effect: non-scaling-stroke");
     }
   });

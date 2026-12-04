@@ -37,7 +37,14 @@ from ..jobs.scheduler import format_local
 from ..jobs.targets import TARGET_NAME_PATTERN, TargetConfig
 from ..storage.folders import utc_now
 from .auth import AuthBroker
-from .commands import RemoteFacts, allowed_on_automation, parse_probe, probe_command, to_command
+from .commands import (
+    GUARD_VERSION,
+    RemoteFacts,
+    allowed_on_automation,
+    parse_probe,
+    probe_command,
+    to_command,
+)
 from .hostkeys import DEFAULT_USER_KNOWN_HOSTS, HostKeys, UnsafeKnownHosts
 from .loginflow import login_pod_state
 from .loop import LoopThread
@@ -156,10 +163,10 @@ class ConnectionHub:
         # Called with the target's name once a login has opened and the host has been probed, so
         # that whoever keeps the target's availability checks it at once.
         self.connected_listeners: list[Callable[[str], None]] = []
-        # Targets whose automation host's qcw-remote-guard refused a command this workbench's
-        # guard allows (an outdated copy), until a read there is allowed or the guard is
-        # reinstalled.
-        self._guard_outdated: set[str] = set()
+        # Target -> the newest version its automation host's qcw-remote-guard can be, for the
+        # targets whose guard refused a command this workbench's guard allows (an outdated
+        # copy), until a newer command is allowed there or the guard is reinstalled.
+        self._guard_outdated: dict[str, int] = {}
         self.retry_delays: Sequence[float] = RETRY_DELAYS
         self.automation_login_seconds = AUTOMATION_LOGIN_SECONDS
         self.broker.listeners.append(self._announce)
@@ -377,14 +384,15 @@ class ConnectionHub:
                 link.facts = parse_probe(result.text)
 
     def image_path(self, name: str) -> str | None:
-        """The SIF file an Apptainer target runs: the one in its settings, or the last one the
-        workbench built and checked (remote/images.py, ready_state). A rebuild that runs or
-        failed leaves that one in use, and a partial file is never used."""
+        """The image file an Apptainer target (a SIF file) or an enroot target (a .sqsh file)
+        runs: the one in its settings, or the last one the workbench built and checked
+        (remote/images.py, ready_state). A rebuild that runs or failed leaves that one in use,
+        and a partial file is never used. A Docker target runs an image reference instead."""
         from .images import ready_state
 
         remote = self.config(name).remote
         assert remote is not None
-        if remote.runtime != "apptainer":
+        if remote.runtime not in ("apptainer", "enroot"):
             return None
         if remote.image is not None:
             return remote.image
@@ -672,27 +680,40 @@ class ConnectionHub:
             link.add_task(self.loop.submit(check()))
         return self.snapshot(name)
 
-    def record_guard_refusal(self, name: str) -> bool:
-        """Record that the target's automation guard refused a command the workbench's guard
-        allows. Returns True when this is news, and then announces the target."""
+    def record_guard_refusal(self, name: str, needs: int) -> bool:
+        """Record that the target's automation guard refused a command that guard version
+        `needs` first allows, so the installed copy is older. Returns True when this is news,
+        and then announces the target."""
         with self._lock:
-            new = name not in self._guard_outdated
-            self._guard_outdated.add(name)
+            known = self._guard_outdated.get(name)
+            new = known is None or needs - 1 < known
+            if new:
+                self._guard_outdated[name] = needs - 1
         if new:
             self._announce(name)
         return new
 
-    def record_guard_allowed(self, name: str) -> None:
-        """Record that the target's automation guard allowed such a command."""
+    def record_guard_allowed(self, name: str, version: int = GUARD_VERSION) -> None:
+        """Record that the target's automation guard allowed a command that guard version
+        `version` first allows. A guard recorded as older was reinstalled meanwhile, so its
+        record is dropped until a command is refused again."""
         with self._lock:
-            known = name in self._guard_outdated
-            self._guard_outdated.discard(name)
-        if known:
+            known = self._guard_outdated.get(name)
+            dropped = known is not None and known < version
+            if dropped:
+                del self._guard_outdated[name]
+        if dropped:
             self._announce(name)
 
     def guard_outdated(self, name: str) -> bool:
         with self._lock:
             return name in self._guard_outdated
+
+    def guard_installed_version(self, name: str) -> int | None:
+        """The newest version the target's outdated guard can be; None when it is not known to
+        be outdated."""
+        with self._lock:
+            return self._guard_outdated.get(name)
 
     def install_guard(self, name: str) -> str:
         """Copy qcw-remote-guard to <remote_root>/bin over the interactive login."""

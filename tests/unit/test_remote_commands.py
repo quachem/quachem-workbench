@@ -31,8 +31,10 @@ def test_each_command_is_the_documented_word_list():
     assert sbatch(ROOT, JOB, 3600) == ["sbatch", "--parsable", "--begin=now+3600",
                                        f"{JOB_DIR}/job.sh"]
     assert squeue("clg_test") == ["squeue", "-u", "clg_test", "-h", "-o", "%i:%j:%T:%r"]
-    assert sacct(["4242", "4243"]) == ["sacct", "-j", "4242,4243", "-X", "-n", "-P", "-o",
+    assert sacct(["4242", "4243"]) == ["sacct", "-j", "4242,4243", "-n", "-P", "-o",
                                        "JobID,JobName,State,ExitCode,Reason"]
+    assert sacct(["4242"], steps=False) == ["sacct", "-j", "4242", "-X", "-n", "-P", "-o",
+                                            "JobID,JobName,State,ExitCode,Reason"]
     assert scontrol_show("4242") == ["scontrol", "-o", "show", "job", "4242"]
     assert scancel("4242") == ["scancel", "4242"]
     assert scontrol_start_time("4242", 7200) == ["scontrol", "update", "JobId=4242",
@@ -73,6 +75,7 @@ ALLOWED = [
     ["sbatch", "--parsable", f"{JOB_DIR}/job.sh"],
     ["sbatch", "--parsable", "--begin=now+3600", f"{JOB_DIR}/job.sh"],
     ["squeue", "-u", "clg_test", "-h", "-o", "%i:%j:%T:%r"],
+    ["sacct", "-j", "4242,4243", "-n", "-P", "-o", "JobID,JobName,State,ExitCode,Reason"],
     ["sacct", "-j", "4242,4243", "-X", "-n", "-P", "-o", "JobID,JobName,State,ExitCode,Reason"],
     ["scancel", "4242"],
     ["scontrol", "-o", "show", "job", "4242"],
@@ -129,6 +132,13 @@ def test_the_probe_is_a_bash_login_command_that_loads_the_modules_first():
     command = probe_command(("apptainer/1.4.5",), f"{ROOT}/images/x.sif")
     assert command.startswith("bash -lc '# qcw-probe 1\nmodule load apptainer/1.4.5 ")
     assert f"stat -c %s:%Y {ROOT}/images/x.sif" in command
+
+
+def test_the_probe_looks_for_srun_enroot_and_mksquashfs_among_the_tools():
+    command = probe_command((), f"{ROOT}/images/x.sqsh")
+    assert ("for c in sbatch squeue sacct scancel scontrol srun tar apptainer enroot "
+            "mksquashfs docker setsid nvidia-smi; do") in command
+    assert f"stat -c %s:%Y {ROOT}/images/x.sqsh" in command
 
 
 def test_the_probe_output_gives_the_user_cpus_tools_gpus_and_image():

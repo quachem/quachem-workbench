@@ -1,7 +1,7 @@
 ##TITLE=stand-in
 ##JCAMP-DX=4.24
 ##DATA TYPE=UV/VIS SPECTRUM
-##ORIGIN=qchem-workbench (computed vertical excitations, broadened)
+##ORIGIN=Quachem Workbench (computed vertical excitations, broadened)
 ##OWNER=
 $$ Test
 $$ Gaussian broadening, FWHM 0.3 eV, on the energy axis

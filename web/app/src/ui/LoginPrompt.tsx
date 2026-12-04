@@ -94,7 +94,7 @@ export function LoginPrompt({ prompt, onAnswer, onCancel }: LoginPromptProps) {
   };
   return (
     <form onSubmit={submit} aria-label={`Login for ${prompt.target}`}
-      className="rounded-lg border border-border bg-surface p-4">
+      className="rounded-xl border border-border bg-surface p-5 shadow-card">
       <PanelHead className="mb-1"><h2 className="m-0">Login for {prompt.target}</h2></PanelHead>
       {prompt.name && <p>{prompt.name}</p>}
       {prompt.instructions && <pre className="my-2 overflow-x-auto rounded-md bg-head p-2 text-xs whitespace-pre-wrap">{prompt.instructions}</pre>}

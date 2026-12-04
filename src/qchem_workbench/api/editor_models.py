@@ -53,6 +53,8 @@ class ProblemOut(BaseModel):
 
     atoms: list[int]  # 0-based
     message: str
+    # The editor command that fixes the problem, when one does (addh for missing bonds).
+    fix: str | None = None
 
 
 class StructureOut(BaseModel):

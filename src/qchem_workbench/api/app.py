@@ -429,11 +429,14 @@ def _target_out(ctx: ApiContext, name: str) -> TargetOut:
 
 def _guard_out(ctx: ApiContext, config: TargetConfig) -> AutomationGuardOut | None:
     remote = config.remote
-    if remote is None or ctx.remote is None or not ctx.remote.hub.guard_outdated(config.name):
+    installed = (ctx.remote.hub.guard_installed_version(config.name)
+                 if remote is not None and ctx.remote is not None else None)
+    if installed is None:
         return None
     host = remote.automation.host if remote.automation is not None else remote.host
-    return AutomationGuardOut(installed_version=1, required_version=GUARD_VERSION,
-                              outdated=True, message=guard_outdated_message(config.name, host))
+    return AutomationGuardOut(installed_version=installed, required_version=GUARD_VERSION,
+                              outdated=True,
+                              message=guard_outdated_message(config.name, host, installed))
 
 
 def _remote_target(ctx: ApiContext, name: str):
@@ -1672,7 +1675,7 @@ def _published_openapi(app: FastAPI) -> None:
 def create_app(ctx: ApiContext | None) -> FastAPI:
     """The API application. With ctx=None it serves only to build the OpenAPI document, and
     every route except /health answers 503."""
-    app = FastAPI(title="qchem-workbench local API (working name)", version=__version__,
+    app = FastAPI(title="Quachem Workbench local API", version=__version__,
                   description=DESCRIPTION, openapi_url="/api/v1/openapi.json", docs_url=None,
                   redoc_url=None,
                   # Each operation's ID is its handler's name, which generated clients use.

@@ -372,7 +372,7 @@
         "description": "The automation host's qcw-remote-guard, when it refused a command this workbench's guard\nallows (docs/decisions.md, \"Live progress of running jobs\").",
         "properties": {
           "installed_version": {
-            "description": "The version of the guard on the host; 1 for a copy that states none.",
+            "description": "The newest version the guard on the host can be, from the commands it refused; 1 for a copy that states none.",
             "title": "Installed Version",
             "type": "integer"
           },
@@ -1543,6 +1543,40 @@
           "digest"
         ],
         "title": "EngineImage",
+        "type": "object"
+      },
+      "EngineMemory": {
+        "description": "The memory PySCF planned for (its max_memory) and the job's memory it was taken from\n(runner/memory.py; docs/decisions.md, \"Job memory\").",
+        "properties": {
+          "limit_mb": {
+            "description": "The memory the job could use, in MB.",
+            "minimum": 0.0,
+            "title": "Limit Mb",
+            "type": "integer"
+          },
+          "max_memory_mb": {
+            "description": "PySCF's max_memory, in MB.",
+            "minimum": 1.0,
+            "title": "Max Memory Mb",
+            "type": "integer"
+          },
+          "source": {
+            "description": "Where limit_mb comes from: the job's cgroup limit, the memory Slurm gave the job, or the memory the computer had available.",
+            "enum": [
+              "cgroup",
+              "slurm",
+              "system"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "max_memory_mb",
+          "limit_mb",
+          "source"
+        ],
+        "title": "EngineMemory",
         "type": "object"
       },
       "EnginePatch": {
@@ -4461,6 +4495,17 @@
             "title": "Atoms",
             "type": "array"
           },
+          "fix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fix"
+          },
           "message": {
             "title": "Message",
             "type": "string"
@@ -4935,6 +4980,16 @@
           "image": {
             "$ref": "#/components/schemas/EngineImage"
           },
+          "memory": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngineMemory"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "molecule_hash": {
             "title": "Molecule Hash",
             "type": "string"
@@ -5158,7 +5213,8 @@
             "default": "apptainer",
             "enum": [
               "apptainer",
-              "docker"
+              "docker",
+              "enroot"
             ],
             "title": "Runtime",
             "type": "string"
@@ -6516,6 +6572,7 @@
                 "type": "null"
               }
             ],
+            "default": "16G",
             "title": "Mem Per Job"
           },
           "partition": {
@@ -7583,7 +7640,7 @@
                 "type": "null"
               }
             ],
-            "description": "Set while the automation host's guard is outdated: it refused the progress read. Null otherwise, including for a target without an automation host."
+            "description": "Set while the automation host's guard is outdated: it refused the progress read or the sacct that lists job steps. Null otherwise, including for a target without an automation host."
           },
           "available": {
             "anyOf": [
@@ -8107,6 +8164,11 @@
       },
       "UvVisDefaultOut": {
         "properties": {
+          "label": {
+            "description": "The setting's plain name, as the interface prints it, such as \"UV-Vis approximation\".",
+            "title": "Label",
+            "type": "string"
+          },
           "provisional": {
             "description": "True until a chemist has reviewed the default.",
             "title": "Provisional",
@@ -8122,6 +8184,7 @@
           }
         },
         "required": [
+          "label",
           "value",
           "source",
           "provisional"
@@ -8406,8 +8469,8 @@
   },
   "info": {
     "description": "The local API of the workbench service. It listens on 127.0.0.1 only and accepts only the Host values `127.0.0.1:<port>` and `localhost:<port>`.\n\nEvery route except `GET /api/v1/health` needs a credential: the command line sends the service's token as `Authorization: Bearer <token>`, and the browser sends the `qcw_session` session cookie together with the `X-QCW-Session-Key` header, which it gets by redeeming a one-time code from `qcw open`. The credential decides the route recorded with every change: the token gives `cli` and a browser session gives `interface`. The optional `X-QCW-Actor` header names the caller, such as an agent, and is recorded with every change. A browser request that changes something must carry an Origin header of this service's own address.\n\nRequest bodies are limited to 16777216 bytes; a larger body is refused with 413 before any field is read. Each request model also declares the limits of its fields.\n\nEvery error response is a JSON document `{\"detail\": \"<message>\"}` (the ErrorOut schema).\n",
-    "title": "qchem-workbench local API (working name)",
-    "version": "0.3.0"
+    "title": "Quachem Workbench local API",
+    "version": "0.4.0"
   },
   "openapi": "3.1.0",
   "paths": {
