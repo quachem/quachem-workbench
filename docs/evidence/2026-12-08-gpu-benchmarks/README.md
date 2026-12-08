@@ -55,7 +55,7 @@ Between 9 and 13 minutes of each cloud run went to boot, SSH and streaming the 4
 
 - `gpu-benchmarks.json`: machines, runs, costs, every job's start, finish and time on each machine, totals and speed-ups.
 - `jobs.csv`: one row per job with the three times and state counts.
-- `a100/`, `h100/`: `times.txt` (the instance's start and end log per bundle), `results/<bundle>/result.json` (the full result with provenance) and, for the H100, `host.txt` (vCPUs, GPU and CPU model).
+- `a100/`, `h100/`: `times.txt` (the instance's start and end log per bundle), `jobs/<bundle>/result.json` (the full result with provenance) and, for the H100, `host.txt` (vCPUs, GPU and CPU model).
 - `rtx3070/pilot-pyridine.json`: the RTX 3070 times.
 - `extract.py`: rebuilds the JSON and CSV files from the files above.
 

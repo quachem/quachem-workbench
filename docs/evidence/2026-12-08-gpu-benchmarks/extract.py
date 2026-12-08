@@ -96,7 +96,7 @@ def seconds(p):
 
 
 def cloud_job(run, bundle):
-    r = json.loads((HERE / run / "results" / bundle / "result.json").read_text(encoding="utf-8"))
+    r = json.loads((HERE / run / "jobs" / bundle / "result.json").read_text(encoding="utf-8"))
     p = r["provenance"]
     es = r.get("excited_states") or {}
     return {
