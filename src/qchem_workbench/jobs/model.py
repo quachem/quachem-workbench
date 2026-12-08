@@ -95,7 +95,7 @@ class JobSpec(BaseModel):
         if self.unvalidated is not None:
             return self.unvalidated
         return unvalidated_capabilities(self.calculation, self.molecule.elements,
-                                        (self.molecule.charge,))
+                                        (self.molecule.charge,), (len(self.molecule.elements),))
 
     @model_validator(mode="after")
     def _aware_times(self) -> "JobSpec":

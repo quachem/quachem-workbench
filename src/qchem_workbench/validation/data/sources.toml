@@ -43,6 +43,19 @@ citation = "D. Jacquemin, V. Wathelet, E. A. Perpète and C. Adamo, Extensive TD
 terms = "Experimental band maxima and solvents transcribed into validation/data/uvvis_experiment.toml with this citation and each value's primary reference; the paper's TD-DFT values are not used."
 terms_source = "https://doi.org/10.1021/ct900298e"
 
+# Large-molecule references, queued (validation/large.py). They are listed here so that a run can
+# fetch them; no profile runs them yet. Checksums were measured on 2026-12-08.
+
+[dataset.l7]
+citation = "R. Sedlak, T. Janowski, M. Pitoňák, J. Řezáč, P. Pulay and P. Hobza, Accuracy of Quantum Chemical Methods for Large Noncovalent Complexes, J. Chem. Theory Comput. 2013, 9, 3364-3374, https://doi.org/10.1021/ct400036b; structures and reference energies from BEGDB dataset 40, http://www.begdb.org/index.php?action=oneDataset&id=40"
+terms = "BEGDB's terms state that its data were released by their authors free of all copyright restrictions and may be redistributed only with full reference to the original work. The suite downloads the structures at run time; the reference energies are transcribed into validation/data/l7.toml with this citation."
+terms_source = "http://www.begdb.org/index.php?action=license"
+
+[dataset.s30l]
+citation = "R. Sure and S. Grimme, Comprehensive Benchmark of Association (Free) Energies of Realistic Host-Guest Complexes, J. Chem. Theory Comput. 2015, 11, 3785-3801, https://doi.org/10.1021/acs.jctc.5b00296; geometries and reference energies from github.com/grimme-lab/benchmark-S30L at commit 71dadff95584512c864e6b2c3d8d09ea676a6b9d"
+terms = "The repository states no licence (checked 2026-12-08). Downloaded at run time from the pinned commit and cited; not redistributed. The publisher's supporting information refuses automated downloads."
+terms_source = "https://github.com/grimme-lab/benchmark-S30L/tree/71dadff95584512c864e6b2c3d8d09ea676a6b9d"
+
 # GMTKN55 serves these files over HTTP only: HTTPS connections to www.thch.uni-bonn.de were
 # refused on 2026-11-24. The recorded checksums protect the downloads.
 
@@ -231,3 +244,61 @@ key = "shimanouchi/nbsnsrds39.pdf"
 url = "https://nvlpubs.nist.gov/nistpubs/Legacy/NSRDS/nbsnsrds39.pdf"
 sha256 = "56f86947c83a2e83cdde665ced59c101de1b7d379a9ed1acadac0c61d8db8191"
 dataset = "shimanouchi"
+
+# Queued GMTKN55 subsets PCONF21 and MCONF (validation/large.py), measured on 2026-12-08.
+
+[[file]]
+key = "gmtkn55/PCONF21.tar"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/PCONF21.tar"
+sha256 = "4a8eece870a09162a0104900e9462d326695817739f65646028e8cc743411da7"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/CHARGE_MULTIPLICITY_PCONF21.txt"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/CHARGE_MULTIPLICITY_PCONF21.txt"
+sha256 = "5fb61f9c12c1b09ec3bb4a29d0b4612ab7de6beffdf4c3e21df720bde40c34ae"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/results/PCONF21/r2SCAN-3c.html"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/PCONF21/r2SCAN-3c/result.html"
+sha256 = "00c261f948bd0d374b4ed7f236b04a197d28de9add4497e0250f9f1a61c0bff6"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/results/PCONF21/PBE0.html"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/PCONF21/PBE0/result.html"
+sha256 = "f0740e607294fab173963fb638abeb5b2270a055dbf194cc50f0dbe6531fc4bb"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/MCONF.tar"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/MCONF.tar"
+sha256 = "daff145350adf942f306aaec9e76519fb4d9dc2e9bd0e8e70c00c49fdd72ed2a"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/CHARGE_MULTIPLICITY_MCONF.txt"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/CHARGE_MULTIPLICITY_MCONF.txt"
+sha256 = "a42cf58eaf32b24881d5e46ff65815a24986ba57a8efc9ef7cee79c54d28903d"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/results/MCONF/r2SCAN-3c.html"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/MCONF/r2SCAN-3c/result.html"
+sha256 = "e47dcfecdb78ce99799e912202e2afa7aa6460e7eda1834b6588fb55a81958d3"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/results/MCONF/PBE0.html"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/MCONF/PBE0/result.html"
+sha256 = "e062cfa64022423bec8b999aaf64f02503cda94574b8175cfd1a0f9991a3294d"
+dataset = "gmtkn55"
+
+# The S30L repository at its pinned commit, as GitHub serves it as a gzipped tar archive.
+
+[[file]]
+key = "s30l/benchmark-S30L-71dadff9.tar.gz"
+url = "https://codeload.github.com/grimme-lab/benchmark-S30L/tar.gz/71dadff95584512c864e6b2c3d8d09ea676a6b9d"
+sha256 = "157ad82f9a89726e823c7ecf8da27b5c34c29581c7109e9faaa0e77e3ca3b1d6"
+dataset = "s30l"
