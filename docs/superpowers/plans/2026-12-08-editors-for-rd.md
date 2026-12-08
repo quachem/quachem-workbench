@@ -123,6 +123,7 @@ Read the merged code first and use its actual names where they differ from this 
 
 - [ ] `StructureIn` and `StructureOut` gain the optional fields; `structureRecord()` in `web/editor/src/api/client.ts` keeps them.
 - [ ] Test `test_state_round_trips_residues_and_lattice` in `tests/unit/test_api_editor.py`.
+- [ ] The editor state reports `has_metal` (any transition metal, lanthanide or actinide, found through RDKit's periodic table) and the editor panel shows "Metals are unvalidated. Please check your work." when it turns true, whether a metal arrives through `add`, `element`, an import or a QM region. The submit hand-off (Task 33) carries `has_metal` so the job form can show the same text. Tests: `test_state_reports_has_metal_after_adding_zinc` (API) and a Vitest `test_editor_shows_the_metal_note_when_a_metal_is_added` with the literal text.
 - [ ] Commit: "Carry residues, groups and lattices through the editor API".
 
 ## Phase B: files
@@ -260,6 +261,7 @@ Read the merged code first and use its actual names where they differ from this 
 
 - [ ] `qm_boundaries(structure, qm)` returns each boundary bond with the QM atom, the MM atom and the cap position at 1.09 Å from the QM atom on the bond line. Refuses double, aromatic and polar cuts by name; warns on a cut inside a residue other than Cα–C or Cα–N.
 - [ ] `qmregion <selection>` stores the `qm` group; the panel shows atom count, caps, charge and electron count.
+- [ ] A QM region that contains a metal shows the metal note, and the QM-region record carries `has_metal`. Test `test_qm_region_with_zinc_reports_the_metal_note`.
 - [ ] Tests: on `gly_ala.pdb`, the side chain of Ala as QM gives one boundary at Cα–Cβ with the cap at the literal position; a cut through a peptide C=O is refused.
 - [ ] Commit: "Cut a QM region with hydrogen caps".
 
