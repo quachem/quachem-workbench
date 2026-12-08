@@ -14,7 +14,8 @@ ROOT = "/home/clg_test/qcw"
 DIGEST = "sha256:" + "b" * 64
 SIF = EngineImage(reference=f"{ROOT}/images/qcw-engine-bbbbbbbbbbbb.sif", digest=DIGEST)
 RUN = (f"apptainer run --containall --cleanenv --net --network none --nv "
-       f"--bind {ROOT}/jobs/{JOB}:/bundle --bind {ROOT}/cache:/cache --env OMP_NUM_THREADS=8 "
+       f"--env QCW_GPU_ASSIGNED=1 --bind {ROOT}/jobs/{JOB}:/bundle --bind {ROOT}/cache:/cache "
+       "--env OMP_NUM_THREADS=8 "
        f"--env QCW_IMAGE_REFERENCE={SIF.reference} --env QCW_IMAGE_DIGEST={DIGEST} "
        f"{SIF.reference} /bundle")
 BODY = f"""\
@@ -79,6 +80,7 @@ def test_a_cpu_slurm_job_without_options_has_only_the_required_directives():
                           "#SBATCH --cpus-per-task=8",
                           "#SBATCH --time=24:00:00"]
     assert " --nv " not in script and "module load" not in script
+    assert "QCW_GPU_ASSIGNED" not in script
 
 
 def test_a_slurm_target_with_default_settings_asks_for_16g_per_job():
@@ -109,13 +111,14 @@ def test_a_workstation_docker_script_runs_the_image_by_id_with_one_gpu():
             f"--user \"$(id -u):$(id -g)\" -v {ROOT}/jobs/{JOB}:/bundle "
             "-v qcw-cupy-cache:/cache --cpus 8 -e OMP_NUM_THREADS=8 "
             "-e QCW_IMAGE_REFERENCE=qcw-engine:0.1.0 "
-            f"-e QCW_IMAGE_DIGEST={DIGEST} --gpus device=1 {DIGEST} /bundle\n") in script
+            f"-e QCW_IMAGE_DIGEST={DIGEST} -e QCW_GPU_ASSIGNED=1 --gpus device=1 {DIGEST} "
+            "/bundle\n") in script
     assert "SLURM_JOB_ID" not in script
 
 
 def test_a_workstation_apptainer_script_limits_the_gpu_with_cuda_visible_devices():
     script = workstation_script(_spec(modules=(), gpu="1"), version="0.1.0")
-    assert " --nv --env CUDA_VISIBLE_DEVICES=1 " in script
+    assert " --nv --env CUDA_VISIBLE_DEVICES=1 --env QCW_GPU_ASSIGNED=1 " in script
 
 
 SQSH = EngineImage(reference=f"{ROOT}/images/qcw-engine-bbbbbbbbbbbb.sqsh", digest=DIGEST)
@@ -132,6 +135,7 @@ module load gcc/13
 MOUNTS={ROOT}/jobs/{JOB}:/bundle,{ROOT}/cache:/cache
 if [ -d /etc/slurm ]; then MOUNTS="/etc/slurm,$MOUNTS"; fi
 export OMP_NUM_THREADS=8 QCW_IMAGE_REFERENCE={SQSH.reference} QCW_IMAGE_DIGEST={DIGEST}
+export QCW_GPU_ASSIGNED=1
 {SRUN}
 rc=$?
 """

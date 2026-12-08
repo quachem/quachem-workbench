@@ -3664,6 +3664,10 @@ export interface components {
             actor: string | null;
             /** Device */
             device: ("cpu" | "gpu") | null;
+            /** Device Reason */
+            device_reason?: string | null;
+            /** Device Warning */
+            device_warning?: string | null;
             /** Ecp */
             ecp?: {
                 [key: string]: string;
@@ -4230,7 +4234,7 @@ export interface components {
             approval: components["schemas"]["ApprovalLimits"];
             /**
              * Engine Image
-             * @default qcw-engine:0.4.0
+             * @default qcw-engine:0.5.0
              */
             engine_image: string;
             /**

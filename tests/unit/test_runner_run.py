@@ -60,7 +60,7 @@ def test_a_result_that_cannot_be_built_returns_1_and_logs_the_traceback(
 
 
 @pytest.mark.parametrize(("method", "device", "task", "expected"), [
-    ("r2scan-3c", "auto", "opt-freq", False),
+    ("r2scan-3c", "auto", "opt-freq", True),
     ("r2scan-3c", "cpu", "opt-freq", False),
     ("r2scan-3c", "gpu", "single-point", True),
     ("b3lyp-d3bj", "auto", "opt-freq", True),
@@ -245,9 +245,11 @@ def test_the_runner_probes_the_gpu_for_an_auto_job_whose_uv_vis_step_is_enabled_
 ):
     from dataclasses import replace
 
-    from qchem_workbench.core.methods import UV_VIS_METHODS
+    from qchem_workbench.core.methods import METHODS, UV_VIS_METHODS
     from qchem_workbench.executors.local import wants_gpu
 
+    # A ground-state method not enabled on the GPU, so only the step can make the job use it.
+    monkeypatch.setitem(METHODS, "r2scan-3c", replace(METHODS["r2scan-3c"], gpu_enabled=False))
     monkeypatch.setitem(UV_VIS_METHODS, "pbe0", replace(UV_VIS_METHODS["pbe0"], gpu_enabled=False))
     calc = dict(task="opt", method="r2scan-3c", device="auto", uv_vis={"method": "pbe0"})
     bundle = JobBundle(job_id="j1", created_at=datetime.now(UTC),
@@ -280,3 +282,45 @@ def test_the_result_records_whether_the_ground_state_task_finished(
     results = (finished, step_failed, ground_failed)
     assert [(r.status, r.ground_state_complete) for r in results] == [
         ("completed", True), ("failed", True), ("failed", False)]
+
+
+def _auto_bundle(tmp_path, monkeypatch, *, gpu_assigned: bool):
+    monkeypatch.setenv(run.IMAGE_REFERENCE_VAR, "img")
+    monkeypatch.setenv(run.IMAGE_DIGEST_VAR, DIGEST)
+    if gpu_assigned:
+        monkeypatch.setenv(run.GPU_ASSIGNED_VAR, "1")
+    else:
+        monkeypatch.delenv(run.GPU_ASSIGNED_VAR, raising=False)
+    monkeypatch.setattr(run, "probe_gpu_detailed",
+                        lambda: GpuProbe(None, "CUDARuntimeError: no CUDA-capable device"))
+
+    def no_scf(*args):
+        raise CalculationFailed("scf_not_converged", "no convergence in test")
+    monkeypatch.setattr(run, "_execute", no_scf)
+    directory = tmp_path / "job"
+    JobBundle(job_id="j1", created_at=datetime.now(UTC),
+              molecule=Molecule.from_xyz("H 0 0 0\nH 0 0 0.74"),
+              calculation=resolve(CalculationRequest(task="single-point")),
+              image=EngineImage(reference="img", digest=DIGEST)).write(directory)
+    run.run_bundle(directory)
+    return read_result(directory / OUTPUT_DIR / RESULT_FILE)
+
+
+def test_an_auto_job_given_a_gpu_that_ran_on_the_cpu_records_a_warning_with_the_reason(
+    tmp_path, monkeypatch,
+):
+    prov = _auto_bundle(tmp_path, monkeypatch, gpu_assigned=True).provenance
+    assert prov.device == "cpu"
+    assert prov.device_reason == ("no NVIDIA GPU was found (probe: CUDARuntimeError: no "
+                                  "CUDA-capable device)")
+    assert prov.device_warning == (
+        "The calculation ran on the CPU although the target gave the job a GPU, because no "
+        "NVIDIA GPU was found (probe: CUDARuntimeError: no CUDA-capable device).")
+
+
+def test_an_auto_job_on_a_target_without_a_gpu_runs_on_the_cpu_without_a_warning(
+    tmp_path, monkeypatch,
+):
+    prov = _auto_bundle(tmp_path, monkeypatch, gpu_assigned=False).provenance
+    assert prov.device == "cpu" and prov.device_warning is None
+    assert prov.device_reason.startswith("no NVIDIA GPU was found")

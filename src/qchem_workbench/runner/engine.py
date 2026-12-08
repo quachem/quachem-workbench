@@ -16,6 +16,10 @@ from .ecp import (
 from .errors import CalculationFailed
 from .memory import job_engine_memory
 
+# The Coulomb-fitting basis of r2SCAN-3c (Grimme et al., J. Chem. Phys. 2021, 154, 064103), which
+# PySCF's dft3c sets on the CPU (pyscf/dft/dft3c.py).
+R2SCAN_3C_RIJ = "def2-mTZVPP-RIJ"
+
 
 def to_numpy(x) -> np.ndarray:
     """Return a NumPy array for NumPy or CuPy input."""
@@ -112,9 +116,9 @@ def build_scf(molecule: Molecule, calc: ResolvedCalculation, device: str):
     if calc.value("density_fitting"):
         mf = mf.density_fit()
         if spec.name == "r2scan-3c":
-            auxbasis = r2scan_3c_auxbasis(mf.mol)
-            if auxbasis is not None:
-                mf.with_df.auxbasis = auxbasis
+            # PySCF's dft3c object fits with def2-mTZVPP-RIJ, but GPU4PySCF's density_fit picks
+            # its own default, so the fitting basis is set on both devices.
+            mf.with_df.auxbasis = r2scan_3c_auxbasis(mf.mol) or R2SCAN_3C_RIJ
     mf.conv_tol = calc.value("scf_conv_tol")
     mf.max_cycle = calc.value("scf_max_cycle")
     if hasattr(mf, "grids"):

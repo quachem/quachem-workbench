@@ -1,0 +1,315 @@
+GPU4PySCF r2SCAN-3c patch, applied by container/engine/Dockerfile to the installed
+gpu4pyscf-cuda12x 1.9.2 wheel.
+
+What it fixes: GPU4PySCF 1.9.2 runs only wB97X-3c from its xc name. rks.RKS(mol,
+xc="r2scan-3c") raises "NotImplementedError: Only wb97x-3c is supported for now", because its
+copy of pyscf.scf.dispersion lacks PySCF 2.15's 3c entries and nothing in GPU4PySCF calls the
+gCP correction. The patch is pyscf/gpu4pyscf#1032 (merge commit
+0c3c59c70dfbe3912ec88ddcec4f299d78af9fa1 on master), which no release includes yet (v1.9.2 and
+v1.9.3 were cut from a branch without it). It adds the D4 dispersion of r2SCAN-3c with its EEQ
+charge model and PySCF's gCP correction to the energy, gradient and Hessian, and the SCF's
+dispersion and gCP gradients to the TD gradients. gCP depends only on the geometry, so it is
+computed on the CPU by PySCF's own code (pyscf.scf.gcp, pyscf.grad.gcp, pyscf.hessian.gcp).
+Only the runtime files are taken; the upstream tests and example are left out.
+
+Applies to: the files of gpu4pyscf 1.9.2 (tag v1.9.2, commit
+8536a80c1e03260aab030e108ef1d181a3709057) that the gpu4pyscf-cuda12x 1.9.2 wheel installs.
+The Dockerfile checks the SHA-256 of each file before and after. Each changed file carries a
+notice of the change (Apache License 2.0, section 4(b)).
+
+Remove it when the engine pins a GPU4PySCF release that includes pyscf/gpu4pyscf#1032.
+
+diff -ruN a/gpu4pyscf/drivers/dft_3c_driver.py b/gpu4pyscf/drivers/dft_3c_driver.py
+--- a/gpu4pyscf/drivers/dft_3c_driver.py	2026-11-24 13:09:32.000000000 -0700
++++ b/gpu4pyscf/drivers/dft_3c_driver.py	2026-12-08 12:24:44.850328100 -0700
+@@ -1,3 +1,5 @@
++# Modified by the qchem-workbench engine image (2026-12-08): backport of pyscf/gpu4pyscf#1032
++# (gCP and the 3c dispersion of r2SCAN-3c and B97-3c from the xc name) to GPU4PySCF 1.9.2.
+ # Copyright 2021-2024 The PySCF Developers. All Rights Reserved.
+ #
+ # Licensed under the Apache License, Version 2.0 (the "License");
+@@ -223,6 +225,9 @@
+     mf.nlc = nlc
+     mf.get_dispersion = MethodType(gen_disp_fun(xc_disp, xc_gcp), mf)
+     mf.do_disp = lambda: True
++    # get_dispersion above includes gCP; switch off the SCF's own gCP term
++    # (PySCF >= 2.15), which xc='GGA_XC_B97_3C' would otherwise enable.
++    mf.gcp = False
+     #################################
+ 
+     mf.chkfile = None
+diff -ruN a/gpu4pyscf/grad/rhf.py b/gpu4pyscf/grad/rhf.py
+--- a/gpu4pyscf/grad/rhf.py	2026-11-24 13:09:32.000000000 -0700
++++ b/gpu4pyscf/grad/rhf.py	2026-12-08 12:24:46.282957700 -0700
+@@ -1,3 +1,5 @@
++# Modified by the qchem-workbench engine image (2026-12-08): backport of pyscf/gpu4pyscf#1032
++# (gCP and the 3c dispersion of r2SCAN-3c and B97-3c from the xc name) to GPU4PySCF 1.9.2.
+ # Copyright 2021-2026 The PySCF Developers. All Rights Reserved.
+ #
+ # Licensed under the Apache License, Version 2.0 (the "License");
+@@ -514,6 +516,12 @@
+     get_dispersion = get_dispersion
+     _hcore_energy = _hcore_energy
+ 
++    def get_gcp(self, gcp=None, verbose=None):
++        '''Gradient of the gCP/SRB correction. Called only when
++        base.do_gcp() is True, which requires PySCF >= 2.15.'''
++        from pyscf.grad.gcp import get_gcp
++        return get_gcp(self, gcp, verbose)
++
+     def get_ovlp(self, mol):
+         from gpu4pyscf.pbc.gto.int1e import int1e_ipovlp
+         return -int1e_ipovlp(mol)
+@@ -543,6 +551,8 @@
+             self.de = self.symmetrize(self.de)
+         if self.base.do_disp():
+             self.de += self.get_dispersion()
++        if self.base.do_gcp():
++            self.de += self.get_gcp()
+         # Keep all contributions on the full molecule, then select rows once.
+         if atmlst is not None:
+             self.de = self.de[list(atmlst)]
+diff -ruN a/gpu4pyscf/grad/tdrhf.py b/gpu4pyscf/grad/tdrhf.py
+--- a/gpu4pyscf/grad/tdrhf.py	2026-11-24 13:09:32.000000000 -0700
++++ b/gpu4pyscf/grad/tdrhf.py	2026-12-08 12:24:46.864664700 -0700
+@@ -1,3 +1,5 @@
++# Modified by the qchem-workbench engine image (2026-12-08): backport of pyscf/gpu4pyscf#1032
++# (gCP and the 3c dispersion of r2SCAN-3c and B97-3c from the xc name) to GPU4PySCF 1.9.2.
+ # Copyright 2021-2025 The PySCF Developers. All Rights Reserved.
+ #
+ # Licensed under the Apache License, Version 2.0 (the "License");
+@@ -269,6 +271,24 @@
+     return de
+ 
+ 
++def scf_geometry_corrections(td_grad, atmlst=None):
++    '''Gradient of the SCF's dispersion and gCP/SRB corrections. They enter
++    the excited-state energy through the SCF energy but are absent from
++    grad_elec and grad_nuc. A function rather than a method because the
++    unrestricted TD gradients borrow Gradients.kernel without inheriting it.'''
++    mf = td_grad.base._scf
++    correction = np.zeros((td_grad.mol.natm, 3))
++    if mf.do_disp() or mf.do_gcp():
++        mf_grad = mf.Gradients()
++        if mf.do_disp():
++            correction += mf_grad.get_dispersion()
++        if mf.do_gcp():
++            correction += mf_grad.get_gcp()
++    if atmlst is not None:
++        correction = correction[atmlst]
++    return correction
++
++
+ def as_scanner(td_grad, state=1):
+     '''Generating a nuclear gradients scanner/solver (for geometry optimizer).
+ 
+@@ -592,6 +612,7 @@
+         self.de = de = de + self.grad_nuc(atmlst=atmlst)
+         if self.mol.symmetry:
+             self.de = self.symmetrize(self.de, atmlst)
++        self.de += scf_geometry_corrections(self, atmlst)
+         self._finalize()
+         return self.de
+ 
+diff -ruN a/gpu4pyscf/grad/tdrks_ris.py b/gpu4pyscf/grad/tdrks_ris.py
+--- a/gpu4pyscf/grad/tdrks_ris.py	2026-11-24 13:09:32.000000000 -0700
++++ b/gpu4pyscf/grad/tdrks_ris.py	2026-12-08 12:24:47.125433300 -0700
+@@ -1,3 +1,5 @@
++# Modified by the qchem-workbench engine image (2026-12-08): backport of pyscf/gpu4pyscf#1032
++# (gCP and the 3c dispersion of r2SCAN-3c and B97-3c from the xc name) to GPU4PySCF 1.9.2.
+ # Copyright 2021-2025 The PySCF Developers. All Rights Reserved.
+ #
+ # Licensed under the Apache License, Version 2.0 (the "License");
+@@ -457,6 +459,7 @@
+         self.de = de = de + self.grad_nuc(atmlst=atmlst)
+         if self.mol.symmetry:
+             self.de = self.symmetrize(self.de, atmlst)
++        self.de += tdrhf.scf_geometry_corrections(self, atmlst)
+         self._finalize()
+         return self.de
+ 
+diff -ruN a/gpu4pyscf/hessian/rhf.py b/gpu4pyscf/hessian/rhf.py
+--- a/gpu4pyscf/hessian/rhf.py	2026-11-24 13:09:32.000000000 -0700
++++ b/gpu4pyscf/hessian/rhf.py	2026-12-08 12:24:47.531394100 -0700
+@@ -1,3 +1,5 @@
++# Modified by the qchem-workbench engine image (2026-12-08): backport of pyscf/gpu4pyscf#1032
++# (gCP and the 3c dispersion of r2SCAN-3c and B97-3c from the xc name) to GPU4PySCF 1.9.2.
+ # Copyright 2021-2025 The PySCF Developers. All Rights Reserved.
+ #
+ # Licensed under the Apache License, Version 2.0 (the "License");
+@@ -839,6 +841,8 @@
+         for k, katm in enumerate(atmlst):
+             for l, latm in enumerate(atmlst):
+                 hessobj.de[k,l] += h_disp[k,l]
++    if mf.do_gcp():
++        hessobj.de += hessobj.get_gcp()
+     logger.timer(hessobj, 'SCF hessian', *cput0)
+ 
+     return hessobj.de
+@@ -912,6 +916,12 @@
+     get_hcore       = NotImplemented
+     kernel = hess = kernel
+ 
++    def get_gcp(self, gcp=None):
++        '''Hessian of the gCP/SRB correction. Called only when
++        base.do_gcp() is True, which requires PySCF >= 2.15.'''
++        from pyscf.hessian.gcp import get_gcp
++        return get_gcp(self, gcp)
++
+     def solve_mo1(self, mo_energy, mo_coeff, mo_occ, h1mo,
+                   fx=None, atmlst=None, max_memory=4000, verbose=None):
+         return solve_mo1(self.base, mo_energy, mo_coeff, mo_occ, h1mo,
+diff -ruN a/gpu4pyscf/scf/dispersion.py b/gpu4pyscf/scf/dispersion.py
+--- a/gpu4pyscf/scf/dispersion.py	2026-11-24 13:09:34.000000000 -0700
++++ b/gpu4pyscf/scf/dispersion.py	2026-12-08 12:24:47.834654200 -0700
+@@ -1,3 +1,5 @@
++# Modified by the qchem-workbench engine image (2026-12-08): backport of pyscf/gpu4pyscf#1032
++# (gCP and the 3c dispersion of r2SCAN-3c and B97-3c from the xc name) to GPU4PySCF 1.9.2.
+ # Copyright 2021-2026 The PySCF Developers. All Rights Reserved.
+ #
+ # Licensed under the Apache License, Version 2.0 (the "License");
+@@ -43,7 +45,8 @@
+ # - wb97x-d is not supported yet
+ # - wb97*-d3bj is wb97*-v with d3bj
+ # - wb97x-d3 is not supported yet
+-# - 3c method is not supported yet
++# - 3c methods: b97-3c, r2scan-3c and wb97x-3c are supported; other 3c
++#   methods are not supported yet
+ 
+ # These xc functionals need special treatments
+ _white_list = {
+@@ -51,6 +54,18 @@
+     'b97m-d3bj': ('b97m-v', False, 'd3bj'),
+     'wb97x-d3bj': ('wb97x-v', False, 'd3bj'),
+     'wb97x-3c': ('wb97x-v', False, 'd4:wb97x-3c'),
++    'wb97x_3c': ('wb97x-v', False, 'd4:wb97x-3c'),
++    # B97-3c is parameterized together with its D3(BJ) dispersion correction
++    # (including the ATM three-body term, as specified in the B97-3c paper)
++    # and the SRB correction.  The full libxc canonical name behaves the same
++    # as the shorthand spellings.
++    'b97-3c': ('b97-3c', False, 'd3bjatm:b97-3c'),
++    'b97_3c': ('b97-3c', False, 'd3bjatm:b97-3c'),
++    'gga_xc_b97_3c': ('b97-3c', False, 'd3bjatm:b97-3c'),
++    # r2SCAN-3c is parameterized together with its D4 dispersion correction
++    # and the gCP correction.
++    'r2scan-3c': ('r2scan', False, 'd4:r2scan-3c'),
++    'r2scan_3c': ('r2scan', False, 'd4:r2scan-3c'),
+     # CF22D is parameterized together with its D3 (zero-damping) dispersion
+     # correction, so it is enabled by default. The cf22d damping parameters
+     # are shipped with simple-dftd3 (>=1.2.1) under zero damping.
+@@ -86,10 +101,12 @@
+     if method_lower in _black_list:
+         raise NotImplementedError(f'{method_lower} is not supported yet.')
+ 
+-    if method_lower.endswith('-3c'):
+-        if method_lower == "wb97x-3c":
++    if method_lower.endswith(('-3c', '_3c')):
++        if method_lower in _white_list:
+             return _white_list[method_lower]
+-        raise NotImplementedError('Only wb97x-3c is supported for now. Other 3c methods are not supported yet.')
++        raise NotImplementedError('Only wb97x-3c, b97-3c and r2scan-3c are '
++                                  'supported for now. Other 3c methods are not '
++                                  'supported yet.')
+ 
+     if method_lower == 'wb97x-d4' and not DFTD4_RECOMMENDATIONS:
+         xc, nlc, disp = _white_list[method_lower]
+@@ -260,6 +277,10 @@
+     '''Construct a D4 model with the same parameters for all derivatives.'''
+     from gpu4pyscf.dispersion import dftd4
+ 
++    if method.lower() == 'r2scan-3c':
++        # r2SCAN-3c uses a custom EEQ charge model, which is not encoded
++        # in the D4 damping parameter table.
++        return dftd4.DFTD4Dispersion(mol, xc=method, atm=with_3body, ga=2.0, gc=1.0)
+     if method.lower() == 'coach':
+         # D4_PARAMS in the COACH authors' reference implementation:
+         # https://github.com/JiashuLiang/COACH/blob/main/FunctionalCOACH/coach_pyscf.py
+diff -ruN a/gpu4pyscf/scf/gcp.py b/gpu4pyscf/scf/gcp.py
+--- a/gpu4pyscf/scf/gcp.py	1969-12-31 17:00:00.000000000 -0700
++++ b/gpu4pyscf/scf/gcp.py	2026-12-08 12:24:48.008115300 -0700
+@@ -0,0 +1,44 @@
++# Modified by the qchem-workbench engine image (2026-12-08): backport of pyscf/gpu4pyscf#1032
++# (gCP and the 3c dispersion of r2SCAN-3c and B97-3c from the xc name) to GPU4PySCF 1.9.2.
++# Copyright 2021-2026 The PySCF Developers. All Rights Reserved.
++#
++# Licensed under the Apache License, Version 2.0 (the "License");
++# you may not use this file except in compliance with the License.
++# You may obtain a copy of the License at
++#
++#     http://www.apache.org/licenses/LICENSE-2.0
++#
++# Unless required by applicable law or agreed to in writing, software
++# distributed under the License is distributed on an "AS IS" BASIS,
++# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++# See the License for the specific language governing permissions and
++# limitations under the License.
++
++'''
++gCP/SRB correction of the composite 3c methods (B97-3c, r2SCAN-3c)
++
++The correction depends on the geometry only, so the CPU implementation of
++pyscf.scf.gcp (PySCF >= 2.15) is used as is.
++'''
++
++try:
++    from pyscf.scf.gcp import check_gcp, get_gcp
++except ImportError:
++    from pyscf import scf
++
++    # PySCF < 2.15 has no gCP/SRB correction, and its parse_xc reads
++    # 'r2scan-3c' and 'b97-3c' as the bare functionals. Refuse these methods
++    # rather than run them without their correction.
++    _GCP_XC = {'b97-3c', 'b97_3c', 'gga_xc_b97_3c', 'r2scan-3c', 'r2scan_3c'}
++
++    def check_gcp(mf, gcp=None):
++        if gcp is None:
++            gcp = getattr(mf, 'gcp', None)
++        if (gcp is not False and isinstance(mf, scf.hf.KohnShamDFT)
++                and isinstance(mf.xc, str) and mf.xc.lower() in _GCP_XC):
++            raise NotImplementedError(
++                f'{mf.xc} requires PySCF >= 2.15 for its gCP/SRB correction')
++        return False
++
++    def get_gcp(mf, gcp=None, verbose=None):
++        return 0.
+diff -ruN a/gpu4pyscf/scf/hf.py b/gpu4pyscf/scf/hf.py
+--- a/gpu4pyscf/scf/hf.py	2026-11-24 13:09:34.000000000 -0700
++++ b/gpu4pyscf/scf/hf.py	2026-12-08 12:24:48.440788900 -0700
+@@ -1,3 +1,5 @@
++# Modified by the qchem-workbench engine image (2026-12-08): backport of pyscf/gpu4pyscf#1032
++# (gCP and the 3c dispersion of r2SCAN-3c and B97-3c from the xc name) to GPU4PySCF 1.9.2.
+ # Copyright 2021-2024 The PySCF Developers. All Rights Reserved.
+ #
+ # Licensed under the Apache License, Version 2.0 (the "License");
+@@ -32,7 +34,7 @@
+     eigh, tag_array, return_cupy_array, cond, asarray, get_avail_mem,
+     block_diag, sandwich_dot, stack_with_padding)
+ from gpu4pyscf.scf import diis, jk, j_engine
+-from . import dispersion
++from . import dispersion, gcp
+ from gpu4pyscf.scf.smearing import smearing
+ from gpu4pyscf import __config__
+ 
+@@ -371,6 +373,13 @@
+             e_disp = mf.get_dispersion()
+             mf.scf_summary['dispersion'] = e_disp
+             e_tot += e_disp
++    if mf.do_gcp():
++        if 'gcp' in mf.scf_summary:
++            e_tot += mf.scf_summary['gcp']
++        else:
++            e_gcp = mf.get_gcp()
++            mf.scf_summary['gcp'] = e_gcp
++            e_tot += e_gcp
+     mf.scf_summary['nuc'] = nuc.real
+     if isinstance(e_tot, cupy.ndarray):
+         e_tot = e_tot.get()
+@@ -1235,6 +1244,8 @@
+     check_convergence        = None
+     do_disp                  = dispersion.check_disp
+     get_dispersion           = dispersion.get_dispersion
++    do_gcp                   = gcp.check_gcp
++    get_gcp                  = gcp.get_gcp
+     kernel = scf             = scf
+     as_scanner               = hf_cpu.SCF.as_scanner
+     _finalize                = hf_cpu.SCF._finalize

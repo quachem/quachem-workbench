@@ -67,6 +67,7 @@ def test_run_command_is_exactly_the_documented_docker_invocation_with_gpus(tmp_p
         "-e", "OMP_NUM_THREADS=8",
         "-e", "QCW_IMAGE_REFERENCE=qcw-engine:0.1.0",
         "-e", f"QCW_IMAGE_DIGEST={DIGEST}",
+        "-e", "QCW_GPU_ASSIGNED=1",
         "--gpus", "all",
         DIGEST, "/bundle",
     ]
@@ -350,6 +351,7 @@ def test_a_cpu_job_starts_without_the_gpu_flag(tmp_path):
     ex, fake = _gpu_executor({"run": ("cid", 0)})
     ex.submit(_write_bundle(tmp_path, device="cpu"))
     assert "--gpus" not in fake.ran("run")[0]
+    assert "QCW_GPU_ASSIGNED=1" not in fake.ran("run")[0]
 
 
 def test_an_auto_job_for_a_gpu_enabled_method_starts_with_the_gpu_flag(tmp_path):
@@ -481,30 +483,16 @@ def test_gpu_probe_without_nvidia_smi_says_containers_start_without_the_gpu_flag
                             "computer, so containers start without --gpus")
 
 
-def test_an_auto_r2scan3c_job_starts_without_the_gpu_flag(tmp_path):
-    # r2SCAN-3c is not enabled on the GPU, so an auto job runs on the CPU.
+def test_an_auto_r2scan3c_job_starts_with_the_gpu_flag(tmp_path):
+    # r2SCAN-3c is enabled on the GPU with the engine image's GPU4PySCF patch.
     ex, fake = _gpu_executor({"run": ("cid", 0)})
     ex.submit(_write_bundle(tmp_path, method="r2scan-3c"))
-    assert fake.ran("run")[0] == [
-        "docker", "run", "-d", "--name", "qcw-j1", "--network", "none",
-        "--label", "qcw.job_id=j1",
-        "--label", "qcw.cpus=1",
-        "--label", "qcw.gpu_device=none",
-        "-v", f"{(tmp_path / 'job').resolve()}:/bundle",
-        "-v", "qcw-cupy-cache:/cache",
-        "--cpus", "1",
-        "-e", "OMP_NUM_THREADS=1",
-        "-e", "QCW_IMAGE_REFERENCE=img",
-        "-e", f"QCW_IMAGE_DIGEST={DIGEST}",
-        DIGEST, "/bundle",
-    ]
+    assert fake.ran("run")[0][-4:-2] == ["--gpus", "all"]
 
 
-def test_an_explicit_gpu_request_for_r2scan3c_keeps_the_gpu_flag_to_explain_its_refusal(
-    tmp_path,
-):
+def test_an_explicit_gpu_request_keeps_the_gpu_flag_to_explain_a_refusal(tmp_path):
     ex, fake = _gpu_executor({"run": ("cid", 0)})
-    ex.submit(_write_bundle(tmp_path, method="r2scan-3c", device="gpu"))
+    ex.submit(_write_bundle(tmp_path, method="hf", basis="def2-svp", device="gpu"))
     assert fake.ran("run")[0][-4:-2] == ["--gpus", "all"]
 
 

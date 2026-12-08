@@ -4887,6 +4887,28 @@
             ],
             "title": "Device"
           },
+          "device_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Reason"
+          },
+          "device_warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Warning"
+          },
           "ecp": {
             "anyOf": [
               {
@@ -6334,7 +6356,7 @@
             }
           },
           "engine_image": {
-            "default": "qcw-engine:0.4.0",
+            "default": "qcw-engine:0.5.0",
             "title": "Engine Image",
             "type": "string"
           },

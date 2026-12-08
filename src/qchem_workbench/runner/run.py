@@ -14,9 +14,11 @@ from ..core.ids import new_id
 from ..core.progress import PROGRESS_FILE, ProgressWriter
 from ..core.result import EnginePatch, Failure, Provenance, Result, write_result
 from .device import (
+    GPU_ASSIGNED_VAR,
     JobDevices,
     apply_gpu_mode,
     choose_job_devices,
+    cpu_fallback_warning,
     probe_gpu_detailed,
     start_gpu,
 )
@@ -199,6 +201,10 @@ def _run(bundle: JobBundle, image: EngineImage, out: Path) -> int:
         for part, c in (("device", devices.ground), ("UV-Vis step device", devices.step)):
             if c is not None:
                 print(f"[qcw] {part}: {c.device} ({c.reason}); mode: {c.gpu_mode}")
+        fallback = cpu_fallback_warning(requested, devices,
+                                        gpu_assigned=os.environ.get(GPU_ASSIGNED_VAR) == "1")
+        if fallback is not None:
+            print(f"[qcw] warning: {fallback}")
         if image.digest != bundle.image.digest:
             print(f"[qcw] note: the bundle names image {bundle.image.digest} but this runner "
                   f"is in {image.digest}; the result records the running image")
@@ -270,7 +276,12 @@ def _run(bundle: JobBundle, image: EngineImage, out: Path) -> int:
             settings_uv_vis=bundle.calculation.uv_vis,
             device=devices.ground.device if devices else None,
             gpu=devices.ground.gpu if devices else None,
-            gpu_mode=devices.ground.gpu_mode if devices else None, engine_patches=patches,
+            gpu_mode=devices.ground.gpu_mode if devices else None,
+            device_reason=devices.ground.reason if devices else None,
+            device_warning=cpu_fallback_warning(
+                requested, devices, gpu_assigned=os.environ.get(GPU_ASSIGNED_VAR) == "1",
+            ) if devices else None,
+            engine_patches=patches,
             ecp=fields.pop("ecp", None), memory=job_engine_memory(),
             molecule_hash=bundle.molecule.content_hash, target=bundle.target,
             route=bundle.route, actor=bundle.actor, started_at=started,

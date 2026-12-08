@@ -209,6 +209,13 @@ class Provenance(BaseModel):
     device: Literal["cpu", "gpu"] | None  # None: the job was refused before any device ran it
     gpu: GpuInfo | None
     gpu_mode: Literal["normal", "synchronous"] | None
+    # Why the runner chose the device of the ground-state calculation. None: the job was refused
+    # before any device ran it, or the result predates the field.
+    device_reason: str | None = None
+    # Set when an auto job that its target gave a GPU ran the calculation or its UV-Vis step on
+    # the CPU, with the reason (runner/device.py, cpu_fallback_warning). The result summary lists
+    # it with the warnings, so a CPU fallback is never silent.
+    device_warning: str | None = None
     # The resolved settings of the UV-Vis step, with their sources; None for a job without one.
     settings_uv_vis: dict[str, ResolvedSetting] | None = None
     # The patches the engine image applied to its dependencies, from the image's record.

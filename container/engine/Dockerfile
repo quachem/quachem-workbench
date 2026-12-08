@@ -132,6 +132,41 @@ record["patches"].append({"name": "pyscf-krylov-per-rhs-lindep", \
   "library_sha256": e["PYSCF_LINALG_HELPER_PATCHED_SHA256"]}); \
 open(path, "w").write(json.dumps(record) + "\n")'
 
+# GPU4PySCF's 3c support, backported from pyscf/gpu4pyscf#1032 so that r2SCAN-3c runs on the
+# GPU with its D4 dispersion and gCP correction (container/engine/patches/; docs/decisions.md,
+# "The engine image backports GPU4PySCF's r2SCAN-3c support"). The build stops unless the lock
+# installed gpu4pyscf-cuda12x 1.9.2 with the files the patch was made against, and unless the
+# patch gives the pinned files. The record lists every file the patch changed.
+ARG GPU4PYSCF_VERSION=1.9.2
+ARG GPU4PYSCF_RELEASE_COMMIT=8536a80c1e03260aab030e108ef1d181a3709057
+ARG GPU4PYSCF_3C_PATCH_SHA256=d3f1678b6e3f06bdc9285091620126079e42df81cf3ea71c114165cb960d2386
+COPY container/engine/patches/gpu4pyscf-3c-gcp-1.9.2.patch /opt/qcw/sources/
+COPY container/engine/patches/gpu4pyscf-3c-gcp-1.9.2.sha256 /tmp/gpu4pyscf-3c/
+RUN cd /opt/venv/lib/python3.12/site-packages \
+ && echo "${GPU4PYSCF_3C_PATCH_SHA256}  /opt/qcw/sources/gpu4pyscf-3c-gcp-1.9.2.patch" | sha256sum -c - \
+ && test "$(python -c 'from importlib.metadata import version; print(version("gpu4pyscf-cuda12x"))')" = "${GPU4PYSCF_VERSION}" \
+ && grep '^before ' /tmp/gpu4pyscf-3c/gpu4pyscf-3c-gcp-1.9.2.sha256 | cut -d' ' -f2- | sha256sum -c - \
+ && test ! -e gpu4pyscf/scf/gcp.py \
+ && patch -p1 --batch --forward --no-backup-if-mismatch -i /opt/qcw/sources/gpu4pyscf-3c-gcp-1.9.2.patch \
+ && grep '^after ' /tmp/gpu4pyscf-3c/gpu4pyscf-3c-gcp-1.9.2.sha256 | cut -d' ' -f2- > /tmp/gpu4pyscf-3c/after \
+ && sha256sum -c /tmp/gpu4pyscf-3c/after \
+ && for f in $(awk '{print $2}' /tmp/gpu4pyscf-3c/after); do \
+      rm -f "$(dirname "$f")/__pycache__/$(basename "$f" .py)".*.pyc; done \
+ && python -m compileall -q $(awk '{print $2}' /tmp/gpu4pyscf-3c/after) \
+ && GPU4PYSCF_VERSION="${GPU4PYSCF_VERSION}" GPU4PYSCF_RELEASE_COMMIT="${GPU4PYSCF_RELEASE_COMMIT}" \
+    GPU4PYSCF_3C_PATCH_SHA256="${GPU4PYSCF_3C_PATCH_SHA256}" \
+    python -c 'import json, os; e = os.environ; path = "/opt/qcw/engine-patches.json"; \
+files = [line.split() for line in open("/tmp/gpu4pyscf-3c/after")]; \
+record = json.load(open(path)); \
+record["patches"].append({"name": "gpu4pyscf-3c-gcp", \
+  "file": "gpu4pyscf-3c-gcp-1.9.2.patch", "sha256": e["GPU4PYSCF_3C_PATCH_SHA256"], \
+  "source_commit": e["GPU4PYSCF_RELEASE_COMMIT"], \
+  "gpu4pyscf_source": "https://github.com/pyscf/gpu4pyscf (tag v" + e["GPU4PYSCF_VERSION"] + "), with pyscf/gpu4pyscf#1032", \
+  "replaces_wheel": "gpu4pyscf-cuda12x==" + e["GPU4PYSCF_VERSION"], \
+  "libraries": [{"library": name, "library_sha256": digest} for digest, name in files]}); \
+open(path, "w").write(json.dumps(record) + "\n")' \
+ && rm -rf /tmp/gpu4pyscf-3c
+
 # ADD from a URL leaves the prune patch readable only by root, so everything is made readable.
 RUN chmod -R a+rX /opt/qcw
 LABEL org.qchem-workbench.libxc-patch.name="libxc-host-memory" \

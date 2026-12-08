@@ -21,6 +21,8 @@ def result_summary(result: Result, uv_vis_display: UvVisDisplay | None = None
     warnings = [w for w in (vib.residual_gradient.warning if vib else None,
                             result.thermochemistry_warning) if w]
     warnings += uv_vis_warnings(result)
+    if result.provenance.device_warning:
+        warnings.append(result.provenance.device_warning)
     return {
         "status": result.status,
         "phase": result.phase,
