@@ -364,11 +364,23 @@
               "type": "string"
             },
             {
+              "enum": [
+                "script_exited_with_error",
+                "script_time_limit",
+                "script_wrote_reserved_file",
+                "script_not_started",
+                "device_unavailable",
+                "gpu_unavailable",
+                "engine_patch_record_invalid"
+              ],
+              "type": "string"
+            },
+            {
               "type": "null"
             }
           ],
           "default": null,
-          "description": "For a finished job whose outcome is \"failed\": the reason in the result's own failure, for example gpu_unavailable when CUDA refused the GPU before the calculation started. Null otherwise, and when the result cannot be read.",
+          "description": "For a finished job whose outcome is \"failed\": the reason in the result's own failure, for example gpu_unavailable when CUDA refused the GPU before the calculation started, or script_exited_with_error for a script job. Null otherwise, and when the result cannot be read.",
           "title": "Outcome Reason"
         },
         "position": {

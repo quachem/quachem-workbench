@@ -28,8 +28,9 @@ from ..core.gpu import job_wants_gpu
 from ..core.ids import new_id
 from ..core.molecule import Molecule
 from ..core.progress import ProgressRecord, ProgressTrail
-from ..core.result import read_result
+from ..core.result import Result
 from ..core.script import ScriptJob
+from ..core.script_result import read_job_result
 from ..executors.base import (
     Allocation,
     EditUnsupported,
@@ -1310,7 +1311,7 @@ class JobManager:
             return
         if result_path.is_file():
             try:
-                result = read_result(result_path)
+                result = read_job_result(result_path)
                 if result.job_id != spec.job_id:
                     raise ValueError(f"the result names job {result.job_id}")
             except Exception as exc:
@@ -1318,7 +1319,8 @@ class JobManager:
                            f"The result file {result_path} could not be read "
                            f"({type(exc).__name__}: {exc}).")
                 return
-            vib = result.vibrations
+            # A script result makes no claim about a minimum (core/script_result.py).
+            vib = result.vibrations if isinstance(result, Result) else None
             self._record(spec.job_id, "state", data={
                 "state": "finished", "outcome": result.status, "result_id": result.result_id,
                 "is_minimum": vib.is_minimum if vib else None,
@@ -1348,7 +1350,7 @@ class JobManager:
         asked = status.cancel_requested_at
         if asked is not None and result_path.is_file():
             try:
-                result = read_result(result_path)
+                result = read_job_result(result_path)
             except Exception:
                 result = None
             if (result is not None and result.job_id == spec.job_id

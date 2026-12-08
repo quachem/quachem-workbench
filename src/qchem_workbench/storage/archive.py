@@ -35,7 +35,8 @@ from typing import BinaryIO
 
 from ..core.ids import is_plain_id
 from ..core.methods_text import citations_for, methods_paragraph
-from ..core.result import UV_VIS_FAILED_LINE, read_result
+from ..core.result import UV_VIS_FAILED_LINE, Result
+from ..core.script_result import read_job_result
 from .layout import BUNDLE_DIR, JOBS_DIR, PROJECT_FILE, SETS_DIR, TMP_PREFIX
 
 RESULT = Path(BUNDLE_DIR) / "output" / "result.json"
@@ -273,10 +274,12 @@ def methods_document(project_path: Path, renamed: Iterable[tuple[str, str]] = ()
                             "file.\n")
             continue
         try:
-            result = read_result(path)
+            result = read_job_result(path)
         except Exception as error:  # a damaged result is named, and does not stop the export
             sections.append(heading + f"The result file could not be read ({type(error).__name__})"
                             ".\n")
+            continue
+        if not isinstance(result, Result):  # a script result has no preset method sentence
             continue
         if result.status != "completed" and not result.keeps_ground_state:
             continue

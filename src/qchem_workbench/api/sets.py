@@ -14,7 +14,8 @@ from ..core.errors import InputError
 from ..core.isomers import IsomerInput, compare, result_isomer_input
 from ..core.methods import method_display
 from ..core.methods_text import set_citations, set_methods_paragraph
-from ..core.result import Result, is_stub, read_result
+from ..core.result import Result, is_stub
+from ..core.script_result import read_job_result
 from ..core.setting import ResolvedSetting
 from ..core.spectrum_files import uv_vis_description
 from ..core.spectrum_match import (
@@ -129,8 +130,10 @@ def _set_calculations(rows) -> list[SetCalculation]:
 
 def _readable(ctx, job_id: str) -> Result | None:
     try:
-        result = read_result(ctx.storage.bundle_dir(job_id) / OUTPUT_DIR / RESULT_FILE)
+        result = read_job_result(ctx.storage.bundle_dir(job_id) / OUTPUT_DIR / RESULT_FILE)
     except (OSError, ValueError):  # removed or edited after the job settled: no result to compare
+        return None
+    if not isinstance(result, Result):  # a script's energies never enter a comparison
         return None
     return with_job_record(ctx, job_id, result)
 

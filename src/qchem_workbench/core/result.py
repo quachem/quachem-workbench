@@ -474,8 +474,9 @@ def is_stub(result: Result) -> bool:
     return STUB_ENGINE_KEY in result.provenance.engine_versions
 
 
-def write_result(path: Path, result: Result) -> None:
-    """Create the result file atomically; an existing file is never overwritten."""
+def write_result(path: Path, result: BaseModel) -> None:
+    """Create the result file (a Result or a ScriptResult) atomically; an existing file is never
+    overwritten."""
     path = Path(path)
     with tempfile.NamedTemporaryFile(
         dir=path.parent, delete=False, suffix=".tmp", mode="w", encoding="utf-8"

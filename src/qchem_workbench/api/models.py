@@ -39,8 +39,9 @@ from ..core.progress import (
     planned_stages,
     summary,
 )
-from ..core.result import Failure, FailureReason, Result, Thermochemistry, read_result
+from ..core.result import Failure, FailureReason, Result, Thermochemistry
 from ..core.script import ScriptJob
+from ..core.script_result import ScriptFailureReason, read_job_result
 from ..core.spectrum import DEFAULT_FWHM_EV
 from ..core.spectrum_files import uv_vis_description
 from ..jobs.approval import ApprovalLimits as ApprovalLimits  # re-exported for the contract tests
@@ -333,10 +334,11 @@ class JobOut(BaseModel):
         "normal optimised structure."))
     imaginary_count: int | None = Field(description=(
         "How many imaginary frequencies the result has; null when is_minimum is null."))
-    outcome_reason: FailureReason | None = Field(default=None, description=(
+    outcome_reason: FailureReason | ScriptFailureReason | None = Field(default=None, description=(
         "For a finished job whose outcome is \"failed\": the reason in the result's own "
         "failure, for example gpu_unavailable when CUDA refused the GPU before the calculation "
-        "started. Null otherwise, and when the result cannot be read."))
+        "started, or script_exited_with_error for a script job. Null otherwise, and when the "
+        "result cannot be read."))
     progress: ProgressOut | None = Field(description=(
         "The latest progress of a submitted or running job, as the service last read it. Null "
         "before the job reports any, after it has ended (its result says how it ended), and "
@@ -351,9 +353,10 @@ def _minimum_from_file(path: str, result_id: str) -> tuple[bool | None, int | No
     finished event, read from its result once. A result is never changed after it is written,
     so the result ID is a safe cache key."""
     try:
-        vib = read_result(Path(path)).vibrations
+        result = read_job_result(Path(path))
     except Exception:  # an unreadable result: the job's result route reports the problem
         return None, None
+    vib = result.vibrations if isinstance(result, Result) else None  # a script makes no claim
     return (vib.is_minimum, vib.imaginary_count) if vib else (None, None)
 
 
@@ -362,7 +365,7 @@ def _failure_reason_from_file(path: str, result_id: str) -> str | None:
     """The failure reason of a failed result, read once; result_id is the cache key, as in
     _minimum_from_file."""
     try:
-        failure = read_result(Path(path)).failure
+        failure = read_job_result(Path(path)).failure
     except Exception:  # an unreadable result: the job's result route reports the problem
         return None
     return failure.reason if failure else None
