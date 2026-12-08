@@ -196,3 +196,11 @@ def test_a_script_job_whose_input_changed_fails_to_start(manager_env):
     status = manager_env.storage.status(job.spec.job_id)
     assert (status.state, status.failure.reason, "a.csv" in status.failure.message) == (
         "failed", "submission_failed", True)
+
+
+def test_a_script_job_records_the_custom_script_note_at_submission(manager_env):
+    from qchem_workbench.core.validation_status import custom_script_capabilities
+    job = manager_env.submit_script("run.py", "print(1)\n")
+    spec = job.spec
+    assert spec.unvalidated == custom_script_capabilities()
+    assert spec.unvalidated[0].note.endswith("Please check your work.")

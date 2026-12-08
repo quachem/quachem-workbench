@@ -13,7 +13,7 @@ import { readSse } from "./sse";
 import type {
   ApprovalLimits, ArchiveLinkOut, PaperLinkOut, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut, ProjectIn, ProjectPatch,
   ProjectOut, RebuildOut, RegisterIn, ResultOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, UvVisAnnotations, UvVisAnnotationsIn, StartMode, StartModeOut, ServiceOut, SetOut, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, SetPage, Settings, SettingsPatch, SubmissionIn, SubmissionOut, TargetOut,
-  ProgressOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn, TargetConfig,
+  ProgressOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn, TargetConfig, UnvalidatedCheckIn, UnvalidatedCheckOut,
 } from "./types";
 
 export const SESSION_KEY_STORAGE = "qcwSessionKey";
@@ -279,6 +279,9 @@ export class HttpWorkbench implements WorkbenchApi {
   }
   checkSmiles(text: string, signal?: AbortSignal): Promise<CheckOut> {
     return this.call(() => this.client.POST("/api/v1/molecules/check", { body: { text }, signal }));
+  }
+  checkUnvalidated(body: UnvalidatedCheckIn, signal?: AbortSignal): Promise<UnvalidatedCheckOut> {
+    return this.call(() => this.client.POST("/api/v1/validation-status/check", { body, signal }));
   }
   depict(body: DepictIn, signal?: AbortSignal): Promise<Blob> {
     return this.call(() => this.client.POST("/api/v1/molecules/depict", { body, parseAs: "blob", signal }));

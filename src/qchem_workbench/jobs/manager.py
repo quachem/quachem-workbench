@@ -31,6 +31,7 @@ from ..core.progress import ProgressRecord, ProgressTrail
 from ..core.result import Result
 from ..core.script import ScriptJob
 from ..core.script_result import read_job_result
+from ..core.validation_status import custom_script_capabilities, unvalidated_capabilities
 from ..executors.base import (
     Allocation,
     EditUnsupported,
@@ -646,7 +647,12 @@ class JobManager:
                              approval_reasons=request.approval_reasons + item.approval_reasons,
                              submission_id=submission_id,
                              submission_reasons=request.submission_reasons,
-                             rerun_of=request.rerun_of, edit=item.edit)
+                             rerun_of=request.rerun_of, edit=item.edit,
+                             unvalidated=(custom_script_capabilities()
+                                          if request.script is not None
+                                          else unvalidated_capabilities(
+                                              request.calculation, item.molecule.elements,
+                                              (item.molecule.charge,))))
                      for index, item in enumerate(request.molecules)]
             job_set = None
             if set_id is not None:

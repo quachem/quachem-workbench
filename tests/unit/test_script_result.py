@@ -48,10 +48,10 @@ def test_a_failed_script_result_keeps_its_exit_code_and_log_tail():
     assert (result.failure.exit_code, result.failure.log_tail) == (3, ("before",))
 
 
-def test_a_reported_structure_with_iron_is_kept_but_cannot_start_a_preset_job():
+def test_a_reported_open_shell_iron_structure_is_kept_but_cannot_start_a_preset_job():
     s = ReportedStructure(label="x", elements=("Fe",), coordinates_angstrom=((0, 0, 0),),
                           charge=0, multiplicity=5)
-    with pytest.raises(ValueError, match="Fe"):
+    with pytest.raises(ValueError, match="open-shell"):
         s.molecule()
 
 

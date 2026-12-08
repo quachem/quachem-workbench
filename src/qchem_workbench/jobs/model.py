@@ -17,6 +17,11 @@ from ..core.calculation import ResolvedCalculation
 from ..core.edit_history import EditHistory
 from ..core.molecule import Molecule
 from ..core.script import ScriptJob
+from ..core.validation_status import (
+    UnvalidatedCapability,
+    custom_script_capabilities,
+    unvalidated_capabilities,
+)
 
 # Who asked for a job or an edit: the credential the request carried decides (Plan 2b).
 Route = Literal["cli", "interface"]
@@ -96,6 +101,18 @@ class JobSpec(BaseModel):
     # None.
     approval_skipped: Literal["agent_script_approval_off"] | None = Field(
         default=None, exclude_if=lambda v: v is None)
+    # The capabilities the job uses that validation had not shown correct when it was submitted,
+    # each with its note (core/validation_status.py). None for a job recorded before the field
+    # existed; unvalidated_notes() works its list out then.
+    unvalidated: tuple[UnvalidatedCapability, ...] | None = None
+
+    def unvalidated_notes(self) -> tuple[UnvalidatedCapability, ...]:
+        if self.unvalidated is not None:
+            return self.unvalidated
+        if self.script is not None:
+            return custom_script_capabilities()
+        return unvalidated_capabilities(self.calculation, self.molecule.elements,
+                                        (self.molecule.charge,))
 
     @model_validator(mode="after")
     def _aware_times(self) -> "JobSpec":

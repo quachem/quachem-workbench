@@ -797,7 +797,9 @@ def job_result(job_id: str, ctx: Ctx, who: Who) -> ResultOut:
     """A finished job's result with its summary. The provenance carries the molecule's history in
     the 3D editor from the job's record (provenance.edit), which the result file does not hold."""
     result = finished_result(ctx, job_id)
-    return ResultOut(job_id=job_id, summary=result_summary(result, uv_vis_display(ctx, job_id)),
+    notes = [u.note for u in ctx.storage.spec(job_id).unvalidated_notes()]
+    return ResultOut(job_id=job_id,
+                     summary=result_summary(result, uv_vis_display(ctx, job_id), notes),
                      result=result)
 
 

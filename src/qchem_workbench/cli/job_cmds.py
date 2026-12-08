@@ -457,8 +457,17 @@ def waiting_text(sub: dict) -> str | None:
             f"{'starts' if others == 1 else 'start'} as usual")
 
 
+def unvalidated_text(jobs: list[dict]) -> list[str]:
+    """Each note of the jobs' unvalidated capabilities once, in the order the jobs give them
+    (core/validation_status.py)."""
+    notes = dict.fromkeys(u["note"] for job in jobs for u in job.get("unvalidated") or [])
+    return [f"note: {n}" for n in notes]
+
+
 def _print_submission(sub: dict) -> None:
     _print_jobs(sub["jobs"])
+    for line in unvalidated_text(sub["jobs"]):
+        typer.echo(line)
     text = waiting_text(sub)
     if text is not None:
         typer.echo(text)
@@ -500,6 +509,22 @@ def submit(
         body["script_files"] = script_files
     sub = api(as_json, lambda: client.post("/submissions", body))
     emit(document("qcw.submit.v1", **sub), as_json, lambda: _print_submission(sub))
+
+
+def unvalidated(input_file: Annotated[Path, typer.Argument(help="TOML job input")],
+                as_json: JsonOption = False) -> None:
+    text, files, _ = read_input(input_file, as_json)
+    client = common.service(None, as_json)
+    found = api(as_json, lambda: client.post("/validation-status/check",
+                                             {"input_toml": text, "files": files}))
+
+    def text_out() -> None:
+        for item in found["unvalidated"]:
+            typer.echo(item["note"])
+        if not found["unvalidated"]:
+            typer.echo("Every capability these jobs use is validated.")
+
+    emit(document("qcw.unvalidated.v1", **found), as_json, text_out)
 
 
 @jobs_app.command("list", help="List jobs a page at a time, newest first (or in the order the "
@@ -589,7 +614,12 @@ def show(job_id: Annotated[str, typer.Argument(help="Job ID")],
          as_json: JsonOption = False) -> None:
     client = common.service(None, as_json)
     job = api(as_json, lambda: client.get(_url("jobs", job_id)))
-    emit(document("qcw.job.v1", job=job), as_json, lambda: _print_jobs([job]))
+    def show_text() -> None:
+        _print_jobs([job])
+        for line in unvalidated_text([job]):
+            typer.echo("    " + line)
+
+    emit(document("qcw.job.v1", job=job), as_json, show_text)
 
 
 @jobs_app.command("wait", help="Wait until every named job has ended. Exits 0 when all "
@@ -1279,5 +1309,10 @@ def register(app: typer.Typer) -> None:
     app.command("submit", help="Submit every molecule in INPUT_FILE as queued jobs and return at "
                 "once. Several molecules form a job set. Example: qcw submit "
                 "isomers.toml --project Tautomers --start-at 2026-11-24T20:00 --json")(submit)
+    app.command("unvalidated", help="Print the notes the jobs of INPUT_FILE would carry for "
+                "capabilities the validation suite has not yet shown correct, such as \"UV-Vis "
+                "spectra are unvalidated. Please check your work.\" Nothing is submitted. "
+                "docs/validation-status.md lists every capability. Example: qcw unvalidated "
+                "uvvis.toml --json")(unvalidated)
     app.add_typer(jobs_app, name="jobs")
     app.add_typer(sets_app, name="sets")

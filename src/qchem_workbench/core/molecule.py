@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from .elements import ATOMIC_NUMBER, EXCLUDED_IN_V1, normalise_symbol
+from .elements import ATOMIC_NUMBER, normalise_symbol
 
 Coordinate = tuple[float, float, float]
 
@@ -33,8 +33,6 @@ def v1_problems(elements: Sequence[str], coordinates: Sequence[Sequence[float]],
     for symbol in dict.fromkeys(elements):
         if symbol not in ATOMIC_NUMBER:
             problems.append(f"unknown element {symbol!r}")
-        elif symbol in EXCLUDED_IN_V1:
-            problems.append(f"{symbol}: transition metals and lanthanides are outside version 1")
     if multiplicity != 1:
         problems.append("open-shell molecules (multiplicity other than 1) are outside version 1")
     if all(symbol in ATOMIC_NUMBER for symbol in elements):

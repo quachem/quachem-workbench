@@ -142,6 +142,7 @@ ROUTES = {
     "POST /api/v1/molecules/check": WITH_BODY,
     "GET /api/v1/basis-sets": BASE,
     "POST /api/v1/basis-sets/check": WITH_BODY,
+    "POST /api/v1/validation-status/check": WITH_BODY,
     "POST /api/v1/molecules/depict": WITH_BODY,
     "GET /api/v1/lookup/name": BASE | {404, 409},
     "GET /api/v1/service/start-mode": NO_INPUT,
@@ -425,6 +426,8 @@ JOB = {
     "remote_folder": None,
     "result_available": False,
     "is_minimum": None, "imaginary_count": None, "outcome_reason": None, "progress": None,
+    "unvalidated": [{"key": "method:other",
+                     "note": "HF/def2-SVP is unvalidated. Please check your work."}],
 }
 FAILED_JOB = {**JOB, "state": "failed", "approval": "not_required", "approval_reasons": [],
               "holds": [], "not_before": None,
