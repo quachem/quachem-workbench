@@ -21,12 +21,12 @@ Read the merged code first and use its actual names where they differ from this 
 
 ## Requirements this plan follows
 
-- Design: `docs/superpowers/specs/2026-12-03-custom-script-jobs-design.md`, including its "Decisions for the developer". The plan follows each recommendation; if the developer decides otherwise before a task starts, change that task first.
+- Design: `docs/superpowers/specs/2026-12-03-custom-script-jobs-design.md`, including its "Decisions", which the developer made on 2026-12-08.
 - `docs/spec.md` (sections 3, 4 and 7), `docs/decisions.md` ("The engine image and the local executor", "Remote commands", "Pyxis and enroot on Slurm", "Job memory", "Live progress of running jobs", "The local HTTP API trusts the token file and browser sessions", "The HTTP API contract and its request size limits", "Agent-labelled jobs and automation hosts"), `docs/principles.md`.
 
 ## Global Constraints
 
-- **No new runtime dependencies.** The helper uses only the standard library; the interface uses a plain `<textarea>`. A task that finds it needs a new Python or npm runtime dependency stops and asks the developer ("I'd like to add X because it gives us Y") and waits for a yes. CodeMirror is out of scope.
+- **Runtime dependencies.** The helper uses only the standard library. The developer approved CodeMirror 6 for the script editor on 2026-12-08: add only the packages the editor needs (`@codemirror/state`, `@codemirror/view`, `@codemirror/commands`, `@codemirror/language`, `@codemirror/lang-python` and what they require), check each licence in its repository and record it in `docs/decisions.md`, and keep the bundle budget test passing, raising the budget only with a recorded reason. Any other new Python or npm runtime dependency stops the task and goes to the developer ("I'd like to add X because it gives us Y").
 - **Container isolation for every script job, on every runtime:** no network (whatever `isolate_network` says), the bundle mounted read-only, only `output/` writable, no `/cache` mount, `HOME=/tmp` and `CUPY_CACHE_DIR=/tmp/qcw-cupy`. Docker adds `--read-only --tmpfs /tmp:rw,exec,size=8g`. Preset jobs keep their current commands byte for byte; every existing executor and job-script test passes unchanged.
 - **Approval:** a script job with an actor label waits for approval on every route; the setting `ApprovalLimits.scripts_from_cli` (default `False`) holds every command-line script. Only a browser session approves.
 - **Switch:** `Settings.script_jobs` (default `True`) and the policy file. Turning off is allowed to any credential; turning on needs a browser session and is refused while the policy file turns them off.
@@ -38,7 +38,7 @@ Read the merged code first and use its actual names where they differ from this 
 - **Voice rules** for interface text, messages, docs and commits: keep the true actor; literal verbs for software; no staged antitheses; complete sentences; no performative candor.
 - **Tests** cover data handling, job state and security; layout and wording are checked by eye. Each test is named for one behaviour and its outcome, with visible fixtures and literal expected values. New guarantees go into `tests/invariants/test_invariants.py` and `web/app/src/invariants/invariants.test.tsx`.
 - **API changes:** regenerate `docs/api/openapi.json` (`python -m uv run --extra app python -m qchem_workbench.api.openapi docs/api/openapi.json`), run `npm run gen:api` in `web/app`, update `web/app/src/api/port.ts`, `http.ts` and `mock/mockApi.ts`, add routes to `ROUTES` in `tests/unit/test_api_contract.py`, regenerate `docs/schemas` (`python -m uv run --extra app qcw schemas --write docs/schemas`). A new CLI command or option needs `python -m uv run --extra app python scripts/cli_reference.py docs/cli-reference.json` and an entry in `cli/coverage.py`.
-- **Git:** work on branch `script-jobs`, one commit per task, staged by explicit path. Commit with `git -c user.name=esot321c -c user.email=86281023+esot321c@users.noreply.github.com commit`, no co-author trailer and no "Generated with" footer. Never `git stash`. Push and open a pull request at the end; merge when CI is green.
+- **Git:** work on branch `custom-script-jobs`, one commit per task, staged by explicit path. Commit with `git -c user.name=esot321c -c user.email=86281023+esot321c@users.noreply.github.com commit`, no co-author trailer and no "Generated with" footer. Never `git stash`. Push and open a pull request at the end.
 
 ## Commands used in every task
 
@@ -1338,7 +1338,7 @@ git commit -m "Add script jobs to the interface's API port, HTTP client and mock
 ## Task 21: "Your script" in the New job form
 
 **Files:**
-- Create: `web/app/src/submit/ScriptStep.tsx`, `web/app/src/submit/ScriptStep.test.tsx`, `web/app/src/submit/base64.ts`
+- Create: `web/app/src/submit/ScriptStep.tsx`, `web/app/src/submit/ScriptStep.test.tsx`, `web/app/src/submit/ScriptEditor.tsx` (CodeMirror 6 with the Python language package), `web/app/src/submit/base64.ts`
 - Modify: `web/app/src/submit/jobInput.ts` (`buildScriptInput`), `web/app/src/submit/draft.ts`, `web/app/src/submit/summary.ts`, `web/app/src/screens/SubmitScreen.tsx`
 
 **Interfaces:**
@@ -1354,13 +1354,13 @@ export function buildScriptInput(script: ScriptDraft, molecules: MoleculeDraft[]
 export function scriptProblems(script: ScriptDraft): string[]; // the limits of Task 2, in words
 ```
 
-Section 2 gets a two-option control, "Preset" and "Your script". "Your script" shows: "Start from a template" (a menu of the four templates; choosing one replaces the text after a confirm when the text box is not empty); the text box (monospace, `spellCheck={false}`, Tab inserts four spaces, Ctrl+S saves the text to a file); "Upload a .py file" and "Save to a file"; "Input files" (add and remove, sizes shown, the 10 MiB total shown); "Run on" CPU or GPU; "Stop after" with hours and the one-day default. Section 3 (Spectra) is hidden. Section 1 says "Optional for a script: each molecule becomes one job". The summary column states "Your script <name>, on <device>, stops after <time>" and, when the service reports `script_jobs` off, replaces the Submit button's area with the sentence of Task 13. The draft keeps the script with the rest of the form.
+Section 2 gets a two-option control, "Preset" and "Your script". "Your script" shows: "Start from a template" (a menu of the four templates; choosing one replaces the text after a confirm when the text box is not empty); the code editor (`ScriptEditor`: CodeMirror 6 with Python highlighting, line numbers, undo history, Tab indenting by four spaces, Ctrl+S saving the text to a file, and an accessible label); "Upload a .py file" and "Save to a file"; "Input files" (add and remove, sizes shown, the 10 MiB total shown); "Run on" CPU or GPU; "Stop after" with hours and the one-day default. Section 3 (Spectra) is hidden. Section 1 says "Optional for a script: each molecule becomes one job". The summary column states "Your script <name>, on <device>, stops after <time>" and, when the service reports `script_jobs` off, replaces the Submit button's area with the sentence of Task 13. The draft keeps the script with the rest of the form.
 
-- [ ] **Step 1: Failing tests** (Vitest and Testing Library): the job input `buildScriptInput` writes for a script with one input and two molecules (literal TOML string); `scriptProblems` for a 257 KiB script and 21 inputs (literal messages); choosing a template fills the text box; Tab inserts four spaces; the Spectra section is absent in script mode; submitting sends `scriptFiles` with the base64 of the text. **Step 2–4:** fail, implement, `npm test`, `npm run build` (record "interface N bytes"). **Step 5: Commit**
+- [ ] **Step 1: Failing tests** (Vitest and Testing Library): the job input `buildScriptInput` writes for a script with one input and two molecules (literal TOML string); `scriptProblems` for a 257 KiB script and 21 inputs (literal messages); choosing a template fills the editor; the editor reports its text through `onChange`; the Spectra section is absent in script mode; submitting sends `scriptFiles` with the base64 of the text. **Step 2–4:** fail, implement (add the CodeMirror packages, record their licences in `docs/decisions.md`), `npm test`, `npm run build` (record "interface N bytes"; if the budget test fails, load the editor with a dynamic `import()` first, and raise the budget only with a recorded reason). **Step 5: Commit**
 
 ```bash
-git add web/app/src/submit web/app/src/screens/SubmitScreen.tsx
-git commit -m "Add 'Your script' to the New job form: templates, a text box with upload and save, input files, device and time limit (interface N bytes)"
+git add web/app/package.json web/app/package-lock.json web/app/src/submit web/app/src/screens/SubmitScreen.tsx docs/decisions.md
+git commit -m "Add 'Your script' to the New job form: templates, a CodeMirror editor with upload and save, input files, device and time limit (interface N bytes)"
 ```
 
 ## Task 22: Script jobs on the job page, the lists, approvals and sets
@@ -1409,10 +1409,10 @@ git commit -m "Document script jobs in the specification, the decision record, t
 
 - [ ] **Step 1:** Run every suite: host, Docker, Slurm test cluster, engine (local GPU), `npm test`, `npm run build`, both linters.
 - [ ] **Step 2:** By hand, through `qcw start`: submit the single-point template from the New job form on water; watch "Running your script"; open each tab; download a file; use the reported structure in a new preset job; submit the same script with `QCW_ACTOR=test-agent qcw run` and approve it in the window; switch script jobs off and see the queued one wait. Record the outcomes in `docs/evidence/plan-script-jobs-manual-checks.md`.
-- [ ] **Step 3:** Push the branch and open a pull request with a short body; merge when CI is green.
+- [ ] **Step 3:** Push the branch and open a pull request with a short body.
 
 ## Self-review notes
 
-- Every decision in the design maps to a task: isolation (10, 11, 17), network (10, 11), limits (2, 9), helper (7, 8), structures (3, 4, 22), editing (21), templates (16, 17), the switch and approvals (12, 13, 23).
+- Every decision in the design maps to a task: isolation (10, 11, 17), network (10, 11), limits (2, 9), helper (7, 8), structures (3, 4, 22), editing with CodeMirror (21), templates (16, 17), the switch and approvals (12, 13, 23).
 - Preset jobs keep their commands, result model and tests unchanged; Tasks 4, 5, 10 and 11 each run the full existing suite.
 - Names to check against merged code before each task: `choose_job_devices` and the launch-mode logic (Task 9), `StructureSlot` and the New job form's section components (Tasks 21 and 22), the UV-Vis plan's `JobSpec.make` (validation suite only, untouched here).
