@@ -3552,19 +3552,24 @@ export interface components {
              */
             measured_at: string;
             /**
+             * Message
+             * @description The latest message a script job's script sent through qcw_script.progress (at most one every five seconds, cut to 200 characters); null for a preset job.
+             */
+            message?: string | null;
+            /**
              * Rms Gradient Hartree Per Bohr
              * @description The root mean square of the per-atom gradient norms.
              */
             rms_gradient_hartree_per_bohr: number | null;
             /**
              * Stage
-             * @description scf: the SCF on the starting structure. optimisation: the geometry optimisation; without a step, its first SCF and gradient are under way. final_scf: the SCF on the optimised structure. hessian: the Hessian of a frequency calculation. ir_intensities: the dipole derivatives that give the IR intensities. excited_states: the UV-Vis step's SCF and excited states.
+             * @description scf: the SCF on the starting structure. optimisation: the geometry optimisation; without a step, its first SCF and gradient are under way. final_scf: the SCF on the optimised structure. hessian: the Hessian of a frequency calculation. ir_intensities: the dipole derivatives that give the IR intensities. excited_states: the UV-Vis step's SCF and excited states. script: a script job's script is running.
              * @enum {string}
              */
-            stage: "scf" | "optimisation" | "final_scf" | "hessian" | "ir_intensities" | "excited_states";
+            stage: "scf" | "optimisation" | "final_scf" | "hessian" | "ir_intensities" | "excited_states" | "script";
             /**
              * Stage Count
-             * @description How many stages the job runs: 1 for a single point, 2 for an optimisation, 3 for a frequency calculation and 4 for an optimisation then frequencies, and 1 more when the job has a UV-Vis step, whose excited_states stage runs last.
+             * @description How many stages the job runs: 1 for a single point, 2 for an optimisation, 3 for a frequency calculation and 4 for an optimisation then frequencies, and 1 more when the job has a UV-Vis step, whose excited_states stage runs last. A script job has 1 stage, script.
              */
             stage_count: number;
             /**

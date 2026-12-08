@@ -302,6 +302,18 @@ def test_a_new_stage_prints_at_once_even_within_30_seconds_of_the_last_step():
         "water: SCF on the optimised structure", "water: frequencies (Hessian)"]
 
 
+def test_a_scripts_progress_messages_print_at_most_once_every_30_seconds():
+    clock = [T0 + timedelta(minutes=2)]
+    follower, printed = _following_a_running_job(clock)
+    for seconds in (0, 5, 10, 30):
+        clock[0] = T0 + timedelta(minutes=2, seconds=seconds)
+        event = progress(seconds, stage="script", summary=f"running your script: at {seconds}")
+        event["progress"]["message"] = f"at {seconds}"
+        follower.handle("progress", event)
+    assert [line.split("  ", 1)[1] for line in printed] == [
+        "water: running your script: at 0", "water: running your script: at 30"]
+
+
 def test_progress_of_a_job_that_has_ended_prints_nothing():
     clock = [T0 + timedelta(minutes=5)]
     follower, printed = _following_a_running_job(clock)

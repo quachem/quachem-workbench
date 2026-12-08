@@ -357,7 +357,7 @@ A water job on a Slurm cluster with Pyxis failed after 23 s on 2026-12-03. Its t
 
 ### Live progress of running jobs
 
-The runner appends progress to `output/progress.jsonl`, because the engine container has no network and a file survives restarts and reads the same over SSH. The writer catches every error, so progress never changes a result (`test_progress_recording_never_changes_a_result_or_fails_a_job`). Remote executors read it only after their own polls.
+The runner appends progress to `output/progress.jsonl`, because the engine container has no network and a file survives restarts and reads the same over SSH. The writer catches every error, so progress never changes a result (`test_progress_recording_never_changes_a_result_or_fails_a_job`). Remote executors read it only after their own polls. A script job's records use the stage `script` with an optional `message` of at most 200 characters, which `qcw_script.progress` writes at most once every five seconds. The record stays at schema version 1, because the app and the engine image ship together and a preset job's lines are unchanged.
 
 ### The containerised Slurm test cluster
 

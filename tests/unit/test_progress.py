@@ -201,3 +201,64 @@ def test_a_trail_keeps_the_energies_of_the_optimisation_steps_in_order():
                                         step(1, -76.0), step(2, -76.1)], AT)
     trail = ProgressTrail.extend(trail, [step(3, -76.15)], AT)
     assert trail.energies_hartree == (-76.0, -76.1, -76.15)
+
+
+# Script jobs ---------------------------------------------------------------------------------
+
+def test_a_script_progress_line_carries_its_message():
+    r = ProgressRecord.model_validate_json(
+        '{"at":"2026-12-03T10:00:00Z","stage":"script","message":"conformer 3 of 10"}')
+    assert (r.stage, r.message) == ("script", "conformer 3 of 10")
+
+
+def test_a_message_on_a_preset_stage_is_refused():
+    with pytest.raises(ValueError, match="script"):
+        ProgressRecord(at=AT, stage="scf", message="x")
+
+
+def test_a_message_over_200_characters_is_refused():
+    with pytest.raises(ValueError, match="200"):
+        ProgressRecord(at=AT, stage="script", message="x" * 201)
+
+
+def test_a_script_job_plans_one_stage():
+    assert planned_stages("script") == ("script",)
+
+
+def test_a_script_progress_summary_names_the_script_and_its_latest_message():
+    assert (summary(ProgressRecord(at=AT, stage="script")),
+            summary(ProgressRecord(at=AT, stage="script", message="conformer 3 of 10"))) == (
+        "running your script", "running your script: conformer 3 of 10")
+
+
+def test_helper_progress_writes_at_most_one_line_per_five_seconds(tmp_path, monkeypatch):
+    import qcw_script as qcw
+
+    monkeypatch.setenv("QCW_SCRIPT_PROGRESS", str(tmp_path / "p.jsonl"))
+    monkeypatch.setattr(qcw, "_last_progress", None)
+    clock = iter([100.0, 101.0, 106.0])
+    monkeypatch.setattr(qcw, "_monotonic", lambda: next(clock))
+    for m in ("a", "b", "c"):
+        qcw.progress(m)
+    lines = (tmp_path / "p.jsonl").read_text().splitlines()
+    assert [json.loads(line)["message"] for line in lines] == ["a", "c"]
+
+
+def test_helper_progress_lines_are_read_back_as_script_progress_records(tmp_path, monkeypatch):
+    import qcw_script as qcw
+
+    path = tmp_path / PROGRESS_FILE
+    monkeypatch.setenv("QCW_SCRIPT_PROGRESS", str(path))
+    monkeypatch.setattr(qcw, "_last_progress", None)
+    qcw.progress("y" * 250)
+    records, _ = read_progress_file(path, 0)
+    assert [(r.stage, len(r.message)) for r in records] == [("script", 200)]
+
+
+def test_outside_the_workbench_helper_progress_is_printed(capsys, monkeypatch):
+    import qcw_script as qcw
+
+    monkeypatch.delenv("QCW_SCRIPT_PROGRESS", raising=False)
+    monkeypatch.setattr(qcw, "_last_progress", None)
+    qcw.progress("conformer 1 of 10")
+    assert capsys.readouterr().out == "qcw_script: progress conformer 1 of 10\n"

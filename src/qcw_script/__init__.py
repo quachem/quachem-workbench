@@ -21,12 +21,15 @@ import json
 import math
 import numbers
 import os
+import sys
+import time
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-__all__ = ["Structure", "input_path", "report_energy", "report_structure", "report_value",
-           "structure"]
+__all__ = ["Structure", "input_path", "progress", "report_energy", "report_structure",
+           "report_value", "structure"]
 
 REPORT_VAR = "QCW_SCRIPT_REPORT"
 INPUTS_VAR = "QCW_SCRIPT_INPUTS"
@@ -35,6 +38,11 @@ PROGRESS_VAR = "QCW_SCRIPT_PROGRESS"
 
 LABEL_MAX_CHARS = 120  # the workbench's limit for a reported label (core/script_result.py)
 STRUCTURE_FILE = "structure.xyz"
+MESSAGE_MAX_CHARS = 200  # the workbench's limit for a progress message (core/progress.py)
+PROGRESS_SECONDS = 5.0  # at most one progress line in this time; later calls are dropped
+
+_monotonic = time.monotonic
+_last_progress: float | None = None  # when the last progress line was written
 
 
 @dataclass(frozen=True)
@@ -211,3 +219,28 @@ def report_value(label: str, value: bool | int | float | str, *, unit: str | Non
         unit = _label(str(unit))
     _write({"type": "value", "label": label, "value": value, "unit": unit},
            f"value {label} = {value}" + (f" {unit}" if unit else ""))
+
+
+def progress(message: str) -> None:
+    """Tell the workbench how far the script has got, for example "conformer 3 of 10". The
+    job page and the job lists show the latest message. At most one message is recorded every
+    five seconds, so a call within five seconds of the last recorded one is dropped, and a
+    message is cut to 200 characters. A failure to record progress never stops the script."""
+    global _last_progress
+    text = " ".join(str(message).split())[:MESSAGE_MAX_CHARS]
+    path = os.environ.get(PROGRESS_VAR)
+    if not path:
+        print(f"qcw_script: progress {text}", flush=True)
+        return
+    now = _monotonic()
+    if _last_progress is not None and now - _last_progress < PROGRESS_SECONDS:
+        return
+    _last_progress = now
+    line = {"schema_version": 1, "at": datetime.now(UTC).isoformat(), "stage": "script",
+            "message": text or None}
+    try:
+        # One write call in append mode, so the workbench reads whole lines.
+        with open(path, "ab") as fh:
+            fh.write((json.dumps(line) + "\n").encode("utf-8"))
+    except OSError as exc:
+        print(f"qcw_script: progress could not be recorded ({exc})", file=sys.stderr)

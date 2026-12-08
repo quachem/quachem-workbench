@@ -379,13 +379,13 @@ class Follower:
 
     def _progress(self, data: dict) -> None:
         """One line per progress event of a job being followed. A record without a step is a
-        stage line and always prints; optimisation-step lines print at most once every
-        PROGRESS_SECONDS, counted from the last step line only."""
+        stage line and always prints; optimisation-step lines, and a script's messages, print
+        at most once every PROGRESS_SECONDS, counted from the last such line only."""
         job = self.jobs.get(data["job_id"])
         if job is None:
             return  # a job that has ended, or one this follower has not seen yet
         progress, now = data["progress"], self._now()
-        if progress.get("step") is not None:
+        if progress.get("step") is not None or progress.get("message") is not None:
             last = self._step_shown.get(job["job_id"])
             if last is not None and (now - last).total_seconds() < PROGRESS_SECONDS:
                 return

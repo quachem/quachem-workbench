@@ -167,7 +167,7 @@ class ProgressOut(BaseModel):
         "without a step, its first SCF and gradient are under way. final_scf: the SCF on the "
         "optimised structure. hessian: the Hessian of a frequency calculation. ir_intensities: "
         "the dipole derivatives that give the IR intensities. excited_states: the UV-Vis "
-        "step's SCF and excited states."))
+        "step's SCF and excited states. script: a script job's script is running."))
     step: int | None = Field(description=(
         "The optimisation step reached, counting each energy and gradient evaluation from 1 for "
         "the starting structure; null outside the optimisation."))
@@ -181,6 +181,9 @@ class ProgressOut(BaseModel):
         "The root mean square of the per-atom gradient norms."))
     thresholds: OptimisationThresholds | None = Field(description=(
         "The optimiser's convergence thresholds; null outside the optimisation."))
+    message: str | None = Field(default=None, description=(
+        "The latest message a script job's script sent through qcw_script.progress (at most "
+        "one every five seconds, cut to 200 characters); null for a preset job."))
     at: datetime = Field(description="When the engine reported this progress (UTC).")
     summary: str = Field(description=(
         "The progress as one plain line, for example 'optimisation step 12: energy "
@@ -192,7 +195,8 @@ class ProgressOut(BaseModel):
     stage_count: int = Field(description=(
         "How many stages the job runs: 1 for a single point, 2 for an optimisation, 3 for a "
         "frequency calculation and 4 for an optimisation then frequencies, and 1 more when "
-        "the job has a UV-Vis step, whose excited_states stage runs last."))
+        "the job has a UV-Vis step, whose excited_states stage runs last. A script job has "
+        "1 stage, script."))
     stage_started_at: datetime = Field(description=(
         "When the engine reported the start of this stage, on the service's clock (UTC). The "
         "engine's own record times are moved onto that clock when the service reads them, so "
@@ -228,12 +232,14 @@ def progress_out(record: ProgressRecord, trail: ProgressTrail, task: str,
 
 
 def view_progress(view: JobView) -> ProgressOut | None:
-    if (view.progress is None or view.trail is None or view.viewed_at is None
-            or view.spec.calculation is None):
+    if view.progress is None or view.trail is None or view.viewed_at is None:
         return None
-    return progress_out(view.progress, view.trail, view.spec.calculation.task,
-                        view.status.history, view.viewed_at,
-                        uv_vis=view.spec.calculation.uv_vis is not None)
+    calc = view.spec.calculation
+    if calc is None:  # a script job
+        return progress_out(view.progress, view.trail, "script", view.status.history,
+                            view.viewed_at)
+    return progress_out(view.progress, view.trail, calc.task, view.status.history,
+                        view.viewed_at, uv_vis=calc.uv_vis is not None)
 
 
 JobKind = Literal["calculation", "script"]
