@@ -2,6 +2,7 @@
 modules import them as `from helpers import ...`; tests/ is on the import path because
 pytest puts the folder of the root conftest.py there."""
 
+import hashlib
 import json
 import re
 import threading
@@ -509,3 +510,29 @@ def script_result(**changes):
             actor=None, started_at=at, finished_at=at))
     fields.update(changes)
     return ScriptResult(**fields)
+
+
+# The runner's script tests (tests/unit/test_runner_script.py).
+SCRIPT_IMAGE = EngineImage(reference="qcw-engine:test", digest="sha256:" + "a" * 64)
+SCRIPT_SHA = {text: hashlib.sha256(text.encode("utf-8")).hexdigest()
+              for text in ("pass\n",)}
+NO_GPU_PROBE = GpuProbe(None, "no GPU in this test")
+
+
+def script_bundle(directory: Path, text: str, *, minutes: int = 1, molecule=None,
+                  device: str = "cpu") -> JobBundle:
+    """A script job's bundle for the script run.py holding `text`, written to `directory` with
+    its bundle.json, script and structure files, as the executors stage it."""
+    from datetime import UTC, datetime
+
+    from qchem_workbench.core.bundle import write_bundle_files
+    from qchem_workbench.core.script import ScriptRequest, resolve_script
+
+    script = resolve_script(ScriptRequest(file="run.py", device=device,
+                                          time_limit_minutes=minutes), text, {})
+    bundle = JobBundle(job_id="job-script", created_at=datetime(2026, 12, 8, tzinfo=UTC),
+                       molecule=molecule, calculation=None, script=script, image=SCRIPT_IMAGE)
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "bundle.json").write_text(bundle.model_dump_json(), encoding="utf-8")
+    write_bundle_files(directory, bundle.files({}))
+    return bundle

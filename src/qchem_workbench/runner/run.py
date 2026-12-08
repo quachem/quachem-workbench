@@ -126,9 +126,10 @@ def _execute_step(bundle: JobBundle, devices: JobDevices, fields: dict,
 
 
 def run_bundle(bundle_dir: Path) -> int:
-    """Run one job bundle. Returns 0 for a completed result, 2 for a failed result and 1 when
-    the bundle cannot be read, the image is not identified, a result already exists or the
-    result cannot be built or written."""
+    """Run one job bundle: a calculation here, and a script job in runner/script.py. Returns 0
+    for a completed result, 2 for a failed result and 1 when the bundle cannot be read, the
+    image is not identified, a result already exists or the result cannot be built or
+    written (and, for a script job, when it was cancelled)."""
     bundle_dir = Path(bundle_dir)
     try:
         bundle = JobBundle.read(bundle_dir)
@@ -140,6 +141,10 @@ def run_bundle(bundle_dir: Path) -> int:
     except ValueError as exc:
         print(f"cannot identify the engine image: {exc}", file=sys.stderr)
         return 1
+    if bundle.script is not None:
+        from .script import run_script_bundle  # script.py imports this module
+
+        return run_script_bundle(bundle, image, bundle_dir)
     out = bundle_dir / OUTPUT_DIR
     if (out / RESULT_FILE).exists():
         print(f"{out / RESULT_FILE} already exists; a result is never overwritten",
