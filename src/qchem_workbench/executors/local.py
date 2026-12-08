@@ -15,6 +15,7 @@ from ..core.gpu import GpuProbe, job_wants_gpu, parse_probe_output
 from ..core.methods import METHODS
 from ..core.processes import hidden_window_options
 from .base import (
+    KIND_LABEL,
     Allocation,
     Capacity,
     EngineUnavailable,
@@ -24,6 +25,7 @@ from .base import (
     Submission,
     SubmissionFailed,
     read_bundle_progress,
+    script_docker_isolation,
 )
 
 CommandRunner = Callable[[list[str]], subprocess.CompletedProcess]
@@ -220,7 +222,7 @@ class LocalDockerExecutor(ExecutorDefaults):
 
     def build_run_command(self, bundle_dir: Path, name: str, *, gpus: bool,
                           cpus: int | None = None, gpu_device: str = "all",
-                          job_id: str | None = None) -> list[str]:
+                          job_id: str | None = None, script: bool = False) -> list[str]:
         # The runner records the tag and the image ID in the result, and docker runs the image
         # by that ID, so the image that runs is the one recorded even if the tag moves. The ID
         # comes from the local daemon, so a missing image raises EngineUnavailable before any
@@ -232,13 +234,19 @@ class LocalDockerExecutor(ExecutorDefaults):
             cmd += ["--label", f"{JOB_LABEL}={job_id}",
                     "--label", f"{CPUS_LABEL}={threads}",
                     "--label", f"{GPU_LABEL}={gpu_device if gpus else 'none'}"]
+        if script:
+            cmd += ["--label", f"{KIND_LABEL}=script"]
         if self.run_as is not None:
             cmd += ["--user", self.run_as]
-        cmd += ["-v", f"{Path(bundle_dir).resolve()}:/bundle",
-                "-v", f"{self.cache_volume}:/cache",
-                "--cpus", str(threads),
-                "-e", f"OMP_NUM_THREADS={threads}",
-                "-e", f"QCW_IMAGE_REFERENCE={image.reference}",
+        if script:
+            bundle = Path(bundle_dir).resolve()
+            cmd += script_docker_isolation(str(bundle), str(bundle / OUTPUT_DIR), threads)
+        else:
+            cmd += ["-v", f"{Path(bundle_dir).resolve()}:/bundle",
+                    "-v", f"{self.cache_volume}:/cache",
+                    "--cpus", str(threads),
+                    "-e", f"OMP_NUM_THREADS={threads}"]
+        cmd += ["-e", f"QCW_IMAGE_REFERENCE={image.reference}",
                 "-e", f"QCW_IMAGE_DIGEST={image.digest}"]
         if gpus:
             cmd += ["--gpus", "all" if gpu_device == "all" else f"device={gpu_device}"]
@@ -326,11 +334,18 @@ class LocalDockerExecutor(ExecutorDefaults):
         bundle = JobBundle.read(Path(bundle_dir))
         name = handle_for(bundle.job_id)
         alloc = allocation or Allocation(cpus=self._cpu_count(), gpu_device="all")
-        self._ensure_cache_volume()
+        script = bundle.script is not None
+        if script:
+            # The bundle is mounted read-only, so output/ must exist before the container
+            # starts; Docker would otherwise create it as root on Linux.
+            (Path(bundle_dir) / OUTPUT_DIR).mkdir(exist_ok=True)
+        else:
+            self._ensure_cache_volume()
         gpus = (alloc.gpu_device is not None and self.gpus and wants_gpu(bundle)
                 and not (self.gpu_runtime_missing and can_fall_back_to_cpu(bundle)))
         cmd = self.build_run_command(bundle_dir, name, gpus=gpus, cpus=alloc.cpus,
-                                     gpu_device=alloc.gpu_device or "all", job_id=bundle.job_id)
+                                     gpu_device=alloc.gpu_device or "all", job_id=bundle.job_id,
+                                     script=script)
         proc = self._docker(*cmd[1:])
         if proc.returncode == 0:
             return Submission(job_id=bundle.job_id, handle=name)

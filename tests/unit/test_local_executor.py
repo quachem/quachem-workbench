@@ -8,6 +8,7 @@ import pytest
 from qchem_workbench.core.bundle import EngineImage, JobBundle
 from qchem_workbench.core.calculation import CalculationRequest, Task, resolve
 from qchem_workbench.core.molecule import Molecule
+from qchem_workbench.core.script import ScriptRequest, resolve_script
 from qchem_workbench.executors.base import (
     Allocation,
     Capacity,
@@ -897,3 +898,77 @@ def test_the_local_executor_reads_no_progress_for_a_job_that_has_written_none(tm
     ex = LocalDockerExecutor("qcw-engine:test", command_runner=FakeDocker({}))
     read = ex.read_progress(Submission(job_id="j1", handle="qcw-j1"), tmp_path, 0)
     assert (read.records, read.offset) == ((), 0)
+
+
+def _write_script_bundle(tmp_path, device="cpu"):
+    job = tmp_path / "job"
+    script = resolve_script(ScriptRequest(file="run.py", device=device), "print(1)\n", {})
+    JobBundle(job_id="j1", created_at=datetime.now(UTC), molecule=None, calculation=None,
+              script=script,
+              image=EngineImage(reference="img", digest="sha256:" + "c" * 64)).write(job)
+    return job
+
+
+def test_a_script_job_runs_with_a_read_only_bundle_a_writable_output_and_no_cache(tmp_path):
+    ex = LocalDockerExecutor("qcw-engine:0.1.0", gpus=True, cpus=8, run_as=None,
+                             command_runner=_inspect_ok())
+    assert ex.build_run_command(tmp_path, "qcw-job", gpus=False, job_id="job-1",
+                                script=True) == [
+        "docker", "run", "-d", "--name", "qcw-job", "--network", "none",
+        "--label", "qcw.job_id=job-1",
+        "--label", "qcw.cpus=8",
+        "--label", "qcw.gpu_device=none",
+        "--label", "qcw.kind=script",
+        "--read-only", "--tmpfs", "/tmp:rw,exec,size=8g",
+        "-v", f"{tmp_path.resolve()}:/bundle:ro",
+        "-v", f"{(tmp_path / 'output').resolve()}:/bundle/output",
+        "--cpus", "8",
+        "-e", "OMP_NUM_THREADS=8",
+        "-e", "HOME=/tmp",
+        "-e", "CUPY_CACHE_DIR=/tmp/qcw-cupy",
+        "-e", "QCW_IMAGE_REFERENCE=qcw-engine:0.1.0",
+        "-e", f"QCW_IMAGE_DIGEST={DIGEST}",
+        DIGEST, "/bundle",
+    ]
+
+
+def test_a_script_job_runs_as_the_given_user_with_the_same_isolation(tmp_path):
+    ex = LocalDockerExecutor("img", gpus=False, cpus=2, run_as="1000:1000",
+                             command_runner=_inspect_ok())
+    cmd = ex.build_run_command(tmp_path, "n", gpus=False, script=True)
+    assert (cmd[cmd.index("--user") + 1], "--read-only" in cmd,
+            f"{tmp_path.resolve()}:/bundle:ro" in cmd,
+            any(part.endswith(":/cache") for part in cmd)) == ("1000:1000", True, True, False)
+
+
+def test_a_script_job_does_not_set_up_the_shared_kernel_cache(tmp_path):
+    fake = _inspect_ok()
+    ex = LocalDockerExecutor("img", gpus=False, cpus=2, run_as=None, command_runner=fake)
+    ex.submit(_write_script_bundle(tmp_path))
+    run = fake.ran("run")[0]
+    assert (not [c for c in fake.calls if c[1] == "volume"], fake.ran_all("run") == [run],
+            "qcw.kind=script" in run, "--network" in run and run[run.index("--network") + 1]
+            ) == (True, True, True, "none")
+
+
+def test_a_script_job_creates_its_output_folder_before_the_container_starts(tmp_path):
+    bundle = _write_script_bundle(tmp_path)
+    ex = LocalDockerExecutor("img", gpus=False, cpus=2, run_as=None, command_runner=_inspect_ok())
+    ex.submit(bundle)
+    assert (bundle / "output").is_dir()
+
+
+def test_a_gpu_script_job_gets_the_gpu_it_was_allocated(tmp_path):
+    fake = _inspect_ok()
+    ex = LocalDockerExecutor("img", gpus=True, cpus=2, run_as=None, command_runner=fake)
+    ex.submit(_write_script_bundle(tmp_path, device="gpu"), Allocation(cpus=2, gpu_device="0"))
+    assert fake.ran("run")[0][-4:-2] == ["--gpus", "device=0"]
+
+
+def test_a_preset_job_still_sets_up_the_kernel_cache_and_mounts_it(tmp_path):
+    fake = _inspect_ok()
+    ex = LocalDockerExecutor("img", gpus=False, cpus=2, run_as=None, command_runner=fake)
+    ex.submit(_write_bundle(tmp_path))
+    run = fake.ran("run")[0]
+    assert ([c[1:3] for c in fake.calls if c[1] == "volume"], "qcw-cupy-cache:/cache" in run,
+            "--read-only" in run) == ([["volume", "inspect"]], True, False)
