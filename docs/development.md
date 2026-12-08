@@ -75,6 +75,8 @@ In `web/editor`, `npm run typecheck`, `npm test` and `npm run e2e` run the type 
 
 ## Website and recorded runs
 
-The website and docs at quachem.org are developed in their own repository, [quachem/quachem-website](https://github.com/quachem/quachem-website), whose README gives the commands and the Cloudflare Pages settings. Its build downloads docs/chemist-review.md from this repository at a pinned commit or tag to write the [chemistry review page](https://quachem.org/docs/chemistry-review/), so after you change the packet, update the website's `PACKET_REF` to publish the change.
+The website and docs at quachem.org are developed in their own repository, [quachem/quachem-website](https://github.com/quachem/quachem-website), whose README gives the commands and the Cloudflare Pages settings. Its build downloads docs/chemist-review.md from this repository at a pinned commit or tag to write the [chemistry review page](https://quachem.org/docs/chemistry-review/), so after you change the packet, update `APP_REF` in the website's `scripts/app-ref.mjs` to publish the change.
+
+When a chemistry review issue arrives, thank the reviewer in the issue and record their answer, name and source beside the setting in docs/decisions.md. In docs/chemist-review.md, set the item's `- Checked by:` line to "Name, affiliation (issue #N)", and add later reviewers to the same line after "; ". Close the issue once any change it asks for is decided.
 
 The recorded test runs and the engine image IDs are in docs/evidence/plan-1-test-run.md, docs/evidence/plan-2a-test-run.md and docs/evidence/plan-2b-test-run.md, and the first full validation run is in docs/evidence/2026-11-28-validation-workstation.
