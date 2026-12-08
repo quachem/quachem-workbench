@@ -558,6 +558,13 @@
         "--no-input"
       ]
     },
+    "qcw settings script-jobs": {
+      "options": [
+        "--actor",
+        "--json",
+        "--no-input"
+      ]
+    },
     "qcw settings set": {
       "options": [
         "--actor",

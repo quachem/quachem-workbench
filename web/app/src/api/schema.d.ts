@@ -1348,6 +1348,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/script-jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Script Jobs
+         * @description Switch script jobs on or off. Any credential may switch them off. Only a browser session
+         *     may switch them on (403 otherwise), and not while the administrator's policy file switches
+         *     them off (409, script_jobs_off_by_policy). While they are off, a script submission is
+         *     refused and a queued script job waits; a running one continues.
+         */
+        put: operations["set_script_jobs"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/submissions": {
         parameters: {
             query?: never;
@@ -2431,9 +2454,9 @@ export interface components {
             detail: string;
             /**
              * Reason
-             * @description Why a 503 or 507 happened: not_ready (the service is starting), settings_unusable (settings.json cannot be used), keyring_unavailable (the system keyring cannot store or read the SMTP password), engine_unavailable (a target's engine cannot be reached), storage_full (a disk is full), editor_sessions_full (every editor session slot holds a session used in the last 30 minutes). Why a 409 happened: agent_script_approval_forced_by_policy (the administrator's policy file requires the approval of scripts that agents submit). Absent on other errors.
+             * @description Why a 503 or 507 happened: not_ready (the service is starting), settings_unusable (settings.json cannot be used), keyring_unavailable (the system keyring cannot store or read the SMTP password), engine_unavailable (a target's engine cannot be reached), storage_full (a disk is full), editor_sessions_full (every editor session slot holds a session used in the last 30 minutes). Why a 409 happened: agent_script_approval_forced_by_policy (the administrator's policy file requires the approval of scripts that agents submit), script_jobs_off (a script job was submitted while script jobs are switched off in Settings or by the policy file), script_jobs_off_by_policy (the policy file switches script jobs off, so they cannot be switched on). Absent on other errors.
              */
-            reason?: ("not_ready" | "settings_unusable" | "keyring_unavailable" | "engine_unavailable" | "storage_full" | "editor_sessions_full" | "agent_script_approval_forced_by_policy") | null;
+            reason?: ("not_ready" | "settings_unusable" | "keyring_unavailable" | "engine_unavailable" | "storage_full" | "editor_sessions_full" | "agent_script_approval_forced_by_policy" | "script_jobs_off" | "script_jobs_off_by_policy") | null;
         };
         /**
          * EventMessage
@@ -2625,7 +2648,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "awaiting_approval" | "rejected" | "dependency" | "start_time" | "run_window" | "target_unavailable" | "disk_low" | "target_full" | "gpu_busy" | "gpu_unavailable" | "interactive_login";
+            code: "awaiting_approval" | "rejected" | "dependency" | "start_time" | "run_window" | "target_unavailable" | "disk_low" | "target_full" | "gpu_busy" | "gpu_unavailable" | "interactive_login" | "script_jobs_off";
             /** Message */
             message: string;
         };
@@ -4216,6 +4239,12 @@ export interface components {
              * @description Why the administrator's policy file could not be used, in which case the workbench applies every restriction the file can make; null when it was read or is absent.
              */
             policy_problem: string | null;
+            /**
+             * Script Jobs
+             * @description on: script jobs are accepted and run. off: the researcher switched them off in Settings. off_by_policy: the administrator's policy file switches them off, whatever the researcher's setting says. While they are off, a script submission is refused with 409 and a queued script job waits; a running one continues.
+             * @enum {string}
+             */
+            script_jobs: "on" | "off" | "off_by_policy";
         };
         /** ServiceOut */
         ServiceOut: {
@@ -4427,6 +4456,11 @@ export interface components {
              * @constant
              */
             schema_version: 1;
+            /**
+             * Script Jobs
+             * @default true
+             */
+            script_jobs: boolean;
             /**
              * Start Mode
              * @default none
@@ -11945,6 +11979,116 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request is refused: a browser change without this service's Origin, or an operation the credential may not perform. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The operation is not possible in the current state, or the project already exists. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request, its job input, a structure or a setting is not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The storage holding the project is full. */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    set_script_jobs: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnabledIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScriptSwitchesOut"];
+                };
             };
             /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
             400: {

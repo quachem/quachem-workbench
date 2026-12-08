@@ -24,9 +24,20 @@
           ],
           "description": "Why the administrator's policy file could not be used, in which case the workbench applies every restriction the file can make; null when it was read or is absent.",
           "title": "Policy Problem"
+        },
+        "script_jobs": {
+          "description": "on: script jobs are accepted and run. off: the researcher switched them off in Settings. off_by_policy: the administrator's policy file switches them off, whatever the researcher's setting says. While they are off, a script submission is refused with 409 and a queued script job waits; a running one continues.",
+          "enum": [
+            "on",
+            "off",
+            "off_by_policy"
+          ],
+          "title": "Script Jobs",
+          "type": "string"
         }
       },
       "required": [
+        "script_jobs",
         "agent_script_approval",
         "policy_problem"
       ],

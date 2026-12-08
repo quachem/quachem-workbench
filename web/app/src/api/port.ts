@@ -66,6 +66,10 @@ export const REASON_MESSAGE: Record<NonNullable<ErrorOut["reason"]>, string> = {
     "minutes. Close an editor window, or try again later.",
   agent_script_approval_forced_by_policy: "The administrator of this computer requires your approval " +
     "of every script an agent submits, so it cannot be turned off.",
+  script_jobs_off: "Script jobs are switched off. Switch them on in Settings, unless the administrator of " +
+    "this computer switched them off.",
+  script_jobs_off_by_policy: "The administrator of this computer switched script jobs off, so they cannot " +
+    "be switched on.",
 };
 
 export class ApiError extends Error {
@@ -170,6 +174,8 @@ export interface WorkbenchApi {
   approveSubmission(submissionId: string, body?: ApproveIn): Promise<JobOut[]>;
   /** Turn the approval of scripts that agents submit on or off; off only from this window without an actor label. */
   setAgentScriptApproval(enabled: boolean): Promise<ScriptSwitchesOut>;
+  /** Switch script jobs on or off; on only from this window, and not while the policy file switches them off. */
+  setScriptJobs(enabled: boolean): Promise<ScriptSwitchesOut>;
   reject(jobId: string): Promise<JobOut>;
   rebuildIndex(): Promise<RebuildOut>;
   /** The methods and basis sets on offer, with each method's caveat notes. */
@@ -283,6 +289,7 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
   approveSubmission: { method: "post", path: "/api/v1/approvals/submissions/{submission_id}/approve", status: 200 },
   reject: { method: "post", path: "/api/v1/approvals/{job_id}/reject", status: 200 },
   setAgentScriptApproval: { method: "put", path: "/api/v1/settings/agent-script-approval", status: 200 },
+  setScriptJobs: { method: "put", path: "/api/v1/settings/script-jobs", status: 200 },
   rebuildIndex: { method: "post", path: "/api/v1/index/rebuild", status: 200 },
   methods: { method: "get", path: "/api/v1/methods", status: 200 },
   basisSets: { method: "get", path: "/api/v1/basis-sets", status: 200 },

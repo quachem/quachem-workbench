@@ -925,6 +925,31 @@ def test_an_agent_can_never_switch_off_the_approval_of_its_own_scripts(api_env):
     assert api_env.executor.submitted == []
 
 
+def test_while_script_jobs_are_switched_off_no_script_job_is_accepted_or_started(api_env):
+    from conftest import script_request
+
+    from qchem_workbench.jobs.manager import StateConflict
+    from qchem_workbench.service.policy import Policy
+
+    def submit():
+        return api_env.ctx.manager.submit(script_request(api_env.project_id, "run.py",
+                                                         "print(1)" + chr(10)))
+
+    [queued] = submit()
+    for switch_off in (lambda: api_env.ctx.settings.update(script_jobs=False),
+                       lambda: setattr(api_env.ctx, "policy", Policy(script_jobs=False))):
+        api_env.ctx.settings.update(script_jobs=True)
+        api_env.ctx.policy = Policy()
+        switch_off()
+        with pytest.raises(StateConflict):
+            submit()
+        for _ in range(5):
+            api_env.tick()
+        assert api_env.executor.submitted == []
+    assert api_env.ctx.storage.job_count() == 1
+    assert api_env.ctx.manager.view(queued.spec.job_id).status.state == "queued"
+
+
 def test_every_job_and_edit_made_through_the_api_records_the_route_of_its_credential(api_env,
                                                                                     tmp_path):
     from qchem_workbench.service.audit import read_changes

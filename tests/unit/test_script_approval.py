@@ -82,7 +82,8 @@ def test_a_job_that_still_waits_for_another_reason_records_no_skipped_approval(a
 def test_the_approval_of_agent_scripts_is_on_by_default(api_env):
     assert Settings().agent_script_approval is True
     out = api_env.client.get("/api/v1/service", headers=api_env.auth()).json()
-    assert out["scripts"] == {"agent_script_approval": "on", "policy_problem": None}
+    assert out["scripts"] == {"script_jobs": "on", "agent_script_approval": "on",
+                              "policy_problem": None}
 
 
 def test_a_browser_request_with_an_actor_label_cannot_turn_the_approval_off(api_env):
@@ -170,7 +171,8 @@ def test_the_policy_path_on_each_platform():
 def test_the_service_reports_a_policy_file_it_could_not_use(api_env):
     api_env.ctx.policy, api_env.ctx.policy_problem = STRICTEST, "the policy file x is not JSON"
     out = api_env.client.get("/api/v1/service", headers=api_env.auth()).json()
-    assert out["scripts"] == {"agent_script_approval": "forced_by_policy",
+    assert out["scripts"] == {"script_jobs": "off_by_policy",
+                              "agent_script_approval": "forced_by_policy",
                               "policy_problem": "the policy file x is not JSON"}
 
 

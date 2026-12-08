@@ -52,6 +52,7 @@ export const HOLD_LABEL: Record<HoldCode, string> = {
   gpu_busy: "Waiting for a GPU",
   gpu_unavailable: "No usable GPU right now",
   interactive_login: "Waiting for your login",
+  script_jobs_off: "Script jobs switched off",
 };
 
 /** The plain name of each setting, as the service gives it (GET /api/v1/methods, `defaults`). */

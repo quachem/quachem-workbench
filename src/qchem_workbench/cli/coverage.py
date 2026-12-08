@@ -42,6 +42,8 @@ CLI_FOR = {
     "PUT /api/v1/settings/email-password": "qcw settings email-password",
     # Turning it on only; the command refuses off, which only the workbench window may do.
     "PUT /api/v1/settings/agent-script-approval": "qcw settings agent-script-approval",
+    # Switching off only; the command refuses on, which only the workbench window may do.
+    "PUT /api/v1/settings/script-jobs": "qcw settings script-jobs",
     "GET /api/v1/approvals": "qcw approvals list",
     "POST /api/v1/index/rebuild": "qcw index rebuild",
     "GET /api/v1/events": "qcw jobs wait",

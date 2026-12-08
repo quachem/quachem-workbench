@@ -358,6 +358,8 @@ export class MockWorkbench implements WorkbenchApi {
   private currentSettings: Settings;
   /** True simulates an administrator's policy file that requires the approval of agent scripts. */
   policyForcesAgentApproval = false;
+  /** True simulates an administrator's policy file that switches script jobs off. */
+  policySwitchesScriptsOff = false;
   private listeners = new Set<(event: LiveEvent) => void>();
   private seq = 0;
   private counter = 0;
@@ -378,7 +380,7 @@ export class MockWorkbench implements WorkbenchApi {
       engine: "real", remote: null });
     this.currentSettings = {
       schema_version: 1, port: 8765, engine_image: `qcw-engine:${ENGINE_VERSION}`, projects_root: null,
-      start_mode: "login", name_lookup: true, agent_script_approval: true,
+      start_mode: "login", name_lookup: true, script_jobs: true, agent_script_approval: true,
       approval: { max_jobs_per_submission: 20, max_atoms: 50, targets_requiring_approval: [], scripts_from_cli: false },
       notifications: { desktop: true, email: null,
         kinds: ["job_finished", "job_failed", "job_cancelled", "set_ended", "approval_needed"] },
@@ -528,7 +530,9 @@ export class MockWorkbench implements WorkbenchApi {
   private scriptSwitches(): ScriptSwitchesOut {
     const state = this.policyForcesAgentApproval ? "forced_by_policy"
       : this.currentSettings.agent_script_approval ? "on" : "off";
-    return { agent_script_approval: state, policy_problem: null };
+    const scripts = this.policySwitchesScriptsOff ? "off_by_policy"
+      : this.currentSettings.script_jobs ? "on" : "off";
+    return { script_jobs: scripts, agent_script_approval: state, policy_problem: null };
   }
 
   /** Check that the approval of agent scripts may be turned off, as the service does for this window. */
@@ -537,6 +541,16 @@ export class MockWorkbench implements WorkbenchApi {
       throw new ApiError(409, "The administrator of this computer requires the approval of scripts that agents " +
         "submit, so it cannot be turned off.", "agent_script_approval_forced_by_policy");
     }
+  }
+
+  async setScriptJobs(enabled: boolean): Promise<ScriptSwitchesOut> {
+    this.ready();
+    if (enabled && this.policySwitchesScriptsOff) {
+      throw new ApiError(409, "The administrator of this computer switched script jobs off, so they cannot be " +
+        "switched on.", "script_jobs_off_by_policy");
+    }
+    this.currentSettings = { ...this.currentSettings, script_jobs: enabled };
+    return this.scriptSwitches();
   }
 
   async setAgentScriptApproval(enabled: boolean): Promise<ScriptSwitchesOut> {

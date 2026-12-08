@@ -1,5 +1,5 @@
-"""The administrator's policy file, which can force the approval of scripts that agents submit
-on this computer. The researcher's settings cannot override it.
+"""The administrator's policy file, which can switch script jobs off and force the approval of
+scripts that agents submit on this computer. The researcher's settings cannot override it.
 
 The file is JSON at a fixed path per platform (POLICY_PATHS), which only an administrator can
 write on a computer set up as its owner intends. The service reads it when it starts. A missing
@@ -24,6 +24,10 @@ POLICY_PATHS = {"win32": r"%ProgramData%\Quachem\policy.json",
                 "darwin": "/Library/Application Support/Quachem/policy.json",
                 "linux": "/etc/quachem/policy.json"}
 
+OFF_IN_SETTINGS = "Script jobs are switched off in Settings"
+OFF_BY_POLICY = "Script jobs are switched off on this computer by its administrator"
+
+ScriptJobsState = Literal["on", "off", "off_by_policy"]
 AgentApprovalState = Literal["on", "off", "forced_by_policy"]
 
 
@@ -31,13 +35,15 @@ class Policy(BaseModel):
     # extra="ignore", so a policy file written for a newer workbench still reads.
     model_config = ConfigDict(frozen=True, extra="ignore")
 
+    # False switches script jobs off; the researcher cannot switch them on.
+    script_jobs: bool = True
     # True forces the approval of scripts that agents submit; the researcher cannot turn it
     # off. False leaves the choice to the researcher.
     agent_script_approval: bool = False
 
 
 # What an unreadable or invalid policy file means: every restriction it could make.
-STRICTEST = Policy(agent_script_approval=True)
+STRICTEST = Policy(script_jobs=False, agent_script_approval=True)
 
 
 def policy_path(platform: str = sys.platform, environ: Mapping[str, str] = os.environ) -> Path:
@@ -72,6 +78,12 @@ def load_policy(path: Path | None = None) -> tuple[Policy, str | None]:
                            f"({exc.error_count()} errors)")
 
 
+def script_jobs_state(settings: Settings, policy: Policy) -> ScriptJobsState:
+    if not policy.script_jobs:
+        return "off_by_policy"
+    return "on" if settings.script_jobs else "off"
+
+
 def agent_approval_state(settings: Settings, policy: Policy) -> AgentApprovalState:
     if policy.agent_script_approval:
         return "forced_by_policy"
@@ -80,5 +92,8 @@ def agent_approval_state(settings: Settings, policy: Policy) -> AgentApprovalSta
 
 def script_rules(settings: Settings, policy: Policy) -> ScriptRules:
     """The rules the job manager applies to script jobs (jobs/approval.py, ScriptRules)."""
-    return ScriptRules(agent_approval=agent_approval_state(settings, policy) != "off",
+    off = {"on": None, "off": OFF_IN_SETTINGS,
+           "off_by_policy": OFF_BY_POLICY}[script_jobs_state(settings, policy)]
+    return ScriptRules(off_reason=off,
+                       agent_approval=agent_approval_state(settings, policy) != "off",
                        limits=settings.approval)

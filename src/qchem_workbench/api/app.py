@@ -93,7 +93,7 @@ from ..service.audit import record_change
 from ..service.auth import TooManyCodes, UnsafeTokenFile, health_proof
 from ..service.home import default_projects_folder, default_projects_root
 from ..service.notify import KeyringUnavailable
-from ..service.policy import agent_approval_state
+from ..service.policy import agent_approval_state, script_jobs_state
 from ..service.settings import Settings, SettingsError
 from ..storage.annotations import RecordTooLarge, StaleRecord, UvVisAnnotationStore
 from ..storage.base import CorruptRecord, NotFound, ProjectExists, StorageFull
@@ -619,7 +619,8 @@ def service_status(ctx: Ctx, who: Who) -> ServiceOut:
 
 def _script_switches(ctx: ApiContext) -> ScriptSwitchesOut:
     settings = ctx.settings.load()
-    return ScriptSwitchesOut(agent_script_approval=agent_approval_state(settings, ctx.policy),
+    return ScriptSwitchesOut(script_jobs=script_jobs_state(settings, ctx.policy),
+                             agent_script_approval=agent_approval_state(settings, ctx.policy),
                              policy_problem=ctx.policy_problem)
 
 
@@ -1403,6 +1404,31 @@ def approve_submission(submission_id: str, ctx: Ctx, who: Browser,
     views = ctx.manager.approve_submission(submission_id, route=who.route, actor=who.actor,
                                            before=_stop_asking(ctx, who, body))
     return job_outs(views, ctx.storage)
+
+
+SCRIPT_JOBS_ON_REFUSED = ("Only the researcher, in the workbench window, can switch script "
+                          "jobs on; run qcw open to open the window. Any credential can switch "
+                          "them off.")
+SCRIPT_JOBS_OFF_BY_POLICY = ("The administrator of this computer switched script jobs off, so "
+                             "they cannot be switched on.")
+
+
+@router.put("/settings/script-jobs", response_model=ScriptSwitchesOut,
+            responses=errors(403, 409, 413, 507))
+def set_script_jobs(body: EnabledIn, ctx: Ctx, who: Who) -> ScriptSwitchesOut:
+    """Switch script jobs on or off. Any credential may switch them off. Only a browser session
+    may switch them on (403 otherwise), and not while the administrator's policy file switches
+    them off (409, script_jobs_off_by_policy). While they are off, a script submission is
+    refused and a queued script job waits; a running one continues."""
+    if body.enabled:
+        if who.scope != "browser":
+            raise HTTPException(403, SCRIPT_JOBS_ON_REFUSED)
+        if not ctx.policy.script_jobs:
+            raise StateConflict(SCRIPT_JOBS_OFF_BY_POLICY, "script_jobs_off_by_policy")
+    ctx.settings.update(script_jobs=body.enabled)
+    record_change(ctx.home.changes, route=who.route, actor=who.actor, kind="script-jobs",
+                  data={"enabled": body.enabled})
+    return _script_switches(ctx)
 
 
 @router.put("/settings/agent-script-approval", response_model=ScriptSwitchesOut,

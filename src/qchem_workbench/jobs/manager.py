@@ -246,8 +246,8 @@ class JobManager:
                  free_bytes: Callable[[Path], int] = _free_bytes, tick_seconds: float = 5.0,
                  script_rules: Callable[[], ScriptRules] = ScriptRules):
         self.storage = storage
-        # The rules for script jobs now (service/policy.py, script_rules): which script
-        # submissions wait for approval. The manager applies
+        # The rules for script jobs now (service/policy.py, script_rules): whether they are
+        # switched off, and which script submissions wait for approval. The manager applies
         # them to every script submission and every pass, whatever route a job came by.
         self.script_rules = script_rules
         self.executors = dict(executors)
@@ -650,6 +650,8 @@ class JobManager:
             submission_reasons, skipped = request.submission_reasons, None
             if request.script is not None:
                 rules = self.script_rules()
+                if rules.off_reason is not None:
+                    raise StateConflict(rules.off_reason, "script_jobs_off")
                 submission_reasons = tuple(dict.fromkeys((*submission_reasons, *script_reasons(
                     request.route, request.actor, rules.limits,
                     agent_approval=rules.agent_approval))))
@@ -1522,6 +1524,16 @@ class JobManager:
                    f"Job {name}, which this job depends on, {what}, so this job did not start.",
                    dependency_id=dep_id)
 
+    def _scripts_off(self) -> str | None:
+        """Why script jobs may not start now, or None while they are switched on. A job that
+        has started keeps running. Rules that cannot be read hold script jobs, with the
+        reason."""
+        try:
+            return self.script_rules().off_reason
+        except Exception as exc:  # noqa: BLE001 - any failure holds scripts rather than start them
+            log.exception("the rules for script jobs could not be read")
+            return f"Script jobs wait because the workbench could not read their rules ({exc})."
+
     def _start_eligible(self) -> None:
         now = self._clock()
         with self._locked():
@@ -1535,8 +1547,10 @@ class JobManager:
         # A job that waits for approval, for a later start time (unless its target holds
         # delayed starts itself) or for an interactive login cannot start on this pass, so it
         # does not cause a probe.
+        scripts_off = self._scripts_off()
         wanted = sorted({s.target for s, st in queued
-                         if st.approval != "pending" and target_holds[s.job_id] is None and (
+                         if st.approval != "pending" and target_holds[s.job_id] is None
+                         and (s.script is None or scripts_off is None) and (
                              st.not_before is None or st.not_before <= now
                              or getattr(self.executors.get(s.target), "owns_delayed_start",
                                         False))})
@@ -1567,7 +1581,8 @@ class JobManager:
                                     wants_gpu=job_wants_gpu(s.calculation, s.script),
                                     disk_ok=disk_ok[(s.project_id, s.target)],
                                     target_hold=(target_holds[s.job_id] if s.job_id in
-                                                 target_holds else self._start_hold(s)))
+                                                 target_holds else self._start_hold(s)),
+                                    script_off=scripts_off if s.script is not None else None)
                           for s, st in queued]
             result = plan(now, candidates, self._target_views(rows, probes),
                           dependencies, tz=self._tz)

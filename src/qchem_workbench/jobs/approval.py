@@ -113,8 +113,10 @@ def script_reasons(route: Route, actor: str | None, limits: ApprovalLimits, *,
 @dataclass(frozen=True)
 class ScriptRules:
     """The rules for script jobs that hold at one moment, from the settings and the policy file
-    (service/policy.py, script_rules). The defaults are the strictest a researcher's settings
-    give: approval of agent scripts on."""
+    (service/policy.py, script_rules). The defaults are those of the settings: script jobs on,
+    and the approval of agent scripts on."""
 
+    # The sentence that says script jobs are switched off, or None while they are on.
+    off_reason: str | None = None
     agent_approval: bool = True
     limits: ApprovalLimits = ApprovalLimits()

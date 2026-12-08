@@ -200,6 +200,11 @@
           "title": "Schema Version",
           "type": "integer"
         },
+        "script_jobs": {
+          "default": true,
+          "title": "Script Jobs",
+          "type": "boolean"
+        },
         "start_mode": {
           "default": "none",
           "enum": [

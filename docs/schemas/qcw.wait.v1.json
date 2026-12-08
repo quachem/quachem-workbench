@@ -14,7 +14,8 @@
             "target_full",
             "gpu_busy",
             "gpu_unavailable",
-            "interactive_login"
+            "interactive_login",
+            "script_jobs_off"
           ],
           "title": "Code",
           "type": "string"

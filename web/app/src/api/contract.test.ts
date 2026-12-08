@@ -191,6 +191,7 @@ describe("the mock API answers as the contract says", () => {
       targets_requiring_approval: [], scripts_from_cli: false }),
     approvals: () => api.approvals(),
     setAgentScriptApproval: () => api.setAgentScriptApproval(true),
+    setScriptJobs: () => api.setScriptJobs(false),
     approve: () => api.approve("job-awaiting"),
     approveSubmission: () => api.approveSubmission(
       api.submitFromCommandLine("claude-code", [{ name: "big pair a", atoms: 90 }, { name: "big pair b", atoms: 90 }]).jobs[0]!.submission_id!),

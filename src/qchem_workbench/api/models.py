@@ -50,7 +50,7 @@ from ..jobs.manager import Confirmation, JobView
 from ..jobs.model import Approval, JobFailure, JobState, LateStart, Outcome, Route, StateEntry
 from ..jobs.scheduler import HoldCode
 from ..jobs.targets import LOCAL_IMAGE_PATTERN, RemoteConfig, TargetConfig
-from ..service.policy import AgentApprovalState
+from ..service.policy import AgentApprovalState, ScriptJobsState
 from ..service.settings import NotificationSettings
 from ..service.settings import Settings as Settings  # re-exported for the contract tests
 from ..storage.annotations import (
@@ -133,7 +133,8 @@ Priority = Annotated[int, Field(ge=-MAX_PRIORITY, le=MAX_PRIORITY)]
 
 ErrorReason = Literal["not_ready", "settings_unusable", "keyring_unavailable",
                       "engine_unavailable", "storage_full", "editor_sessions_full",
-                      "agent_script_approval_forced_by_policy"]
+                      "agent_script_approval_forced_by_policy", "script_jobs_off",
+                      "script_jobs_off_by_policy"]
 
 
 class ErrorOut(BaseModel):
@@ -152,7 +153,10 @@ class ErrorOut(BaseModel):
         "storage_full (a disk is full), editor_sessions_full (every editor session slot holds a "
         "session used in the last 30 minutes). Why a 409 happened: "
         "agent_script_approval_forced_by_policy (the administrator's policy file requires the "
-        "approval of scripts that agents submit). Absent on other errors."))
+        "approval of scripts that agents submit), script_jobs_off (a script job was submitted "
+        "while script jobs are switched off in Settings or by the policy file), "
+        "script_jobs_off_by_policy (the policy file switches script jobs off, so they cannot be "
+        "switched on). Absent on other errors."))
 
 
 # ---------------------------------------------------------------------------------------------
@@ -968,6 +972,11 @@ class SettingsPatch(BaseModel):
 class ScriptSwitchesOut(BaseModel):
     """The settings for script jobs as they apply now, after the administrator's policy file."""
 
+    script_jobs: ScriptJobsState = Field(description=(
+        "on: script jobs are accepted and run. off: the researcher switched them off in "
+        "Settings. off_by_policy: the administrator's policy file switches them off, whatever "
+        "the researcher's setting says. While they are off, a script submission is refused "
+        "with 409 and a queued script job waits; a running one continues."))
     agent_script_approval: AgentApprovalState = Field(description=(
         "on: a script that a request with an actor label submits waits for the researcher's "
         "approval. off: the researcher turned that approval off. forced_by_policy: the "

@@ -260,6 +260,9 @@ export class HttpWorkbench implements WorkbenchApi {
   setAgentScriptApproval(enabled: boolean): Promise<ScriptSwitchesOut> {
     return this.call(() => this.client.PUT("/api/v1/settings/agent-script-approval", { body: { enabled } }));
   }
+  setScriptJobs(enabled: boolean): Promise<ScriptSwitchesOut> {
+    return this.call(() => this.client.PUT("/api/v1/settings/script-jobs", { body: { enabled } }));
+  }
   reject(job_id: string): Promise<JobOut> {
     return this.call(() => this.client.POST("/api/v1/approvals/{job_id}/reject", { params: { path: { job_id } } }));
   }
