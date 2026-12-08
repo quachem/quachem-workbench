@@ -4,8 +4,11 @@ The runner calls this in a child process, because CUDA reads CUDA_LAUNCH_BLOCKIN
 creates a context: the parent must decide the launch mode before it imports CuPy itself.
 """
 
+import importlib.util
 import json
+import platform
 
+from qchem_workbench.core.gpu import NO_GPU_SUPPORT
 from qchem_workbench.runner.patches import installed_patches
 
 
@@ -18,6 +21,13 @@ def _patches() -> dict:
 
 
 def main() -> None:
+    # An image without GPU4PySCF (the arm64 CPU image) cannot run GPU jobs whatever GPU the
+    # machine has. find_spec looks for the package without importing it, because the import
+    # starts CUDA.
+    if importlib.util.find_spec("gpu4pyscf") is None:
+        print(json.dumps({"available": False, "reason": f"{NO_GPU_SUPPORT} for "
+                          f"{platform.machine()}; the GH200 image has"}))
+        return
     try:
         import cupy as cp
 
