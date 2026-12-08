@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from ..core.calculation import ResolvedCalculation
 from ..core.edit_history import EditHistory
 from ..core.molecule import Molecule
+from ..core.validation_status import UnvalidatedCapability, unvalidated_capabilities
 
 # Who asked for a job or an edit: the credential the request carried decides (Plan 2b).
 Route = Literal["cli", "interface"]
@@ -85,6 +86,16 @@ class JobSpec(BaseModel):
     # adds it to the result's provenance when it serves or exports the result; the job bundle does
     # not carry it (core/edit_history.py).
     edit: EditHistory | None = None
+    # The capabilities the job uses that validation had not shown correct when it was submitted,
+    # each with its note (core/validation_status.py). None for a job recorded before the field
+    # existed; unvalidated_notes() works its list out then.
+    unvalidated: tuple[UnvalidatedCapability, ...] | None = None
+
+    def unvalidated_notes(self) -> tuple[UnvalidatedCapability, ...]:
+        if self.unvalidated is not None:
+            return self.unvalidated
+        return unvalidated_capabilities(self.calculation, self.molecule.elements,
+                                        (self.molecule.charge,))
 
     @model_validator(mode="after")
     def _aware_times(self) -> "JobSpec":

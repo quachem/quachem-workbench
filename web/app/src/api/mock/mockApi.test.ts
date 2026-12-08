@@ -26,8 +26,9 @@ describe("the mock API", () => {
   it("reads the molecules and task of an input built by the interface", () => {
     expect(readSubmittedInput('[calculation]\ntask = "opt"\nmethod = "hf"\n\n[[molecule]]\n' +
       'name = "a"\nsmiles = "CC=O"\n\n[[molecule]]\nname = "b"\nxyz = "O 0 0 0\\nH 0 0 1"\n'))
-      .toEqual({ task: "opt", method: "hf", basis: null, uvVis: false, uvVisDisplay: null, molecules: [
-        { name: "a", smiles: "CC=O", atoms: 1 }, { name: "b", smiles: null, atoms: 2 }] });
+      .toEqual({ task: "opt", method: "hf", basis: null, uvVis: false, uvVisDisplay: null, solvent: null, molecules: [
+        { name: "a", smiles: "CC=O", xyz: null, charge: null, atoms: 1 },
+        { name: "b", smiles: null, xyz: "O 0 0 0\nH 0 0 1", charge: null, atoms: 2 }] });
   });
 
   it("lists the C2H4O isomers as one entry counting three finished jobs when grouped", async () => {
@@ -451,7 +452,9 @@ describe("the seeded UV-Vis job", () => {
     expect(out.summary.stand_in).toBe(true);
     expect(out.summary.methods_paragraph).toContain("No calculation was run");
     expect(out.summary.warnings).toEqual(["These are vertical excitations in a continuum model of ethanol. " +
-      "Vibronic structure and specific interactions with the solvent, such as hydrogen bonds, are not modelled."]);
+      "Vibronic structure and specific interactions with the solvent, such as hydrogen bonds, are not modelled.",
+      "Thermochemistry is unvalidated. Please check your work.", "IR intensities are unvalidated. Please check your work.",
+      "UV-Vis spectra are unvalidated. Please check your work.", "Solvent models are unvalidated. Please check your work."]);
     const block = out.result.excited_states!;
     expect([block.solvation!.solvent, block.states.length, block.states[0]!.energy_ev]).toEqual(["ethanol", 10, 4]);
   });

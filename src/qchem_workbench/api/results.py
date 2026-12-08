@@ -232,7 +232,8 @@ def paper_entry(ctx, job_id: str, result: Result | None) -> PaperEntry:
     return PaperEntry(job_id=job_id, name=spec.name, task=calc.task.value,
                       method=method, basis=basis, result=result,
                       provisional_defaults=tuple(calc.provisional_defaults()),
-                      annotations=annotations, offers=offers, uv_vis=uv_vis)
+                      annotations=annotations, offers=offers, uv_vis=uv_vis,
+                      unvalidated=tuple(u.note for u in spec.unvalidated_notes()))
 
 
 def paper_download(stem: str, archive: PaperArchive) -> ZipDownload:
