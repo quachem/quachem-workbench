@@ -60,7 +60,7 @@ The [roadmap](https://quachem.org/roadmap/) has the details and what has changed
 
 ## Validation and chemistry review
 
-The validation suite compares the workbench with the Psi4 test suite, published GMTKN55 results and reference values, and the NIST Shimanouchi and CCCBDB data. Its first full run, made on 27 and 28 November 2026 on one RTX 3070, is published in docs/evidence/2026-11-28-validation-workstation with its open findings. Chemists can review every default in docs/chemist-review.md or on the [chemistry review page](https://quachem.org/docs/chemistry-review/).
+The validation suite compares the workbench with the Psi4 test suite, published GMTKN55 results and reference values, and the NIST Shimanouchi and CCCBDB data. Its first full run, made on 27 and 28 November 2026 on one RTX 3070, is published in docs/evidence/2026-11-28-validation-workstation with its open findings. If you are a chemist, you can help by answering one short question about a default on the [chemistry review page](https://quachem.org/docs/chemistry-review/), and docs/chemist-review.md gives every default in full.
 
 ## Development
 
