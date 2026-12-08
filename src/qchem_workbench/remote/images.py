@@ -90,7 +90,16 @@ IMAGE_CACHE = "image.json"
 BUILD_STATE = "image-build.json"
 SHA256_TIMEOUT_SECONDS = 600.0
 # Provisional (docs/decisions.md, "Engine images on remote targets").
-BUILD_CPUS, BUILD_MEMORY, BUILD_TIME = 4, "8G", "2:00:00"
+BUILD_CPUS, BUILD_MEMORY, BUILD_TIME = 4, "16G", "2:00:00"
+# The most memory mksquashfs may use for its caches and queues (its -mem option). Without it,
+# mksquashfs 4.6 plans for a quarter of the node's physical memory, not the job's, and Slurm
+# killed a 6.4 GB engine image's build at its 8 GB limit on a node with 128 GB
+# (docs/evidence/2026-12-08-eureka-uv-vis). Provisional.
+MKSQUASHFS_MEMORY = "4G"
+# How much of a failed build job's output the workbench copies back into the target's folder.
+LOG_TAIL_BYTES = 64 << 10
+# Exit code 137 (SIGKILL), which Slurm's out-of-memory kill gives the build script.
+KILLED_EXIT = "137"
 # Provisional: an upload of the image fails only when no bytes move for this long.
 UPLOAD_IDLE_SECONDS = 120.0
 CHUNK_BYTES = 1 << 20
@@ -449,7 +458,7 @@ def _enroot_build_script(root: str, token: str, image_id: str, tar: str, env: st
         f'    && echo {image_id} > "$ROOTFS/qcw-image" \\',
         '    && mkdir -p "$ROOTFS/bundle" "$ROOTFS/cache" \\',
         f'    && mksquashfs "$ROOTFS" {sqsh}.partial -noappend -all-root -comp zstd '
-        f"-processors {BUILD_CPUS}",
+        f"-processors {BUILD_CPUS} -mem {MKSQUASHFS_MEMORY}",
         "  rc=$?",
         "fi",
         *_finish(root, token, image_id, sqsh, f"{tar} {env}"),
@@ -1051,8 +1060,9 @@ class ImageProvisioner:
                           **kept)
             if code is not None:
                 if code != "0":
-                    return self._set(name, "failed", self._build_failed(name, code, host,
-                                                                        log_file),
+                    return self._set(name, "failed",
+                                     self._build_failed(name, code, host, log_file) +
+                                     self._copied_log(name, log_file, token),
                                      reference=sif)
                 return self._record_ready(name, host, sif, image_id)
             if ended is None:
@@ -1070,12 +1080,29 @@ class ImageProvisioner:
                            f"The image build job {build_job} on {host} was cancelled outside "
                            "the workbench before it finished. Build the image again.")
                 return self._set(name, "cancelled", message, **kept)
-            limit = (f" (its time limit is {BUILD_TIME})" if ended.state == "TIMEOUT"
-                     else "")
+            limit = {"TIMEOUT": f" (its time limit is {BUILD_TIME})",
+                     "OUT_OF_MEMORY": f" (it asks Slurm for {BUILD_MEMORY} of memory)"}.get(
+                ended.state, "")
             return self._set(name, "failed",
                              f"The image build job {build_job} on {host} ended as "
                              f"{ended.state} before the build finished{limit}. Its output is "
-                             f"in {log_file}. Build the image again.", **kept)
+                             f"in {log_file}. Build the image again."
+                             + self._copied_log(name, log_file, token), **kept)
+
+    def _copied_log(self, name: str, log_file: str, token: str) -> str:
+        """Copy the end of a failed build's output into the target's folder, so it can be read
+        without a login of one's own, and name the copy; "" when it cannot be read."""
+        try:
+            result = self.hub.run(name, ["tail", "-c", str(LOG_TAIL_BYTES), log_file],
+                                  agent=False, interactive_only=True)
+        except Exception as exc:  # the login dropped: the message still names the remote file
+            log.warning("could not copy the image build log %s: %s", log_file, exc)
+            return ""
+        if result.exit_status != 0:
+            return ""
+        local = self.hub.target_dir(name) / f"image-build-{token}.out"
+        _write(local, result.text)
+        return f" The workbench copied the end of that output to {local}."
 
     def _build_failed(self, name: str, code: str, host: str, log_file: str) -> str:
         if self.hub.config(name).remote.runtime != "enroot":
@@ -1090,8 +1117,11 @@ class ImageProvisioner:
             return (f"The image's environment file on {host} holds a line that is not a plain "
                     f"NAME=value pair, so the build stopped. Its output is in {log_file}. Build "
                     "the image again.")
-        return (f"The enroot image build exited with code {code} on {host}. Its output is in "
-                f"{log_file}.")
+        killed = (f" Code {KILLED_EXIT} means it was killed, which Slurm does when a job "
+                  f"uses more than its memory ({BUILD_MEMORY} for an image build)."
+                  if code == KILLED_EXIT else "")
+        return (f"The enroot image build exited with code {code} on {host}.{killed} Its output "
+                f"is in {log_file}.")
 
     @staticmethod
     def _building_message(sif: str, host: str, build_job: str | None) -> str:

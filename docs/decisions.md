@@ -335,7 +335,7 @@ A job with any actor label never uses the automation host, and a labelled reques
 
 ### Engine images on remote targets
 
-Apptainer builds run in a Slurm job, because login nodes are shared. The build job asks for 4 CPUs, 8 GB of memory and 2 hours (`BUILD_CPUS, BUILD_MEMORY, BUILD_TIME` in `remote/images.py`, provisional), and neither the code nor its history records a reason for these values. The image file (a SIF, or a `.sqsh` for enroot) is named by the Docker image ID, so a cluster result names the same image as a local one, and its size, time and SHA-256 are checked before each job.
+Apptainer builds run in a Slurm job, because login nodes are shared. The build job asks for 4 CPUs, 16 GB of memory and 2 hours (`BUILD_CPUS, BUILD_MEMORY, BUILD_TIME` in `remote/images.py`, provisional). The CPUs and time have no recorded reason. The memory was 8 GB until an enroot build of the 6.4 GB engine image was killed at that limit on 8 December 2026: mksquashfs plans its caches from the node's physical memory, not the job's, so the build now caps it with `-mem 4G` (`MKSQUASHFS_MEMORY`) and asks for 16 GB (`docs/evidence/2026-12-08-eureka-uv-vis`). When a build fails, the workbench copies the last 64 KB of its output into the target's folder and names the copy in the failure message, so the log can be read without a login of one's own. The image file (a SIF, or a `.sqsh` for enroot) is named by the Docker image ID, so a cluster result names the same image as a local one, and its size, time and SHA-256 are checked before each job.
 
 ### Pyxis and enroot on Slurm
 
