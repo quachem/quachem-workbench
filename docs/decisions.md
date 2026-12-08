@@ -112,6 +112,8 @@ The suite downloads each file from its source when it runs, checks it against th
 | Shimanouchi, NSRDS-NBS 39, 1972 ([PDF](https://nvlpubs.nist.gov/nistpubs/Legacy/NSRDS/nbsnsrds39.pdf)) | Tier C fundamentals | A committed transcription with table and page per value, checked against the PDF's text by `check-shimanouchi`. |
 | NIST CCCBDB, SRD 101, Release 22 ([doi:10.18434/T47C7Z](https://doi.org/10.18434/T47C7Z)) | Tier C geometries and dipoles | No bulk download. Pages are read 15 s apart, because Cloudflare blocked 2 s, and cached with checksums. |
 | Tikhonov et al., ChemPhysChem 2024, 25, e202400547 ([PMC](https://pmc.ncbi.nlm.nih.gov/articles/PMC11614367/)) | Published scale factors | CC BY 4.0, computed with ORCA 5. |
+| L7, Sedlak et al., J. Chem. Theory Comput. 2013, 9, 3364 ([BEGDB dataset 40](http://www.begdb.org/index.php?action=oneDataset&id=40)) | Queued tier B, 48 to 112 atoms | BEGDB's [terms](http://www.begdb.org/index.php?action=license) release the data free of copyright restrictions, to be redistributed only with full reference. Served over HTTP only; the domain begdb.com now holds an unrelated site. BEGDB builds its archive on request, so `l7.toml` pins each XYZ file's SHA-256 and holds the transcribed reference energies. |
+| S30L, Sure and Grimme, J. Chem. Theory Comput. 2015, 11, 3785 ([repository](https://github.com/grimme-lab/benchmark-S30L/tree/71dadff95584512c864e6b2c3d8d09ea676a6b9d), commit `71dadff9`) | Queued tier B, 69 to 205 atoms | No licence stated. Fetched from the pinned commit and cited. The publisher's supporting information refuses automated downloads. |
 | GPU4PySCF's [Psi4 comparison](https://github.com/pyscf/gpu4pyscf/blob/master/benchmarks/df/df_pyscf_psi4.md) | Basis of the cross-code DFT tolerance | Apache-2.0. |
 
 For a chemist checking the numbers:
@@ -123,11 +125,26 @@ For a chemist checking the numbers:
 - **PBE0 basis.** The six subsets used plain def2-QZVP, by the paper's computational details.
 - **Shimanouchi flags.** The transcription follows what the table prints, so allene ν4 enters the fit though IR-inactive in D2d, CO2 ν1 (a deperturbed Fermi-resonance value) stays, and dimethyl ether ν16 (liquid Raman only) is excluded. Methylamine and acetaldehyde have no CCCBDB coordinates and compare no geometry.
 
+### Large-molecule validation is queued
+
+So far, the published tiers cover molecules of up to 36 atoms (GMTKN55 Amino20x4). The developer approved on 2026-12-08 a larger tier B, defined in `validation/large.py` and `QUEUED_LARGE` in `profiles.py` but run by no profile yet. The registry entry "Molecules of more than 36 atoms" lists it as queued, and a job on a larger molecule carries that note.
+
+| Set | Atoms | Reactions | Reference |
+|---|---|---|---|
+| GMTKN55 PCONF21 | 37 to 43 | 18 | GMTKN55 reference energies (peptide conformers) |
+| GMTKN55 MCONF | 33 | 51 | GMTKN55 reference energies (melatonin conformers) |
+| L7 | 48 to 112 | 7 | QCISD(T)/CBS, and CCSD(T)/CBS for GCGC, counterpoise-corrected interaction energies |
+| S30L | 69 to 205 | 30 | Empirical gas-phase association energies, back-corrected from experiment with computed thermostatistical and solvation terms; charges −1 to +4 |
+
+- **Suited to a GPU.** In the GPU benchmark of pull request #43 (`docs/evidence/2026-12-08-gpu-benchmarks`), a 168-atom ωB97X-3c single point ran in 7.3 minutes on one H100, using 3 GB of GPU memory with the GPU 98% busy. These sets will run on a rented data-centre GPU, each run approved by the developer.
+- **Checked on 2026-12-08.** The atom counts were counted from the downloaded files. The suite's loaders read all four sets, and the MCONF PBE0 results page needed one parser fix for a stray line of empty cells.
+- **For the chemist.** BEGDB does not list the L7 fragments; `l7.toml` splits each complex after its first monomer, which matches an independent compilation's fragment files atom for atom. S30L's references are back-corrected from measured free energies in solution, so they carry the error of the computed correction terms as well as the measurement. MCONF is below 36 atoms and is queued with PCONF21 because the specification named them together.
+
 ### Unvalidated features ship with a note
 
 The developer decided on 2026-12-08 that validation no longer gates a feature (`docs/principles.md`). A capability that no published validation report covers ships with the note "<Feature> is unvalidated. Please check your work." wherever a researcher uses it, and its entry in `core/validation_status.py` names the reference data, tier and status of the run that will validate it. [validation-status.md](validation-status.md) is written from that registry, and a test fails when the page differs from it.
 
-- **The seed is conservative.** Validated today: the six methods in their default basis sets and PBE0-D3(BJ)/def2-QZVP single points (tiers A0, A1, B and C of the [workstation run](evidence/2026-11-28-validation-workstation/README.md)), on neutral molecules of H, C, N, O, F, S and Cl. Unvalidated: any other method and basis set, metals, other elements, charged molecules, thermochemistry, IR intensities, UV-Vis spectra, solvent models and custom script jobs.
+- **The seed is conservative.** Validated today: the six methods in their default basis sets and PBE0-D3(BJ)/def2-QZVP single points (tiers A0, A1, B and C of the [workstation run](evidence/2026-11-28-validation-workstation/README.md)), on neutral molecules of H, C, N, O, F, S and Cl. Unvalidated: any other method and basis set, metals, other elements, charged molecules, molecules of more than 36 atoms, thermochemistry, IR intensities, UV-Vis spectra, solvent models and custom script jobs.
 - **Metals.** The closed-shell check no longer refuses the d block and the lanthanides. A molecule with a metal carries "Metals are unvalidated. Please check your work."
 - **Custom script jobs** carry "Your own scripts are unvalidated. Please check your work." (`custom_script_capabilities`).
 - **Frozen at submission.** The job record keeps the notes it was submitted with, so a later validation run does not change what an earlier job said. A job recorded before the notes existed has its notes worked out from its record when it is shown.

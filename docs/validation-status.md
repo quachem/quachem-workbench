@@ -2,7 +2,7 @@
 
 This page lists every capability of the workbench with its validation status. The workbench writes it from `src/qchem_workbench/core/validation_status.py`; regenerate it with `python -m uv run python -m qchem_workbench.core.validation_status docs/validation-status.md`.
 
-A capability is validated when a published validation report compares it with reference data. A job that uses any other capability carries the note "<Feature> is unvalidated. Please check your work." on the New job form, the approval screen, the job page, the result's warnings and the command line (`docs/principles.md`, "Claims and evidence"). The validated entries cover gas-phase closed-shell molecules computed with the default numerical settings.
+A capability is validated when a published validation report compares it with reference data. A job that uses any other capability carries the note "<Feature> is unvalidated. Please check your work." on the New job form, the approval screen, the job page, the result's warnings and the command line (`docs/principles.md`, "Claims and evidence"). The validated entries cover gas-phase closed-shell molecules computed with the default numerical settings. So far, they cover molecules of up to 36 atoms.
 
 | Capability | Status | Tier | Reference data | Evidence or plan | Note while unvalidated |
 |---|---|---|---|---|---|
@@ -18,6 +18,7 @@ A capability is validated when a published validation report compares it with re
 | Metals | queued | B | MOR41 closed-shell metal-organic reactions (Dohm et al., J. Chem. Theory Comput. 2018, 14, 2596) | Add the MOR41 reactions to tier B | Metals are unvalidated. Please check your work. |
 | Molecules with other elements | queued | B | GMTKN55 HEAVY28 and HEAVYSB11 (heavier main-group elements) | Add HEAVY28 and HEAVYSB11 to tier B | Molecules with other elements are unvalidated. Please check your work. |
 | Charged molecules | queued | B | GMTKN55 PA26 proton affinities (closed-shell cations) | Add PA26 to tier B | Charged molecules are unvalidated. Please check your work. |
+| Molecules of more than 36 atoms | queued | B | GMTKN55 PCONF21 (37 to 43 atoms) and MCONF (33 atoms); L7 large non-covalent complexes, 48 to 112 atoms (Sedlak et al., J. Chem. Theory Comput. 2013, 9, 3364); S30L host-guest complexes, 69 to 205 atoms (Sure and Grimme, J. Chem. Theory Comput. 2015, 11, 3785) | Run tier B on PCONF21, MCONF, L7 and S30L on a data-centre GPU (validation/large.py) | Molecules of more than 36 atoms are unvalidated. Please check your work. |
 | Thermochemistry | queued | C | NIST CCCBDB experimental entropies and heat capacities | Compare RRHO entropies and heat capacities in tier C | Thermochemistry is unvalidated. Please check your work. |
 | IR intensities | queued | C | NIST CCCBDB experimental IR intensities | Compare computed intensities in tier C | IR intensities are unvalidated. Please check your work. |
 | UV-Vis spectra | queued | A1 and C | Sarkar et al. 2021 TD-DFT excitation energies on QUESTDB geometries; Jacquemin et al. 2009 measured band maxima | Run the UV-Vis tiers of docs/decisions.md, "UV-Vis references and their programs" | UV-Vis spectra are unvalidated. Please check your work. |

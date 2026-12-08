@@ -258,7 +258,8 @@ export function readSubmittedInput(text: string): { task: Task; method: string |
 function inputNotes(input: ReturnType<typeof readSubmittedInput>, molecules: readonly SubmittedMolecule[]): UnvalidatedCapability[] {
   const read = molecules.map((m) => roughElements(m));
   return mockUnvalidated({ task: input.task, method: input.method, basis: input.basis, uvVis: input.uvVis, solvent: input.solvent,
-    elements: read.flatMap((r) => r.elements), charges: read.map((r, i) => molecules[i]!.charge ?? r.charge) });
+    elements: read.flatMap((r) => r.elements), charges: read.map((r, i) => molecules[i]!.charge ?? r.charge),
+    atomCounts: read.map((r) => r.elements.length) });
 }
 
 /** Which stored result a submitted molecule finishes with. */
