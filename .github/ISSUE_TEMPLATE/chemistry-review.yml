@@ -1,12 +1,12 @@
 name: Chemistry review
 description: Answer one question about a chemistry default, or tell us a result looks wrong.
-title: "Chemistry review: "
+title: "Chemistry check: "
 labels: ["chemistry review"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thank you for helping. One check is plenty, and a short answer is fine. This issue is public, and the project credits you by name on the [chemistry review page](https://quachem.org/docs/chemistry-review/) and beside the setting in the project's decision record.
+        Thank you for helping. One check is plenty, and a short answer is fine. This issue is public, and the project credits you by name on the [chemistry check page](https://quachem.org/check/) and beside the setting in the project's decision record.
   - type: input
     id: item
     attributes:

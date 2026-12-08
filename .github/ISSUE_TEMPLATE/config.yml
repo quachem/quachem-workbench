@@ -4,5 +4,5 @@ contact_links:
     url: https://quachem.org/docs/
     about: Installation, first calculations, remote targets and the command line.
   - name: Chemistry checks
-    url: https://quachem.org/docs/chemistry-review/
+    url: https://quachem.org/check/
     about: Chemistry defaults that need a chemist's check. Answer one or several, with no account needed.
