@@ -6,6 +6,9 @@
 #
 # QCW_ENGINE_TEST_TAG names the image (default qcw-engine-test:dev). Give each worktree its own
 # tag so parallel worktrees never test each other's image.
+# QCW_ENGINE_PLATFORM (for example linux/arm64) builds and runs the image for that platform;
+# without it Docker uses this machine's. QCW_ENGINE_VARIANT (default) and QCW_ENGINE_BUILD_JOBS
+# (2, the parallel compile jobs) are passed to the build as ENGINE_VARIANT and BUILD_JOBS.
 # Runs from all worktrees on this machine take turns through one lock, because they share the
 # GPU and its memory. The lock is a directory under the system temporary folder; a run that
 # finds it held waits, and it reports which process holds it.
@@ -23,7 +26,11 @@ done
 echo "pid $$ in $PWD" > "$lock/owner"
 trap 'rm -rf "$lock"' EXIT
 
-docker build -f container/engine/Dockerfile --target engine-test -t "$tag" .
+platform_args=()
+if [ -n "${QCW_ENGINE_PLATFORM:-}" ]; then platform_args=(--platform "$QCW_ENGINE_PLATFORM"); fi
+docker build -f container/engine/Dockerfile --target engine-test -t "$tag" "${platform_args[@]}" \
+  --build-arg ENGINE_VARIANT="${QCW_ENGINE_VARIANT:-default}" \
+  --build-arg BUILD_JOBS="${QCW_ENGINE_BUILD_JOBS:-2}" .
 gpu_args=()
 if command -v nvidia-smi >/dev/null 2>&1; then gpu_args=(--gpus all); fi
 repo="$PWD"
@@ -33,7 +40,7 @@ for arg in "$@"; do
   case "$arg" in tests/*) paths=() ;; esac
 done
 digest="$(docker image inspect --format '{{.Id}}' "$tag")"
-MSYS_NO_PATHCONV=1 docker run --rm "${gpu_args[@]}" --network none \
+MSYS_NO_PATHCONV=1 docker run --rm "${platform_args[@]}" "${gpu_args[@]}" --network none \
   -v "$repo":/repo -w /repo -e OMP_NUM_THREADS="$(nproc)" \
   -e QCW_IMAGE_REFERENCE="$tag" -e QCW_IMAGE_DIGEST="$digest" \
   "$tag" python -m pytest -p no:cacheprovider "${paths[@]}" "$@"

@@ -261,7 +261,8 @@ The workbench builds its own executors on asyncssh, which runs on all three syst
 
 ### The engine image and the local executor
 
-- Ubuntu packages come from a fixed snapshot and Python packages install with `--require-hashes`, so no build step fetches an unpinned package.
+- Ubuntu packages come from a fixed snapshot and Python packages install with `--require-hashes`, so no build step fetches an unpinned package. The amd64 and arm64 images use the same snapshot URL, because the snapshot service refuses `ubuntu-ports` and its snapshot of the primary archive serves arm64 (`docs/evidence/2026-12-04-arm64-inputs`). Each architecture has its own pinned list, and both lists install `patch`, which the plain Ubuntu base lacks and the PySCF patch step needs.
+- The apt install step turns off TLS peer verification for `snapshot.ubuntu.com` and removes that setting in the same step, because the snapshot redirects to HTTPS and the plain Ubuntu base has no CA certificates until the step installs them. apt still checks the signed `InRelease` with the Ubuntu archive keyring and each package's SHA-256 from the signed indexes.
 - The engine's home and CuPy cache folders have mode 1777, because on Linux the container runs as the researcher's UID.
 - `docker run` names the image by the ID the runner records, so a moved tag cannot make a result name the wrong image.
 - A GPU job waits for a free GPU and never moves to the CPU, so a batch's results come from one numerical path.

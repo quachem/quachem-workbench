@@ -10,13 +10,24 @@
 # prune patch), and the patch file is checked against LIBXC_HOST_MEMORY_PATCH_SHA256.
 # The patch replaces the libxc.so of exactly one wheel: the runtime stage fails unless
 # requirements.lock installed gpu4pyscf-libxc-cuda12x 0.9.0 with its original libxc.so.
+#
+# One Dockerfile builds each engine variant, chosen by BuildKit's TARGETARCH and ENGINE_VARIANT:
+# amd64-default (the CUDA base with GPU4PySCF and the patched Libxc) and arm64-default (plain
+# Ubuntu, CPU only). The stages base-<arch>-<variant> and gpu-<arch>-<variant> hold what differs;
+# an unknown combination fails at FROM because no stage has that name, and BuildKit builds only
+# the stages the chosen variant needs. BUILD_JOBS sets the parallel jobs of every compile, so
+# a build on a 16 GB machine predicts the CI build.
+ARG TARGETARCH
+ARG ENGINE_VARIANT=default
+ARG BUILD_JOBS=2
 ARG LIBXC_HOST_MEMORY_PATCH_SHA256=65d5a04d0f356d508fdbcbbcb60c1e927db15aec14e60229d1d61e81198ee225
 ARG GPU4PYSCF_COMMIT=ec51bd32dcac670abf01a41001239c6b968d6381
 ARG LIBXC_COMMIT=f1eb21e8d6743ed5ba519b8950c1ae02c3f5acd9
 ARG LIBXC_WHEEL_VERSION=0.9.0
 ARG LIBXC_WHEEL_LIBRARY_SHA256=b0aa4652dc95243e4192f73e42c5359f2f16dfc0c307acfd764c89c5478976a9
 
-FROM pyscf/gpu4pyscf-pypa-manylinux2014@sha256:79c24e4a4bc6e577447f7ae0990e52d1fedc5d3344bab753738f2b6821a006f6 AS libxc
+FROM pyscf/gpu4pyscf-pypa-manylinux2014@sha256:79c24e4a4bc6e577447f7ae0990e52d1fedc5d3344bab753738f2b6821a006f6 AS gpu-amd64-default
+ARG BUILD_JOBS
 ARG LIBXC_HOST_MEMORY_PATCH_SHA256
 ARG GPU4PYSCF_COMMIT
 ARG LIBXC_COMMIT
@@ -24,7 +35,9 @@ ARG LIBXC_WHEEL_VERSION
 ARG LIBXC_WHEEL_LIBRARY_SHA256
 ARG CUDA_ARCHITECTURES="70-real;80;90-real;100-real;120-real"
 # The same CUDA environment as gpu4pyscf's builder/build_libxc.sh.
-ENV CUDA_HOME=/usr/local/cuda \
+ENV CMAKE_BUILD_PARALLEL_LEVEL=${BUILD_JOBS} \
+    MAX_JOBS=${BUILD_JOBS} \
+    CUDA_HOME=/usr/local/cuda \
     PATH=/usr/local/cuda/bin:/opt/rh/devtoolset-10/root/usr/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
     LD_LIBRARY_PATH=/usr/local/cuda/lib64
 # A generated archive is not byte-stable, so Libxc is fetched by commit; BuildKit checks the
@@ -45,8 +58,8 @@ RUN cd /build \
       -DENABLE_FORTRAN=OFF -DMAXORDER=3 -DDISABLE_FHC=ON -DENABLE_XHOST:STRING=OFF \
       -DCMAKE_INSTALL_PREFIX=/build/install -DCMAKE_INSTALL_LIBDIR=lib \
       "-DCMAKE_C_CREATE_SHARED_LIBRARY=<CMAKE_C_COMPILER> <CMAKE_SHARED_LIBRARY_C_FLAGS> <LANGUAGE_COMPILE_FLAGS> <LINK_FLAGS> <CMAKE_SHARED_LIBRARY_CREATE_C_FLAGS> -o <TARGET> <OBJECTS> <LINK_LIBRARIES>" \
-      "-DCMAKE_CUDA_ARCHITECTURES=${CUDA_ARCHITECTURES}" \
- && cmake --build build -j "$(nproc)" \
+      "-DCMAKE_CUDA_ARCHITECTURES=${CUDA_ARCHITECTURES}" -DCMAKE_CUDA_FLAGS=--threads=1 \
+ && cmake --build build -j "${BUILD_JOBS}" \
  && cmake --install build \
  && cp -L /build/install/lib/libxc.so /out/libxc.so \
  && cp COPYING /out/sources/libxc-COPYING \
@@ -56,21 +69,58 @@ RUN cd /build \
       "${CUDA_ARCHITECTURES}" "${LIBXC_WHEEL_VERSION}" "${LIBXC_WHEEL_LIBRARY_SHA256}" \
       "$(sha256sum /out/libxc.so | cut -d' ' -f1)" > /out/engine-patches.json
 
-# Base image pinned by digest (spec section 9). The devel variant is required because
-# CuPy 13 compiles kernels at run time and needs the CUDA headers.
-FROM nvidia/cuda:12.6.3-devel-ubuntu24.04@sha256:392c0df7b577ecae17a17f6ba7f2009c217bb4422f8431c053ae9af61a8c148a AS engine
+# Base images pinned by digest (spec section 9). The amd64 image starts from the CUDA devel
+# base, because CuPy 13 compiles kernels at run time and needs the CUDA headers. Its labels
+# name the Libxc patch that the gpu-amd64-default stage builds.
+FROM nvidia/cuda:12.6.3-devel-ubuntu24.04@sha256:392c0df7b577ecae17a17f6ba7f2009c217bb4422f8431c053ae9af61a8c148a AS base-amd64-default
+ARG LIBXC_HOST_MEMORY_PATCH_SHA256
+ARG GPU4PYSCF_COMMIT
+ARG LIBXC_COMMIT
+LABEL org.qchem-workbench.libxc-patch.name="libxc-host-memory" \
+      org.qchem-workbench.libxc-patch.sha256="${LIBXC_HOST_MEMORY_PATCH_SHA256}" \
+      org.qchem-workbench.libxc-patch.source-commit="${GPU4PYSCF_COMMIT}" \
+      org.qchem-workbench.libxc-patch.libxc-commit="${LIBXC_COMMIT}"
+
+# The arm64 CPU image needs no CUDA, so it starts from plain Ubuntu 24.04 (the index digest,
+# whose arm64 manifest docs/evidence/2026-12-04-arm64-inputs records).
+FROM ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 AS base-arm64-default
+
+# The arm64 CPU image has no GPU packages and no Libxc; the PySCF step appends its patch to this
+# record.
+FROM base-arm64-default AS gpu-arm64-default
+RUN mkdir -p /out/sources \
+ && printf '{"schema": "qcw.engine-patches.v1", "patches": []}\n' > /out/engine-patches.json
+
+FROM gpu-${TARGETARCH}-${ENGINE_VARIANT} AS gpu
+
+FROM base-${TARGETARCH}-${ENGINE_VARIANT} AS engine
+ARG TARGETARCH
+ARG ENGINE_VARIANT
 
 # Ubuntu packages come from the Ubuntu snapshot service at a fixed time, so a rebuild installs
-# the same versions (https://snapshot.ubuntu.com). The CUDA apt source is removed because the
-# image installs no CUDA packages beyond the base. apt-packages.txt pins the versions, and
-# tests/engine/test_engine_image.py checks them. pip comes from the pinned python3-venv.
+# the same versions (https://snapshot.ubuntu.com). The snapshot of the primary archive serves
+# both amd64 and arm64, so only the pinned list differs by architecture. The CUDA apt source is
+# removed because the image installs no CUDA packages beyond the base. The lists pin the
+# versions, and tests/engine/test_engine_image.py checks them. pip comes from the pinned
+# python3-venv, and patch applies the PySCF patch below.
+# The snapshot redirects to HTTPS, and plain Ubuntu has no CA certificates until this step
+# installs them, so apt skips TLS peer verification for snapshot.ubuntu.com during this step
+# only. apt still checks the InRelease signature with the Ubuntu archive keyring and each
+# package's SHA-256 from the signed indexes.
 ARG UBUNTU_SNAPSHOT=20261124T000000Z
-COPY container/engine/apt-packages.txt /tmp/apt-packages.txt
-RUN rm -f /etc/apt/sources.list.d/cuda*.list \
- && printf 'Types: deb\nURIs: http://snapshot.ubuntu.com/ubuntu/%s\nSuites: noble noble-updates noble-security\nComponents: main universe\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' "${UBUNTU_SNAPSHOT}" > /etc/apt/sources.list.d/ubuntu.sources \
+COPY container/engine/apt-packages.txt container/engine/apt-packages-arm64.txt /tmp/apt/
+RUN case "${TARGETARCH}" in \
+      amd64) list=/tmp/apt/apt-packages.txt ;; \
+      arm64) list=/tmp/apt/apt-packages-arm64.txt ;; \
+      *) echo "unsupported architecture: ${TARGETARCH}" >&2; exit 1 ;; \
+    esac \
+ && rm -f /etc/apt/sources.list.d/cuda*.list \
+ && printf 'Acquire::https::snapshot.ubuntu.com::Verify-Peer "false";\n' > /etc/apt/apt.conf.d/99-qcw-snapshot \
+ && printf 'Types: deb\nURIs: https://snapshot.ubuntu.com/ubuntu/%s\nSuites: noble noble-updates noble-security\nComponents: main universe\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' "${UBUNTU_SNAPSHOT}" > /etc/apt/sources.list.d/ubuntu.sources \
  && apt-get update \
- && grep -v '^#' /tmp/apt-packages.txt | xargs apt-get install -y --no-install-recommends \
- && rm -rf /var/lib/apt/lists/*
+ && grep -v '^#' "$list" | xargs apt-get install -y --no-install-recommends \
+ && rm -f /etc/apt/apt.conf.d/99-qcw-snapshot \
+ && rm -rf /var/lib/apt/lists/* /tmp/apt
 RUN python3 -m venv /opt/venv
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -84,28 +134,34 @@ RUN pip install --no-cache-dir --require-hashes --no-deps -r /tmp/locks/build.lo
       -r /tmp/locks/requirements.lock \
  && pip check
 
-# The patched Libxc replaces the wheel's libxc.so, but only the libxc.so of the wheel it was
-# built from: the build stops if the lock installed another gpu4pyscf-libxc-cuda12x version or a
-# different library. The record says what was applied, and runner/patches.py reads it to choose
-# the launch mode and checks the installed library against it. Libxc's source, the patches and
-# Libxc's licence are kept beside it, because Libxc is under the MPL 2.0 (docs/decisions.md).
-ARG LIBXC_HOST_MEMORY_PATCH_SHA256
-ARG GPU4PYSCF_COMMIT
-ARG LIBXC_COMMIT
+# In a variant with GPU4PySCF, the patched Libxc replaces the wheel's libxc.so, but only the
+# libxc.so of the wheel it was built from: the build stops if the lock installed another
+# gpu4pyscf-libxc-cuda12x version or a different library. A variant without the patched Libxc
+# must not have GPU4PySCF either. The record says what was applied, and runner/patches.py reads
+# it to choose the launch mode and checks the installed library against it. Libxc's source, the
+# patches and Libxc's licence are kept beside it, because Libxc is under the MPL 2.0
+# (docs/decisions.md). The image records its variant in /opt/qcw/variant.
 ARG LIBXC_WHEEL_VERSION
 ARG LIBXC_WHEEL_LIBRARY_SHA256
-RUN test "$(python -c 'from importlib.metadata import version; print(version("gpu4pyscf-libxc-cuda12x"))')" = "${LIBXC_WHEEL_VERSION}" \
- && echo "${LIBXC_WHEEL_LIBRARY_SHA256}  /opt/venv/lib/python3.12/site-packages/gpu4pyscf/lib/deps/lib/libxc.so" | sha256sum -c -
-COPY --from=libxc /out/libxc.so /opt/venv/lib/python3.12/site-packages/gpu4pyscf/lib/deps/lib/libxc.so
-COPY --from=libxc /out/engine-patches.json /opt/qcw/engine-patches.json
-COPY --from=libxc /out/sources/ /opt/qcw/sources/
+RUN --mount=type=bind,from=gpu,source=/out,target=/gpu \
+    if [ -f /gpu/libxc.so ]; then \
+      test "$(python -c 'from importlib.metadata import version; print(version("gpu4pyscf-libxc-cuda12x"))')" = "${LIBXC_WHEEL_VERSION}" \
+      && echo "${LIBXC_WHEEL_LIBRARY_SHA256}  /opt/venv/lib/python3.12/site-packages/gpu4pyscf/lib/deps/lib/libxc.so" | sha256sum -c - \
+      && cp /gpu/libxc.so /opt/venv/lib/python3.12/site-packages/gpu4pyscf/lib/deps/lib/libxc.so; \
+    else \
+      python -c 'import importlib.util, sys; sys.exit(importlib.util.find_spec("gpu4pyscf") is not None)'; \
+    fi \
+ && mkdir -p /opt/qcw/sources \
+ && cp /gpu/engine-patches.json /opt/qcw/engine-patches.json \
+ && cp -r /gpu/sources/. /opt/qcw/sources/ \
+ && echo "${TARGETARCH}-${ENGINE_VARIANT}" > /opt/qcw/variant
 
 # PySCF's per-root Krylov fallback, patched so that it solves each root's projected system in
 # the eigenvectors of its overlap above lindep (container/engine/patches/; docs/decisions.md,
 # "The engine image patches PySCF's per-root Krylov fallback"). The build stops unless the lock
 # installed pyscf 2.15.1 with the linalg_helper.py that the patch was made against, and unless
 # the patch applies and gives the pinned result. The step adds the patch to the record that
-# the Libxc stage wrote, and keeps the patch file beside the Libxc sources.
+# the gpu stage wrote, and keeps the patch file in /opt/qcw/sources.
 ARG PYSCF_VERSION=2.15.1
 ARG PYSCF_COMMIT=643c127ea6f86811de060a7845184bf51235e5be
 ARG PYSCF_KRYLOV_PATCH_SHA256=7402df14f6a10b039773a73a943d41f31c5a7ce1891860bb5f9b5173daf86531
@@ -134,10 +190,7 @@ open(path, "w").write(json.dumps(record) + "\n")'
 
 # ADD from a URL leaves the prune patch readable only by root, so everything is made readable.
 RUN chmod -R a+rX /opt/qcw
-LABEL org.qchem-workbench.libxc-patch.name="libxc-host-memory" \
-      org.qchem-workbench.libxc-patch.sha256="${LIBXC_HOST_MEMORY_PATCH_SHA256}" \
-      org.qchem-workbench.libxc-patch.source-commit="${GPU4PYSCF_COMMIT}" \
-      org.qchem-workbench.libxc-patch.libxc-commit="${LIBXC_COMMIT}" \
+LABEL org.quachem.engine.variant="${TARGETARCH}-${ENGINE_VARIANT}" \
       org.qchem-workbench.pyscf-patch.name="pyscf-krylov-per-rhs-lindep" \
       org.qchem-workbench.pyscf-patch.sha256="${PYSCF_KRYLOV_PATCH_SHA256}" \
       org.qchem-workbench.pyscf-patch.source-commit="${PYSCF_COMMIT}"

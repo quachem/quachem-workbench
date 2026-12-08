@@ -1,5 +1,6 @@
 import json
 import os
+import platform
 import subprocess
 from importlib.metadata import distribution, version
 from pathlib import Path
@@ -9,7 +10,9 @@ from packaging.markers import Marker
 ENGINE = Path(__file__).parents[2] / "container" / "engine"
 PINS = ENGINE / "requirements.txt"
 LOCK = ENGINE / "requirements.lock"
-APT = ENGINE / "apt-packages.txt"
+# The pinned Ubuntu packages of this machine's image (scripts/apt-versions.sh).
+APT = ENGINE / {"x86_64": "apt-packages.txt",
+                "aarch64": "apt-packages-arm64.txt"}[platform.machine()]
 PROPERTIES_COMMIT = "4eee5a430fb47eca5962f36fdcaf75c2b87e7ede"
 
 

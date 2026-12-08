@@ -78,6 +78,7 @@
     "qcw engine build": {
       "options": [
         "--actor",
+        "--jobs",
         "--json",
         "--no-input",
         "--tag"

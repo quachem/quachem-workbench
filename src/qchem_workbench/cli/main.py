@@ -449,12 +449,15 @@ def engine_build(
     tag: Annotated[str, typer.Option()] = DEFAULT_IMAGE,
     as_json: Annotated[bool, typer.Option("--json", help="Print JSON (schema "
                                           "qcw.engine-build.v1)")] = False,
+    jobs: Annotated[int, typer.Option(min=1, help="Parallel compile jobs for the stages that "
+                                      "compile code. Each job can use several GB of memory, "
+                                      "so 2 suits a machine with 16 GB.")] = 2,
 ) -> None:
     dockerfile = REPO_ROOT / "container" / "engine" / "Dockerfile"
     if not dockerfile.is_file():
         _fail("engine build needs a source checkout of Quachem Workbench", EXIT_ENGINE, as_json)
     command = ["docker", "build", "-f", str(dockerfile), "--target", "engine", "-t", tag,
-               str(REPO_ROOT)]
+               "--build-arg", f"BUILD_JOBS={jobs}", str(REPO_ROOT)]
     step = "starting the build"
     try:
         proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,

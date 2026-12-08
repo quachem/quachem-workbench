@@ -229,6 +229,23 @@ def test_a_successful_engine_build_prints_one_json_document(monkeypatch, fake):
                                          "image": "qcw-engine:test", "digest": "sha256:" + "e" * 64}
 
 
+@pytest.mark.parametrize(("args", "jobs"), [([], "2"), (["--jobs", "6"], "6")])
+def test_the_engine_build_passes_the_compile_jobs_to_docker(monkeypatch, fake, args, jobs):
+    commands = []
+
+    def popen(command, *a, **k):
+        commands.append(command)
+        return _FakeBuild([], 0)
+    monkeypatch.setattr(cli.subprocess, "Popen", popen)
+    assert runner.invoke(cli.app, ["engine", "build", "--json", *args]).exit_code == 0
+    at = commands[0].index(f"BUILD_JOBS={jobs}")
+    assert commands[0][at - 1] == "--build-arg"
+
+
+def test_the_engine_build_refuses_fewer_than_one_compile_job():
+    assert runner.invoke(cli.app, ["engine", "build", "--jobs", "0"]).exit_code == 2
+
+
 @pytest.mark.parametrize("args", [["methods"], ["methods", "--json"]])
 def test_ctrl_c_in_a_command_exits_130_with_and_without_json(monkeypatch, args):
     def interrupt(*a, **k):
