@@ -126,6 +126,15 @@ def test_an_empty_results_cell_is_rejected_and_the_error_names_the_table_row():
         parse_results_page(html, "D3(BJ)", parse_res(RES), source="ACONF page")
 
 
+def test_a_stray_line_of_empty_cells_after_the_last_reaction_is_ignored():
+    # The MCONF PBE0 page has "~ </td><td> </td><td> </td><td> </td></tr>" after its last row.
+    html = RESULTS_HTML.replace(
+        "<td> 0.12 </td></tr>",
+        "<td> 0.12 </td></tr>\n~ </td><td> \t </td><td> \t </td><td> \t </td></tr>")
+    published = parse_results_page(html, "D3(BJ)", parse_res(RES))
+    assert published.deviations_kcal_per_mol == {1: -0.02, 2: 0.12}
+
+
 def _archive(tmp_path, members: dict[str, str]):
     path = tmp_path / "SUB.tar"
     with tarfile.open(path, "w") as tar:

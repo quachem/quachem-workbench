@@ -28,6 +28,8 @@ import { LookupNotice } from "../submit/MoleculeSources";
 import { MoleculeRow } from "../submit/MoleculeRow";
 import { clearHandedStructure, handedStructure } from "../submit/handoff";
 import { provisionalTotal, summaryLines, targetLabel } from "../submit/summary";
+import { useUnvalidatedNotes } from "../submit/unvalidated";
+import { UnvalidatedNotes } from "../ui/UnvalidatedNotes";
 
 export { targetLabel };
 
@@ -131,6 +133,7 @@ export function SubmitScreen({ project }: { project?: string }) {
   const setMolecule = (i: number, m: DraftMolecule) => { if (submit.error) submit.reset(); setD({ ...d, molecules: d.molecules.map((x, j) => j === i ? m : x) }); };
   const isFrequencyTask = d.task === "freq" || d.task === "opt-freq";
   const provisional = methods.data ? provisionalTotal(draft, methods.data) : 0;
+  const unvalidated = useUnvalidatedNotes(draft);
   return (
     <>
     <form onSubmit={send} aria-labelledby="submit-title" noValidate className="@container">
@@ -237,6 +240,7 @@ export function SubmitScreen({ project }: { project?: string }) {
                 onClick={showProvisionalDefaults}>{provisional === 1 ? "1 setting uses a provisional default" : `${provisional} settings use provisional defaults`}</button>
             </p>
           )}
+          <UnvalidatedNotes notes={unvalidated} compact />
           {tried && formProblems.length > 0 && (
             <Marking as="ul" tone="error" role="alert" className="list-disc pl-8">{formProblems.map((p) => <li key={p}>{p}</li>)}</Marking>
           )}

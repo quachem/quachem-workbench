@@ -1,0 +1,1 @@
+N=8 jobs=18 ok=18 failed=none makespan_s=1057 jobs_per_hour=61.3 mean_job_s=416 peak_mem_mib=40030 total_mem_mib=81559 mean_util_pct=50

@@ -93,7 +93,6 @@ def test_an_empty_structure_is_allowed_while_drawing_and_reported_for_version_1(
 def test_every_version_1_problem_is_reported_with_the_python_message():
     s = Structure(elements=("Fe", "H"), coordinates=((0, 0, 0), (1.5, 0, 0)), multiplicity=3)
     assert s.v1_issues() == [
-        "Fe: transition metals and lanthanides are outside version 1",
         "open-shell molecules (multiplicity other than 1) are outside version 1",
         "an odd number of electrons (27) cannot be closed-shell; check the charge",
     ]

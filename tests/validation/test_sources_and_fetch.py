@@ -29,10 +29,10 @@ def test_sha256_of_hello_is_the_published_digest():
     assert sha256_of(b"hello") == HELLO_SHA256
 
 
-def test_the_source_list_names_31_files_from_three_datasets():
+def test_the_source_list_names_40_files_from_four_datasets():
     sources = load_sources()
-    assert len(sources) == 31
-    assert {s.dataset for s in sources.values()} == {"gmtkn55", "psi4", "shimanouchi"}
+    assert len(sources) == 40
+    assert {s.dataset for s in sources.values()} == {"gmtkn55", "psi4", "shimanouchi", "s30l"}
     assert sources["gmtkn55/ISO34.tar"].sha256 == (
         "f9aa2508b0d611b4e4d74a1285821b0b767ab9a752272bb8148980d66bc301f0")
 
@@ -40,9 +40,11 @@ def test_the_source_list_names_31_files_from_three_datasets():
 def test_every_dataset_records_a_citation_and_its_terms_with_their_source():
     datasets = load_datasets()
     assert set(datasets) == {"gmtkn55", "psi4", "shimanouchi", "cccbdb",
-                             "quest", "sarkar2021", "jacquemin2009"}
+                             "quest", "sarkar2021", "jacquemin2009", "l7", "s30l"}
     for d in datasets.values():
-        assert d.citation and d.terms and d.terms_source.startswith("https://")
+        # BEGDB (L7) serves its pages over HTTP only.
+        assert d.citation and d.terms and d.terms_source.startswith(
+            ("https://", "http://www.begdb.org/"))
 
 
 def test_a_source_with_an_unknown_dataset_is_rejected(tmp_path):

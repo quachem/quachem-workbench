@@ -2,6 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import { HttpWorkbench, pageBaseUrl, readSessionKey } from "./http";
 import { ApiError, OPERATIONS, ServiceUnreachable, type LiveEvent, type Operation, type WorkbenchApi } from "./port";
 
+const CHECK_INPUT = `[calculation]
+task = "opt-freq"
+[[molecule]]
+name = "w"
+smiles = "O"
+`;
+
 const KEY = "k".repeat(43);
 
 function answering(status: number, body: unknown, key: string | null = KEY) {
@@ -36,6 +43,7 @@ const CALLS: Record<Operation, (api: WorkbenchApi) => Promise<unknown>> = {
   basisSets: (a) => a.basisSets("def2"),
   checkBasis: (a) => a.checkBasis("def2-tzvp", ["C", "H"]),
   checkSmiles: (a) => a.checkSmiles("CCO"),
+  checkUnvalidated: (a) => a.checkUnvalidated({ input_toml: CHECK_INPUT, files: {} }),
   depict: (a) => a.depict({ format: "smiles", text: "CCO", theme: "light" }),
   depictMolblock: (a) => a.depictMolblock({ format: "smiles", text: "CCO", theme: "light" }),
   projectArchive: (a) => a.projectArchive("p"),

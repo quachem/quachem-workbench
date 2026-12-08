@@ -20,7 +20,7 @@ Write a TOML input with `task = "opt-freq"`, which optimises and then computes f
 qcw run water.toml --out results/water --json
 ```
 
-Read `jobs[0].is_minimum` and `jobs[0].warnings` before you use the result. A structure that is not a minimum, or not at a stationary point, carries a warning and no thermochemistry. To run the two steps as separate jobs, submit the optimisation, then submit the frequency job with `--after <job id>`:
+Read `jobs[0].is_minimum` and `jobs[0].warnings` before you use the result. A structure that is not a minimum, or not at a stationary point, carries a warning and no thermochemistry. A job that uses a capability the validation suite has not yet shown correct, such as UV-Vis spectra or a metal, carries a warning such as "UV-Vis spectra are unvalidated. Please check your work.", and each job's `unvalidated` field lists them. To run the two steps as separate jobs, submit the optimisation, then submit the frequency job with `--after <job id>`:
 
 ```
 qcw submit opt.toml --project Water --json
