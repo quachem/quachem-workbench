@@ -2,6 +2,38 @@
 
 Each release has one entry, newest first, written from its GitHub release notes. The steps for a release are in [RELEASING.md](RELEASING.md).
 
+## 0.6.0 (early preview)
+
+Quachem Workbench 0.6.0 ships capabilities that are not yet validated with a note on each job that uses them, accepts closed-shell molecules with metals, publishes a GPU benchmark, and fixes a Windows folder bug. It needs a new engine image: run `qcw engine build`. [Release notes on GitHub](https://github.com/quachem/quachem-workbench/releases/tag/v0.6.0).
+
+### What changed
+
+- A job that uses a capability the validation suite has not yet shown correct carries a note such as "UV-Vis spectra are unvalidated. Please check your work." The note appears on the New job form, the approval screen, the job page, the result's warnings, `qcw submit` and `qcw jobs show`. Validated so far: the six methods in their default basis sets on neutral molecules of H, C, N, O, F, S and Cl. Tests: `tests/unit/test_validation_status.py` and `web/app/src/submit/unvalidated.test.ts`.
+- `qcw unvalidated <input>` prints the notes a job input would carry without submitting it. `docs/validation-status.md` lists every capability with its status, reference data and evidence, and the workbench generates it from the same registry. Tests: `tests/unit/test_validation_status.py`.
+- Closed-shell molecules with metals (the d block and the lanthanides) are no longer refused, and they carry the note "Metals are unvalidated. Please check your work." Molecules with other elements, such as Br or I, carry a note that names the elements. Tests: `tests/unit/test_molecule.py` and `tests/unit/test_validation_status.py`.
+- Molecules of more than 36 atoms carry the note "Molecules of more than 36 atoms are unvalidated. Please check your work.", because the published validation covers molecules of up to 36 atoms. A larger validation tier is queued: GMTKN55 PCONF21 and MCONF, L7 and S30L, up to 205 atoms. Tests: `tests/unit/test_validation_large.py` and `tests/unit/test_validation_status.py`.
+- A GPU benchmark is published in `docs/evidence/2026-12-08-gpu-benchmarks/`: six pyridine UV-Vis jobs took 1082.8 s on an RTX 3070, 387.1 s on an A100 and 308.5 s on an H100, and a 168-atom molecule (valinomycin, ωB97X-3c) took 438 s on the H100. The scripts that ran it are in `scripts/benchmarks/cloud-gpu/`.
+- The chemistry review (`docs/chemist-review.md`) is a short list of checks, each with one plain question, which chemists can answer through the form on quachem.org or a GitHub issue.
+- Design documents and plans were added for custom script jobs, the arm64 engine image, periodic DFT, QM/MM and the editors.
+
+### Fixes
+
+- On Windows, `qcw project create --path`, `qcw project register` and `qcw settings set --projects-root` placed a folder with no drive letter, such as `/qcw/projects`, at the root of drive C. They now refuse it and show the drive-letter form. Tests: `tests/unit/test_cli_service.py`.
+
+### Upgrading
+
+- Run `qcw engine build`. The engine image changes from 0.4.0 to 0.5.0, because the molecule check no longer refuses metals (`tests/invariants/test_engine_version.py`). The build takes about half an hour.
+
+### What is not in this release
+
+- UV-Vis spectra, metals, charged molecules, molecules of more than 36 atoms and the other capabilities in `docs/validation-status.md` marked queued are not yet validated, and the chemistry defaults stay provisional until a chemist has reviewed them.
+
+### How it was tested
+
+- CI passed on Ubuntu, Windows and macOS for each merged pull request (#35 to #44).
+- The full host suite passes on Windows: 4040 passed and 61 skipped (the skips need a Slurm test cluster, Docker, a Linux shell, POSIX permission bits, symbolic links or the validation extra).
+- The web suites pass: 1125 tests in the interface and 81 in the 3D editor, and the interface passes its typecheck.
+
 ## 0.5.0 (early preview)
 
 Quachem Workbench 0.5.0 gives the app its name, logo and a new design, runs Slurm jobs on clusters that use Pyxis and enroot, adds zoom and pan to the spectrum charts, and fixes slow cluster sign-ins and job memory on Slurm. It needs a new engine image: run `qcw engine build`. [Release notes on GitHub](https://github.com/quachem/quachem-workbench/releases/tag/v0.5.0).
