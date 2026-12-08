@@ -26,6 +26,7 @@ from ..core.molecule import Molecule
 from ..core.result import ExcitedState, ExcitedStates
 from ..core.solvents import find_solvent
 from ..core.spectrum import ev_to_nm, nm_to_ev
+from ..core.uvvis import UV_VIS_DEFAULTS
 from .jobs import JobOutcome, JobSpec, job_problems
 from .quest import QuestState, match_quest, read_quest
 from .sources import DATA_DIR, Source
@@ -367,10 +368,15 @@ def run_uvvis_a1(run: Callable[[JobSpec], JobOutcome], cases: list[A1Case] | Non
 
 
 # Tier B: deviations from QUESTDB's theoretical best estimates (TBE/AVTZ), with no pass or fail.
-B_METHODS = ("cam-b3lyp", "pbe0", "b3lyp", "wb97x-3c", "hf")
-# def2-TZVP is the step's default basis; def2-TZVPD adds the diffuse functions that Rydberg
-# states need (global constraints of the UV-Vis plan).
-B_BASES = ("def2-tzvp", "def2-tzvpd")
+# By default it covers every UV-Vis choice the workbench offers: each method of the step in the
+# step's default basis set, def2-TZVP (a method that defines its own basis runs once in it), for
+# singlets and triplets. Other combinations are not claimed (docs/decisions.md, "UV-Vis
+# references and their programs"; provisional until the chemist's review).
+B_METHODS = tuple(UV_VIS_METHODS)
+B_BASES = (UV_VIS_DEFAULTS["basis"].value,)
+# The wider plan of the UV-Vis design, for the optional profile uv-vis-b-all-bases: def2-TZVPD
+# adds the diffuse functions that Rydberg states need.
+B_ALL_BASES = ("def2-tzvp", "def2-tzvpd")
 B_CATEGORIES = ("valence singlets", "valence triplets", "Rydberg", "charge transfer",
                 "mixed valence-Rydberg", "partial double")
 # How far above a spin's highest QUESTDB estimate a tier B job computes states, so that a

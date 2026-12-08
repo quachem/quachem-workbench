@@ -7,12 +7,16 @@ atoms or fewer. ``full`` adds Amino20x4 (up to 36 atoms) for the def2-TZVP metho
 PBE0-D3(BJ)/def2-QZVP reproduction on every subset; it runs locally over several nights, or on
 a cluster once the Slurm executor (Plan 3) exists. The UV-Vis tier ("uv-vis") runs formaldehyde
 with CAM-B3LYP in ``smoke`` (tier A0, and tier B in def2-TZVP) and every tier A0 molecule and
-method, every tier B molecule, method and basis and every tier C molecule in the other two
-profiles; its tier A1 and tier C cases wait for the transcribed reference data. Workbench
-choices, provisional.
+method, every tier A1 case and every tier C molecule in the other two profiles, with tier B for
+every molecule and the choices the workbench offers: each UV-Vis method in def2-TZVP, the step's
+default basis (validation/uvvis.py B_METHODS and B_BASES). The optional profile
+``uv-vis-b-all-bases`` runs only UV-Vis tier B, every method in def2-TZVP and def2-TZVPD, the
+wider plan of the UV-Vis design; run it with ``--tiers uv-vis``. Workbench choices, provisional.
 """
 
 from dataclasses import dataclass
+
+from .uvvis import B_ALL_BASES
 
 ALL_METHODS = ("r2scan-3c", "wb97x-3c", "b3lyp-d3bj", "pbe0-d3bj", "wb97x-v", "hf")
 SMALL_SUBSETS = ("ISO34", "TAUT15", "ACONF", "SCONF", "BUT14DIOL")
@@ -119,5 +123,18 @@ PROFILES: dict[str, Profile] = {
         uv_vis_a1_cases=None,
         uv_vis_b=None,
         uv_vis_c=None,
+    ),
+    # Optional: UV-Vis tier B only, in def2-TZVP and def2-TZVPD. Its def2-TZVP jobs are the
+    # workstation profile's, so a run after that one reuses them.
+    "uv-vis-b-all-bases": Profile(
+        name="uv-vis-b-all-bases",
+        a0_molecules=(),
+        a0_methods=(),
+        psi4_cases=(),
+        gmtkn=(),
+        c_molecules=(),
+        c_methods=(),
+        uv_vis_b=None,
+        uv_vis_b_bases=B_ALL_BASES,
     ),
 }

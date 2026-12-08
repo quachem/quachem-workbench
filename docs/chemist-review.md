@@ -453,6 +453,7 @@ These items cover the UV-Vis step (`[calculation.uv_vis]`, design `docs/superpow
 | F9 | Measured bands pair with states of f ≥ 0.01; orbital pairs listed at weight ≥ 0.1 | `docs/decisions.md`, "UV-Vis display defaults" | `core/spectrum.py`; `web/app/src/chem/uvvis.ts` |
 | F10 | Tier C compares the lowest state with f ≥ 0.1 with the measured λmax | `docs/decisions.md`, "UV-Vis references and their programs" | `validation/uvvis.py` (`C_BRIGHT_F`) |
 | F11 | Validation tolerances: A0 1e-4 eV and 1e-4 in f; A1 0.02 eV and 0.005 in f | Design section 2.8 | `validation/uvvis.py` |
+| F12 | Tier B runs each offered UV-Vis method in def2-TZVP (ωB97X-3c in vDZP), singlets and triplets; def2-TZVPD only in the optional profile `uv-vis-b-all-bases` | The developer's decision of 8 December 2026 (`docs/decisions.md`, "UV-Vis references and their programs") | `validation/uvvis.py` (`B_METHODS`, `B_BASES`); `validation/profiles.py` |
 
 ### Priority: F1. Default UV-Vis method: CAM-B3LYP/def2-TZVP
 
@@ -501,4 +502,11 @@ The step uses the engines' cavity settings unchanged and non-equilibrium solvati
 Tier C pairs the measured λmax with the lowest computed singlet of f ≥ 0.1 and reports a molecule without one as "no bright state computed".
 
 - Question: Is this rule sound for the lowest bright band, or should the tier pair by oscillator strength within an energy window?
+- Answer:
+
+### F12. What tier B covers
+
+Tier B covers the choices the New job form offers: the five UV-Vis methods in def2-TZVP, for singlets and triplets. Other basis sets, def2-TZVPD included, are available only through the basis set search, so the workbench makes no claim for them. Rydberg states need diffuse functions, so their deviations in def2-TZVP are large.
+
+- Question: Is this coverage enough, or should the form offer def2-TZVPD by name for Rydberg states and anions, and tier B validate it too?
 - Answer:

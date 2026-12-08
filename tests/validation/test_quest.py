@@ -6,12 +6,16 @@ import pytest
 from qchem_workbench.core.methods import UV_VIS_METHODS
 from qchem_workbench.core.molecule import Molecule
 from qchem_workbench.core.result import ExcitedState, OrbitalPair
+from qchem_workbench.core.uvvis import UV_VIS_DEFAULTS
 from qchem_workbench.validation.jobs import JobOutcome
+from qchem_workbench.validation.profiles import PROFILES
 from qchem_workbench.validation.quest import QuestState, read_quest
 from qchem_workbench.validation.report import render_report, report_problems
 from qchem_workbench.validation.sources import load_sources
-from qchem_workbench.validation.suite import RESULTS_SCHEMA
+from qchem_workbench.validation.suite import RESULTS_SCHEMA, _uvvis_b_plan
 from qchem_workbench.validation.uvvis import (
+    B_BASES,
+    B_METHODS,
     QuestData,
     QuestEntry,
     QuestMolecule,
@@ -225,6 +229,57 @@ def test_tier_b_runs_a_method_that_defines_its_own_basis_once(fake_run_quest):
                    methods=("wb97x-3c", "hf"), bases=("def2-tzvp", "def2-tzvpd"))
     assert [(p["method"], p["basis"]) for p in section["plans"]] == [
         ("wb97x-3c", "grimme vdzp"), ("hf", "def2-tzvp"), ("hf", "def2-tzvpd")]
+
+
+def test_tier_b_by_default_covers_every_uv_vis_method_the_step_offers_in_its_default_basis():
+    assert B_METHODS == tuple(UV_VIS_METHODS) == ("cam-b3lyp", "pbe0", "b3lyp", "wb97x-3c", "hf")
+    assert B_BASES == (UV_VIS_DEFAULTS["basis"].value,) == ("def2-tzvp",)
+
+
+# A molecule whose QUESTDB states are all singlets: tier B runs no triplet job for it.
+SINGLETS_ONLY = QuestMolecule("formaldehyde-singlets", FORMALDEHYDE, "C2v",
+                              (_quest("^1A_2", 4.0),))
+
+
+def _profile_b_jobs(name, fake_run_quest):
+    specs = []
+    run = fake_run_quest(singlet=[("A2", 4.2)], triplet=[("A2", 3.4)])
+    methods, bases = _uvvis_b_plan(PROFILES[name])
+    section = run_uvvis_b(lambda spec: specs.append(spec) or run(spec),
+                          [MOLECULE, SINGLETS_ONLY], methods, bases, DATA)
+    return section, specs
+
+
+def test_the_workstation_profile_runs_tier_b_in_five_plans_and_15_jobs_for_two_molecules(
+        fake_run_quest):
+    section, specs = _profile_b_jobs("workstation", fake_run_quest)
+    assert [(p["method"], p["basis"]) for p in section["plans"]] == [
+        ("cam-b3lyp", "def2-tzvp"), ("pbe0", "def2-tzvp"), ("b3lyp", "def2-tzvp"),
+        ("wb97x-3c", "grimme vdzp"), ("hf", "def2-tzvp")]
+    # Five plans: the molecule with both spins takes two jobs each, the other one.
+    assert len(specs) == 15
+    assert {dict(s.uv_vis).get("basis") for s in specs} == {"def2-tzvp", None}
+
+
+def test_the_full_profile_runs_the_same_tier_b_as_the_workstation_profile():
+    assert _uvvis_b_plan(PROFILES["full"]) == _uvvis_b_plan(PROFILES["workstation"])
+
+
+def test_the_all_bases_profile_runs_tier_b_in_nine_plans_and_27_jobs_for_two_molecules(
+        fake_run_quest):
+    section, specs = _profile_b_jobs("uv-vis-b-all-bases", fake_run_quest)
+    assert [(p["method"], p["basis"]) for p in section["plans"]] == [
+        ("cam-b3lyp", "def2-tzvp"), ("cam-b3lyp", "def2-tzvpd"), ("pbe0", "def2-tzvp"),
+        ("pbe0", "def2-tzvpd"), ("b3lyp", "def2-tzvp"), ("b3lyp", "def2-tzvpd"),
+        ("wb97x-3c", "grimme vdzp"), ("hf", "def2-tzvp"), ("hf", "def2-tzvpd")]
+    assert len(specs) == 27
+
+
+def test_the_all_bases_profile_runs_only_uv_vis_tier_b_for_every_molecule():
+    profile = PROFILES["uv-vis-b-all-bases"]
+    assert profile.uv_vis_b is None
+    assert (profile.uv_vis_a0_molecules, profile.uv_vis_a1_cases, profile.uv_vis_c) == ((), (), ())
+    assert (profile.a0_molecules, profile.gmtkn, profile.c_molecules) == ((), (), ())
 
 
 def test_tier_b_reports_a_state_with_no_partner_below_the_last_computed_state_as_unmatched(
