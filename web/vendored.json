@@ -35,7 +35,7 @@
     "files": {
       "app/src/components/ui/button.tsx": "adapted", "app/src/components/ui/badge.tsx": "adapted",
       "app/src/components/ui/input.tsx": "adapted", "app/src/components/ui/textarea.tsx": "adapted",
-      "app/src/components/ui/native-select.tsx": "adapted",
+      "app/src/components/ui/popover.tsx": "adapted",
       "app/src/components/ui/tooltip.tsx": "adapted", "app/src/components/ui/kbd.tsx": "adapted"
     },
     "note": "Component source copied with the shadcn CLI and adapted to the workbench's theme and page policy (docs/decisions.md)."

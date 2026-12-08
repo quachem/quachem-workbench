@@ -289,7 +289,7 @@ def set_settings(
     if engine_image is not None:
         body["engine_image"] = engine_image
     if projects_root is not None:
-        body["projects_root"] = str(projects_root.resolve())
+        body["projects_root"] = str(common.folder_path(projects_root, as_json))
     if port is not None:
         body["port"] = port
     if name_lookup is not None:

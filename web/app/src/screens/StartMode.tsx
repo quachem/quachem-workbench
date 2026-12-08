@@ -5,6 +5,7 @@
 // service does not have, so the window shows the command to run in the researcher's own terminal,
 // where sudo or the administrator prompt asks for the password. This window never asks for a
 // password, and it never sends one.
+import { OptionCard } from "@/components/ui/option-card";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { Fieldset, Hint } from "@/components/app/layout";
@@ -46,10 +47,8 @@ export function StartMode() {
   return (
     <Fieldset legend="Start the workbench service" aria-describedby={needsTerminal ? note : undefined}>
       {(Object.keys(LABEL) as Mode[]).map((m) => (
-        <label key={m} className="my-1.5 flex items-start gap-2 rounded-md border border-border p-2.5 has-[:checked]:border-brand has-[:checked]:bg-brand-tint">
-          <input type="radio" name="start-mode" className="mt-0.5 shrink-0" checked={chosen === m} onChange={() => { save.reset(); setMode(m); }} />
-          <span><strong>{LABEL[m]}</strong><br /><Hint as="span">{out.help[m]}</Hint></span>
-        </label>
+        <OptionCard key={m} className="my-1.5" name="start-mode" title={LABEL[m]} description={out.help[m]}
+          checked={chosen === m} onChange={() => { save.reset(); setMode(m); }} />
       ))}
       {needsTerminal && (
         <Marking tone="warning" role="note" id={note} data-testid="boot-command">

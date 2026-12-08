@@ -69,7 +69,7 @@ describe("the name lookup", () => {
     const spy = vi.spyOn(api, "lookupName").mockReturnValue(new Promise((resolve) => { finish = resolve; }));
     const user = userEvent.setup();
     await enabled();
-    await user.tab(); // the file input
+    await user.tab(); // Upload a file
     await user.tab(); // Draw it
     await user.tab(); // Open in the 3D editor
     await user.tab(); // the name field

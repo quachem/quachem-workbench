@@ -92,11 +92,18 @@ describe("live progress", () => {
       Stage: "Geometry optimisation (stage 1 of 4)", "Running for": "1 min 3 s", "In this stage for": "1 min 3 s",
       Step: "12", Energy: "-154.073120 hartree",
       "Energy change": "down 2.1e-5 hartree (converged below 1.0e-6)",
-      "Max gradient": "3.4e-4 hartree/bohr, below the threshold of 4.5e-4",
-      "RMS gradient": "3.6e-4 hartree/bohr, above the threshold of 3.0e-4",
-      "Energy at each optimisation step": "",
+      "Largest force on one atom (max gradient)": "3.4 × 10⁻⁴ hartree/bohr, below the 4.5 × 10⁻⁴ needed",
+      "Remaining force on the atoms (RMS gradient)": "3.6 × 10⁻⁴ hartree/bohr, still above the 3.0 × 10⁻⁴ needed",
       Reported: formatLocal(STEP_12.at),
     });
+  });
+
+  it("charts the energies the service kept against their step numbers, 10 to 12 at step 12", async () => {
+    const { mock, job } = await runningJob(STEP_12);
+    show(mock, <ProgressPanel job={job} />);
+    const panel = await screen.findByRole("group", { name: "Progress" });
+    expect(within(panel).getByRole("img", { name: /^Energy at each optimisation step, relative to step 10, in kJ\/mol: step 10, 0; step 11, −7\.09; step 12, −7\.61\.$/ }))
+      .toBeTruthy();
   });
 
   it("keeps the last known progress with its time when the connection drops, and never shows the job as failed", async () => {
@@ -106,7 +113,7 @@ describe("live progress", () => {
     act(() => mock.setLink("down"));
     const panel = await screen.findByRole("group", { name: "Progress, last known" });
     expect(within(panel).getByText(formatLocal(STEP_12.at))).toBeTruthy();
-    expect(within(panel).getByText("12")).toBeTruthy();
+    expect(within(panel).getByText("12", { selector: "dd" })).toBeTruthy();
     expect(screen.getByTestId("state-badge").textContent).toBe("Running");
   });
 });

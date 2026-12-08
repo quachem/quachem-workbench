@@ -21,7 +21,7 @@ from qchem_workbench.chem.smiles import molecule_from_smiles
 from qchem_workbench.core.bundle import EngineImage, JobBundle
 from qchem_workbench.core.calculation import CalculationRequest, Task, resolve
 from qchem_workbench.core.molecule import Molecule
-from qchem_workbench.core.result import Failure, Result, Vibrations
+from qchem_workbench.core.result import Failure, OptimisationStep, Result, Vibrations
 from qchem_workbench.core.uvvis import UvVisRequest
 from qchem_workbench.executors.stub import _DIGEST, STUB_IMAGE, stub_result
 
@@ -52,6 +52,19 @@ def build() -> dict[str, dict]:
         "job-oxirane": stub(
             "job-oxirane", molecule_from_smiles("C1CO1", name="oxirane"), Task.OPT_FREQ),
     }
+    # The water optimisation's steps, so the job page shows an optimisation: realistic energies
+    # for a water optimisation, with gradients that fall below the thresholds.
+    water_steps = (OptimisationStep(step=1, energy_hartree=-76.41888939063364,
+                                    max_gradient_hartree_per_bohr=6.2e-3,
+                                    rms_gradient_hartree_per_bohr=4.4e-3),
+                   OptimisationStep(step=2, energy_hartree=-76.41892031559041,
+                                    max_gradient_hartree_per_bohr=7.9e-4,
+                                    rms_gradient_hartree_per_bohr=5.6e-4),
+                   OptimisationStep(step=3, energy_hartree=-76.41892104165714,
+                                    max_gradient_hartree_per_bohr=1.0e-4,
+                                    rms_gradient_hartree_per_bohr=7.3e-5))
+    results["job-water"] = results["job-water"].model_copy(update={
+        "optimisation_steps": len(water_steps), "optimisation_trajectory": water_steps})
     # A structure that is not a minimum: one imaginary mode, so no thermochemistry.
     constrained = WATER.model_copy(update={"name": "water, constrained"})
     base = stub("job-not-minimum", constrained, Task.FREQ)

@@ -25,7 +25,7 @@ def create(name: Annotated[str, typer.Argument(help="Project name, unique in any
            path: Annotated[Path | None, typer.Option(help="Folder for the project")] = None,
            actor: ActorOption = None, as_json: JsonOption = False) -> None:
     client = common.service(actor, as_json)
-    body = {"name": name, "path": str(path.resolve()) if path else None}
+    body = {"name": name, "path": str(common.folder_path(path, as_json)) if path else None}
     project = api(as_json, lambda: client.post("/projects", body))
     emit(document("qcw.project.v1", project=project), as_json, lambda: _print_project(project))
 
@@ -36,7 +36,7 @@ def register_folder(path: Annotated[Path, typer.Argument(help="The project folde
                     actor: ActorOption = None, as_json: JsonOption = False) -> None:
     client = common.service(actor, as_json)
     project = api(as_json, lambda: client.post("/projects/register",
-                                               {"path": str(path.resolve())}))
+                                               {"path": str(common.folder_path(path, as_json))}))
     emit(document("qcw.project.v1", project=project), as_json, lambda: _print_project(project))
 
 

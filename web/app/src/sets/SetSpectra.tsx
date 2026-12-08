@@ -2,6 +2,7 @@
 // measured spectrum best (spec section 2, job 1, for a set). The curves use the job page's
 // broadening (chem/spectrum.ts), and the service scores the match (core/spectrum_match.py); the
 // score is provisional (docs/decisions.md, "Spectrum match score (provisional)").
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useMutation, useQueries } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
@@ -140,17 +141,11 @@ export function SetSpectra({ setId, results }: { setId: string; results: readonl
         <Field label="Line width (FWHM, cm⁻¹)" htmlFor={ids.fwhm}>
           <Input id={ids.fwhm} className="w-28" inputMode="decimal" value={fwhmText}
             onChange={(e) => { setFwhmText(e.target.value); match.reset(); }} /></Field>
-        <fieldset className="mb-1 flex items-center gap-4">
-          <legend className="sr-only">Layout</legend>
-          <label className="flex items-center gap-2"><input type="radio" name={ids.layout} checked={!stacked} onChange={() => setStacked(false)} /> Overlaid</label>
-          <label className="flex items-center gap-2"><input type="radio" name={ids.layout} checked={stacked} onChange={() => setStacked(true)} /> Stacked</label>
-        </fieldset>
+        <SegmentedControl label="Layout" name={ids.layout} size="sm" className="mb-1" value={stacked}
+          options={[{ value: false, label: "Overlaid" }, { value: true, label: "Stacked" }]} onChange={setStacked} />
         {!stacked && (
-          <fieldset className="mb-1 flex items-center gap-4">
-            <legend className="sr-only">Intensity scale</legend>
-            <label className="flex items-center gap-2"><input type="radio" name={ids.kind + "-scale"} checked={!relative} onChange={() => setRelative(false)} /> Intensity in km/mol</label>
-            <label className="flex items-center gap-2"><input type="radio" name={ids.kind + "-scale"} checked={relative} onChange={() => setRelative(true)} /> Each scaled to its strongest band</label>
-          </fieldset>
+          <SegmentedControl label="Intensity scale" name={ids.kind + "-scale"} size="sm" className="mb-1" value={relative}
+            options={[{ value: false, label: "Intensity in km/mol" }, { value: true, label: "Each scaled to its strongest band" }]} onChange={setRelative} />
         )}
       </div>
       {oneLevel && starts && common === null && (
@@ -248,11 +243,9 @@ export function SetSpectra({ setId, results }: { setId: string; results: readonl
         </div>
         <div>
           <Fieldset className="mt-2 mb-2" legend="Measured spectrum file (JCAMP-DX, or two columns: wavenumber, value)">
-            <div className="my-1 flex flex-wrap items-center gap-4">
-              <label className="flex items-center gap-2"><input type="radio" name={ids.kind} checked={traceKind === "transmittance"} onChange={() => setTraceKind("transmittance")} /> Transmittance</label>
-              <label className="flex items-center gap-2"><input type="radio" name={ids.kind} checked={traceKind === "absorbance"} onChange={() => setTraceKind("absorbance")} /> Absorbance</label>
-            </div>
-            <input type="file" accept=".jdx,.dx,.jcamp,.csv,.txt,.tsv,.dat" aria-label="Measured spectrum file for the set" className="max-w-full text-[13px] text-text2 file:mr-3 file:h-8 file:cursor-pointer file:rounded-md file:border file:border-input file:bg-surface file:px-3 file:font-medium file:text-foreground hover:file:bg-head"
+            <SegmentedControl label="Measured quantity" name={ids.kind} size="sm" className="my-1" value={traceKind}
+              options={[{ value: "transmittance", label: "Transmittance" }, { value: "absorbance", label: "Absorbance" }]} onChange={setTraceKind} />
+            <input type="file" accept=".jdx,.dx,.jcamp,.csv,.txt,.tsv,.dat" aria-label="Measured spectrum file for the set" className="max-w-full text-[13px] text-text2"
               onChange={(e) => { const f = e.target.files?.[0]; if (f) void loadTrace(f); }} />
             {traceError && <Hint className="text-error" role="alert">{traceError}</Hint>}
           </Fieldset>

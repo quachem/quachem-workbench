@@ -35,12 +35,13 @@ const assets = join(dist, "assets");
  * lucide icons measured 554,751 bytes in all (docs/decisions.md), and the budget kept 20 kB above
  * that. Plan 3's targets screen and login prompts brought it to 587,476 bytes, and the budget is
  * that rounded up to the next 10 kB plus 20 kB. It still fails a build that pulls the sketcher's
- * 21 MB chunk into the interface page. The budget counts the JavaScript the page loads before any
+ * 21 MB chunk into the interface page. The Radix Popover, which the select and the notification bell
+ * use, brought the page to 528,081 bytes, and the budget is again that rounded up plus 20 kB. The budget counts the JavaScript the page loads before any
  * screen is opened: all screens except the Jobs list are lazy chunks (src/app/router.tsx) that do
  * not count, so a later screen adds to its own chunk (docs/decisions.md, "Interface
  * styles, components and bundle budgets"). Files the page may load later, such as those chunks, still pass every policy check. The 3D editor demo (web/editor) carries three.js and passes
  * its own budget with --budget. */
-const MAIN_JS_BUDGET = budgetAt >= 0 ? Number(args[budgetAt + 1]) : 520_000;
+const MAIN_JS_BUDGET = budgetAt >= 0 ? Number(args[budgetAt + 1]) : 550_000;
 /** The most JavaScript, in bytes, that only the 3D editor page (editor.html) may load: the editor
  * and three.js. It is the budget the editor's development demo has had since Plan 5a, which the
  * demo meets with React included; the served page shares React with the interface. */

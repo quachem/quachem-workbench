@@ -2,14 +2,43 @@
 
 Each release has one entry, newest first, written from its GitHub release notes. The steps for a release are in [RELEASING.md](RELEASING.md).
 
-## Unreleased
+## 0.5.0 (early preview)
+
+Quachem Workbench 0.5.0 gives the app its name, logo and a new design, runs Slurm jobs on clusters that use Pyxis and enroot, adds zoom and pan to the spectrum charts, and fixes slow cluster sign-ins and job memory on Slurm. It needs a new engine image: run `qcw engine build`. [Release notes on GitHub](https://github.com/quachem/quachem-workbench/releases/tag/v0.5.0).
+
+### What changed
+
+- The app shows the name Quachem Workbench and its logo, and the command line, exports, job scripts, notifications and methods paragraph use the name. Tests: `tests/unit/test_jobscript.py`, `tests/unit/test_notify.py` and `tests/unit/test_methods_text.py`.
+- The interface has a new design: a grey palette, colour-blind-safe chart colours on every chart, and controls with depth. Lists use the workbench's own select, and start times use its own date and time picker, where you choose "As soon as possible" or "At a set time". Tests: `web/app/src/ui/tokens.test.ts`, `web/app/src/app/appearance.test.ts` and `web/app/src/components/ui/date-time-picker.test.tsx`.
+- A bell lists login prompts and jobs waiting for approval, and each new login prompt opens as a dialog. You can approve or reject a waiting job on its page or from its row in the job lists. Tests: `web/app/src/app/NotificationBell.test.tsx`, `web/app/src/screens/JobScreen.test.tsx` and `web/app/src/screens/JobsScreen.test.tsx`.
+- A queued job's Schedule panel shows its start time, priority and place in the queue, and its controls apply at once. Tests: `web/app/src/screens/JobScreen.test.tsx` and `web/app/src/screens/SetScreen.test.tsx`.
+- An optimisation shows a plain verdict, the remaining force against the convergence limit, and a chart of the energy at each step in kJ/mol. Tests: `web/app/src/results/OptimisationSteps.test.tsx`.
+- Slurm targets can run the engine with Pyxis and enroot (`qcw targets add-slurm --runtime enroot`, or the targets form). The workbench builds the engine image as a squashfs file in a Slurm job and runs each job with `srun --container-image`. Manual check 10 ran the real engine this way on a cluster and matched the local energies. Tests: `tests/unit/test_remote_images.py`, `tests/unit/test_jobscript.py`, `tests/unit/test_cli_remote.py`, `tests/slurm_cluster/test_slurm_cluster.py` and `docs/evidence/plan-3-manual-checks.md`.
+- On the IR, UV-Vis and job set charts, you can drag along the axis, zoom to a range, and reset the zoom, or type the limits. Tests: `web/app/src/ui/chart.test.tsx` and `web/app/src/sets/SetSpectra.test.tsx`.
+- The New job form has numbered sections with a summary column, and it can create a project. The job file it writes is unchanged. Tests: `web/app/src/screens/SubmitScreen.test.tsx` and `web/app/src/submit/summary.test.ts`.
+- The 3D editor lists each chemistry problem with buttons that select its atoms and apply its fix. In a source checkout, `qcw start` rebuilds an out-of-date interface. Tests: `tests/unit/editor/test_chemistry.py` and `tests/unit/test_interface_build.py`.
 
 ### Fixes
 
-- A sign-in to a cluster that takes longer than 30 seconds, such as an interactive or CILogon login, no longer fails with a timeout. Tests: `tests/unit/test_remote_session.py`.
-- A Slurm job whose step ran out of memory, while the job itself shows FAILED, now fails with the out-of-memory message. The automation guard script is now version 3; reinstall it to get this while you are logged out. Tests: `tests/unit/test_slurm_parsing.py` and `tests/unit/test_slurm_executor.py`.
-- The engine sets PySCF's `max_memory` to 75% (provisional) of the memory the job can use, instead of PySCF's default of 4000 MB, and records it in the result's provenance. Tests: `tests/unit/test_runner_memory.py`.
-- New Slurm targets ask for 16G per job (provisional) instead of the cluster's default, which can be 500 MB. `qcw targets set <target> --mem` changes it, and a target that asks for no memory shows a warning. Tests: `tests/unit/test_cli_remote.py` and `web/app/src/screens/RemoteTargets.test.tsx`.
+- A sign-in to a cluster that takes longer than 30 seconds, such as a CILogon login, no longer fails with a timeout. Tests: `tests/unit/test_remote_session.py`.
+- A Slurm job whose step ran out of memory now fails with the out-of-memory message. The automation guard script is now version 3; reinstall it to get this while you are logged out. Tests: `tests/unit/test_slurm_parsing.py` and `tests/unit/test_slurm_executor.py`.
+- The engine sets PySCF's `max_memory` to 75% (provisional) of the memory the job can use and records it in the result's provenance. Tests: `tests/unit/test_runner_memory.py`.
+- New Slurm targets ask for 16G per job (provisional) instead of the cluster's default, which can be 500 MB. `qcw targets set <target> --mem` changes it. Tests: `tests/unit/test_cli_remote.py` and `web/app/src/screens/RemoteTargets.test.tsx`.
+- Long pages no longer show a second scrollbar, and the copy button stays inside one-line copy blocks. Tests: `web/app/src/ui/CopyButton.test.tsx`.
+
+### Upgrading
+
+- Run `qcw engine build`. The engine image changes from 0.3.0 to 0.4.0 because its inputs changed: the job memory module and the spectrum file's origin line (`tests/invariants/test_engine_version.py`). The build takes about half an hour.
+
+### What is not in this release
+
+- The UV-Vis results are not yet validated against published reference data, and the chemistry defaults stay provisional until a chemist has reviewed them.
+
+### How it was tested
+
+- CI passed on Ubuntu, Windows and macOS for each merged pull request (#19 to #30 and #33).
+- The full host suite passes on Windows: 4003 passed and 61 skipped (the skips need a Slurm test cluster, Docker, a Linux shell, POSIX permission bits, symbolic links or the validation extra).
+- The web suites pass: 1121 tests in the interface and 81 in the 3D editor. The interface passes its typecheck and bundle check, and the screenshot suite (`npm run screens`) renders every main screen in both themes.
 
 ## 0.4.0 (early preview)
 

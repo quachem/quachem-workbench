@@ -89,7 +89,7 @@ function settledTargetView(target: TargetOut): ConnectionView {
     const guard = target.automation_guard?.outdated && remote
       ? ` The guard script on ${remote.automation?.host ?? remote.host} is outdated, so the workbench cannot read progress there; see Targets and queues.` : "";
     return { key: target.name, name, tone, icon, label,
-      tooltip: c.message + checked + guard + " No job is marked failed because a connection dropped." };
+      tooltip: c.message + checked + guard + " If the connection drops, your jobs keep running there; the workbench checks them again when it reconnects." };
   }
   const load = `${target.running} running and ${target.queued} queued; at most ` +
     `${target.config.max_concurrent} at once.`;

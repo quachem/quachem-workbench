@@ -120,7 +120,7 @@ describe("remote targets in the connection-state display", () => {
   it("puts the service's message and the last check time in the tooltip", () => {
     const view = targetView(remote("disconnected"), "open", null);
     expect(view.tooltip.startsWith("M. Jobs were last checked at ")).toBe(true);
-    expect(view.tooltip.endsWith("No job is marked failed because a connection dropped.")).toBe(true);
+    expect(view.tooltip.endsWith("If the connection drops, your jobs keep running there; the workbench checks them again when it reconnects.")).toBe(true);
   });
 
   it("shows a target that has never connected as Disconnected at once, even before its first check", () => {

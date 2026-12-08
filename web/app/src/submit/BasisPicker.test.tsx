@@ -8,6 +8,7 @@ import { MockWorkbench } from "../api/mock/mockApi";
 import type { MethodsOut } from "../api/types";
 import { ApiProvider } from "../app/api-context";
 import { BasisPicker, formulaElements, xyzElements } from "./BasisPicker";
+import { choose, optionNames } from "../test/select";
 import type { DraftMolecule } from "./draft";
 
 const LIST = methods as unknown as MethodsOut;
@@ -30,14 +31,14 @@ function setup(props: Parameters<typeof Harness>[0] = {}) {
 describe("the basis set picker", () => {
   it("offers the method's default first, marked provisional, then the other curated sets and an Other option", async () => {
     setup();
-    const labels = [...(await screen.findByLabelText("Basis set")).querySelectorAll("option")].map((o) => o.textContent);
+    const labels = await optionNames(userEvent.setup(), await screen.findByLabelText("Basis set"));
     expect(labels).toEqual(["def2-TZVP (default, provisional)", "def2-mTZVPP", "def2-QZVP", "def2-SVP", "def2-TZVPP", "vDZP", "Other basis set..."]);
   });
 
   it("finds a basis set outside the curated list by a loose name and chooses it", async () => {
     setup();
     const user = userEvent.setup();
-    await user.selectOptions(await screen.findByLabelText("Basis set"), "Other basis set...");
+    await choose(user, await screen.findByLabelText("Basis set"), "Other basis set...");
     await user.type(screen.getByLabelText("Search basis sets"), "CC PVDZ");
     const first = (await screen.findAllByRole("button", { name: /cc-pVDZ/i }))[0]!;
     await user.click(first);
@@ -48,7 +49,7 @@ describe("the basis set picker", () => {
     const problems: (string | null)[] = [];
     setup({ molecules: [iodomethane], onProblem: (m) => problems.push(m) });
     const user = userEvent.setup();
-    await user.selectOptions(await screen.findByLabelText("Basis set"), "Other basis set...");
+    await choose(user, await screen.findByLabelText("Basis set"), "Other basis set...");
     await user.type(screen.getByLabelText("Search basis sets"), "6-31g");
     expect(screen.queryByRole("alert")).toBeNull(); // still within the typing pause
     expect((await screen.findByRole("alert")).textContent).toMatch(/^6-31G does not cover I;/);

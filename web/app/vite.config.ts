@@ -33,8 +33,10 @@ export default defineConfig({
   },
   // Ketcher uses Node's "events" module and reads process.env and global; the npm "events"
   // package and these definitions stand in for them in the browser. "@" is the interface's own
-  // src folder (shadcn's alias).
-  resolve: { alias: { events: "events/events.js", "@": fileURLToPath(new URL("./src", import.meta.url)) } },
+  // src folder (shadcn's alias). react-remove-scroll, which Radix's Popover uses only in the modal
+  // mode the interface never opens, is replaced by a stand-in that adds no <style> elements.
+  resolve: { alias: { events: "events/events.js", "@": fileURLToPath(new URL("./src", import.meta.url)),
+    "react-remove-scroll": fileURLToPath(new URL("./src/lib/no-remove-scroll.tsx", import.meta.url)) } },
   define: { "process.env": "{}", global: "globalThis" },
   build: {
     outDir: "dist",

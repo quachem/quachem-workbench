@@ -4,10 +4,14 @@
 import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Plus } from "lucide-react";
 import { Field, Hint, Panel } from "@/components/app/layout";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Button } from "@/components/ui/button";
+import { OptionCard } from "@/components/ui/option-card";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { SelectBox, SelectBoxItem, SelectSeparator } from "@/components/ui/select";
 import { useApi } from "../app/api-context";
 import { TASK_LABEL } from "../format/labels";
 import { fromLocalInput } from "../format/time";
@@ -15,6 +19,7 @@ import { draftProblems, emptyMolecule, moleculeProblem, toSubmission, type Draft
 import { NO_UV_VIS, type Task } from "../submit/jobInput";
 import { ErrorNote, Marking } from "../ui/Badges";
 import { AddTargetDialog } from "./AddTargetDialog";
+import { NewProjectDialog } from "../submit/NewProjectDialog";
 import { AfterPicker } from "../submit/AfterPicker";
 import { MethodPicker } from "../submit/MethodPicker";
 import { UvVisStep } from "../submit/UvVisStep";
@@ -55,6 +60,9 @@ function showProvisionalDefaults() {
   panel.querySelector<HTMLElement>("summary")?.focus({ preventScroll: true });
 }
 
+/** The Project list's last item, which opens the New project dialog instead of choosing a project. */
+const NEW_PROJECT = "__new-project__";
+
 export function SubmitScreen({ project }: { project?: string }) {
   const api = useApi();
   const navigate = useNavigate();
@@ -74,6 +82,7 @@ export function SubmitScreen({ project }: { project?: string }) {
   const [listLines, setListLines] = useState<number[]>([]); // the list's line of each molecule written in it
   const [tried, setTried] = useState(false);
   const [addingTarget, setAddingTarget] = useState(false);
+  const [addingProject, setAddingProject] = useState(false);
   const methods = useQuery({ queryKey: ["methods"], queryFn: () => api.methods(), staleTime: Infinity });
   // Scheduling is folded away until one of its settings holds a value.
   const scheduled = startText !== "" || (d.priority.trim() !== "" && d.priority.trim() !== "0") || d.after.length > 0;
@@ -131,20 +140,21 @@ export function SubmitScreen({ project }: { project?: string }) {
         <div className="flex min-w-0 flex-col gap-4">
           <Section n={1} title="Molecules" id="submit-molecules">
             <Field label="Project" className="max-w-md">
-              <NativeSelect value={chosen} onChange={(e) => { setD({ ...d, project: e.target.value, after: [] }); }}>
-                {(projects.data ?? []).map((p) => <NativeSelectOption key={p.project_id} value={p.project_id}>{p.name}</NativeSelectOption>)}
-              </NativeSelect></Field>
-            <div className="my-2 inline-flex rounded-md border border-input p-0.5" role="radiogroup" aria-label="How to enter the molecules">
-              {([[false, "One molecule per row"], [true, "List of molecules"]] as const).map(([list, label]) => (
-                <label key={label} className="flex h-7 items-center gap-1.5 rounded px-2.5 has-[:checked]:bg-brand-tint has-[:checked]:font-medium has-[:checked]:text-brand">
-                  <input type="radio" name="molecule-mode" checked={listMode === list}
-                    onChange={() => {
-                      setListMode(list);
-                      // Back to rows, the form always shows at least one row to fill in.
-                      if (!list && d.molecules.length === 0) setD({ ...d, molecules: [emptyMolecule()] });
-                    }} /> {label}</label>
-              ))}
-            </div>
+              <SelectBox value={chosen} onValueChange={(value) => {
+                if (value === NEW_PROJECT) setAddingProject(true);
+                else setD({ ...d, project: value, after: [] });
+              }}>
+                {(projects.data ?? []).map((p) => <SelectBoxItem key={p.project_id} value={p.project_id}>{p.name}</SelectBoxItem>)}
+                <SelectSeparator />
+                <SelectBoxItem value={NEW_PROJECT}>New project…</SelectBoxItem>
+              </SelectBox></Field>
+            <SegmentedControl label="How to enter the molecules" name="molecule-mode" className="my-2" value={listMode}
+              options={[{ value: false, label: "One molecule per row" }, { value: true, label: "List of molecules" }]}
+              onChange={(list) => {
+                setListMode(list);
+                // Back to rows, the form always shows at least one row to fill in.
+                if (!list && d.molecules.length === 0) setD({ ...d, molecules: [emptyMolecule()] });
+              }} />
             {listMode
               ? <Hint>Name lookup is available in the One molecule per row mode.</Hint>
               : <LookupNotice id="lookup-notice" />}
@@ -157,7 +167,7 @@ export function SubmitScreen({ project }: { project?: string }) {
                 onReplace={(ms) => { setD({ ...d, molecules: [...d.molecules.slice(0, i), ...ms, ...d.molecules.slice(i + 1)] }); setFocusRow(i); }}
                 onRemove={d.molecules.length > 1 ? () => setD({ ...d, molecules: d.molecules.filter((_, j) => j !== i) }) : undefined} />
             ))}
-            {!listMode && <Button type="button" variant="outline" onClick={() => setD({ ...d, molecules: [...d.molecules, emptyMolecule()] })}>Add another molecule</Button>}
+            {!listMode && <Button type="button" variant="outline" onClick={() => setD({ ...d, molecules: [...d.molecules, emptyMolecule()] })}><Plus aria-hidden="true" /> Add another molecule</Button>}
             {d.molecules.length > 1 && (
               <Field label="Job set name" hint="The molecules become one job set, so that their energies can be compared." className="max-w-md">
                 <Input value={d.setName} onChange={(e) => setD({ ...d, setName: e.target.value })} placeholder="for example, C2H4O isomers" /></Field>
@@ -169,10 +179,8 @@ export function SubmitScreen({ project }: { project?: string }) {
               <legend className="mb-1.5 font-medium">Task</legend>
               <div className="grid gap-2 @min-[640px]:grid-cols-2">
                 {(Object.keys(TASK_LABEL) as Task[]).map((t) => (
-                  <label key={t} className="flex items-start gap-2 rounded-md border border-border p-2.5 has-[:checked]:border-brand has-[:checked]:bg-brand-tint">
-                    <input type="radio" name="task" className="mt-0.5 shrink-0" checked={d.task === t} onChange={() => setD({ ...d, task: t })} />
-                    <span><strong>{TASK_LABEL[t]}</strong><br /><Hint as="span">{TASK_HELP[t]}</Hint></span>
-                  </label>
+                  <OptionCard key={t} name="task" title={TASK_LABEL[t]} description={TASK_HELP[t]}
+                    checked={d.task === t} onChange={() => setD({ ...d, task: t })} />
                 ))}
               </div>
             </fieldset>
@@ -190,25 +198,25 @@ export function SubmitScreen({ project }: { project?: string }) {
             <div className="grid gap-x-6 @min-[640px]:grid-cols-2">
               <div>
                 <Field label="Target">
-                  <NativeSelect value={target} onChange={(e) => setD({ ...d, target: e.target.value })}>
+                  <SelectBox value={target} onValueChange={(value) => setD({ ...d, target: value })}>
                     {targets.data
-                      ? targets.data.map((t) => <NativeSelectOption key={t.name} value={t.name}>{targetLabel(t)}</NativeSelectOption>)
-                      : <NativeSelectOption value="local">local</NativeSelectOption>}
-                  </NativeSelect></Field>
+                      ? targets.data.map((t) => <SelectBoxItem key={t.name} value={t.name}>{targetLabel(t)}</SelectBoxItem>)
+                      : <SelectBoxItem value="local">local</SelectBoxItem>}
+                  </SelectBox></Field>
                 <Button type="button" variant="outline" size="sm" onClick={() => setAddingTarget(true)}>Add a target</Button>
               </div>
               <Field label="Device" hint="Automatic uses the GPU when it can run the method, otherwise the CPU.">
-                <NativeSelect value={d.device} onChange={(e) => setD({ ...d, device: e.target.value as Draft["device"] })}>
-                  <NativeSelectOption value="auto">Automatic</NativeSelectOption>
-                  <NativeSelectOption value="cpu">CPU</NativeSelectOption><NativeSelectOption value="gpu">GPU</NativeSelectOption>
-                </NativeSelect></Field>
+                <SelectBox value={d.device} onValueChange={(value) => setD({ ...d, device: value as Draft["device"] })}>
+                  <SelectBoxItem value="auto">Automatic</SelectBoxItem>
+                  <SelectBoxItem value="cpu">CPU</SelectBoxItem><SelectBoxItem value="gpu">GPU</SelectBoxItem>
+                </SelectBox></Field>
             </div>
             <details className="mt-4 border-t border-border pt-3" open={schedulingOpen} onToggle={(e) => setSchedulingOpen(e.currentTarget.open)}>
               <summary className="w-fit font-medium">Scheduling</summary>
               <Hint className="mt-1">Start time, priority and jobs to wait for. Left alone, the job starts as soon as the target can run it.</Hint>
               <div className="grid gap-x-6 @min-[640px]:grid-cols-2">
-                <Field label="Start" hint="Leave empty to start as soon as the target has a free slot and its run window is open.">
-                  <Input type="datetime-local" className="w-auto" value={startText} onChange={(e) => setStartText(e.target.value)} /></Field>
+                <Field label="Start" hint="Choose As soon as possible to start as soon as the target has a free slot and its run window is open.">
+                  <DateTimePicker value={startText} onChange={setStartText} placeholder="As soon as possible" noneLabel="As soon as possible" /></Field>
                 <Field label="Priority" hint="Higher numbers start first within a target's queue.">
                   <Input value={d.priority} onChange={(e) => setD({ ...d, priority: e.target.value })} inputMode="numeric" className="w-24" /></Field>
               </div>
@@ -219,7 +227,7 @@ export function SubmitScreen({ project }: { project?: string }) {
 
         <Panel aria-labelledby="submit-summary" className="mb-0 @min-[1100px]:sticky @min-[1100px]:top-0">
           <h2 id="submit-summary">This job</h2>
-          <ul className="my-2 flex list-none flex-col gap-1.5 p-0">
+          <ul className="my-2 flex list-none flex-col divide-y divide-dashed divide-border p-0 [&>li]:py-1.5">
             {summaryLines(draft, methods.data, targets.data).map((line) => <li key={line}>{line}</li>)}
           </ul>
           {provisional > 0 && (
@@ -241,6 +249,8 @@ export function SubmitScreen({ project }: { project?: string }) {
       </div>
     </form>
     {/* Outside the form, so that the dialog's own form never submits the job. */}
+    {addingProject && <NewProjectDialog onClose={() => setAddingProject(false)}
+      onCreated={(p) => { setD((cur) => ({ ...cur, project: p.project_id, after: [] })); setAddingProject(false); }} />}
     {addingTarget && <AddTargetDialog onClose={() => setAddingTarget(false)} onAdded={(name) => setD((cur) => ({ ...cur, target: name }))} />}
     </>
   );
