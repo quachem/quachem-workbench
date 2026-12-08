@@ -396,14 +396,22 @@ GPU_UNAVAILABLE_LINE = ("the job stopped before the calculation started, because
                         "could not be used; running it again usually works")
 
 
-def job_line(job: dict) -> str:
+def job_what(job: dict) -> str:
+    """What a job runs, for its one-line description: "script scan.py", or the task and method
+    of a calculation, with its UV-Vis step."""
+    if job.get("kind") == "script":
+        return f"script {job['script']['name']}"
     uv_vis = f"; then {job['uv_vis_display']}" if job.get("uv_vis_display") else ""
-    line = (f"{job['job_id']}  {job['state']:<9}  {job['name']}  ({job['task']}, "
-            f"{job['method']}{uv_vis}, target {job['target']})")
+    return f"{job['task']}, {job['method']}{uv_vis}"
+
+
+def job_line(job: dict) -> str:
+    line = (f"{job['job_id']}  {job['state']:<9}  {job['name']}  ({job_what(job)}, "
+            f"target {job['target']})")
     if job["outcome"] == "failed" and job.get("outcome_reason") == "gpu_unavailable":
         line += "  " + GPU_UNAVAILABLE_LINE
     elif job["outcome"] == "failed":
-        line += "  calculation failed"
+        line += "  script failed" if job.get("kind") == "script" else "  calculation failed"
     if job.get("is_minimum") is False:  # the same marking as qcw run and the interface
         line += "  " + not_minimum_label(job.get("imaginary_count"))
     if job["failure"]:
@@ -504,7 +512,8 @@ def list_jobs(
     set_id: Annotated[str | None, typer.Option("--set", help="Job-set ID")] = None,
     target: Annotated[str | None, typer.Option(help="Compute target")] = None,
     search: Annotated[str | None, typer.Option("--search", help="Only jobs whose name, "
-                      "molecule name, formula or ID contains this text, ignoring case")] = None,
+                      "molecule name, formula, script name or ID contains this text, ignoring "
+                      "case")] = None,
     order: Annotated[Literal["newest", "queue"], typer.Option(
         help="newest: latest first; queue: the order in which the scheduler takes them")
     ] = "newest",
@@ -548,7 +557,8 @@ def list_grouped(
     state: Annotated[list[str] | None, typer.Option("--state", help="queued, submitted, "
                      "running, finished, failed or cancelled; repeat for several")] = None,
     search: Annotated[str | None, typer.Option("--search", help="Only jobs whose name, "
-                      "molecule name, formula or ID contains this text, ignoring case")] = None,
+                      "molecule name, formula, script name or ID contains this text, ignoring "
+                      "case")] = None,
     limit: Annotated[int, typer.Option("--limit", min=1, help="Show at most this many "
                                                               "entries")] = 50,
     offset: OffsetOption = 0, every: AllOption = False, as_json: JsonOption = False,

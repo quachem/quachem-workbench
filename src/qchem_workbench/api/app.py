@@ -354,10 +354,12 @@ def _set_out(ctx: ApiContext, record: JobSetRecord,
     views = {v.spec.job_id: v for v in ctx.manager.views(set_id=record.set_id)}
     paths = project_paths if project_paths is not None else ctx.storage.project_paths()
     names = project_names if project_names is not None else ctx.storage.project_names()
+    jobs = [job_out(views[j], ctx.storage, paths, names, {record.set_id: record.name})
+            for j in record.job_ids if j in views]
+    kind = "script" if any(j.kind == "script" for j in jobs) else "calculation"
     return SetOut(set_id=record.set_id, project_id=record.project_id, name=record.name,
                   created_at=record.created_at, route=record.route, actor=record.actor,
-                  jobs=[job_out(views[j], ctx.storage, paths, names, {record.set_id: record.name})
-                        for j in record.job_ids if j in views])
+                  kind=kind, jobs=jobs)
 
 
 def _set(ctx: ApiContext, set_id: str) -> SetOut:
@@ -764,8 +766,8 @@ def list_jobs(ctx: Ctx, who: Who,
                   "job_id."))] = "newest",
               q: Annotated[str | None, Query(min_length=1, max_length=MAX_NAME_CHARS,
                                              description=(
-                  "Only jobs whose name, molecule name, molecular formula or job ID contains "
-                  "this text, ignoring case. % and _ match themselves."))] = None,
+                  "Only jobs whose name, molecule name, molecular formula, script name or job "
+                  "ID contains this text, ignoring case. % and _ match themselves."))] = None,
               job_id: Annotated[list[Id] | None, Query(max_length=MAX_JOB_ID_FILTER,
                                                        description=(
                   "Only these jobs; repeat the parameter for each, at most 100. A command that "
@@ -826,7 +828,10 @@ def with_job_record(ctx: ApiContext, job_id: str, result: Result) -> Result:
 def finished_result(ctx: ApiContext, job_id: str) -> Result:
     """The result of a finished job, as with_job_record serves it; 404 for an unknown job, 409
     when it has not finished or its result file cannot be read."""
-    status = ctx.storage.status(_checked_id(job_id, "job"))
+    spec, status = ctx.storage.spec(_checked_id(job_id, "job")), ctx.storage.status(job_id)
+    if spec.script is not None:
+        raise InvalidOperation(f"job {job_id} ran the script {spec.script.name}, and this route "
+                               "serves only the result of a calculation")
     if status.state != JobState.FINISHED:
         raise InvalidOperation(f"job {job_id} has no result (it is {status.state})")
     path = ctx.storage.bundle_dir(job_id) / OUTPUT_DIR / RESULT_FILE
@@ -875,6 +880,9 @@ def reschedule_job(job_id: str, body: RescheduleIn, ctx: Ctx, who: Who) -> JobOu
              responses=errors(403, 404, 409, 413, 507))
 def rerun_job(job_id: str, body: RerunIn, ctx: Ctx, who: Who) -> SubmissionOut:
     spec = ctx.storage.spec(_checked_id(job_id, "job"))
+    if spec.script is not None:
+        raise InvalidOperation(f"job {job_id} ran the script {spec.script.name}, and running a "
+                               "script job again is not available yet")
     molecule = spec.molecule.model_copy(update={"name": spec.name})
     return _submit(ctx, who, project_id=spec.project_id, calculation=spec.calculation,
                    molecules=[molecule], target=body.target or spec.target, rerun_of=job_id,

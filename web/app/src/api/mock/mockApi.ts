@@ -408,16 +408,19 @@ export class MockWorkbench implements WorkbenchApi {
       if (!o.confirmed_current && !TERMINAL.includes(o.state)) {
         this.update(job, { confirmed_current: true, confirmation: "current", last_confirmed_at: iso(now) });
       }
+      // The mock holds calculation jobs only; a script job has no task to time its stages by.
+      const task = o.task;
+      if (task === null) continue;
       if (o.state === "submitted" && now - job.phaseSince >= SUBMIT_SECONDS * 1000) {
         this.moveTo(job, "running", now);
       } else if (o.state === "running" &&
-                 now - job.phaseSince >= RUN_SECONDS[o.task] * 1000) {
+                 now - job.phaseSince >= RUN_SECONDS[task] * 1000) {
         const result = RESULTS[job.result]!;
         this.moveTo(job, "finished", now, { outcome: result.result.status,
           result_available: true, ...minimumMarking(result) });
       } else if (o.state === "running") {
         // Like the service: new progress goes out as a progress event, with no job event.
-        const progress = mockProgress(o.task, now - job.phaseSince,
+        const progress = mockProgress(task, now - job.phaseSince,
           RESULTS[job.result]!.result.energy_hartree ?? -76.0, job.phaseSince, job.uvVis);
         if (progress.summary !== o.progress?.summary) {
           job.out = { ...o, progress };
@@ -626,6 +629,7 @@ export class MockWorkbench implements WorkbenchApi {
         const ids = new Set(matching.filter((j) => j.set_id === set.set_id).map((j) => j.job_id));
         const calculations: SetSummaryOut["calculations"] = [];
         for (const j of all) {
+          if (j.task === null || j.method === null || j.basis === null || j.method_display === null) continue;
           if (!calculations.some((c) => c.task === j.task && c.method === j.method && c.basis === j.basis
             && c.uv_vis_display === j.uv_vis_display)) {
             calculations.push({ task: j.task, method: j.method, basis: j.basis, method_display: j.method_display,
@@ -636,7 +640,8 @@ export class MockWorkbench implements WorkbenchApi {
         const filtered = (query.state?.length ?? 0) > 0 || query.q !== undefined;
         entries.push({ kind: "set", job: null, set: {
           set_id: set.set_id, project_id: set.project_id, name: set.name, created_at: set.created_at,
-          route: set.route, actor: set.actor, job_count: all.length, state_counts,
+          route: set.route, actor: set.actor, kind: all.some((j) => j.kind === "script") ? "script" : "calculation",
+          job_count: all.length, state_counts,
           not_minimum: all.filter((j) => j.state === "finished" && j.outcome === "completed" && j.is_minimum === false).length,
           targets: [...new Set(all.map((j) => j.target))], calculations,
           members: filtered ? structuredClone(all.filter((j) => ids.has(j.job_id))) : null } });
@@ -808,6 +813,9 @@ export class MockWorkbench implements WorkbenchApi {
   async rerun(jobId: string, target?: string): Promise<SubmissionOut> {
     this.ready();
     const old = this.findJob(jobId);
+    if (old.out.task === null || old.out.method === null || old.out.basis === null) {
+      throw new ApiError(409, `job ${jobId} ran a script, and running a script job again is not available yet`);
+    }
     const out = this.create({ project_id: old.out.project_id, task: old.out.task,
       molecules: [{ name: old.out.name, result: old.result, atoms: old.atoms }],
       route: "interface", actor: null, approval_reasons: [], target: target ?? old.out.target,
@@ -838,6 +846,9 @@ export class MockWorkbench implements WorkbenchApi {
   async setComparison(setId: string): Promise<ComparisonOut> {
     this.ready();
     const set = this.findSet(setId);
+    if (set.job_ids.some((id) => this.jobsById.get(id)!.out.kind === "script")) {
+      throw new ApiError(409, `the job set ${set.name} holds script jobs, whose results have no energy comparison`);
+    }
     const results = set.job_ids.map((id) => {
       const job = this.jobsById.get(id)!;
       return { job, result: job.out.state === "finished" ? RESULTS[job.result] : undefined };
@@ -847,7 +858,7 @@ export class MockWorkbench implements WorkbenchApi {
       const r = result?.result;
       const t = done ? r!.thermochemistry ?? null : null;
       const grid = done ? r!.provenance.settings.grid_level?.value : undefined;
-      return { job_id: job.out.job_id, name: job.out.name, method: job.out.method, basis: job.out.basis,
+      return { job_id: job.out.job_id, name: job.out.name, method: job.out.method ?? "", basis: job.out.basis ?? "",
         elements: done ? [...(r!.final_molecule?.elements ?? [])] : null,
         energy_hartree: done ? r!.energy_hartree ?? null : null,
         charge: done ? r!.final_molecule?.charge ?? 0 : 0,
@@ -1561,7 +1572,7 @@ export class MockWorkbench implements WorkbenchApi {
       const own = [...spec.approval_reasons, ...(m.reasons ?? [])];
       const out: JobOut = {
         job_id: this.id("job"), project_id: spec.project_id, project_name: projectName, set_id: setId,
-        set_name: setName, name: m.name,
+        set_name: setName, name: m.name, kind: "calculation", script: null,
         target: spec.target, task: spec.task, method,
         basis: spec.basis ?? (method === "r2scan-3c" ? "def2-mtzvpp" : "def2-tzvp"),
         method_display: methodDisplay(method, spec.basis ?? (method === "r2scan-3c" ? "def2-mtzvpp" : "def2-tzvp")),
@@ -1619,7 +1630,7 @@ export class MockWorkbench implements WorkbenchApi {
       const out: JobOut = {
         job_id: seed.job_id, project_id: seed.project_id, project_name: this.findProject(seed.project_id).name,
         set_id: seed.set_id, set_name: seed.set_id === null ? null : this.setsById.get(seed.set_id)!.name,
-        name: seed.name,
+        name: seed.name, kind: "calculation", script: null,
         target: seed.target, task: seed.task, method: "r2scan-3c", basis: "def2-mtzvpp", method_display: "r2SCAN-3c",
         uv_vis_display: seed.uv_vis_display ?? null,
         route: seed.route, actor: seed.actor, created_at: created, state: seed.state,
@@ -1695,6 +1706,7 @@ export class MockWorkbench implements WorkbenchApi {
   private setOut(set: MockSet): SetOut {
     return { set_id: set.set_id, project_id: set.project_id, name: set.name,
       created_at: set.created_at, route: set.route, actor: set.actor,
+      kind: set.job_ids.some((id) => this.jobsById.get(id)!.out.kind === "script") ? "script" : "calculation",
       jobs: set.job_ids.map((id) => structuredClone(this.jobsById.get(id)!.out)) };
   }
 

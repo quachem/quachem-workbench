@@ -40,6 +40,7 @@ from ..core.progress import (
     summary,
 )
 from ..core.result import Failure, FailureReason, Result, Thermochemistry, read_result
+from ..core.script import ScriptJob
 from ..core.spectrum import DEFAULT_FWHM_EV
 from ..core.spectrum_files import uv_vis_description
 from ..jobs.approval import ApprovalLimits as ApprovalLimits  # re-exported for the contract tests
@@ -226,11 +227,26 @@ def progress_out(record: ProgressRecord, trail: ProgressTrail, task: str,
 
 
 def view_progress(view: JobView) -> ProgressOut | None:
-    if view.progress is None or view.trail is None or view.viewed_at is None:
+    if (view.progress is None or view.trail is None or view.viewed_at is None
+            or view.spec.calculation is None):
         return None
     return progress_out(view.progress, view.trail, view.spec.calculation.task,
                         view.status.history, view.viewed_at,
                         uv_vis=view.spec.calculation.uv_vis is not None)
+
+
+JobKind = Literal["calculation", "script"]
+
+
+class ScriptSummaryOut(BaseModel):
+    """The script of a script job: its name, hash, device, input files and time limit."""
+
+    name: str = Field(description="The script's file name, ending in .py.")
+    sha256: str = Field(description="The SHA-256 of the script's text as UTF-8.")
+    device: Literal["cpu", "gpu"]
+    inputs: list[str] = Field(description="The names of the script's input files, in order.")
+    time_limit_minutes: int = Field(description=(
+        "The time after which the workbench stops the script."))
 
 
 class JobOut(BaseModel):
@@ -241,10 +257,16 @@ class JobOut(BaseModel):
     set_name: str | None = Field(description=(
         "The name of the job's set; null for a job outside a set."))
     name: str
+    kind: JobKind = Field(description=(
+        "calculation: a calculation the workbench sets up (task, method and basis). script: "
+        "the researcher's own PySCF script (script), whose task, method, basis and "
+        "method_display are null."))
+    script: ScriptSummaryOut | None = Field(description=(
+        "The script of a script job; null for a calculation."))
     target: str
-    task: Task
-    method: str
-    basis: str
+    task: Task | None
+    method: str | None
+    basis: str | None
     route: Route
     actor: str | None
     created_at: datetime
@@ -254,9 +276,9 @@ class JobOut(BaseModel):
     priority: int
     position: float
     not_before: datetime | None
-    method_display: str = Field(description=(
+    method_display: str | None = Field(description=(
         "The method and basis set as researchers write them: r2SCAN-3c for a composite method, "
-        "B3LYP-D3(BJ)/def2-TZVP otherwise."))
+        "B3LYP-D3(BJ)/def2-TZVP otherwise. Null for a script job."))
     uv_vis_display: str | None = Field(description=(
         "A short description of the job's UV-Vis step, such as \"UV-Vis, 10 singlet states, "
         "CAM-B3LYP/def2-TZVP, in ethanol (IEF-PCM)\": the number and spin of the states, the "
@@ -364,6 +386,12 @@ def _minimum(status, result_file: Path) -> tuple[bool | None, int | None]:
     return _minimum_from_file(str(result_file), status.result_id or "")
 
 
+def script_summary(script: ScriptJob) -> ScriptSummaryOut:
+    return ScriptSummaryOut(name=script.name, sha256=script.sha256, device=script.device,
+                            inputs=[i.name for i in script.inputs],
+                            time_limit_minutes=script.time_limit_minutes.value)
+
+
 def job_out(view: JobView, storage: FolderStorage,
             project_paths: Mapping[str, Path] | None = None,
             project_names: Mapping[str, str] | None = None,
@@ -392,16 +420,26 @@ def job_out(view: JobView, storage: FolderStorage,
     if spec.set_id is not None:
         set_name = (set_names[spec.set_id] if set_names is not None and spec.set_id in set_names
                     else storage.job_set(spec.set_id).name)
-    calc = spec.calculation
+    calc, script = spec.calculation, spec.script
     result_file = bundle / OUTPUT_DIR / RESULT_FILE
     is_minimum, imaginary_count = _minimum(status, result_file)
+    if calc is not None:
+        method, basis = calc.value("method"), calc.value("basis")
+        calculation = {"task": calc.task, "method": method, "basis": basis,
+                       "method_display": method_display(method, basis),
+                       "uv_vis_display": (uv_vis_description(calc.uv_vis)
+                                          if calc.uv_vis is not None else None)}
+        provisional = calc.provisional_defaults()
+    else:
+        calculation = {"task": None, "method": None, "basis": None, "method_display": None,
+                       "uv_vis_display": None}
+        provisional = (["time_limit_minutes"] if script.time_limit_minutes.provisional
+                       else [])
     return JobOut(
         job_id=spec.job_id, project_id=spec.project_id, project_name=project_name,
-        set_id=spec.set_id, set_name=set_name, name=spec.name,
-        target=spec.target, task=calc.task, method=calc.value("method"),
-        basis=calc.value("basis"),
-        method_display=method_display(calc.value("method"), calc.value("basis")),
-        uv_vis_display=uv_vis_description(calc.uv_vis) if calc.uv_vis is not None else None,
+        set_id=spec.set_id, set_name=set_name, name=spec.name, kind=spec.kind,
+        script=script_summary(script) if script is not None else None,
+        target=spec.target, **calculation,
         route=spec.route, actor=spec.actor,
         created_at=spec.created_at, state=status.state, outcome=status.outcome,
         failure=status.failure, priority=status.priority, position=status.position,
@@ -415,7 +453,7 @@ def job_out(view: JobView, storage: FolderStorage,
         confirmed_current=view.confirmed_current, confirmation=view.confirmation,
         last_confirmed_at=view.last_confirmed_at,
         unconfirmed_reason=view.unconfirmed_reason, begin_at=status.begin_at,
-        provisional_defaults=calc.provisional_defaults(), bundle_dir=str(bundle),
+        provisional_defaults=provisional, bundle_dir=str(bundle),
         remote_folder=status.remote_folder,
         result_available=result_file.is_file(), is_minimum=is_minimum,
         imaginary_count=imaginary_count,
@@ -528,6 +566,9 @@ class SetOut(BaseModel):
     created_at: datetime
     route: Route
     actor: str | None
+    kind: JobKind = Field(description=(
+        "script when the set's jobs run a script, which has no energy comparison; calculation "
+        "otherwise."))
     jobs: list[JobOut]
 
 
@@ -572,6 +613,9 @@ class SetSummaryOut(BaseModel):
     created_at: datetime
     route: Route
     actor: str | None
+    kind: JobKind = Field(description=(
+        "script when the set's jobs run a script, which has no energy comparison; calculation "
+        "otherwise."))
     job_count: int = Field(description="How many jobs the set holds, matching or not.")
     state_counts: StateCounts = Field(description=(
         "How many of the set's jobs are in each state, counted over every job of the set."))
@@ -582,7 +626,7 @@ class SetSummaryOut(BaseModel):
         "The targets of the set's jobs, every job counted, in the order of submission."))
     calculations: list[SetCalculation] = Field(description=(
         "The different calculations of the set's jobs, every job counted, in the order of "
-        "submission."))
+        "submission; empty for a set of script jobs."))
     members: list[JobOut] | None = Field(description=(
         "With a state filter or a search: the set's jobs that match, in the order of their "
         "submission. Null without either, so the listing stays small; GET /sets/{set_id} "

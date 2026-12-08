@@ -1161,7 +1161,8 @@ export interface paths {
          *     Boltzmann populations at the Gibbs energies' own temperature, a minimum check per job and a
          *     sentence in each unit that states the ranking. Jobs without a completed result are listed
          *     last. Structures of different charge are not compared; different spin states, integration
-         *     grids and effective core potentials are compared with a warning.
+         *     grids and effective core potentials are compared with a warning. 409 for a set of script
+         *     jobs.
          */
         get: operations["set_comparison"];
         put?: never;
@@ -1249,7 +1250,8 @@ export interface paths {
          * Set Spectrum Match
          * @description Rank the set's jobs by how well each predicted IR spectrum, scaled by factor and broadened
          *     to fwhm, matches a measured trace or peak list (give exactly one), highest score first. The
-         *     score is provisional (core/spectrum_match.py). The request changes nothing.
+         *     score is provisional (core/spectrum_match.py). The request changes nothing. 409 for a set of
+         *     script jobs.
          */
         post: operations["set_spectrum_match"];
         delete?: never;
@@ -2891,7 +2893,7 @@ export interface components {
              */
             approval_reasons: string[];
             /** Basis */
-            basis: string;
+            basis: string | null;
             /** Begin At */
             begin_at: string | null;
             /** Bundle Dir */
@@ -2939,18 +2941,24 @@ export interface components {
             /** Job Id */
             job_id: string;
             /**
+             * Kind
+             * @description calculation: a calculation the workbench sets up (task, method and basis). script: the researcher's own PySCF script (script), whose task, method, basis and method_display are null.
+             * @enum {string}
+             */
+            kind: "calculation" | "script";
+            /**
              * Last Confirmed At
              * Format: date-time
              */
             last_confirmed_at: string;
             late_start: components["schemas"]["LateStart"] | null;
             /** Method */
-            method: string;
+            method: string | null;
             /**
              * Method Display
-             * @description The method and basis set as researchers write them: r2SCAN-3c for a composite method, B3LYP-D3(BJ)/def2-TZVP otherwise.
+             * @description The method and basis set as researchers write them: r2SCAN-3c for a composite method, B3LYP-D3(BJ)/def2-TZVP otherwise. Null for a script job.
              */
-            method_display: string;
+            method_display: string | null;
             /** Name */
             name: string;
             /** Not Before */
@@ -2991,6 +2999,8 @@ export interface components {
              * @enum {string}
              */
             route: "cli" | "interface";
+            /** @description The script of a script job; null for a calculation. */
+            script: components["schemas"]["ScriptSummaryOut"] | null;
             /** Set Id */
             set_id: string | null;
             /**
@@ -3011,7 +3021,7 @@ export interface components {
             submission_reasons: string[];
             /** Target */
             target: string;
-            task: components["schemas"]["Task"];
+            task: components["schemas"]["Task"] | null;
             /** Unconfirmed Reason */
             unconfirmed_reason: string | null;
             /**
@@ -4074,6 +4084,37 @@ export interface components {
              */
             published: components["schemas"]["ScaleFactorOut"][];
         };
+        /**
+         * ScriptSummaryOut
+         * @description The script of a script job: its name, hash, device, input files and time limit.
+         */
+        ScriptSummaryOut: {
+            /**
+             * Device
+             * @enum {string}
+             */
+            device: "cpu" | "gpu";
+            /**
+             * Inputs
+             * @description The names of the script's input files, in order.
+             */
+            inputs: string[];
+            /**
+             * Name
+             * @description The script's file name, ending in .py.
+             */
+            name: string;
+            /**
+             * Sha256
+             * @description The SHA-256 of the script's text as UTF-8.
+             */
+            sha256: string;
+            /**
+             * Time Limit Minutes
+             * @description The time after which the workbench stops the script.
+             */
+            time_limit_minutes: number;
+        };
         /** ServiceOut */
         ServiceOut: {
             /**
@@ -4143,6 +4184,12 @@ export interface components {
             created_at: string;
             /** Jobs */
             jobs: components["schemas"]["JobOut"][];
+            /**
+             * Kind
+             * @description script when the set's jobs run a script, which has no energy comparison; calculation otherwise.
+             * @enum {string}
+             */
+            kind: "calculation" | "script";
             /** Name */
             name: string;
             /** Project Id */
@@ -4176,7 +4223,7 @@ export interface components {
             actor: string | null;
             /**
              * Calculations
-             * @description The different calculations of the set's jobs, every job counted, in the order of submission.
+             * @description The different calculations of the set's jobs, every job counted, in the order of submission; empty for a set of script jobs.
              */
             calculations: components["schemas"]["SetCalculation"][];
             /**
@@ -4189,6 +4236,12 @@ export interface components {
              * @description How many jobs the set holds, matching or not.
              */
             job_count: number;
+            /**
+             * Kind
+             * @description script when the set's jobs run a script, which has no energy comparison; calculation otherwise.
+             * @enum {string}
+             */
+            kind: "calculation" | "script";
             /**
              * Members
              * @description With a state filter or a search: the set's jobs that match, in the order of their submission. Null without either, so the listing stays small; GET /sets/{set_id} gives every job of the set.
@@ -7299,7 +7352,7 @@ export interface operations {
             query?: {
                 project?: string | null;
                 state?: components["schemas"]["JobState"][] | null;
-                /** @description Only jobs whose name, molecule name, molecular formula or job ID contains this text, ignoring case. % and _ match themselves. */
+                /** @description Only jobs whose name, molecule name, molecular formula, script name or job ID contains this text, ignoring case. % and _ match themselves. */
                 q?: string | null;
                 limit?: number;
                 offset?: number;
@@ -7400,7 +7453,7 @@ export interface operations {
                 offset?: number;
                 /** @description newest (the default): by created_at, latest first; jobs submitted together (the same created_at) in the order the submission listed them; then by job_id. queue: the order in which the scheduler takes queued jobs: higher priority first, then lower position, then earlier created_at, then job_id. */
                 order?: "newest" | "queue";
-                /** @description Only jobs whose name, molecule name, molecular formula or job ID contains this text, ignoring case. % and _ match themselves. */
+                /** @description Only jobs whose name, molecule name, molecular formula, script name or job ID contains this text, ignoring case. % and _ match themselves. */
                 q?: string | null;
                 /** @description Only these jobs; repeat the parameter for each, at most 100. A command that waits on many jobs reads them this way, a batch at a time. */
                 job_id?: string[] | null;
@@ -10846,6 +10899,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
+            /** @description The operation is not possible in the current state, or the project already exists. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
             /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
                 headers: {
@@ -11244,6 +11306,15 @@ export interface operations {
             };
             /** @description A project, job, job set, target or editor session named in the request does not exist. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The operation is not possible in the current state, or the project already exists. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

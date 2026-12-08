@@ -382,6 +382,10 @@ class JobManager:
             elif status.succeeded:
                 kind, title = "job_finished", f"Job finished: {spec.name}"
                 message = f"{spec.name} in project {project} finished."
+            elif status.state == JobState.FINISHED and spec.script is not None:
+                kind, title = "job_failed", f"Script failed: {spec.name}"
+                message = (f"The script {spec.script.name} for {spec.name} in project {project} "
+                           "failed; its result states the reason.")
             elif status.state == JobState.FINISHED:
                 kind, title = "job_failed", f"Calculation failed: {spec.name}"
                 message = (f"The calculation for {spec.name} in project {project} failed; its "

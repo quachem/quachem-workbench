@@ -85,7 +85,8 @@ def _finished(job: dict, summary: dict | None) -> str:
             return f"{name}: {GPU_UNAVAILABLE_LINE}"
         kept = (" The ground-state results are kept." if summary.get("ground_state_kept")
                 else "")
-        return f"{name}: the calculation failed: {first_line(failure.get('message'))}{kept}"
+        what = "script" if job.get("kind") == "script" else "calculation"
+        return f"{name}: the {what} failed: {first_line(failure.get('message'))}{kept}"
     text = f"{name}: finished"
     if summary.get("energy_hartree") is not None:
         text += f", E = {summary['energy_hartree']:.10f} hartree"
@@ -107,8 +108,9 @@ def job_lines(previous: dict | None, job: dict, *, since: datetime, now: datetim
     if previous is None:
         created = _time(job["created_at"])
         if created >= since:
-            text = (f"{name}: submitted ({job['task']}, {job['method']}/{job['basis']}) to "
-                    f"target {job['target']}")
+            what = (f"script {job['script']['name']}" if job.get("kind") == "script"
+                    else f"{job['task']}, {job['method']}/{job['basis']}")
+            text = f"{name}: submitted ({what}) to target {job['target']}"
             if job.get("not_before") and _time(job["not_before"]) > now:
                 text += (f", scheduled to start at "
                          f"{_time(job['not_before']).astimezone(tz):%Y-%m-%d %H:%M}")
