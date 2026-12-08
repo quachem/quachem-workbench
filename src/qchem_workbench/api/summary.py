@@ -2,6 +2,7 @@
 minimum markings and gas-phase label as the interface (spec section 4, "Same chemistry checks").
 The values are JSON-ready, so the command line can print the summary as it is."""
 
+from collections.abc import Sequence
 from dataclasses import asdict
 from typing import Any
 
@@ -11,16 +12,18 @@ from ..core.result import Result, is_stub
 from ..core.spectrum import UvVisDisplay
 
 
-def result_summary(result: Result, uv_vis_display: UvVisDisplay | None = None
-                   ) -> dict[str, Any]:
+def result_summary(result: Result, uv_vis_display: UvVisDisplay | None = None,
+                   unvalidated: Sequence[str] = ()) -> dict[str, Any]:
     """The summary of `result`. `uv_vis_display` is the broadening width and shift saved with
     the job (None: the defaults), so the methods paragraph states the ones the job page draws
-    with."""
+    with. `unvalidated` holds the notes of the job's unvalidated capabilities, which come last
+    among the warnings (core/validation_status.py)."""
     done = result.status == "completed" or result.keeps_ground_state
     vib = result.vibrations
     warnings = [w for w in (vib.residual_gradient.warning if vib else None,
                             result.thermochemistry_warning) if w]
     warnings += uv_vis_warnings(result)
+    warnings += list(unvalidated)
     return {
         "status": result.status,
         "phase": result.phase,

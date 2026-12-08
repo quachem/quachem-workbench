@@ -851,6 +851,14 @@
           ],
           "title": "Unconfirmed Reason"
         },
+        "unvalidated": {
+          "description": "The capabilities the job uses that the validation suite has not yet shown correct, each with the note the job carries, such as \"UV-Vis spectra are unvalidated. Please check your work.\" The list is recorded when the job is submitted; docs/validation-status.md lists every capability. The result's summary repeats the notes among its warnings.",
+          "items": {
+            "$ref": "#/$defs/UnvalidatedCapability"
+          },
+          "title": "Unvalidated",
+          "type": "array"
+        },
         "uv_vis_display": {
           "anyOf": [
             {
@@ -908,7 +916,8 @@
         "result_available",
         "is_minimum",
         "imaginary_count",
-        "progress"
+        "progress",
+        "unvalidated"
       ],
       "title": "JobOut",
       "type": "object"
@@ -1226,6 +1235,26 @@
       ],
       "title": "Task",
       "type": "string"
+    },
+    "UnvalidatedCapability": {
+      "additionalProperties": false,
+      "description": "A capability a job uses that the validation suite has not yet shown correct, and the note\nthe job carries for it.",
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "note": {
+          "title": "Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "note"
+      ],
+      "title": "UnvalidatedCapability",
+      "type": "object"
     }
   },
   "additionalProperties": false,

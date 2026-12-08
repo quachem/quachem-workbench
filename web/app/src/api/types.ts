@@ -86,6 +86,9 @@ export type ImageBuildIn = Schemas["ImageBuildIn"];
 export type ImageStateOut = Schemas["ImageStateOut"];
 export type RemoteConfig = Schemas["RemoteConfig"];
 export type SlurmConfig = Schemas["SlurmConfig"];
+export type UnvalidatedCapability = Schemas["UnvalidatedCapability"];
+export type UnvalidatedCheckIn = Schemas["UnvalidatedCheckIn"];
+export type UnvalidatedCheckOut = Schemas["UnvalidatedCheckOut"];
 
 /** The schemas the interface relies on; contract.test.ts checks that the document has each. */
 export const REQUIRED_SCHEMAS = [
@@ -95,5 +98,6 @@ export const REQUIRED_SCHEMAS = [
   "SettingsPatch", "ApprovalLimits", "NotificationSettings", "ServiceOut", "HealthOut",
   "RebuildOut", "JobPage", "SetPage", "ErrorOut", "MethodsOut", "BasisListOut", "BasisCheckIn", "BasisCheckOut", "DefaultOut", "PrepareIn", "PreparedOut", "EditorSessionIn", "EditorStateOut", "StructureRecord", "CheckOut", "DepictIn", "DepictOut", "FragmentOut", "NameLookupOut", "NameMatch", "StartModeOut", "ArchiveLinkOut", "PaperLinkOut",
   "ConnectionOut", "AuthPromptOut", "AuthAnswerIn", "AutomationKeyIn", "AutomationSetupOut", "ImageBuildIn",
-  "ImageStateOut", "RemoteConfig", "SlurmConfig", "TargetMessage", "ProjectMessage",
+  "ImageStateOut", "RemoteConfig", "SlurmConfig", "TargetMessage", "ProjectMessage", "UnvalidatedCapability",
+  "UnvalidatedCheckIn", "UnvalidatedCheckOut",
 ] as const;

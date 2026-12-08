@@ -1,0 +1,27 @@
+# Validation status
+
+This page lists every capability of the workbench with its validation status. The workbench writes it from `src/qchem_workbench/core/validation_status.py`; regenerate it with `python -m uv run python -m qchem_workbench.core.validation_status docs/validation-status.md`.
+
+A capability is validated when a published validation report compares it with reference data. A job that uses any other capability carries the note "<Feature> is unvalidated. Please check your work." on the New job form, the approval screen, the job page, the result's warnings and the command line (`docs/principles.md`, "Claims and evidence"). The validated entries cover gas-phase closed-shell molecules computed with the default numerical settings.
+
+| Capability | Status | Tier | Reference data | Evidence or plan | Note while unvalidated |
+|---|---|---|---|---|---|
+| r2SCAN-3c | validated | A1, B and C | GMTKN55 isomer and conformer subsets (Goerigk et al. 2017); Shimanouchi NSRDS-NBS 39 fundamentals; NIST CCCBDB geometries and dipoles; Psi4 test suite | [a1-rescored-2026-11-30](evidence/2026-11-28-validation-workstation/a1-rescored-2026-11-30/README.md) |  |
+| ωB97X-3c | validated | A0, B and C | GMTKN55 isomer and conformer subsets (Goerigk et al. 2017); Shimanouchi NSRDS-NBS 39 fundamentals; NIST CCCBDB geometries and dipoles; Psi4 test suite | [2026-11-28-validation-workstation](evidence/2026-11-28-validation-workstation/README.md) |  |
+| B3LYP-D3(BJ)/def2-TZVP | validated | A0, B and C | GMTKN55 isomer and conformer subsets (Goerigk et al. 2017); Shimanouchi NSRDS-NBS 39 fundamentals; NIST CCCBDB geometries and dipoles; Psi4 test suite | [2026-11-28-validation-workstation](evidence/2026-11-28-validation-workstation/README.md) |  |
+| PBE0-D3(BJ)/def2-TZVP | validated | A0, B and C | GMTKN55 isomer and conformer subsets (Goerigk et al. 2017); Shimanouchi NSRDS-NBS 39 fundamentals; NIST CCCBDB geometries and dipoles; Psi4 test suite | [2026-11-28-validation-workstation](evidence/2026-11-28-validation-workstation/README.md) |  |
+| PBE0-D3(BJ)/def2-QZVP (single-point) | validated | A1 (ACONF energies) | GMTKN55 ACONF published PBE0-D3(BJ)/def2-QZVP results | [a1-rescored-2026-11-30](evidence/2026-11-28-validation-workstation/a1-rescored-2026-11-30/README.md) |  |
+| ωB97X-V/def2-TZVP | validated | A0, B and C | GMTKN55 isomer and conformer subsets (Goerigk et al. 2017); Shimanouchi NSRDS-NBS 39 fundamentals; NIST CCCBDB geometries and dipoles; Psi4 test suite | [2026-11-28-validation-workstation](evidence/2026-11-28-validation-workstation/README.md) |  |
+| HF/def2-TZVP | validated | A0, B and C | GMTKN55 isomer and conformer subsets (Goerigk et al. 2017); Shimanouchi NSRDS-NBS 39 fundamentals; NIST CCCBDB geometries and dipoles; Psi4 test suite | [2026-11-28-validation-workstation](evidence/2026-11-28-validation-workstation/README.md) |  |
+| This method and basis set | queued | A0 and B | GMTKN55 isomer and conformer subsets, in the chosen basis set | Run tiers A0 and B for each method in the curated basis sets of the New job form | This method and basis set is unvalidated. Please check your work. |
+| Molecules of H, C, N, O, F, S and Cl | validated | A0, B and C | GMTKN55 isomer and conformer subsets (Goerigk et al. 2017); Shimanouchi NSRDS-NBS 39 fundamentals; NIST CCCBDB geometries and dipoles; Psi4 test suite | [2026-11-28-validation-workstation](evidence/2026-11-28-validation-workstation/README.md) |  |
+| Metals | queued | B | MOR41 closed-shell metal-organic reactions (Dohm et al., J. Chem. Theory Comput. 2018, 14, 2596) | Add the MOR41 reactions to tier B | Metals are unvalidated. Please check your work. |
+| Molecules with other elements | queued | B | GMTKN55 HEAVY28 and HEAVYSB11 (heavier main-group elements) | Add HEAVY28 and HEAVYSB11 to tier B | Molecules with other elements are unvalidated. Please check your work. |
+| Charged molecules | queued | B | GMTKN55 PA26 proton affinities (closed-shell cations) | Add PA26 to tier B | Charged molecules are unvalidated. Please check your work. |
+| Thermochemistry | queued | C | NIST CCCBDB experimental entropies and heat capacities | Compare RRHO entropies and heat capacities in tier C | Thermochemistry is unvalidated. Please check your work. |
+| IR intensities | queued | C | NIST CCCBDB experimental IR intensities | Compare computed intensities in tier C | IR intensities are unvalidated. Please check your work. |
+| UV-Vis spectra | queued | A1 and C | Sarkar et al. 2021 TD-DFT excitation energies on QUESTDB geometries; Jacquemin et al. 2009 measured band maxima | Run the UV-Vis tiers of docs/decisions.md, "UV-Vis references and their programs" | UV-Vis spectra are unvalidated. Please check your work. |
+| Solvent models | queued | C | Jacquemin et al. 2009 band maxima measured in solution | Compare solvated UV-Vis band maxima in tier C | Solvent models are unvalidated. Please check your work. |
+| Your own scripts | not planned | none | none: the chemistry of a script is the researcher's own | None; every script job carries the note | Your own scripts are unvalidated. Please check your work. |
+
+Every method and basis set not listed as validated, such as a method in a basis set other than its default, carries the note of the "This method and basis set" row with its own name, for example "B3LYP-D3(BJ)/6-31G* is unvalidated. Please check your work." The "Molecules with other elements" note names the elements, for example "Molecules with Br, I are unvalidated. Please check your work."

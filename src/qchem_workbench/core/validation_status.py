@@ -1,0 +1,286 @@
+"""Which capabilities the validation suite has shown correct, and the note for every other one.
+
+Validation does not gate a feature (docs/principles.md, "Claims and evidence"). A capability
+ships when it works, and until a validation tier has compared it with published reference data,
+every job that uses it carries the note "<Feature> is unvalidated. Please check your work." on the
+New job form, the approval screen, the job page, the result's warnings and the command line.
+
+Each entry of REGISTRY names the reference data and tier that validate the capability, with the
+evidence for a validated one and the planned run for any other. The seed is conservative: a
+capability counts as validated only when a published validation report compares it with
+reference data. docs/validation-status.md is written from this registry:
+
+    python -m uv run python -m qchem_workbench.core.validation_status docs/validation-status.md
+
+and tests/unit/test_validation_status.py fails when the committed page differs from it.
+"""
+
+import argparse
+import sys
+from collections.abc import Iterable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict
+
+from .calculation import ResolvedCalculation, Task
+from .elements import ELEMENTS
+from .methods import METHODS, method_display
+
+# validated: a published validation report compares the capability with reference data.
+# queued: a tier and its reference data are named and waiting to run. running: a run has
+# started and its report is not published yet. not planned: no tier can validate it, such as a
+# researcher's own script.
+Status = Literal["validated", "queued", "running", "not planned"]
+
+NOTE_END = "Please check your work."
+
+_WORKSTATION = "docs/evidence/2026-11-28-validation-workstation/README.md"
+_A1_RESCORED = "docs/evidence/2026-11-28-validation-workstation/a1-rescored-2026-11-30/README.md"
+_GROUND_STATE_DATA = ("GMTKN55 isomer and conformer subsets (Goerigk et al. 2017); Shimanouchi "
+                      "NSRDS-NBS 39 fundamentals; NIST CCCBDB geometries and dipoles; Psi4 test "
+                      "suite")
+_ALL_TASKS = frozenset(Task)
+_HESSIAN_TASKS = frozenset({Task.FREQ, Task.OPT_FREQ})
+
+# The elements of the molecules the published tiers computed: GMTKN55 ISO34, TAUT15, ACONF, SCONF,
+# BUT14DIOL and Amino20x4 (H, C, N, O and S), and the Shimanouchi set (adds F and Cl).
+VALIDATED_ELEMENTS: frozenset[str] = frozenset({"H", "C", "N", "O", "F", "S", "Cl"})
+_NONMETALS = frozenset({"H", "He", "B", "C", "N", "O", "F", "Ne", "Si", "P", "S", "Cl", "Ar",
+                        "Ge", "As", "Se", "Br", "Kr", "Sb", "Te", "I", "Xe", "At", "Rn"})
+# Every element that is neither a nonmetal nor a metalloid above: the alkali and alkaline-earth
+# metals, the d block, the lanthanides and the post-transition metals.
+METALS: frozenset[str] = frozenset(ELEMENTS) - _NONMETALS
+
+
+@dataclass(frozen=True)
+class Capability:
+    """One entry of the validation pipeline. `subject` begins the note, and `plural` chooses
+    "are" over "is". For a validated capability, `evidence` is the published report; otherwise
+    `plan` says which run will validate it."""
+
+    key: str
+    kind: Literal["method", "property", "spectrum", "solvent", "elements", "charge", "job type"]
+    subject: str
+    plural: bool
+    status: Status
+    tier: str
+    reference: str
+    evidence: str | None = None
+    plan: str | None = None
+    # For a method entry: the tasks the evidence covers.
+    tasks: frozenset[Task] = _ALL_TASKS
+
+    @property
+    def validated(self) -> bool:
+        return self.status == "validated"
+
+    def note(self, subject: str | None = None) -> str:
+        """The note a job that uses this capability carries, while it is unvalidated."""
+        text = subject or self.subject
+        return f"{text} {'are' if self.plural else 'is'} unvalidated. {NOTE_END}"
+
+
+def _method(name: str, basis: str | None = None, *, tier: str, evidence: str,
+            tasks: frozenset[Task] = _ALL_TASKS, reference: str = _GROUND_STATE_DATA
+            ) -> Capability:
+    spec = METHODS[name]
+    basis = basis or spec.default_basis
+    return Capability(key=f"method:{name}/{basis}", kind="method",
+                      subject=method_display(name, basis), plural=False, status="validated",
+                      tier=tier, reference=reference, evidence=evidence, tasks=tasks)
+
+
+_REGISTRY: tuple[Capability, ...] = (
+    _method("r2scan-3c", tier="A1, B and C", evidence=_A1_RESCORED),
+    _method("wb97x-3c", tier="A0, B and C", evidence=_WORKSTATION),
+    _method("b3lyp-d3bj", tier="A0, B and C", evidence=_WORKSTATION),
+    _method("pbe0-d3bj", tier="A0, B and C", evidence=_WORKSTATION),
+    _method("pbe0-d3bj", "def2-qzvp", tier="A1 (ACONF energies)", evidence=_A1_RESCORED,
+            tasks=frozenset({Task.SINGLE_POINT}),
+            reference="GMTKN55 ACONF published PBE0-D3(BJ)/def2-QZVP results"),
+    _method("wb97x-v", tier="A0, B and C", evidence=_WORKSTATION),
+    _method("hf", tier="A0, B and C", evidence=_WORKSTATION),
+    Capability(
+        key="method:other", kind="method", subject="This method and basis set", plural=False,
+        status="queued", tier="A0 and B",
+        reference="GMTKN55 isomer and conformer subsets, in the chosen basis set",
+        plan="Run tiers A0 and B for each method in the curated basis sets of the New job form"),
+    Capability(
+        key="elements:organic", kind="elements",
+        subject="Molecules of H, C, N, O, F, S and Cl", plural=True, status="validated",
+        tier="A0, B and C", reference=_GROUND_STATE_DATA, evidence=_WORKSTATION),
+    Capability(
+        key="elements:metals", kind="elements", subject="Metals", plural=True, status="queued",
+        tier="B", reference="MOR41 closed-shell metal-organic reactions (Dohm et al., J. Chem. "
+        "Theory Comput. 2018, 14, 2596)",
+        plan="Add the MOR41 reactions to tier B"),
+    Capability(
+        key="elements:other", kind="elements", subject="Molecules with other elements",
+        plural=True, status="queued", tier="B",
+        reference="GMTKN55 HEAVY28 and HEAVYSB11 (heavier main-group elements)",
+        plan="Add HEAVY28 and HEAVYSB11 to tier B"),
+    Capability(
+        key="charge:ions", kind="charge", subject="Charged molecules", plural=True,
+        status="queued", tier="B",
+        reference="GMTKN55 PA26 proton affinities (closed-shell cations)",
+        plan="Add PA26 to tier B"),
+    Capability(
+        key="property:thermochemistry", kind="property", subject="Thermochemistry",
+        plural=False, status="queued", tier="C",
+        reference="NIST CCCBDB experimental entropies and heat capacities",
+        plan="Compare RRHO entropies and heat capacities in tier C"),
+    Capability(
+        key="property:ir-intensities", kind="property", subject="IR intensities", plural=True,
+        status="queued", tier="C", reference="NIST CCCBDB experimental IR intensities",
+        plan="Compare computed intensities in tier C"),
+    Capability(
+        key="spectrum:uv-vis", kind="spectrum", subject="UV-Vis spectra", plural=True,
+        status="queued", tier="A1 and C",
+        reference="Sarkar et al. 2021 TD-DFT excitation energies on QUESTDB geometries; "
+                  "Jacquemin et al. 2009 measured band maxima",
+        plan="Run the UV-Vis tiers of docs/decisions.md, \"UV-Vis references and their "
+             "programs\""),
+    Capability(
+        key="solvent:pcm", kind="solvent", subject="Solvent models", plural=True,
+        status="queued", tier="C",
+        reference="Jacquemin et al. 2009 band maxima measured in solution",
+        plan="Compare solvated UV-Vis band maxima in tier C"),
+    Capability(
+        key="job-type:custom-script", kind="job type", subject="Your own scripts", plural=True,
+        status="not planned", tier="none",
+        reference="none: the chemistry of a script is the researcher's own",
+        plan="None; every script job carries the note"),
+)
+
+REGISTRY: dict[str, Capability] = {c.key: c for c in _REGISTRY}
+
+
+def lookup(key: str) -> Capability:
+    """The registry entry for `key`. Raises KeyError for a key the registry does not hold."""
+    return REGISTRY[key]
+
+
+class UnvalidatedCapability(BaseModel):
+    """A capability a job uses that the validation suite has not yet shown correct, and the note
+    the job carries for it."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    key: str
+    note: str
+
+
+def _flag(key: str, subject: str | None = None) -> UnvalidatedCapability:
+    return UnvalidatedCapability(key=key, note=REGISTRY[key].note(subject))
+
+
+def method_capability(method: str, basis: str, task: Task) -> Capability:
+    """The registry entry for this method in this basis set, for this task."""
+    entry = REGISTRY.get(f"method:{method}/{basis}")
+    if entry is not None and task in entry.tasks:
+        return entry
+    return REGISTRY["method:other"]
+
+
+def unvalidated_capabilities(calculation: ResolvedCalculation, elements: Iterable[str],
+                             charges: Iterable[int] = ()) -> tuple[UnvalidatedCapability, ...]:
+    """Every capability a job of this calculation on molecules of these elements and charges
+    uses that is not validated, in the order the registry lists them."""
+    found: list[UnvalidatedCapability] = []
+    method, basis = calculation.value("method"), calculation.value("basis")
+    entry = method_capability(method, basis, calculation.task)
+    if not entry.validated:
+        found.append(_flag(entry.key, method_display(method, basis)))
+    present = set(elements)
+    if present & METALS:
+        found.append(_flag("elements:metals"))
+    others = sorted(present - VALIDATED_ELEMENTS - METALS,
+                    key=lambda e: ELEMENTS.index(e) if e in ELEMENTS else len(ELEMENTS))
+    if others:
+        found.append(_flag("elements:other", f"Molecules with {', '.join(others)}"))
+    if any(c != 0 for c in charges):
+        found.append(_flag("charge:ions"))
+    if calculation.task in _HESSIAN_TASKS:
+        found.append(_flag("property:thermochemistry"))
+        found.append(_flag("property:ir-intensities"))
+    if calculation.uv_vis is not None:
+        found.append(_flag("spectrum:uv-vis"))
+        if calculation.uv_vis["solvent"].value is not None:
+            found.append(_flag("solvent:pcm"))
+    return tuple(f for f in found if not REGISTRY[f.key].validated)
+
+
+def custom_script_capabilities() -> tuple[UnvalidatedCapability, ...]:
+    """The notes a custom script job carries."""
+    return (_flag("job-type:custom-script"),)
+
+
+# The docs page --------------------------------------------------------------------------------
+
+DEFAULT_PAGE = Path("docs") / "validation-status.md"
+REGENERATE = ("python -m uv run python -m qchem_workbench.core.validation_status "
+              "docs/validation-status.md")
+
+
+def _link(path: str | None) -> str:
+    if path is None:
+        return ""
+    relative = path.removeprefix("docs/")
+    return f"[{Path(relative).parent.name}]({relative})"
+
+
+def render_page() -> str:
+    """docs/validation-status.md, written from the registry."""
+    lines = [
+        "# Validation status",
+        "",
+        "This page lists every capability of the workbench with its validation status. The "
+        "workbench writes it from `src/qchem_workbench/core/validation_status.py`; regenerate it "
+        f"with `{REGENERATE}`.",
+        "",
+        "A capability is validated when a published validation report compares it with "
+        "reference data. A job that uses any other capability carries the note "
+        f"\"<Feature> is unvalidated. {NOTE_END}\" on the New job form, the approval screen, "
+        "the job page, the result's warnings and the command line (`docs/principles.md`, "
+        "\"Claims and evidence\"). The validated entries cover gas-phase closed-shell molecules "
+        "computed with the default numerical settings.",
+        "",
+        "| Capability | Status | Tier | Reference data | Evidence or plan "
+        "| Note while unvalidated |",
+        "|---|---|---|---|---|---|",
+    ]
+    for c in _REGISTRY:
+        subject = c.subject
+        if c.kind == "method" and c.validated and c.tasks != _ALL_TASKS:
+            subject += " (" + ", ".join(t.value for t in Task if t in c.tasks) + ")"
+        where = _link(c.evidence) if c.validated else (c.plan or "")
+        note = "" if c.validated else c.note()
+        lines.append(f"| {subject} | {c.status} | {c.tier} | {c.reference} | {where} | {note} |")
+    lines += [
+        "",
+        "Every method and basis set not listed as validated, such as a method in a basis set "
+        "other than its default, carries the note of the \"This method and basis set\" row with "
+        "its own name, for example \"B3LYP-D3(BJ)/6-31G* is unvalidated. Please check your "
+        "work.\" The \"Molecules with other elements\" note names the elements, for example "
+        "\"Molecules with Br, I are unvalidated. Please check your work.\"",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="python -m qchem_workbench.core.validation_status",
+        description="Write the validation status page from the registry.")
+    parser.add_argument("path", nargs="?", default=str(DEFAULT_PAGE))
+    args = parser.parse_args(argv)
+    path = Path(args.path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(render_page(), encoding="utf-8", newline="\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -24,7 +24,7 @@ The validation suite's first full run, made on 27 and 28 November 2026 on one RT
 | A8 | ωB97X-3c: vDZP and its ECPs, exact integrals, CPU and GPU | Müller, Hansen and Grimme, J. Chem. Phys. 2023, 158, 014103 | `core/methods.py` (`METHODS["wb97x-3c"]`); `docs/decisions.md`, "Calculation defaults" and "Effective core potentials are assigned from the basis set's own definition" |
 | A9 | PBE0-D3(BJ), ωB97X-V and HF, in def2-TZVP | ωB97X-V: Mardirossian and Head-Gordon, Phys. Chem. Chem. Phys. 2014, 16, 9904; others: spec section 4 | `core/methods.py` |
 | A10 | A note and a methods-paragraph template per method | ωB97X-V note: abstracts only (Najibi and Goerigk, J. Chem. Theory Comput. 2018, 14, 5725, and the authors' follow-up); no source for the rest | `core/methods.py` (`notes`, `methods_template`) |
-| A11 | Singlets, even electron count, no d-block or lanthanides, gas phase | Spec section 5 and an open question; a scope decision | `core/molecule.py` (`v1_problems`); `core/elements.py` (`EXCLUDED_IN_V1`) |
+| A11 | Singlets, even electron count, gas phase; molecules with metals are accepted and marked as unvalidated | Spec section 5 and an open question; a scope decision | `core/molecule.py` (`v1_problems`); `core/validation_status.py` |
 | A12 | Six basis sets offered first; auxiliary sets excluded by name | Workbench choices (`docs/decisions.md`, "The basis set list" and "Calculation defaults") | `core/methods.py` (`BASIS_DISPLAY`); `core/basis.py` (`is_auxiliary`); `core/basis_coverage.json` |
 
 ### Priority: A1. Default method: r2SCAN-3c
