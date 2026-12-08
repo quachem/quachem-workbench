@@ -3,6 +3,6 @@ contact_links:
   - name: Documentation
     url: https://quachem.org/docs/
     about: Installation, first calculations, remote targets and the command line.
-  - name: Chemistry review questions
+  - name: Chemistry checks
     url: https://quachem.org/docs/chemistry-review/
-    about: Short questions about the chemistry defaults. Each takes a couple of minutes to answer.
+    about: Chemistry defaults that need a chemist's check. Answer one or several, with no account needed.

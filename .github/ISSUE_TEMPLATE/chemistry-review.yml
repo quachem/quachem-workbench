@@ -10,8 +10,8 @@ body:
   - type: input
     id: item
     attributes:
-      label: Question
-      description: The review page fills this in. Otherwise, name the setting or the result you are writing about.
+      label: Checks
+      description: The codes and names of the checks you are answering, for example A1 Default method.
       placeholder: "B3. SCF convergence settings"
     validations:
       required: true
