@@ -18,7 +18,7 @@ The engine image runs only on x86-64 today, and every researcher builds it local
 - Every pinned Python package has an aarch64 wheel or is pure Python, except `gpu4pyscf-cuda12x` 1.9.2 and `gpu4pyscf-libxc-cuda12x` 0.9.0, which have never shipped aarch64 files ([PyPI JSON API](https://pypi.org/pypi/gpu4pyscf-cuda12x/1.9.2/json)).
 - The pinned `nvidia/cuda:12.6.3-devel-ubuntu24.04` digest is a multi-architecture index with an arm64 manifest, so the CUDA variants share one base digest.
 - The Libxc build image (`pyscf/gpu4pyscf-pypa-manylinux2014`) is amd64 only. The GH200 variant builds Libxc in the arm64 `nvidia/cuda` devel image with the same sources, options and patches.
-- On arm64, Ubuntu packages come from `ubuntu-ports`. The snapshot service returned 503 for `ubuntu-ports` on 4 December 2026, so the plan checks it first.
+- The snapshot service refuses `ubuntu-ports` (503 on 4 December, 401 on 8 December 2026), but its snapshot of the primary archive also serves the arm64 indexes and packages, so both architectures install from the same snapshot (`docs/evidence/2026-12-04-arm64-inputs`).
 - The CPU path never imports GPU4PySCF (`runner/device.py`). `runner/patches.py` finds site-packages through `gpu4pyscf-libxc-cuda12x`, which a CPU-only image lacks, so it must use `pyscf` instead.
 - The image test that proves Libxc never calls `cudaMallocManaged` decodes x86-64 only; the GH200 variant needs an AArch64 decoder.
 - `qcw targets image build` sends the local image's architecture without a check, so an x86 image on an ARM cluster fails with an exec-format error.
