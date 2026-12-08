@@ -53,8 +53,8 @@ The workbench is an early preview that installs from source, and [Getting starte
 
 ## Roadmap
 
-- **Before 1.0:** validation of the UV-Vis spectra, saving a job as a PySCF script, then NMR chemical shifts, then transition-state searches for reaction barriers, plus an installer that needs no source checkout and a chemist's review of every default.
-- **After 1.0:** molecular dynamics, docking, protein calculations and larger molecules, in an order that chemists' feedback will set.
+- **Before 1.0:** validation of the UV-Vis spectra, saving a job as a PySCF script, then NMR chemical shifts, then transition-state searches for reaction barriers, QM/MM for enzyme active sites and bound ligands, plus an installer that needs no source checkout and a chemist's review of every default.
+- **After 1.0:** molecular dynamics, docking, other protein calculations and larger molecules, in an order that chemists' feedback will set.
 
 The [roadmap](https://quachem.org/roadmap/) has the details and what has changed on the main branch since the latest release.
 
