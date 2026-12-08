@@ -1,6 +1,6 @@
 # GPU benchmarks: RTX 3070, A100 and H100
 
-Measured from 2026-12-03 to 2026-12-08 by Claude for the developer. The same six pyridine UV-Vis jobs ran one at a time on the developer's RTX 3070 and on rented Lambda Cloud A100 and H100 instances. The scripts are in [scripts/benchmarks/cloud-gpu](../../../scripts/benchmarks/cloud-gpu/README.md).
+Measured from 2026-12-03 to 2026-12-08 by Claude for the developer. The same six pyridine UV-Vis jobs ran one at a time on the developer's RTX 3070 and on rented Lambda Cloud A100 and H100 instances. A second H100 run measured eight of those jobs at once and one 168-atom molecule. The scripts are in [scripts/benchmarks/cloud-gpu](../../../scripts/benchmarks/cloud-gpu/README.md).
 
 ## Jobs
 
@@ -46,38 +46,46 @@ At the hourly price, the six jobs cost $0.21 of A100 time and $0.42 of H100 time
 | A100 | 2026-12-04 06:21:44 | 06:30:49 to 06:40:10 | about $0.66 (20 min to the terminated status) | data in `a100/` |
 | H100, first attempt | 2026-12-04 17:46:22 | none | about $2.54 (40 min to the terminate request) | no data |
 | H100 | 2026-12-08 18:08:07 | 18:21:02 to 18:28:41 | about $1.70 (from launch to termination after 18:28) | data in `h100/` |
+| H100, packing and valinomycin | 2026-12-08 19:23:57 | 19:40:20 to 20:06:03 | about $3.44 (42 min to the terminating status) | data in `h100-packing/`, `h100-valinomycin/` |
 
-The first H100 attempt produced no data because of a bug in the local driver script. The SSH host-key check failed when the script first connected, the script did not test for the failure, and the instance waited idle until the script's time limit terminated it. The fixed driver (`driver_common.sh`) uses a fresh known-hosts file for each run and terminates the instance as soon as any setup step fails. The H100 run of 2026-12-08 used the fixed driver. The A100 run used an earlier driver with the same on-machine timer.
+The first H100 attempt produced no data because of a bug in the local driver script. The SSH host-key check failed when the script first connected, the script did not test for the failure, and the instance waited idle until the script's time limit terminated it. The fixed driver (`driver_common.sh`) uses a fresh known-hosts file for each run and terminates the instance as soon as any setup step fails. Both H100 runs of 2026-12-08 used the fixed driver. The A100 run used an earlier driver with the same on-machine timer.
 
-Between 9 and 13 minutes of each cloud run went to boot, SSH and streaming the 4.1 GB compressed engine image into `docker load`.
+Between 9 and 16 minutes of each cloud run went to boot, SSH and streaming the 4.1 GB compressed engine image into `docker load`.
 
 ## Files
 
-- `gpu-benchmarks.json`: machines, runs, costs, every job's start, finish and time on each machine, totals and speed-ups.
+- `gpu-benchmarks.json`: machines, runs, costs, every job's start, finish and time on each machine, totals, speed-ups, and the packing and valinomycin results.
 - `jobs.csv`: one row per job with the three times and state counts.
 - `a100/`, `h100/`: `times.txt` (the instance's start and end log per bundle), `jobs/<bundle>/result.json` (the full result with provenance) and, for the H100, `host.txt` (vCPUs, GPU and CPU model).
 - `rtx3070/pilot-pyridine.json`: the RTX 3070 times.
+- `h100-packing/`: the packing run's `logs/` (`times.txt`, `gpu.csv`, `gpu-apps.csv`, `job-*.txt`), `warmup/`, `jobs/<bundle>-c<copy>/result.json`, `p1-summary.txt`, `host.txt` and `driver.log`.
+- `h100-valinomycin/`: `result.json`, `times.txt`, `gpu.csv`, `gpu-apps.csv`, `job-L168.txt` and `p2-summary.txt`.
 - `extract.py`: rebuilds the JSON and CSV files from the files above.
 
 Bundle numbers: 15 warm-up, 12 ωB97X-3c, 05 PBE0 triplets, 02 CAM-B3LYP/def2-TZVPD, 14 Hartree-Fock, 04 PBE0 singlets, 00 CAM-B3LYP/def2-TZVP, 18 tier A0 on the CPU.
 
-## Packing on the H100 (pending)
+## Packing on the H100
 
-**Placeholder: the run has not finished.** This run measures how many of the six timed jobs an H100 completes per hour when eight run at once, against 69 per hour one at a time (`h100/times.txt`: 6 jobs in 313 s). `run_benchmark.sh` with `N_LIST=8` runs three copies of the six jobs (18 jobs) at N=8 after the warm-up, with 26 / 8 = 3 CPU threads per job.
+This run measured how many of the six timed jobs an H100 completes per hour when eight run at once. `launch_when_free.sh` started `run_benchmark.sh` with `N_LIST=8`, `LARGE=L168`, a 900 s limit for the large job and a 2820 s cap. After the warm-up, the instance ran three copies of the six jobs (18 jobs) eight at a time, with 26 / 8 = 3 CPU threads per job.
 
-The results will come from the run's `bench/` folder and be copied to `h100-packing/` here:
+| | One at a time (26 threads) | Eight at once (3 threads each) |
+|---|---|---|
+| Jobs | 6 | 18, all completed |
+| First start to last finish | 312.6 s | 1056.4 s |
+| Jobs per hour | 69.1 | 61.3 |
+| Mean time per job | 51.4 s | 415.4 s |
+| Peak GPU memory | | 40,030 of 81,559 MiB |
+| Mean GPU utilisation | | 50% |
 
-- `bench/logs/p1-n8/times.txt`, `gpu.csv`, `gpu-apps.csv` and `job-*.txt`
-- `bench/logs/p1-summary.txt` (makespan, jobs per hour, failures, peak GPU memory, mean utilisation)
-- `bench/logs/n8/<bundle>-c<copy>/output/result.json`
-- `bench/logs/p1-warmup/` and `bench/host.txt`
+Running eight jobs at once completed fewer jobs per hour than running them one at a time. Each job took about eight times as long with 3 threads as with 26, and the GPU was busy only half the time, so the CPU part of these small jobs limits them. Small UV-Vis jobs like these gain nothing from packing on a large GPU. More CPU threads per job help them more than a larger GPU does, so CPU cluster nodes or a smaller GPU suit them. Times are from each result's provenance; the peak memory and utilisation are from `nvidia-smi` samples every 3 s (`h100-packing/p1-summary.txt`, `h100-packing/logs/gpu.csv`).
 
-## Valinomycin, 168 atoms, on the H100 (pending)
+## Valinomycin, 168 atoms, on the H100
 
-**Placeholder: the run has not finished.** This job is a ωB97X-3c single point of valinomycin (168 atoms, 1464 basis functions, geometry from the GPU4PySCF benchmark set at commit 6f021080, Apache-2.0), built by `make_big_bundles.py` as bundle L168. It runs alone with every CPU thread and a 900 s limit after the packing phase.
+One ωB97X-3c single point of valinomycin (168 atoms, 1464 basis functions, exact Coulomb and exchange, geometry from the GPU4PySCF benchmark set at commit 6f021080, Apache-2.0) ran alone after the packing phase with all 26 CPU threads. `make_big_bundles.py` built it as bundle L168.
 
-The results will come from the same `bench/` folder and be copied to `h100-valinomycin/` here:
+- It completed in 438.0 s (about 7.3 minutes), with the SCF converged (`h100-valinomycin/result.json`).
+- Peak GPU memory was 3,071 of 81,559 MiB and mean GPU utilisation 98% (`h100-valinomycin/p2-summary.txt`, `gpu.csv`).
 
-- `bench/logs/p2-L168/times.txt`, `gpu.csv`, `gpu-apps.csv` and `job-L168.txt`
-- `bench/logs/p2-summary.txt`
-- `bench/logs/large/L168/output/result.json`
+A molecule of this size keeps the H100 busy, which the small pyridine jobs do not. This run measures time only; the workbench's validation covers molecules of up to 36 atoms.
+
+The run cost about $3.44: 42 minutes from the launch request at 19:23:57 UTC to the terminating status at 20:06:08 UTC, at $4.89 per hour, of which 16 minutes went to boot and the image upload. `h100-packing/driver.log` is the driver's log with the instance ID and address removed.

@@ -56,6 +56,17 @@
    "cost_usd": 1.7,
    "cost_basis": "from the launch request at 18:08 UTC to termination after the last job at 18:28, at $4.89 per hour",
    "data": true
+  },
+  {
+   "run": "h100-packing-and-valinomycin",
+   "launch_request_utc": "2026-12-08T19:23:57Z",
+   "active_utc": "2026-12-08T19:33:58Z",
+   "jobs_utc": "19:40:20 to 20:06:03",
+   "terminate_request_utc": "2026-12-08T20:06:07Z",
+   "cost_usd": 3.44,
+   "cost_basis": "42 minutes from the launch request to the terminating status, at $4.89 per hour",
+   "data": true,
+   "driver_log": "h100-packing/driver.log (instance id and address removed)"
   }
  ],
  "jobs": [
@@ -209,14 +220,164 @@
    "h100": 99.6
   }
  },
- "pending": {
-  "packing_n8": {
-   "status": "pending",
-   "source": "bench/logs/p1-n8/ and bench/logs/n8/ from scripts/benchmarks/cloud-gpu/run_benchmark.sh"
-  },
-  "valinomycin_168_atoms": {
-   "status": "pending",
-   "source": "bench/logs/p2-L168/ and bench/logs/large/L168/ from scripts/benchmarks/cloud-gpu/run_benchmark.sh"
-  }
+ "packing_n8": {
+  "jobs": 18,
+  "completed": 18,
+  "slots": 8,
+  "threads_per_job": 3,
+  "makespan_s": 1056.4,
+  "jobs_per_hour": 61.3,
+  "mean_job_s": 415.4,
+  "one_at_a_time_makespan_s": 312.6,
+  "one_at_a_time_jobs_per_hour": 69.1,
+  "peak_gpu_memory_mib": 40030,
+  "gpu_memory_total_mib": 81559,
+  "mean_gpu_utilisation_pct": 50,
+  "gpu_samples": "h100-packing/logs/gpu.csv, every 3 s",
+  "per_job": [
+   {
+    "copy": "00-c1",
+    "status": "completed",
+    "started_at": "2026-12-08T19:41:06.847981Z",
+    "finished_at": "2026-12-08T19:49:52.552159Z",
+    "wall_s": 525.7
+   },
+   {
+    "copy": "00-c2",
+    "status": "completed",
+    "started_at": "2026-12-08T19:47:01.735015Z",
+    "finished_at": "2026-12-08T19:55:33.391778Z",
+    "wall_s": 511.7
+   },
+   {
+    "copy": "00-c3",
+    "status": "completed",
+    "started_at": "2026-12-08T19:53:36.315216Z",
+    "finished_at": "2026-12-08T19:58:22.727475Z",
+    "wall_s": 286.4
+   },
+   {
+    "copy": "02-c1",
+    "status": "completed",
+    "started_at": "2026-12-08T19:41:06.828631Z",
+    "finished_at": "2026-12-08T19:54:32.313404Z",
+    "wall_s": 805.5
+   },
+   {
+    "copy": "02-c2",
+    "status": "completed",
+    "started_at": "2026-12-08T19:46:30.384055Z",
+    "finished_at": "2026-12-08T19:57:57.662010Z",
+    "wall_s": 687.3
+   },
+   {
+    "copy": "02-c3",
+    "status": "completed",
+    "started_at": "2026-12-08T19:49:53.832187Z",
+    "finished_at": "2026-12-08T19:58:43.215607Z",
+    "wall_s": 529.4
+   },
+   {
+    "copy": "04-c1",
+    "status": "completed",
+    "started_at": "2026-12-08T19:41:06.839199Z",
+    "finished_at": "2026-12-08T19:46:47.854344Z",
+    "wall_s": 341.0
+   },
+   {
+    "copy": "04-c2",
+    "status": "completed",
+    "started_at": "2026-12-08T19:46:49.167246Z",
+    "finished_at": "2026-12-08T19:52:32.174658Z",
+    "wall_s": 343.0
+   },
+   {
+    "copy": "04-c3",
+    "status": "completed",
+    "started_at": "2026-12-08T19:52:56.199593Z",
+    "finished_at": "2026-12-08T19:57:16.186346Z",
+    "wall_s": 260.0
+   },
+   {
+    "copy": "05-c1",
+    "status": "completed",
+    "started_at": "2026-12-08T19:41:06.835539Z",
+    "finished_at": "2026-12-08T19:46:36.139410Z",
+    "wall_s": 329.3
+   },
+   {
+    "copy": "05-c2",
+    "status": "completed",
+    "started_at": "2026-12-08T19:41:06.840037Z",
+    "finished_at": "2026-12-08T19:46:29.121156Z",
+    "wall_s": 322.3
+   },
+   {
+    "copy": "05-c3",
+    "status": "completed",
+    "started_at": "2026-12-08T19:48:04.636797Z",
+    "finished_at": "2026-12-08T19:53:35.246725Z",
+    "wall_s": 330.6
+   },
+   {
+    "copy": "12-c1",
+    "status": "completed",
+    "started_at": "2026-12-08T19:41:06.819283Z",
+    "finished_at": "2026-12-08T19:47:01.172257Z",
+    "wall_s": 354.4
+   },
+   {
+    "copy": "12-c2",
+    "status": "completed",
+    "started_at": "2026-12-08T19:41:06.846211Z",
+    "finished_at": "2026-12-08T19:47:00.458819Z",
+    "wall_s": 353.6
+   },
+   {
+    "copy": "12-c3",
+    "status": "completed",
+    "started_at": "2026-12-08T19:47:02.118128Z",
+    "finished_at": "2026-12-08T19:52:54.919956Z",
+    "wall_s": 352.8
+   },
+   {
+    "copy": "14-c1",
+    "status": "completed",
+    "started_at": "2026-12-08T19:41:06.833920Z",
+    "finished_at": "2026-12-08T19:48:03.676959Z",
+    "wall_s": 416.8
+   },
+   {
+    "copy": "14-c2",
+    "status": "completed",
+    "started_at": "2026-12-08T19:46:37.376311Z",
+    "finished_at": "2026-12-08T19:53:38.372334Z",
+    "wall_s": 421.0
+   },
+   {
+    "copy": "14-c3",
+    "status": "completed",
+    "started_at": "2026-12-08T19:52:33.431488Z",
+    "finished_at": "2026-12-08T19:57:39.908238Z",
+    "wall_s": 306.5
+   }
+  ]
+ },
+ "valinomycin_168_atoms": {
+  "molecule": "valinomycin, 168 atoms, geometry from the GPU4PySCF benchmark set (benchmarks/molecules/organic/168_Valinomycin.xyz, commit 6f021080, Apache-2.0)",
+  "task": "single-point",
+  "method": "wb97x-3c",
+  "basis": "grimme vdzp",
+  "basis_functions": 1464,
+  "density_fitting": false,
+  "status": "completed",
+  "scf_converged": true,
+  "energy_hartree": -710.4484782258819,
+  "started_at": "2026-12-08T19:58:44.517134Z",
+  "finished_at": "2026-12-08T20:06:02.484146Z",
+  "wall_s": 438.0,
+  "threads": 26,
+  "peak_gpu_memory_mib": 3071,
+  "mean_gpu_utilisation_pct": 98
  }
 }

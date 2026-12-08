@@ -87,6 +87,17 @@ RUNS = [
         "cost_basis": "from the launch request at 18:08 UTC to termination after the last job at 18:28, at $4.89 per hour",
         "data": True,
     },
+    {
+        "run": "h100-packing-and-valinomycin",
+        "launch_request_utc": "2026-12-08T19:23:57Z",
+        "active_utc": "2026-12-08T19:33:58Z",
+        "jobs_utc": "19:40:20 to 20:06:03",
+        "terminate_request_utc": "2026-12-08T20:06:07Z",
+        "cost_usd": 3.44,
+        "cost_basis": "42 minutes from the launch request to the terminating status, at $4.89 per hour",
+        "data": True,
+        "driver_log": "h100-packing/driver.log (instance id and address removed)",
+    },
 ]
 
 
@@ -141,6 +152,60 @@ summary = {
     "cpu_job_s": {m: next(j for j in jobs if j["kind"] == "cpu")[f"{m}_wall_s"] for m in ("a100", "h100")},
 }
 
+
+
+def summary_line(path):
+    """The key=value pairs of a summarise.py line (peak GPU memory and mean utilisation)."""
+    line = path.read_text(encoding="utf-8").splitlines()[0]
+    return dict(kv.split("=", 1) for kv in line.split() if "=" in kv)
+
+
+def tstamp(s):
+    return datetime.fromisoformat(s.replace("Z", "+00:00"))
+
+
+# Packing: three copies of the six timed jobs, eight at a time on one H100, 3 threads each.
+pk_jobs = []
+for d in sorted((HERE / "h100-packing" / "jobs").iterdir()):
+    r = json.loads((d / "result.json").read_text(encoding="utf-8"))
+    p = r["provenance"]
+    pk_jobs.append({"copy": d.name, "status": r["status"], "started_at": p["started_at"],
+                    "finished_at": p["finished_at"], "wall_s": seconds(p)})
+span = (max(tstamp(j["finished_at"]) for j in pk_jobs)
+        - min(tstamp(j["started_at"]) for j in pk_jobs)).total_seconds()
+serial = [j for j in jobs if j["kind"] == "timed"]
+serial_span = (max(tstamp(j["h100_finished_at"]) for j in serial)
+               - min(tstamp(j["h100_started_at"]) for j in serial)).total_seconds()
+pk_sum = summary_line(HERE / "h100-packing" / "p1-summary.txt")
+packing = {
+    "jobs": len(pk_jobs), "completed": sum(j["status"] == "completed" for j in pk_jobs),
+    "slots": 8, "threads_per_job": 3, "makespan_s": round(span, 1),
+    "jobs_per_hour": round(len(pk_jobs) * 3600 / span, 1),
+    "mean_job_s": round(sum(j["wall_s"] for j in pk_jobs) / len(pk_jobs), 1),
+    "one_at_a_time_makespan_s": round(serial_span, 1),
+    "one_at_a_time_jobs_per_hour": round(len(serial) * 3600 / serial_span, 1),
+    "peak_gpu_memory_mib": int(pk_sum["peak_mem_mib"]),
+    "gpu_memory_total_mib": int(pk_sum["total_mem_mib"]),
+    "mean_gpu_utilisation_pct": int(pk_sum["mean_util_pct"]),
+    "gpu_samples": "h100-packing/logs/gpu.csv, every 3 s",
+    "per_job": pk_jobs,
+}
+r = json.loads((HERE / "h100-valinomycin" / "result.json").read_text(encoding="utf-8"))
+p = r["provenance"]
+va_sum = summary_line(HERE / "h100-valinomycin" / "p2-summary.txt")
+valinomycin = {
+    "molecule": "valinomycin, 168 atoms, geometry from the GPU4PySCF benchmark set "
+                "(benchmarks/molecules/organic/168_Valinomycin.xyz, commit 6f021080, Apache-2.0)",
+    "task": p["task"], "method": p["settings"]["method"]["value"],
+    "basis": p["settings"]["basis"]["value"], "basis_functions": 1464,
+    "density_fitting": p["settings"]["density_fitting"]["value"],
+    "status": r["status"], "scf_converged": r["scf_converged"],
+    "energy_hartree": r["energy_hartree"], "started_at": p["started_at"],
+    "finished_at": p["finished_at"], "wall_s": seconds(p), "threads": 26,
+    "peak_gpu_memory_mib": int(va_sum["peak_mem_mib"]),
+    "mean_gpu_utilisation_pct": int(va_sum["mean_util_pct"]),
+}
+
 out = {
     "what": (
         "Six pyridine UV-Vis tier B jobs (validation workstation profile) and one tier A0 CPU job, "
@@ -151,16 +216,8 @@ out = {
     "runs": RUNS,
     "jobs": jobs,
     "summary": summary,
-    "pending": {
-        "packing_n8": {
-            "status": "pending",
-            "source": "bench/logs/p1-n8/ and bench/logs/n8/ from scripts/benchmarks/cloud-gpu/run_benchmark.sh",
-        },
-        "valinomycin_168_atoms": {
-            "status": "pending",
-            "source": "bench/logs/p2-L168/ and bench/logs/large/L168/ from scripts/benchmarks/cloud-gpu/run_benchmark.sh",
-        },
-    },
+    "packing_n8": packing,
+    "valinomycin_168_atoms": valinomycin,
 }
 with open(HERE / "gpu-benchmarks.json", "w", newline="\n", encoding="utf-8") as f:
     f.write(json.dumps(out, indent=1, ensure_ascii=False) + "\n")

@@ -52,3 +52,5 @@ N_LIST="4 8 12" LARGE="L168" bash run_benchmark.sh <id> <launch-iso> 2820 bench 
 Run either driver, not both. `launch_when_free.sh` does step 4 for `run_benchmark.sh` when no H100 is free yet. Afterwards, run `python lam.py list` to confirm that no instance is left running.
 
 The job time of each job is `finished_at` minus `started_at` in its result's provenance. The first job in a fresh container fills the CuPy kernel cache and runs slower, so the drivers run bundle 15 first as a warm-up and leave it out of the totals.
+
+The packing and valinomycin run of 2026-12-08 used `launch_when_free.sh` with its defaults (a 2820 s cap and a 900 s limit for the large job) and `bench_on_instance.sh` with its defaults (`N_LIST=8`, `LARGE=L168`). In the copies that ran, those two values were written into the script, and the scripts had working names (`run3.sh`, `run_bench.sh`, `run_parallel.sh`, `run2.sh`, `run_jobs.sh`); the logic is otherwise the same.
