@@ -1,0 +1,17 @@
+FFTDF: E=-7.84016572 gradmax=1.26e-11 stress=[[-0.0002024, -0.0, -0.0], [-0.0, -0.0002024, -0.0], [-0.0, -0.0, -0.0002024]] t=94.5s
+multigrid: E=-7.84016572 gradmax=1.02e-10 stress=[[-0.0002024, -0.0, -0.0], [-0.0, -0.0002024, -0.0], [-0.0, -0.0, -0.0002024]] t=10.6s
+bands FFTDF [[-5.604, 6.426, 6.426, 6.426, 8.991, 8.991], [-1.499, -1.499, 3.482, 3.482, 7.161, 7.161]] t=35.2s
+/opt/venv/lib/python3.12/site-packages/gpu4pyscf/pbc/df/df.py:120: UserWarning: PBC.df is currently experimental and subject to significant changes.
+  warnings.warn(
+bands GDF ERR
+Traceback (most recent call last):
+  File "/opt/venv/lib/python3.12/site-packages/gpu4pyscf/pbc/scf/khf.py", line 444, in get_j
+    vj = self.with_df.get_jk(dm_kpts, hermi, kpts, kpts_band, with_k=False)[0]
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/gpu4pyscf/pbc/df/df.py", line 264, in get_jk
+    vj = df_jk.get_j_kpts(self, dm, hermi, kpts, kpts_band)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/gpu4pyscf/pbc/df/df_jk.py", line 65, in get_j_kpts
+    assert kpts_band is None or kpts_band is kpts
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError
