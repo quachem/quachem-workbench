@@ -104,13 +104,13 @@ Researchers pick a method from these notes and copy the generated paragraph into
 - Hartree-Fock: "Hartree-Fock includes no electron correlation, so its energies and frequencies are less accurate than the other options. It is mainly useful for teaching and for checking results."
 
 ### A11. Version 1 scope
-- Now: Singlets, even electron count, no d-block or lanthanides, gas phase
-- Check: Version 1 accepts only closed-shell molecules in the gas phase, and it rejects the transition metals, Zn, Cd and Hg included. Should Zn, Cd and Hg be allowed?
+- Now: Singlets, even electron count, gas phase; molecules with metals are accepted and marked as unvalidated
+- Check: Version 1 runs only closed-shell molecules in the gas phase, and it runs molecules with metals with a note that their results are unvalidated. Is that a sensible scope?
 - Source: Spec section 5 and an open question; a scope decision
-- Set in: `core/molecule.py` (`v1_problems`); `core/elements.py` (`EXCLUDED_IN_V1`)
+- Set in: `core/molecule.py` (`v1_problems`); `core/validation_status.py`
 - Checked by: nobody yet
 
-These rules decide what can run at all. The exclusion covers Sc to Zn, Y to Cd, Hf to Hg and La to Lu. If Zn, Cd and Hg are accepted, which methods and basis sets should they use, given that def2 uses ECPs for Cd and Hg? Solvent models are planned for version 1.1. Until then, is a gas-phase label enough for tautomer rankings, where solvent can change the order?
+These rules decide what can run at all. Closed-shell molecules with metals, Zn, Cd and Hg included, now run, and their results carry a note that the workbench has not validated them. Which methods and basis sets suit them, given that def2 uses ECPs for Cd and Hg? Solvent models are planned for version 1.1. Until then, is a gas-phase label enough for tautomer rankings, where solvent can change the order?
 
 ### A12. Basis sets offered first
 - Now: def2-TZVP, def2-mTZVPP, def2-QZVP, def2-SVP, def2-TZVPP and vDZP first; auxiliary sets excluded by name

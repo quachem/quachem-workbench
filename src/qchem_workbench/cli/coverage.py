@@ -49,6 +49,7 @@ CLI_FOR = {
     "POST /api/v1/molecules/check": "qcw molecule check",
     "GET /api/v1/basis-sets": "qcw basis list",
     "POST /api/v1/basis-sets/check": "qcw basis check",
+    "POST /api/v1/validation-status/check": "qcw unvalidated",
     "POST /api/v1/molecules/depict": "qcw molecule draw",
     "GET /api/v1/service/start-mode": "qcw settings show",
     "PUT /api/v1/service/start-mode": "qcw service install",

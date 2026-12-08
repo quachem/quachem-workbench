@@ -6,6 +6,7 @@ own client (chem/pubchem.py).
 """
 
 import threading
+from pathlib import Path
 from typing import Annotated, Any, Literal
 
 import anyio.to_thread
@@ -31,13 +32,16 @@ from ..core.basis import (
     display_name,
     search_basis_names,
 )
+from ..core.calculation import resolve
 from ..core.defaults import DEFAULTS, FORM_SETTINGS, setting_label
 from ..core.errors import InputError, SettingError
+from ..core.inputfile import parse_job_input
 from ..core.methods import BASIS_DISPLAY, METHODS, UV_VIS_METHODS, UV_VIS_REFUSED
-from ..core.molecule import Molecule
+from ..core.molecule import Molecule, parse_xyz
 from ..core.setting_labels import uv_vis_setting_label
 from ..core.solvents import all_solvents
 from ..core.uvvis import uv_vis_defaults
+from ..core.validation_status import UnvalidatedCapability, unvalidated_capabilities
 from ..storage.archive import (
     ArchiveRefused,
     ArchiveTooLarge,
@@ -47,7 +51,15 @@ from ..storage.archive import (
 )
 from .app import Ctx, Who, errors
 from .downloads import ZipDownload, disposition, zip_response
-from .models import SolventOut, UvVisDefaultOut, UvVisMethodOut, UvVisRefusedOut
+from .models import (
+    MAX_FILES,
+    MAX_INPUT_CHARS,
+    SolventOut,
+    UvVisDefaultOut,
+    UvVisMethodOut,
+    UvVisRefusedOut,
+    XyzFiles,
+)
 
 router = APIRouter(prefix="/api/v1")
 MAX_STRUCTURE_CHARS = 1_000_000
@@ -344,6 +356,64 @@ def check_smiles(body: CheckIn, ctx: Ctx, who: Who) -> CheckOut:
                         fragments=len(Chem.GetMolFrags(mol)), problems=[], looks_like_name=name)
     finally:
         _PREPARING.release()
+
+
+class UnvalidatedCheckIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    input_toml: str = Field(min_length=1, max_length=MAX_INPUT_CHARS, description=(
+        "The job input as POST /submissions takes it."))
+    files: XyzFiles = Field(default_factory=dict, max_length=MAX_FILES)
+
+
+class UnvalidatedCheckOut(BaseModel):
+    unvalidated: list[UnvalidatedCapability] = Field(description=(
+        "The capabilities the jobs of this input would use that the validation suite has not "
+        "yet shown correct, each once, with the note each job would carry."))
+
+
+def _elements_and_charge(spec, files) -> tuple[tuple[str, ...], int] | None:
+    """The elements, hydrogens included, and the charge of one molecule of a job input, or None
+    when the molecule cannot be read; the New job form explains such a molecule itself."""
+    from rdkit import Chem
+
+    if spec.smiles is not None:
+        mol = Chem.MolFromSmiles(spec.smiles)
+        if mol is None:
+            return None
+        mol = Chem.AddHs(mol)
+        return tuple(a.GetSymbol() for a in mol.GetAtoms()), Chem.GetFormalCharge(mol)
+    text = spec.xyz if spec.xyz is not None else files.get(spec.xyz_file)
+    try:
+        elements, _ = parse_xyz(text or "")
+    except ValueError:
+        return None
+    return elements, spec.charge if spec.charge is not None else 0
+
+
+@router.post("/validation-status/check", response_model=UnvalidatedCheckOut,
+             responses=errors(403))
+def check_unvalidated(body: UnvalidatedCheckIn, ctx: Ctx, who: Who) -> UnvalidatedCheckOut:
+    """The notes the jobs of a job input would carry for unvalidated capabilities, as the New
+    job form shows them before the researcher submits (docs/validation-status.md). Molecules
+    that cannot be read are left out; the input's own mistakes are refused as POST /submissions
+    refuses them."""
+    job = parse_job_input(body.input_toml, Path("the job input"), files=body.files)
+    calculation = resolve(job.calculation)
+    elements: set[str] = set()
+    charges: set[int] = set()
+    if not _PREPARING.acquire(timeout=WAIT_FOR_TURN_S):
+        raise Busy("the service is checking other structures; try again in a moment")
+    try:
+        for spec in job.molecules:
+            read = _elements_and_charge(spec, body.files)
+            if read is not None:
+                elements.update(read[0])
+                charges.add(read[1])
+    finally:
+        _PREPARING.release()
+    return UnvalidatedCheckOut(
+        unvalidated=list(unvalidated_capabilities(calculation, elements, charges)))
 
 
 @router.post("/molecules/depict", response_model=DepictOut, responses={

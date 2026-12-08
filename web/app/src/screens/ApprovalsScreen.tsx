@@ -14,6 +14,7 @@ import { useApi } from "../app/api-context";
 import { jobCalculation } from "../format/labels";
 import { formatLocal } from "../format/time";
 import { ErrorNote } from "../ui/Badges";
+import { UnvalidatedNotes } from "../ui/UnvalidatedNotes";
 
 // A refused decision (the job ended or was cancelled while it waited) removes the row, so the
 // refusal is reported by the page, which stays mounted, and the list is read again.
@@ -29,7 +30,7 @@ function Waiting({ job, onRefused }: { job: JobOut; onRefused: (error: unknown) 
   return (
     <tr>
       <td><Link to="/jobs/$jobId" params={{ jobId: job.job_id }}>{job.name}</Link></td>
-      <td>{jobCalculation(job)}</td>
+      <td>{jobCalculation(job)}<UnvalidatedNotes notes={job.unvalidated} compact /></td>
       <td>{job.target}</td>
       <td>{job.actor ?? "not labelled"}</td>
       <td>{formatLocal(job.created_at)}</td>

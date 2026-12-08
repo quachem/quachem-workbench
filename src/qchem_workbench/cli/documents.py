@@ -30,6 +30,7 @@ from ..api.molecules import FragmentOut
 from ..core.bundle import JobBundle
 from ..core.molecule import Molecule
 from ..core.result import Result
+from ..core.validation_status import UnvalidatedCapability
 from ..jobs.model import JobEvent, JobSpec
 from ..service.settings import Settings
 from ..storage.annotations import IrAnnotations, UvVisAnnotations
@@ -153,6 +154,7 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
               looks_like_name=(bool, ...)),
     _document("qcw.basis-sets.v1", query=(str, ...), curated=(list[dict[str, Any]], ...),
               matches=(list[dict[str, Any]], ...)),
+    _document("qcw.unvalidated.v1", unvalidated=(list[UnvalidatedCapability], ...)),
     _document("qcw.basis-check.v1", name=(str, ...), elements=(list[str], ...), ok=(bool, ...),
               message=(str, ...), suggestions=(list[str], ...)),
     _document("qcw.draw.v1", out=(str, ...), kind=(Literal["svg", "molblock"], ...)),

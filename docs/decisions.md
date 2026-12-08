@@ -123,6 +123,16 @@ For a chemist checking the numbers:
 - **PBE0 basis.** The six subsets used plain def2-QZVP, by the paper's computational details.
 - **Shimanouchi flags.** The transcription follows what the table prints, so allene ν4 enters the fit though IR-inactive in D2d, CO2 ν1 (a deperturbed Fermi-resonance value) stays, and dimethyl ether ν16 (liquid Raman only) is excluded. Methylamine and acetaldehyde have no CCCBDB coordinates and compare no geometry.
 
+### Unvalidated features ship with a note
+
+The developer decided on 2026-12-08 that validation no longer gates a feature (`docs/principles.md`). A capability that no published validation report covers ships with the note "<Feature> is unvalidated. Please check your work." wherever a researcher uses it, and its entry in `core/validation_status.py` names the reference data, tier and status of the run that will validate it. [validation-status.md](validation-status.md) is written from that registry, and a test fails when the page differs from it.
+
+- **The seed is conservative.** Validated today: the six methods in their default basis sets and PBE0-D3(BJ)/def2-QZVP single points (tiers A0, A1, B and C of the [workstation run](evidence/2026-11-28-validation-workstation/README.md)), on neutral molecules of H, C, N, O, F, S and Cl. Unvalidated: any other method and basis set, metals, other elements, charged molecules, thermochemistry, IR intensities, UV-Vis spectra, solvent models and custom script jobs.
+- **Metals.** The closed-shell check no longer refuses the d block and the lanthanides. A molecule with a metal carries "Metals are unvalidated. Please check your work."
+- **Custom script jobs** carry "Your own scripts are unvalidated. Please check your work." (`custom_script_capabilities`).
+- **Frozen at submission.** The job record keeps the notes it was submitted with, so a later validation run does not change what an earlier job said. A job recorded before the notes existed has its notes worked out from its record when it is shown.
+- **Limits.** The registry looks at what a job computes. It does not flag a changed numerical setting, such as a coarser grid, and the form's check reads SMILES and XYZ text without building 3D structures.
+
 ### Tier A0 comparison rules
 
 `TOLERANCES` in `validation/tier_a0.py` and the A1 constants in `tier_gmtkn.py` are provisional until a pilot run and the chemist's review (spec section 6). CPU against GPU allows 1e-6 hartree, 1e-5 hartree/bohr and 0.5 cm⁻¹. Psi4 references allow 1e-8 hartree in nuclear repulsion, 1e-6 for Hartree-Fock and 5e-5 for DFT. Tier A1 allows 0.10 kcal/mol per reaction and 0.02 kcal/mol on a subset's MAD. Comparisons are inclusive and absolute, and the gradient metric is the largest Cartesian component. Each Psi4 case scales its coordinates by PySCF's bohr radius over the one its reference used (`psi4_bohr_angstrom` in `a0.toml`), because `dft-b3lyp`'s output used an older constant.

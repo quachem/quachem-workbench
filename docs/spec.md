@@ -242,9 +242,9 @@ The runner and the job manager handle the failures that real use will meet:
 
 Version 1 includes the four jobs in section 2, the full molecule input and 3D editing in section 4, and the three executors in section 3, for closed-shell organic molecules in the gas phase with the methods in section 4's defaults table.
 
-Version 1.0 also includes UV-Vis spectra, NMR chemical shifts and transition-state searches (the design is in `docs/superpowers/specs/2026-11-28-spectroscopy-and-transition-states-design.md`), each with its own validation before the workbench presents its results; none of the three is built yet. Version 1 leaves out transition metals and open-shell systems. Molecular dynamics, docking and proteins come after version 1.0.
+Version 1.0 also includes UV-Vis spectra, NMR chemical shifts and transition-state searches (the design is in `docs/superpowers/specs/2026-11-28-spectroscopy-and-transition-states-design.md`). UV-Vis spectra are built; NMR and transition-state searches are not built yet. Each ships when it works, with its validation tier queued, and the workbench marks its results as unvalidated until that tier's report is published (section 6, "Validation status"). Version 1 leaves out open-shell systems. It accepts closed-shell molecules with metals and marks them as unvalidated. Molecular dynamics, docking and proteins come after version 1.0.
 
-Solvent models are planned for version 1.1, after the validation pipeline exists and can be extended with solvation reference data. Version 1 computes every result in the gas phase, and the interface, exported results and generated methods paragraph label each result as a gas-phase value. This matters most for job 2, because the relative stability of tautomers can change between the gas phase and solution.
+Ground-state solvent models are planned for version 1.1. The UV-Vis step can already use IEF-PCM, which is marked as unvalidated. Version 1 computes every ground-state result in the gas phase, and the interface, exported results and generated methods paragraph label each result as a gas-phase value. This matters most for job 2, because the relative stability of tautomers can change between the gas phase and solution.
 
 ## 6. Verification, validation and evaluation
 
@@ -268,6 +268,10 @@ Research sources are recorded in [decisions.md](decisions.md#validation-referenc
 The validation suite downloads reference files from their original sources when it runs, where a source offers them, and records a checksum and citation for each file. It commits the transcribed extracts it needs, such as selected values from printed tables, each with its citation. In the app, researchers import whatever reference data they choose, such as their own measured spectra or downloaded files.
 
 The specification must state which variant of each functional the workbench uses. For example, PySCF's "B3LYP" follows the Libxc definition unless the VWN5 variant is selected, and reproducing published B3LYP numbers requires matching the variant the original code used.
+
+### Validation status
+
+Validation does not gate a feature (`docs/principles.md`). The registry in `core/validation_status.py` records, for each capability (a method in a basis set, a computed property such as thermochemistry, the UV-Vis step, a solvent model, a class of elements, charged molecules and a job type), its status, its tier and reference data, and the evidence for a validated one. A capability counts as validated only when a published validation report compares it with reference data. The service works out a job's unvalidated capabilities from its inputs when it is submitted and records them in the job record. The API returns them with the job, the result's summary lists their notes among its warnings, the New job form, the approval screen and the job page show the notes, and `qcw` prints them. Each note reads "<Feature> is unvalidated. Please check your work." [validation-status.md](validation-status.md) is written from the registry.
 
 ### Test infrastructure
 
