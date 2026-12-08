@@ -6,13 +6,13 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thank you for helping. One question is plenty, and a short answer is fine. This issue is public, and the project credits you by name on the [chemistry review page](https://quachem.org/docs/chemistry-review/) and beside the setting in the project's decision record.
+        Thank you for helping. One check is plenty, and a short answer is fine. This issue is public, and the project credits you by name on the [chemistry review page](https://quachem.org/docs/chemistry-review/) and beside the setting in the project's decision record.
   - type: input
     id: item
     attributes:
       label: Checks
       description: The codes and names of the checks you are answering, for example A1 Default method.
-      placeholder: "B3. SCF convergence settings"
+      placeholder: "A1 Default method"
     validations:
       required: true
   - type: dropdown
