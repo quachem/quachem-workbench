@@ -108,6 +108,8 @@ class PaperEntry:
     annotations: IrAnnotations | None = None
     offers: JobScaleFactors | None = None
     uv_vis: UvVisAnnotations | None = None
+    # The notes of the job's unvalidated capabilities (core/validation_status.py).
+    unvalidated: tuple[str, ...] = ()
 
     @property
     def uv_vis_display(self) -> UvVisDisplay:
@@ -189,7 +191,7 @@ def summary_text(entry: PaperEntry) -> str:
                   f"  Gibbs energy G (absolute, includes E): {_hartree(t.gibbs_hartree)}"]
     warnings = [w for w in (vib.residual_gradient.warning if vib else None,
                             r.thermochemistry_warning) if w]
-    lines += [f"Warning: {w}" for w in warnings]
+    lines += [f"Warning: {w}" for w in [*warnings, *entry.unvalidated]]
     if entry.provisional_defaults:
         names = ", ".join(plain_setting_label(k) for k in entry.provisional_defaults)
         lines.append(f"Provisional defaults, pending a chemist's review: {names}.")

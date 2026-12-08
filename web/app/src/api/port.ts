@@ -4,7 +4,7 @@ import type {
   ApprovalLimits, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, ArchiveLinkOut, PaperLinkOut, JobState, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut,
   ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, UvVisAnnotations, UvVisAnnotationsIn, StartMode, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, StartModeOut, ServiceOut, SetOut, SetPage, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn,
-  TargetConfig,
+  TargetConfig, UnvalidatedCheckIn, UnvalidatedCheckOut,
 } from "./types";
 
 export interface JobQuery {
@@ -181,6 +181,8 @@ export interface WorkbenchApi {
   closeEditorSession(sessionId: string, options?: { keepalive?: boolean }): Promise<void>;
   /** Check a SMILES string as the researcher types: its formula, or a plain-language explanation of what is wrong. Nothing is prepared. */
   checkSmiles(text: string, signal?: AbortSignal): Promise<CheckOut>;
+  /** The notes the jobs of a job input would carry for capabilities that are not validated yet. */
+  checkUnvalidated(body: UnvalidatedCheckIn, signal?: AbortSignal): Promise<UnvalidatedCheckOut>;
   /** A 2D drawing of a structure as an SVG image, to show in an img element. */
   depict(body: DepictIn, signal?: AbortSignal): Promise<Blob>;
   /** The same structure as a MOL block with 2D coordinates, to reopen it in the sketcher. */
@@ -283,6 +285,7 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
   openEditorSession: { method: "post", path: "/api/v1/editor/sessions", status: 201 },
   closeEditorSession: { method: "delete", path: "/api/v1/editor/sessions/{session_id}", status: 204 },
   checkSmiles: { method: "post", path: "/api/v1/molecules/check", status: 200 },
+  checkUnvalidated: { method: "post", path: "/api/v1/validation-status/check", status: 200 },
   depict: { method: "post", path: "/api/v1/molecules/depict", status: 200 },
   depictMolblock: { method: "post", path: "/api/v1/molecules/depict", status: 200 },
   lookupName: { method: "get", path: "/api/v1/lookup/name", status: 200 },

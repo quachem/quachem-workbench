@@ -31,6 +31,14 @@ Each licence was read from the project's repository or the package metadata (`do
 | asyncssh 2.24.1 | EPL-2.0 OR GPL-2.0-or-later, [LICENSE](https://github.com/ronf/asyncssh/blob/0e562d2c113b24df9e7cc43a9159c74618d4c6e1/LICENSE) | EPL-2.0 does not reach modules that import it unmodified. bcrypt is Apache-2.0 ([LICENSE](https://github.com/pyca/bcrypt/blob/dd5083bacbc01b64e907f0d87735bd98a6f37b40/LICENSE)). |
 | cryptography, cffi, pycparser | Apache-2.0 OR BSD-3-Clause, MIT-0, BSD-3-Clause ([1](https://github.com/pyca/cryptography/blob/b2c7c9e825640173e43b5a9aaf6174667152753a/LICENSE), [2](https://github.com/python-cffi/cffi/blob/aa7584b5a3fab435cfc412d04804a3b2e06c3fd4/LICENSE), [3](https://github.com/eliben/pycparser/blob/c1f7fe5a5902d8d1d23bb9151f50712e885fd50e/LICENSE)) | cryptography bundles OpenSSL (Apache-2.0). |
 | RDKit 2026.9.2 | BSD-3-Clause, [license.txt](https://github.com/rdkit/rdkit/blob/4ce8a0636f9b8ef28d6c3f4af4f502392c997d6b/license.txt) | Its `External/` code is not yet audited. |
+| OpenMM 8.6.1 | MIT for the API, Reference and CPU platforms; LGPL for the CUDA and OpenCL platforms, [Licenses.txt](https://github.com/openmm/openmm/blob/b399af4725573963b46d6c1083fdcf7a37615857/docs-source/licenses/Licenses.txt), read 2026-12-08; approved by the developer 2026-12-08 | The workbench uses the CPU platform. The force field XML files come with it; their AmberTools origin is checked before code (QM/MM plan Task 1). |
+| PDBFixer 1.12 | MIT, [LICENSE](https://github.com/openmm/pdbfixer/blob/94cfa4c0ca551cdc5f13320f9a658efd59f2b881/LICENSE), read 2026-12-08; approved 2026-12-08 | Pure Python. |
+| openff-forcefields 2026.11.0 | CC BY 4.0, [LICENSE](https://github.com/openforcefield/openff-forcefields/blob/1a4063b18a16636833a0f0f0a119a9d741cf3c61/LICENSE), read 2026-12-08; approved 2026-12-08 | Data only (Sage 2.3.0 van der Waals parameters); attribution goes in NOTICE. |
+| gemmi 0.7.5 | MPL-2.0, [LICENSE.txt](https://github.com/project-gemmi/gemmi/blob/5cc1c23c6007e0e6cbd69289c6f7c0bff50e943e/LICENSE.txt), read 2026-12-08; approved by the developer 2026-12-08 | Used unmodified from its wheel, as with Libxc and XCFun. Its bundled headers in `include/gemmi/third_party` (fast_float, half, pocketfft, PEGTL, tinydir) are recorded one by one when the dependency is added. |
+| spglib 2.8.0 | BSD-3-Clause, [COPYING](https://github.com/spglib/spglib/blob/3ebd8ac3318793932baeee90b44f453a7c35b5b4/COPYING), read 2026-12-08; approved 2026-12-08 | |
+| PDB2PQR 3.8.0 | BSD-3-Clause, [LICENSE.md](https://github.com/Electrostatics/pdb2pqr/blob/2535e52a9bf7d8fab27e828a9b197efe98c238f5/LICENSE.md), read 2026-12-08; approved 2026-12-08 | Requires mmcif-pdbx, numpy, propka, requests and typing-extensions. |
+| PROPKA 3.5.1 | LGPL-2.1, [LICENSE](https://github.com/jensengroup/propka/blob/94142ffc0433ed1095e8160b3531a43bca0340b0/LICENSE), read 2026-12-08; approved 2026-12-08 | Imported unmodified; ship the LGPL text. |
+| mmcif-pdbx 2.1.0 | CC0-1.0, [repository](https://github.com/Electrostatics/mmcif_pdbx/tree/3f7259c19bc0ce597e1acf0221cfdc1f71c09e61), read 2026-12-08; approved 2026-12-08 | Required by PDB2PQR. |
 | FastAPI, Starlette, uvicorn, httpx | MIT, BSD-3-Clause ([FastAPI](https://github.com/fastapi/fastapi/blob/05e6df7e906c3decba377c37548019973f40bf15/LICENSE), [Starlette](https://github.com/Kludex/starlette/blob/63d868e1b89063fa1059dafe239e41f924c33805/LICENSE.md), [uvicorn](https://github.com/Kludex/uvicorn/blob/27ec37f3d35db884f2016e9cd3838e998c3bdba6/LICENSE.md), [httpx](https://github.com/encode/httpx/blob/7cff5f79bc78649bbcd3fd9aa7a74c86e0f63016/LICENSE.md)) | |
 | platformdirs, desktop-notifier, keyring | MIT ([1](https://github.com/tox-dev/platformdirs/blob/131607b6871c19a3228c9d553c73f6bd56fb8d19/LICENSE), [2](https://github.com/samschott/desktop-notifier/blob/dfc1be7da7ae83808a7b6ac1240333c3838ce9ad/LICENSE), [3](https://github.com/jaraco/keyring/blob/99f7ed9850aef2296352234a9ae6298129f350f9/pyproject.toml)) | keyring has no LICENSE file, so its `pyproject.toml` is the source. |
 | Other host packages in `uv.lock`, and pypdf | MIT, ISC, BSD, MIT-CMU, PSF-2.0 or Apache-2.0 from metadata; certifi and bidict MPL-2.0; [tzdata](https://github.com/python/tzdata/blob/0d4342c29e1f64211181cf8ad2276cfa59c094ce/LICENSE) Apache-2.0 | |
@@ -104,6 +112,8 @@ The suite downloads each file from its source when it runs, checks it against th
 | Shimanouchi, NSRDS-NBS 39, 1972 ([PDF](https://nvlpubs.nist.gov/nistpubs/Legacy/NSRDS/nbsnsrds39.pdf)) | Tier C fundamentals | A committed transcription with table and page per value, checked against the PDF's text by `check-shimanouchi`. |
 | NIST CCCBDB, SRD 101, Release 22 ([doi:10.18434/T47C7Z](https://doi.org/10.18434/T47C7Z)) | Tier C geometries and dipoles | No bulk download. Pages are read 15 s apart, because Cloudflare blocked 2 s, and cached with checksums. |
 | Tikhonov et al., ChemPhysChem 2024, 25, e202400547 ([PMC](https://pmc.ncbi.nlm.nih.gov/articles/PMC11614367/)) | Published scale factors | CC BY 4.0, computed with ORCA 5. |
+| L7, Sedlak et al., J. Chem. Theory Comput. 2013, 9, 3364 ([BEGDB dataset 40](http://www.begdb.org/index.php?action=oneDataset&id=40)) | Queued tier B, 48 to 112 atoms | BEGDB's [terms](http://www.begdb.org/index.php?action=license) release the data free of copyright restrictions, to be redistributed only with full reference. Served over HTTP only; the domain begdb.com now holds an unrelated site. BEGDB builds its archive on request, so `l7.toml` pins each XYZ file's SHA-256 and holds the transcribed reference energies. |
+| S30L, Sure and Grimme, J. Chem. Theory Comput. 2015, 11, 3785 ([repository](https://github.com/grimme-lab/benchmark-S30L/tree/71dadff95584512c864e6b2c3d8d09ea676a6b9d), commit `71dadff9`) | Queued tier B, 69 to 205 atoms | No licence stated. Fetched from the pinned commit and cited. The publisher's supporting information refuses automated downloads. |
 | GPU4PySCF's [Psi4 comparison](https://github.com/pyscf/gpu4pyscf/blob/master/benchmarks/df/df_pyscf_psi4.md) | Basis of the cross-code DFT tolerance | Apache-2.0. |
 
 For a chemist checking the numbers:
@@ -114,6 +124,31 @@ For a chemist checking the numbers:
 - **Rescored A1.** Scored against the corrected pages, the published run passes all seven A1 comparisons, with Amino20x4 at 80 of 80 reactions ([`a1-rescored-2026-11-30`](evidence/2026-11-28-validation-workstation/a1-rescored-2026-11-30/README.md)).
 - **PBE0 basis.** The six subsets used plain def2-QZVP, by the paper's computational details.
 - **Shimanouchi flags.** The transcription follows what the table prints, so allene ν4 enters the fit though IR-inactive in D2d, CO2 ν1 (a deperturbed Fermi-resonance value) stays, and dimethyl ether ν16 (liquid Raman only) is excluded. Methylamine and acetaldehyde have no CCCBDB coordinates and compare no geometry.
+
+### Large-molecule validation is queued
+
+So far, the published tiers cover molecules of up to 36 atoms (GMTKN55 Amino20x4). The developer approved on 2026-12-08 a larger tier B, defined in `validation/large.py` and `QUEUED_LARGE` in `profiles.py` but run by no profile yet. The registry entry "Molecules of more than 36 atoms" lists it as queued, and a job on a larger molecule carries that note.
+
+| Set | Atoms | Reactions | Reference |
+|---|---|---|---|
+| GMTKN55 PCONF21 | 37 to 43 | 18 | GMTKN55 reference energies (peptide conformers) |
+| GMTKN55 MCONF | 33 | 51 | GMTKN55 reference energies (melatonin conformers) |
+| L7 | 48 to 112 | 7 | QCISD(T)/CBS, and CCSD(T)/CBS for GCGC, counterpoise-corrected interaction energies |
+| S30L | 69 to 205 | 30 | Empirical gas-phase association energies, back-corrected from experiment with computed thermostatistical and solvation terms; charges −1 to +4 |
+
+- **Suited to a GPU.** In the GPU benchmark of pull request #43 (`docs/evidence/2026-12-08-gpu-benchmarks`), a 168-atom ωB97X-3c single point ran in 7.3 minutes on one H100, using 3 GB of GPU memory with the GPU 98% busy. These sets will run on a rented data-centre GPU, each run approved by the developer.
+- **Checked on 2026-12-08.** The atom counts were counted from the downloaded files. The suite's loaders read all four sets, and the MCONF PBE0 results page needed one parser fix for a stray line of empty cells.
+- **For the chemist.** BEGDB does not list the L7 fragments; `l7.toml` splits each complex after its first monomer, which matches an independent compilation's fragment files atom for atom. S30L's references are back-corrected from measured free energies in solution, so they carry the error of the computed correction terms as well as the measurement. MCONF is below 36 atoms and is queued with PCONF21 because the specification named them together.
+
+### Unvalidated features ship with a note
+
+The developer decided on 2026-12-08 that validation no longer gates a feature (`docs/principles.md`). A capability that no published validation report covers ships with the note "<Feature> is unvalidated. Please check your work." wherever a researcher uses it, and its entry in `core/validation_status.py` names the reference data, tier and status of the run that will validate it. [validation-status.md](validation-status.md) is written from that registry, and a test fails when the page differs from it.
+
+- **The seed is conservative.** Validated today: the six methods in their default basis sets and PBE0-D3(BJ)/def2-QZVP single points (tiers A0, A1, B and C of the [workstation run](evidence/2026-11-28-validation-workstation/README.md)), on neutral molecules of H, C, N, O, F, S and Cl. Unvalidated: any other method and basis set, metals, other elements, charged molecules, molecules of more than 36 atoms, thermochemistry, IR intensities, UV-Vis spectra, solvent models and custom script jobs.
+- **Metals.** The closed-shell check no longer refuses the d block and the lanthanides. A molecule with a metal carries "Metals are unvalidated. Please check your work."
+- **Custom script jobs** carry "Your own scripts are unvalidated. Please check your work." (`custom_script_capabilities`).
+- **Frozen at submission.** The job record keeps the notes it was submitted with, so a later validation run does not change what an earlier job said. A job recorded before the notes existed has its notes worked out from its record when it is shown.
+- **Limits.** The registry looks at what a job computes. It does not flag a changed numerical setting, such as a coarser grid, and the form's check reads SMILES and XYZ text without building 3D structures.
 
 ### Tier A0 comparison rules
 

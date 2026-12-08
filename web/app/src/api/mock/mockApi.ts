@@ -9,8 +9,10 @@ import type {
   ApprovalLimits, EntryPage, HealthOut, HoldOut, JobEntry, SetSummaryOut, JobOut, JobPage, JobState, ArchiveLinkOut, PaperLinkOut, MethodsOut, BasisListOut, BasisCheckOut, NameLookupOut, NameMatch, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut, SetPage,
   MoveIn, ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, ScaleFactorOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, UvVisAnnotations, UvVisAnnotationsIn, StartMode, StartModeOut, ServiceOut, SetOut, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetConfig, TargetOut, TargetPatch, Task, AuthAnswerIn, AuthPromptOut, AutomationKeyIn,
-  AutomationSetupOut, ConnectionOut, ImageBuildIn, ImageStateOut, RemoteConfig, SlurmConfig,
+  AutomationSetupOut, ConnectionOut, ImageBuildIn, ImageStateOut, RemoteConfig, SlurmConfig, UnvalidatedCapability,
+  UnvalidatedCheckIn, UnvalidatedCheckOut,
 } from "../types";
+import { mockUnvalidated, roughElements } from "./unvalidated";
 import { nextOpening, parseWindow, windowOpen } from "../../schedule/windows";
 import basisJson from "./basis.json";
 import methodsJson from "./methods.json";
@@ -97,7 +99,7 @@ const MOCK_CHECKS: Record<string, CheckOut> = {
 
 const VERSION = "0.5.0";
 // The engine image's own version (ENGINE_VERSION in src/qchem_workbench/__init__.py).
-const ENGINE_VERSION = "0.4.0";
+const ENGINE_VERSION = "0.5.0";
 /** The service's own wording for each start mode, as it gives it on Linux (api/admin.py). */
 const START_MODE_HELP: Record<string, string> = {
   none: "The service starts when a command or the workbench window needs it, and stops when the computer restarts.",
@@ -209,13 +211,15 @@ function slug(text: string): string {
 }
 
 /** The names and task of an input built by submit/jobInput.ts. */
+export interface SubmittedMolecule { name: string; smiles: string | null; xyz: string | null; charge: number | null; atoms: number }
+
 export function readSubmittedInput(text: string): { task: Task; method: string | null;
-  basis: string | null; uvVis: boolean; uvVisDisplay: string | null; molecules: { name: string; smiles: string | null; atoms: number }[] } {
+  basis: string | null; uvVis: boolean; uvVisDisplay: string | null; solvent: string | null; molecules: SubmittedMolecule[] } {
   const value = (line: string) => JSON.parse(line.slice(line.indexOf("=") + 1).trim()) as unknown;
   let task: Task = "single-point";
   let method: string | null = null;
   let basis: string | null = null;
-  const molecules: { name: string; smiles: string | null; atoms: number }[] = [];
+  const molecules: SubmittedMolecule[] = [];
   let uvVis = false;
   const step: UvVisStep = {};
   // The section a line belongs to, so that the UV-Vis step's method and basis are not read as
@@ -225,7 +229,7 @@ export function readSubmittedInput(text: string): { task: Task; method: string |
     const line = raw.trim();
     if (line.startsWith("[")) section = line;
     if (line === "[calculation.uv_vis]") uvVis = true;
-    if (line === "[[molecule]]") molecules.push({ name: "", smiles: null, atoms: 1 });
+    if (line === "[[molecule]]") molecules.push({ name: "", smiles: null, xyz: null, charge: null, atoms: 1 });
     const current = molecules[molecules.length - 1];
     const ground = section === "[calculation]" || section === "";
     if (section === "[calculation.uv_vis]") {
@@ -238,14 +242,24 @@ export function readSubmittedInput(text: string): { task: Task; method: string |
     else if (ground && line.startsWith("basis =")) basis = value(line) as string;
     else if (current && line.startsWith("name =")) current.name = value(line) as string;
     else if (current && line.startsWith("smiles =")) current.smiles = value(line) as string;
+    else if (current && line.startsWith("charge =")) current.charge = value(line) as number;
     else if (current && line.startsWith("xyz =")) {
-      current.atoms = (value(line) as string).split("\n").filter((l) => l.trim().split(/\s+/).length >= 4).length;
+      current.xyz = value(line) as string;
+      current.atoms = current.xyz.split("\n").filter((l) => l.trim().split(/\s+/).length >= 4).length;
     }
   }
   if (molecules.length === 0) {
     throw new ApiError(422, "the job input needs at least one [[molecule]] entry");
   }
-  return { task, method, basis, uvVis, uvVisDisplay: uvVis ? uvVisDisplay(step) : null, molecules };
+  return { task, method, basis, uvVis, uvVisDisplay: uvVis ? uvVisDisplay(step) : null, solvent: step.solvent ?? null, molecules };
+}
+
+/** The notes a molecule of a submitted input would carry (mockUnvalidated). */
+function inputNotes(input: ReturnType<typeof readSubmittedInput>, molecules: readonly SubmittedMolecule[]): UnvalidatedCapability[] {
+  const read = molecules.map((m) => roughElements(m));
+  return mockUnvalidated({ task: input.task, method: input.method, basis: input.basis, uvVis: input.uvVis, solvent: input.solvent,
+    elements: read.flatMap((r) => r.elements), charges: read.map((r, i) => molecules[i]!.charge ?? r.charge),
+    atomCounts: read.map((r) => r.elements.length) });
 }
 
 /** Which stored result a submitted molecule finishes with. */
@@ -566,7 +580,7 @@ export class MockWorkbench implements WorkbenchApi {
     }
     const out = this.create({ project_id: project.project_id, task: input.task,
       molecules: input.molecules.map((m) => ({ name: m.name, result: resultFor(m.smiles),
-        atoms: m.atoms })),
+        atoms: m.atoms, unvalidated: inputNotes(input, [m]) })),
       route: "interface", actor: null, approval_reasons: [], target: body.target ?? "local",
       not_before: body.not_before ?? null, after: body.after ?? [],
       priority: body.priority ?? 0, set_name: body.set_name ?? null,
@@ -749,6 +763,8 @@ export class MockWorkbench implements WorkbenchApi {
     stored.job_id = jobId;
     stored.result.job_id = jobId;
     stored.result.result_id = `r-${jobId}`;
+    // As the service does (api/summary.py): the notes of unvalidated capabilities come last among the warnings.
+    stored.summary.warnings = [...stored.summary.warnings, ...job.out.unvalidated.map((u) => u.note)];
     return stored;
   }
 
@@ -809,7 +825,7 @@ export class MockWorkbench implements WorkbenchApi {
     this.ready();
     const old = this.findJob(jobId);
     const out = this.create({ project_id: old.out.project_id, task: old.out.task,
-      molecules: [{ name: old.out.name, result: old.result, atoms: old.atoms }],
+      molecules: [{ name: old.out.name, result: old.result, atoms: old.atoms, unvalidated: old.out.unvalidated }],
       route: "interface", actor: null, approval_reasons: [], target: target ?? old.out.target,
       not_before: null, after: [], priority: 0, set_name: null, rerun_of: jobId,
       method: old.out.method, basis: old.out.basis, uvVis: old.uvVis, uvVisDisplay: old.out.uv_vis_display });
@@ -1281,6 +1297,13 @@ export class MockWorkbench implements WorkbenchApi {
     return prepared;
   }
 
+  /** The notes the jobs of an input would carry, read roughly: the browser has no RDKit. */
+  async checkUnvalidated(body: UnvalidatedCheckIn): Promise<UnvalidatedCheckOut> {
+    this.ready();
+    const input = readSubmittedInput(body.input_toml);
+    return { unvalidated: inputNotes(input, input.molecules) };
+  }
+
   /**
    * The browser has no RDKit, so the mock explains only the mistakes the service's explanations
    * were written for (chem/smiles_help.py) and reads the strings in prepared.json.
@@ -1543,7 +1566,8 @@ export class MockWorkbench implements WorkbenchApi {
   }
 
   private create(spec: { project_id: string; task: Task; route: "cli" | "interface";
-    actor: string | null; molecules: { name: string; result: string; atoms: number; reasons?: string[] }[];
+    actor: string | null; molecules: { name: string; result: string; atoms: number; reasons?: string[];
+      unvalidated?: UnvalidatedCapability[] }[];
     approval_reasons: string[]; submission_reasons?: string[]; target: string; not_before: string | null; after: string[];
     priority: number; set_name: string | null; rerun_of?: string; method?: string | null;
     basis?: string | null; uvVis?: boolean; uvVisDisplay?: string | null }): SubmissionOut {
@@ -1578,6 +1602,8 @@ export class MockWorkbench implements WorkbenchApi {
         provisional_defaults: spec.method ? PROVISIONAL.filter((k) => k !== "method") : PROVISIONAL,
         bundle_dir: `/home/researcher/qchem-workbench/jobs/${spec.project_id}`, begin_at: null, unconfirmed_reason: null, result_available: false,
         is_minimum: null, imaginary_count: null, progress: null,
+        unvalidated: m.unvalidated ?? mockUnvalidated({ task: spec.task, method, basis: spec.basis ?? null,
+          uvVis: spec.uvVis ?? false, solvent: null, elements: [], charges: [] }),
       };
       const job: MockJob = { out, result: m.result, atoms: m.atoms, phaseSince: now,
         uvVis: spec.uvVis ?? false };
@@ -1638,6 +1664,8 @@ export class MockWorkbench implements WorkbenchApi {
         begin_at: null, unconfirmed_reason: null, result_available: seed.state === "finished",
         ...(seed.state === "finished" ? minimumMarking(stored) : { is_minimum: null, imaginary_count: null }),
         progress: null,
+        unvalidated: mockUnvalidated({ task: seed.task, method: "r2scan-3c", basis: null, uvVis: !!seed.uv_vis_display,
+          solvent: seed.uv_vis_display?.includes(" in ") ? "solvent" : null, elements: [], charges: [] }),
       };
       this.jobsById.set(seed.job_id, { out, result: seed.result, atoms: seed.atoms,
         phaseSince: Date.parse(history[history.length - 1]!.at), uvVis: false });

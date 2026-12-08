@@ -196,6 +196,13 @@ def parse_results_page(html: str, column: str, reactions: list[Reaction],
                              f"{len(reactions)} reactions of the .res file")
         reaction = reactions[data_rows - 1]
         n = len(reaction.systems)
+        # A row holds its number, n systems, n counts, "Ref." and one cell per method column.
+        # The MCONF PBE0 page has a stray line of empty cells after its last reaction, which the
+        # HTML reader appends to that row; empty cells past the row's width are dropped, and a
+        # missing value inside it still raises.
+        width = 2 + 2 * n + len(labels)
+        if len(row) > width and not any(cell.strip() for cell in row[width:]):
+            row = row[:width]
         shown = row[1:1 + n]
         if len(shown) != n or not all(
                 name and full.startswith(name)

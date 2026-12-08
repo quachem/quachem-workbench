@@ -347,6 +347,26 @@
       ],
       "title": "Task",
       "type": "string"
+    },
+    "UnvalidatedCapability": {
+      "additionalProperties": false,
+      "description": "A capability a job uses that the validation suite has not yet shown correct, and the note\nthe job carries for it.",
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "note": {
+          "title": "Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "note"
+      ],
+      "title": "UnvalidatedCapability",
+      "type": "object"
     }
   },
   "additionalProperties": false,
@@ -496,6 +516,21 @@
     "target": {
       "title": "Target",
       "type": "string"
+    },
+    "unvalidated": {
+      "anyOf": [
+        {
+          "items": {
+            "$ref": "#/$defs/UnvalidatedCapability"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Unvalidated"
     }
   },
   "required": [
