@@ -1,15 +1,15 @@
 # Editors for biochemistry, materials and applied chemistry: design
 
-Status: **design for the developer's review, written 2026-12-08.** Nothing here is approved. Every chemistry default is provisional until the chemist collaborator reviews it, and every new dependency waits for the developer's yes. The plan is `docs/superpowers/plans/2026-12-08-editors-for-rd.md`.
+Status: **design written 2026-12-08; the developer approved the decisions and the dependencies below on 2026-12-08.** Every chemistry default is provisional until the chemist collaborator reviews it. The plan is `docs/superpowers/plans/2026-12-08-editors-for-rd.md`.
 
-## Decisions for the developer
+## Decisions (decided 2026-12-08)
 
-1. **Keep the workbench's own three.js viewer and extend it, or adopt Mol\*.** Mol\* (MIT) draws proteins very well, but its npm package unpacks to 84 MB, its viewer build is several megabytes against the editor page's 900,000-byte budget, and it brings its own interface and state. Editing through the service's command language would then mean keeping two models of the structure in step. **Recommendation: extend the three.js viewer** with instanced drawing, a cartoon for protein backbones and a unit-cell view. That adds no browser dependency and keeps one editor for every field.
-2. **Add gemmi to the service to read and write PDB, mmCIF and crystallographic CIF.** RDKit reads PDB but not mmCIF or CIF, and the RCSB now serves large entries only as mmCIF. Writing a CIF reader with symmetry expansion is a project of its own. **Recommendation: yes.** gemmi is MPL-2.0, a file-level copyleft that the project already accepts for Libxc and XCFun, and the workbench uses its wheel unmodified.
-3. **Add spglib to the service for space groups and cells.** It finds the space group, the primitive cell and the standard conventional cell, which the editor shows and which the periodic-DFT job needs for k-point symmetry. **Recommendation: yes** (BSD-3-Clause).
-4. **Bring protein protonation forward to before 1.0, with PDB2PQR and PROPKA on the service.** QM/MM and active-site models need every hydrogen and a protonation state for each titratable residue. The MD design placed these tools after 1.0. Both are pure Python and finish in seconds for a typical protein, so the service can run them while the researcher waits, without a job or OpenMM. PROPKA is LGPL-2.1, imported unmodified. **Recommendation: yes.** The alternative uses only the hydrogens a file already has, which most crystal structures lack.
-5. **Lift the element and spin limits in the editor, not in the engine.** Version 1 refuses transition metals and open-shell systems. Materials and metalloenzymes need both, so the editor must build and show them. **Recommendation:** the editor accepts every element and multiplicity, and each job type states what it can compute. The QM/MM and periodic-DFT designs decide whether 1.0 computes transition metals.
-6. **Version 2 of the structure record.** The record gains optional residues, atom names, named atom groups and a lattice. The content hash of a molecule stays as it is; a structure with a lattice adds the lattice and periodic directions to its hash, because they change the calculation. **Recommendation: yes**, because every job type below reads this record.
+1. **Decided: keep the workbench's own three.js viewer and extend it, instead of adopting Mol\*.** Mol\* (MIT) draws proteins very well, but its npm package unpacks to 84 MB, its viewer build is several megabytes against the editor page's 900,000-byte budget, and it brings its own interface and state. Editing through the service's command language would then mean keeping two models of the structure in step. The viewer is extended with instanced drawing, a cartoon for protein backbones and a unit-cell view. That adds no browser dependency and keeps one editor for every field.
+2. **Decided: add gemmi to the service to read and write PDB, mmCIF and crystallographic CIF.** RDKit reads PDB but not mmCIF or CIF, and the RCSB now serves large entries only as mmCIF. Writing a CIF reader with symmetry expansion is a project of its own. gemmi is MPL-2.0, a file-level copyleft that the project already accepts for Libxc and XCFun, and the workbench uses its wheel unmodified.
+3. **Decided: add spglib to the service for space groups and cells.** It finds the space group, the primitive cell and the standard conventional cell, which the editor shows and which the periodic-DFT job needs for k-point symmetry. It is BSD-3-Clause.
+4. **Decided: protein protonation is part of the first version, with PDB2PQR and PROPKA on the service.** QM/MM and active-site models need every hydrogen and a protonation state for each titratable residue. The MD design placed these tools with the later MD work. Both are pure Python and finish in seconds for a typical protein, so the service can run them while the researcher waits, without a job or OpenMM. PROPKA is LGPL-2.1, imported unmodified. The alternative, using only the hydrogens a file already has, was rejected because most crystal structures lack them.
+5. **Decided: lift the element and spin limits in the editor, not in the engine.** Version 1 refuses transition metals and open-shell systems. Materials and metalloenzymes need both, so the editor must build and show them. The editor accepts every element and multiplicity, and each job type states what it can compute. The QM/MM design computes no transition metals in its first version (its section "Later" plans them), and the periodic-DFT design decides for periodic jobs.
+6. **Decided: version 2 of the structure record.** The record gains optional residues, atom names, named atom groups and a lattice. The content hash of a molecule stays as it is; a structure with a lattice adds the lattice and periodic directions to its hash, because they change the calculation. Every job type below reads this record.
 
 ## What works today
 
@@ -100,7 +100,7 @@ The sketcher stays the tool for drawing small molecules and ligands, where a che
 
 ## New dependencies
 
-Each needs the developer's yes. Licences were read from each repository on 2026-12-08.
+The developer approved each on 2026-12-08. Licences were read from each repository on 2026-12-08.
 
 | Package | Where | Licence and source | Why |
 |---|---|---|---|
@@ -110,7 +110,7 @@ Each needs the developer's yes. Licences were read from each repository on 2026-
 | PROPKA 3.5.1 | service | LGPL-2.1, [LICENSE](https://github.com/jensengroup/propka/blob/94142ffc0433ed1095e8160b3531a43bca0340b0/LICENSE) | Residue pKa values. Imported unmodified; ship the LGPL text. |
 | mmcif-pdbx 2.1.0 | service | CC0-1.0, [repository](https://github.com/Electrostatics/mmcif_pdbx/tree/3f7259c19bc0ce597e1acf0221cfdc1f71c09e61) | Required by PDB2PQR. |
 
-No browser dependency is needed if decision 1 goes as recommended. The alternative, Mol\* 5.13.0, is MIT ([LICENSE](https://github.com/molstar/molstar/blob/d4dbac43fc2839d6d59c222a428893be465d0cbe/LICENSE)). NGL is MIT but its last release on GitHub dates from 2016, and 3Dmol.js's repository declares no standard licence identifier, so neither is proposed.
+No browser dependency is needed. The alternative that was not chosen, Mol\* 5.13.0, is MIT ([LICENSE](https://github.com/molstar/molstar/blob/d4dbac43fc2839d6d59c222a428893be465d0cbe/LICENSE)). NGL is MIT but its last release on GitHub dates from 2016, and 3Dmol.js's repository declares no standard licence identifier, so neither is proposed.
 
 ## Limits of the first version
 

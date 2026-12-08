@@ -10,7 +10,7 @@
 
 ## When this plan starts
 
-Only after the developer has answered the decisions at the top of `docs/superpowers/specs/2026-12-08-editors-for-rd-design.md`. Task 2 adds the dependencies and runs only after the developer's yes to each; if a dependency is refused, stop and report which tasks it affects (gemmi: 6 to 9; spglib: 27; PDB2PQR and PROPKA: 21). If decision 1 goes to Mol\*, stop before Task 12 and write a new viewer plan.
+The developer decided every question in `docs/superpowers/specs/2026-12-08-editors-for-rd-design.md` on 2026-12-08, including a yes to each dependency in its table, so Task 2 can run. The three.js viewer stays (no Mol\*).
 
 Before Task 1 and before each task that changes the editor's files:
 
@@ -81,7 +81,7 @@ Read the merged code first and use its actual names where they differ from this 
 
 ### Task 2: Record and add the approved dependencies
 
-**Files:** Modify `pyproject.toml`, `uv.lock`, `docs/decisions.md`, `NOTICE`; create `web/licences/propka-3.5.1-LICENSE.txt` if PROPKA is approved.
+**Files:** Modify `pyproject.toml`, `uv.lock`, `docs/decisions.md`, `NOTICE`; create `web/licences/propka-3.5.1-LICENSE.txt`.
 
 - [ ] For each approved package, read its licence at the pinned commit (links in the design) and its bundled code: for gemmi, every header in `include/gemmi/third_party` at v0.7.5. Add a row per package to "Dependency licences".
 - [ ] Add the packages to the `app` extra with exact lower bounds and the next major as upper bound; `python -m uv lock`.
