@@ -9,7 +9,7 @@ from pathlib import Path
 from .. import __version__
 from ..core.bundle import LOG_FILE, OUTPUT_DIR, RESULT_FILE, EngineImage, JobBundle
 from ..core.calculation import Task
-from ..core.gpu import calculation_wants_gpu
+from ..core.gpu import job_wants_gpu
 from ..core.ids import new_id
 from ..core.progress import PROGRESS_FILE, ProgressWriter
 from ..core.result import EnginePatch, Failure, Provenance, Result, write_result
@@ -155,7 +155,7 @@ def _needs_probe(bundle: JobBundle) -> bool:
     refusal), an auto job whose method or UV-Vis step is enabled on the GPU, or a task the CPU
     cannot run (core/gpu.py, calculation_wants_gpu). The executors apply the same rule to
     --gpus."""
-    return calculation_wants_gpu(bundle.calculation)
+    return job_wants_gpu(bundle.calculation, bundle.script)
 
 
 GPU_UNAVAILABLE_SUGGESTIONS = (

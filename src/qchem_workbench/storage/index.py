@@ -36,9 +36,13 @@ _FIELD_SEPARATOR = "\x1f"  # a control character, which a search text never cont
 
 
 def search_text(spec: JobSpec) -> str:
-    """What a job search matches: the job's name, its molecule's name and formula, and its ID,
-    case-folded so that the match ignores case in every script."""
-    fields = (spec.name, spec.molecule.name or "", spec.molecule.formula, spec.job_id)
+    """What a job search matches: the job's name, its molecule's name and formula, a script
+    job's script name, and its ID, case-folded so that the match ignores case in every
+    script."""
+    molecule = ((spec.molecule.name or "", spec.molecule.formula) if spec.molecule is not None
+                else ())
+    script = (spec.script.name,) if spec.script is not None else ()
+    fields = (spec.name, *molecule, *script, spec.job_id)
     return _FIELD_SEPARATOR.join(fields).casefold()
 
 

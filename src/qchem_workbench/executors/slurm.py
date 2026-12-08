@@ -29,7 +29,7 @@ from pathlib import Path
 
 from .. import __version__
 from ..core.bundle import BUNDLE_FILE, EngineImage, JobBundle
-from ..core.gpu import calculation_wants_gpu
+from ..core.gpu import job_wants_gpu
 from ..remote import commands as rc
 from ..remote.hub import ConnectionHub, NotConnected
 from ..remote.images import engine_image
@@ -203,7 +203,7 @@ class SlurmExecutor(RemoteJobFolders, ExecutorDefaults):
         config = self.config
         remote, slurm = config.remote, config.remote.slurm
         agent = agent_labelled(bundle.actor)
-        wants = calculation_wants_gpu(bundle.calculation)
+        wants = job_wants_gpu(bundle.calculation, bundle.script)
         if wants and slurm.gpus_per_job == 0 and not can_fall_back_to_cpu(bundle):
             raise SubmissionFailed(
                 f"This job needs a GPU, but target {self.name} asks Slurm for no GPUs. Set "

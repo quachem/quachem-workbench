@@ -11,7 +11,7 @@ from pathlib import Path
 
 from ..core.bundle import DIGEST_PATTERN, OUTPUT_DIR, RESULT_FILE, EngineImage, JobBundle
 from ..core.calculation import Task
-from ..core.gpu import GpuProbe, calculation_wants_gpu, parse_probe_output
+from ..core.gpu import GpuProbe, job_wants_gpu, parse_probe_output
 from ..core.methods import METHODS
 from ..core.processes import hidden_window_options
 from .base import (
@@ -115,13 +115,13 @@ def handle_for(job_id: str) -> str:
 
 
 def wants_gpu(bundle: JobBundle) -> bool:
-    return calculation_wants_gpu(bundle.calculation)
+    return job_wants_gpu(bundle.calculation, bundle.script)
 
 
 def can_fall_back_to_cpu(bundle: JobBundle) -> bool:
     """True for an auto job whose method also runs its task on the CPU."""
     calc = bundle.calculation
-    return calc.value("device") == "auto" and (
+    return calc is not None and calc.value("device") == "auto" and (
         calc.task == Task.SINGLE_POINT or METHODS[calc.value("method")].cpu_gradients)
 
 

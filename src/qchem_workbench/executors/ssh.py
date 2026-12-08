@@ -24,7 +24,7 @@ from pathlib import Path
 
 from .. import __version__
 from ..core.bundle import BUNDLE_FILE, EngineImage, JobBundle
-from ..core.gpu import calculation_wants_gpu
+from ..core.gpu import job_wants_gpu
 from ..remote import commands as rc
 from ..remote.hub import ConnectionHub, NotConnected
 from ..remote.images import engine_image
@@ -137,7 +137,7 @@ class SshWorkstationExecutor(RemoteJobFolders, ExecutorDefaults):
         remote = config.remote
         cpus = allocation.cpus if allocation is not None else self.capacity().cpus
         gpu = None
-        if calculation_wants_gpu(bundle.calculation):
+        if job_wants_gpu(bundle.calculation, bundle.script):
             gpu = (allocation.gpu_device if allocation is not None
                    and allocation.gpu_device is not None else "all")
         image = self.image_reference() if config.engine == "real" else None

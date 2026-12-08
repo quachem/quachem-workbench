@@ -16,19 +16,20 @@ import threading
 from collections import deque
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, tzinfo
 from pathlib import Path
 from typing import Literal
 
-from ..core.bundle import BUNDLE_FILE, OUTPUT_DIR, RESULT_FILE, JobBundle
+from ..core.bundle import BUNDLE_FILE, OUTPUT_DIR, RESULT_FILE, JobBundle, write_bundle_files
 from ..core.calculation import ResolvedCalculation
 from ..core.edit_history import EditHistory
-from ..core.gpu import calculation_wants_gpu
+from ..core.gpu import job_wants_gpu
 from ..core.ids import new_id
 from ..core.molecule import Molecule
 from ..core.progress import ProgressRecord, ProgressTrail
 from ..core.result import read_result
+from ..core.script import ScriptJob
 from ..executors.base import (
     Allocation,
     EditUnsupported,
@@ -84,7 +85,7 @@ class InvalidOperation(ValueError):
 @dataclass(frozen=True)
 class NewJob:
     name: str
-    molecule: Molecule
+    molecule: Molecule | None  # None only for the one job of a script without a molecule
     approval_reasons: tuple[str, ...] = ()  # why this job waits: its molecule's size
     edit: EditHistory | None = None  # the molecule's history in the 3D editor, if any
 
@@ -92,7 +93,7 @@ class NewJob:
 @dataclass(frozen=True)
 class SubmissionRequest:
     project_id: str
-    calculation: ResolvedCalculation
+    calculation: ResolvedCalculation | None  # None for a script job
     molecules: tuple[NewJob, ...]
     route: Route
     target: str = "local"
@@ -104,6 +105,9 @@ class SubmissionRequest:
     approval_reasons: tuple[str, ...] = ()  # reasons that apply to every job, such as its target
     submission_reasons: tuple[str, ...] = ()  # reasons of the submission as a whole
     rerun_of: str | None = None
+    # A script job's script, and its input files by name, which the job folder keeps.
+    script: ScriptJob | None = None
+    script_inputs: Mapping[str, bytes] = field(default_factory=dict)
 
 
 # Whether a job's state is confirmed: "current"; "checking" while the manager has not yet
@@ -613,6 +617,12 @@ class JobManager:
                                        f"{', '.join(sorted(self.targets))}")
             if not request.molecules:
                 raise InvalidOperation("a submission needs at least one molecule")
+            if (request.calculation is None) == (request.script is None):
+                raise InvalidOperation("a submission holds either a calculation or a script")
+            if any(item.molecule is None for item in request.molecules) and (
+                    request.script is None or len(request.molecules) > 1):
+                raise InvalidOperation("only a script submission of one job may have no "
+                                       "molecule")
             if request.not_before is not None and request.not_before.utcoffset() is None:
                 raise InvalidOperation("a start time must carry a time zone")
             project = self.storage.project(request.project_id)
@@ -623,7 +633,8 @@ class JobManager:
             submission_id = new_id()
             specs = [JobSpec(job_id=new_id(), project_id=request.project_id, set_id=set_id,
                              name=item.name, created_at=now, molecule=item.molecule,
-                             calculation=request.calculation, target=request.target,
+                             calculation=request.calculation, script=request.script,
+                             target=request.target,
                              route=request.route, actor=request.actor, depends_on=depends_on,
                              not_before=request.not_before, priority=request.priority,
                              position=now.timestamp() + index / 1000,
@@ -638,7 +649,7 @@ class JobManager:
                                        name=request.set_name or specs[0].name, created_at=now,
                                        route=request.route, actor=request.actor,
                                        job_ids=tuple(s.job_id for s in specs))
-            statuses = self.storage.create_jobs(specs, job_set)
+            statuses = self.storage.create_jobs(specs, job_set, request.script_inputs)
             for spec, status in zip(specs, statuses, strict=True):
                 self._emit(spec, status)
             held = [s for s, st in zip(specs, statuses, strict=True) if st.approval == "pending"]
@@ -1434,7 +1445,7 @@ class JobManager:
             orphans = [alloc for target, _, alloc in self._orphans.values() if target == name]
             # A job started with gpu_device "all" (the executor's default) holds every GPU, and
             # so does a GPU job whose device is not known (adopted from an unlabelled container).
-            used = [("all" if st.gpu_device is None and calculation_wants_gpu(s.calculation)
+            used = [("all" if st.gpu_device is None and job_wants_gpu(s.calculation, s.script)
                      else st.gpu_device) for s, st in active]
             used += [a.gpu_device for a in orphans]
             in_use = set(devices if "all" in used else (d for d in used if d))
@@ -1505,7 +1516,7 @@ class JobManager:
                                     position=st.position, created_at=s.created_at,
                                     not_before=st.not_before, depends_on=s.depends_on,
                                     approval=st.approval,
-                                    wants_gpu=calculation_wants_gpu(s.calculation),
+                                    wants_gpu=job_wants_gpu(s.calculation, s.script),
                                     disk_ok=disk_ok[(s.project_id, s.target)],
                                     target_hold=(target_holds[s.job_id] if s.job_id in
                                                  target_holds else self._start_hold(s)))
@@ -1626,11 +1637,25 @@ class JobManager:
                 self._record(spec.job_id, "state", data=_adopted(found, start.begin_at))
                 return
             bundle = JobBundle(job_id=spec.job_id, created_at=self._clock(),
-                               molecule=spec.molecule, calculation=spec.calculation, image=image,
-                               target=spec.target, route=spec.route, actor=spec.actor)
+                               molecule=spec.molecule, calculation=spec.calculation,
+                               script=spec.script, image=image, target=spec.target,
+                               route=spec.route, actor=spec.actor)
+            try:
+                # A script job's script, inputs and structure files, each input checked
+                # against the SHA-256 its job record holds.
+                files = bundle.files(self.storage.script_inputs(spec.job_id))
+            except ValueError as exc:
+                self._fail(spec.job_id, "submission_failed",
+                           f"The job could not be started: {exc}")
+                return
             bundle_dir.mkdir(parents=True, exist_ok=True)
             # The bundle is rewritten on each attempt so that it names the image that runs.
             replace_text(bundle_dir / BUNDLE_FILE, bundle.model_dump_json(indent=2))
+            if spec.script is not None:
+                write_bundle_files(bundle_dir, files)
+                # The container mounts the bundle read-only and only output/ writable, so the
+                # folder is made here.
+                (bundle_dir / OUTPUT_DIR).mkdir(exist_ok=True)
             # A start that the target refused for a while records its late start only once.
             late = self._late_reason(status) if status.late_start is None else None
             if late is not None:

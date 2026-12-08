@@ -295,6 +295,24 @@ class FakeExecutor(ExecutorDefaults):
         self.containers.pop(f"qcw-{job_id}", None)
 
 
+def script_request(project_id: str, name: str, text: str, *, inputs=None, molecules=None,
+                   device: str = "cpu", **fields):
+    """A submission of the script `name` with `inputs` (name -> bytes): one job for each of
+    `molecules`, or one job without a molecule when none is given."""
+    from qchem_workbench.core.script import ScriptRequest, resolve_script
+    from qchem_workbench.jobs.manager import NewJob, SubmissionRequest
+
+    inputs = dict(inputs or {})
+    script = resolve_script(ScriptRequest(file=name, inputs=list(inputs), device=device), text,
+                            inputs)
+    fields.setdefault("route", "cli")
+    jobs = (tuple(NewJob(name=m.name or f"molecule-{i + 1}", molecule=m)
+                  for i, m in enumerate(molecules)) if molecules
+            else (NewJob(name=name.removesuffix(".py"), molecule=None),))
+    return SubmissionRequest(project_id=project_id, calculation=None, script=script,
+                             script_inputs=inputs, molecules=jobs, **fields)
+
+
 @dataclass
 class ManagerEnv:
     storage: Any
@@ -321,6 +339,14 @@ class ManagerEnv:
         molecules = tuple(NewJob(name=f"water-{i + 1}", molecule=self.water) for i in range(n))
         return SubmissionRequest(project_id=self.project_id, calculation=calc,
                                  molecules=molecules, **fields)
+
+    def script_request(self, name: str, text: str, **options):
+        """A submission of the script `name` (script_request below)."""
+        return script_request(self.project_id, name, text, **options)
+
+    def submit_script(self, name: str, text: str, *, manager=None, **options):
+        """Submit a script job (script_request) and return the first job's view."""
+        return (manager or self.manager()).submit(self.script_request(name, text, **options))[0]
 
     def tick(self, manager, seconds: float = 5) -> None:
         self.clock.advance(seconds=seconds)

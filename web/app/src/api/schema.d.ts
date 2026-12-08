@@ -4230,7 +4230,7 @@ export interface components {
             approval: components["schemas"]["ApprovalLimits"];
             /**
              * Engine Image
-             * @default qcw-engine:0.4.0
+             * @default qcw-engine:0.5.0
              */
             engine_image: string;
             /**
