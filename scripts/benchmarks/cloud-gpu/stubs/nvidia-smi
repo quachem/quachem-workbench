@@ -1,0 +1,3 @@
+#!/bin/bash
+case "$*" in *memory.total*noheader,nounits\ -l*) while true; do echo "2026/12/08 18:00:00.000, $((1000 + RANDOM % 9000)), 81559, $((RANDOM % 100)), 5"; sleep 1; done;;
+*compute-apps*) echo "123, 500";; *memory.total*) echo 81559;; esac
