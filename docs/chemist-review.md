@@ -14,7 +14,7 @@ The validation suite's first full run, made on 27 and 28 November 2026 on one RT
 
 | Item | Value now | Source recorded | Set in |
 |---|---|---|---|
-| A1 (priority) | r2SCAN-3c by default: def2-mTZVPP, RI-J with def2-mTZVPP-RIJ, CPU only | Grimme, Hansen, Ehlert and Mewes, J. Chem. Phys. 2021, 154, 064103 (full text not read); spec section 4 | `core/defaults.py` (`DEFAULTS["method"]`); `core/methods.py` (`METHODS["r2scan-3c"]`); `runner/engine.py` (`build_scf`) |
+| A1 (priority) | r2SCAN-3c by default: def2-mTZVPP, RI-J with def2-mTZVPP-RIJ, CPU or GPU | Grimme, Hansen, Ehlert and Mewes, J. Chem. Phys. 2021, 154, 064103 (full text not read); spec section 4 | `core/defaults.py` (`DEFAULTS["method"]`); `core/methods.py` (`METHODS["r2scan-3c"]`); `runner/engine.py` (`build_scf`) |
 | A2 (priority) | def2-TZVP for B3LYP-D3(BJ), PBE0-D3(BJ), ωB97X-V and HF | Spec section 4; no literature source | `core/defaults.py` (`DEFAULTS["basis"]`); `core/methods.py` (`default_basis`) |
 | A3 | Exact Coulomb and exchange for all methods but r2SCAN-3c | Workbench choice; PySCF has no auxiliary basis for vDZP (`pyscf/dft/dft3c.py`) | `core/methods.py` (`density_fitting`) |
 | A4 | r2SCAN-3c: the def2 ECP (named `def2-tzvpp`) for Rb to Rn | Gasevic, Stückrath, Grimme and Bursch, J. Phys. Chem. A 2022, 126, 3826; the choice of ECP is an inference | `runner/ecp.py` (`METHOD_ECP`, `apply_method_ecp`); `docs/decisions.md`, "Effective core potentials are assigned from the basis set's own definition" |
@@ -94,7 +94,7 @@ It is the only range-separated hybrid without a GPU restriction, so the interfac
 
 Researchers pick a method from these notes and copy the paragraph into papers. An earlier ωB97X-V claim ("ranks among the most accurate on the GMTKN55 benchmark") was withdrawn because the abstract did not support it. The notes read:
 
-- r2SCAN-3c: "This is the default, a fast all-round method for geometries, frequencies and energies. It runs on the CPU only for now, because the released GPU engine does not support it yet."
+- r2SCAN-3c: "This is the default, a fast all-round method for geometries, frequencies and energies."
 - B3LYP-D3(BJ): "This is the most widely used hybrid, and it is useful for comparison with published work. The workbench uses the Libxc definition with VWN-RPA correlation; some programs use VWN5 instead, which gives slightly different energies."
 - PBE0-D3(BJ): "This widely used hybrid has no empirical fitting in the functional itself, which makes it a useful second opinion beside B3LYP-D3(BJ)."
 - ωB97X-3c: "This range-separated hybrid runs on both the CPU and the GPU. It uses a compact basis set designed for it, which keeps it cheap. It is newer than the other options, so fewer published benchmarks use it."

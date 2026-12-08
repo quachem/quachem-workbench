@@ -2,6 +2,16 @@
 
 Each release has one entry, newest first, written from its GitHub release notes. The steps for a release are in [RELEASING.md](RELEASING.md).
 
+## Unreleased
+
+### What changed
+
+- r2SCAN-3c, the default method, runs on the GPU. The engine image backports GPU4PySCF's r2SCAN-3c support (pyscf/gpu4pyscf#1032), which adds its D4 dispersion and gCP correction. On water and aspirin, the GPU and CPU energies agree to 2e-11 hartree and the gradients to 3e-6 hartree/bohr. It needs a new engine image: run `qcw engine build`. Tests: `tests/engine/test_engine_r2scan3c_gpu.py` and `docs/evidence/2026-12-08-r2scan3c-gpu/`.
+
+### Fixes
+
+- An automatic-device job that its target gave a GPU but that ran on the CPU now carries a warning with the reason on its result, in the interface and in `qcw jobs result`. Tests: `tests/unit/test_device.py`, `tests/unit/test_runner_run.py` and `tests/unit/test_summary.py`.
+
 ## 0.5.0 (early preview)
 
 Quachem Workbench 0.5.0 gives the app its name, logo and a new design, runs Slurm jobs on clusters that use Pyxis and enroot, adds zoom and pan to the spectrum charts, and fixes slow cluster sign-ins and job memory on Slurm. It needs a new engine image: run `qcw engine build`. [Release notes on GitHub](https://github.com/quachem/quachem-workbench/releases/tag/v0.5.0).
