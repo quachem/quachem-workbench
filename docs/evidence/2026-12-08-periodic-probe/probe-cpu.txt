@@ -1,0 +1,11 @@
+Si a=5.431 k=[2, 2, 2] GDF nao=26 E=-7.76757877 gap_on_mesh_eV=0.637 t=38.7s conv=True
+Si a=5.431 k=[2, 2, 2] FFTDF nao=26 E=-7.76742660 gap_on_mesh_eV=0.646 t=48.2s conv=True
+Si a=5.431 k=[3, 3, 3] GDF nao=26 E=-7.84039569 gap_on_mesh_eV=0.729 t=77.7s conv=True
+GDF grad ERR AttributeError 'GDF' object has no attribute 'get_j_e1'
+Si a=5.431 k=[3, 3, 3] FFTDF nao=26 E=-7.84016572 gap_on_mesh_eV=0.737 t=155.7s conv=True
+grad max 2.810121589302274e-12 172.2s
+stress au [[-0.000202, 0.0, 0.0], [0.0, -0.000202, 0.0], [0.0, 0.0, -0.000202]] 149.8s
+Si a=5.431 k=[4, 4, 4] GDF nao=26 E=-7.85663393 gap_on_mesh_eV=0.751 t=140.7s conv=True
+Si a=5.431 k=[4, 4, 4] FFTDF nao=26 E=-7.85636373 gap_on_mesh_eV=0.760 t=161.1s conv=True
+PBE0 k=222 GDF E=-7.78352559 gap_eV=2.453 t=36.2s
+bands G,X (eV) first 6: [[-5.607, 6.423, 6.423, 6.423, 8.991, 8.991], [-1.502, -1.502, 3.48, 3.48, 7.15, 7.151]]
