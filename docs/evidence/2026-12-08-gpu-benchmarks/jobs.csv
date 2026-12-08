@@ -1,0 +1,9 @@
+bundle,job,kind,rtx3070_wall_s,a100_wall_s,h100_wall_s,a100_states_computed,h100_states_computed,a100_status,h100_status
+15,pyridine hf def2-tzvp triplet,warm-up,47.6,54.9,44.5,,,failed,failed
+12,pyridine wb97x-3c own basis singlet,timed,78.9,52.2,42.9,26,26,completed,completed
+05,pyridine pbe0 def2-tzvp triplet,timed,89.5,35.7,30.6,17,17,completed,completed
+02,pyridine cam-b3lyp def2-tzvpd singlet,timed,521.4,149.8,109.3,52,52,completed,completed
+14,pyridine hf def2-tzvp singlet,timed,90.9,46.2,39.5,26,26,completed,completed
+04,pyridine pbe0 def2-tzvp singlet,timed,109.4,41.6,34.8,26,26,completed,completed
+00,pyridine cam-b3lyp def2-tzvp singlet,timed,192.7,61.6,51.4,26,26,completed,completed
+18,pyridine cam-b3lyp gas cpu,cpu,,110.8,99.6,8,8,completed,completed

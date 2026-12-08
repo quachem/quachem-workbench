@@ -1,0 +1,222 @@
+{
+ "what": "Six pyridine UV-Vis tier B jobs (validation workstation profile) and one tier A0 CPU job, run one at a time on an RTX 3070, a rented A100 SXM4 40 GB and a rented H100 SXM 80 GB",
+ "job_time": "finished_at minus started_at in each result's provenance",
+ "machines": {
+  "rtx3070": {
+   "label": "RTX 3070 (the developer's workstation)",
+   "gpu": "NVIDIA GeForce RTX 3070, 8 GB",
+   "cpu": "AMD Ryzen 5 3600, 6 cores, 12 threads",
+   "where": "local, Docker Desktop on Windows 11",
+   "date": "2026-12-03",
+   "price_usd_per_hour": null,
+   "image_digest": "sha256:8d18c527d1ffb2bf6e953acdce2294ae41722854e106b591d5dcff50a7e3befb"
+  },
+  "a100": {
+   "label": "A100 SXM4 40 GB (rented)",
+   "gpu": "NVIDIA A100-SXM4-40GB",
+   "cpu": "30 vCPUs, 200 GiB memory",
+   "where": "Lambda Cloud instance type gpu_1x_a100_sxm4",
+   "date": "2026-12-04",
+   "price_usd_per_hour": 1.99,
+   "image_digest": "sha256:1b1ab36f63fa462d221d043df6cb87ac4ac80870158e37289288c00cae23a010"
+  },
+  "h100": {
+   "label": "H100 SXM 80 GB (rented)",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "cpu": "26 vCPUs, Intel Xeon Platinum 8480+ (h100/host.txt)",
+   "where": "Lambda Cloud instance type gpu_1x_h100_sxm5",
+   "date": "2026-12-08",
+   "price_usd_per_hour": 4.89,
+   "image_digest": "sha256:1b1ab36f63fa462d221d043df6cb87ac4ac80870158e37289288c00cae23a010"
+  }
+ },
+ "runs": [
+  {
+   "run": "a100",
+   "launch_request_utc": "2026-12-04T06:21:44Z",
+   "jobs_utc": "06:30:49 to 06:40:10",
+   "terminate_request_utc": "2026-12-04T06:40:16Z",
+   "cost_usd": 0.66,
+   "cost_basis": "20 minutes from the launch request to the terminated status, at $1.99 per hour",
+   "data": true
+  },
+  {
+   "run": "h100-first-attempt",
+   "launch_request_utc": "2026-12-04T17:46:22Z",
+   "terminate_request_utc": "2026-12-04T18:26:31Z",
+   "cost_usd": 2.54,
+   "cost_basis": "about 40 minutes from the launch request to the terminate request",
+   "data": false,
+   "note": "No data. A bug in the local driver script stopped the run: the SSH host-key check failed, the script did not check for the failure, and it waited until its time limit before it terminated the instance. The fixed driver (driver_common.sh in scripts/benchmarks/cloud-gpu) uses a fresh known-hosts file for each run and terminates the instance as soon as any setup step fails."
+  },
+  {
+   "run": "h100",
+   "launch_request_utc": "2026-12-08T18:08:07Z",
+   "jobs_utc": "18:21:02 to 18:28:41",
+   "cost_usd": 1.7,
+   "cost_basis": "from the launch request at 18:08 UTC to termination after the last job at 18:28, at $4.89 per hour",
+   "data": true
+  }
+ ],
+ "jobs": [
+  {
+   "bundle": "15",
+   "job": "pyridine hf def2-tzvp triplet",
+   "kind": "warm-up",
+   "rtx3070_wall_s": 47.6,
+   "a100_wall_s": 54.9,
+   "a100_status": "failed",
+   "a100_started_at": "2026-12-04T06:30:50.308392Z",
+   "a100_finished_at": "2026-12-04T06:31:45.212248Z",
+   "a100_states_computed": null,
+   "h100_wall_s": 44.5,
+   "h100_status": "failed",
+   "h100_started_at": "2026-12-08T18:21:03.195459Z",
+   "h100_finished_at": "2026-12-08T18:21:47.727343Z",
+   "h100_states_computed": null
+  },
+  {
+   "bundle": "12",
+   "job": "pyridine wb97x-3c own basis singlet",
+   "kind": "timed",
+   "rtx3070_wall_s": 78.9,
+   "a100_wall_s": 52.2,
+   "a100_status": "completed",
+   "a100_started_at": "2026-12-04T06:31:46.276636Z",
+   "a100_finished_at": "2026-12-04T06:32:38.460741Z",
+   "a100_states_computed": 26,
+   "h100_wall_s": 42.9,
+   "h100_status": "completed",
+   "h100_started_at": "2026-12-08T18:21:48.505857Z",
+   "h100_finished_at": "2026-12-08T18:22:31.448053Z",
+   "h100_states_computed": 26
+  },
+  {
+   "bundle": "05",
+   "job": "pyridine pbe0 def2-tzvp triplet",
+   "kind": "timed",
+   "rtx3070_wall_s": 89.5,
+   "a100_wall_s": 35.7,
+   "a100_status": "completed",
+   "a100_started_at": "2026-12-04T06:32:39.538492Z",
+   "a100_finished_at": "2026-12-04T06:33:15.269610Z",
+   "a100_states_computed": 17,
+   "h100_wall_s": 30.6,
+   "h100_status": "completed",
+   "h100_started_at": "2026-12-08T18:22:32.252556Z",
+   "h100_finished_at": "2026-12-08T18:23:02.901377Z",
+   "h100_states_computed": 17
+  },
+  {
+   "bundle": "02",
+   "job": "pyridine cam-b3lyp def2-tzvpd singlet",
+   "kind": "timed",
+   "rtx3070_wall_s": 521.4,
+   "a100_wall_s": 149.8,
+   "a100_status": "completed",
+   "a100_started_at": "2026-12-04T06:33:16.302670Z",
+   "a100_finished_at": "2026-12-04T06:35:46.079714Z",
+   "a100_states_computed": 52,
+   "h100_wall_s": 109.3,
+   "h100_status": "completed",
+   "h100_started_at": "2026-12-08T18:23:03.701805Z",
+   "h100_finished_at": "2026-12-08T18:24:53.025187Z",
+   "h100_states_computed": 52
+  },
+  {
+   "bundle": "14",
+   "job": "pyridine hf def2-tzvp singlet",
+   "kind": "timed",
+   "rtx3070_wall_s": 90.9,
+   "a100_wall_s": 46.2,
+   "a100_status": "completed",
+   "a100_started_at": "2026-12-04T06:35:47.174776Z",
+   "a100_finished_at": "2026-12-04T06:36:33.357717Z",
+   "a100_states_computed": 26,
+   "h100_wall_s": 39.5,
+   "h100_status": "completed",
+   "h100_started_at": "2026-12-08T18:24:53.839185Z",
+   "h100_finished_at": "2026-12-08T18:25:33.341867Z",
+   "h100_states_computed": 26
+  },
+  {
+   "bundle": "04",
+   "job": "pyridine pbe0 def2-tzvp singlet",
+   "kind": "timed",
+   "rtx3070_wall_s": 109.4,
+   "a100_wall_s": 41.6,
+   "a100_status": "completed",
+   "a100_started_at": "2026-12-04T06:38:25.861906Z",
+   "a100_finished_at": "2026-12-04T06:39:07.437495Z",
+   "a100_states_computed": 26,
+   "h100_wall_s": 34.8,
+   "h100_status": "completed",
+   "h100_started_at": "2026-12-08T18:25:34.132892Z",
+   "h100_finished_at": "2026-12-08T18:26:08.944637Z",
+   "h100_states_computed": 26
+  },
+  {
+   "bundle": "00",
+   "job": "pyridine cam-b3lyp def2-tzvp singlet",
+   "kind": "timed",
+   "rtx3070_wall_s": 192.7,
+   "a100_wall_s": 61.6,
+   "a100_status": "completed",
+   "a100_started_at": "2026-12-04T06:39:08.482366Z",
+   "a100_finished_at": "2026-12-04T06:40:10.064611Z",
+   "a100_states_computed": 26,
+   "h100_wall_s": 51.4,
+   "h100_status": "completed",
+   "h100_started_at": "2026-12-08T18:26:09.736475Z",
+   "h100_finished_at": "2026-12-08T18:27:01.109424Z",
+   "h100_states_computed": 26
+  },
+  {
+   "bundle": "18",
+   "job": "pyridine cam-b3lyp gas cpu",
+   "kind": "cpu",
+   "rtx3070_wall_s": null,
+   "a100_wall_s": 110.8,
+   "a100_status": "completed",
+   "a100_started_at": "2026-12-04T06:36:34.335024Z",
+   "a100_finished_at": "2026-12-04T06:38:25.165060Z",
+   "a100_states_computed": 8,
+   "h100_wall_s": 99.6,
+   "h100_status": "completed",
+   "h100_started_at": "2026-12-08T18:27:01.847122Z",
+   "h100_finished_at": "2026-12-08T18:28:41.428775Z",
+   "h100_states_computed": 8
+  }
+ ],
+ "summary": {
+  "timed_gpu_jobs": 6,
+  "total_s": {
+   "rtx3070": 1082.8,
+   "a100": 387.1,
+   "h100": 308.5
+  },
+  "speedup_vs_rtx3070": {
+   "a100": 2.8,
+   "h100": 3.51
+  },
+  "h100_vs_a100": 1.25,
+  "compute_cost_of_timed_jobs_usd": {
+   "a100": 0.214,
+   "h100": 0.419
+  },
+  "cpu_job_s": {
+   "a100": 110.8,
+   "h100": 99.6
+  }
+ },
+ "pending": {
+  "packing_n8": {
+   "status": "pending",
+   "source": "bench/logs/p1-n8/ and bench/logs/n8/ from scripts/benchmarks/cloud-gpu/run_benchmark.sh"
+  },
+  "valinomycin_168_atoms": {
+   "status": "pending",
+   "source": "bench/logs/p2-L168/ and bench/logs/large/L168/ from scripts/benchmarks/cloud-gpu/run_benchmark.sh"
+  }
+ }
+}
