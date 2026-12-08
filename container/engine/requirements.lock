@@ -1,27 +1,22 @@
 annotated-types==0.8.0 \
     --hash=sha256:13b2beaad985e05e2d6407ee4c4f35590b11f8d693a258a561055cac8f64cab7 \
     --hash=sha256:f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0
-    # via
-    #   -r container/engine/requirements.lock
-    #   pydantic
+    # via pydantic
 argcomplete==3.8.0 \
     --hash=sha256:0114d634013e11ac92cc329b3a7d886c3506e98ddc7bb23c99b1782aacc8b8bd \
     --hash=sha256:1fcc7b143e22a22b04629773a40751fb78976bc9cc0912f1fef6c70b51b48ef9
-    # via
-    #   -r container/engine/requirements.lock
-    #   basis-set-exchange
+    # via basis-set-exchange
 attrs==26.1.0 \
     --hash=sha256:c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309 \
     --hash=sha256:d03ceb89cb322a8fd706d4fb91940737b6642aa36998fe130a9bc96c985eff32
     # via
-    #   -r container/engine/requirements.lock
     #   jsonschema
     #   referencing
 basis-set-exchange==0.12 \
     --hash=sha256:8d20ea9075fa100bff28f7562333c1fc75c9723215ba4d498e05e6fa8e1594a8 \
     --hash=sha256:bb26ef560cea0ac5631b66bfb46eb3accd5a2ac943738be5d7854c70cc8c2393
-    # via -r container/engine/requirements.lock
-cupy-cuda12x==13.4.1 \
+    # via -r container/engine/requirements.txt
+cupy-cuda12x==13.4.1 ; platform_machine == 'x86_64' \
     --hash=sha256:02c68c237cc92f1255879a54049e701f0b04020b6e3606397afda8945bd2efb6 \
     --hash=sha256:06103dd2dc2ff7f36c67d2d01cb658befd68da350fae78a0e113fbab6895755f \
     --hash=sha256:081f543178a118d08f00e7f9caea77839e37912cbfc6542ecc4245fe6580c4ce \
@@ -38,14 +33,14 @@ cupy-cuda12x==13.4.1 \
     --hash=sha256:d0d153ac5b24ad183a7bcbe83693a6df06840355bf94b30c1606c519added468 \
     --hash=sha256:fabe024270f1d0b3f3db48a58d8def81bf4bd108e211354571a65546183a8085
     # via
-    #   -r container/engine/requirements.lock
+    #   -r container/engine/requirements.txt
     #   gpu4pyscf-cuda12x
-cutensor-cu12==2.2.0 \
+cutensor-cu12==2.2.0 ; platform_machine == 'x86_64' \
     --hash=sha256:3b4faf4a036b8b178cb15305e37f9e3263339fc3272c117c568805ce04d39f3e \
     --hash=sha256:445464d39e25d1e67761694a676c21694c37b668a3e7e23df760150957318f91 \
     --hash=sha256:ecec61eac87a903e74b069dc86e53a273c60f496fd6b7c2203fbc110c8b4819d
-    # via -r container/engine/requirements.lock
-fastrlock==0.8.4 \
+    # via -r container/engine/requirements.txt
+fastrlock==0.8.4 ; platform_machine == 'x86_64' \
     --hash=sha256:03b59a9c7b7360cae9b1f3a2c95b5c37e9daaf0f81467afa6f56865aaa07ec61 \
     --hash=sha256:03cee3fd46524aae2c40ab53955c8f85b04a52aeb3f86883155ab8b1d0a4322c \
     --hash=sha256:0571887e5df15d7181847eb61c86e8f64d16caf3dbd145dc2b08e593a3738fe9 \
@@ -150,21 +145,19 @@ fastrlock==0.8.4 \
     --hash=sha256:fab249cb94bea3dedc739029c63e1525f9b516079a3da14c28592d2ca6f59038 \
     --hash=sha256:fdf2b851f168762bf8ce34177970f41d0e71108db6b8ae93e81e6572a8ead8a5 \
     --hash=sha256:fdf2f16a87e225f26f71aadad240cb5c356833f289dfe3fb2aaa5cb0ead5c04c
-    # via
-    #   -r container/engine/requirements.lock
-    #   cupy-cuda12x
+    # via cupy-cuda12x
 geometric==1.1.1 \
     --hash=sha256:c712c4102bb9db4afab4c7a482289a13d04989735cc1430c89ebb73d587d1d8b
     # via
-    #   -r container/engine/requirements.lock
+    #   -r container/engine/requirements.txt
     #   gpu4pyscf-cuda12x
-gpu4pyscf-cuda12x==1.9.2 \
+gpu4pyscf-cuda12x==1.9.2 ; platform_machine == 'x86_64' \
     --hash=sha256:519d78d412392ffa7ba73683742e01716ac2be303462c6b420b8712e003880fd
-    # via -r container/engine/requirements.lock
-gpu4pyscf-libxc-cuda12x==0.9.0 \
+    # via -r container/engine/requirements.txt
+gpu4pyscf-libxc-cuda12x==0.9.0 ; platform_machine == 'x86_64' \
     --hash=sha256:23936ac9b9ac1214d3ef015e607f8a14e85119f565a6588e68a27e7e8a560880
     # via
-    #   -r container/engine/requirements.lock
+    #   -r container/engine/requirements.txt
     #   gpu4pyscf-cuda12x
 h5py==3.16.0 \
     --hash=sha256:099f2525c9dcf28de366970a5fb34879aab20491589fa89ce2863a84218bb524 \
@@ -215,27 +208,19 @@ h5py==3.16.0 \
     --hash=sha256:fb1720028d99040792bb2fb31facb8da44a6f29df7697e0b84f0d79aff2e9bd3 \
     --hash=sha256:ff24039e2573297787c3063df64b60aab0591980ac898329a08b0320e0cf2527 \
     --hash=sha256:ffbab2fedd6581f6aa31cf1639ca2cb86e02779de525667892ebf4cc9fd26434
-    # via
-    #   -r container/engine/requirements.lock
-    #   pyscf
+    # via pyscf
 jsonschema==4.26.0 \
     --hash=sha256:0c26707e2efad8aa1bfc5b7ce170f3fccc2e4918ff85989ba9ffa9facb2be326 \
     --hash=sha256:d489f15263b8d200f8387e64b4c3a75f06629559fb73deb8fdfb525f2dab50ce
-    # via
-    #   -r container/engine/requirements.lock
-    #   basis-set-exchange
+    # via basis-set-exchange
 jsonschema-specifications==2025.9.1 \
     --hash=sha256:98802fee3a11ee76ecaca44429fda8a41bff98b00a0f2838151b113f210cc6fe \
     --hash=sha256:b540987f239e745613c7a9176f3edb72b832a4ac465cf02712288397832b5e8d
-    # via
-    #   -r container/engine/requirements.lock
-    #   jsonschema
+    # via jsonschema
 networkx==3.7 \
     --hash=sha256:e3fd2c13a7814cee3746340d8d7f8598a67f16a58bf47fb7f8793fab6efca1b0 \
     --hash=sha256:fd77a511bd90f39f3d016351345b52cf5319b813bdca01de3f755d3cca62e96a
-    # via
-    #   -r container/engine/requirements.lock
-    #   geometric
+    # via geometric
 numpy==2.2.6 \
     --hash=sha256:038613e9fb8c72b0a41f025a7e4c3f0b7a1b5d768ece4796b674c8f3fe13efff \
     --hash=sha256:0678000bb9ac1475cd454c6b8c799206af8107e310843532b04d49649c717a47 \
@@ -293,23 +278,43 @@ numpy==2.2.6 \
     --hash=sha256:fe27749d33bb772c80dcd84ae7e8df2adc920ae8297400dabec45f0dedb3f6de \
     --hash=sha256:fee4236c876c4e8369388054d02d0e9bb84821feb1a64dd59e137e6511a551f8
     # via
-    #   -r container/engine/requirements.lock
     #   cupy-cuda12x
     #   geometric
     #   h5py
     #   pyscf
     #   pyscf-properties
     #   scipy
-packaging==26.4 \
+packaging==26.4 ; platform_machine == 'x86_64' \
     --hash=sha256:81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2 \
     --hash=sha256:c4b671c41ddb9bf26e543c37723610d28fb6bf7affc4da17cf048d419d2c062a
-    # via
-    #   -r container/engine/requirements.lock
-    #   gpu4pyscf-cuda12x
+    # via gpu4pyscf-cuda12x
+psutil==7.2.2 ; sys_platform == 'win32' \
+    --hash=sha256:0746f5f8d406af344fd547f1c8daa5f5c33dbc293bb8d6a16d80b4bb88f59372 \
+    --hash=sha256:076a2d2f923fd4821644f5ba89f059523da90dc9014e85f8e45a5774ca5bc6f9 \
+    --hash=sha256:11fe5a4f613759764e79c65cf11ebdf26e33d6dd34336f8a337aa2996d71c841 \
+    --hash=sha256:1a571f2330c966c62aeda00dd24620425d4b0cc86881c89861fbc04549e5dc63 \
+    --hash=sha256:1a7b04c10f32cc88ab39cbf606e117fd74721c831c98a27dc04578deb0c16979 \
+    --hash=sha256:1fa4ecf83bcdf6e6c8f4449aff98eefb5d0604bf88cb883d7da3d8d2d909546a \
+    --hash=sha256:2edccc433cbfa046b980b0df0171cd25bcaeb3a68fe9022db0979e7aa74a826b \
+    --hash=sha256:7b6d09433a10592ce39b13d7be5a54fbac1d1228ed29abc880fb23df7cb694c9 \
+    --hash=sha256:8c233660f575a5a89e6d4cb65d9f938126312bca76d8fe087b947b3a1aaac9ee \
+    --hash=sha256:917e891983ca3c1887b4ef36447b1e0873e70c933afc831c6b6da078ba474312 \
+    --hash=sha256:ab486563df44c17f5173621c7b198955bd6b613fb87c71c161f827d3fb149a9b \
+    --hash=sha256:ae0aefdd8796a7737eccea863f80f81e468a1e4cf14d926bd9b6f5f2d5f90ca9 \
+    --hash=sha256:b0726cecd84f9474419d67252add4ac0cd9811b04d61123054b9fb6f57df6e9e \
+    --hash=sha256:b58fabe35e80b264a4e3bb23e6b96f9e45a3df7fb7eed419ac0e5947c61e47cc \
+    --hash=sha256:c7663d4e37f13e884d13994247449e9f8f574bc4655d509c3b95e9ec9e2b9dc1 \
+    --hash=sha256:e452c464a02e7dc7822a05d25db4cde564444a67e58539a00f929c51eddda0cf \
+    --hash=sha256:e78c8603dcd9a04c7364f1a3e670cea95d51ee865e4efb3556a3a63adef958ea \
+    --hash=sha256:eb7e81434c8d223ec4a219b5fc1c47d0417b12be7ea866e24fb5ad6e84b3d988 \
+    --hash=sha256:ed0cace939114f62738d808fdcecd4c869222507e266e574799e9c0faa17d486 \
+    --hash=sha256:eed63d3b4d62449571547b60578c5b2c4bcccc5387148db46e0c2313dad0ee00 \
+    --hash=sha256:fd04ef36b4a6d599bbdb225dd1d3f51e00105f6d48a28f006da7f9822f2606d8
+    # via pyscf
 pydantic==2.14.4 \
     --hash=sha256:653a2ad9f6d8858529c77c72717d0ea991d6c6837fe683246b2f4b2bbfc3fadc \
     --hash=sha256:7c19f1d46f8accf55a4617a6116e1ade64840870f397b846a2c53fb9019414ba
-    # via -r container/engine/requirements.lock
+    # via -r container/engine/requirements.txt
 pydantic-core==2.50.5 \
     --hash=sha256:004c784d4642bd1112a9fa9a022543aa17793fd32004f7e903ee97df2086bad4 \
     --hash=sha256:00598ae680c6e4a17cda01910e49c0da8ce15610505e6c57cec3f15d83daef88 \
@@ -451,9 +456,7 @@ pydantic-core==2.50.5 \
     --hash=sha256:f8fd7e9c44bb4c9214d41c3bef79cba5a513b29c3bcbfdaaf0440ca6f5fb65ea \
     --hash=sha256:fa66340c6d3e08a276803812e7665312dfc75dd24eedfa8e09f18a0f8e3e0e8f \
     --hash=sha256:feb8c87dbc4684777ddafbf37c922d9e2748272ba61e362ebf85db73ebda6234
-    # via
-    #   -r container/engine/requirements.lock
-    #   pydantic
+    # via pydantic
 pyscf==2.15.1 \
     --hash=sha256:2201f2f7282bfc4eba30e7159d5423ade0f5d35d73b498e83801c6efdf065183 \
     --hash=sha256:29503e09014b2e71770ccefec33d7d558fe71b5d4fb1a2ab745c7e534857d5e4 \
@@ -461,22 +464,21 @@ pyscf==2.15.1 \
     --hash=sha256:6d8950c0f4c1860f96d9fd1c3c908fcb590c6e1ba07720b0a2b8c7c3cd3a6a3b \
     --hash=sha256:93d91204c206960d7c4846e9d265b348089a3adbb3e27ae77ea828b7e3509c1b
     # via
-    #   -r container/engine/requirements.lock
+    #   -r container/engine/requirements.txt
     #   gpu4pyscf-cuda12x
     #   pyscf-dispersion
     #   pyscf-properties
 pyscf-dispersion==1.7.0 \
     --hash=sha256:1ca34d219b0663c6371469132cff4ded63d9e702cb8862ae7198e21a609056e9 \
     --hash=sha256:97e5a2d69823a9262997ff02cf7599133bf56a631c8a5ecdc0bf901739ab3f91
-    # via -r container/engine/requirements.lock
+    # via -r container/engine/requirements.txt
 pyscf-properties @ https://github.com/pyscf/properties/archive/4eee5a430fb47eca5962f36fdcaf75c2b87e7ede.tar.gz \
     --hash=sha256:0106780ae1acdc34aeb5c6cc65c98224c55b3b3f4880cc95c40ae5e3dfb4f76b
-    # via -r container/engine/requirements.lock
+    # via -r container/engine/requirements.txt
 referencing==0.37.0 \
     --hash=sha256:381329a9f99628c9069361716891d34ad94af76e461dcb0335825aecc7692231 \
     --hash=sha256:44aefc3142c5b842538163acb373e24cce6632bd54bdb01b21ad5863489f50d8
     # via
-    #   -r container/engine/requirements.lock
     #   jsonschema
     #   jsonschema-specifications
 regex==2026.11.19 \
@@ -594,9 +596,7 @@ regex==2026.11.19 \
     --hash=sha256:f51c01f3b4ae5d92356494250d3387cc1939bff249494c19745cd4c372aba595 \
     --hash=sha256:f6f87e7e8278dc9b8d72471f913a7f37df12b61c0b357b9569d026d248106d16 \
     --hash=sha256:fa4a76d563c0ec6b97210ceb8a3e50e8aecc0b78164aafee9da94e50b9c6b4d5
-    # via
-    #   -r container/engine/requirements.lock
-    #   basis-set-exchange
+    # via basis-set-exchange
 rpds-py==2026.9.1 \
     --hash=sha256:00ba2d8c7dd4ee537978ddf4b3fbd712bef2d8751603f7f3146b3f4287768e25 \
     --hash=sha256:01445c8d194aa032a08e944f16567672da1c62dbdbefd8b6d0693032e290cf68 \
@@ -727,7 +727,6 @@ rpds-py==2026.9.1 \
     --hash=sha256:fdcd198979b4ecffcc1beba366a7fbcf4eb41243691a82fe52ceb0b902f09c12 \
     --hash=sha256:fe5ad0664ec772b02c45859041aa17655709cced7a31005817fbbbd988c25567
     # via
-    #   -r container/engine/requirements.lock
     #   jsonschema
     #   referencing
 scipy==1.18.1 \
@@ -793,26 +792,20 @@ scipy==1.18.1 \
     --hash=sha256:f55fa87b6c612ecd6b058f167c53231b1d14e412efe361d3d6e38b3631c73218 \
     --hash=sha256:fdaf5ea890a6183d0565f51a61799d67081bd5b1cf03c5f4b3fd3732108625c9
     # via
-    #   -r container/engine/requirements.lock
     #   geometric
     #   pyscf
 setuptools==84.2.1 \
     --hash=sha256:3ff8b3b5492a0aa66960f4419365a86b84e013070d4313e4d4a6894f5d64d6bc \
     --hash=sha256:ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2
-    # via
-    #   -r container/engine/requirements.lock
-    #   pyscf
+    # via pyscf
 six==1.17.0 \
     --hash=sha256:4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274 \
     --hash=sha256:ff70335d468e7eb6ec65b95b99d3a2836546063f63acc5171de367e834932a81
-    # via
-    #   -r container/engine/requirements.lock
-    #   geometric
+    # via geometric
 typing-extensions==4.16.0 \
     --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8 \
     --hash=sha256:dc983d19a509c94dba722ee6abd33940f7c05a89e243c47e907eb4db6f1a43e5
     # via
-    #   -r container/engine/requirements.lock
     #   pydantic
     #   pydantic-core
     #   referencing
@@ -820,12 +813,8 @@ typing-extensions==4.16.0 \
 typing-inspection==0.4.5 \
     --hash=sha256:7f16c411e7930dc79596d42ab44672a3fe5f60eb34b781a1647e7872363120c7 \
     --hash=sha256:bc210535442b39e1bf2805e0c7a17dfd6a4ace760c84c7f7d16245d23a6b1c39
-    # via
-    #   -r container/engine/requirements.lock
-    #   pydantic
+    # via pydantic
 unidecode==1.4.0 \
     --hash=sha256:c3c7606c27503ad8d501270406e345ddb480a7b5f38827eafe4fa82a137f0021 \
     --hash=sha256:ce35985008338b676573023acc382d62c264f307c8f7963733405add37ea2b23
-    # via
-    #   -r container/engine/requirements.lock
-    #   basis-set-exchange
+    # via basis-set-exchange

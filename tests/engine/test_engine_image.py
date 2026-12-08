@@ -4,6 +4,8 @@ import subprocess
 from importlib.metadata import distribution, version
 from pathlib import Path
 
+from packaging.markers import Marker
+
 ENGINE = Path(__file__).parents[2] / "container" / "engine"
 PINS = ENGINE / "requirements.txt"
 LOCK = ENGINE / "requirements.lock"
@@ -11,27 +13,37 @@ APT = ENGINE / "apt-packages.txt"
 PROPERTIES_COMMIT = "4eee5a430fb47eca5962f36fdcaf75c2b87e7ede"
 
 
+def _requirement(line: str) -> tuple[str, str] | None:
+    """(name, version) for a `name==version` requirement whose marker, if any, holds on this
+    machine; None for other lines and for requirements that this machine does not install."""
+    spec, _, marker = line.partition(";")
+    if "==" not in spec or (marker.strip() and not Marker(marker.strip()).evaluate()):
+        return None
+    name, pinned = spec.split("==")
+    return name.strip(), pinned.strip()
+
+
 def _locked(path: Path) -> dict[str, str]:
-    """name -> version for every `name==version` requirement in a hashed lock."""
+    """name -> version for every `name==version` requirement in a hashed lock that this
+    machine installs."""
     pins = {}
     for line in path.read_text(encoding="utf-8").splitlines():
         line = line.strip().rstrip("\\").strip()
-        if line and not line.startswith(("#", "--")) and "==" in line:
-            name, pinned = line.split("==")
-            pins[name.strip()] = pinned.split(";")[0].strip()
+        if line and not line.startswith(("#", "--")) and (found := _requirement(line)):
+            pins[found[0]] = found[1]
     return pins
 
 
 def test_installed_engine_packages_match_the_pinned_versions():
     for line in PINS.read_text().splitlines():
-        if "==" in line:
-            name, pinned = line.split("==")
+        if found := _requirement(line):
+            name, pinned = found
             assert version(name) == pinned, name
 
 
 def test_installed_engine_packages_match_the_hashed_lock():
     pins = _locked(LOCK)
-    assert len(pins) >= 25
+    assert len(pins) >= 20  # 24 on aarch64, which leaves out the GPU packages
     for name, locked in pins.items():
         assert version(name) == locked, name
 

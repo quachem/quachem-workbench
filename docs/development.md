@@ -17,6 +17,7 @@ These are the commands for developing and testing Quachem Workbench. The setup i
 - `uv run qcw engine info` shows the GPU, the launch mode and the patches the image records. On a machine that runs the engine image directly (a cloud GPU host, for example), `docker run --rm --gpus all <image> engine-info` prints the same GPU fields as one JSON document, because the image holds the runner and not the command line.
 - Run the engine tests inside the container with `bash scripts/engine-tests.sh`.
 - Run the Docker integration test against the production image with `QCW_DOCKER_TESTS=1 uv run pytest tests/docker -v`.
+- After a change to `container/engine/requirements.txt`, recompile the engine lock for x86-64 and aarch64 with `python -m uv pip compile container/engine/requirements.txt --universal --generate-hashes --python-version 3.12 --no-header -o container/engine/requirements.lock`. The GPU packages carry the marker `platform_machine == "x86_64"`, and `tests/invariants/test_engine_lock_platforms.py` checks that only they are left out of the aarch64 install.
 - Regenerate the basis-set coverage file after any change to the engine pins with `bash scripts/basis-coverage.sh`.
 
 ## Running jobs and the service
