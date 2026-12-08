@@ -14,7 +14,7 @@
 
 This plan starts after three things:
 
-1. The developer has answered the design's "Decisions for the developer", including yes or no to ASE and spglib. Without a yes to ASE, Tasks 9 and 10 cannot be built as written; stop and report.
+1. The developer approved the design's eight decisions, ASE and spglib on 2026-12-08.
 2. The script-jobs plan (`docs/superpowers/plans/2026-12-03-custom-script-jobs.md`) is merged, because this plan reuses its job kinds, `read_job_result` dispatch and `JobOut.kind`.
 3. The editor design on branch `editors-rd-design` is approved. Its plan builds the CIF and POSCAR readers; Task 5's `file = "x.cif"` route and Task 3's round-trip test use them. If the editor plan has not merged when Task 3 or Task 5 starts, build the rest of the task and leave those two tests marked `xfail(reason="needs the editor's CIF and POSCAR readers")`, and tell the developer.
 
@@ -29,12 +29,12 @@ Read the merged code first and use its actual names where they differ from this 
 
 ## Global Constraints
 
-- **Engine versions:** PySCF 2.15.1, GPU4PySCF 1.9.2, pyscf-dispersion 1.7.0, unchanged. ASE 3.30.0 and spglib 2.8.0 are added to the engine image only after the developer's yes (design decisions 4 and 5). Any other new runtime dependency stops the task: "I'd like to add X because it gives us Y", and wait for a yes.
-- **Elements and charge:** the version 1 element list (`core/elements.py`), neutral cells, multiplicity 1, at most 200 atoms per cell (provisional).
+- **Engine versions:** PySCF 2.15.1, GPU4PySCF 1.9.2, pyscf-dispersion 1.7.0, unchanged. ASE 3.30.0 and spglib 2.8.0 are added to the engine image, approved 2026-12-08 (design decisions 4 and 5). Any other new runtime dependency stops the task: "I'd like to add X because it gives us Y", and wait for a yes.
+- **Elements and charge:** any element with a GTH pseudopotential and basis set (elements outside the validated set run with the unvalidated label), neutral cells, multiplicity 1, at most 200 atoms per cell (provisional).
 - **Defaults (all provisional, each with its source from design section 5.1):** method `pbe-d3bj`; band-gap step `hse06`; pseudopotential `gth-pbe` (`gth-pbesol` for PBEsol methods); basis `gth-dzvp-molopt-sr`; k-point density 25 Å with n_i = max(1, ⌈25 / |a_i|⌉) and 1 along a slab's vacuum direction; SCF 1e-8 hartree, 100 cycles; smearing off, Fermi-Dirac 0.01 hartree when on; forces below 0.023 eV/Å, stress below 0.1 GPa, 200 steps; `keep_symmetry` true for `relax-cell`; DOS broadening 0.1 eV; band path 40 points per Å⁻¹; linear-dependence threshold 1e-7; `looks_metallic` below 0.05 eV; `linear_dependence` above 5% dropped; `slab_dipole` above 0.1 e·Å per Å².
 - **Density fitting:** semilocal on the CPU uses FFTDF (CPU gradients with GDF fail: `'GDF' object has no attribute 'get_j_e1'`, probe 2026-12-08); semilocal on the GPU uses the multigrid integrator (`KRKS(...).multigrid_numint()`, which gave the CPU FFTDF energy −7.84016572 hartree and stress −2.024e-4 hartree/bohr³ for silicon); hybrids use GDF on both devices, and no hybrid band path is offered (GPU GDF `get_bands` fails its `kpts_band` assertion).
 - **GPU rule:** a periodic path runs on the GPU only when its GPU-against-CPU engine test passes. Semilocal, against CPU FFTDF: 1e-6 hartree per atom in energy, 1e-5 hartree/bohr in forces, 1e-6 hartree/bohr³ in stress, 1e-3 eV in band energies. Hybrids, each device against a CPU FFTDF hybrid reference: 1e-4 hartree per atom and 0.01 eV in the gap. All provisional.
-- **Labels:** every periodic result shows "Periodic solid" or "Periodic slab", never "gas phase"; a smeared result shows "Metallic system: outside the validated range"; a semilocal gap shows "PBE band gaps underestimate measured gaps; the HSE06 step gives a closer estimate".
+- **Labels:** every periodic result shows "Periodic solid" or "Periodic slab", never "gas phase"; a smeared result shows "Metals are unvalidated. Please check your work."; a result with elements outside the validated set shows "<Elements> are unvalidated. Please check your work."; a semilocal gap shows "PBE band gaps underestimate measured gaps; the HSE06 step gives a closer estimate".
 - **Never run Gaussian.** Reference data from any program are cited and used.
 - **Engine tests** run in the engine image on the local GPU with `bash scripts/engine-tests.sh <paths> -v`, never on a rented GPU without the developer's approval of that run.
 - **API changes:** regenerate `docs/api/openapi.json`, run `npm run gen:api` in `web/app`, update `port.ts`, `http.ts` and `mock/mockApi.ts`, add routes to `ROUTES` in `tests/unit/test_api_contract.py`, regenerate `docs/schemas`; new CLI options need `scripts/cli_reference.py` and `cli/coverage.py`.
@@ -90,7 +90,7 @@ Read the merged code first and use its actual names where they differ from this 
   - `test_kmesh_for_a_slab_is_1_along_c`.
   - `test_kmesh_is_capped_at_12_with_a_flag` — a 1.5 Å cubic cell of He gives `((12, 12, 12), True)`.
   - `test_atoms_at_fractional_0_and_1_are_refused_as_too_close` — message contains "closer than 0.5 Å".
-  - `test_left_handed_lattice_is_refused`, `test_slab_with_vacuum_along_a_is_refused` ("the vacuum direction must be c"), `test_slab_with_9_angstrom_vacuum_is_refused`, `test_transition_metal_is_refused`, `test_201_atoms_are_refused`, `test_odd_electron_count_is_refused`, `test_charged_cell_is_refused`.
+  - `test_left_handed_lattice_is_refused`, `test_slab_with_vacuum_along_a_is_refused` ("the vacuum direction must be c"), `test_slab_with_9_angstrom_vacuum_is_refused`, `test_transition_metal_is_accepted_with_the_unvalidated_label`, `test_201_atoms_are_refused`, `test_odd_electron_count_is_refused`, `test_charged_cell_is_refused`.
   - `test_wrapped_moves_an_atom_at_fractional_1_25_to_0_25`.
   - `test_lattice_parameters_of_silicon` — a = b = c = 3.8402 Å, α = β = γ = 60.000°, volume 40.05 Å³.
 - [ ] **Step 2:** Run `python -m uv run --extra app pytest tests/unit/test_crystal.py -v`. Expected: FAIL (module missing).
@@ -181,7 +181,7 @@ Read the merged code first and use its actual names where they differ from this 
 - [ ] **Step 1: Write the failing engine tests** (CPU, PBE without dispersion, `gth-dzvp`, `gth-pbe`, silicon at a = 5.431 Å):
   - `test_runner_scf_equals_direct_pyscf_for_silicon_k333` — `run_kscf` equals a direct `pyscf.pbc.dft.KRKS(cell, cell.make_kpts([3,3,3]), xc="pbe")` energy to 1e-8 hartree; that energy is −7.84016572 hartree (probe 2026-12-08, FFTDF).
   - `test_silicon_k333_gap_on_mesh_is_0_737_ev` (± 0.001).
-  - `test_a_metal_without_smearing_fails_with_looks_metallic` (fcc Al, a = 4.05 Å — Al is in the version 1 list).
+  - `test_a_metal_without_smearing_fails_with_looks_metallic` (fcc Al, a = 4.05 Å — Al is in the validated set).
   - `test_aluminium_with_smearing_converges_and_reports_a_fermi_level`.
   - `test_overlap_eigenvectors_below_1e_7_are_dropped_and_counted`.
   - `test_more_than_5_percent_dropped_fails_with_linear_dependence` (silicon with `gth-aug-tzvp` at a compressed a = 4.8 Å, or the smallest cell the implementer finds that crosses 5%; record its count in the test).
@@ -393,7 +393,7 @@ Read the merged code first and use its actual names where they differ from this 
 - [ ] **Step 1:** Download the Materials Cloud record 2023.81 (doi:10.24435/materialscloud:s4-3h, CC BY 4.0) summary files for the WIEN2k and FLEUR unaries and oxides; record each checksum and the citation (Bosoni et al., Nat. Rev. Phys. 2024, 6, 45).
 - [ ] **Step 2: Write the failing tests:** `test_birch_murnaghan_fit_recovers_v0_b0_b1_from_a_synthetic_curve` (V0 = 20.0 Å³, B0 = 100 GPa, B1 = 4.5), `test_epsilon_metric_of_identical_curves_is_zero`, `test_subset_keeps_insulating_version_1_crystals_only`.
 - [ ] **Step 3:** Run them. Expected: FAIL.
-- [ ] **Step 4:** Implement the fit, the ε and ν metrics as the paper defines them, the subset rule (version 1 elements; a PBE gap of at least 0.1 eV in the workbench's own single point at V0), and the seven-volume jobs.
+- [ ] **Step 4:** Implement the fit, the ε and ν metrics as the paper defines them, the subset rule (validated-set elements; a PBE gap of at least 0.1 eV in the workbench's own single point at V0), and the seven-volume jobs.
 - [ ] **Step 5:** Run the tests. Expected: PASS. Commit: "Add validation tier A1 for crystals against the all-electron PBE equations of state".
 
 ### Task 21: Validation tier B against experimental band gaps
@@ -414,7 +414,7 @@ Read the merged code first and use its actual names where they differ from this 
 - Create: `src/qchem_workbench/validation/lattice.py`, `validation/x23.py`, `validation/data/hao2012_lattice.toml`, `validation/data/x23b.toml`
 - Test: `tests/unit/test_validation_lattice.py`, `tests/unit/test_validation_x23.py`
 
-- [ ] **Step 1:** Transcribe the zero-point-corrected experimental lattice constants of the insulators and semiconductors with version 1 elements from Hao et al., Phys. Rev. B 2012, 85, 014111, and the X23 back-corrected volumes and lattice energies from Dolgonos, Hoja and Boese, Phys. Chem. Chem. Phys. 2019, 21, 24333 (CC BY-NC: commit transcribed values with the citation only), with the structures' sources.
+- [ ] **Step 1:** Transcribe the zero-point-corrected experimental lattice constants of the insulators and semiconductors with validated-set elements from Hao et al., Phys. Rev. B 2012, 85, 014111, and the X23 back-corrected volumes and lattice energies from Dolgonos, Hoja and Boese, Phys. Chem. Chem. Phys. 2019, 21, 24333 (CC BY-NC: commit transcribed values with the citation only), with the structures' sources.
 - [ ] **Step 2: Write the failing tests:** `test_lattice_energy_is_crystal_per_molecule_minus_molecule_in_a_box` (literal fixture: crystal −100.0 hartree for 4 molecules, molecule −24.98 hartree gives −52.51 kJ/mol), `test_relative_lattice_constant_error_sign`.
 - [ ] **Step 3:** Run them. Expected: FAIL.
 - [ ] **Step 4:** Implement `relax-cell` jobs with PBE, PBEsol and PBE-D3(BJ) for the solids, PBE-D3(BJ) for X23 with molecules in a box of at least 20 Å with the same settings.
