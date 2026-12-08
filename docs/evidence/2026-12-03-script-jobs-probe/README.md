@@ -23,6 +23,6 @@ Every check matched the expected outcome. The file that the container wrote to `
 
 ## Apptainer and enroot
 
-The Slurm test cluster image (`qcw-slurmtest-node:23.11.4`, built from `container/slurm-test/Dockerfile`) has no Apptainer; `/usr/local/bin/apptainer` is a shim that records its arguments. The Apptainer and enroot checks are covered by command-string tests in Task 11 and Task 17. The shim accepts only `--bind X:/bundle`, so Task 11 or Task 17 needs to teach it the `:ro` bundle bind and the second `output` bind.
+The Slurm test cluster image (`qcw-slurmtest-node:23.11.4`, built from `container/slurm-test/Dockerfile`) has no Apptainer; `/usr/local/bin/apptainer` is a shim that records its arguments. The Apptainer and enroot checks are covered by command-string tests in Task 11 and Task 17. Task 11 taught the `apptainer` and `srun` shims the read-only bundle bind and the second `output` bind of a script job.
 
 The Pyxis README documents `--container-mounts=SRC:DST[:FLAGS][,SRC:DST...]`, with mounts separated by commas and mount flags separated by `+` (example `ro+rprivate`). The mount string `B:/bundle:ro,B/output:/bundle/output` follows that syntax: the first mount carries the `ro` flag and the second has no flags. Source: https://github.com/NVIDIA/pyxis (README, fetched 2026-12-08).

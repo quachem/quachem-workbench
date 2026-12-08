@@ -42,7 +42,7 @@ from .base import (
     TargetFailure,
     agent_labelled,
 )
-from .remote_common import NO_EXIT_STATUS, RemoteJobFolders
+from .remote_common import NO_EXIT_STATUS, RemoteJobFolders, script_stage_in
 
 # The shell's answers when the job folder, and with it the helper, is not there.
 _NO_FOLDER = ("No such file", "cannot open")
@@ -143,9 +143,11 @@ class SshWorkstationExecutor(RemoteJobFolders, ExecutorDefaults):
         image = self.image_reference() if config.engine == "real" else None
         spec = RunSpec(job_id=bundle.job_id, root=remote.remote_root, cpus=cpus, image=image,
                        engine=config.engine, runtime=remote.runtime, modules=remote.modules,
-                       isolate_network=remote.isolate_network, gpu=gpu)
+                       isolate_network=remote.isolate_network, gpu=gpu,
+                       script=bundle.script is not None)
         archive = pack_stage_in({
             BUNDLE_FILE: ((bundle_dir / BUNDLE_FILE).read_bytes(), 0o644),
+            **script_stage_in(bundle, bundle_dir),
             rc.JOB_SCRIPT: (workstation_script(spec, version=__version__).encode(), 0o755),
             rc.WS_HELPER: (ws_helper().encode(), 0o755)})
         directory = self._dir(bundle.job_id)

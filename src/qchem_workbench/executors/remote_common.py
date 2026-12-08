@@ -17,7 +17,7 @@ import tempfile
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from ..core.bundle import OUTPUT_DIR, RESULT_FILE, JobBundle
+from ..core.bundle import INPUTS_DIR, OUTPUT_DIR, RESULT_FILE, JobBundle
 from ..core.progress import MAX_READ_BYTES, parse_progress
 from ..core.result import write_result
 from ..remote import commands as rc
@@ -41,6 +41,25 @@ GUARD_REFUSED = "qcw-remote-guard: refused"
 # job steps, how long that command is not sent there again while only that host is open, in case
 # the guard is reinstalled.
 GUARD_RETRY = timedelta(hours=1)
+
+
+def script_stage_in(bundle: JobBundle, bundle_dir: Path) -> dict[str, tuple[bytes, int]]:
+    """A script job's files for the upload, by their path in the job folder (script/, inputs/
+    and structure/), each with mode 0644; empty for a preset job. The inputs are read from the
+    bundle folder and checked against the SHA-256 recorded at submission, so a changed or
+    missing input fails the submission."""
+    if bundle.script is None:
+        return {}
+    inputs = {}
+    for item in bundle.script.inputs:
+        path = Path(bundle_dir) / INPUTS_DIR / item.name
+        if path.is_file():
+            inputs[item.name] = path.read_bytes()
+    try:
+        files = bundle.files(inputs)
+    except ValueError as exc:
+        raise SubmissionFailed(str(exc)) from exc
+    return {name: (data, 0o644) for name, data in files.items()}
 
 
 class RemoteJobFolders:

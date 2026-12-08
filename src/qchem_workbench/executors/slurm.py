@@ -61,7 +61,7 @@ from .base import (
     agent_labelled,
 )
 from .local import can_fall_back_to_cpu
-from .remote_common import NO_EXIT_STATUS, RemoteJobFolders
+from .remote_common import NO_EXIT_STATUS, RemoteJobFolders, script_stage_in
 
 log = logging.getLogger("qchem_workbench.executors.slurm")
 
@@ -215,13 +215,15 @@ class SlurmExecutor(RemoteJobFolders, ExecutorDefaults):
         spec = RunSpec(job_id=bundle.job_id, root=remote.remote_root, cpus=cpus, image=image,
                        engine=config.engine, runtime=remote.runtime, modules=remote.modules,
                        isolate_network=remote.isolate_network, gpu="all" if gpus else None,
-                       image_check="exists" if remote.image is not None else "digest")
+                       image_check="exists" if remote.image is not None else "digest",
+                       script=bundle.script is not None)
         # With "at_start" the scheduler submits the job at its start time, so it never asks
         # Slurm to hold it.
         if not self.owns_delayed_start:
             begin_at = None
         script = slurm_script(spec, slurm, begin_seconds=None, gpus=gpus, version=__version__)
         files = {BUNDLE_FILE: ((bundle_dir / BUNDLE_FILE).read_bytes(), 0o644),
+                 **script_stage_in(bundle, bundle_dir),
                  rc.JOB_SCRIPT: (script.encode(), 0o755)}
         if begin_at is not None:
             files[f"{rc.STATE_DIR}/{BEGIN_FILE}"] = (self._begin_text(begin_at), 0o644)

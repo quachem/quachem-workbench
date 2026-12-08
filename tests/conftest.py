@@ -722,6 +722,25 @@ def make_bundle(directory, job_id=JOB_A, actor=None, target="hpc", device="cpu")
     return directory
 
 
+def make_script_bundle(directory, job_id=JOB_A, target="hpc", inputs=None):
+    """A script job's bundle as the job manager writes it: bundle.json, the script, its inputs
+    and the molecule's structure files."""
+    from qchem_workbench.core.bundle import write_bundle_files
+    from qchem_workbench.core.script import ScriptRequest, resolve_script
+
+    inputs = {"a.csv": b"x,y\n1,2\n"} if inputs is None else inputs
+    script = resolve_script(ScriptRequest(file="run.py", inputs=sorted(inputs), device="cpu"),
+                            "print(1)\n", inputs)
+    bundle = JobBundle(
+        job_id=job_id, created_at=FIXED_TIME, molecule=Molecule.from_xyz("H 0 0 0\nH 0 0 0.74"),
+        calculation=None, script=script,
+        image=EngineImage(reference="qcw-stub-engine", digest="sha256:" + "0" * 64),
+        target=target, route="cli", actor=None)
+    bundle.write(directory)
+    write_bundle_files(directory, bundle.files(inputs))
+    return directory
+
+
 @pytest.fixture
 def remote_world(manager_env, tmp_path):
     """A fake cluster and a hub that share manager_env's clock, for manager-level tests."""
