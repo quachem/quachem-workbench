@@ -65,7 +65,8 @@ function Limits({ limits }: { limits: ApprovalLimits }) {
     setTargets((limits.targets_requiring_approval ?? []).join(", "));
   }, [limits]);
   const save = useMutation({ mutationFn: () => api.setApprovalLimits({ max_jobs_per_submission: Number(jobs),
-    max_atoms: Number(atoms), targets_requiring_approval: targets.split(",").map((t) => t.trim()).filter(Boolean) }),
+    max_atoms: Number(atoms), targets_requiring_approval: targets.split(",").map((t) => t.trim()).filter(Boolean),
+    scripts_from_cli: limits.scripts_from_cli ?? false }),
   onSuccess: (s) => client.setQueryData(["settings"], s) });
   const valid = /^\d+$/.test(jobs) && Number(jobs) >= 1 && /^\d+$/.test(atoms) && Number(atoms) >= 1;
   const submit = (e: FormEvent) => { e.preventDefault(); if (valid) save.mutate(); };

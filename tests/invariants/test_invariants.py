@@ -259,7 +259,11 @@ def test_only_a_browser_session_can_approve_or_reject_jobs_or_change_approval_li
         assert paths[path][method]["security"] == [{"browserSession": []}], path
     for path, item in paths.items():
         for method in item:
-            if "approval" in path and method != "get":
+            # Any credential may turn the approval of agent scripts on; the route refuses to
+            # turn it off for anything but a browser session without an actor label
+            # (test_an_agent_can_never_switch_off_the_approval_of_its_own_scripts).
+            if ("approval" in path and method != "get"
+                    and path != "/api/v1/settings/agent-script-approval"):
                 assert (method, path) in BROWSER_ONLY_ROUTES, path
 
 
@@ -876,6 +880,49 @@ def test_a_command_line_job_above_the_approval_limits_never_starts_before_the_re
     api_env.browser().post(f"/api/v1/approvals/{ids[0]}/approve")
     api_env.tick()
     assert [job for job, _ in api_env.executor.submitted] == [ids[0]]
+
+
+def test_a_script_submitted_with_an_actor_label_never_starts_before_the_researcher_approves_it(
+    manager_env,
+):
+    from conftest import script_request
+
+    manager = manager_env.manager()
+    [view] = manager.submit(script_request(manager_env.project_id, "run.py", "print(1)\n",
+                                           actor="agent"))
+    for _ in range(10):
+        manager_env.tick(manager)
+    assert manager_env.executor.submitted == []
+    manager.approve(view.spec.job_id, route="interface")
+    manager_env.tick(manager)
+    assert [job for job, _ in manager_env.executor.submitted] == [view.spec.job_id]
+
+
+def test_an_agent_can_never_switch_off_the_approval_of_its_own_scripts(api_env):
+    from conftest import script_request
+
+    [view] = api_env.ctx.manager.submit(script_request(
+        api_env.project_id, "run.py", "print(1)\n", actor="agent"))
+    job, submission = view.spec.job_id, view.spec.submission_id
+    stop = {"stop_asking_for_agent_scripts": True}
+    browser = api_env.browser()
+    attempts = [
+        (client, method, path, body, headers)
+        for client, headers in ((api_env.client, api_env.auth("agent")),
+                                (api_env.client, api_env.auth()),
+                                (browser, {"X-QCW-Actor": "agent"}))
+        for method, path, body in (
+            ("put", "/api/v1/settings/agent-script-approval", {"enabled": False}),
+            ("post", f"/api/v1/approvals/{job}/approve", stop),
+            ("post", f"/api/v1/approvals/submissions/{submission}/approve", stop))]
+    for client, method, path, body, headers in attempts:
+        r = getattr(client, method)(path, json=body, headers=headers)
+        assert r.status_code == 403, (path, headers)
+    assert api_env.ctx.settings.load().agent_script_approval is True
+    assert api_env.ctx.manager.view(job).status.approval == "pending"
+    for _ in range(3):
+        api_env.tick()
+    assert api_env.executor.submitted == []
 
 
 def test_every_job_and_edit_made_through_the_api_records_the_route_of_its_credential(api_env,

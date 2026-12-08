@@ -188,8 +188,9 @@ describe("the mock API answers as the contract says", () => {
     settings: () => api.settings(),
     patchSettings: () => api.patchSettings({ engine_image: "qcw-engine:0.1.0" }),
     setApprovalLimits: () => api.setApprovalLimits({ max_jobs_per_submission: 10, max_atoms: 80,
-      targets_requiring_approval: [] }),
+      targets_requiring_approval: [], scripts_from_cli: false }),
     approvals: () => api.approvals(),
+    setAgentScriptApproval: () => api.setAgentScriptApproval(true),
     approve: () => api.approve("job-awaiting"),
     approveSubmission: () => api.approveSubmission(
       api.submitFromCommandLine("claude-code", [{ name: "big pair a", atoms: 90 }, { name: "big pair b", atoms: 90 }]).jobs[0]!.submission_id!),

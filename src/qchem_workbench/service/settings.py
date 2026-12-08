@@ -64,6 +64,10 @@ class Settings(BaseModel):
     # 409. On by default, provisional (docs/decisions.md,
     # "Molecule name lookup").
     name_lookup: bool = True
+    # True: a script submitted by a request with an actor label waits for the researcher's
+    # approval. Only the workbench window, in a request without an actor label, turns it off
+    # (PUT /settings/agent-script-approval); the policy file can force it on.
+    agent_script_approval: bool = True
 
 
 class SettingsError(Exception):

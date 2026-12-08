@@ -50,6 +50,7 @@ from ..jobs.manager import Confirmation, JobView
 from ..jobs.model import Approval, JobFailure, JobState, LateStart, Outcome, Route, StateEntry
 from ..jobs.scheduler import HoldCode
 from ..jobs.targets import LOCAL_IMAGE_PATTERN, RemoteConfig, TargetConfig
+from ..service.policy import AgentApprovalState
 from ..service.settings import NotificationSettings
 from ..service.settings import Settings as Settings  # re-exported for the contract tests
 from ..storage.annotations import (
@@ -131,7 +132,8 @@ Priority = Annotated[int, Field(ge=-MAX_PRIORITY, le=MAX_PRIORITY)]
 
 
 ErrorReason = Literal["not_ready", "settings_unusable", "keyring_unavailable",
-                      "engine_unavailable", "storage_full", "editor_sessions_full"]
+                      "engine_unavailable", "storage_full", "editor_sessions_full",
+                      "agent_script_approval_forced_by_policy"]
 
 
 class ErrorOut(BaseModel):
@@ -139,7 +141,8 @@ class ErrorOut(BaseModel):
     found, 409 not possible in the current state, 413 body too large, 422 invalid input or
     setting, 500 the service failed (the message names a stored file at fault), 503 service not
     ready, settings unusable or engine unavailable, 507 storage full. A 503 or 507 also carries
-    reason, so a client can tell its causes apart without reading the message."""
+    reason, so a client can tell its causes apart without reading the message, and so does a
+    409 that a setting or the administrator's policy file causes."""
 
     detail: str
     reason: ErrorReason | None = Field(default=None, description=(
@@ -147,7 +150,9 @@ class ErrorOut(BaseModel):
         "(settings.json cannot be used), keyring_unavailable (the system keyring cannot store "
         "or read the SMTP password), engine_unavailable (a target's engine cannot be reached), "
         "storage_full (a disk is full), editor_sessions_full (every editor session slot holds a "
-        "session used in the last 30 minutes). Absent on other errors."))
+        "session used in the last 30 minutes). Why a 409 happened: "
+        "agent_script_approval_forced_by_policy (the administrator's policy file requires the "
+        "approval of scripts that agents submit). Absent on other errors."))
 
 
 # ---------------------------------------------------------------------------------------------
@@ -302,6 +307,11 @@ class JobOut(BaseModel):
     submission_reasons: list[str] = Field(description=(
         "Why the job's submission waits as a whole, such as how many jobs it holds; the same on "
         "every job of the submission."))
+    approval_skipped: Literal["agent_script_approval_off"] | None = Field(
+        default=None, description=(
+            "agent_script_approval_off: the job is a script that a request with an actor label "
+            "submitted, and it started without approval because the researcher had turned the "
+            "approval of agent scripts off. Null otherwise."))
     cancel_requested: bool
     depends_on: list[str]
     depends_on_names: list[str] = Field(description=(
@@ -461,7 +471,8 @@ def job_out(view: JobView, storage: FolderStorage,
         failure=status.failure, priority=status.priority, position=status.position,
         not_before=status.not_before, approval=status.approval,
         approval_reasons=list(spec.approval_reasons), submission_id=spec.submission_id,
-        submission_reasons=list(spec.submission_reasons), cancel_requested=status.cancel_requested,
+        submission_reasons=list(spec.submission_reasons),
+        approval_skipped=spec.approval_skipped, cancel_requested=status.cancel_requested,
         depends_on=list(spec.depends_on), depends_on_names=[job_names[d] for d in spec.depends_on],
         rerun_of=spec.rerun_of,
         holds=[HoldOut(code=h.code, message=h.message) for h in view.holds],
@@ -954,6 +965,18 @@ class SettingsPatch(BaseModel):
     start_mode: Literal["none", "login", "boot"] | None = None
 
 
+class ScriptSwitchesOut(BaseModel):
+    """The settings for script jobs as they apply now, after the administrator's policy file."""
+
+    agent_script_approval: AgentApprovalState = Field(description=(
+        "on: a script that a request with an actor label submits waits for the researcher's "
+        "approval. off: the researcher turned that approval off. forced_by_policy: the "
+        "administrator's policy file requires it, whatever the researcher's setting says."))
+    policy_problem: str | None = Field(description=(
+        "Why the administrator's policy file could not be used, in which case the workbench "
+        "applies every restriction the file can make; null when it was read or is absent."))
+
+
 class ServiceOut(BaseModel):
     version: str
     pid: int
@@ -974,6 +997,8 @@ class ServiceOut(BaseModel):
     default_projects_folder: str = Field(description=(
         "The folder the service puts a new project in when neither the request nor the "
         "projects_root setting names one."))
+    scripts: ScriptSwitchesOut = Field(description=(
+        "The settings for script jobs as they apply now, after the policy file."))
 
 
 class StopOut(BaseModel):
@@ -993,6 +1018,22 @@ class RebuildOut(BaseModel):
     jobs: int
     sets: int
     problems: list[str]
+
+
+class EnabledIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool
+
+
+class ApproveIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    stop_asking_for_agent_scripts: bool = Field(default=False, description=(
+        "True turns the approval of scripts that agents submit off together with this "
+        "approval, as PUT /settings/agent-script-approval with enabled false does: refused with "
+        "403 for a request with an actor label and 409 while the administrator's policy file "
+        "requires the approval, and then nothing is approved."))
 
 
 class PasswordIn(BaseModel):

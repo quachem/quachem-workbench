@@ -15,6 +15,11 @@
           "title": "Max Jobs Per Submission",
           "type": "integer"
         },
+        "scripts_from_cli": {
+          "default": false,
+          "title": "Scripts From Cli",
+          "type": "boolean"
+        },
         "targets_requiring_approval": {
           "default": [],
           "items": {
@@ -132,11 +137,17 @@
     "Settings": {
       "additionalProperties": false,
       "properties": {
+        "agent_script_approval": {
+          "default": true,
+          "title": "Agent Script Approval",
+          "type": "boolean"
+        },
         "approval": {
           "$ref": "#/$defs/ApprovalLimits",
           "default": {
             "max_atoms": 50,
             "max_jobs_per_submission": 20,
+            "scripts_from_cli": false,
             "targets_requiring_approval": []
           }
         },

@@ -521,6 +521,13 @@
         "--no-input"
       ]
     },
+    "qcw settings agent-script-approval": {
+      "options": [
+        "--actor",
+        "--json",
+        "--no-input"
+      ]
+    },
     "qcw settings email": {
       "options": [
         "--actor",

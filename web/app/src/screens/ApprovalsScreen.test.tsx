@@ -52,7 +52,7 @@ describe("the approvals page", () => {
 describe("a submission over the limits", () => {
   it("names each job's own reason, gives the submission's reason once and approves all three at once", async () => {
     const api = setup();
-    await api.setApprovalLimits({ max_jobs_per_submission: 2, max_atoms: 5, targets_requiring_approval: [] });
+    await api.setApprovalLimits({ max_jobs_per_submission: 2, max_atoms: 5, targets_requiring_approval: [], scripts_from_cli: false });
     api.submitFromCommandLine("claude-code", [{ name: "big", atoms: 10 }, { name: "small", atoms: 3 }, { name: "tiny", atoms: 2 }]);
     const group = (await screen.findByText(/3 jobs from one submission/)).closest("tr")!;
     expect(group.textContent).toContain("the submission waits because 3 jobs in one submission is above the limit of 2");

@@ -48,7 +48,7 @@ from ..storage.base import NotFound, StorageFull
 from ..storage.files import replace_text
 from ..storage.folders import FolderStorage, utc_now
 from ..storage.records import JobSetRecord
-from .approval import held_reasons
+from .approval import ScriptRules, held_reasons, script_reasons
 from .model import ACTIVE_STATES, EventRoute, JobSpec, JobState, JobStatus, Route
 from .notices import NoticeKind
 from .scheduler import (
@@ -82,6 +82,15 @@ ROUTE_WORDS = {"cli": "the command line", "interface": "the interface"}
 
 class InvalidOperation(ValueError):
     """The request does not apply to this job or job set in its current state."""
+
+
+class StateConflict(InvalidOperation):
+    """An InvalidOperation with a reason a client can tell apart without reading the message
+    (the API's ErrorOut.reason), such as script_jobs_off."""
+
+    def __init__(self, message: str, reason: str):
+        super().__init__(message)
+        self.reason = reason
 
 
 @dataclass(frozen=True)
@@ -234,8 +243,13 @@ class JobManager:
     def __init__(self, storage: FolderStorage, executors: Mapping[str, Executor],
                  targets: Mapping[str, TargetConfig], *,
                  clock: Callable[[], datetime] = utc_now, tz: tzinfo | None = None,
-                 free_bytes: Callable[[Path], int] = _free_bytes, tick_seconds: float = 5.0):
+                 free_bytes: Callable[[Path], int] = _free_bytes, tick_seconds: float = 5.0,
+                 script_rules: Callable[[], ScriptRules] = ScriptRules):
         self.storage = storage
+        # The rules for script jobs now (service/policy.py, script_rules): which script
+        # submissions wait for approval. The manager applies
+        # them to every script submission and every pass, whatever route a job came by.
+        self.script_rules = script_rules
         self.executors = dict(executors)
         self.targets = dict(targets)
         self._clock = clock
@@ -633,6 +647,14 @@ class JobManager:
                 raise InvalidOperation("a start time must carry a time zone")
             project = self.storage.project(request.project_id)
             depends_on = self._expand_dependencies(request.project_id, request.after)
+            submission_reasons, skipped = request.submission_reasons, None
+            if request.script is not None:
+                rules = self.script_rules()
+                submission_reasons = tuple(dict.fromkeys((*submission_reasons, *script_reasons(
+                    request.route, request.actor, rules.limits,
+                    agent_approval=rules.agent_approval))))
+                if request.actor is not None and not rules.agent_approval:
+                    skipped = "agent_script_approval_off"
             now = self._clock()
             grouped = request.set_name is not None or len(request.molecules) > 1
             set_id = new_id() if grouped else None
@@ -646,8 +668,12 @@ class JobManager:
                              position=now.timestamp() + index / 1000,
                              approval_reasons=request.approval_reasons + item.approval_reasons,
                              submission_id=submission_id,
-                             submission_reasons=request.submission_reasons,
+                             submission_reasons=submission_reasons,
                              rerun_of=request.rerun_of, edit=item.edit,
+                             # Recorded only for a job that starts without any approval.
+                             approval_skipped=(skipped if not (
+                                 submission_reasons or request.approval_reasons
+                                 or item.approval_reasons) else None),
                              unvalidated=(custom_script_capabilities()
                                           if request.script is not None
                                           else unvalidated_capabilities(
@@ -968,20 +994,30 @@ class JobManager:
         if status.approval != "pending":
             raise InvalidOperation(f"job {job_id} is not waiting for approval")
 
-    def approve(self, job_id: str, *, route: Route, actor: str | None = None) -> JobView:
+    def approve(self, job_id: str, *, route: Route, actor: str | None = None,
+                before: Callable[[], None] | None = None) -> JobView:
+        """Approve a job that waits for approval. before, when given, runs under the manager's
+        lock after the job is found waiting and before the approval is recorded, so a change
+        made with the approval (the API's stop_asking_for_agent_scripts) is made only when the
+        job can be approved, and a failure of it approves nothing."""
         with self._locked():
             self._require_pending_approval(job_id, "be approved")
+            if before is not None:
+                before()
             self._record(job_id, "approved", route=route, actor=actor)
             return self.view(job_id)
 
     def approve_submission(self, submission_id: str, *, route: Route,
-                           actor: str | None = None) -> list[JobView]:
+                           actor: str | None = None,
+                           before: Callable[[], None] | None = None) -> list[JobView]:
         """Approve every job of the submission that still waits for approval, in submission
-        order; NotFound when none does."""
+        order; NotFound when none does. before runs as in approve."""
         with self._locked():
             waiting = self._waiting_for_approval(submission_id)
             if not waiting:
                 raise NotFound(f"no job of submission {submission_id} waits for approval")
+            if before is not None:
+                before()
             for view in waiting:
                 self._record(view.spec.job_id, "approved", route=route, actor=actor)
             return [self.view(v.spec.job_id) for v in waiting]

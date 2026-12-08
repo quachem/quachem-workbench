@@ -36,6 +36,11 @@
             "title": "Max Jobs Per Submission",
             "type": "integer"
           },
+          "scripts_from_cli": {
+            "default": false,
+            "title": "Scripts From Cli",
+            "type": "boolean"
+          },
           "targets_requiring_approval": {
             "default": [],
             "items": {
@@ -49,6 +54,19 @@
           }
         },
         "title": "ApprovalLimits",
+        "type": "object"
+      },
+      "ApproveIn": {
+        "additionalProperties": false,
+        "properties": {
+          "stop_asking_for_agent_scripts": {
+            "default": false,
+            "description": "True turns the approval of scripts that agents submit off together with this approval, as PUT /settings/agent-script-approval with enabled false does: refused with 403 for a request with an actor label and 409 while the administrator's policy file requires the approval, and then nothing is approved.",
+            "title": "Stop Asking For Agent Scripts",
+            "type": "boolean"
+          }
+        },
+        "title": "ApproveIn",
         "type": "object"
       },
       "ArchiveLinkOut": {
@@ -1527,6 +1545,20 @@
         "title": "EmailSettings",
         "type": "object"
       },
+      "EnabledIn": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "EnabledIn",
+        "type": "object"
+      },
       "EngineImage": {
         "properties": {
           "digest": {
@@ -1653,7 +1685,7 @@
         "type": "object"
       },
       "ErrorOut": {
-        "description": "Every error response: 400 bad request headers, 401 no credential, 403 refused, 404 not\nfound, 409 not possible in the current state, 413 body too large, 422 invalid input or\nsetting, 500 the service failed (the message names a stored file at fault), 503 service not\nready, settings unusable or engine unavailable, 507 storage full. A 503 or 507 also carries\nreason, so a client can tell its causes apart without reading the message.",
+        "description": "Every error response: 400 bad request headers, 401 no credential, 403 refused, 404 not\nfound, 409 not possible in the current state, 413 body too large, 422 invalid input or\nsetting, 500 the service failed (the message names a stored file at fault), 503 service not\nready, settings unusable or engine unavailable, 507 storage full. A 503 or 507 also carries\nreason, so a client can tell its causes apart without reading the message, and so does a\n409 that a setting or the administrator's policy file causes.",
         "properties": {
           "detail": {
             "title": "Detail",
@@ -1668,7 +1700,8 @@
                   "keyring_unavailable",
                   "engine_unavailable",
                   "storage_full",
-                  "editor_sessions_full"
+                  "editor_sessions_full",
+                  "agent_script_approval_forced_by_policy"
                 ],
                 "type": "string"
               },
@@ -1676,7 +1709,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why a 503 or 507 happened: not_ready (the service is starting), settings_unusable (settings.json cannot be used), keyring_unavailable (the system keyring cannot store or read the SMTP password), engine_unavailable (a target's engine cannot be reached), storage_full (a disk is full), editor_sessions_full (every editor session slot holds a session used in the last 30 minutes). Absent on other errors.",
+            "description": "Why a 503 or 507 happened: not_ready (the service is starting), settings_unusable (settings.json cannot be used), keyring_unavailable (the system keyring cannot store or read the SMTP password), engine_unavailable (a target's engine cannot be reached), storage_full (a disk is full), editor_sessions_full (every editor session slot holds a session used in the last 30 minutes). Why a 409 happened: agent_script_approval_forced_by_policy (the administrator's policy file requires the approval of scripts that agents submit). Absent on other errors.",
             "title": "Reason"
           }
         },
@@ -3103,6 +3136,19 @@
             },
             "title": "Approval Reasons",
             "type": "array"
+          },
+          "approval_skipped": {
+            "anyOf": [
+              {
+                "const": "agent_script_approval_off",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "agent_script_approval_off: the job is a script that a request with an actor label submitted, and it started without approval because the researcher had turned the approval of agent scripts off. Null otherwise.",
+            "title": "Approval Skipped"
           },
           "basis": {
             "anyOf": [
@@ -6133,6 +6179,39 @@
         "title": "ScriptSummaryOut",
         "type": "object"
       },
+      "ScriptSwitchesOut": {
+        "description": "The settings for script jobs as they apply now, after the administrator's policy file.",
+        "properties": {
+          "agent_script_approval": {
+            "description": "on: a script that a request with an actor label submits waits for the researcher's approval. off: the researcher turned that approval off. forced_by_policy: the administrator's policy file requires it, whatever the researcher's setting says.",
+            "enum": [
+              "on",
+              "off",
+              "forced_by_policy"
+            ],
+            "title": "Agent Script Approval",
+            "type": "string"
+          },
+          "policy_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the administrator's policy file could not be used, in which case the workbench applies every restriction the file can make; null when it was read or is absent.",
+            "title": "Policy Problem"
+          }
+        },
+        "required": [
+          "agent_script_approval",
+          "policy_problem"
+        ],
+        "title": "ScriptSwitchesOut",
+        "type": "object"
+      },
       "ServiceOut": {
         "properties": {
           "code_dir": {
@@ -6164,6 +6243,10 @@
           "reconciled": {
             "title": "Reconciled",
             "type": "boolean"
+          },
+          "scripts": {
+            "$ref": "#/components/schemas/ScriptSwitchesOut",
+            "description": "The settings for script jobs as they apply now, after the policy file."
           },
           "sleep": {
             "title": "Sleep",
@@ -6214,7 +6297,8 @@
           "storage_problem",
           "rebuilding_index",
           "unavailable_targets",
-          "default_projects_folder"
+          "default_projects_folder",
+          "scripts"
         ],
         "title": "ServiceOut",
         "type": "object"
@@ -6474,11 +6558,17 @@
       "Settings": {
         "additionalProperties": false,
         "properties": {
+          "agent_script_approval": {
+            "default": true,
+            "title": "Agent Script Approval",
+            "type": "boolean"
+          },
           "approval": {
             "$ref": "#/components/schemas/ApprovalLimits",
             "default": {
               "max_atoms": 50,
               "max_jobs_per_submission": 20,
+              "scripts_from_cli": false,
               "targets_requiring_approval": []
             }
           },
@@ -8795,7 +8885,7 @@
     },
     "/api/v1/approvals/submissions/{submission_id}/approve": {
       "post": {
-        "description": "Approve every job of one submission that still waits for approval, and return them in\nsubmission order. 404 when no job of the submission waits. Browser session only.",
+        "description": "Approve every job of one submission that still waits for approval, and return them in\nsubmission order. 404 when no job of the submission waits. Browser session only.\nstop_asking_for_agent_scripts works as on POST /approvals/{job_id}/approve.",
         "operationId": "approve_submission",
         "parameters": [
           {
@@ -8846,6 +8936,24 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ApproveIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Optional. stop_asking_for_agent_scripts true also turns the approval of scripts that agents submit off.",
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {
@@ -8901,6 +9009,16 @@
             },
             "description": "A project, job, job set, target or editor session named in the request does not exist."
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The operation is not possible in the current state, or the project already exists."
+          },
           "413": {
             "content": {
               "application/json": {
@@ -8910,6 +9028,16 @@
               }
             },
             "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request, its job input, a structure or a setting is not valid."
           },
           "500": {
             "content": {
@@ -8952,7 +9080,7 @@
     },
     "/api/v1/approvals/{job_id}/approve": {
       "post": {
-        "description": "Approve a job that waits for approval. Browser session only.",
+        "description": "Approve a job that waits for approval. Browser session only. With\nstop_asking_for_agent_scripts the approval of agent scripts is turned off as well, or the\nrequest is refused and nothing is approved (403 with an actor label, 409 while the policy\nfile requires the approval).",
         "operationId": "approve_job",
         "parameters": [
           {
@@ -9003,6 +9131,24 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ApproveIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Optional. stop_asking_for_agent_scripts true also turns the approval of scripts that agents submit off.",
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {
@@ -9073,6 +9219,16 @@
               }
             },
             "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request, its job input, a structure or a setting is not valid."
           },
           "500": {
             "content": {
@@ -18991,6 +19147,173 @@
           }
         ],
         "summary": "Patch Settings"
+      }
+    },
+    "/api/v1/settings/agent-script-approval": {
+      "put": {
+        "description": "Turn the approval of scripts that agents submit on or off. Any credential may turn it\non. Only a browser session without an actor label may turn it off (403 otherwise), and not\nwhile the administrator's policy file requires it (409,\nagent_script_approval_forced_by_policy).",
+        "operationId": "set_agent_script_approval",
+        "parameters": [
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnabledIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScriptSwitchesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request is refused: a browser change without this service's Origin, or an operation the credential may not perform."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The operation is not possible in the current state, or the project already exists."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request, its job input, a structure or a setting is not valid."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          },
+          "507": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The storage holding the project is full."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Set Agent Script Approval"
       }
     },
     "/api/v1/settings/approval": {

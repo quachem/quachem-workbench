@@ -25,6 +25,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import (
     APIRouter,
+    Body,
     Depends,
     FastAPI,
     Header,
@@ -65,7 +66,7 @@ from ..jobs.approval import (
     job_reasons,
     submission_reasons,
 )
-from ..jobs.manager import InvalidOperation, NewJob, SubmissionRequest
+from ..jobs.manager import InvalidOperation, NewJob, StateConflict, SubmissionRequest
 from ..jobs.model import ACTIVE_STATES
 from ..jobs.statemachine import CorruptJobHistory
 from ..jobs.targets import (
@@ -92,6 +93,7 @@ from ..service.audit import record_change
 from ..service.auth import TooManyCodes, UnsafeTokenFile, health_proof
 from ..service.home import default_projects_folder, default_projects_root
 from ..service.notify import KeyringUnavailable
+from ..service.policy import agent_approval_state
 from ..service.settings import Settings, SettingsError
 from ..storage.annotations import RecordTooLarge, StaleRecord, UvVisAnnotationStore
 from ..storage.base import CorruptRecord, NotFound, ProjectExists, StorageFull
@@ -106,6 +108,7 @@ from .models import (
     MAX_JOB_ID_FILTER,
     MAX_NAME_CHARS,
     MAX_TARGET_NAME_CHARS,
+    ApproveIn,
     AuthAnswerIn,
     AuthPromptOut,
     AutomationCheckOut,
@@ -114,6 +117,7 @@ from .models import (
     AutomationSetupOut,
     BrowserCodeOut,
     ConnectionOut,
+    EnabledIn,
     ErrorOut,
     EventMessage,
     HealthOut,
@@ -138,6 +142,7 @@ from .models import (
     RerunIn,
     RescheduleIn,
     ResultOut,
+    ScriptSwitchesOut,
     ServiceOut,
     SetOut,
     SetPage,
@@ -608,7 +613,14 @@ def service_status(ctx: Ctx, who: Who) -> ServiceOut:
                       storage_problem=ctx.manager.storage_problem,
                       rebuilding_index=ctx.rebuilding_index,
                       unavailable_targets=ctx.manager.unavailable_targets(),
-                      default_projects_folder=str(default_projects_folder()))
+                      default_projects_folder=str(default_projects_folder()),
+                      scripts=_script_switches(ctx))
+
+
+def _script_switches(ctx: ApiContext) -> ScriptSwitchesOut:
+    settings = ctx.settings.load()
+    return ScriptSwitchesOut(agent_script_approval=agent_approval_state(settings, ctx.policy),
+                             policy_problem=ctx.policy_problem)
 
 
 @router.post("/service/stop", response_model=StopOut, status_code=202,
@@ -1326,22 +1338,84 @@ def list_approvals(ctx: Ctx, who: Who) -> list[JobOut]:
                      and not v.status.cancel_requested], ctx.storage)
 
 
+AGENT_APPROVAL_OFF_REFUSED = (
+    "Only the researcher, in the workbench window and without an actor label, can turn off the "
+    "approval of scripts that agents submit; run qcw open to open the window. Any credential "
+    "can turn it on.")
+AGENT_APPROVAL_FORCED = ("The administrator of this computer requires the approval of scripts "
+                         "that agents submit, so it cannot be turned off.")
+
+
+def _check_agent_approval_off(ctx: ApiContext, who: Caller) -> None:
+    """Refuse to turn the approval of agent scripts off for any request but the researcher's
+    own in the workbench window: 403 for the token and for a request with an actor label, so an
+    agent never turns off the approval of its own scripts, and 409 while the policy file
+    requires the approval."""
+    if who.scope != "browser" or who.actor is not None:
+        raise HTTPException(403, AGENT_APPROVAL_OFF_REFUSED)
+    if ctx.policy.agent_script_approval:
+        raise StateConflict(AGENT_APPROVAL_FORCED, "agent_script_approval_forced_by_policy")
+
+
+def _set_agent_approval(ctx: ApiContext, who: Caller, enabled: bool) -> None:
+    ctx.settings.update(agent_script_approval=enabled)
+    record_change(ctx.home.changes, route=who.route, actor=who.actor,
+                  kind="agent-script-approval", data={"enabled": enabled})
+
+
+def _stop_asking(ctx: ApiContext, who: Caller, body: ApproveIn | None):
+    """The change an approval makes with stop_asking_for_agent_scripts, checked before the job
+    is approved; None without it. The manager runs it under its lock after it finds the job
+    waiting, so a refused or failed change approves nothing (JobManager.approve)."""
+    if body is None or not body.stop_asking_for_agent_scripts:
+        return None
+    _check_agent_approval_off(ctx, who)
+    return lambda: _set_agent_approval(ctx, who, False)
+
+
+APPROVE_BODY = Body(description=(
+    "Optional. stop_asking_for_agent_scripts true also turns the approval of scripts that agents "
+    "submit off."))
+
+
 @router.post("/approvals/{job_id}/approve", response_model=JobOut,
-             responses=browser_errors(404, 409, 507, validates=False))
-def approve_job(job_id: str, ctx: Ctx, who: Browser) -> JobOut:
-    """Approve a job that waits for approval. Browser session only."""
-    view = ctx.manager.approve(_checked_id(job_id, "job"), route=who.route, actor=who.actor)
+             responses=browser_errors(404, 409, 507))
+def approve_job(job_id: str, ctx: Ctx, who: Browser,
+                body: Annotated[ApproveIn | None, APPROVE_BODY] = None) -> JobOut:
+    """Approve a job that waits for approval. Browser session only. With
+    stop_asking_for_agent_scripts the approval of agent scripts is turned off as well, or the
+    request is refused and nothing is approved (403 with an actor label, 409 while the policy
+    file requires the approval)."""
+    job_id = _checked_id(job_id, "job")
+    view = ctx.manager.approve(job_id, route=who.route, actor=who.actor,
+                               before=_stop_asking(ctx, who, body))
     return job_out(view, ctx.storage)
 
 
 @router.post("/approvals/submissions/{submission_id}/approve", response_model=list[JobOut],
-             responses=browser_errors(404, 507, validates=False))
-def approve_submission(submission_id: str, ctx: Ctx, who: Browser) -> list[JobOut]:
+             responses=browser_errors(404, 409, 507))
+def approve_submission(submission_id: str, ctx: Ctx, who: Browser,
+                       body: Annotated[ApproveIn | None, APPROVE_BODY] = None) -> list[JobOut]:
     """Approve every job of one submission that still waits for approval, and return them in
-    submission order. 404 when no job of the submission waits. Browser session only."""
-    views = ctx.manager.approve_submission(_checked_id(submission_id, "submission"),
-                                           route=who.route, actor=who.actor)
+    submission order. 404 when no job of the submission waits. Browser session only.
+    stop_asking_for_agent_scripts works as on POST /approvals/{job_id}/approve."""
+    submission_id = _checked_id(submission_id, "submission")
+    views = ctx.manager.approve_submission(submission_id, route=who.route, actor=who.actor,
+                                           before=_stop_asking(ctx, who, body))
     return job_outs(views, ctx.storage)
+
+
+@router.put("/settings/agent-script-approval", response_model=ScriptSwitchesOut,
+            responses=errors(403, 409, 413, 507))
+def set_agent_script_approval(body: EnabledIn, ctx: Ctx, who: Who) -> ScriptSwitchesOut:
+    """Turn the approval of scripts that agents submit on or off. Any credential may turn it
+    on. Only a browser session without an actor label may turn it off (403 otherwise), and not
+    while the administrator's policy file requires it (409,
+    agent_script_approval_forced_by_policy)."""
+    if not body.enabled:
+        _check_agent_approval_off(ctx, who)
+    _set_agent_approval(ctx, who, body.enabled)
+    return _script_switches(ctx)
 
 
 @router.post("/submissions/{submission_id}/cancel-waiting", response_model=list[JobOut],
@@ -1495,6 +1569,8 @@ def _add_error_handlers(app: FastAPI) -> None:
         async def handle(request, exc, status=status, reason=reason):
             if status >= 500:
                 log.error("%s %s: %s", request.method, request.url.path, exc)
+            if isinstance(exc, StateConflict):
+                reason = exc.reason
             return _error(str(exc), status, reason)
         app.add_exception_handler(exc_type, handle)
 

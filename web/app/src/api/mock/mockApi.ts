@@ -6,7 +6,7 @@
 import { ApiError, JOB_PAGE_SIZE, REASON_MESSAGE, ServiceUnreachable, SET_PAGE_SIZE } from "../port";
 import type { EntryQuery, JobQuery, LinkState, LiveEvent, SetQuery, WorkbenchApi } from "../port";
 import type {
-  ApprovalLimits, EntryPage, HealthOut, HoldOut, JobEntry, SetSummaryOut, JobOut, JobPage, JobState, ArchiveLinkOut, PaperLinkOut, MethodsOut, BasisListOut, BasisCheckOut, NameLookupOut, NameMatch, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut, SetPage,
+  ApprovalLimits, ApproveIn, ScriptSwitchesOut, EntryPage, HealthOut, HoldOut, JobEntry, SetSummaryOut, JobOut, JobPage, JobState, ArchiveLinkOut, PaperLinkOut, MethodsOut, BasisListOut, BasisCheckOut, NameLookupOut, NameMatch, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut, SetPage,
   MoveIn, ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, ScaleFactorOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, UvVisAnnotations, UvVisAnnotationsIn, StartMode, StartModeOut, ServiceOut, SetOut, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetConfig, TargetOut, TargetPatch, Task, AuthAnswerIn, AuthPromptOut, AutomationKeyIn,
   AutomationSetupOut, ConnectionOut, ImageBuildIn, ImageStateOut, RemoteConfig, SlurmConfig, UnvalidatedCapability,
@@ -356,6 +356,8 @@ export class MockWorkbench implements WorkbenchApi {
   private checkedAt = new Map<string, number>();
   private checking = new Set<string>();
   private currentSettings: Settings;
+  /** True simulates an administrator's policy file that requires the approval of agent scripts. */
+  policyForcesAgentApproval = false;
   private listeners = new Set<(event: LiveEvent) => void>();
   private seq = 0;
   private counter = 0;
@@ -376,8 +378,8 @@ export class MockWorkbench implements WorkbenchApi {
       engine: "real", remote: null });
     this.currentSettings = {
       schema_version: 1, port: 8765, engine_image: `qcw-engine:${ENGINE_VERSION}`, projects_root: null,
-      start_mode: "login", name_lookup: true,
-      approval: { max_jobs_per_submission: 20, max_atoms: 50, targets_requiring_approval: [] },
+      start_mode: "login", name_lookup: true, agent_script_approval: true,
+      approval: { max_jobs_per_submission: 20, max_atoms: 50, targets_requiring_approval: [], scripts_from_cli: false },
       notifications: { desktop: true, email: null,
         kinds: ["job_finished", "job_failed", "job_cancelled", "set_ended", "approval_needed"] },
     };
@@ -520,7 +522,28 @@ export class MockWorkbench implements WorkbenchApi {
         : "sleep is allowed: no job is queued or running",
       notifications: "desktop notifications are on", storage_problem: null,
       unavailable_targets: Object.fromEntries(this.unavailable),
-      default_projects_folder: "/home/researcher/qchem-workbench" };
+      default_projects_folder: "/home/researcher/qchem-workbench", scripts: this.scriptSwitches() };
+  }
+
+  private scriptSwitches(): ScriptSwitchesOut {
+    const state = this.policyForcesAgentApproval ? "forced_by_policy"
+      : this.currentSettings.agent_script_approval ? "on" : "off";
+    return { agent_script_approval: state, policy_problem: null };
+  }
+
+  /** Check that the approval of agent scripts may be turned off, as the service does for this window. */
+  private checkAgentApprovalOff(): void {
+    if (this.policyForcesAgentApproval) {
+      throw new ApiError(409, "The administrator of this computer requires the approval of scripts that agents " +
+        "submit, so it cannot be turned off.", "agent_script_approval_forced_by_policy");
+    }
+  }
+
+  async setAgentScriptApproval(enabled: boolean): Promise<ScriptSwitchesOut> {
+    this.ready();
+    if (!enabled) this.checkAgentApprovalOff();
+    this.currentSettings = { ...this.currentSettings, agent_script_approval: enabled };
+    return this.scriptSwitches();
   }
 
   async projects(): Promise<ProjectOut[]> {
@@ -1225,20 +1248,28 @@ export class MockWorkbench implements WorkbenchApi {
       .map((j) => structuredClone(j));
   }
 
-  async approve(jobId: string): Promise<JobOut> {
+  async approve(jobId: string, body?: ApproveIn): Promise<JobOut> {
     this.ready();
+    if (body?.stop_asking_for_agent_scripts) this.checkAgentApprovalOff();
     const job = this.pending(jobId);
+    if (body?.stop_asking_for_agent_scripts) {
+      this.currentSettings = { ...this.currentSettings, agent_script_approval: false };
+    }
     this.update(job, { approval: "approved" });
     this.tick();
     return structuredClone(job.out);
   }
 
   /** Approve every job of the submission that still waits, as POST /approvals/submissions/{id}/approve does. */
-  async approveSubmission(submissionId: string): Promise<JobOut[]> {
+  async approveSubmission(submissionId: string, body?: ApproveIn): Promise<JobOut[]> {
     this.ready();
+    if (body?.stop_asking_for_agent_scripts) this.checkAgentApprovalOff();
     const waiting = [...this.jobsById.values()].filter((j) => j.out.submission_id === submissionId &&
       j.out.state === "queued" && j.out.approval === "pending" && !j.out.cancel_requested);
     if (waiting.length === 0) throw new ApiError(404, `no job of submission ${submissionId} waits for approval`);
+    if (body?.stop_asking_for_agent_scripts) {
+      this.currentSettings = { ...this.currentSettings, agent_script_approval: false };
+    }
     for (const job of waiting) this.update(job, { approval: "approved" });
     this.tick();
     return waiting.map((j) => structuredClone(j.out));

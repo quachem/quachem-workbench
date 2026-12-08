@@ -242,6 +242,9 @@ def _print_settings(s: dict) -> None:
                        for k, v in s["approval"].items() if v not in (None, []))
     typer.echo(f"approval limits for command-line submissions: {limits or 'none'} "
                "(changed in the workbench window)")
+    typer.echo("scripts that agents submit wait for approval: "
+               f"{'yes' if s.get('agent_script_approval', True) else 'no'} (turned off only in "
+               "the workbench window; the administrator's policy file can require it)")
 
 
 @settings_app.command("show", help="Show the settings. Example: qcw settings show --json")
@@ -400,6 +403,29 @@ def email_off(actor: ActorOption = None, as_json: JsonOption = False) -> None:
                                                  {"notifications": {**current, "email": None}}))
     emit(document("qcw.settings.v1", settings=settings), as_json,
          lambda: _print_settings(settings))
+
+
+AGENT_APPROVAL_OFF_HERE = (
+    "only the workbench window can turn off the approval of scripts that agents submit; open it "
+    "with qcw open and turn it off in Settings")
+
+
+@settings_app.command("agent-script-approval", help="Turn on the approval of scripts that "
+                      "agents submit, so each waits for the researcher. Only the workbench "
+                      "window turns it off. Example: qcw settings agent-script-approval on")
+def agent_script_approval(
+    state: Annotated[str, typer.Argument(help="on (off is refused here: only the workbench "
+                                              "window turns it off)")],
+    actor: ActorOption = None, as_json: JsonOption = False) -> None:
+    if state not in ("on", "off"):
+        fail(f"expected on or off, not {state!r}", EXIT_INPUT, as_json)
+    if state == "off":
+        fail(AGENT_APPROVAL_OFF_HERE, EXIT_INPUT, as_json)
+    client = common.service(actor, as_json)
+    api(as_json, lambda: client.put("/settings/agent-script-approval", {"enabled": True}))
+    settings = api(as_json, lambda: client.get("/settings"))
+    emit(document("qcw.settings.v1", settings=settings), as_json,
+         lambda: typer.echo("scripts that agents submit wait for your approval"))
 
 
 @settings_app.command("email-password", help="Store the SMTP password in the operating system's "

@@ -117,10 +117,12 @@ ROUTES = {
     "PATCH /api/v1/settings": WITH_BODY | {507},
     "PUT /api/v1/settings/email-password": WITH_BODY | {409, 507},
     "GET /api/v1/approvals": NO_INPUT,
-    "POST /api/v1/approvals/{job_id}/approve": NO_INPUT_CHANGE | {404, 409, 507},
-    "POST /api/v1/approvals/submissions/{submission_id}/approve": NO_INPUT_CHANGE | {404, 507},
+    # The optional body (stop_asking_for_agent_scripts) can be refused with 422.
+    "POST /api/v1/approvals/{job_id}/approve": CHANGE | {404, 409, 507},
+    "POST /api/v1/approvals/submissions/{submission_id}/approve": CHANGE | {404, 409, 507},
     "POST /api/v1/approvals/{job_id}/reject": NO_INPUT_CHANGE | {404, 409, 507},
     "PUT /api/v1/settings/approval": WITH_BODY | {507},
+    "PUT /api/v1/settings/agent-script-approval": WITH_BODY | {409, 507},
     "POST /api/v1/index/rebuild": NO_INPUT_CHANGE | {507},
     "GET /api/v1/events": BASE,
     # Remote targets and login prompts (Plan 3, Task 13).
@@ -413,6 +415,7 @@ JOB = {
     "approval_reasons": [],
     "submission_id": "66666666-6666-4666-8666-666666666666",
     "submission_reasons": ["2 jobs in one submission is above the limit of 1"],
+    "approval_skipped": None,
     "cancel_requested": False, "depends_on": [], "depends_on_names": [], "rerun_of": None,
     "holds": [{"code": "awaiting_approval",
                "message": "waiting for the researcher's approval in the workbench window"}],
@@ -511,8 +514,9 @@ REMOTE_TARGET = {
 SETTINGS = {
     "schema_version": 1, "port": 48211, "engine_image": "qcw-engine:0.1.0",
     "projects_root": None, "start_mode": "login", "name_lookup": True,
+    "agent_script_approval": True,
     "approval": {"max_jobs_per_submission": 20, "max_atoms": 50,
-                 "targets_requiring_approval": []},
+                 "targets_requiring_approval": [], "scripts_from_cli": False},
     "notifications": {
         "desktop": True,
         "email": {"smtp_host": "smtp.example.org", "smtp_port": 587, "security": "starttls",
@@ -629,7 +633,12 @@ EXAMPLES = [
                     "reconciled": True, "sleep": "sleep is allowed: no job is queued or running",
                     "notifications": "desktop notifications are on", "storage_problem": None,
                     "rebuilding_index": False, "unavailable_targets": {},
-                    "default_projects_folder": "/home/ada/qchem-workbench"}),
+                    "default_projects_folder": "/home/ada/qchem-workbench",
+                    "scripts": {"agent_script_approval": "forced_by_policy",
+                                "policy_problem": None}}),
+    ("ApproveIn", {"stop_asking_for_agent_scripts": True}),
+    ("EnabledIn", {"enabled": False}),
+    ("ScriptSwitchesOut", {"agent_script_approval": "off", "policy_problem": None}),
     ("StopOut", {"stopping": True}),
     ("BrowserCodeOut", {"path": "/home/ada/.local/share/qchem-workbench/signin-3f9c2a.html"}),
     ("RebuildOut", {"projects": 1, "jobs": 2, "sets": 1, "problems": []}),
@@ -642,7 +651,7 @@ EXAMPLES = [
     ("ProjectPatch", {"name": "Tautomers, round 2"}),
     ("PasswordIn", {"password": "s3cret-pass"}),
     ("ApprovalLimits", {"max_jobs_per_submission": 5, "max_atoms": 80,
-                        "targets_requiring_approval": ["cluster"]}),
+                        "targets_requiring_approval": ["cluster"], "scripts_from_cli": True}),
 ]
 
 

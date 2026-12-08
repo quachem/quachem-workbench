@@ -476,6 +476,7 @@ def _make_api_env(tmp_path, targets=None, executors=None, raise_server_exception
                      inhibitor=StubStatus("sleep is allowed: no job is queued or running"),
                      notifier=StubStatus("desktop notifications are on"),
                      sign_in_files=SignInFiles(tmp_path / "signin", port=8765))
+    manager.script_rules = ctx.script_rules
     publish_jobs(ctx)
     client = TestClient(create_app(ctx), base_url="http://127.0.0.1:8765",
                         raise_server_exceptions=raise_server_exceptions)

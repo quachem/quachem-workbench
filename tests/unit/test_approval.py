@@ -1,8 +1,11 @@
+import pytest
+
 from qchem_workbench.core.molecule import Molecule
 from qchem_workbench.jobs.approval import (
     ApprovalLimits,
     approval_reasons,
     job_reasons,
+    script_reasons,
     submission_reasons,
 )
 
@@ -28,8 +31,6 @@ def test_a_submission_from_the_interface_never_needs_approval():
 
 
 def test_an_unknown_route_raises_instead_of_skipping_approval():
-    import pytest
-
     for route in ("CLI", "cli ", ""):
         with pytest.raises(ValueError, match="unknown route"):
             approval_reasons(route, [H2], "local", ApprovalLimits())
@@ -75,3 +76,33 @@ def test_each_job_carries_only_its_own_atom_reason():
 def test_the_submission_reason_is_given_once_for_the_submission():
     limits = ApprovalLimits(max_jobs_per_submission=2, max_atoms=50, targets_requiring_approval=[])
     assert submission_reasons(3, limits) == ("3 jobs in one submission is above the limit of 2",)
+
+
+# Script jobs ---------------------------------------------------------------------------------
+
+def test_a_script_from_an_agent_waits_on_every_route():
+    for route in ("cli", "interface", "service"):
+        assert script_reasons(route, "claude-code", ApprovalLimits()) == (
+            "a script submitted by 'claude-code' always needs your approval",), route
+
+
+def test_a_script_from_the_command_line_without_a_label_needs_no_approval_by_default():
+    assert script_reasons("cli", None, ApprovalLimits()) == ()
+
+
+def test_with_scripts_from_cli_on_every_command_line_script_waits():
+    limits = ApprovalLimits(scripts_from_cli=True)
+    assert script_reasons("cli", None, limits) == (
+        "scripts from the command line always need approval",)
+    assert script_reasons("cli", "agent", limits, agent_approval=False) == (
+        "scripts from the command line always need approval",)
+    assert script_reasons("interface", None, limits) == ()
+
+
+def test_with_agent_approval_off_an_agents_script_gives_no_reason():
+    assert script_reasons("cli", "claude-code", ApprovalLimits(), agent_approval=False) == ()
+
+
+def test_script_reasons_refuse_an_unknown_route():
+    with pytest.raises(ValueError, match="unknown route"):
+        script_reasons("web", "agent", ApprovalLimits())  # type: ignore[arg-type]

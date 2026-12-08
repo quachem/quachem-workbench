@@ -150,6 +150,20 @@
           "title": "Approval Reasons",
           "type": "array"
         },
+        "approval_skipped": {
+          "anyOf": [
+            {
+              "const": "agent_script_approval_off",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "agent_script_approval_off: the job is a script that a request with an actor label submitted, and it started without approval because the researcher had turned the approval of agent scripts off. Null otherwise.",
+          "title": "Approval Skipped"
+        },
         "basis": {
           "anyOf": [
             {

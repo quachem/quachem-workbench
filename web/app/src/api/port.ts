@@ -1,7 +1,7 @@
 // The one interface every screen uses to reach the workbench. Two adapters implement it:
 // http.ts talks to the service, and mock/mockApi.ts simulates it for development and tests.
 import type {
-  ApprovalLimits, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, ArchiveLinkOut, PaperLinkOut, JobState, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut,
+  ApprovalLimits, ApproveIn, ScriptSwitchesOut, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, ArchiveLinkOut, PaperLinkOut, JobState, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut,
   ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, UvVisAnnotations, UvVisAnnotationsIn, StartMode, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, StartModeOut, ServiceOut, SetOut, SetPage, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn,
   TargetConfig, UnvalidatedCheckIn, UnvalidatedCheckOut,
@@ -64,6 +64,8 @@ export const REASON_MESSAGE: Record<NonNullable<ErrorOut["reason"]>, string> = {
   storage_full: DISK_FULL_MESSAGE,
   editor_sessions_full: "The service already holds 32 editor sessions that were used in the last 30 " +
     "minutes. Close an editor window, or try again later.",
+  agent_script_approval_forced_by_policy: "The administrator of this computer requires your approval " +
+    "of every script an agent submits, so it cannot be turned off.",
 };
 
 export class ApiError extends Error {
@@ -162,9 +164,12 @@ export interface WorkbenchApi {
   patchSettings(body: SettingsPatch): Promise<Settings>;
   setApprovalLimits(body: ApprovalLimits): Promise<Settings>;
   approvals(): Promise<JobOut[]>;
-  approve(jobId: string): Promise<JobOut>;
+  /** Approve a job; with stop_asking_for_agent_scripts the approval of agent scripts is turned off too. */
+  approve(jobId: string, body?: ApproveIn): Promise<JobOut>;
   /** Approve every job of one submission that still waits; only a browser session may. */
-  approveSubmission(submissionId: string): Promise<JobOut[]>;
+  approveSubmission(submissionId: string, body?: ApproveIn): Promise<JobOut[]>;
+  /** Turn the approval of scripts that agents submit on or off; off only from this window without an actor label. */
+  setAgentScriptApproval(enabled: boolean): Promise<ScriptSwitchesOut>;
   reject(jobId: string): Promise<JobOut>;
   rebuildIndex(): Promise<RebuildOut>;
   /** The methods and basis sets on offer, with each method's caveat notes. */
@@ -277,6 +282,7 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
   approve: { method: "post", path: "/api/v1/approvals/{job_id}/approve", status: 200 },
   approveSubmission: { method: "post", path: "/api/v1/approvals/submissions/{submission_id}/approve", status: 200 },
   reject: { method: "post", path: "/api/v1/approvals/{job_id}/reject", status: 200 },
+  setAgentScriptApproval: { method: "put", path: "/api/v1/settings/agent-script-approval", status: 200 },
   rebuildIndex: { method: "post", path: "/api/v1/index/rebuild", status: 200 },
   methods: { method: "get", path: "/api/v1/methods", status: 200 },
   basisSets: { method: "get", path: "/api/v1/basis-sets", status: 200 },

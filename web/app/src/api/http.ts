@@ -11,7 +11,7 @@ import type { EntryQuery, JobQuery, LinkState, SetQuery, LiveEvent, WorkbenchApi
 import type { paths } from "./schema";
 import { readSse } from "./sse";
 import type {
-  ApprovalLimits, ArchiveLinkOut, PaperLinkOut, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut, ProjectIn, ProjectPatch,
+  ApprovalLimits, ApproveIn, ScriptSwitchesOut, ArchiveLinkOut, PaperLinkOut, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut, ProjectIn, ProjectPatch,
   ProjectOut, RebuildOut, RegisterIn, ResultOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, UvVisAnnotations, UvVisAnnotationsIn, StartMode, StartModeOut, ServiceOut, SetOut, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, SetPage, Settings, SettingsPatch, SubmissionIn, SubmissionOut, TargetOut,
   ProgressOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn, TargetConfig, UnvalidatedCheckIn, UnvalidatedCheckOut,
 } from "./types";
@@ -249,12 +249,16 @@ export class HttpWorkbench implements WorkbenchApi {
     return this.call(() => this.client.PUT("/api/v1/settings/approval", { body }));
   }
   approvals(): Promise<JobOut[]> { return this.call(() => this.client.GET("/api/v1/approvals")); }
-  approve(job_id: string): Promise<JobOut> {
-    return this.call(() => this.client.POST("/api/v1/approvals/{job_id}/approve", { params: { path: { job_id } } }));
+  approve(job_id: string, body?: ApproveIn): Promise<JobOut> {
+    return this.call(() => this.client.POST("/api/v1/approvals/{job_id}/approve",
+      { params: { path: { job_id } }, body: body ?? null }));
   }
-  approveSubmission(submission_id: string): Promise<JobOut[]> {
+  approveSubmission(submission_id: string, body?: ApproveIn): Promise<JobOut[]> {
     return this.call(() => this.client.POST("/api/v1/approvals/submissions/{submission_id}/approve",
-      { params: { path: { submission_id } } }));
+      { params: { path: { submission_id } }, body: body ?? null }));
+  }
+  setAgentScriptApproval(enabled: boolean): Promise<ScriptSwitchesOut> {
+    return this.call(() => this.client.PUT("/api/v1/settings/agent-script-approval", { body: { enabled } }));
   }
   reject(job_id: string): Promise<JobOut> {
     return this.call(() => this.client.POST("/api/v1/approvals/{job_id}/reject", { params: { path: { job_id } } }));

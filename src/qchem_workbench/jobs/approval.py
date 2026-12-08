@@ -13,9 +13,15 @@ submission. A job waits when its own reason applies or when a reason of its subm
 and a reason of the submission holds every job of that submission. A job of a submission whose
 own molecule and target are within the limits, in a submission within the job count, starts
 without approval even when another job of the same submission waits.
+
+Script jobs run the researcher's own code, so they have their own rules (script_reasons), which
+the job manager applies to every script submission whatever its route: a script that a request
+with an actor label submits waits while the approval of agent scripts is on (the default), and
+with scripts_from_cli on every command-line script waits.
 """
 
 from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 from typing import Annotated, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -34,6 +40,8 @@ class ApprovalLimits(BaseModel):
     # size limits").
     targets_requiring_approval: tuple[Annotated[str, Field(min_length=1, max_length=64)], ...] = (
         Field(default=(), max_length=64))
+    # True: every script submitted from the command line waits, with or without an actor label.
+    scripts_from_cli: bool = False
 
 
 Route = Literal["cli", "interface", "service"]
@@ -84,3 +92,29 @@ def approval_reasons(route: Route, molecules: Sequence[Molecule], target: str,
         return ()
     return tuple(dict.fromkeys([*submission_reasons(len(molecules), limits),
                                 *(r for m in molecules for r in job_reasons(m, target, limits))]))
+
+
+def script_reasons(route: Route, actor: str | None, limits: ApprovalLimits, *,
+                   agent_approval: bool = True) -> tuple[str, ...]:
+    """Why a script submission waits as a whole. A request with an actor label waits on every
+    route while agent_approval (the effective approval of agent scripts: on when the policy file
+    forces it, else Settings.agent_script_approval) is on. With limits.scripts_from_cli on, every
+    script from the command line waits, labelled or not."""
+    if route not in ("cli", "interface", "service"):
+        raise ValueError(f"unknown route {route!r}; expected cli, interface or service")
+    reasons = []
+    if actor is not None and agent_approval:
+        reasons.append(f"a script submitted by {actor!r} always needs your approval")
+    if route == "cli" and limits.scripts_from_cli:
+        reasons.append("scripts from the command line always need approval")
+    return tuple(reasons)
+
+
+@dataclass(frozen=True)
+class ScriptRules:
+    """The rules for script jobs that hold at one moment, from the settings and the policy file
+    (service/policy.py, script_rules). The defaults are the strictest a researcher's settings
+    give: approval of agent scripts on."""
+
+    agent_approval: bool = True
+    limits: ApprovalLimits = ApprovalLimits()

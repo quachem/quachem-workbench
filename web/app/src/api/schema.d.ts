@@ -39,6 +39,7 @@ export interface paths {
          * Approve Submission
          * @description Approve every job of one submission that still waits for approval, and return them in
          *     submission order. 404 when no job of the submission waits. Browser session only.
+         *     stop_asking_for_agent_scripts works as on POST /approvals/{job_id}/approve.
          */
         post: operations["approve_submission"];
         delete?: never;
@@ -58,7 +59,10 @@ export interface paths {
         put?: never;
         /**
          * Approve Job
-         * @description Approve a job that waits for approval. Browser session only.
+         * @description Approve a job that waits for approval. Browser session only. With
+         *     stop_asking_for_agent_scripts the approval of agent scripts is turned off as well, or the
+         *     request is refused and nothing is approved (403 with an actor label, 409 while the policy
+         *     file requires the approval).
          */
         post: operations["approve_job"];
         delete?: never;
@@ -1278,6 +1282,29 @@ export interface paths {
         patch: operations["patch_settings"];
         trace?: never;
     };
+    "/api/v1/settings/agent-script-approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Agent Script Approval
+         * @description Turn the approval of scripts that agents submit on or off. Any credential may turn it
+         *     on. Only a browser session without an actor label may turn it off (403 otherwise), and not
+         *     while the administrator's policy file requires it (409,
+         *     agent_script_approval_forced_by_policy).
+         */
+        put: operations["set_agent_script_approval"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/approval": {
         parameters: {
             query?: never;
@@ -1653,10 +1680,24 @@ export interface components {
              */
             max_jobs_per_submission: number;
             /**
+             * Scripts From Cli
+             * @default false
+             */
+            scripts_from_cli: boolean;
+            /**
              * Targets Requiring Approval
              * @default []
              */
             targets_requiring_approval: string[];
+        };
+        /** ApproveIn */
+        ApproveIn: {
+            /**
+             * Stop Asking For Agent Scripts
+             * @description True turns the approval of scripts that agents submit off together with this approval, as PUT /settings/agent-script-approval with enabled false does: refused with 403 for a request with an actor label and 409 while the administrator's policy file requires the approval, and then nothing is approved.
+             * @default false
+             */
+            stop_asking_for_agent_scripts: boolean;
         };
         /** ArchiveLinkOut */
         ArchiveLinkOut: {
@@ -2298,6 +2339,11 @@ export interface components {
             /** Username */
             username: string;
         };
+        /** EnabledIn */
+        EnabledIn: {
+            /** Enabled */
+            enabled: boolean;
+        };
         /** EngineImage */
         EngineImage: {
             /** Digest */
@@ -2377,16 +2423,17 @@ export interface components {
          *     found, 409 not possible in the current state, 413 body too large, 422 invalid input or
          *     setting, 500 the service failed (the message names a stored file at fault), 503 service not
          *     ready, settings unusable or engine unavailable, 507 storage full. A 503 or 507 also carries
-         *     reason, so a client can tell its causes apart without reading the message.
+         *     reason, so a client can tell its causes apart without reading the message, and so does a
+         *     409 that a setting or the administrator's policy file causes.
          */
         ErrorOut: {
             /** Detail */
             detail: string;
             /**
              * Reason
-             * @description Why a 503 or 507 happened: not_ready (the service is starting), settings_unusable (settings.json cannot be used), keyring_unavailable (the system keyring cannot store or read the SMTP password), engine_unavailable (a target's engine cannot be reached), storage_full (a disk is full), editor_sessions_full (every editor session slot holds a session used in the last 30 minutes). Absent on other errors.
+             * @description Why a 503 or 507 happened: not_ready (the service is starting), settings_unusable (settings.json cannot be used), keyring_unavailable (the system keyring cannot store or read the SMTP password), engine_unavailable (a target's engine cannot be reached), storage_full (a disk is full), editor_sessions_full (every editor session slot holds a session used in the last 30 minutes). Why a 409 happened: agent_script_approval_forced_by_policy (the administrator's policy file requires the approval of scripts that agents submit). Absent on other errors.
              */
-            reason?: ("not_ready" | "settings_unusable" | "keyring_unavailable" | "engine_unavailable" | "storage_full" | "editor_sessions_full") | null;
+            reason?: ("not_ready" | "settings_unusable" | "keyring_unavailable" | "engine_unavailable" | "storage_full" | "editor_sessions_full" | "agent_script_approval_forced_by_policy") | null;
         };
         /**
          * EventMessage
@@ -2915,6 +2962,11 @@ export interface components {
              * @description Why this job waits for approval: its own molecule and target. The submission's reason is in submission_reasons.
              */
             approval_reasons: string[];
+            /**
+             * Approval Skipped
+             * @description agent_script_approval_off: the job is a script that a request with an actor label submitted, and it started without approval because the researcher had turned the approval of agent scripts off. Null otherwise.
+             */
+            approval_skipped?: "agent_script_approval_off" | null;
             /** Basis */
             basis: string | null;
             /** Begin At */
@@ -4148,6 +4200,23 @@ export interface components {
              */
             time_limit_minutes: number;
         };
+        /**
+         * ScriptSwitchesOut
+         * @description The settings for script jobs as they apply now, after the administrator's policy file.
+         */
+        ScriptSwitchesOut: {
+            /**
+             * Agent Script Approval
+             * @description on: a script that a request with an actor label submits waits for the researcher's approval. off: the researcher turned that approval off. forced_by_policy: the administrator's policy file requires it, whatever the researcher's setting says.
+             * @enum {string}
+             */
+            agent_script_approval: "on" | "off" | "forced_by_policy";
+            /**
+             * Policy Problem
+             * @description Why the administrator's policy file could not be used, in which case the workbench applies every restriction the file can make; null when it was read or is absent.
+             */
+            policy_problem: string | null;
+        };
         /** ServiceOut */
         ServiceOut: {
             /**
@@ -4170,6 +4239,8 @@ export interface components {
             rebuilding_index: boolean;
             /** Reconciled */
             reconciled: boolean;
+            /** @description The settings for script jobs as they apply now, after the policy file. */
+            scripts: components["schemas"]["ScriptSwitchesOut"];
             /** Sleep */
             sleep: string;
             /**
@@ -4307,9 +4378,15 @@ export interface components {
         /** Settings */
         Settings: {
             /**
+             * Agent Script Approval
+             * @default true
+             */
+            agent_script_approval: boolean;
+            /**
              * @default {
              *       "max_atoms": 50,
              *       "max_jobs_per_submission": 20,
+             *       "scripts_from_cli": false,
              *       "targets_requiring_approval": []
              *     }
              */
@@ -5346,7 +5423,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ApproveIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -5393,8 +5474,26 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
+            /** @description The operation is not possible in the current state, or the project already exists. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
             /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request, its job input, a structure or a setting is not valid. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5445,7 +5544,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ApproveIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -5503,6 +5606,15 @@ export interface operations {
             };
             /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request, its job input, a structure or a setting is not valid. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11544,6 +11656,116 @@ export interface operations {
             };
             /** @description The request is refused: a browser change without this service's Origin, or an operation the credential may not perform. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request, its job input, a structure or a setting is not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The storage holding the project is full. */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    set_agent_script_approval: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnabledIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScriptSwitchesOut"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request is refused: a browser change without this service's Origin, or an operation the credential may not perform. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The operation is not possible in the current state, or the project already exists. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
