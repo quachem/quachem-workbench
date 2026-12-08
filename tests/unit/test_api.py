@@ -120,6 +120,11 @@ def test_a_submission_with_an_unknown_basis_is_refused_with_422(api_env):
     assert "unknown basis set 'def2-svvp'" in r.json()["detail"]
 
 
+def test_a_script_job_input_is_refused_with_422_until_the_api_takes_script_files(api_env):
+    r = _post_input(api_env, '[script]\nfile = "run.py"\n')
+    assert r.status_code == 422 and "script jobs" in r.json()["detail"]
+
+
 def test_a_submission_whose_xyz_file_was_not_sent_is_refused_with_422(api_env, water_input):
     r = _post_input(api_env, water_input)
     assert r.status_code == 422 and "was not sent with the input" in r.json()["detail"]

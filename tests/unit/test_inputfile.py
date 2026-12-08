@@ -6,7 +6,7 @@ from qchem_workbench.chem.materialise import build_molecules
 from qchem_workbench.core.calculation import Task
 from qchem_workbench.core.edit_history import EditHistory
 from qchem_workbench.core.errors import InputError
-from qchem_workbench.core.inputfile import load_job_input, parse_job_input
+from qchem_workbench.core.inputfile import load_job_input, parse_job_input, script_payload
 
 EXAMPLE = Path(__file__).parents[2] / "examples" / "water-opt-freq.toml"
 
@@ -69,7 +69,7 @@ def test_misspelled_top_level_section_is_rejected_with_its_name(tmp_path):
     path = write(tmp_path, '[calculations]\ntask = "opt"\n'
                  '[[molecule]]\nname = "x"\nsmiles = "O"\n')
     with pytest.raises(InputError, match=r"job\.toml has an unknown section \[calculations\]; "
-                       r"a job input has \[calculation\] and \[\[molecule\]\]"):
+                       r"a job input has \[calculation\] or \[script\], and \[\[molecule\]\]"):
         load_job_input(path)
 
 
@@ -301,3 +301,86 @@ def test_a_starting_record_with_aromatic_bonds_in_range_is_accepted():
                           '= [[0, 0, 0], [0, 0, 1.4]], bonds = [[0, 1, 1.5]] }\n',
                           Path("job.toml"))
     assert job.molecules[0].edit_history().start.bonds == ((0, 1, 1.5),)
+
+
+# Script jobs ---------------------------------------------------------------------------------
+
+def test_a_job_file_with_a_script_table_and_no_molecule_is_read(tmp_path):
+    (tmp_path / "run.py").write_text("print(1)\n")
+    job = load_job_input(write(tmp_path, '[script]\nfile = "run.py"\n'))
+    assert (job.script.file, job.calculation, job.molecules) == ("run.py", None, [])
+
+
+def test_a_job_file_with_both_calculation_and_script_is_refused(tmp_path):
+    with pytest.raises(InputError, match=r"either \[calculation\] or \[script\]"):
+        load_job_input(write(tmp_path, '[calculation]\ntask = "opt"\n[script]\nfile = "r.py"\n'
+                                       '[[molecule]]\nname = "w"\nsmiles = "O"\n'))
+
+
+def test_a_calculation_still_needs_a_molecule(tmp_path):
+    with pytest.raises(InputError, match="at least one"):
+        load_job_input(write(tmp_path, '[calculation]\ntask = "opt"\n'))
+
+
+def test_a_job_file_with_molecules_and_neither_table_is_refused_asking_for_the_task(tmp_path):
+    with pytest.raises(InputError, match="calculation.task: Field required"):
+        load_job_input(write(tmp_path, '[[molecule]]\nname = "w"\nsmiles = "O"\n'))
+
+
+def test_a_script_job_with_a_molecule_keeps_the_molecule(tmp_path):
+    job = load_job_input(write(tmp_path, '[script]\nfile = "run.py"\n'
+                                         '[[molecule]]\nname = "w"\nsmiles = "O"\n'))
+    assert [m.name for m in job.molecules] == ["w"]
+
+
+def test_an_unknown_key_in_the_script_table_is_refused_with_its_name(tmp_path):
+    with pytest.raises(InputError, match="script.timeout"):
+        load_job_input(write(tmp_path, '[script]\nfile = "run.py"\ntimeout = 5\n'))
+
+
+def test_the_script_and_its_inputs_are_read_from_the_job_files_folder(tmp_path):
+    (tmp_path / "run.py").write_bytes(b"print(1)\n")
+    (tmp_path / "a.csv").write_bytes(b"1\n")
+    job = load_job_input(write(tmp_path, '[script]\nfile = "run.py"\ninputs = ["a.csv"]\n'))
+    assert script_payload(job) == ("print(1)\n", {"a.csv": b"1\n"})
+
+
+def test_a_script_missing_from_the_job_files_folder_is_reported_with_its_path(tmp_path):
+    job = load_job_input(write(tmp_path, '[script]\nfile = "run.py"\n'))
+    with pytest.raises(InputError, match="cannot read the script"):
+        script_payload(job)
+
+
+def test_a_script_input_outside_the_job_files_folder_is_never_read(tmp_path):
+    (tmp_path / "run.py").write_text("print(1)\n")
+    job = load_job_input(write(tmp_path, '[script]\nfile = "run.py"\ninputs = ["../secret"]\n'))
+    with pytest.raises(InputError, match="letters, digits"):
+        script_payload(job)
+
+
+def test_a_script_sent_as_text_is_never_read_from_disk(tmp_path):
+    (tmp_path / "run.py").write_text("print('disk')\n")
+    job = parse_job_input('[script]\nfile = "run.py"\n', Path("the job input"),
+                          script_files={"run.py": b"print('sent')\n"})
+    assert script_payload(job)[0] == "print('sent')\n"
+
+
+def test_a_script_sent_as_text_without_its_input_is_refused_with_the_input_named():
+    job = parse_job_input('[script]\nfile = "run.py"\ninputs = ["a.csv"]\n', Path("x"),
+                          script_files={"run.py": b""})
+    with pytest.raises(InputError, match="a.csv was not sent"):
+        script_payload(job)
+
+
+def test_a_file_sent_with_a_script_but_not_named_in_its_table_is_refused():
+    job = parse_job_input('[script]\nfile = "run.py"\n', Path("x"),
+                          script_files={"run.py": b"", "b.csv": b""})
+    with pytest.raises(InputError, match="b.csv was sent"):
+        script_payload(job)
+
+
+def test_a_script_that_is_not_utf8_is_refused_with_its_name(tmp_path):
+    job = parse_job_input('[script]\nfile = "run.py"\n', Path("x"),
+                          script_files={"run.py": b"\xff\xfe"})
+    with pytest.raises(InputError, match="run.py is not UTF-8"):
+        script_payload(job)

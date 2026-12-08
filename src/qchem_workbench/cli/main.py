@@ -277,7 +277,8 @@ def run(
     actor: ActorOption = None,
     as_json: Annotated[bool, typer.Option("--json", help="Print JSON (schema qcw.run.v1)")] = False,
 ) -> None:
-    text, files = job_cmds.read_input(input_file, as_json, device.value if device else None)
+    text, files, script_files = job_cmds.read_input(input_file, as_json,
+                                                    device.value if device else None)
     client = common.service(actor, as_json)
     if timeout is not None:  # also bounds a wait for a service that is not ready
         client.deadline = time.monotonic() + timeout
@@ -285,6 +286,8 @@ def run(
                                         lambda: job_cmds.project_for_folder(client, out))
     body = {"project": project_ref, "input_toml": text, "files": files, "target": target,
             "device": device.value if device else None}
+    if script_files:  # the service reads the script and its inputs from the request
+        body["script_files"] = script_files
     sub = common.api(as_json, lambda: client.post("/submissions", body))
     ids = [job["job_id"] for job in sub["jobs"]]
     if not as_json:

@@ -1,5 +1,6 @@
 """qcw submit, qcw jobs ... and qcw sets ...: jobs through the workbench service."""
 
+import base64
 import queue
 import re
 import threading
@@ -17,7 +18,7 @@ from ..chem.materialise import build_molecules
 from ..core.basis import check_basis_covers, check_method_basis_covers
 from ..core.calculation import resolve
 from ..core.errors import InputError, SettingError
-from ..core.inputfile import load_job_input, referenced_files
+from ..core.inputfile import JobInput, load_job_input, referenced_files, script_payload
 from ..core.isomers import (
     Conditions,
     EnergyUnit,
@@ -26,6 +27,7 @@ from ..core.isomers import (
 )
 from ..core.methods import METHODS
 from ..core.minimum import not_minimum_label
+from ..core.script import resolve_script
 from ..core.units import HARTREE_TO_EV
 from . import common
 from .client import ApiError, ServiceClient, ServiceUnavailable, parse_events
@@ -90,31 +92,34 @@ def _check_file_name(source: Path, name: str) -> None:
             "letter, a ':' or a backslash")
 
 
-def read_input(path: Path, as_json: bool, device: str | None = None) -> tuple[str, dict]:
-    """Check a job input and the XYZ files it names on this computer, so that errors name the
-    local files, and return its text and those files keyed by the xyz_file path as written in
-    the input, as the service matches them."""
+def read_input(path: Path, as_json: bool,
+               device: str | None = None) -> tuple[str, dict[str, str], dict[str, str]]:
+    """Check a job input and the files it names on this computer, so that errors name the
+    local files. Return its text, the XYZ files keyed by the xyz_file path as written in the
+    input (as the service matches them), and, for a script job, the script and its input files
+    keyed by name as base64 text for the request body."""
     try:
         job = load_job_input(path)
         for name in referenced_files(job):
             _check_file_name(path, name)
-        request = job.calculation
-        if device is not None:
-            request = request.model_copy(update={"device": device})
-        calc = resolve(request)
-        molecules = build_molecules(job)
-        method = calc.value("method")
-        problems = []
-        for molecule in molecules:
+        script_files: dict[str, str] = {}
+        if job.script is not None:
+            request = job.script
+            if device is not None:
+                if device not in ("cpu", "gpu"):
+                    raise InputError(f"{path}: a script job runs on cpu or gpu, so --device "
+                                     f"{device} does not apply to it")
+                request = request.model_copy(update={"device": device})
+            text, inputs = script_payload(job)
             try:
-                if METHODS[method].basis_fixed:
-                    check_method_basis_covers(method, molecule.elements)
-                else:
-                    check_basis_covers(calc.value("basis"), molecule.elements)
-            except SettingError as exc:
-                problems.append(f"molecule {molecule.name!r}: {exc}")
-        if problems:
-            raise SettingError("; ".join(problems))
+                resolve_script(request, text, inputs)
+            except InputError as exc:
+                raise InputError(f"{path}: {exc}") from exc
+            build_molecules(job)
+            script_files = {name: base64.b64encode(data).decode("ascii") for name, data in
+                            {request.file: text.encode("utf-8"), **inputs}.items()}
+        else:
+            _check_calculation(job, device)
         files = {}
         for name in referenced_files(job):
             try:
@@ -122,13 +127,34 @@ def read_input(path: Path, as_json: bool, device: str | None = None) -> tuple[st
             except (OSError, UnicodeDecodeError) as exc:
                 raise InputError(f"{path}: cannot read XYZ file {job.base_dir / name}: "
                                  f"{exc}") from exc
-        return Path(path).read_text(encoding="utf-8"), files
+        return Path(path).read_text(encoding="utf-8"), files, script_files
     except InputError as exc:
         fail(str(exc), EXIT_INPUT, as_json)
     except SettingError as exc:
         fail(f"{path}: {exc}", EXIT_INPUT, as_json)
     except ValidationError as exc:
         fail(validation_message(path, exc), EXIT_INPUT, as_json)
+
+
+def _check_calculation(job: JobInput, device: str | None) -> None:
+    """Resolve a calculation and check that its basis set covers every molecule's elements."""
+    request = job.calculation
+    if device is not None:
+        request = request.model_copy(update={"device": device})
+    calc = resolve(request)
+    molecules = build_molecules(job)
+    method = calc.value("method")
+    problems = []
+    for molecule in molecules:
+        try:
+            if METHODS[method].basis_fixed:
+                check_method_basis_covers(method, molecule.elements)
+            else:
+                check_basis_covers(calc.value("basis"), molecule.elements)
+        except SettingError as exc:
+            problems.append(f"molecule {molecule.name!r}: {exc}")
+    if problems:
+        raise SettingError("; ".join(problems))
 
 
 def _same_folder(a: str | Path, b: Path) -> bool:
@@ -454,13 +480,16 @@ def submit(
     if project is not None and out is not None:
         fail("give --project or --out, not both", EXIT_INPUT, as_json)
     not_before = when(start_at, as_json)
-    text, files = read_input(input_file, as_json, device.value if device else None)
+    text, files, script_files = read_input(input_file, as_json,
+                                           device.value if device else None)
     client = common.service(actor, as_json)
     project_ref = project or api(as_json, lambda: project_for_folder(client,
                                                                      out or Path("results")))
     body = {"project": project_ref, "input_toml": text, "files": files, "target": target,
             "device": device.value if device else None, "not_before": not_before,
             "after": after or [], "priority": priority, "set_name": set_name}
+    if script_files:  # the service reads the script and its inputs from the request
+        body["script_files"] = script_files
     sub = api(as_json, lambda: client.post("/submissions", body))
     emit(document("qcw.submit.v1", **sub), as_json, lambda: _print_submission(sub))
 

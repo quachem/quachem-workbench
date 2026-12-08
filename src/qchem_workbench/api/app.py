@@ -721,6 +721,9 @@ def submit(body: SubmissionIn, ctx: Ctx, who: Who) -> SubmissionOut:
     # Without a base folder, the input's xyz_file entries are matched only against the files
     # sent with it: the service never opens a file that a caller names.
     job = parse_job_input(body.input_toml, Path("the job input"), files=body.files)
+    if job.calculation is None:  # a [script] table: submission arrives with the script API
+        raise InputError("the job input has a [script] table, and this service does not take "
+                         "script jobs through the API yet")
     request = job.calculation
     if body.device is not None:
         request = request.model_copy(update={"device": body.device})

@@ -28,13 +28,13 @@ _DEFAULT_SOURCE = ("Workbench default: a safety stop for a script that does not 
                    "measured figure; provisional")
 
 
-def _script_name_problem(name: str) -> str | None:
+def script_name_problem(name: str) -> str | None:
     if FILE_NAME.fullmatch(name) is None or not name.endswith(".py"):
         return f"the script name {name!r} must be {_NAME_RULE}, and end in .py"
     return None
 
 
-def _input_name_problem(name: str) -> str | None:
+def input_name_problem(name: str) -> str | None:
     if FILE_NAME.fullmatch(name) is None:
         return f"the input file name {name!r} must be {_NAME_RULE}"
     if name in RESERVED_INPUT_NAMES:
@@ -70,7 +70,7 @@ class ScriptInput(BaseModel):
     @field_validator("name")
     @classmethod
     def _plain_name(cls, name: str) -> str:
-        if problem := _input_name_problem(name):
+        if problem := input_name_problem(name):
             raise ValueError(problem)
         return name
 
@@ -91,7 +91,7 @@ class ScriptJob(BaseModel):
     @field_validator("name")
     @classmethod
     def _plain_name(cls, name: str) -> str:
-        if problem := _script_name_problem(name):
+        if problem := script_name_problem(name):
             raise ValueError(problem)
         return name
 
@@ -119,7 +119,7 @@ def resolve_script(request: ScriptRequest, script_text: str,
                    inputs: Mapping[str, bytes]) -> ScriptJob:
     """Check the script and its inputs against the limits and record each with its size and
     SHA-256. `inputs` holds the bytes of every file the [script] table names, and only those."""
-    if problem := _script_name_problem(request.file):
+    if problem := script_name_problem(request.file):
         raise InputError(problem)
     script_bytes = script_text.encode("utf-8")
     if len(script_bytes) > SCRIPT_MAX_BYTES:
@@ -130,7 +130,7 @@ def resolve_script(request: ScriptRequest, script_text: str,
                          f"script job takes at most {INPUTS_MAX_FILES} input files")
     seen: set[str] = set()
     for name in request.inputs:
-        if problem := _input_name_problem(name):
+        if problem := input_name_problem(name):
             raise InputError(problem)
         if name in seen:
             raise InputError(f"the input file {name} is named twice in the [script] table")
