@@ -363,8 +363,15 @@ def run_profile(profile: Profile, fetcher: Fetcher, runner: QcwRunner,
                             "finished_at": finished.isoformat(),
                             "wall_seconds": (finished - started).total_seconds(),
                             "parallel": parallel,
+                            "target": getattr(runner, "target", "local"),
+                            "devices": sorted(getattr(runner, "devices", None) or []) or None,
                             "jobs_run": getattr(runner, "jobs_run", 0),
                             "jobs_reused": getattr(runner, "jobs_reused", 0)}]
+    not_run = sorted(getattr(runner, "not_run", ()))
+    if not_run:
+        # Jobs a run with --devices left for another run: the results are partial until a run
+        # that includes their device has run them.
+        results["not_run"] = not_run
     results["environment"] = runner.environment
     return results
 

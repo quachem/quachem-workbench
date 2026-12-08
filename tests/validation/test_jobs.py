@@ -438,3 +438,52 @@ def test_a_job_that_passes_its_timeout_is_a_run_error_naming_the_job(tmp_path, w
                        timeout_s=1)
     with pytest.raises(JobRunError, match="ACONF/B_T r2scan-3c.*timeout of 1 s"):
         runner.run(_spec(water))
+
+
+def _device_spec(water, device):
+    return JobSpec.make("uv-vis-a0", f"water b3lyp gas {device}", water, task="single-point",
+                        method="b3lyp", device=device)
+
+
+def test_the_runner_submits_to_the_target_it_was_given(tmp_path, water, make_result):
+    qcw = FakeQcw(make_result(-76.4))
+    QcwRunner(tmp_path, "img", DIGEST, command=qcw, log=lambda m: None,
+              target="cluster").run(_spec(water))
+    assert qcw.calls[0][qcw.calls[0].index("--target") + 1] == "cluster"
+
+
+def test_with_devices_cpu_a_gpu_job_is_not_run_and_reads_as_failed_with_reason_not_run(
+        tmp_path, water, make_result):
+    qcw = FakeQcw(make_result(-76.4))
+    runner = QcwRunner(tmp_path, "img", DIGEST, command=qcw, log=lambda m: None,
+                       devices=frozenset({"cpu"}))
+    gpu = runner.run(_device_spec(water, "gpu"))
+    cpu = runner.run(_device_spec(water, "cpu"))
+    assert [c[c.index("run") + 1] for c in qcw.calls] == [
+        str(runner.folder(_device_spec(water, "cpu")) / "input.toml")]
+    assert gpu.status == "failed" and gpu.result is None
+    assert gpu.failure["reason"] == "not-run"
+    assert cpu.status == "completed"
+    assert runner.not_run == {"uv-vis-a0 water b3lyp gas gpu"}
+    assert (runner.jobs_run, runner.jobs_reused) == (1, 0)
+    assert not runner.folder(_device_spec(water, "gpu")).exists()
+
+
+def test_with_devices_cpu_a_saved_gpu_outcome_from_an_earlier_run_is_still_used(
+        tmp_path, water, make_result):
+    QcwRunner(tmp_path, "img", DIGEST, command=FakeQcw(make_result(-76.4)),
+              log=lambda m: None).run(_device_spec(water, "gpu"))
+    qcw = FakeQcw(make_result(-1.0))
+    runner = QcwRunner(tmp_path, "img", DIGEST, command=qcw, log=lambda m: None,
+                       devices=frozenset({"cpu"}))
+    outcome = runner.run(_device_spec(water, "gpu"))
+    assert outcome.status == "completed" and outcome.result.energy_hartree == -76.4
+    assert qcw.calls == [] and runner.not_run == set()
+
+
+def test_with_devices_cpu_a_job_that_names_no_device_runs(tmp_path, water, make_result):
+    qcw = FakeQcw(make_result(-76.4))
+    spec = JobSpec.make("a0", "water hf", water, task="single-point", method="hf")
+    outcome = QcwRunner(tmp_path, "img", DIGEST, command=qcw, log=lambda m: None,
+                        devices=frozenset({"cpu"})).run(spec)
+    assert outcome.status == "completed" and len(qcw.calls) == 1

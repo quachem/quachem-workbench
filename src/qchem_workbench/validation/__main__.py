@@ -5,6 +5,8 @@ Commands:
   check-shimanouchi  check the Shimanouchi transcription against the PDF's text layer
   run                run a profile's jobs through the workbench service and write
                      results-<profile>.json; --parallel N runs N jobs at once
+  (run --target NAME sends the jobs to a target configured in --service-home, such as a Slurm
+   cluster, and --devices cpu runs only the CPU jobs, leaving the others for a later run)
   (fetch and run take --uv-vis-b-only IDS: only UV-Vis tier B, for those molecules, to time a pilot,
    and --uv-vis-a-only: only UV-Vis tiers A0 and A1, with the profile's molecules and methods)
   report             write the report and results into docs/evidence/<date>-validation-<profile>/;
@@ -78,14 +80,30 @@ def _tiers(text: str) -> tuple[str, ...]:
     return tiers
 
 
+# The most jobs run --parallel runs at once on this computer, and the most it submits at once to
+# a target named with --target, whose own limit on jobs at once decides how many of them run.
+MAX_LOCAL_PARALLEL = 16
+MAX_TARGET_PARALLEL = 64
+DEVICES = ("cpu", "gpu")
+
+
 def _positive(text: str) -> int:
     try:
         value = int(text)
     except ValueError:
         value = 0
-    if not 1 <= value <= 16:
-        raise argparse.ArgumentTypeError(f"give a whole number from 1 to 16, not {text!r}")
+    if not 1 <= value <= MAX_TARGET_PARALLEL:
+        raise argparse.ArgumentTypeError(
+            f"give a whole number from 1 to {MAX_TARGET_PARALLEL}, not {text!r}")
     return value
+
+
+def _devices(text: str) -> frozenset[str]:
+    devices = frozenset(d.strip() for d in text.split(",") if d.strip())
+    unknown = sorted(devices - set(DEVICES))
+    if not devices or unknown:
+        raise argparse.ArgumentTypeError(f"name devices from {DEVICES}, not {text!r}")
+    return devices
 
 
 def _molecule_ids(text: str) -> tuple[str, ...]:
@@ -154,9 +172,25 @@ def main(argv: list[str] | None = None) -> int:
                      help="run again the jobs an earlier session saved as failed (by default "
                           "a saved failed job is reused, as a finished one is)")
     run.add_argument("--parallel", type=_positive, default=1, metavar="N",
-                     help="run N jobs at once on this computer (default 1, one at a time). The "
+                     help="run N jobs at once on this computer (default 1, one at a time, at "
+                          f"most {MAX_LOCAL_PARALLEL}). The "
                           "service runs N jobs at once with N jobs per GPU and gives each job "
-                          "the CPU threads divided by N; the results are the same as with 1")
+                          "the CPU threads divided by N; the results are the same as with 1. "
+                          "With --target, submit N jobs at once to that target (at most "
+                          f"{MAX_TARGET_PARALLEL}); the target's own limit on jobs at once "
+                          "decides how many of them run, and the rest wait in its queue")
+    run.add_argument("--target", default="local", metavar="NAME",
+                     help="send the jobs to this target, already configured in the service's "
+                          "data folder (--service-home), for example a Slurm cluster. Its own "
+                          "limits, polling and approval rules apply, and the session changes "
+                          "nothing about it; a job that needs approval there is cancelled and "
+                          "stops the run, so turn approval off for it first (default: local)")
+    run.add_argument("--devices", type=_devices, default=None, metavar="LIST",
+                     help="run only the jobs that ask for these devices (cpu, gpu, or both), "
+                          "for example --devices cpu on a target without a GPU. The other jobs "
+                          "are left for a later run in the same --runs folder, which reuses "
+                          "these; until then they read as failed and the results list them "
+                          "under not_run")
     run.add_argument("--service-home", type=Path, default=None,
                      help="data folder of the workbench service the jobs run through (default: "
                           "service-home inside --runs); a service already running there is used "
@@ -192,6 +226,11 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "run":
             from ..executors.local import LocalDockerExecutor
 
+            if args.target == "local" and args.parallel > MAX_LOCAL_PARALLEL:
+                print(f"error: --parallel above {MAX_LOCAL_PARALLEL} needs --target: this "
+                      "computer runs at most that many jobs at once", file=sys.stderr)
+                return 2
+
             try:
                 digest = LocalDockerExecutor(args.image).image_reference().digest
             except EngineUnavailable as exc:
@@ -199,15 +238,22 @@ def main(argv: list[str] | None = None) -> int:
                 return 4
             home = args.service_home or args.runs / "service-home"
             try:
-                with ServiceSession(home, args.image, parallel=args.parallel) as session:
+                with ServiceSession(home, args.image, parallel=args.parallel,
+                                    target=args.target) as session:
                     runner = QcwRunner(args.runs, args.image, digest, env=session.env,
-                                       retry_failed=args.retry_failed)
+                                       retry_failed=args.retry_failed, target=args.target,
+                                       devices=args.devices)
                     results = run_profile(_selected_profile(args), Fetcher(args.cache), runner,
                                           args.tiers, parallel=args.parallel)
             except ServiceError as exc:
                 print(f"error: {exc}", file=sys.stderr)
                 return 4
             print(f"wrote {write_results(results, args.runs)}")
+            if results.get("not_run"):
+                print(f"{len(results['not_run'])} jobs for other devices than "
+                      f"{', '.join(sorted(args.devices))} were left for another run in "
+                      f"{args.runs}; until it runs them their sections read as failed",
+                      file=sys.stderr)
             return _exit_for(results)
         elif args.command == "report":
             results = read_results(args.results)

@@ -34,6 +34,8 @@ INPUT_FILE = "input.toml"
 PROJECT_FOLDER = "validation-jobs"
 # qcw run exit codes: 0 every job completed, 3 a job failed. Both leave a result.
 _FINISHED_CODES = (0, 3)
+# The failure reason of a job that a run with --devices left for another run.
+NOT_RUN = "not-run"
 # Tier B jobs can run for hours, so a job is cut off only after two days by default.
 DEFAULT_TIMEOUT_S = 48 * 3600
 # How long a child that was sent Ctrl-C gets to cancel its own container before it is killed.
@@ -71,6 +73,12 @@ class JobSpec:
     calculation: tuple[tuple[str, object], ...]  # sorted (key, value) pairs of [calculation]
     # Sorted (key, value) pairs of [calculation.uv_vis], or None for a job without a UV-Vis step.
     uv_vis: tuple[tuple[str, object], ...] | None = None
+
+    @property
+    def device(self) -> str | None:
+        """The device the job asks for, or None when it names none."""
+        value = dict(self.calculation).get("device")
+        return None if value is None else str(value)
 
     @staticmethod
     def make(tier: str, label: str, molecule: Molecule | str, uv_vis: dict | None = None,
@@ -244,13 +252,19 @@ class QcwRunner:
     def __init__(self, runs_dir: Path, image: str, image_digest: str,
                  command: Callable[[list[str]], subprocess.CompletedProcess] | None = None,
                  log: Callable[[str], None] = print, timeout_s: float = DEFAULT_TIMEOUT_S,
-                 retry_failed: bool = False, env: dict | None = None, target: str = "local"):
+                 retry_failed: bool = False, env: dict | None = None, target: str = "local",
+                 devices: frozenset[str] | None = None):
         self.runs_dir = Path(runs_dir).resolve()
         self.image = image
         self.image_digest = image_digest
         self.timeout_s = timeout_s
         self.env = env
         self.target = target
+        # With ``devices`` (run --devices), a job that asks for another device is not run: it
+        # reads as failed with the reason NOT_RUN, unless an earlier session saved its outcome.
+        self.devices = devices
+        # The labels of those jobs, for the run's summary.
+        self.not_run: set[str] = set()
         self.children = Children()
         self.command = command or (lambda args: run_command(args, self.timeout_s, env=self.env,
                                                             children=self.children))
@@ -275,7 +289,8 @@ class QcwRunner:
     def run(self, spec: JobSpec) -> JobOutcome:
         outcome = self.reusable(spec)
         if outcome is not None:
-            if not self.ran(spec):
+            left = outcome.failure is not None and outcome.failure.get("reason") == NOT_RUN
+            if not left and not self.ran(spec):
                 with self._lock:
                     self.jobs_reused += 1
             return outcome
@@ -290,14 +305,23 @@ class QcwRunner:
         """The saved outcome of the job when it can be used without running the job, else None.
         Nothing is counted, so a planning pass (validation/parallel.py) can ask freely."""
         document = self._saved_document(self.folder(spec) / RUN_DOCUMENT)
-        if document is None:
-            return None
-        outcome = self._outcome(spec, document)
-        if outcome is None:
-            return None
-        if outcome.status == "failed" and self.retry_failed and not self.ran(spec):
-            return None
-        return outcome
+        outcome = None if document is None else self._outcome(spec, document)
+        if outcome is not None and (outcome.status == "completed" or not self.retry_failed
+                                    or self.ran(spec)):
+            return outcome
+        if not self.runs_here(spec):
+            with self._lock:
+                self.not_run.add(f"{spec.tier} {spec.label}")
+            return JobOutcome(spec, "failed", self.folder(spec), None, {
+                "reason": NOT_RUN, "message": f"this run runs only {', '.join(sorted(
+                    self.devices or ()))} jobs; a run with --devices including "
+                    f"{spec.device} runs it"})
+        return None
+
+    def runs_here(self, spec: JobSpec) -> bool:
+        """False when ``devices`` leaves out the device the job asks for. A job that names no
+        device runs wherever the target puts it."""
+        return self.devices is None or spec.device is None or spec.device in self.devices
 
     def execute(self, spec: JobSpec) -> JobOutcome:
         """Run the job with qcw run and save its document, whatever was saved before."""
