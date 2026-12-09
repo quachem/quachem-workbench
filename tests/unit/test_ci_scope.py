@@ -83,6 +83,7 @@ def test_a_change_runs_the_jobs_that_can_be_affected_by_it(tmp_path, changed, ex
     ("tests/engine/test_engine_image.py", "true"),
     ("scripts/engine-tests.sh", "true"),
     ("scripts/check_engine_layers.py", "true"),
+    ("scripts/engine_sources.py", "true"),
     (".github/workflows/engine-image.yml", "true"),
     (".github/scripts/free-disk.sh", "true"),
     ("web/app/src/App.tsx", "false"),

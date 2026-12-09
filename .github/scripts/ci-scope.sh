@@ -57,7 +57,7 @@ while IFS= read -r f; do
   esac
   case "$f" in
     container/engine/*|src/qchem_workbench/runner/*|src/qchem_workbench/core/*|tests/engine/*) engine=true ;;
-    scripts/engine-tests.sh|scripts/check_engine_layers.py) engine=true ;;
+    scripts/engine-tests.sh|scripts/check_engine_layers.py|scripts/engine_sources.py) engine=true ;;
     .github/workflows/engine-image.yml|.github/scripts/free-disk.sh) engine=true ;;
   esac
   case "$f" in

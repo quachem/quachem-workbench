@@ -81,3 +81,9 @@ def test_writing_the_section_into_notes_that_have_one_replaces_it_and_keeps_the_
     assert text.count("## Engine images") == 1
     assert "old table" not in text
     assert text.startswith("Release text.\n\n## Fixes\n\n- one\n\n## Engine images\n")
+
+
+def test_the_release_notes_name_the_source_bundle_attached_beside_the_record():
+    text = _script().release_notes(RECORD)
+    assert ("The source of the images' GPL, LGPL and MPL components and of their Ubuntu packages "
+            "is attached to this release as `engine-sources-0.6.0.tar.gz`.") in text

@@ -8,6 +8,8 @@ name: engine image
 #          check (scripts/check_engine_layers.py) on cpu, gpu, cpu-full and gpu-full
 #   arm64  the engine tests on the cpu image, the image tests on cpu-full, and the layer check on
 #          cpu and cpu-full (arm64 has no gpu image until GH200 support is added)
+# The amd64 job also builds the source bundle (scripts/engine_sources.py), which downloads every
+# source file and checks its SHA-256, so a source that disappears fails before a release needs it.
 # Pull requests read the release build cache when it exists and never write it.
 #
 # A release tag (v*), or a manual run naming one, publishes the images of the tag's
@@ -21,8 +23,10 @@ name: engine image
 #            the last variant, whose build holds every compiled stage
 #   publish  checks the shared layers of the images it is about to tag, from the diff IDs in their
 #            configs in the registry, creates each missing <ENGINE_VERSION>-<variant> tag from the
-#            per-architecture digests, writes engine-images.json from the registry, attaches it to
-#            the release and writes the Engine images section of the release notes
+#            per-architecture digests, writes engine-images.json from the registry, builds the
+#            source bundle engine-sources-<ENGINE_VERSION>.tar.gz, attaches both to the release and
+#            writes the Engine images section of the release notes. The bundle is deterministic,
+#            so a release that reuses an engine version attaches the same bytes again.
 
 on:
   pull_request:
@@ -110,6 +114,11 @@ jobs:
           done
           docker image inspect "${images[@]}" > "$RUNNER_TEMP/engine-images.json"
           python3 scripts/check_engine_layers.py "$RUNNER_TEMP/engine-images.json"
+      - name: Download and check the source of every component
+        if: matrix.arch == 'amd64'
+        run: |
+          python3 scripts/engine_sources.py bundle "$RUNNER_TEMP/engine-sources.tar.gz"
+          rm "$RUNNER_TEMP/engine-sources.tar.gz"
       - name: Disk used
         if: always()
         run: |
@@ -317,7 +326,11 @@ jobs:
           python3 scripts/engine_release_record.py record "$REPOSITORY" "$ENGINE_VERSION" \
             "$WORKBENCH_VERSION" > engine-images.json
           cat engine-images.json
-      - name: Attach the record and write the release notes section
+      - name: Build the source bundle
+        run: |
+          python3 scripts/engine_sources.py bundle "engine-sources-$ENGINE_VERSION.tar.gz" \
+            --version "$ENGINE_VERSION"
+      - name: Attach the record and the source bundle and write the release notes section
         run: |
           # The release is created after the tag is pushed (RELEASING.md, step 8).
           for attempt in $(seq 1 120); do
@@ -328,7 +341,7 @@ jobs:
             fi
             sleep 30
           done
-          gh release upload "$TAG" engine-images.json --clobber
+          gh release upload "$TAG" engine-images.json "engine-sources-$ENGINE_VERSION.tar.gz" --clobber
           gh release view "$TAG" --json body --jq .body > "$RUNNER_TEMP/notes.md"
           python3 scripts/engine_release_notes.py engine-images.json --notes "$RUNNER_TEMP/notes.md"
           gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
