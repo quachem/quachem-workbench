@@ -69,8 +69,8 @@ def test_installed_engine_packages_match_every_hashed_lock_of_the_image():
     for lock in LOCKS:
         pins.update(_locked(lock))
     # The build, core and test locks name 32 packages for Linux; the gpu lock adds 5, and the
-    # qmmm and materials locks add 3 and 11 for Python 3.12.
-    assert len(pins) == {"cpu": 32, "gpu": 37}[BASE] + (14 if FULL else 0)
+    # qmmm and materials locks add 4 and 11 for Python 3.12.
+    assert len(pins) == {"cpu": 32, "gpu": 37}[BASE] + (15 if FULL else 0)
     for name, locked in pins.items():
         assert version(name) == locked, name
 
