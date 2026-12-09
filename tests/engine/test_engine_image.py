@@ -14,12 +14,19 @@ from packaging.markers import Marker
 from .elf_calls import x86_64_calls_to
 
 ENGINE = Path(__file__).parents[2] / "container" / "engine"
-# The image's variant (cpu or gpu), which the Dockerfile writes.
+# The image's variant (cpu, gpu, cpu-full or gpu-full), which the Dockerfile writes. A full image
+# is its plain image (BASE) with the QM/MM and Materials add-on layers.
 VARIANT = Path("/opt/qcw/variant").read_text(encoding="utf-8").strip()
+BASE, FULL = VARIANT.removesuffix("-full"), VARIANT.endswith("-full")
+ADD_ONS = ["qmmm", "materials"] if FULL else []
 # The pins and hashed locks of the layers this image holds; the engine-test image adds test.lock.
-PINS = [ENGINE / "requirements.txt", *([ENGINE / "gpu.txt"] if VARIANT == "gpu" else [])]
+PINS = [ENGINE / name for name in ("requirements.txt", *(["gpu.txt"] if BASE == "gpu" else []),
+                                   *(f"{add_on}.txt" for add_on in ADD_ONS))]
 LOCKS = [ENGINE / name for name in ("build.lock", "requirements.lock", "test.lock",
-                                    *(["gpu.lock"] if VARIANT == "gpu" else []))]
+                                    *(["gpu.lock"] if BASE == "gpu" else []),
+                                    *(f"{add_on}.lock" for add_on in ADD_ONS))]
+# The packages of the add-on layers that a job imports.
+ADD_ON_MODULES = ("openmm", "pdbfixer", "openforcefields", "ase", "spglib", "matplotlib")
 # The pinned Ubuntu packages of this machine's image (scripts/apt-versions.sh).
 APT = ENGINE / {"x86_64": "apt-packages.txt",
                 "aarch64": "apt-packages-arm64.txt"}[platform.machine()]
@@ -59,15 +66,16 @@ def test_installed_engine_packages_match_every_hashed_lock_of_the_image():
     pins = {}
     for lock in LOCKS:
         pins.update(_locked(lock))
-    # The build, core and test locks name 32 packages for Linux; the gpu lock adds 5.
-    assert len(pins) == {"cpu": 32, "gpu": 37}[VARIANT]
+    # The build, core and test locks name 32 packages for Linux; the gpu lock adds 5, and the
+    # qmmm and materials locks add 3 and 11 for Python 3.12.
+    assert len(pins) == {"cpu": 32, "gpu": 37}[BASE] + (14 if FULL else 0)
     for name, locked in pins.items():
         assert version(name) == locked, name
 
 
 def test_the_cpu_image_installs_no_package_of_the_gpu_lock():
-    if VARIANT != "cpu":
-        pytest.skip("cpu image only")
+    if BASE != "cpu":
+        pytest.skip("cpu and cpu-full images only")
     lock = (ENGINE / "gpu.lock").read_text(encoding="utf-8")
     names = re.findall(r"^([A-Za-z0-9_.-]+)==", lock, flags=re.MULTILINE)
     assert len(names) == 5
@@ -78,17 +86,51 @@ def test_the_cpu_image_installs_no_package_of_the_gpu_lock():
         assert importlib.util.find_spec(module) is None, module
 
 
+def test_a_full_image_imports_the_add_ons_and_openmm_lists_its_cpu_platform():
+    if not FULL:
+        pytest.skip("full images only")
+    for module in ADD_ON_MODULES:
+        assert importlib.util.find_spec(module) is not None, module
+    found = subprocess.run(
+        [sys.executable, "-c", "import ase, pdbfixer, spglib; from openmm import Platform; "
+         "print(*(Platform.getPlatform(i).getName() for i in range(Platform.getNumPlatforms())))"],
+        capture_output=True, text=True)
+    assert found.returncode == 0, found.stderr
+    assert "CPU" in found.stdout.split()
+
+
+def test_a_full_image_runs_the_add_on_commands_with_the_image_python():
+    if not FULL:
+        pytest.skip("full images only")
+    found = subprocess.run(["/opt/venv/bin/ase", "--version"], capture_output=True, text=True)
+    assert found.returncode == 0, found.stderr
+    assert found.stdout.strip() == "ase-3.30.0"
+
+
+def test_a_plain_image_installs_no_package_of_the_add_on_locks():
+    if FULL:
+        pytest.skip("plain images only")
+    for add_on in ("qmmm", "materials"):
+        lock = (ENGINE / f"{add_on}.lock").read_text(encoding="utf-8")
+        for name in re.findall(r"^([A-Za-z0-9_.-]+)==", lock, flags=re.MULTILINE):
+            with pytest.raises(PackageNotFoundError):
+                version(name)
+    for module in ADD_ON_MODULES:
+        assert importlib.util.find_spec(module) is None, module
+
+
 def test_pip_check_finds_every_dependency_of_the_installed_packages():
     found = subprocess.run([sys.executable, "-m", "pip", "check"], capture_output=True, text=True)
     assert found.returncode == 0, found.stdout + found.stderr
 
 
-@pytest.mark.parametrize("lock", ["build.lock", "requirements.lock", "gpu.lock", "test.lock"])
+@pytest.mark.parametrize("lock", ["build.lock", "requirements.lock", "gpu.lock", "qmmm.lock",
+                                  "materials.lock", "test.lock"])
 def test_every_requirement_in_an_engine_lock_carries_a_sha256_hash(lock):
     joined = (ENGINE / lock).read_text(encoding="utf-8").replace("\\\n", " ")
     requirements = [line.strip() for line in joined.splitlines()
                     if line.strip() and not line.strip().startswith("#")]
-    assert len(requirements) >= 5
+    assert len(requirements) >= 4
     for line in requirements:
         assert "--hash=sha256:" in line, line
 
@@ -141,12 +183,12 @@ def test_home_and_the_cupy_cache_directory_are_writable():
 PATCH = ENGINE / "patches" / "libxc-host-memory-7.1.2.patch"
 RECORD = Path("/opt/qcw/engine-patches.json")
 NO_LIBXC = "the cpu image has no GPU4PySCF and no Libxc"
-has_libxc = pytest.mark.skipif(VARIANT == "cpu", reason=NO_LIBXC)
+has_libxc = pytest.mark.skipif(BASE == "cpu", reason=NO_LIBXC)
 
 
 @pytest.fixture
 def libxc_so() -> Path:
-    if VARIANT == "cpu":
+    if BASE == "cpu":
         pytest.skip(NO_LIBXC)
     return Path(distribution("pyscf").locate_file("")) / "gpu4pyscf/lib/deps/lib/libxc.so"
 
@@ -208,8 +250,8 @@ def test_the_image_records_the_patches_of_the_layers_it_holds():
     assert [e["name"] for e in _record()["patches"]] == {
         "cpu": ["pyscf-krylov-per-rhs-lindep"],
         "gpu": ["libxc-host-memory", "pyscf-krylov-per-rhs-lindep"],
-    }[VARIANT]
+    }[BASE]
 
 
 def test_the_gpu_image_is_built_for_x86_64_only():
-    assert VARIANT == "cpu" or platform.machine() == "x86_64"
+    assert BASE == "cpu" or platform.machine() == "x86_64"

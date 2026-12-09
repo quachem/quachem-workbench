@@ -7,7 +7,8 @@
 # QCW_ENGINE_TEST_TAG names the image (default qcw-engine-test:dev). Give each worktree its own
 # tag so parallel worktrees never test each other's image.
 # QCW_ENGINE_TARGET chooses the image under test: engine-gpu (the default on amd64) or
-# engine-cpu (the default on arm64, which has no gpu image yet). QCW_ENGINE_PLATFORM (for example
+# engine-cpu (the default on arm64, which has no gpu image yet), or the full images with the
+# QM/MM and Materials layers, engine-cpu-full and engine-gpu-full. QCW_ENGINE_PLATFORM (for example
 # linux/arm64) builds and runs the image for that platform; without it Docker uses this
 # machine's. QCW_ENGINE_BUILD_JOBS (2) sets the parallel compile jobs of the build.
 # Runs from all worktrees on this machine take turns through one lock, because they share the

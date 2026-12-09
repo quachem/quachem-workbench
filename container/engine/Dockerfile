@@ -5,14 +5,20 @@
 #   engine-cpu  the Ubuntu base (os-cpu), the core layer and a metadata layer
 #   engine-gpu  the CUDA devel base (os-gpu), the same core layer, the GPU layer and a metadata
 #               layer; built for amd64 only until arm64 GH200 support is added
+#   engine-cpu-full, engine-gpu-full  the layers of engine-cpu or engine-gpu, then the QM/MM and
+#               Materials add-on layers and their own metadata layer
 # The core layer is /opt/venv, built once on os-cpu with PySCF, its patch and the job runner, and
 # copied into each image with COPY --link, so it is the same layer in every image of one
 # architecture. The copy takes the whole /opt of the core stage, which holds only the venv, so
 # that the layer's /opt entry comes from the core stage too; a copy of /opt/venv alone gives /opt
 # the time of the export in Docker's own image store, and the layers then differ. The GPU layer holds GPU4PySCF, its Libxc wheel with the patched libxc.so, CuPy
 # and cuTENSOR, installed into an empty folder and copied into the core's site-packages. The
-# metadata layer holds /opt/qcw: the variant name (cpu or gpu), the merged patch record and the
-# sources the licences ask for. engine-test adds the test runner to the image ENGINE_TARGET names.
+# QM/MM layer holds OpenMM, PDBFixer and the OpenFF force fields, and the Materials layer ASE,
+# spglib and matplotlib; each is installed into an empty folder laid out as the image's root, so
+# that its copy holds the add-on's site-packages and its commands in /opt/venv/bin and every
+# folder entry of the layer comes from the add-on's stage. The metadata layer holds /opt/qcw: the
+# variant name (cpu, gpu, cpu-full or gpu-full), the merged patch record and the sources the
+# licences ask for. engine-test adds the test runner to the image ENGINE_TARGET names.
 #
 # BUILD_JOBS sets the parallel jobs of every compile, so a build on a 16 GB machine predicts the
 # CI build. SOURCE_DATE_EPOCH, when CI passes it, fixes the timestamps of the files that pip
@@ -193,6 +199,33 @@ RUN --mount=type=bind,source=container/engine/gpu.lock,target=/tmp/locks/gpu.loc
  && cp /libxc/libxc.so /gpu/gpu4pyscf/lib/deps/lib/libxc.so \
  && PYTHONPATH=/gpu pip check
 
+# The add-on layers of the full images: qmmm.lock and materials.lock, each installed into the
+# empty folder /addon as the files of /opt/venv. pip --target puts the commands in the target's
+# bin folder, which moves to /opt/venv/bin; their #! lines name /opt/venv/bin/python3, the
+# images' Python. The add-on locks hold no package that the core or GPU locks install
+# (tests/invariants/test_engine_lock_platforms.py), and pip check runs with the core packages
+# beside each add-on. PDBFixer is published only as an sdist, which pip builds with the core's
+# setuptools from build.lock. OpenMM is installed without its CUDA plugin extra, so it has its
+# Reference and CPU platforms; its OpenCL plugins are installed but load only where the image has
+# an OpenCL loader (libOpenCL.so.1), which no image holds yet.
+FROM core-packages AS qmmm-layer
+ARG SOURCE_DATE_EPOCH
+RUN --mount=type=bind,source=container/engine/qmmm.lock,target=/tmp/locks/qmmm.lock \
+    site=/addon/opt/venv/lib/python3.12/site-packages \
+ && pip install --no-cache-dir --require-hashes --no-deps --no-build-isolation --target "$site" \
+      -r /tmp/locks/qmmm.lock \
+ && mv "$site/bin" /addon/opt/venv/bin \
+ && PYTHONPATH="$site" pip check
+
+FROM core-packages AS materials-layer
+ARG SOURCE_DATE_EPOCH
+RUN --mount=type=bind,source=container/engine/materials.lock,target=/tmp/locks/materials.lock \
+    site=/addon/opt/venv/lib/python3.12/site-packages \
+ && pip install --no-cache-dir --require-hashes --no-deps --target "$site" \
+      -r /tmp/locks/materials.lock \
+ && mv "$site/bin" /addon/opt/venv/bin \
+ && PYTHONPATH="$site" pip check
+
 # The metadata layer of each image, which becomes /opt/qcw: the variant name, the patch record
 # of the layers the image holds and the sources kept beside them. Libxc's source, its patches and
 # its licence are kept in the gpu image, because Libxc is under the MPL 2.0 (docs/decisions.md).
@@ -213,6 +246,14 @@ record["patches"] += load("/core-records/engine-patches.json")["patches"]; \
 open("/out/engine-patches.json", "w").write(json.dumps(record) + "\n")' \
  && echo gpu > /out/variant \
  && chmod -R a+rX /out
+
+# The full images' metadata: the plain image's records with the full variant name. The add-ons
+# carry no patches.
+FROM records-cpu AS records-cpu-full
+RUN echo cpu-full > /out/variant
+
+FROM records-gpu AS records-gpu-full
+RUN echo gpu-full > /out/variant
 
 FROM os-cpu AS engine-cpu
 COPY --link --from=core /opt /opt
@@ -260,6 +301,59 @@ WORKDIR /bundle
 ENTRYPOINT ["python", "-m", "qchem_workbench.runner"]
 CMD ["/bundle"]
 
+# The full images repeat the plain images' layer instructions exactly, so that BuildKit builds
+# each shared layer once, and add the QM/MM and Materials layers before their metadata layer.
+FROM os-cpu AS engine-cpu-full
+COPY --link --from=core /opt /opt
+COPY --link --from=qmmm-layer /addon/ /
+COPY --link --from=materials-layer /addon/ /
+COPY --link --from=records-cpu-full /out /opt/qcw
+ARG PYSCF_COMMIT
+ARG PYSCF_KRYLOV_PATCH_SHA256
+LABEL org.quachem.engine.variant="cpu-full" \
+      org.qchem-workbench.pyscf-patch.name="pyscf-krylov-per-rhs-lindep" \
+      org.qchem-workbench.pyscf-patch.sha256="${PYSCF_KRYLOV_PATCH_SHA256}" \
+      org.qchem-workbench.pyscf-patch.source-commit="${PYSCF_COMMIT}"
+ENV PATH=/opt/venv/bin:$PATH \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    HOME=/home/qcw \
+    CUPY_CACHE_DIR=/cache/cupy
+USER 10001:10001
+WORKDIR /bundle
+ENTRYPOINT ["python", "-m", "qchem_workbench.runner"]
+CMD ["/bundle"]
+
+FROM os-gpu AS engine-gpu-full
+COPY --link --from=core /opt /opt
+COPY --link --from=gpu-layer /gpu /opt/venv/lib/python3.12/site-packages/
+COPY --link --from=qmmm-layer /addon/ /
+COPY --link --from=materials-layer /addon/ /
+COPY --link --from=records-gpu-full /out /opt/qcw
+ARG LIBXC_HOST_MEMORY_PATCH_SHA256
+ARG GPU4PYSCF_COMMIT
+ARG LIBXC_COMMIT
+ARG PYSCF_COMMIT
+ARG PYSCF_KRYLOV_PATCH_SHA256
+LABEL org.quachem.engine.variant="gpu-full" \
+      org.qchem-workbench.libxc-patch.name="libxc-host-memory" \
+      org.qchem-workbench.libxc-patch.sha256="${LIBXC_HOST_MEMORY_PATCH_SHA256}" \
+      org.qchem-workbench.libxc-patch.source-commit="${GPU4PYSCF_COMMIT}" \
+      org.qchem-workbench.libxc-patch.libxc-commit="${LIBXC_COMMIT}" \
+      org.qchem-workbench.pyscf-patch.name="pyscf-krylov-per-rhs-lindep" \
+      org.qchem-workbench.pyscf-patch.sha256="${PYSCF_KRYLOV_PATCH_SHA256}" \
+      org.qchem-workbench.pyscf-patch.source-commit="${PYSCF_COMMIT}"
+ENV PATH=/opt/venv/bin:$PATH \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    HOME=/home/qcw \
+    CUPY_CACHE_DIR=/cache/cupy
+USER 10001:10001
+WORKDIR /bundle
+ENTRYPOINT ["python", "-m", "qchem_workbench.runner"]
+CMD ["/bundle"]
+
+# The image under test: engine-cpu, engine-gpu, engine-cpu-full or engine-gpu-full.
 FROM ${ENGINE_TARGET} AS engine-test
 USER root
 RUN --mount=type=bind,source=container/engine/test.lock,target=/tmp/locks/test.lock \
