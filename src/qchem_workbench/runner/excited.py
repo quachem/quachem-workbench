@@ -109,14 +109,45 @@ _CHECK_GROUND_STATE = "Check the ground state: the structure, the charge and the
 
 
 def lr_eig_module(device: str):
-    """The engine module whose full-response solver (real_eig) calls
-    TDDFT_subspace_eigen_solver through its module-global name (PySCF 2.15.1
-    pyscf/tdscf/_lr_eig.py; GPU4PySCF 1.9.2 gpu4pyscf/tdscf/_lr_eig.py)."""
+    """The engine module of the TD Davidson solvers (eigh for TDA, real_eig for full response),
+    which read MAX_SPACE_INC and, in real_eig, TDDFT_subspace_eigen_solver through their
+    module-global names (PySCF 2.15.1 pyscf/tdscf/_lr_eig.py; GPU4PySCF 1.9.2
+    gpu4pyscf/tdscf/_lr_eig.py)."""
     if device == "cpu":
         from pyscf.tdscf import _lr_eig
     else:
         from gpu4pyscf.tdscf import _lr_eig
     return _lr_eig
+
+
+# The fewest Ritz vectors the Davidson solve of a TD calculation follows and expands in each
+# iteration: PySCF 2.15.1's MAX_SPACE_INC (pyscf/tdscf/_lr_eig.py), which the workbench applies
+# on both engines (davidson_space_inc).
+MIN_SPACE_INC = 20
+
+
+def davidson_space_inc(nstates: int) -> int:
+    """The MAX_SPACE_INC the step gives the engine's Davidson solver for nstates roots: twice the
+    roots, and at least MIN_SPACE_INC. Both engines' solvers follow max(nstates,
+    min(MAX_SPACE_INC, half the vector length)) Ritz vectors (eigh and real_eig in
+    pyscf/tdscf/_lr_eig.py and gpu4pyscf/tdscf/_lr_eig.py). GPU4PySCF 1.9.2 sets MAX_SPACE_INC
+    to None (pyscf/gpu4pyscf pull request 704), so its solver followed only the requested roots,
+    and a root whose Ritz value started above them was never expanded: benzene's bright E1u pair
+    was missing from GPU spectra (docs/evidence/2026-12-09-uv-vis-davidson-space). Twice the
+    roots is a workbench choice, provisional; at ten roots or fewer the value is PySCF's own."""
+    return max(MIN_SPACE_INC, 2 * nstates)
+
+
+@contextmanager
+def davidson_space(module, nstates: int):
+    """Sets `module.MAX_SPACE_INC` to davidson_space_inc(nstates) while the block runs, and
+    restores the engine's value afterwards, also after an error."""
+    original = module.MAX_SPACE_INC
+    module.MAX_SPACE_INC = davidson_space_inc(nstates)
+    try:
+        yield
+    finally:
+        module.MAX_SPACE_INC = original
 
 
 @dataclass
@@ -268,10 +299,12 @@ def run_excitations(mf, step: dict[str, ResolvedSetting], *, spin: Spin, nstates
     A − B, also when the engine then raised an error or ended without one."""
     td = _td(mf, step, spin)
     td.nstates = nstates
+    module = lr_eig_module(device)
     if step["approximation"].value == "tda":
-        td.kernel()
+        with davidson_space(module, nstates):
+            td.kernel()
     else:
-        with watch_subspace_solver(lr_eig_module(device)) as record:
+        with davidson_space(module, nstates), watch_subspace_solver(module) as record:
             try:
                 td.kernel()
             except Exception as exc:

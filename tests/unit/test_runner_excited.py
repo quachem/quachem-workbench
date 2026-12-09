@@ -7,6 +7,7 @@ from qchem_workbench.runner.excited import (
     UnstableReference,
     build_states,
     check_tda_lowest_root,
+    davidson_space_inc,
     engine_eps,
     orbital_pairs,
     watch_subspace_solver,
@@ -224,11 +225,13 @@ class _FakeLrEig:
     """A stand-in for the engines' _lr_eig module. Its subspace solver takes ω² of the
     subspace from `omega2` (one value per row of `a`) and, like the engines' function, drops
     the values at or below zero and returns the first `nroots` of the rest, or raises `error`.
-    `requested` records the nroots of each call."""
+    `requested` records the nroots of each call. MAX_SPACE_INC starts as GPU4PySCF 1.9.2's
+    None."""
 
     def __init__(self, omega2=(0.04, 0.09, 0.16, 0.25), error=None):
         self.omega2, self.error, self.requested = omega2, error, []
         self.TDDFT_subspace_eigen_solver = self.solve
+        self.MAX_SPACE_INC = None
 
     def solve(self, a, b, sigma, pi, nroots):
         self.requested.append(nroots)
@@ -385,13 +388,16 @@ class _FakeTd:
     subspace and 2 roots, through the module as real_eig does, and then returns the energies
     `e` (hartree). `fresh_start` sets what PySCF 2.15.1's real_eig does with a LinAlgError:
     True raises its RuntimeError, False restarts without an error, None lets the error out.
-    `calls_solver` False skips the solver, as a TD object that solves for ω² another way."""
+    `calls_solver` False skips the solver, as a TD object that solves for ω² another way.
+    `space_inc` records the module's MAX_SPACE_INC while the kernel runs."""
 
     def __init__(self, module, e=(0.2, 0.3), fresh_start=None, calls_solver=True, b=B_STABLE):
         self.module, self.energies, self.fresh_start, self.b = module, e, fresh_start, b
         self.calls_solver = calls_solver
+        self.space_inc = "not run"
 
     def kernel(self):
+        self.space_inc = self.module.MAX_SPACE_INC
         if self.calls_solver:
             try:
                 self.module.TDDFT_subspace_eigen_solver(SUBSPACE, self.b, None, None, 2)
@@ -518,6 +524,30 @@ def test_a_full_response_calculation_that_never_calls_the_subspace_solver_raises
 
 
 def test_non_finite_tda_energies_raise_an_engine_error(monkeypatch):
-    td = _FakeTd(None, e=(np.nan, 0.2), calls_solver=False)
+    module = _FakeLrEig()
+    td = _FakeTd(module, e=(np.nan, 0.2), calls_solver=False)
     with pytest.raises(RuntimeError, match="non-finite excitation energies"):
-        _run_with(monkeypatch, td, approximation="tda")
+        _run_with(monkeypatch, td, module, approximation="tda")
+
+
+@pytest.mark.parametrize("nstates,expected", [(1, 20), (8, 20), (10, 20), (11, 22), (53, 106)])
+def test_the_davidson_solver_follows_twice_the_roots_and_at_least_20(nstates, expected):
+    assert davidson_space_inc(nstates) == expected
+
+
+@pytest.mark.parametrize("approximation", ["tddft", "tda"])
+def test_the_td_solve_runs_with_the_workbench_space_increment_and_restores_the_engines(
+        monkeypatch, approximation):
+    module = _FakeLrEig()
+    td = _FakeTd(module, calls_solver=approximation == "tddft")
+    _run_with(monkeypatch, td, module, approximation=approximation)
+    assert td.space_inc == 20
+    assert module.MAX_SPACE_INC is None
+
+
+def test_the_engines_space_increment_is_restored_after_a_failed_td_solve(monkeypatch):
+    module = _FakeLrEig(error=RuntimeError("out of memory"))
+    module.MAX_SPACE_INC = 7
+    with pytest.raises(RuntimeError, match="out of memory"):
+        _run_with(monkeypatch, _FakeTd(module), module)
+    assert module.MAX_SPACE_INC == 7
