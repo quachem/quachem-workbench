@@ -196,7 +196,7 @@ export function ProvenancePanel({ job, out, labels = {} }: { job: JobOut; out: R
       <Facts>
         <dt>Workbench</dt><dd>{p.workbench_version}</dd>
         <dt>Engine</dt><dd>{Object.entries(p.engine_versions).map(([k, v]) => `${k} ${v}`).join(", ")}</dd>
-        <dt>Container image</dt><dd className="mono">{p.image.reference} ({p.image.digest})</dd>
+        <dt>Container image</dt><dd className="mono">{p.image.reference} ({p.image.digest}){p.engine_variant ? `, ${p.engine_variant} variant` : ""}</dd>
         <dt>Device</dt><dd>{p.device ?? "none"}{p.gpu ? `: ${p.gpu.name}, driver ${p.gpu.driver_version}` : ""}{p.gpu_mode === "synchronous" ? ", synchronous kernel launches" : ""}</dd>
         <dt>Target</dt><dd>{p.target}</dd>
         <dt>Route</dt><dd>{p.route === "cli" ? "command line" : "interface"}{p.actor ? `, actor ${p.actor}` : ""}</dd>

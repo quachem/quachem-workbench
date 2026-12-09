@@ -19,6 +19,10 @@ from .result import EnginePatch, GpuInfo
 # (pyscf/gpu4pyscf .github/workflows/pypi_wheel.yml, read 2026-11-23).
 MIN_COMPUTE_CAPABILITY = (7, 0)
 
+# The start of the probe's reason when the engine image has no GPU4PySCF (the cpu image);
+# no_gpu_reason() passes such a reason through unchanged.
+NO_GPU_SUPPORT = "this engine image has no GPU support"
+
 
 @dataclass(frozen=True)
 class GpuProbe:
@@ -67,6 +71,8 @@ def gpu_is_usable(gpu: GpuInfo | None) -> bool:
 def no_gpu_reason(gpu: GpuInfo | None, probe_reason: str | None) -> str:
     """Why no usable GPU is available, for a GPU that is missing or too old."""
     if gpu is None:
+        if probe_reason and probe_reason.startswith(NO_GPU_SUPPORT):
+            return probe_reason
         base = "no NVIDIA GPU was found"
         return f"{base} (probe: {probe_reason})" if probe_reason else base
     return (f"{gpu.name} has compute capability {gpu.compute_capability}; "

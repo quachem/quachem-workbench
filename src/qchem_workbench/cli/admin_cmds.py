@@ -98,6 +98,13 @@ def _print_target(t: dict) -> None:
     if t.get("image"):
         state = IMAGE_STATE_WORDS.get(t["image"]["state"], t["image"]["state"])
         typer.echo(f"  engine image {state}: {t['image']['message']}")
+        facts = (connection or {}).get("facts") or {}
+        if facts.get("arch") or t["image"].get("variant"):
+            variant = t["image"].get("variant") or "chosen once the target is checked"
+            typer.echo(f"  architecture {facts.get('arch') or 'not checked yet'}; image "
+                       f"variant {variant}")
+        if t["image"].get("variant_note"):
+            typer.echo(f"  {t['image']['variant_note']}")
     if slurm and not slurm.get("mem_per_job"):
         typer.echo(f"  warning: jobs ask Slurm for no memory, so each gets the cluster's "
                    f"default, which can be as little as 500 MB. Set it with: qcw targets set "
@@ -560,6 +567,11 @@ NoSshConfigOption = Annotated[bool, typer.Option("--no-ssh-config",
                                                  help="Do not read ~/.ssh/config")]
 StubOption = Annotated[bool, typer.Option("--stub", help="Run the stand-in engine, which needs "
                                                          "no image (demonstrations)")]
+ImageVariantOption = Annotated[str, typer.Option(
+    "--image-variant", help="The engine image: auto (chosen from the host's architecture and "
+                            "GPUs), cpu, gpu, or cpu-full or gpu-full with the QM/MM and "
+                            "Materials add-ons")]
+IMAGE_VARIANTS = ("auto", "cpu", "gpu", "cpu-full", "gpu-full")
 AutoReconnectOption = Annotated[bool, typer.Option(
     "--auto-reconnect", help="Reconnect by itself after a drop. Only for hosts that allow a "
                              "login with the key alone: an automatic attempt never answers a "
@@ -574,10 +586,12 @@ def _refuse_actor(actor: str | None, message: str, as_json: bool) -> None:
 
 
 def _remote(host, port, user, root, key, no_agent, no_ssh_config, modules, image,
-            auto_reconnect, poll_seconds=None, runtime="apptainer", slurm=None) -> dict:
+            auto_reconnect, poll_seconds=None, runtime="apptainer", slurm=None,
+            image_variant="auto") -> dict:
     remote = {"host": host, "port": port, "username": user, "remote_root": root,
               "identity_file": key, "use_agent": not no_agent,
               "use_ssh_config": not no_ssh_config, "modules": modules or [], "image": image,
+              "image_variant": image_variant,
               "auto_reconnect": auto_reconnect, "runtime": runtime, "slurm": slurm}
     if poll_seconds is not None:
         remote["poll_seconds"] = poll_seconds
@@ -634,6 +648,7 @@ def add_slurm(
                                                    "path (enroot) on the cluster; default: the "
                                                    "one qcw targets image build makes")] = None,
     stub: StubOption = False, auto_reconnect: AutoReconnectOption = False,
+    image_variant: ImageVariantOption = "auto",
     poll_seconds: Annotated[float | None, typer.Option(help="Seconds between checks of the "
                                                             "jobs, at least 120")] = None,
     delayed_handover: Annotated[str, typer.Option(
@@ -646,6 +661,8 @@ def add_slurm(
         fail("--delayed-handover is early or at-start", EXIT_INPUT, as_json)
     if runtime not in ("apptainer", "enroot"):
         fail("--runtime is apptainer or enroot", EXIT_INPUT, as_json)
+    if image_variant not in IMAGE_VARIANTS:
+        fail("--image-variant is auto, cpu, gpu, cpu-full or gpu-full", EXIT_INPUT, as_json)
     slurm = {"partition": partition, "account": account, "time_limit": time_limit,
              "mem_per_job": None if no_mem else mem, "gpus_per_job": gpus, "gpu_type": gpu_type,
              "extra_directives": directive or [],
@@ -655,7 +672,7 @@ def add_slurm(
             "cpus_per_job": cpus_per_job, "max_concurrent": max_concurrent,
             "remote": _remote(host, port, user, root, key, no_agent, no_ssh_config, module,
                               image, auto_reconnect, poll_seconds, runtime=runtime,
-                              slurm=slurm)}
+                              slurm=slurm, image_variant=image_variant)}
     _created(actor, as_json, body)
 
 
@@ -674,14 +691,18 @@ def add_ssh(
                                                      "for several")] = None,
     max_concurrent: Annotated[int, typer.Option(help="Jobs at once")] = 1,
     stub: StubOption = False, auto_reconnect: AutoReconnectOption = False,
+    image_variant: ImageVariantOption = "auto",
     as_json: JsonOption = False, actor: ActorOption = None,
 ) -> None:
     if runtime not in ("docker", "apptainer"):
         fail("--runtime is docker or apptainer", EXIT_INPUT, as_json)
+    if image_variant not in IMAGE_VARIANTS:
+        fail("--image-variant is auto, cpu, gpu, cpu-full or gpu-full", EXIT_INPUT, as_json)
     body = {"name": name, "kind": "ssh", "engine": "stub" if stub else "real",
             "max_concurrent": max_concurrent,
             "remote": _remote(host, port, user, root, key, no_agent, no_ssh_config, module,
-                              image, auto_reconnect, runtime=runtime)}
+                              image, auto_reconnect, runtime=runtime,
+                              image_variant=image_variant)}
     _created(actor, as_json, body)
 
 
@@ -819,17 +840,25 @@ def automation_check(name: Annotated[str, typer.Argument(help="Target name")],
     emit(document("qcw.target.v1", target=target), as_json, lambda: _print_target(target))
 
 
-@image_app.command("build", help="Put the local engine image on a remote target over your "
-                   "login, in the background; qcw targets show follows it. On a cluster the "
-                   "build (apptainer build, or mksquashfs for enroot) runs as a Slurm job. "
-                   "Example: qcw targets image build hpc")
+@image_app.command("build", help="Put the engine image on a remote target over your login, "
+                   "in the background; qcw targets show follows it. The target downloads the "
+                   "published image for its architecture from GHCR where it can; otherwise the "
+                   "local image is uploaded. On a cluster the build (apptainer, or mksquashfs "
+                   "for enroot) runs as a Slurm job. Example: qcw targets image build hpc")
 def image_build(name: Annotated[str, typer.Argument(help="Target name")],
                 image: Annotated[str | None, typer.Option(
-                    help="Local engine image; default: the `engine_image` setting")] = None,
+                    help="Local engine image to upload when the target cannot download the "
+                         "published one; default: the `engine_image` setting")] = None,
+                variant: Annotated[str, typer.Option(
+                    help="The image variant: auto (the target's image_variant setting, or "
+                         "chosen from its architecture and GPUs), cpu, gpu, or cpu-full or "
+                         "gpu-full with the QM/MM and Materials add-ons")] = "auto",
                 as_json: JsonOption = False, actor: ActorOption = None) -> None:
+    if variant not in IMAGE_VARIANTS:
+        fail("--variant is auto, cpu, gpu, cpu-full or gpu-full", EXIT_INPUT, as_json)
     client = common.service(actor, as_json)
     target = api(as_json, lambda: client.post(f"/targets/{quote(name, safe='')}/image",
-                                              {"image": image}))
+                                              {"image": image, "variant": variant}))
     emit(document("qcw.target.v1", target=target), as_json,
          lambda: typer.echo(target["image"]["message"]))
 

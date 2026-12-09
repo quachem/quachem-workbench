@@ -6,6 +6,17 @@
 #
 # QCW_ENGINE_TEST_TAG names the image (default qcw-engine-test:dev). Give each worktree its own
 # tag so parallel worktrees never test each other's image.
+# QCW_ENGINE_TARGET chooses the image under test: engine-gpu (the default on amd64) or
+# engine-cpu (the default on arm64, which has no gpu image yet), or the full images with the
+# QM/MM and Materials layers, engine-cpu-full and engine-gpu-full. QCW_ENGINE_PLATFORM (for example
+# linux/arm64) builds and runs the image for that platform; without it Docker uses this
+# machine's. QCW_ENGINE_BUILD_JOBS (2) sets the parallel compile jobs of the build.
+# QCW_ENGINE_CACHE_FROM, when set, goes to docker build --cache-from (for example
+# type=registry,ref=ghcr.io/quachem/engine:buildcache-amd64). When the script cannot read that
+# registry cache, for example before the first release publishes it, it says so and builds
+# without the cache.
+# The image is loaded into Docker (--load), so the script also works with a buildx builder in a
+# container (BUILDX_BUILDER), which the release workflow uses.
 # Runs from all worktrees on this machine take turns through one lock, because they share the
 # GPU and its memory. The lock is a directory under the system temporary folder; a run that
 # finds it held waits, and it reports which process holds it.
@@ -23,7 +34,24 @@ done
 echo "pid $$ in $PWD" > "$lock/owner"
 trap 'rm -rf "$lock"' EXIT
 
-docker build -f container/engine/Dockerfile --target engine-test -t "$tag" .
+platform_args=()
+if [ -n "${QCW_ENGINE_PLATFORM:-}" ]; then platform_args=(--platform "$QCW_ENGINE_PLATFORM"); fi
+case "${QCW_ENGINE_PLATFORM:-$(docker version --format '{{.Server.Arch}}')}" in
+  *arm64*|*aarch64*) target="${QCW_ENGINE_TARGET:-engine-cpu}" ;;
+  *) target="${QCW_ENGINE_TARGET:-engine-gpu}" ;;
+esac
+cache_args=()
+if [ -n "${QCW_ENGINE_CACHE_FROM:-}" ]; then
+  cache_ref="$(printf '%s' "$QCW_ENGINE_CACHE_FROM" | sed -n 's/.*type=registry.*ref=\([^,]*\).*/\1/p')"
+  if [ -n "$cache_ref" ] && ! docker buildx imagetools inspect "$cache_ref" >/dev/null 2>&1; then
+    echo "engine-tests: the build cache $cache_ref cannot be read; building without it" >&2
+  else
+    cache_args=(--cache-from "$QCW_ENGINE_CACHE_FROM")
+  fi
+fi
+docker build -f container/engine/Dockerfile --target engine-test -t "$tag" "${platform_args[@]}" \
+  --load "${cache_args[@]}" --build-arg ENGINE_TARGET="$target" \
+  --build-arg BUILD_JOBS="${QCW_ENGINE_BUILD_JOBS:-2}" .
 gpu_args=()
 if command -v nvidia-smi >/dev/null 2>&1; then gpu_args=(--gpus all); fi
 repo="$PWD"
@@ -33,7 +61,7 @@ for arg in "$@"; do
   case "$arg" in tests/*) paths=() ;; esac
 done
 digest="$(docker image inspect --format '{{.Id}}' "$tag")"
-MSYS_NO_PATHCONV=1 docker run --rm "${gpu_args[@]}" --network none \
+MSYS_NO_PATHCONV=1 docker run --rm "${platform_args[@]}" "${gpu_args[@]}" --network none \
   -v "$repo":/repo -w /repo -e OMP_NUM_THREADS="$(nproc)" \
   -e QCW_IMAGE_REFERENCE="$tag" -e QCW_IMAGE_DIGEST="$digest" \
   "$tag" python -m pytest -p no:cacheprovider "${paths[@]}" "$@"

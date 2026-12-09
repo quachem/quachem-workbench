@@ -5,8 +5,29 @@
 # output/apptainer-argv.txt, sleeps for the seconds that the image file names in a line
 # "sleep=<n>" (none when it names none), and exits with the status that it names in a line
 # "exit=<n>" (0 when it names none).
+#
+# For image builds (remote/images.py) it also takes `build --force <sif> docker-archive://<tar>`,
+# which writes a stand-in SIF naming the archive, and `pull --disable-cache <sif> docker://<ref>`,
+# which fails with the network error Apptainer prints on a node without internet access, as the
+# test cluster's nodes stand for.
 set -u
-if [ "${1:-}" != "run" ]; then echo "apptainer-shim: only 'run' is supported" >&2; exit 64; fi
+case "${1:-}" in
+  build)
+    if [ "${2:-}" != --force ] || [ $# -ne 4 ] || [ "${4#docker-archive://}" = "$4" ]; then
+      echo "apptainer-shim: expected build --force <sif> docker-archive://<tar>" >&2; exit 64
+    fi
+    tar="${4#docker-archive://}"
+    [ -f "$tar" ] || { echo "apptainer-shim: archive $tar not found" >&2; exit 65; }
+    echo "stand-in SIF built from $tar" > "$3"
+    exit 0;;
+  pull)
+    if [ "${2:-}" != --disable-cache ] || [ $# -ne 4 ] || [ "${4#docker://}" = "$4" ]; then
+      echo "apptainer-shim: expected pull --disable-cache <sif> docker://<ref>" >&2; exit 64
+    fi
+    echo "FATAL: While making image from oci registry: failed to get checksum for ${4}: dial tcp: lookup ghcr.io: no such host" >&2
+    exit 255;;
+esac
+if [ "${1:-}" != "run" ]; then echo "apptainer-shim: only run, build and pull are supported" >&2; exit 64; fi
 shift
 bundle="" image="" args=("$@")
 while [ $# -gt 0 ]; do

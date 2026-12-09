@@ -1480,9 +1480,9 @@ def test_no_api_operation_is_both_browser_only_and_editor_window_only():
 
 # Launches that may start a child without hidden_window_options, each with its reason.
 _WINDOW_ALLOWED = {
-    ("cli/main.py", "engine_build"): "qcw engine build runs only in the researcher's own "
-    "terminal, where docker build shares that terminal's console, so Ctrl+C reaches it and no "
-    "new window opens",
+    ("cli/main.py", "_stream_docker"): "qcw engine build runs only in the researcher's own "
+    "terminal, where docker pull or docker build shares that terminal's console, so Ctrl+C "
+    "reaches it and no new window opens",
     ("validation/jobs.py", "run_command"): "the validation suite runs in the researcher's own "
     "terminal and starts qcw run in a new process group that shares that terminal's console, so "
     "that CTRL_BREAK reaches qcw run and it cancels its jobs; CREATE_NO_WINDOW would give the "
@@ -1584,13 +1584,17 @@ def test_on_windows_no_child_process_of_the_service_opens_a_console_window():
     # The check found every launch site the workbench has; a new one is added here on purpose.
     assert sites == {("cli/client.py", "start_detached"),
                      ("cli/interface_build.py", "ensure_current"),
-                     ("cli/main.py", "engine_build"),
+                     ("cli/main.py", "_docker_text"),
+                     ("cli/main.py", "_stream_docker"),
                      ("executors/local.py", "_default_runner"),
                      ("remote/images.py", "_check_disk"),
                      ("remote/images.py", "_export_local"),
                      ("remote/images.py", "_image_environment"),
                      ("remote/images.py", "_local_image_id"),
-                     ("remote/images.py", "_write_local"),
+                     ("remote/images.py", "_local_arch"),
+                     ("remote/images.py", "_local_variant"),
+                     ("remote/images.py", "_pull_local"),
+                     ("remote/images.py", "_run_stoppable"),
                      ("runner/device.py", "probe_gpu_detailed"),
                      ("service/autostart.py", "apply_plan"),
                      ("service/inhibit.py", "_set_active"),

@@ -14,6 +14,16 @@ from ..core.calculation import Task
 from ..core.gpu import GpuProbe, calculation_wants_gpu, parse_probe_output
 from ..core.methods import METHODS
 from ..core.processes import hidden_window_options
+from .arch import (
+    VARIANT_FORMAT,
+    full_variant,
+    job_kind,
+    layers_message,
+    normalise_arch,
+    read_variant,
+    required_layers,
+    variant_layers,
+)
 from .base import (
     Allocation,
     Capacity,
@@ -24,6 +34,13 @@ from .base import (
     Submission,
     SubmissionFailed,
     read_bundle_progress,
+)
+from .release_images import (
+    PULLED_FORMAT,
+    ReleaseRecordError,
+    check_pulled,
+    find_image,
+    this_release_record,
 )
 
 CommandRunner = Callable[[list[str]], subprocess.CompletedProcess]
@@ -132,7 +149,10 @@ class LocalDockerExecutor(ExecutorDefaults):
 
     def __init__(self, image: str, docker: str = "docker", gpus: bool | None = None,
                  cpus: int | None = None, command_runner: CommandRunner | None = None,
-                 run_as: str | None | object = _HOST_DEFAULT, cache_volume: str = CACHE_VOLUME):
+                 run_as: str | None | object = _HOST_DEFAULT, cache_volume: str = CACHE_VOLUME,
+                 release_record: Callable[[], dict] = this_release_record):
+        """release_record gives the release record from which a job that needs add-on layers
+        missing from `image` downloads the -full image."""
         if cpus is not None and cpus < 1:
             raise ValueError(f"cpus must be at least 1 (got {cpus})")
         self.image = image
@@ -143,6 +163,7 @@ class LocalDockerExecutor(ExecutorDefaults):
         self._run = command_runner or _default_runner
         self.run_as = default_run_as() if run_as is _HOST_DEFAULT else run_as
         self.cache_volume = cache_volume
+        self._release_record = release_record
         self._cache_ready = False
         self._cache_lock = threading.Lock()
         self.last_error: str | None = None
@@ -170,21 +191,82 @@ class LocalDockerExecutor(ExecutorDefaults):
                 "back.")
         return proc
 
-    def image_reference(self) -> EngineImage:
-        proc = self._docker("image", "inspect", "--format", "{{.Id}}", self.image)
+    def image_reference(self, image: str | None = None) -> EngineImage:
+        """The ID of `image` (by default the executor's image) in the local daemon."""
+        image = image or self.image
+        proc = self._docker("image", "inspect", "--format", "{{.Id}}", image)
         if proc.returncode != 0:
             detail = proc.stderr.strip()
             raise EngineUnavailable(
-                f"The engine image {self.image} was not found"
+                f"The engine image {image} was not found"
                 + (f" ({detail})" if detail else "") + ". Build it with: qcw engine build"
             )
         digest = proc.stdout.strip()
         if not DIGEST_PATTERN.fullmatch(digest):
             raise EngineUnavailable(
-                f"Docker did not report an image ID for {self.image} (got {digest!r}). "
+                f"Docker did not report an image ID for {image} (got {digest!r}). "
                 "Build the image with: qcw engine build"
             )
-        return EngineImage(reference=self.image, digest=digest)
+        return EngineImage(reference=image, digest=digest)
+
+    def _variant(self, image: str) -> str | None:
+        """The variant label of a local image; None when the image or its label is missing."""
+        proc = self._docker("image", "inspect", "--format", VARIANT_FORMAT, image)
+        return read_variant(proc.stdout) if proc.returncode == 0 else None
+
+    def image_for(self, bundle: JobBundle) -> str:
+        """The image the job runs on: the executor's image, unless the job needs add-on layers
+        it lacks. Then the -full image of the same device runs, tagged
+        qcw-engine:<ENGINE_VERSION>-<variant>-<arch>, downloaded from the release record when
+        this computer does not have it yet. A job whose image cannot be had fails before it
+        starts. An image without a variant label counts as the plain image of this computer's
+        device."""
+        from .. import ENGINE_VERSION
+
+        layers = required_layers(job_kind(bundle))
+        if not layers:
+            return self.image
+        variant = self._variant(self.image) or ("gpu" if self.gpus else "cpu")
+        if layers <= variant_layers(variant):
+            return self.image
+        full = full_variant(variant)
+        version = self._docker("version", "--format", "{{.Server.Arch}}")
+        if version.returncode != 0:
+            raise EngineUnavailable(f"docker version failed: {version.stderr.strip()}")
+        try:
+            arch = normalise_arch(version.stdout)
+        except ValueError as exc:
+            raise SubmissionFailed(str(exc)) from None
+        tag = f"qcw-engine:{ENGINE_VERSION}-{full}-{arch}"
+        if layers <= variant_layers(self._variant(tag) or "cpu"):
+            return tag
+        try:
+            self._pull(full, arch, tag)
+        except ReleaseRecordError as exc:
+            lacking = layers_message(layers, variant, "this computer's")
+            reason = str(exc).rstrip(".")
+            raise SubmissionFailed(
+                f"{lacking}, and the {full} image could not be downloaded: {reason}. Get it "
+                f"with: qcw engine build --variant {full} --tag {tag}") from None
+        return tag
+
+    def _pull(self, variant: str, arch: str, tag: str) -> None:
+        """Pull `variant` for `arch` by the manifest digest that the release record gives, check
+        it as qcw engine build does, and tag it `tag`. Raises ReleaseRecordError."""
+        image = find_image(self._release_record(), arch, variant)
+        _report(f"downloading the {variant} image for {arch}: {image.tag_reference}")
+        reference = image.pull_reference
+        pulled = self._docker("pull", "--platform", image.platform, reference)
+        if pulled.returncode != 0:
+            raise ReleaseRecordError(f"docker pull {reference} failed: {pulled.stderr.strip()}")
+        inspected = self._docker("image", "inspect", "--format", PULLED_FORMAT, reference)
+        if inspected.returncode != 0:
+            raise ReleaseRecordError(f"docker image inspect {reference} failed: "
+                                     f"{inspected.stderr.strip()}")
+        check_pulled(image, inspected.stdout, tag)
+        tagged = self._docker("tag", reference, tag)
+        if tagged.returncode != 0:
+            raise ReleaseRecordError(f"docker tag {tag} failed: {tagged.stderr.strip()}")
 
     def _cpu_count(self) -> int:
         """The CPUs Docker can use. Under Docker Desktop this is the virtual machine's count,
@@ -220,12 +302,12 @@ class LocalDockerExecutor(ExecutorDefaults):
 
     def build_run_command(self, bundle_dir: Path, name: str, *, gpus: bool,
                           cpus: int | None = None, gpu_device: str = "all",
-                          job_id: str | None = None) -> list[str]:
+                          job_id: str | None = None, image: str | None = None) -> list[str]:
         # The runner records the tag and the image ID in the result, and docker runs the image
         # by that ID, so the image that runs is the one recorded even if the tag moves. The ID
         # comes from the local daemon, so a missing image raises EngineUnavailable before any
         # container is created.
-        image = self.image_reference()
+        image = self.image_reference(image)
         threads = cpus if cpus is not None else self._cpu_count()
         cmd = [self.docker, "run", "-d", "--name", name, "--network", "none"]
         if job_id is not None:
@@ -326,11 +408,13 @@ class LocalDockerExecutor(ExecutorDefaults):
         bundle = JobBundle.read(Path(bundle_dir))
         name = handle_for(bundle.job_id)
         alloc = allocation or Allocation(cpus=self._cpu_count(), gpu_device="all")
+        image = self.image_for(bundle)
         self._ensure_cache_volume()
         gpus = (alloc.gpu_device is not None and self.gpus and wants_gpu(bundle)
                 and not (self.gpu_runtime_missing and can_fall_back_to_cpu(bundle)))
         cmd = self.build_run_command(bundle_dir, name, gpus=gpus, cpus=alloc.cpus,
-                                     gpu_device=alloc.gpu_device or "all", job_id=bundle.job_id)
+                                     gpu_device=alloc.gpu_device or "all", job_id=bundle.job_id,
+                                     image=image)
         proc = self._docker(*cmd[1:])
         if proc.returncode == 0:
             return Submission(job_id=bundle.job_id, handle=name)

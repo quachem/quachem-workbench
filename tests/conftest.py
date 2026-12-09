@@ -784,21 +784,32 @@ ENROOT_ENVIRONMENT = ("PATH=/opt/venv/bin:/usr/local/cuda/bin:/usr/bin:/bin\n"
 
 
 def local_docker(archive: bytes, saved: list | None = None, size: int | None = None,
-                 save_waits=None, env: list | None = None):
+                 save_waits=None, env: list | None = None, variant: str | None = None,
+                 arch: str = "amd64", registry: dict | None = None):
     """A stand-in for the local docker CLI: `image inspect` gives IMAGE_ID for --format
-    {{.Id}}, the image's size for --format {{.Size}} (len(archive) unless size is given) and
-    `env` (ENGINE_ENV by default) for --format {{json .Config.Env}}. `save -o FILE` and `export
+    {{.Id}}, the image's size for --format {{.Size}} (len(archive) unless size is given),
+    `env` (ENGINE_ENV by default) for --format {{json .Config.Env}} and `variant` (no value by
+    default) for the variant label. `save -o FILE` and `export
     -o FILE CONTAINER` write `archive` to FILE, as docker save and docker export do; `create`
     prints a container ID and `rm` succeeds. `saved` collects the archive paths and `calls` on
     the returned function every command. `run.popen` stands in for subprocess.Popen, which runs
     docker save and docker export: with save_waits (a threading.Event) the command goes on
-    until the event is set or the process is killed."""
+    until the event is set or the process is killed. The local image is for `arch`. `pull
+    --platform P REF` (through popen) gets registry[REF], an (image ID, architecture, variant)
+    triple, and fails for any other REF; `tag` gives an image a second name, and `image inspect`
+    of a pulled or tagged name reports that image."""
     import json
     import subprocess
+
+    from qchem_workbench.executors.arch import VARIANT_FORMAT
 
     class Popen:
         def __init__(self, args, **kwargs):
             run.calls.append(list(args))
+            self.args = list(args)
+            if args[1] == "pull":
+                self.path, self.returncode, self.killed = None, None, False
+                return
             assert args[1:3] in (["save", "-o"], ["export", "-o"])
             self.path, self.returncode, self.killed = Path(args[3]), None, False
 
@@ -809,6 +820,14 @@ def local_docker(archive: bytes, saved: list | None = None, size: int | None = N
             if self.killed:
                 self.returncode = -9
                 return "", "killed"
+            if self.path is None:  # docker pull
+                reference = self.args[-1]
+                if reference not in (registry or {}):
+                    self.returncode = 1
+                    return "", "Error response from daemon: manifest unknown"
+                images[reference] = registry[reference]
+                self.returncode = 0
+                return "", ""
             self.path.write_bytes(archive)
             if saved is not None:
                 saved.append(self.path)
@@ -818,16 +837,30 @@ def local_docker(archive: bytes, saved: list | None = None, size: int | None = N
         def kill(self):
             self.killed = True
 
+    images: dict[str, tuple[str, str, str | None]] = {}
+
     def run(args, **kwargs):
         run.calls.append(list(args))
+        if args[1:3] == ["image", "inspect"] and args[5] in images:
+            image_id, image_arch, image_variant = images[args[5]]
+            out = {"{{.Id}}": image_id, "{{.Architecture}}": image_arch,
+                   "{{.Id}} {{.Architecture}}": f"{image_id} {image_arch}",
+                   VARIANT_FORMAT: image_variant or "<no value>",
+                   "{{json .Config.Env}}": json.dumps(ENGINE_ENV if env is None else env),
+                   }.get(args[4], str(len(archive) if size is None else size))
+            return subprocess.CompletedProcess(args, 0, stdout=out + "\n", stderr="")
         if args[1:3] == ["image", "inspect"]:
-            out = {"{{.Id}}": IMAGE_ID,
-                   "{{json .Config.Env}}": json.dumps(ENGINE_ENV if env is None else env)
+            out = {"{{.Id}}": IMAGE_ID, "{{.Architecture}}": arch,
+                   "{{json .Config.Env}}": json.dumps(ENGINE_ENV if env is None else env),
+                   VARIANT_FORMAT: variant or "<no value>",
                    }.get(args[4], str(len(archive) if size is None else size))
             return subprocess.CompletedProcess(args, 0, stdout=out + "\n", stderr="")
         if args[1] == "create":
             return subprocess.CompletedProcess(args, 0, stdout="f" * 64 + "\n", stderr="")
         if args[1] == "rm":
+            return subprocess.CompletedProcess(args, 0, stdout="", stderr="")
+        if args[1] == "tag":
+            images[args[3]] = images.get(args[2], (IMAGE_ID, arch, variant))
             return subprocess.CompletedProcess(args, 0, stdout="", stderr="")
         assert args[1:3] == ["save", "-o"]
         Path(args[3]).write_bytes(archive)

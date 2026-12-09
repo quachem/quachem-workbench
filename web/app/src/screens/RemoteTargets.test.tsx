@@ -89,6 +89,24 @@ describe("the remote-target form", () => {
     expect(create.mock.calls[0]?.[0].remote?.runtime).toBe("enroot");
   });
 
+  it("offers the engine image variants and sends the choice", async () => {
+    const api = new MockWorkbench();
+    const create = vi.spyOn(api, "createTarget");
+    const user = userEvent.setup();
+    render(<ApiProvider api={api}><QueryClientProvider client={new QueryClient()}>
+      <AddRemoteTarget framed /></QueryClientProvider></ApiProvider>);
+    const image = screen.getByRole("group", { name: "Engine image" });
+    expect(within(image).getAllByRole("radio").map((r) => (r as HTMLInputElement).checked)).toEqual([true, false, false, false, false]);
+    await user.click(within(image).getByRole("radio", { name: /CPU with add-ons/ }));
+    await user.type(screen.getByLabelText("Name"), "hpc2");
+    await user.type(screen.getByLabelText("Host"), "login.example.org");
+    await user.type(screen.getByLabelText("Your user name there"), "you");
+    await user.type(screen.getByLabelText("The workbench's folder there"), "/home/you/qcw");
+    await user.click(screen.getByRole("button", { name: "Add target" }));
+    await waitFor(() => expect(create).toHaveBeenCalled());
+    expect(create.mock.calls[0]?.[0].remote?.image_variant).toBe("cpu-full");
+  });
+
   it("offers Docker and Apptainer for a workstation", async () => {
     const user = userEvent.setup();
     render(<ApiProvider api={new MockWorkbench()}><QueryClientProvider client={new QueryClient()}>

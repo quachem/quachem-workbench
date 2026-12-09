@@ -1,6 +1,7 @@
 import hashlib
 import json
 import re
+from importlib.metadata import PackageNotFoundError
 from pathlib import Path
 
 import pytest
@@ -255,3 +256,31 @@ def test_the_repository_pyscf_patch_has_the_sha256_the_dockerfile_pins():
     pinned = re.search(r"ARG PYSCF_KRYLOV_PATCH_SHA256=([0-9a-f]{64})", dockerfile).group(1)
     patch = ENGINE / "patches" / "pyscf-krylov-per-rhs-lindep-2.15.1.patch"
     assert hashlib.sha256(patch.read_bytes()).hexdigest() == pinned
+
+
+class _FakeDist:
+    def __init__(self, site: Path):
+        self.site = site
+
+    def locate_file(self, path):
+        return self.site / path
+
+
+def test_the_patch_record_is_checked_without_the_libxc_wheel_installed(tmp_path, monkeypatch):
+    from qchem_workbench.runner import patches
+
+    site = tmp_path / "site"
+    (site / "pyscf" / "lib").mkdir(parents=True)
+    (site / "pyscf" / "lib" / "linalg_helper.py").write_bytes(b"patched\n")
+    path = tmp_path / "engine-patches.json"
+    path.write_text(record(dict(PYSCF_ENTRY, library="pyscf/lib/linalg_helper.py",
+                                library_sha256=hashlib.sha256(b"patched\n").hexdigest())),
+                    encoding="utf-8")
+
+    def only_pyscf(name):
+        if name != "pyscf":
+            raise PackageNotFoundError(name)
+        return _FakeDist(site)
+
+    monkeypatch.setattr(patches, "distribution", only_pyscf)
+    assert [p.name for p in patches.installed_patches(path)] == ["pyscf-krylov-per-rhs-lindep"]

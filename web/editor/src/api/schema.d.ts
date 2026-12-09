@@ -2601,6 +2601,13 @@ export interface components {
              * @description The local engine image, a Docker reference that starts with a letter or digit; default: the engine_image setting
              */
             image?: string | null;
+            /**
+             * Variant
+             * @description The engine image variant to put on the target; auto uses the target's image_variant setting, or chooses from its architecture and GPUs. The target fetches the published image of this variant for its architecture from GHCR where it can, and otherwise the workbench uploads it from this computer.
+             * @default auto
+             * @enum {string}
+             */
+            variant: "auto" | "cpu" | "gpu" | "cpu-full" | "gpu-full";
         };
         /**
          * ImageStateOut
@@ -2615,6 +2622,11 @@ export interface components {
              * @description The Slurm job ID of a build on a cluster, from its submission on; None on a workstation
              */
             build_job: string | null;
+            /**
+             * Built Variant
+             * @description The variant of the image the workbench last put on the target, from its label; null when it is not known.
+             */
+            built_variant?: string | null;
             /** Digest */
             digest: string | null;
             /** Message */
@@ -2628,6 +2640,16 @@ export interface components {
             state: "unknown" | "missing" | "uploading" | "building" | "ready" | "failed" | "cancelled" | "stand_in";
             /** Updated At */
             updated_at: string | null;
+            /**
+             * Variant
+             * @description The engine image variant the target's image_variant setting chooses (cpu, gpu, cpu-full, gpu-full); null for auto before the probe has reported the architecture, and for a target with the stand-in engine.
+             */
+            variant?: string | null;
+            /**
+             * Variant Note
+             * @description Why the chosen variant differs from what the hardware could use; null otherwise.
+             */
+            variant_note?: string | null;
         };
         /** InputIn */
         InputIn: {
@@ -3702,6 +3724,8 @@ export interface components {
              * @default []
              */
             engine_patches: components["schemas"]["EnginePatch"][];
+            /** Engine Variant */
+            engine_variant?: string | null;
             /** Engine Versions */
             engine_versions: {
                 [key: string]: string;
@@ -3778,6 +3802,13 @@ export interface components {
             /** Image */
             image?: string | null;
             /**
+             * Image Variant
+             * @description The engine image variant: auto chooses gpu for a workstation with NVIDIA GPUs or a cluster whose jobs ask for GPUs, where a gpu image exists for the target's architecture, and cpu otherwise; cpu-full and gpu-full add the QM/MM and Materials add-ons.
+             * @default auto
+             * @enum {string}
+             */
+            image_variant: "auto" | "cpu" | "gpu" | "cpu-full" | "gpu-full";
+            /**
              * Isolate Network
              * @default true
              */
@@ -3831,10 +3862,20 @@ export interface components {
         };
         /** RemoteFactsOut */
         RemoteFactsOut: {
+            /**
+             * Arch
+             * @description The login host's architecture as uname -m reports it (x86_64, aarch64); null before the probe reports it.
+             */
+            arch?: string | null;
             /** Cpus */
             cpus: number;
             /** Gpus */
             gpus: string[];
+            /**
+             * Registry Reachable
+             * @description Whether GHCR (ghcr.io) answered from the login host; null when the host has no curl. The login host's answer says nothing about the compute nodes.
+             */
+            registry_reachable?: boolean | null;
             /** Tools */
             tools: string[];
             /** User */
@@ -4258,7 +4299,7 @@ export interface components {
             approval: components["schemas"]["ApprovalLimits"];
             /**
              * Engine Image
-             * @default qcw-engine:0.5.0
+             * @default qcw-engine:0.6.0
              */
             engine_image: string;
             /**

@@ -120,8 +120,8 @@ describe("the mock's engine image builds", () => {
     await api.createTarget({ name: "real", kind: "slurm", engine: "real", max_concurrent: 2, cpus_per_job: 8,
       gpu_devices: null, run_windows: [], min_free_disk_mb: 1024,
       remote: (await hpc(api)).config.remote! });
-    expect((await api.buildImage("real", { image: null })).image?.build_job).toBe("4242");
-    await expect(api.buildImage("real", { image: null })).rejects.toMatchObject({ status: 409 });
+    expect((await api.buildImage("real", { image: null, variant: "auto" })).image?.build_job).toBe("4242");
+    await expect(api.buildImage("real", { image: null, variant: "auto" })).rejects.toMatchObject({ status: 409 });
     const cancelled = await api.cancelImageBuild("real");
     expect([cancelled.image?.state, cancelled.image?.message]).toEqual(["cancelled",
       "You cancelled the image build (Slurm job 4242) on hpc.example.org."]);

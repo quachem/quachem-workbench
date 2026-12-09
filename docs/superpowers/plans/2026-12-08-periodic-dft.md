@@ -59,7 +59,7 @@ Read the merged code first and use its actual names where they differ from this 
 - Create: `docs/evidence/2026-12-08-periodic-probe/` is already present from the design; leave it unchanged.
 
 **Interfaces:**
-- Produces: the engine image with `ase==3.30.0` and `spglib==2.8.0` and their requirements, locked with hashes.
+- Produces: the engine image with `ase==3.30.0` and `spglib==2.8.0` and their requirements, locked with hashes. The arm64 engine plan (Task 6B) already installs them in the Materials add-on layer of the `cpu-full` and `gpu-full` images (`container/engine/materials.txt`); periodic jobs declare the `materials` layer in `required_layers()` (`executors/arch.py`).
 
 - [ ] **Step 1:** Read each licence from its repository at the pinned tag (ASE, spglib, Matplotlib, contourpy, cycler, fonttools, kiwisolver, Pillow, pyparsing, python-dateutil) and add one row each to the Dependency licences table, with a link to a commit or tag and the date read.
 - [ ] **Step 2:** Write the failing test `test_engine_image_has_ase_3_30_0_and_spglib_2_8_0` in `tests/engine/test_engine_image.py`, asserting `importlib.metadata.version("ase") == "3.30.0"`, `version("spglib") == "2.8.0"`, and that `from ase.filters import FrechetCellFilter` and `from ase.constraints import FixSymmetry, FixAtoms` import.

@@ -1,0 +1,4 @@
+# The Materials layer of the full engine images: ASE and spglib. Their other dependencies come
+# from the core lock, so materials.lock leaves them out (scripts/engine-locks.sh).
+ase==3.30.0
+spglib==2.8.0
