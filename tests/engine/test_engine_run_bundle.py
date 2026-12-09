@@ -1,3 +1,4 @@
+import importlib.util
 import os
 import shutil
 import stat
@@ -136,7 +137,10 @@ def test_engine_versions_cover_every_pinned_package_that_is_installed(make_bundl
     directory = make_bundle(water, task="single-point")
     run_bundle(directory)
     versions = result_of(directory).provenance.engine_versions
-    assert {"pyscf", "gpu4pyscf-cuda12x", "geometric", "numpy"} <= set(versions)
+    expected = {"pyscf", "geometric", "numpy"}
+    if importlib.util.find_spec("gpu4pyscf") is not None:  # the gpu images
+        expected.add("gpu4pyscf-cuda12x")
+    assert expected <= set(versions)
     assert set(versions) <= set(ENGINE_PACKAGES)
 
 
