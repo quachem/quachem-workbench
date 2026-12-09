@@ -1,0 +1,30 @@
+image: qcw-engine:0.4.0 sha256:1b1ab36f63fa462d221d043df6cb87ac4ac80870158e37289288c00cae23a010
+== 1. Docker, CPU (the local script-job command)
+bundle.json writable: OSError: [Errno 30] Read-only file system: '/bundle/bundle.json'
+output writable: yes
+network: OSError: [Errno 101] Network is unreachable
+/tmp writable: yes
+image writable: OSError: [Errno 30] Read-only file system: '/opt/venv/x'
+PYSCF_MAX_MEMORY: 1234
+child sees env: 1234
+HOME: /tmp
+CUPY_CACHE_DIR: /tmp/qcw-cupy
+/cache exists: True
+exit: 0
+== 2. Docker, --gpus all, with a CuPy kernel compile into the private cache
+bundle.json writable: OSError: [Errno 30] Read-only file system: '/bundle/bundle.json'
+output writable: yes
+network: OSError: [Errno 101] Network is unreachable
+/tmp writable: yes
+image writable: OSError: [Errno 30] Read-only file system: '/opt/venv/x'
+PYSCF_MAX_MEMORY: 1234
+child sees env: 1234
+HOME: /tmp
+CUPY_CACHE_DIR: /tmp/qcw-cupy
+/cache exists: True
+cupy sum: 45
+cupy cache files: 1
+exit: 0
+== output folder on the host after the runs
+total 1
+-rw-r--r-- 1 djgra 197609 1 Dec  8 11:09 x

@@ -14,6 +14,7 @@ from .calculation import ResolvedCalculation, Task
 from .methods import METHODS, UV_VIS_METHODS, UvVisMethod
 from .patches import has_libxc_host_memory_patch
 from .result import EnginePatch, GpuInfo
+from .script import ScriptJob
 
 # Published GPU4PySCF wheels are built for compute capability 7.0 and later
 # (pyscf/gpu4pyscf .github/workflows/pypi_wheel.yml, read 2026-11-23).
@@ -121,3 +122,11 @@ def calculation_wants_gpu(calc: ResolvedCalculation) -> bool:
     return (device == "gpu" or (device == "auto" and spec.gpu_enabled)
             or (calc.task != Task.SINGLE_POINT and not spec.cpu_gradients)
             or uv_vis_step_wants_gpu(calc))
+
+
+def job_wants_gpu(calculation: ResolvedCalculation | None, script: ScriptJob | None) -> bool:
+    """True when the job uses the GPU: a script job that asked for the GPU, or a calculation by
+    calculation_wants_gpu."""
+    if script is not None:
+        return script.device == "gpu"
+    return calculation is not None and calculation_wants_gpu(calculation)

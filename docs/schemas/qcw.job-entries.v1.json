@@ -14,7 +14,8 @@
             "target_full",
             "gpu_busy",
             "gpu_unavailable",
-            "interactive_login"
+            "interactive_login",
+            "script_jobs_off"
           ],
           "title": "Code",
           "type": "string"
@@ -150,9 +151,30 @@
           "title": "Approval Reasons",
           "type": "array"
         },
+        "approval_skipped": {
+          "anyOf": [
+            {
+              "const": "agent_script_approval_off",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "agent_script_approval_off: the job is a script that a request with an actor label submitted, and it started without approval because the researcher had turned the approval of agent scripts off. Null otherwise.",
+          "title": "Approval Skipped"
+        },
         "basis": {
-          "title": "Basis",
-          "type": "string"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Basis"
         },
         "begin_at": {
           "anyOf": [
@@ -261,6 +283,15 @@
           "title": "Job Id",
           "type": "string"
         },
+        "kind": {
+          "description": "calculation: a calculation the workbench sets up (task, method and basis). script: the researcher's own PySCF script (script), whose task, method, basis and method_display are null.",
+          "enum": [
+            "calculation",
+            "script"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
         "last_confirmed_at": {
           "format": "date-time",
           "title": "Last Confirmed At",
@@ -277,13 +308,27 @@
           ]
         },
         "method": {
-          "title": "Method",
-          "type": "string"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Method"
         },
         "method_display": {
-          "description": "The method and basis set as researchers write them: r2SCAN-3c for a composite method, B3LYP-D3(BJ)/def2-TZVP otherwise.",
-          "title": "Method Display",
-          "type": "string"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The method and basis set as researchers write them: r2SCAN-3c for a composite method, B3LYP-D3(BJ)/def2-TZVP otherwise. Null for a script job.",
+          "title": "Method Display"
         },
         "name": {
           "title": "Name",
@@ -334,11 +379,23 @@
               "type": "string"
             },
             {
+              "enum": [
+                "script_exited_with_error",
+                "script_time_limit",
+                "script_wrote_reserved_file",
+                "script_not_started",
+                "device_unavailable",
+                "gpu_unavailable",
+                "engine_patch_record_invalid"
+              ],
+              "type": "string"
+            },
+            {
               "type": "null"
             }
           ],
           "default": null,
-          "description": "For a finished job whose outcome is \"failed\": the reason in the result's own failure, for example gpu_unavailable when CUDA refused the GPU before the calculation started. Null otherwise, and when the result cannot be read.",
+          "description": "For a finished job whose outcome is \"failed\": the reason in the result's own failure, for example gpu_unavailable when CUDA refused the GPU before the calculation started, or script_exited_with_error for a script job. Null otherwise, and when the result cannot be read.",
           "title": "Outcome Reason"
         },
         "position": {
@@ -411,6 +468,17 @@
           "title": "Route",
           "type": "string"
         },
+        "script": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScriptSummaryOut"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The script of a script job; null for a calculation."
+        },
         "set_id": {
           "anyOf": [
             {
@@ -462,7 +530,14 @@
           "type": "string"
         },
         "task": {
-          "$ref": "#/$defs/Task"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Task"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "unconfirmed_reason": {
           "anyOf": [
@@ -503,6 +578,8 @@
         "set_id",
         "set_name",
         "name",
+        "kind",
+        "script",
         "target",
         "task",
         "method",
@@ -677,6 +754,19 @@
           "title": "Measured At",
           "type": "string"
         },
+        "message": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The latest message a script job's script sent through qcw_script.progress (at most one every five seconds, cut to 200 characters); null for a preset job.",
+          "title": "Message"
+        },
         "rms_gradient_hartree_per_bohr": {
           "anyOf": [
             {
@@ -690,20 +780,21 @@
           "title": "Rms Gradient Hartree Per Bohr"
         },
         "stage": {
-          "description": "scf: the SCF on the starting structure. optimisation: the geometry optimisation; without a step, its first SCF and gradient are under way. final_scf: the SCF on the optimised structure. hessian: the Hessian of a frequency calculation. ir_intensities: the dipole derivatives that give the IR intensities. excited_states: the UV-Vis step's SCF and excited states.",
+          "description": "scf: the SCF on the starting structure. optimisation: the geometry optimisation; without a step, its first SCF and gradient are under way. final_scf: the SCF on the optimised structure. hessian: the Hessian of a frequency calculation. ir_intensities: the dipole derivatives that give the IR intensities. excited_states: the UV-Vis step's SCF and excited states. script: a script job's script is running.",
           "enum": [
             "scf",
             "optimisation",
             "final_scf",
             "hessian",
             "ir_intensities",
-            "excited_states"
+            "excited_states",
+            "script"
           ],
           "title": "Stage",
           "type": "string"
         },
         "stage_count": {
-          "description": "How many stages the job runs: 1 for a single point, 2 for an optimisation, 3 for a frequency calculation and 4 for an optimisation then frequencies, and 1 more when the job has a UV-Vis step, whose excited_states stage runs last.",
+          "description": "How many stages the job runs: 1 for a single point, 2 for an optimisation, 3 for a frequency calculation and 4 for an optimisation then frequencies, and 1 more when the job has a UV-Vis step, whose excited_states stage runs last. A script job has 1 stage, script.",
           "title": "Stage Count",
           "type": "integer"
         },
@@ -774,6 +865,51 @@
       "title": "ProgressOut",
       "type": "object"
     },
+    "ScriptSummaryOut": {
+      "description": "The script of a script job: its name, hash, device, input files and time limit.",
+      "properties": {
+        "device": {
+          "enum": [
+            "cpu",
+            "gpu"
+          ],
+          "title": "Device",
+          "type": "string"
+        },
+        "inputs": {
+          "description": "The names of the script's input files, in order.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Inputs",
+          "type": "array"
+        },
+        "name": {
+          "description": "The script's file name, ending in .py.",
+          "title": "Name",
+          "type": "string"
+        },
+        "sha256": {
+          "description": "The SHA-256 of the script's text as UTF-8.",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "time_limit_minutes": {
+          "description": "The time after which the workbench stops the script.",
+          "title": "Time Limit Minutes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "sha256",
+        "device",
+        "inputs",
+        "time_limit_minutes"
+      ],
+      "title": "ScriptSummaryOut",
+      "type": "object"
+    },
     "SetCalculation": {
       "properties": {
         "basis": {
@@ -829,7 +965,7 @@
           "title": "Actor"
         },
         "calculations": {
-          "description": "The different calculations of the set's jobs, every job counted, in the order of submission.",
+          "description": "The different calculations of the set's jobs, every job counted, in the order of submission; empty for a set of script jobs.",
           "items": {
             "$ref": "#/$defs/SetCalculation"
           },
@@ -845,6 +981,15 @@
           "description": "How many jobs the set holds, matching or not.",
           "title": "Job Count",
           "type": "integer"
+        },
+        "kind": {
+          "description": "script when the set's jobs run a script, which has no energy comparison; calculation otherwise.",
+          "enum": [
+            "calculation",
+            "script"
+          ],
+          "title": "Kind",
+          "type": "string"
         },
         "members": {
           "anyOf": [
@@ -906,6 +1051,7 @@
         "created_at",
         "route",
         "actor",
+        "kind",
         "job_count",
         "state_counts",
         "not_minimum",

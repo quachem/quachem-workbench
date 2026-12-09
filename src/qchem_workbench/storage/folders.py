@@ -12,7 +12,7 @@ import os
 import shutil
 import sqlite3
 import threading
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -20,6 +20,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from ..core.ids import is_plain_id, new_id
+from ..core.script import sha256_hex
 from ..jobs.model import EventRoute, JobEvent, JobSpec, JobStatus, Route
 from ..jobs.statemachine import CorruptJobHistory, IllegalTransition, apply_event, fold
 from .base import CorruptRecord, NotFound, ProjectExists, RebuildReport, StorageFull
@@ -29,6 +30,7 @@ from .index import Index, SetFacts
 from .layout import (
     BUNDLE_DIR,
     EVENTS_FILE,
+    INPUTS_FOLDER,
     JOB_FILE,
     JOBS_DIR,
     PROJECT_FILE,
@@ -199,8 +201,10 @@ class FolderStorage:
 
     # Jobs and sets --------------------------------------------------------------------------
 
-    def create_jobs(self, specs: Sequence[JobSpec],
-                    job_set: JobSetRecord | None = None) -> list[JobStatus]:
+    def create_jobs(self, specs: Sequence[JobSpec], job_set: JobSetRecord | None = None,
+                    script_inputs: Mapping[str, bytes] | None = None) -> list[JobStatus]:
+        """Write each job's folder and the set file, all or none. A script job's folder also
+        holds its input files (`script_inputs`, by name), which script_inputs() reads back."""
         with self._lock:
             if not specs:
                 return []
@@ -220,6 +224,8 @@ class FolderStorage:
                     tmp.mkdir(parents=True)
                     staged.append((tmp, final))
                     write_new_text(tmp / JOB_FILE, spec.model_dump_json(indent=2))
+                    if spec.script is not None:
+                        self._write_script_inputs(tmp, spec, script_inputs or {})
                     created = JobEvent(seq=0, at=spec.created_at, kind="created",
                                        route=spec.route, actor=spec.actor)
                     append_event(tmp / EVENTS_FILE, created)
@@ -257,6 +263,47 @@ class FolderStorage:
             if job_set is not None:
                 self._index_write(self.index.upsert_set, job_set)
             return statuses
+
+    @staticmethod
+    def _write_script_inputs(folder: Path, spec: JobSpec, inputs: Mapping[str, bytes]) -> None:
+        """Write each input the script records, after checking it against its SHA-256."""
+        if spec.script is None or not spec.script.inputs:
+            return
+        names = {item.name for item in spec.script.inputs}
+        if set(inputs) != names:
+            raise ValueError(f"the input files sent ({', '.join(sorted(inputs)) or 'none'}) are "
+                             f"not those the script records ({', '.join(sorted(names))})")
+        target = folder / INPUTS_FOLDER
+        target.mkdir()
+        for item in spec.script.inputs:
+            data = inputs[item.name]
+            if len(data) != item.bytes or sha256_hex(data) != item.sha256:
+                raise ValueError(f"the input file {item.name} does not match its recorded "
+                                 "SHA-256")
+            with open(target / item.name, "xb") as fh:
+                fh.write(data)
+
+    def script_inputs(self, job_id: str) -> dict[str, bytes]:
+        """A script job's input files by name, each checked against the size and SHA-256 its
+        job record holds; {} for a calculation job. A file that is missing or changed raises
+        ValueError, which names it."""
+        spec = self.spec(job_id)
+        if spec.script is None:
+            return {}
+        folder = self.job_path(job_id) / INPUTS_FOLDER
+        found: dict[str, bytes] = {}
+        for item in spec.script.inputs:
+            try:
+                data = (folder / item.name).read_bytes()
+            except FileNotFoundError:
+                raise ValueError(f"the input file {item.name} of job {job_id} is missing from "
+                                 "its job folder") from None
+            if len(data) != item.bytes or sha256_hex(data) != item.sha256:
+                raise ValueError(f"the input file {item.name} of job {job_id} was changed after "
+                                 "the job was submitted: it no longer matches its recorded "
+                                 "SHA-256")
+            found[item.name] = data
+        return found
 
     def append(self, job_id: str, kind: str, *, route: EventRoute, actor: str | None = None,
                data: dict[str, Any] | None = None, at: datetime | None = None) -> JobStatus:

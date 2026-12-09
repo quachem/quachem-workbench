@@ -259,7 +259,11 @@ def test_only_a_browser_session_can_approve_or_reject_jobs_or_change_approval_li
         assert paths[path][method]["security"] == [{"browserSession": []}], path
     for path, item in paths.items():
         for method in item:
-            if "approval" in path and method != "get":
+            # Any credential may turn the approval of agent scripts on; the route refuses to
+            # turn it off for anything but a browser session without an actor label
+            # (test_an_agent_labelled_request_can_never_switch_off_the_approval_of_scripts).
+            if ("approval" in path and method != "get"
+                    and path != "/api/v1/settings/agent-script-approval"):
                 assert (method, path) in BROWSER_ONLY_ROUTES, path
 
 
@@ -731,8 +735,9 @@ def test_no_command_waits_for_input_when_run_by_an_agent_a_script_or_without_a_c
     null device or a closed pipe), and in a console (a new Windows console, or a POSIX
     pseudo-terminal) with QCW_ACTOR set, with --actor or --no-input before or after the
     command's name, with QCW_NO_INPUT=1 or with
-    --json, it never reads standard input, prints the restart commands and exits 0 within the
-    60 s each run has. The test that follows shows that the same console run without any of
+    --json, it never reads standard input, prints the restart commands and exits within the
+    60 s each run has: 0, or with an actor label not 0, because the service refuses a sign-in
+    code to a labelled request. The test that follows shows that the same console run without any of
     them asks, so these runs reach the question."""
     import subprocess
 
@@ -766,7 +771,8 @@ def test_no_command_waits_for_input_when_run_by_an_agent_a_script_or_without_a_c
         assert lines[1:3] == hints
         assert lines[3].startswith("file:")
     for route, run in zip(in_console, runs[2:], strict=True):
-        assert (route, run.returncode, run.asked) == (route, 0, False)
+        labelled = route in ("QCW_ACTOR", "--actor before", "--actor after")
+        assert (route, run.returncode == 0, run.asked) == (route, not labelled, False)
         if run.output is not None:  # POSIX: the pseudo-terminal's text
             assert "Restart the service with this install's code?" not in run.output, route
             if route != "--json":
@@ -876,6 +882,124 @@ def test_a_command_line_job_above_the_approval_limits_never_starts_before_the_re
     api_env.browser().post(f"/api/v1/approvals/{ids[0]}/approve")
     api_env.tick()
     assert [job for job, _ in api_env.executor.submitted] == [ids[0]]
+
+
+def test_a_script_submitted_with_an_actor_label_never_starts_before_the_researcher_approves_it(
+    manager_env,
+):
+    from conftest import script_request
+
+    manager = manager_env.manager()
+    [view] = manager.submit(script_request(manager_env.project_id, "run.py", "print(1)\n",
+                                           actor="agent"))
+    for _ in range(10):
+        manager_env.tick(manager)
+    assert manager_env.executor.submitted == []
+    manager.approve(view.spec.job_id, route="interface")
+    manager_env.tick(manager)
+    assert [job for job, _ in manager_env.executor.submitted] == [view.spec.job_id]
+
+
+def test_an_agent_labelled_request_can_never_switch_off_the_approval_of_scripts(api_env):
+    from conftest import script_request
+
+    [view] = api_env.ctx.manager.submit(script_request(
+        api_env.project_id, "run.py", "print(1)\n", actor="agent"))
+    job, submission = view.spec.job_id, view.spec.submission_id
+    stop = {"stop_asking_for_agent_scripts": True}
+    browser = api_env.browser()
+    attempts = [
+        (client, method, path, body, headers)
+        for client, headers in ((api_env.client, api_env.auth("agent")),
+                                (api_env.client, api_env.auth()),
+                                (browser, {"X-QCW-Actor": "agent"}))
+        for method, path, body in (
+            ("put", "/api/v1/settings/agent-script-approval", {"enabled": False}),
+            ("post", f"/api/v1/approvals/{job}/approve", stop),
+            ("post", f"/api/v1/approvals/submissions/{submission}/approve", stop))]
+    for client, method, path, body, headers in attempts:
+        r = getattr(client, method)(path, json=body, headers=headers)
+        assert r.status_code == 403, (path, headers)
+    assert api_env.ctx.settings.load().agent_script_approval is True
+    assert api_env.ctx.manager.view(job).status.approval == "pending"
+    for _ in range(3):
+        api_env.tick()
+    assert api_env.executor.submitted == []
+
+
+def test_an_agent_labelled_request_can_never_sign_in_a_browser_session(api_env):
+    # The whole route an agent with the token and an actor label would take: get a sign-in
+    # code, redeem it, and use the session to switch off the approval of scripts.
+    from fastapi.testclient import TestClient
+
+    r = api_env.client.post("/api/v1/auth/browser-code", headers=api_env.auth("agent"))
+    if r.status_code == 200:
+        page = open(r.json()["path"], encoding="utf-8").read()
+        code = page.split("code=")[1].split("&")[0]
+        signed_in = api_env.client.get("/auth/browser", params={"code": code})
+        key = signed_in.text.split('name="qcw-session-key" content="')[1].split('"')[0]
+        browser = TestClient(api_env.client.app, base_url="http://127.0.0.1:8765",
+                             headers={"Origin": "http://127.0.0.1:8765",
+                                      "X-QCW-Session-Key": key})
+        browser.cookies.set("qcw_session", signed_in.cookies["qcw_session"])
+        browser.put("/api/v1/settings/agent-script-approval", json={"enabled": False})
+    assert r.status_code == 403
+    assert api_env.ctx.settings.load().agent_script_approval is True
+
+
+def test_while_script_jobs_are_switched_off_no_script_job_is_accepted_or_started(api_env):
+    from conftest import script_request
+
+    from qchem_workbench.jobs.manager import StateConflict
+    from qchem_workbench.service.policy import Policy
+
+    def submit():
+        return api_env.ctx.manager.submit(script_request(api_env.project_id, "run.py",
+                                                         "print(1)" + chr(10)))
+
+    [queued] = submit()
+    for switch_off in (lambda: api_env.ctx.settings.update(script_jobs=False),
+                       lambda: setattr(api_env.ctx, "policy", Policy(script_jobs=False))):
+        api_env.ctx.settings.update(script_jobs=True)
+        api_env.ctx.policy = Policy()
+        switch_off()
+        with pytest.raises(StateConflict):
+            submit()
+        for _ in range(5):
+            api_env.tick()
+        assert api_env.executor.submitted == []
+    assert api_env.ctx.storage.job_count() == 1
+    assert api_env.ctx.manager.view(queued.spec.job_id).status.state == "queued"
+
+
+def test_a_script_jobs_download_serves_only_the_files_its_result_lists_and_never_follows_a_link(
+        api_env):
+    import os
+
+    from conftest import script_request
+    from helpers import script_result
+
+    [view] = api_env.ctx.manager.submit(script_request(api_env.project_id, "run.py",
+                                                       "print(1)" + chr(10)))
+    job = view.spec.job_id
+    api_env.tick()
+    out = api_env.executor.bundles[job] / "output"
+    (out / "files").mkdir(parents=True)
+    (out / "files" / "out.txt").write_bytes(b"abc")
+    api_env.executor.finish(job, script_result())
+    api_env.tick()
+    base = f"/api/v1/jobs/{job}/files/"
+    for name in ("result.json", "..%2Fresult.json", "%2E%2E%2Fresult.json", "%2Fetc%2Fpasswd",
+                 "..%5Cresult.json", "files%2F..%2Fresult.json", "engine.log"):
+        assert api_env.client.get(base + name, headers=api_env.auth()).status_code == 404, name
+    assert api_env.client.get(base + "out.txt", headers=api_env.auth()).content == b"abc"
+    (out / "files" / "out.txt").unlink()
+    try:
+        os.symlink(out / "result.json", out / "files" / "out.txt")
+    except OSError:  # Windows without the symbolic-link privilege; Linux runs this part
+        return
+    r = api_env.client.get(base + "out.txt", headers=api_env.auth())
+    assert r.status_code == 409 and b"result_id" not in r.content
 
 
 def test_every_job_and_edit_made_through_the_api_records_the_route_of_its_credential(api_env,
@@ -1596,6 +1720,7 @@ def test_on_windows_no_child_process_of_the_service_opens_a_console_window():
                      ("remote/images.py", "_pull_local"),
                      ("remote/images.py", "_run_stoppable"),
                      ("runner/device.py", "probe_gpu_detailed"),
+                     ("runner/script.py", "_start_and_wait"),
                      ("service/autostart.py", "apply_plan"),
                      ("service/inhibit.py", "_set_active"),
                      ("validation/jobs.py", "run_command"),

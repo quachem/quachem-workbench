@@ -1,0 +1,676 @@
+{
+  "$defs": {
+    "EngineImage": {
+      "properties": {
+        "digest": {
+          "title": "Digest",
+          "type": "string"
+        },
+        "reference": {
+          "title": "Reference",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reference",
+        "digest"
+      ],
+      "title": "EngineImage",
+      "type": "object"
+    },
+    "EngineMemory": {
+      "description": "The memory PySCF planned for (its max_memory) and the job's memory it was taken from\n(runner/memory.py; docs/decisions.md, \"Job memory\").",
+      "properties": {
+        "limit_mb": {
+          "description": "The memory the job could use, in MB.",
+          "minimum": 0,
+          "title": "Limit Mb",
+          "type": "integer"
+        },
+        "max_memory_mb": {
+          "description": "PySCF's max_memory, in MB.",
+          "minimum": 1,
+          "title": "Max Memory Mb",
+          "type": "integer"
+        },
+        "source": {
+          "description": "Where limit_mb comes from: the job's cgroup limit, the memory Slurm gave the job, or the memory the computer had available.",
+          "enum": [
+            "cgroup",
+            "slurm",
+            "system"
+          ],
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "max_memory_mb",
+        "limit_mb",
+        "source"
+      ],
+      "title": "EngineMemory",
+      "type": "object"
+    },
+    "EnginePatch": {
+      "description": "A patch that the engine image applied to one of its dependencies, as the image's record\n(/opt/qcw/engine-patches.json) states it.",
+      "properties": {
+        "libxc_commit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The Libxc commit whose sources the patch applies to, for a patch to Libxc; null for a patch to another dependency. The field is always present.",
+          "title": "Libxc Commit"
+        },
+        "name": {
+          "description": "The patch's name, for example libxc-host-memory or pyscf-krylov-per-rhs-lindep.",
+          "title": "Name",
+          "type": "string"
+        },
+        "sha256": {
+          "description": "SHA-256 of the patch file.",
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "source_commit": {
+          "description": "The commit of the project whose sources the patch applies to: gpu4pyscf for libxc-host-memory, PySCF for pyscf-krylov-per-rhs-lindep.",
+          "title": "Source Commit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "sha256",
+        "source_commit",
+        "libxc_commit"
+      ],
+      "title": "EnginePatch",
+      "type": "object"
+    },
+    "GpuInfo": {
+      "properties": {
+        "compute_capability": {
+          "title": "Compute Capability",
+          "type": "string"
+        },
+        "concurrent_managed_access": {
+          "title": "Concurrent Managed Access",
+          "type": "boolean"
+        },
+        "driver_version": {
+          "title": "Driver Version",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "runtime_version": {
+          "title": "Runtime Version",
+          "type": "integer"
+        },
+        "total_memory_bytes": {
+          "title": "Total Memory Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "compute_capability",
+        "total_memory_bytes",
+        "concurrent_managed_access",
+        "driver_version",
+        "runtime_version"
+      ],
+      "title": "GpuInfo",
+      "type": "object"
+    },
+    "OutputFile": {
+      "additionalProperties": false,
+      "description": "A file the script wrote, by its path relative to output/files.",
+      "properties": {
+        "bytes": {
+          "minimum": 0,
+          "title": "Bytes",
+          "type": "integer"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "bytes",
+        "sha256"
+      ],
+      "title": "OutputFile",
+      "type": "object"
+    },
+    "Reported": {
+      "additionalProperties": false,
+      "description": "The energies, structures and values the script reported, in the order it reported\nthem.",
+      "properties": {
+        "energies": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ReportedEnergy"
+          },
+          "title": "Energies",
+          "type": "array"
+        },
+        "structures": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ReportedStructure"
+          },
+          "maxItems": 100,
+          "title": "Structures",
+          "type": "array"
+        },
+        "values": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ReportedValue"
+          },
+          "title": "Values",
+          "type": "array"
+        }
+      },
+      "title": "Reported",
+      "type": "object"
+    },
+    "ReportedEnergy": {
+      "additionalProperties": false,
+      "properties": {
+        "energy_hartree": {
+          "title": "Energy Hartree",
+          "type": "number"
+        },
+        "label": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "method": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Method"
+        }
+      },
+      "required": [
+        "label",
+        "energy_hartree"
+      ],
+      "title": "ReportedEnergy",
+      "type": "object"
+    },
+    "ReportedStructure": {
+      "additionalProperties": false,
+      "description": "A structure the script reported. The result keeps any structure, including one version 1\ncannot compute (for example one with a transition metal); molecule() says whether a preset\njob can start from it.",
+      "properties": {
+        "charge": {
+          "default": 0,
+          "title": "Charge",
+          "type": "integer"
+        },
+        "coordinates_angstrom": {
+          "items": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "minItems": 1,
+          "title": "Coordinates Angstrom",
+          "type": "array"
+        },
+        "elements": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Elements",
+          "type": "array"
+        },
+        "label": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "multiplicity": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Multiplicity",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "label",
+        "elements",
+        "coordinates_angstrom"
+      ],
+      "title": "ReportedStructure",
+      "type": "object"
+    },
+    "ReportedValue": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "label",
+        "value"
+      ],
+      "title": "ReportedValue",
+      "type": "object"
+    },
+    "ScriptFailure": {
+      "additionalProperties": false,
+      "description": "Why a script job failed, with the script's exit code when it ran and the last lines of\nits log (at most 20, each cut to 300 characters by the runner).",
+      "properties": {
+        "exit_code": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Exit Code"
+        },
+        "log_tail": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 20,
+          "title": "Log Tail",
+          "type": "array"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "reason": {
+          "enum": [
+            "script_exited_with_error",
+            "script_time_limit",
+            "script_wrote_reserved_file",
+            "script_not_started",
+            "device_unavailable",
+            "gpu_unavailable",
+            "engine_patch_record_invalid"
+          ],
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reason",
+        "message"
+      ],
+      "title": "ScriptFailure",
+      "type": "object"
+    },
+    "ScriptInput": {
+      "additionalProperties": false,
+      "description": "One input file of a script job, recorded by its size and hash.",
+      "properties": {
+        "bytes": {
+          "minimum": 0,
+          "title": "Bytes",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "bytes",
+        "sha256"
+      ],
+      "title": "ScriptInput",
+      "type": "object"
+    },
+    "ScriptProvenance": {
+      "additionalProperties": false,
+      "properties": {
+        "actor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Actor"
+        },
+        "device": {
+          "anyOf": [
+            {
+              "enum": [
+                "cpu",
+                "gpu"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Device"
+        },
+        "engine_patches": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/EnginePatch"
+          },
+          "title": "Engine Patches",
+          "type": "array"
+        },
+        "engine_versions": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Engine Versions",
+          "type": "object"
+        },
+        "finished_at": {
+          "format": "date-time",
+          "title": "Finished At",
+          "type": "string"
+        },
+        "gpu": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GpuInfo"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "gpu_mode": {
+          "anyOf": [
+            {
+              "enum": [
+                "normal",
+                "synchronous"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Gpu Mode"
+        },
+        "image": {
+          "$ref": "#/$defs/EngineImage"
+        },
+        "inputs": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ScriptInput"
+          },
+          "title": "Inputs",
+          "type": "array"
+        },
+        "memory": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EngineMemory"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "molecule_hash": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Molecule Hash"
+        },
+        "network": {
+          "const": "none",
+          "default": "none",
+          "title": "Network",
+          "type": "string"
+        },
+        "python_packages": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Python Packages",
+          "type": "object"
+        },
+        "python_version": {
+          "title": "Python Version",
+          "type": "string"
+        },
+        "route": {
+          "enum": [
+            "cli",
+            "interface"
+          ],
+          "title": "Route",
+          "type": "string"
+        },
+        "script": {
+          "$ref": "#/$defs/ScriptInput"
+        },
+        "started_at": {
+          "format": "date-time",
+          "title": "Started At",
+          "type": "string"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        },
+        "time_limit_minutes": {
+          "minimum": 1,
+          "title": "Time Limit Minutes",
+          "type": "integer"
+        },
+        "workbench_version": {
+          "title": "Workbench Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workbench_version",
+        "engine_versions",
+        "python_packages",
+        "python_version",
+        "image",
+        "device",
+        "gpu",
+        "gpu_mode",
+        "memory",
+        "script",
+        "molecule_hash",
+        "time_limit_minutes",
+        "target",
+        "route",
+        "actor",
+        "started_at",
+        "finished_at"
+      ],
+      "title": "ScriptProvenance",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "exit_code": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Exit Code"
+    },
+    "failure": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ScriptFailure"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "files": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/OutputFile"
+      },
+      "title": "Files",
+      "type": "array"
+    },
+    "job_id": {
+      "title": "Job Id",
+      "type": "string"
+    },
+    "kind": {
+      "const": "script",
+      "default": "script",
+      "title": "Kind",
+      "type": "string"
+    },
+    "provenance": {
+      "$ref": "#/$defs/ScriptProvenance"
+    },
+    "reported": {
+      "$ref": "#/$defs/Reported",
+      "default": {
+        "energies": [],
+        "structures": [],
+        "values": []
+      }
+    },
+    "result_id": {
+      "title": "Result Id",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "status": {
+      "enum": [
+        "completed",
+        "failed"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "warnings": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "result_id",
+    "job_id",
+    "status",
+    "exit_code",
+    "provenance"
+  ],
+  "title": "ScriptResult",
+  "type": "object"
+}

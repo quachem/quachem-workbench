@@ -48,6 +48,7 @@ from ..storage.folders import FolderStorage
 from .auth import Credentials
 from .home import Home
 from .lock import InstanceLock
+from .policy import load_policy
 from .settings import SettingsStore, SettingsUnusable
 from .signin import SignInFiles, default_signin_folder
 
@@ -214,6 +215,11 @@ def build_service(home: Home, *, executors=None, inhibitor=None, notifier=None,
                      sign_in_files=SignInFiles(signin_folder or default_signin_folder(home.root),
                                                port=port))
     ctx.sign_in_files.remove_all()  # files of codes from an earlier run
+    ctx.policy, ctx.policy_problem = load_policy()
+    if ctx.policy_problem is not None:
+        log.error("%s; the workbench applies every restriction the policy file can make",
+                  ctx.policy_problem)
+    manager.script_rules = ctx.script_rules
     publish_jobs(ctx)
     manager.notice_listeners.append(notifier.send)
 

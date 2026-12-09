@@ -1,0 +1,99 @@
+{
+  "$defs": {
+    "ScriptInput": {
+      "additionalProperties": false,
+      "description": "One input file of a script job, recorded by its size and hash.",
+      "properties": {
+        "bytes": {
+          "minimum": 0,
+          "title": "Bytes",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "bytes",
+        "sha256"
+      ],
+      "title": "ScriptInput",
+      "type": "object"
+    },
+    "ScriptOut": {
+      "description": "A script job's script, with its input files by size and SHA-256.",
+      "properties": {
+        "device": {
+          "enum": [
+            "cpu",
+            "gpu"
+          ],
+          "title": "Device",
+          "type": "string"
+        },
+        "inputs": {
+          "items": {
+            "$ref": "#/$defs/ScriptInput"
+          },
+          "title": "Inputs",
+          "type": "array"
+        },
+        "job_id": {
+          "title": "Job Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "time_limit_minutes": {
+          "title": "Time Limit Minutes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "job_id",
+        "name",
+        "text",
+        "sha256",
+        "device",
+        "time_limit_minutes",
+        "inputs"
+      ],
+      "title": "ScriptOut",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "qcw.script.v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "script": {
+      "$ref": "#/$defs/ScriptOut"
+    }
+  },
+  "required": [
+    "schema",
+    "script"
+  ],
+  "title": "ScriptDocument",
+  "type": "object"
+}

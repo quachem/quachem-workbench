@@ -295,6 +295,24 @@ class FakeExecutor(ExecutorDefaults):
         self.containers.pop(f"qcw-{job_id}", None)
 
 
+def script_request(project_id: str, name: str, text: str, *, inputs=None, molecules=None,
+                   device: str = "cpu", **fields):
+    """A submission of the script `name` with `inputs` (name -> bytes): one job for each of
+    `molecules`, or one job without a molecule when none is given."""
+    from qchem_workbench.core.script import ScriptRequest, resolve_script
+    from qchem_workbench.jobs.manager import NewJob, SubmissionRequest
+
+    inputs = dict(inputs or {})
+    script = resolve_script(ScriptRequest(file=name, inputs=list(inputs), device=device), text,
+                            inputs)
+    fields.setdefault("route", "cli")
+    jobs = (tuple(NewJob(name=m.name or f"molecule-{i + 1}", molecule=m)
+                  for i, m in enumerate(molecules)) if molecules
+            else (NewJob(name=name.removesuffix(".py"), molecule=None),))
+    return SubmissionRequest(project_id=project_id, calculation=None, script=script,
+                             script_inputs=inputs, molecules=jobs, **fields)
+
+
 @dataclass
 class ManagerEnv:
     storage: Any
@@ -321,6 +339,14 @@ class ManagerEnv:
         molecules = tuple(NewJob(name=f"water-{i + 1}", molecule=self.water) for i in range(n))
         return SubmissionRequest(project_id=self.project_id, calculation=calc,
                                  molecules=molecules, **fields)
+
+    def script_request(self, name: str, text: str, **options):
+        """A submission of the script `name` (script_request below)."""
+        return script_request(self.project_id, name, text, **options)
+
+    def submit_script(self, name: str, text: str, *, manager=None, **options):
+        """Submit a script job (script_request) and return the first job's view."""
+        return (manager or self.manager()).submit(self.script_request(name, text, **options))[0]
 
     def tick(self, manager, seconds: float = 5) -> None:
         self.clock.advance(seconds=seconds)
@@ -378,11 +404,13 @@ class ApiEnv:
             headers["X-QCW-Actor"] = actor
         return headers
 
-    def browser(self):
+    def browser(self, issued_by_actor: str | None = None):
+        """A browser session; issued_by_actor names the actor label of the request whose
+        sign-in code made it."""
         from fastapi.testclient import TestClient
 
         creds = self.ctx.credentials
-        session = creds.redeem_code(creds.issue_code())
+        session = creds.redeem_code(creds.issue_code(issued_by_actor=issued_by_actor))
         # The same server-error setting as the command-line client, so a test that expects the
         # service's catch-all 500 sees it from either credential.
         browser = TestClient(self.client.app, base_url="http://127.0.0.1:8765",
@@ -450,6 +478,7 @@ def _make_api_env(tmp_path, targets=None, executors=None, raise_server_exception
                      inhibitor=StubStatus("sleep is allowed: no job is queued or running"),
                      notifier=StubStatus("desktop notifications are on"),
                      sign_in_files=SignInFiles(tmp_path / "signin", port=8765))
+    manager.script_rules = ctx.script_rules
     publish_jobs(ctx)
     client = TestClient(create_app(ctx), base_url="http://127.0.0.1:8765",
                         raise_server_exceptions=raise_server_exceptions)
@@ -693,6 +722,25 @@ def make_bundle(directory, job_id=JOB_A, actor=None, target="hpc", device="cpu")
         image=EngineImage(reference="qcw-stub-engine", digest="sha256:" + "0" * 64),
         target=target, route="cli", actor=actor)
     bundle.write(directory)
+    return directory
+
+
+def make_script_bundle(directory, job_id=JOB_A, target="hpc", inputs=None):
+    """A script job's bundle as the job manager writes it: bundle.json, the script, its inputs
+    and the molecule's structure files."""
+    from qchem_workbench.core.bundle import write_bundle_files
+    from qchem_workbench.core.script import ScriptRequest, resolve_script
+
+    inputs = {"a.csv": b"x,y\n1,2\n"} if inputs is None else inputs
+    script = resolve_script(ScriptRequest(file="run.py", inputs=sorted(inputs), device="cpu"),
+                            "print(1)\n", inputs)
+    bundle = JobBundle(
+        job_id=job_id, created_at=FIXED_TIME, molecule=Molecule.from_xyz("H 0 0 0\nH 0 0 0.74"),
+        calculation=None, script=script,
+        image=EngineImage(reference="qcw-stub-engine", digest="sha256:" + "0" * 64),
+        target=target, route="cli", actor=None)
+    bundle.write(directory)
+    write_bundle_files(directory, bundle.files(inputs))
     return directory
 
 

@@ -16,22 +16,33 @@ to SPOOL_BYTES and written to the system's temporary folder beyond that; the ope
 deletes it when it is closed. Each file's text is made only when it is written. Writing stops
 with PaperTooLarge as soon as the ZIP passes MAX_PAPER_BYTES (200 MB, a workbench bound;
 docs/decisions.md, "The download for a paper (provisional)").
+
+A script job's ZIP (script_paper_zip) holds one folder with the script, its input files, the
+structure it read, the output files its result lists, its log, its result (JSON) and README.txt
+with the trust label, the job's notes, the methods sentence and a docker run line that runs the
+script again in the same engine image. Each output file is read without following a link and
+only while its size and SHA-256 match the result's record (storage/output_files.py).
 """
 
 import json
+import os
 import re
 import tempfile
 import zipfile
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import IO
 
+from ..core.bundle import SCRIPT_LOG
 from ..core.isomers import IsomerGroup, compare, result_isomer_input
 from ..core.methods import method_display
 from ..core.methods_text import (
     citations_for,
     finished_excited_states,
     methods_paragraph,
+    script_citations,
+    script_methods_paragraph,
     set_citations,
     set_methods_paragraph,
 )
@@ -39,6 +50,7 @@ from ..core.minimum import not_minimum_cause, not_minimum_label
 from ..core.molecule import Molecule
 from ..core.result import UV_VIS_FAILED_LINE, Result, is_stub
 from ..core.scale_factors import JobScaleFactors, StartingFactor, common_factor, starting_factor
+from ..core.script_result import TRUST_LABEL, ScriptResult
 from ..core.setting_labels import plain_setting_label
 from ..core.spectrum import UvVisDisplay
 from ..core.spectrum_files import (
@@ -49,6 +61,7 @@ from ..core.spectrum_files import (
 from ..core.spectrum_match import GRID_FROM_CM1, GRID_STEP_CM1, GRID_TO_CM1, predicted_curve
 from ..core.units import HARTREE_TO_EV
 from .annotations import IrAnnotations, UvVisAnnotations
+from .output_files import OutputFileRefused, open_inside, read_listed
 
 MAX_PAPER_BYTES = 200 * 1024 * 1024
 SPOOL_BYTES = 4 * 1024 * 1024  # a ZIP larger than this is written to a temporary file on disk
@@ -247,7 +260,8 @@ def _bands_json(entry: PaperEntry) -> str:
     return json.dumps(body, indent=1, ensure_ascii=False) + "\n"
 
 
-Files = dict[str, Callable[[], str]]  # each file's name and what writes its text
+# Each file's name and what writes it: its text, its bytes, or its bytes in chunks.
+Files = dict[str, Callable[[], str | bytes | Iterable[bytes]]]
 
 
 def _job_files(entry: PaperEntry, stem: str) -> Files:
@@ -492,6 +506,14 @@ def folder_names(done: Sequence[PaperEntry]) -> list[str]:
     return folders
 
 
+def _chunks(content: str | bytes | Iterable[bytes]) -> Iterable[bytes]:
+    if isinstance(content, str):
+        content = content.encode("utf-8")
+    if isinstance(content, bytes):
+        return (content[start:start + _CHUNK] for start in range(0, len(content), _CHUNK))
+    return content
+
+
 def _write(files: Files) -> PaperArchive:
     """Write the files into a ZIP in a spooled temporary file, a megabyte at a time, and stop
     with PaperTooLarge as soon as the ZIP passes MAX_PAPER_BYTES."""
@@ -499,10 +521,9 @@ def _write(files: Files) -> PaperArchive:
     try:
         with zipfile.ZipFile(spool, "w", compression=zipfile.ZIP_DEFLATED) as archive:
             for name in sorted(files):
-                data = files[name]().encode("utf-8")
                 with archive.open(name, "w") as dest:
-                    for start in range(0, len(data), _CHUNK):
-                        dest.write(data[start:start + _CHUNK])
+                    for chunk in _chunks(files[name]()):
+                        dest.write(chunk)
                         if spool.tell() > MAX_PAPER_BYTES:
                             raise PaperTooLarge(TOO_LARGE)
                 if spool.tell() > MAX_PAPER_BYTES:
@@ -544,3 +565,130 @@ def paper_zip(entries: Sequence[PaperEntry], *, set_name: str | None,
     names = [*files, "README.txt"]
     files["README.txt"] = lambda: _readme(entries, done, set_name, names)
     return _write(files)
+
+
+# A script job's download for a paper --------------------------------------------------------
+
+@dataclass(frozen=True)
+class ScriptPaperEntry:
+    """A finished script job for the download for a paper: its name, its result, the script and
+    input files as the job record holds them, the structure file the script read (None for a
+    job without a molecule), the job's output folder and the notes of its unvalidated
+    capabilities (core/validation_status.py)."""
+
+    job_id: str
+    name: str
+    result: ScriptResult
+    script_name: str
+    script_text: str
+    inputs: tuple[tuple[str, bytes], ...]
+    structure_xyz: bytes | None
+    output: Path
+    unvalidated: tuple[str, ...] = ()
+
+
+def docker_line(entry: ScriptPaperEntry, script_file: str) -> str:
+    """The command that runs the script again in the engine image that ran the job, from the
+    folder of the download."""
+    inputs = " -e QCW_SCRIPT_INPUTS=/work/inputs" if entry.inputs else ""
+    return (f'docker run --rm --network none -v "$PWD:/work" -w /work{inputs} '
+            f"--entrypoint python {entry.result.provenance.image.digest} script/{script_file}")
+
+
+def _script_readme(entry: ScriptPaperEntry, described: dict[str, str], log_note: str | None,
+                   script_file: str) -> str:
+    r = entry.result
+    image = r.provenance.image
+    lines = [f"This archive holds the script job {entry.name} for a paper.", "",
+             f"{TRUST_LABEL}. The workbench checks no method, basis set or number in a script, "
+             "so these are your script's results."]
+    lines += [f"Warning: {note}" for note in entry.unvalidated]
+    if is_stub(r):
+        lines += ["", STAND_IN_LINE]
+    if log_note:
+        lines += ["", log_note]
+    lines += ["", "Methods", "", script_methods_paragraph(r)]
+    citations = script_citations(r)
+    if citations:
+        lines += ["", "References", "", _references(citations)]
+    lines += ["", "To run the script again in the same engine image, run this line in this "
+              "folder:", "", docker_line(entry, script_file), "",
+              f"{image.digest} is the ID of the engine image that ran the job ({image.reference})"
+              "; docker run finds the image by that ID when it is on this computer. The script "
+              + ("reads structure.xyz and the files in inputs/ from this folder"
+                 if entry.structure_xyz is not None and entry.inputs else
+                 "reads structure.xyz from this folder" if entry.structure_xyz is not None else
+                 "reads the files in inputs/" if entry.inputs else "runs in this folder")
+              + ", prints the values it reports and writes its files into this folder.",
+              "", "Files:", ""]
+    lines += [f"{name}: {text}" for name, text in sorted(described.items())]
+    return "\n".join(lines) + "\n"
+
+
+def _unique(name: str, used: set[str]) -> str:
+    stored, number = name, 2
+    while stored.lower() in used:
+        head, dot, tail = name.rpartition(".")
+        stored = f"{head}-{number}.{tail}" if dot and "/" not in tail else f"{name}-{number}"
+        number += 1
+    used.add(stored.lower())
+    return stored
+
+
+def script_paper_zip(entry: ScriptPaperEntry) -> PaperArchive:
+    """The ZIP for a paper of one finished script job, in one folder named after the job.
+    NothingToDownload when the script failed; OutputFileRefused (storage/output_files.py) when
+    an output file the result lists is missing, is reached through a link or no longer matches
+    the result's record."""
+    r = entry.result
+    if r.status != "completed":
+        raise NothingToDownload(f"the script of job {entry.job_id} failed, so there is nothing "
+                                "to download for a paper")
+    stem = _file_name(entry.name)
+    files: Files = {}
+    described: dict[str, str] = {}
+    used: set[str] = {"readme.txt", "result.json", "script.log", "structure.xyz"}
+
+    def add(path: str, text: str, write: Callable[[], str | bytes | Iterable[bytes]]) -> str:
+        stored = _unique(path, used)
+        files[f"{stem}/{stored}"] = write
+        described[stored] = text
+        return stored
+
+    script_path = add(f"script/{_file_name(entry.script_name)}", "the script as the job ran it",
+                      lambda: entry.script_text)
+    for name, data in entry.inputs:
+        add(f"inputs/{_file_name(name)}", "an input file of the job, as it was submitted",
+            lambda data=data: data)
+    if entry.structure_xyz is not None:
+        files[f"{stem}/structure.xyz"] = lambda: entry.structure_xyz
+        described["structure.xyz"] = "the job's structure in ångström, which the script read"
+    for record in r.files:
+        path = "/".join(_file_name(part) for part in record.path.split("/"))
+        add(f"files/{path}", f"a file the script wrote ({record.path}), {record.bytes} bytes, "
+            f"SHA-256 {record.sha256}", lambda record=record: read_listed(entry.output, record))
+    log_note = None
+    try:
+        fd, _ = open_inside(entry.output, [SCRIPT_LOG])
+    except OutputFileRefused as exc:  # the log is left out, and README.txt says why
+        log_note = f"The script's log, {SCRIPT_LOG}, is not in this archive: it {exc}."
+    else:
+        os.close(fd)
+        files[f"{stem}/{SCRIPT_LOG}"] = lambda: _log_chunks(entry.output)
+        described[SCRIPT_LOG] = "everything the script printed"
+    files[f"{stem}/result.json"] = lambda: r.model_dump_json(indent=1) + "\n"
+    described["result.json"] = ("the script result with its provenance: the script's and inputs' "
+                                "SHA-256, the engine image and every installed Python package")
+    described["README.txt"] = "this description"
+    script_file = script_path.removeprefix("script/")
+    files[f"{stem}/README.txt"] = lambda: _script_readme(entry, described, log_note, script_file)
+    return _write(files)
+
+
+def _log_chunks(output: Path) -> Iterable[bytes]:
+    fd, _ = open_inside(output, [SCRIPT_LOG])
+    try:
+        while chunk := os.read(fd, _CHUNK):
+            yield chunk
+    finally:
+        os.close(fd)

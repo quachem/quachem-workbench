@@ -193,6 +193,79 @@
       "title": "ResolvedSetting",
       "type": "object"
     },
+    "ScriptInput": {
+      "additionalProperties": false,
+      "description": "One input file of a script job, recorded by its size and hash.",
+      "properties": {
+        "bytes": {
+          "minimum": 0,
+          "title": "Bytes",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "bytes",
+        "sha256"
+      ],
+      "title": "ScriptInput",
+      "type": "object"
+    },
+    "ScriptJob": {
+      "additionalProperties": false,
+      "description": "A resolved script job: the script text and hash, its inputs, the device and the time\nlimit. A job record stores it, and the runner runs it.",
+      "properties": {
+        "device": {
+          "enum": [
+            "cpu",
+            "gpu"
+          ],
+          "title": "Device",
+          "type": "string"
+        },
+        "inputs": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ScriptInput"
+          },
+          "title": "Inputs",
+          "type": "array"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "time_limit_minutes": {
+          "$ref": "#/$defs/ResolvedSetting"
+        }
+      },
+      "required": [
+        "name",
+        "text",
+        "sha256",
+        "device",
+        "time_limit_minutes"
+      ],
+      "title": "ScriptJob",
+      "type": "object"
+    },
     "Task": {
       "enum": [
         "single-point",
@@ -205,7 +278,7 @@
     }
   },
   "additionalProperties": false,
-  "description": "Everything the runner needs for one job: one calculation on one molecule.",
+  "description": "Everything the runner needs for one job: one calculation on one molecule, or one script\nwith its inputs and an optional molecule (the script's files are in the bundle's folders,\nfrom files()).",
   "properties": {
     "actor": {
       "anyOf": [
@@ -220,7 +293,14 @@
       "title": "Actor"
     },
     "calculation": {
-      "$ref": "#/$defs/ResolvedCalculation"
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ResolvedCalculation"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "created_at": {
       "format": "date-time",
@@ -235,7 +315,14 @@
       "type": "string"
     },
     "molecule": {
-      "$ref": "#/$defs/Molecule"
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Molecule"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "route": {
       "default": "cli",
@@ -251,6 +338,17 @@
       "default": 1,
       "title": "Schema Version",
       "type": "integer"
+    },
+    "script": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ScriptJob"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "target": {
       "default": "local",

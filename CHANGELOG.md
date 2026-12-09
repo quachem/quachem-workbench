@@ -6,11 +6,23 @@ Each release has one entry, newest first, written from its GitHub release notes.
 
 ### What changed
 
+- You can run your own PySCF script as a job from the New job form (a CodeMirror editor with four starter templates), a job file's `[script]` table or `POST /submissions`. The script runs in the engine image with no network, a read-only job folder and a time limit, reports energies, structures and values through the `qcw_script` helper, and its result lists its output files and records the script's SHA-256 and every installed package. Every script result carries the label "Computed by your script" and the note "Your own scripts are unvalidated. Please check your work." Guide: `docs/guides/script-jobs.md`. Tests: `tests/unit/test_runner_script.py`, `tests/unit/test_api_scripts.py`, `tests/unit/test_cli_scripts.py`, `tests/unit/test_jobscript.py` and `tests/invariants/test_invariants.py`.
+- Every script an agent submits waits for your approval, and the approval shows the whole script. You can turn that off in Settings or with "Don't ask again for scripts from my agents" beside Approve; a request with an actor label cannot turn it off. Settings can also switch script jobs off, and an administrator's policy file can switch them off or require the approval. Tests: `tests/unit/test_script_approval.py`, `tests/unit/test_script_switch.py` and `web/app/src/screens/ApprovalsScreen.test.tsx`.
+- `qcw jobs result`, `qcw jobs files`, `qcw jobs script` and `qcw scripts templates` read a script job's values, files and script and the templates, each with `--json`.
 - The engine image builds for arm64 as well as x86-64, so the workbench runs jobs on the CPU on arm64 computers such as Apple silicon Macs. GPU jobs still need an NVIDIA GPU on x86-64. Tests: the CPU engine tests on GitHub's amd64 and arm64 runners (`.github/workflows/engine-image.yml`).
 - The engine is built as four layered images: cpu, gpu, and cpu-full and gpu-full with the QM/MM and Materials add-ons. Every image of one architecture shares the same core layer with PySCF. Tests: `tests/engine/test_engine_image.py` and the shared-layer check in `.github/workflows/engine-image.yml`.
 - Each release publishes the engine images on the GitHub Container Registry and attaches their record, `engine-images.json`. `qcw engine build` downloads the image for this computer by digest and checks its image ID, and `qcw engine build --from-source` builds it from a checkout. Tests: `tests/unit/test_release_images.py` and `tests/unit/test_engine_build_pull.py`.
 - Remote targets download the engine image from the registry where they can (Docker pull, Apptainer pull, or an enroot build job that downloads the layers), and fall back to the upload from this computer. `--image-variant` on `qcw targets add-ssh` and `add-slurm`, and `--variant` on `qcw targets image build`, choose the image. Tests: `tests/unit/test_remote_images.py`.
 - Each result records the variant of the engine image that computed it, and a job that needs an add-on layer its image lacks gets the -full image or stops before it is submitted. Tests: `tests/unit/test_runner_run.py` and `tests/unit/test_job_layers.py`.
+
+### Behaviour changes
+
+- In non-interactive mode, `qcw run` and `qcw jobs wait` now exit 9 once every job they follow waits for approval, with an `approval` block in the JSON document, where they waited before. Give `--wait-for-approval` to keep waiting. Tests: `tests/unit/test_cli_run.py`.
+- `qcw open` and `POST /auth/browser-code` now refuse a request with an actor label (`QCW_ACTOR` or `--actor`), because the workbench window is the researcher's own. Tests: `tests/unit/test_pages.py`, `tests/unit/test_cli_admin.py`.
+
+### Upgrading
+
+- Run `qcw engine build`. The engine image changes from 0.5.0 to 0.6.0, because it now includes the `qcw_script` helper and the script runner and is built as layered images for x86-64 and arm64 (`tests/invariants/test_engine_version.py`).
 
 ## 0.6.0 (early preview)
 

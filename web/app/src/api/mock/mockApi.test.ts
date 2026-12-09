@@ -184,16 +184,19 @@ describe("the mock API", () => {
   });
 });
 
+/** The seeded jobs: those of seed.ts and the two script jobs the mock adds (seedScripts). */
+const SEEDED = SEED_JOBS.length + 2;
+
 describe("the mock API's list order and paging", () => {
   const many = (count: number) => Array.from({ length: count }, (_, i) => ({ name: `mol-${i + 1}`, atoms: 3 }));
 
   it("lists jobs newest first, and jobs submitted together in the order they were submitted", async () => {
     const { api } = setup();
     const page = await api.jobs();
-    expect(page.items.map((j) => j.job_id)).toEqual(["job-running", "job-awaiting", "job-after-tonight",
-      "job-tonight", "job-acetophenone-uvvis", "job-uvvis-step-failed", "job-scf-failed", "job-not-minimum", "job-acetaldehyde", "job-vinyl-alcohol",
+    expect(page.items.map((j) => j.job_id)).toEqual(["job-running", "job-script-running", "job-awaiting", "job-after-tonight",
+      "job-tonight", "job-script-scan", "job-acetophenone-uvvis", "job-uvvis-step-failed", "job-scf-failed", "job-not-minimum", "job-acetaldehyde", "job-vinyl-alcohol",
       "job-oxirane", "job-water"]);
-    expect([page.total, page.limit, page.offset]).toEqual([SEED_JOBS.length, 200, 0]);
+    expect([page.total, page.limit, page.offset]).toEqual([SEEDED, 200, 0]);
   });
 
   it("puts a job submitted now at the top of the list", async () => {
@@ -207,10 +210,10 @@ describe("the mock API's list order and paging", () => {
     const { api } = setup();
     api.submitFromCommandLine("claude-code", many(240));
     const first = await api.jobs({ limit: 200 });
-    expect([first.items.length, first.total, first.limit, first.offset]).toEqual([200, SEED_JOBS.length + 240, 200, 0]);
+    expect([first.items.length, first.total, first.limit, first.offset]).toEqual([200, SEEDED + 240, 200, 0]);
     expect([first.items[0]!.name, first.items[1]!.name, first.items[199]!.name]).toEqual(["mol-1", "mol-2", "mol-200"]);
     const second = await api.jobs({ limit: 200, offset: 200 });
-    expect([second.items.length, second.total, second.offset]).toEqual([SEED_JOBS.length + 40, SEED_JOBS.length + 240, 200]);
+    expect([second.items.length, second.total, second.offset]).toEqual([SEEDED + 40, SEEDED + 240, 200]);
     expect([second.items[0]!.name, second.items[39]!.name, second.items[40]!.job_id])
       .toEqual(["mol-201", "mol-240", "job-running"]);
   });

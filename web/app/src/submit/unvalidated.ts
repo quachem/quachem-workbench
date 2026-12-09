@@ -4,12 +4,14 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import type { UnvalidatedCapability } from "../api/types";
 import { useApi } from "../app/api-context";
-import { buildJobInput, type MoleculeEntry } from "./jobInput";
+import { buildJobInput, tomlString, type MoleculeEntry } from "./jobInput";
 import type { Draft } from "./draft";
 
 /** The job input the check reads: the form's calculation and every molecule that has a structure, or
  *  methane while none has, so the method's and the task's notes show before a molecule is entered. */
 export function checkInput(d: Draft): string {
+  // A script job carries the custom-script note whatever it runs, so the check needs only the [script] table.
+  if (d.mode === "script") return `[script]\nfile = ${tomlString(d.script?.fileName || "script.py")}\n`;
   const molecules: MoleculeEntry[] = d.molecules
     .filter((m) => m.text.trim() !== "" && !(m.kind === "smiles" && m.text.includes(".")))
     .map((m, i) => ({ name: `molecule-${i + 1}`,

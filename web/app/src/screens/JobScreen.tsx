@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
-import { useState, type KeyboardEvent } from "react";
+import { useState } from "react";
 import { Facts, Panel, PanelActions, PanelHead } from "@/components/app/layout";
 import { JobSchedule } from "@/components/job/SchedulePanel";
 import { Button } from "@/components/ui/button";
@@ -9,13 +9,15 @@ import type { JobOut, TargetOut } from "../api/types";
 import { useApi } from "../app/api-context";
 import { useRememberProject } from "../app/current-project";
 import { Breadcrumbs } from "../ui/Breadcrumbs";
-import { jobCalculation, STATE_LABEL, submittedBy } from "../format/labels";
+import { APPROVAL_SKIPPED_TEXT, jobCalculation, STATE_LABEL, submittedBy } from "../format/labels";
 import { formatLocal } from "../format/time";
 import { ExportPanel, ProvenancePanel, ResultSummaryPanel, StructurePanel } from "../results/ResultPanels";
 import { isStub } from "../chem/stub";
 import { OptimisationSteps } from "../results/OptimisationSteps";
 import { SpectrumView } from "../results/SpectrumView";
 import { UvVisView } from "../results/UvVisView";
+import { ScriptResultView, TrustLabel } from "../results/ScriptResultView";
+import { ScriptReview } from "../ui/ScriptReview";
 import { ErrorNote, HoldList, LastChecked, Marking, ProvisionalNote, StateBadge, StateConfirmation, StubNotice } from "../ui/Badges";
 import { ApprovalActions, awaitsApproval } from "../ui/ApprovalActions";
 import { UnvalidatedNotes } from "../ui/UnvalidatedNotes";
@@ -23,6 +25,7 @@ import { ConfirmDialog } from "../ui/Dialog";
 import { ProgressPanel } from "../ui/Progress";
 import { useNow } from "../ui/useNow";
 import { useSettingLabels } from "../ui/useSettingLabels";
+import { Tabs } from "../ui/Tabs";
 
 /** The host a remote target reaches, or the target's name while the target list is not read yet. */
 function remoteHost(target: string, targets: TargetOut[] | undefined): string {
@@ -39,31 +42,6 @@ function approvalReasons(j: JobOut): string {
 }
 
 type Tab = "summary" | "structure" | "spectrum" | "uvvis" | "export" | "provenance";
-
-function Tabs({ tabs, current, onChange }: { tabs: { id: Tab; label: string }[]; current: Tab;
-  onChange: (t: Tab) => void }) {
-  const keyDown = (e: KeyboardEvent, index: number) => {
-    const next = e.key === "ArrowRight" ? index + 1 : e.key === "ArrowLeft" ? index - 1 : null;
-    if (next === null) return;
-    const tab = tabs[(next + tabs.length) % tabs.length]!;
-    onChange(tab.id);
-    document.getElementById(`tab-${tab.id}`)?.focus();
-  };
-  return (
-    // Folder tabs on the result card's top edge, sticky so the views stay in reach while the researcher
-    // scrolls through a long result. The row's bottom border is the card's top edge; the selected tab takes
-    // the card's surface and covers that border, so it joins the card, and the others stay recessed. The page colour behind them keeps the
-    // content from showing through, and its shadow in the page colour covers the scroll area's top padding.
-    <div role="tablist" className="sticky top-0 z-10 flex flex-wrap gap-1 border-b border-border bg-background pt-1 shadow-[0_-1.5rem_0_0_var(--background)]" aria-label="Result views">
-      {tabs.map((t, i) => (
-        <button key={t.id} id={`tab-${t.id}`} role="tab" type="button" aria-selected={t.id === current}
-          aria-controls={`panel-${t.id}`} tabIndex={t.id === current ? 0 : -1}
-          className="relative -mb-px h-9 shrink-0 rounded-t-lg rounded-b-none border border-border bg-head px-3.5 text-muted-foreground shadow-field hover:text-foreground aria-selected:border-b-surface aria-selected:bg-surface aria-selected:font-semibold aria-selected:text-foreground aria-selected:shadow-none"
-          onClick={() => onChange(t.id)} onKeyDown={(e) => keyDown(e, i)}>{t.label}</button>
-      ))}
-    </div>
-  );
-}
 
 /** The job's states in order, as a compact vertical timeline: a dot at each step on a line down the side. */
 function History({ job }: { job: JobOut }) {
@@ -107,13 +85,19 @@ export function JobScreen({ jobId }: { jobId: string }) {
   const targets = useQuery({ queryKey: ["targets"], queryFn: () => api.targets(), enabled: !!j?.remote_folder });
   useRememberProject(j?.project_id);
   const result = useQuery({ queryKey: ["result", jobId], queryFn: () => api.result(jobId),
-    enabled: j?.state === "finished" && j.result_available });
+    enabled: j?.state === "finished" && j.result_available && j.kind === "calculation" });
+  const scriptResult = useQuery({ queryKey: ["result", jobId, "script"], queryFn: () => api.scriptResult(jobId),
+    enabled: j?.state === "finished" && j.result_available && j.kind === "script" });
   const cancel = useMutation({ mutationFn: () => api.cancel(jobId) });
   const rerun = useMutation({ mutationFn: () => api.rerun(jobId),
     onSuccess: (out) => void navigate({ to: "/jobs/$jobId", params: { jobId: out.jobs[0]!.job_id } }) });
   if (job.error) return <ErrorNote error={job.error} />;
   if (!j) return <p>Loading the job...</p>;
   const out = result.data;
+  const isScript = j.kind === "script";
+  const scriptOut = isScript ? scriptResult.data : undefined;
+  // A script job is approved where its whole script is shown, in the body of the page.
+  const scriptApproval = isScript && awaitsApproval(j);
   const tabs: { id: Tab; label: string }[] = [{ id: "summary", label: "Summary" }];
   if (out?.result.final_molecule) tabs.push({ id: "structure", label: "Structure" });
   if (out?.result.vibrations) tabs.push({ id: "spectrum", label: "IR spectrum" });
@@ -132,13 +116,14 @@ export function JobScreen({ jobId }: { jobId: string }) {
           <StateBadge job={j} />
           <LastChecked job={j} now={now} labelled />
           <PanelActions>
-            {awaitsApproval(j) && <ApprovalActions job={j} size="default" />}
+            {awaitsApproval(j) && !scriptApproval && <ApprovalActions job={j} size="default" />}
             {!["finished", "failed", "cancelled"].includes(j.state) && !awaitsApproval(j) &&
               <Button type="button" variant="destructive" onClick={() => setConfirmCancel(true)}>Cancel the job</Button>}
             <Button type="button" variant="outline" onClick={() => rerun.mutate()}>Run again</Button>
             <Button asChild variant="outline"><Link to="/submit" search={{ project: j.project_id }}><Plus />New job in this project</Link></Button>
           </PanelActions>
         </PanelHead>
+        {isScript && <TrustLabel notes={scriptOut?.unvalidated_notes ?? j.unvalidated.map((u) => u.note)} />}
         {confirmCancel && (
           <ConfirmDialog title="Cancel this job?"
             body="The job stops, and any result it has not written is lost. A job that has not started is removed from the queue."
@@ -157,6 +142,7 @@ export function JobScreen({ jobId }: { jobId: string }) {
           <dt>Target</dt><dd>{j.target}</dd>
           <dt>Submitted</dt><dd>{formatLocal(j.created_at)}; {submittedBy(j)}</dd>
           {j.approval !== "not_required" && <><dt>Approval</dt><dd>{APPROVAL_TEXT[j.approval]}{approvalReasons(j)}</dd></>}
+          {j.approval_skipped && <><dt>Approval</dt><dd data-testid="approval-skipped">{APPROVAL_SKIPPED_TEXT[j.approval_skipped]}</dd></>}
           {j.depends_on.length > 0 && <><dt>Starts after</dt><dd>{j.depends_on.map((id, i) => <span key={id}>{i > 0 && ", "}<Link to="/jobs/$jobId" params={{ jobId: id }}>{j.depends_on_names[i] ?? id}</Link></span>)}</dd></>}
           {j.not_before && <><dt>Start time</dt><dd>{formatLocal(j.not_before)}</dd></>}
           {j.rerun_of && <><dt>Re-run of</dt><dd><Link to="/jobs/$jobId" params={{ jobId: j.rerun_of }}>{j.rerun_of}</Link></dd></>}
@@ -164,11 +150,19 @@ export function JobScreen({ jobId }: { jobId: string }) {
           <dt>Job folder</dt><dd className="mono break-all">{j.bundle_dir}</dd>
           {j.remote_folder && <><dt>Job folder on {remoteHost(j.target, targets.data)}</dt><dd className="mono break-all">{j.remote_folder}</dd></>}
         </Facts>
-        <UnvalidatedNotes notes={j.unvalidated} />
+        {!isScript && <UnvalidatedNotes notes={j.unvalidated} />}
         <ProvisionalNote keys={j.provisional_defaults} onOpenProvenance={tabs.some((t) => t.id === "provenance") ? () => setTab("provenance") : undefined} />
         {j.state === "queued" && <JobSchedule job={j} />}
         <ErrorNote error={cancel.error ?? rerun.error} />
+        {scriptApproval && (
+          <section aria-labelledby="script-approval-title" className="mt-4 border-t border-border pt-4">
+            <h2 id="script-approval-title" className="mb-2">Read the script before you approve it</h2>
+            <ScriptReview jobId={j.job_id} />
+            <ApprovalActions job={j} size="default" scriptShown className="mt-3" />
+          </section>
+        )}
       </Panel>
+      {isScript && !scriptApproval && <ScriptResultView job={j} out={scriptOut} labelled={false} />}
       {out && (
         <div>
           <Tabs tabs={tabs} current={shown} onChange={setTab} />
@@ -185,7 +179,7 @@ export function JobScreen({ jobId }: { jobId: string }) {
           </Panel>
         </div>
       )}
-      <ErrorNote error={result.error} />
+      <ErrorNote error={result.error ?? scriptResult.error} />
     </>
   );
 }

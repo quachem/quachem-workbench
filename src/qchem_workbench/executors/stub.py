@@ -22,11 +22,12 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
-from ..core.bundle import OUTPUT_DIR, RESULT_FILE, EngineImage, JobBundle
+from ..core.bundle import FILES_DIR, OUTPUT_DIR, RESULT_FILE, EngineImage, JobBundle
 from ..core.calculation import Task
 from ..core.elements import ATOMIC_NUMBER
 from ..core.ids import new_id
 from ..core.methods import METHODS
+from ..core.molecule import Molecule
 from ..core.progress import PROGRESS_FILE, ProgressRecord, ProgressWriter
 from ..core.result import (
     STUB_ENGINE_KEY,
@@ -44,6 +45,15 @@ from ..core.result import (
     is_stub,
     write_result,
 )
+from ..core.script import ScriptInput, sha256_hex
+from ..core.script_result import (
+    OutputFile,
+    Reported,
+    ReportedEnergy,
+    ReportedStructure,
+    ScriptProvenance,
+    ScriptResult,
+)
 from ..core.spectrum import HC_EV_NM
 from ..core.units import HARTREE_TO_EV
 from .base import (
@@ -57,7 +67,8 @@ from .base import (
     read_bundle_progress,
 )
 
-__all__ = ["STUB_IMAGE", "StubExecutor", "is_stub", "stub_result"]
+__all__ = ["STUB_IMAGE", "StubExecutor", "is_stub", "stub_result", "stub_script_result",
+           "write_stub_result"]
 
 STUB_IMAGE = "qcw-stub-engine"
 STUB_ENDED_WITH_SERVICE = ("The demonstration target runs its stand-in jobs inside the workbench "
@@ -88,8 +99,13 @@ def _linear(coords: tuple[tuple[float, float, float], ...]) -> bool:
 
 def stub_progress(bundle: JobBundle) -> list[ProgressRecord]:
     """The stages a real job of this task passes through, with three optimisation steps. They
-    carry no energies or gradients, because stand-in values are never reported as results."""
-    task, now = bundle.calculation.task, datetime.now(UTC)
+    carry no energies or gradients, because stand-in values are never reported as results. A
+    script job reports one "script" stage with a message that says no script runs."""
+    now = datetime.now(UTC)
+    if bundle.script is not None:
+        return [ProgressRecord(at=now, stage="script",
+                               message="The demonstration target runs no script.")]
+    task = bundle.calculation.task
     records = []
     if task in (Task.OPT, Task.OPT_FREQ):
         records += [ProgressRecord(at=now, stage="optimisation")]
@@ -136,14 +152,21 @@ def _stub_excited_states(bundle: JobBundle, energy: float) -> ExcitedStates:
         device_reason="the stub engine runs no calculation", gpu=None, gpu_mode=None)
 
 
+def _stand_in_energy(molecule: Molecule, rng: random.Random) -> float:
+    """A total energy of a familiar size for the molecule, from rough free-atom energies,
+    varied by a value drawn from `rng`."""
+    n = len(molecule.elements)
+    energy = sum(_ATOM_ENERGY.get(e, -10.0 * _Z.get(e, 20)) for e in molecule.elements)
+    return energy - (0.035 * max(n - 1, 0) + rng.uniform(0.0, 0.01))
+
+
 def stub_result(bundle: JobBundle, started_at: datetime) -> Result:
     """Build the stand-in result for a bundle."""
     molecule = bundle.molecule
     calc = bundle.calculation
     rng = random.Random(molecule.content_hash + calc.task)
     n = len(molecule.elements)
-    energy = sum(_ATOM_ENERGY.get(e, -10.0 * _Z.get(e, 20)) for e in molecule.elements)
-    energy -= 0.035 * max(n - 1, 0) + rng.uniform(0.0, 0.01)
+    energy = _stand_in_energy(molecule, rng)
     method = calc.value("method")
     grid = None if METHODS[method].kind == "hf" else calc.value("grid_level")
 
@@ -188,6 +211,65 @@ def stub_result(bundle: JobBundle, started_at: datetime) -> Result:
         optimisation_converged=True if optimised else None,
         excited_states=_stub_excited_states(bundle, energy) if calc.uv_vis is not None else None,
         provenance=provenance)
+
+
+# A script job on the demonstration target: no script runs, and the stand-in result says so.
+STUB_FILE = "stand-in.txt"
+STUB_ENERGY_LABEL = "Stand-in energy"
+STUB_STRUCTURE_LABEL = "Stand-in structure"
+# About the energy of H2, for a script job without a molecule.
+_NO_MOLECULE_ENERGY = -1.17
+
+
+def stub_script_result(bundle: JobBundle, started_at: datetime) -> ScriptResult:
+    """The stand-in result of a script job: completed with exit code 0, one energy labelled
+    "Stand-in energy" (seeded by the molecule and the script, as stub_result seeds its values),
+    the job's structure as "Stand-in structure" when it has one, and the file stand-in.txt
+    holding STUB_NOTICE, which write_stub_result writes. STUB_ENGINE_KEY in its engine versions
+    makes is_stub() true. The script itself never runs."""
+    script, molecule = bundle.script, bundle.molecule
+    rng = random.Random((molecule.content_hash if molecule is not None else "") + script.sha256)
+    energy = (_stand_in_energy(molecule, rng) if molecule is not None
+              else _NO_MOLECULE_ENERGY - rng.uniform(0.0, 0.01))
+    structures = ()
+    if molecule is not None:
+        structures = (ReportedStructure(
+            label=STUB_STRUCTURE_LABEL, elements=molecule.elements,
+            coordinates_angstrom=molecule.coordinates_angstrom, charge=molecule.charge,
+            multiplicity=molecule.multiplicity),)
+    notice = STUB_NOTICE.encode("utf-8")
+    return ScriptResult(
+        result_id=new_id(), job_id=bundle.job_id, status="completed", exit_code=0,
+        reported=Reported(energies=(ReportedEnergy(label=STUB_ENERGY_LABEL,
+                                                   energy_hartree=energy),),
+                          structures=structures),
+        files=(OutputFile(path=STUB_FILE, bytes=len(notice), sha256=sha256_hex(notice)),),
+        provenance=ScriptProvenance(
+            workbench_version=_version(), engine_versions={STUB_ENGINE_KEY: STUB_NOTICE},
+            python_packages={}, python_version="", image=bundle.image, device=script.device,
+            gpu=None, gpu_mode=None, memory=None,
+            script=ScriptInput(name=script.name, bytes=len(script.text.encode("utf-8")),
+                               sha256=script.sha256),
+            inputs=script.inputs,
+            molecule_hash=molecule.content_hash if molecule is not None else None,
+            time_limit_minutes=script.time_limit_minutes.value, target=bundle.target,
+            route=bundle.route, actor=bundle.actor, started_at=started_at,
+            finished_at=datetime.now(UTC)))
+
+
+def write_stub_result(bundle_dir: Path, started_at: datetime) -> None:
+    """Write the stand-in result of the job in `bundle_dir` into its output folder:
+    stub_result for a calculation, and for a script job stub_script_result with the file it
+    lists."""
+    bundle = JobBundle.read(bundle_dir)
+    out = Path(bundle_dir) / OUTPUT_DIR
+    out.mkdir(parents=True, exist_ok=True)
+    if bundle.script is None:
+        write_result(out / RESULT_FILE, stub_result(bundle, started_at))
+        return
+    (out / FILES_DIR).mkdir(exist_ok=True)
+    (out / FILES_DIR / STUB_FILE).write_bytes(STUB_NOTICE.encode("utf-8"))
+    write_result(out / RESULT_FILE, stub_script_result(bundle, started_at))
 
 
 def _version() -> str:
@@ -270,8 +352,7 @@ class StubExecutor(ExecutorDefaults):
             progress.record(record.model_copy(update={"at": datetime.now(UTC)}))
 
         def write() -> None:
-            out.mkdir(parents=True, exist_ok=True)
-            write_result(out / RESULT_FILE, stub_result(bundle, started))
+            write_stub_result(bundle_dir, started)
 
         def work() -> None:
             # The stages are spread over the run, so the interface shows each in turn.

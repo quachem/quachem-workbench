@@ -48,6 +48,7 @@ The workbench is an early preview that installs from source, and [Getting starte
 - UV-Vis spectra from TDDFT, TDA, TDHF or CIS, in the gas phase or an implicit solvent, compared with measured bands or a measured spectrum. These results are not yet validated against published reference data.
 - Six methods (r2SCAN-3c, B3LYP-D3(BJ), PBE0-D3(BJ), ωB97X-3c, ωB97X-V and Hartree-Fock), with every chemistry default marked provisional until a chemist reviews it.
 - Jobs on this computer's GPU or CPU, on Linux workstations over SSH, and on Slurm clusters with Apptainer, or with Pyxis and enroot, with a queue, approvals and scheduled starts.
+- Your own PySCF scripts as jobs, written in the New job form or named in a job file, on any target with no network and a read-only job folder, with reported values, output files and full provenance. Every script an agent submits waits for your approval unless you turn that off in the workbench window (docs/guides/script-jobs.md).
 - Exports with a generated methods paragraph, and the provenance of every result.
 - A command line with an interactive mode for people and a non-interactive mode (`--actor`, `--no-input` or `--json`) for agents and scripts.
 

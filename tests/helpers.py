@@ -2,6 +2,7 @@
 modules import them as `from helpers import ...`; tests/ is on the import path because
 pytest puts the folder of the root conftest.py there."""
 
+import hashlib
 import json
 import re
 import threading
@@ -469,3 +470,69 @@ def step_failed_result(result):
         "status": "failed", "ground_state_complete": True,
         "failure": Failure(reason="excited_states_not_converged",
                            message="3 of 5 excited states converged")})
+
+
+WATER_HASH = "sha256:cc6cb0c42a47e7c7dc4cd6557f92b54c9184787e85c2b8b8fa2c09522a1691ac"
+
+
+def script_result(**changes):
+    """A completed ScriptResult of the script run.py ("print(1)\\n") for water: one reported
+    energy of -76.0 hartree and one output file out.txt of 3 bytes ("abc"). `changes` replace
+    its fields, and the model's checks run on the result."""
+    from datetime import UTC, datetime
+
+    from qchem_workbench.core.script import ScriptInput
+    from qchem_workbench.core.script_result import (
+        OutputFile,
+        Reported,
+        ReportedEnergy,
+        ScriptProvenance,
+        ScriptResult,
+    )
+
+    at = datetime(2026, 11, 23, 12, 0, 0, tzinfo=UTC)
+    fields = dict(
+        result_id="55555555-5555-4555-8555-555555555555",
+        job_id="22222222-2222-4222-8222-222222222222", status="completed", exit_code=0,
+        failure=None,
+        reported=Reported(energies=(ReportedEnergy(label="SCF energy", energy_hartree=-76.0,
+                                                   method="HF/STO-3G"),)),
+        files=(OutputFile(path="out.txt", bytes=3, sha256="ba7816bf8f01cfea414140de5dae2223b0"
+                                                          "0361a396177a9cb410ff61f20015ad"),),
+        provenance=ScriptProvenance(
+            workbench_version="0.6.0", engine_versions={"pyscf": "2.15.1"},
+            python_packages={"numpy": "2.2.6", "pyscf": "2.15.1"}, python_version="3.12.12",
+            image=EngineImage(reference="qcw-engine:test", digest="sha256:" + "a" * 64),
+            device="cpu", gpu=None, gpu_mode=None, memory=None,
+            script=ScriptInput(name="run.py", bytes=9, sha256="cc42155088fca5730758db72b2a5bca3"
+                                                              "3112a941dfaa2d43098ec422ce4ea213"),
+            molecule_hash=WATER_HASH, time_limit_minutes=1440, target="local", route="cli",
+            actor=None, started_at=at, finished_at=at))
+    fields.update(changes)
+    return ScriptResult(**fields)
+
+
+# The runner's script tests (tests/unit/test_runner_script.py).
+SCRIPT_IMAGE = EngineImage(reference="qcw-engine:test", digest="sha256:" + "a" * 64)
+SCRIPT_SHA = {text: hashlib.sha256(text.encode("utf-8")).hexdigest()
+              for text in ("pass\n",)}
+NO_GPU_PROBE = GpuProbe(None, "no GPU in this test")
+
+
+def script_bundle(directory: Path, text: str, *, minutes: int = 1, molecule=None,
+                  device: str = "cpu") -> JobBundle:
+    """A script job's bundle for the script run.py holding `text`, written to `directory` with
+    its bundle.json, script and structure files, as the executors stage it."""
+    from datetime import UTC, datetime
+
+    from qchem_workbench.core.bundle import write_bundle_files
+    from qchem_workbench.core.script import ScriptRequest, resolve_script
+
+    script = resolve_script(ScriptRequest(file="run.py", device=device,
+                                          time_limit_minutes=minutes), text, {})
+    bundle = JobBundle(job_id="job-script", created_at=datetime(2026, 12, 8, tzinfo=UTC),
+                       molecule=molecule, calculation=None, script=script, image=SCRIPT_IMAGE)
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "bundle.json").write_text(bundle.model_dump_json(), encoding="utf-8")
+    write_bundle_files(directory, bundle.files({}))
+    return bundle

@@ -85,7 +85,8 @@ def _finished(job: dict, summary: dict | None) -> str:
             return f"{name}: {GPU_UNAVAILABLE_LINE}"
         kept = (" The ground-state results are kept." if summary.get("ground_state_kept")
                 else "")
-        return f"{name}: the calculation failed: {first_line(failure.get('message'))}{kept}"
+        what = "script" if job.get("kind") == "script" else "calculation"
+        return f"{name}: the {what} failed: {first_line(failure.get('message'))}{kept}"
     text = f"{name}: finished"
     if summary.get("energy_hartree") is not None:
         text += f", E = {summary['energy_hartree']:.10f} hartree"
@@ -107,8 +108,9 @@ def job_lines(previous: dict | None, job: dict, *, since: datetime, now: datetim
     if previous is None:
         created = _time(job["created_at"])
         if created >= since:
-            text = (f"{name}: submitted ({job['task']}, {job['method']}/{job['basis']}) to "
-                    f"target {job['target']}")
+            what = (f"script {job['script']['name']}" if job.get("kind") == "script"
+                    else f"{job['task']}, {job['method']}/{job['basis']}")
+            text = f"{name}: submitted ({what}) to target {job['target']}"
             if job.get("not_before") and _time(job["not_before"]) > now:
                 text += (f", scheduled to start at "
                          f"{_time(job['not_before']).astimezone(tz):%Y-%m-%d %H:%M}")
@@ -377,13 +379,13 @@ class Follower:
 
     def _progress(self, data: dict) -> None:
         """One line per progress event of a job being followed. A record without a step is a
-        stage line and always prints; optimisation-step lines print at most once every
-        PROGRESS_SECONDS, counted from the last step line only."""
+        stage line and always prints; optimisation-step lines, and a script's messages, print
+        at most once every PROGRESS_SECONDS, counted from the last such line only."""
         job = self.jobs.get(data["job_id"])
         if job is None:
             return  # a job that has ended, or one this follower has not seen yet
         progress, now = data["progress"], self._now()
-        if progress.get("step") is not None:
+        if progress.get("step") is not None or progress.get("message") is not None:
             last = self._step_shown.get(job["job_id"])
             if last is not None and (now - last).total_seconds() < PROGRESS_SECONDS:
                 return

@@ -69,7 +69,10 @@ JOB_LAYERS: dict[str, frozenset[str]] = {}
 
 
 def job_kind(bundle) -> str:
-    """The kind of job a bundle holds, which names its add-on needs in JOB_LAYERS."""
+    """The kind of job a bundle holds, which names its add-on needs in JOB_LAYERS. A script job,
+    which has no calculation, is of the kind "script"."""
+    if bundle.calculation is None:
+        return "script"
     return str(bundle.calculation.task)
 
 

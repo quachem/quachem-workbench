@@ -121,6 +121,24 @@ def choose_device(requested: str, method: MethodSpec, gpu: GpuInfo | None,
     return _gpu(gpu, "a usable GPU is present and the method is enabled on it", patches)
 
 
+def choose_script_device(requested: Literal["cpu", "gpu"], gpu: GpuInfo | None, *,
+                         probe_reason: str | None,
+                         patches: tuple[EnginePatch, ...]) -> DeviceChoice:
+    """A script job's device: the CPU when the script asked for it, and otherwise the GPU with
+    the launch mode a calculation on that GPU would use. A GPU script is refused before it
+    starts when no usable GPU is found."""
+    if requested == "cpu":
+        return DeviceChoice("cpu", None, None, "the script asked for the CPU")
+    if not gpu_is_usable(gpu):
+        raise DeviceUnavailable(
+            f"The script asked for the GPU, but {no_gpu_reason(gpu, probe_reason)}, so the "
+            "script did not start.",
+            suggestions=('Set device = "cpu" in the [script] table, or run the job on a '
+                         "target with an NVIDIA GPU of compute capability 7.0 or later.",),
+        )
+    return _gpu(gpu, "the script asked for the GPU", patches)
+
+
 def _step_gpu_evidence(method: UvVisMethod, solvated: bool) -> str:
     """Why the step's method does not run on the GPU in this phase, with its evidence."""
     if not method.gpu_enabled:

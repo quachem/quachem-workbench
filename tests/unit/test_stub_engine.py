@@ -215,3 +215,80 @@ def test_the_cli_uv_vis_header_marks_stand_in_states():
     header = uv_vis_lines({"status": "completed", "stand_in": True}, raw)[0]
     real = uv_vis_lines({"status": "completed", "stand_in": False}, raw)[0]
     assert header.endswith("(stand-in values)") and "stand-in" not in real
+
+
+# Script jobs on the demonstration target -----------------------------------------------------
+
+def _script_dir(tmp_path, molecule=WATER):
+    from helpers import script_bundle
+
+    directory = tmp_path / "job"
+    script_bundle(directory, "print(1)\n", molecule=molecule)
+    return directory
+
+
+def test_a_stub_script_job_gets_a_labelled_stand_in_result(tmp_path):
+    from qchem_workbench.core.result import STUB_NOTICE
+    from qchem_workbench.core.script_result import read_job_result
+
+    directory = _script_dir(tmp_path)
+    StubExecutor(run_seconds=0).submit(directory)
+    result = read_job_result(directory / OUTPUT_DIR / RESULT_FILE)
+    assert (result.kind, result.status, result.exit_code, is_stub(result)) == (
+        "script", "completed", 0, True)
+    assert [e.label for e in result.reported.energies] == ["Stand-in energy"]
+    assert [s.label for s in result.reported.structures] == ["Stand-in structure"]
+    assert [f.path for f in result.files] == ["stand-in.txt"]
+    assert (directory / OUTPUT_DIR / "files" / "stand-in.txt").read_text() == STUB_NOTICE
+
+
+def test_a_stub_script_job_without_a_molecule_reports_no_structure(tmp_path):
+    from qchem_workbench.core.script_result import read_job_result
+
+    directory = _script_dir(tmp_path, molecule=None)
+    StubExecutor(run_seconds=0).submit(directory)
+    result = read_job_result(directory / OUTPUT_DIR / RESULT_FILE)
+    assert (result.reported.structures, result.provenance.molecule_hash) == ((), None)
+    assert result.reported.energies[0].energy_hartree < -1.17
+
+
+def test_the_same_script_and_molecule_always_give_the_same_stand_in_energy(tmp_path):
+    from helpers import script_bundle
+
+    from qchem_workbench.executors.stub import stub_script_result
+
+    bundle = script_bundle(tmp_path / "a", "print(1)\n", molecule=WATER)
+    first = stub_script_result(bundle, datetime.now(UTC)).reported.energies[0]
+    second = stub_script_result(bundle, datetime.now(UTC)).reported.energies[0]
+    assert first.energy_hartree == second.energy_hartree
+
+
+def test_a_stub_script_job_reports_the_script_stage_as_progress(tmp_path):
+    from qchem_workbench.core.progress import PROGRESS_FILE, read_progress_file
+
+    directory = _script_dir(tmp_path)
+    StubExecutor(run_seconds=0).submit(directory)
+    records, _ = read_progress_file(directory / OUTPUT_DIR / PROGRESS_FILE, 0)
+    assert [(r.stage, r.message) for r in records] == [
+        ("script", "The demonstration target runs no script.")]
+
+
+def test_a_stub_script_result_is_served_and_printed_as_a_stand_in(api_env_factory, monkeypatch):
+    from conftest import point_cli_at, script_request
+
+    from qchem_workbench.jobs.targets import DEMO_TARGET
+
+    env = api_env_factory(targets={"stub": DEMO_TARGET},
+                          executors={"stub": StubExecutor(run_seconds=0)})
+    [view] = env.ctx.manager.submit(script_request(env.project_id, "run.py", "print(1)\n",
+                                                   target="stub"))
+    for _ in range(3):
+        env.tick()
+    out = env.client.get(f"/api/v1/jobs/{view.spec.job_id}/result", headers=env.auth()).json()
+    assert (out["kind"], out["stand_in"]) == ("script", True)
+    point_cli_at(env, monkeypatch)
+    text = CliRunner().invoke(app, ["jobs", "result", view.spec.job_id]).stdout
+    assert "STAND-IN VALUES from the stub engine: no script was run" in text
+    download = env.client.get(f"/api/v1/jobs/{view.spec.job_id}/files/stand-in.txt",
+                              headers=env.auth())
+    assert download.status_code == 200

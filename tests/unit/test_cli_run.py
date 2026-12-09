@@ -113,13 +113,14 @@ def test_an_actor_before_the_command_reaches_only_that_command(cli_env, tmp_path
     assert (_run_actor(cli_env, first), _run_actor(cli_env, second)) == ("claude-code", None)
 
 
-def test_run_above_the_approval_limits_waits_and_times_out_with_exit_6(cli_env, tmp_path):
+def test_run_above_the_approval_limits_with_wait_for_approval_waits_and_times_out_with_exit_6(
+        cli_env, tmp_path):
     cli_env.ctx.settings.update(approval=ApprovalLimits(max_atoms=2))
-    result = _run(tmp_path, "--timeout", "0.3", "--json")
+    result = _run(tmp_path, "--timeout", "0.3", "--wait-for-approval", "--json")
     assert result.exit_code == 6
     assert "wait for the researcher's approval" in result.stderr
     document = json.loads(result.stdout)
-    assert document["jobs"][0]["status"] == "waiting"
+    assert document["jobs"][0]["status"] == "awaiting_approval"
     assert document["error"]["code"] == 6
 
 
@@ -194,3 +195,55 @@ def test_run_text_output_prints_the_energy_and_the_gas_phase_note(cli_env, tmp_p
     assert result.exit_code == 0
     assert "completed: E = -76.4188858225 hartree" in result.stdout
     assert "All results are gas-phase values." in result.stdout
+
+
+def test_run_above_the_approval_limits_in_json_mode_exits_9_and_leaves_the_job_queued(
+        cli_env, tmp_path):
+    cli_env.ctx.settings.update(approval=ApprovalLimits(max_atoms=2))
+    result = _run(tmp_path, "--json")
+    document = json.loads(result.stdout)
+    [job] = document["jobs"]
+    assert (result.exit_code, job["status"]) == (9, "awaiting_approval")
+    assert (document["error"]["code"], document["error"]["reason"]) == (9, "awaiting_approval")
+    approval = document["approval"]
+    assert approval["job_ids"] == [job["job_id"]]
+    assert approval["reasons"] == ["a molecule with 3 atoms is above the limit of 2 atoms"]
+    assert approval["agent_script_approval"] == "on"
+    assert approval["check"][0] == f"qcw jobs show {job['job_id']} --json"
+    assert "approve it there; the command line cannot approve jobs" in approval["message"]
+    assert cli_env.ctx.storage.status(job["job_id"]).state == "queued"
+    schema = json.loads((SCHEMAS / "qcw.run.v1.json").read_text(encoding="utf-8"))
+    jsonschema.validate(document, schema)
+
+
+def test_run_in_text_mode_at_no_console_also_stops_with_exit_9_and_says_how_to_check(
+        cli_env, tmp_path):
+    cli_env.ctx.settings.update(approval=ApprovalLimits(max_atoms=2))
+    result = _run(tmp_path)
+    assert result.exit_code == 9
+    assert "Check with qcw jobs show" in result.stderr
+
+
+def test_run_refuses_both_no_approval_wait_and_wait_for_approval_with_exit_2(cli_env, tmp_path):
+    result = _run(tmp_path, "--no-approval-wait", "--wait-for-approval", "--json")
+    assert result.exit_code == 2
+    assert "not both" in json.loads(result.stdout)["error"]
+
+
+def test_jobs_wait_in_json_mode_exits_9_while_the_job_waits_for_approval(cli_env, tmp_path):
+    cli_env.ctx.settings.update(approval=ApprovalLimits(max_atoms=2))
+    [job] = json.loads(_run(tmp_path, "--json").stdout)["jobs"]
+    result = runner.invoke(cli.app, ["jobs", "wait", job["job_id"], "--json"])
+    document = json.loads(result.stdout)
+    assert (result.exit_code, document["timed_out"]) == (9, False)
+    assert document["approval"]["job_ids"] == [job["job_id"]]
+    schema = json.loads((SCHEMAS / "qcw.wait.v1.json").read_text(encoding="utf-8"))
+    jsonschema.validate(document, schema)
+
+
+def test_jobs_wait_with_wait_for_approval_keeps_waiting_until_its_timeout(cli_env, tmp_path):
+    cli_env.ctx.settings.update(approval=ApprovalLimits(max_atoms=2))
+    [job] = json.loads(_run(tmp_path, "--json").stdout)["jobs"]
+    result = runner.invoke(cli.app, ["jobs", "wait", job["job_id"], "--wait-for-approval",
+                                     "--timeout", "0.3", "--json"])
+    assert (result.exit_code, json.loads(result.stdout)["timed_out"]) == (6, True)

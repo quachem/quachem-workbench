@@ -1,0 +1,73 @@
+{
+  "$defs": {
+    "OutputFileOut": {
+      "description": "A file a script job wrote, by its path relative to output/files, or its log,\nscript.log.",
+      "properties": {
+        "bytes": {
+          "title": "Bytes",
+          "type": "integer"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "bytes",
+        "sha256"
+      ],
+      "title": "OutputFileOut",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "files": {
+      "items": {
+        "$ref": "#/$defs/OutputFileOut"
+      },
+      "title": "Files",
+      "type": "array"
+    },
+    "folder": {
+      "title": "Folder",
+      "type": "string"
+    },
+    "job_id": {
+      "title": "Job Id",
+      "type": "string"
+    },
+    "schema": {
+      "const": "qcw.files.v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "trust_label": {
+      "const": "Computed by your script",
+      "title": "Trust Label",
+      "type": "string"
+    },
+    "unvalidated_notes": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Unvalidated Notes",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "job_id",
+    "folder",
+    "files",
+    "trust_label",
+    "unvalidated_notes"
+  ],
+  "title": "FilesDocument",
+  "type": "object"
+}

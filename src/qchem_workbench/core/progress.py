@@ -12,6 +12,7 @@ service share it.
 """
 
 import math
+import os
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -19,7 +20,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+
+from .safe_files import FileRefused, open_regular
 
 PROGRESS_FILE = "progress.jsonl"
 # The most a single read takes from the file. A job writes a few hundred bytes per step, so this
@@ -30,8 +33,12 @@ MAX_READ_BYTES = 1 << 20
 # geometry optimisation; a record without a step marks its start. final_scf: the SCF on the
 # optimised structure. hessian: the residual gradient and the Hessian of a frequency job.
 # ir_intensities: the dipole derivatives that give the IR intensities. excited_states: the
-# UV-Vis step, its own SCF and the excited states (runner/excited.py).
-Stage = Literal["scf", "optimisation", "final_scf", "hessian", "ir_intensities", "excited_states"]
+# UV-Vis step, its own SCF and the excited states (runner/excited.py). script: a script job's
+# script is running; its records may carry the latest message the script sent through
+# qcw_script.progress.
+Stage = Literal["scf", "optimisation", "final_scf", "hessian", "ir_intensities",
+                "excited_states", "script"]
+MESSAGE_MAX_CHARS = 200
 
 # The stages each task runs, in the runner's order: runner/run.py runs the optimisation, then the
 # SCF on the final structure ("final_scf", or "scf" without an optimisation), then for a
@@ -42,12 +49,13 @@ _PLANNED: dict[str, tuple[Stage, ...]] = {
     "opt": ("optimisation", "final_scf"),
     "freq": ("scf", "hessian", "ir_intensities"),
     "opt-freq": ("optimisation", "final_scf", "hessian", "ir_intensities"),
+    "script": ("script",),
 }
 
 
 def planned_stages(task: str, uv_vis: bool = False) -> tuple[Stage, ...]:
     """The stages a job of this task runs, in order; uv_vis: the job has a UV-Vis step, which
-    runs last."""
+    runs last. A script job's task is "script"."""
     return _PLANNED[str(task)] + (("excited_states",) if uv_vis else ())
 
 
@@ -100,6 +108,17 @@ class ProgressRecord(BaseModel):
         "The root mean square of the per-atom gradient norms, as geomeTRIC takes it."))
     thresholds: OptimisationThresholds | None = Field(default=None, description=(
         "The optimiser's convergence thresholds; null outside the optimisation."))
+    # Left out of the line when null, so a preset job's lines are unchanged.
+    message: str | None = Field(default=None, max_length=MESSAGE_MAX_CHARS,
+                                exclude_if=lambda value: value is None, description=(
+        "The latest message a script job's script sent through qcw_script.progress, at most "
+        "200 characters; absent for a preset job's stages."))
+
+    @model_validator(mode="after")
+    def _message_only_for_a_script(self) -> "ProgressRecord":
+        if self.message is not None and self.stage != "script":
+            raise ValueError("only a record of the stage script carries a message")
+        return self
 
 
 @dataclass(frozen=True)
@@ -218,16 +237,21 @@ def read_progress_file(path: Path, offset: int,
     """The complete records after byte `offset` of a progress file, and the offset after the
     last complete line read. A last line without its newline is still being written and is
     left for the next read; a complete line that is not a valid record is skipped. A missing
-    file gives no records; a file shorter than the offset is read again from the start."""
+    file gives no records; a file shorter than the offset is read again from the start. A
+    script job can put anything at the file's name, so a link, a FIFO or another special file
+    gives no records and the read never blocks (core/safe_files.py)."""
     try:
-        with open(path, "rb") as fh:
-            size = fh.seek(0, 2)
-            if size < offset:
-                offset = 0
-            fh.seek(offset)
-            data = fh.read(max_bytes)
-    except FileNotFoundError:
+        fd = open_regular(Path(path))
+    except (FileNotFoundError, FileRefused):
         return [], 0
+    try:
+        size = os.fstat(fd).st_size
+        if size < offset:
+            offset = 0
+        os.lseek(fd, offset, os.SEEK_SET)
+        data = os.read(fd, max_bytes)
+    finally:
+        os.close(fd)
     return parse_progress(data, offset)
 
 
@@ -254,6 +278,7 @@ _STAGE_TEXT: dict[str, str] = {
     "hessian": "frequencies (Hessian)",
     "ir_intensities": "IR intensities",
     "excited_states": "UV-Vis excited states",
+    "script": "running your script",
 }
 
 
@@ -265,6 +290,8 @@ def _sci(value: float) -> str:
 
 def summary(record: ProgressRecord) -> str:
     """The record as one plain line, for the activity lines and the job list."""
+    if record.stage == "script" and record.message:
+        return f"{_STAGE_TEXT['script']}: {record.message}"
     if record.stage != "optimisation" or record.step is None:
         return _STAGE_TEXT[record.stage]
     text = f"optimisation step {record.step}"

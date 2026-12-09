@@ -16,7 +16,8 @@ from dataclasses import dataclass
 from importlib import resources
 from typing import Literal
 
-from ..core.bundle import EngineImage
+from ..core.bundle import OUTPUT_DIR, EngineImage
+from ..executors.base import KIND_LABEL, SCRIPT_ENV, script_docker_isolation
 from ..jobs.targets import SlurmConfig
 from .commands import STATE_DIR, WORD, UnsafeCommand, job_dir, job_name
 
@@ -43,6 +44,13 @@ class RunSpec:
     # enroot: "digest" checks that the image's /qcw-image names the image ID (an image the
     # workbench built); "exists" only that the file exists (an image named in the settings).
     image_check: Literal["digest", "exists"] = "digest"
+    # A script job: no network whatever isolate_network says, the bundle read-only with only
+    # output/ writable, no kernel cache, and HOME and CuPy's cache in /tmp (executors/base.py).
+    script: bool = False
+
+    @property
+    def no_network(self) -> bool:
+        return self.isolate_network or self.script
 
 
 def _plain(value: object, what: str) -> str:
@@ -87,15 +95,22 @@ def _check(spec: RunSpec, slurm: SlurmConfig | None, version: str) -> None:
 def _apptainer(spec: RunSpec, directory: str) -> str:
     assert spec.image is not None
     parts = ["apptainer", "run", "--containall", "--cleanenv"]
-    if spec.isolate_network:
+    if spec.no_network:
         parts += ["--net", "--network", "none"]
     if spec.gpu is not None:
         parts.append("--nv")
         if spec.gpu != "all":
             parts += ["--env", f"CUDA_VISIBLE_DEVICES={spec.gpu}"]
-    parts += ["--bind", f"{directory}:/bundle", "--bind", f"{spec.root}/cache:/cache",
-              "--env", f"OMP_NUM_THREADS={spec.cpus}",
-              "--env", f"QCW_IMAGE_REFERENCE={spec.image.reference}",
+    if spec.script:
+        parts += ["--bind", f"{directory}:/bundle:ro",
+                  "--bind", f"{directory}/{OUTPUT_DIR}:/bundle/{OUTPUT_DIR}",
+                  "--env", f"OMP_NUM_THREADS={spec.cpus}"]
+        for item in SCRIPT_ENV:
+            parts += ["--env", item]
+    else:
+        parts += ["--bind", f"{directory}:/bundle", "--bind", f"{spec.root}/cache:/cache",
+                  "--env", f"OMP_NUM_THREADS={spec.cpus}"]
+    parts += ["--env", f"QCW_IMAGE_REFERENCE={spec.image.reference}",
               "--env", f"QCW_IMAGE_DIGEST={spec.image.digest}",
               spec.image.reference, "/bundle"]
     return " ".join(parts)
@@ -105,9 +120,15 @@ def _enroot(spec: RunSpec, directory: str) -> list[str]:
     """The lines that run the engine through Pyxis. The job's exported variables reach the
     container; the site's task prolog runs inside it and needs /etc/slurm mounted."""
     assert spec.image is not None
-    lines = [f"MOUNTS={directory}:/bundle,{spec.root}/cache:/cache",
+    if spec.script:
+        mounts = f"{directory}:/bundle:ro,{directory}/{OUTPUT_DIR}:/bundle/{OUTPUT_DIR}"
+        env = f"OMP_NUM_THREADS={spec.cpus} {' '.join(SCRIPT_ENV)}"
+    else:
+        mounts = f"{directory}:/bundle,{spec.root}/cache:/cache"
+        env = f"OMP_NUM_THREADS={spec.cpus}"
+    lines = [f"MOUNTS={mounts}",
              'if [ -d /etc/slurm ]; then MOUNTS="/etc/slurm,$MOUNTS"; fi',
-             f"export OMP_NUM_THREADS={spec.cpus} QCW_IMAGE_REFERENCE={spec.image.reference} "
+             f"export {env} QCW_IMAGE_REFERENCE={spec.image.reference} "
              f"QCW_IMAGE_DIGEST={spec.image.digest}"]
     if spec.gpu is not None and spec.gpu != "all":
         lines.append(f"export CUDA_VISIBLE_DEVICES={spec.gpu}")
@@ -116,7 +137,7 @@ def _enroot(spec: RunSpec, directory: str) -> list[str]:
              f"--container-image={spec.image.reference}",
              '--container-mounts="$MOUNTS"', "--container-workdir=/bundle",
              "--container-readonly", "--no-container-mount-home", "--no-container-remap-root"]
-    if spec.isolate_network:
+    if spec.no_network:
         parts.append("--container-unshare=net")
     check = (f"grep -qx {spec.image.digest} /qcw-image 2>/dev/null"
              if spec.image_check == "digest" else "[ -e /qcw-image ]")
@@ -129,12 +150,17 @@ def _enroot(spec: RunSpec, directory: str) -> list[str]:
 def _docker(spec: RunSpec, directory: str) -> str:
     assert spec.image is not None
     parts = ["docker", "run", "--rm", "--name", job_name(spec.job_id),
-             "--label", f"qcw.job_id={spec.job_id}", "--network", "none",
-             "--user", '"$(id -u):$(id -g)"', "-v", f"{directory}:/bundle",
-             "-v", "qcw-cupy-cache:/cache", "--cpus", str(spec.cpus),
-             "-e", f"OMP_NUM_THREADS={spec.cpus}",
-             "-e", f"QCW_IMAGE_REFERENCE={spec.image.reference}",
-             "-e", f"QCW_IMAGE_DIGEST={spec.image.digest}"]
+             "--label", f"qcw.job_id={spec.job_id}"]
+    if spec.script:
+        parts += ["--label", f"{KIND_LABEL}=script"]
+    parts += ["--network", "none", "--user", '"$(id -u):$(id -g)"']
+    if spec.script:
+        parts += script_docker_isolation(directory, f"{directory}/{OUTPUT_DIR}", spec.cpus)
+    else:
+        parts += ["-v", f"{directory}:/bundle", "-v", "qcw-cupy-cache:/cache",
+                  "--cpus", str(spec.cpus), "-e", f"OMP_NUM_THREADS={spec.cpus}"]
+    parts += ["-e", f"QCW_IMAGE_REFERENCE={spec.image.reference}",
+              "-e", f"QCW_IMAGE_DIGEST={spec.image.digest}"]
     if spec.gpu is not None:
         parts += ["--gpus", "all" if spec.gpu == "all" else f"device={spec.gpu}"]
     return " ".join([*parts, spec.image.digest, "/bundle"])
@@ -144,7 +170,7 @@ def _body(spec: RunSpec, *, slurm: bool) -> list[str]:
     directory = job_dir(spec.root, spec.job_id)
     real = spec.engine == "real"
     folders = '"$STATE" "$JOB/output"'
-    if real and spec.runtime in ("apptainer", "enroot"):
+    if real and spec.runtime in ("apptainer", "enroot") and not spec.script:
         folders += f" {spec.root}/cache"
     lines = [f"JOB={directory}", f'STATE="$JOB/{STATE_DIR}"', f"mkdir -p {folders}"]
     if slurm:
