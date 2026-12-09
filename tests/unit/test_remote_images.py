@@ -935,3 +935,168 @@ def test_a_variant_named_for_the_build_is_pulled_instead_of_the_automatic_one(hu
     state = ImageProvisioner(hub, run=docker, popen=docker.popen, record=_record).start(
         "ws", "qcw-engine:0.1.0", variant="cpu", background=False)
     assert (state.state, state.digest) == ("ready", AMD64_IMAGE_ID)
+
+
+AMD64_SIF = f"{ROOT}/images/qcw-engine-bbbbbbbbbbbb.sif"
+
+
+def test_an_apptainer_build_job_pulls_the_sif_by_manifest_digest():
+    from qchem_workbench.remote.images import RegistrySource, _build_script
+
+    script = _build_script(ROOT, "bbbbbbbbbbbb-abcd1234", AMD64_IMAGE_ID, None, AMD64_SIF, None,
+                           (), source=RegistrySource(AMD64_MANIFEST, AMD64_IMAGE_ID))
+    assert (f"apptainer pull --disable-cache {AMD64_SIF}.partial "
+            f"docker://{GHCR}@{AMD64_MANIFEST}") in script
+    assert "curl -s -o /dev/null --max-time 10 https://ghcr.io/v2/" in script
+    assert "docker-archive" not in script
+
+
+def _registry_cluster(hub, cluster, registry: str | None = "200", runtime="apptainer"):
+    """A Slurm cluster whose probe reports x86_64 and GHCR's answer (none without curl)."""
+    cluster.probe_extra = ["arch=x86_64"] + ([] if registry is None else
+                                             [f"registry={registry}"])
+    hub.set_config(slurm_target(cluster, remote_fields={"runtime": runtime}))
+    login(hub, "hpc")
+
+
+def _builds(cluster):
+    return [j for j in cluster.jobs.values() if j.name.startswith("qcw-image-")]
+
+
+def test_a_registry_build_that_exits_75_is_restarted_as_an_upload(hub, cluster):
+    _registry_cluster(hub, cluster)
+    docker = _local_docker(b"docker archive bytes")
+
+    def finish(seconds):  # the registry build finds no network; the upload's build succeeds
+        if len(_builds(cluster)) == 1:
+            cluster.complete_image_build(AMD64_SIF, AMD64_IMAGE_ID, rc=75)
+        else:
+            cluster.complete_image_build(SIF, IMAGE_ID)
+    provisioner = ImageProvisioner(hub, run=docker, popen=docker.popen, check_seconds=0,
+                                   wait=_later(cluster, finish), record=_record)
+    history = _history(provisioner, hub, "hpc")
+    state = provisioner.start("hpc", "qcw-engine:0.1.0", background=False)
+    assert (state.state, state.reference, state.digest) == ("ready", SIF, IMAGE_ID)
+    assert history[0].message == "Preparing the engine image for 127.0.0.1."
+    states = [s.state for s in history[1:]]
+    assert [s for i, s in enumerate(states) if i == 0 or s != states[i - 1]] == [
+        "building", "uploading", "building", "ready"]
+    first = cluster.path(_builds(cluster)[0].script).read_text(encoding="utf-8")
+    assert f"apptainer pull --disable-cache {AMD64_SIF}.partial" in first
+    fallback = next(s for s in history[1:] if s.state == "uploading")
+    assert fallback.message == ("The build job on 127.0.0.1 could not download the image from "
+                                "GHCR; uploading it from this computer instead.")
+    assert [c[1] for c in docker.calls if c[1] == "save"] == ["save"]
+
+
+def test_a_registry_build_is_recorded_by_the_image_id_the_release_records(hub, cluster):
+    from qchem_workbench.remote.images import image_variant
+
+    _registry_cluster(hub, cluster, registry=None)  # no curl on the login node: unknown
+    docker = _local_docker(b"unused")
+    provisioner = ImageProvisioner(
+        hub, run=docker, popen=docker.popen, check_seconds=0, record=_record,
+        wait=_later(cluster, lambda s: cluster.complete_image_build(AMD64_SIF, AMD64_IMAGE_ID)))
+    state = provisioner.start("hpc", "qcw-engine:0.1.0", background=False)
+    assert (state.state, state.reference, state.digest) == ("ready", AMD64_SIF, AMD64_IMAGE_ID)
+    assert not any(c[1] in ("save", "export") for c in docker.calls)
+    assert not any(".tar.partial" in c for c in cluster.commands())
+    assert image_variant(hub, "hpc", AMD64_IMAGE_ID) == "cpu"
+    assert engine_image(hub, "hpc").digest == AMD64_IMAGE_ID
+
+
+def test_a_cluster_whose_login_node_cannot_reach_ghcr_gets_the_upload_at_once(hub, cluster):
+    _registry_cluster(hub, cluster, registry="000")
+    state = _provisioner(hub, cluster, record=_record).start("hpc", "qcw-engine:0.1.0",
+                                                            background=False)
+    assert (state.state, state.reference) == ("ready", SIF)
+    assert len(_builds(cluster)) == 1
+
+
+def test_after_a_restart_a_registry_build_that_exits_75_asks_for_a_new_build(hub, cluster):
+    _registry_cluster(hub, cluster)
+    stop = _ServiceStopped()
+
+    def stop_once_building(seconds):
+        raise stop
+    first = ImageProvisioner(hub, **_docker(b"unused"), check_seconds=0,
+                             wait=stop_once_building, record=_record)
+    with pytest.raises(_ServiceStopped):
+        first.start("hpc", "qcw-engine:0.1.0", background=False)
+    cluster.complete_image_build(AMD64_SIF, AMD64_IMAGE_ID, rc=75)
+    second = ImageProvisioner(hub, **_docker(b"unused"), check_seconds=0,
+                              wait=_later(cluster), record=_record)
+    second.resume()
+    state = _until(lambda: (s := build_state(hub, "hpc")).state == "failed" and s,
+                   "the resumed build to end")
+    assert state.message == (
+        "The build job on 127.0.0.1 could not download the image from GHCR. Build the image "
+        "again: the workbench then uploads it from this computer when the cluster still "
+        "cannot reach GHCR.")
+
+
+APPTAINER_TOOLS = ("rm", "mv", "cat", "grep")
+APPTAINER_POSIX = SH is not None and all(shutil.which(tool) for tool in APPTAINER_TOOLS)
+
+
+def _registry_build(tmp_path, curl: str, apptainer: str):
+    """Run the real Apptainer registry build script with sh, with stand-ins for curl and
+    apptainer: each is a shell body; apptainer pull gets the SIF path as $3."""
+    from qchem_workbench.remote.images import RegistrySource, _build_script
+
+    root = _posix(tmp_path / "qcw")
+    images = tmp_path / "qcw" / "images"
+    images.mkdir(parents=True)
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for tool in APPTAINER_TOOLS:
+        (bin_dir / tool).write_text(f'#!/bin/sh\nexec "{_posix(shutil.which(tool))}" "$@"\n',
+                                    encoding="utf-8", newline="\n")
+    for tool, body in (("curl", curl), ("apptainer", apptainer)):
+        (bin_dir / tool).write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8", newline="\n")
+    for script in bin_dir.iterdir():
+        script.chmod(0o755)
+    token = "bbbbbbbbbbbb-abcd1234"
+    sif = f"{root}/images/qcw-engine-bbbbbbbbbbbb.sif"
+    script = _build_script(root, token, AMD64_IMAGE_ID, None, sif, None, (),
+                           source=RegistrySource(AMD64_MANIFEST, AMD64_IMAGE_ID))
+    (images / "build.sh").write_text(script, encoding="utf-8", newline="\n")
+    proc = subprocess.run([SH, str(images / "build.sh")], capture_output=True, text=True,
+                          env={"PATH": _posix(bin_dir)})
+    code = (images / f"build-{token}.exit").read_text(encoding="utf-8").strip()
+    return proc, images, code
+
+
+@pytest.mark.skipif(not APPTAINER_POSIX, reason="needs a POSIX sh and its tools")
+def test_the_registry_build_script_writes_the_sif_and_the_records_image_id(tmp_path):
+    proc, images, code = _registry_build(tmp_path, "exit 0", 'echo SIF > "$3"')
+    assert code == "0", proc.stdout + proc.stderr
+    assert (images / "qcw-engine-bbbbbbbbbbbb.sif").read_text() == "SIF\n"
+    assert (images / "qcw-engine-bbbbbbbbbbbb.sif.digest").read_text() == AMD64_IMAGE_ID + "\n"
+    assert sorted(p.name for p in images.iterdir()) == [
+        "build-bbbbbbbbbbbb-abcd1234.exit", "build.sh", "qcw-engine-bbbbbbbbbbbb.sif",
+        "qcw-engine-bbbbbbbbbbbb.sif.digest"]
+
+
+@pytest.mark.skipif(not APPTAINER_POSIX, reason="needs a POSIX sh and its tools")
+def test_the_registry_build_script_exits_75_when_ghcr_does_not_answer(tmp_path):
+    proc, images, code = _registry_build(tmp_path, "exit 28", "exit 99")
+    assert (proc.returncode, code) == (75, "75")
+    assert "cannot reach ghcr.io" in proc.stderr
+
+
+@pytest.mark.skipif(not APPTAINER_POSIX, reason="needs a POSIX sh and its tools")
+def test_the_registry_build_script_exits_75_when_the_pull_fails_on_the_network(tmp_path):
+    proc, images, code = _registry_build(
+        tmp_path, "exit 0",
+        'echo "FATAL: dial tcp: lookup pkg-containers.githubusercontent.com: no such host" >&2; '
+        "exit 255")
+    assert code == "75"
+    assert not (images / "qcw-engine-bbbbbbbbbbbb.sif").exists()
+
+
+@pytest.mark.skipif(not APPTAINER_POSIX, reason="needs a POSIX sh and its tools")
+def test_a_registry_build_that_fails_for_another_reason_keeps_its_exit_code(tmp_path):
+    proc, images, code = _registry_build(tmp_path, "exit 0",
+                                         'echo "FATAL: no space left on device" >&2; exit 255')
+    assert code == "255" and "no space left on device" in proc.stdout + proc.stderr

@@ -14,7 +14,11 @@ ImageProvisioner puts the engine image on a remote target, over the interactive 
 published image (executors/release_images.py) of the target's architecture and variant (the
 build's variant, or target_variant()). A Docker workstation whose probe reached GHCR pulls it by
 manifest digest itself; the workbench checks the pulled image's ID and architecture against the
-release record and tags it variant_tag(). A failed pull falls back to the upload below. The
+release record and tags it variant_tag(). A failed pull falls back to the upload below. An
+Apptainer target whose probe did not find GHCR unreachable gets a build job that runs `apptainer
+pull` by manifest digest (RegistrySource) and writes the record's image ID as the SIF's digest;
+the job exits NO_REGISTRY_EXIT when the node cannot reach the registry, and the provisioner then
+uploads the image once instead. The
 upload sends the local image when its architecture and variant match the target's, and
 otherwise the published image, pulled to this computer first and tagged variant_tag(). A target
 whose probe reported no architecture gets the local image, as before these checks.
@@ -174,6 +178,7 @@ class ImageState:
     sif_stat: str | None = None  # its "<size>:<mtime>" when that SHA-256 was taken
     build_job: str | None = None  # the Slurm job ID of a cluster build
     build_token: str | None = None  # names the build's script, log and exit file
+    registry: bool = False  # the build job fetches the image from GHCR itself
 
 
 class BuildCancelled(Exception):
@@ -195,6 +200,10 @@ class _Once:
         if self._error is not None:
             raise self._error
         return self._result
+
+
+class RegistryUnreachable(Exception):
+    """A build job could not fetch the image from the registry (it exited NO_REGISTRY_EXIT)."""
 
 
 class PullFailed(Exception):
@@ -526,18 +535,86 @@ def _finish(root: str, token: str, image_id: str, image: str, removed: str) -> l
     ]
 
 
-def _build_script(root: str, token: str, image_id: str, tar: str, sif: str, slurm,
-                  modules) -> str:
-    """The Apptainer build job's script. The SIF is written as <sif>.partial and renamed only
-    after apptainer build succeeded, so a failed or cut-off build never leaves a SIF file under
-    its final name."""
-    lines = _build_header(root, token, image_id, ((tar, "archive path"), (sif, "SIF path")),
-                          slurm, modules)
+@dataclass(frozen=True)
+class RegistrySource:
+    """A published image that a build job fetches from the registry itself: its
+    per-architecture manifest digest and the image ID the release records for it."""
+
+    manifest_digest: str
+    image_id: str
+    repository: str = "ghcr.io/quachem/engine"
+
+    @property
+    def registry_host(self) -> str:
+        return self.repository.split("/", 1)[0]
+
+    @property
+    def path(self) -> str:
+        """The repository without its registry host, as the registry's API names it."""
+        return self.repository.split("/", 1)[1]
+
+    @property
+    def reference(self) -> str:
+        return f"{self.repository}@{self.manifest_digest}"
+
+    def checked(self) -> "RegistrySource":
+        """Raise ValueError unless every value is in the plain word set, so a build script can
+        hold it unquoted."""
+        if not (DIGEST_PATTERN.fullmatch(self.manifest_digest)
+                and DIGEST_PATTERN.fullmatch(self.image_id)) or "/" not in self.repository:
+            raise ValueError("the manifest digest, the image ID or the repository is not in the "
+                             "expected form")
+        _plain(self.repository, "image repository")
+        return self
+
+
+# The exit code (EX_TEMPFAIL) of a build job that could not fetch the image from the registry;
+# the provisioner then uploads the image instead, once.
+NO_REGISTRY_EXIT = 75
+# Messages of apptainer pull (Go's network errors) that mean the node could not reach the
+# registry or its blob storage, rather than a failure of the pull itself.
+NETWORK_ERRORS = ("dial tcp|no such host|i/o timeout|connection refused|connection reset|"
+                  "network is unreachable|TLS handshake timeout|context deadline exceeded|"
+                  "temporary failure in name resolution|could not resolve host")
+
+
+def _build_script(root: str, token: str, image_id: str, tar: str | None, sif: str, slurm,
+                  modules, *, source: RegistrySource | None = None) -> str:
+    """The Apptainer build job's script: apptainer build from the uploaded archive tar, or with
+    a registry source apptainer pull by the manifest digest. The pull exits NO_REGISTRY_EXIT
+    when curl is on the node and the registry does not answer within 10 s (any HTTP answer, 401
+    included, counts), or when the pull fails with a network error. The SIF is written as
+    <sif>.partial and renamed only after the build succeeded, so a failed or cut-off build never
+    leaves a SIF file under its final name."""
+    if source is None:
+        lines = _build_header(root, token, image_id, ((tar, "archive path"), (sif, "SIF path")),
+                              slurm, modules)
+        lines += [
+            f"rm -f {sif}.partial {sif}.digest.partial",
+            f"apptainer build --force {sif}.partial docker-archive://{tar}",
+            "rc=$?",
+            *_finish(root, token, image_id, sif, tar),
+        ]
+        return "\n".join(lines) + "\n"
+    source.checked()
+    pull_log = f"{root}/images/build-{token}.pull"
+    lines = _build_header(root, token, image_id, ((sif, "SIF path"),), slurm, modules)
     lines += [
         f"rm -f {sif}.partial {sif}.digest.partial",
-        f"apptainer build --force {sif}.partial docker-archive://{tar}",
-        "rc=$?",
-        *_finish(root, token, image_id, sif, tar),
+        "if command -v curl >/dev/null 2>&1 && ! curl -s -o /dev/null --max-time 10 "
+        f"https://{source.registry_host}/v2/; then",
+        f'  echo "This node cannot reach {source.registry_host}." >&2',
+        f"  rc={NO_REGISTRY_EXIT}",
+        "else",
+        f"  apptainer pull --disable-cache {sif}.partial docker://{source.reference} "
+        f"> {pull_log} 2>&1",
+        "  rc=$?",
+        f"  cat {pull_log}",
+        f"  if [ \"$rc\" -ne 0 ] && grep -qiE '{NETWORK_ERRORS}' {pull_log}; then",
+        f"    rc={NO_REGISTRY_EXIT}",
+        "  fi",
+        "fi",
+        *_finish(root, token, image_id, sif, pull_log),
     ]
     return "\n".join(lines) + "\n"
 
@@ -645,9 +722,9 @@ class ImageProvisioner:
 
     def _set(self, name: str, state: ImageStateName, message: str, *, reference=None,
              digest=None, sif_sha256=None, sif_stat=None, build_job=None,
-             build_token=None) -> ImageState:
+             build_token=None, registry=False) -> ImageState:
         value = ImageState(state, reference, digest, message, self._clock(), sif_sha256,
-                           sif_stat, build_job, build_token)
+                           sif_stat, build_job, build_token, registry)
         _save_state(self.hub, name, value)
         for listener in list(self.listeners):
             try:
@@ -787,7 +864,13 @@ class ImageProvisioner:
         try:
             return self._await_build(name, remote.host, f"{remote.remote_root}/images",
                                      state.build_token, state.reference, state.digest,
-                                     state.build_job)
+                                     state.build_job, registry=state.registry)
+        except RegistryUnreachable:
+            return self._set(name, "failed", f"The build job on {remote.host} could not "
+                                             "download the image from GHCR. Build the image "
+                                             "again: the workbench then uploads it from this "
+                                             "computer when the cluster still cannot reach "
+                                             "GHCR.", reference=state.reference)
         except Exception as exc:
             return self._set(name, "failed", str(exc), reference=state.reference)
         finally:
@@ -974,6 +1057,17 @@ class ImageProvisioner:
                     self._set(name, "uploading", f"The target could not pull the image from "
                                                  f"GHCR ({exc}); uploading it from this "
                                                  "computer instead.")
+            elif remote.runtime == "apptainer" and reachable is not False:
+                # A login node without curl reports nothing, so the build job finds out.
+                try:
+                    image = find_image(record(), arch, variant)
+                except ReleaseRecordError:
+                    image = None
+                if image is not None:
+                    try:
+                        return self._fetch_on_host(name, config, image)
+                    except RegistryUnreachable as exc:
+                        self._set(name, "uploading", str(exc))
             local_image = self._image_for(name, local_image, arch, variant, record, host)
         return self._upload(name, config, local_image)
 
@@ -1183,7 +1277,6 @@ class ImageProvisioner:
             script = _enroot_build_script(root, token, image_id, tar, env, sif, remote.slurm,
                                           remote.modules)
             files[env.rsplit("/", 1)[1]] = (environment.encode(), 0o644)
-        script_path = f"{images}/build-{token}.sh"
         files[f"build-{token}.sh"] = (script.encode(), 0o755)
         uploaded = self.hub.upload(name, untar_into(images), pack_stage_in(files, folders=False),
                                    agent=False, idle_seconds=UPLOAD_IDLE_SECONDS)
@@ -1197,6 +1290,36 @@ class ImageProvisioner:
                 raise RuntimeError(f"The image's environment file arrived damaged on {host}: "
                                    f"{env} has the SHA-256 {remote_sha}, not {local_sha}. "
                                    "Build the image again.")
+        return self._start_build(name, config, images, token, sif, image_id)
+
+    def _fetch_on_host(self, name: str, config, image: ReleaseImage) -> ImageState:
+        """Submit a build job that fetches the published image from the registry itself, with
+        nothing uploaded. Raises RegistryUnreachable when the job exits NO_REGISTRY_EXIT."""
+        remote = config.remote
+        host, root = remote.host, remote.remote_root
+        images = f"{root}/images"
+        image_id = image.image_id
+        token = f"{image_id.removeprefix('sha256:')[:12]}-{new_id().replace('-', '')[:8]}"
+        sif = managed_image(root, image_id, remote.runtime)
+        source = RegistrySource(image.manifest_digest, image_id, image.repository)
+        script = _build_script(root, token, image_id, None, sif, remote.slurm, remote.modules,
+                               source=source)
+        self._command(name, mkdir(images), host)
+        uploaded = self.hub.upload(name, untar_into(images), pack_stage_in(
+            {f"build-{token}.sh": (script.encode(), 0o755)}, folders=False), agent=False,
+            idle_seconds=UPLOAD_IDLE_SECONDS)
+        if uploaded.exit_status != 0:
+            raise RuntimeError(f"The build script could not be written on {host}: "
+                               f"{uploaded.stderr.strip()}")
+        record_variant(self.hub, name, image_id, image.variant)
+        return self._start_build(name, config, images, token, sif, image_id, registry=True)
+
+    def _start_build(self, name: str, config, images: str, token: str, sif: str,
+                     image_id: str, *, registry: bool = False) -> ImageState:
+        """Start the build script images/build-<token>.sh: with sbatch on a cluster, detached
+        on a workstation. Then follow it until it ends."""
+        host = config.remote.host
+        script_path = f"{images}/build-{token}.sh"
         if self._cancelled(name):
             raise BuildCancelled(f"You cancelled the image build before it started on {host}.")
         build_job = None
@@ -1217,8 +1340,10 @@ class ImageProvisioner:
                 raise RuntimeError(f"The image build job on {host} could not be followed: "
                                    f"{exc}") from None
         self._set(name, "building", self._building_message(sif, host, build_job),
-                  reference=sif, digest=image_id, build_job=build_job, build_token=token)
-        return self._await_build(name, host, images, token, sif, image_id, build_job)
+                  reference=sif, digest=image_id, build_job=build_job, build_token=token,
+                  registry=registry)
+        return self._await_build(name, host, images, token, sif, image_id, build_job,
+                                 registry=registry)
 
     def _remove_partial(self, name: str, partial: str, host: str) -> None:
         try:
@@ -1293,9 +1418,10 @@ class ImageProvisioner:
         return record
 
     def _await_build(self, name, host, images, token, sif, image_id,
-                     build_job=None) -> ImageState:
+                     build_job=None, *, registry: bool = False) -> ImageState:
         try:
-            return self._check_until_ended(name, host, images, token, sif, image_id, build_job)
+            return self._check_until_ended(name, host, images, token, sif, image_id, build_job,
+                                           registry)
         finally:
             try:
                 self.hub.poll_gate(name).withdraw(GATE_PARTY)
@@ -1303,11 +1429,11 @@ class ImageProvisioner:
                 pass  # the target was removed meanwhile, and its gate with it
 
     def _check_until_ended(self, name, host, images, token, sif, image_id,
-                           build_job) -> ImageState:
+                           build_job, registry: bool) -> ImageState:
         from .hub import NotConnected
 
         kept = {"reference": sif, "digest": image_id, "build_job": build_job,
-                "build_token": token}
+                "build_token": token, "registry": registry}
         log_file = f"{images}/build-{token}.out"
         waiting = None
         while True:
@@ -1341,9 +1467,13 @@ class ImageProvisioner:
                 self._set(name, "building", self._building_message(sif, host, build_job),
                           **kept)
             if code is not None:
+                if code == str(NO_REGISTRY_EXIT) and registry:
+                    raise RegistryUnreachable(f"The build job on {host} could not download the "
+                                              "image from GHCR; uploading it from this "
+                                              "computer instead.")
                 if code != "0":
                     return self._set(name, "failed", self._build_failed(name, code, host,
-                                                                        log_file),
+                                                                        log_file, registry),
                                      reference=sif)
                 return self._record_ready(name, host, sif, image_id)
             if ended is None:
@@ -1368,10 +1498,11 @@ class ImageProvisioner:
                              f"{ended.state} before the build finished{limit}. Its output is "
                              f"in {log_file}. Build the image again.", **kept)
 
-    def _build_failed(self, name: str, code: str, host: str, log_file: str) -> str:
+    def _build_failed(self, name: str, code: str, host: str, log_file: str,
+                      registry: bool = False) -> str:
         if self.hub.config(name).remote.runtime != "enroot":
-            return (f"apptainer build exited with code {code} on {host}. Its output is in "
-                    f"{log_file}.")
+            tool = "apptainer pull" if registry else "apptainer build"
+            return f"{tool} exited with code {code} on {host}. Its output is in {log_file}."
         if code == str(MKSQUASHFS_MISSING_EXIT):
             return (f"mksquashfs is not on the compute node, so the image could not be built on "
                     f"{host}. Ask the site for squashfs-tools on its compute nodes, or use the "
