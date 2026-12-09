@@ -303,9 +303,15 @@ def test_the_enroot_image_build_packs_the_upload_with_mksquashfs_on_the_compute_
         clock.advance()
         time.sleep(2)
     docker = local_docker(_rootfs_tar())
+    # The build job first runs the layer download, which exits 75 on the test cluster's node
+    # (it has no curl), and the workbench then uploads the image.
     provisioner = images.ImageProvisioner(hub, run=docker, popen=docker.popen, check_seconds=0,
-                                          wait=wait)
-    state = provisioner.start(TARGET, "qcw-engine:0.1.0", background=False)
+                                          wait=wait, record=_release_record)
+    states = []
+    provisioner.listeners.append(lambda name: states.append(images.build_state(hub, name)))
+    state = provisioner.start(TARGET, "qcw-engine:0.1.0", variant="cpu", background=False)
+    if hub.facts(TARGET).arch in ("x86_64", "amd64"):
+        assert any("could not download the image from GHCR" in s.message for s in states)
     sqsh = f"{remote_root}/images/qcw-engine-{IMAGE_ID.removeprefix('sha256:')[:12]}.sqsh"
     assert (state.state, state.reference, state.digest) == ("ready", sqsh, IMAGE_ID), \
         state.message
@@ -322,7 +328,8 @@ def test_the_enroot_image_build_packs_the_upload_with_mksquashfs_on_the_compute_
     assert {line.rsplit(" ", 1)[1] for line in entries} >= {
         "squashfs-root/bundle", "squashfs-root/cache", "squashfs-root/qcw-image"}
     left = shell(f"ls {remote_root}/images").split()
-    assert not [name for name in left if name.endswith((".tar", ".env", ".partial"))]
+    assert not [name for name in left if name.endswith((".tar", ".env", ".partial"))
+                or name.startswith("fetch-")]
 
 
 def _release_record():

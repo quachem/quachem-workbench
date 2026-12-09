@@ -52,7 +52,11 @@ write the image's root filesystem as one flat tar, which is uploaded as
 `<root>/images/qcw-engine-<12 hex>.rootfs.tar`, and the image's environment goes with it as
 `qcw-engine-<12 hex>.env`, one NAME=value line each (image_environment). The
 build job unpacks the tar on the node's local disk, empties etc/fstab, writes the environment to
-etc/environment and the image ID to /qcw-image, and packs it with mksquashfs.
+etc/environment and the image ID to /qcw-image, and packs it with mksquashfs. With the registry
+(as for Apptainer), the build job instead runs remote/scripts/qcw-fetch-image.sh, sent with it,
+which downloads the layers and the image config, checks every digest against the release
+record, unpacks the layers and writes the environment; it exits NO_REGISTRY_EXIT when it cannot
+download, and the provisioner then uploads the image once instead.
 
 The variant of each image the provisioner puts on a target (its label
 org.quachem.engine.variant: cpu, gpu, cpu-full or gpu-full) is recorded by image ID in
@@ -80,6 +84,7 @@ import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import datetime
+from importlib import resources
 from pathlib import Path
 from typing import Literal
 
@@ -141,6 +146,7 @@ SAVE_TIMEOUT_SECONDS = 3600.0
 PULL_TIMEOUT_SECONDS = 3600.0
 READY_STATE = "image-ready.json"
 VARIANTS_FILE = "image-variants.json"
+FETCH_SCRIPT = "qcw-fetch-image.sh"
 # The environment of an enroot image, written to its /etc/environment. Each value must be in
 # the plain word set, so nothing in it can be expanded; ENV_LINE_ERE is the same rule for grep -E
 # in the build job, which refuses the file again before using it.
@@ -619,15 +625,43 @@ def _build_script(root: str, token: str, image_id: str, tar: str | None, sif: st
     return "\n".join(lines) + "\n"
 
 
-def _enroot_build_script(root: str, token: str, image_id: str, tar: str, env: str, sqsh: str,
-                         slurm, modules) -> str:
+def fetch_script() -> str:
+    """remote/scripts/qcw-fetch-image.sh, which the enroot build job runs to download the image
+    layers from the registry."""
+    return (resources.files("qchem_workbench.remote") / "scripts" / FETCH_SCRIPT).read_text(
+        encoding="utf-8")
+
+
+def _pack_lines(image_id: str, env: str, sqsh: str) -> list[str]:
+    """Build-script lines that prepare the unpacked root in $ROOTFS for enroot, with env as its
+    /etc/environment, and pack it with mksquashfs, setting rc."""
+    return [
+        '  rm -f "$ROOTFS/etc/fstab" "$ROOTFS/etc/environment" "$ROOTFS/qcw-image" \\',
+        f'    && : > "$ROOTFS/etc/fstab" && cp {env} "$ROOTFS/etc/environment" \\',
+        f'    && echo {image_id} > "$ROOTFS/qcw-image" \\',
+        '    && mkdir -p "$ROOTFS/bundle" "$ROOTFS/cache" \\',
+        f'    && mksquashfs "$ROOTFS" {sqsh}.partial -noappend -all-root -comp zstd '
+        f"-processors {BUILD_CPUS}",
+        "  rc=$?",
+    ]
+
+
+def _enroot_build_script(root: str, token: str, image_id: str, tar: str | None,
+                         env: str | None, sqsh: str, slurm, modules, *,
+                         source: RegistrySource | None = None) -> str:
     """The enroot build job's script (docs/decisions.md, "Pyxis and enroot on Slurm"). It
     unpacks the flat root filesystem on the node's local disk, prepares it for enroot and packs
     it with mksquashfs into <sqsh>.partial, renamed only when every step succeeded. enroot
     mounts the entries of the image's /etc/fstab, so that file is emptied, and it sets the
     container's environment from /etc/environment. /qcw-image holds the image ID, which a job
     checks before it runs (remote/jobscript.py). The unpacked folder, the tar and the
-    environment file are removed in every case."""
+    environment file are removed in every case.
+
+    With a registry source, the root filesystem and the environment come from the registry
+    instead: images/fetch-<token>.sh (fetch_script()) downloads and checks the layers, and
+    exits NO_REGISTRY_EXIT when it cannot reach the registry."""
+    if source is not None:
+        return _enroot_fetch_script(root, token, image_id, sqsh, slurm, modules, source)
     lines = _build_header(root, token, image_id, ((tar, "archive path"),
                                                   (env, "environment file path"),
                                                   (sqsh, "image path")), slurm, modules)
@@ -659,6 +693,45 @@ def _enroot_build_script(root: str, token: str, image_id: str, tar: str, env: st
         "  rc=$?",
         "fi",
         *_finish(root, token, image_id, sqsh, f"{tar} {env}"),
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def _enroot_fetch_script(root: str, token: str, image_id: str, sqsh: str, slurm, modules,
+                         source: RegistrySource) -> str:
+    """The enroot build job's script for a registry source (_enroot_build_script)."""
+    source.checked()
+    fetch = f"{root}/images/fetch-{token}.sh"
+    lines = _build_header(root, token, image_id, ((sqsh, "image path"),), slurm, modules)
+    lines += [
+        f'ROOTFS="${{SLURM_TMPDIR:-/tmp}}/qcw-image-{token}"',
+        # scancel and the time limit send SIGTERM; the unpacked root, the downloads and the
+        # partial files go then too (chmod first: unpacked folders may lack write permission).
+        'cleanup() { chmod -R u+w "$ROOTFS" 2>/dev/null; rm -rf "$ROOTFS" "$ROOTFS.download" '
+        f'"$ROOTFS.env"; rm -f {sqsh}.partial {sqsh}.digest.partial {fetch}; }}',
+        "trap cleanup EXIT",
+        "trap 'exit 143' TERM",
+        "trap 'exit 130' INT",
+        f"rm -f {sqsh}.partial {sqsh}.digest.partial",
+        'rm -rf "$ROOTFS" "$ROOTFS.download" "$ROOTFS.env"',
+        "if ! command -v mksquashfs >/dev/null 2>&1; then",
+        '  echo "mksquashfs is not on the compute node." >&2',
+        f"  rc={MKSQUASHFS_MISSING_EXIT}",
+        "else",
+        f"  sh {fetch} https://{source.registry_host} {source.path} {source.manifest_digest} "
+        f'{image_id} "$ROOTFS" "$ROOTFS.env"',
+        "  rc=$?",
+        "fi",
+        'if [ "$rc" -eq 0 ]; then',
+        f"  if grep -qvxE '{ENV_LINE_ERE}' \"$ROOTFS.env\"; then",
+        '    echo "The image\'s environment holds a line that is not a plain NAME=value pair." '
+        ">&2",
+        f"    rc={ENV_REFUSED_EXIT}",
+        "  else",
+        *("  " + line for line in _pack_lines(image_id, '"$ROOTFS.env"', sqsh)),
+        "  fi",
+        "fi",
+        *_finish(root, token, image_id, sqsh, fetch),
     ]
     return "\n".join(lines) + "\n"
 
@@ -1057,7 +1130,7 @@ class ImageProvisioner:
                     self._set(name, "uploading", f"The target could not pull the image from "
                                                  f"GHCR ({exc}); uploading it from this "
                                                  "computer instead.")
-            elif remote.runtime == "apptainer" and reachable is not False:
+            elif remote.runtime in ("apptainer", "enroot") and reachable is not False:
                 # A login node without curl reports nothing, so the build job finds out.
                 try:
                     image = find_image(record(), arch, variant)
@@ -1302,12 +1375,18 @@ class ImageProvisioner:
         token = f"{image_id.removeprefix('sha256:')[:12]}-{new_id().replace('-', '')[:8]}"
         sif = managed_image(root, image_id, remote.runtime)
         source = RegistrySource(image.manifest_digest, image_id, image.repository)
-        script = _build_script(root, token, image_id, None, sif, remote.slurm, remote.modules,
-                               source=source)
+        files = {}
+        if remote.runtime == "enroot":
+            script = _enroot_build_script(root, token, image_id, None, None, sif, remote.slurm,
+                                          remote.modules, source=source)
+            files[f"fetch-{token}.sh"] = (fetch_script().encode(), 0o755)
+        else:
+            script = _build_script(root, token, image_id, None, sif, remote.slurm,
+                                   remote.modules, source=source)
+        files[f"build-{token}.sh"] = (script.encode(), 0o755)
         self._command(name, mkdir(images), host)
-        uploaded = self.hub.upload(name, untar_into(images), pack_stage_in(
-            {f"build-{token}.sh": (script.encode(), 0o755)}, folders=False), agent=False,
-            idle_seconds=UPLOAD_IDLE_SECONDS)
+        uploaded = self.hub.upload(name, untar_into(images), pack_stage_in(files, folders=False),
+                                   agent=False, idle_seconds=UPLOAD_IDLE_SECONDS)
         if uploaded.exit_status != 0:
             raise RuntimeError(f"The build script could not be written on {host}: "
                                f"{uploaded.stderr.strip()}")
@@ -1508,6 +1587,10 @@ class ImageProvisioner:
                     f"{host}. Ask the site for squashfs-tools on its compute nodes, or use the "
                     f"Apptainer runtime if the cluster offers it. The build's output is in "
                     f"{log_file}.")
+        if registry and code == "1":
+            return (f"The enroot image build on {host} exited with code 1: the image downloaded "
+                    "from GHCR failed a check against the release record, or a later step "
+                    f"failed. Its output is in {log_file}.")
         if code == str(ENV_REFUSED_EXIT):
             return (f"The image's environment file on {host} holds a line that is not a plain "
                     f"NAME=value pair, so the build stopped. Its output is in {log_file}. Build "

@@ -1100,3 +1100,115 @@ def test_a_registry_build_that_fails_for_another_reason_keeps_its_exit_code(tmp_
     proc, images, code = _registry_build(tmp_path, "exit 0",
                                          'echo "FATAL: no space left on device" >&2; exit 255')
     assert code == "255" and "no space left on device" in proc.stdout + proc.stderr
+
+
+AMD64_SQSH = f"{ROOT}/images/qcw-engine-bbbbbbbbbbbb.sqsh"
+
+
+def test_an_enroot_registry_build_job_runs_the_fetch_script_it_was_sent_with(hub, cluster):
+    from qchem_workbench.remote.images import fetch_script, image_variant
+
+    _registry_cluster(hub, cluster, runtime="enroot")
+    docker = _local_docker(b"unused")
+    seen = {}
+
+    def finish(seconds):
+        job = _builds(cluster)[0]
+        token = job.script.rsplit("/build-", 1)[1].removesuffix(".sh")
+        seen["fetch"] = cluster.path(f"{ROOT}/images/fetch-{token}.sh").read_text(
+            encoding="utf-8")
+        seen["script"] = cluster.path(job.script).read_text(encoding="utf-8")
+        cluster.complete_image_build(AMD64_SQSH, AMD64_IMAGE_ID)
+    state = ImageProvisioner(hub, run=docker, popen=docker.popen, check_seconds=0,
+                             wait=_later(cluster, finish), record=_record).start(
+        "hpc", "qcw-engine:0.1.0", background=False)
+    assert (state.state, state.reference, state.digest) == ("ready", AMD64_SQSH,
+                                                            AMD64_IMAGE_ID), state.message
+    assert seen["fetch"] == fetch_script()
+    assert (f"https://ghcr.io quachem/engine {AMD64_MANIFEST} {AMD64_IMAGE_ID} "
+            '"$ROOTFS" "$ROOTFS.env"') in seen["script"]
+    assert not any(c[1] in ("save", "export", "create") for c in docker.calls)
+    assert image_variant(hub, "hpc", AMD64_IMAGE_ID) == "cpu"
+
+
+def test_an_enroot_registry_build_that_exits_75_is_restarted_as_an_upload(hub, cluster):
+    _registry_cluster(hub, cluster, runtime="enroot")
+    docker = _local_docker(b"flat root filesystem")
+
+    def finish(seconds):
+        if len(_builds(cluster)) == 1:
+            cluster.complete_image_build(AMD64_SQSH, AMD64_IMAGE_ID, rc=75)
+        else:
+            cluster.complete_image_build(SQSH, IMAGE_ID)
+    state = ImageProvisioner(hub, run=docker, popen=docker.popen, check_seconds=0,
+                             wait=_later(cluster, finish), record=_record).start(
+        "hpc", "qcw-engine:0.1.0", background=False)
+    assert (state.state, state.reference, state.digest) == ("ready", SQSH, IMAGE_ID)
+    assert [c[1] for c in docker.calls if c[1] in ("create", "export")] == ["create", "export"]
+
+
+def _enroot_registry_build(tmp_path, fetch_body: str):
+    """Run the real enroot registry build script with sh, with a stand-in fetch script (the real
+    one is tested in test_fetch_image_script.py) and a stand-in mksquashfs that writes the
+    listing of the root and the files the build prepared."""
+    from qchem_workbench.remote.images import RegistrySource
+
+    root = _posix(tmp_path / "qcw")
+    images = tmp_path / "qcw" / "images"
+    images.mkdir(parents=True)
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for tool in BUILD_TOOLS + ("sh",):
+        (bin_dir / tool).write_text(f'#!/bin/sh\nexec "{_posix(shutil.which(tool))}" "$@"\n',
+                                    encoding="utf-8", newline="\n")
+    (bin_dir / "mksquashfs").write_text(
+        '#!/bin/sh\n{ cd "$1" && for d in */; do echo "$d"; done; '
+        'cat etc/fstab etc/environment qcw-image; } > "$2"\n', encoding="utf-8", newline="\n")
+    for script in bin_dir.iterdir():
+        script.chmod(0o755)
+    token = "bbbbbbbbbbbb-abcd1234"
+    (images / f"fetch-{token}.sh").write_text(f"#!/bin/sh\n{fetch_body}\n", encoding="utf-8",
+                                              newline="\n")
+    sqsh = f"{root}/images/qcw-engine-bbbbbbbbbbbb.sqsh"
+    script = _enroot_build_script(root, token, AMD64_IMAGE_ID, None, None, sqsh, None, (),
+                                  source=RegistrySource(AMD64_MANIFEST, AMD64_IMAGE_ID))
+    (images / "build.sh").write_text(script, encoding="utf-8", newline="\n")
+    scratch = tmp_path / "node-tmp"
+    scratch.mkdir()
+    proc = subprocess.run([SH, str(images / "build.sh")], capture_output=True, text=True,
+                          env={"PATH": _posix(bin_dir), "SLURM_TMPDIR": _posix(scratch)})
+    code = (images / f"build-{token}.exit").read_text(encoding="utf-8").strip()
+    return proc, images, scratch, code
+
+
+# The stand-in fetch: $5 is the root and $6 the environment file.
+FETCHED = ('mkdir -p "$5/etc" "$5/opt" && echo "/dev/cdrom /media auto ro 0 0" > "$5/etc/fstab" '
+           '&& printf "PATH=/opt/venv/bin:/usr/bin\nHOME=/tmp\n" > "$6"')
+
+
+@pytest.mark.skipif(not POSIX_TOOLS, reason="needs a POSIX sh and its tools")
+def test_the_enroot_registry_build_packs_the_fetched_root_and_cleans_up(tmp_path):
+    proc, images, scratch, code = _enroot_registry_build(tmp_path, FETCHED)
+    assert (proc.returncode, code) == (0, "0"), proc.stderr
+    assert (images / "qcw-engine-bbbbbbbbbbbb.sqsh").read_text(encoding="utf-8") == (
+        f"bundle/\ncache/\netc/\nopt/\nPATH=/opt/venv/bin:/usr/bin\nHOME=/tmp\n{AMD64_IMAGE_ID}\n")
+    assert sorted(p.name for p in images.iterdir()) == [
+        "build-bbbbbbbbbbbb-abcd1234.exit", "build.sh", "qcw-engine-bbbbbbbbbbbb.sqsh",
+        "qcw-engine-bbbbbbbbbbbb.sqsh.digest"]
+    assert list(scratch.iterdir()) == []
+
+
+@pytest.mark.skipif(not POSIX_TOOLS, reason="needs a POSIX sh and its tools")
+def test_the_enroot_registry_build_passes_on_the_fetch_scripts_75(tmp_path):
+    proc, images, scratch, code = _enroot_registry_build(tmp_path, "exit 75")
+    assert (proc.returncode, code) == (75, "75")
+    assert sorted(p.name for p in images.iterdir()) == ["build-bbbbbbbbbbbb-abcd1234.exit",
+                                                        "build.sh"]
+
+
+@pytest.mark.skipif(not POSIX_TOOLS, reason="needs a POSIX sh and its tools")
+def test_the_enroot_registry_build_refuses_a_fetched_environment_with_a_shell_line(tmp_path):
+    proc, images, scratch, code = _enroot_registry_build(
+        tmp_path, 'mkdir -p "$5/etc" && echo "A=$(id)x" > "$6" && echo \'B=$(id)\' >> "$6"')
+    assert code == "95"
+    assert not (images / "qcw-engine-bbbbbbbbbbbb.sqsh").exists()
