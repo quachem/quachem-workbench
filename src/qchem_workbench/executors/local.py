@@ -12,6 +12,7 @@ from pathlib import Path
 from ..core.bundle import DIGEST_PATTERN, OUTPUT_DIR, RESULT_FILE, EngineImage, JobBundle
 from ..core.calculation import Task
 from ..core.gpu import GpuProbe, job_wants_gpu, parse_probe_output
+from ..core.gpu_memory import GpuMemoryRequest
 from ..core.methods import METHODS
 from ..core.processes import hidden_window_options
 from .arch import (
@@ -34,6 +35,7 @@ from .base import (
     ProgressRead,
     Submission,
     SubmissionFailed,
+    gpu_memory_env,
     read_bundle_progress,
     script_docker_isolation,
 )
@@ -305,7 +307,8 @@ class LocalDockerExecutor(ExecutorDefaults):
     def build_run_command(self, bundle_dir: Path, name: str, *, gpus: bool,
                           cpus: int | None = None, gpu_device: str = "all",
                           job_id: str | None = None, script: bool = False,
-                          image: str | None = None) -> list[str]:
+                          image: str | None = None,
+                          gpu_memory: GpuMemoryRequest | None = None) -> list[str]:
         # The runner records the tag and the image ID in the result, and docker runs the image
         # by that ID, so the image that runs is the one recorded even if the tag moves. The ID
         # comes from the local daemon, so a missing image raises EngineUnavailable before any
@@ -335,6 +338,8 @@ class LocalDockerExecutor(ExecutorDefaults):
             # The runner warns when an auto job given a GPU runs on the CPU (runner/device.py).
             cmd += ["-e", "QCW_GPU_ASSIGNED=1",
                     "--gpus", "all" if gpu_device == "all" else f"device={gpu_device}"]
+            for item in gpu_memory_env(gpu_memory):
+                cmd += ["-e", item]
         return cmd + [image.digest, "/bundle"]
 
     def probe_gpu(self) -> GpuProbe:
@@ -431,7 +436,7 @@ class LocalDockerExecutor(ExecutorDefaults):
                 and not (self.gpu_runtime_missing and can_fall_back_to_cpu(bundle)))
         cmd = self.build_run_command(bundle_dir, name, gpus=gpus, cpus=alloc.cpus,
                                      gpu_device=alloc.gpu_device or "all", job_id=bundle.job_id,
-                                     script=script, image=image)
+                                     script=script, image=image, gpu_memory=alloc.gpu_memory)
         proc = self._docker(*cmd[1:])
         if proc.returncode == 0:
             return Submission(job_id=bundle.job_id, handle=name)

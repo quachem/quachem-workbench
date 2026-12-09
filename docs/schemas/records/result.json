@@ -444,6 +444,66 @@
       "title": "GpuInfo",
       "type": "object"
     },
+    "GpuMemoryUse": {
+      "description": "The job's share of its GPU's memory and how much of it CuPy's pool used\n(runner/gpu_memory.py; docs/decisions.md, \"GPU memory per job\").",
+      "properties": {
+        "budget_bytes": {
+          "description": "The job's share of the GPU's memory, CuPy's pool and the memory outside it together.",
+          "minimum": 0,
+          "title": "Budget Bytes",
+          "type": "integer"
+        },
+        "card_bytes": {
+          "description": "The GPU's memory.",
+          "minimum": 0,
+          "title": "Card Bytes",
+          "type": "integer"
+        },
+        "desktop": {
+          "description": "True when the default left room for a desktop on the same GPU (a local target).",
+          "title": "Desktop",
+          "type": "boolean"
+        },
+        "jobs_per_gpu": {
+          "description": "The jobs the target lets share one GPU.",
+          "minimum": 1,
+          "title": "Jobs Per Gpu",
+          "type": "integer"
+        },
+        "largest_pool_bytes": {
+          "description": "The largest size of CuPy's pool that the runner saw while the job ran.",
+          "minimum": 0,
+          "title": "Largest Pool Bytes",
+          "type": "integer"
+        },
+        "pool_limit_bytes": {
+          "description": "The limit set on CuPy's memory pool.",
+          "minimum": 0,
+          "title": "Pool Limit Bytes",
+          "type": "integer"
+        },
+        "source": {
+          "description": "Where the share comes from: the target's GPU memory setting, or the default.",
+          "enum": [
+            "target",
+            "automatic"
+          ],
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "card_bytes",
+        "budget_bytes",
+        "pool_limit_bytes",
+        "source",
+        "jobs_per_gpu",
+        "desktop",
+        "largest_pool_bytes"
+      ],
+      "title": "GpuMemoryUse",
+      "type": "object"
+    },
     "Molecule": {
       "additionalProperties": false,
       "description": "An immutable molecular structure. Editing produces a new Molecule with parent_hash set.",
@@ -761,6 +821,17 @@
               "type": "null"
             }
           ]
+        },
+        "gpu_memory": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GpuMemoryUse"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "gpu_mode": {
           "anyOf": [

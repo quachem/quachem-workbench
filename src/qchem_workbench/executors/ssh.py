@@ -147,7 +147,8 @@ class SshWorkstationExecutor(RemoteJobFolders, ExecutorDefaults):
         spec = RunSpec(job_id=bundle.job_id, root=remote.remote_root, cpus=cpus, image=image,
                        engine=config.engine, runtime=remote.runtime, modules=remote.modules,
                        isolate_network=remote.isolate_network, gpu=gpu,
-                       script=bundle.script is not None)
+                       script=bundle.script is not None,
+                       gpu_memory=allocation.gpu_memory if allocation is not None else None)
         archive = pack_stage_in({
             BUNDLE_FILE: ((bundle_dir / BUNDLE_FILE).read_bytes(), 0o644),
             **script_stage_in(bundle, bundle_dir),

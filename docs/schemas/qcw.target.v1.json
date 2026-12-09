@@ -836,6 +836,20 @@
           "default": null,
           "title": "Gpu Devices"
         },
+        "gpu_memory_gb": {
+          "anyOf": [
+            {
+              "maximum": 1024,
+              "minimum": 0.25,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Gpu Memory Gb"
+        },
         "kind": {
           "default": "local-docker",
           "enum": [

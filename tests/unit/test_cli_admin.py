@@ -469,3 +469,20 @@ def test_open_with_an_actor_label_is_refused_and_opens_no_browser(cli_client, mo
     monkeypatch.setenv("QCW_ACTOR", "claude-code")
     code, body = _invoke("open")
     assert code != 0 and "actor label" in body["error"]
+
+
+def test_targets_set_gpu_memory_saves_each_gpu_jobs_share_in_gb(cli_client):
+    code, body = _invoke("targets", "set", "local", "--gpu-memory", "3")
+    assert code == 0
+    assert body["target"]["config"]["gpu_memory_gb"] == 3
+
+
+def test_targets_set_default_gpu_memory_returns_to_the_default_share(cli_client):
+    _invoke("targets", "set", "local", "--gpu-memory", "3")
+    code, body = _invoke("targets", "set", "local", "--default-gpu-memory")
+    assert body["target"]["config"]["gpu_memory_gb"] is None
+
+
+def test_targets_set_refuses_a_gpu_memory_share_below_a_quarter_gb(cli_client):
+    code, _ = _invoke("targets", "set", "local", "--gpu-memory", "0.1")
+    assert code != 0

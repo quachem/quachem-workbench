@@ -45,6 +45,25 @@ class GpuInfo(BaseModel):
     runtime_version: int
 
 
+class GpuMemoryUse(BaseModel):
+    """The job's share of its GPU's memory and how much of it CuPy's pool used
+    (runner/gpu_memory.py; docs/decisions.md, "GPU memory per job")."""
+
+    model_config = ConfigDict(frozen=True)
+
+    card_bytes: int = Field(ge=0, description="The GPU's memory.")
+    budget_bytes: int = Field(ge=0, description=(
+        "The job's share of the GPU's memory, CuPy's pool and the memory outside it together."))
+    pool_limit_bytes: int = Field(ge=0, description="The limit set on CuPy's memory pool.")
+    source: Literal["target", "automatic"] = Field(description=(
+        "Where the share comes from: the target's GPU memory setting, or the default."))
+    jobs_per_gpu: int = Field(ge=1, description="The jobs the target lets share one GPU.")
+    desktop: bool = Field(description=(
+        "True when the default left room for a desktop on the same GPU (a local target)."))
+    largest_pool_bytes: int = Field(ge=0, description=(
+        "The largest size of CuPy's pool that the runner saw while the job ran."))
+
+
 class EngineMemory(BaseModel):
     """The memory PySCF planned for (its max_memory) and the job's memory it was taken from
     (runner/memory.py; docs/decisions.md, "Job memory")."""
@@ -247,6 +266,9 @@ class Provenance(BaseModel):
     # PySCF's max_memory and where it came from. None: the result predates it, or the runner
     # found no memory figure and left PySCF's own default.
     memory: EngineMemory | None = None
+    # The job's share of the GPU's memory. None: no part of the job ran on the GPU, or the
+    # result predates it.
+    gpu_memory: GpuMemoryUse | None = None
     molecule_hash: str
     target: str
     route: Literal["cli", "interface"]

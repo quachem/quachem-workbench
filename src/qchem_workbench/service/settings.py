@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -9,7 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from .. import DEFAULT_IMAGE
 from ..jobs.approval import ApprovalLimits
@@ -19,6 +20,12 @@ from .audit import record_change
 
 ALL_NOTICES: tuple[NoticeKind, ...] = ("job_finished", "job_failed", "job_cancelled",
                                        "set_ended", "approval_needed")
+
+# The form of every default engine image so far: qcw-engine:<the workbench version> up to 0.2.0,
+# then qcw-engine:<ENGINE_VERSION>. Settings saved by earlier versions hold the default of their
+# day, which would keep an upgraded workbench on the old engine, so a stored image of this form
+# means the current default. To keep an older engine, tag it with another name.
+PAST_DEFAULT_IMAGE = re.compile(r"qcw-engine:\d+(?:\.\d+)*(?:(?:a|b|rc)\d+)?(?:\.dev\d+)?")
 
 
 class EmailSettings(BaseModel):
@@ -72,6 +79,11 @@ class Settings(BaseModel):
     # approval. Only the workbench window, in a request without an actor label, turns it off
     # (PUT /settings/agent-script-approval); the policy file can force it on.
     agent_script_approval: bool = True
+
+    @field_validator("engine_image")
+    @classmethod
+    def _current_default(cls, value: str) -> str:
+        return DEFAULT_IMAGE if PAST_DEFAULT_IMAGE.fullmatch(value) else value
 
 
 class SettingsError(Exception):
@@ -178,8 +190,13 @@ class SettingsStore:
         return moved
 
     def save(self, settings: Settings) -> None:
+        """Write the settings. The default engine image is left out, so a later version of the
+        workbench uses its own default."""
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        replace_text(self.path, json.dumps(settings.model_dump(mode="json"), indent=2))
+        data = settings.model_dump(mode="json")
+        if settings.engine_image == DEFAULT_IMAGE:
+            del data["engine_image"]
+        replace_text(self.path, json.dumps(data, indent=2))
 
     def update(self, **changes) -> Settings:
         with self._lock, hold_settings_lock(self.path):

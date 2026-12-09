@@ -219,7 +219,8 @@ class SlurmExecutor(RemoteJobFolders, ExecutorDefaults):
                        engine=config.engine, runtime=remote.runtime, modules=remote.modules,
                        isolate_network=remote.isolate_network, gpu="all" if gpus else None,
                        image_check="exists" if remote.image is not None else "digest",
-                       script=bundle.script is not None)
+                       script=bundle.script is not None,
+                       gpu_memory=allocation.gpu_memory if allocation is not None else None)
         # With "at_start" the scheduler submits the job at its start time, so it never asks
         # Slurm to hold it.
         if not self.owns_delayed_start:
