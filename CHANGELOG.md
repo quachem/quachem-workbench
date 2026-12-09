@@ -2,6 +2,16 @@
 
 Each release has one entry, newest first, written from its GitHub release notes. The steps for a release are in [RELEASING.md](RELEASING.md).
 
+## Unreleased
+
+### What changed
+
+- The engine image builds for arm64 as well as x86-64, so the workbench runs jobs on the CPU on arm64 computers such as Apple silicon Macs. GPU jobs still need an NVIDIA GPU on x86-64. Tests: the CPU engine tests on GitHub's amd64 and arm64 runners (`.github/workflows/engine-image.yml`).
+- The engine is built as four layered images: cpu, gpu, and cpu-full and gpu-full with the QM/MM and Materials add-ons. Every image of one architecture shares the same core layer with PySCF. Tests: `tests/engine/test_engine_image.py` and the shared-layer check in `.github/workflows/engine-image.yml`.
+- Each release publishes the engine images on the GitHub Container Registry and attaches their record, `engine-images.json`. `qcw engine build` downloads the image for this computer by digest and checks its image ID, and `qcw engine build --from-source` builds it from a checkout. Tests: `tests/unit/test_release_images.py` and `tests/unit/test_engine_build_pull.py`.
+- Remote targets download the engine image from the registry where they can (Docker pull, Apptainer pull, or an enroot build job that downloads the layers), and fall back to the upload from this computer. `--image-variant` on `qcw targets add-ssh` and `add-slurm`, and `--variant` on `qcw targets image build`, choose the image. Tests: `tests/unit/test_remote_images.py`.
+- Each result records the variant of the engine image that computed it, and a job that needs an add-on layer its image lacks gets the -full image or stops before it is submitted. Tests: `tests/unit/test_runner_run.py` and `tests/unit/test_job_layers.py`.
+
 ## 0.6.0 (early preview)
 
 Quachem Workbench 0.6.0 runs every feature that the validation suite has not yet checked with a note that says so, accepts closed-shell molecules with transition metals, and publishes a GPU benchmark. It needs a new engine image: run `qcw engine build`. [Release notes on GitHub](https://github.com/quachem/quachem-workbench/releases/tag/v0.6.0).

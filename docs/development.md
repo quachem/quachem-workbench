@@ -13,12 +13,21 @@ These are the commands for developing and testing Quachem Workbench. The setup i
 
 - `uv run qcw engine build` downloads the image that the release record (`engine-images.json` on the GitHub release of this version) lists for this computer, pulls it by digest, checks its image ID and tags it `qcw-engine:<ENGINE_VERSION>`. Build it from the checkout with `uv run qcw engine build --from-source`, which builds the gpu image (`engine-gpu` in `container/engine/Dockerfile`) on an x86-64 computer with an NVIDIA GPU and the cpu image (`engine-cpu`) otherwise. `--variant` names the image (`cpu`, `gpu`, `cpu-full` or `gpu-full`) for either.
 - The engine image builds its own Libxc: Libxc 7.1.2 with gpu4pyscf's prune patch and the workbench's host-memory patch (`container/engine/patches/`), so GPU jobs under WSL2 run without synchronous kernel launches (docs/decisions.md, "The engine image builds Libxc with the host-memory patch").
-- The first gpu image build from source compiles Libxc for five CUDA architectures and takes about half an hour; later builds reuse the cached stage.
+- The first gpu image build from source compiles Libxc for five CUDA architectures; later builds reuse the cached stage. `--jobs N` (default 2) sets the parallel compile jobs of the stages that compile code, and each job can use several GB of memory.
+- The images are built in layers. The cpu image holds Ubuntu and the core layer (PySCF, the job runner and the engine patches), and the gpu image holds the CUDA base, the same core layer and the GPU layer (GPU4PySCF and the patched Libxc). The cpu-full and gpu-full images add the QM/MM layer (OpenMM, PDBFixer, openff-forcefields, PROPKA) and the Materials layer (ASE, spglib). The core and add-on layers are byte-identical in every image of one architecture, which continuous integration checks, so every image computes with the same PySCF. The cpu images are built for amd64 and arm64, and the gpu images for amd64 only until GPU support for arm64 (NVIDIA GH200) is added.
+- Published images come only from the release workflow (`.github/workflows/engine-image.yml`), which builds them on GitHub's amd64 and arm64 runners from a tagged release and records them in `engine-images.json` on the release (`RELEASING.md`, step 8). Images built on a developer's computer are never pushed to the registry.
 - `uv run qcw engine info` shows the GPU, the launch mode and the patches the image records. On a machine that runs the engine image directly (a cloud GPU host, for example), `docker run --rm --gpus all <image> engine-info` prints the same GPU fields as one JSON document, because the image holds the runner and not the command line.
 - Run the engine tests inside the container with `bash scripts/engine-tests.sh`. It tests the gpu image on amd64 and the cpu image on arm64; set `QCW_ENGINE_TARGET=engine-cpu` to test the cpu image on amd64, with `-m "not gpu"`, or `engine-cpu-full` or `engine-gpu-full` to test a full image with the QM/MM and Materials layers.
 - Run the Docker integration test against the production image with `QCW_DOCKER_TESTS=1 uv run pytest tests/docker -v`.
 - After a change to `container/engine/requirements.txt`, `gpu.txt`, `qmmm.txt` or `materials.txt`, recompile the engine locks for x86-64 and aarch64 with `bash scripts/engine-locks.sh`. The GPU, QM/MM and Materials locks leave out every package the core or an earlier layer installs, because those layers are copied into the core's site-packages, and `tests/invariants/test_engine_lock_platforms.py` checks that the core and add-on locks install on both architectures, that the GPU packages carry the marker `platform_machine == "x86_64"` and that no package is in two layers.
 - Regenerate the basis-set coverage file after any change to the engine pins with `bash scripts/basis-coverage.sh`.
+
+## Building the engine on an Apple silicon Mac
+
+- In Docker Desktop, set the memory limit to about 12 GB on a Mac with 16 GB of memory, which leaves room for two compile jobs.
+- Build the arm64 cpu image with `uv run qcw engine build --from-source --jobs 2`. Continuous integration builds with the same setting (`BUILD_JOBS=2`), so a build that passes on the Mac predicts the build in CI.
+- Run the engine tests with `bash scripts/engine-tests.sh tests/engine -m "not gpu" -v`, which builds and tests the cpu image on arm64.
+- The checks of a real job on the Mac and of the registry downloads are in docs/evidence/arm64-engine-manual-checks.md.
 
 ## Running jobs and the service
 
