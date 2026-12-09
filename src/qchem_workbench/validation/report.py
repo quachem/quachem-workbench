@@ -445,6 +445,10 @@ def _uvvis(section: dict, pilot: dict | None = None) -> list[str]:
                   f"{x['computed_ev']:.3f}", f"{x['reference_oscillator_strength']:.4f}",
                   f"{x['computed_oscillator_strength']:.4f}", _verdict(x["passed"])]
                  for x in r["states"]])
+            for x in r["states"]:
+                if "tddft_index" in x:
+                    lines += [f"{x['label']} is matched to computed {x['irrep']} state "
+                              f"{x['tddft_index']}: {x['tddft_index_note']}", ""]
     for s in a1.get("skipped", []):
         lines += [f"{s['method']} for {s['molecule']} is not compared. The workbench records "
                   f"that it does not run on the GPU in this engine version: {s['reason']}.", ""]
