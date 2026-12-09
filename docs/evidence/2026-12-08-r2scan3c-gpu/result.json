@@ -1,0 +1,37 @@
+{
+  "note": "RTX 3070 (WSL2), engine image qcw-engine-test:r2scan (GPU4PySCF 1.9.2 with gpu4pyscf-3c-gcp-1.9.2.patch), 2026-12-08. The first GPU SCF includes CuPy kernel compilation.",
+  "results": [
+    {
+      "molecule": "water",
+      "atoms": 3,
+      "energy_hartree_cpu": -76.41888582247438,
+      "scf_seconds_cpu": 21.4,
+      "dispersion_hartree_cpu": -8.57439519759362e-05,
+      "gcp_hartree_cpu": 0.0018007118081187449,
+      "auxbasis_cpu": "def2-mTZVPP-RIJ",
+      "energy_hartree_gpu": -76.41888582247361,
+      "scf_seconds_gpu": 29.6,
+      "dispersion_hartree_gpu": -8.57439519759362e-05,
+      "gcp_hartree_gpu": 0.0018007118081187449,
+      "auxbasis_gpu": "def2-mTZVPP-RIJ",
+      "energy_gpu_minus_cpu_hartree": 7.673861546209082e-13,
+      "max_gradient_difference_hartree_per_bohr": 3.48066389044277e-08
+    },
+    {
+      "molecule": "aspirin",
+      "atoms": 21,
+      "energy_hartree_cpu": -648.5963068289309,
+      "scf_seconds_cpu": 539.4,
+      "dispersion_hartree_cpu": -0.008016657780793869,
+      "gcp_hartree_cpu": 0.009994361322574166,
+      "auxbasis_cpu": "def2-mTZVPP-RIJ",
+      "energy_hartree_gpu": -648.5963068289466,
+      "scf_seconds_gpu": 26.1,
+      "dispersion_hartree_gpu": -0.008016657780793869,
+      "gcp_hartree_gpu": 0.009994361322574166,
+      "auxbasis_gpu": "def2-mTZVPP-RIJ",
+      "energy_gpu_minus_cpu_hartree": -1.5688783605583012e-11,
+      "max_gradient_difference_hartree_per_bohr": 2.5690838317826703e-06
+    }
+  ]
+}

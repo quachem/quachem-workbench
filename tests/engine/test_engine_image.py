@@ -263,7 +263,7 @@ def test_the_image_keeps_libxc_licence_and_the_patches_applied_to_its_sources():
 def test_the_image_records_the_patches_of_the_layers_it_holds():
     assert [e["name"] for e in _record()["patches"]] == {
         "cpu": ["pyscf-krylov-per-rhs-lindep"],
-        "gpu": ["libxc-host-memory", "pyscf-krylov-per-rhs-lindep"],
+        "gpu": ["libxc-host-memory", "pyscf-krylov-per-rhs-lindep", "gpu4pyscf-3c-gcp"],
     }[BASE]
 
 

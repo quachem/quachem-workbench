@@ -332,7 +332,9 @@ class LocalDockerExecutor(ExecutorDefaults):
         cmd += ["-e", f"QCW_IMAGE_REFERENCE={image.reference}",
                 "-e", f"QCW_IMAGE_DIGEST={image.digest}"]
         if gpus:
-            cmd += ["--gpus", "all" if gpu_device == "all" else f"device={gpu_device}"]
+            # The runner warns when an auto job given a GPU runs on the CPU (runner/device.py).
+            cmd += ["-e", "QCW_GPU_ASSIGNED=1",
+                    "--gpus", "all" if gpu_device == "all" else f"device={gpu_device}"]
         return cmd + [image.digest, "/bundle"]
 
     def probe_gpu(self) -> GpuProbe:

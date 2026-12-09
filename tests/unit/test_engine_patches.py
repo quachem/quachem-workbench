@@ -258,6 +258,66 @@ def test_the_repository_pyscf_patch_has_the_sha256_the_dockerfile_pins():
     assert hashlib.sha256(patch.read_bytes()).hexdigest() == pinned
 
 
+# The GPU4PySCF patch's entry, as container/engine/Dockerfile writes it: it changes several
+# files, so it lists them under "libraries".
+GPU4PYSCF_ENTRY = {"name": "gpu4pyscf-3c-gcp", "file": "gpu4pyscf-3c-gcp-1.9.2.patch",
+                   "sha256": "a" * 64,
+                   "source_commit": "8536a80c1e03260aab030e108ef1d181a3709057",
+                   "replaces_wheel": "gpu4pyscf-cuda12x==1.9.2",
+                   "libraries": [{"library": "gpu4pyscf/scf/gcp.py", "library_sha256": "1" * 64},
+                                 {"library": "gpu4pyscf/scf/hf.py", "library_sha256": "2" * 64}]}
+
+
+def test_a_patch_entry_with_a_list_of_libraries_names_each_file_for_the_installed_check():
+    assert patch_libraries(record(PYSCF_ENTRY, GPU4PYSCF_ENTRY)) == (
+        ("pyscf/lib/linalg_helper.py", "f" * 64), ("gpu4pyscf/scf/gcp.py", "1" * 64),
+        ("gpu4pyscf/scf/hf.py", "2" * 64))
+
+
+def test_a_patch_entry_with_an_empty_list_of_libraries_is_rejected():
+    with pytest.raises(ValueError, match="empty or invalid list of libraries"):
+        patch_libraries(record(GPU4PYSCF_ENTRY | {"libraries": []}))
+
+
+def test_a_patch_entry_whose_listed_library_has_no_valid_sha256_is_rejected():
+    entry = GPU4PYSCF_ENTRY | {"libraries": [{"library": "gpu4pyscf/scf/hf.py",
+                                              "library_sha256": "not a digest"}]}
+    with pytest.raises(ValueError, match="no valid library and library_sha256"):
+        patch_libraries(record(entry))
+
+
+def test_one_changed_file_of_a_several_file_patch_that_differs_from_the_record_is_rejected(
+        tmp_path):
+    site = tmp_path / "site"
+    (site / "gpu4pyscf" / "scf").mkdir(parents=True)
+    (site / "gpu4pyscf" / "scf" / "gcp.py").write_bytes(b"# gcp\n")
+    (site / "gpu4pyscf" / "scf" / "hf.py").write_bytes(b"# the wheel's unpatched file\n")
+    entry = GPU4PYSCF_ENTRY | {"libraries": [
+        {"library": "gpu4pyscf/scf/gcp.py",
+         "library_sha256": hashlib.sha256(b"# gcp\n").hexdigest()},
+        {"library": "gpu4pyscf/scf/hf.py", "library_sha256": "2" * 64}]}
+    path = tmp_path / "engine-patches.json"
+    path.write_text(record(entry), encoding="utf-8")
+    with pytest.raises(ValueError, match="gpu4pyscf/scf/hf.py is not the library"):
+        installed_patches(path, site)
+
+
+GPU4PYSCF_PATCH = ENGINE / "patches" / "gpu4pyscf-3c-gcp-1.9.2.patch"
+
+
+def test_the_repository_gpu4pyscf_patch_has_the_sha256_the_dockerfile_pins():
+    dockerfile = (ENGINE / "Dockerfile").read_text(encoding="utf-8")
+    pinned = re.search(r"ARG GPU4PYSCF_3C_PATCH_SHA256=([0-9a-f]{64})", dockerfile).group(1)
+    assert hashlib.sha256(GPU4PYSCF_PATCH.read_bytes()).hexdigest() == pinned
+
+
+def test_the_gpu4pyscf_patch_file_states_what_it_fixes_its_source_and_when_to_remove_it():
+    header = GPU4PYSCF_PATCH.read_text(encoding="utf-8").split("\ndiff ", 1)[0]
+    for phrase in ("What it fixes:", "pyscf/gpu4pyscf#1032", "Remove it when",
+                   "Apache License 2.0"):
+        assert phrase in header
+
+
 class _FakeDist:
     def __init__(self, site: Path):
         self.site = site

@@ -215,6 +215,28 @@ def choose_job_devices(requested: str, calc: ResolvedCalculation, gpu: GpuInfo |
     return JobDevices(ground, step)
 
 
+# The executors set this to "1" in the engine container when they give the job a GPU
+# (executors/local.py, remote/jobscript.py), so the runner can tell a CPU fallback on a target
+# with a GPU from a job on a target without one.
+GPU_ASSIGNED_VAR = "QCW_GPU_ASSIGNED"
+
+
+def cpu_fallback_warning(requested: str, devices: JobDevices, *,
+                         gpu_assigned: bool) -> str | None:
+    """The warning for an auto job that its target gave a GPU but whose ground-state
+    calculation or UV-Vis step ran on the CPU, with the runner's reason for each part; None
+    otherwise. A job that asked for the CPU, or whose target gave it no GPU, runs on the CPU as
+    expected and gets no warning."""
+    if requested != "auto" or not gpu_assigned:
+        return None
+    sentences = [f"{what} ran on the CPU although the target gave the job a GPU, because "
+                 f"{choice.reason}."
+                 for what, choice in (("The calculation", devices.ground),
+                                      ("The UV-Vis step", devices.step))
+                 if choice is not None and choice.device == "cpu"]
+    return " ".join(sentences) or None
+
+
 def apply_gpu_mode(choice: DeviceChoice | None) -> None:
     """Set the CUDA launch mode. It must run before CuPy creates a CUDA context. None (no GPU
     choice) leaves the mode unchanged."""

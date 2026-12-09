@@ -239,6 +239,42 @@ RUN --mount=type=bind,source=container/engine/gpu.lock,target=/tmp/locks/gpu.loc
       /gpu/opt/qcw/licenses/gpu/NVIDIA-Deep-Learning-Container-License.txt \
  && chmod 755 /gpu/opt/qcw /gpu/opt/qcw/licenses /gpu/opt/qcw/licenses/gpu && chmod 644 /gpu/opt/qcw/licenses/gpu/*
 
+# GPU4PySCF's 3c support, backported from pyscf/gpu4pyscf#1032 so that r2SCAN-3c runs on the
+# GPU with its D4 dispersion and gCP correction (container/engine/patches/; docs/decisions.md,
+# "The engine image backports GPU4PySCF's r2SCAN-3c support"). The build stops unless gpu.lock
+# installed gpu4pyscf-cuda12x 1.9.2 with the files the patch was made against, and unless the
+# patch gives the pinned files. The patched files stay in the GPU layer. The patch file and its
+# record entry, which lists every file the patch changed, are written to /gpu-records, outside
+# /gpu, and the records-gpu stage adds them to the image's metadata.
+ARG GPU4PYSCF_VERSION=1.9.2
+ARG GPU4PYSCF_RELEASE_COMMIT=8536a80c1e03260aab030e108ef1d181a3709057
+ARG GPU4PYSCF_3C_PATCH_SHA256=d3f1678b6e3f06bdc9285091620126079e42df81cf3ea71c114165cb960d2386
+COPY container/engine/patches/gpu4pyscf-3c-gcp-1.9.2.patch /gpu-records/sources/
+COPY container/engine/patches/gpu4pyscf-3c-gcp-1.9.2.sha256 /tmp/gpu4pyscf-3c/
+RUN cd /gpu/opt/venv/lib/python3.12/site-packages \
+ && echo "${GPU4PYSCF_3C_PATCH_SHA256}  /gpu-records/sources/gpu4pyscf-3c-gcp-1.9.2.patch" | sha256sum -c - \
+ && test "$(PYTHONPATH="$PWD" python -c 'from importlib.metadata import version; print(version("gpu4pyscf-cuda12x"))')" = "${GPU4PYSCF_VERSION}" \
+ && grep '^before ' /tmp/gpu4pyscf-3c/gpu4pyscf-3c-gcp-1.9.2.sha256 | cut -d' ' -f2- | sha256sum -c - \
+ && test ! -e gpu4pyscf/scf/gcp.py \
+ && patch -p1 --batch --forward --no-backup-if-mismatch -i /gpu-records/sources/gpu4pyscf-3c-gcp-1.9.2.patch \
+ && grep '^after ' /tmp/gpu4pyscf-3c/gpu4pyscf-3c-gcp-1.9.2.sha256 | cut -d' ' -f2- > /tmp/gpu4pyscf-3c/after \
+ && sha256sum -c /tmp/gpu4pyscf-3c/after \
+ && for f in $(awk '{print $2}' /tmp/gpu4pyscf-3c/after); do \
+      rm -f "$(dirname "$f")/__pycache__/$(basename "$f" .py)".*.pyc; done \
+ && python -m compileall -q $(awk '{print $2}' /tmp/gpu4pyscf-3c/after) \
+ && GPU4PYSCF_VERSION="${GPU4PYSCF_VERSION}" GPU4PYSCF_RELEASE_COMMIT="${GPU4PYSCF_RELEASE_COMMIT}" \
+    GPU4PYSCF_3C_PATCH_SHA256="${GPU4PYSCF_3C_PATCH_SHA256}" \
+    python -c 'import json, os; e = os.environ; \
+files = [line.split() for line in open("/tmp/gpu4pyscf-3c/after")]; \
+record = {"schema": "qcw.engine-patches.v1", "patches": [{"name": "gpu4pyscf-3c-gcp", \
+  "file": "gpu4pyscf-3c-gcp-1.9.2.patch", "sha256": e["GPU4PYSCF_3C_PATCH_SHA256"], \
+  "source_commit": e["GPU4PYSCF_RELEASE_COMMIT"], \
+  "gpu4pyscf_source": "https://github.com/pyscf/gpu4pyscf (tag v" + e["GPU4PYSCF_VERSION"] + "), with pyscf/gpu4pyscf#1032", \
+  "replaces_wheel": "gpu4pyscf-cuda12x==" + e["GPU4PYSCF_VERSION"], \
+  "libraries": [{"library": name, "library_sha256": digest} for digest, name in files]}]}; \
+open("/gpu-records/engine-patches.json", "w").write(json.dumps(record) + "\n")' \
+ && rm -rf /tmp/gpu4pyscf-3c
+
 # The add-on layers of the full images: qmmm.lock and materials.lock, each installed into the
 # empty folder /addon as the files of /opt/venv, with the layer's licence files from
 # container/engine/licenses/<layer> in /addon/opt/qcw/licenses/<layer>. The QM/MM layer adds the
@@ -294,13 +330,15 @@ RUN --mount=type=bind,source=container/engine/licenses,target=/tmp/licenses \
 
 FROM core-packages AS records-gpu
 RUN --mount=type=bind,from=libxc,source=/out,target=/libxc \
+    --mount=type=bind,from=gpu-layer,source=/gpu-records,target=/gpu-records \
     --mount=type=bind,source=container/engine/licenses,target=/tmp/licenses \
     mkdir -p /out/sources /out/licenses \
- && cp -r /core-records/sources/. /libxc/sources/. /out/sources/ \
+ && cp -r /core-records/sources/. /libxc/sources/. /gpu-records/sources/. /out/sources/ \
  && cd /tmp/licenses && cat SOURCES-index.md core/SOURCES.md gpu/SOURCES.md > /out/licenses/SOURCES.md \
  && python -c 'import json; load = lambda p: json.load(open(p)); \
 record = load("/libxc/engine-patches.json"); \
 record["patches"] += load("/core-records/engine-patches.json")["patches"]; \
+record["patches"] += load("/gpu-records/engine-patches.json")["patches"]; \
 open("/out/engine-patches.json", "w").write(json.dumps(record) + "\n")' \
  && echo gpu > /out/variant \
  && chmod -R a+rX /out

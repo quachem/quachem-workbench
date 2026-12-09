@@ -11,10 +11,12 @@ from qchem_workbench.core.methods import METHODS, UV_VIS_METHODS
 from qchem_workbench.core.result import GpuInfo
 from qchem_workbench.runner.device import (
     DeviceChoice,
+    JobDevices,
     apply_gpu_mode,
     choose_device,
     choose_job_devices,
     choose_step_device,
+    cpu_fallback_warning,
     gpu_is_usable,
     probe_gpu_detailed,
 )
@@ -29,6 +31,10 @@ A100_LINUX = RTX3070_WSL2.model_copy(update={"name": "NVIDIA A100", "compute_cap
                                              "concurrent_managed_access": True})
 GTX1080 = RTX3070_WSL2.model_copy(update={"name": "NVIDIA GeForce GTX 1080",
                                           "compute_capability": "6.1"})
+# A method that is not enabled on the GPU, as r2SCAN-3c was with the unpatched GPU4PySCF 1.9.2.
+# Every offered method is enabled on the GPU now, so the tests of that path use this one.
+CPU_ONLY = replace(METHODS["b3lyp-d3bj"], display="CPU-only B3LYP", gpu_enabled=False,
+                   gpu_source="its GPU engine raises NotImplementedError")
 
 
 def test_auto_uses_the_gpu_for_a_gpu_enabled_method():
@@ -41,8 +47,17 @@ def test_auto_uses_synchronous_launches_without_concurrent_managed_access():
     assert choice.device == "gpu" and choice.gpu_mode == "synchronous"
 
 
-def test_auto_uses_the_cpu_for_r2scan3c_and_says_why():
+def test_auto_uses_the_gpu_for_r2scan3c():
     choice = choose_device("auto", METHODS["r2scan-3c"], A100_LINUX, OPT)
+    assert choice.device == "gpu" and choice.gpu_mode == "normal"
+
+
+def test_explicit_gpu_request_for_r2scan3c_uses_the_gpu():
+    assert choose_device("gpu", METHODS["r2scan-3c"], A100_LINUX, SP).device == "gpu"
+
+
+def test_auto_uses_the_cpu_for_a_method_not_enabled_on_the_gpu_and_says_why():
+    choice = choose_device("auto", CPU_ONLY, A100_LINUX, OPT)
     assert choice.device == "cpu" and choice.gpu_mode is None
     assert "not enabled on the GPU" in choice.reason
 
@@ -62,9 +77,9 @@ def test_gpu_with_a_two_digit_compute_capability_is_usable():
     assert gpu_is_usable(future_gpu) is True
 
 
-def test_explicit_gpu_request_for_r2scan3c_is_refused():
-    with pytest.raises(DeviceUnavailable, match="r2SCAN-3c is not enabled on the GPU"):
-        choose_device("gpu", METHODS["r2scan-3c"], A100_LINUX, SP)
+def test_explicit_gpu_request_for_a_method_not_enabled_on_the_gpu_is_refused():
+    with pytest.raises(DeviceUnavailable, match="CPU-only B3LYP is not enabled on the GPU"):
+        choose_device("gpu", CPU_ONLY, A100_LINUX, SP)
 
 
 def test_explicit_gpu_request_without_a_gpu_is_refused():
@@ -228,14 +243,14 @@ def test_auto_refusal_of_wb97x_v_optimisation_includes_the_probe_reason():
 
 def test_gpu_request_refusal_suggests_auto_or_cpu():
     with pytest.raises(DeviceUnavailable) as caught:
-        choose_device("gpu", METHODS["r2scan-3c"], A100_LINUX, SP)
+        choose_device("gpu", CPU_ONLY, A100_LINUX, SP)
     assert caught.value.suggestions == ('Set device = "auto" or "cpu".',)
 
 
-def test_auto_r2scan3c_runs_on_the_cpu_without_a_probe_and_names_the_method():
-    choice = choose_device("auto", METHODS["r2scan-3c"], None, OPT)
+def test_auto_method_not_enabled_on_the_gpu_runs_on_the_cpu_without_a_probe_and_names_it():
+    choice = choose_device("auto", CPU_ONLY, None, OPT)
     assert choice.device == "cpu"
-    assert choice.reason.startswith("r2SCAN-3c is not enabled on the GPU")
+    assert choice.reason.startswith("CPU-only B3LYP is not enabled on the GPU")
 
 
 def test_probe_reports_a_child_that_cannot_start_as_no_gpu_with_the_os_error(monkeypatch):
@@ -313,6 +328,8 @@ def _uv_calc(device, method="hf", uv_method="cam-b3lyp"):
 def test_a_job_with_a_cpu_ground_state_and_a_gpu_step_launches_by_the_steps_mode(monkeypatch):
     monkeypatch.setitem(UV_VIS_METHODS, "pbe0",
                         replace(UV_VIS_METHODS["pbe0"], gpu_enabled=True))
+    monkeypatch.setitem(METHODS, "r2scan-3c",
+                        replace(METHODS["r2scan-3c"], gpu_enabled=False))
     calc = _uv_calc("auto", method="r2scan-3c", uv_method="pbe0")
     devices = choose_job_devices("auto", calc, RTX3070_WSL2, probe_reason=None, patches=())
     assert (devices.ground.device, devices.step.device) == ("cpu", "gpu")
@@ -359,3 +376,40 @@ def test_a_gpu_job_whose_step_is_not_enabled_on_the_gpu_is_refused_before_anythi
                         replace(UV_VIS_METHODS["cam-b3lyp"], gpu_enabled=False))
     with pytest.raises(DeviceUnavailable, match="CAM-B3LYP"):
         choose_job_devices("gpu", _uv_calc("gpu"), A100_LINUX, probe_reason=None, patches=())
+
+
+CPU_NO_GPU = DeviceChoice("cpu", None, None, "no NVIDIA GPU was found")
+ON_GPU = DeviceChoice("gpu", A100_LINUX, "normal", "a usable GPU is present")
+STEP_CPU = DeviceChoice("cpu", None, None,
+                        "PBE0 excitations with PCM are not enabled on the GPU: probe")
+
+
+def test_an_auto_job_given_a_gpu_that_ran_on_the_cpu_is_warned_with_the_reason():
+    assert cpu_fallback_warning("auto", JobDevices(CPU_NO_GPU, None), gpu_assigned=True) == (
+        "The calculation ran on the CPU although the target gave the job a GPU, because no "
+        "NVIDIA GPU was found.")
+
+
+def test_a_uv_vis_step_that_ran_on_the_cpu_beside_a_gpu_ground_state_is_warned():
+    assert cpu_fallback_warning("auto", JobDevices(ON_GPU, STEP_CPU), gpu_assigned=True) == (
+        "The UV-Vis step ran on the CPU although the target gave the job a GPU, because PBE0 "
+        "excitations with PCM are not enabled on the GPU: probe.")
+
+
+def test_both_parts_on_the_cpu_are_named_in_one_warning():
+    warning = cpu_fallback_warning("auto", JobDevices(CPU_NO_GPU, STEP_CPU), gpu_assigned=True)
+    assert warning.startswith("The calculation ran on the CPU")
+    assert " The UV-Vis step ran on the CPU" in warning
+
+
+def test_a_job_without_a_gpu_from_its_target_gets_no_cpu_warning():
+    assert cpu_fallback_warning("auto", JobDevices(CPU_NO_GPU, None), gpu_assigned=False) is None
+
+
+def test_a_job_that_asked_for_the_cpu_gets_no_cpu_warning():
+    cpu = DeviceChoice("cpu", None, None, "the CPU was requested")
+    assert cpu_fallback_warning("cpu", JobDevices(cpu, None), gpu_assigned=True) is None
+
+
+def test_a_job_that_ran_on_the_gpu_gets_no_cpu_warning():
+    assert cpu_fallback_warning("auto", JobDevices(ON_GPU, None), gpu_assigned=True) is None

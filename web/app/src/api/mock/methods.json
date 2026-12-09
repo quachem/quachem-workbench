@@ -5,12 +5,12 @@
       "display": "r2SCAN-3c",
       "default_basis": "def2-mtzvpp",
       "basis_fixed": true,
-      "gpu_enabled": false,
+      "gpu_enabled": true,
       "cpu_gradients": true,
       "density_fitting": true,
       "density_fitting_provisional": false,
       "density_fitting_source": "r2SCAN-3c is defined with RI-J density fitting (Grimme et al., J. Chem. Phys. 2021, 154, 064103; PySCF dft3c)",
-      "notes": "This is the default, a fast all-round method for geometries, frequencies and energies. It runs on the CPU only for now, because the released GPU engine does not support it yet.",
+      "notes": "This is the default, a fast all-round method for geometries, frequencies and energies.",
       "source": "Grimme et al., J. Chem. Phys. 2021, 154, 064103; Spec section 4, chemistry defaults table"
     },
     {

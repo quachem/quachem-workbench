@@ -10,9 +10,10 @@ import pytest
 from qchem_workbench.core.bundle import BUNDLE_FILE, LOG_FILE, OUTPUT_DIR, RESULT_FILE
 from qchem_workbench.core.molecule import Molecule
 from qchem_workbench.core.result import read_result
+from qchem_workbench.runner.device import gpu_is_usable
 from qchem_workbench.runner.run import ENGINE_PACKAGES, run_bundle
 
-from .conftest import write_bundle
+from .conftest import GPU, write_bundle
 
 PLANAR_NH3 = Molecule.from_xyz(
     "N 0 0 0\nH 1.0 0 0\nH -0.5 0.8660254 0\nH -0.5 -0.8660254 0", name="planar ammonia"
@@ -43,7 +44,10 @@ def test_opt_freq_bundle_writes_a_completed_minimum_with_provenance(opt_freq_wat
     assert result.status == "completed" and result.phase == "gas"
     assert result.vibrations.is_minimum and result.thermochemistry is not None
     assert result.final_molecule.parent_hash == water.content_hash
-    assert result.provenance.device == "cpu"  # r2SCAN-3c is CPU-only for now
+    # An auto job runs r2SCAN-3c on the GPU when the container has a usable one.
+    assert result.provenance.device == ("gpu" if gpu_is_usable(GPU) else "cpu")
+    assert result.provenance.device_reason
+    assert result.provenance.device_warning is None  # the test sets no QCW_GPU_ASSIGNED
     assert result.provenance.engine_versions["pyscf"] == "2.15.1"
     assert result.provenance.molecule_hash == water.content_hash
     assert (directory / OUTPUT_DIR / LOG_FILE).stat().st_size > 0
@@ -176,12 +180,6 @@ def test_structure_with_an_imaginary_frequency_is_not_marked_a_minimum(make_bund
     assert result.thermochemistry is None
 
 
-def test_gpu_request_for_r2scan3c_writes_device_unavailable(make_bundle, water):
-    directory = make_bundle(water, task="single-point", device="gpu")
-    assert run_bundle(directory) == 2
-    assert result_of(directory).failure.reason == "device_unavailable"
-
-
 def test_cpu_request_for_wb97xv_optimisation_writes_device_unavailable(make_bundle, water):
     directory = make_bundle(water, task="opt", method="wb97x-v", basis="def2-svp",
                             device="cpu")
@@ -263,7 +261,8 @@ def test_gpu_bundle_records_the_gpu_and_its_launch_mode(make_bundle, water):
     # The engine image carries the Libxc host-memory patch, so it launches normally on any GPU.
     assert prov.gpu_mode == "normal"
     assert [p.name for p in prov.engine_patches] == ["libxc-host-memory",
-                                                     "pyscf-krylov-per-rhs-lindep"]
+                                                     "pyscf-krylov-per-rhs-lindep",
+                                                     "gpu4pyscf-3c-gcp"]
 
 
 @pytest.mark.gpu
