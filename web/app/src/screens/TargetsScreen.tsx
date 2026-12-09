@@ -84,9 +84,15 @@ function TargetSettings({ t }: { t: TargetOut }) {
   const client = useQueryClient();
   const [max, setMax] = useState(String(t.config.max_concurrent ?? 1));
   const [windows, setWindows] = useState((t.config.run_windows ?? []).join("\n"));
+  const [gpuMemory, setGpuMemory] = useState(t.config.gpu_memory_gb == null ? "" : String(t.config.gpu_memory_gb));
   const lines = windows.split("\n").map((w) => w.trim()).filter(Boolean);
   const problems = lines.map(windowProblem).filter((p): p is string => p !== null);
-  const save = useMutation({ mutationFn: () => api.patchTarget(t.name, { max_concurrent: Number(max), run_windows: lines }),
+  const gb = gpuMemory.trim();
+  if (gb !== "" && !(/^\d+(\.\d+)?$/.test(gb) && Number(gb) >= 0.25 && Number(gb) <= 1024)) {
+    problems.push("Give the GPU memory per job in GB, from 0.25 to 1024, or leave it empty for the default.");
+  }
+  const save = useMutation({ mutationFn: () => api.patchTarget(t.name, { max_concurrent: Number(max), run_windows: lines,
+      ...(gb === "" ? { clear: ["gpu_memory_gb" as const] } : { gpu_memory_gb: Number(gb) }) }),
     onSuccess: () => void client.invalidateQueries({ queryKey: ["targets"] }) });
   const valid = /^\d+$/.test(max) && Number(max) >= 1 && Number(max) <= 64 && problems.length === 0;
   const submit = (e: FormEvent) => { e.preventDefault(); if (valid) save.mutate(); };
@@ -98,6 +104,12 @@ function TargetSettings({ t }: { t: TargetOut }) {
           stopped when its window closes. Leave empty to start jobs at any time. Form: {WINDOW_FORM}.</>}>
         <Textarea className="font-mono" rows={3} value={windows} onChange={(e) => setWindows(e.target.value)}
           placeholder="mon-fri 20:00-07:00" /></Field>
+      <Field label="GPU memory per job, in GB" hint={<>A GPU job on this target uses at most this much of its GPU&apos;s memory. Leave it
+          empty for the default: {t.config.kind === "local-docker"
+            ? "the GPU's memory less 2 GB or a quarter of it, whichever is more, so the desktop keeps room"
+            : "90% of the GPU's memory"}.</>}>
+        <Input className="w-24" value={gpuMemory} onChange={(e) => setGpuMemory(e.target.value)} inputMode="decimal"
+          placeholder="default" /></Field>
       {problems.map((p) => <Hint key={p} className="text-error" role="alert">{p}</Hint>)}
       <div className="mt-3 flex items-center gap-3">
         <Button variant="outline" disabled={!valid || save.isPending}>Save target {t.name}</Button>

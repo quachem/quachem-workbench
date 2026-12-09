@@ -15,6 +15,7 @@ Each release has one entry, newest first, written from its GitHub release notes.
 - Remote targets download the engine image from the registry where they can (Docker pull, Apptainer pull, or an enroot build job that downloads the layers), and fall back to the upload from this computer. `--image-variant` on `qcw targets add-ssh` and `add-slurm`, and `--variant` on `qcw targets image build`, choose the image. Tests: `tests/unit/test_remote_images.py`.
 - Each result records the variant of the engine image that computed it, and a job that needs an add-on layer its image lacks gets the -full image or stops before it is submitted. Tests: `tests/unit/test_runner_run.py` and `tests/unit/test_job_layers.py`.
 - r2SCAN-3c, the default method, runs on the GPU. The engine image backports GPU4PySCF's r2SCAN-3c support (pyscf/gpu4pyscf#1032), which adds its D4 dispersion and gCP correction. On water and aspirin, the GPU and CPU energies agree to 2e-11 hartree and the gradients to 3e-6 hartree/bohr. It needs a new engine image: run `qcw engine build`. Tests: `tests/engine/test_engine_r2scan3c_gpu.py` and `docs/evidence/2026-12-08-r2scan3c-gpu/`.
+- Each GPU job uses at most its share of the GPU's memory. On the local target the default leaves the larger of 2 GB and a quarter of the GPU's memory for the desktop, so a job on an 8 GB card uses at most 6 GB; on other targets a job gets 90% of the GPU's memory. `qcw targets set <target> --gpu-memory <GB>` or the targets page sets the share, and each result records it. A job that needs more than its share fails with `gpu_out_of_memory` and a message that names the share. Tests: `tests/unit/test_gpu_memory.py` and `tests/engine/test_engine_gpu_memory.py`, where an ethanol frequency job at 3 GB and at 1 GB stays inside its share and gives the same energy and frequencies as the default share. Evidence: `docs/evidence/2026-12-09-gpu-memory-cap/`.
 
 ### Behaviour changes
 
@@ -24,6 +25,7 @@ Each release has one entry, newest first, written from its GitHub release notes.
 ### Fixes
 
 - An automatic-device job that its target gave a GPU but that ran on the CPU now carries a warning with the reason on its result, in the interface and in `qcw jobs result`. Tests: `tests/unit/test_device.py`, `tests/unit/test_runner_run.py` and `tests/unit/test_summary.py`.
+- A settings file written by an early version named the default engine image of its day, such as `qcw-engine:0.1.0.dev0`, so an upgraded workbench kept running the old engine. A stored image of the form `qcw-engine:<version>` now means the current default, and the settings file no longer stores the default. Tests: `tests/unit/test_settings.py`.
 
 ### Upgrading
 

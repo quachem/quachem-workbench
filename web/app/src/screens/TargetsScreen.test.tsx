@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from "@tanstack/react-router";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { MockWorkbench } from "../api/mock/mockApi";
 import { ApiProvider } from "../app/api-context";
@@ -90,5 +90,29 @@ describe("a job that waits for other jobs", () => {
   it("names every unfinished job it waits for", () => {
     expect(waitsFor(waiting("waiting for 2 job(s) it depends on to finish: job-water, job-oxirane")))
       .toBe("Waiting for water and oxirane to finish");
+  });
+});
+
+describe("a target's GPU memory per job", () => {
+  it("saves the share in GB, and an empty field returns to the default", async () => {
+    const { mock } = setup();
+    const patch = vi.spyOn(mock, "patchTarget");
+    const form = await screen.findByRole("form", { name: "Settings of target local" });
+    const field = within(form).getByLabelText(/GPU memory per job, in GB/);
+    fireEvent.change(field, { target: { value: "3" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Save target local" }));
+    await within(form).findByText("Saved.");
+    expect(patch).toHaveBeenLastCalledWith("local", { max_concurrent: 1, run_windows: [], gpu_memory_gb: 3 });
+    fireEvent.change(field, { target: { value: "" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Save target local" }));
+    await vi.waitFor(() => expect(patch).toHaveBeenLastCalledWith("local", { max_concurrent: 1, run_windows: [], clear: ["gpu_memory_gb"] }));
+  });
+
+  it("refuses a share below a quarter of a GB", async () => {
+    setup();
+    const form = await screen.findByRole("form", { name: "Settings of target local" });
+    fireEvent.change(within(form).getByLabelText(/GPU memory per job, in GB/), { target: { value: "0.1" } });
+    expect(within(form).getByRole("alert").textContent).toContain("from 0.25 to 1024");
+    expect((within(form).getByRole("button", { name: "Save target local" }) as HTMLButtonElement).disabled).toBe(true);
   });
 });

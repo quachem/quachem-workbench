@@ -17,7 +17,8 @@ from importlib import resources
 from typing import Literal
 
 from ..core.bundle import OUTPUT_DIR, EngineImage
-from ..executors.base import KIND_LABEL, SCRIPT_ENV, script_docker_isolation
+from ..core.gpu_memory import GpuMemoryRequest
+from ..executors.base import KIND_LABEL, SCRIPT_ENV, gpu_memory_env, script_docker_isolation
 from ..jobs.targets import SlurmConfig
 from .commands import STATE_DIR, WORD, UnsafeCommand, job_dir, job_name
 
@@ -47,6 +48,8 @@ class RunSpec:
     # A script job: no network whatever isolate_network says, the bundle read-only with only
     # output/ writable, no kernel cache, and HOME and CuPy's cache in /tmp (executors/base.py).
     script: bool = False
+    # What a GPU job asks of the GPU's memory; None leaves the runner's default.
+    gpu_memory: GpuMemoryRequest | None = None
 
     @property
     def no_network(self) -> bool:
@@ -73,6 +76,8 @@ def _check(spec: RunSpec, slurm: SlurmConfig | None, version: str) -> None:
         _plain(module, "module")
     if spec.gpu is not None and not GPU_VALUE.fullmatch(spec.gpu):
         raise UnsafeCommand(f"GPU {spec.gpu!r} must be 'all' or a device index")
+    if spec.gpu_memory is not None:
+        _plain(spec.gpu_memory.encode(), "GPU memory share")
     if spec.image is not None:
         _plain(spec.image.reference, "image reference")
         _plain(spec.image.digest, "image digest")
@@ -103,6 +108,8 @@ def _apptainer(spec: RunSpec, directory: str) -> str:
             parts += ["--env", f"CUDA_VISIBLE_DEVICES={spec.gpu}"]
         # The runner warns when an auto job given a GPU runs on the CPU (runner/device.py).
         parts += ["--env", "QCW_GPU_ASSIGNED=1"]
+        for item in gpu_memory_env(spec.gpu_memory):
+            parts += ["--env", item]
     if spec.script:
         parts += ["--bind", f"{directory}:/bundle:ro",
                   "--bind", f"{directory}/{OUTPUT_DIR}:/bundle/{OUTPUT_DIR}",
@@ -136,6 +143,7 @@ def _enroot(spec: RunSpec, directory: str) -> list[str]:
         lines.append(f"export CUDA_VISIBLE_DEVICES={spec.gpu}")
     if spec.gpu is not None:
         lines.append("export QCW_GPU_ASSIGNED=1")
+        lines += [f"export {item}" for item in gpu_memory_env(spec.gpu_memory)]
     # srun in a batch job does not take the job's --cpus-per-task (Slurm 22.05 and later).
     parts = ["srun", f"--cpus-per-task={_plain(spec.cpus, 'cpus')}",
              f"--container-image={spec.image.reference}",
@@ -168,6 +176,8 @@ def _docker(spec: RunSpec, directory: str) -> str:
     if spec.gpu is not None:
         parts += ["-e", "QCW_GPU_ASSIGNED=1",
                   "--gpus", "all" if spec.gpu == "all" else f"device={spec.gpu}"]
+        for item in gpu_memory_env(spec.gpu_memory):
+            parts += ["-e", item]
     return " ".join([*parts, spec.image.digest, "/bundle"])
 
 

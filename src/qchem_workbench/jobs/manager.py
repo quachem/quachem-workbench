@@ -1705,7 +1705,8 @@ class JobManager:
             found = (executor.find_submission(spec.job_id)
                      if self.storage.status(spec.job_id).submit_started else None)
             allocation = Allocation(cpus=self._cpus(spec.target, executor),
-                                    gpu_device=start.gpu_device)
+                                    gpu_device=start.gpu_device,
+                                    gpu_memory=self.targets[spec.target].gpu_memory_request())
         except NeedsInteractiveLogin as exc:
             self._hold_login(spec, str(exc))
             return

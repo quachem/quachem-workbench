@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Literal, Protocol
 
 from ..core.bundle import OUTPUT_DIR, EngineImage
+from ..core.gpu_memory import GPU_MEMORY_VAR, GpuMemoryRequest
 from ..core.progress import PROGRESS_FILE, ProgressRecord, read_progress_file
 
 # A script job runs the researcher's own code, so on every runtime its container has no
@@ -19,6 +20,11 @@ SCRIPT_TMPFS = "/tmp:rw,exec,size=8g"
 SCRIPT_HARDENING = ("--pids-limit", "4096", "--cap-drop", "ALL",
                     "--security-opt", "no-new-privileges")
 SCRIPT_ENV = ("HOME=/tmp", "CUPY_CACHE_DIR=/tmp/qcw-cupy")
+
+
+def gpu_memory_env(request: GpuMemoryRequest | None) -> list[str]:
+    """The NAME=value for a GPU job's share of the GPU's memory, or none for the default."""
+    return [] if request is None else [f"{GPU_MEMORY_VAR}={request.encode()}"]
 
 
 def script_docker_isolation(bundle: str, output: str, cpus: int) -> list[str]:
@@ -52,10 +58,12 @@ class ExecutionState(StrEnum):
 
 @dataclass(frozen=True)
 class Allocation:
-    """One job's share of a target: CPU threads, and a GPU ("all", a device index, or None)."""
+    """One job's share of a target: CPU threads, a GPU ("all", a device index, or None), and
+    what a GPU job asks of the GPU's memory (None: the runner's default)."""
 
     cpus: int
     gpu_device: str | None = None
+    gpu_memory: GpuMemoryRequest | None = None
 
 
 @dataclass(frozen=True)
