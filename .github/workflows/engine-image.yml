@@ -8,8 +8,11 @@ name: engine image
 #          check (scripts/check_engine_layers.py) on cpu, gpu, cpu-full and gpu-full
 #   arm64  the engine tests on the cpu image, the image tests on cpu-full, and the layer check on
 #          cpu and cpu-full (arm64 has no gpu image until GH200 support is added)
-# The amd64 job also requests every source link that the images name (scripts/engine_sources.py
-# check-links), so a source that disappears fails the pull request before a release ships it.
+# Each job also lists the installed packages of every image it builds with dpkg-query and fails
+# when one has neither a source link nor an entry in the list of non-Ubuntu packages
+# (scripts/engine_sources.py check-installed). The amd64 job also requests every source link that
+# the images name (scripts/engine_sources.py check-links), so a source that disappears fails the
+# pull request before a release ships it.
 # Pull requests read the release build cache when it exists and never write it.
 #
 # A release tag (v*), or a manual run naming one, publishes the images of the tag's
@@ -112,6 +115,20 @@ jobs:
           done
           docker image inspect "${images[@]}" > "$RUNNER_TEMP/engine-images.json"
           python3 scripts/check_engine_layers.py "$RUNNER_TEMP/engine-images.json"
+      - name: Check that every installed package has a source link or a non-Ubuntu entry
+        # dpkg-query lists the packages that each image really holds, base image included, so a
+        # changed base image or a new package fails here until the lists are written again
+        # (python scripts/engine_sources.py base; docs/development.md).
+        run: |
+          failed=0
+          for variant in ${{ matrix.variants }}; do
+            docker run --rm --entrypoint dpkg-query "qcw-engine:ci-$variant" -W \
+              -f '${db:Status-Status}\t${Package}\t${Version}\t${source:Package}\t${source:Version}\t${Maintainer}\n' \
+              > "$RUNNER_TEMP/dpkg-$variant.tsv"
+            python3 scripts/engine_sources.py check-installed "${variant%-full}-${{ matrix.arch }}" \
+              "$RUNNER_TEMP/dpkg-$variant.tsv" || failed=1
+          done
+          exit "$failed"
       - name: Check that every source link resolves
         if: matrix.arch == 'amd64'
         # A 404 or another 4xx fails the job. A 5xx or no answer that remains after the retries

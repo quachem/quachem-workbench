@@ -3,32 +3,61 @@
 Usage: engine_sources.py index        rewrite the section "Source links" of SOURCES-index.md
        engine_sources.py check        check the manifests and the section offline
        engine_sources.py check-links  send a HEAD request to every link
+       engine_sources.py base         rewrite the lists of the base images' packages
+       engine_sources.py check-installed <base>-<arch>
+                                      check the installed packages that dpkg-query lists on stdin
 
 The manifests are container/engine/source-debs.txt, the source package of every Ubuntu package in
-the apt-debs lists with its files (written by scripts/apt-debs.sh), and
-container/engine/sources.json, the source of every other component under the GPL, the LGPL or the
-MPL. index writes, at the end of container/engine/licenses/SOURCES-index.md, the link to each
-source: the .dsc of each Ubuntu source package at the pinned snapshot of Ubuntu's archive, which
-keeps every file it has published, and each upstream source at a fixed commit or as a file with
-its SHA-256. Every image copies that file into /opt/qcw/licenses/SOURCES.md.
+the apt-debs lists with its files (written by scripts/apt-debs.sh), container/engine/sources.json,
+the source of every other component under the GPL, the LGPL or the MPL, and the two lists of the
+packages that come with the base images (written by base): container/engine/source-debs-base.txt,
+the source package of each Ubuntu package of each base with its .dsc at a pinned snapshot, and
+container/engine/base-packages-nonubuntu.txt, the packages that do not come from Ubuntu (NVIDIA's
+CUDA packages) with each source package's licence and source. index writes, at the end of
+container/engine/licenses/SOURCES-index.md, the link to each source: the .dsc of each Ubuntu
+source package at a pinned snapshot of Ubuntu's archive, which keeps every file it has published,
+each upstream source at a fixed commit or as a file with its SHA-256, and the licence and source
+of each package that does not come from Ubuntu. Every image copies that file into
+/opt/qcw/licenses/SOURCES.md.
 
 check reports a pinned package with no source, a source package with no .dsc, a link with no
-commit or SHA-256, and an index section that differs from what index writes.
-tests/invariants/test_engine_source_manifest.py runs it.
+commit, SHA-256 or snapshot time, a non-Ubuntu package with no licence or source statement, and an
+index section that differs from what index writes. tests/invariants/test_engine_source_manifest.py
+runs it.
 
 check-links fails on a link that answers 404 or another 4xx. A link whose server keeps answering
 5xx or does not answer after the retries gives a warning and no failure, because the snapshot
-service is often unavailable for hours, and that does not mean the source is missing. The script
-uses only the standard library.
+service is often unavailable for hours, and that does not mean the source is missing.
+
+base reads the dpkg status file of each base image that the Dockerfile pins (ubuntu for amd64 and
+arm64, the CUDA base for amd64), through a BuildKit build that copies the file out and runs nothing
+in the image, so it needs no emulation. It leaves out the packages that the build installs (the
+apt-debs lists), because those are linked from source-debs.txt. It looks up the .dsc of each
+Ubuntu source package at the base image's creation time rounded up to a whole day, in the
+components main, universe, restricted and multiverse, and at later times when that version is
+missing. A package whose maintainer is NVIDIA goes to base-packages-nonubuntu.txt, which keeps the
+licence and source written for each of its source packages; a new source package gets empty
+fields, which check reports until they are written in.
+
+check-installed reads the output of dpkg-query -W -f with the format
+  ${db:Status-Status}\\t${Package}\\t${Version}\\t${source:Package}\\t${source:Version}
+  \\t${Maintainer}\\n (one line; .github/workflows/engine-image.yml runs it)
+in an image and fails when an installed package has neither a source link for its base (the same
+source package and source version) nor an entry in base-packages-nonubuntu.txt. The pull-request
+engine job runs it in every image it builds. The script uses only the standard library.
 """
 
+import datetime
 import json
 import re
+import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -42,6 +71,15 @@ LISTS = {"cpu-amd64": "cpu, cpu-full (amd64)", "cpu-arm64": "cpu, cpu-full (arm6
 WAITS = (10, 30, 60, 0)
 SHA256 = re.compile(r"[0-9a-f]{64}")
 COMMIT_URL = re.compile(r"https://\S+/tree/[0-9a-f]{40}")
+SNAPSHOT_TIME = re.compile(r"\d{8}T\d{6}Z")
+COMPONENTS = ("main", "universe", "restricted", "multiverse")
+# The stage of each base in the Dockerfile, and the base's lists.
+BASE_STAGES = {"cpu": "ubuntu", "gpu": "cuda-amd64"}
+BASE_DEBS = ENGINE / "source-debs-base.txt"
+NONUBUNTU = ENGINE / "base-packages-nonubuntu.txt"
+# Later snapshots to try, in days after the base's own, when a version is missing from it.
+LATER_DAYS = (1, 7, 30)
+NVIDIA = re.compile(r"@nvidia\.com>", re.IGNORECASE)
 
 
 def _rows(path: Path) -> list[list[str]]:
@@ -67,6 +105,56 @@ def read_source_debs(root: Path) -> tuple[dict[str, str], dict[str, list[tuple[s
     return built_from, files
 
 
+def read_base_debs(root: Path) -> tuple[dict[str, dict[str, str]],
+                                        dict[tuple[str, str], tuple[str, str]]]:
+    """(list -> binary pin -> source pin, (list, source pin) -> (snapshot time, .dsc pool path))."""
+    binaries: dict[str, dict[str, str]] = {}
+    dscs: dict[tuple[str, str], tuple[str, str]] = {}
+    path = root / BASE_DEBS
+    for row in _rows(path) if path.exists() else []:
+        if row[0] == "binary":
+            binaries.setdefault(row[1], {})[row[2]] = row[3]
+        elif row[0] == "dsc":
+            dscs[(row[1], row[4])] = (row[2], row[3])
+    return binaries, dscs
+
+
+def read_nonubuntu(root: Path) -> tuple[dict[str, dict[str, str]],
+                                        dict[tuple[str, str], tuple[str, str]]]:
+    """(list -> binary pin -> source pin, (list, source pin) -> (licence, source statement))."""
+    binaries: dict[str, dict[str, str]] = {}
+    notes: dict[tuple[str, str], tuple[str, str]] = {}
+    path = root / NONUBUNTU
+    lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+    for line in lines:
+        if not line.strip() or line.startswith("#"):
+            continue
+        if line.startswith("binary "):
+            _, name, pin, source = line.split()
+            binaries.setdefault(name, {})[pin] = source
+        elif line.startswith("source "):
+            head, licence, statement = (part.strip() for part in line.split("|", 2))
+            _, name, source = head.split()
+            notes[(name, source)] = (licence, statement)
+    return binaries, notes
+
+
+def base_names(root: Path) -> dict[str, str]:
+    """cpu or gpu -> the image reference (name:tag) of its base in the Dockerfile."""
+    text = (root / ENGINE / "Dockerfile").read_text(encoding="utf-8")
+    return {base: re.search(rf"^FROM (\S+?)@sha256:[0-9a-f]{{64}} AS {stage}$", text,
+                            re.MULTILINE).group(1)
+            for base, stage in BASE_STAGES.items()}
+
+
+def base_refs(root: Path) -> dict[str, str]:
+    """cpu or gpu -> the base image pinned by digest in the Dockerfile."""
+    text = (root / ENGINE / "Dockerfile").read_text(encoding="utf-8")
+    return {base: re.search(rf"^FROM (\S+@sha256:[0-9a-f]{{64}}) AS {stage}$", text,
+                            re.MULTILINE).group(1)
+            for base, stage in BASE_STAGES.items()}
+
+
 def read_components(root: Path) -> list[dict]:
     return json.loads((root / ENGINE / "sources.json").read_text(encoding="utf-8"))["components"]
 
@@ -82,6 +170,30 @@ def snapshot_url(pool_path: str, snapshot_time: str) -> str:
 
 def _dsc(entries: list[tuple[str, str]]) -> str | None:
     return next((path for path, _ in entries if path.endswith(".dsc")), None)
+
+
+def _ubuntu_lines(entries: dict[tuple[str, str], tuple[list[str], list[str]]]) -> list[str]:
+    """One line per (source pin, .dsc URL): its binary packages and the images that hold them."""
+    lines = []
+    for (source, url), (built, where) in sorted(entries.items()):
+        name, version = source.split("=", 1)
+        lines.append(f"- `{name}` {version}, the source of {', '.join(sorted(built))}, "
+                     f"in {'; '.join(where)}: {url}")
+    return lines
+
+
+def _add(entries: dict, key: tuple[str, str], pins: list[str], where: str) -> None:
+    built, images = entries.setdefault(key, ([], []))
+    built += [pin for pin in pins if pin not in built]
+    if where not in images:
+        images.append(where)
+
+
+def _by_source(pins: dict[str, str]) -> dict[str, list[str]]:
+    sources: dict[str, list[str]] = {}
+    for pin, source in pins.items():
+        sources.setdefault(source, []).append(pin)
+    return sources
 
 
 def index_section(root: Path) -> str:
@@ -101,9 +213,10 @@ def index_section(root: Path) -> str:
                 images[source].append(LISTS[name])
     lines = [
         HEADING, "",
-        "Written by `scripts/engine_sources.py index` from `container/engine/source-debs.txt` and "
-        "`container/engine/sources.json`.", "",
-        "### Ubuntu packages", "",
+        "Written by `scripts/engine_sources.py index` from `container/engine/source-debs.txt`, "
+        "`container/engine/source-debs-base.txt`, `container/engine/base-packages-nonubuntu.txt` "
+        "and `container/engine/sources.json`.", "",
+        "### Ubuntu packages that the build installs", "",
         "The build installs these Ubuntu packages on the base image from the snapshot "
         f"{snapshot_time} of Ubuntu's archive (https://snapshot.ubuntu.com), which keeps every "
         "file it has published. Each link is the `.dsc` of the exact source version at that "
@@ -117,6 +230,42 @@ def index_section(root: Path) -> str:
         dsc = _dsc(files[source])
         lines.append(f"- `{name}` {version}, the source of {built}, in {where}: "
                      f"{snapshot_url(dsc, snapshot_time) if dsc else '(no .dsc)'}")
+    base_binaries, dscs = read_base_debs(root)
+    other_binaries, notes = read_nonubuntu(root)
+    names = base_names(root)
+    lines += [
+        "", "### Packages of the base images", "",
+        "These packages come with the base images, which are pinned by digest. Each Ubuntu "
+        "package links the `.dsc` of its exact source version at a snapshot of Ubuntu's archive "
+        "at which that version is published, and the link names the snapshot time: the base "
+        "image's creation day, or a later day when the version is missing from that snapshot. "
+        "Each package's licence is in `/usr/share/doc/<package>/copyright`. The packages that "
+        "do not come from Ubuntu are listed with their licence and source.",
+    ]
+    for base, image in names.items():
+        lines += ["", f"#### `{image}`, the base of the {base} images", ""]
+        entries: dict[tuple[str, str], tuple[list[str], list[str]]] = {}
+        for name in LISTS:
+            if not name.startswith(f"{base}-"):
+                continue
+            for source, pins in _by_source(base_binaries.get(name, {})).items():
+                found = dscs.get((name, source))
+                url = snapshot_url(found[1], found[0]) if found else "(no .dsc)"
+                _add(entries, (source, url), pins, LISTS[name])
+        lines += _ubuntu_lines(entries)
+        others: dict[tuple[str, str], tuple[list[str], list[str]]] = {}
+        for name in LISTS:
+            if name.startswith(f"{base}-"):
+                for source, pins in _by_source(other_binaries.get(name, {})).items():
+                    _add(others, (source, "\x00".join(notes.get((name, source), ("", "")))),
+                         pins, LISTS[name])
+        if others:
+            lines += ["", "The packages of this base that do not come from Ubuntu:", ""]
+            for (source, note), (built, where) in sorted(others.items()):
+                name, version = source.split("=", 1)
+                licence, statement = note.split("\x00")
+                lines.append(f"- `{name}` {version}, the source of {', '.join(sorted(built))}, "
+                             f"in {'; '.join(where)}. Licence: {licence}. Source: {statement}.")
     lines += [
         "", "### Other components", "",
         "Each layer's section below names its components by these names. A link to a "
@@ -166,16 +315,48 @@ def problems(root: Path) -> list[str]:
                 found.append(f"{label} has a malformed SHA-256")
             elif not sha and not (url and COMMIT_URL.fullmatch(url)):
                 found.append(f"{label} names no commit and no SHA-256")
+    found += base_problems(root)
     if not found and (root / INDEX).read_text(encoding="utf-8") != index_text(root):
         found.append(f"{INDEX.as_posix()} differs from the manifests; "
                      "run python scripts/engine_sources.py index")
     return found
 
 
+def _dsc_name(source: str) -> str:
+    name, version = source.split("=", 1)
+    return f"{name}_{version.split(':', 1)[-1]}.dsc"
+
+
+def base_problems(root: Path) -> list[str]:
+    """What the lists of the base images' packages lack, one line each."""
+    found = []
+    binaries, dscs = read_base_debs(root)
+    for name, pins in binaries.items():
+        found += [f"{BASE_DEBS.name}: {name} {pin} has no .dsc for {source}"
+                  for pin, source in pins.items() if (name, source) not in dscs]
+    for (name, source), (when, path) in sorted(dscs.items()):
+        if not SNAPSHOT_TIME.fullmatch(when):
+            found.append(f"{BASE_DEBS.name}: {name} {source} names no snapshot time: {when}")
+        elif not re.fullmatch(rf"pool/({'|'.join(COMPONENTS)})/[a-z0-9]+/[^/]+/"
+                              rf"{re.escape(_dsc_name(source))}", path):
+            found.append(f"{BASE_DEBS.name}: {path} is not the .dsc of {source}")
+    others, notes = read_nonubuntu(root)
+    for name, pins in others.items():
+        for source in sorted(set(pins.values())):
+            licence, statement = notes.get((name, source), ("", ""))
+            if not licence:
+                found.append(f"{NONUBUNTU.name}: {name} {source} has no licence")
+            elif not statement:
+                found.append(f"{NONUBUNTU.name}: {name} {source} has no source statement")
+    return found
+
+
 def links(root: Path) -> list[str]:
-    """Every source link of the section "Source links", in order."""
-    return [url for line in index_section(root).splitlines() if line.lstrip().startswith("- ")
-            for url in re.findall(r"https://[^\s,)]+", line)]
+    """Every source link of the section "Source links", in order, each once."""
+    found = [url.rstrip(".") for line in index_section(root).splitlines()
+             if line.lstrip().startswith("- ")
+             for url in re.findall(r"https://[^\s,;)]+", line)]
+    return list(dict.fromkeys(found))
 
 
 def head_status(url: str) -> int | None:
@@ -213,6 +394,199 @@ def check_links(urls: list[str], status: Callable[[str], int | None] = head_stat
     return failures, warnings
 
 
+Package = tuple[str, str, str, str, str]  # name, version, source, source version, maintainer
+
+
+def parse_status(text: str) -> list[Package]:
+    """The installed packages of a dpkg status file, in its order."""
+    found = []
+    for block in re.split(r"\n\s*\n", text):
+        fields = dict(re.findall(r"^([A-Za-z0-9-]+): ?(.*)$", block, re.MULTILINE))
+        if not fields.get("Status", "").endswith(" installed"):
+            continue
+        name, version = fields["Package"], fields["Version"]
+        source = re.fullmatch(r"(\S+)(?: \((\S+)\))?", fields.get("Source", name))
+        found.append((name, version, source.group(1), source.group(2) or version,
+                      fields.get("Maintainer", "")))
+    return found
+
+
+def parse_dpkg_query(text: str) -> list[Package]:
+    """The installed packages of a dpkg-query listing in the format that check-installed reads."""
+    found = []
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        status, name, version, source, source_version, maintainer = line.split("\t", 5)
+        if status == "installed":
+            found.append((name, version, source, source_version, maintainer))
+    return found
+
+
+def _build_pins(root: Path, name: str) -> dict[str, str]:
+    """The packages that the build installs on one base: name -> pin."""
+    return {pin.split("=", 1)[0]: pin for pin in read_apt_debs(root).get(name, [])}
+
+
+def uncovered(root: Path, name: str, installed: list[Package]) -> list[str]:
+    """The installed packages of an image of base <name> with no source link and no entry."""
+    built_from, _ = read_source_debs(root)
+    linked = {built_from[pin] for pin in _build_pins(root, name).values() if pin in built_from}
+    base_binaries, dscs = read_base_debs(root)
+    linked |= {source for (list_name, source) in dscs if list_name == name}
+    others, _ = read_nonubuntu(root)
+    listed = set(others.get(name, {}))
+    return [f"{package}={version} (source {source}={source_version}) has no source link and no "
+            f"entry in {NONUBUNTU.name}"
+            for package, version, source, source_version, _ in installed
+            if f"{source}={source_version}" not in linked and f"{package}={version}" not in listed]
+
+
+def base_snapshot(created: str) -> str:
+    """The snapshot time of a base image: its creation time rounded up to a whole day (UTC)."""
+    when = datetime.datetime.fromisoformat(re.sub(r"(\.\d{6})\d*", r"\1",
+                                                  created.replace("Z", "+00:00")))
+    day = datetime.datetime(when.year, when.month, when.day, tzinfo=datetime.UTC)
+    if when > day:
+        day += datetime.timedelta(days=1)
+    return day.strftime("%Y%m%dT%H%M%SZ")
+
+
+def later_snapshots(first: str) -> list[str]:
+    """The snapshot times to try for a base: its own, then LATER_DAYS after it."""
+    day = datetime.datetime.strptime(first, "%Y%m%dT%H%M%SZ")
+    return [first] + [(day + datetime.timedelta(days=d)).strftime("%Y%m%dT%H%M%SZ")
+                      for d in LATER_DAYS]
+
+
+def pool_dsc(source: str, component: str) -> str:
+    name = source.split("=", 1)[0]
+    prefix = name[:4] if name.startswith("lib") else name[0]
+    return f"pool/{component}/{prefix}/{name}/{_dsc_name(source)}"
+
+
+def find_dsc(source: str, times: list[str], status: Callable[[str], int | None] = head_status,
+             waits=WAITS) -> tuple[str, str] | None:
+    """(snapshot time, pool path) of the first snapshot and component that has the source's
+    .dsc, or None. A server that keeps failing raises RuntimeError, because a missing answer
+    does not show that the file is missing."""
+    for when in times:
+        for component in COMPONENTS:
+            path = pool_dsc(source, component)
+            url = snapshot_url(path, when)
+            for wait in waits:
+                code = status(url)
+                if code is not None and code < 500:
+                    break
+                if wait:
+                    time.sleep(wait)
+            if code == 200:
+                return when, path
+            if code is None or code >= 500:
+                raise RuntimeError(f"{url}: {'no answer' if code is None else f'HTTP {code}'}")
+    return None
+
+
+def write_base(root: Path, inventories: dict[str, tuple[str, list[Package]]],
+               status: Callable[[str], int | None] = head_status, waits=WAITS) -> None:
+    """Write source-debs-base.txt and base-packages-nonubuntu.txt from each base's installed
+    packages: list -> (snapshot time of the base, packages). A list not given keeps its rows."""
+    old_binaries, old_dscs = read_base_debs(root)
+    old_others, notes = read_nonubuntu(root)
+    binaries = {name: pins for name, pins in old_binaries.items() if name not in inventories}
+    dscs = {key: value for key, value in old_dscs.items() if key[0] not in inventories}
+    others = {name: pins for name, pins in old_others.items() if name not in inventories}
+    wanted: dict[tuple[str, str], str] = {}
+    for name, (when, packages) in inventories.items():
+        build = _build_pins(root, name)
+        for package, version, source, source_version, maintainer in packages:
+            if package in build:
+                continue  # the build's own package, linked from source-debs.txt
+            pin, source_pin = f"{package}={version}", f"{source}={source_version}"
+            if NVIDIA.search(maintainer):
+                others.setdefault(name, {})[pin] = source_pin
+            else:
+                binaries.setdefault(name, {})[pin] = source_pin
+                wanted[(name, source_pin)] = when
+    # A source version already in the list keeps its .dsc, so a run that the snapshot service
+    # interrupts can be repeated and asks only for the rest.
+    for key in list(wanted):
+        if key in old_dscs:
+            dscs[key] = old_dscs[key]
+            del wanted[key]
+
+    # Each source version is looked up once per snapshot time, so the amd64 and arm64 lists of
+    # one base share their requests.
+    lookups = sorted({(source, when) for (_, source), when in wanted.items()})
+
+    def look_up(item: tuple[str, str]) -> tuple[str, str] | str | None:
+        try:
+            found = find_dsc(item[0], later_snapshots(item[1]), status, waits)
+        except RuntimeError as error:
+            found = str(error)
+        print(f"{item[0]}: {' '.join(found) if isinstance(found, tuple) else found}",
+              file=sys.stderr, flush=True)
+        return found
+
+    with ThreadPoolExecutor(4) as pool:
+        results = dict(zip(lookups, pool.map(look_up, lookups), strict=True))
+    missing = []
+    for (name, source), when in wanted.items():
+        found = results[(source, when)]
+        if isinstance(found, tuple):
+            dscs[(name, source)] = found
+        else:
+            missing.append(f"{name} {source}: {found or 'no .dsc at any snapshot tried'}")
+    lines = [
+        "# The Ubuntu packages that come with the base images, and the .dsc of each source package",
+        "# at a snapshot of https://snapshot.ubuntu.com/ubuntu that has it. Written by",
+        "# python scripts/engine_sources.py base. <list> is <base>-<arch>, as in apt-debs-*.txt.",
+        "# binary <list> <package>=<version> <source>=<version>",
+    ]
+    lines += sorted(f"binary {name} {pin} {source}" for name, pins in binaries.items()
+                    for pin, source in pins.items())
+    lines.append("# dsc <list> <snapshot time> <pool path> <source>=<version>")
+    lines += sorted(f"dsc {name} {when} {path} {source}"
+                    for (name, source), (when, path) in dscs.items())
+    (root / BASE_DEBS).write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    lines = [
+        "# The packages of the base images that do not come from Ubuntu (NVIDIA's CUDA packages).",
+        "# Written by python scripts/engine_sources.py base, which keeps the licence and source",
+        "# written for each source package; a new source package gets empty fields to fill in.",
+        "# binary <list> <package>=<version> <source>=<version>",
+    ]
+    lines += sorted(f"binary {name} {pin} {source}" for name, pins in others.items()
+                    for pin, source in pins.items())
+    lines.append("# source <list> <source>=<version> | <licence> | <source>")
+    sources = sorted({(name, source) for name, pins in others.items() for source in pins.values()})
+    lines += [f"source {name} {source} | {' | '.join(notes.get((name, source), ('', '')))}"
+              for name, source in sources]
+    (root / NONUBUNTU).write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    if missing:
+        raise RuntimeError("These source packages have no .dsc yet; run base again when the "
+                           "snapshot service answers:\n" + "\n".join(missing))
+
+
+def _docker(*args: str, stdin: str | None = None) -> str:
+    return subprocess.run(["docker", *args], input=stdin, capture_output=True, text=True,
+                          encoding="utf-8", check=True).stdout
+
+
+def read_base_image(ref: str, arch: str) -> tuple[str, list[Package]]:
+    """(snapshot time, installed packages) of a base image for one architecture. A BuildKit
+    build copies the dpkg status file out of the image, so nothing runs in it."""
+    image = json.loads(_docker("buildx", "imagetools", "inspect", ref, "--format",
+                               "{{json .Image}}"))
+    config = image.get(f"linux/{arch}", image)
+    with tempfile.TemporaryDirectory() as folder:
+        _docker("buildx", "build", "-q", "--platform", f"linux/{arch}", "-o",
+                f"type=local,dest={folder}", "-",
+                stdin=f"FROM {ref} AS base\nFROM scratch\n"
+                      "COPY --from=base /var/lib/dpkg/status /status\n")
+        text = (Path(folder) / "status").read_text(encoding="utf-8")
+    return base_snapshot(config["created"]), parse_status(text)
+
+
 def main(argv: list[str]) -> int:
     args = list(argv)
     root = ROOT
@@ -242,6 +616,28 @@ def main(argv: list[str]) -> int:
             print(f"::error::{line}")
         print(f"{len(urls)} links: {len(failures)} missing, {len(warnings)} not answering")
         return 1 if failures else 0
+    if args == ["base"]:
+        refs = base_refs(root)
+        inventories = {name: read_base_image(refs[name.split("-")[0]], name.split("-")[1])
+                       for name in LISTS}
+        for name, (when, packages) in inventories.items():
+            print(f"{name}: {len(packages)} packages, snapshot {when}")
+        status = 0
+        try:
+            write_base(root, inventories)
+        except RuntimeError as error:
+            print(error, file=sys.stderr)
+            status = 1
+        (root / INDEX).write_text(index_text(root), encoding="utf-8", newline="\n")
+        return status
+    if len(args) in (2, 3) and args[0] == "check-installed" and args[1] in LISTS:
+        text = Path(args[2]).read_text(encoding="utf-8") if len(args) == 3 else sys.stdin.read()
+        installed = parse_dpkg_query(text)
+        found = problems(root) + uncovered(root, args[1], installed)
+        for line in found:
+            print(f"::error::{line}")
+        print(f"{args[1]}: {len(installed)} installed packages, {len(found)} problems")
+        return 1 if found or not installed else 0
     print(__doc__, file=sys.stderr)
     return 2
 

@@ -1,0 +1,572 @@
+# The Ubuntu packages that come with the base images, and the .dsc of each source package
+# at a snapshot of https://snapshot.ubuntu.com/ubuntu that has it. Written by
+# python scripts/engine_sources.py base. <list> is <base>-<arch>, as in apt-debs-*.txt.
+# binary <list> <package>=<version> <source>=<version>
+binary cpu-amd64 apt=2.8.4ubuntu0.1 apt=2.8.4ubuntu0.1
+binary cpu-amd64 base-files=13ubuntu10.5 base-files=13ubuntu10.5
+binary cpu-amd64 base-passwd=3.6.3build1 base-passwd=3.6.3build1
+binary cpu-amd64 bash=5.2.21-2ubuntu4 bash=5.2.21-2ubuntu4
+binary cpu-amd64 bsdutils=1:2.39.3-9ubuntu6.6 util-linux=2.39.3-9ubuntu6.6
+binary cpu-amd64 coreutils=9.4-3ubuntu6.3 coreutils=9.4-3ubuntu6.3
+binary cpu-amd64 dash=0.5.12-6ubuntu5 dash=0.5.12-6ubuntu5
+binary cpu-amd64 debconf=1.5.86ubuntu1 debconf=1.5.86ubuntu1
+binary cpu-amd64 debianutils=5.17build1 debianutils=5.17build1
+binary cpu-amd64 diffutils=1:3.10-1ubuntu0.1 diffutils=1:3.10-1ubuntu0.1
+binary cpu-amd64 dpkg=1.22.6ubuntu6.6 dpkg=1.22.6ubuntu6.6
+binary cpu-amd64 e2fsprogs=1.47.0-2.4~exp1ubuntu4.1 e2fsprogs=1.47.0-2.4~exp1ubuntu4.1
+binary cpu-amd64 findutils=4.9.0-5build1 findutils=4.9.0-5build1
+binary cpu-amd64 gcc-14-base=14.2.0-4ubuntu2~24.04.1 gcc-14=14.2.0-4ubuntu2~24.04.1
+binary cpu-amd64 gpgv=2.4.4-2ubuntu17.6 gnupg2=2.4.4-2ubuntu17.6
+binary cpu-amd64 grep=3.11-4build1 grep=3.11-4build1
+binary cpu-amd64 gzip=1.12-1ubuntu3.2 gzip=1.12-1ubuntu3.2
+binary cpu-amd64 hostname=3.23+nmu2ubuntu2 hostname=3.23+nmu2ubuntu2
+binary cpu-amd64 init-system-helpers=1.66ubuntu1 init-system-helpers=1.66ubuntu1
+binary cpu-amd64 libacl1=2.3.2-1build1.1 acl=2.3.2-1build1.1
+binary cpu-amd64 libapt-pkg6.0t64=2.8.4ubuntu0.1 apt=2.8.4ubuntu0.1
+binary cpu-amd64 libassuan0=2.5.6-1build1 libassuan=2.5.6-1build1
+binary cpu-amd64 libattr1=1:2.5.2-1ubuntu0.1 attr=1:2.5.2-1ubuntu0.1
+binary cpu-amd64 libaudit-common=1:3.1.2-2.1ubuntu0.1 audit=1:3.1.2-2.1ubuntu0.1
+binary cpu-amd64 libaudit1=1:3.1.2-2.1ubuntu0.1 audit=1:3.1.2-2.1ubuntu0.1
+binary cpu-amd64 libblkid1=2.39.3-9ubuntu6.6 util-linux=2.39.3-9ubuntu6.6
+binary cpu-amd64 libbz2-1.0=1.0.8-5.1ubuntu0.1 bzip2=1.0.8-5.1ubuntu0.1
+binary cpu-amd64 libc-bin=2.39-0ubuntu8.12 glibc=2.39-0ubuntu8.12
+binary cpu-amd64 libc6=2.39-0ubuntu8.12 glibc=2.39-0ubuntu8.12
+binary cpu-amd64 libcap-ng0=0.8.4-2build2 libcap-ng=0.8.4-2build2
+binary cpu-amd64 libcap2=1:2.66-5ubuntu2.4 libcap2=1:2.66-5ubuntu2.4
+binary cpu-amd64 libcom-err2=1.47.0-2.4~exp1ubuntu4.1 e2fsprogs=1.47.0-2.4~exp1ubuntu4.1
+binary cpu-amd64 libcrypt1=1:4.4.36-4build1 libxcrypt=1:4.4.36-4build1
+binary cpu-amd64 libdb5.3t64=5.3.28+dfsg2-7 db5.3=5.3.28+dfsg2-7
+binary cpu-amd64 libdebconfclient0=0.271ubuntu3 cdebconf=0.271ubuntu3
+binary cpu-amd64 libext2fs2t64=1.47.0-2.4~exp1ubuntu4.1 e2fsprogs=1.47.0-2.4~exp1ubuntu4.1
+binary cpu-amd64 libffi8=3.4.6-1build1 libffi=3.4.6-1build1
+binary cpu-amd64 libgcc-s1=14.2.0-4ubuntu2~24.04.1 gcc-14=14.2.0-4ubuntu2~24.04.1
+binary cpu-amd64 libgcrypt20=1.10.3-2ubuntu0.2 libgcrypt20=1.10.3-2ubuntu0.2
+binary cpu-amd64 libgmp10=2:6.3.0+dfsg-2ubuntu6.1 gmp=2:6.3.0+dfsg-2ubuntu6.1
+binary cpu-amd64 libgnutls30t64=3.8.3-1.1ubuntu3.6 gnutls28=3.8.3-1.1ubuntu3.6
+binary cpu-amd64 libgpg-error0=1.47-3build2.1 libgpg-error=1.47-3build2.1
+binary cpu-amd64 libhogweed6t64=3.9.1-2.2build1.1 nettle=3.9.1-2.2build1.1
+binary cpu-amd64 libidn2-0=2.3.7-2build1.1 libidn2=2.3.7-2build1.1
+binary cpu-amd64 liblz4-1=1.9.4-1build1.1 lz4=1.9.4-1build1.1
+binary cpu-amd64 liblzma5=5.6.1+really5.4.5-1ubuntu0.4 xz-utils=5.6.1+really5.4.5-1ubuntu0.4
+binary cpu-amd64 libmd0=1.1.0-2build1.1 libmd=1.1.0-2build1.1
+binary cpu-amd64 libmount1=2.39.3-9ubuntu6.6 util-linux=2.39.3-9ubuntu6.6
+binary cpu-amd64 libncursesw6=6.4+20240113-1ubuntu2.2 ncurses=6.4+20240113-1ubuntu2.2
+binary cpu-amd64 libnettle8t64=3.9.1-2.2build1.1 nettle=3.9.1-2.2build1.1
+binary cpu-amd64 libnpth0t64=1.6-3.1build1 npth=1.6-3.1build1
+binary cpu-amd64 libp11-kit0=0.25.3-4ubuntu2.2 p11-kit=0.25.3-4ubuntu2.2
+binary cpu-amd64 libpam-modules-bin=1.5.3-5ubuntu5.7 pam=1.5.3-5ubuntu5.7
+binary cpu-amd64 libpam-modules=1.5.3-5ubuntu5.7 pam=1.5.3-5ubuntu5.7
+binary cpu-amd64 libpam-runtime=1.5.3-5ubuntu5.7 pam=1.5.3-5ubuntu5.7
+binary cpu-amd64 libpam0g=1.5.3-5ubuntu5.7 pam=1.5.3-5ubuntu5.7
+binary cpu-amd64 libpcre2-8-0=10.42-4ubuntu2.2 pcre2=10.42-4ubuntu2.2
+binary cpu-amd64 libproc2-0=2:4.0.4-4ubuntu3.3 procps=2:4.0.4-4ubuntu3.3
+binary cpu-amd64 libseccomp2=2.5.5-1ubuntu3.1 libseccomp=2.5.5-1ubuntu3.1
+binary cpu-amd64 libselinux1=3.5-2ubuntu2.1 libselinux=3.5-2ubuntu2.1
+binary cpu-amd64 libsemanage-common=3.5-1build5 libsemanage=3.5-1build5
+binary cpu-amd64 libsemanage2=3.5-1build5 libsemanage=3.5-1build5
+binary cpu-amd64 libsepol2=3.5-2build1 libsepol=3.5-2build1
+binary cpu-amd64 libsmartcols1=2.39.3-9ubuntu6.6 util-linux=2.39.3-9ubuntu6.6
+binary cpu-amd64 libss2=1.47.0-2.4~exp1ubuntu4.1 e2fsprogs=1.47.0-2.4~exp1ubuntu4.1
+binary cpu-amd64 libssl3t64=3.0.13-0ubuntu3.16 openssl=3.0.13-0ubuntu3.16
+binary cpu-amd64 libstdc++6=14.2.0-4ubuntu2~24.04.1 gcc-14=14.2.0-4ubuntu2~24.04.1
+binary cpu-amd64 libsystemd0=255.4-1ubuntu8.19 systemd=255.4-1ubuntu8.19
+binary cpu-amd64 libtasn1-6=4.19.0-3ubuntu0.24.04.2 libtasn1-6=4.19.0-3ubuntu0.24.04.2
+binary cpu-amd64 libtinfo6=6.4+20240113-1ubuntu2.2 ncurses=6.4+20240113-1ubuntu2.2
+binary cpu-amd64 libudev1=255.4-1ubuntu8.19 systemd=255.4-1ubuntu8.19
+binary cpu-amd64 libunistring5=1.1-2build1.1 libunistring=1.1-2build1.1
+binary cpu-amd64 libuuid1=2.39.3-9ubuntu6.6 util-linux=2.39.3-9ubuntu6.6
+binary cpu-amd64 libxxhash0=0.8.2-2build1 xxhash=0.8.2-2build1
+binary cpu-amd64 libzstd1=1.5.5+dfsg2-2build1.1 libzstd=1.5.5+dfsg2-2build1.1
+binary cpu-amd64 login=1:4.13+dfsg1-4ubuntu3.2 shadow=1:4.13+dfsg1-4ubuntu3.2
+binary cpu-amd64 logsave=1.47.0-2.4~exp1ubuntu4.1 e2fsprogs=1.47.0-2.4~exp1ubuntu4.1
+binary cpu-amd64 mawk=1.3.4.20240123-1build1 mawk=1.3.4.20240123-1build1
+binary cpu-amd64 mount=2.39.3-9ubuntu6.6 util-linux=2.39.3-9ubuntu6.6
+binary cpu-amd64 ncurses-base=6.4+20240113-1ubuntu2.2 ncurses=6.4+20240113-1ubuntu2.2
+binary cpu-amd64 ncurses-bin=6.4+20240113-1ubuntu2.2 ncurses=6.4+20240113-1ubuntu2.2
+binary cpu-amd64 passwd=1:4.13+dfsg1-4ubuntu3.2 shadow=1:4.13+dfsg1-4ubuntu3.2
+binary cpu-amd64 perl-base=5.38.2-3.2ubuntu0.7 perl=5.38.2-3.2ubuntu0.7
+binary cpu-amd64 procps=2:4.0.4-4ubuntu3.3 procps=2:4.0.4-4ubuntu3.3
+binary cpu-amd64 sed=4.9-2ubuntu0.24.04.1 sed=4.9-2ubuntu0.24.04.1
+binary cpu-amd64 sensible-utils=0.0.22 sensible-utils=0.0.22
+binary cpu-amd64 sysvinit-utils=3.08-6ubuntu3 sysvinit=3.08-6ubuntu3
+binary cpu-amd64 tar=1.35+dfsg-3ubuntu0.4 tar=1.35+dfsg-3ubuntu0.4
+binary cpu-amd64 ubuntu-keyring=2023.11.28.1 ubuntu-keyring=2023.11.28.1
+binary cpu-amd64 unminimize=0.2.1 unminimize=0.2.1
+binary cpu-amd64 util-linux=2.39.3-9ubuntu6.6 util-linux=2.39.3-9ubuntu6.6
+binary cpu-amd64 zlib1g=1:1.3.dfsg-3.1ubuntu2.3 zlib=1:1.3.dfsg-3.1ubuntu2.3
+binary cpu-arm64 apt=2.8.4ubuntu0.1 apt=2.8.4ubuntu0.1
+binary cpu-arm64 base-files=13ubuntu10.5 base-files=13ubuntu10.5
+binary cpu-arm64 base-passwd=3.6.3build1 base-passwd=3.6.3build1
+binary cpu-arm64 bash=5.2.21-2ubuntu4 bash=5.2.21-2ubuntu4
+binary cpu-arm64 bsdutils=1:2.39.3-9ubuntu6.6 util-linux=2.39.3-9ubuntu6.6
+binary cpu-arm64 coreutils=9.4-3ubuntu6.3 coreutils=9.4-3ubuntu6.3
+binary cpu-arm64 dash=0.5.12-6ubuntu5 dash=0.5.12-6ubuntu5
+binary cpu-arm64 debconf=1.5.86ubuntu1 debconf=1.5.86ubuntu1
+binary cpu-arm64 debianutils=5.17build1 debianutils=5.17build1
+binary cpu-arm64 diffutils=1:3.10-1ubuntu0.1 diffutils=1:3.10-1ubuntu0.1
+binary cpu-arm64 dpkg=1.22.6ubuntu6.6 dpkg=1.22.6ubuntu6.6
+binary cpu-arm64 e2fsprogs=1.47.0-2.4~exp1ubuntu4.1 e2fsprogs=1.47.0-2.4~exp1ubuntu4.1
+binary cpu-arm64 findutils=4.9.0-5build1 findutils=4.9.0-5build1
+binary cpu-arm64 gcc-14-base=14.2.0-4ubuntu2~24.04.1 gcc-14=14.2.0-4ubuntu2~24.04.1
+binary cpu-arm64 gpgv=2.4.4-2ubuntu17.6 gnupg2=2.4.4-2ubuntu17.6
+binary cpu-arm64 grep=3.11-4build1 grep=3.11-4build1
+binary cpu-arm64 gzip=1.12-1ubuntu3.2 gzip=1.12-1ubuntu3.2
+binary cpu-arm64 hostname=3.23+nmu2ubuntu2 hostname=3.23+nmu2ubuntu2
+binary cpu-arm64 init-system-helpers=1.66ubuntu1 init-system-helpers=1.66ubuntu1
+binary cpu-arm64 libacl1=2.3.2-1build1.1 acl=2.3.2-1build1.1
+binary cpu-arm64 libapt-pkg6.0t64=2.8.4ubuntu0.1 apt=2.8.4ubuntu0.1
+binary cpu-arm64 libassuan0=2.5.6-1build1 libassuan=2.5.6-1build1
+binary cpu-arm64 libattr1=1:2.5.2-1ubuntu0.1 attr=1:2.5.2-1ubuntu0.1
+binary cpu-arm64 libaudit-common=1:3.1.2-2.1ubuntu0.1 audit=1:3.1.2-2.1ubuntu0.1
+binary cpu-arm64 libaudit1=1:3.1.2-2.1ubuntu0.1 audit=1:3.1.2-2.1ubuntu0.1
+binary cpu-arm64 libblkid1=2.39.3-9ubuntu6.6 util-linux=2.39.3-9ubuntu6.6
+binary cpu-arm64 libbz2-1.0=1.0.8-5.1ubuntu0.1 bzip2=1.0.8-5.1ubuntu0.1
+binary cpu-arm64 libc-bin=2.39-0ubuntu8.12 glibc=2.39-0ubuntu8.12
+binary cpu-arm64 libc6=2.39-0ubuntu8.12 glibc=2.39-0ubuntu8.12
+binary cpu-arm64 libcap-ng0=0.8.4-2build2 libcap-ng=0.8.4-2build2
+binary cpu-arm64 libcap2=1:2.66-5ubuntu2.4 libcap2=1:2.66-5ubuntu2.4
+binary cpu-arm64 libcom-err2=1.47.0-2.4~exp1ubuntu4.1 e2fsprogs=1.47.0-2.4~exp1ubuntu4.1
+binary cpu-arm64 libcrypt1=1:4.4.36-4build1 libxcrypt=1:4.4.36-4build1
+binary cpu-arm64 libdb5.3t64=5.3.28+dfsg2-7 db5.3=5.3.28+dfsg2-7
+binary cpu-arm64 libdebconfclient0=0.271ubuntu3 cdebconf=0.271ubuntu3
+binary cpu-arm64 libext2fs2t64=1.47.0-2.4~exp1ubuntu4.1 e2fsprogs=1.47.0-2.4~exp1ubuntu4.1
+binary cpu-arm64 libffi8=3.4.6-1build1 libffi=3.4.6-1build1
+binary cpu-arm64 libgcc-s1=14.2.0-4ubuntu2~24.04.1 gcc-14=14.2.0-4ubuntu2~24.04.1
+binary cpu-arm64 libgcrypt20=1.10.3-2ubuntu0.2 libgcrypt20=1.10.3-2ubuntu0.2
+binary cpu-arm64 libgmp10=2:6.3.0+dfsg-2ubuntu6.1 gmp=2:6.3.0+dfsg-2ubuntu6.1
+binary cpu-arm64 libgnutls30t64=3.8.3-1.1ubuntu3.6 gnutls28=3.8.3-1.1ubuntu3.6
+binary cpu-arm64 libgpg-error0=1.47-3build2.1 libgpg-error=1.47-3build2.1
+binary cpu-arm64 libhogweed6t64=3.9.1-2.2build1.1 nettle=3.9.1-2.2build1.1
+binary cpu-arm64 libidn2-0=2.3.7-2build1.1 libidn2=2.3.7-2build1.1
+binary cpu-arm64 liblz4-1=1.9.4-1build1.1 lz4=1.9.4-1build1.1
+binary cpu-arm64 liblzma5=5.6.1+really5.4.5-1ubuntu0.4 xz-utils=5.6.1+really5.4.5-1ubuntu0.4
+binary cpu-arm64 libmd0=1.1.0-2build1.1 libmd=1.1.0-2build1.1
+binary cpu-arm64 libmount1=2.39.3-9ubuntu6.6 util-linux=2.39.3-9ubuntu6.6
+binary cpu-arm64 libncursesw6=6.4+20240113-1ubuntu2.2 ncurses=6.4+20240113-1ubuntu2.2
+binary cpu-arm64 libnettle8t64=3.9.1-2.2build1.1 nettle=3.9.1-2.2build1.1
+binary cpu-arm64 libnpth0t64=1.6-3.1build1 npth=1.6-3.1build1
+binary cpu-arm64 libp11-kit0=0.25.3-4ubuntu2.2 p11-kit=0.25.3-4ubuntu2.2
+binary cpu-arm64 libpam-modules-bin=1.5.3-5ubuntu5.7 pam=1.5.3-5ubuntu5.7
+binary cpu-arm64 libpam-modules=1.5.3-5ubuntu5.7 pam=1.5.3-5ubuntu5.7
+binary cpu-arm64 libpam-runtime=1.5.3-5ubuntu5.7 pam=1.5.3-5ubuntu5.7
+binary cpu-arm64 libpam0g=1.5.3-5ubuntu5.7 pam=1.5.3-5ubuntu5.7
+binary cpu-arm64 libpcre2-8-0=10.42-4ubuntu2.2 pcre2=10.42-4ubuntu2.2
+binary cpu-arm64 libproc2-0=2:4.0.4-4ubuntu3.3 procps=2:4.0.4-4ubuntu3.3
+binary cpu-arm64 libseccomp2=2.5.5-1ubuntu3.1 libseccomp=2.5.5-1ubuntu3.1
+binary cpu-arm64 libselinux1=3.5-2ubuntu2.1 libselinux=3.5-2ubuntu2.1
+binary cpu-arm64 libsemanage-common=3.5-1build5 libsemanage=3.5-1build5
+binary cpu-arm64 libsemanage2=3.5-1build5 libsemanage=3.5-1build5
+binary cpu-arm64 libsepol2=3.5-2build1 libsepol=3.5-2build1
+binary cpu-arm64 libsmartcols1=2.39.3-9ubuntu6.6 util-linux=2.39.3-9ubuntu6.6
+binary cpu-arm64 libss2=1.47.0-2.4~exp1ubuntu4.1 e2fsprogs=1.47.0-2.4~exp1ubuntu4.1
+binary cpu-arm64 libssl3t64=3.0.13-0ubuntu3.16 openssl=3.0.13-0ubuntu3.16
+binary cpu-arm64 libstdc++6=14.2.0-4ubuntu2~24.04.1 gcc-14=14.2.0-4ubuntu2~24.04.1
+binary cpu-arm64 libsystemd0=255.4-1ubuntu8.19 systemd=255.4-1ubuntu8.19
+binary cpu-arm64 libtasn1-6=4.19.0-3ubuntu0.24.04.2 libtasn1-6=4.19.0-3ubuntu0.24.04.2
+binary cpu-arm64 libtinfo6=6.4+20240113-1ubuntu2.2 ncurses=6.4+20240113-1ubuntu2.2
+binary cpu-arm64 libudev1=255.4-1ubuntu8.19 systemd=255.4-1ubuntu8.19
+binary cpu-arm64 libunistring5=1.1-2build1.1 libunistring=1.1-2build1.1
+binary cpu-arm64 libuuid1=2.39.3-9ubuntu6.6 util-linux=2.39.3-9ubuntu6.6
+binary cpu-arm64 libxxhash0=0.8.2-2build1 xxhash=0.8.2-2build1
+binary cpu-arm64 libzstd1=1.5.5+dfsg2-2build1.1 libzstd=1.5.5+dfsg2-2build1.1
+binary cpu-arm64 login=1:4.13+dfsg1-4ubuntu3.2 shadow=1:4.13+dfsg1-4ubuntu3.2
+binary cpu-arm64 logsave=1.47.0-2.4~exp1ubuntu4.1 e2fsprogs=1.47.0-2.4~exp1ubuntu4.1
+binary cpu-arm64 mawk=1.3.4.20240123-1build1 mawk=1.3.4.20240123-1build1
+binary cpu-arm64 mount=2.39.3-9ubuntu6.6 util-linux=2.39.3-9ubuntu6.6
+binary cpu-arm64 ncurses-base=6.4+20240113-1ubuntu2.2 ncurses=6.4+20240113-1ubuntu2.2
+binary cpu-arm64 ncurses-bin=6.4+20240113-1ubuntu2.2 ncurses=6.4+20240113-1ubuntu2.2
+binary cpu-arm64 passwd=1:4.13+dfsg1-4ubuntu3.2 shadow=1:4.13+dfsg1-4ubuntu3.2
+binary cpu-arm64 perl-base=5.38.2-3.2ubuntu0.7 perl=5.38.2-3.2ubuntu0.7
+binary cpu-arm64 procps=2:4.0.4-4ubuntu3.3 procps=2:4.0.4-4ubuntu3.3
+binary cpu-arm64 sed=4.9-2ubuntu0.24.04.1 sed=4.9-2ubuntu0.24.04.1
+binary cpu-arm64 sensible-utils=0.0.22 sensible-utils=0.0.22
+binary cpu-arm64 sysvinit-utils=3.08-6ubuntu3 sysvinit=3.08-6ubuntu3
+binary cpu-arm64 tar=1.35+dfsg-3ubuntu0.4 tar=1.35+dfsg-3ubuntu0.4
+binary cpu-arm64 ubuntu-keyring=2023.11.28.1 ubuntu-keyring=2023.11.28.1
+binary cpu-arm64 unminimize=0.2.1 unminimize=0.2.1
+binary cpu-arm64 util-linux=2.39.3-9ubuntu6.6 util-linux=2.39.3-9ubuntu6.6
+binary cpu-arm64 zlib1g=1:1.3.dfsg-3.1ubuntu2.3 zlib=1:1.3.dfsg-3.1ubuntu2.3
+binary gpu-amd64 adduser=3.137ubuntu1 adduser=3.137ubuntu1
+binary gpu-amd64 apt=2.7.14build2 apt=2.7.14build2
+binary gpu-amd64 base-files=13ubuntu10.1 base-files=13ubuntu10.1
+binary gpu-amd64 base-passwd=3.6.3build1 base-passwd=3.6.3build1
+binary gpu-amd64 bash=5.2.21-2ubuntu4 bash=5.2.21-2ubuntu4
+binary gpu-amd64 binutils-common=2.42-4ubuntu2.3 binutils=2.42-4ubuntu2.3
+binary gpu-amd64 binutils-x86-64-linux-gnu=2.42-4ubuntu2.3 binutils=2.42-4ubuntu2.3
+binary gpu-amd64 binutils=2.42-4ubuntu2.3 binutils=2.42-4ubuntu2.3
+binary gpu-amd64 bsdutils=1:2.39.3-9ubuntu6.1 util-linux=2.39.3-9ubuntu6.1
+binary gpu-amd64 build-essential=12.10ubuntu1 build-essential=12.10ubuntu1
+binary gpu-amd64 bzip2=1.0.8-5.1build0.1 bzip2=1.0.8-5.1build0.1
+binary gpu-amd64 coreutils=9.4-3ubuntu6 coreutils=9.4-3ubuntu6
+binary gpu-amd64 cpp-13-x86-64-linux-gnu=13.2.0-23ubuntu4 gcc-13=13.2.0-23ubuntu4
+binary gpu-amd64 cpp-13=13.2.0-23ubuntu4 gcc-13=13.2.0-23ubuntu4
+binary gpu-amd64 cpp-x86-64-linux-gnu=4:13.2.0-7ubuntu1 gcc-defaults=1.214ubuntu1
+binary gpu-amd64 cpp=4:13.2.0-7ubuntu1 gcc-defaults=1.214ubuntu1
+binary gpu-amd64 dash=0.5.12-6ubuntu5 dash=0.5.12-6ubuntu5
+binary gpu-amd64 debconf=1.5.86ubuntu1 debconf=1.5.86ubuntu1
+binary gpu-amd64 debianutils=5.17build1 debianutils=5.17build1
+binary gpu-amd64 diffutils=1:3.10-1build1 diffutils=1:3.10-1build1
+binary gpu-amd64 dirmngr=2.4.4-2ubuntu17 gnupg2=2.4.4-2ubuntu17
+binary gpu-amd64 dpkg-dev=1.22.6ubuntu6.1 dpkg=1.22.6ubuntu6.1
+binary gpu-amd64 dpkg=1.22.6ubuntu6.1 dpkg=1.22.6ubuntu6.1
+binary gpu-amd64 e2fsprogs=1.47.0-2.4~exp1ubuntu4.1 e2fsprogs=1.47.0-2.4~exp1ubuntu4.1
+binary gpu-amd64 findutils=4.9.0-5build1 findutils=4.9.0-5build1
+binary gpu-amd64 g++-13-x86-64-linux-gnu=13.2.0-23ubuntu4 gcc-13=13.2.0-23ubuntu4
+binary gpu-amd64 g++-13=13.2.0-23ubuntu4 gcc-13=13.2.0-23ubuntu4
+binary gpu-amd64 g++-x86-64-linux-gnu=4:13.2.0-7ubuntu1 gcc-defaults=1.214ubuntu1
+binary gpu-amd64 g++=4:13.2.0-7ubuntu1 gcc-defaults=1.214ubuntu1
+binary gpu-amd64 gcc-13-base=13.2.0-23ubuntu4 gcc-13=13.2.0-23ubuntu4
+binary gpu-amd64 gcc-13-x86-64-linux-gnu=13.2.0-23ubuntu4 gcc-13=13.2.0-23ubuntu4
+binary gpu-amd64 gcc-13=13.2.0-23ubuntu4 gcc-13=13.2.0-23ubuntu4
+binary gpu-amd64 gcc-14-base=14.2.0-4ubuntu2~24.04 gcc-14=14.2.0-4ubuntu2~24.04
+binary gpu-amd64 gcc-x86-64-linux-gnu=4:13.2.0-7ubuntu1 gcc-defaults=1.214ubuntu1
+binary gpu-amd64 gcc=4:13.2.0-7ubuntu1 gcc-defaults=1.214ubuntu1
+binary gpu-amd64 gnupg-utils=2.4.4-2ubuntu17 gnupg2=2.4.4-2ubuntu17
+binary gpu-amd64 gnupg2=2.4.4-2ubuntu17 gnupg2=2.4.4-2ubuntu17
+binary gpu-amd64 gnupg=2.4.4-2ubuntu17 gnupg2=2.4.4-2ubuntu17
+binary gpu-amd64 gpg-agent=2.4.4-2ubuntu17 gnupg2=2.4.4-2ubuntu17
+binary gpu-amd64 gpg=2.4.4-2ubuntu17 gnupg2=2.4.4-2ubuntu17
+binary gpu-amd64 gpgconf=2.4.4-2ubuntu17 gnupg2=2.4.4-2ubuntu17
+binary gpu-amd64 gpgsm=2.4.4-2ubuntu17 gnupg2=2.4.4-2ubuntu17
+binary gpu-amd64 gpgv=2.4.4-2ubuntu17 gnupg2=2.4.4-2ubuntu17
+binary gpu-amd64 grep=3.11-4build1 grep=3.11-4build1
+binary gpu-amd64 gzip=1.12-1ubuntu3 gzip=1.12-1ubuntu3
+binary gpu-amd64 hostname=3.23+nmu2ubuntu2 hostname=3.23+nmu2ubuntu2
+binary gpu-amd64 init-system-helpers=1.66ubuntu1 init-system-helpers=1.66ubuntu1
+binary gpu-amd64 keyboxd=2.4.4-2ubuntu17 gnupg2=2.4.4-2ubuntu17
+binary gpu-amd64 libacl1=2.3.2-1build1 acl=2.3.2-1build1
+binary gpu-amd64 libapt-pkg6.0t64=2.7.14build2 apt=2.7.14build2
+binary gpu-amd64 libasan8=14.2.0-4ubuntu2~24.04 gcc-14=14.2.0-4ubuntu2~24.04
+binary gpu-amd64 libassuan0=2.5.6-1build1 libassuan=2.5.6-1build1
+binary gpu-amd64 libatomic1=14.2.0-4ubuntu2~24.04 gcc-14=14.2.0-4ubuntu2~24.04
+binary gpu-amd64 libattr1=1:2.5.2-1build1 attr=1:2.5.2-1build1
+binary gpu-amd64 libaudit-common=1:3.1.2-2.1build1 audit=1:3.1.2-2.1build1
+binary gpu-amd64 libaudit1=1:3.1.2-2.1build1 audit=1:3.1.2-2.1build1
+binary gpu-amd64 libbinutils=2.42-4ubuntu2.3 binutils=2.42-4ubuntu2.3
+binary gpu-amd64 libblkid1=2.39.3-9ubuntu6.1 util-linux=2.39.3-9ubuntu6.1
+binary gpu-amd64 libbz2-1.0=1.0.8-5.1build0.1 bzip2=1.0.8-5.1build0.1
+binary gpu-amd64 libc-bin=2.39-0ubuntu8.3 glibc=2.39-0ubuntu8.3
+binary gpu-amd64 libc-dev-bin=2.39-0ubuntu8.3 glibc=2.39-0ubuntu8.3
+binary gpu-amd64 libc6-dev=2.39-0ubuntu8.3 glibc=2.39-0ubuntu8.3
+binary gpu-amd64 libc6=2.39-0ubuntu8.3 glibc=2.39-0ubuntu8.3
+binary gpu-amd64 libcap-ng0=0.8.4-2build2 libcap-ng=0.8.4-2build2
+binary gpu-amd64 libcap2=1:2.66-5ubuntu2 libcap2=1:2.66-5ubuntu2
+binary gpu-amd64 libcc1-0=14.2.0-4ubuntu2~24.04 gcc-14=14.2.0-4ubuntu2~24.04
+binary gpu-amd64 libcom-err2=1.47.0-2.4~exp1ubuntu4.1 e2fsprogs=1.47.0-2.4~exp1ubuntu4.1
+binary gpu-amd64 libcrypt-dev=1:4.4.36-4build1 libxcrypt=1:4.4.36-4build1
+binary gpu-amd64 libcrypt1=1:4.4.36-4build1 libxcrypt=1:4.4.36-4build1
+binary gpu-amd64 libctf-nobfd0=2.42-4ubuntu2.3 binutils=2.42-4ubuntu2.3
+binary gpu-amd64 libctf0=2.42-4ubuntu2.3 binutils=2.42-4ubuntu2.3
+binary gpu-amd64 libdb5.3t64=5.3.28+dfsg2-7 db5.3=5.3.28+dfsg2-7
+binary gpu-amd64 libdebconfclient0=0.271ubuntu3 cdebconf=0.271ubuntu3
+binary gpu-amd64 libdpkg-perl=1.22.6ubuntu6.1 dpkg=1.22.6ubuntu6.1
+binary gpu-amd64 libext2fs2t64=1.47.0-2.4~exp1ubuntu4.1 e2fsprogs=1.47.0-2.4~exp1ubuntu4.1
+binary gpu-amd64 libffi8=3.4.6-1build1 libffi=3.4.6-1build1
+binary gpu-amd64 libgcc-13-dev=13.2.0-23ubuntu4 gcc-13=13.2.0-23ubuntu4
+binary gpu-amd64 libgcc-s1=14.2.0-4ubuntu2~24.04 gcc-14=14.2.0-4ubuntu2~24.04
+binary gpu-amd64 libgcrypt20=1.10.3-2build1 libgcrypt20=1.10.3-2build1
+binary gpu-amd64 libgdbm-compat4t64=1.23-5.1build1 gdbm=1.23-5.1build1
+binary gpu-amd64 libgdbm6t64=1.23-5.1build1 gdbm=1.23-5.1build1
+binary gpu-amd64 libgmp10=2:6.3.0+dfsg-2ubuntu6 gmp=2:6.3.0+dfsg-2ubuntu6
+binary gpu-amd64 libgnutls30t64=3.8.3-1.1ubuntu3.2 gnutls28=3.8.3-1.1ubuntu3.2
+binary gpu-amd64 libgomp1=14.2.0-4ubuntu2~24.04 gcc-14=14.2.0-4ubuntu2~24.04
+binary gpu-amd64 libgpg-error0=1.47-3build2 libgpg-error=1.47-3build2
+binary gpu-amd64 libgprofng0=2.42-4ubuntu2.3 binutils=2.42-4ubuntu2.3
+binary gpu-amd64 libhogweed6t64=3.9.1-2.2build1.1 nettle=3.9.1-2.2build1.1
+binary gpu-amd64 libhwasan0=14.2.0-4ubuntu2~24.04 gcc-14=14.2.0-4ubuntu2~24.04
+binary gpu-amd64 libidn2-0=2.3.7-2build1 libidn2=2.3.7-2build1
+binary gpu-amd64 libisl23=0.26-3build1 isl=0.26-3build1
+binary gpu-amd64 libitm1=14.2.0-4ubuntu2~24.04 gcc-14=14.2.0-4ubuntu2~24.04
+binary gpu-amd64 libjansson4=2.14-2build2 jansson=2.14-2build2
+binary gpu-amd64 libksba8=1.6.6-1build1 libksba=1.6.6-1build1
+binary gpu-amd64 libldap2=2.6.7+dfsg-1~exp1ubuntu8.1 openldap=2.6.7+dfsg-1~exp1ubuntu8.1
+binary gpu-amd64 liblsan0=14.2.0-4ubuntu2~24.04 gcc-14=14.2.0-4ubuntu2~24.04
+binary gpu-amd64 liblz4-1=1.9.4-1build1.1 lz4=1.9.4-1build1.1
+binary gpu-amd64 liblzma5=5.6.1+really5.4.5-1build0.1 xz-utils=5.6.1+really5.4.5-1build0.1
+binary gpu-amd64 libmd0=1.1.0-2build1 libmd=1.1.0-2build1
+binary gpu-amd64 libmount1=2.39.3-9ubuntu6.1 util-linux=2.39.3-9ubuntu6.1
+binary gpu-amd64 libmpc3=1.3.1-1build1 mpclib3=1.3.1-1build1
+binary gpu-amd64 libmpfr6=4.2.1-1build1 mpfr4=4.2.1-1build1
+binary gpu-amd64 libncursesw6=6.4+20240113-1ubuntu2 ncurses=6.4+20240113-1ubuntu2
+binary gpu-amd64 libnettle8t64=3.9.1-2.2build1.1 nettle=3.9.1-2.2build1.1
+binary gpu-amd64 libnpth0t64=1.6-3.1build1 npth=1.6-3.1build1
+binary gpu-amd64 libp11-kit0=0.25.3-4ubuntu2.1 p11-kit=0.25.3-4ubuntu2.1
+binary gpu-amd64 libpam-modules-bin=1.5.3-5ubuntu5.1 pam=1.5.3-5ubuntu5.1
+binary gpu-amd64 libpam-modules=1.5.3-5ubuntu5.1 pam=1.5.3-5ubuntu5.1
+binary gpu-amd64 libpam-runtime=1.5.3-5ubuntu5.1 pam=1.5.3-5ubuntu5.1
+binary gpu-amd64 libpam0g=1.5.3-5ubuntu5.1 pam=1.5.3-5ubuntu5.1
+binary gpu-amd64 libpcre2-8-0=10.42-4ubuntu2 pcre2=10.42-4ubuntu2
+binary gpu-amd64 libperl5.38t64=5.38.2-3.2build2 perl=5.38.2-3.2build2
+binary gpu-amd64 libproc2-0=2:4.0.4-4ubuntu3.2 procps=2:4.0.4-4ubuntu3.2
+binary gpu-amd64 libquadmath0=14.2.0-4ubuntu2~24.04 gcc-14=14.2.0-4ubuntu2~24.04
+binary gpu-amd64 libreadline8t64=8.2-4build1 readline=8.2-4build1
+binary gpu-amd64 libsasl2-2=2.1.28+dfsg1-5ubuntu3.1 cyrus-sasl2=2.1.28+dfsg1-5ubuntu3.1
+binary gpu-amd64 libsasl2-modules-db=2.1.28+dfsg1-5ubuntu3.1 cyrus-sasl2=2.1.28+dfsg1-5ubuntu3.1
+binary gpu-amd64 libseccomp2=2.5.5-1ubuntu3.1 libseccomp=2.5.5-1ubuntu3.1
+binary gpu-amd64 libselinux1=3.5-2ubuntu2 libselinux=3.5-2ubuntu2
+binary gpu-amd64 libsemanage-common=3.5-1build5 libsemanage=3.5-1build5
+binary gpu-amd64 libsemanage2=3.5-1build5 libsemanage=3.5-1build5
+binary gpu-amd64 libsepol2=3.5-2build1 libsepol=3.5-2build1
+binary gpu-amd64 libsframe1=2.42-4ubuntu2.3 binutils=2.42-4ubuntu2.3
+binary gpu-amd64 libsmartcols1=2.39.3-9ubuntu6.1 util-linux=2.39.3-9ubuntu6.1
+binary gpu-amd64 libsqlite3-0=3.45.1-1ubuntu2 sqlite3=3.45.1-1ubuntu2
+binary gpu-amd64 libss2=1.47.0-2.4~exp1ubuntu4.1 e2fsprogs=1.47.0-2.4~exp1ubuntu4.1
+binary gpu-amd64 libssl3t64=3.0.13-0ubuntu3.4 openssl=3.0.13-0ubuntu3.4
+binary gpu-amd64 libstdc++-13-dev=13.2.0-23ubuntu4 gcc-13=13.2.0-23ubuntu4
+binary gpu-amd64 libstdc++6=14.2.0-4ubuntu2~24.04 gcc-14=14.2.0-4ubuntu2~24.04
+binary gpu-amd64 libsystemd0=255.4-1ubuntu8.4 systemd=255.4-1ubuntu8.4
+binary gpu-amd64 libtasn1-6=4.19.0-3build1 libtasn1-6=4.19.0-3build1
+binary gpu-amd64 libtinfo6=6.4+20240113-1ubuntu2 ncurses=6.4+20240113-1ubuntu2
+binary gpu-amd64 libtsan2=14.2.0-4ubuntu2~24.04 gcc-14=14.2.0-4ubuntu2~24.04
+binary gpu-amd64 libubsan1=14.2.0-4ubuntu2~24.04 gcc-14=14.2.0-4ubuntu2~24.04
+binary gpu-amd64 libudev1=255.4-1ubuntu8.4 systemd=255.4-1ubuntu8.4
+binary gpu-amd64 libunistring5=1.1-2build1 libunistring=1.1-2build1
+binary gpu-amd64 libuuid1=2.39.3-9ubuntu6.1 util-linux=2.39.3-9ubuntu6.1
+binary gpu-amd64 libxxhash0=0.8.2-2build1 xxhash=0.8.2-2build1
+binary gpu-amd64 libzstd1=1.5.5+dfsg2-2build1.1 libzstd=1.5.5+dfsg2-2build1.1
+binary gpu-amd64 linux-libc-dev=6.8.0-49.49 linux=6.8.0-49.49
+binary gpu-amd64 login=1:4.13+dfsg1-4ubuntu3.2 shadow=1:4.13+dfsg1-4ubuntu3.2
+binary gpu-amd64 logsave=1.47.0-2.4~exp1ubuntu4.1 e2fsprogs=1.47.0-2.4~exp1ubuntu4.1
+binary gpu-amd64 lto-disabled-list=47 lto-disabled-list=47
+binary gpu-amd64 make=4.3-4.1build2 make-dfsg=4.3-4.1build2
+binary gpu-amd64 mawk=1.3.4.20240123-1build1 mawk=1.3.4.20240123-1build1
+binary gpu-amd64 mount=2.39.3-9ubuntu6.1 util-linux=2.39.3-9ubuntu6.1
+binary gpu-amd64 ncurses-base=6.4+20240113-1ubuntu2 ncurses=6.4+20240113-1ubuntu2
+binary gpu-amd64 ncurses-bin=6.4+20240113-1ubuntu2 ncurses=6.4+20240113-1ubuntu2
+binary gpu-amd64 openssl=3.0.13-0ubuntu3.4 openssl=3.0.13-0ubuntu3.4
+binary gpu-amd64 passwd=1:4.13+dfsg1-4ubuntu3.2 shadow=1:4.13+dfsg1-4ubuntu3.2
+binary gpu-amd64 patch=2.7.6-7build3 patch=2.7.6-7build3
+binary gpu-amd64 perl-base=5.38.2-3.2build2 perl=5.38.2-3.2build2
+binary gpu-amd64 perl-modules-5.38=5.38.2-3.2build2 perl=5.38.2-3.2build2
+binary gpu-amd64 perl=5.38.2-3.2build2 perl=5.38.2-3.2build2
+binary gpu-amd64 pinentry-curses=1.2.1-3ubuntu5 pinentry=1.2.1-3ubuntu5
+binary gpu-amd64 procps=2:4.0.4-4ubuntu3.2 procps=2:4.0.4-4ubuntu3.2
+binary gpu-amd64 readline-common=8.2-4build1 readline=8.2-4build1
+binary gpu-amd64 rpcsvc-proto=1.4.2-0ubuntu7 rpcsvc-proto=1.4.2-0ubuntu7
+binary gpu-amd64 sed=4.9-2build1 sed=4.9-2build1
+binary gpu-amd64 sensible-utils=0.0.22 sensible-utils=0.0.22
+binary gpu-amd64 sysvinit-utils=3.08-6ubuntu3 sysvinit=3.08-6ubuntu3
+binary gpu-amd64 tar=1.35+dfsg-3build1 tar=1.35+dfsg-3build1
+binary gpu-amd64 ubuntu-keyring=2023.11.28.1 ubuntu-keyring=2023.11.28.1
+binary gpu-amd64 util-linux=2.39.3-9ubuntu6.1 util-linux=2.39.3-9ubuntu6.1
+binary gpu-amd64 xz-utils=5.6.1+really5.4.5-1build0.1 xz-utils=5.6.1+really5.4.5-1build0.1
+binary gpu-amd64 zlib1g=1:1.3.dfsg-3.1ubuntu2.1 zlib=1:1.3.dfsg-3.1ubuntu2.1
+# dsc <list> <snapshot time> <pool path> <source>=<version>
+dsc cpu-amd64 20261124T000000Z pool/main/a/acl/acl_2.3.2-1build1.1.dsc acl=2.3.2-1build1.1
+dsc cpu-amd64 20261124T000000Z pool/main/a/apt/apt_2.8.4ubuntu0.1.dsc apt=2.8.4ubuntu0.1
+dsc cpu-amd64 20261124T000000Z pool/main/a/attr/attr_2.5.2-1ubuntu0.1.dsc attr=1:2.5.2-1ubuntu0.1
+dsc cpu-amd64 20261124T000000Z pool/main/a/audit/audit_3.1.2-2.1ubuntu0.1.dsc audit=1:3.1.2-2.1ubuntu0.1
+dsc cpu-amd64 20261124T000000Z pool/main/b/base-files/base-files_13ubuntu10.5.dsc base-files=13ubuntu10.5
+dsc cpu-amd64 20261124T000000Z pool/main/b/base-passwd/base-passwd_3.6.3build1.dsc base-passwd=3.6.3build1
+dsc cpu-amd64 20261124T000000Z pool/main/b/bash/bash_5.2.21-2ubuntu4.dsc bash=5.2.21-2ubuntu4
+dsc cpu-amd64 20261124T000000Z pool/main/b/bzip2/bzip2_1.0.8-5.1ubuntu0.1.dsc bzip2=1.0.8-5.1ubuntu0.1
+dsc cpu-amd64 20261124T000000Z pool/main/c/cdebconf/cdebconf_0.271ubuntu3.dsc cdebconf=0.271ubuntu3
+dsc cpu-amd64 20261124T000000Z pool/main/c/coreutils/coreutils_9.4-3ubuntu6.3.dsc coreutils=9.4-3ubuntu6.3
+dsc cpu-amd64 20261124T000000Z pool/main/d/dash/dash_0.5.12-6ubuntu5.dsc dash=0.5.12-6ubuntu5
+dsc cpu-amd64 20261124T000000Z pool/main/d/db5.3/db5.3_5.3.28+dfsg2-7.dsc db5.3=5.3.28+dfsg2-7
+dsc cpu-amd64 20261124T000000Z pool/main/d/debconf/debconf_1.5.86ubuntu1.dsc debconf=1.5.86ubuntu1
+dsc cpu-amd64 20261124T000000Z pool/main/d/debianutils/debianutils_5.17build1.dsc debianutils=5.17build1
+dsc cpu-amd64 20261124T000000Z pool/main/d/diffutils/diffutils_3.10-1ubuntu0.1.dsc diffutils=1:3.10-1ubuntu0.1
+dsc cpu-amd64 20261124T000000Z pool/main/d/dpkg/dpkg_1.22.6ubuntu6.6.dsc dpkg=1.22.6ubuntu6.6
+dsc cpu-amd64 20261124T000000Z pool/main/e/e2fsprogs/e2fsprogs_1.47.0-2.4~exp1ubuntu4.1.dsc e2fsprogs=1.47.0-2.4~exp1ubuntu4.1
+dsc cpu-amd64 20261124T000000Z pool/main/f/findutils/findutils_4.9.0-5build1.dsc findutils=4.9.0-5build1
+dsc cpu-amd64 20261124T000000Z pool/main/g/gcc-14/gcc-14_14.2.0-4ubuntu2~24.04.1.dsc gcc-14=14.2.0-4ubuntu2~24.04.1
+dsc cpu-amd64 20261124T000000Z pool/main/g/glibc/glibc_2.39-0ubuntu8.12.dsc glibc=2.39-0ubuntu8.12
+dsc cpu-amd64 20261124T000000Z pool/main/g/gmp/gmp_6.3.0+dfsg-2ubuntu6.1.dsc gmp=2:6.3.0+dfsg-2ubuntu6.1
+dsc cpu-amd64 20261124T000000Z pool/main/g/gnupg2/gnupg2_2.4.4-2ubuntu17.6.dsc gnupg2=2.4.4-2ubuntu17.6
+dsc cpu-amd64 20261124T000000Z pool/main/g/gnutls28/gnutls28_3.8.3-1.1ubuntu3.6.dsc gnutls28=3.8.3-1.1ubuntu3.6
+dsc cpu-amd64 20261124T000000Z pool/main/g/grep/grep_3.11-4build1.dsc grep=3.11-4build1
+dsc cpu-amd64 20261124T000000Z pool/main/g/gzip/gzip_1.12-1ubuntu3.2.dsc gzip=1.12-1ubuntu3.2
+dsc cpu-amd64 20261124T000000Z pool/main/h/hostname/hostname_3.23+nmu2ubuntu2.dsc hostname=3.23+nmu2ubuntu2
+dsc cpu-amd64 20261124T000000Z pool/main/i/init-system-helpers/init-system-helpers_1.66ubuntu1.dsc init-system-helpers=1.66ubuntu1
+dsc cpu-amd64 20261124T000000Z pool/main/l/lz4/lz4_1.9.4-1build1.1.dsc lz4=1.9.4-1build1.1
+dsc cpu-amd64 20261124T000000Z pool/main/liba/libassuan/libassuan_2.5.6-1build1.dsc libassuan=2.5.6-1build1
+dsc cpu-amd64 20261124T000000Z pool/main/libc/libcap-ng/libcap-ng_0.8.4-2build2.dsc libcap-ng=0.8.4-2build2
+dsc cpu-amd64 20261124T000000Z pool/main/libc/libcap2/libcap2_2.66-5ubuntu2.4.dsc libcap2=1:2.66-5ubuntu2.4
+dsc cpu-amd64 20261124T000000Z pool/main/libf/libffi/libffi_3.4.6-1build1.dsc libffi=3.4.6-1build1
+dsc cpu-amd64 20261124T000000Z pool/main/libg/libgcrypt20/libgcrypt20_1.10.3-2ubuntu0.2.dsc libgcrypt20=1.10.3-2ubuntu0.2
+dsc cpu-amd64 20261124T000000Z pool/main/libg/libgpg-error/libgpg-error_1.47-3build2.1.dsc libgpg-error=1.47-3build2.1
+dsc cpu-amd64 20261124T000000Z pool/main/libi/libidn2/libidn2_2.3.7-2build1.1.dsc libidn2=2.3.7-2build1.1
+dsc cpu-amd64 20261124T000000Z pool/main/libm/libmd/libmd_1.1.0-2build1.1.dsc libmd=1.1.0-2build1.1
+dsc cpu-amd64 20261124T000000Z pool/main/libs/libseccomp/libseccomp_2.5.5-1ubuntu3.1.dsc libseccomp=2.5.5-1ubuntu3.1
+dsc cpu-amd64 20261124T000000Z pool/main/libs/libselinux/libselinux_3.5-2ubuntu2.1.dsc libselinux=3.5-2ubuntu2.1
+dsc cpu-amd64 20261124T000000Z pool/main/libs/libsemanage/libsemanage_3.5-1build5.dsc libsemanage=3.5-1build5
+dsc cpu-amd64 20261124T000000Z pool/main/libs/libsepol/libsepol_3.5-2build1.dsc libsepol=3.5-2build1
+dsc cpu-amd64 20261124T000000Z pool/main/libt/libtasn1-6/libtasn1-6_4.19.0-3ubuntu0.24.04.2.dsc libtasn1-6=4.19.0-3ubuntu0.24.04.2
+dsc cpu-amd64 20261124T000000Z pool/main/libu/libunistring/libunistring_1.1-2build1.1.dsc libunistring=1.1-2build1.1
+dsc cpu-amd64 20261124T000000Z pool/main/libx/libxcrypt/libxcrypt_4.4.36-4build1.dsc libxcrypt=1:4.4.36-4build1
+dsc cpu-amd64 20261124T000000Z pool/main/libz/libzstd/libzstd_1.5.5+dfsg2-2build1.1.dsc libzstd=1.5.5+dfsg2-2build1.1
+dsc cpu-amd64 20261124T000000Z pool/main/m/mawk/mawk_1.3.4.20240123-1build1.dsc mawk=1.3.4.20240123-1build1
+dsc cpu-amd64 20261124T000000Z pool/main/n/ncurses/ncurses_6.4+20240113-1ubuntu2.2.dsc ncurses=6.4+20240113-1ubuntu2.2
+dsc cpu-amd64 20261124T000000Z pool/main/n/nettle/nettle_3.9.1-2.2build1.1.dsc nettle=3.9.1-2.2build1.1
+dsc cpu-amd64 20261124T000000Z pool/main/n/npth/npth_1.6-3.1build1.dsc npth=1.6-3.1build1
+dsc cpu-amd64 20261124T000000Z pool/main/o/openssl/openssl_3.0.13-0ubuntu3.16.dsc openssl=3.0.13-0ubuntu3.16
+dsc cpu-amd64 20261124T000000Z pool/main/p/p11-kit/p11-kit_0.25.3-4ubuntu2.2.dsc p11-kit=0.25.3-4ubuntu2.2
+dsc cpu-amd64 20261124T000000Z pool/main/p/pam/pam_1.5.3-5ubuntu5.7.dsc pam=1.5.3-5ubuntu5.7
+dsc cpu-amd64 20261124T000000Z pool/main/p/pcre2/pcre2_10.42-4ubuntu2.2.dsc pcre2=10.42-4ubuntu2.2
+dsc cpu-amd64 20261124T000000Z pool/main/p/perl/perl_5.38.2-3.2ubuntu0.7.dsc perl=5.38.2-3.2ubuntu0.7
+dsc cpu-amd64 20261124T000000Z pool/main/p/procps/procps_4.0.4-4ubuntu3.3.dsc procps=2:4.0.4-4ubuntu3.3
+dsc cpu-amd64 20261124T000000Z pool/main/s/sed/sed_4.9-2ubuntu0.24.04.1.dsc sed=4.9-2ubuntu0.24.04.1
+dsc cpu-amd64 20261124T000000Z pool/main/s/sensible-utils/sensible-utils_0.0.22.dsc sensible-utils=0.0.22
+dsc cpu-amd64 20261124T000000Z pool/main/s/shadow/shadow_4.13+dfsg1-4ubuntu3.2.dsc shadow=1:4.13+dfsg1-4ubuntu3.2
+dsc cpu-amd64 20261124T000000Z pool/main/s/systemd/systemd_255.4-1ubuntu8.19.dsc systemd=255.4-1ubuntu8.19
+dsc cpu-amd64 20261124T000000Z pool/main/s/sysvinit/sysvinit_3.08-6ubuntu3.dsc sysvinit=3.08-6ubuntu3
+dsc cpu-amd64 20261124T000000Z pool/main/t/tar/tar_1.35+dfsg-3ubuntu0.4.dsc tar=1.35+dfsg-3ubuntu0.4
+dsc cpu-amd64 20261124T000000Z pool/main/u/ubuntu-keyring/ubuntu-keyring_2023.11.28.1.dsc ubuntu-keyring=2023.11.28.1
+dsc cpu-amd64 20261124T000000Z pool/main/u/unminimize/unminimize_0.2.1.dsc unminimize=0.2.1
+dsc cpu-amd64 20261124T000000Z pool/main/u/util-linux/util-linux_2.39.3-9ubuntu6.6.dsc util-linux=2.39.3-9ubuntu6.6
+dsc cpu-amd64 20261124T000000Z pool/main/x/xxhash/xxhash_0.8.2-2build1.dsc xxhash=0.8.2-2build1
+dsc cpu-amd64 20261124T000000Z pool/main/x/xz-utils/xz-utils_5.6.1+really5.4.5-1ubuntu0.4.dsc xz-utils=5.6.1+really5.4.5-1ubuntu0.4
+dsc cpu-amd64 20261124T000000Z pool/main/z/zlib/zlib_1.3.dfsg-3.1ubuntu2.3.dsc zlib=1:1.3.dfsg-3.1ubuntu2.3
+dsc cpu-arm64 20261124T000000Z pool/main/a/acl/acl_2.3.2-1build1.1.dsc acl=2.3.2-1build1.1
+dsc cpu-arm64 20261124T000000Z pool/main/a/apt/apt_2.8.4ubuntu0.1.dsc apt=2.8.4ubuntu0.1
+dsc cpu-arm64 20261124T000000Z pool/main/a/attr/attr_2.5.2-1ubuntu0.1.dsc attr=1:2.5.2-1ubuntu0.1
+dsc cpu-arm64 20261124T000000Z pool/main/a/audit/audit_3.1.2-2.1ubuntu0.1.dsc audit=1:3.1.2-2.1ubuntu0.1
+dsc cpu-arm64 20261124T000000Z pool/main/b/base-files/base-files_13ubuntu10.5.dsc base-files=13ubuntu10.5
+dsc cpu-arm64 20261124T000000Z pool/main/b/base-passwd/base-passwd_3.6.3build1.dsc base-passwd=3.6.3build1
+dsc cpu-arm64 20261124T000000Z pool/main/b/bash/bash_5.2.21-2ubuntu4.dsc bash=5.2.21-2ubuntu4
+dsc cpu-arm64 20261124T000000Z pool/main/b/bzip2/bzip2_1.0.8-5.1ubuntu0.1.dsc bzip2=1.0.8-5.1ubuntu0.1
+dsc cpu-arm64 20261124T000000Z pool/main/c/cdebconf/cdebconf_0.271ubuntu3.dsc cdebconf=0.271ubuntu3
+dsc cpu-arm64 20261124T000000Z pool/main/c/coreutils/coreutils_9.4-3ubuntu6.3.dsc coreutils=9.4-3ubuntu6.3
+dsc cpu-arm64 20261124T000000Z pool/main/d/dash/dash_0.5.12-6ubuntu5.dsc dash=0.5.12-6ubuntu5
+dsc cpu-arm64 20261124T000000Z pool/main/d/db5.3/db5.3_5.3.28+dfsg2-7.dsc db5.3=5.3.28+dfsg2-7
+dsc cpu-arm64 20261124T000000Z pool/main/d/debconf/debconf_1.5.86ubuntu1.dsc debconf=1.5.86ubuntu1
+dsc cpu-arm64 20261124T000000Z pool/main/d/debianutils/debianutils_5.17build1.dsc debianutils=5.17build1
+dsc cpu-arm64 20261124T000000Z pool/main/d/diffutils/diffutils_3.10-1ubuntu0.1.dsc diffutils=1:3.10-1ubuntu0.1
+dsc cpu-arm64 20261124T000000Z pool/main/d/dpkg/dpkg_1.22.6ubuntu6.6.dsc dpkg=1.22.6ubuntu6.6
+dsc cpu-arm64 20261124T000000Z pool/main/e/e2fsprogs/e2fsprogs_1.47.0-2.4~exp1ubuntu4.1.dsc e2fsprogs=1.47.0-2.4~exp1ubuntu4.1
+dsc cpu-arm64 20261124T000000Z pool/main/f/findutils/findutils_4.9.0-5build1.dsc findutils=4.9.0-5build1
+dsc cpu-arm64 20261124T000000Z pool/main/g/gcc-14/gcc-14_14.2.0-4ubuntu2~24.04.1.dsc gcc-14=14.2.0-4ubuntu2~24.04.1
+dsc cpu-arm64 20261124T000000Z pool/main/g/glibc/glibc_2.39-0ubuntu8.12.dsc glibc=2.39-0ubuntu8.12
+dsc cpu-arm64 20261124T000000Z pool/main/g/gmp/gmp_6.3.0+dfsg-2ubuntu6.1.dsc gmp=2:6.3.0+dfsg-2ubuntu6.1
+dsc cpu-arm64 20261124T000000Z pool/main/g/gnupg2/gnupg2_2.4.4-2ubuntu17.6.dsc gnupg2=2.4.4-2ubuntu17.6
+dsc cpu-arm64 20261124T000000Z pool/main/g/gnutls28/gnutls28_3.8.3-1.1ubuntu3.6.dsc gnutls28=3.8.3-1.1ubuntu3.6
+dsc cpu-arm64 20261124T000000Z pool/main/g/grep/grep_3.11-4build1.dsc grep=3.11-4build1
+dsc cpu-arm64 20261124T000000Z pool/main/g/gzip/gzip_1.12-1ubuntu3.2.dsc gzip=1.12-1ubuntu3.2
+dsc cpu-arm64 20261124T000000Z pool/main/h/hostname/hostname_3.23+nmu2ubuntu2.dsc hostname=3.23+nmu2ubuntu2
+dsc cpu-arm64 20261124T000000Z pool/main/i/init-system-helpers/init-system-helpers_1.66ubuntu1.dsc init-system-helpers=1.66ubuntu1
+dsc cpu-arm64 20261124T000000Z pool/main/l/lz4/lz4_1.9.4-1build1.1.dsc lz4=1.9.4-1build1.1
+dsc cpu-arm64 20261124T000000Z pool/main/liba/libassuan/libassuan_2.5.6-1build1.dsc libassuan=2.5.6-1build1
+dsc cpu-arm64 20261124T000000Z pool/main/libc/libcap-ng/libcap-ng_0.8.4-2build2.dsc libcap-ng=0.8.4-2build2
+dsc cpu-arm64 20261124T000000Z pool/main/libc/libcap2/libcap2_2.66-5ubuntu2.4.dsc libcap2=1:2.66-5ubuntu2.4
+dsc cpu-arm64 20261124T000000Z pool/main/libf/libffi/libffi_3.4.6-1build1.dsc libffi=3.4.6-1build1
+dsc cpu-arm64 20261124T000000Z pool/main/libg/libgcrypt20/libgcrypt20_1.10.3-2ubuntu0.2.dsc libgcrypt20=1.10.3-2ubuntu0.2
+dsc cpu-arm64 20261124T000000Z pool/main/libg/libgpg-error/libgpg-error_1.47-3build2.1.dsc libgpg-error=1.47-3build2.1
+dsc cpu-arm64 20261124T000000Z pool/main/libi/libidn2/libidn2_2.3.7-2build1.1.dsc libidn2=2.3.7-2build1.1
+dsc cpu-arm64 20261124T000000Z pool/main/libm/libmd/libmd_1.1.0-2build1.1.dsc libmd=1.1.0-2build1.1
+dsc cpu-arm64 20261124T000000Z pool/main/libs/libseccomp/libseccomp_2.5.5-1ubuntu3.1.dsc libseccomp=2.5.5-1ubuntu3.1
+dsc cpu-arm64 20261124T000000Z pool/main/libs/libselinux/libselinux_3.5-2ubuntu2.1.dsc libselinux=3.5-2ubuntu2.1
+dsc cpu-arm64 20261124T000000Z pool/main/libs/libsemanage/libsemanage_3.5-1build5.dsc libsemanage=3.5-1build5
+dsc cpu-arm64 20261124T000000Z pool/main/libs/libsepol/libsepol_3.5-2build1.dsc libsepol=3.5-2build1
+dsc cpu-arm64 20261124T000000Z pool/main/libt/libtasn1-6/libtasn1-6_4.19.0-3ubuntu0.24.04.2.dsc libtasn1-6=4.19.0-3ubuntu0.24.04.2
+dsc cpu-arm64 20261124T000000Z pool/main/libu/libunistring/libunistring_1.1-2build1.1.dsc libunistring=1.1-2build1.1
+dsc cpu-arm64 20261124T000000Z pool/main/libx/libxcrypt/libxcrypt_4.4.36-4build1.dsc libxcrypt=1:4.4.36-4build1
+dsc cpu-arm64 20261124T000000Z pool/main/libz/libzstd/libzstd_1.5.5+dfsg2-2build1.1.dsc libzstd=1.5.5+dfsg2-2build1.1
+dsc cpu-arm64 20261124T000000Z pool/main/m/mawk/mawk_1.3.4.20240123-1build1.dsc mawk=1.3.4.20240123-1build1
+dsc cpu-arm64 20261124T000000Z pool/main/n/ncurses/ncurses_6.4+20240113-1ubuntu2.2.dsc ncurses=6.4+20240113-1ubuntu2.2
+dsc cpu-arm64 20261124T000000Z pool/main/n/nettle/nettle_3.9.1-2.2build1.1.dsc nettle=3.9.1-2.2build1.1
+dsc cpu-arm64 20261124T000000Z pool/main/n/npth/npth_1.6-3.1build1.dsc npth=1.6-3.1build1
+dsc cpu-arm64 20261124T000000Z pool/main/o/openssl/openssl_3.0.13-0ubuntu3.16.dsc openssl=3.0.13-0ubuntu3.16
+dsc cpu-arm64 20261124T000000Z pool/main/p/p11-kit/p11-kit_0.25.3-4ubuntu2.2.dsc p11-kit=0.25.3-4ubuntu2.2
+dsc cpu-arm64 20261124T000000Z pool/main/p/pam/pam_1.5.3-5ubuntu5.7.dsc pam=1.5.3-5ubuntu5.7
+dsc cpu-arm64 20261124T000000Z pool/main/p/pcre2/pcre2_10.42-4ubuntu2.2.dsc pcre2=10.42-4ubuntu2.2
+dsc cpu-arm64 20261124T000000Z pool/main/p/perl/perl_5.38.2-3.2ubuntu0.7.dsc perl=5.38.2-3.2ubuntu0.7
+dsc cpu-arm64 20261124T000000Z pool/main/p/procps/procps_4.0.4-4ubuntu3.3.dsc procps=2:4.0.4-4ubuntu3.3
+dsc cpu-arm64 20261124T000000Z pool/main/s/sed/sed_4.9-2ubuntu0.24.04.1.dsc sed=4.9-2ubuntu0.24.04.1
+dsc cpu-arm64 20261124T000000Z pool/main/s/sensible-utils/sensible-utils_0.0.22.dsc sensible-utils=0.0.22
+dsc cpu-arm64 20261124T000000Z pool/main/s/shadow/shadow_4.13+dfsg1-4ubuntu3.2.dsc shadow=1:4.13+dfsg1-4ubuntu3.2
+dsc cpu-arm64 20261124T000000Z pool/main/s/systemd/systemd_255.4-1ubuntu8.19.dsc systemd=255.4-1ubuntu8.19
+dsc cpu-arm64 20261124T000000Z pool/main/s/sysvinit/sysvinit_3.08-6ubuntu3.dsc sysvinit=3.08-6ubuntu3
+dsc cpu-arm64 20261124T000000Z pool/main/t/tar/tar_1.35+dfsg-3ubuntu0.4.dsc tar=1.35+dfsg-3ubuntu0.4
+dsc cpu-arm64 20261124T000000Z pool/main/u/ubuntu-keyring/ubuntu-keyring_2023.11.28.1.dsc ubuntu-keyring=2023.11.28.1
+dsc cpu-arm64 20261124T000000Z pool/main/u/unminimize/unminimize_0.2.1.dsc unminimize=0.2.1
+dsc cpu-arm64 20261124T000000Z pool/main/u/util-linux/util-linux_2.39.3-9ubuntu6.6.dsc util-linux=2.39.3-9ubuntu6.6
+dsc cpu-arm64 20261124T000000Z pool/main/x/xxhash/xxhash_0.8.2-2build1.dsc xxhash=0.8.2-2build1
+dsc cpu-arm64 20261124T000000Z pool/main/x/xz-utils/xz-utils_5.6.1+really5.4.5-1ubuntu0.4.dsc xz-utils=5.6.1+really5.4.5-1ubuntu0.4
+dsc cpu-arm64 20261124T000000Z pool/main/z/zlib/zlib_1.3.dfsg-3.1ubuntu2.3.dsc zlib=1:1.3.dfsg-3.1ubuntu2.3
+dsc gpu-amd64 20241123T000000Z pool/main/a/acl/acl_2.3.2-1build1.dsc acl=2.3.2-1build1
+dsc gpu-amd64 20241123T000000Z pool/main/a/adduser/adduser_3.137ubuntu1.dsc adduser=3.137ubuntu1
+dsc gpu-amd64 20241123T000000Z pool/main/a/apt/apt_2.7.14build2.dsc apt=2.7.14build2
+dsc gpu-amd64 20241123T000000Z pool/main/a/attr/attr_2.5.2-1build1.dsc attr=1:2.5.2-1build1
+dsc gpu-amd64 20241123T000000Z pool/main/a/audit/audit_3.1.2-2.1build1.dsc audit=1:3.1.2-2.1build1
+dsc gpu-amd64 20241123T000000Z pool/main/b/base-files/base-files_13ubuntu10.1.dsc base-files=13ubuntu10.1
+dsc gpu-amd64 20241123T000000Z pool/main/b/base-passwd/base-passwd_3.6.3build1.dsc base-passwd=3.6.3build1
+dsc gpu-amd64 20241123T000000Z pool/main/b/bash/bash_5.2.21-2ubuntu4.dsc bash=5.2.21-2ubuntu4
+dsc gpu-amd64 20241123T000000Z pool/main/b/binutils/binutils_2.42-4ubuntu2.3.dsc binutils=2.42-4ubuntu2.3
+dsc gpu-amd64 20241123T000000Z pool/main/b/build-essential/build-essential_12.10ubuntu1.dsc build-essential=12.10ubuntu1
+dsc gpu-amd64 20241123T000000Z pool/main/b/bzip2/bzip2_1.0.8-5.1build0.1.dsc bzip2=1.0.8-5.1build0.1
+dsc gpu-amd64 20241123T000000Z pool/main/c/cdebconf/cdebconf_0.271ubuntu3.dsc cdebconf=0.271ubuntu3
+dsc gpu-amd64 20241123T000000Z pool/main/c/coreutils/coreutils_9.4-3ubuntu6.dsc coreutils=9.4-3ubuntu6
+dsc gpu-amd64 20241123T000000Z pool/main/c/cyrus-sasl2/cyrus-sasl2_2.1.28+dfsg1-5ubuntu3.1.dsc cyrus-sasl2=2.1.28+dfsg1-5ubuntu3.1
+dsc gpu-amd64 20241123T000000Z pool/main/d/dash/dash_0.5.12-6ubuntu5.dsc dash=0.5.12-6ubuntu5
+dsc gpu-amd64 20241123T000000Z pool/main/d/db5.3/db5.3_5.3.28+dfsg2-7.dsc db5.3=5.3.28+dfsg2-7
+dsc gpu-amd64 20241123T000000Z pool/main/d/debconf/debconf_1.5.86ubuntu1.dsc debconf=1.5.86ubuntu1
+dsc gpu-amd64 20241123T000000Z pool/main/d/debianutils/debianutils_5.17build1.dsc debianutils=5.17build1
+dsc gpu-amd64 20241123T000000Z pool/main/d/diffutils/diffutils_3.10-1build1.dsc diffutils=1:3.10-1build1
+dsc gpu-amd64 20241123T000000Z pool/main/d/dpkg/dpkg_1.22.6ubuntu6.1.dsc dpkg=1.22.6ubuntu6.1
+dsc gpu-amd64 20241123T000000Z pool/main/e/e2fsprogs/e2fsprogs_1.47.0-2.4~exp1ubuntu4.1.dsc e2fsprogs=1.47.0-2.4~exp1ubuntu4.1
+dsc gpu-amd64 20241123T000000Z pool/main/f/findutils/findutils_4.9.0-5build1.dsc findutils=4.9.0-5build1
+dsc gpu-amd64 20241123T000000Z pool/main/g/gcc-13/gcc-13_13.2.0-23ubuntu4.dsc gcc-13=13.2.0-23ubuntu4
+dsc gpu-amd64 20241123T000000Z pool/main/g/gcc-14/gcc-14_14.2.0-4ubuntu2~24.04.dsc gcc-14=14.2.0-4ubuntu2~24.04
+dsc gpu-amd64 20241123T000000Z pool/main/g/gcc-defaults/gcc-defaults_1.214ubuntu1.dsc gcc-defaults=1.214ubuntu1
+dsc gpu-amd64 20241123T000000Z pool/main/g/gdbm/gdbm_1.23-5.1build1.dsc gdbm=1.23-5.1build1
+dsc gpu-amd64 20241123T000000Z pool/main/g/glibc/glibc_2.39-0ubuntu8.3.dsc glibc=2.39-0ubuntu8.3
+dsc gpu-amd64 20241123T000000Z pool/main/g/gmp/gmp_6.3.0+dfsg-2ubuntu6.dsc gmp=2:6.3.0+dfsg-2ubuntu6
+dsc gpu-amd64 20241123T000000Z pool/main/g/gnupg2/gnupg2_2.4.4-2ubuntu17.dsc gnupg2=2.4.4-2ubuntu17
+dsc gpu-amd64 20241123T000000Z pool/main/g/gnutls28/gnutls28_3.8.3-1.1ubuntu3.2.dsc gnutls28=3.8.3-1.1ubuntu3.2
+dsc gpu-amd64 20241123T000000Z pool/main/g/grep/grep_3.11-4build1.dsc grep=3.11-4build1
+dsc gpu-amd64 20241123T000000Z pool/main/g/gzip/gzip_1.12-1ubuntu3.dsc gzip=1.12-1ubuntu3
+dsc gpu-amd64 20241123T000000Z pool/main/h/hostname/hostname_3.23+nmu2ubuntu2.dsc hostname=3.23+nmu2ubuntu2
+dsc gpu-amd64 20241123T000000Z pool/main/i/init-system-helpers/init-system-helpers_1.66ubuntu1.dsc init-system-helpers=1.66ubuntu1
+dsc gpu-amd64 20241123T000000Z pool/main/i/isl/isl_0.26-3build1.dsc isl=0.26-3build1
+dsc gpu-amd64 20241123T000000Z pool/main/j/jansson/jansson_2.14-2build2.dsc jansson=2.14-2build2
+dsc gpu-amd64 20241123T000000Z pool/main/l/linux/linux_6.8.0-49.49.dsc linux=6.8.0-49.49
+dsc gpu-amd64 20241123T000000Z pool/main/l/lto-disabled-list/lto-disabled-list_47.dsc lto-disabled-list=47
+dsc gpu-amd64 20241123T000000Z pool/main/l/lz4/lz4_1.9.4-1build1.1.dsc lz4=1.9.4-1build1.1
+dsc gpu-amd64 20241123T000000Z pool/main/liba/libassuan/libassuan_2.5.6-1build1.dsc libassuan=2.5.6-1build1
+dsc gpu-amd64 20241123T000000Z pool/main/libc/libcap-ng/libcap-ng_0.8.4-2build2.dsc libcap-ng=0.8.4-2build2
+dsc gpu-amd64 20241123T000000Z pool/main/libc/libcap2/libcap2_2.66-5ubuntu2.dsc libcap2=1:2.66-5ubuntu2
+dsc gpu-amd64 20241123T000000Z pool/main/libf/libffi/libffi_3.4.6-1build1.dsc libffi=3.4.6-1build1
+dsc gpu-amd64 20241123T000000Z pool/main/libg/libgcrypt20/libgcrypt20_1.10.3-2build1.dsc libgcrypt20=1.10.3-2build1
+dsc gpu-amd64 20241123T000000Z pool/main/libg/libgpg-error/libgpg-error_1.47-3build2.dsc libgpg-error=1.47-3build2
+dsc gpu-amd64 20241123T000000Z pool/main/libi/libidn2/libidn2_2.3.7-2build1.dsc libidn2=2.3.7-2build1
+dsc gpu-amd64 20241123T000000Z pool/main/libk/libksba/libksba_1.6.6-1build1.dsc libksba=1.6.6-1build1
+dsc gpu-amd64 20241123T000000Z pool/main/libm/libmd/libmd_1.1.0-2build1.dsc libmd=1.1.0-2build1
+dsc gpu-amd64 20241123T000000Z pool/main/libs/libseccomp/libseccomp_2.5.5-1ubuntu3.1.dsc libseccomp=2.5.5-1ubuntu3.1
+dsc gpu-amd64 20241123T000000Z pool/main/libs/libselinux/libselinux_3.5-2ubuntu2.dsc libselinux=3.5-2ubuntu2
+dsc gpu-amd64 20241123T000000Z pool/main/libs/libsemanage/libsemanage_3.5-1build5.dsc libsemanage=3.5-1build5
+dsc gpu-amd64 20241123T000000Z pool/main/libs/libsepol/libsepol_3.5-2build1.dsc libsepol=3.5-2build1
+dsc gpu-amd64 20241123T000000Z pool/main/libt/libtasn1-6/libtasn1-6_4.19.0-3build1.dsc libtasn1-6=4.19.0-3build1
+dsc gpu-amd64 20241123T000000Z pool/main/libu/libunistring/libunistring_1.1-2build1.dsc libunistring=1.1-2build1
+dsc gpu-amd64 20241123T000000Z pool/main/libx/libxcrypt/libxcrypt_4.4.36-4build1.dsc libxcrypt=1:4.4.36-4build1
+dsc gpu-amd64 20241123T000000Z pool/main/libz/libzstd/libzstd_1.5.5+dfsg2-2build1.1.dsc libzstd=1.5.5+dfsg2-2build1.1
+dsc gpu-amd64 20241123T000000Z pool/main/m/make-dfsg/make-dfsg_4.3-4.1build2.dsc make-dfsg=4.3-4.1build2
+dsc gpu-amd64 20241123T000000Z pool/main/m/mawk/mawk_1.3.4.20240123-1build1.dsc mawk=1.3.4.20240123-1build1
+dsc gpu-amd64 20241123T000000Z pool/main/m/mpclib3/mpclib3_1.3.1-1build1.dsc mpclib3=1.3.1-1build1
+dsc gpu-amd64 20241123T000000Z pool/main/m/mpfr4/mpfr4_4.2.1-1build1.dsc mpfr4=4.2.1-1build1
+dsc gpu-amd64 20241123T000000Z pool/main/n/ncurses/ncurses_6.4+20240113-1ubuntu2.dsc ncurses=6.4+20240113-1ubuntu2
+dsc gpu-amd64 20241123T000000Z pool/main/n/nettle/nettle_3.9.1-2.2build1.1.dsc nettle=3.9.1-2.2build1.1
+dsc gpu-amd64 20241123T000000Z pool/main/n/npth/npth_1.6-3.1build1.dsc npth=1.6-3.1build1
+dsc gpu-amd64 20241123T000000Z pool/main/o/openldap/openldap_2.6.7+dfsg-1~exp1ubuntu8.1.dsc openldap=2.6.7+dfsg-1~exp1ubuntu8.1
+dsc gpu-amd64 20241123T000000Z pool/main/o/openssl/openssl_3.0.13-0ubuntu3.4.dsc openssl=3.0.13-0ubuntu3.4
+dsc gpu-amd64 20241123T000000Z pool/main/p/p11-kit/p11-kit_0.25.3-4ubuntu2.1.dsc p11-kit=0.25.3-4ubuntu2.1
+dsc gpu-amd64 20241123T000000Z pool/main/p/pam/pam_1.5.3-5ubuntu5.1.dsc pam=1.5.3-5ubuntu5.1
+dsc gpu-amd64 20241123T000000Z pool/main/p/patch/patch_2.7.6-7build3.dsc patch=2.7.6-7build3
+dsc gpu-amd64 20241123T000000Z pool/main/p/pcre2/pcre2_10.42-4ubuntu2.dsc pcre2=10.42-4ubuntu2
+dsc gpu-amd64 20241123T000000Z pool/main/p/perl/perl_5.38.2-3.2build2.dsc perl=5.38.2-3.2build2
+dsc gpu-amd64 20241123T000000Z pool/main/p/pinentry/pinentry_1.2.1-3ubuntu5.dsc pinentry=1.2.1-3ubuntu5
+dsc gpu-amd64 20241123T000000Z pool/main/p/procps/procps_4.0.4-4ubuntu3.2.dsc procps=2:4.0.4-4ubuntu3.2
+dsc gpu-amd64 20241123T000000Z pool/main/r/readline/readline_8.2-4build1.dsc readline=8.2-4build1
+dsc gpu-amd64 20241123T000000Z pool/main/r/rpcsvc-proto/rpcsvc-proto_1.4.2-0ubuntu7.dsc rpcsvc-proto=1.4.2-0ubuntu7
+dsc gpu-amd64 20241123T000000Z pool/main/s/sed/sed_4.9-2build1.dsc sed=4.9-2build1
+dsc gpu-amd64 20241123T000000Z pool/main/s/sensible-utils/sensible-utils_0.0.22.dsc sensible-utils=0.0.22
+dsc gpu-amd64 20241123T000000Z pool/main/s/shadow/shadow_4.13+dfsg1-4ubuntu3.2.dsc shadow=1:4.13+dfsg1-4ubuntu3.2
+dsc gpu-amd64 20241123T000000Z pool/main/s/sqlite3/sqlite3_3.45.1-1ubuntu2.dsc sqlite3=3.45.1-1ubuntu2
+dsc gpu-amd64 20241123T000000Z pool/main/s/systemd/systemd_255.4-1ubuntu8.4.dsc systemd=255.4-1ubuntu8.4
+dsc gpu-amd64 20241123T000000Z pool/main/s/sysvinit/sysvinit_3.08-6ubuntu3.dsc sysvinit=3.08-6ubuntu3
+dsc gpu-amd64 20241123T000000Z pool/main/t/tar/tar_1.35+dfsg-3build1.dsc tar=1.35+dfsg-3build1
+dsc gpu-amd64 20241123T000000Z pool/main/u/ubuntu-keyring/ubuntu-keyring_2023.11.28.1.dsc ubuntu-keyring=2023.11.28.1
+dsc gpu-amd64 20241123T000000Z pool/main/u/util-linux/util-linux_2.39.3-9ubuntu6.1.dsc util-linux=2.39.3-9ubuntu6.1
+dsc gpu-amd64 20241123T000000Z pool/main/x/xxhash/xxhash_0.8.2-2build1.dsc xxhash=0.8.2-2build1
+dsc gpu-amd64 20241123T000000Z pool/main/x/xz-utils/xz-utils_5.6.1+really5.4.5-1build0.1.dsc xz-utils=5.6.1+really5.4.5-1build0.1
+dsc gpu-amd64 20241123T000000Z pool/main/z/zlib/zlib_1.3.dfsg-3.1ubuntu2.1.dsc zlib=1:1.3.dfsg-3.1ubuntu2.1

@@ -1,0 +1,96 @@
+# The packages of the base images that do not come from Ubuntu (NVIDIA's CUDA packages).
+# Written by python scripts/engine_sources.py base, which keeps the licence and source
+# written for each source package; a new source package gets empty fields to fill in.
+# binary <list> <package>=<version> <source>=<version>
+binary gpu-amd64 cuda-cccl-12-6=12.6.77-1 cuda-cccl=12.6.77-1
+binary gpu-amd64 cuda-command-line-tools-12-6=12.6.3-1 cuda-command-line-tools-12-6=12.6.3-1
+binary gpu-amd64 cuda-compat-12-6=560.35.05-0ubuntu1 cuda-drivers=560.35.05-0ubuntu1
+binary gpu-amd64 cuda-compiler-12-6=12.6.3-1 cuda-compiler-12-6=12.6.3-1
+binary gpu-amd64 cuda-crt-12-6=12.6.85-1 cuda-nvcc=12.6.85-1
+binary gpu-amd64 cuda-cudart-12-6=12.6.77-1 cuda-cudart=12.6.77-1
+binary gpu-amd64 cuda-cudart-dev-12-6=12.6.77-1 cuda-cudart=12.6.77-1
+binary gpu-amd64 cuda-cuobjdump-12-6=12.6.77-1 cuda-cuobjdump=12.6.77-1
+binary gpu-amd64 cuda-cupti-12-6=12.6.80-1 cuda-cupti=12.6.80-1
+binary gpu-amd64 cuda-cupti-dev-12-6=12.6.80-1 cuda-cupti=12.6.80-1
+binary gpu-amd64 cuda-cuxxfilt-12-6=12.6.77-1 cuda-cuxxfilt=12.6.77-1
+binary gpu-amd64 cuda-driver-dev-12-6=12.6.77-1 cuda-cudart=12.6.77-1
+binary gpu-amd64 cuda-gdb-12-6=12.6.77-1 cuda-gdb=12.6.77-1
+binary gpu-amd64 cuda-libraries-12-6=12.6.3-1 cuda-libraries-12-6=12.6.3-1
+binary gpu-amd64 cuda-libraries-dev-12-6=12.6.3-1 cuda-libraries-dev-12-6=12.6.3-1
+binary gpu-amd64 cuda-minimal-build-12-6=12.6.3-1 cuda-minimal-build-12-6=12.6.3-1
+binary gpu-amd64 cuda-nsight-compute-12-6=12.6.3-1 cuda-nsight-compute-12-6=12.6.3-1
+binary gpu-amd64 cuda-nvcc-12-6=12.6.85-1 cuda-nvcc=12.6.85-1
+binary gpu-amd64 cuda-nvdisasm-12-6=12.6.77-1 cuda-nvdisasm=12.6.77-1
+binary gpu-amd64 cuda-nvml-dev-12-6=12.6.77-1 cuda-nvml-dev=12.6.77-1
+binary gpu-amd64 cuda-nvprof-12-6=12.6.80-1 cuda-nvprof=12.6.80-1
+binary gpu-amd64 cuda-nvprune-12-6=12.6.77-1 cuda-nvprune=12.6.77-1
+binary gpu-amd64 cuda-nvrtc-12-6=12.6.85-1 cuda-nvrtc=12.6.85-1
+binary gpu-amd64 cuda-nvrtc-dev-12-6=12.6.85-1 cuda-nvrtc=12.6.85-1
+binary gpu-amd64 cuda-nvtx-12-6=12.6.77-1 cuda-nvtx=12.6.77-1
+binary gpu-amd64 cuda-nvvm-12-6=12.6.85-1 cuda-nvcc=12.6.85-1
+binary gpu-amd64 cuda-opencl-12-6=12.6.77-1 cuda-opencl=12.6.77-1
+binary gpu-amd64 cuda-opencl-dev-12-6=12.6.77-1 cuda-opencl=12.6.77-1
+binary gpu-amd64 cuda-profiler-api-12-6=12.6.77-1 cuda-profiler-api=12.6.77-1
+binary gpu-amd64 cuda-sanitizer-12-6=12.6.77-1 cuda-sanitizer-api=12.6.77-1
+binary gpu-amd64 cuda-toolkit-12-6-config-common=12.6.77-1 cuda-cudart=12.6.77-1
+binary gpu-amd64 cuda-toolkit-12-config-common=12.6.77-1 cuda-cudart=12.6.77-1
+binary gpu-amd64 cuda-toolkit-config-common=12.6.77-1 cuda-cudart=12.6.77-1
+binary gpu-amd64 libcublas-12-6=12.6.4.1-1 libcublas=12.6.4.1-1
+binary gpu-amd64 libcublas-dev-12-6=12.6.4.1-1 libcublas=12.6.4.1-1
+binary gpu-amd64 libcufft-12-6=11.3.0.4-1 libcufft=11.3.0.4-1
+binary gpu-amd64 libcufft-dev-12-6=11.3.0.4-1 libcufft=11.3.0.4-1
+binary gpu-amd64 libcufile-12-6=1.11.1.6-1 libcufile=1.11.1.6-1
+binary gpu-amd64 libcufile-dev-12-6=1.11.1.6-1 libcufile=1.11.1.6-1
+binary gpu-amd64 libcurand-12-6=10.3.7.77-1 libcurand=10.3.7.77-1
+binary gpu-amd64 libcurand-dev-12-6=10.3.7.77-1 libcurand=10.3.7.77-1
+binary gpu-amd64 libcusolver-12-6=11.7.1.2-1 libcusolver=11.7.1.2-1
+binary gpu-amd64 libcusolver-dev-12-6=11.7.1.2-1 libcusolver=11.7.1.2-1
+binary gpu-amd64 libcusparse-12-6=12.5.4.2-1 libcusparse=12.5.4.2-1
+binary gpu-amd64 libcusparse-dev-12-6=12.5.4.2-1 libcusparse=12.5.4.2-1
+binary gpu-amd64 libnccl-dev=2.23.4-1+cuda12.6 nccl=2.23.4-1+cuda12.6
+binary gpu-amd64 libnccl2=2.23.4-1+cuda12.6 nccl=2.23.4-1+cuda12.6
+binary gpu-amd64 libnpp-12-6=12.3.1.54-1 libnpp=12.3.1.54-1
+binary gpu-amd64 libnpp-dev-12-6=12.3.1.54-1 libnpp=12.3.1.54-1
+binary gpu-amd64 libnvfatbin-12-6=12.6.77-1 libnvfatbin=12.6.77-1
+binary gpu-amd64 libnvfatbin-dev-12-6=12.6.77-1 libnvfatbin=12.6.77-1
+binary gpu-amd64 libnvjitlink-12-6=12.6.85-1 libnvjitlink=12.6.85-1
+binary gpu-amd64 libnvjitlink-dev-12-6=12.6.85-1 libnvjitlink=12.6.85-1
+binary gpu-amd64 libnvjpeg-12-6=12.3.3.54-1 libnvjpeg=12.3.3.54-1
+binary gpu-amd64 libnvjpeg-dev-12-6=12.3.3.54-1 libnvjpeg=12.3.3.54-1
+binary gpu-amd64 nsight-compute-2024.3.2=2024.3.2.3-1 nsight-compute=2024.3.2.3-1
+# source <list> <source>=<version> | <licence> | <source>
+source gpu-amd64 cuda-cccl=12.6.77-1 | the CUDA EULA, in the package's /usr/share/doc copyright file; NVIDIA publishes CCCL itself under Apache-2.0 with LLVM exceptions (libcu++), Apache-2.0 (Thrust) and BSD-3-Clause (CUB) | NVIDIA publishes the source of CCCL 2.5.0, the version the package's cuda/std/__cccl/version.h names, at https://github.com/NVIDIA/cccl/tree/69be18c0232c9dddaae6c715aa9ed1b61bfb10be (tag v2.5.0)
+source gpu-amd64 cuda-command-line-tools-12-6=12.6.3-1 | NVIDIA's Deep Learning Container License (/opt/qcw/licenses/gpu/NVIDIA-Deep-Learning-Container-License.txt), since the package has no copyright file | a metapackage that installs no files of its own, so it has no source
+source gpu-amd64 cuda-compiler-12-6=12.6.3-1 | NVIDIA's Deep Learning Container License (/opt/qcw/licenses/gpu/NVIDIA-Deep-Learning-Container-License.txt), since the package has no copyright file | a metapackage that installs no files of its own, so it has no source
+source gpu-amd64 cuda-cudart=12.6.77-1 | the CUDA EULA, in the package's /usr/share/doc copyright file | proprietary, distributed in binary form under NVIDIA's terms, no source
+source gpu-amd64 cuda-cuobjdump=12.6.77-1 | the CUDA EULA, in the package's /usr/share/doc copyright file | proprietary, distributed in binary form under NVIDIA's terms, no source
+source gpu-amd64 cuda-cupti=12.6.80-1 | the CUDA EULA, in the package's /usr/share/doc copyright file | proprietary, distributed in binary form under NVIDIA's terms, no source
+source gpu-amd64 cuda-cuxxfilt=12.6.77-1 | the CUDA EULA, in the package's /usr/share/doc copyright file | proprietary, distributed in binary form under NVIDIA's terms, no source
+source gpu-amd64 cuda-drivers=560.35.05-0ubuntu1 | NVIDIA's Deep Learning Container License (/opt/qcw/licenses/gpu/NVIDIA-Deep-Learning-Container-License.txt), since the package has no copyright file | proprietary, distributed in binary form under NVIDIA's terms, no source
+source gpu-amd64 cuda-gdb=12.6.77-1 | the CUDA EULA, in the package's /usr/share/doc copyright file, which licenses its GDB component under GPL-3.0 | NVIDIA publishes CUDA-GDB's source for CUDA 12.6 at https://github.com/NVIDIA/cuda-gdb/tree/e5cf3bddae520ffb326f95b4d98ce5c7474b828b (tag cuda-toolkit-12.6-release, NVIDIA's only CUDA-GDB tag for CUDA 12.6, which may predate this 12.6.77 build); the CUDA EULA offers the exact source from oss-requests@nvidia.com
+source gpu-amd64 cuda-libraries-12-6=12.6.3-1 | NVIDIA's Deep Learning Container License (/opt/qcw/licenses/gpu/NVIDIA-Deep-Learning-Container-License.txt), since the package has no copyright file | a metapackage that installs no files of its own, so it has no source
+source gpu-amd64 cuda-libraries-dev-12-6=12.6.3-1 | NVIDIA's Deep Learning Container License (/opt/qcw/licenses/gpu/NVIDIA-Deep-Learning-Container-License.txt), since the package has no copyright file | a metapackage that installs no files of its own, so it has no source
+source gpu-amd64 cuda-minimal-build-12-6=12.6.3-1 | NVIDIA's Deep Learning Container License (/opt/qcw/licenses/gpu/NVIDIA-Deep-Learning-Container-License.txt), since the package has no copyright file | a metapackage that installs no files of its own, so it has no source
+source gpu-amd64 cuda-nsight-compute-12-6=12.6.3-1 | NVIDIA's Deep Learning Container License (/opt/qcw/licenses/gpu/NVIDIA-Deep-Learning-Container-License.txt), since the package has no copyright file | proprietary, distributed in binary form under NVIDIA's terms, no source
+source gpu-amd64 cuda-nvcc=12.6.85-1 | the CUDA EULA, in the package's /usr/share/doc copyright file | proprietary, distributed in binary form under NVIDIA's terms, no source
+source gpu-amd64 cuda-nvdisasm=12.6.77-1 | the CUDA EULA, in the package's /usr/share/doc copyright file | proprietary, distributed in binary form under NVIDIA's terms, no source
+source gpu-amd64 cuda-nvml-dev=12.6.77-1 | the CUDA EULA, in the package's /usr/share/doc copyright file | proprietary, distributed in binary form under NVIDIA's terms, no source
+source gpu-amd64 cuda-nvprof=12.6.80-1 | the CUDA EULA, in the package's /usr/share/doc copyright file | proprietary, distributed in binary form under NVIDIA's terms, no source
+source gpu-amd64 cuda-nvprune=12.6.77-1 | the CUDA EULA, in the package's /usr/share/doc copyright file | proprietary, distributed in binary form under NVIDIA's terms, no source
+source gpu-amd64 cuda-nvrtc=12.6.85-1 | the CUDA EULA, in the package's /usr/share/doc copyright file | proprietary, distributed in binary form under NVIDIA's terms, no source
+source gpu-amd64 cuda-nvtx=12.6.77-1 | the CUDA EULA, in the package's /usr/share/doc copyright file | proprietary, distributed in binary form under NVIDIA's terms, no source
+source gpu-amd64 cuda-opencl=12.6.77-1 | the CUDA EULA, in the package's /usr/share/doc copyright file | proprietary, distributed in binary form under NVIDIA's terms, no source
+source gpu-amd64 cuda-profiler-api=12.6.77-1 | the CUDA EULA, in the package's /usr/share/doc copyright file | proprietary, distributed in binary form under NVIDIA's terms, no source
+source gpu-amd64 cuda-sanitizer-api=12.6.77-1 | the CUDA EULA, in the package's /usr/share/doc copyright file | proprietary, distributed in binary form under NVIDIA's terms, no source
+source gpu-amd64 libcublas=12.6.4.1-1 | the CUDA EULA, in the package's /usr/share/doc copyright file | proprietary, distributed in binary form under NVIDIA's terms, no source
+source gpu-amd64 libcufft=11.3.0.4-1 | the CUDA EULA, in the package's /usr/share/doc copyright file | proprietary, distributed in binary form under NVIDIA's terms, no source
+source gpu-amd64 libcufile=1.11.1.6-1 | the CUDA EULA, in the package's /usr/share/doc copyright file | proprietary, distributed in binary form under NVIDIA's terms, no source
+source gpu-amd64 libcurand=10.3.7.77-1 | the CUDA EULA, in the package's /usr/share/doc copyright file | proprietary, distributed in binary form under NVIDIA's terms, no source
+source gpu-amd64 libcusolver=11.7.1.2-1 | the CUDA EULA, in the package's /usr/share/doc copyright file | proprietary, distributed in binary form under NVIDIA's terms, no source
+source gpu-amd64 libcusparse=12.5.4.2-1 | the CUDA EULA, in the package's /usr/share/doc copyright file | proprietary, distributed in binary form under NVIDIA's terms, no source
+source gpu-amd64 libnpp=12.3.1.54-1 | the CUDA EULA, in the package's /usr/share/doc copyright file | proprietary, distributed in binary form under NVIDIA's terms, no source
+source gpu-amd64 libnvfatbin=12.6.77-1 | the CUDA EULA, in the package's /usr/share/doc copyright file | proprietary, distributed in binary form under NVIDIA's terms, no source
+source gpu-amd64 libnvjitlink=12.6.85-1 | the CUDA EULA, in the package's /usr/share/doc copyright file | proprietary, distributed in binary form under NVIDIA's terms, no source
+source gpu-amd64 libnvjpeg=12.3.3.54-1 | the CUDA EULA, in the package's /usr/share/doc copyright file | proprietary, distributed in binary form under NVIDIA's terms, no source
+source gpu-amd64 nccl=2.23.4-1+cuda12.6 | BSD-3-Clause, in /usr/share/doc/libnccl2/copyright | NVIDIA publishes NCCL's source at https://github.com/NVIDIA/nccl/tree/68b542363f9a44cdaac480f51ebe0fc26de96139 (tag v2.23.4-1)
+source gpu-amd64 nsight-compute=2024.3.2.3-1 | the NVIDIA Software License Agreement, in /usr/share/doc/nsight-compute-2024.3.2/copyright | proprietary, distributed in binary form under NVIDIA's terms, no source
