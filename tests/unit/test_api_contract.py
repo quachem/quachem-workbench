@@ -560,7 +560,7 @@ EXAMPLES = [
     ("ScriptResultOut", {"kind": "script", "job_id": JOB["job_id"],
                          "trust_label": "Computed by your script",
                          "unvalidated_notes": ["Your own scripts are unvalidated. Please check "
-                                               "your work."],
+                                               "your work."], "stand_in": False,
                          "result": script_result().model_dump(mode="json")}),
     ("ScriptFilesOut", {"job_id": JOB["job_id"], "trust_label": "Computed by your script",
                         "unvalidated_notes": [],

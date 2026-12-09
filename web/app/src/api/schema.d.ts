@@ -4564,6 +4564,11 @@ export interface components {
             kind: "script";
             result: components["schemas"]["ScriptResult"];
             /**
+             * Stand In
+             * @description True when the demonstration target's stub engine wrote the result: no script was run, and its energy, structure and file are stand-ins.
+             */
+            stand_in: boolean;
+            /**
              * Trust Label
              * @default Computed by your script
              * @constant

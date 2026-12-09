@@ -37,11 +37,13 @@ from pydantic import ValidationError
 
 from .. import __version__
 from ..core.bundle import (
+    FILES_DIR,
     INPUTS_DIR,
     LOG_FILE,
     OUTPUT_DIR,
     RESULT_FILE,
     SCRIPT_DIR,
+    SCRIPT_LOG,
     STRUCTURE_DIR,
     STRUCTURE_XYZ,
     EngineImage,
@@ -69,10 +71,8 @@ from .memory import job_engine_memory
 from .patches import installed_patches
 from .run import PatchRecordInvalid, _engine_versions, _output_to
 
-SCRIPT_LOG = "script.log"
 SCRIPT_REPORT = "script-report.jsonl"
 RESERVED = (RESULT_FILE, PROGRESS_FILE, LOG_FILE, SCRIPT_LOG, SCRIPT_REPORT)
-FILES_DIR = "files"  # output/files: the script's working folder
 STOP_GRACE_SECONDS = 30
 POLL_SECONDS = 0.5
 

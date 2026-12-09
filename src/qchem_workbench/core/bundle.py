@@ -22,6 +22,9 @@ DIGEST_PATTERN = re.compile(r"sha256:[0-9a-f]{64}")
 # molecule as structure.xyz and structure.json, each in its own folder.
 SCRIPT_DIR, INPUTS_DIR, STRUCTURE_DIR = "script", "inputs", "structure"
 STRUCTURE_XYZ, STRUCTURE_JSON = "structure.xyz", "structure.json"
+# A script job writes its files in output/files, and the runner keeps its output in
+# output/script.log.
+FILES_DIR, SCRIPT_LOG = "files", "script.log"
 
 
 def check_job_contents(molecule: Molecule | None, calculation: ResolvedCalculation | None,

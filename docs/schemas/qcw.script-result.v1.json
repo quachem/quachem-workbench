@@ -20,6 +20,10 @@
       "title": "Schema",
       "type": "string"
     },
+    "stand_in": {
+      "title": "Stand In",
+      "type": "boolean"
+    },
     "trust_label": {
       "const": "Computed by your script",
       "title": "Trust Label",
@@ -39,6 +43,7 @@
     "job_id",
     "trust_label",
     "unvalidated_notes",
+    "stand_in",
     "result"
   ],
   "title": "ScriptResultDocument",

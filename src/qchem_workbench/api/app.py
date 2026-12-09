@@ -53,7 +53,7 @@ from ..core.ids import ID_PATTERN, is_plain_id
 from ..core.inputfile import JobInput, parse_job_input, script_payload
 from ..core.methods import METHODS
 from ..core.molecule import Molecule
-from ..core.result import Result, read_result
+from ..core.result import Result, is_stub, read_result
 from ..core.script import ScriptJob, resolve_script
 from ..core.script_result import ScriptResult, read_job_result
 from ..core.spectrum import UvVisDisplay
@@ -855,8 +855,9 @@ def job_result(job_id: str, ctx: Ctx, who: Who) -> ResultOut | ScriptResultOut:
     spec = ctx.storage.spec(_checked_id(job_id, "job"))
     notes = [u.note for u in spec.unvalidated_notes()]
     if spec.script is not None:
+        script_result = finished_script_result(ctx, job_id)
         return ScriptResultOut(job_id=job_id, unvalidated_notes=notes,
-                               result=finished_script_result(ctx, job_id))
+                               stand_in=is_stub(script_result), result=script_result)
     result = finished_result(ctx, job_id)
     return ResultOut(job_id=job_id,
                      summary=result_summary(result, uv_vis_display(ctx, job_id), notes),

@@ -3,7 +3,7 @@ import os
 import tempfile
 from datetime import datetime
 from pathlib import Path
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
 
@@ -12,6 +12,9 @@ from .calculation import ResolvedSetting, Task
 from .edit_history import EditHistory
 from .methods import METHODS
 from .molecule import Molecule
+
+if TYPE_CHECKING:  # core/script_result.py imports this module
+    from .script_result import ScriptResult
 
 FailureReason = Literal[
     "scf_not_converged", "optimisation_not_converged", "gpu_out_of_memory",
@@ -469,8 +472,9 @@ STUB_ENGINE_KEY = "stub-engine"
 STUB_NOTICE = "stand-in values; no calculation was run"
 
 
-def is_stub(result: Result) -> bool:
-    """True when a result came from the stub engine and holds stand-in values."""
+def is_stub(result: "Result | ScriptResult") -> bool:
+    """True when a result of either kind, a calculation's Result or a ScriptResult, came from
+    the stub engine and holds stand-in values."""
     return STUB_ENGINE_KEY in result.provenance.engine_versions
 
 

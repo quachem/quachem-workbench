@@ -128,7 +128,8 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
     # ScriptResult, whose values the workbench labels "Computed by your script".
     _document("qcw.script-result.v1", kind=(Literal["script"], ...), job_id=(str, ...),
               trust_label=(Literal["Computed by your script"], ...),
-              unvalidated_notes=(list[str], ...), result=(dict[str, Any], ...)),
+              unvalidated_notes=(list[str], ...), stand_in=(bool, ...),
+              result=(dict[str, Any], ...)),
     # The output files of a script job copied into folder: each as listed by GET
     # /jobs/{job_id}/files, written to folder/path.
     _document("qcw.files.v1", job_id=(str, ...), folder=(str, ...),

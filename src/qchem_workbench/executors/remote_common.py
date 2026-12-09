@@ -19,14 +19,13 @@ from pathlib import Path
 
 from ..core.bundle import INPUTS_DIR, OUTPUT_DIR, RESULT_FILE, JobBundle
 from ..core.progress import MAX_READ_BYTES, parse_progress
-from ..core.result import write_result
 from ..remote import commands as rc
 from ..remote.automation import guard_outdated_message
 from ..remote.polling import PollGate
 from ..remote.session import OutputTooLarge
 from ..remote.transfer import StageOutRefused, read_state, unpack_stage_out
 from .base import EngineUnavailable, ProgressRead, Submission, SubmissionFailed, agent_labelled
-from .stub import stub_result
+from .stub import write_stub_result
 
 # Provisional: an upload, or a copy of a job's output, stops when no data moves for this long.
 # Neither has a limit on its total time.
@@ -235,5 +234,4 @@ class RemoteJobFolders:
             started = datetime.fromisoformat(state["started_at"].replace("Z", "+00:00"))
         except (KeyError, ValueError):
             started = datetime.now(UTC)
-        out.parent.mkdir(parents=True, exist_ok=True)
-        write_result(out, stub_result(JobBundle.read(bundle_dir), started))
+        write_stub_result(bundle_dir, started)

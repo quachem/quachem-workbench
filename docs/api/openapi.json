@@ -6811,6 +6811,11 @@
           "result": {
             "$ref": "#/components/schemas/ScriptResult"
           },
+          "stand_in": {
+            "description": "True when the demonstration target's stub engine wrote the result: no script was run, and its energy, structure and file are stand-ins.",
+            "title": "Stand In",
+            "type": "boolean"
+          },
           "trust_label": {
             "const": "Computed by your script",
             "default": "Computed by your script",
@@ -6829,6 +6834,7 @@
         "required": [
           "job_id",
           "unvalidated_notes",
+          "stand_in",
           "result"
         ],
         "title": "ScriptResultOut",

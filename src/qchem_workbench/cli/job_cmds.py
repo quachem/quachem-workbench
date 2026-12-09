@@ -754,6 +754,9 @@ def script_result_lines(body: dict) -> list[str]:
     ended, the energies, structures and values it reported, its files and the warnings."""
     result = body["result"]
     lines = [body["trust_label"]]
+    if body["stand_in"]:
+        lines.append("STAND-IN VALUES from the stub engine: no script was run, so they must "
+                     "not be reported as results")
     if result["status"] == "completed":
         lines.append("status: completed (exit code 0)")
     else:

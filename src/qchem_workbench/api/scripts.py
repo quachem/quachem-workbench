@@ -15,9 +15,8 @@ from pathlib import Path
 from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
 
-from ..core.bundle import OUTPUT_DIR
+from ..core.bundle import FILES_DIR, OUTPUT_DIR, SCRIPT_LOG
 from ..jobs.manager import InvalidOperation
-from ..runner.script import FILES_DIR, SCRIPT_LOG
 from ..storage.base import NotFound
 from .app import Ctx, Who, _checked_id, errors, finished_script_result
 from .downloads import attachment

@@ -782,6 +782,9 @@ class ScriptResultOut(BaseModel):
     unvalidated_notes: list[str] = Field(description=(
         "The notes of the job's unvalidated capabilities, such as \"Your own scripts are "
         "unvalidated. Please check your work.\" (docs/validation-status.md)."))
+    stand_in: bool = Field(description=(
+        "True when the demonstration target's stub engine wrote the result: no script was "
+        "run, and its energy, structure and file are stand-ins."))
     result: ScriptResult
 
 
