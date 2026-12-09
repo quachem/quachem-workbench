@@ -8,7 +8,7 @@ Evidence: docs/evidence/2026-12-08-r2scan3c-gpu/. The project's CPU against GPU 
 
 import hashlib
 import json
-from importlib.metadata import distribution, version
+from importlib.metadata import PackageNotFoundError, distribution, version
 from pathlib import Path
 
 import numpy as np
@@ -22,7 +22,11 @@ ENGINE = Path(__file__).parents[2] / "container" / "engine"
 PATCH = ENGINE / "patches" / "gpu4pyscf-3c-gcp-1.9.2.patch"
 HASHES = ENGINE / "patches" / "gpu4pyscf-3c-gcp-1.9.2.sha256"
 RECORD = Path("/opt/qcw/engine-patches.json")
-SITE = Path(distribution("gpu4pyscf-cuda12x").locate_file(""))
+try:
+    SITE = Path(distribution("gpu4pyscf-cuda12x").locate_file(""))
+except PackageNotFoundError:
+    # The patch is applied in the GPU layer, which the cpu and cpu-full images do not hold.
+    pytest.skip("GPU4PySCF is in the GPU layer only", allow_module_level=True)
 
 
 def _sha256(path: Path) -> str:
