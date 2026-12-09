@@ -10,7 +10,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from conftest import make_bundle
+from conftest import make_bundle, make_script_bundle
 
 from qchem_workbench.core.bundle import OUTPUT_DIR, RESULT_FILE
 from qchem_workbench.core.result import is_stub, read_result
@@ -203,6 +203,58 @@ def test_the_job_script_runs_apptainer_with_the_bundle_bound_and_no_network(engi
     assert f"{engine_world.root}/cache:/cache" in argv
     assert "OMP_NUM_THREADS=1" in argv
     assert argv[-3:] == [f"{engine_world.root}/images/engine.sif", "/bundle", ""]
+
+
+def submit_script(world):
+    job_id = str(uuid.uuid4())
+    make_script_bundle(world.bundles / job_id, job_id=job_id, target=TARGET)
+    return world.executor.submit(world.bundles / job_id)
+
+
+@pytest.mark.parametrize("engine_world", [{}], indirect=True)
+def test_a_script_job_runs_apptainer_with_the_bundle_read_only_and_its_files_uploaded(
+        engine_world):
+    submission = submit_script(engine_world)
+    assert engine_world.poll_until(submission, FINAL) == ExecutionState.COMPLETED
+    engine_world.executor.stage_out(submission, engine_world.bundles / submission.job_id)
+    argv = (engine_world.bundles / submission.job_id / OUTPUT_DIR /
+            "apptainer-argv.txt").read_text().split("\n")
+    folder = f"{engine_world.root}/jobs/{submission.job_id}"
+    listed = engine_world.shell(f"cd {folder} && cat inputs/a.csv && ls script && ls structure")
+    assert argv[:9] == ["--containall", "--cleanenv", "--net", "--network", "none",
+                        "--bind", f"{folder}:/bundle:ro", "--bind",
+                        f"{folder}/output:/bundle/output"]
+    assert ("HOME=/tmp" in argv, any(a.endswith(":/cache") for a in argv)) == (True, False)
+    assert listed.split() == ["x,y", "1,2", "run.py", "structure.json", "structure.xyz"]
+
+
+@pytest.mark.parametrize("engine_world", [{}], indirect=True)
+def test_a_script_jobs_output_files_come_back_and_its_bundle_on_the_cluster_is_unchanged(
+        engine_world):
+    # The apptainer shim writes output/files/out.txt for a script job, as a script would.
+    local = engine_world.bundles
+    submission = submit_script(engine_world)
+    folder = f"{engine_world.root}/jobs/{submission.job_id}"
+    sums = "sha256sum bundle.json inputs/a.csv script/run.py"
+    before = engine_world.shell(f"cd {folder} && {sums}")
+    assert engine_world.poll_until(submission, FINAL) == ExecutionState.COMPLETED
+    engine_world.executor.stage_out(submission, local / submission.job_id)
+    argv = (local / submission.job_id / OUTPUT_DIR / "apptainer-argv.txt").read_text()
+    assert f"--bind\n{folder}:/bundle:ro\n--bind\n{folder}/output:/bundle/output\n" in argv
+    assert (local / submission.job_id / OUTPUT_DIR / "files" / "out.txt").read_bytes() == b"abc"
+    assert engine_world.shell(f"cd {folder} && {sums}") == before
+
+
+@pytest.mark.parametrize("engine_world", [{"runtime": "enroot"}], indirect=True)
+def test_a_script_job_runs_srun_with_the_bundle_mounted_read_only(engine_world):
+    submission = submit_script(engine_world)
+    assert engine_world.poll_until(submission, FINAL) == ExecutionState.COMPLETED
+    engine_world.executor.stage_out(submission, engine_world.bundles / submission.job_id)
+    argv = (engine_world.bundles / submission.job_id / OUTPUT_DIR /
+            "srun-argv.txt").read_text().split("\n")
+    folder = f"{engine_world.root}/jobs/{submission.job_id}"
+    assert (f"--container-mounts=/etc/slurm,{folder}:/bundle:ro,{folder}/output:/bundle/output"
+            in argv, "--container-unshare=net" in argv) == (True, True)
 
 
 # Dropped connections and restarts -----------------------------------------------------------

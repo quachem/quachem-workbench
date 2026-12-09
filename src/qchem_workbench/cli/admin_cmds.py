@@ -249,6 +249,11 @@ def _print_settings(s: dict) -> None:
                        for k, v in s["approval"].items() if v not in (None, []))
     typer.echo(f"approval limits for command-line submissions: {limits or 'none'} "
                "(changed in the workbench window)")
+    typer.echo(f"script jobs: {'on' if s.get('script_jobs', True) else 'off'} (switched on only "
+               "in the workbench window)")
+    typer.echo("scripts that agents submit wait for approval: "
+               f"{'yes' if s.get('agent_script_approval', True) else 'no'} (turned off only in "
+               "the workbench window; the administrator's policy file can require it)")
 
 
 @settings_app.command("show", help="Show the settings. Example: qcw settings show --json")
@@ -409,6 +414,51 @@ def email_off(actor: ActorOption = None, as_json: JsonOption = False) -> None:
          lambda: _print_settings(settings))
 
 
+AGENT_APPROVAL_OFF_HERE = (
+    "only the workbench window can turn off the approval of scripts that agents submit; open it "
+    "with qcw open and turn it off in Settings")
+
+
+SCRIPT_JOBS_ON_HERE = ("only the workbench window can switch script jobs on; open it with qcw "
+                       "open and switch them on in Settings")
+
+
+@settings_app.command("script-jobs", help="Switch script jobs off: script submissions are "
+                      "refused and queued script jobs wait. Only the workbench window switches "
+                      "them on. Example: qcw settings script-jobs off")
+def script_jobs(
+    state: Annotated[str, typer.Argument(help="off (on is refused here: only the workbench "
+                                              "window switches script jobs on)")],
+    actor: ActorOption = None, as_json: JsonOption = False) -> None:
+    if state not in ("on", "off"):
+        fail(f"expected on or off, not {state!r}", EXIT_INPUT, as_json)
+    if state == "on":
+        fail(SCRIPT_JOBS_ON_HERE, EXIT_INPUT, as_json)
+    client = common.service(actor, as_json)
+    api(as_json, lambda: client.put("/settings/script-jobs", {"enabled": False}))
+    settings = api(as_json, lambda: client.get("/settings"))
+    emit(document("qcw.settings.v1", settings=settings), as_json,
+         lambda: typer.echo("script jobs are switched off"))
+
+
+@settings_app.command("agent-script-approval", help="Turn on the approval of scripts that "
+                      "agents submit, so each waits for the researcher. Only the workbench "
+                      "window turns it off. Example: qcw settings agent-script-approval on")
+def agent_script_approval(
+    state: Annotated[str, typer.Argument(help="on (off is refused here: only the workbench "
+                                              "window turns it off)")],
+    actor: ActorOption = None, as_json: JsonOption = False) -> None:
+    if state not in ("on", "off"):
+        fail(f"expected on or off, not {state!r}", EXIT_INPUT, as_json)
+    if state == "off":
+        fail(AGENT_APPROVAL_OFF_HERE, EXIT_INPUT, as_json)
+    client = common.service(actor, as_json)
+    api(as_json, lambda: client.put("/settings/agent-script-approval", {"enabled": True}))
+    settings = api(as_json, lambda: client.get("/settings"))
+    emit(document("qcw.settings.v1", settings=settings), as_json,
+         lambda: typer.echo("scripts that agents submit wait for your approval"))
+
+
 @settings_app.command("email-password", help="Store the SMTP password in the operating system's "
                       "keyring, read from an environment variable so that it never appears on "
                       "the command line. Example: qcw settings email-password --from-env "
@@ -483,6 +533,7 @@ def open_window(
     print_url: Annotated[bool, typer.Option("--print-url", help="Print the sign-in page's file "
                          "URL instead of opening a browser, for a browser started another way")
                          ] = False,
+    actor: ActorOption = None,
     as_json: JsonOption = False,
 ) -> None:
     # A service that is not running is started in the background through the same path as
@@ -492,7 +543,9 @@ def open_window(
     from .service_cmds import restart_in_background, stop_warning
     from .stale import offer_restart
 
-    client = common.service(None, as_json)
+    # The actor label goes with the request for the sign-in code, so the service refuses an
+    # agent's request (POST /auth/browser-code): the window is the researcher's own.
+    client = common.service(actor, as_json)
     started = bool(getattr(client, "started", False))
     if not started:
         service = api(as_json, lambda: client.get("/service"))

@@ -2,10 +2,11 @@
 // "Approval for compute"), grouped by the submission that sent them: each job names its own reason,
 // the submission's reason is shown once above its jobs, and one button approves every job of the
 // submission that still waits. Only a browser session can approve, reject or change the limits;
-// the service refuses the command line's token for these operations.
+// the service refuses the command line's token for these operations. A script job's whole script and
+// its input files are shown above its row, so the researcher reads what will run before approving it.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useEffect, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useState, type FormEvent } from "react";
 import { Field, Hint, Panel, PanelForm } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,6 +15,9 @@ import { useApi } from "../app/api-context";
 import { jobCalculation } from "../format/labels";
 import { formatLocal } from "../format/time";
 import { ErrorNote } from "../ui/Badges";
+import { ScriptReview } from "../ui/ScriptReview";
+import { useJobScript } from "../ui/useJobScript";
+import { AgentOptOut, APPROVAL_KEYS, useAgentOptOut } from "../ui/ApprovalActions";
 import { UnvalidatedNotes } from "../ui/UnvalidatedNotes";
 
 // A refused decision (the job ended or was cancelled while it waited) removes the row, so the
@@ -22,11 +26,17 @@ function Waiting({ job, onRefused }: { job: JobOut; onRefused: (error: unknown) 
   const api = useApi();
   const client = useQueryClient();
   const [confirm, setConfirm] = useState(false);
-  const settled = () => void client.invalidateQueries({ queryKey: ["approvals"] });
-  const approve = useMutation({ mutationFn: () => api.approve(job.job_id), onSuccess: settled,
+  const [stopAsking, setStopAsking] = useState(false);
+  const offer = useAgentOptOut(job);
+  // Approving with "Don't ask again" changes the scripts setting as well.
+  const settled = () => { for (const key of APPROVAL_KEYS) void client.invalidateQueries({ queryKey: [key] }); };
+  const approve = useMutation({ mutationFn: () => (offer && stopAsking
+    ? api.approve(job.job_id, { stop_asking_for_agent_scripts: true }) : api.approve(job.job_id)), onSuccess: settled,
     onError: (e) => { onRefused(e); settled(); } });
   const reject = useMutation({ mutationFn: () => api.reject(job.job_id), onSuccess: settled,
     onError: (e) => { onRefused(e); settled(); } });
+  // A script job's Approve waits until its script has been read for the row above it.
+  const script = useJobScript(job.job_id, job.kind === "script");
   return (
     <tr>
       <td><Link to="/jobs/$jobId" params={{ jobId: job.job_id }}>{job.name}</Link></td>
@@ -38,8 +48,9 @@ function Waiting({ job, onRefused }: { job: JobOut; onRefused: (error: unknown) 
       {/* Wide enough for Approve, Reject and cancel and Keep on one line; they wrap only in a narrower window. */}
       <td className="min-w-[18.5rem]">
         <div className="flex flex-wrap items-center gap-1.5">
-          <Button type="button" size="sm" onClick={() => approve.mutate()} disabled={approve.isPending}
-            aria-label={`Approve ${job.name}`}>Approve</Button>
+          <Button type="button" size="sm" onClick={() => approve.mutate()}
+            disabled={approve.isPending || (job.kind === "script" && !script.data)} aria-label={`Approve ${job.name}`}>Approve</Button>
+          {offer && <AgentOptOut checked={stopAsking} onChange={setStopAsking} disabled={approve.isPending} />}
           {confirm ? (
             <>
               <Button type="button" size="sm" variant="destructive" onClick={() => reject.mutate()} autoFocus
@@ -59,13 +70,16 @@ function Limits({ limits }: { limits: ApprovalLimits }) {
   const [jobs, setJobs] = useState(String(limits.max_jobs_per_submission));
   const [atoms, setAtoms] = useState(String(limits.max_atoms));
   const [targets, setTargets] = useState((limits.targets_requiring_approval ?? []).join(", "));
+  const [scripts, setScripts] = useState(limits.scripts_from_cli ?? false);
   useEffect(() => {
+    setScripts(limits.scripts_from_cli ?? false);
     setJobs(String(limits.max_jobs_per_submission));
     setAtoms(String(limits.max_atoms));
     setTargets((limits.targets_requiring_approval ?? []).join(", "));
   }, [limits]);
   const save = useMutation({ mutationFn: () => api.setApprovalLimits({ max_jobs_per_submission: Number(jobs),
-    max_atoms: Number(atoms), targets_requiring_approval: targets.split(",").map((t) => t.trim()).filter(Boolean) }),
+    max_atoms: Number(atoms), targets_requiring_approval: targets.split(",").map((t) => t.trim()).filter(Boolean),
+    scripts_from_cli: scripts }),
   onSuccess: (s) => client.setQueryData(["settings"], s) });
   const valid = /^\d+$/.test(jobs) && Number(jobs) >= 1 && /^\d+$/.test(atoms) && Number(atoms) >= 1;
   const submit = (e: FormEvent) => { e.preventDefault(); if (valid) save.mutate(); };
@@ -84,6 +98,9 @@ function Limits({ limits }: { limits: ApprovalLimits }) {
         <Input className="w-24" value={atoms} onChange={(e) => setAtoms(e.target.value)} inputMode="numeric" /></Field>
       <Field label="Targets whose jobs always wait (comma-separated)">
         <Input value={targets} onChange={(e) => setTargets(e.target.value)} /></Field>
+      <label className="mt-2 flex items-center gap-2"><input type="checkbox" checked={scripts} onChange={(e) => setScripts(e.target.checked)} />
+        Every script from the command line needs approval</label>
+      <Hint>A script that an agent submits waits for your approval whatever this says, unless you turned that off in Settings.</Hint>
       {!valid && <Hint className="text-error">Both limits must be whole numbers of at least 1.</Hint>}
       <div className="mt-3 flex items-center gap-3">
         <Button variant="outline" disabled={!valid || save.isPending}>Save the limits</Button>
@@ -108,9 +125,20 @@ function Submission({ jobs, onRefused }: { jobs: JobOut[]; onRefused: (error: un
   const api = useApi();
   const client = useQueryClient();
   const first = jobs[0]!;
-  const approveAll = useMutation({ mutationFn: () => api.approveSubmission(first.submission_id!),
-    onSuccess: () => void client.invalidateQueries({ queryKey: ["approvals"] }),
-    onError: (e) => { onRefused(e); void client.invalidateQueries({ queryKey: ["approvals"] }); } });
+  // The jobs of one submission share its route and actor, so the first job tells whether an agent sent scripts.
+  const offer = useAgentOptOut(first);
+  const [stopAsking, setStopAsking] = useState(false);
+  const settled = () => { for (const key of APPROVAL_KEYS) void client.invalidateQueries({ queryKey: [key] }); };
+  const approveAll = useMutation({ mutationFn: () => (offer && stopAsking
+    ? api.approveSubmission(first.submission_id!, { stop_asking_for_agent_scripts: true }) : api.approveSubmission(first.submission_id!)),
+  onSuccess: settled, onError: (e) => { onRefused(e); settled(); } });
+  // Each script is shown once, above the first job of the submission that runs it.
+  const runs = new Map<string, { first: string; count: number }>();
+  for (const j of jobs) {
+    if (!j.script) continue;
+    const seen = runs.get(j.script.sha256);
+    runs.set(j.script.sha256, seen ? { ...seen, count: seen.count + 1 } : { first: j.job_id, count: 1 });
+  }
   const together = first.submission_id !== null && (jobs.length > 1 || first.submission_reasons.length > 0);
   return (
     <>
@@ -122,11 +150,22 @@ function Submission({ jobs, onRefused }: { jobs: JobOut[]; onRefused: (error: un
                 {first.submission_reasons.length > 0 && <>; the submission waits because {first.submission_reasons.join("; ")}</>}.</span>
               {jobs.length > 1 && <Button type="button" size="sm" onClick={() => approveAll.mutate()} disabled={approveAll.isPending}>
                 Approve all {jobs.length} from this submission</Button>}
+              {jobs.length > 1 && offer && <AgentOptOut checked={stopAsking} onChange={setStopAsking} disabled={approveAll.isPending} />}
             </div>
           </td>
         </tr>
       )}
-      {jobs.map((j) => <Waiting key={j.job_id} job={j} onRefused={onRefused} />)}
+      {jobs.map((j) => (
+        <Fragment key={j.job_id}>
+          {j.kind === "script" && j.script && runs.get(j.script.sha256)?.first === j.job_id && (
+            <tr><td colSpan={7}>
+              {runs.get(j.script.sha256)!.count > 1 && <Hint className="mt-0">The {runs.get(j.script.sha256)!.count} jobs below run this script.</Hint>}
+              <ScriptReview jobId={j.job_id} />
+            </td></tr>
+          )}
+          <Waiting job={j} onRefused={onRefused} />
+        </Fragment>
+      ))}
     </>
   );
 }

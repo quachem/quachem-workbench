@@ -224,6 +224,79 @@
       "title": "ResolvedSetting",
       "type": "object"
     },
+    "ScriptInput": {
+      "additionalProperties": false,
+      "description": "One input file of a script job, recorded by its size and hash.",
+      "properties": {
+        "bytes": {
+          "minimum": 0,
+          "title": "Bytes",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "bytes",
+        "sha256"
+      ],
+      "title": "ScriptInput",
+      "type": "object"
+    },
+    "ScriptJob": {
+      "additionalProperties": false,
+      "description": "A resolved script job: the script text and hash, its inputs, the device and the time\nlimit. A job record stores it, and the runner runs it.",
+      "properties": {
+        "device": {
+          "enum": [
+            "cpu",
+            "gpu"
+          ],
+          "title": "Device",
+          "type": "string"
+        },
+        "inputs": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ScriptInput"
+          },
+          "title": "Inputs",
+          "type": "array"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "time_limit_minutes": {
+          "$ref": "#/$defs/ResolvedSetting"
+        }
+      },
+      "required": [
+        "name",
+        "text",
+        "sha256",
+        "device",
+        "time_limit_minutes"
+      ],
+      "title": "ScriptJob",
+      "type": "object"
+    },
     "StructureRecord": {
       "additionalProperties": false,
       "description": "A structure in the molecule record format (the fields of Molecule, schema_version 1)\nwithout Molecule's version 1 checks, so it may also hold a structure version 1 cannot compute,\nsuch as an empty one or one with an odd electron count. It keeps the bonds with their orders,\nand JSON writes and reads its coordinates back as the same floats. A job keeps the structure\nthe 3D editor started from in this form (core/edit_history.py), and the editor opens a .json\nfile that holds one (editor/files.py).",
@@ -391,8 +464,28 @@
       "title": "Approval Reasons",
       "type": "array"
     },
+    "approval_skipped": {
+      "anyOf": [
+        {
+          "const": "agent_script_approval_off",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Approval Skipped"
+    },
     "calculation": {
-      "$ref": "#/$defs/ResolvedCalculation"
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ResolvedCalculation"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "created_at": {
       "format": "date-time",
@@ -423,7 +516,14 @@
       "type": "string"
     },
     "molecule": {
-      "$ref": "#/$defs/Molecule"
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Molecule"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "name": {
       "title": "Name",
@@ -480,6 +580,17 @@
       "default": 1,
       "title": "Schema Version",
       "type": "integer"
+    },
+    "script": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ScriptJob"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "set_id": {
       "anyOf": [

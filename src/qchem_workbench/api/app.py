@@ -18,13 +18,14 @@ import os
 import queue
 import re
 import threading
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from fastapi import (
     APIRouter,
+    Body,
     Depends,
     FastAPI,
     Header,
@@ -49,10 +50,12 @@ from ..core.calculation import ResolvedCalculation, resolve
 from ..core.edit_history import EditHistory
 from ..core.errors import InputError, SettingError
 from ..core.ids import ID_PATTERN, is_plain_id
-from ..core.inputfile import parse_job_input
+from ..core.inputfile import JobInput, parse_job_input, script_payload
 from ..core.methods import METHODS
 from ..core.molecule import Molecule
-from ..core.result import Result, read_result
+from ..core.result import Result, is_stub, read_result
+from ..core.script import ScriptJob, resolve_script
+from ..core.script_result import ScriptResult, read_job_result
 from ..core.spectrum import UvVisDisplay
 from ..editor.errors import EditorError
 from ..editor.sessions import SessionNotFound, SessionsFull
@@ -65,7 +68,7 @@ from ..jobs.approval import (
     job_reasons,
     submission_reasons,
 )
-from ..jobs.manager import InvalidOperation, NewJob, SubmissionRequest
+from ..jobs.manager import InvalidOperation, NewJob, StateConflict, SubmissionRequest
 from ..jobs.model import ACTIVE_STATES
 from ..jobs.statemachine import CorruptJobHistory
 from ..jobs.targets import (
@@ -98,6 +101,7 @@ from ..service.audit import record_change
 from ..service.auth import TooManyCodes, UnsafeTokenFile, health_proof
 from ..service.home import default_projects_folder, default_projects_root
 from ..service.notify import KeyringUnavailable
+from ..service.policy import agent_approval_state, script_jobs_state
 from ..service.settings import Settings, SettingsError
 from ..storage.annotations import RecordTooLarge, StaleRecord, UvVisAnnotationStore
 from ..storage.base import CorruptRecord, NotFound, ProjectExists, StorageFull
@@ -112,6 +116,8 @@ from .models import (
     MAX_JOB_ID_FILTER,
     MAX_NAME_CHARS,
     MAX_TARGET_NAME_CHARS,
+    AnyResultOut,
+    ApproveIn,
     AuthAnswerIn,
     AuthPromptOut,
     AutomationCheckOut,
@@ -120,6 +126,7 @@ from .models import (
     AutomationSetupOut,
     BrowserCodeOut,
     ConnectionOut,
+    EnabledIn,
     ErrorOut,
     EventMessage,
     HealthOut,
@@ -144,6 +151,8 @@ from .models import (
     RerunIn,
     RescheduleIn,
     ResultOut,
+    ScriptResultOut,
+    ScriptSwitchesOut,
     ServiceOut,
     SetOut,
     SetPage,
@@ -360,10 +369,12 @@ def _set_out(ctx: ApiContext, record: JobSetRecord,
     views = {v.spec.job_id: v for v in ctx.manager.views(set_id=record.set_id)}
     paths = project_paths if project_paths is not None else ctx.storage.project_paths()
     names = project_names if project_names is not None else ctx.storage.project_names()
+    jobs = [job_out(views[j], ctx.storage, paths, names, {record.set_id: record.name})
+            for j in record.job_ids if j in views]
+    kind = "script" if any(j.kind == "script" for j in jobs) else "calculation"
     return SetOut(set_id=record.set_id, project_id=record.project_id, name=record.name,
                   created_at=record.created_at, route=record.route, actor=record.actor,
-                  jobs=[job_out(views[j], ctx.storage, paths, names, {record.set_id: record.name})
-                        for j in record.job_ids if j in views])
+                  kind=kind, jobs=jobs)
 
 
 def _set(ctx: ApiContext, set_id: str) -> SetOut:
@@ -554,27 +565,40 @@ def _automation_out(ctx: ApiContext, name: str, *, guard_installed: bool) -> Aut
 
 
 def _submit(ctx: ApiContext, who: Caller, *, project_id: str,
-            calculation: ResolvedCalculation, molecules: Sequence[Molecule], target: str,
-            not_before: datetime | None = None, after: Sequence[str] = (), priority: int = 0,
-            set_name: str | None = None, rerun_of: str | None = None,
-            edits: Sequence[EditHistory | None] = ()) -> SubmissionOut:
-    """edits: each molecule's history in the 3D editor, in molecule order, or none."""
+            calculation: ResolvedCalculation | None, molecules: Sequence[Molecule | None],
+            target: str, not_before: datetime | None = None, after: Sequence[str] = (),
+            priority: int = 0, set_name: str | None = None, rerun_of: str | None = None,
+            edits: Sequence[EditHistory | None] = (), names: Sequence[str] = (),
+            script: ScriptJob | None = None,
+            script_inputs: Mapping[str, bytes] | None = None) -> SubmissionOut:
+    """edits: each molecule's history in the 3D editor, in molecule order, or none. names: each
+    job's name, in molecule order; by default the molecule's name. A script submission gives
+    `script` and its input files in place of a calculation, and the job manager applies the
+    script rules (approval and the switch) to it, so a re-run gets them again."""
     _target_config(ctx, target)
     histories = list(edits) + [None] * (len(molecules) - len(edits))
     limits = ctx.settings.load().approval
     approval_reasons(who.route, molecules, target, limits)  # refuses an unknown route
     held = who.route != "interface"
+
+    def name(i: int, molecule: Molecule | None) -> str:
+        if i < len(names):
+            return names[i]
+        if molecule is None:  # the one job of a script without a molecule
+            return script.name.removesuffix(".py") if script is not None else "job"
+        return molecule.name or f"molecule-{i + 1}"
+
     try:
         views = ctx.manager.submit(SubmissionRequest(
             project_id=project_id, calculation=calculation,
-            molecules=tuple(NewJob(name=m.name or f"molecule-{i + 1}", molecule=m,
+            molecules=tuple(NewJob(name=name(i, m), molecule=m,
                                    approval_reasons=job_reasons(m, target, limits) if held else (),
                                    edit=histories[i])
                             for i, m in enumerate(molecules)),
             route=who.route, target=target, actor=who.actor, set_name=set_name,
             not_before=_aware(not_before), priority=priority, after=tuple(after),
             submission_reasons=submission_reasons(len(molecules), limits) if held else (),
-            rerun_of=rerun_of))
+            rerun_of=rerun_of, script=script, script_inputs=dict(script_inputs or {})))
     except ValidationError as exc:  # a job record built from the request's values
         raise _invalid(exc) from exc
     waiting = [v for v in views if v.status.approval == "pending"]
@@ -620,7 +644,15 @@ def service_status(ctx: Ctx, who: Who) -> ServiceOut:
                       storage_problem=ctx.manager.storage_problem,
                       rebuilding_index=ctx.rebuilding_index,
                       unavailable_targets=ctx.manager.unavailable_targets(),
-                      default_projects_folder=str(default_projects_folder()))
+                      default_projects_folder=str(default_projects_folder()),
+                      scripts=_script_switches(ctx))
+
+
+def _script_switches(ctx: ApiContext) -> ScriptSwitchesOut:
+    settings = ctx.settings.load()
+    return ScriptSwitchesOut(script_jobs=script_jobs_state(settings, ctx.policy),
+                             agent_script_approval=agent_approval_state(settings, ctx.policy),
+                             policy_problem=ctx.policy_problem)
 
 
 @router.post("/service/stop", response_model=StopOut, status_code=202,
@@ -630,14 +662,25 @@ def service_stop(ctx: Ctx, who: Who) -> StopOut:
     return StopOut(stopping=True)
 
 
+BROWSER_CODE_WITH_ACTOR = ("A request with an actor label cannot sign a browser in, because the "
+                           "workbench window is the researcher's own. Run qcw open without an "
+                           "actor label (unset QCW_ACTOR).")
+
+
 @router.post("/auth/browser-code", response_model=BrowserCodeOut,
              responses=errors(403, 409, 507))
 def browser_code(ctx: Ctx, who: Who,
                  next_path: Annotated[str, Query(alias="next", max_length=2048,
                                                  pattern=r"^/([^/\\].*)?$")] = "/",
                  ) -> BrowserCodeOut:
+    """Write a one-time sign-in page for the browser and return its path. 403 for a request
+    with an actor label, because a browser session is the researcher's own: an agent that
+    holds the token never signs a browser in. A session keeps the actor label of the session
+    that asked for its code (SessionGrant), so a label is never lost on the way."""
+    if who.actor is not None:
+        raise HTTPException(403, BROWSER_CODE_WITH_ACTOR)
     try:
-        code = ctx.credentials.issue_code()
+        code = ctx.credentials.issue_code(issued_by_actor=who.session_issued_by_actor)
     except TooManyCodes as error:
         raise HTTPException(409, str(error)) from None
     try:
@@ -734,7 +777,13 @@ def submit(body: SubmissionIn, ctx: Ctx, who: Who) -> SubmissionOut:
     project = ctx.storage.find_project(body.project)
     # Without a base folder, the input's xyz_file entries are matched only against the files
     # sent with it: the service never opens a file that a caller names.
-    job = parse_job_input(body.input_toml, Path("the job input"), files=body.files)
+    job = parse_job_input(body.input_toml, Path("the job input"), files=body.files,
+                          script_files=body.script_files)
+    if job.script is not None:
+        return _submit_script(ctx, who, body, project.record.project_id, job)
+    if body.script_files:
+        raise InputError("script_files are sent only with a job input that has a [script] "
+                         "table, and this one has [calculation]")
     request = job.calculation
     if body.device is not None:
         request = request.model_copy(update={"device": body.device})
@@ -758,6 +807,26 @@ def submit(body: SubmissionIn, ctx: Ctx, who: Who) -> SubmissionOut:
                    edits=[m.edit_history() for m in job.molecules])
 
 
+def _submit_script(ctx: ApiContext, who: Caller, body: SubmissionIn, project_id: str,
+                   job: JobInput) -> SubmissionOut:
+    """Submit the [script] table of a job input: the script and its inputs from the body's
+    script_files, one job per molecule, or one job without a molecule when it names none."""
+    request = job.script
+    if body.device is not None:
+        if body.device not in ("cpu", "gpu"):
+            raise InputError(f"a script job runs on cpu or gpu, so the device {body.device} "
+                             "does not apply to it")
+        request = request.model_copy(update={"device": body.device})
+    text, inputs = script_payload(job)
+    script = resolve_script(request, text, inputs)
+    molecules: list[Molecule | None] = list(build_molecules(job)) or [None]
+    return _submit(ctx, who, project_id=project_id, calculation=None, molecules=molecules,
+                   target=body.target, not_before=body.not_before, after=body.after,
+                   priority=body.priority, set_name=body.set_name,
+                   edits=[m.edit_history() for m in job.molecules], script=script,
+                   script_inputs=inputs)
+
+
 @router.get("/jobs", response_model=JobPage, responses=errors(404))
 def list_jobs(ctx: Ctx, who: Who,
               project: Annotated[str | None, Query(max_length=MAX_NAME_CHARS)] = None,
@@ -775,8 +844,8 @@ def list_jobs(ctx: Ctx, who: Who,
                   "job_id."))] = "newest",
               q: Annotated[str | None, Query(min_length=1, max_length=MAX_NAME_CHARS,
                                              description=(
-                  "Only jobs whose name, molecule name, molecular formula or job ID contains "
-                  "this text, ignoring case. % and _ match themselves."))] = None,
+                  "Only jobs whose name, molecule name, molecular formula, script name or job "
+                  "ID contains this text, ignoring case. % and _ match themselves."))] = None,
               job_id: Annotated[list[Id] | None, Query(max_length=MAX_JOB_ID_FILTER,
                                                        description=(
                   "Only these jobs; repeat the parameter for each, at most 100. A command that "
@@ -800,13 +869,21 @@ def show_job(job_id: str, ctx: Ctx, who: Who) -> JobOut:
     return _job(ctx, job_id)
 
 
-@router.get("/jobs/{job_id}/result", response_model=ResultOut,
+@router.get("/jobs/{job_id}/result", response_model=AnyResultOut,
             responses=errors(404, 409, validates=False))
-def job_result(job_id: str, ctx: Ctx, who: Who) -> ResultOut:
-    """A finished job's result with its summary. The provenance carries the molecule's history in
-    the 3D editor from the job's record (provenance.edit), which the result file does not hold."""
+def job_result(job_id: str, ctx: Ctx, who: Who) -> ResultOut | ScriptResultOut:
+    """A finished job's result, by its kind. A calculation's result (kind calculation) comes
+    with its summary, and its provenance carries the molecule's history in the 3D editor from
+    the job's record (provenance.edit), which the result file does not hold. A script job's
+    result (kind script) carries the trust label "Computed by your script". 409 before the job
+    has finished."""
+    spec = ctx.storage.spec(_checked_id(job_id, "job"))
+    notes = [u.note for u in spec.unvalidated_notes()]
+    if spec.script is not None:
+        script_result = finished_script_result(ctx, job_id)
+        return ScriptResultOut(job_id=job_id, unvalidated_notes=notes,
+                               stand_in=is_stub(script_result), result=script_result)
     result = finished_result(ctx, job_id)
-    notes = [u.note for u in ctx.storage.spec(job_id).unvalidated_notes()]
     return ResultOut(job_id=job_id,
                      summary=result_summary(result, uv_vis_display(ctx, job_id), notes),
                      result=result)
@@ -839,16 +916,39 @@ def with_job_record(ctx: ApiContext, job_id: str, result: Result) -> Result:
 def finished_result(ctx: ApiContext, job_id: str) -> Result:
     """The result of a finished job, as with_job_record serves it; 404 for an unknown job, 409
     when it has not finished or its result file cannot be read."""
-    status = ctx.storage.status(_checked_id(job_id, "job"))
+    spec = ctx.storage.spec(_checked_id(job_id, "job"))
+    if spec.script is not None:
+        raise InvalidOperation(f"job {job_id} ran the script {spec.script.name}, and this route "
+                               "serves only the result of a calculation")
+    return with_job_record(ctx, job_id, _read_finished(ctx, job_id, read_result))
+
+
+def finished_script_result(ctx: ApiContext, job_id: str) -> ScriptResult:
+    """The result of a finished script job; 404 for an unknown job, 409 for a calculation, a
+    job that has not finished, or a result file that cannot be read."""
+    spec = ctx.storage.spec(_checked_id(job_id, "job"))
+    if spec.script is None:
+        raise InvalidOperation(f"job {job_id} ran a calculation, and this route serves only "
+                               "the result of a script job")
+    result = _read_finished(ctx, job_id, read_job_result)
+    if not isinstance(result, ScriptResult):
+        raise InvalidOperation(f"the result file of job {job_id} holds a calculation's result, "
+                               "and the job ran a script")
+    return result
+
+
+def _read_finished(ctx: ApiContext, job_id: str, read: Any) -> Any:
+    """The result file of a finished job, read with `read`; 409 when the job has not finished
+    or the file cannot be read."""
+    status = ctx.storage.status(job_id)
     if status.state != JobState.FINISHED:
         raise InvalidOperation(f"job {job_id} has no result (it is {status.state})")
     path = ctx.storage.bundle_dir(job_id) / OUTPUT_DIR / RESULT_FILE
     try:
-        result = read_result(path)
+        return read(path)
     except (OSError, ValueError) as exc:  # removed or edited after the job settled
         raise InvalidOperation(f"the result file of job {job_id} cannot be read ({path}: "
                                f"{type(exc).__name__}: {exc})") from exc
-    return with_job_record(ctx, job_id, result)
 
 
 @router.post("/jobs/{job_id}/cancel", response_model=JobOut,
@@ -888,6 +988,17 @@ def reschedule_job(job_id: str, body: RescheduleIn, ctx: Ctx, who: Who) -> JobOu
              responses=errors(403, 404, 409, 413, 507))
 def rerun_job(job_id: str, body: RerunIn, ctx: Ctx, who: Who) -> SubmissionOut:
     spec = ctx.storage.spec(_checked_id(job_id, "job"))
+    if spec.script is not None:
+        # The same script and inputs, under the script rules that hold now: an agent's re-run
+        # waits for approval, and none is accepted while script jobs are switched off.
+        try:
+            inputs = ctx.storage.script_inputs(job_id)
+        except ValueError as exc:
+            raise InvalidOperation(f"job {job_id} cannot run again: {exc}") from exc
+        return _submit(ctx, who, project_id=spec.project_id, calculation=None,
+                       molecules=[spec.molecule], names=[spec.name],
+                       target=body.target or spec.target, rerun_of=job_id, edits=[spec.edit],
+                       script=spec.script, script_inputs=inputs)
     molecule = spec.molecule.model_copy(update={"name": spec.name})
     return _submit(ctx, who, project_id=spec.project_id, calculation=spec.calculation,
                    molecules=[molecule], target=body.target or spec.target, rerun_of=job_id,
@@ -1329,22 +1440,111 @@ def list_approvals(ctx: Ctx, who: Who) -> list[JobOut]:
                      and not v.status.cancel_requested], ctx.storage)
 
 
+AGENT_APPROVAL_OFF_REFUSED = (
+    "Only the researcher, in the workbench window and without an actor label, can turn off the "
+    "approval of scripts that agents submit; run qcw open to open the window. Any credential "
+    "can turn it on.")
+AGENT_APPROVAL_FORCED = ("The administrator of this computer requires the approval of scripts "
+                         "that agents submit, so it cannot be turned off.")
+
+
+def _check_agent_approval_off(ctx: ApiContext, who: Caller) -> None:
+    """Refuse to turn the approval of agent scripts off for any request but the researcher's
+    own in the workbench window: 403 for the token, for a request with an actor label and for a
+    session signed in through a labelled request, so an agent-labelled request never turns off
+    the approval of scripts, and 409 while the policy file
+    requires the approval."""
+    if (who.scope != "browser" or who.actor is not None
+            or who.session_issued_by_actor is not None):
+        raise HTTPException(403, AGENT_APPROVAL_OFF_REFUSED)
+    if ctx.policy.agent_script_approval:
+        raise StateConflict(AGENT_APPROVAL_FORCED, "agent_script_approval_forced_by_policy")
+
+
+def _set_agent_approval(ctx: ApiContext, who: Caller, enabled: bool) -> None:
+    ctx.settings.update(agent_script_approval=enabled)
+    record_change(ctx.home.changes, route=who.route, actor=who.actor,
+                  kind="agent-script-approval", data={"enabled": enabled})
+
+
+def _stop_asking(ctx: ApiContext, who: Caller, body: ApproveIn | None):
+    """The change an approval makes with stop_asking_for_agent_scripts, checked before the job
+    is approved; None without it. The manager runs it under its lock after it finds the job
+    waiting, so a refused or failed change approves nothing (JobManager.approve)."""
+    if body is None or not body.stop_asking_for_agent_scripts:
+        return None
+    _check_agent_approval_off(ctx, who)
+    return lambda: _set_agent_approval(ctx, who, False)
+
+
+APPROVE_BODY = Body(description=(
+    "Optional. stop_asking_for_agent_scripts true also turns the approval of scripts that agents "
+    "submit off."))
+
+
 @router.post("/approvals/{job_id}/approve", response_model=JobOut,
-             responses=browser_errors(404, 409, 507, validates=False))
-def approve_job(job_id: str, ctx: Ctx, who: Browser) -> JobOut:
-    """Approve a job that waits for approval. Browser session only."""
-    view = ctx.manager.approve(_checked_id(job_id, "job"), route=who.route, actor=who.actor)
+             responses=browser_errors(404, 409, 507))
+def approve_job(job_id: str, ctx: Ctx, who: Browser,
+                body: Annotated[ApproveIn | None, APPROVE_BODY] = None) -> JobOut:
+    """Approve a job that waits for approval. Browser session only. With
+    stop_asking_for_agent_scripts the approval of agent scripts is turned off as well, or the
+    request is refused and nothing is approved (403 with an actor label, 409 while the policy
+    file requires the approval)."""
+    job_id = _checked_id(job_id, "job")
+    view = ctx.manager.approve(job_id, route=who.route, actor=who.actor,
+                               before=_stop_asking(ctx, who, body))
     return job_out(view, ctx.storage)
 
 
 @router.post("/approvals/submissions/{submission_id}/approve", response_model=list[JobOut],
-             responses=browser_errors(404, 507, validates=False))
-def approve_submission(submission_id: str, ctx: Ctx, who: Browser) -> list[JobOut]:
+             responses=browser_errors(404, 409, 507))
+def approve_submission(submission_id: str, ctx: Ctx, who: Browser,
+                       body: Annotated[ApproveIn | None, APPROVE_BODY] = None) -> list[JobOut]:
     """Approve every job of one submission that still waits for approval, and return them in
-    submission order. 404 when no job of the submission waits. Browser session only."""
-    views = ctx.manager.approve_submission(_checked_id(submission_id, "submission"),
-                                           route=who.route, actor=who.actor)
+    submission order. 404 when no job of the submission waits. Browser session only.
+    stop_asking_for_agent_scripts works as on POST /approvals/{job_id}/approve."""
+    submission_id = _checked_id(submission_id, "submission")
+    views = ctx.manager.approve_submission(submission_id, route=who.route, actor=who.actor,
+                                           before=_stop_asking(ctx, who, body))
     return job_outs(views, ctx.storage)
+
+
+SCRIPT_JOBS_ON_REFUSED = ("Only the researcher, in the workbench window, can switch script "
+                          "jobs on; run qcw open to open the window. Any credential can switch "
+                          "them off.")
+SCRIPT_JOBS_OFF_BY_POLICY = ("The administrator of this computer switched script jobs off, so "
+                             "they cannot be switched on.")
+
+
+@router.put("/settings/script-jobs", response_model=ScriptSwitchesOut,
+            responses=errors(403, 409, 413, 507))
+def set_script_jobs(body: EnabledIn, ctx: Ctx, who: Who) -> ScriptSwitchesOut:
+    """Switch script jobs on or off. Any credential may switch them off. Only a browser session
+    may switch them on (403 otherwise), and not while the administrator's policy file switches
+    them off (409, script_jobs_off_by_policy). While they are off, a script submission is
+    refused and a queued script job waits; a running one continues."""
+    if body.enabled:
+        if who.scope != "browser":
+            raise HTTPException(403, SCRIPT_JOBS_ON_REFUSED)
+        if not ctx.policy.script_jobs:
+            raise StateConflict(SCRIPT_JOBS_OFF_BY_POLICY, "script_jobs_off_by_policy")
+    ctx.settings.update(script_jobs=body.enabled)
+    record_change(ctx.home.changes, route=who.route, actor=who.actor, kind="script-jobs",
+                  data={"enabled": body.enabled})
+    return _script_switches(ctx)
+
+
+@router.put("/settings/agent-script-approval", response_model=ScriptSwitchesOut,
+            responses=errors(403, 409, 413, 507))
+def set_agent_script_approval(body: EnabledIn, ctx: Ctx, who: Who) -> ScriptSwitchesOut:
+    """Turn the approval of scripts that agents submit on or off. Any credential may turn it
+    on. Only a browser session without an actor label may turn it off (403 otherwise), and not
+    while the administrator's policy file requires it (409,
+    agent_script_approval_forced_by_policy)."""
+    if not body.enabled:
+        _check_agent_approval_off(ctx, who)
+    _set_agent_approval(ctx, who, body.enabled)
+    return _script_switches(ctx)
 
 
 @router.post("/submissions/{submission_id}/cancel-waiting", response_model=list[JobOut],
@@ -1498,6 +1698,8 @@ def _add_error_handlers(app: FastAPI) -> None:
         async def handle(request, exc, status=status, reason=reason):
             if status >= 500:
                 log.error("%s %s: %s", request.method, request.url.path, exc)
+            if isinstance(exc, StateConflict):
+                reason = exc.reason
             return _error(str(exc), status, reason)
         app.add_exception_handler(exc_type, handle)
 
@@ -1665,7 +1867,7 @@ def _drop_unreachable_validation(app: FastAPI, document: dict[str, Any]) -> None
     for route in _api_routes(app.routes):
         if 422 not in route.responses:
             for method in route.methods:
-                operation = document["paths"].get(route.path, {}).get(method.lower())
+                operation = document["paths"].get(route.path_format, {}).get(method.lower())
                 if operation is not None:
                     operation["responses"].pop("422", None)
     # Their schemas go too once no route refers to them: every declared 422 is ErrorOut.
@@ -1713,6 +1915,7 @@ def create_app(ctx: ApiContext | None) -> FastAPI:
     from .molecules import add_handlers as add_molecule_handlers
     from .molecules import router as molecules_router
     from .results import router as results_router
+    from .scripts import router as scripts_router
     from .sets import router as sets_router
 
     add_molecule_handlers(app)
@@ -1720,6 +1923,7 @@ def create_app(ctx: ApiContext | None) -> FastAPI:
     app.include_router(molecules_router)
     app.include_router(sets_router)
     app.include_router(results_router)
+    app.include_router(scripts_router)
     app.include_router(admin_router)
     app.include_router(webapp_router)
     _published_openapi(app)

@@ -36,6 +36,11 @@
             "title": "Max Jobs Per Submission",
             "type": "integer"
           },
+          "scripts_from_cli": {
+            "default": false,
+            "title": "Scripts From Cli",
+            "type": "boolean"
+          },
           "targets_requiring_approval": {
             "default": [],
             "items": {
@@ -49,6 +54,19 @@
           }
         },
         "title": "ApprovalLimits",
+        "type": "object"
+      },
+      "ApproveIn": {
+        "additionalProperties": false,
+        "properties": {
+          "stop_asking_for_agent_scripts": {
+            "default": false,
+            "description": "True turns the approval of scripts that agents submit off together with this approval, as PUT /settings/agent-script-approval with enabled false does: refused with 403 for a request with an actor label and 409 while the administrator's policy file requires the approval, and then nothing is approved.",
+            "title": "Stop Asking For Agent Scripts",
+            "type": "boolean"
+          }
+        },
+        "title": "ApproveIn",
         "type": "object"
       },
       "ArchiveLinkOut": {
@@ -1527,6 +1545,20 @@
         "title": "EmailSettings",
         "type": "object"
       },
+      "EnabledIn": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "EnabledIn",
+        "type": "object"
+      },
       "EngineImage": {
         "properties": {
           "digest": {
@@ -1653,7 +1685,7 @@
         "type": "object"
       },
       "ErrorOut": {
-        "description": "Every error response: 400 bad request headers, 401 no credential, 403 refused, 404 not\nfound, 409 not possible in the current state, 413 body too large, 422 invalid input or\nsetting, 500 the service failed (the message names a stored file at fault), 503 service not\nready, settings unusable or engine unavailable, 507 storage full. A 503 or 507 also carries\nreason, so a client can tell its causes apart without reading the message.",
+        "description": "Every error response: 400 bad request headers, 401 no credential, 403 refused, 404 not\nfound, 409 not possible in the current state, 413 body too large, 422 invalid input or\nsetting, 500 the service failed (the message names a stored file at fault), 503 service not\nready, settings unusable or engine unavailable, 507 storage full. A 503 or 507 also carries\nreason, so a client can tell its causes apart without reading the message, and so does a\n409 that a setting or the administrator's policy file causes.",
         "properties": {
           "detail": {
             "title": "Detail",
@@ -1668,7 +1700,10 @@
                   "keyring_unavailable",
                   "engine_unavailable",
                   "storage_full",
-                  "editor_sessions_full"
+                  "editor_sessions_full",
+                  "agent_script_approval_forced_by_policy",
+                  "script_jobs_off",
+                  "script_jobs_off_by_policy"
                 ],
                 "type": "string"
               },
@@ -1676,7 +1711,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why a 503 or 507 happened: not_ready (the service is starting), settings_unusable (settings.json cannot be used), keyring_unavailable (the system keyring cannot store or read the SMTP password), engine_unavailable (a target's engine cannot be reached), storage_full (a disk is full), editor_sessions_full (every editor session slot holds a session used in the last 30 minutes). Absent on other errors.",
+            "description": "Why a 503 or 507 happened: not_ready (the service is starting), settings_unusable (settings.json cannot be used), keyring_unavailable (the system keyring cannot store or read the SMTP password), engine_unavailable (a target's engine cannot be reached), storage_full (a disk is full), editor_sessions_full (every editor session slot holds a session used in the last 30 minutes). Why a 409 happened: agent_script_approval_forced_by_policy (the administrator's policy file requires the approval of scripts that agents submit), script_jobs_off (a script job was submitted while script jobs are switched off in Settings or by the policy file), script_jobs_off_by_policy (the policy file switches script jobs off, so they cannot be switched on). Absent on other errors.",
             "title": "Reason"
           }
         },
@@ -2178,7 +2213,8 @@
               "target_full",
               "gpu_busy",
               "gpu_unavailable",
-              "interactive_login"
+              "interactive_login",
+              "script_jobs_off"
             ],
             "title": "Code",
             "type": "string"
@@ -3153,9 +3189,29 @@
             "title": "Approval Reasons",
             "type": "array"
           },
+          "approval_skipped": {
+            "anyOf": [
+              {
+                "const": "agent_script_approval_off",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "agent_script_approval_off: the job is a script that a request with an actor label submitted, and it started without approval because the researcher had turned the approval of agent scripts off. Null otherwise.",
+            "title": "Approval Skipped"
+          },
           "basis": {
-            "title": "Basis",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Basis"
           },
           "begin_at": {
             "anyOf": [
@@ -3264,6 +3320,15 @@
             "title": "Job Id",
             "type": "string"
           },
+          "kind": {
+            "description": "calculation: a calculation the workbench sets up (task, method and basis). script: the researcher's own PySCF script (script), whose task, method, basis and method_display are null.",
+            "enum": [
+              "calculation",
+              "script"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
           "last_confirmed_at": {
             "format": "date-time",
             "title": "Last Confirmed At",
@@ -3280,13 +3345,27 @@
             ]
           },
           "method": {
-            "title": "Method",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Method"
           },
           "method_display": {
-            "description": "The method and basis set as researchers write them: r2SCAN-3c for a composite method, B3LYP-D3(BJ)/def2-TZVP otherwise.",
-            "title": "Method Display",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The method and basis set as researchers write them: r2SCAN-3c for a composite method, B3LYP-D3(BJ)/def2-TZVP otherwise. Null for a script job.",
+            "title": "Method Display"
           },
           "name": {
             "title": "Name",
@@ -3337,10 +3416,22 @@
                 "type": "string"
               },
               {
+                "enum": [
+                  "script_exited_with_error",
+                  "script_time_limit",
+                  "script_wrote_reserved_file",
+                  "script_not_started",
+                  "device_unavailable",
+                  "gpu_unavailable",
+                  "engine_patch_record_invalid"
+                ],
+                "type": "string"
+              },
+              {
                 "type": "null"
               }
             ],
-            "description": "For a finished job whose outcome is \"failed\": the reason in the result's own failure, for example gpu_unavailable when CUDA refused the GPU before the calculation started. Null otherwise, and when the result cannot be read.",
+            "description": "For a finished job whose outcome is \"failed\": the reason in the result's own failure, for example gpu_unavailable when CUDA refused the GPU before the calculation started, or script_exited_with_error for a script job. Null otherwise, and when the result cannot be read.",
             "title": "Outcome Reason"
           },
           "position": {
@@ -3413,6 +3504,17 @@
             "title": "Route",
             "type": "string"
           },
+          "script": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScriptSummaryOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The script of a script job; null for a calculation."
+          },
           "set_id": {
             "anyOf": [
               {
@@ -3464,7 +3566,14 @@
             "type": "string"
           },
           "task": {
-            "$ref": "#/components/schemas/Task"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Task"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "unconfirmed_reason": {
             "anyOf": [
@@ -3505,6 +3614,8 @@
           "set_id",
           "set_name",
           "name",
+          "kind",
+          "script",
           "target",
           "task",
           "method",
@@ -4221,6 +4332,57 @@
         "title": "Orbitals",
         "type": "object"
       },
+      "OutputFile": {
+        "additionalProperties": false,
+        "description": "A file the script wrote, by its path relative to output/files.",
+        "properties": {
+          "bytes": {
+            "minimum": 0.0,
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "bytes",
+          "sha256"
+        ],
+        "title": "OutputFile",
+        "type": "object"
+      },
+      "OutputFileOut": {
+        "description": "A file a script job wrote, by its path relative to output/files, or its log,\nscript.log.",
+        "properties": {
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "bytes",
+          "sha256"
+        ],
+        "title": "OutputFileOut",
+        "type": "object"
+      },
       "PaperLinkOut": {
         "properties": {
           "bytes": {
@@ -4663,6 +4825,18 @@
             "title": "Measured At",
             "type": "string"
           },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The latest message a script job's script sent through qcw_script.progress (at most one every five seconds, cut to 200 characters); null for a preset job.",
+            "title": "Message"
+          },
           "rms_gradient_hartree_per_bohr": {
             "anyOf": [
               {
@@ -4676,20 +4850,21 @@
             "title": "Rms Gradient Hartree Per Bohr"
           },
           "stage": {
-            "description": "scf: the SCF on the starting structure. optimisation: the geometry optimisation; without a step, its first SCF and gradient are under way. final_scf: the SCF on the optimised structure. hessian: the Hessian of a frequency calculation. ir_intensities: the dipole derivatives that give the IR intensities. excited_states: the UV-Vis step's SCF and excited states.",
+            "description": "scf: the SCF on the starting structure. optimisation: the geometry optimisation; without a step, its first SCF and gradient are under way. final_scf: the SCF on the optimised structure. hessian: the Hessian of a frequency calculation. ir_intensities: the dipole derivatives that give the IR intensities. excited_states: the UV-Vis step's SCF and excited states. script: a script job's script is running.",
             "enum": [
               "scf",
               "optimisation",
               "final_scf",
               "hessian",
               "ir_intensities",
-              "excited_states"
+              "excited_states",
+              "script"
             ],
             "title": "Stage",
             "type": "string"
           },
           "stage_count": {
-            "description": "How many stages the job runs: 1 for a single point, 2 for an optimisation, 3 for a frequency calculation and 4 for an optimisation then frequencies, and 1 more when the job has a UV-Vis step, whose excited_states stage runs last.",
+            "description": "How many stages the job runs: 1 for a single point, 2 for an optimisation, 3 for a frequency calculation and 4 for an optimisation then frequencies, and 1 more when the job has a UV-Vis step, whose excited_states stage runs last. A script job has 1 stage, script.",
             "title": "Stage Count",
             "type": "integer"
           },
@@ -5423,6 +5598,177 @@
         "title": "ReplayOut",
         "type": "object"
       },
+      "Reported": {
+        "additionalProperties": false,
+        "description": "The energies, structures and values the script reported, in the order it reported\nthem.",
+        "properties": {
+          "energies": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ReportedEnergy"
+            },
+            "title": "Energies",
+            "type": "array"
+          },
+          "structures": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ReportedStructure"
+            },
+            "maxItems": 100,
+            "title": "Structures",
+            "type": "array"
+          },
+          "values": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ReportedValue"
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "title": "Reported",
+        "type": "object"
+      },
+      "ReportedEnergy": {
+        "additionalProperties": false,
+        "properties": {
+          "energy_hartree": {
+            "title": "Energy Hartree",
+            "type": "number"
+          },
+          "label": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "method": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Method"
+          }
+        },
+        "required": [
+          "label",
+          "energy_hartree"
+        ],
+        "title": "ReportedEnergy",
+        "type": "object"
+      },
+      "ReportedStructure": {
+        "additionalProperties": false,
+        "description": "A structure the script reported. The result keeps any structure, including one version 1\ncannot compute (for example one with a transition metal); molecule() says whether a preset\njob can start from it.",
+        "properties": {
+          "charge": {
+            "default": 0,
+            "title": "Charge",
+            "type": "integer"
+          },
+          "coordinates_angstrom": {
+            "items": {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            "minItems": 1,
+            "title": "Coordinates Angstrom",
+            "type": "array"
+          },
+          "elements": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Elements",
+            "type": "array"
+          },
+          "label": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "multiplicity": {
+            "default": 1,
+            "minimum": 1.0,
+            "title": "Multiplicity",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "label",
+          "elements",
+          "coordinates_angstrom"
+        ],
+        "title": "ReportedStructure",
+        "type": "object"
+      },
+      "ReportedValue": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ],
+        "title": "ReportedValue",
+        "type": "object"
+      },
       "RerunIn": {
         "additionalProperties": false,
         "properties": {
@@ -5824,9 +6170,16 @@
         "type": "object"
       },
       "ResultOut": {
+        "description": "A preset calculation's result with its summary.",
         "properties": {
           "job_id": {
             "title": "Job Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "calculation",
+            "default": "calculation",
+            "title": "Kind",
             "type": "string"
           },
           "result": {
@@ -6110,6 +6463,619 @@
         "title": "ScaleFactorsOut",
         "type": "object"
       },
+      "ScriptFailure": {
+        "additionalProperties": false,
+        "description": "Why a script job failed, with the script's exit code when it ran and the last lines of\nits log (at most 20, each cut to 300 characters by the runner).",
+        "properties": {
+          "exit_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit Code"
+          },
+          "log_tail": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Log Tail",
+            "type": "array"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "script_exited_with_error",
+              "script_time_limit",
+              "script_wrote_reserved_file",
+              "script_not_started",
+              "device_unavailable",
+              "gpu_unavailable",
+              "engine_patch_record_invalid"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "message"
+        ],
+        "title": "ScriptFailure",
+        "type": "object"
+      },
+      "ScriptFilesOut": {
+        "properties": {
+          "files": {
+            "description": "The files the script wrote, as its result lists them, then script.log, the script's output, when the job folder holds it. GET /jobs/{job_id}/files/{path} downloads each.",
+            "items": {
+              "$ref": "#/components/schemas/OutputFileOut"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "trust_label": {
+            "const": "Computed by your script",
+            "default": "Computed by your script",
+            "title": "Trust Label",
+            "type": "string"
+          },
+          "unvalidated_notes": {
+            "description": "The notes of the job's unvalidated capabilities, as on GET /jobs/{job_id}/result.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Unvalidated Notes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "job_id",
+          "unvalidated_notes",
+          "files"
+        ],
+        "title": "ScriptFilesOut",
+        "type": "object"
+      },
+      "ScriptInput": {
+        "additionalProperties": false,
+        "description": "One input file of a script job, recorded by its size and hash.",
+        "properties": {
+          "bytes": {
+            "minimum": 0.0,
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "bytes",
+          "sha256"
+        ],
+        "title": "ScriptInput",
+        "type": "object"
+      },
+      "ScriptOut": {
+        "description": "A script job's script, with its input files by size and SHA-256.",
+        "properties": {
+          "device": {
+            "enum": [
+              "cpu",
+              "gpu"
+            ],
+            "title": "Device",
+            "type": "string"
+          },
+          "inputs": {
+            "items": {
+              "$ref": "#/components/schemas/ScriptInput"
+            },
+            "title": "Inputs",
+            "type": "array"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "time_limit_minutes": {
+            "title": "Time Limit Minutes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "job_id",
+          "name",
+          "text",
+          "sha256",
+          "device",
+          "time_limit_minutes",
+          "inputs"
+        ],
+        "title": "ScriptOut",
+        "type": "object"
+      },
+      "ScriptProvenance": {
+        "additionalProperties": false,
+        "properties": {
+          "actor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor"
+          },
+          "device": {
+            "anyOf": [
+              {
+                "enum": [
+                  "cpu",
+                  "gpu"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device"
+          },
+          "engine_patches": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/EnginePatch"
+            },
+            "title": "Engine Patches",
+            "type": "array"
+          },
+          "engine_versions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Engine Versions",
+            "type": "object"
+          },
+          "finished_at": {
+            "format": "date-time",
+            "title": "Finished At",
+            "type": "string"
+          },
+          "gpu": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GpuInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gpu_mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "normal",
+                  "synchronous"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gpu Mode"
+          },
+          "image": {
+            "$ref": "#/components/schemas/EngineImage"
+          },
+          "inputs": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ScriptInput"
+            },
+            "title": "Inputs",
+            "type": "array"
+          },
+          "memory": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngineMemory"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "molecule_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Molecule Hash"
+          },
+          "network": {
+            "const": "none",
+            "default": "none",
+            "title": "Network",
+            "type": "string"
+          },
+          "python_packages": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Python Packages",
+            "type": "object"
+          },
+          "python_version": {
+            "title": "Python Version",
+            "type": "string"
+          },
+          "route": {
+            "enum": [
+              "cli",
+              "interface"
+            ],
+            "title": "Route",
+            "type": "string"
+          },
+          "script": {
+            "$ref": "#/components/schemas/ScriptInput"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          },
+          "time_limit_minutes": {
+            "minimum": 1.0,
+            "title": "Time Limit Minutes",
+            "type": "integer"
+          },
+          "workbench_version": {
+            "title": "Workbench Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workbench_version",
+          "engine_versions",
+          "python_packages",
+          "python_version",
+          "image",
+          "device",
+          "gpu",
+          "gpu_mode",
+          "memory",
+          "script",
+          "molecule_hash",
+          "time_limit_minutes",
+          "target",
+          "route",
+          "actor",
+          "started_at",
+          "finished_at"
+        ],
+        "title": "ScriptProvenance",
+        "type": "object"
+      },
+      "ScriptResult": {
+        "additionalProperties": false,
+        "properties": {
+          "exit_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit Code"
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScriptFailure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "files": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/OutputFile"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "script",
+            "default": "script",
+            "title": "Kind",
+            "type": "string"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/ScriptProvenance"
+          },
+          "reported": {
+            "$ref": "#/components/schemas/Reported",
+            "default": {
+              "energies": [],
+              "structures": [],
+              "values": []
+            }
+          },
+          "result_id": {
+            "title": "Result Id",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "completed",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "warnings": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "result_id",
+          "job_id",
+          "status",
+          "exit_code",
+          "provenance"
+        ],
+        "title": "ScriptResult",
+        "type": "object"
+      },
+      "ScriptResultOut": {
+        "description": "A script job's result: how the script ended, the energies, structures and values it\nreported, the files it wrote and the provenance of the run. The workbench makes no claim\nabout a script's method or its results, so every place that shows one carries\ntrust_label.",
+        "properties": {
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "script",
+            "default": "script",
+            "title": "Kind",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/ScriptResult"
+          },
+          "stand_in": {
+            "description": "True when the demonstration target's stub engine wrote the result: no script was run, and its energy, structure and file are stand-ins.",
+            "title": "Stand In",
+            "type": "boolean"
+          },
+          "trust_label": {
+            "const": "Computed by your script",
+            "default": "Computed by your script",
+            "title": "Trust Label",
+            "type": "string"
+          },
+          "unvalidated_notes": {
+            "description": "The notes of the job's unvalidated capabilities, such as \"Your own scripts are unvalidated. Please check your work.\" (docs/validation-status.md).",
+            "items": {
+              "type": "string"
+            },
+            "title": "Unvalidated Notes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "job_id",
+          "unvalidated_notes",
+          "stand_in",
+          "result"
+        ],
+        "title": "ScriptResultOut",
+        "type": "object"
+      },
+      "ScriptSummaryOut": {
+        "description": "The script of a script job: its name, hash, device, input files and time limit.",
+        "properties": {
+          "device": {
+            "enum": [
+              "cpu",
+              "gpu"
+            ],
+            "title": "Device",
+            "type": "string"
+          },
+          "inputs": {
+            "description": "The names of the script's input files, in order.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Inputs",
+            "type": "array"
+          },
+          "name": {
+            "description": "The script's file name, ending in .py.",
+            "title": "Name",
+            "type": "string"
+          },
+          "sha256": {
+            "description": "The SHA-256 of the script's text as UTF-8.",
+            "title": "Sha256",
+            "type": "string"
+          },
+          "time_limit_minutes": {
+            "description": "The time after which the workbench stops the script.",
+            "title": "Time Limit Minutes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "sha256",
+          "device",
+          "inputs",
+          "time_limit_minutes"
+        ],
+        "title": "ScriptSummaryOut",
+        "type": "object"
+      },
+      "ScriptSwitchesOut": {
+        "description": "The settings for script jobs as they apply now, after the administrator's policy file.",
+        "properties": {
+          "agent_script_approval": {
+            "description": "on: a script that a request with an actor label submits waits for the researcher's approval. off: the researcher turned that approval off. forced_by_policy: the administrator's policy file requires it, whatever the researcher's setting says.",
+            "enum": [
+              "on",
+              "off",
+              "forced_by_policy"
+            ],
+            "title": "Agent Script Approval",
+            "type": "string"
+          },
+          "policy_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the administrator's policy file could not be used, in which case the workbench applies every restriction the file can make; null when it was read or is absent.",
+            "title": "Policy Problem"
+          },
+          "script_jobs": {
+            "description": "on: script jobs are accepted and run. off: the researcher switched them off in Settings. off_by_policy: the administrator's policy file switches them off, whatever the researcher's setting says. While they are off, a script submission is refused with 409 and a queued script job waits; a running one continues.",
+            "enum": [
+              "on",
+              "off",
+              "off_by_policy"
+            ],
+            "title": "Script Jobs",
+            "type": "string"
+          }
+        },
+        "required": [
+          "script_jobs",
+          "agent_script_approval",
+          "policy_problem"
+        ],
+        "title": "ScriptSwitchesOut",
+        "type": "object"
+      },
+      "ScriptTemplateOut": {
+        "description": "A starter template for a script job, made from a preset (script_templates/).",
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "device": {
+            "enum": [
+              "cpu",
+              "gpu"
+            ],
+            "title": "Device",
+            "type": "string"
+          },
+          "file_name": {
+            "description": "The name the template is saved under, such as single_point.py.",
+            "title": "File Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "needs_structure": {
+            "description": "True when the script reads the job's structure, so the job needs a molecule.",
+            "title": "Needs Structure",
+            "type": "boolean"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "description",
+          "file_name",
+          "text",
+          "needs_structure",
+          "device"
+        ],
+        "title": "ScriptTemplateOut",
+        "type": "object"
+      },
       "ServiceOut": {
         "properties": {
           "code_dir": {
@@ -6141,6 +7107,10 @@
           "reconciled": {
             "title": "Reconciled",
             "type": "boolean"
+          },
+          "scripts": {
+            "$ref": "#/components/schemas/ScriptSwitchesOut",
+            "description": "The settings for script jobs as they apply now, after the policy file."
           },
           "sleep": {
             "title": "Sleep",
@@ -6191,7 +7161,8 @@
           "storage_problem",
           "rebuilding_index",
           "unavailable_targets",
-          "default_projects_folder"
+          "default_projects_folder",
+          "scripts"
         ],
         "title": "ServiceOut",
         "type": "object"
@@ -6262,6 +7233,15 @@
             "title": "Jobs",
             "type": "array"
           },
+          "kind": {
+            "description": "script when the set's jobs run a script, which has no energy comparison; calculation otherwise.",
+            "enum": [
+              "calculation",
+              "script"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -6290,6 +7270,7 @@
           "created_at",
           "route",
           "actor",
+          "kind",
           "jobs"
         ],
         "title": "SetOut",
@@ -6341,7 +7322,7 @@
             "title": "Actor"
           },
           "calculations": {
-            "description": "The different calculations of the set's jobs, every job counted, in the order of submission.",
+            "description": "The different calculations of the set's jobs, every job counted, in the order of submission; empty for a set of script jobs.",
             "items": {
               "$ref": "#/components/schemas/SetCalculation"
             },
@@ -6357,6 +7338,15 @@
             "description": "How many jobs the set holds, matching or not.",
             "title": "Job Count",
             "type": "integer"
+          },
+          "kind": {
+            "description": "script when the set's jobs run a script, which has no energy comparison; calculation otherwise.",
+            "enum": [
+              "calculation",
+              "script"
+            ],
+            "title": "Kind",
+            "type": "string"
           },
           "members": {
             "anyOf": [
@@ -6418,6 +7408,7 @@
           "created_at",
           "route",
           "actor",
+          "kind",
           "job_count",
           "state_counts",
           "not_minimum",
@@ -6431,11 +7422,17 @@
       "Settings": {
         "additionalProperties": false,
         "properties": {
+          "agent_script_approval": {
+            "default": true,
+            "title": "Agent Script Approval",
+            "type": "boolean"
+          },
           "approval": {
             "$ref": "#/components/schemas/ApprovalLimits",
             "default": {
               "max_atoms": 50,
               "max_jobs_per_submission": 20,
+              "scripts_from_cli": false,
               "targets_requiring_approval": []
             }
           },
@@ -6485,6 +7482,11 @@
             "default": 1,
             "title": "Schema Version",
             "type": "integer"
+          },
+          "script_jobs": {
+            "default": true,
+            "title": "Script Jobs",
+            "type": "boolean"
           },
           "start_mode": {
             "default": "none",
@@ -7507,6 +8509,21 @@
             "minLength": 1,
             "title": "Project",
             "type": "string"
+          },
+          "script_files": {
+            "additionalProperties": {
+              "contentEncoding": "base64",
+              "maxLength": 13981016,
+              "type": "string"
+            },
+            "description": "A script job's script and input files, each keyed by the file name the [script] table gives (file and inputs) and sent as base64 text: at most 21 files, the script up to 256 KiB and the inputs up to 10 MiB together. Names are 1 to 100 letters, digits, '.', '_' or '-', starting with a letter or digit.",
+            "maxProperties": 21,
+            "propertyNames": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$",
+              "type": "string"
+            },
+            "title": "Script Files",
+            "type": "object"
           },
           "set_name": {
             "anyOf": [
@@ -8752,7 +9769,7 @@
     },
     "/api/v1/approvals/submissions/{submission_id}/approve": {
       "post": {
-        "description": "Approve every job of one submission that still waits for approval, and return them in\nsubmission order. 404 when no job of the submission waits. Browser session only.",
+        "description": "Approve every job of one submission that still waits for approval, and return them in\nsubmission order. 404 when no job of the submission waits. Browser session only.\nstop_asking_for_agent_scripts works as on POST /approvals/{job_id}/approve.",
         "operationId": "approve_submission",
         "parameters": [
           {
@@ -8803,6 +9820,24 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ApproveIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Optional. stop_asking_for_agent_scripts true also turns the approval of scripts that agents submit off.",
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {
@@ -8858,6 +9893,16 @@
             },
             "description": "A project, job, job set, target or editor session named in the request does not exist."
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The operation is not possible in the current state, or the project already exists."
+          },
           "413": {
             "content": {
               "application/json": {
@@ -8867,6 +9912,16 @@
               }
             },
             "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request, its job input, a structure or a setting is not valid."
           },
           "500": {
             "content": {
@@ -8909,7 +9964,7 @@
     },
     "/api/v1/approvals/{job_id}/approve": {
       "post": {
-        "description": "Approve a job that waits for approval. Browser session only.",
+        "description": "Approve a job that waits for approval. Browser session only. With\nstop_asking_for_agent_scripts the approval of agent scripts is turned off as well, or the\nrequest is refused and nothing is approved (403 with an actor label, 409 while the policy\nfile requires the approval).",
         "operationId": "approve_job",
         "parameters": [
           {
@@ -8960,6 +10015,24 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ApproveIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Optional. stop_asking_for_agent_scripts true also turns the approval of scripts that agents submit off.",
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {
@@ -9030,6 +10103,16 @@
               }
             },
             "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request, its job input, a structure or a setting is not valid."
           },
           "500": {
             "content": {
@@ -9235,6 +10318,7 @@
     },
     "/api/v1/auth/browser-code": {
       "post": {
+        "description": "Write a one-time sign-in page for the browser and return its path. 403 for a request\nwith an actor label, because a browser session is the researcher's own: an agent that\nholds the token never signs a browser in. A session keeps the actor label of the session\nthat asked for its code (SessionGrant), so a label is never lost on the way.",
         "operationId": "browser_code",
         "parameters": [
           {
@@ -12103,7 +13187,7 @@
             }
           },
           {
-            "description": "Only jobs whose name, molecule name, molecular formula or job ID contains this text, ignoring case. % and _ match themselves.",
+            "description": "Only jobs whose name, molecule name, molecular formula, script name or job ID contains this text, ignoring case. % and _ match themselves.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -12118,7 +13202,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Only jobs whose name, molecule name, molecular formula or job ID contains this text, ignoring case. % and _ match themselves.",
+              "description": "Only jobs whose name, molecule name, molecular formula, script name or job ID contains this text, ignoring case. % and _ match themselves.",
               "title": "Q"
             }
           },
@@ -12393,7 +13477,7 @@
             }
           },
           {
-            "description": "Only jobs whose name, molecule name, molecular formula or job ID contains this text, ignoring case. % and _ match themselves.",
+            "description": "Only jobs whose name, molecule name, molecular formula, script name or job ID contains this text, ignoring case. % and _ match themselves.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -12408,7 +13492,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Only jobs whose name, molecule name, molecular formula or job ID contains this text, ignoring case. % and _ match themselves.",
+              "description": "Only jobs whose name, molecule name, molecular formula, script name or job ID contains this text, ignoring case. % and _ match themselves.",
               "title": "Q"
             }
           },
@@ -12867,6 +13951,308 @@
           }
         ],
         "summary": "Cancel Job"
+      }
+    },
+    "/api/v1/jobs/{job_id}/files": {
+      "get": {
+        "description": "The files a finished script job wrote, as its result lists them by path, size and\nSHA-256, then the script's log, script.log. 409 for a calculation and before the job has\nfinished.",
+        "operationId": "job_files",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScriptFilesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The operation is not possible in the current state, or the project already exists."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Job Files"
+      }
+    },
+    "/api/v1/jobs/{job_id}/files/{path}": {
+      "get": {
+        "description": "One file of a finished script job, as an attachment: a path that GET\n/jobs/{job_id}/files lists, such as plots/scan.png, or script.log. 404 for any other name.\n409 when the file is missing, is reached through a symbolic link, or no longer has the size\nand SHA-256 the result records.",
+        "operationId": "job_file",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "title": "Path",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The file's bytes, as an attachment."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The operation is not possible in the current state, or the project already exists."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Job File"
       }
     },
     "/api/v1/jobs/{job_id}/ir-annotations": {
@@ -13376,7 +14762,7 @@
     },
     "/api/v1/jobs/{job_id}/paper": {
       "get": {
-        "description": "A finished job as one ZIP for a paper: the structure (XYZ), the summary (text), the full\nresult (JSON), the frequencies scaled by the factor the IR tab starts with (CSV), the measured\npeaks saved with it (JSON), the UV-Vis spectrum broadened with the saved width and shift and\nthe excited states (CSV, when the UV-Vis step finished with states), the measured UV-Vis bands\nsaved with it (JSON), METHODS.md with the methods paragraph and its numbered references, and\nREADME.txt, which says what each file holds. 409 for a job without a completed result or a\nZIP above 200 MB.",
+        "description": "A finished job as one ZIP for a paper: the structure (XYZ), the summary (text), the full\nresult (JSON), the frequencies scaled by the factor the IR tab starts with (CSV), the measured\npeaks saved with it (JSON), the UV-Vis spectrum broadened with the saved width and shift and\nthe excited states (CSV, when the UV-Vis step finished with states), the measured UV-Vis bands\nsaved with it (JSON), METHODS.md with the methods paragraph and its numbered references, and\nREADME.txt, which says what each file holds. For a script job the ZIP holds one folder with\nthe script, its input files, its structure, the output files its result lists, its log, its\nresult (JSON) and README.txt with the label \"Computed by your script\", the job's notes, the\nmethods sentence and a docker run line for the same engine image; an output file is read\nonly while its size and SHA-256 match the result's record, and never through a link. 409 for\na job without a completed result, an output file that is missing or changed, or a ZIP above\n200 MB.",
         "operationId": "job_paper",
         "parameters": [
           {
@@ -14241,7 +15627,7 @@
     },
     "/api/v1/jobs/{job_id}/result": {
       "get": {
-        "description": "A finished job's result with its summary. The provenance carries the molecule's history in\nthe 3D editor from the job's record (provenance.edit), which the result file does not hold.",
+        "description": "A finished job's result, by its kind. A calculation's result (kind calculation) comes\nwith its summary, and its provenance carries the molecule's history in the 3D editor from\nthe job's record (provenance.edit), which the result file does not hold. A script job's\nresult (kind script) carries the trust label \"Computed by your script\". 409 before the job\nhas finished.",
         "operationId": "job_result",
         "parameters": [
           {
@@ -14297,7 +15683,22 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ResultOut"
+                  "discriminator": {
+                    "mapping": {
+                      "calculation": "#/components/schemas/ResultOut",
+                      "script": "#/components/schemas/ScriptResultOut"
+                    },
+                    "propertyName": "kind"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ResultOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ScriptResultOut"
+                    }
+                  ],
+                  "title": "Response Job Result"
                 }
               }
             },
@@ -14529,6 +15930,152 @@
           }
         ],
         "summary": "Job Scale Factors"
+      }
+    },
+    "/api/v1/jobs/{job_id}/script": {
+      "get": {
+        "description": "A script job's script as the job runs it, with its device, its time limit and its input\nfiles by size and SHA-256. 409 for a calculation.",
+        "operationId": "job_script",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScriptOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The operation is not possible in the current state, or the project already exists."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Job Script"
       }
     },
     "/api/v1/jobs/{job_id}/spectrum": {
@@ -16871,6 +18418,127 @@
         "summary": "Archive Link"
       }
     },
+    "/api/v1/script-templates": {
+      "get": {
+        "description": "The starter templates for a script job, in the order of the presets: single point,\noptimisation, optimisation with frequencies and UV-Vis. Each is a PySCF script that reads\nthe job's structure and reports through qcw_script; its method and basis set are\nexamples.",
+        "operationId": "script_templates",
+        "parameters": [
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ScriptTemplateOut"
+                  },
+                  "title": "Response Script Templates",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Script Templates"
+      }
+    },
     "/api/v1/service": {
       "get": {
         "operationId": "service_status",
@@ -17865,7 +19533,7 @@
     },
     "/api/v1/sets/{set_id}/comparison": {
       "get": {
-        "description": "The set's energies compared, with the methods text of its completed results and of jobs\nwhose UV-Vis step failed after their ground-state task finished: one group\nper method and basis set, each ranked lowest\nfirst by ΔG when every job with a result has one and otherwise by ΔE, with ΔE+ZPE, ΔH,\nBoltzmann populations at the Gibbs energies' own temperature, a minimum check per job and a\nsentence in each unit that states the ranking. Jobs without a completed result are listed\nlast. Structures of different charge are not compared; different spin states, integration\ngrids and effective core potentials are compared with a warning.",
+        "description": "The set's energies compared, with the methods text of its completed results and of jobs\nwhose UV-Vis step failed after their ground-state task finished: one group\nper method and basis set, each ranked lowest\nfirst by ΔG when every job with a result has one and otherwise by ΔE, with ΔE+ZPE, ΔH,\nBoltzmann populations at the Gibbs energies' own temperature, a minimum check per job and a\nsentence in each unit that states the ranking. Jobs without a completed result are listed\nlast. Structures of different charge are not compared; different spin states, integration\ngrids and effective core potentials are compared with a warning. 409 for a set of script\njobs.",
         "operationId": "set_comparison",
         "parameters": [
           {
@@ -17956,6 +19624,16 @@
               }
             },
             "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The operation is not possible in the current state, or the project already exists."
           },
           "413": {
             "content": {
@@ -18496,7 +20174,7 @@
     },
     "/api/v1/sets/{set_id}/spectrum-match": {
       "post": {
-        "description": "Rank the set's jobs by how well each predicted IR spectrum, scaled by factor and broadened\nto fwhm, matches a measured trace or peak list (give exactly one), highest score first. The\nscore is provisional (core/spectrum_match.py). The request changes nothing.",
+        "description": "Rank the set's jobs by how well each predicted IR spectrum, scaled by factor and broadened\nto fwhm, matches a measured trace or peak list (give exactly one), highest score first. The\nscore is provisional (core/spectrum_match.py). The request changes nothing. 409 for a set of\nscript jobs.",
         "operationId": "set_spectrum_match",
         "parameters": [
           {
@@ -18607,6 +20285,16 @@
               }
             },
             "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The operation is not possible in the current state, or the project already exists."
           },
           "413": {
             "content": {
@@ -18930,6 +20618,173 @@
         "summary": "Patch Settings"
       }
     },
+    "/api/v1/settings/agent-script-approval": {
+      "put": {
+        "description": "Turn the approval of scripts that agents submit on or off. Any credential may turn it\non. Only a browser session without an actor label may turn it off (403 otherwise), and not\nwhile the administrator's policy file requires it (409,\nagent_script_approval_forced_by_policy).",
+        "operationId": "set_agent_script_approval",
+        "parameters": [
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnabledIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScriptSwitchesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request is refused: a browser change without this service's Origin, or an operation the credential may not perform."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The operation is not possible in the current state, or the project already exists."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request, its job input, a structure or a setting is not valid."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          },
+          "507": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The storage holding the project is full."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Set Agent Script Approval"
+      }
+    },
     "/api/v1/settings/approval": {
       "put": {
         "description": "Replace the approval limits for command-line submissions. Browser session only.",
@@ -19242,6 +21097,173 @@
           }
         ],
         "summary": "Set Email Password"
+      }
+    },
+    "/api/v1/settings/script-jobs": {
+      "put": {
+        "description": "Switch script jobs on or off. Any credential may switch them off. Only a browser session\nmay switch them on (403 otherwise), and not while the administrator's policy file switches\nthem off (409, script_jobs_off_by_policy). While they are off, a script submission is\nrefused and a queued script job waits; a running one continues.",
+        "operationId": "set_script_jobs",
+        "parameters": [
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnabledIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScriptSwitchesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request is refused: a browser change without this service's Origin, or an operation the credential may not perform."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The operation is not possible in the current state, or the project already exists."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request, its job input, a structure or a setting is not valid."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          },
+          "507": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The storage holding the project is full."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Set Script Jobs"
       }
     },
     "/api/v1/submissions": {

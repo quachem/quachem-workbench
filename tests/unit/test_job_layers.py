@@ -4,11 +4,20 @@ import re
 import subprocess
 
 import pytest
-from conftest import IMAGE_ID, JOB_A, login, make_bundle, slurm_target, ssh_target
+from conftest import (
+    IMAGE_ID,
+    JOB_A,
+    login,
+    make_bundle,
+    make_script_bundle,
+    slurm_target,
+    ssh_target,
+)
 from conftest import local_docker as _local_docker
 from remote_fakes import PASSWORD
 
 from qchem_workbench import DEFAULT_IMAGE, ENGINE_VERSION
+from qchem_workbench.core.bundle import JobBundle
 from qchem_workbench.core.calculation import Task
 from qchem_workbench.executors import arch
 from qchem_workbench.executors.arch import VARIANT_FORMAT, required_layers
@@ -80,6 +89,15 @@ def test_no_current_job_kind_needs_an_add_on_layer():
     assert {kind.value: required_layers(kind.value) for kind in Task} == {
         "single-point": frozenset(), "opt": frozenset(), "freq": frozenset(),
         "opt-freq": frozenset()}
+
+
+def test_a_script_job_needs_no_add_on_layer_and_runs_on_the_plain_image(tmp_path):
+    docker = Docker({DEFAULT_IMAGE: (DEFAULT_ID, "cpu", "amd64")})
+    bundle = make_script_bundle(tmp_path / JOB_A, target="local")
+    _local(docker).submit(bundle)
+    assert (arch.job_kind(JobBundle.read(bundle)), docker.job_runs()[0][-2:],
+            any(VARIANT_FORMAT in c for c in docker.calls)) == ("script", [DEFAULT_ID, "/bundle"],
+                                                                False)
 
 
 def test_a_job_without_add_on_needs_runs_on_the_plain_image_without_a_variant_check(tmp_path):

@@ -461,3 +461,11 @@ def test_settings_set_with_no_service_holds_the_service_lock_while_it_writes(
     probe = InstanceLock(tmp_path / "service.lock")
     assert probe.acquire()  # released afterwards
     probe.release()
+
+
+def test_open_with_an_actor_label_is_refused_and_opens_no_browser(cli_client, monkeypatch):
+    monkeypatch.setattr(admin_cmds.webbrowser, "open", lambda url: (_ for _ in ()).throw(
+        AssertionError("the browser must not open")))
+    monkeypatch.setenv("QCW_ACTOR", "claude-code")
+    code, body = _invoke("open")
+    assert code != 0 and "actor label" in body["error"]

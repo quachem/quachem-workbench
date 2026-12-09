@@ -217,7 +217,7 @@ describe("why a job waits", () => {
 describe("why a job waits for approval", () => {
   it("names the submission's reason on the page of a job held only by the job count", async () => {
     const mock = new MockWorkbench({ clock: { now: () => NINE } });
-    await mock.setApprovalLimits({ max_jobs_per_submission: 2, max_atoms: 50, targets_requiring_approval: [] });
+    await mock.setApprovalLimits({ max_jobs_per_submission: 2, max_atoms: 50, targets_requiring_approval: [], scripts_from_cli: false });
     const sub = mock.submitFromCommandLine("agent-1", [{ name: "a", atoms: 3 }, { name: "b", atoms: 3 }, { name: "c", atoms: 3 }]);
     setup(sub.jobs[0]!.job_id, mock);
     expect(await screen.findByText("Waiting for your approval: 3 jobs in one submission is above the limit of 2")).toBeTruthy();
@@ -225,7 +225,7 @@ describe("why a job waits for approval", () => {
 
   it("names the job's own reason after the submission's", async () => {
     const mock = new MockWorkbench({ clock: { now: () => NINE } });
-    await mock.setApprovalLimits({ max_jobs_per_submission: 1, max_atoms: 5, targets_requiring_approval: [] });
+    await mock.setApprovalLimits({ max_jobs_per_submission: 1, max_atoms: 5, targets_requiring_approval: [], scripts_from_cli: false });
     const sub = mock.submitFromCommandLine("agent-1", [{ name: "big", atoms: 10 }, { name: "small", atoms: 3 }]);
     setup(sub.jobs[0]!.job_id, mock);
     expect(await screen.findByText("Waiting for your approval: 2 jobs in one submission is above the limit of 1; " +

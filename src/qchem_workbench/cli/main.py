@@ -75,11 +75,13 @@ from . import (
     job_cmds,
     molecule_cmds,
     project_cmds,
+    script_cmds,
     service_cmds,
     start_cmd,
 )
 from .client import ApiError, ServiceUnavailable
 from .common import (
+    EXIT_APPROVAL,
     EXIT_ENGINE,
     EXIT_FAILED,
     EXIT_HELP,
@@ -192,6 +194,7 @@ molecule_cmds.register(app)
 job_cmds.register(app)
 admin_cmds.register(app)
 edit_cmds.register(app)
+script_cmds.register(app)
 
 
 def make_executor(image: str):
@@ -266,9 +269,14 @@ def _cancel_waiting(client, sub: dict, as_json: bool) -> tuple[str, int] | None:
     "Submit every molecule in INPUT_FILE through the workbench service, wait for the jobs and "
     "print their results. Jobs go to the project in --out (created and registered when new) or "
     "to --project. Each job gets a new folder, so an earlier result is never overwritten. "
-    "Jobs above the approval limits wait for the researcher's approval in the workbench window; "
-    "with --no-approval-wait the jobs that wait are cancelled instead, the others run, and the "
-    "command exits 2. "
+    "Jobs above the approval limits, and every script an agent submits, wait for the "
+    "researcher's approval in the workbench window. In non-interactive mode (an actor label, "
+    "--no-input, --json, or no console) the command stops with exit code 9 once every "
+    "unfinished job waits for approval, saying how to check the jobs, which stay queued; "
+    "--wait-for-approval keeps waiting instead. With --no-approval-wait the jobs that wait are "
+    "cancelled, the others run, and the command exits 2. "
+    "A job input with a [script] table runs your own PySCF script, and the end of the run "
+    "prints the energies and values it reported, labelled \"Computed by your script\". "
     "With --target stub, on a service started with qcw service start --demo, the jobs get "
     "labelled stand-in results and no calculation is run. "
     "Example: qcw run examples/water-opt-freq.toml --out results --json"))
@@ -287,17 +295,24 @@ def run(
     no_approval_wait: Annotated[bool, typer.Option(
         "--no-approval-wait", help="Cancel the jobs that need the researcher's approval and "
         "exit 2 instead of waiting for them, for unattended runs")] = False,
+    wait_for_approval: job_cmds.WaitForApprovalOption = False,
     actor: ActorOption = None,
     as_json: Annotated[bool, typer.Option("--json", help="Print JSON (schema qcw.run.v1)")] = False,
 ) -> None:
-    text, files = job_cmds.read_input(input_file, as_json, device.value if device else None)
+    if no_approval_wait and wait_for_approval:
+        _fail("give --no-approval-wait or --wait-for-approval, not both", EXIT_INPUT, as_json)
+    text, files, script_files = job_cmds.read_input(input_file, as_json,
+                                                    device.value if device else None)
     client = common.service(actor, as_json)
+    stop_for_approval = job_cmds.stops_for_approval(wait_for_approval, as_json)
     if timeout is not None:  # also bounds a wait for a service that is not ready
         client.deadline = time.monotonic() + timeout
     project_ref = project or common.api(as_json,
                                         lambda: job_cmds.project_for_folder(client, out))
     body = {"project": project_ref, "input_toml": text, "files": files, "target": target,
             "device": device.value if device else None}
+    if script_files:  # the service reads the script and its inputs from the request
+        body["script_files"] = script_files
     sub = common.api(as_json, lambda: client.post("/submissions", body))
     ids = [job["job_id"] for job in sub["jobs"]]
     if not as_json:
@@ -306,13 +321,14 @@ def run(
     error: tuple[str, int] | None = None
     if sub["waiting_job_ids"] and no_approval_wait:
         error = _cancel_waiting(client, sub, as_json)
-    elif sub["waiting_job_ids"]:
+    elif sub["waiting_job_ids"] and not stop_for_approval:
         text = job_cmds.waiting_text(sub) or ""
         typer.echo(f"qcw: {text[:1].lower()}{text[1:]}", err=True)
     with _signals_as_interrupt():
         try:
             jobs, outcome = common.api(as_json, lambda: job_cmds.wait_for(
-                client, ids, timeout=timeout, stop_when_unavailable=True))
+                client, ids, timeout=timeout, stop_when_unavailable=True,
+                stop_when_awaiting_approval=stop_for_approval))
         except KeyboardInterrupt:
             outcome, jobs = "interrupted", []
     unavailable = sorted({h["message"] for job in jobs for h in job["holds"]
@@ -322,7 +338,12 @@ def run(
         found = common.api(as_json, lambda: job_cmds.fetch_jobs(client, ids))
         jobs = [found[j] for j in ids]
     entries = [job_cmds.run_entry(client, job) for job in jobs]
-    if outcome == "interrupted":
+    approval = None
+    reason = None
+    if outcome == "awaiting_approval":
+        approval = job_cmds.approval_wait(client, jobs)
+        error, reason = (approval["message"], EXIT_APPROVAL), "awaiting_approval"
+    elif outcome == "interrupted":
         error = ("Interrupted; the unfinished jobs were cancelled.", EXIT_INTERRUPTED)
     elif outcome == "engine_unavailable":
         error = (f"The engine is unavailable ({'; '.join(unavailable)}); the jobs were "
@@ -334,9 +355,9 @@ def run(
                                                    for e in entries):
         _fail(error[0], error[1], as_json)
     if as_json:
-        doc: dict = {"jobs": entries}
+        doc: dict = {"jobs": entries, "approval": approval}
         if error is not None:
-            doc["error"] = _error_document(*error)
+            doc["error"] = _error_document(*error, **({"reason": reason} if reason else {}))
         typer.echo(json.dumps(document("qcw.run.v1", **doc), indent=2))
     else:
         for entry in entries:
@@ -344,8 +365,10 @@ def run(
             _print_job(entry)
         if error is not None:
             typer.echo(f"error: {error[0]}", err=True)
-        if entries:
-            plain = ", ".join(plain_setting_label(k) for k in entries[0]["provisional_defaults"])
+        calculations = [e for e in entries if e.get("kind", "calculation") == "calculation"]
+        if calculations:
+            plain = ", ".join(plain_setting_label(k)
+                              for k in calculations[0]["provisional_defaults"])
             typer.echo("All results are gas-phase values. Provisional defaults, pending a "
                        f"chemist's review: {plain}.")
     if error is not None:
@@ -379,7 +402,40 @@ def _print_ground_state(entry: dict, label: str) -> None:
         typer.echo(f"  warning: {warning}")
 
 
+def _print_script_entry(entry: dict) -> None:
+    """A finished script job's end-of-run lines: the trust label, how the script ended, the
+    energies and values it reported by label, and its files."""
+    script = entry["script"]
+    typer.echo(f"  {script['trust_label']}: {script['name']}")
+    if entry.get("stand_in"):
+        typer.echo("  STAND-IN VALUES from the stub engine: no script was run, so they must "
+                   "not be reported as results")
+    if entry["status"] == "completed":
+        typer.echo("  completed (exit code 0)")
+    else:
+        failure = entry["failure"]
+        code = "" if script["exit_code"] is None else f", exit code {script['exit_code']}"
+        typer.echo(f"  failed ({failure['reason']}{code}): {failure['message']}")
+    reported = script["reported"]
+    for energy in reported["energies"]:
+        method = f" ({energy['method']})" if energy.get("method") else ""
+        typer.echo(f"  {energy['label']}: E = {energy['energy_hartree']:.10f} hartree{method}")
+    for structure in reported["structures"]:
+        typer.echo(f"  structure {structure['label']}: {len(structure['elements'])} atoms")
+    for value in reported["values"]:
+        unit = f" {value['unit']}" if value.get("unit") else ""
+        typer.echo(f"  {value['label']}: {value['value']}{unit}")
+    if script["files"]:
+        typer.echo(f"  {len(script['files'])} output file(s); copy them with qcw jobs files "
+                   f"{entry['job_id']}")
+    for warning in entry["warnings"]:
+        typer.echo(f"  warning: {warning}")
+
+
 def _print_job(entry: dict) -> None:
+    if entry.get("script") is not None:
+        _print_script_entry(entry)
+        return
     if entry["status"] == "completed":
         _print_ground_state(entry, "completed")
         return

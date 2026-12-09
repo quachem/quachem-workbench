@@ -136,6 +136,15 @@
         "--out"
       ]
     },
+    "qcw jobs files": {
+      "options": [
+        "--actor",
+        "--force",
+        "--json",
+        "--no-input",
+        "--out"
+      ]
+    },
     "qcw jobs grouped": {
       "options": [
         "--actor",
@@ -225,6 +234,13 @@
         "--no-input"
       ]
     },
+    "qcw jobs script": {
+      "options": [
+        "--actor",
+        "--json",
+        "--no-input"
+      ]
+    },
     "qcw jobs show": {
       "options": [
         "--actor",
@@ -259,7 +275,8 @@
         "--actor",
         "--json",
         "--no-input",
-        "--timeout"
+        "--timeout",
+        "--wait-for-approval"
       ]
     },
     "qcw methods": {
@@ -385,7 +402,8 @@
         "--out",
         "--project",
         "--target",
-        "--timeout"
+        "--timeout",
+        "--wait-for-approval"
       ]
     },
     "qcw schemas": {
@@ -393,6 +411,22 @@
         "--actor",
         "--json",
         "--no-input",
+        "--write"
+      ]
+    },
+    "qcw scripts": {
+      "options": [
+        "--actor",
+        "--no-input"
+      ]
+    },
+    "qcw scripts templates": {
+      "options": [
+        "--actor",
+        "--force",
+        "--json",
+        "--no-input",
+        "--out",
         "--write"
       ]
     },
@@ -524,6 +558,13 @@
         "--no-input"
       ]
     },
+    "qcw settings agent-script-approval": {
+      "options": [
+        "--actor",
+        "--json",
+        "--no-input"
+      ]
+    },
     "qcw settings email": {
       "options": [
         "--actor",
@@ -550,6 +591,13 @@
       "options": [
         "--actor",
         "--from-env",
+        "--json",
+        "--no-input"
+      ]
+    },
+    "qcw settings script-jobs": {
+      "options": [
+        "--actor",
         "--json",
         "--no-input"
       ]

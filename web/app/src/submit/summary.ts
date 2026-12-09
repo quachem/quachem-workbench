@@ -1,7 +1,7 @@
 // The New job form's summary column: what the job will do, in plain words, one line per part.
 import type { MethodsOut, TargetOut } from "../api/types";
 import { TASK_LABEL } from "../format/labels";
-import type { Draft } from "./draft";
+import { emptyScript, scriptMolecules, type Draft } from "./draft";
 import { defaultsLeftInPlace } from "./MethodPicker";
 import { uvVisDefaultsLeft } from "./UvVisStep";
 
@@ -14,6 +14,11 @@ const SPIN_WORDS = { singlet: "singlet states", triplet: "triplet states", both:
 const DEVICE_WORDS = { auto: "on the GPU when it can run the method, otherwise the CPU", cpu: "on the CPU", gpu: "on the GPU" } as const;
 
 function moleculesLine(d: Draft): string {
+  if (d.mode === "script") {
+    const n = scriptMolecules(d.molecules).length;
+    if (n === 0) return "No molecule: one job runs the script";
+    if (n > 1) return d.setName.trim() ? `${n} molecules, one job each, as the job set ${d.setName.trim()}` : `${n} molecules, one job each, as a job set`;
+  }
   const n = d.molecules.length;
   if (n > 1) return d.setName.trim() ? `${n} molecules, as the job set ${d.setName.trim()}` : `${n} molecules, as a job set`;
   const m = d.molecules[0];
@@ -44,9 +49,27 @@ function uvVisLine(d: Draft, methods: MethodsOut | undefined): string | null {
   return `then UV-Vis: ${method}, ${count}${nm}, ${where}`;
 }
 
+/** A script's time limit in words; null is the service's provisional default of one day. */
+export function stopAfterText(minutes: number | null): string {
+  const m = minutes ?? 1440;
+  if (m % 1440 === 0) return m === 1440 ? "1 day" : `${m / 1440} days`;
+  if (m % 60 === 0) return m === 60 ? "1 hour" : `${m / 60} hours`;
+  const h = Math.floor(m / 60);
+  const rest = `${m % 60} ${m % 60 === 1 ? "minute" : "minutes"}`;
+  return h === 0 ? rest : `${h} ${h === 1 ? "hour" : "hours"} ${rest}`;
+}
+
 /** The summary's lines: the molecules, the task and method, the UV-Vis step when it is on, and the
- *  target and device. `d` is the draft as it will be sent, with the project and target filled in. */
+ *  target and device; for a script, the script, its device and its time limit in place of the calculation.
+ *  `d` is the draft as it will be sent, with the project and target filled in. */
 export function summaryLines(d: Draft, methods: MethodsOut | undefined, targets: readonly TargetOut[] | undefined): string[] {
+  if (d.mode === "script") {
+    const script = d.script ?? emptyScript();
+    const where = targets?.find((t) => t.name === d.target);
+    return [moleculesLine(d),
+      `Your script ${script.fileName}, ${script.device === "gpu" ? "on the GPU" : "on the CPU"}, stops after ${stopAfterText(script.timeLimitMinutes)}`,
+      `Runs on ${where ? targetLabel(where) : d.target}`];
+  }
   const method = methods
     ? methodText(d.method ?? methods.default_method, d.basis, methods.methods, methods.bases, d.method ?? "the default method")
     : d.method ?? "the default method";
@@ -63,6 +86,8 @@ export function summaryLines(d: Draft, methods: MethodsOut | undefined, targets:
 /** How many settings the job leaves at provisional defaults: the calculation's, and the UV-Vis step's when it is on.
  *  The same lists as the form's provisional defaults panels. */
 export function provisionalTotal(d: Draft, methods: MethodsOut): number {
+  // A script job's only provisional default is its time limit, left empty for one day.
+  if (d.mode === "script") return (d.script ?? emptyScript()).timeLimitMinutes === null ? 1 : 0;
   const chosen = methods.methods.find((m) => m.name === (d.method ?? methods.default_method));
   const ground = defaultsLeftInPlace(methods, chosen, d.method, d.basis, d.task).length;
   if (!d.uvVis?.enabled) return ground;

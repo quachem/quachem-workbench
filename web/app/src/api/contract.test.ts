@@ -30,12 +30,14 @@ const ajv = new Ajv2020({ strict: false, allErrors: true });
 addFormats.default(ajv);
 ajv.addSchema(document as object, "openapi.json");
 
-/** The schema of an operation's success response; null for a response without a body. */
-function responseSchema(op: Operation): object | null {
+/** The schema of an operation's success response; null for a response without a body, and "binary" for a
+ *  file's bytes (application/octet-stream). */
+function responseSchema(op: Operation): object | null | "binary" {
   const { method, path, status } = OPERATIONS[op];
   const response = document.paths[path]?.[method]?.responses[String(status)];
   if (!response) throw new Error(`docs/api/openapi.json has no ${status} response for ${method} ${path}`);
   if (!response.content) return null;
+  if (response.content["application/octet-stream"] && !response.content["application/json"]) return "binary";
   const schema = response.content["application/json"]?.schema;
   if (!schema) throw new Error(`the ${status} response of ${method} ${path} is not JSON`);
   return schema;
@@ -46,7 +48,11 @@ function rebase(schema: object): object {
   return JSON.parse(JSON.stringify(schema).replaceAll('"#/components/', '"openapi.json#/components/'));
 }
 
-function expectValid(schema: object | null, value: unknown, label: string): void {
+function expectValid(schema: object | null | "binary", value: unknown, label: string): void {
+  if (schema === "binary") {
+    expect(value, `${label} answers with the file's bytes`).toBeInstanceOf(Blob);
+    return;
+  }
   if (schema === null) {
     expect(value, `${label} answers without a body`).toBeUndefined();
     return;
@@ -124,6 +130,11 @@ describe("the mock API answers as the contract says", () => {
     jobEntries: () => api.jobEntries(),
     job: () => api.job("job-water"),
     result: () => api.result("job-water"),
+    scriptResult: () => api.scriptResult("job-script-scan"),
+    jobFiles: () => api.jobFiles("job-script-scan"),
+    jobFile: () => api.jobFile("job-script-scan", "notes/summary.txt"),
+    jobScript: () => api.jobScript("job-script-scan"),
+    scriptTemplates: () => api.scriptTemplates(),
     scaleFactors: () => api.scaleFactors("job-water"),
     irAnnotations: () => api.irAnnotations("job-water"),
     saveIrAnnotations: () => api.saveIrAnnotations("job-water", { peaks: [{ wavenumber: 1715, label: "C=O", intensity: "s" }],
@@ -188,8 +199,10 @@ describe("the mock API answers as the contract says", () => {
     settings: () => api.settings(),
     patchSettings: () => api.patchSettings({ engine_image: "qcw-engine:0.1.0" }),
     setApprovalLimits: () => api.setApprovalLimits({ max_jobs_per_submission: 10, max_atoms: 80,
-      targets_requiring_approval: [] }),
+      targets_requiring_approval: [], scripts_from_cli: false }),
     approvals: () => api.approvals(),
+    setAgentScriptApproval: () => api.setAgentScriptApproval(true),
+    setScriptJobs: () => api.setScriptJobs(false),
     approve: () => api.approve("job-awaiting"),
     approveSubmission: () => api.approveSubmission(
       api.submitFromCommandLine("claude-code", [{ name: "big pair a", atoms: 90 }, { name: "big pair b", atoms: 90 }]).jobs[0]!.submission_id!),
@@ -228,6 +241,20 @@ describe("the mock API answers as the contract says", () => {
       "job-not-minimum", "job-scf-failed", "job-uvvis-step-failed"]) {
       expectValid(responseSchema("result"), await api.result(id), id);
     }
+  });
+
+  it("returns a submitted script job, and its stand-in result once it has finished, in the contract's shape", async () => {
+    const own = { t: clock.t, now() { return this.t; } };
+    const fresh = new MockWorkbench({ clock: own });
+    expectValid(responseSchema("job"), await fresh.job("job-script-running"), "running script job");
+    const out = await fresh.submit({ project: "prj-teaching", input_toml: '[script]\nfile = "run.py"\n',
+      script_files: { "run.py": btoa("print(1)\n") }, target: "stub", priority: 0 });
+    expectValid(responseSchema("submit"), out, "script submission");
+    for (const seconds of [5, 600]) {
+      own.t += seconds * 1000;
+      fresh.tick();
+    }
+    expectValid(responseSchema("scriptResult"), await fresh.scriptResult(out.jobs[0]!.job_id), "stand-in script result");
   });
 
   it("sends live job events whose data is a JobOut", () => {

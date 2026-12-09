@@ -16,7 +16,7 @@ from .windows import RunWindow, next_opening, to_local, window_open
 
 HoldCode = Literal["awaiting_approval", "rejected", "dependency", "start_time", "run_window",
                    "target_unavailable", "disk_low", "target_full", "gpu_busy",
-                   "gpu_unavailable", "interactive_login"]
+                   "gpu_unavailable", "interactive_login", "script_jobs_off"]
 DepState = Literal["pending", "succeeded", "failed"]
 
 
@@ -41,6 +41,9 @@ class Candidate:
     # Why the target cannot take this job now (Executor.start_hold), for example an agent job
     # while only the automation host is connected.
     target_hold: str | None = None
+    # Why a script job may not start: script jobs are switched off in Settings or by the
+    # policy file. None for a calculation, and for a script while script jobs are on.
+    script_off: str | None = None
 
 
 @dataclass(frozen=True)
@@ -129,6 +132,8 @@ def _own_holds(c: Candidate, view: TargetView, now: datetime, is_open: bool,
             when = f"; the next window opens at {format_local(opening, tz)}" if opening else ""
             holds.append(Hold("run_window", f"outside the run windows of target {config.name} "
                                             f"({', '.join(config.run_windows)}){when}"))
+    if c.script_off:
+        holds.append(Hold("script_jobs_off", c.script_off))
     if c.target_hold:
         holds.append(Hold("interactive_login", c.target_hold))
     if not view.available:

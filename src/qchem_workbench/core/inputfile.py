@@ -25,6 +25,13 @@ from .edit_history import (
 )
 from .errors import InputError
 from .molecule import MAX_RECORD_ATOMS, StructureRecord, record_problem
+from .script import (
+    INPUTS_MAX_BYTES,
+    SCRIPT_MAX_BYTES,
+    ScriptRequest,
+    input_name_problem,
+    script_name_problem,
+)
 
 # A starting structure as XYZ text.
 _StartXyz = Annotated[str, Field(max_length=MAX_EDIT_START_CHARS)]
@@ -111,13 +118,26 @@ def _start_error(problem: str) -> PydanticCustomError:
 class JobInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    calculation: CalculationRequest
-    molecules: list[MoleculeSpec] = Field(min_length=1)
-    # The folder XYZ files are read from; None when the input arrived as text, in which case
-    # every XYZ file must be among `files` and nothing is read from disk.
+    # A job input runs either a preset calculation or the researcher's own script.
+    calculation: CalculationRequest | None = None
+    script: ScriptRequest | None = None
+    # A calculation needs at least one molecule; a script may have none.
+    molecules: list[MoleculeSpec] = Field(default_factory=list)
+    # The folder XYZ files, the script and its inputs are read from; None when the input
+    # arrived as text, in which case every file must be among `files` (XYZ) or `script_files`
+    # (the script and its inputs) and nothing is read from disk.
     base_dir: Path | None
     source_path: Path
     files: dict[str, str] = Field(default_factory=dict)
+    script_files: dict[str, bytes] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _calculation_or_script(self) -> "JobInput":
+        if (self.calculation is None) == (self.script is None):
+            raise ValueError("a job input has either [calculation] or [script]")
+        if self.calculation is not None and not self.molecules:
+            raise ValueError("a calculation needs at least one [[molecule]] entry")
+        return self
 
 
 def load_job_input(path: Path) -> JobInput:
@@ -134,32 +154,93 @@ def load_job_input(path: Path) -> JobInput:
 
 
 def parse_job_input(text: str, source: Path, *, base_dir: Path | None = None,
-                    files: Mapping[str, str] | None = None) -> JobInput:
+                    files: Mapping[str, str] | None = None,
+                    script_files: Mapping[str, bytes] | None = None) -> JobInput:
+    """Read a job input. With `base_dir`, the files it names are read from that folder; without
+    it, XYZ files come from `files` and the script and its inputs from `script_files`."""
     try:
         data = tomllib.loads(text)
     except tomllib.TOMLDecodeError as exc:
         raise InputError(f"{source} is not valid TOML: {exc}") from exc
     for key in data:
-        if key not in ("calculation", "molecule"):
+        if key not in ("calculation", "script", "molecule"):
             raise InputError(
-                f"{source} has an unknown section [{key}]; a job input has [calculation] and "
-                "[[molecule]]"
+                f"{source} has an unknown section [{key}]; a job input has [calculation] or "
+                "[script], and [[molecule]]"
             )
-    if not data.get("molecule"):
+    if "calculation" in data and "script" in data:
+        raise InputError(f"{source} has both [calculation] and [script]; a job input has "
+                         "either [calculation] or [script]")
+    is_script = "script" in data
+    if not is_script and not data.get("molecule"):
         raise InputError(f"{source} needs at least one [[molecule]] entry")
     try:
         return JobInput(
-            calculation=data.get("calculation", {}),
-            molecules=data["molecule"],
+            calculation=None if is_script else data.get("calculation", {}),
+            script=data["script"] if is_script else None,
+            molecules=data.get("molecule", []),
             base_dir=base_dir,
             source_path=Path(source),
             files=dict(files or {}),
+            script_files=dict(script_files or {}),
         )
     except ValidationError as exc:
         details = "; ".join(
             f"{'.'.join(str(p) for p in e['loc'])}: {e['msg']}" for e in exc.errors()
         )
         raise InputError(f"{source}: {details}") from exc
+
+
+def script_payload(job: JobInput) -> tuple[str, dict[str, bytes]]:
+    """The script's text and the bytes of each input file the [script] table names. They are
+    read from the job file's folder, or taken from the files sent with the input when it
+    arrived as text; a name is checked before any file is opened."""
+    script, source = job.script, job.source_path
+    if script is None:
+        raise InputError(f"{source} has no [script] table")
+    if problem := script_name_problem(script.file):
+        raise InputError(f"{source}: {problem}")
+    for name in script.inputs:
+        if problem := input_name_problem(name):
+            raise InputError(f"{source}: {problem}")
+    if job.base_dir is None:
+        named = {script.file, *script.inputs}
+        for name in sorted(job.script_files):
+            if name not in named:
+                raise InputError(f"{source}: the file {name} was sent, but the [script] table "
+                                 "does not name it as the script or an input")
+        if script.file not in job.script_files:
+            raise InputError(f"{source}: the script {script.file} was not sent with the job "
+                             "input")
+        raw = job.script_files[script.file]
+        inputs = {}
+        for name in script.inputs:
+            if name not in job.script_files:
+                raise InputError(f"{source}: the input file {name} was not sent with the job "
+                                 "input")
+            inputs[name] = job.script_files[name]
+    else:
+        raw = _read_beside(job.base_dir / script.file, "the script", SCRIPT_MAX_BYTES, source)
+        inputs = {name: _read_beside(job.base_dir / name, "the input file", INPUTS_MAX_BYTES,
+                                     source) for name in script.inputs}
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise InputError(f"{source}: the script {script.file} is not UTF-8 text: {exc}") from exc
+    return text, inputs
+
+
+def _read_beside(path: Path, what: str, limit: int, source: Path) -> bytes:
+    """A file in the job file's folder, refused before it is read when it is larger than a
+    script job allows (core/script.py), so a mistaken path to a large file is never loaded."""
+    try:
+        size = path.stat().st_size
+        if size > limit:
+            raise InputError(f"{source}: {what} {path} is {size} bytes, and a script job takes "
+                             f"at most {limit} bytes")
+        return path.read_bytes()
+    except OSError as exc:
+        raise InputError(f"{source}: cannot read {what} {path}: {exc}") from exc
 
 
 def referenced_files(job: JobInput) -> list[str]:

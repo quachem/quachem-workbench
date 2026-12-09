@@ -38,16 +38,20 @@ if [ "$workdir" != /bundle ] || [ $readonly != 1 ] || [ $nohome != 1 ] || [ $nor
   echo "srun-shim: expected --cpus-per-task=<n> --container-workdir=/bundle" \
        "--container-readonly --no-container-mount-home --no-container-remap-root" >&2; exit 64
 fi
-bundle=""
+bundle="" output=""
 IFS=, read -ra parts <<< "$mounts"
 for m in "${parts[@]}"; do
   case "$m" in
     /etc/slurm|*:/cache) ;;
     *:/bundle) bundle="${m%:/bundle}";;
+    *:/bundle:ro) bundle="${m%:/bundle:ro}";;
+    *:/bundle/output) output="${m%:/bundle/output}";;
     *) echo "srun-shim: unexpected mount $m" >&2; exit 64;;
   esac
 done
 [ -n "$bundle" ] && [ -d "$bundle" ] || { echo "srun-shim: no <job folder>:/bundle mount" >&2; exit 64; }
+# A script job mounts the job folder read-only and its output folder writable over it.
+[ -z "$output" ] || [ "$output" = "$bundle/output" ] || { echo "srun-shim: the output mount is not <job folder>/output" >&2; exit 64; }
 [ -f "$image" ] || { echo "srun-shim: image $image not found" >&2; exit 65; }
 mkdir -p "$bundle/output"
 printf '%s\n' "${args[@]}" > "$bundle/output/srun-argv.txt"

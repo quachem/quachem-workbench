@@ -5,7 +5,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Bell } from "lucide-react";
-import { forwardRef, useEffect, useRef, useState, type ComponentProps } from "react";
+import { forwardRef, lazy, Suspense, useEffect, useRef, useState, type ComponentProps } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
@@ -16,6 +16,9 @@ import { PromptList, useWaitingPrompts } from "../live/LoginPrompts";
 import { ApprovalActions } from "../ui/ApprovalActions";
 
 export const NUDGE_MS = 30_000;
+
+// A script job's approval shows its whole script; the view loads when the first one is shown.
+const ScriptReview = lazy(() => import("../ui/ScriptReview").then((m) => ({ default: m.ScriptReview })));
 
 /** The bell button alone: the count badge, and `ring`, which restarts the shake and pulse each time it changes.
  *  It passes other props and its ref to the button, so a PopoverTrigger can use it as its child. */
@@ -56,7 +59,15 @@ function ApprovalItem({ job }: { job: JobOut }) {
       <p className="m-0 font-medium"><Link to="/jobs/$jobId" params={{ jobId: job.job_id }}>{job.name}</Link>
         <span className="font-normal text-muted-foreground"> on {job.target}</span></p>
       {reasons.length > 0 && <p className="my-0.5 text-xs text-muted-foreground">{reasons.join("; ")}</p>}
-      <ApprovalActions job={job} className="mt-1.5" />
+      {job.kind === "script" && (
+        // The whole script, in a box that scrolls; the job page shows it at full width.
+        <div className="mt-1.5">
+          <Suspense fallback={<p role="status" className="text-xs text-muted-foreground">Reading the script...</p>}>
+            <ScriptReview jobId={job.job_id} compact /></Suspense>
+          <Link to="/jobs/$jobId" params={{ jobId: job.job_id }} className="text-xs">Read it on the job page</Link>
+        </div>
+      )}
+      <ApprovalActions job={job} className="mt-1.5" scriptShown />
     </li>
   );
 }

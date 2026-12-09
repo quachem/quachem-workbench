@@ -18,6 +18,10 @@ CLI_FOR = {
     "GET /api/v1/job-entries": "qcw jobs grouped",
     "GET /api/v1/jobs/{job_id}": "qcw jobs show",
     "GET /api/v1/jobs/{job_id}/result": "qcw jobs result",
+    "GET /api/v1/jobs/{job_id}/files": "qcw jobs files",
+    "GET /api/v1/jobs/{job_id}/files/{path}": "qcw jobs files",
+    "GET /api/v1/jobs/{job_id}/script": "qcw jobs script",
+    "GET /api/v1/script-templates": "qcw scripts templates",
     "GET /api/v1/jobs/{job_id}/scale-factors": "qcw jobs scale-factors",
     "GET /api/v1/jobs/{job_id}/ir-annotations": "qcw jobs result",
     "PUT /api/v1/jobs/{job_id}/ir-annotations": "qcw jobs peaks",
@@ -40,6 +44,10 @@ CLI_FOR = {
     "GET /api/v1/settings": "qcw settings show",
     "PATCH /api/v1/settings": "qcw settings set",
     "PUT /api/v1/settings/email-password": "qcw settings email-password",
+    # Turning it on only; the command refuses off, which only the workbench window may do.
+    "PUT /api/v1/settings/agent-script-approval": "qcw settings agent-script-approval",
+    # Switching off only; the command refuses on, which only the workbench window may do.
+    "PUT /api/v1/settings/script-jobs": "qcw settings script-jobs",
     "GET /api/v1/approvals": "qcw approvals list",
     "POST /api/v1/index/rebuild": "qcw index rebuild",
     "GET /api/v1/events": "qcw jobs wait",

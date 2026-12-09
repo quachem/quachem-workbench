@@ -68,3 +68,10 @@ describe("the readable name of a setting", () => {
       .toBe("Provisional defaults, pending a chemist's review: integration grid, UV-Vis approximation.");
   });
 });
+
+describe("a script job's calculation", () => {
+  it("is named Script: and the script's file name", () => {
+    expect(jobCalculation({ task: null, method_display: null, uv_vis_display: null,
+      script: { name: "scan.py", sha256: "0", device: "cpu", time_limit_minutes: 60, inputs: [] } })).toBe("Script: scan.py");
+  });
+});

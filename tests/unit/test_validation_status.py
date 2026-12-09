@@ -204,3 +204,11 @@ def test_qcw_unvalidated_prints_the_notes_of_a_job_input_without_submitting_it(c
     assert json.loads(result.stdout) == {"schema": "qcw.unvalidated.v1", "unvalidated": [
         {"key": "spectrum:uv-vis",
          "note": "UV-Vis spectra are unvalidated. Please check your work."}]}
+
+
+def test_the_form_check_of_a_script_input_returns_the_custom_script_note(api_env):
+    r = api_env.client.post("/api/v1/validation-status/check", headers=api_env.auth(),
+                            json={"input_toml": '[script]\nfile = "run.py"\n'})
+    assert r.status_code == 200, r.text
+    assert [u["note"] for u in r.json()["unvalidated"]] == [
+        "Your own scripts are unvalidated. Please check your work."]

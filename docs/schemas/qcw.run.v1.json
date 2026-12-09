@@ -1,5 +1,62 @@
 {
   "$defs": {
+    "ApprovalWait": {
+      "additionalProperties": false,
+      "description": "Why `qcw run` or `qcw jobs wait` stopped with exit code 9: each job it still follows\nwaits for the researcher's approval in the workbench window. The jobs stay queued.",
+      "properties": {
+        "agent_script_approval": {
+          "anyOf": [
+            {
+              "enum": [
+                "on",
+                "off",
+                "forced_by_policy"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Whether a script that a request with an actor label submits waits for approval: on, off (the researcher turned it off in the workbench window) or forced_by_policy; null when the service did not say.",
+          "title": "Agent Script Approval"
+        },
+        "check": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Check",
+          "type": "array"
+        },
+        "job_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Job Ids",
+          "type": "array"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "reasons": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Reasons",
+          "type": "array"
+        }
+      },
+      "required": [
+        "job_ids",
+        "reasons",
+        "agent_script_approval",
+        "message",
+        "check"
+      ],
+      "title": "ApprovalWait",
+      "type": "object"
+    },
     "ErrorDocument": {
       "additionalProperties": false,
       "properties": {
@@ -37,9 +94,209 @@
       "title": "ErrorDocument",
       "type": "object"
     },
+    "OutputFile": {
+      "additionalProperties": false,
+      "description": "A file the script wrote, by its path relative to output/files.",
+      "properties": {
+        "bytes": {
+          "minimum": 0,
+          "title": "Bytes",
+          "type": "integer"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "bytes",
+        "sha256"
+      ],
+      "title": "OutputFile",
+      "type": "object"
+    },
+    "Reported": {
+      "additionalProperties": false,
+      "description": "The energies, structures and values the script reported, in the order it reported\nthem.",
+      "properties": {
+        "energies": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ReportedEnergy"
+          },
+          "title": "Energies",
+          "type": "array"
+        },
+        "structures": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ReportedStructure"
+          },
+          "maxItems": 100,
+          "title": "Structures",
+          "type": "array"
+        },
+        "values": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ReportedValue"
+          },
+          "title": "Values",
+          "type": "array"
+        }
+      },
+      "title": "Reported",
+      "type": "object"
+    },
+    "ReportedEnergy": {
+      "additionalProperties": false,
+      "properties": {
+        "energy_hartree": {
+          "title": "Energy Hartree",
+          "type": "number"
+        },
+        "label": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "method": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Method"
+        }
+      },
+      "required": [
+        "label",
+        "energy_hartree"
+      ],
+      "title": "ReportedEnergy",
+      "type": "object"
+    },
+    "ReportedStructure": {
+      "additionalProperties": false,
+      "description": "A structure the script reported. The result keeps any structure, including one version 1\ncannot compute (for example one with a transition metal); molecule() says whether a preset\njob can start from it.",
+      "properties": {
+        "charge": {
+          "default": 0,
+          "title": "Charge",
+          "type": "integer"
+        },
+        "coordinates_angstrom": {
+          "items": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "minItems": 1,
+          "title": "Coordinates Angstrom",
+          "type": "array"
+        },
+        "elements": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Elements",
+          "type": "array"
+        },
+        "label": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "multiplicity": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Multiplicity",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "label",
+        "elements",
+        "coordinates_angstrom"
+      ],
+      "title": "ReportedStructure",
+      "type": "object"
+    },
+    "ReportedValue": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "label",
+        "value"
+      ],
+      "title": "ReportedValue",
+      "type": "object"
+    },
     "RunEntry": {
       "additionalProperties": false,
-      "description": "One job of `qcw run`. \"waiting\" marks a job still queued or running when the command\nstopped (a timeout).",
+      "description": "One job of `qcw run`. \"waiting\" marks a job still queued or running when the command\nstopped (a timeout), and \"awaiting_approval\" one that waits for the researcher's approval\nin the workbench window when the command stopped. A script job has kind \"script\", no phase\nand no calculation values; its reported values are in script.",
       "properties": {
         "citations": {
           "items": {
@@ -122,6 +379,15 @@
           "title": "Job Id",
           "type": "string"
         },
+        "kind": {
+          "default": "calculation",
+          "enum": [
+            "calculation",
+            "script"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
         "methods_paragraph": {
           "anyOf": [
             {
@@ -157,9 +423,16 @@
           "title": "Not Minimum Cause"
         },
         "phase": {
-          "const": "gas",
-          "title": "Phase",
-          "type": "string"
+          "anyOf": [
+            {
+              "const": "gas",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Phase"
         },
         "provisional_defaults": {
           "items": {
@@ -167,6 +440,17 @@
           },
           "title": "Provisional Defaults",
           "type": "array"
+        },
+        "script": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunScript"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "stand_in": {
           "title": "Stand In",
@@ -177,7 +461,8 @@
             "completed",
             "failed",
             "cancelled",
-            "waiting"
+            "waiting",
+            "awaiting_approval"
           ],
           "title": "Status",
           "type": "string"
@@ -222,10 +507,74 @@
       ],
       "title": "RunEntry",
       "type": "object"
+    },
+    "RunScript": {
+      "additionalProperties": false,
+      "description": "What a script job of `qcw run` reported, as `qcw jobs result` gives it in full: the\nenergies, structures and values, the files it wrote and how the script ended. The workbench\nmakes no claim about these values, so they carry trust_label.",
+      "properties": {
+        "exit_code": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Exit Code"
+        },
+        "files": {
+          "items": {
+            "$ref": "#/$defs/OutputFile"
+          },
+          "title": "Files",
+          "type": "array"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "reported": {
+          "$ref": "#/$defs/Reported"
+        },
+        "trust_label": {
+          "const": "Computed by your script",
+          "title": "Trust Label",
+          "type": "string"
+        },
+        "unvalidated_notes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Unvalidated Notes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "exit_code",
+        "trust_label",
+        "reported",
+        "files",
+        "unvalidated_notes"
+      ],
+      "title": "RunScript",
+      "type": "object"
     }
   },
   "additionalProperties": false,
   "properties": {
+    "approval": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ApprovalWait"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "error": {
       "anyOf": [
         {

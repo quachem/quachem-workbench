@@ -11,9 +11,10 @@ import type { EntryQuery, JobQuery, LinkState, SetQuery, LiveEvent, WorkbenchApi
 import type { paths } from "./schema";
 import { readSse } from "./sse";
 import type {
-  ApprovalLimits, ArchiveLinkOut, PaperLinkOut, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut, ProjectIn, ProjectPatch,
+  ApprovalLimits, ApproveIn, ScriptSwitchesOut, ArchiveLinkOut, PaperLinkOut, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut, ProjectIn, ProjectPatch,
   ProjectOut, RebuildOut, RegisterIn, ResultOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, UvVisAnnotations, UvVisAnnotationsIn, StartMode, StartModeOut, ServiceOut, SetOut, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, SetPage, Settings, SettingsPatch, SubmissionIn, SubmissionOut, TargetOut,
   ProgressOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn, TargetConfig, UnvalidatedCheckIn, UnvalidatedCheckOut,
+  ScriptFilesOut, ScriptOut, ScriptResultOut, ScriptTemplateOut,
 } from "./types";
 
 export const SESSION_KEY_STORAGE = "qcwSessionKey";
@@ -140,8 +141,36 @@ export class HttpWorkbench implements WorkbenchApi {
   job(job_id: string): Promise<JobOut> {
     return this.call(() => this.client.GET("/api/v1/jobs/{job_id}", { params: { path: { job_id } } }));
   }
-  result(job_id: string): Promise<ResultOut> {
+  async result(job_id: string): Promise<ResultOut> {
+    const out = await this.anyResult(job_id);
+    if (out.kind !== "calculation") throw new ApiError(409, `job ${job_id} ran a script, so its result is a script result`);
+    return out;
+  }
+  async scriptResult(job_id: string): Promise<ScriptResultOut> {
+    const out = await this.anyResult(job_id);
+    if (out.kind !== "script") throw new ApiError(409, `job ${job_id} ran a calculation, so its result is not a script result`);
+    return out;
+  }
+  private anyResult(job_id: string): Promise<ResultOut | ScriptResultOut> {
     return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/result", { params: { path: { job_id } } }));
+  }
+  jobFiles(job_id: string): Promise<ScriptFilesOut> {
+    return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/files", { params: { path: { job_id } } }));
+  }
+  jobFile(job_id: string, path: string): Promise<Blob> {
+    // A file's path may name folders (plots/scan.png): each part is encoded on its own, so the
+    // slashes stay slashes, as the service's {path:path} route expects.
+    const pathSerializer = (pattern: string, params: Record<string, unknown>) =>
+      pattern.replace("{job_id}", encodeURIComponent(String(params.job_id)))
+        .replace("{path}", String(params.path).split("/").map(encodeURIComponent).join("/"));
+    return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/files/{path}",
+      { params: { path: { job_id, path } }, parseAs: "blob", pathSerializer }));
+  }
+  jobScript(job_id: string): Promise<ScriptOut> {
+    return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/script", { params: { path: { job_id } } }));
+  }
+  scriptTemplates(): Promise<ScriptTemplateOut[]> {
+    return this.call(() => this.client.GET("/api/v1/script-templates"));
   }
   scaleFactors(job_id: string): Promise<ScaleFactorsOut> {
     return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/scale-factors", { params: { path: { job_id } } }));
@@ -249,12 +278,19 @@ export class HttpWorkbench implements WorkbenchApi {
     return this.call(() => this.client.PUT("/api/v1/settings/approval", { body }));
   }
   approvals(): Promise<JobOut[]> { return this.call(() => this.client.GET("/api/v1/approvals")); }
-  approve(job_id: string): Promise<JobOut> {
-    return this.call(() => this.client.POST("/api/v1/approvals/{job_id}/approve", { params: { path: { job_id } } }));
+  approve(job_id: string, body?: ApproveIn): Promise<JobOut> {
+    return this.call(() => this.client.POST("/api/v1/approvals/{job_id}/approve",
+      { params: { path: { job_id } }, body: body ?? null }));
   }
-  approveSubmission(submission_id: string): Promise<JobOut[]> {
+  approveSubmission(submission_id: string, body?: ApproveIn): Promise<JobOut[]> {
     return this.call(() => this.client.POST("/api/v1/approvals/submissions/{submission_id}/approve",
-      { params: { path: { submission_id } } }));
+      { params: { path: { submission_id } }, body: body ?? null }));
+  }
+  setAgentScriptApproval(enabled: boolean): Promise<ScriptSwitchesOut> {
+    return this.call(() => this.client.PUT("/api/v1/settings/agent-script-approval", { body: { enabled } }));
+  }
+  setScriptJobs(enabled: boolean): Promise<ScriptSwitchesOut> {
+    return this.call(() => this.client.PUT("/api/v1/settings/script-jobs", { body: { enabled } }));
   }
   reject(job_id: string): Promise<JobOut> {
     return this.call(() => this.client.POST("/api/v1/approvals/{job_id}/reject", { params: { path: { job_id } } }));

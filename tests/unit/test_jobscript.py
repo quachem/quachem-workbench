@@ -367,3 +367,89 @@ def test_two_starts_at_once_launch_the_job_only_once(tmp_path):
         assert (state / "runs").read_text(encoding="utf-8") == "run\n"
     finally:
         subprocess.run([SH, str(helper), "cancel"], capture_output=True)
+
+
+# Script jobs: no network on every runtime, the bundle read-only with only output/ writable, no
+# kernel cache, and HOME and CuPy's cache in /tmp.
+
+SCRIPT_RUN = (f"apptainer run --containall --cleanenv --net --network none "
+              f"--bind {ROOT}/jobs/{JOB}:/bundle:ro "
+              f"--bind {ROOT}/jobs/{JOB}/output:/bundle/output "
+              f"--env OMP_NUM_THREADS=8 --env HOME=/tmp --env CUPY_CACHE_DIR=/tmp/qcw-cupy "
+              f"--env QCW_IMAGE_REFERENCE={SIF.reference} --env QCW_IMAGE_DIGEST={DIGEST} "
+              f"{SIF.reference} /bundle")
+SCRIPT_BODY = f"""\
+JOB={ROOT}/jobs/{JOB}
+STATE="$JOB/qcw-state"
+mkdir -p "$STATE" "$JOB/output"
+echo "${{SLURM_JOB_ID:-}}" > "$STATE/slurm_job_id"
+date -u +%Y-%m-%dT%H:%M:%SZ > "$STATE/started_at"
+module load apptainer/1.4.5
+{SCRIPT_RUN}
+rc=$?
+"""
+SCRIPT_ENROOT_LINES = f"""\
+mkdir -p "$STATE" "$JOB/output"
+echo "${{SLURM_JOB_ID:-}}" > "$STATE/slurm_job_id"
+date -u +%Y-%m-%dT%H:%M:%SZ > "$STATE/started_at"
+module load gcc/13
+MOUNTS={ROOT}/jobs/{JOB}:/bundle:ro,{ROOT}/jobs/{JOB}/output:/bundle/output
+if [ -d /etc/slurm ]; then MOUNTS="/etc/slurm,$MOUNTS"; fi
+export OMP_NUM_THREADS=8 HOME=/tmp CUPY_CACHE_DIR=/tmp/qcw-cupy \
+QCW_IMAGE_REFERENCE={SQSH.reference} QCW_IMAGE_DIGEST={DIGEST}
+{SRUN}
+rc=$?
+"""
+SCRIPT_DOCKER = (f"\ndocker run --rm --name qcw-{JOB} --label qcw.job_id={JOB} "
+                 "--label qcw.kind=script --network none --user \"$(id -u):$(id -g)\" "
+                 "--read-only --tmpfs /tmp:rw,exec,size=8g "
+                 "--pids-limit 4096 --cap-drop ALL --security-opt no-new-privileges "
+                 f"-v {ROOT}/jobs/{JOB}:/bundle:ro -v {ROOT}/jobs/{JOB}/output:/bundle/output "
+                 "--cpus 8 -e OMP_NUM_THREADS=8 -e HOME=/tmp -e CUPY_CACHE_DIR=/tmp/qcw-cupy "
+                 "-e QCW_IMAGE_REFERENCE=qcw-engine:0.1.0 "
+                 f"-e QCW_IMAGE_DIGEST={DIGEST} {DIGEST} /bundle\n")
+
+
+def test_an_apptainer_script_job_mounts_the_bundle_read_only_and_has_no_cache_bind():
+    text = slurm_script(_spec(script=True, gpu=None), SlurmConfig(), begin_seconds=None, gpus=0,
+                        version="0.4.0")
+    assert SCRIPT_BODY in text and f"{ROOT}/cache" not in text
+
+
+def test_an_apptainer_script_job_has_no_network_even_when_the_target_allows_it():
+    text = slurm_script(_spec(script=True, isolate_network=False, gpu=None), SlurmConfig(),
+                        begin_seconds=None, gpus=0, version="0.4.0")
+    assert SCRIPT_RUN in text
+
+
+def test_a_gpu_apptainer_script_job_keeps_the_gpu_and_the_isolation():
+    text = slurm_script(_spec(script=True, isolate_network=False, gpu="1"), SlurmConfig(),
+                        begin_seconds=None, gpus=1, version="0.4.0")
+    assert (f"apptainer run --containall --cleanenv --net --network none --nv "
+            f"--env CUDA_VISIBLE_DEVICES=1 --bind {ROOT}/jobs/{JOB}:/bundle:ro ") in text
+
+
+def test_an_enroot_script_job_mounts_the_bundle_read_only_and_unshares_the_network():
+    text = slurm_script(_spec(script=True, runtime="enroot", image=SQSH, isolate_network=False,
+                              modules=("gcc/13",), gpu=None),
+                        SlurmConfig(), begin_seconds=None, gpus=0, version="0.4.0")
+    assert SCRIPT_ENROOT_LINES in text and f"{ROOT}/cache" not in text
+
+
+def test_a_workstation_docker_script_job_has_the_local_script_isolation():
+    image = EngineImage(reference="qcw-engine:0.1.0", digest=DIGEST)
+    text = workstation_script(_spec(script=True, runtime="docker", image=image, modules=(),
+                                    gpu=None, isolate_network=False), version="0.4.0")
+    assert SCRIPT_DOCKER in text and "qcw-cupy-cache" not in text
+
+
+def test_a_workstation_apptainer_script_job_has_no_network_even_when_the_target_allows_it():
+    text = workstation_script(_spec(script=True, isolate_network=False, gpu=None),
+                              version="0.4.0")
+    assert SCRIPT_RUN in text and f"{ROOT}/cache" not in text
+
+
+def test_a_stub_script_job_only_sleeps():
+    text = slurm_script(_spec(script=True, engine="stub", image=None), SlurmConfig(),
+                        begin_seconds=None, gpus=0, version="0.4.0")
+    assert "\nsleep 5\nrc=$?\n" in text and "apptainer" not in text

@@ -64,6 +64,14 @@ class Settings(BaseModel):
     # 409. On by default, provisional (docs/decisions.md,
     # "Molecule name lookup").
     name_lookup: bool = True
+    # Whether the researcher's own PySCF scripts may run as jobs. Any credential may switch them
+    # off; only the workbench window switches them on (PUT /settings/script-jobs). The
+    # administrator's policy file can switch them off whatever this says (service/policy.py).
+    script_jobs: bool = True
+    # True: a script submitted by a request with an actor label waits for the researcher's
+    # approval. Only the workbench window, in a request without an actor label, turns it off
+    # (PUT /settings/agent-script-approval); the policy file can force it on.
+    agent_script_approval: bool = True
 
 
 class SettingsError(Exception):

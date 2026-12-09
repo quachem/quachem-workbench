@@ -109,3 +109,14 @@ describe("the button base", () => {
     expect([buttonVariants({ variant: "default" }), buttonVariants({ variant: "outline" })].map((c) => c.includes("active:bg-"))).toEqual([true, true]);
   });
 });
+
+describe("the script editor's CodeMirror packages", () => {
+  it("add styles at run time only through style-mod, which the build replaces with a stand-in that adds none", () => {
+    const app = process.cwd();
+    const editor = Object.keys(manifest(app).dependencies ?? {}).filter((d) => d.startsWith("@codemirror/") || d.startsWith("@lezer/"));
+    expect(editor.length).toBeGreaterThan(0);
+    const reached = [...new Set(editor.flatMap((d) => [...closure(d, app)]))].filter((x) => [...INJECTS, "style-mod"].includes(x));
+    expect(reached).toEqual(["style-mod"]);
+    expect(readFileSync(join(app, "vite.config.ts"), "utf8")).toContain('"style-mod": fileURLToPath(new URL("./src/lib/no-style-mod.ts"');
+  });
+});

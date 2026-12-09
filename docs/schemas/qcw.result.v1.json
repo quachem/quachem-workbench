@@ -218,6 +218,12 @@
       "title": "Job Id",
       "type": "string"
     },
+    "kind": {
+      "const": "calculation",
+      "default": "calculation",
+      "title": "Kind",
+      "type": "string"
+    },
     "result": {
       "additionalProperties": true,
       "title": "Result",
