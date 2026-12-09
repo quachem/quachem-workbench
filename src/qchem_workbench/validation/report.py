@@ -45,6 +45,9 @@ PROVISIONAL_CHOICES = (
     "count as equilibrium structures.",
     "UV-Vis tier A0 and A1 tolerances are those of design 2026-11-28 section 2.8, provisional "
     "until a pilot run and a chemist's review.",
+    "UV-Vis tier B counts the triplet states of a molecule as not computed, and not as an "
+    "error, when its triplet job stops because the restricted ground state (RHF or RKS) is "
+    "unstable toward triplets, for any method; the report lists these molecules by method.",
     "UV-Vis tier B asks for one and a half times as many states of each spin as it pairs with "
     "QUESTDB, plus two, and for more when needed to reach 1.5 eV above the highest QUESTDB "
     "estimate, leaves genuine double excitations unpaired, counts PD states as a kind of their "
@@ -555,11 +558,12 @@ def _uvvis_b(b: dict | None, pilot: dict | None = None) -> list[str]:
                   f"{plan.get('not_reached', 0)} not reached; {plan['not_paired']} not "
                   f"paired by rule; {plan['failed_molecules']} molecules with a failed job.", ""]
         if plan.get("not_computed_molecules"):
+            names = sorted(r["molecule"] for r in plan["rows"] if r.get("not_computed"))
             lines += [f"{plan['method']}/{plan['basis']}: {plan['not_computed_states']} triplet "
-                      f"states of {plan['not_computed_molecules']} molecules not computed: "
-                      "the Hartree-Fock reference is unstable for triplets, which is a result "
-                      "of the method. They are left out of the statistics and are not errors.",
-                      ""]
+                      "states not computed, because the restricted ground state is unstable "
+                      "for triplets with this method, which is a result of the method and not "
+                      f"of the run: {', '.join(names)}. They are left out of the statistics "
+                      "and are not errors.", ""]
     for s in b["skipped"]:
         lines += [f"{s['method']} is not compared. The workbench records that it does not run "
                   f"on the GPU in this engine version: {s['reason']}.", ""]

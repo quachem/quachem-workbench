@@ -429,6 +429,7 @@ _FLUORESCENCE = ("an emission energy at QUESTDB's excited-state structure, which
 _DOUBLE = ("a genuine double excitation (GD), which linear-response TDDFT cannot describe, so "
            "it is not paired with a computed state")
 HF_TRIPLET_UNSTABLE = "the Hartree-Fock reference is unstable for triplets"
+KS_TRIPLET_UNSTABLE = "the restricted Kohn-Sham reference is unstable for triplets"
 
 
 @dataclass(frozen=True)
@@ -575,12 +576,14 @@ def _b_molecule(run, molecule: QuestMolecule, method: str, basis: str | None,
                                  spin=name, labels=True,
                                  min_wavelength_nm=round(ev_to_nm(b_reach_ev(references)), 3)),
             device=device, **GROUND))
-        if (method == "hf" and spin == 3 and outcome.status != "completed"
+        if (spin == 3 and outcome.status != "completed"
                 and _failure_reason(outcome) == "ground_state_unstable"):
-            # An RHF reference that is unstable toward triplets is a result of the method
-            # (the triplet instability of TDHF), not a failure of the run.
-            row["not_computed"].append({"spin": name, "states": len(references),
-                                        "reason": HF_TRIPLET_UNSTABLE})
+            # A restricted reference (RHF or RKS) that is unstable toward triplets is a result
+            # of the method (the triplet instability of linear response), not a failure of the
+            # run (docs/decisions.md, "UV-Vis references and their programs"; provisional).
+            row["not_computed"].append({
+                "spin": name, "states": len(references),
+                "reason": HF_TRIPLET_UNSTABLE if method == "hf" else KS_TRIPLET_UNSTABLE})
             continue
         computed, problem = _b_states(outcome, name, device)
         if problem:

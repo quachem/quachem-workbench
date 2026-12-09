@@ -336,12 +336,12 @@ def test_a_state_flagged_both_charge_transfer_and_partial_double_counts_as_charg
 
 
 def test_a_failed_job_is_a_problem_of_its_molecule_and_an_error_of_the_report(fake_run_quest):
-    section = _run(fake_run_quest(singlet=[("A2", 4.2)], triplet=None))
+    section = _run(fake_run_quest(singlet=None, triplet=[("A2", 3.4)]))
     [row] = section["plans"][0]["rows"]
-    assert row["problems"] == ["triplet job: the gpu job failed: ground_state_unstable: "
+    assert row["problems"] == ["singlet job: the gpu job failed: ground_state_unstable: "
                                "Unstable."]
     errors, findings = report_problems({"tiers": {"uv-vis": {"b": section}}})
-    assert errors == ["UV-Vis tier B formaldehyde cam-b3lyp/def2-tzvp: triplet job: the gpu job "
+    assert errors == ["UV-Vis tier B formaldehyde cam-b3lyp/def2-tzvp: singlet job: the gpu job "
                       "failed: ground_state_unstable: Unstable."]
     assert findings == []
 
@@ -360,6 +360,19 @@ def test_an_unstable_hartree_fock_reference_for_triplets_is_not_computed_and_not
     assert report_problems({"tiers": {"uv-vis": {"b": section}}}) == ([], [])
 
 
+def test_an_unstable_kohn_sham_reference_for_triplets_is_not_computed_and_not_an_error(
+        fake_run_quest):
+    section = _run(fake_run_quest(singlet=[("A2", 4.2)], triplet=None),
+                   methods=("cam-b3lyp",))
+    [plan] = section["plans"]
+    [row] = plan["rows"]
+    assert row["problems"] == []
+    assert row["not_computed"] == [{"spin": "triplet", "states": 1, "reason": "the restricted "
+                                    "Kohn-Sham reference is unstable for triplets"}]
+    assert (plan["not_computed_molecules"], plan["failed_molecules"]) == (1, 0)
+    assert report_problems({"tiers": {"uv-vis": {"b": section}}}) == ([], [])
+
+
 def test_an_unstable_hartree_fock_reference_for_singlets_stays_an_error(fake_run_quest):
     section = _run(fake_run_quest(singlet=None, triplet=[("A2", 3.4)]), methods=("hf",))
     [row] = section["plans"][0]["rows"]
@@ -373,9 +386,10 @@ def test_the_report_counts_hartree_fock_triplets_not_computed_apart_from_errors(
                "started_at": "t", "datasets": {}, "environment": {"target": "local"},
                "tiers": {"uv-vis": {"b": section}}}
     text = render_report(results)
-    assert ("hf/def2-tzvp: 1 triplet states of 1 molecules not computed: the Hartree-Fock "
-            "reference is unstable for triplets, which is a result of the method. They are left "
-            "out of the statistics and are not errors.") in text
+    assert ("hf/def2-tzvp: 1 triplet states not computed, because the restricted ground "
+            "state is unstable for triplets with this method, which is a result of the method "
+            "and not of the run: formaldehyde. They are left out of the statistics and are not "
+            "errors.") in text
     assert ("| formaldehyde | 1 triplet states | not computed | n/a | n/a | n/a | the "
             "Hartree-Fock reference is unstable for triplets |") in text
     assert "No section failed with an error." in text
@@ -453,3 +467,19 @@ def test_tier_b_with_device_cpu_runs_every_job_on_the_cpu_under_labels_that_name
     assert section["device"] == "cpu"
     assert section["plans"][0]["devices_used"] == ["cpu"]
     assert section["plans"][0]["stats"] == on_gpu["plans"][0]["stats"]
+
+
+def test_the_report_lists_each_molecule_whose_triplets_were_not_computed_by_method(
+        fake_run_quest):
+    molecules = (MOLECULE, QuestMolecule("ccl2", FORMALDEHYDE, "C2v", STATES))
+    section = _run(fake_run_quest(singlet=[("A2", 4.2)], triplet=None),
+                   methods=("hf", "cam-b3lyp"), molecules=molecules)
+    results = {"schema": RESULTS_SCHEMA, "profile": "p", "image_digest": "d",
+               "started_at": "t", "datasets": {}, "environment": {"target": "local"},
+               "tiers": {"uv-vis": {"b": section}}}
+    text = render_report(results)
+    assert ("cam-b3lyp/def2-tzvp: 2 triplet states not computed, because the restricted ground "
+            "state is unstable for triplets with this method, which is a result of the method "
+            "and not of the run: ccl2, formaldehyde.") in text
+    assert ("| ccl2 | 1 triplet states | not computed | n/a | n/a | n/a | the restricted "
+            "Kohn-Sham reference is unstable for triplets |") in text
