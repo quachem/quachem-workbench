@@ -76,8 +76,11 @@ from ..core.ids import new_id
 from ..core.processes import hidden_window_options
 from ..executors.arch import (
     VARIANT_FORMAT,
+    VariantChoice,
+    choose_variant,
     full_variant,
     layers_message,
+    normalise_arch,
     read_variant,
     variant_layers,
 )
@@ -296,13 +299,36 @@ def image_variant(hub, name: str, image_id: str) -> str | None:
     return read_variant(_variants(hub, name).get(image_id))
 
 
+def _wants_gpu(config, facts) -> bool:
+    """Whether a cluster's jobs ask for GPUs, or a workstation has NVIDIA GPUs."""
+    if config.remote.slurm is not None:
+        return config.remote.slurm.gpus_per_job > 0
+    return facts is not None and bool(facts.gpus)
+
+
+def target_variant(config, facts) -> VariantChoice | None:
+    """The engine image variant for a remote target: its image_variant setting, or with auto
+    the one choose_variant() gives for the architecture the probe reported and the target's
+    GPUs. None for auto before a probe has reported the architecture."""
+    setting = config.remote.image_variant
+    if setting != "auto":
+        return VariantChoice(setting)
+    if facts is None or facts.arch is None:
+        return None
+    try:
+        arch = normalise_arch(facts.arch)
+    except ValueError as exc:
+        return VariantChoice("cpu", str(exc))
+    return choose_variant(arch, _wants_gpu(config, facts), setting)
+
+
 def _target_device(hub, name: str) -> str:
-    """gpu for a cluster whose jobs ask for GPUs or a workstation with GPUs, cpu otherwise."""
-    remote = hub.config(name).remote
-    if remote.slurm is not None:
-        return "gpu" if remote.slurm.gpus_per_job > 0 else "cpu"
-    facts = hub.facts(name)
-    return "gpu" if facts is not None and facts.gpus else "cpu"
+    """The device of the target's image when its variant is not recorded: the one its
+    image_variant setting names, or gpu where jobs ask for or the host has GPUs."""
+    config = hub.config(name)
+    if config.remote.image_variant != "auto":
+        return config.remote.image_variant.removesuffix("-full")
+    return "gpu" if _wants_gpu(config, hub.facts(name)) else "cpu"
 
 
 def check_layers(hub, name: str, image: EngineImage, layers: frozenset[str]) -> None:

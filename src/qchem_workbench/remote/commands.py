@@ -206,6 +206,10 @@ class RemoteFacts:
     gpus: tuple[str, ...]
     image_stat: str | None = None  # "<size>:<mtime>" of the image file, when there is one
     image_digest: str | None = None  # the content of "<image>.digest", when there is one
+    arch: str | None = None  # uname -m on the login host; None from a probe before this check
+    # Whether GHCR answered an HTTP request from the login host; None without curl there. The
+    # login host's answer says nothing about the compute nodes.
+    registry_reachable: bool | None = None
 
 
 # Reported, not required: on a Pyxis cluster the login node may lack enroot and mksquashfs
@@ -228,6 +232,11 @@ def probe_command(modules: Sequence[str], image_path: str | None) -> str:
         "if command -v nvidia-smi >/dev/null 2>&1; then",
         "  nvidia-smi --query-gpu=index --format=csv,noheader 2>/dev/null | sed 's/^/gpu=/'",
         "fi",
+        "printf 'arch=%s\\n' \"$(uname -m)\"",
+        # GHCR answers 401 to an anonymous /v2/ request: any HTTP code means it can be reached,
+        # and 000 that no answer came.
+        "if command -v curl >/dev/null 2>&1; then printf 'registry=%s\\n' "
+        "\"$(curl -s -o /dev/null -w %{http_code} --max-time 10 https://ghcr.io/v2/)\"; fi",
     ]
     if image_path is not None:
         path = _word(image_path)
@@ -250,4 +259,12 @@ def parse_probe(stdout: str) -> RemoteFacts:
         user=values.get("user", [""])[0], cpus=int(cpus) if cpus.isdigit() else 0,
         tools=frozenset(values.get("tool", [])), gpus=tuple(values.get("gpu", [])),
         image_stat=values.get("image_stat", [None])[0],
-        image_digest=values.get("image_digest", [None])[0])
+        image_digest=values.get("image_digest", [None])[0],
+        arch=values.get("arch", [None])[0] or None,
+        registry_reachable=_reachable(values.get("registry", [None])[0]))
+
+
+def _reachable(code: str | None) -> bool | None:
+    if code is None:
+        return None
+    return code.isdigit() and int(code) > 0

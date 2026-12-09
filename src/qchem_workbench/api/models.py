@@ -730,6 +730,12 @@ class RemoteFactsOut(BaseModel):
     cpus: int
     tools: list[str]
     gpus: list[str]
+    arch: str | None = Field(default=None, description=(
+        "The login host's architecture as uname -m reports it (x86_64, aarch64); null before "
+        "the probe reports it."))
+    registry_reachable: bool | None = Field(default=None, description=(
+        "Whether GHCR (ghcr.io) answered from the login host; null when the host has no curl. "
+        "The login host's answer says nothing about the compute nodes."))
 
 
 class AutomationCheckOut(BaseModel):
@@ -788,6 +794,15 @@ class ImageStateOut(BaseModel):
     updated_at: datetime | None
     build_job: str | None = Field(description="The Slurm job ID of a build on a cluster, from "
                                               "its submission on; None on a workstation")
+    variant: str | None = Field(default=None, description=(
+        "The engine image variant the target's image_variant setting chooses (cpu, gpu, "
+        "cpu-full, gpu-full); null for auto before the probe has reported the architecture, "
+        "and for a target with the stand-in engine."))
+    variant_note: str | None = Field(default=None, description=(
+        "Why the chosen variant differs from what the hardware could use; null otherwise."))
+    built_variant: str | None = Field(default=None, description=(
+        "The variant of the image the workbench last put on the target, from its label; null "
+        "when it is not known."))
 
 
 class AutomationKeyIn(BaseModel):

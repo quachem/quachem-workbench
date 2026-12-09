@@ -2261,6 +2261,18 @@
             "description": "The Slurm job ID of a build on a cluster, from its submission on; None on a workstation",
             "title": "Build Job"
           },
+          "built_variant": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The variant of the image the workbench last put on the target, from its label; null when it is not known.",
+            "title": "Built Variant"
+          },
           "digest": {
             "anyOf": [
               {
@@ -2312,6 +2324,30 @@
               }
             ],
             "title": "Updated At"
+          },
+          "variant": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The engine image variant the target's image_variant setting chooses (cpu, gpu, cpu-full, gpu-full); null for auto before the probe has reported the architecture, and for a target with the stand-in engine.",
+            "title": "Variant"
+          },
+          "variant_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the chosen variant differs from what the hardware could use; null otherwise.",
+            "title": "Variant Note"
           }
         },
         "required": [
@@ -5149,6 +5185,19 @@
             ],
             "title": "Image"
           },
+          "image_variant": {
+            "default": "auto",
+            "description": "The engine image variant: auto chooses gpu for a workstation with NVIDIA GPUs or a cluster whose jobs ask for GPUs, where a gpu image exists for the target's architecture, and cpu otherwise; cpu-full and gpu-full add the QM/MM and Materials add-ons.",
+            "enum": [
+              "auto",
+              "cpu",
+              "gpu",
+              "cpu-full",
+              "gpu-full"
+            ],
+            "title": "Image Variant",
+            "type": "string"
+          },
           "isolate_network": {
             "default": true,
             "title": "Isolate Network",
@@ -5243,6 +5292,18 @@
       },
       "RemoteFactsOut": {
         "properties": {
+          "arch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The login host's architecture as uname -m reports it (x86_64, aarch64); null before the probe reports it.",
+            "title": "Arch"
+          },
           "cpus": {
             "title": "Cpus",
             "type": "integer"
@@ -5253,6 +5314,18 @@
             },
             "title": "Gpus",
             "type": "array"
+          },
+          "registry_reachable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether GHCR (ghcr.io) answered from the login host; null when the host has no curl. The login host's answer says nothing about the compute nodes.",
+            "title": "Registry Reachable"
           },
           "tools": {
             "items": {

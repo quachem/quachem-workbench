@@ -166,7 +166,7 @@ export function slurmSettings(): SlurmConfig {
 export function remoteSettings(host: string, username: string, slurm: SlurmConfig | null): RemoteConfig {
   return { host, port: 22, username, identity_file: null, use_agent: true, use_ssh_config: true,
     remote_root: `/home/${username}/scratch/qcw`, runtime: slurm ? "apptainer" : "docker",
-    image: null, modules: [], isolate_network: true, auto_reconnect: false, poll_seconds: 120,
+    image: null, image_variant: "auto", modules: [], isolate_network: true, auto_reconnect: false, poll_seconds: 120,
     max_poll_seconds: 600, command_timeout_seconds: 60, max_output_mb: 512, slurm, automation: null };
 }
 
@@ -1750,6 +1750,18 @@ export class MockWorkbench implements WorkbenchApi {
       message: `No engine image yet. Build one with: qcw targets image build ${config.name}` };
   }
 
+  // The variant the target's image_variant setting chooses (remote/images.py, target_variant):
+  // with auto, gpu where the jobs ask for GPUs on the demonstration's x86-64 hosts, once connected.
+  private imageOut(name: string): ImageStateOut {
+    const r = this.remotes.get(name)!;
+    const remote = this.config(name).remote!;
+    const image = structuredClone(r.image);
+    if (this.config(name).engine === "stub") return image;
+    const auto = r.interactive === "open" ? ((remote.slurm?.gpus_per_job ?? 0) > 0 ? "gpu" : "cpu") : null;
+    return { ...image, variant: remote.image_variant === "auto" ? auto : remote.image_variant, variant_note: null,
+      built_variant: null };
+  }
+
   private newRemote(config: TargetConfig): MockRemote {
     return { interactive: "closed", automation: "not_configured", steps: [], prompt: null,
       trusted: false, connectedSince: null, lastChecked: null, lastError: null,
@@ -1836,7 +1848,8 @@ export class MockWorkbench implements WorkbenchApi {
       last_checked_at: r.lastChecked, next_check_at: r.lastChecked ? iso(Date.parse(r.lastChecked) + 120_000) : null,
       waiting_prompts: waiting,
       facts: r.interactive === "open" ? { user: config.remote.username, cpus: 32,
-        tools: ["apptainer", "sacct", "sbatch", "scancel", "scontrol", "squeue", "srun", "tar"], gpus: [] } : null,
+        tools: ["apptainer", "sacct", "sbatch", "scancel", "scontrol", "squeue", "srun", "tar"], gpus: [],
+        arch: "x86_64", registry_reachable: true } : null,
       host_key_fingerprints: r.trusted ? [DEMO_FINGERPRINT] : [], login_pod: r.pod,
       automation_check: r.automationCheck ?? null };
   }
@@ -1858,7 +1871,7 @@ export class MockWorkbench implements WorkbenchApi {
       queued: jobs.filter((j) => j.out.state === "queued").length,
       checked_at: iso(this.checkedAt.get(name) ?? this.startedAt), checking: this.checking.has(name),
       connection: this.connectionOut(name), automation_guard: null,
-      image: this.remotes.has(name) ? structuredClone(this.remotes.get(name)!.image) : null };
+      image: this.remotes.has(name) ? this.imageOut(name) : null };
   }
 }
 

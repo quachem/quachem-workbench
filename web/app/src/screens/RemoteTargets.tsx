@@ -33,6 +33,7 @@ export interface RemoteForm {
   remote_root: string;
   runtime: "apptainer" | "docker" | "enroot";
   image: string;
+  image_variant: ImageVariant;
   modules: string;
   partition: string;
   account: string;
@@ -48,9 +49,15 @@ export interface RemoteForm {
   poll_seconds: number;
 }
 
+/** The engine image variants a remote target can use (RemoteConfig.image_variant), with their labels in the form. */
+export type ImageVariant = "auto" | "cpu" | "gpu" | "cpu-full" | "gpu-full";
+export const IMAGE_VARIANT_LABELS: Record<ImageVariant, string> = {
+  auto: "Automatic", cpu: "CPU", gpu: "GPU", "cpu-full": "CPU with add-ons", "gpu-full": "GPU with add-ons",
+};
+
 export function emptyRemote(kind: "slurm" | "ssh"): RemoteForm {
   return { kind, name: "", host: "", port: 22, username: "", identity_file: "", remote_root: "",
-    runtime: kind === "slurm" ? "apptainer" : "docker", image: "", modules: "", partition: "",
+    runtime: kind === "slurm" ? "apptainer" : "docker", image: "", image_variant: "auto", modules: "", partition: "",
     account: "", time_limit: "24:00:00", mem_per_job: DEFAULT_MEM_PER_JOB, cpus_per_job: 8, gpus_per_job: 0,
     max_concurrent: kind === "slurm" ? 4 : 1, mail_user: "", delayed_handover: "early",
     stub: false, auto_reconnect: false, poll_seconds: 120 };
@@ -89,7 +96,7 @@ export function toConfig(f: RemoteForm): TargetConfig {
     min_free_disk_mb: 1024,
     remote: { host: f.host, port: f.port, username: f.username, identity_file: blank(f.identity_file),
       use_agent: true, use_ssh_config: true, remote_root: f.remote_root,
-      runtime: f.runtime, image: blank(f.image),
+      runtime: f.runtime, image: blank(f.image), image_variant: f.image_variant,
       modules: f.modules.split(/\s+/).filter(Boolean), isolate_network: true,
       auto_reconnect: f.auto_reconnect, poll_seconds: f.poll_seconds, max_poll_seconds: Math.max(600, f.poll_seconds),
       command_timeout_seconds: 60, max_output_mb: 512, slurm, automation: null } };
@@ -147,6 +154,15 @@ export function AddRemoteTarget({ initial, onSaved, framed }: {
           <Choice name="runtime" checked={f.runtime === "enroot"} onChange={() => set("runtime", "enroot")}>
             Pyxis and enroot<Hint as="span" className="block">For a cluster that runs containers with srun --container-image instead of Apptainer.</Hint></Choice>
         )}
+      </Fieldset>
+      <Fieldset legend="Engine image">
+        {(Object.keys(IMAGE_VARIANT_LABELS) as ImageVariant[]).map((v) => (
+          <Choice key={v} name="image_variant" checked={f.image_variant === v} onChange={() => set("image_variant", v)}>
+            {IMAGE_VARIANT_LABELS[v]}
+            {v === "auto" && <Hint as="span" className="block">The GPU image where the jobs ask for GPUs or the workstation has them and a GPU image exists for its architecture, and the CPU image otherwise.</Hint>}
+            {v === "cpu-full" && <Hint as="span" className="block">The add-ons are the QM/MM and Materials layers.</Hint>}
+          </Choice>
+        ))}
       </Fieldset>
       {text("modules", "Modules to load (optional)", f.runtime === "apptainer"
         ? "For example apptainer/1.4.5; separate several with spaces."
@@ -249,6 +265,10 @@ export function RemotePanel({ t }: { t: TargetOut }) {
           ? <>Handed to Slurm at once. <span className="text-muted-foreground">{DELAYED_HANDOVER_CAVEATS.early}</span></>
           : <>Kept here until their start time. <span className="text-muted-foreground">{DELAYED_HANDOVER_CAVEATS.at_start}</span></>}</dd></>}
         {image && <><dt>Engine image</dt><dd>{image.message}{image.build_job && <> (Slurm job {image.build_job})</>}</dd></>}
+        {image && image.state !== "stand_in" && <><dt>Image variant</dt><dd>
+          {image.variant ? `${image.variant} (${IMAGE_VARIANT_LABELS[remote.image_variant]})` : "chosen after the first connection"}
+          {image.variant_note && <span className="block text-muted-foreground">{image.variant_note}</span>}</dd></>}
+        {c.facts && <><dt>Architecture</dt><dd>{c.facts.arch ?? "not reported"}{c.facts.registry_reachable === false && <span className="block text-muted-foreground">The login host could not reach ghcr.io.</span>}</dd></>}
       </Facts>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {open || busy

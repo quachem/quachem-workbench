@@ -86,7 +86,13 @@ from ..remote.automation import (
     public_key_line,
 )
 from ..remote.commands import GUARD_VERSION
-from ..remote.images import BuildNotRunning, BuildRunning, build_state
+from ..remote.images import (
+    BuildNotRunning,
+    BuildRunning,
+    build_state,
+    image_variant,
+    target_variant,
+)
 from ..remote.loginflow import device_login_url
 from ..service.audit import record_change
 from ..service.auth import TooManyCodes, UnsafeTokenFile, health_proof
@@ -391,7 +397,9 @@ def _connection_out(ctx: ApiContext, config: TargetConfig) -> ConnectionOut | No
                           else AutomationCheckOut(**dataclasses.asdict(snap.automation_check))),
         facts=None if facts is None else RemoteFactsOut(user=facts.user, cpus=facts.cpus,
                                                         tools=sorted(facts.tools),
-                                                        gpus=list(facts.gpus)),
+                                                        gpus=list(facts.gpus),
+                                                        arch=facts.arch,
+                                                        registry_reachable=facts.registry_reachable),
         host_key_fingerprints=hub.hostkeys.fingerprints(config.remote.host,
                                                         config.remote.port))
 
@@ -408,10 +416,16 @@ def _image_out(ctx: ApiContext, config: TargetConfig) -> ImageStateOut | None:
     if config.engine == "stub":
         return ImageStateOut(state="stand_in", reference=None, digest=None,
                              message=STAND_IN_IMAGE_MESSAGE, updated_at=None, build_job=None)
-    state = build_state(ctx.remote.hub, config.name)
+    hub = ctx.remote.hub
+    state = build_state(hub, config.name)
+    choice = target_variant(config, hub.facts(config.name))
     return ImageStateOut(state=state.state, reference=state.reference, digest=state.digest,
                          message=state.message, updated_at=state.updated_at,
-                         build_job=state.build_job)
+                         build_job=state.build_job,
+                         variant=None if choice is None else choice.variant,
+                         variant_note=None if choice is None else choice.note,
+                         built_variant=(image_variant(hub, config.name, state.digest)
+                                        if state.digest else None))
 
 
 def _target_out(ctx: ApiContext, name: str) -> TargetOut:

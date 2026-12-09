@@ -768,3 +768,37 @@ def test_the_enroot_build_script_removes_its_work_when_slurm_stops_it_mid_build(
     assert code == "143", proc.stderr
     assert sorted(p.name for p in images.iterdir()) == ["build.sh"]
     assert list(scratch.iterdir()) == []
+
+
+def _facts(arch, gpus=()):
+    from qchem_workbench.remote.commands import RemoteFacts
+
+    return RemoteFacts(user="u", cpus=8, tools=frozenset(), gpus=gpus, arch=arch)
+
+
+def test_an_automatic_variant_follows_the_workstations_architecture_and_gpus(workstation):
+    from qchem_workbench.remote.images import target_variant
+
+    config = ssh_target(workstation)
+    assert target_variant(config, _facts("x86_64", ("0",))).variant == "gpu"
+    assert target_variant(config, _facts("x86_64")).variant == "cpu"
+    arm = target_variant(config, _facts("aarch64", ("0",)))
+    assert arm.variant == "cpu" and "not published for arm64" in arm.note
+
+
+def test_an_automatic_variant_on_a_cluster_follows_whether_its_jobs_ask_for_gpus(cluster):
+    from qchem_workbench.jobs.targets import SlurmConfig
+    from qchem_workbench.remote.images import target_variant
+
+    gpus = slurm_target(cluster, remote_fields={"slurm": SlurmConfig(gpus_per_job=2)})
+    assert target_variant(gpus, _facts("x86_64")).variant == "gpu"
+    assert target_variant(slurm_target(cluster), _facts("x86_64")).variant == "cpu"
+
+
+def test_a_named_variant_is_kept_and_an_automatic_one_waits_for_the_probe(workstation):
+    from qchem_workbench.remote.images import target_variant
+
+    named = ssh_target(workstation, remote_fields={"image_variant": "cpu-full"})
+    assert target_variant(named, None).variant == "cpu-full"
+    assert target_variant(ssh_target(workstation), None) is None
+    assert target_variant(ssh_target(workstation), _facts(None)) is None
