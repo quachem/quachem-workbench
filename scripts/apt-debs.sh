@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
-# Write the lists of Ubuntu .deb files that the engine image's operating-system step installs
-# (container/engine/os-packages.sh): every package that apt would install for the pins in
-# container/engine/apt-packages.txt, with its pool path and SHA-256, for each base the image
-# starts from.
-# Usage: bash scripts/apt-debs.sh 20261124T000000Z
+# Write the lists of Ubuntu .deb files that an image installs: every package that apt would
+# install for the pins in its apt-packages.txt, with its pool path and SHA-256, for each base
+# the image starts from.
+# Usage: bash scripts/apt-debs.sh 20261124T000000Z             the engine image
+#        bash scripts/apt-debs.sh 20261125T000000Z slurm-test  the Slurm test cluster's image
+#
+# engine:     container/engine/apt-debs-<base>-<arch>.txt, which container/engine/os-packages.sh
+#             installs.
+# slurm-test: container/slurm-test/apt-debs-amd64.txt, which container/slurm-test/install-debs.sh
+#             installs.
 #
 # The amd64 lists come from apt's own install plan in each pinned base image (the plain Ubuntu
 # base for the cpu images, the CUDA base for the gpu images), so each list is exactly the set
@@ -16,10 +21,14 @@
 # retried for up to an hour.
 set -euo pipefail
 snapshot="$1"
+target="${2:-engine}"
 cd "$(dirname "$0")/.."
 engine=container/engine
+slurm=container/slurm-test
 # ubuntu:24.04, the amd64 manifest of the index in the Dockerfile.
 cpu_base="ubuntu@sha256:b7521181b30c566b297c6b60a0a59124213353c05552c67c76285ffef2866486"
+# ubuntu:24.04, the index in container/slurm-test/Dockerfile (run for amd64).
+slurm_base="ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b"
 gpu_base="nvidia/cuda:12.6.3-devel-ubuntu24.04@sha256:392c0df7b577ecae17a17f6ba7f2009c217bb4422f8431c053ae9af61a8c148a"
 
 # The script run inside a container of a base. Its first argument is closure or arm64.
@@ -69,8 +78,8 @@ else
 fi
 '
 
-header() {
-  echo "# The Ubuntu .deb files that container/engine/os-packages.sh installs on $1,"
+header() {  # header <installer> <base>
+  echo "# The Ubuntu .deb files that $1 installs on $2,"
   echo "# from snapshot $snapshot of https://snapshot.ubuntu.com/ubuntu, in apt's install order:"
   echo "# <pool path> <sha256> <package>=<version>. Written by scripts/apt-debs.sh from apt-packages.txt."
 }
@@ -79,10 +88,21 @@ run() {  # run <base> <mode> < input
     -e SNAPSHOT="$snapshot" "$1" bash -c "$inner" inner "$2"
 }
 
-cpu="$(run "$cpu_base" closure < "$engine/apt-packages.txt")"
-gpu="$(run "$gpu_base" closure < "$engine/apt-packages.txt")"
-arm="$(printf '%s\n' "$cpu" | run "$cpu_base" arm64)"
-{ header "the plain Ubuntu base for amd64 (engine-cpu)"; printf '%s\n' "$cpu"; } > "$engine/apt-debs-cpu-amd64.txt"
-{ header "the CUDA base for amd64 (engine-gpu)"; printf '%s\n' "$gpu"; } > "$engine/apt-debs-gpu-amd64.txt"
-{ header "the plain Ubuntu base for arm64 (engine-cpu)"; printf '%s\n' "$arm"; } > "$engine/apt-debs-cpu-arm64.txt"
-wc -l "$engine"/apt-debs-*.txt
+case "$target" in
+  engine)
+    cpu="$(run "$cpu_base" closure < "$engine/apt-packages.txt")"
+    gpu="$(run "$gpu_base" closure < "$engine/apt-packages.txt")"
+    arm="$(printf '%s\n' "$cpu" | run "$cpu_base" arm64)"
+    installer="$engine/os-packages.sh"
+    { header "$installer" "the plain Ubuntu base for amd64 (engine-cpu)"; printf '%s\n' "$cpu"; } > "$engine/apt-debs-cpu-amd64.txt"
+    { header "$installer" "the CUDA base for amd64 (engine-gpu)"; printf '%s\n' "$gpu"; } > "$engine/apt-debs-gpu-amd64.txt"
+    { header "$installer" "the plain Ubuntu base for arm64 (engine-cpu)"; printf '%s\n' "$arm"; } > "$engine/apt-debs-cpu-arm64.txt"
+    wc -l "$engine"/apt-debs-*.txt
+    ;;
+  slurm-test)
+    debs="$(run "$slurm_base" closure < "$slurm/apt-packages.txt")"
+    { header "$slurm/install-debs.sh" "the Ubuntu base for amd64"; printf '%s\n' "$debs"; } > "$slurm/apt-debs-amd64.txt"
+    wc -l "$slurm/apt-debs-amd64.txt"
+    ;;
+  *) echo "unknown image: $target (engine or slurm-test)" >&2; exit 64 ;;
+esac

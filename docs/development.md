@@ -21,6 +21,7 @@ These are the commands for developing and testing Quachem Workbench. The setup i
 - Run the Docker integration test against the production image with `QCW_DOCKER_TESTS=1 uv run pytest tests/docker -v`.
 - After a change to `container/engine/requirements.txt`, `gpu.txt`, `qmmm.txt` or `materials.txt`, recompile the engine locks for x86-64 and aarch64 with `bash scripts/engine-locks.sh`. The GPU, QM/MM and Materials locks leave out every package the core or an earlier layer installs, because those layers are copied into the core's site-packages, and `tests/invariants/test_engine_lock_platforms.py` checks that the core and add-on locks install on both architectures, that the GPU packages carry the marker `platform_machine == "x86_64"` and that no package is in two layers.
 - The engine's Ubuntu packages are pinned in `container/engine/apt-packages.txt`. After a change to it or to `UBUNTU_SNAPSHOT` in the Dockerfile (`bash scripts/apt-versions.sh <snapshot time>` prints the snapshot's versions), write the `.deb` lists with `bash scripts/apt-debs.sh <snapshot time>`. It needs Docker but no emulation, and it retries while the snapshot service fails.
+- The Slurm test cluster's Ubuntu packages are pinned in `container/slurm-test/apt-packages.txt`. After a change to it or to its `UBUNTU_SNAPSHOT`, write its `.deb` list with `bash scripts/apt-debs.sh <snapshot time> slurm-test`.
 - Regenerate the basis-set coverage file after any change to the engine pins with `bash scripts/basis-coverage.sh`.
 
 ## Building the engine on an Apple silicon Mac
