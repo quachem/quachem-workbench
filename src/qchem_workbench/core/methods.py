@@ -63,9 +63,13 @@ METHODS: dict[str, MethodSpec] = {
         density_fitting_source="r2SCAN-3c is defined with RI-J density fitting "
         "(Grimme et al., J. Chem. Phys. 2021, 154, 064103; PySCF dft3c)",
         density_fitting_provisional=False,
-        gpu_enabled=False,
-        gpu_source=f"{PROBE}: GPU4PySCF 1.9.2 raises 'Only wb97x-3c is supported'; "
-        "support is merged upstream (pyscf/gpu4pyscf#1032) but unreleased",
+        gpu_enabled=True,
+        gpu_source="GPU4PySCF 1.9.2 raises 'Only wb97x-3c is supported' for r2SCAN-3c "
+        f"({PROBE}); the engine image backports pyscf/gpu4pyscf#1032, which adds its D4 "
+        "dispersion and gCP correction (docs/decisions.md). On water and aspirin the GPU and "
+        "CPU energies agree to 2e-11 hartree and the gradients to 3e-6 hartree/bohr (engine "
+        "tests in tests/engine/test_engine_r2scan3c_gpu.py; "
+        "docs/evidence/2026-12-08-r2scan3c-gpu)",
         methods_template="The electronic structure method was r2SCAN-3c {cite:r2scan3c}, "
         "which combines the r2SCAN functional {cite:r2scan} with the D4 dispersion correction "
         "{cite:d4} and the geometrical counterpoise correction gCP {cite:gcp} in the "
@@ -74,8 +78,7 @@ METHODS: dict[str, MethodSpec] = {
         source=f"Grimme et al., J. Chem. Phys. 2021, 154, 064103; {_DEFS_TABLE}",
         notes=(
             "This is the default, a fast all-round method for geometries, "
-            "frequencies and energies. It runs on the CPU only for now, because the"
-            " released GPU engine does not support it yet."
+            "frequencies and energies."
         ),
         hessian_grid_level=5,
         hessian_grid_level_source="PySCF 2.15.1 (pyscf/hessian/rks.py, _check_mgga_grids) "

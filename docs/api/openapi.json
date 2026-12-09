@@ -5120,6 +5120,28 @@
             ],
             "title": "Device"
           },
+          "device_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Reason"
+          },
+          "device_warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Warning"
+          },
           "ecp": {
             "anyOf": [
               {

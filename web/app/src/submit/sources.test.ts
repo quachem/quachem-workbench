@@ -36,9 +36,14 @@ describe("the method list", () => {
     expect(deviceCaveat(method("wb97x-v"), "single-point", "cpu")).toBeNull();
   });
 
-  it("warns that r2SCAN-3c runs on the CPU only", () => {
-    expect(deviceCaveat(method("r2scan-3c"), "opt-freq", "gpu")).toBe(
-      "r2SCAN-3c runs on the CPU only for now, so the service refuses a GPU request for it.");
+  it("warns that a method not enabled on the GPU runs on the CPU only", () => {
+    const cpuOnly = { ...method("b3lyp-d3bj"), display: "CPU-only B3LYP", gpu_enabled: false };
+    expect(deviceCaveat(cpuOnly, "opt-freq", "gpu")).toBe(
+      "CPU-only B3LYP runs on the CPU only for now, so the service refuses a GPU request for it.");
+  });
+
+  it("has no device caveat for r2SCAN-3c on the GPU", () => {
+    expect(deviceCaveat(method("r2scan-3c"), "opt-freq", "gpu")).toBeNull();
   });
 });
 

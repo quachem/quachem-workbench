@@ -14,15 +14,20 @@ Each release has one entry, newest first, written from its GitHub release notes.
 - Each release publishes the engine images on the GitHub Container Registry and attaches their record, `engine-images.json`. `qcw engine build` downloads the image for this computer by digest and checks its image ID, and `qcw engine build --from-source` builds it from a checkout. Tests: `tests/unit/test_release_images.py` and `tests/unit/test_engine_build_pull.py`.
 - Remote targets download the engine image from the registry where they can (Docker pull, Apptainer pull, or an enroot build job that downloads the layers), and fall back to the upload from this computer. `--image-variant` on `qcw targets add-ssh` and `add-slurm`, and `--variant` on `qcw targets image build`, choose the image. Tests: `tests/unit/test_remote_images.py`.
 - Each result records the variant of the engine image that computed it, and a job that needs an add-on layer its image lacks gets the -full image or stops before it is submitted. Tests: `tests/unit/test_runner_run.py` and `tests/unit/test_job_layers.py`.
+- r2SCAN-3c, the default method, runs on the GPU. The engine image backports GPU4PySCF's r2SCAN-3c support (pyscf/gpu4pyscf#1032), which adds its D4 dispersion and gCP correction. On water and aspirin, the GPU and CPU energies agree to 2e-11 hartree and the gradients to 3e-6 hartree/bohr. It needs a new engine image: run `qcw engine build`. Tests: `tests/engine/test_engine_r2scan3c_gpu.py` and `docs/evidence/2026-12-08-r2scan3c-gpu/`.
 
 ### Behaviour changes
 
 - In non-interactive mode, `qcw run` and `qcw jobs wait` now exit 9 once every job they follow waits for approval, with an `approval` block in the JSON document, where they waited before. Give `--wait-for-approval` to keep waiting. Tests: `tests/unit/test_cli_run.py`.
 - `qcw open` and `POST /auth/browser-code` now refuse a request with an actor label (`QCW_ACTOR` or `--actor`), because the workbench window is the researcher's own. Tests: `tests/unit/test_pages.py`, `tests/unit/test_cli_admin.py`.
 
+### Fixes
+
+- An automatic-device job that its target gave a GPU but that ran on the CPU now carries a warning with the reason on its result, in the interface and in `qcw jobs result`. Tests: `tests/unit/test_device.py`, `tests/unit/test_runner_run.py` and `tests/unit/test_summary.py`.
+
 ### Upgrading
 
-- Run `qcw engine build`. The engine image changes from 0.5.0 to 0.6.0, because it now includes the `qcw_script` helper and the script runner and is built as layered images for x86-64 and arm64 (`tests/invariants/test_engine_version.py`).
+- Run `qcw engine build`. The engine image changes from 0.5.0 to 0.6.0, because it now includes the `qcw_script` helper and the script runner, backports GPU4PySCF's r2SCAN-3c support and is built as layered images for x86-64 and arm64 (`tests/invariants/test_engine_version.py`).
 
 ## 0.6.0 (early preview)
 

@@ -100,6 +100,19 @@ Libxc 7.1.2 in gpu4pyscf-libxc-cuda12x 0.9.0 keeps functional data in CUDA manag
 
 - **Removal condition.** Reported as [pyscf/pyscf#3688](https://github.com/pyscf/pyscf/issues/3688) with the fix in [#3689](https://github.com/pyscf/pyscf/pull/3689). Remove the patch when a PySCF release with the fix is pinned and the engine tests pass without it.
 
+### The engine image backports GPU4PySCF's r2SCAN-3c support
+
+GPU4PySCF 1.9.2 runs only ωB97X-3c from its xc name and raises "Only wb97x-3c is supported" for r2SCAN-3c, because its copy of PySCF's dispersion module lacks the 3c entries and it never applies gCP. So r2SCAN-3c, the default, ran on the CPU on every target. [pyscf/gpu4pyscf#1032](https://github.com/pyscf/gpu4pyscf/pull/1032) fixes this upstream and is merged on master, but neither 1.9.2 nor 1.9.3 includes it, because both were cut from a release branch. `container/engine/patches/gpu4pyscf-3c-gcp-1.9.2.patch` applies its runtime files to the installed 1.9.2 wheel. It adds r2SCAN-3c's D4 dispersion with its EEQ charge model, and it adds PySCF's gCP correction to the energy, gradient and Hessian. The gCP correction depends only on the geometry, so PySCF computes it on the CPU while the SCF runs on the GPU. The Dockerfile checks each file's SHA-256 before and after, and the patch record lists every changed file.
+
+- **Coulomb fitting.** PySCF's `dft3c` sets def2-mTZVPP-RIJ, but GPU4PySCF's `density_fit` picks its own default, which changed the water energy by 5.5e-4 hartree. `build_scf` now sets the fitting basis on both devices.
+- **Agreement.** Through `build_scf` on an RTX 3070 at SCF tolerance 1e-10, the GPU and CPU energies differ by 8e-13 hartree for water and 2e-11 for aspirin (21 atoms), and the gradients by 4e-8 and 3e-6 hartree/bohr. The D4 and gCP terms are identical (`docs/evidence/2026-12-08-r2scan3c-gpu/`; engine tests in `tests/engine/test_engine_r2scan3c_gpu.py`).
+- **Licence.** GPU4PySCF is Apache-2.0. Each changed file carries a notice of the change, and the image keeps the patch in `/opt/qcw/sources`.
+- **Removal condition.** Remove the patch when a GPU4PySCF release that includes #1032 is pinned and the engine tests pass without it.
+
+### A CPU fallback on a target with a GPU is a warning
+
+An auto job whose method or UV-Vis step is not enabled on the GPU, or whose container finds no usable GPU, runs on the CPU. Before, the result said only "CPU", and the reason was written to the engine log. The executors now set `QCW_GPU_ASSIGNED=1` in every container they give a GPU. When such a job runs a part on the CPU, the runner records the reason in `provenance.device_warning`, and the result summary lists it with the other warnings in the interface and in `qcw jobs result`. A job on a target without a GPU runs on the CPU as expected and gets no warning. `provenance.device_reason` records the reason for every job.
+
 ### GPU IR intensities use the workbench's own dipole derivatives
 
 GPU4PySCF 1.9.2's `eval_ir_freq_intensity` looks up masses by ECP-reduced charges, so it gives vDZP oxygen the mass of carbon. `_gpu_dipole_derivatives` in `runner/frequencies.py` ports only its mass-independent part, and PySCF's `harmonic_analysis` gives the modes. **Removal condition:** when a GPU4PySCF release that fixes [gpu4pyscf#1074](https://github.com/pyscf/gpu4pyscf/issues/1074) is pinned and GPU and CPU ωB97X-3c intensities agree through its own function.
@@ -223,7 +236,6 @@ PySCF builds an ECP only when `mol.ecp` is set, so HI in def2-SVP once ran witho
 - **Thermochemistry only at minima.** `Result` validation rejects thermochemistry unless the frequencies are real and the structure is stationary.
 - **Rotational symmetry number.** PySCF detects symmetry at 1e-5 bohr, so noisy methane gets σ = 1 and G is off by RT ln 12. `runner/symmetry.py` finds σ at `symmetry_tolerance_bohr` and corrects PySCF's entropy.
 - **Dipoles** are reported about the centre of mass, because an ion's dipole depends on the origin.
-- **r2SCAN-3c on the GPU.** GPU4PySCF's gradient has no gCP term; check it before enabling r2SCAN-3c there.
 
 ### The basis set list
 

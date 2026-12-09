@@ -101,6 +101,8 @@ def _apptainer(spec: RunSpec, directory: str) -> str:
         parts.append("--nv")
         if spec.gpu != "all":
             parts += ["--env", f"CUDA_VISIBLE_DEVICES={spec.gpu}"]
+        # The runner warns when an auto job given a GPU runs on the CPU (runner/device.py).
+        parts += ["--env", "QCW_GPU_ASSIGNED=1"]
     if spec.script:
         parts += ["--bind", f"{directory}:/bundle:ro",
                   "--bind", f"{directory}/{OUTPUT_DIR}:/bundle/{OUTPUT_DIR}",
@@ -132,6 +134,8 @@ def _enroot(spec: RunSpec, directory: str) -> list[str]:
              f"QCW_IMAGE_DIGEST={spec.image.digest}"]
     if spec.gpu is not None and spec.gpu != "all":
         lines.append(f"export CUDA_VISIBLE_DEVICES={spec.gpu}")
+    if spec.gpu is not None:
+        lines.append("export QCW_GPU_ASSIGNED=1")
     # srun in a batch job does not take the job's --cpus-per-task (Slurm 22.05 and later).
     parts = ["srun", f"--cpus-per-task={_plain(spec.cpus, 'cpus')}",
              f"--container-image={spec.image.reference}",
@@ -162,7 +166,8 @@ def _docker(spec: RunSpec, directory: str) -> str:
     parts += ["-e", f"QCW_IMAGE_REFERENCE={spec.image.reference}",
               "-e", f"QCW_IMAGE_DIGEST={spec.image.digest}"]
     if spec.gpu is not None:
-        parts += ["--gpus", "all" if spec.gpu == "all" else f"device={spec.gpu}"]
+        parts += ["-e", "QCW_GPU_ASSIGNED=1",
+                  "--gpus", "all" if spec.gpu == "all" else f"device={spec.gpu}"]
     return " ".join([*parts, spec.image.digest, "/bundle"])
 
 

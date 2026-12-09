@@ -1,8 +1,8 @@
 from qchem_workbench.core.methods import METHODS
 
 
-def test_r2scan3c_is_not_enabled_on_the_gpu():
-    assert METHODS["r2scan-3c"].gpu_enabled is False
+def test_every_method_is_enabled_on_the_gpu():
+    assert {name for name, spec in METHODS.items() if not spec.gpu_enabled} == set()
 
 
 def test_wb97x_v_has_no_cpu_gradients():

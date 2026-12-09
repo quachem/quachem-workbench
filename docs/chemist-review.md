@@ -6,13 +6,13 @@ These are the chemistry defaults in Quachem Workbench that need a chemist's chec
 
 ### A1. Default method
 - Priority: yes
-- Now: r2SCAN-3c (def2-mTZVPP, RI-J with def2-mTZVPP-RIJ), CPU only
+- Now: r2SCAN-3c (def2-mTZVPP, RI-J with def2-mTZVPP-RIJ), CPU or GPU
 - Check: The default method is r2SCAN-3c. Is that a sensible default for optimising small closed-shell organic molecules and computing their frequencies?
 - Source: Grimme, Hansen, Ehlert and Mewes, J. Chem. Phys. 2021, 154, 064103 (full text not read); spec section 4
 - Set in: `core/defaults.py` (`DEFAULTS["method"]`); `core/methods.py` (`METHODS["r2scan-3c"]`); `runner/engine.py` (`build_scf`)
 - Checked by: nobody yet
 
-Every job that keeps the default uses this method. It runs on the CPU only because GPU4PySCF 1.9.2 raises "Only wb97x-3c is supported" for it and its GPU gradient lacks gCP. GPU support is merged upstream (pyscf/gpu4pyscf#1032) but not released as of 1.9.3. Please also check that the workbench's combination of r2SCAN, D4, gCP, def2-mTZVPP and RI-J matches the published definition.
+Every job that keeps the default uses this method. It runs on the GPU through the engine image's backport of pyscf/gpu4pyscf#1032, which adds D4 and gCP to GPU4PySCF 1.9.2, and its GPU energies agree with the CPU to 2e-11 hartree. Please also check that the workbench's combination of r2SCAN, D4, gCP, def2-mTZVPP and RI-J matches the published definition.
 
 ### A2. Default basis set
 - Priority: yes
@@ -96,7 +96,7 @@ The workbench runs ωB97X-V without VV10, with D4. It is the only range-separate
 
 Researchers pick a method from these notes and copy the generated paragraph into papers, so please also check that each paragraph template describes its method correctly and cites the right works. An earlier ωB97X-V claim ("ranks among the most accurate on the GMTKN55 benchmark") was withdrawn because the abstract did not support it. The notes read:
 
-- r2SCAN-3c: "This is the default, a fast all-round method for geometries, frequencies and energies. It runs on the CPU only for now, because the released GPU engine does not support it yet."
+- r2SCAN-3c: "This is the default, a fast all-round method for geometries, frequencies and energies."
 - B3LYP-D3(BJ): "This is the most widely used hybrid, and it is useful for comparison with published work. The workbench uses the Libxc definition with VWN-RPA correlation; some programs use VWN5 instead, which gives slightly different energies."
 - PBE0-D3(BJ): "This widely used hybrid has no empirical fitting in the functional itself, which makes it a useful second opinion beside B3LYP-D3(BJ)."
 - ωB97X-3c: "This range-separated hybrid runs on both the CPU and the GPU. It uses a compact basis set designed for it, which keeps it cheap. It is newer than the other options, so fewer published benchmarks use it."
