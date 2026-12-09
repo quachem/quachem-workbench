@@ -720,6 +720,10 @@ def result(job_id: Annotated[str, typer.Argument(help="Job ID")],
 
     client = common.service(None, as_json)
     body = api(as_json, lambda: client.get(_url("jobs", job_id, "result")))
+    if body.get("kind") == "script":
+        emit(document("qcw.script-result.v1", **body), as_json,
+             lambda: _print_script_result(body))
+        return
     annotations, problem = None, None
     try:
         annotations = client.get(_url("jobs", job_id, "ir-annotations"))
@@ -743,6 +747,93 @@ def result(job_id: Annotated[str, typer.Argument(help="Job ID")],
             typer.echo(f"  Warning: {problem}")
     emit(document("qcw.result.v1", **body, annotations=annotations,
                   annotations_problem=problem), as_json, text)
+
+
+def script_result_lines(body: dict) -> list[str]:
+    """A script job's result as `qcw jobs result` prints it: the trust label, how the script
+    ended, the energies, structures and values it reported, its files and the warnings."""
+    result = body["result"]
+    lines = [body["trust_label"]]
+    if result["status"] == "completed":
+        lines.append("status: completed (exit code 0)")
+    else:
+        failure = result["failure"]
+        code = "" if result["exit_code"] is None else f", exit code {result['exit_code']}"
+        lines.append(f"status: failed ({failure['reason']}{code}): {failure['message']}")
+        lines += [f"  log: {line}" for line in failure["log_tail"]]
+    reported = result["reported"]
+    for energy in reported["energies"]:
+        method = f" ({energy['method']})" if energy.get("method") else ""
+        lines.append(f"energy {energy['label']}: {energy['energy_hartree']:.8f} hartree{method}")
+    for structure in reported["structures"]:
+        lines.append(f"structure {structure['label']}: {len(structure['elements'])} atoms")
+    for value in reported["values"]:
+        unit = f" {value['unit']}" if value.get("unit") else ""
+        lines.append(f"value {value['label']}: {value['value']}{unit}")
+    for item in result["files"]:
+        lines.append(f"file {item['path']} ({item['bytes']} bytes)")
+    lines += [f"Warning: {w}" for w in (*result["warnings"], *body["unvalidated_notes"])]
+    return lines
+
+
+def _print_script_result(body: dict) -> None:
+    typer.echo(f"job {body['job_id']}  script {body['result']['provenance']['script']['name']}")
+    for line in script_result_lines(body):
+        typer.echo(f"  {line}")
+
+
+FilesOutOption = Annotated[Path | None, typer.Option(
+    "--out", help="The folder to copy the files into; by default <job name>-files in the "
+                  "current folder")]
+
+
+def _plain_relative(path: str) -> bool:
+    parts = path.split("/")
+    return all(p not in ("", ".", "..") and "\\" not in p and ":" not in p for p in parts)
+
+
+@jobs_app.command("files", help="Copy a finished script job's output files and its log, "
+                  "script.log, into a folder, keeping each file's path. Example: qcw jobs files "
+                  "ID --out results")
+def files(job_id: Annotated[str, typer.Argument(help="Job ID")], out: FilesOutOption = None,
+          force: Annotated[bool, typer.Option("--force", help="Replace files that exist")] = False,
+          as_json: JsonOption = False) -> None:
+    client = common.service(None, as_json)
+    listing = api(as_json, lambda: client.get(_url("jobs", job_id, "files")))
+    if out is None:
+        job = api(as_json, lambda: client.get(_url("jobs", job_id)))
+        out = Path(f"{job['name']}-files")
+    folder = out.resolve()
+    for item in listing["files"]:
+        if not _plain_relative(item["path"]):  # the service lists only such paths
+            fail(f"the service listed the file {item['path']!r}, which is not a relative path",
+                 EXIT_INPUT, as_json)
+        if (folder / item["path"]).exists() and not force:
+            fail(f"{folder / item['path']} exists; give --force to replace it", EXIT_INPUT,
+                 as_json)
+    for item in listing["files"]:
+        target = folder / item["path"]
+        target.parent.mkdir(parents=True, exist_ok=True)
+        common.write_download(client, _url("jobs", job_id, "files") + "/" + "/".join(
+            quote(p, safe="") for p in item["path"].split("/")), target, True, as_json)
+
+    def text() -> None:
+        for item in listing["files"]:
+            typer.echo(f"wrote {folder / item['path']} ({item['bytes']} bytes)")
+        typer.echo(listing["trust_label"])
+    emit(document("qcw.files.v1", job_id=job_id, folder=str(folder), files=listing["files"]),
+         as_json, text)
+
+
+@jobs_app.command("script", help="Print a script job's script as the job runs it; its device, "
+                  "time limit and input files are in the --json output. Example: qcw jobs "
+                  "script ID > run.py")
+def script(job_id: Annotated[str, typer.Argument(help="Job ID")],
+           as_json: JsonOption = False) -> None:
+    client = common.service(None, as_json)
+    body = api(as_json, lambda: client.get(_url("jobs", job_id, "script")))
+    emit(document("qcw.script.v1", script=body), as_json,
+         lambda: typer.echo(body["text"], nl=False))
 
 
 def _finished_states(summary: dict, result: dict) -> dict | None:

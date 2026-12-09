@@ -1,7 +1,8 @@
 """Approval of script jobs: an agent's script waits while the approval of agent scripts is on,
 only the researcher in the workbench window turns that approval off, and the administrator's
-policy file can force it on. POST /submissions takes scripts from Task 14 of the script jobs
-plan, so these tests submit through the job manager that the API's context holds."""
+policy file can force it on. These tests submit through the job manager that the API's
+context holds, which applies the script rules on every route; test_api_scripts.py checks the
+same rules through POST /submissions and the re-run route."""
 
 from pathlib import Path
 

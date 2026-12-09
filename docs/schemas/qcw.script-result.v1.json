@@ -1,0 +1,46 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "job_id": {
+      "title": "Job Id",
+      "type": "string"
+    },
+    "kind": {
+      "const": "script",
+      "title": "Kind",
+      "type": "string"
+    },
+    "result": {
+      "additionalProperties": true,
+      "title": "Result",
+      "type": "object"
+    },
+    "schema": {
+      "const": "qcw.script-result.v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "trust_label": {
+      "const": "Computed by your script",
+      "title": "Trust Label",
+      "type": "string"
+    },
+    "unvalidated_notes": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Unvalidated Notes",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "kind",
+    "job_id",
+    "trust_label",
+    "unvalidated_notes",
+    "result"
+  ],
+  "title": "ScriptResultDocument",
+  "type": "object"
+}

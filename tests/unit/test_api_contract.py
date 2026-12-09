@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 from fastapi.exceptions import RequestValidationError
 from fastapi.testclient import TestClient
+from helpers import script_result
 from jsonschema import Draft202012Validator
 from pydantic import ValidationError
 
@@ -94,6 +95,9 @@ ROUTES = {
     "GET /api/v1/job-entries": BASE | {404},
     "GET /api/v1/jobs/{job_id}": NO_INPUT | {404},
     "GET /api/v1/jobs/{job_id}/result": NO_INPUT | {404, 409},
+    "GET /api/v1/jobs/{job_id}/files": NO_INPUT | {404, 409},
+    "GET /api/v1/jobs/{job_id}/files/{path}": NO_INPUT | {404, 409},
+    "GET /api/v1/jobs/{job_id}/script": NO_INPUT | {404, 409},
     "GET /api/v1/jobs/{job_id}/scale-factors": NO_INPUT | {404, 409},
     "GET /api/v1/jobs/{job_id}/ir-annotations": NO_INPUT | {404},
     "PUT /api/v1/jobs/{job_id}/ir-annotations": WITH_BODY | {404, 409, 507},
@@ -547,7 +551,25 @@ EXAMPLES = [
                       "files": {"water.xyz": "3\nwater\nO 0 0 0.1173\n"},
                       "target": "local", "device": "gpu", "not_before": "2026-11-24T20:00:00Z",
                       "after": ["33333333-3333-4333-8333-333333333333"], "priority": 5,
-                      "set_name": "pair"}),
+                      "set_name": "pair", "script_files": {}}),
+    ("SubmissionIn", {"project": "Test",
+                      "input_toml": "[script]\nfile = \"run.py\"\ninputs = [\"a.csv\"]\n",
+                      "files": {}, "target": "local", "device": "cpu", "not_before": None,
+                      "after": [], "priority": 0, "set_name": None,
+                      "script_files": {"run.py": "cHJpbnQoMSkK", "a.csv": "MSwyCg=="}}),
+    ("ScriptResultOut", {"kind": "script", "job_id": JOB["job_id"],
+                         "trust_label": "Computed by your script",
+                         "unvalidated_notes": ["Your own scripts are unvalidated. Please check "
+                                               "your work."],
+                         "result": script_result().model_dump(mode="json")}),
+    ("ScriptFilesOut", {"job_id": JOB["job_id"], "trust_label": "Computed by your script",
+                        "unvalidated_notes": [],
+                        "files": [{"path": "plots/scan.csv", "bytes": 4,
+                                   "sha256": "f" * 64},
+                                  {"path": "script.log", "bytes": 18, "sha256": "e" * 64}]}),
+    ("ScriptOut", {"job_id": JOB["job_id"], "name": "run.py", "text": "print(1)\n",
+                   "sha256": "c" * 64, "device": "gpu", "time_limit_minutes": 60,
+                   "inputs": [{"name": "a.csv", "bytes": 4, "sha256": "d" * 64}]}),
     ("SubmissionOut", {"jobs": [JOB], "set_id": JOB["set_id"],
                        "submission_id": JOB["submission_id"], "approval_required": True,
                        "waiting_job_ids": [JOB["job_id"]],

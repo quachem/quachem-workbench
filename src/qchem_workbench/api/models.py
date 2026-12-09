@@ -6,7 +6,10 @@ The settings models are defined in service/settings.py, and the job, scheduler a
 in jobs/; this module imports them, so the contract always describes the types the service uses.
 """
 
+import base64
+import binascii
 import functools
+import math
 import re
 from collections.abc import Mapping, Sequence
 from datetime import datetime
@@ -16,8 +19,10 @@ from typing import Annotated, Any, Literal
 from pydantic import (
     AfterValidator,
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     Field,
+    PlainSerializer,
     RootModel,
     SecretStr,
     WithJsonSchema,
@@ -40,8 +45,8 @@ from ..core.progress import (
     summary,
 )
 from ..core.result import Failure, FailureReason, Result, Thermochemistry
-from ..core.script import ScriptJob
-from ..core.script_result import ScriptFailureReason, read_job_result
+from ..core.script import FILE_NAME, INPUTS_MAX_BYTES, INPUTS_MAX_FILES, ScriptInput, ScriptJob
+from ..core.script_result import TRUST_LABEL, ScriptFailureReason, ScriptResult, read_job_result
 from ..core.spectrum import DEFAULT_FWHM_EV
 from ..core.spectrum_files import uv_vis_description
 from ..core.validation_status import UnvalidatedCapability
@@ -126,6 +131,49 @@ XyzFiles = Annotated[dict[RelativeFilePath, FileText], WithJsonSchema({
                    "xyz_file gives, such as geoms/water.xyz: names of at most 255 characters "
                    "joined by '/', without '.' or '..', an empty part, a leading '/', a drive "
                    "letter, a ':' or a backslash."})]
+# A script job's script and input files in a request body: at most 21 (the script and 20
+# inputs), each keyed by its plain file name and sent as base64 text, which the service decodes
+# once when it reads the body. The longest value is the base64 text of the 10 MiB of inputs.
+MAX_SCRIPT_FILES = INPUTS_MAX_FILES + 1
+MAX_BASE64_CHARS = 4 * math.ceil(INPUTS_MAX_BYTES / 3)
+
+
+def _decode_base64(value: Any) -> Any:
+    """A base64 text decoded to its bytes. Anything that is not base64 is refused, whitespace
+    and missing padding included, so each value has exactly one reading."""
+    if not isinstance(value, str):
+        return value  # pydantic's bytes check then refuses it
+    if len(value) > MAX_BASE64_CHARS:
+        raise ValueError(f"a script file is at most {MAX_BASE64_CHARS} characters of base64 "
+                         "text")
+    try:
+        return base64.b64decode(value.encode("ascii"), validate=True)
+    except (UnicodeEncodeError, binascii.Error) as exc:
+        raise ValueError(f"a script file must be sent as base64 text ({exc})") from None
+
+
+def _script_file_name(name: str) -> str:
+    if FILE_NAME.fullmatch(name) is None:
+        raise ValueError(f"{name!r} is not a script or input file name; a name is 1 to 100 "
+                         "letters, digits, '.', '_' or '-', starting with a letter or digit, "
+                         "without a folder")
+    return name
+
+
+Base64File = Annotated[bytes, BeforeValidator(_decode_base64),
+                       PlainSerializer(lambda data: base64.b64encode(data).decode("ascii"),
+                                       return_type=str, when_used="json")]
+ScriptFileName = Annotated[str, AfterValidator(_script_file_name)]
+ScriptFiles = Annotated[dict[ScriptFileName, Base64File], WithJsonSchema({
+    "type": "object", "maxProperties": MAX_SCRIPT_FILES,
+    "propertyNames": {"type": "string", "pattern": FILE_NAME.pattern},
+    "additionalProperties": {"type": "string", "contentEncoding": "base64",
+                             "maxLength": MAX_BASE64_CHARS},
+    "description": "A script job's script and input files, each keyed by the file name the "
+                   "[script] table gives (file and inputs) and sent as base64 text: at most "
+                   "21 files, the script up to 256 KiB and the inputs up to 10 MiB together. "
+                   "Names are 1 to 100 letters, digits, '.', '_' or '-', starting with a "
+                   "letter or digit."})]
 # Job and job-set IDs in a request body follow the same rule as IDs in a path (core/ids.py).
 Id = Annotated[str, Field(min_length=1, max_length=MAX_ID_CHARS, pattern=ID_PATTERN)]
 Priority = Annotated[int, Field(ge=-MAX_PRIORITY, le=MAX_PRIORITY)]
@@ -571,6 +619,7 @@ class SubmissionIn(BaseModel):
     after: list[Id] = Field(default_factory=list, max_length=MAX_DEPENDENCIES)
     priority: Priority = 0
     set_name: str | None = Field(default=None, min_length=1, max_length=MAX_NAME_CHARS)
+    script_files: ScriptFiles = Field(default_factory=dict, max_length=MAX_SCRIPT_FILES)
 
 
 class SubmissionOut(BaseModel):
@@ -713,9 +762,62 @@ class ResultSummary(BaseModel):
 
 
 class ResultOut(BaseModel):
+    """A preset calculation's result with its summary."""
+
+    kind: Literal["calculation"] = "calculation"
     job_id: str
     summary: ResultSummary
     result: Result
+
+
+class ScriptResultOut(BaseModel):
+    """A script job's result: how the script ended, the energies, structures and values it
+    reported, the files it wrote and the provenance of the run. The workbench makes no claim
+    about a script's method or its results, so every place that shows one carries
+    trust_label."""
+
+    kind: Literal["script"] = "script"
+    job_id: str
+    trust_label: Literal["Computed by your script"] = TRUST_LABEL
+    unvalidated_notes: list[str] = Field(description=(
+        "The notes of the job's unvalidated capabilities, such as \"Your own scripts are "
+        "unvalidated. Please check your work.\" (docs/validation-status.md)."))
+    result: ScriptResult
+
+
+AnyResultOut = Annotated[ResultOut | ScriptResultOut, Field(discriminator="kind")]
+
+
+class OutputFileOut(BaseModel):
+    """A file a script job wrote, by its path relative to output/files, or its log,
+    script.log."""
+
+    path: str
+    bytes: int
+    sha256: str
+
+
+class ScriptFilesOut(BaseModel):
+    job_id: str
+    trust_label: Literal["Computed by your script"] = TRUST_LABEL
+    unvalidated_notes: list[str] = Field(description=(
+        "The notes of the job's unvalidated capabilities, as on GET /jobs/{job_id}/result."))
+    files: list[OutputFileOut] = Field(description=(
+        "The files the script wrote, as its result lists them, then script.log, the script's "
+        "output, when the job folder holds it. GET /jobs/{job_id}/files/{path} downloads "
+        "each."))
+
+
+class ScriptOut(BaseModel):
+    """A script job's script, with its input files by size and SHA-256."""
+
+    job_id: str
+    name: str
+    text: str
+    sha256: str
+    device: Literal["cpu", "gpu"]
+    time_limit_minutes: int
+    inputs: list[ScriptInput]
 
 
 class PriorityIn(BaseModel):

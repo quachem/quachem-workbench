@@ -329,4 +329,7 @@ export const NOT_USED: Record<string, string> = {
   "post /api/v1/editor/sessions/{session_id}/complete": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
   "post /api/v1/editor/sessions/{session_id}/replay": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
   "get /api/v1/editor/sessions/{session_id}/export": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
+  "get /api/v1/jobs/{job_id}/files": "Task 20 of the script jobs plan adds this call to the interface's API port",
+  "get /api/v1/jobs/{job_id}/files/{path}": "Task 20 of the script jobs plan adds this call to the interface's API port",
+  "get /api/v1/jobs/{job_id}/script": "Task 20 of the script jobs plan adds this call to the interface's API port",
 };

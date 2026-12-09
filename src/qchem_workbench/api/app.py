@@ -18,7 +18,7 @@ import os
 import queue
 import re
 import threading
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -50,10 +50,12 @@ from ..core.calculation import ResolvedCalculation, resolve
 from ..core.edit_history import EditHistory
 from ..core.errors import InputError, SettingError
 from ..core.ids import ID_PATTERN, is_plain_id
-from ..core.inputfile import parse_job_input
+from ..core.inputfile import JobInput, parse_job_input, script_payload
 from ..core.methods import METHODS
 from ..core.molecule import Molecule
 from ..core.result import Result, read_result
+from ..core.script import ScriptJob, resolve_script
+from ..core.script_result import ScriptResult, read_job_result
 from ..core.spectrum import UvVisDisplay
 from ..editor.errors import EditorError
 from ..editor.sessions import SessionNotFound, SessionsFull
@@ -108,6 +110,7 @@ from .models import (
     MAX_JOB_ID_FILTER,
     MAX_NAME_CHARS,
     MAX_TARGET_NAME_CHARS,
+    AnyResultOut,
     ApproveIn,
     AuthAnswerIn,
     AuthPromptOut,
@@ -142,6 +145,7 @@ from .models import (
     RerunIn,
     RescheduleIn,
     ResultOut,
+    ScriptResultOut,
     ScriptSwitchesOut,
     ServiceOut,
     SetOut,
@@ -547,27 +551,40 @@ def _automation_out(ctx: ApiContext, name: str, *, guard_installed: bool) -> Aut
 
 
 def _submit(ctx: ApiContext, who: Caller, *, project_id: str,
-            calculation: ResolvedCalculation, molecules: Sequence[Molecule], target: str,
-            not_before: datetime | None = None, after: Sequence[str] = (), priority: int = 0,
-            set_name: str | None = None, rerun_of: str | None = None,
-            edits: Sequence[EditHistory | None] = ()) -> SubmissionOut:
-    """edits: each molecule's history in the 3D editor, in molecule order, or none."""
+            calculation: ResolvedCalculation | None, molecules: Sequence[Molecule | None],
+            target: str, not_before: datetime | None = None, after: Sequence[str] = (),
+            priority: int = 0, set_name: str | None = None, rerun_of: str | None = None,
+            edits: Sequence[EditHistory | None] = (), names: Sequence[str] = (),
+            script: ScriptJob | None = None,
+            script_inputs: Mapping[str, bytes] | None = None) -> SubmissionOut:
+    """edits: each molecule's history in the 3D editor, in molecule order, or none. names: each
+    job's name, in molecule order; by default the molecule's name. A script submission gives
+    `script` and its input files in place of a calculation, and the job manager applies the
+    script rules (approval and the switch) to it, so a re-run gets them again."""
     _target_config(ctx, target)
     histories = list(edits) + [None] * (len(molecules) - len(edits))
     limits = ctx.settings.load().approval
     approval_reasons(who.route, molecules, target, limits)  # refuses an unknown route
     held = who.route != "interface"
+
+    def name(i: int, molecule: Molecule | None) -> str:
+        if i < len(names):
+            return names[i]
+        if molecule is None:  # the one job of a script without a molecule
+            return script.name.removesuffix(".py") if script is not None else "job"
+        return molecule.name or f"molecule-{i + 1}"
+
     try:
         views = ctx.manager.submit(SubmissionRequest(
             project_id=project_id, calculation=calculation,
-            molecules=tuple(NewJob(name=m.name or f"molecule-{i + 1}", molecule=m,
+            molecules=tuple(NewJob(name=name(i, m), molecule=m,
                                    approval_reasons=job_reasons(m, target, limits) if held else (),
                                    edit=histories[i])
                             for i, m in enumerate(molecules)),
             route=who.route, target=target, actor=who.actor, set_name=set_name,
             not_before=_aware(not_before), priority=priority, after=tuple(after),
             submission_reasons=submission_reasons(len(molecules), limits) if held else (),
-            rerun_of=rerun_of))
+            rerun_of=rerun_of, script=script, script_inputs=dict(script_inputs or {})))
     except ValidationError as exc:  # a job record built from the request's values
         raise _invalid(exc) from exc
     waiting = [v for v in views if v.status.approval == "pending"]
@@ -735,10 +752,13 @@ def submit(body: SubmissionIn, ctx: Ctx, who: Who) -> SubmissionOut:
     project = ctx.storage.find_project(body.project)
     # Without a base folder, the input's xyz_file entries are matched only against the files
     # sent with it: the service never opens a file that a caller names.
-    job = parse_job_input(body.input_toml, Path("the job input"), files=body.files)
-    if job.calculation is None:  # a [script] table: submission arrives with the script API
-        raise InputError("the job input has a [script] table, and this service does not take "
-                         "script jobs through the API yet")
+    job = parse_job_input(body.input_toml, Path("the job input"), files=body.files,
+                          script_files=body.script_files)
+    if job.script is not None:
+        return _submit_script(ctx, who, body, project.record.project_id, job)
+    if body.script_files:
+        raise InputError("script_files are sent only with a job input that has a [script] "
+                         "table, and this one has [calculation]")
     request = job.calculation
     if body.device is not None:
         request = request.model_copy(update={"device": body.device})
@@ -760,6 +780,26 @@ def submit(body: SubmissionIn, ctx: Ctx, who: Who) -> SubmissionOut:
                    molecules=molecules, target=body.target, not_before=body.not_before,
                    after=body.after, priority=body.priority, set_name=body.set_name,
                    edits=[m.edit_history() for m in job.molecules])
+
+
+def _submit_script(ctx: ApiContext, who: Caller, body: SubmissionIn, project_id: str,
+                   job: JobInput) -> SubmissionOut:
+    """Submit the [script] table of a job input: the script and its inputs from the body's
+    script_files, one job per molecule, or one job without a molecule when it names none."""
+    request = job.script
+    if body.device is not None:
+        if body.device not in ("cpu", "gpu"):
+            raise InputError(f"a script job runs on cpu or gpu, so the device {body.device} "
+                             "does not apply to it")
+        request = request.model_copy(update={"device": body.device})
+    text, inputs = script_payload(job)
+    script = resolve_script(request, text, inputs)
+    molecules: list[Molecule | None] = list(build_molecules(job)) or [None]
+    return _submit(ctx, who, project_id=project_id, calculation=None, molecules=molecules,
+                   target=body.target, not_before=body.not_before, after=body.after,
+                   priority=body.priority, set_name=body.set_name,
+                   edits=[m.edit_history() for m in job.molecules], script=script,
+                   script_inputs=inputs)
 
 
 @router.get("/jobs", response_model=JobPage, responses=errors(404))
@@ -804,13 +844,20 @@ def show_job(job_id: str, ctx: Ctx, who: Who) -> JobOut:
     return _job(ctx, job_id)
 
 
-@router.get("/jobs/{job_id}/result", response_model=ResultOut,
+@router.get("/jobs/{job_id}/result", response_model=AnyResultOut,
             responses=errors(404, 409, validates=False))
-def job_result(job_id: str, ctx: Ctx, who: Who) -> ResultOut:
-    """A finished job's result with its summary. The provenance carries the molecule's history in
-    the 3D editor from the job's record (provenance.edit), which the result file does not hold."""
+def job_result(job_id: str, ctx: Ctx, who: Who) -> ResultOut | ScriptResultOut:
+    """A finished job's result, by its kind. A calculation's result (kind calculation) comes
+    with its summary, and its provenance carries the molecule's history in the 3D editor from
+    the job's record (provenance.edit), which the result file does not hold. A script job's
+    result (kind script) carries the trust label "Computed by your script". 409 before the job
+    has finished."""
+    spec = ctx.storage.spec(_checked_id(job_id, "job"))
+    notes = [u.note for u in spec.unvalidated_notes()]
+    if spec.script is not None:
+        return ScriptResultOut(job_id=job_id, unvalidated_notes=notes,
+                               result=finished_script_result(ctx, job_id))
     result = finished_result(ctx, job_id)
-    notes = [u.note for u in ctx.storage.spec(job_id).unvalidated_notes()]
     return ResultOut(job_id=job_id,
                      summary=result_summary(result, uv_vis_display(ctx, job_id), notes),
                      result=result)
@@ -843,19 +890,39 @@ def with_job_record(ctx: ApiContext, job_id: str, result: Result) -> Result:
 def finished_result(ctx: ApiContext, job_id: str) -> Result:
     """The result of a finished job, as with_job_record serves it; 404 for an unknown job, 409
     when it has not finished or its result file cannot be read."""
-    spec, status = ctx.storage.spec(_checked_id(job_id, "job")), ctx.storage.status(job_id)
+    spec = ctx.storage.spec(_checked_id(job_id, "job"))
     if spec.script is not None:
         raise InvalidOperation(f"job {job_id} ran the script {spec.script.name}, and this route "
                                "serves only the result of a calculation")
+    return with_job_record(ctx, job_id, _read_finished(ctx, job_id, read_result))
+
+
+def finished_script_result(ctx: ApiContext, job_id: str) -> ScriptResult:
+    """The result of a finished script job; 404 for an unknown job, 409 for a calculation, a
+    job that has not finished, or a result file that cannot be read."""
+    spec = ctx.storage.spec(_checked_id(job_id, "job"))
+    if spec.script is None:
+        raise InvalidOperation(f"job {job_id} ran a calculation, and this route serves only "
+                               "the result of a script job")
+    result = _read_finished(ctx, job_id, read_job_result)
+    if not isinstance(result, ScriptResult):
+        raise InvalidOperation(f"the result file of job {job_id} holds a calculation's result, "
+                               "and the job ran a script")
+    return result
+
+
+def _read_finished(ctx: ApiContext, job_id: str, read: Any) -> Any:
+    """The result file of a finished job, read with `read`; 409 when the job has not finished
+    or the file cannot be read."""
+    status = ctx.storage.status(job_id)
     if status.state != JobState.FINISHED:
         raise InvalidOperation(f"job {job_id} has no result (it is {status.state})")
     path = ctx.storage.bundle_dir(job_id) / OUTPUT_DIR / RESULT_FILE
     try:
-        result = read_result(path)
+        return read(path)
     except (OSError, ValueError) as exc:  # removed or edited after the job settled
         raise InvalidOperation(f"the result file of job {job_id} cannot be read ({path}: "
                                f"{type(exc).__name__}: {exc})") from exc
-    return with_job_record(ctx, job_id, result)
 
 
 @router.post("/jobs/{job_id}/cancel", response_model=JobOut,
@@ -896,8 +963,16 @@ def reschedule_job(job_id: str, body: RescheduleIn, ctx: Ctx, who: Who) -> JobOu
 def rerun_job(job_id: str, body: RerunIn, ctx: Ctx, who: Who) -> SubmissionOut:
     spec = ctx.storage.spec(_checked_id(job_id, "job"))
     if spec.script is not None:
-        raise InvalidOperation(f"job {job_id} ran the script {spec.script.name}, and running a "
-                               "script job again is not available yet")
+        # The same script and inputs, under the script rules that hold now: an agent's re-run
+        # waits for approval, and none is accepted while script jobs are switched off.
+        try:
+            inputs = ctx.storage.script_inputs(job_id)
+        except ValueError as exc:
+            raise InvalidOperation(f"job {job_id} cannot run again: {exc}") from exc
+        return _submit(ctx, who, project_id=spec.project_id, calculation=None,
+                       molecules=[spec.molecule], names=[spec.name],
+                       target=body.target or spec.target, rerun_of=job_id, edits=[spec.edit],
+                       script=spec.script, script_inputs=inputs)
     molecule = spec.molecule.model_copy(update={"name": spec.name})
     return _submit(ctx, who, project_id=spec.project_id, calculation=spec.calculation,
                    molecules=[molecule], target=body.target or spec.target, rerun_of=job_id,
@@ -1764,7 +1839,7 @@ def _drop_unreachable_validation(app: FastAPI, document: dict[str, Any]) -> None
     for route in _api_routes(app.routes):
         if 422 not in route.responses:
             for method in route.methods:
-                operation = document["paths"].get(route.path, {}).get(method.lower())
+                operation = document["paths"].get(route.path_format, {}).get(method.lower())
                 if operation is not None:
                     operation["responses"].pop("422", None)
     # Their schemas go too once no route refers to them: every declared 422 is ErrorOut.
@@ -1812,6 +1887,7 @@ def create_app(ctx: ApiContext | None) -> FastAPI:
     from .molecules import add_handlers as add_molecule_handlers
     from .molecules import router as molecules_router
     from .results import router as results_router
+    from .scripts import router as scripts_router
     from .sets import router as sets_router
 
     add_molecule_handlers(app)
@@ -1819,6 +1895,7 @@ def create_app(ctx: ApiContext | None) -> FastAPI:
     app.include_router(molecules_router)
     app.include_router(sets_router)
     app.include_router(results_router)
+    app.include_router(scripts_router)
     app.include_router(admin_router)
     app.include_router(webapp_router)
     _published_openapi(app)

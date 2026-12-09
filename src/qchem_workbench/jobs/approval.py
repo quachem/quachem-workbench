@@ -47,11 +47,13 @@ class ApprovalLimits(BaseModel):
 Route = Literal["cli", "interface", "service"]
 
 
-def job_reasons(molecule: Molecule, target: str, limits: ApprovalLimits) -> tuple[str, ...]:
+def job_reasons(molecule: Molecule | None, target: str,
+                limits: ApprovalLimits) -> tuple[str, ...]:
     """Why one job of a command-line submission waits: its molecule is above the atom limit, or
-    its target always needs approval."""
+    its target always needs approval. A script job without a molecule (None) has no atom
+    limit."""
     reasons = []
-    atoms = len(molecule.elements)
+    atoms = len(molecule.elements) if molecule is not None else 0
     if atoms > limits.max_atoms:
         unit = "atom" if limits.max_atoms == 1 else "atoms"
         reasons.append(f"a molecule with {atoms} atoms is above the limit of "
@@ -81,7 +83,7 @@ def held_reasons(jobs: Iterable[_Held]) -> tuple[str, ...]:
                                                           *j.approval_reasons)))
 
 
-def approval_reasons(route: Route, molecules: Sequence[Molecule], target: str,
+def approval_reasons(route: Route, molecules: Sequence[Molecule | None], target: str,
                      limits: ApprovalLimits) -> tuple[str, ...]:
     """Every reason a submission's jobs wait, each once, as the submission's answer lists them:
     the submission's own reason, then each job's reasons in submission order. Equal to

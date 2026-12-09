@@ -19,8 +19,10 @@ from ..api.models import (
     ComparisonOut,
     JobEntry,
     JobOut,
+    OutputFileOut,
     ProjectOut,
     ScaleFactorOut,
+    ScriptOut,
     ServiceOut,
     SetOut,
     SpectrumMatchRow,
@@ -118,9 +120,20 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
     _document("qcw.wait.v1", jobs=(list[JobOut], ...), timed_out=(bool, ...)),
     # annotations: the researcher's IR data saved with the job (GET /jobs/{job_id}/ir-annotations),
     # null with annotations_problem saying why when the saved file cannot be read.
-    _document("qcw.result.v1", job_id=(str, ...), summary=(dict[str, Any], ...),
+    _document("qcw.result.v1", kind=(Literal["calculation"], "calculation"),
+              job_id=(str, ...), summary=(dict[str, Any], ...),
               result=(dict[str, Any], ...), annotations=(IrAnnotations | None, ...),
               annotations_problem=(str | None, None)),
+    # A script job's result (GET /jobs/{job_id}/result with kind "script"): result is the
+    # ScriptResult, whose values the workbench labels "Computed by your script".
+    _document("qcw.script-result.v1", kind=(Literal["script"], ...), job_id=(str, ...),
+              trust_label=(Literal["Computed by your script"], ...),
+              unvalidated_notes=(list[str], ...), result=(dict[str, Any], ...)),
+    # The output files of a script job copied into folder: each as listed by GET
+    # /jobs/{job_id}/files, written to folder/path.
+    _document("qcw.files.v1", job_id=(str, ...), folder=(str, ...),
+              files=(list[OutputFileOut], ...)),
+    _document("qcw.script.v1", script=(ScriptOut, ...)),
     _document("qcw.ir-annotations.v1", job_id=(str, ...), annotations=(IrAnnotations, ...)),
     _document("qcw.uv-vis-annotations.v1", job_id=(str, ...),
               annotations=(UvVisAnnotations, ...)),

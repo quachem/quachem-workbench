@@ -133,6 +133,15 @@
         "--out"
       ]
     },
+    "qcw jobs files": {
+      "options": [
+        "--actor",
+        "--force",
+        "--json",
+        "--no-input",
+        "--out"
+      ]
+    },
     "qcw jobs grouped": {
       "options": [
         "--actor",
@@ -216,6 +225,13 @@
       ]
     },
     "qcw jobs scale-factors": {
+      "options": [
+        "--actor",
+        "--json",
+        "--no-input"
+      ]
+    },
+    "qcw jobs script": {
       "options": [
         "--actor",
         "--json",

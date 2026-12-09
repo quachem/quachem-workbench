@@ -950,6 +950,36 @@ def test_while_script_jobs_are_switched_off_no_script_job_is_accepted_or_started
     assert api_env.ctx.manager.view(queued.spec.job_id).status.state == "queued"
 
 
+def test_a_script_jobs_download_serves_only_the_files_its_result_lists_and_never_follows_a_link(
+        api_env):
+    import os
+
+    from conftest import script_request
+    from helpers import script_result
+
+    [view] = api_env.ctx.manager.submit(script_request(api_env.project_id, "run.py",
+                                                       "print(1)" + chr(10)))
+    job = view.spec.job_id
+    api_env.tick()
+    out = api_env.executor.bundles[job] / "output"
+    (out / "files").mkdir(parents=True)
+    (out / "files" / "out.txt").write_bytes(b"abc")
+    api_env.executor.finish(job, script_result())
+    api_env.tick()
+    base = f"/api/v1/jobs/{job}/files/"
+    for name in ("result.json", "..%2Fresult.json", "%2E%2E%2Fresult.json", "%2Fetc%2Fpasswd",
+                 "..%5Cresult.json", "files%2F..%2Fresult.json", "engine.log"):
+        assert api_env.client.get(base + name, headers=api_env.auth()).status_code == 404, name
+    assert api_env.client.get(base + "out.txt", headers=api_env.auth()).content == b"abc"
+    (out / "files" / "out.txt").unlink()
+    try:
+        os.symlink(out / "result.json", out / "files" / "out.txt")
+    except OSError:  # Windows without the symbolic-link privilege; Linux runs this part
+        return
+    r = api_env.client.get(base + "out.txt", headers=api_env.auth())
+    assert r.status_code == 409 and b"result_id" not in r.content
+
+
 def test_every_job_and_edit_made_through_the_api_records_the_route_of_its_credential(api_env,
                                                                                     tmp_path):
     from qchem_workbench.service.audit import read_changes

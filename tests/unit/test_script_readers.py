@@ -112,13 +112,6 @@ def test_a_calculation_result_route_refuses_a_script_job(api_env):
     assert (response.status_code, "script" in response.json()["detail"]) == (409, True)
 
 
-def test_running_a_script_job_again_is_refused_until_scripts_can_be_submitted(api_env):
-    job = _submit(api_env)[0]
-    response = api_env.client.post(f"/api/v1/jobs/{job.spec.job_id}/rerun", json={},
-                                   headers=api_env.auth())
-    assert (response.status_code, "script" in response.json()["detail"]) == (409, True)
-
-
 def _script_job_dict(**fields) -> dict:
     job = {"job_id": "j1", "name": "scan", "kind": "script", "state": "queued",
            "task": None, "method": None, "basis": None, "uv_vis_display": None,

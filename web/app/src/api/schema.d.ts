@@ -571,6 +571,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Job Files
+         * @description The files a finished script job wrote, as its result lists them by path, size and
+         *     SHA-256, then the script's log, script.log. 409 for a calculation and before the job has
+         *     finished.
+         */
+        get: operations["job_files"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/files/{path}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Job File
+         * @description One file of a finished script job, as an attachment: a path that GET
+         *     /jobs/{job_id}/files lists, such as plots/scan.png, or script.log. 404 for any other name.
+         *     409 when the file is missing, is reached through a symbolic link, or no longer has the size
+         *     and SHA-256 the result records.
+         */
+        get: operations["job_file"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/ir-annotations": {
         parameters: {
             query?: never;
@@ -726,8 +771,11 @@ export interface paths {
         };
         /**
          * Job Result
-         * @description A finished job's result with its summary. The provenance carries the molecule's history in
-         *     the 3D editor from the job's record (provenance.edit), which the result file does not hold.
+         * @description A finished job's result, by its kind. A calculation's result (kind calculation) comes
+         *     with its summary, and its provenance carries the molecule's history in the 3D editor from
+         *     the job's record (provenance.edit), which the result file does not hold. A script job's
+         *     result (kind script) carries the trust label "Computed by your script". 409 before the job
+         *     has finished.
          */
         get: operations["job_result"];
         put?: never;
@@ -754,6 +802,27 @@ export interface paths {
          *     provisional until the chemist collaborator reviews it.
          */
         get: operations["job_scale_factors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/script": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Job Script
+         * @description A script job's script as the job runs it, with its device, its time limit and its input
+         *     files by size and SHA-256. 409 for a calculation.
+         */
+        get: operations["job_script"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3439,6 +3508,31 @@ export interface components {
             /** Lumo Hartree */
             lumo_hartree: number | null;
         };
+        /**
+         * OutputFile
+         * @description A file the script wrote, by its path relative to output/files.
+         */
+        OutputFile: {
+            /** Bytes */
+            bytes: number;
+            /** Path */
+            path: string;
+            /** Sha256 */
+            sha256: string;
+        };
+        /**
+         * OutputFileOut
+         * @description A file a script job wrote, by its path relative to output/files, or its log,
+         *     script.log.
+         */
+        OutputFileOut: {
+            /** Bytes */
+            bytes: number;
+            /** Path */
+            path: string;
+            /** Sha256 */
+            sha256: string;
+        };
         /** PaperLinkOut */
         PaperLinkOut: {
             /**
@@ -3950,6 +4044,74 @@ export interface components {
             ran: number;
             state: components["schemas"]["EditorStateOut"];
         };
+        /**
+         * Reported
+         * @description The energies, structures and values the script reported, in the order it reported
+         *     them.
+         */
+        Reported: {
+            /**
+             * Energies
+             * @default []
+             */
+            energies: components["schemas"]["ReportedEnergy"][];
+            /**
+             * Structures
+             * @default []
+             */
+            structures: components["schemas"]["ReportedStructure"][];
+            /**
+             * Values
+             * @default []
+             */
+            values: components["schemas"]["ReportedValue"][];
+        };
+        /** ReportedEnergy */
+        ReportedEnergy: {
+            /** Energy Hartree */
+            energy_hartree: number;
+            /** Label */
+            label: string;
+            /** Method */
+            method?: string | null;
+        };
+        /**
+         * ReportedStructure
+         * @description A structure the script reported. The result keeps any structure, including one version 1
+         *     cannot compute (for example one with a transition metal); molecule() says whether a preset
+         *     job can start from it.
+         */
+        ReportedStructure: {
+            /**
+             * Charge
+             * @default 0
+             */
+            charge: number;
+            /** Coordinates Angstrom */
+            coordinates_angstrom: [
+                number,
+                number,
+                number
+            ][];
+            /** Elements */
+            elements: string[];
+            /** Label */
+            label: string;
+            /**
+             * Multiplicity
+             * @default 1
+             */
+            multiplicity: number;
+        };
+        /** ReportedValue */
+        ReportedValue: {
+            /** Label */
+            label: string;
+            /** Unit */
+            unit?: string | null;
+            /** Value */
+            value: boolean | number | string;
+        };
         /** RerunIn */
         RerunIn: {
             /** Target */
@@ -4070,10 +4232,18 @@ export interface components {
             thermochemistry_warning?: string | null;
             vibrations?: components["schemas"]["Vibrations"] | null;
         };
-        /** ResultOut */
+        /**
+         * ResultOut
+         * @description A preset calculation's result with its summary.
+         */
         ResultOut: {
             /** Job Id */
             job_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "calculation";
             result: components["schemas"]["Result"];
             summary: components["schemas"]["ResultSummary"];
         };
@@ -4191,6 +4361,219 @@ export interface components {
              * @description Published factors for the job's method and basis set, each with its source.
              */
             published: components["schemas"]["ScaleFactorOut"][];
+        };
+        /**
+         * ScriptFailure
+         * @description Why a script job failed, with the script's exit code when it ran and the last lines of
+         *     its log (at most 20, each cut to 300 characters by the runner).
+         */
+        ScriptFailure: {
+            /** Exit Code */
+            exit_code?: number | null;
+            /**
+             * Log Tail
+             * @default []
+             */
+            log_tail: string[];
+            /** Message */
+            message: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "script_exited_with_error" | "script_time_limit" | "script_wrote_reserved_file" | "script_not_started" | "device_unavailable" | "gpu_unavailable" | "engine_patch_record_invalid";
+        };
+        /** ScriptFilesOut */
+        ScriptFilesOut: {
+            /**
+             * Files
+             * @description The files the script wrote, as its result lists them, then script.log, the script's output, when the job folder holds it. GET /jobs/{job_id}/files/{path} downloads each.
+             */
+            files: components["schemas"]["OutputFileOut"][];
+            /** Job Id */
+            job_id: string;
+            /**
+             * Trust Label
+             * @default Computed by your script
+             * @constant
+             */
+            trust_label: "Computed by your script";
+            /**
+             * Unvalidated Notes
+             * @description The notes of the job's unvalidated capabilities, as on GET /jobs/{job_id}/result.
+             */
+            unvalidated_notes: string[];
+        };
+        /**
+         * ScriptInput
+         * @description One input file of a script job, recorded by its size and hash.
+         */
+        ScriptInput: {
+            /** Bytes */
+            bytes: number;
+            /** Name */
+            name: string;
+            /** Sha256 */
+            sha256: string;
+        };
+        /**
+         * ScriptOut
+         * @description A script job's script, with its input files by size and SHA-256.
+         */
+        ScriptOut: {
+            /**
+             * Device
+             * @enum {string}
+             */
+            device: "cpu" | "gpu";
+            /** Inputs */
+            inputs: components["schemas"]["ScriptInput"][];
+            /** Job Id */
+            job_id: string;
+            /** Name */
+            name: string;
+            /** Sha256 */
+            sha256: string;
+            /** Text */
+            text: string;
+            /** Time Limit Minutes */
+            time_limit_minutes: number;
+        };
+        /** ScriptProvenance */
+        ScriptProvenance: {
+            /** Actor */
+            actor: string | null;
+            /** Device */
+            device: ("cpu" | "gpu") | null;
+            /**
+             * Engine Patches
+             * @default []
+             */
+            engine_patches: components["schemas"]["EnginePatch"][];
+            /** Engine Versions */
+            engine_versions: {
+                [key: string]: string;
+            };
+            /**
+             * Finished At
+             * Format: date-time
+             */
+            finished_at: string;
+            gpu: components["schemas"]["GpuInfo"] | null;
+            /** Gpu Mode */
+            gpu_mode: ("normal" | "synchronous") | null;
+            image: components["schemas"]["EngineImage"];
+            /**
+             * Inputs
+             * @default []
+             */
+            inputs: components["schemas"]["ScriptInput"][];
+            memory: components["schemas"]["EngineMemory"] | null;
+            /** Molecule Hash */
+            molecule_hash: string | null;
+            /**
+             * Network
+             * @default none
+             * @constant
+             */
+            network: "none";
+            /** Python Packages */
+            python_packages: {
+                [key: string]: string;
+            };
+            /** Python Version */
+            python_version: string;
+            /**
+             * Route
+             * @enum {string}
+             */
+            route: "cli" | "interface";
+            script: components["schemas"]["ScriptInput"];
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Target */
+            target: string;
+            /** Time Limit Minutes */
+            time_limit_minutes: number;
+            /** Workbench Version */
+            workbench_version: string;
+        };
+        /** ScriptResult */
+        ScriptResult: {
+            /** Exit Code */
+            exit_code: number | null;
+            failure?: components["schemas"]["ScriptFailure"] | null;
+            /**
+             * Files
+             * @default []
+             */
+            files: components["schemas"]["OutputFile"][];
+            /** Job Id */
+            job_id: string;
+            /**
+             * Kind
+             * @default script
+             * @constant
+             */
+            kind: "script";
+            provenance: components["schemas"]["ScriptProvenance"];
+            /**
+             * @default {
+             *       "energies": [],
+             *       "structures": [],
+             *       "values": []
+             *     }
+             */
+            reported: components["schemas"]["Reported"];
+            /** Result Id */
+            result_id: string;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "completed" | "failed";
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: string[];
+        };
+        /**
+         * ScriptResultOut
+         * @description A script job's result: how the script ended, the energies, structures and values it
+         *     reported, the files it wrote and the provenance of the run. The workbench makes no claim
+         *     about a script's method or its results, so every place that shows one carries
+         *     trust_label.
+         */
+        ScriptResultOut: {
+            /** Job Id */
+            job_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "script";
+            result: components["schemas"]["ScriptResult"];
+            /**
+             * Trust Label
+             * @default Computed by your script
+             * @constant
+             */
+            trust_label: "Computed by your script";
+            /**
+             * Unvalidated Notes
+             * @description The notes of the job's unvalidated capabilities, such as "Your own scripts are unvalidated. Please check your work." (docs/validation-status.md).
+             */
+            unvalidated_notes: string[];
         };
         /**
          * ScriptSummaryOut
@@ -4883,6 +5266,13 @@ export interface components {
             priority: number;
             /** Project */
             project: string;
+            /**
+             * Script Files
+             * @description A script job's script and input files, each keyed by the file name the [script] table gives (file and inputs) and sent as base64 text: at most 21 files, the script up to 256 KiB and the inputs up to 10 MiB together. Names are 1 to 100 letters, digits, '.', '_' or '-', starting with a letter or digit.
+             */
+            script_files?: {
+                [key: string]: string;
+            };
             /** Set Name */
             set_name?: string | null;
             /**
@@ -7945,6 +8335,187 @@ export interface operations {
             };
         };
     };
+    job_files: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScriptFilesOut"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description A project, job, job set, target or editor session named in the request does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The operation is not possible in the current state, or the project already exists. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    job_file: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path: {
+                job_id: string;
+                path: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file's bytes, as an attachment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description A project, job, job set, target or editor session named in the request does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The operation is not possible in the current state, or the project already exists. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
     job_ir_annotations: {
         parameters: {
             query?: never;
@@ -8843,7 +9414,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ResultOut"];
+                    "application/json": components["schemas"]["ResultOut"] | components["schemas"]["ScriptResultOut"];
                 };
             };
             /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
@@ -8934,6 +9505,96 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScaleFactorsOut"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description A project, job, job set, target or editor session named in the request does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The operation is not possible in the current state, or the project already exists. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    job_script: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScriptOut"];
                 };
             };
             /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
