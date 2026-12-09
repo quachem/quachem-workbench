@@ -136,9 +136,11 @@ PULLED_FORMAT = "{{.Id}} {{.Architecture}}"
 def check_pulled(image: ReleaseImage, inspected: str, tag: str) -> None:
     """Raise ReleaseRecordError unless a pulled image, as `docker image inspect --format
     PULLED_FORMAT` reports it, has the ID and architecture the release records; `tag` is the
-    name it was to get."""
+    name it was to get. Docker's classic image store reports the config digest (the record's
+    image_id) as the ID, and its containerd image store the manifest digest that was pulled, so
+    either one matches."""
     image_id, _, pulled_arch = inspected.strip().partition(" ")
-    if image_id != image.image_id:
+    if image_id not in (image.image_id, image.manifest_digest):
         raise ReleaseRecordError(
             f"The downloaded image's ID {image_id} differs from the image the release records "
             f"({image.image_id}), so it was not tagged {tag}. Retry the download, or build "

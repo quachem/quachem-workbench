@@ -6,6 +6,7 @@ import pytest
 
 from qchem_workbench.executors.release_images import (
     ReleaseRecordError,
+    check_pulled,
     check_record,
     download_record,
     find_image,
@@ -139,3 +140,13 @@ def test_a_download_that_is_not_json_is_refused(tmp_path):
     transport = httpx.MockTransport(lambda request: httpx.Response(200, text="<html>"))
     with pytest.raises(ReleaseRecordError, match="is not JSON"):
         download_record("0.6.0", cache=tmp_path, transport=transport)
+
+
+def test_a_pulled_image_passes_with_the_record_id_or_with_the_manifest_digest_docker_reports():
+    # Docker's classic image store reports the config digest as the image ID; its containerd
+    # image store reports the manifest digest that was pulled. Both name the recorded image.
+    image = find_image(RECORD, "amd64", "gpu")
+    check_pulled(image, f"{GPU_IMAGE_ID} amd64", "qcw-engine:test")
+    check_pulled(image, f"{GPU_MANIFEST} amd64", "qcw-engine:test")
+    with pytest.raises(ReleaseRecordError, match="differs from the image the release records"):
+        check_pulled(image, "sha256:" + "d" * 64 + " amd64", "qcw-engine:test")
