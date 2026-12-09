@@ -15,8 +15,8 @@ same manifest always gives the same bytes. Each release publishes it beside engi
 An Ubuntu file is tried from the snapshot's pool, Launchpad's copy of the primary archive and the
 live archive's pool (which keeps only current versions), the order container/engine/os-packages.sh
 uses, and each round of sources is retried after a wait, because the snapshot service fails for
-long periods. The pinned SHA-256 checks each file, whichever server sends it. --cache keeps the downloads
-in DIR and reuses a file whose SHA-256 matches.
+long periods. The pinned SHA-256 checks each file, whichever server sends it. --cache keeps the
+downloads in DIR and reuses a file whose SHA-256 matches.
 
 check reads the manifest without downloading: every package of every apt-debs list has its
 source package, each source package has a .dsc, and every file has a SHA-256 and a source.
