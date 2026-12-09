@@ -612,7 +612,8 @@ def test_the_run_command_passes_retry_failed_to_the_runner(monkeypatch, tmp_path
     monkeypatch.setattr(cli, "write_results", lambda results, runs: tmp_path / "r.json")
     base = ["run", "--profile", "smoke", "--runs", str(tmp_path)]
     assert cli.main(base) == 0 and cli.main([*base, "--retry-failed"]) == 0
-    assert seen == [False, True]
+    assert cli.main([*base, "--retry-failed", "scheduler_time_limit,scheduler_out_of_memory"]) == 0
+    assert seen == [False, True, frozenset({"scheduler_time_limit", "scheduler_out_of_memory"})]
 
 
 def test_the_run_command_hands_target_and_devices_to_the_service_session_and_the_runner(

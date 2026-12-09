@@ -98,6 +98,13 @@ def _positive(text: str) -> int:
     return value
 
 
+def _reasons(text: str) -> frozenset[str]:
+    reasons = frozenset(r.strip() for r in text.split(",") if r.strip())
+    if not reasons:
+        raise argparse.ArgumentTypeError("name at least one failure reason")
+    return reasons
+
+
 def _devices(text: str) -> frozenset[str]:
     devices = frozenset(d.strip() for d in text.split(",") if d.strip())
     unknown = sorted(devices - set(DEVICES))
@@ -168,9 +175,12 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--cache", type=Path, default=DEFAULT_CACHE)
     run.add_argument("--runs", type=Path, default=DEFAULT_RUNS)
     _add_b_only(run)
-    run.add_argument("--retry-failed", action="store_true",
+    run.add_argument("--retry-failed", nargs="?", const=True, default=False,
+                     type=_reasons, metavar="REASONS",
                      help="run again the jobs an earlier session saved as failed (by default "
-                          "a saved failed job is reused, as a finished one is)")
+                          "a saved failed job is reused, as a finished one is); with "
+                          "comma-separated failure reasons, only the jobs that failed for "
+                          "them, for example scheduler_time_limit")
     run.add_argument("--parallel", type=_positive, default=1, metavar="N",
                      help="run N jobs at once on this computer (default 1, one at a time, at "
                           f"most {MAX_LOCAL_PARALLEL}). The "

@@ -249,14 +249,16 @@ class QcwRunner:
     """Runs JobSpecs with ``qcw run --json`` through the workbench service.
 
     A saved outcome is reused when its job folder and result can still be read. A saved failed
-    outcome is run again only when ``retry_failed`` is set, and at most once per session.
+    outcome is run again only when ``retry_failed`` is set (True for every failure, or the set
+    of failure reasons to run again), and at most once per session.
     ``run`` may be called from several threads at once (validation/parallel.py).
     """
 
     def __init__(self, runs_dir: Path, image: str, image_digest: str,
                  command: Callable[[list[str]], subprocess.CompletedProcess] | None = None,
                  log: Callable[[str], None] = print, timeout_s: float = DEFAULT_TIMEOUT_S,
-                 retry_failed: bool = False, env: dict | None = None, target: str = "local",
+                 retry_failed: bool | frozenset[str] = False, env: dict | None = None,
+                 target: str = "local",
                  devices: frozenset[str] | None = None):
         self.runs_dir = Path(runs_dir).resolve()
         self.image = image
@@ -313,8 +315,8 @@ class QcwRunner:
         Nothing is counted, so a planning pass (validation/parallel.py) can ask freely."""
         document = self._saved_document(self.folder(spec) / RUN_DOCUMENT)
         outcome = None if document is None else self._outcome(spec, document)
-        if outcome is not None and (outcome.status == "completed" or not self.retry_failed
-                                    or self.ran(spec)):
+        if outcome is not None and (outcome.status == "completed" or self.ran(spec)
+                                    or not self._retries(outcome.failure)):
             return outcome
         if not self.runs_here(spec):
             with self._lock:
@@ -405,9 +407,16 @@ class QcwRunner:
                             and job.get("state") in _FOLLOWED_STATES):
                         self._earlier.setdefault(job["name"], job)
             job = self._earlier.pop(spec.label, None)
-        if job is not None and job["state"] == "failed" and self.retry_failed:
+        if job is not None and job["state"] == "failed" and self._retries(job.get("failure")):
             return None
         return job
+
+    def _retries(self, failure: dict | None) -> bool:
+        """True when ``retry_failed`` asks to run a job that failed this way again: every
+        failure for True, or only the failure reasons it names."""
+        if isinstance(self.retry_failed, frozenset):
+            return (failure or {}).get("reason") in self.retry_failed
+        return bool(self.retry_failed)
 
     @staticmethod
     def _document_of(job: dict) -> dict:

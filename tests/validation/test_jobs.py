@@ -366,6 +366,17 @@ def test_a_failed_outcome_is_reused_unless_retry_failed_is_set(tmp_path, water):
     assert len(qcw.calls) == 2
 
 
+def test_retry_failed_with_reasons_runs_again_only_the_jobs_that_failed_for_them(tmp_path,
+                                                                                 water):
+    qcw = FakeQcw(None, code=3)  # fails with scf_not_converged
+    _runner(tmp_path, qcw).run(_spec(water))
+    other = _runner(tmp_path, qcw, retry_failed=frozenset({"scheduler_time_limit"}))
+    assert other.run(_spec(water)).failure["reason"] == "scf_not_converged"
+    assert len(qcw.calls) == 1
+    _runner(tmp_path, qcw, retry_failed=frozenset({"scf_not_converged"})).run(_spec(water))
+    assert len(qcw.calls) == 2
+
+
 def test_a_different_image_digest_runs_the_job_again(tmp_path, water, make_result):
     result = make_result(-76.4)
     other = result.provenance.model_copy(update={"image": result.provenance.image.model_copy(
