@@ -107,7 +107,7 @@ export function JobScreen({ jobId }: { jobId: string }) {
   const targets = useQuery({ queryKey: ["targets"], queryFn: () => api.targets(), enabled: !!j?.remote_folder });
   useRememberProject(j?.project_id);
   const result = useQuery({ queryKey: ["result", jobId], queryFn: () => api.result(jobId),
-    enabled: j?.state === "finished" && j.result_available });
+    enabled: j?.state === "finished" && j.result_available && j.kind === "calculation" });
   const cancel = useMutation({ mutationFn: () => api.cancel(jobId) });
   const rerun = useMutation({ mutationFn: () => api.rerun(jobId),
     onSuccess: (out) => void navigate({ to: "/jobs/$jobId", params: { jobId: out.jobs[0]!.job_id } }) });

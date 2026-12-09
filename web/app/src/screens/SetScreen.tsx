@@ -36,7 +36,7 @@ export function SetScreen({ setId }: { setId: string }) {
   // the live events that refresh the set refresh it too.
   const comparison = useQuery({ queryKey: ["set", setId, "comparison"], queryFn: () => api.setComparison(setId) });
   const outs = useQueries({ queries: jobs.map((j) => ({ queryKey: ["result", j.job_id],
-    queryFn: () => api.result(j.job_id), enabled: j.state === "finished" && j.result_available })) });
+    queryFn: () => api.result(j.job_id), enabled: j.state === "finished" && j.result_available && j.kind === "calculation" })) });
   const cancel = useMutation({ mutationFn: () => api.cancelSet(setId) });
   if (set.error) return <ErrorNote error={set.error} />;
   const groups = comparison.data?.groups ?? [];

@@ -4,7 +4,7 @@ import type {
   ApprovalLimits, ApproveIn, ScriptSwitchesOut, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, ArchiveLinkOut, PaperLinkOut, JobState, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut,
   ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, UvVisAnnotations, UvVisAnnotationsIn, StartMode, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, StartModeOut, ServiceOut, SetOut, SetPage, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn,
-  TargetConfig, UnvalidatedCheckIn, UnvalidatedCheckOut,
+  TargetConfig, UnvalidatedCheckIn, UnvalidatedCheckOut, ScriptFilesOut, ScriptOut, ScriptResultOut, ScriptTemplateOut,
 } from "./types";
 
 export interface JobQuery {
@@ -111,7 +111,21 @@ export interface WorkbenchApi {
   /** One page of the job listing with each job set as one entry, newest first, with the total of entries. */
   jobEntries(query?: EntryQuery): Promise<EntryPage>;
   job(jobId: string): Promise<JobOut>;
+  /** A calculation job's result. GET /jobs/{job_id}/result answers by the job's kind, so a script job's result is refused here; scriptResult reads it. */
   result(jobId: string): Promise<ResultOut>;
+  /** A script job's result, from the same route: how the script ended, what it reported, its files and provenance. A calculation's result is refused here. */
+  scriptResult(jobId: string): Promise<ScriptResultOut>;
+  /** The files a finished script job wrote, as its result lists them, then its log, script.log. */
+  jobFiles(jobId: string): Promise<ScriptFilesOut>;
+  /**
+   * One file of a finished script job, by its path in jobFiles (or script.log). The request carries the session
+   * key in its header, which a link cannot, so the file arrives as a Blob for the page to offer as a download.
+   */
+  jobFile(jobId: string, path: string): Promise<Blob>;
+  /** A script job's script text, with its hash, device, time limit and input files. */
+  jobScript(jobId: string): Promise<ScriptOut>;
+  /** The starter templates for a script job, in the order of the presets. */
+  scriptTemplates(): Promise<ScriptTemplateOut[]>;
   /** The scale factors on offer for a finished job: the workbench's fitted factor when it applies to the result's engine image, and published factors with their sources. */
   scaleFactors(jobId: string): Promise<ScaleFactorsOut>;
   /** The researcher's IR data saved with the job; an empty record (updated_at null) when none is saved. */
@@ -250,6 +264,11 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
   jobEntries: { method: "get", path: "/api/v1/job-entries", status: 200 },
   job: { method: "get", path: "/api/v1/jobs/{job_id}", status: 200 },
   result: { method: "get", path: "/api/v1/jobs/{job_id}/result", status: 200 },
+  scriptResult: { method: "get", path: "/api/v1/jobs/{job_id}/result", status: 200 },
+  jobFiles: { method: "get", path: "/api/v1/jobs/{job_id}/files", status: 200 },
+  jobFile: { method: "get", path: "/api/v1/jobs/{job_id}/files/{path}", status: 200 },
+  jobScript: { method: "get", path: "/api/v1/jobs/{job_id}/script", status: 200 },
+  scriptTemplates: { method: "get", path: "/api/v1/script-templates", status: 200 },
   scaleFactors: { method: "get", path: "/api/v1/jobs/{job_id}/scale-factors", status: 200 },
   irAnnotations: { method: "get", path: "/api/v1/jobs/{job_id}/ir-annotations", status: 200 },
   saveIrAnnotations: { method: "put", path: "/api/v1/jobs/{job_id}/ir-annotations", status: 200 },
@@ -329,8 +348,4 @@ export const NOT_USED: Record<string, string> = {
   "post /api/v1/editor/sessions/{session_id}/complete": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
   "post /api/v1/editor/sessions/{session_id}/replay": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
   "get /api/v1/editor/sessions/{session_id}/export": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
-  "get /api/v1/jobs/{job_id}/files": "Task 20 of the script jobs plan adds this call to the interface's API port",
-  "get /api/v1/jobs/{job_id}/files/{path}": "Task 20 of the script jobs plan adds this call to the interface's API port",
-  "get /api/v1/jobs/{job_id}/script": "Task 20 of the script jobs plan adds this call to the interface's API port",
-  "get /api/v1/script-templates": "Task 20 of the script jobs plan adds this call to the interface's API port",
 };
