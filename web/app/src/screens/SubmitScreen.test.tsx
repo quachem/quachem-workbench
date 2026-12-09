@@ -218,3 +218,63 @@ describe("the layout of the New job form", () => {
       .toEqual(["1Molecules", "2Calculation", "3Spectra", "4Where and when", "This job"]);
   });
 });
+
+describe("a script job on the New job form", () => {
+  const template = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(await screen.findByRole("radio", { name: "Your script" }));
+    await choose(user, await screen.findByLabelText("Start from a template"), "Single point");
+  };
+
+  it("hides the Spectra section and the Device field, and numbers Where and when third", async () => {
+    show();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("radio", { name: "Your script" }));
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent))
+      .toEqual(["1Molecules", "2Calculation", "3Where and when", "This job"]);
+    expect(screen.queryByLabelText("Device")).toBeNull();
+  });
+
+  it("sends the template's text as base64 in script_files, with one job per molecule", async () => {
+    const { api } = show();
+    const submit = vi.spyOn(api, "submit");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Name"), "water");
+    await user.type(screen.getByRole("textbox", { name: "SMILES" }), "O");
+    await template(user);
+    const text = (await api.scriptTemplates())[0]!.text;
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    const body = submit.mock.calls[0]![0];
+    expect(Object.keys(body.script_files ?? {})).toEqual(["single_point.py"]);
+    expect(new TextDecoder().decode(Uint8Array.from(atob(body.script_files!["single_point.py"]!), (c) => c.charCodeAt(0)))).toBe(text);
+    expect(body.input_toml).toBe('[script]\nfile = "single_point.py"\ndevice = "cpu"\n\n[[molecule]]\nname = "water"\nsmiles = "O"\n');
+  });
+
+  it("shows the unvalidated note of every script job before it is sent", async () => {
+    show();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("radio", { name: "Your script" }));
+    const summary = screen.getByRole("region", { name: "This job" });
+    expect(await within(summary).findByText(/Your own scripts are unvalidated\. Please check your work\./)).toBeTruthy();
+  });
+
+  it("states the script in the summary", async () => {
+    show();
+    const user = userEvent.setup();
+    await template(user);
+    const summary = screen.getByRole("region", { name: "This job" });
+    await waitFor(() => expect(within(summary).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "No molecule: one job runs the script", "Your script single_point.py, on the CPU, stops after 1 day",
+      "Runs on stub (stand-in values, no calculation)"]));
+  });
+
+  it("says that script jobs are switched off in place of the Submit button, and sends nothing", async () => {
+    const { api } = show();
+    await api.setScriptJobs(false);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("radio", { name: "Your script" }));
+    const summary = screen.getByRole("region", { name: "This job" });
+    expect(await within(summary).findByText("Script jobs are switched off. Switch them on in Settings, unless the administrator of this computer switched them off.")).toBeTruthy();
+    expect(within(summary).queryByRole("button", { name: "Submit" })).toBeNull();
+  });
+});

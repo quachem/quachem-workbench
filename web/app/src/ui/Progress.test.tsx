@@ -51,6 +51,22 @@ describe("live progress", () => {
       .toBe("Stage 1 of 4, optimisation step 1, 1 min 3 s");
   });
 
+  it("reads a running script with its latest message", () => {
+    const p: ProgressOut = { ...HESSIAN, stage: "script", message: "conformer 3 of 10",
+      summary: "running your script: conformer 3 of 10", stage_index: 1, stage_count: 1 };
+    expect(compactProgress(p, NOW)).toBe("Stage 1 of 1, running your script: conformer 3 of 10, 10 min 0 s");
+  });
+
+  it("shows a running script's stage and latest message on the job page", async () => {
+    const p: ProgressOut = { ...HESSIAN, stage: "script", message: "conformer 3 of 10",
+      summary: "running your script: conformer 3 of 10", stage_index: 1, stage_count: 1 };
+    const { mock, job } = await runningJob(p);
+    show(mock, <ProgressPanel job={job} />);
+    const panel = await screen.findByRole("group", { name: "Progress" });
+    const facts = Object.fromEntries(within(panel).getAllByRole("term").map((dt) => [dt.textContent, dt.nextElementSibling!.textContent]));
+    expect([facts.Stage, facts["Latest message from the script"]]).toEqual(["Running your script (stage 1 of 1)", "conformer 3 of 10"]);
+  });
+
   it("names a stage the task does not plan without a stage number", () => {
     expect(compactProgress({ ...HESSIAN, stage_index: null }, NOW)).toBe("frequencies (Hessian), 10 min 0 s");
   });

@@ -149,3 +149,26 @@ def test_the_probe_output_gives_the_user_cpus_tools_gpus_and_image():
         user="clg_test", cpus=32, tools=frozenset({"sbatch", "squeue", "sacct", "tar",
                                                    "apptainer"}),
         gpus=("0", "1"), image_stat="1048576:1764000000", image_digest="sha256:" + "a" * 64)
+
+
+def test_the_probe_reports_the_architecture_and_whether_ghcr_answers():
+    facts = parse_probe("user=ada\ncpus=8\narch=aarch64\nregistry=401\n")
+    assert (facts.arch, facts.registry_reachable) == ("aarch64", True)
+
+
+def test_a_registry_check_that_got_no_answer_reports_ghcr_unreachable():
+    facts = parse_probe("user=ada\ncpus=8\narch=x86_64\nregistry=000\n")
+    assert (facts.arch, facts.registry_reachable) == ("x86_64", False)
+
+
+def test_a_probe_from_before_these_checks_gives_none():
+    facts = parse_probe("user=ada\ncpus=8\n")
+    assert (facts.arch, facts.registry_reachable) == (None, None)
+
+
+def test_the_probe_asks_uname_and_ghcr_with_a_short_timeout_only_when_curl_exists():
+    command = probe_command((), None)
+    assert "uname -m" in command
+    assert ("if command -v curl >/dev/null 2>&1; then printf '\"'\"'registry=%s\\n'\"'\"' "
+            "\"$(curl -s -o /dev/null -w %{http_code} --max-time 10 https://ghcr.io/v2/)\"; "
+            "fi") in command

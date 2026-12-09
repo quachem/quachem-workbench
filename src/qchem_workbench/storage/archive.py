@@ -9,7 +9,10 @@ identifier, its files. A link is never followed, in any part of a path (a symbol
 Windows junction in a folder name, a file that is a link, or a file with more than one hard
 link, which may be a second name for a file elsewhere). Each file is opened without following
 links and checked, on the open file, to be the file that the listing found, so a file swapped
-in between is left out. A file named like a credential is left out, and a project folder that
+in between is left out. In a script job's output/files folder, only the files the job's result
+lists are archived, each while its size and SHA-256 match the result's record and checked again
+as it is copied (storage/output_files.py). A file named like a credential is left out, and a
+project folder that
 holds the service's own data folder is refused, so the token and the sign-in files cannot reach
 an archive. The total size is capped.
 
@@ -19,6 +22,7 @@ and the stored name. A file dated before 1980, which ZIP cannot record, is store
 1980-01-01.
 """
 
+import hashlib
 import json
 import os
 import queue
@@ -29,16 +33,34 @@ import time
 import weakref
 import zipfile
 from collections.abc import Callable, Iterable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 from typing import BinaryIO
 
+from ..core.bundle import FILES_DIR, OUTPUT_DIR
 from ..core.ids import is_plain_id
-from ..core.methods_text import citations_for, methods_paragraph
-from ..core.result import UV_VIS_FAILED_LINE, read_result
-from .layout import BUNDLE_DIR, JOBS_DIR, PROJECT_FILE, SETS_DIR, TMP_PREFIX
+from ..core.methods_text import (
+    citations_for,
+    methods_paragraph,
+    script_citations,
+    script_methods_paragraph,
+)
+from ..core.result import UV_VIS_FAILED_LINE
+from ..core.script_result import (
+    TRUST_LABEL,
+    AnyResult,
+    OutputFile,
+    ScriptResult,
+    read_job_result,
+)
+from ..core.validation_status import custom_script_capabilities
+from ..jobs.model import JobSpec
+from .layout import BUNDLE_DIR, JOB_FILE, JOBS_DIR, PROJECT_FILE, SETS_DIR, TMP_PREFIX
+from .output_files import OutputFileRefused, file_digest, open_inside
 
-RESULT = Path(BUNDLE_DIR) / "output" / "result.json"
+RESULT = Path(BUNDLE_DIR) / OUTPUT_DIR / "result.json"
+# A script job's output files, inside a job folder.
+OUTPUT_FILES = f"{BUNDLE_DIR}/{OUTPUT_DIR}/{FILES_DIR}/"
 # The sum of the sizes of the files to archive. Workbench choice, provisional: a project of
 # result files and engine output is megabytes; this stops a folder that holds something else.
 MAX_ARCHIVE_BYTES = 2 * 1024**3
@@ -59,14 +81,19 @@ jobs/<job id>/job.json  each job's molecule and fully resolved settings, and for
 jobs/<job id>/events.jsonl   each job's history
 jobs/<job id>/bundle/   the job bundle: its input, and in output/ the result (result.json),
                         its provenance and the raw engine output
+jobs/<job id>/script-inputs/   a script job's input files
+jobs/<job id>/bundle/output/files/   the files a script job wrote: each file its result lists,
+                        while its size and SHA-256 match the result's record
 jobs/<job id>/researcher/ir.json   the measured IR peaks, measured spectrum, scale factor and
                         line width saved from the job page (absent when none were saved)
 METHODS.md             the methods paragraph and references of every completed result, and of
                         every job whose UV-Vis step failed after its ground-state task finished
 
-All results are gas-phase values. A result is never changed after it is written; a re-run is a
-new job. To work with the project in Quachem Workbench, unpack the archive and add the folder
-with "Add an existing project folder" or qcw project register.
+All results of preset calculations are gas-phase values. A script job's result is labelled
+"Computed by your script": the workbench checks no method, basis set or number in a script. A
+result is never changed after it is written; a re-run is a new job. To work with the project in
+Quachem Workbench, unpack the archive and add the folder with "Add an existing project folder"
+or qcw project register.
 """
 
 
@@ -91,6 +118,9 @@ class Listed:
     inside: str  # the path inside the project folder, with "/" between parts
     identity: tuple[int, int]  # st_dev and st_ino when the file was listed
     size: int
+    # The SHA-256 the job's result records, for a script job's output file; checked again as
+    # the file is copied.
+    sha256: str | None = None
 
 
 def is_credential_name(name: str) -> bool:
@@ -254,12 +284,42 @@ def _job_name(project_path: Path, job_dir: Path) -> str:
         return job_dir.name
 
 
+def _job_result(project_path: Path, job_dir: Path) -> AnyResult:
+    """The result file of a job folder, of either kind. OSError when it is missing or not a
+    plain file reached without a link; another exception when it cannot be read."""
+    path = job_dir / RESULT
+    if not _no_links_between(project_path, path) or not _plain_file(path):
+        raise OSError(f"{path} is not a plain file")
+    return read_job_result(path)
+
+
+def _script_notes(project_path: Path, job_dir: Path) -> list[str]:
+    """The notes of a script job's unvalidated capabilities from its job record, otherwise those
+    every script job carries."""
+    path = job_dir / JOB_FILE
+    try:
+        if _no_links_between(project_path, path) and _plain_file(path):
+            spec = JobSpec.model_validate_json(path.read_text(encoding="utf-8"))
+            return [u.note for u in spec.unvalidated_notes()]
+    except (OSError, ValueError):
+        pass
+    return [u.note for u in custom_script_capabilities()]
+
+
+def _script_section(heading: str, result: ScriptResult, notes: list[str]) -> str:
+    refs = "\n".join(f"{i}. {c.full}" for i, c in enumerate(script_citations(result), 1))
+    warnings = "".join(f"Warning: {note}\n" for note in notes)
+    body = f"{heading}{TRUST_LABEL}.\n{warnings}\n{script_methods_paragraph(result)}\n"
+    return body + (f"\nReferences:\n\n{refs}\n" if refs else "")
+
+
 def methods_document(project_path: Path, renamed: Iterable[tuple[str, str]] = (),
                      skipped: Iterable[str] = ()) -> tuple[str, int]:
     """METHODS.md and the number of completed results in it. `renamed` lists the files stored
     under a cleaned name, as (original, stored); `skipped` lists the files left out."""
     project_path = Path(project_path)
     sections = ["# Methods\n\nAll results are gas-phase values.\n"]
+    scripts = False
     count = 0
     jobs = project_path / JOBS_DIR
     for job_dir in sorted(jobs.glob("*")) if _plain_dir(jobs) else []:
@@ -273,10 +333,17 @@ def methods_document(project_path: Path, renamed: Iterable[tuple[str, str]] = ()
                             "file.\n")
             continue
         try:
-            result = read_result(path)
+            result = read_job_result(path)
         except Exception as error:  # a damaged result is named, and does not stop the export
             sections.append(heading + f"The result file could not be read ({type(error).__name__})"
                             ".\n")
+            continue
+        if isinstance(result, ScriptResult):
+            if result.status == "completed":
+                count += 1
+                scripts = True
+                sections.append(_script_section(heading, result,
+                                                _script_notes(project_path, job_dir)))
             continue
         if result.status != "completed" and not result.keeps_ground_state:
             continue
@@ -293,7 +360,13 @@ def methods_document(project_path: Path, renamed: Iterable[tuple[str, str]] = ()
     if left_out:
         sections.append("## Files left out\n\nThese files are not in the archive because they are "
                         "not plain files, can be reached under a second name (hard links), or were "
-                        f"swapped for another file while the archive was planned:\n\n{left_out}\n")
+                        f"swapped for another file while the archive was planned, or are in a "
+                        "script job's output/files folder without being a file its result lists "
+                        f"with a matching size and SHA-256:\n\n{left_out}\n")
+    if scripts:
+        sections[0] = ("# Methods\n\nAll results of preset calculations are gas-phase values. "
+                       f"Script results are labelled \"{TRUST_LABEL}\": the workbench checks "
+                       "no method, basis set or number in a script.\n")
     return "\n".join(sections), count
 
 
@@ -366,8 +439,11 @@ def _open_plain(listed: Listed):
 
 
 def _add(archive: zipfile.ZipFile, source, name: str, budget: list[int],
-         cancelled: Callable[[], bool]) -> None:
-    """Copy one open file into the archive. `budget` holds the bytes the archive may still take."""
+         cancelled: Callable[[], bool], listed: Listed | None = None) -> None:
+    """Copy one open file into the archive. `budget` holds the bytes the archive may still take.
+    A file with a recorded SHA-256 that no longer matches it stops the archive with
+    ArchiveChanged."""
+    sha = hashlib.sha256()
     info = os.fstat(source.fileno())
     entry = zipfile.ZipInfo(name, _zip_date(info.st_mtime))
     entry.compress_type = zipfile.ZIP_DEFLATED
@@ -381,7 +457,11 @@ def _add(archive: zipfile.ZipFile, source, name: str, budget: list[int],
             if budget[0] < 0:
                 raise ArchiveTooLarge("the project's files grew past the archive limit while "
                                       "they were copied; copy the project folder instead")
+            sha.update(chunk)
             target.write(chunk)
+    if listed is not None and listed.sha256 is not None and sha.hexdigest() != listed.sha256:
+        raise ArchiveChanged(f"{listed.inside} changed while the archive was being written; "
+                             "make the archive again")
 
 
 @dataclass(frozen=True)
@@ -403,6 +483,47 @@ class ExportPlan:
         return len(self.entries)
 
 
+class _OutputFiles:
+    """Which files of the jobs' output/files folders go into the archive: only those a script
+    job's result lists, while their size and SHA-256 match its record."""
+
+    def __init__(self, project_path: Path):
+        self._project = project_path
+        self._listed: dict[str, dict[str, OutputFile]] = {}
+
+    def _records(self, job_id: str) -> dict[str, OutputFile]:
+        if job_id not in self._listed:
+            try:
+                result = _job_result(self._project, self._project / JOBS_DIR / job_id)
+            except Exception:  # no readable result: no output file is listed
+                result = None
+            self._listed[job_id] = ({f.path: f for f in result.files}
+                                    if isinstance(result, ScriptResult) else {})
+        return self._listed[job_id]
+
+    def check(self, entry: Listed) -> Listed | None:
+        """The entry, with the SHA-256 to check as it is copied for an output file; None for an
+        output file to leave out."""
+        parts = entry.inside.split("/", 2)
+        if len(parts) < 3 or parts[0] != JOBS_DIR or not parts[2].startswith(OUTPUT_FILES):
+            return entry
+        job_id, path = parts[1], parts[2].removeprefix(OUTPUT_FILES)
+        record = self._records(job_id).get(path)
+        if record is None:
+            return None
+        output = self._project / JOBS_DIR / job_id / BUNDLE_DIR / OUTPUT_DIR
+        try:
+            fd, size = open_inside(output, [FILES_DIR, *path.split("/")])
+        except OutputFileRefused:
+            return None
+        try:
+            if size != record.bytes or file_digest(fd) != record.sha256:
+                return None
+        finally:
+            os.close(fd)
+        return replace(entry, sha256=record.sha256)
+
+
 def plan_export(project_path: Path, *, protected: Iterable[Path] = (),
                 max_bytes: int = MAX_ARCHIVE_BYTES) -> ExportPlan:
     """Decide what the archive of a project holds. `protected` lists the service's own folders
@@ -422,7 +543,12 @@ def plan_export(project_path: Path, *, protected: Iterable[Path] = (),
         raise ArchiveTooLarge(f"the project's files add up to {total} bytes, over the archive "
                               f"limit of {max_bytes} bytes; copy the project folder instead")
     kept, skipped = [], list(left_out_files(project_path))
+    outputs = _OutputFiles(project_path)
     for entry in listed:
+        if (checked := outputs.check(entry)) is None:
+            skipped.append(entry.inside)
+            continue
+        entry = checked
         source = _open_plain(entry)
         if source is None:
             skipped.append(entry.inside)
@@ -451,7 +577,7 @@ def write_export(plan: ExportPlan, out: BinaryIO,
                 raise ArchiveChanged(f"{listed.inside} changed while the archive was being "
                                      "written; make the archive again")
             with source:
-                _add(archive, source, name, budget, cancelled)
+                _add(archive, source, name, budget, cancelled, listed)
         methods, results = methods_document(plan.project_path, plan.renamed, plan.skipped)
         archive.writestr(f"{plan.root}/METHODS.md", methods)
         archive.writestr(f"{plan.root}/README.txt", README)

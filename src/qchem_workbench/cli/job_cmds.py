@@ -1,5 +1,6 @@
 """qcw submit, qcw jobs ... and qcw sets ...: jobs through the workbench service."""
 
+import base64
 import queue
 import re
 import threading
@@ -17,7 +18,7 @@ from ..chem.materialise import build_molecules
 from ..core.basis import check_basis_covers, check_method_basis_covers
 from ..core.calculation import resolve
 from ..core.errors import InputError, SettingError
-from ..core.inputfile import load_job_input, referenced_files
+from ..core.inputfile import JobInput, load_job_input, referenced_files, script_payload
 from ..core.isomers import (
     Conditions,
     EnergyUnit,
@@ -26,10 +27,12 @@ from ..core.isomers import (
 )
 from ..core.methods import METHODS
 from ..core.minimum import not_minimum_label
+from ..core.script import resolve_script
 from ..core.units import HARTREE_TO_EV
 from . import common
 from .client import ApiError, ServiceClient, ServiceUnavailable, parse_events
 from .common import (
+    EXIT_APPROVAL,
     EXIT_FAILED,
     EXIT_INPUT,
     EXIT_OK,
@@ -46,6 +49,7 @@ from .common import (
     fetch_page,
 )
 from .documents import document
+from .interaction import interactive
 
 # Without the event stream, and while jobs wait on an unreachable target, the jobs are read
 # at most once in this many seconds; with the stream, a listing every RESYNC_SECONDS catches
@@ -90,31 +94,34 @@ def _check_file_name(source: Path, name: str) -> None:
             "letter, a ':' or a backslash")
 
 
-def read_input(path: Path, as_json: bool, device: str | None = None) -> tuple[str, dict]:
-    """Check a job input and the XYZ files it names on this computer, so that errors name the
-    local files, and return its text and those files keyed by the xyz_file path as written in
-    the input, as the service matches them."""
+def read_input(path: Path, as_json: bool,
+               device: str | None = None) -> tuple[str, dict[str, str], dict[str, str]]:
+    """Check a job input and the files it names on this computer, so that errors name the
+    local files. Return its text, the XYZ files keyed by the xyz_file path as written in the
+    input (as the service matches them), and, for a script job, the script and its input files
+    keyed by name as base64 text for the request body."""
     try:
         job = load_job_input(path)
         for name in referenced_files(job):
             _check_file_name(path, name)
-        request = job.calculation
-        if device is not None:
-            request = request.model_copy(update={"device": device})
-        calc = resolve(request)
-        molecules = build_molecules(job)
-        method = calc.value("method")
-        problems = []
-        for molecule in molecules:
+        script_files: dict[str, str] = {}
+        if job.script is not None:
+            request = job.script
+            if device is not None:
+                if device not in ("cpu", "gpu"):
+                    raise InputError(f"{path}: a script job runs on cpu or gpu, so --device "
+                                     f"{device} does not apply to it")
+                request = request.model_copy(update={"device": device})
+            text, inputs = script_payload(job)
             try:
-                if METHODS[method].basis_fixed:
-                    check_method_basis_covers(method, molecule.elements)
-                else:
-                    check_basis_covers(calc.value("basis"), molecule.elements)
-            except SettingError as exc:
-                problems.append(f"molecule {molecule.name!r}: {exc}")
-        if problems:
-            raise SettingError("; ".join(problems))
+                resolve_script(request, text, inputs)
+            except InputError as exc:
+                raise InputError(f"{path}: {exc}") from exc
+            build_molecules(job)
+            script_files = {name: base64.b64encode(data).decode("ascii") for name, data in
+                            {request.file: text.encode("utf-8"), **inputs}.items()}
+        else:
+            _check_calculation(job, device)
         files = {}
         for name in referenced_files(job):
             try:
@@ -122,13 +129,34 @@ def read_input(path: Path, as_json: bool, device: str | None = None) -> tuple[st
             except (OSError, UnicodeDecodeError) as exc:
                 raise InputError(f"{path}: cannot read XYZ file {job.base_dir / name}: "
                                  f"{exc}") from exc
-        return Path(path).read_text(encoding="utf-8"), files
+        return Path(path).read_text(encoding="utf-8"), files, script_files
     except InputError as exc:
         fail(str(exc), EXIT_INPUT, as_json)
     except SettingError as exc:
         fail(f"{path}: {exc}", EXIT_INPUT, as_json)
     except ValidationError as exc:
         fail(validation_message(path, exc), EXIT_INPUT, as_json)
+
+
+def _check_calculation(job: JobInput, device: str | None) -> None:
+    """Resolve a calculation and check that its basis set covers every molecule's elements."""
+    request = job.calculation
+    if device is not None:
+        request = request.model_copy(update={"device": device})
+    calc = resolve(request)
+    molecules = build_molecules(job)
+    method = calc.value("method")
+    problems = []
+    for molecule in molecules:
+        try:
+            if METHODS[method].basis_fixed:
+                check_method_basis_covers(method, molecule.elements)
+            else:
+                check_basis_covers(calc.value("basis"), molecule.elements)
+        except SettingError as exc:
+            problems.append(f"molecule {molecule.name!r}: {exc}")
+    if problems:
+        raise SettingError("; ".join(problems))
 
 
 def _same_folder(a: str | Path, b: Path) -> bool:
@@ -257,11 +285,20 @@ def _newer(update: dict, current: dict | None) -> bool:
     return current is None or len(update["history"]) >= len(current["history"])
 
 
+def awaits_approval(job: dict) -> bool:
+    """Whether a job waits for the researcher's approval. A job's approval is "pending" from
+    its submission on, while its holds list awaiting_approval only after the next scheduler
+    pass, so the approval field decides."""
+    return job["state"] not in TERMINAL and job.get("approval") == "pending"
+
+
 def wait_for(client: ServiceClient, ids: list[str], *, timeout: float | None = None,
-             stop_when_unavailable: bool = False) -> tuple[list[dict], str]:
-    """Follow the jobs until every one has ended ("done"), the timeout passes ("timeout"), or,
+             stop_when_unavailable: bool = False,
+             stop_when_awaiting_approval: bool = False) -> tuple[list[dict], str]:
+    """Follow the jobs until every one has ended ("done"), the timeout passes ("timeout"),
     with stop_when_unavailable, every unfinished job has waited UNAVAILABLE_GRACE seconds on an
-    unreachable target ("engine_unavailable").
+    unreachable target ("engine_unavailable"), or, with stop_when_awaiting_approval, every
+    unfinished job waits for the researcher's approval ("awaiting_approval").
 
     The jobs are followed on the service's event stream where the client can hold it open,
     with a listing every RESYNC_SECONDS in case an event was missed, and every POLL_SECONDS
@@ -297,6 +334,8 @@ def wait_for(client: ServiceClient, ids: list[str], *, timeout: float | None = N
             ordered = [jobs[i] for i in ids]
             if not unfinished:
                 return ordered, "done"
+            if stop_when_awaiting_approval and all(awaits_approval(j) for j in unfinished):
+                return ordered, "awaiting_approval"
             blocked = stop_when_unavailable and all(
                 j["state"] == "queued" and any(h["code"] == "target_unavailable"
                                                for h in j["holds"]) for j in unfinished)
@@ -335,14 +374,42 @@ def wait_for(client: ServiceClient, ids: list[str], *, timeout: float | None = N
             listener.close()
 
 
+def _script_entry(entry: dict[str, Any], body: dict) -> dict[str, Any]:
+    """A qcw.run.v1 entry for a finished script job from its result (GET /jobs/{job_id}/result
+    with kind "script"): no calculation values, and the script's reports in "script"."""
+    result = body["result"]
+    failure = result["failure"]
+    entry.update(
+        status=result["status"], energy_hartree=None, is_minimum=None, imaginary_count=None,
+        warnings=[*result["warnings"], *body["unvalidated_notes"]],
+        device=result["provenance"]["device"], thermochemistry=None, methods_paragraph=None,
+        citations=[], stand_in=body["stand_in"], ground_state_kept=False,
+        failure=None if failure is None else {
+            "reason": failure["reason"], "message": failure["message"], "suggestions": [],
+            "last_energy_hartree": None, "log_tail": failure["log_tail"]},
+        script={"name": result["provenance"]["script"]["name"],
+                "exit_code": result["exit_code"], "trust_label": body["trust_label"],
+                "reported": result["reported"], "files": result["files"],
+                "unvalidated_notes": body["unvalidated_notes"]})
+    return entry
+
+
 def run_entry(client: ServiceClient, job: dict) -> dict:
-    """One qcw.run.v1 entry, with the same fields as Plan 1's."""
+    """One qcw.run.v1 entry, with the same fields as Plan 1's; a script job's entry has kind
+    "script", no phase, and its reports in "script"."""
+    is_script = job.get("kind") == "script"
     entry: dict[str, Any] = {"job_id": job["job_id"], "molecule": job["name"],
-                             "directory": job["bundle_dir"], "phase": "gas",
+                             "directory": job["bundle_dir"],
+                             "phase": None if is_script else "gas",
                              "provisional_defaults": job["provisional_defaults"]}
+    if is_script:
+        entry["kind"] = "script"
     if job["state"] == "finished":
         try:
-            entry.update(client.get(_url("jobs", job["job_id"], "result"))["summary"])
+            body = client.get(_url("jobs", job["job_id"], "result"))
+            if body.get("kind") == "script":
+                return _script_entry(entry, body)
+            entry.update(body["summary"])
             return entry
         except ApiError as exc:
             status, reason, message = "failed", "result_unreadable", exc.message
@@ -353,6 +420,10 @@ def run_entry(client: ServiceClient, job: dict) -> dict:
         status = "failed"
         reason = "engine_error" if failure["reason"] == "submission_failed" else failure["reason"]
         message = failure["message"]
+    elif awaits_approval(job):
+        status, reason = "awaiting_approval", "awaiting_approval"
+        message = ("waiting for the researcher's approval in the workbench window: "
+                   + "; ".join((*job["submission_reasons"], *job["approval_reasons"])))
     else:
         status, reason = "waiting", "waiting"
         message = "; ".join(h["message"] for h in job["holds"]) or f"the job is {job['state']}"
@@ -364,20 +435,81 @@ def run_entry(client: ServiceClient, job: dict) -> dict:
     return entry
 
 
+AGENT_APPROVAL_TEXT = {
+    "on": ("Scripts that agents submit wait for the researcher's approval; only the researcher "
+           "can turn that off, in the workbench window."),
+    "off": "The researcher turned off the approval of scripts that agents submit.",
+    "forced_by_policy": ("The administrator's policy file requires the approval of scripts that "
+                         "agents submit."),
+}
+
+WaitForApprovalOption = Annotated[bool, typer.Option(
+    "--wait-for-approval", help="Keep waiting while jobs wait for the researcher's approval. "
+    "Without it, a non-interactive command (an actor label, --no-input, --json, or no console) "
+    "stops with exit code 9 once every unfinished job waits for approval, and the jobs stay "
+    "queued")]
+
+
+def stops_for_approval(wait_for_approval: bool, as_json: bool) -> bool:
+    """Whether a command that follows jobs stops (exit code 9) once every unfinished job waits
+    for the researcher's approval: in non-interactive mode, unless --wait-for-approval is given.
+    A person at a console sees the message and can approve in the workbench window while the
+    command waits."""
+    return not wait_for_approval and not interactive(as_json=as_json)
+
+
+def approval_wait(client: ServiceClient, jobs: list[dict]) -> dict:
+    """The qcw.run.v1 and qcw.wait.v1 "approval" block for jobs that wait for the researcher's
+    approval: which jobs, why, whether the approval of agent scripts is on, what to tell the
+    researcher, and the commands that check the jobs."""
+    waiting = [j for j in jobs if awaits_approval(j)]
+    ids = [j["job_id"] for j in waiting]
+    reasons = list(dict.fromkeys(r for j in waiting
+                                 for r in (*j["submission_reasons"], *j["approval_reasons"])))
+    try:
+        state = client.get("/service")["scripts"]["agent_script_approval"]
+    except (ApiError, ServiceUnavailable, KeyError, TypeError):
+        state = None
+    joined = " ".join(ids)
+    check = [f"qcw jobs show {ids[0]} --json", "qcw approvals list --json",
+             f"qcw jobs wait {joined} --wait-for-approval --json"]
+    one = len(ids) == 1
+    message = (f"{'1 job waits' if one else f'{len(ids)} jobs wait'} for the researcher's "
+               "approval in the workbench window (qcw open)"
+               + (f": {'; '.join(reasons)}" if reasons else "")
+               + f". Ask the researcher to approve {'it' if one else 'them'} there; the "
+               f"command line cannot approve jobs. {'It stays' if one else 'They stay'} queued "
+               f"and {'starts' if one else 'start'} once approved. Check with qcw jobs show "
+               f"{ids[0]}, or follow to the end with qcw jobs wait {joined} "
+               "--wait-for-approval.")
+    if state in AGENT_APPROVAL_TEXT and any(j.get("kind") == "script" for j in waiting):
+        message += " " + AGENT_APPROVAL_TEXT[state]
+    return {"job_ids": ids, "reasons": reasons, "agent_script_approval": state,
+            "message": message, "check": check}
+
+
 # A result that failed with gpu_unavailable (runner/run.py): CUDA refused the GPU before the
 # calculation started. The interface heads it "The job stopped before the calculation started".
 GPU_UNAVAILABLE_LINE = ("the job stopped before the calculation started, because the GPU "
                         "could not be used; running it again usually works")
 
 
-def job_line(job: dict) -> str:
+def job_what(job: dict) -> str:
+    """What a job runs, for its one-line description: "script scan.py", or the task and method
+    of a calculation, with its UV-Vis step."""
+    if job.get("kind") == "script":
+        return f"script {job['script']['name']}"
     uv_vis = f"; then {job['uv_vis_display']}" if job.get("uv_vis_display") else ""
-    line = (f"{job['job_id']}  {job['state']:<9}  {job['name']}  ({job['task']}, "
-            f"{job['method']}{uv_vis}, target {job['target']})")
+    return f"{job['task']}, {job['method']}{uv_vis}"
+
+
+def job_line(job: dict) -> str:
+    line = (f"{job['job_id']}  {job['state']:<9}  {job['name']}  ({job_what(job)}, "
+            f"target {job['target']})")
     if job["outcome"] == "failed" and job.get("outcome_reason") == "gpu_unavailable":
         line += "  " + GPU_UNAVAILABLE_LINE
     elif job["outcome"] == "failed":
-        line += "  calculation failed"
+        line += "  script failed" if job.get("kind") == "script" else "  calculation failed"
     if job.get("is_minimum") is False:  # the same marking as qcw run and the interface
         line += "  " + not_minimum_label(job.get("imaginary_count"))
     if job["failure"]:
@@ -463,20 +595,23 @@ def submit(
     if project is not None and out is not None:
         fail("give --project or --out, not both", EXIT_INPUT, as_json)
     not_before = when(start_at, as_json)
-    text, files = read_input(input_file, as_json, device.value if device else None)
+    text, files, script_files = read_input(input_file, as_json,
+                                           device.value if device else None)
     client = common.service(actor, as_json)
     project_ref = project or api(as_json, lambda: project_for_folder(client,
                                                                      out or Path("results")))
     body = {"project": project_ref, "input_toml": text, "files": files, "target": target,
             "device": device.value if device else None, "not_before": not_before,
             "after": after or [], "priority": priority, "set_name": set_name}
+    if script_files:  # the service reads the script and its inputs from the request
+        body["script_files"] = script_files
     sub = api(as_json, lambda: client.post("/submissions", body))
     emit(document("qcw.submit.v1", **sub), as_json, lambda: _print_submission(sub))
 
 
 def unvalidated(input_file: Annotated[Path, typer.Argument(help="TOML job input")],
                 as_json: JsonOption = False) -> None:
-    text, files = read_input(input_file, as_json)
+    text, files, _ = read_input(input_file, as_json)
     client = common.service(None, as_json)
     found = api(as_json, lambda: client.post("/validation-status/check",
                                              {"input_toml": text, "files": files}))
@@ -500,7 +635,8 @@ def list_jobs(
     set_id: Annotated[str | None, typer.Option("--set", help="Job-set ID")] = None,
     target: Annotated[str | None, typer.Option(help="Compute target")] = None,
     search: Annotated[str | None, typer.Option("--search", help="Only jobs whose name, "
-                      "molecule name, formula or ID contains this text, ignoring case")] = None,
+                      "molecule name, formula, script name or ID contains this text, ignoring "
+                      "case")] = None,
     order: Annotated[Literal["newest", "queue"], typer.Option(
         help="newest: latest first; queue: the order in which the scheduler takes them")
     ] = "newest",
@@ -544,7 +680,8 @@ def list_grouped(
     state: Annotated[list[str] | None, typer.Option("--state", help="queued, submitted, "
                      "running, finished, failed or cancelled; repeat for several")] = None,
     search: Annotated[str | None, typer.Option("--search", help="Only jobs whose name, "
-                      "molecule name, formula or ID contains this text, ignoring case")] = None,
+                      "molecule name, formula, script name or ID contains this text, ignoring "
+                      "case")] = None,
     limit: Annotated[int, typer.Option("--limit", min=1, help="Show at most this many "
                                                               "entries")] = 50,
     offset: OffsetOption = 0, every: AllOption = False, as_json: JsonOption = False,
@@ -584,17 +721,31 @@ def show(job_id: Annotated[str, typer.Argument(help="Job ID")],
 
 
 @jobs_app.command("wait", help="Wait until every named job has ended. Exits 0 when all "
-                  "completed, 3 when one failed or was cancelled, 6 on --timeout. Example: qcw "
-                  "jobs wait ID1 ID2 --timeout 3600 --json")
+                  "completed, 3 when one failed or was cancelled, 6 on --timeout. In "
+                  "non-interactive mode it exits 9 once every unfinished job waits for the "
+                  "researcher's approval in the workbench window, unless --wait-for-approval is "
+                  "given. Example: qcw jobs wait ID1 ID2 --timeout 3600 --json")
 def wait(job_ids: Annotated[list[str], typer.Argument(help="Job IDs")],
          timeout: Annotated[float | None, typer.Option(help="Give up after this many "
                                                             "seconds")] = None,
+         wait_for_approval: WaitForApprovalOption = False,
          as_json: JsonOption = False) -> None:
     client = common.service(None, as_json)
     if timeout is not None:  # also bounds a wait for a service that is not ready
         client.deadline = time.monotonic() + timeout
-    jobs, outcome = api(as_json, lambda: wait_for(client, job_ids, timeout=timeout))
+    stop = stops_for_approval(wait_for_approval, as_json)
+    jobs, outcome = api(as_json, lambda: wait_for(client, job_ids, timeout=timeout,
+                                                  stop_when_awaiting_approval=stop))
     timed_out = outcome == "timeout"
+    if outcome == "awaiting_approval":
+        approval = approval_wait(client, jobs)
+
+        def text() -> None:
+            _print_jobs(jobs)
+            typer.echo(f"qcw: {approval['message']}", err=True)
+        emit(document("qcw.wait.v1", jobs=jobs, timed_out=False, approval=approval), as_json,
+             text)
+        raise typer.Exit(EXIT_APPROVAL)
     emit(document("qcw.wait.v1", jobs=jobs, timed_out=timed_out), as_json,
          lambda: _print_jobs(jobs))
     if timed_out:
@@ -681,6 +832,10 @@ def result(job_id: Annotated[str, typer.Argument(help="Job ID")],
 
     client = common.service(None, as_json)
     body = api(as_json, lambda: client.get(_url("jobs", job_id, "result")))
+    if body.get("kind") == "script":
+        emit(document("qcw.script-result.v1", **body), as_json,
+             lambda: _print_script_result(body))
+        return
     annotations, problem = None, None
     try:
         annotations = client.get(_url("jobs", job_id, "ir-annotations"))
@@ -704,6 +859,97 @@ def result(job_id: Annotated[str, typer.Argument(help="Job ID")],
             typer.echo(f"  Warning: {problem}")
     emit(document("qcw.result.v1", **body, annotations=annotations,
                   annotations_problem=problem), as_json, text)
+
+
+def script_result_lines(body: dict) -> list[str]:
+    """A script job's result as `qcw jobs result` prints it: the trust label, how the script
+    ended, the energies, structures and values it reported, its files and the warnings."""
+    result = body["result"]
+    lines = [body["trust_label"]]
+    if body["stand_in"]:
+        lines.append("STAND-IN VALUES from the stub engine: no script was run, so they must "
+                     "not be reported as results")
+    if result["status"] == "completed":
+        lines.append("status: completed (exit code 0)")
+    else:
+        failure = result["failure"]
+        code = "" if result["exit_code"] is None else f", exit code {result['exit_code']}"
+        lines.append(f"status: failed ({failure['reason']}{code}): {failure['message']}")
+        lines += [f"  log: {line}" for line in failure["log_tail"]]
+    reported = result["reported"]
+    for energy in reported["energies"]:
+        method = f" ({energy['method']})" if energy.get("method") else ""
+        lines.append(f"energy {energy['label']}: {energy['energy_hartree']:.8f} hartree{method}")
+    for structure in reported["structures"]:
+        lines.append(f"structure {structure['label']}: {len(structure['elements'])} atoms")
+    for value in reported["values"]:
+        unit = f" {value['unit']}" if value.get("unit") else ""
+        lines.append(f"value {value['label']}: {value['value']}{unit}")
+    for item in result["files"]:
+        lines.append(f"file {item['path']} ({item['bytes']} bytes)")
+    lines += [f"Warning: {w}" for w in (*result["warnings"], *body["unvalidated_notes"])]
+    return lines
+
+
+def _print_script_result(body: dict) -> None:
+    typer.echo(f"job {body['job_id']}  script {body['result']['provenance']['script']['name']}")
+    for line in script_result_lines(body):
+        typer.echo(f"  {line}")
+
+
+FilesOutOption = Annotated[Path | None, typer.Option(
+    "--out", help="The folder to copy the files into; by default <job name>-files in the "
+                  "current folder")]
+
+
+def _plain_relative(path: str) -> bool:
+    parts = path.split("/")
+    return all(p not in ("", ".", "..") and "\\" not in p and ":" not in p for p in parts)
+
+
+@jobs_app.command("files", help="Copy a finished script job's output files and its log, "
+                  "script.log, into a folder, keeping each file's path. Example: qcw jobs files "
+                  "ID --out results")
+def files(job_id: Annotated[str, typer.Argument(help="Job ID")], out: FilesOutOption = None,
+          force: Annotated[bool, typer.Option("--force", help="Replace files that exist")] = False,
+          as_json: JsonOption = False) -> None:
+    client = common.service(None, as_json)
+    listing = api(as_json, lambda: client.get(_url("jobs", job_id, "files")))
+    if out is None:
+        job = api(as_json, lambda: client.get(_url("jobs", job_id)))
+        out = Path(f"{job['name']}-files")
+    folder = out.resolve()
+    for item in listing["files"]:
+        if not _plain_relative(item["path"]):  # the service lists only such paths
+            fail(f"the service listed the file {item['path']!r}, which is not a relative path",
+                 EXIT_INPUT, as_json)
+        if (folder / item["path"]).exists() and not force:
+            fail(f"{folder / item['path']} exists; give --force to replace it", EXIT_INPUT,
+                 as_json)
+    for item in listing["files"]:
+        target = folder / item["path"]
+        target.parent.mkdir(parents=True, exist_ok=True)
+        common.write_download(client, _url("jobs", job_id, "files") + "/" + "/".join(
+            quote(p, safe="") for p in item["path"].split("/")), target, True, as_json)
+
+    def text() -> None:
+        for item in listing["files"]:
+            typer.echo(f"wrote {folder / item['path']} ({item['bytes']} bytes)")
+        typer.echo(listing["trust_label"])
+    emit(document("qcw.files.v1", job_id=job_id, folder=str(folder), files=listing["files"],
+                  trust_label=listing["trust_label"],
+                  unvalidated_notes=listing["unvalidated_notes"]), as_json, text)
+
+
+@jobs_app.command("script", help="Print a script job's script as the job runs it; its device, "
+                  "time limit and input files are in the --json output. Example: qcw jobs "
+                  "script ID > run.py")
+def script(job_id: Annotated[str, typer.Argument(help="Job ID")],
+           as_json: JsonOption = False) -> None:
+    client = common.service(None, as_json)
+    body = api(as_json, lambda: client.get(_url("jobs", job_id, "script")))
+    emit(document("qcw.script.v1", script=body), as_json,
+         lambda: typer.echo(body["text"], nl=False))
 
 
 def _finished_states(summary: dict, result: dict) -> dict | None:

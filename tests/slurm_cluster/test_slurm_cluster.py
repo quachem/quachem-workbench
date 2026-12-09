@@ -10,7 +10,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from conftest import make_bundle
+from conftest import make_bundle, make_script_bundle
 
 from qchem_workbench.core.bundle import OUTPUT_DIR, RESULT_FILE
 from qchem_workbench.core.result import is_stub, read_result
@@ -205,6 +205,58 @@ def test_the_job_script_runs_apptainer_with_the_bundle_bound_and_no_network(engi
     assert argv[-3:] == [f"{engine_world.root}/images/engine.sif", "/bundle", ""]
 
 
+def submit_script(world):
+    job_id = str(uuid.uuid4())
+    make_script_bundle(world.bundles / job_id, job_id=job_id, target=TARGET)
+    return world.executor.submit(world.bundles / job_id)
+
+
+@pytest.mark.parametrize("engine_world", [{}], indirect=True)
+def test_a_script_job_runs_apptainer_with_the_bundle_read_only_and_its_files_uploaded(
+        engine_world):
+    submission = submit_script(engine_world)
+    assert engine_world.poll_until(submission, FINAL) == ExecutionState.COMPLETED
+    engine_world.executor.stage_out(submission, engine_world.bundles / submission.job_id)
+    argv = (engine_world.bundles / submission.job_id / OUTPUT_DIR /
+            "apptainer-argv.txt").read_text().split("\n")
+    folder = f"{engine_world.root}/jobs/{submission.job_id}"
+    listed = engine_world.shell(f"cd {folder} && cat inputs/a.csv && ls script && ls structure")
+    assert argv[:9] == ["--containall", "--cleanenv", "--net", "--network", "none",
+                        "--bind", f"{folder}:/bundle:ro", "--bind",
+                        f"{folder}/output:/bundle/output"]
+    assert ("HOME=/tmp" in argv, any(a.endswith(":/cache") for a in argv)) == (True, False)
+    assert listed.split() == ["x,y", "1,2", "run.py", "structure.json", "structure.xyz"]
+
+
+@pytest.mark.parametrize("engine_world", [{}], indirect=True)
+def test_a_script_jobs_output_files_come_back_and_its_bundle_on_the_cluster_is_unchanged(
+        engine_world):
+    # The apptainer shim writes output/files/out.txt for a script job, as a script would.
+    local = engine_world.bundles
+    submission = submit_script(engine_world)
+    folder = f"{engine_world.root}/jobs/{submission.job_id}"
+    sums = "sha256sum bundle.json inputs/a.csv script/run.py"
+    before = engine_world.shell(f"cd {folder} && {sums}")
+    assert engine_world.poll_until(submission, FINAL) == ExecutionState.COMPLETED
+    engine_world.executor.stage_out(submission, local / submission.job_id)
+    argv = (local / submission.job_id / OUTPUT_DIR / "apptainer-argv.txt").read_text()
+    assert f"--bind\n{folder}:/bundle:ro\n--bind\n{folder}/output:/bundle/output\n" in argv
+    assert (local / submission.job_id / OUTPUT_DIR / "files" / "out.txt").read_bytes() == b"abc"
+    assert engine_world.shell(f"cd {folder} && {sums}") == before
+
+
+@pytest.mark.parametrize("engine_world", [{"runtime": "enroot"}], indirect=True)
+def test_a_script_job_runs_srun_with_the_bundle_mounted_read_only(engine_world):
+    submission = submit_script(engine_world)
+    assert engine_world.poll_until(submission, FINAL) == ExecutionState.COMPLETED
+    engine_world.executor.stage_out(submission, engine_world.bundles / submission.job_id)
+    argv = (engine_world.bundles / submission.job_id / OUTPUT_DIR /
+            "srun-argv.txt").read_text().split("\n")
+    folder = f"{engine_world.root}/jobs/{submission.job_id}"
+    assert (f"--container-mounts=/etc/slurm,{folder}:/bundle:ro,{folder}/output:/bundle/output"
+            in argv, "--container-unshare=net" in argv) == (True, True)
+
+
 # Dropped connections and restarts -----------------------------------------------------------
 
 @pytest.mark.parametrize("engine_world", [{"sleep": 45}], indirect=True)
@@ -303,9 +355,15 @@ def test_the_enroot_image_build_packs_the_upload_with_mksquashfs_on_the_compute_
         clock.advance()
         time.sleep(2)
     docker = local_docker(_rootfs_tar())
+    # The build job first runs the layer download, which exits 75 on the test cluster's node
+    # (it has no curl), and the workbench then uploads the image.
     provisioner = images.ImageProvisioner(hub, run=docker, popen=docker.popen, check_seconds=0,
-                                          wait=wait)
-    state = provisioner.start(TARGET, "qcw-engine:0.1.0", background=False)
+                                          wait=wait, record=_release_record)
+    states = []
+    provisioner.listeners.append(lambda name: states.append(images.build_state(hub, name)))
+    state = provisioner.start(TARGET, "qcw-engine:0.1.0", variant="cpu", background=False)
+    if hub.facts(TARGET).arch in ("x86_64", "amd64"):
+        assert any("could not download the image from GHCR" in s.message for s in states)
     sqsh = f"{remote_root}/images/qcw-engine-{IMAGE_ID.removeprefix('sha256:')[:12]}.sqsh"
     assert (state.state, state.reference, state.digest) == ("ready", sqsh, IMAGE_ID), \
         state.message
@@ -322,7 +380,56 @@ def test_the_enroot_image_build_packs_the_upload_with_mksquashfs_on_the_compute_
     assert {line.rsplit(" ", 1)[1] for line in entries} >= {
         "squashfs-root/bundle", "squashfs-root/cache", "squashfs-root/qcw-image"}
     left = shell(f"ls {remote_root}/images").split()
-    assert not [name for name in left if name.endswith((".tar", ".env", ".partial"))]
+    assert not [name for name in left if name.endswith((".tar", ".env", ".partial"))
+                or name.startswith("fetch-")]
+
+
+def _release_record():
+    """A release record whose amd64 cpu image the test cluster tries to fetch; its nodes have
+    no registry access (the apptainer shim's pull fails as without a network, and the nodes
+    have no curl)."""
+    from qchem_workbench import ENGINE_VERSION
+
+    return {"schema": "qcw.engine-images.v1", "workbench_version": "0.0.0",
+            "engine_version": ENGINE_VERSION, "repository": "ghcr.io/quachem/engine",
+            "images": [{"variant": "cpu", "arch": "amd64", "tag": f"{ENGINE_VERSION}-cpu",
+                        "gpu": False, "manifest_digest": "sha256:" + "a" * 64,
+                        "image_id": "sha256:" + "b" * 64, "index_digest": None}]}
+
+
+def test_an_apptainer_build_job_that_cannot_reach_ghcr_falls_back_to_the_upload(
+        cluster_info, hub, relay, clock, remote_root, monkeypatch):
+    from conftest import IMAGE_ID, local_docker
+
+    from qchem_workbench.remote import images
+
+    monkeypatch.setattr(images, "BUILD_MEMORY", "1G")
+    hub.set_config(target(cluster_info, relay, remote_root, engine="real", runtime="apptainer"))
+    assert connect(hub, cluster_info) == "open"
+    if hub.facts(TARGET).arch not in ("x86_64", "amd64"):
+        pytest.skip("the release record here lists an amd64 image only")
+    deadline = time.monotonic() + 300
+
+    def wait(seconds):
+        assert time.monotonic() < deadline, "the image build did not end within 300 s"
+        clock.advance()
+        time.sleep(2)
+    docker = local_docker(b"docker archive bytes")
+    provisioner = images.ImageProvisioner(hub, run=docker, popen=docker.popen, check_seconds=0,
+                                          wait=wait, record=_release_record)
+    states = []
+    provisioner.listeners.append(lambda name: states.append(images.build_state(hub, name)))
+    state = provisioner.start(TARGET, "qcw-engine:0.1.0", variant="cpu", background=False)
+    sif = f"{remote_root}/images/qcw-engine-{IMAGE_ID.removeprefix('sha256:')[:12]}.sif"
+    assert (state.state, state.reference, state.digest) == ("ready", sif, IMAGE_ID), \
+        state.message
+    assert any(s.state == "uploading" and "could not download the image from GHCR" in s.message
+               for s in states)
+    out = remote_shell(cluster_info, f"cat {remote_root}/images/build-bbbbbbbbbbbb-*.out")
+    assert "dial tcp: lookup ghcr.io: no such host" in out
+    assert remote_shell(cluster_info, f"cat {sif}.digest") == IMAGE_ID + "\n"
+    left = remote_shell(cluster_info, f"ls {remote_root}/images").split()
+    assert not [name for name in left if name.endswith((".tar", ".partial", ".pull"))]
 
 
 @pytest.mark.parametrize("engine_world", [{"runtime": "enroot"}], indirect=True)

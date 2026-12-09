@@ -6,11 +6,60 @@ Each release has one entry, newest first, written from its GitHub release notes.
 
 ### What changed
 
+- You can run your own PySCF script as a job from the New job form (a CodeMirror editor with four starter templates), a job file's `[script]` table or `POST /submissions`. The script runs in the engine image with no network, a read-only job folder and a time limit, reports energies, structures and values through the `qcw_script` helper, and its result lists its output files and records the script's SHA-256 and every installed package. Every script result carries the label "Computed by your script" and the note "Your own scripts are unvalidated. Please check your work." Guide: `docs/guides/script-jobs.md`. Tests: `tests/unit/test_runner_script.py`, `tests/unit/test_api_scripts.py`, `tests/unit/test_cli_scripts.py`, `tests/unit/test_jobscript.py` and `tests/invariants/test_invariants.py`.
+- Every script an agent submits waits for your approval, and the approval shows the whole script. You can turn that off in Settings or with "Don't ask again for scripts from my agents" beside Approve; a request with an actor label cannot turn it off. Settings can also switch script jobs off, and an administrator's policy file can switch them off or require the approval. Tests: `tests/unit/test_script_approval.py`, `tests/unit/test_script_switch.py` and `web/app/src/screens/ApprovalsScreen.test.tsx`.
+- `qcw jobs result`, `qcw jobs files`, `qcw jobs script` and `qcw scripts templates` read a script job's values, files and script and the templates, each with `--json`.
+- The engine image builds for arm64 as well as x86-64, so the workbench runs jobs on the CPU on arm64 computers such as Apple silicon Macs. GPU jobs still need an NVIDIA GPU on x86-64. Tests: the CPU engine tests on GitHub's amd64 and arm64 runners (`.github/workflows/engine-image.yml`).
+- The engine is built as four layered images: cpu, gpu, and cpu-full and gpu-full with the QM/MM and Materials add-ons. Every image of one architecture shares the same core layer with PySCF. Tests: `tests/engine/test_engine_image.py` and the shared-layer check in `.github/workflows/engine-image.yml`.
+- Each release publishes the engine images on the GitHub Container Registry and attaches their record, `engine-images.json`. `qcw engine build` downloads the image for this computer by digest and checks its image ID, and `qcw engine build --from-source` builds it from a checkout. Tests: `tests/unit/test_release_images.py` and `tests/unit/test_engine_build_pull.py`.
+- Remote targets download the engine image from the registry where they can (Docker pull, Apptainer pull, or an enroot build job that downloads the layers), and fall back to the upload from this computer. `--image-variant` on `qcw targets add-ssh` and `add-slurm`, and `--variant` on `qcw targets image build`, choose the image. Tests: `tests/unit/test_remote_images.py`.
+- Each result records the variant of the engine image that computed it, and a job that needs an add-on layer its image lacks gets the -full image or stops before it is submitted. Tests: `tests/unit/test_runner_run.py` and `tests/unit/test_job_layers.py`.
 - r2SCAN-3c, the default method, runs on the GPU. The engine image backports GPU4PySCF's r2SCAN-3c support (pyscf/gpu4pyscf#1032), which adds its D4 dispersion and gCP correction. On water and aspirin, the GPU and CPU energies agree to 2e-11 hartree and the gradients to 3e-6 hartree/bohr. It needs a new engine image: run `qcw engine build`. Tests: `tests/engine/test_engine_r2scan3c_gpu.py` and `docs/evidence/2026-12-08-r2scan3c-gpu/`.
+
+### Behaviour changes
+
+- In non-interactive mode, `qcw run` and `qcw jobs wait` now exit 9 once every job they follow waits for approval, with an `approval` block in the JSON document, where they waited before. Give `--wait-for-approval` to keep waiting. Tests: `tests/unit/test_cli_run.py`.
+- `qcw open` and `POST /auth/browser-code` now refuse a request with an actor label (`QCW_ACTOR` or `--actor`), because the workbench window is the researcher's own. Tests: `tests/unit/test_pages.py`, `tests/unit/test_cli_admin.py`.
 
 ### Fixes
 
 - An automatic-device job that its target gave a GPU but that ran on the CPU now carries a warning with the reason on its result, in the interface and in `qcw jobs result`. Tests: `tests/unit/test_device.py`, `tests/unit/test_runner_run.py` and `tests/unit/test_summary.py`.
+
+### Upgrading
+
+- Run `qcw engine build`. The engine image changes from 0.5.0 to 0.6.0, because it now includes the `qcw_script` helper and the script runner, backports GPU4PySCF's r2SCAN-3c support and is built as layered images for x86-64 and arm64 (`tests/invariants/test_engine_version.py`).
+
+## 0.6.0 (early preview)
+
+Quachem Workbench 0.6.0 runs every feature that the validation suite has not yet checked with a note that says so, accepts closed-shell molecules with transition metals, and publishes a GPU benchmark. It needs a new engine image: run `qcw engine build`. [Release notes on GitHub](https://github.com/quachem/quachem-workbench/releases/tag/v0.6.0).
+
+### What changed
+
+- A job that uses a capability the validation suite has not yet checked, such as UV-Vis spectra, thermochemistry, an ion or a basis set other than the method's default, carries the note "<Feature> is unvalidated. Please check your work." The note appears on the New job form, the approval screen, the job page, the result's warnings, the paper summary and the command line, and `docs/validation-status.md` lists every capability with its status. Tests: `tests/unit/test_validation_status.py`, `tests/unit/test_api_contract.py`, `web/app/src/submit/unvalidated.test.ts` and `web/app/src/api/mock/mockApi.test.ts`.
+- `qcw unvalidated <job file>` lists the notes of a job input without submitting it, and `POST /validation-status/check` does the same through the API. Tests: `tests/unit/test_validation_status.py`.
+- Closed-shell molecules with transition metals or lanthanides are accepted, with the note "Metals are unvalidated. Please check your work." Open-shell molecules are still refused. Tests: `tests/unit/test_molecule.py` and `tests/unit/test_validation_status.py`.
+- The validation suite has a queued tier for molecules of 33 to 205 atoms (GMTKN55 PCONF21 and MCONF, L7 and S30L), which no profile runs yet, and a job on a molecule of more than 36 atoms carries a note. Tests: `tests/unit/test_validation_large.py`, `tests/unit/test_validation_status.py` and `tests/validation/test_sources_and_fetch.py`.
+- A GPU benchmark ran six pyridine UV-Vis jobs in 1082.8 s on an RTX 3070, 387.1 s on a rented A100 and 308.5 s on a rented H100, and valinomycin (168 atoms, ωB97X-3c) in 438 s with 3 GB of GPU memory on the H100. Evidence: `docs/evidence/2026-12-08-gpu-benchmarks/`.
+- The chemistry review in `docs/chemist-review.md` is a short list of 48 checks, which you can answer through the form at quachem.org/check or the chemistry review issue form, which now asks which checks you are answering.
+
+### Fixes
+
+- On Windows, `qcw project create --path`, `qcw project register` and `qcw settings set --projects-root` refuse a folder with no drive letter, such as `/qcw/projects`, instead of placing it at the root of the current drive. Tests: `tests/unit/test_cli_service.py`.
+- A host test of cluster reconnection that failed now and then on Linux now waits until the reconnect has finished. The product code was not at fault. Tests: `tests/unit/test_hub.py`, which passed 400 runs on Linux and 200 on Windows.
+
+### Upgrading
+
+- Run `qcw engine build`. The engine image changes from 0.4.0 to 0.5.0 because its inputs changed: the molecule checks no longer refuse transition metals (`tests/invariants/test_engine_version.py`). The build takes about half an hour.
+
+### What is not in this release
+
+- The UV-Vis results are not yet validated against published reference data, and the chemistry defaults stay provisional until a chemist has reviewed them.
+
+### How it was tested
+
+- CI passed on Ubuntu, Windows and macOS for each merged pull request (#35 to #45).
+- The full host suite passes on Windows: 4040 passed and 61 skipped (the skips need a Slurm test cluster, Docker, a Linux shell, POSIX permission bits, symbolic links or the validation extra).
+- The web suites pass: 1125 tests in the interface and 81 in the 3D editor, and the interface passes its typecheck.
 
 ## 0.5.0 (early preview)
 

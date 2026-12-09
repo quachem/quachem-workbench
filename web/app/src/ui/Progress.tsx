@@ -19,7 +19,7 @@ const ENDED: readonly JobOut["state"][] = ["finished", "failed", "cancelled"];
 const STAGE_LABEL: Record<ProgressOut["stage"], string> = {
   scf: "SCF on the starting structure", optimisation: "Geometry optimisation",
   final_scf: "SCF on the optimised structure", hessian: "Frequencies (Hessian)", ir_intensities: "IR intensities",
-  excited_states: "UV-Vis excited states",
+  excited_states: "UV-Vis excited states", script: "Running your script",
 };
 
 /** Two significant figures: 3.4e-4. */
@@ -103,6 +103,7 @@ function LivePanel({ job, p }: { job: JobOut; p: ProgressOut }) {
         <dt>Stage</dt><dd>{STAGE_LABEL[p.stage]}{p.stage_index !== null && ` (stage ${p.stage_index} of ${p.stage_count})`}</dd>
         <dt>Running for</dt><dd>{formatDuration(p.job_started_at, isoAt(now))}</dd>
         <dt>In this stage for</dt><dd>{formatDuration(p.stage_started_at, isoAt(now))}</dd>
+        {p.message && <><dt>Latest message from the script</dt><dd>{p.message}</dd></>}
         {p.step !== null && <><dt>Step</dt><dd>{p.step}</dd></>}
         {p.energy_hartree !== null && <><dt>Energy</dt><dd className="mono">{p.energy_hartree.toFixed(6)} hartree</dd></>}
         {p.energy_change_hartree !== null && <><dt>Energy change</dt>

@@ -24,4 +24,4 @@ def test_every_licence_source_link_in_the_decisions_names_a_commit_and_not_a_bra
 def test_the_pinned_licence_links_in_the_decisions_use_forty_character_commit_ids():
     text = DECISIONS.read_text(encoding="utf-8")
     pinned = re.findall(r"https://github\.com/[^/\s]+/[^/\s]+/blob/([0-9a-f]{40})/", text)
-    assert len(pinned) == 47
+    assert len(pinned) == 74

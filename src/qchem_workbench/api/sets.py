@@ -14,7 +14,8 @@ from ..core.errors import InputError
 from ..core.isomers import IsomerInput, compare, result_isomer_input
 from ..core.methods import method_display
 from ..core.methods_text import set_citations, set_methods_paragraph
-from ..core.result import Result, is_stub, read_result
+from ..core.result import Result, is_stub
+from ..core.script_result import read_job_result
 from ..core.setting import ResolvedSetting
 from ..core.spectrum_files import uv_vis_description
 from ..core.spectrum_match import (
@@ -59,8 +60,8 @@ def list_job_entries(ctx: Ctx, who: Who,
                      state: Annotated[list[JobState] | None, Query()] = None,
                      q: Annotated[str | None, Query(min_length=1, max_length=MAX_NAME_CHARS,
                                                     description=(
-                         "Only jobs whose name, molecule name, molecular formula or job ID "
-                         "contains this text, ignoring case. % and _ match themselves."))
+                         "Only jobs whose name, molecule name, molecular formula, script name or "
+                         "job ID contains this text, ignoring case. % and _ match themselves."))
                      ] = None,
                      limit: Annotated[int, Query(ge=1, le=1000)] = 200,
                      offset: Annotated[int, Query(ge=0)] = 0) -> EntryPage:
@@ -101,6 +102,7 @@ def list_job_entries(ctx: Ctx, who: Who,
         items.append(JobEntry(kind="set", job=None, set=SetSummaryOut(
             set_id=record.set_id, project_id=record.project_id, name=record.name,
             created_at=record.created_at, route=record.route, actor=record.actor,
+            kind="script" if "script" in fact.kinds else "calculation",
             job_count=sum(fact.state_counts.values()),
             state_counts=StateCounts(**fact.state_counts), not_minimum=fact.not_minimum,
             targets=fact.targets,
@@ -128,8 +130,10 @@ def _set_calculations(rows) -> list[SetCalculation]:
 
 def _readable(ctx, job_id: str) -> Result | None:
     try:
-        result = read_result(ctx.storage.bundle_dir(job_id) / OUTPUT_DIR / RESULT_FILE)
+        result = read_job_result(ctx.storage.bundle_dir(job_id) / OUTPUT_DIR / RESULT_FILE)
     except (OSError, ValueError):  # removed or edited after the job settled: no result to compare
+        return None
+    if not isinstance(result, Result):  # a script's energies never enter a comparison
         return None
     return with_job_record(ctx, job_id, result)
 
@@ -142,14 +146,19 @@ def isomer_input(job, result: Result | None) -> IsomerInput:
                                pending=pending)
 
 
-def set_results(ctx, set_id: str) -> list[tuple[object, Result | None]]:
-    """Each job of the set, in submission order, with its result when it finished with one."""
-    jobs = _set(ctx, set_id).jobs
+def set_results(ctx, set_id: str, what: str) -> list[tuple[object, Result | None]]:
+    """Each job of the set, in submission order, with its result when it finished with one.
+    A set of script jobs raises InvalidOperation, which says it has no `what`."""
+    found = _set(ctx, set_id)
+    if found.kind == "script":
+        raise InvalidOperation(f"the job set {found.name} holds script jobs, whose results "
+                               f"have no {what}")
+    jobs = found.jobs
     return [(j, _readable(ctx, j.job_id) if j.state == JobState.FINISHED else None) for j in jobs]
 
 
 @router.get("/sets/{set_id}/comparison", response_model=ComparisonOut,
-            responses=errors(404, validates=False))
+            responses=errors(404, 409, validates=False))
 def set_comparison(set_id: str, ctx: Ctx, who: Who) -> ComparisonOut:
     """The set's energies compared, with the methods text of its completed results and of jobs
     whose UV-Vis step failed after their ground-state task finished: one group
@@ -158,8 +167,9 @@ def set_comparison(set_id: str, ctx: Ctx, who: Who) -> ComparisonOut:
     Boltzmann populations at the Gibbs energies' own temperature, a minimum check per job and a
     sentence in each unit that states the ranking. Jobs without a completed result are listed
     last. Structures of different charge are not compared; different spin states, integration
-    grids and effective core potentials are compared with a warning."""
-    pairs = set_results(ctx, set_id)
+    grids and effective core potentials are compared with a warning. 409 for a set of script
+    jobs."""
+    pairs = set_results(ctx, set_id, "energy comparison")
     done = [(j.name, r, uv_vis_display(ctx, j.job_id)) for j, r in pairs
             if r is not None and (r.status == "completed" or r.keeps_ground_state)]
     return ComparisonOut(groups=compare([isomer_input(j, r) for j, r in pairs]),
@@ -170,12 +180,13 @@ def set_comparison(set_id: str, ctx: Ctx, who: Who) -> ComparisonOut:
 
 
 @router.post("/sets/{set_id}/spectrum-match", response_model=SpectrumMatchOut,
-             responses=errors(403, 404))
+             responses=errors(403, 404, 409))
 def set_spectrum_match(set_id: str, body: SpectrumMatchIn, ctx: Ctx,
                        who: Who) -> SpectrumMatchOut:
     """Rank the set's jobs by how well each predicted IR spectrum, scaled by factor and broadened
     to fwhm, matches a measured trace or peak list (give exactly one), highest score first. The
-    score is provisional (core/spectrum_match.py). The request changes nothing."""
+    score is provisional (core/spectrum_match.py). The request changes nothing. 409 for a set of
+    script jobs."""
     if (body.trace is None) == (body.peaks is None):
         raise InputError("give exactly one of trace and peaks")
     if body.trace is not None:
@@ -186,7 +197,7 @@ def set_spectrum_match(set_id: str, body: SpectrumMatchIn, ctx: Ctx,
     else:
         measured = Peaks(body.peaks or [])
     rows = []
-    for job, result in set_results(ctx, set_id):
+    for job, result in set_results(ctx, set_id, "IR spectra to match"):
         vib = result.vibrations if result is not None else None
         if vib is None:
             reason = "no result yet" if result is None else "no frequencies"
@@ -216,7 +227,7 @@ def set_spectrum_match(set_id: str, body: SpectrumMatchIn, ctx: Ctx,
 
 def set_paper_download(ctx, set_id: str):
     name = _set(ctx, set_id).name
-    pairs = set_results(ctx, set_id)
+    pairs = set_results(ctx, set_id, "download for a paper")
     entries = [paper_entry(ctx, j.job_id, r) for j, r in pairs]
     if not any(e.completed for e in entries):
         raise InvalidOperation(f"no job of the job set {name} has a completed result, so there "

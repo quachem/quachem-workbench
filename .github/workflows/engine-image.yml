@@ -1,0 +1,342 @@
+name: engine image
+
+# Pull requests that can change the engine image (.github/scripts/ci-scope.sh, engine=) build it on
+# both architectures. Each test job builds on the runner's own Docker with its default builder, so
+# every image of a job comes from one build cache, and runs the engine tests that need no GPU (the
+# runners have none):
+#   amd64  the engine tests on the gpu image, the image tests on the full images, and the layer
+#          check (scripts/check_engine_layers.py) on cpu, gpu, cpu-full and gpu-full
+#   arm64  the engine tests on the cpu image, the image tests on cpu-full, and the layer check on
+#          cpu and cpu-full (arm64 has no gpu image until GH200 support is added)
+# The amd64 job also requests every source link that the images name (scripts/engine_sources.py
+# check-links), so a source that disappears fails the pull request before a release ships it.
+# Pull requests read the release build cache when it exists and never write it.
+#
+# A release tag (v*), or a manual run naming one, publishes the images of the tag's
+# ENGINE_VERSION as ghcr.io/quachem/engine:<ENGINE_VERSION>-<variant> (RELEASING.md, step 8):
+#   plan     reads the versions at the tag and lists the variant tags the registry lacks; a
+#            published tag is never replaced, so a release whose engine version is published
+#            already builds nothing
+#   publish-build  one job per architecture, on a BuildKit builder in a container, which can push
+#            by digest and export the registry cache: the CPU engine tests, then each variant
+#            pushed by digest only (no tag yet), and the cache written to buildcache-<arch> from
+#            the last variant, whose build holds every compiled stage
+#   publish  checks the shared layers of the images it is about to tag, from the diff IDs in their
+#            configs in the registry, creates each missing <ENGINE_VERSION>-<variant> tag from the
+#            per-architecture digests, writes engine-images.json from the registry, attaches it to
+#            the release and writes the Engine images section of the release notes
+
+on:
+  pull_request:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release tag whose engine images to publish, for example v0.7.0
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: engine-image-${{ inputs.tag || github.ref }}
+  # A publish run is never cancelled halfway, because it pushes images and edits the release.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  scope:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    outputs:
+      engine: ${{ steps.scope.outputs.engine }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/ci-scope.sh engine-image.yml "${{ github.event.pull_request.base.sha }}"
+
+  test:
+    needs: scope
+    if: needs.scope.outputs.engine == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # disk: the gigabytes free that the job needs. The amd64 job holds the CUDA devel base,
+          # the Libxc build stage and the GPU layer as well as the CPU images.
+          - arch: amd64
+            runner: ubuntu-26.04
+            target: engine-gpu
+            variants: cpu gpu cpu-full gpu-full
+            full: engine-cpu-full engine-gpu-full
+            disk: 40
+          - arch: arm64
+            runner: ubuntu-26.04-arm
+            target: engine-cpu
+            variants: cpu cpu-full
+            full: engine-cpu-full
+            disk: 25
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 300
+    env:
+      QCW_ENGINE_PLATFORM: linux/${{ matrix.arch }}
+      QCW_ENGINE_BUILD_JOBS: "2"  # the Apple silicon Mac's setting, so a Mac build predicts CI
+      QCW_ENGINE_CACHE_FROM: type=registry,ref=ghcr.io/quachem/engine:buildcache-${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Free disk
+        run: bash .github/scripts/free-disk.sh ${{ matrix.disk }}
+      - name: CPU engine tests
+        env:
+          QCW_ENGINE_TEST_TAG: qcw-engine-test:ci
+          QCW_ENGINE_TARGET: ${{ matrix.target }}
+        run: bash scripts/engine-tests.sh tests/engine -m "not gpu" -q -rfEs
+      - name: Image tests on the full images
+        run: |
+          for target in ${{ matrix.full }}; do
+            QCW_ENGINE_TEST_TAG="qcw-engine-test:ci-${target#engine-}" QCW_ENGINE_TARGET="$target" \
+              bash scripts/engine-tests.sh tests/engine/test_engine_image.py -m "not gpu" -q -rfEs
+          done
+      - name: Check that the images share the core and add-on layers
+        run: |
+          images=()
+          for variant in ${{ matrix.variants }}; do
+            docker build -f container/engine/Dockerfile --target "engine-$variant" \
+              --platform "$QCW_ENGINE_PLATFORM" --build-arg BUILD_JOBS="$QCW_ENGINE_BUILD_JOBS" \
+              -t "qcw-engine:ci-$variant" .
+            images+=("qcw-engine:ci-$variant")
+          done
+          docker image inspect "${images[@]}" > "$RUNNER_TEMP/engine-images.json"
+          python3 scripts/check_engine_layers.py "$RUNNER_TEMP/engine-images.json"
+      - name: Check that every source link resolves
+        if: matrix.arch == 'amd64'
+        # A 404 or another 4xx fails the job. A 5xx or no answer that remains after the retries
+        # only prints a warning, because the snapshot service is often unavailable for hours, and
+        # that does not mean the source is missing.
+        run: python3 scripts/engine_sources.py check-links
+      - name: Disk used
+        if: always()
+        run: |
+          df -h /
+          docker system df
+
+  plan:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      engine_version: ${{ steps.plan.outputs.engine_version }}
+      workbench_version: ${{ steps.plan.outputs.workbench_version }}
+      missing: ${{ steps.plan.outputs.missing }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - id: plan
+        env:
+          REF: ${{ inputs.tag || github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ghcr.io/quachem/engine
+        run: |
+          tag="${REF#refs/tags/}"
+          case "$tag" in
+            v[0-9]*) ;;
+            *) echo "::error::$tag is not a release tag (v followed by the version)"; exit 1 ;;
+          esac
+          workbench=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' src/qchem_workbench/__init__.py)
+          engine=$(sed -n 's/^ENGINE_VERSION = "\(.*\)"$/\1/p' src/qchem_workbench/__init__.py)
+          if [ "v$workbench" != "$tag" ]; then
+            echo "::error::The tag $tag holds workbench version $workbench"; exit 1
+          fi
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          missing=()
+          for variant in cpu gpu cpu-full gpu-full; do
+            ref="$REPOSITORY:$engine-$variant"
+            status=0
+            python3 scripts/engine_release_record.py exists "$ref" || status=$?
+            case "$status" in
+              0) echo "$ref is published already and is kept" ;;
+              1) echo "$ref is not published yet"; missing+=("$variant") ;;
+              *) echo "::error::The registry could not say whether $ref exists"; exit 1 ;;
+            esac
+          done
+          {
+            echo "tag=$tag"
+            echo "engine_version=$engine"
+            echo "workbench_version=$workbench"
+            echo "missing=${missing[*]}"
+          } >> "$GITHUB_OUTPUT"
+
+  publish-build:
+    needs: plan
+    if: needs.plan.outputs.missing != ''
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          # variants: built in this order; the last one's build holds every compiled stage of
+          # the architecture, so the cache is written from it alone.
+          - arch: amd64
+            runner: ubuntu-26.04
+            test_target: engine-gpu
+            variants: cpu cpu-full gpu gpu-full
+            disk: 50
+          - arch: arm64
+            runner: ubuntu-26.04-arm
+            test_target: engine-cpu
+            variants: cpu cpu-full
+            disk: 25
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 360
+    outputs:
+      # Each architecture's job sets its own output: a JSON object of variant and manifest digest.
+      digests_amd64: ${{ steps.push.outputs.digests_amd64 }}
+      digests_arm64: ${{ steps.push.outputs.digests_arm64 }}
+    env:
+      ARCH: ${{ matrix.arch }}
+      REPOSITORY: ghcr.io/quachem/engine
+      ENGINE_VERSION: ${{ needs.plan.outputs.engine_version }}
+      BUILDX_BUILDER: qcw-publish
+      CACHE: type=registry,ref=ghcr.io/quachem/engine:buildcache-${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.plan.outputs.tag }}
+      - name: Free disk
+        run: bash .github/scripts/free-disk.sh ${{ matrix.disk }}
+      - name: Log in to ghcr.io and create the builder
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          # BuildKit v0.35.1, pinned by digest (docs/decisions.md, "Dependency licences").
+          docker buildx create --name "$BUILDX_BUILDER" --driver docker-container --bootstrap             --driver-opt image=moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
+      - name: CPU engine tests
+        env:
+          QCW_ENGINE_TEST_TAG: qcw-engine-test:publish
+          QCW_ENGINE_TARGET: ${{ matrix.test_target }}
+          QCW_ENGINE_PLATFORM: linux/${{ matrix.arch }}
+          QCW_ENGINE_BUILD_JOBS: "2"
+          QCW_ENGINE_CACHE_FROM: ${{ env.CACHE }}
+        run: |
+          bash scripts/engine-tests.sh tests/engine -m "not gpu" -q -rfEs
+          docker image rm qcw-engine-test:publish
+      - name: Push the images by digest
+        id: push
+        run: |
+          revision=$(git rev-parse HEAD)
+          last="${{ matrix.variants }}"; last="${last##* }"
+          for variant in ${{ matrix.variants }}; do
+            cache_to=()
+            if [ "$variant" = "$last" ]; then cache_to=(--cache-to "$CACHE,mode=max"); fi
+            docker buildx build --platform "linux/$ARCH" -f container/engine/Dockerfile \
+              --target "engine-$variant" --build-arg BUILD_JOBS=2 \
+              --build-arg ENGINE_VERSION="$ENGINE_VERSION" --build-arg REVISION="$revision" \
+              --cache-from "$CACHE" "${cache_to[@]}" --provenance=false --sbom=false \
+              --output "type=image,name=$REPOSITORY,push-by-digest=true,name-canonical=true,push=true" \
+              --metadata-file "$RUNNER_TEMP/meta-$variant.json" .
+          done
+          digests=$(python3 -c '
+          import json, sys
+          print(json.dumps({v: json.load(open(f"{sys.argv[1]}/meta-{v}.json"))["containerimage.digest"]
+                            for v in sys.argv[2:]}))' "$RUNNER_TEMP" ${{ matrix.variants }})
+          echo "$ARCH: $digests"
+          echo "digests_$ARCH=$digests" >> "$GITHUB_OUTPUT"
+      - name: Disk used
+        if: always()
+        run: |
+          df -h /
+          docker system df
+
+  publish:
+    needs: [plan, publish-build]
+    if: >-
+      always() && needs.plan.result == 'success' &&
+      (needs.publish-build.result == 'success' || needs.publish-build.result == 'skipped')
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+      packages: write
+    env:
+      REPOSITORY: ghcr.io/quachem/engine
+      TAG: ${{ needs.plan.outputs.tag }}
+      ENGINE_VERSION: ${{ needs.plan.outputs.engine_version }}
+      WORKBENCH_VERSION: ${{ needs.plan.outputs.workbench_version }}
+      MISSING: ${{ needs.plan.outputs.missing }}
+      DIGESTS_AMD64: ${{ needs.publish-build.outputs.digests_amd64 }}
+      DIGESTS_ARM64: ${{ needs.publish-build.outputs.digests_arm64 }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.plan.outputs.tag }}
+      - name: Log in to ghcr.io
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Check the shared layers of the images to publish
+        run: |
+          # Each missing variant is published from the digests just pushed; a published variant
+          # is checked as it is, so a new image must share the core layer of the published ones.
+          refs=()
+          for variant in cpu gpu cpu-full gpu-full; do
+            case " $MISSING " in
+              *" $variant "*)
+                sources=()
+                for digests in "$DIGESTS_AMD64" "$DIGESTS_ARM64"; do
+                  digest=$(python3 -c 'import json, sys; print(json.loads(sys.argv[1] or "{}").get(sys.argv[2], ""))' "$digests" "$variant")
+                  if [ -n "$digest" ]; then sources+=("$REPOSITORY@$digest"); fi
+                done
+                if [ "${#sources[@]}" -eq 0 ]; then
+                  echo "::error::No image was built for the $variant variant"; exit 1
+                fi
+                printf '%s\n' "${sources[@]}" > "$RUNNER_TEMP/sources-$variant"
+                refs+=("${sources[@]}") ;;
+              *) refs+=("$REPOSITORY:$ENGINE_VERSION-$variant") ;;
+            esac
+          done
+          python3 scripts/engine_release_record.py layers "${refs[@]}" > "$RUNNER_TEMP/layers.json"
+          python3 scripts/check_engine_layers.py "$RUNNER_TEMP/layers.json"
+      - name: Tag the images
+        if: env.MISSING != ''
+        run: |
+          for variant in $MISSING; do
+            ref="$REPOSITORY:$ENGINE_VERSION-$variant"
+            status=0
+            python3 scripts/engine_release_record.py exists "$ref" || status=$?
+            if [ "$status" -ne 1 ]; then
+              echo "::error::$ref exists or cannot be checked, and a published tag is never replaced"
+              exit 1
+            fi
+            mapfile -t sources < "$RUNNER_TEMP/sources-$variant"
+            docker buildx imagetools create -t "$ref" "${sources[@]}"
+          done
+      - name: Write the release record
+        run: |
+          python3 scripts/engine_release_record.py record "$REPOSITORY" "$ENGINE_VERSION" \
+            "$WORKBENCH_VERSION" > engine-images.json
+          cat engine-images.json
+      - name: Attach the record and write the release notes section
+        run: |
+          # The release is created after the tag is pushed (RELEASING.md, step 8).
+          for attempt in $(seq 1 120); do
+            if gh release view "$TAG" >/dev/null 2>&1; then break; fi
+            if [ "$attempt" -eq 120 ]; then
+              echo "::error::There is no GitHub release $TAG after an hour. Create it, then run this workflow for $TAG."
+              exit 1
+            fi
+            sleep 30
+          done
+          gh release upload "$TAG" engine-images.json --clobber
+          gh release view "$TAG" --json body --jq .body > "$RUNNER_TEMP/notes.md"
+          python3 scripts/engine_release_notes.py engine-images.json --notes "$RUNNER_TEMP/notes.md"
+          gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md"

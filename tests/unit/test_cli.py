@@ -201,32 +201,8 @@ def test_printing_a_job_without_failure_detail_does_not_raise(capsys):
     assert "failed" in capsys.readouterr().out
 
 
-class _FakeBuild:
-    def __init__(self, lines, code):
-        self.stdout, self._code = iter(lines), code
-
-    def wait(self):
-        return self._code
-
-
-def test_a_failed_engine_build_exits_4_names_the_step_and_keeps_stdout_clean(monkeypatch):
-    lines = ["#5 [engine 3/9] RUN pip install x\n", "#5 ERROR: it broke\n"]
-    monkeypatch.setattr(cli.subprocess, "Popen", lambda *a, **k: _FakeBuild(lines, 1))
-    result = runner.invoke(cli.app, ["engine", "build", "--json"])
-    assert result.exit_code == 4
-    error = json.loads(result.stdout)
-    assert error["schema"] == "qcw.error.v1"
-    assert "[engine 3/9] RUN pip install x" in error["error"]
-    assert "it broke" in result.stderr
-
-
-def test_a_successful_engine_build_prints_one_json_document(monkeypatch, fake):
-    monkeypatch.setattr(cli.subprocess, "Popen",
-                        lambda *a, **k: _FakeBuild(["#1 [engine 1/1] FROM x\n"], 0))
-    result = runner.invoke(cli.app, ["engine", "build", "--json"])
-    assert result.exit_code == 0
-    assert json.loads(result.stdout) == {"schema": "qcw.engine-build.v1",
-                                         "image": "qcw-engine:test", "digest": "sha256:" + "e" * 64}
+def test_the_engine_build_refuses_fewer_than_one_compile_job():
+    assert runner.invoke(cli.app, ["engine", "build", "--jobs", "0"]).exit_code == 2
 
 
 @pytest.mark.parametrize("args", [["methods"], ["methods", "--json"]])

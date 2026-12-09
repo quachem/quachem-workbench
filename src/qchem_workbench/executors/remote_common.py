@@ -17,16 +17,15 @@ import tempfile
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from ..core.bundle import OUTPUT_DIR, RESULT_FILE, JobBundle
+from ..core.bundle import INPUTS_DIR, OUTPUT_DIR, RESULT_FILE, JobBundle
 from ..core.progress import MAX_READ_BYTES, parse_progress
-from ..core.result import write_result
 from ..remote import commands as rc
 from ..remote.automation import guard_outdated_message
 from ..remote.polling import PollGate
 from ..remote.session import OutputTooLarge
 from ..remote.transfer import StageOutRefused, read_state, unpack_stage_out
 from .base import EngineUnavailable, ProgressRead, Submission, SubmissionFailed, agent_labelled
-from .stub import stub_result
+from .stub import write_stub_result
 
 # Provisional: an upload, or a copy of a job's output, stops when no data moves for this long.
 # Neither has a limit on its total time.
@@ -41,6 +40,25 @@ GUARD_REFUSED = "qcw-remote-guard: refused"
 # job steps, how long that command is not sent there again while only that host is open, in case
 # the guard is reinstalled.
 GUARD_RETRY = timedelta(hours=1)
+
+
+def script_stage_in(bundle: JobBundle, bundle_dir: Path) -> dict[str, tuple[bytes, int]]:
+    """A script job's files for the upload, by their path in the job folder (script/, inputs/
+    and structure/), each with mode 0644; empty for a preset job. The inputs are read from the
+    bundle folder and checked against the SHA-256 recorded at submission, so a changed or
+    missing input fails the submission."""
+    if bundle.script is None:
+        return {}
+    inputs = {}
+    for item in bundle.script.inputs:
+        path = Path(bundle_dir) / INPUTS_DIR / item.name
+        if path.is_file():
+            inputs[item.name] = path.read_bytes()
+    try:
+        files = bundle.files(inputs)
+    except ValueError as exc:
+        raise SubmissionFailed(str(exc)) from exc
+    return {name: (data, 0o644) for name, data in files.items()}
 
 
 class RemoteJobFolders:
@@ -216,5 +234,4 @@ class RemoteJobFolders:
             started = datetime.fromisoformat(state["started_at"].replace("Z", "+00:00"))
         except (KeyError, ValueError):
             started = datetime.now(UTC)
-        out.parent.mkdir(parents=True, exist_ok=True)
-        write_result(out, stub_result(JobBundle.read(bundle_dir), started))
+        write_stub_result(bundle_dir, started)

@@ -32,10 +32,10 @@ You can, and it will write a PySCF input or an sbatch script in seconds. Quachem
 
 ## Install and run
 
-The workbench is an early preview that installs from source, and [Getting started](https://quachem.org/docs/getting-started/) gives the steps. The verified setup is Windows 11 with Git Bash, Docker Desktop (WSL2 backend) and an NVIDIA GPU; the host needs no C compiler, because all engine work runs in the engine container.
+The workbench is an early preview that installs from source, and [Getting started](https://quachem.org/docs/getting-started/) gives the steps. It runs on Windows, Linux and Macs with an Intel or Apple silicon processor, with the engine in Docker, and the host needs no C compiler, because all engine work runs in the engine container. GPU jobs need an NVIDIA GPU on an x86-64 computer, and the verified GPU setup is Windows 11 with Git Bash, Docker Desktop (WSL2 backend) and an RTX 3070. On arm64 computers, such as Apple silicon Macs, jobs run on the CPU until GPU support for arm64 (NVIDIA GH200) is added. Continuous integration runs the host tests on Windows, macOS and Linux, and builds the engine images and runs the engine tests that need no GPU on amd64 and arm64 Linux runners (`.github/workflows/engine-image.yml`). A real job on an Apple silicon Mac is listed in docs/evidence/arm64-engine-manual-checks.md and has not run yet.
 
 - Install the app with `uv sync --extra app`; if `uv` is not on the path, run each command as `python -m uv` instead.
-- Build the engine image with `uv run qcw engine build`. The first build compiles Libxc and takes about half an hour, and later builds reuse the cached stage.
+- Get the engine image with `uv run qcw engine build`, which downloads the image that the release publishes on the GitHub Container Registry for this computer and checks its image ID against the release record: the gpu image on an x86-64 computer with an NVIDIA GPU, and the cpu image otherwise. When a job needs the QM/MM or Materials add-ons, the workbench downloads the cpu-full or gpu-full image by itself. A version without published images, such as a checkout between releases, builds the image with `uv run qcw engine build --from-source`, whose first gpu build compiles Libxc.
 - Start the workbench with `uv run qcw start`, which runs the service in the terminal and opens the browser signed in. Ctrl+C stops it.
 - Try the app without the engine with `uv run qcw start --demo`, whose `stub` target writes labelled stand-in results and runs no calculation.
 - Run the example job from the command line with `uv run qcw run examples/water-opt-freq.toml`, and add `--json` for machine-readable output.
@@ -48,6 +48,7 @@ The workbench is an early preview that installs from source, and [Getting starte
 - UV-Vis spectra from TDDFT, TDA, TDHF or CIS, in the gas phase or an implicit solvent, compared with measured bands or a measured spectrum. These results are not yet validated against published reference data.
 - Six methods (r2SCAN-3c, B3LYP-D3(BJ), PBE0-D3(BJ), ωB97X-3c, ωB97X-V and Hartree-Fock), with every chemistry default marked provisional until a chemist reviews it.
 - Jobs on this computer's GPU or CPU, on Linux workstations over SSH, and on Slurm clusters with Apptainer, or with Pyxis and enroot, with a queue, approvals and scheduled starts.
+- Your own PySCF scripts as jobs, written in the New job form or named in a job file, on any target with no network and a read-only job folder, with reported values, output files and full provenance. Every script an agent submits waits for your approval unless you turn that off in the workbench window (docs/guides/script-jobs.md).
 - Exports with a generated methods paragraph, and the provenance of every result.
 - A command line with an interactive mode for people and a non-interactive mode (`--actor`, `--no-input` or `--json`) for agents and scripts.
 

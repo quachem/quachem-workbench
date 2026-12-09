@@ -41,7 +41,11 @@ from ..core.molecule import Molecule, parse_xyz
 from ..core.setting_labels import uv_vis_setting_label
 from ..core.solvents import all_solvents
 from ..core.uvvis import uv_vis_defaults
-from ..core.validation_status import UnvalidatedCapability, unvalidated_capabilities
+from ..core.validation_status import (
+    UnvalidatedCapability,
+    custom_script_capabilities,
+    unvalidated_capabilities,
+)
 from ..storage.archive import (
     ArchiveRefused,
     ArchiveTooLarge,
@@ -399,6 +403,8 @@ def check_unvalidated(body: UnvalidatedCheckIn, ctx: Ctx, who: Who) -> Unvalidat
     that cannot be read are left out; the input's own mistakes are refused as POST /submissions
     refuses them."""
     job = parse_job_input(body.input_toml, Path("the job input"), files=body.files)
+    if job.script is not None:  # a script job carries the custom-script note, whatever it runs
+        return UnvalidatedCheckOut(unvalidated=list(custom_script_capabilities()))
     calculation = resolve(job.calculation)
     elements: set[str] = set()
     charges: set[int] = set()

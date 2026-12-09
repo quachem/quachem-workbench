@@ -2,6 +2,7 @@ import importlib.util
 import json
 from importlib import metadata, resources
 
+import pytest
 from pyscf.solvent import _solvent_data
 
 
@@ -26,6 +27,8 @@ def test_the_engine_resolves_every_shipped_spelling_to_the_shipped_name():
         assert _solvent_data.resolve_solvent_name(spelling) == name
 
 
+@pytest.mark.skipif(importlib.util.find_spec("gpu4pyscf") is None,
+                    reason="the cpu images have no GPU4PySCF")
 def test_the_shipped_solvent_table_matches_the_gpu_engines_table():
     # gpu4pyscf's package __init__ needs a CUDA driver, so the data module is loaded by path.
     path = next(f.locate() for f in metadata.files("gpu4pyscf-cuda12x")

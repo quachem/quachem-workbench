@@ -14,10 +14,15 @@ from .calculation import ResolvedCalculation, Task
 from .methods import METHODS, UV_VIS_METHODS, UvVisMethod
 from .patches import has_libxc_host_memory_patch
 from .result import EnginePatch, GpuInfo
+from .script import ScriptJob
 
 # Published GPU4PySCF wheels are built for compute capability 7.0 and later
 # (pyscf/gpu4pyscf .github/workflows/pypi_wheel.yml, read 2026-11-23).
 MIN_COMPUTE_CAPABILITY = (7, 0)
+
+# The start of the probe's reason when the engine image has no GPU4PySCF (the cpu image);
+# no_gpu_reason() passes such a reason through unchanged.
+NO_GPU_SUPPORT = "this engine image has no GPU support"
 
 
 @dataclass(frozen=True)
@@ -67,6 +72,8 @@ def gpu_is_usable(gpu: GpuInfo | None) -> bool:
 def no_gpu_reason(gpu: GpuInfo | None, probe_reason: str | None) -> str:
     """Why no usable GPU is available, for a GPU that is missing or too old."""
     if gpu is None:
+        if probe_reason and probe_reason.startswith(NO_GPU_SUPPORT):
+            return probe_reason
         base = "no NVIDIA GPU was found"
         return f"{base} (probe: {probe_reason})" if probe_reason else base
     return (f"{gpu.name} has compute capability {gpu.compute_capability}; "
@@ -115,3 +122,11 @@ def calculation_wants_gpu(calc: ResolvedCalculation) -> bool:
     return (device == "gpu" or (device == "auto" and spec.gpu_enabled)
             or (calc.task != Task.SINGLE_POINT and not spec.cpu_gradients)
             or uv_vis_step_wants_gpu(calc))
+
+
+def job_wants_gpu(calculation: ResolvedCalculation | None, script: ScriptJob | None) -> bool:
+    """True when the job uses the GPU: a script job that asked for the GPU, or a calculation by
+    calculation_wants_gpu."""
+    if script is not None:
+        return script.device == "gpu"
+    return calculation is not None and calculation_wants_gpu(calculation)

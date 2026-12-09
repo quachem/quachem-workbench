@@ -1,17 +1,31 @@
+import functools
+import json
 import math
 import os
 import tempfile
+import typing
 from datetime import datetime
 from pathlib import Path
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    computed_field,
+    model_validator,
+)
 
 from .bundle import EngineImage
 from .calculation import ResolvedSetting, Task
 from .edit_history import EditHistory
 from .methods import METHODS
 from .molecule import Molecule
+from .safe_files import read_result_file
+
+if TYPE_CHECKING:  # core/script_result.py imports this module
+    from .script_result import ScriptResult
 
 FailureReason = Literal[
     "scf_not_converged", "optimisation_not_converged", "gpu_out_of_memory",
@@ -204,6 +218,9 @@ class Provenance(BaseModel):
     workbench_version: str
     engine_versions: dict[str, str]
     image: EngineImage
+    # The engine image's variant (cpu, gpu, cpu-full or gpu-full), from its /opt/qcw/variant.
+    # None: the image has no such file, because it predates the variants.
+    engine_variant: str | None = None
     task: Task
     settings: dict[str, ResolvedSetting]
     device: Literal["cpu", "gpu"] | None  # None: the job was refused before any device ran it
@@ -476,13 +493,15 @@ STUB_ENGINE_KEY = "stub-engine"
 STUB_NOTICE = "stand-in values; no calculation was run"
 
 
-def is_stub(result: Result) -> bool:
-    """True when a result came from the stub engine and holds stand-in values."""
+def is_stub(result: "Result | ScriptResult") -> bool:
+    """True when a result of either kind, a calculation's Result or a ScriptResult, came from
+    the stub engine and holds stand-in values."""
     return STUB_ENGINE_KEY in result.provenance.engine_versions
 
 
-def write_result(path: Path, result: Result) -> None:
-    """Create the result file atomically; an existing file is never overwritten."""
+def write_result(path: Path, result: BaseModel) -> None:
+    """Create the result file (a Result or a ScriptResult) atomically; an existing file is never
+    overwritten."""
     path = Path(path)
     with tempfile.NamedTemporaryFile(
         dir=path.parent, delete=False, suffix=".tmp", mode="w", encoding="utf-8"
@@ -515,5 +534,65 @@ def write_result(path: Path, result: Result) -> None:
         tmp.unlink(missing_ok=True)
 
 
+class ResultUnreadable(ValueError):
+    """A result file that is not a valid result. The message says where the problem is and
+    never repeats the file's content, because a script job could have put any file there."""
+
+
+@functools.cache
+def field_names(model: type[BaseModel]) -> frozenset[str]:
+    """Every field name of `model` and of the models its fields hold, at any depth."""
+    names: set[str] = set()
+
+    def walk(annotation) -> None:
+        if isinstance(annotation, type) and issubclass(annotation, BaseModel):
+            names.update(field_names(annotation))
+            return
+        for argument in typing.get_args(annotation):
+            walk(argument)
+
+    for name, field in model.model_fields.items():
+        names.add(name)
+        walk(field.annotation)
+    return frozenset(names)
+
+
+def unreadable(exc: Exception, known: frozenset[str]) -> ResultUnreadable:
+    """A ResultUnreadable that describes `exc` by its position or schema location alone. A part
+    of the location that is not a field name of the result (a key the file made up) is shown
+    as <key>."""
+    if isinstance(exc, UnicodeDecodeError):
+        return ResultUnreadable(f"the result file is not UTF-8 text (byte {exc.start})")
+    if isinstance(exc, json.JSONDecodeError):
+        return ResultUnreadable(f"the result file is not valid JSON (line {exc.lineno}, "
+                                f"column {exc.colno})")
+    if isinstance(exc, ValidationError):
+        first = exc.errors(include_input=False, include_url=False)[0]
+        where = ".".join(str(part) if isinstance(part, int) or part in known else "<key>"
+                         for part in first["loc"]) or "the top level"
+        count = exc.error_count()
+        return ResultUnreadable(
+            f"the result file does not match the result schema: {count} "
+            f"{'problem' if count == 1 else 'problems'}, the first at {where} "
+            f"({first['type']})")
+    return ResultUnreadable(f"the result file cannot be read ({type(exc).__name__})")
+
+
+def result_text(path: Path) -> str:
+    """A result file's text, read without following a link and under the size limit
+    (core/safe_files.py); ResultUnreadable when it is not UTF-8."""
+    data = read_result_file(path)
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise unreadable(exc, frozenset()) from None
+
+
 def read_result(path: Path) -> Result:
-    return Result.model_validate_json(Path(path).read_text(encoding="utf-8"))
+    """A preset job's result file. OSError (core/safe_files.FileRefused among them) when it is
+    missing, a link, a special file or too large; ResultUnreadable when it is not a result."""
+    text = result_text(path)
+    try:
+        return Result.model_validate_json(text)
+    except ValidationError as exc:
+        raise unreadable(exc, field_names(Result)) from None

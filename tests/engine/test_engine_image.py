@@ -1,46 +1,138 @@
+import importlib.util
 import json
 import os
+import platform
+import re
 import subprocess
-from importlib.metadata import distribution, version
+import sys
+from importlib.metadata import PackageNotFoundError, distribution, version
 from pathlib import Path
 
+import pytest
+from packaging.markers import Marker
+
+from .elf_calls import x86_64_calls_to
+
 ENGINE = Path(__file__).parents[2] / "container" / "engine"
-PINS = ENGINE / "requirements.txt"
-LOCK = ENGINE / "requirements.lock"
+# The image's variant (cpu, gpu, cpu-full or gpu-full), which the Dockerfile writes. A full image
+# is its plain image (BASE) with the QM/MM and Materials add-on layers.
+VARIANT = Path("/opt/qcw/variant").read_text(encoding="utf-8").strip()
+BASE, FULL = VARIANT.removesuffix("-full"), VARIANT.endswith("-full")
+ADD_ONS = ["qmmm", "materials"] if FULL else []
+# The pins and hashed locks of the layers this image holds; the engine-test image adds test.lock.
+PINS = [ENGINE / name for name in ("requirements.txt", *(["gpu.txt"] if BASE == "gpu" else []),
+                                   *(f"{add_on}.txt" for add_on in ADD_ONS))]
+LOCKS = [ENGINE / name for name in ("build.lock", "requirements.lock", "test.lock",
+                                    *(["gpu.lock"] if BASE == "gpu" else []),
+                                    *(f"{add_on}.lock" for add_on in ADD_ONS))]
+# The packages of the add-on layers that a job imports.
+ADD_ON_MODULES = ("openmm", "pdbfixer", "propka", "openforcefields", "ase", "spglib", "matplotlib")
+# The pinned Ubuntu packages, and the .deb files that this image's base and architecture install
+# for them (scripts/apt-debs.sh).
 APT = ENGINE / "apt-packages.txt"
+ARCH = {"x86_64": "amd64", "aarch64": "arm64"}[platform.machine()]
+DEBS = ENGINE / f"apt-debs-{BASE}-{ARCH}.txt"
 PROPERTIES_COMMIT = "4eee5a430fb47eca5962f36fdcaf75c2b87e7ede"
 
 
+def _requirement(line: str) -> tuple[str, str] | None:
+    """(name, version) for a `name==version` requirement whose marker, if any, holds on this
+    machine; None for other lines and for requirements that this machine does not install."""
+    spec, _, marker = line.partition(";")
+    if "==" not in spec or (marker.strip() and not Marker(marker.strip()).evaluate()):
+        return None
+    name, pinned = spec.split("==")
+    return name.strip(), pinned.strip()
+
+
 def _locked(path: Path) -> dict[str, str]:
-    """name -> version for every `name==version` requirement in a hashed lock."""
+    """name -> version for every `name==version` requirement in a hashed lock that this
+    machine installs."""
     pins = {}
     for line in path.read_text(encoding="utf-8").splitlines():
         line = line.strip().rstrip("\\").strip()
-        if line and not line.startswith(("#", "--")) and "==" in line:
-            name, pinned = line.split("==")
-            pins[name.strip()] = pinned.split(";")[0].strip()
+        if line and not line.startswith(("#", "--")) and (found := _requirement(line)):
+            pins[found[0]] = found[1]
     return pins
 
 
 def test_installed_engine_packages_match_the_pinned_versions():
-    for line in PINS.read_text().splitlines():
-        if "==" in line:
-            name, pinned = line.split("==")
-            assert version(name) == pinned, name
+    for pins in PINS:
+        for line in pins.read_text().splitlines():
+            if found := _requirement(line):
+                name, pinned = found
+                assert version(name) == pinned, name
 
 
-def test_installed_engine_packages_match_the_hashed_lock():
-    pins = _locked(LOCK)
-    assert len(pins) >= 25
+def test_installed_engine_packages_match_every_hashed_lock_of_the_image():
+    pins = {}
+    for lock in LOCKS:
+        pins.update(_locked(lock))
+    # The build, core and test locks name 32 packages for Linux; the gpu lock adds 5, and the
+    # qmmm and materials locks add 4 and 11 for Python 3.12.
+    assert len(pins) == {"cpu": 32, "gpu": 37}[BASE] + (15 if FULL else 0)
     for name, locked in pins.items():
         assert version(name) == locked, name
 
 
-def test_every_requirement_in_the_engine_lock_carries_a_sha256_hash():
-    joined = LOCK.read_text(encoding="utf-8").replace("\\\n", " ")
+def test_the_cpu_image_installs_no_package_of_the_gpu_lock():
+    if BASE != "cpu":
+        pytest.skip("cpu and cpu-full images only")
+    lock = (ENGINE / "gpu.lock").read_text(encoding="utf-8")
+    names = re.findall(r"^([A-Za-z0-9_.-]+)==", lock, flags=re.MULTILINE)
+    assert len(names) == 5
+    for name in names:
+        with pytest.raises(PackageNotFoundError):
+            version(name)
+    for module in ("gpu4pyscf", "cupy"):
+        assert importlib.util.find_spec(module) is None, module
+
+
+def test_a_full_image_imports_the_add_ons_and_openmm_lists_its_cpu_platform():
+    if not FULL:
+        pytest.skip("full images only")
+    for module in ADD_ON_MODULES:
+        assert importlib.util.find_spec(module) is not None, module
+    found = subprocess.run(
+        [sys.executable, "-c", "import ase, pdbfixer, propka, spglib; from openmm import Platform; "
+         "print(*(Platform.getPlatform(i).getName() for i in range(Platform.getNumPlatforms())))"],
+        capture_output=True, text=True)
+    assert found.returncode == 0, found.stderr
+    assert "CPU" in found.stdout.split()
+
+
+def test_a_full_image_runs_the_add_on_commands_with_the_image_python():
+    if not FULL:
+        pytest.skip("full images only")
+    found = subprocess.run(["/opt/venv/bin/ase", "--version"], capture_output=True, text=True)
+    assert found.returncode == 0, found.stderr
+    assert found.stdout.strip() == "ase-3.30.0"
+
+
+def test_a_plain_image_installs_no_package_of_the_add_on_locks():
+    if FULL:
+        pytest.skip("plain images only")
+    for add_on in ("qmmm", "materials"):
+        lock = (ENGINE / f"{add_on}.lock").read_text(encoding="utf-8")
+        for name in re.findall(r"^([A-Za-z0-9_.-]+)==", lock, flags=re.MULTILINE):
+            with pytest.raises(PackageNotFoundError):
+                version(name)
+    for module in ADD_ON_MODULES:
+        assert importlib.util.find_spec(module) is None, module
+
+
+def test_pip_check_finds_every_dependency_of_the_installed_packages():
+    found = subprocess.run([sys.executable, "-m", "pip", "check"], capture_output=True, text=True)
+    assert found.returncode == 0, found.stdout + found.stderr
+
+
+@pytest.mark.parametrize("lock", ["build.lock", "requirements.lock", "gpu.lock", "qmmm.lock",
+                                  "materials.lock", "test.lock"])
+def test_every_requirement_in_an_engine_lock_carries_a_sha256_hash(lock):
+    joined = (ENGINE / lock).read_text(encoding="utf-8").replace("\\\n", " ")
     requirements = [line.strip() for line in joined.splitlines()
                     if line.strip() and not line.strip().startswith("#")]
-    assert len(requirements) >= 25
+    assert len(requirements) >= 4
     for line in requirements:
         assert "--hash=sha256:" in line, line
 
@@ -53,14 +145,26 @@ def test_pyscf_properties_is_installed_from_the_pinned_commit_archive():
     assert direct["archive_info"]["hashes"]["sha256"]
 
 
+def _installed_deb_version(name: str) -> str:
+    return subprocess.run(["dpkg-query", "-W", "-f=${Version}", name],
+                          capture_output=True, text=True, check=True).stdout
+
+
 def test_installed_ubuntu_packages_match_the_pinned_versions():
     for line in APT.read_text(encoding="utf-8").splitlines():
         if not line.strip() or line.startswith("#"):
             continue
         name, pinned = line.strip().split("=", 1)
-        installed = subprocess.run(["dpkg-query", "-W", "-f=${Version}", name],
-                                   capture_output=True, text=True, check=True).stdout
-        assert installed == pinned, name
+        assert _installed_deb_version(name) == pinned, name
+
+
+def test_every_deb_file_listed_for_this_base_is_installed_at_its_version():
+    pins = [line.split()[2] for line in DEBS.read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.startswith("#")]
+    assert pins
+    for pin in pins:
+        name, listed = pin.split("=", 1)
+        assert _installed_deb_version(name) == listed, name
 
 
 def test_pip_is_the_version_from_the_pinned_ubuntu_wheel_package():
@@ -92,8 +196,15 @@ def test_home_and_the_cupy_cache_directory_are_writable():
 
 PATCH = ENGINE / "patches" / "libxc-host-memory-7.1.2.patch"
 RECORD = Path("/opt/qcw/engine-patches.json")
-SITE = Path(distribution("gpu4pyscf-cuda12x").locate_file(""))
-LIBXC_SO = SITE / "gpu4pyscf" / "lib" / "deps" / "lib" / "libxc.so"
+NO_LIBXC = "the cpu image has no GPU4PySCF and no Libxc"
+has_libxc = pytest.mark.skipif(BASE == "cpu", reason=NO_LIBXC)
+
+
+@pytest.fixture
+def libxc_so() -> Path:
+    if BASE == "cpu":
+        pytest.skip(NO_LIBXC)
+    return Path(distribution("pyscf").locate_file("")) / "gpu4pyscf/lib/deps/lib/libxc.so"
 
 
 def _sha256(path: Path) -> str:
@@ -102,51 +213,16 @@ def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def _calls_to(path: Path, symbol: str) -> int:
-    """How many call or jmp rel32 instructions in .text target `symbol` (ELF64, x86-64)."""
-    import struct
-
-    import numpy as np
-
-    data = path.read_bytes()
-    shoff, = struct.unpack_from("<Q", data, 0x28)
-    shentsize, shnum, shstrndx = struct.unpack_from("<HHH", data, 0x3A)
-    sections = [struct.unpack_from("<IIQQQQIIQQ", data, shoff + i * shentsize)
-                for i in range(shnum)]
-    names = sections[shstrndx]
-
-    def name(sec):
-        start = names[4] + sec[0]
-        return data[start:data.index(b"\0", start)].decode()
-
-    by_name = {name(s): s for s in sections}
-    symtab, strtab, text = by_name[".symtab"], by_name[".strtab"], by_name[".text"]
-    target = None
-    for off in range(symtab[4], symtab[4] + symtab[5], 24):
-        st_name, _, _, _, st_value, _ = struct.unpack_from("<IBBHQQ", data, off)
-        start = strtab[4] + st_name
-        if data[start:data.index(b"\0", start)] == symbol.encode():
-            target = st_value
-            break
-    assert target, f"{symbol} is not defined in the symbol table"
-    assert text[3] <= target < text[3] + text[5], f"{symbol} is not in .text"
-    code = np.frombuffer(data, dtype=np.uint8, count=text[5], offset=text[4])
-    hits = 0
-    for opcode in (0xE8, 0xE9):
-        at = np.nonzero(code[:-4] == opcode)[0]
-        rel = (code[at + 1].astype(np.int64) | code[at + 2].astype(np.int64) << 8
-               | code[at + 3].astype(np.int64) << 16 | code[at + 4].astype(np.int64) << 24)
-        rel = np.where(rel >= 2**31, rel - 2**32, rel)
-        hits += int(np.count_nonzero(text[3] + at + 5 + rel == target))
-    return hits
+def _record() -> dict:
+    return json.loads(RECORD.read_text(encoding="utf-8"))
 
 
 def _libxc_entry() -> dict:
-    entry, = (e for e in json.loads(RECORD.read_text(encoding="utf-8"))["patches"]
-              if e["name"] == "libxc-host-memory")
+    entry, = (e for e in _record()["patches"] if e["name"] == "libxc-host-memory")
     return entry
 
 
+@has_libxc
 def test_the_image_records_the_libxc_host_memory_patch_with_the_sha256_of_the_repository_file():
     entry = _libxc_entry()
     assert (entry["name"], entry["sha256"]) == ("libxc-host-memory", _sha256(PATCH))
@@ -154,23 +230,25 @@ def test_the_image_records_the_libxc_host_memory_patch_with_the_sha256_of_the_re
     assert entry["libxc_commit"] == "f1eb21e8d6743ed5ba519b8950c1ae02c3f5acd9"
 
 
-def test_the_installed_libxc_library_is_the_one_the_patch_record_names():
+def test_the_installed_libxc_library_is_the_one_the_patch_record_names(libxc_so):
     entry = _libxc_entry()
-    assert _sha256(LIBXC_SO) == entry["library_sha256"]
+    assert _sha256(libxc_so) == entry["library_sha256"]
 
 
-def test_the_installed_libxc_library_never_calls_cuda_malloc_managed():
+def test_the_installed_libxc_library_never_calls_cuda_malloc_managed(libxc_so):
     # cudaMalloc is called, so the scan does find calls; none of them is to cudaMallocManaged.
-    assert _calls_to(LIBXC_SO, "cudaMalloc") > 0
-    assert _calls_to(LIBXC_SO, "cudaMallocManaged") == 0
+    assert x86_64_calls_to(libxc_so, "cudaMalloc") > 0
+    assert x86_64_calls_to(libxc_so, "cudaMallocManaged") == 0
 
 
+@has_libxc
 def test_the_patch_record_names_the_installed_libxc_wheel_it_replaced():
     entry = _libxc_entry()
     assert entry["replaces_wheel"] == (
         f"gpu4pyscf-libxc-cuda12x=={version('gpu4pyscf-libxc-cuda12x')}")
 
 
+@has_libxc
 def test_the_image_keeps_libxc_licence_and_the_patches_applied_to_its_sources():
     sources = Path("/opt/qcw/sources")
     assert "Mozilla Public License Version 2.0" in (sources / "libxc-COPYING").read_text("utf-8")
@@ -180,3 +258,84 @@ def test_the_image_keeps_libxc_licence_and_the_patches_applied_to_its_sources():
     assert _sha256(sources / "libxc-host-memory-7.1.2.patch") == _sha256(PATCH)
     assert _sha256(sources / "libxc_prune.patch") == (
         "e99235ecd9c6fb19d8de9d105de7dfc588135441d637e5eb9210fe15d838feda")
+
+
+def test_the_image_records_the_patches_of_the_layers_it_holds():
+    assert [e["name"] for e in _record()["patches"]] == {
+        "cpu": ["pyscf-krylov-per-rhs-lindep"],
+        "gpu": ["libxc-host-memory", "pyscf-krylov-per-rhs-lindep"],
+    }[BASE]
+
+
+def test_the_gpu_image_is_built_for_x86_64_only():
+    assert BASE == "cpu" or platform.machine() == "x86_64"
+
+
+# The licence files of each layer, kept inside the layer in /opt/qcw/licenses/<layer>, so that a
+# shared layer stays byte-identical in every image that holds it. Licence texts that the core
+# layer already holds (the GPL, LGPL and MPL texts and the GCC Runtime Library Exception) are not
+# repeated in the other layers; their SOURCES.md points to ../core.
+LICENCES = Path("/opt/qcw/licenses")
+LAYERS = ["core", *(["gpu"] if BASE == "gpu" else []), *ADD_ONS]
+LAYER_LICENCE_FILES = {
+    "core": {"SOURCES.md", "LICENSE", "NOTICE", "geomeTRIC-LICENSE", "GPL-2.0.txt",
+             "GPL-3.0.txt", "LGPL-2.1.txt", "LGPL-3.0.txt", "MPL-2.0.txt",
+             "GCC-RUNTIME-LIBRARY-EXCEPTION.txt"},
+    "gpu": {"SOURCES.md", "NVIDIA-Deep-Learning-Container-License.txt", "CUTLASS-LICENSE.txt",
+            "CCCL-LICENSE.txt"},
+    "qmmm": {"SOURCES.md", "OpenMM-Licenses.txt", "openff-forcefields-LICENSE"},
+    # matplotlib's wheel leaves out the licences of the fonts and code it bundles, apart from
+    # DejaVu and STIX, so the layer carries them from matplotlib's LICENSE folder.
+    "materials": {"SOURCES.md", *(f"matplotlib-LICENSE_{name}" for name in (
+        "AMSFONTS", "BAKOMA", "COLORBREWER", "COURIERTEN", "FREETYPE", "HARFBUZZ",
+        "JSXTOOLS_RESIZE_OBSERVER", "LAST_RESORT_FONT", "LIBRAQM", "QT4_EDITOR", "SHEENBIDI",
+        "SOLARIZED", "YORICK"))},
+}
+
+
+def test_the_image_holds_a_licence_folder_for_each_of_its_layers_and_no_other():
+    assert {p.name for p in LICENCES.iterdir() if p.is_dir()} == set(LAYERS)
+
+
+def test_each_layer_carries_its_licence_files_readable_by_the_qcw_user():
+    for layer in LAYERS:
+        folder = LICENCES / layer
+        assert {p.name for p in folder.iterdir()} == LAYER_LICENCE_FILES[layer], layer
+        for path in folder.iterdir():
+            assert path.read_bytes(), path
+
+
+def test_the_licence_texts_are_the_ones_their_names_say():
+    core = LICENCES / "core"
+    assert "Version 2, June 1991" in (core / "GPL-2.0.txt").read_text("utf-8")
+    assert "Version 3, 29 June 2007" in (core / "GPL-3.0.txt").read_text("utf-8")
+    lgpl3 = (core / "LGPL-3.0.txt").read_text("utf-8")
+    assert "GNU LESSER GENERAL PUBLIC LICENSE" in lgpl3 and "Version 3, 29 June 2007" in lgpl3
+    assert "Version 2.1, February 1999" in (core / "LGPL-2.1.txt").read_text("utf-8")
+    assert "Mozilla Public License Version 2.0" in (core / "MPL-2.0.txt").read_text("utf-8")
+    assert "GCC RUNTIME LIBRARY EXCEPTION" in (
+        core / "GCC-RUNTIME-LIBRARY-EXCEPTION.txt").read_text("utf-8")
+    assert "Apache License" in (core / "LICENSE").read_text("utf-8")
+    geometric = Path(distribution("geometric").locate_file("")) / (
+        "geometric-1.1.1.dist-info/licenses/LICENSE")
+    assert (core / "geomeTRIC-LICENSE").read_bytes() == geometric.read_bytes()
+
+
+def test_a_gpu_image_carries_nvidia_s_container_licence_from_its_cuda_base():
+    if BASE != "gpu":
+        pytest.skip("gpu and gpu-full images only")
+    assert (LICENCES / "gpu" / "NVIDIA-Deep-Learning-Container-License.txt").read_bytes() == (
+        Path("/NGC-DL-CONTAINER-LICENSE").read_bytes())
+
+
+def test_the_sources_index_holds_the_sources_of_every_layer_the_image_holds():
+    index = (LICENCES / "SOURCES.md").read_text("utf-8")
+    assert "org.opencontainers.image.revision" in index
+    # Unidecode (GPL-2.0-or-later) in the core layer: its source distribution and SHA-256.
+    assert "Unidecode-1.4.0.tar.gz" in index
+    assert "ce35985008338b676573023acc382d62c264f307c8f7963733405add37ea2b23" in index
+    for layer in LAYER_LICENCE_FILES:
+        fragment = (ENGINE / "licenses" / layer / "SOURCES.md").read_text("utf-8")
+        assert (fragment in index) == (layer in LAYERS), layer
+        if layer in LAYERS:
+            assert (LICENCES / layer / "SOURCES.md").read_text("utf-8") == fragment, layer

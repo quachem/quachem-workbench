@@ -1,10 +1,10 @@
 // The one interface every screen uses to reach the workbench. Two adapters implement it:
 // http.ts talks to the service, and mock/mockApi.ts simulates it for development and tests.
 import type {
-  ApprovalLimits, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, ArchiveLinkOut, PaperLinkOut, JobState, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut,
+  ApprovalLimits, ApproveIn, ScriptSwitchesOut, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, ArchiveLinkOut, PaperLinkOut, JobState, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut,
   ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, UvVisAnnotations, UvVisAnnotationsIn, StartMode, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, StartModeOut, ServiceOut, SetOut, SetPage, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn,
-  TargetConfig, UnvalidatedCheckIn, UnvalidatedCheckOut,
+  TargetConfig, UnvalidatedCheckIn, UnvalidatedCheckOut, ScriptFilesOut, ScriptOut, ScriptResultOut, ScriptTemplateOut,
 } from "./types";
 
 export interface JobQuery {
@@ -64,6 +64,12 @@ export const REASON_MESSAGE: Record<NonNullable<ErrorOut["reason"]>, string> = {
   storage_full: DISK_FULL_MESSAGE,
   editor_sessions_full: "The service already holds 32 editor sessions that were used in the last 30 " +
     "minutes. Close an editor window, or try again later.",
+  agent_script_approval_forced_by_policy: "The administrator of this computer requires your approval " +
+    "of every script an agent submits, so it cannot be turned off.",
+  script_jobs_off: "Script jobs are switched off. Switch them on in Settings, unless the administrator of " +
+    "this computer switched them off.",
+  script_jobs_off_by_policy: "The administrator of this computer switched script jobs off, so they cannot " +
+    "be switched on.",
 };
 
 export class ApiError extends Error {
@@ -105,7 +111,21 @@ export interface WorkbenchApi {
   /** One page of the job listing with each job set as one entry, newest first, with the total of entries. */
   jobEntries(query?: EntryQuery): Promise<EntryPage>;
   job(jobId: string): Promise<JobOut>;
+  /** A calculation job's result. GET /jobs/{job_id}/result answers by the job's kind, so a script job's result is refused here; scriptResult reads it. */
   result(jobId: string): Promise<ResultOut>;
+  /** A script job's result, from the same route: how the script ended, what it reported, its files and provenance. A calculation's result is refused here. */
+  scriptResult(jobId: string): Promise<ScriptResultOut>;
+  /** The files a finished script job wrote, as its result lists them, then its log, script.log. */
+  jobFiles(jobId: string): Promise<ScriptFilesOut>;
+  /**
+   * One file of a finished script job, by its path in jobFiles (or script.log). The request carries the session
+   * key in its header, which a link cannot, so the file arrives as a Blob for the page to offer as a download.
+   */
+  jobFile(jobId: string, path: string): Promise<Blob>;
+  /** A script job's script text, with its hash, device, time limit and input files. */
+  jobScript(jobId: string): Promise<ScriptOut>;
+  /** The starter templates for a script job, in the order of the presets. */
+  scriptTemplates(): Promise<ScriptTemplateOut[]>;
   /** The scale factors on offer for a finished job: the workbench's fitted factor when it applies to the result's engine image, and published factors with their sources. */
   scaleFactors(jobId: string): Promise<ScaleFactorsOut>;
   /** The researcher's IR data saved with the job; an empty record (updated_at null) when none is saved. */
@@ -162,9 +182,14 @@ export interface WorkbenchApi {
   patchSettings(body: SettingsPatch): Promise<Settings>;
   setApprovalLimits(body: ApprovalLimits): Promise<Settings>;
   approvals(): Promise<JobOut[]>;
-  approve(jobId: string): Promise<JobOut>;
+  /** Approve a job; with stop_asking_for_agent_scripts the approval of agent scripts is turned off too. */
+  approve(jobId: string, body?: ApproveIn): Promise<JobOut>;
   /** Approve every job of one submission that still waits; only a browser session may. */
-  approveSubmission(submissionId: string): Promise<JobOut[]>;
+  approveSubmission(submissionId: string, body?: ApproveIn): Promise<JobOut[]>;
+  /** Turn the approval of scripts that agents submit on or off; off only from this window without an actor label. */
+  setAgentScriptApproval(enabled: boolean): Promise<ScriptSwitchesOut>;
+  /** Switch script jobs on or off; on only from this window, and not while the policy file switches them off. */
+  setScriptJobs(enabled: boolean): Promise<ScriptSwitchesOut>;
   reject(jobId: string): Promise<JobOut>;
   rebuildIndex(): Promise<RebuildOut>;
   /** The methods and basis sets on offer, with each method's caveat notes. */
@@ -239,6 +264,11 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
   jobEntries: { method: "get", path: "/api/v1/job-entries", status: 200 },
   job: { method: "get", path: "/api/v1/jobs/{job_id}", status: 200 },
   result: { method: "get", path: "/api/v1/jobs/{job_id}/result", status: 200 },
+  scriptResult: { method: "get", path: "/api/v1/jobs/{job_id}/result", status: 200 },
+  jobFiles: { method: "get", path: "/api/v1/jobs/{job_id}/files", status: 200 },
+  jobFile: { method: "get", path: "/api/v1/jobs/{job_id}/files/{path}", status: 200 },
+  jobScript: { method: "get", path: "/api/v1/jobs/{job_id}/script", status: 200 },
+  scriptTemplates: { method: "get", path: "/api/v1/script-templates", status: 200 },
   scaleFactors: { method: "get", path: "/api/v1/jobs/{job_id}/scale-factors", status: 200 },
   irAnnotations: { method: "get", path: "/api/v1/jobs/{job_id}/ir-annotations", status: 200 },
   saveIrAnnotations: { method: "put", path: "/api/v1/jobs/{job_id}/ir-annotations", status: 200 },
@@ -277,6 +307,8 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
   approve: { method: "post", path: "/api/v1/approvals/{job_id}/approve", status: 200 },
   approveSubmission: { method: "post", path: "/api/v1/approvals/submissions/{submission_id}/approve", status: 200 },
   reject: { method: "post", path: "/api/v1/approvals/{job_id}/reject", status: 200 },
+  setAgentScriptApproval: { method: "put", path: "/api/v1/settings/agent-script-approval", status: 200 },
+  setScriptJobs: { method: "put", path: "/api/v1/settings/script-jobs", status: 200 },
   rebuildIndex: { method: "post", path: "/api/v1/index/rebuild", status: 200 },
   methods: { method: "get", path: "/api/v1/methods", status: 200 },
   basisSets: { method: "get", path: "/api/v1/basis-sets", status: 200 },

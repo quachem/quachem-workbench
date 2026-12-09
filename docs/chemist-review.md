@@ -475,3 +475,5 @@ The edition changes no conclusion, so it matters only that the app and the repor
 Paths are under `src/qchem_workbench/` unless they start with `web/`, `tests/` or `docs/`. The E items cover the validation suite (`validation/`, specified in Plan 6) and its reference extracts in `validation/data/`.
 
 The validation suite's first full run, made on 27 and 28 November 2026 on one RTX 3070, is reported with its open findings in `docs/evidence/2026-11-28-validation-workstation/README.md`, and items D3, E1, E3, E4, E6 and E7 quote its results. Polling intervals, PubChem throttling and archive limits are also provisional, but they have no chemical content and are not listed here.
+
+The four starter templates for script jobs (`script_templates/`) use B3LYP-D3(BJ)/def2-SVP, and CAM-B3LYP/def2-SVP for UV-Vis. These methods are examples for the researcher to change, and each template's header says so. They are not workbench defaults, so they are not listed here.

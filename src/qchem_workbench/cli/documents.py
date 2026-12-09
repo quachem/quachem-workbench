@@ -19,8 +19,11 @@ from ..api.models import (
     ComparisonOut,
     JobEntry,
     JobOut,
+    OutputFileOut,
     ProjectOut,
     ScaleFactorOut,
+    ScriptOut,
+    ScriptTemplateOut,
     ServiceOut,
     SetOut,
     SpectrumMatchRow,
@@ -30,8 +33,10 @@ from ..api.molecules import FragmentOut
 from ..core.bundle import JobBundle
 from ..core.molecule import Molecule
 from ..core.result import Result
+from ..core.script_result import OutputFile, Reported, ScriptResult
 from ..core.validation_status import UnvalidatedCapability
 from ..jobs.model import JobEvent, JobSpec
+from ..service.policy import AgentApprovalState
 from ..service.settings import Settings
 from ..storage.annotations import IrAnnotations, UvVisAnnotations
 from ..storage.records import JobSetRecord, ProjectRecord
@@ -49,18 +54,36 @@ ErrorDocument = _document("qcw.error.v1", error=(str, ...), code=(int, ...),
                           reason=(str | None, None))
 
 
+class RunScript(BaseModel):
+    """What a script job of `qcw run` reported, as `qcw jobs result` gives it in full: the
+    energies, structures and values, the files it wrote and how the script ended. The workbench
+    makes no claim about these values, so they carry trust_label."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str  # the script's file name, such as single_point.py
+    exit_code: int | None  # null: the script did not start
+    trust_label: Literal["Computed by your script"]
+    reported: Reported
+    files: list[OutputFile]  # `qcw jobs files JOB_ID` copies them
+    unvalidated_notes: list[str]
+
+
 class RunEntry(BaseModel):
     """One job of `qcw run`. "waiting" marks a job still queued or running when the command
-    stopped (a timeout)."""
+    stopped (a timeout), and "awaiting_approval" one that waits for the researcher's approval
+    in the workbench window when the command stopped. A script job has kind "script", no phase
+    and no calculation values; its reported values are in script."""
 
     model_config = ConfigDict(extra="forbid")
 
     job_id: str
+    kind: Literal["calculation", "script"] = "calculation"
     molecule: str | None
     directory: str
-    phase: Literal["gas"]
+    phase: Literal["gas"] | None
     provisional_defaults: list[str]
-    status: Literal["completed", "failed", "cancelled", "waiting"]
+    status: Literal["completed", "failed", "cancelled", "waiting", "awaiting_approval"]
     energy_hartree: float | None
     is_minimum: bool | None
     imaginary_count: int | None
@@ -73,6 +96,23 @@ class RunEntry(BaseModel):
     citations: list[dict[str, Any]]
     stand_in: bool  # the stub engine wrote the result; no calculation was run
     ground_state_kept: bool = False  # the UV-Vis step failed after the ground-state task finished
+    script: RunScript | None = None  # a script job's reported values; null for a calculation
+
+
+class ApprovalWait(BaseModel):
+    """Why `qcw run` or `qcw jobs wait` stopped with exit code 9: each job it still follows
+    waits for the researcher's approval in the workbench window. The jobs stay queued."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    job_ids: list[str]  # the jobs that wait for approval
+    reasons: list[str]  # why they wait, such as "a script that an agent submitted"
+    agent_script_approval: AgentApprovalState | None = Field(description=(
+        "Whether a script that a request with an actor label submits waits for approval: on, "
+        "off (the researcher turned it off in the workbench window) or forced_by_policy; null "
+        "when the service did not say."))
+    message: str  # the plain-language explanation the command prints
+    check: list[str]  # commands that show or follow the jobs
 
 
 class EditLine(BaseModel):
@@ -89,7 +129,9 @@ class EditLine(BaseModel):
 DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__args__[0]: m
                                          for m in [
     ErrorDocument,
-    _document("qcw.run.v1", jobs=(list[RunEntry], ...), error=(ErrorDocument | None, None)),
+    # approval: set when the command stopped because the jobs wait for approval (exit code 9).
+    _document("qcw.run.v1", jobs=(list[RunEntry], ...), error=(ErrorDocument | None, None),
+              approval=(ApprovalWait | None, None)),
     _document("qcw.methods.v1", methods=(list[dict[str, Any]], ...),
               defaults=(dict[str, Any], ...),
               uv_vis_methods=(list[dict[str, Any]], ...),
@@ -98,7 +140,9 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
               solvents=(list[dict[str, Any]], ...)),
     _document("qcw.engine-info.v1", image=(str, ...), digest=(str, ...),
               gpu=(dict[str, Any], ...)),
-    _document("qcw.engine-build.v1", image=(str, ...), digest=(str, ...)),
+    _document("qcw.engine-build.v1", image=(str, ...), digest=(str, ...), source=(str, ...),
+              architecture=(Literal["amd64", "arm64"], ...),
+              variant=(Literal["cpu", "gpu", "cpu-full", "gpu-full"], ...)),
     _document("qcw.service.v1", running=(bool, ...), service=(ServiceOut | None, None)),
     _document("qcw.autostart.v1", platform=(str, ...),
               action=(Literal["install", "uninstall"], ...),
@@ -115,12 +159,30 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
     _document("qcw.job-entries.v1", entries=(list[JobEntry], ...), total=(int, ...),
               offset=(int, ...)),
     _document("qcw.job.v1", job=(JobOut, ...)),
-    _document("qcw.wait.v1", jobs=(list[JobOut], ...), timed_out=(bool, ...)),
+    _document("qcw.wait.v1", jobs=(list[JobOut], ...), timed_out=(bool, ...),
+              approval=(ApprovalWait | None, None)),
     # annotations: the researcher's IR data saved with the job (GET /jobs/{job_id}/ir-annotations),
     # null with annotations_problem saying why when the saved file cannot be read.
-    _document("qcw.result.v1", job_id=(str, ...), summary=(dict[str, Any], ...),
+    _document("qcw.result.v1", kind=(Literal["calculation"], "calculation"),
+              job_id=(str, ...), summary=(dict[str, Any], ...),
               result=(dict[str, Any], ...), annotations=(IrAnnotations | None, ...),
               annotations_problem=(str | None, None)),
+    # A script job's result (GET /jobs/{job_id}/result with kind "script"): result is the
+    # ScriptResult, whose values the workbench labels "Computed by your script".
+    _document("qcw.script-result.v1", kind=(Literal["script"], ...), job_id=(str, ...),
+              trust_label=(Literal["Computed by your script"], ...),
+              unvalidated_notes=(list[str], ...), stand_in=(bool, ...),
+              result=(ScriptResult, ...)),
+    # The output files of a script job copied into folder: each as listed by GET
+    # /jobs/{job_id}/files, written to folder/path.
+    _document("qcw.files.v1", job_id=(str, ...), folder=(str, ...),
+              files=(list[OutputFileOut], ...),
+              trust_label=(Literal["Computed by your script"], ...),
+              unvalidated_notes=(list[str], ...)),
+    _document("qcw.script.v1", script=(ScriptOut, ...)),
+    # The starter templates; with --write, written names the file the chosen one went to.
+    _document("qcw.templates.v1", templates=(list[ScriptTemplateOut], ...),
+              written=(str | None, None)),
     _document("qcw.ir-annotations.v1", job_id=(str, ...), annotations=(IrAnnotations, ...)),
     _document("qcw.uv-vis-annotations.v1", job_id=(str, ...),
               annotations=(UvVisAnnotations, ...)),
@@ -183,7 +245,8 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
 ]}
 
 RECORDS: dict[str, type[BaseModel]] = {
-    "result": Result, "job-bundle": JobBundle, "job-spec": JobSpec, "job-event": JobEvent,
+    "result": Result, "script-result": ScriptResult, "job-bundle": JobBundle,
+    "job-spec": JobSpec, "job-event": JobEvent,
     "project": ProjectRecord, "job-set": JobSetRecord, "molecule": Molecule,
     "ir-annotations": IrAnnotations, "uv-vis-annotations": UvVisAnnotations,
 }

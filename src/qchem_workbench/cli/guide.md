@@ -1,6 +1,6 @@
 # Using qchem-workbench from an agent or a script
 
-The `qcw` command line covers every operation of the workbench. Every command accepts `--json` and then prints exactly one JSON document whose schema `qcw schemas` lists. The command line has a non-interactive mode for agents and scripts and an interactive mode for a person at a console, with the same commands, options and JSON in both. Setting `QCW_ACTOR`, passing `--actor` or `--no-input` on a command, or setting `QCW_NO_INPUT=1` guarantees that no command asks a question. Every command accepts `--actor` and `--no-input`, before or after the command's name (`qcw --no-input start` and `qcw start --no-input` alike). A command also runs in non-interactive mode with `--json`, and when standard input or standard output is not an interactive console. In that mode a missing input is an error that names the missing option, and a command that would ask a person uses the safe default and says which option changes it. For example, qcw start and qcw open, when the running service's code comes from another folder, print the message, what a stop would do to the pending jobs, and the restart commands `qcw service restart` and `qcw start --restart-if-stale`, and exit 0 with the running service. `qcw start --restart-if-stale` restarts the service without asking. The command line compares code folders only, so it does not notice a service whose folder's code changed after it started (after `git pull` or a branch switch); restart it with `qcw service restart`. Exit codes: 0 success, 1 internal error, 2 input or usage error, 3 a job failed, 4 engine unavailable, 5 workbench service unavailable or still starting, 6 timed out, 7 a disk is full, 8 the settings file or the system keyring needs attention, 130 interrupted. An error document names the cause in its message.
+The `qcw` command line covers every operation of the workbench. Every command accepts `--json` and then prints exactly one JSON document whose schema `qcw schemas` lists. The command line has a non-interactive mode for agents and scripts and an interactive mode for a person at a console, with the same commands, options and JSON in both. Setting `QCW_ACTOR`, passing `--actor` or `--no-input` on a command, or setting `QCW_NO_INPUT=1` guarantees that no command asks a question. Every command accepts `--actor` and `--no-input`, before or after the command's name (`qcw --no-input start` and `qcw start --no-input` alike). A command also runs in non-interactive mode with `--json`, and when standard input or standard output is not an interactive console. In that mode a missing input is an error that names the missing option, and a command that would ask a person uses the safe default and says which option changes it. For example, qcw start and qcw open, when the running service's code comes from another folder, print the message, what a stop would do to the pending jobs, and the restart commands `qcw service restart` and `qcw start --restart-if-stale`, and exit 0 with the running service. `qcw start --restart-if-stale` restarts the service without asking. The command line compares code folders only, so it does not notice a service whose folder's code changed after it started (after `git pull` or a branch switch); restart it with `qcw service restart`. Exit codes: 0 success, 1 internal error, 2 input or usage error, 3 a job failed, 4 engine unavailable, 5 workbench service unavailable or still starting, 6 timed out, 7 a disk is full, 8 the settings file or the system keyring needs attention, 9 the jobs wait for the researcher's approval in the workbench window, 130 interrupted. An error document names the cause in its message.
 
 Set `QCW_ACTOR` to your name before you start, for example `QCW_ACTOR=claude-code`, or pass `--actor` on every command. An `--actor` after the command's name wins over one before it, and either wins over `QCW_ACTOR`. Every job and edit records the label, the methods paragraph names it, and with the label set no command asks a question, even when your shell tool gives commands a terminal. Agents should always set it.
 
@@ -51,9 +51,61 @@ qcw jobs wait JOB_ID --timeout 43200 --json
 
 The service keeps the computer awake while jobs are queued or running. A job whose start time passed while the computer was off starts when the service resumes, and `late_start.reason` in its record says why it started late.
 
+## Run your own PySCF script
+
+A job input with a [script] table runs your own PySCF script as a job, in the workbench's engine container with no network. The script reads the job's structure and reports its results with the qcw_script helper module, which the engine image includes. A minimal script, single_point.py:
+
+```python
+from pyscf import gto, scf
+
+import qcw_script as qcw
+
+structure = qcw.structure()  # the job's [[molecule]], with its charge and spin
+mol = gto.M(atom=structure.atom, basis="def2-svp", charge=structure.charge,
+            spin=structure.spin, unit="Angstrom")
+mf = scf.RHF(mol).run()
+qcw.report_energy(mf.e_tot, label="SCF energy", method="HF/def2-SVP")
+qcw.report_value("SCF converged", bool(mf.converged))
+with open("energy.txt", "w", encoding="utf-8") as out:  # an output file of the job
+    out.write(f"{mf.e_tot:.10f}\n")
+```
+
+The job file, job.toml, names the script and the structure. A script that needs no structure leaves out the [[molecule]] table, and other files the script reads go in inputs, which it opens with qcw.input_path(name):
+
+```toml
+[script]
+file = "single_point.py"
+# inputs = ["basis.dat"]
+# device = "gpu"
+# time_limit_minutes = 60
+
+[[molecule]]
+name = "water"
+xyz_file = "water.xyz"
+```
+
+The workbench also offers starter templates made from its presets. List them, or write one to start from:
+
+```
+qcw scripts templates --json
+qcw scripts templates --write single-point --out single_point.py --json
+qcw run job.toml --out results/water --json
+```
+
+Set your actor label with QCW_ACTOR or --actor, as for any job, so the researcher sees which agent submitted the script. Every script an agent submits waits for the researcher's approval while the approval of agent scripts is on, which is the default; only the researcher can turn it off, in the workbench window. The researcher reads the whole script and its input files before approving it. So `qcw run` stops at once with exit code 9 and the `approval` block that the section "Approval" describes. Tell the researcher, then follow the job and read its result:
+
+```
+qcw jobs wait JOB_ID --wait-for-approval --timeout 3600 --json
+qcw jobs result JOB_ID --json
+qcw jobs files JOB_ID --out results/water-files --json
+qcw jobs script JOB_ID --json
+```
+
+The result document has `kind` `"script"`, with `result.status`, `result.exit_code`, the energies, structures and values the script reported in `result.reported`, the files it wrote in `result.files`, and `result.warnings` for reports the workbench could not read. Every value carries `trust_label`, "Computed by your script": the workbench checks no method or number in a script, so report them as your script's results, with the notes in `unvalidated_notes`. A failed script has `result.failure`, with the last lines of its log in `result.failure.log_tail`. `qcw jobs files` copies the output files and the script's log, script.log, into a folder, and `qcw jobs script` prints the script as the job ran it. In the `qcw run` document each script job's entry has `kind` `"script"` and the same reports in `jobs[0].script.reported`. The demonstration target, `--target stub` on a service that `qcw service start --demo` started, runs no script and gives a labelled stand-in result. A script may be at most 256 KiB, with at most 20 input files of at most 10 MiB together, and stops after 1440 minutes unless time_limit_minutes sets another limit (at most 10080). While the researcher has switched script jobs off, a script submission is refused with exit code 2.
+
 ## Approval
 
-A command-line submission above the researcher's limits waits for approval: `approval_required` is true, `waiting_job_ids` lists the jobs that wait, `approval_reasons` names the limits they passed, and each waiting job's `approval` is `"pending"`. A job waits for its own reasons (its molecule's size, its target) or for the submission's (how many jobs it holds), and the submission's reason holds every job of the submission. A job with no reason of either kind has `approval` `"not_required"` and starts at once, even when another job of the same submission waits. Read `approval` rather than `holds`: the job's `holds` list `awaiting_approval` only after the service's next scheduler pass, so the submit document shows `"holds": []`. When the researcher approves a job, its `approval` becomes `"approved"` and it starts like any other queued job. When they reject it, its `approval` becomes `"rejected"` and the service cancels it, so its `state` becomes `"cancelled"`. Tell the researcher, and let them approve in the workbench window, which `qcw open` opens. An unattended `qcw run` can give `--no-approval-wait`: the jobs that wait for approval are then cancelled, the other jobs of the submission run, and the command exits 2, naming the reason, instead of waiting. A job the researcher approved, or one that runs, is never cancelled by this. To follow the decision, list the jobs that still wait, or show one job:
+A command-line submission above the researcher's limits waits for approval: `approval_required` is true, `waiting_job_ids` lists the jobs that wait, `approval_reasons` names the limits they passed, and each waiting job's `approval` is `"pending"`. A job waits for its own reasons (its molecule's size, its target) or for the submission's (how many jobs it holds), and the submission's reason holds every job of the submission. A job with no reason of either kind has `approval` `"not_required"` and starts at once, even when another job of the same submission waits. Read `approval` rather than `holds`: the job's `holds` list `awaiting_approval` only after the service's next scheduler pass, so the submit document shows `"holds": []`. When the researcher approves a job, its `approval` becomes `"approved"` and it starts like any other queued job. When they reject it, its `approval` becomes `"rejected"` and the service cancels it, so its `state` becomes `"cancelled"`. Tell the researcher, and let them approve in the workbench window, which they open with `qcw open`. The service refuses `qcw open` with your actor label, because the window is the researcher's own. In non-interactive mode, which your actor label sets, `qcw run` and `qcw jobs wait` stop with exit code 9 once every job they still follow waits for approval, and the jobs stay queued. In that case the document's `approval` block lists the jobs in `approval.job_ids` and the reasons in `approval.reasons`, gives the message to pass to the researcher in `approval.message` and the commands that check the jobs in `approval.check`, and says in `approval.agent_script_approval` whether scripts that agents submit wait for approval (`"on"`, `"off"` or `"forced_by_policy"`). Each of those jobs has `status` `"awaiting_approval"` in the `qcw run` document. After telling the researcher, follow the jobs with `qcw jobs wait JOB_ID --wait-for-approval --json`, which keeps waiting through the approval until the jobs end, or with `--timeout`. An unattended `qcw run` can give `--no-approval-wait` instead: the jobs that wait for approval are then cancelled, the other jobs of the submission run, and the command exits 2, naming the reason. A job the researcher approved, or one that runs, is never cancelled by this. To follow the decision, list the jobs that still wait, or show one job:
 
 ```
 qcw approvals list --json

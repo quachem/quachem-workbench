@@ -9,7 +9,7 @@ from pathlib import Path
 from .. import __version__
 from ..core.bundle import LOG_FILE, OUTPUT_DIR, RESULT_FILE, EngineImage, JobBundle
 from ..core.calculation import Task
-from ..core.gpu import calculation_wants_gpu
+from ..core.gpu import job_wants_gpu
 from ..core.ids import new_id
 from ..core.progress import PROGRESS_FILE, ProgressWriter
 from ..core.result import EnginePatch, Failure, Provenance, Result, write_result
@@ -57,6 +57,18 @@ def _image_from_environment() -> EngineImage:
         raise ValueError(f"{' and '.join(missing)} must be set for the runner to record the "
                          "engine image in the result")
     return EngineImage(reference=reference, digest=digest)
+
+
+# The image's variant name, which container/engine/Dockerfile writes in the metadata layer.
+VARIANT_FILE = Path("/opt/qcw/variant")
+
+
+def _image_variant() -> str | None:
+    """The engine image's variant, or None for an image without the file."""
+    try:
+        return VARIANT_FILE.read_text(encoding="utf-8").strip() or None
+    except FileNotFoundError:
+        return None
 
 
 @contextmanager
@@ -128,9 +140,10 @@ def _execute_step(bundle: JobBundle, devices: JobDevices, fields: dict,
 
 
 def run_bundle(bundle_dir: Path) -> int:
-    """Run one job bundle. Returns 0 for a completed result, 2 for a failed result and 1 when
-    the bundle cannot be read, the image is not identified, a result already exists or the
-    result cannot be built or written."""
+    """Run one job bundle: a calculation here, and a script job in runner/script.py. Returns 0
+    for a completed result, 2 for a failed result and 1 when the bundle cannot be read, the
+    image is not identified, a result already exists or the result cannot be built or
+    written (and, for a script job, when it was cancelled)."""
     bundle_dir = Path(bundle_dir)
     try:
         bundle = JobBundle.read(bundle_dir)
@@ -142,6 +155,10 @@ def run_bundle(bundle_dir: Path) -> int:
     except ValueError as exc:
         print(f"cannot identify the engine image: {exc}", file=sys.stderr)
         return 1
+    if bundle.script is not None:
+        from .script import run_script_bundle  # script.py imports this module
+
+        return run_script_bundle(bundle, image, bundle_dir)
     out = bundle_dir / OUTPUT_DIR
     if (out / RESULT_FILE).exists():
         print(f"{out / RESULT_FILE} already exists; a result is never overwritten",
@@ -157,7 +174,7 @@ def _needs_probe(bundle: JobBundle) -> bool:
     refusal), an auto job whose method or UV-Vis step is enabled on the GPU, or a task the CPU
     cannot run (core/gpu.py, calculation_wants_gpu). The executors apply the same rule to
     --gpus."""
-    return calculation_wants_gpu(bundle.calculation)
+    return job_wants_gpu(bundle.calculation, bundle.script)
 
 
 GPU_UNAVAILABLE_SUGGESTIONS = (
@@ -272,7 +289,8 @@ def _run(bundle: JobBundle, image: EngineImage, out: Path) -> int:
     try:
         provenance = Provenance(
             workbench_version=__version__, engine_versions=_engine_versions(), image=image,
-            task=bundle.calculation.task, settings=bundle.calculation.settings,
+            engine_variant=_image_variant(), task=bundle.calculation.task,
+            settings=bundle.calculation.settings,
             settings_uv_vis=bundle.calculation.uv_vis,
             device=devices.ground.device if devices else None,
             gpu=devices.ground.gpu if devices else None,

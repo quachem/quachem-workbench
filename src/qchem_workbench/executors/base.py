@@ -7,6 +7,30 @@ from typing import Literal, Protocol
 from ..core.bundle import OUTPUT_DIR, EngineImage
 from ..core.progress import PROGRESS_FILE, ProgressRecord, read_progress_file
 
+# A script job runs the researcher's own code, so on every runtime its container has no
+# network, the bundle mounted read-only with only output/ writable, no shared kernel cache (a
+# script could otherwise leave files that a later job loads), and HOME and CuPy's kernel cache in
+# the container's private /tmp. Docker also makes the image read-only and gives the container a
+# private /tmp (docs/evidence/2026-12-03-script-jobs-probe), and hardens the container: at most
+# 4096 processes, no Linux capabilities and no privilege gain through setuid files
+# (docs/decisions.md, "Script jobs").
+KIND_LABEL = "qcw.kind"
+SCRIPT_TMPFS = "/tmp:rw,exec,size=8g"
+SCRIPT_HARDENING = ("--pids-limit", "4096", "--cap-drop", "ALL",
+                    "--security-opt", "no-new-privileges")
+SCRIPT_ENV = ("HOME=/tmp", "CUPY_CACHE_DIR=/tmp/qcw-cupy")
+
+
+def script_docker_isolation(bundle: str, output: str, cpus: int) -> list[str]:
+    """The docker run arguments of a script job's isolation and its CPU limit, given the bundle
+    folder and its output folder; the caller adds the image's own variables after them."""
+    args = ["--read-only", "--tmpfs", SCRIPT_TMPFS, *SCRIPT_HARDENING,
+            "-v", f"{bundle}:/bundle:ro", "-v", f"{output}:/bundle/{OUTPUT_DIR}",
+            "--cpus", str(cpus), "-e", f"OMP_NUM_THREADS={cpus}"]
+    for item in SCRIPT_ENV:
+        args += ["-e", item]
+    return args
+
 
 class ExecutionState(StrEnum):
     """What a target reports about one submission.

@@ -35,9 +35,15 @@ MAX_OUTSTANDING = 16
 def disposition(stem: str) -> str:
     """The Content-Disposition of a ZIP download named `stem`.zip, with the UTF-8 name as well
     when the name holds characters a plain header cannot carry."""
-    safe = re.sub(r"[^A-Za-z0-9._-]", "_", stem)
-    header = f'attachment; filename="{safe}.zip"'
-    return header if safe == stem else f"{header}; filename*=UTF-8''{quote(stem)}.zip"
+    return attachment(f"{stem}.zip")
+
+
+def attachment(filename: str) -> str:
+    """The Content-Disposition of a download saved as `filename`, with the UTF-8 name as well
+    when the name holds characters a plain header cannot carry."""
+    safe = re.sub(r"[^A-Za-z0-9._-]", "_", filename)
+    header = f'attachment; filename="{safe}"'
+    return header if safe == filename else f"{header}; filename*=UTF-8''{quote(filename)}"
 
 
 @dataclass(frozen=True)

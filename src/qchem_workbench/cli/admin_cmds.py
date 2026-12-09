@@ -98,6 +98,13 @@ def _print_target(t: dict) -> None:
     if t.get("image"):
         state = IMAGE_STATE_WORDS.get(t["image"]["state"], t["image"]["state"])
         typer.echo(f"  engine image {state}: {t['image']['message']}")
+        facts = (connection or {}).get("facts") or {}
+        if facts.get("arch") or t["image"].get("variant"):
+            variant = t["image"].get("variant") or "chosen once the target is checked"
+            typer.echo(f"  architecture {facts.get('arch') or 'not checked yet'}; image "
+                       f"variant {variant}")
+        if t["image"].get("variant_note"):
+            typer.echo(f"  {t['image']['variant_note']}")
     if slurm and not slurm.get("mem_per_job"):
         typer.echo(f"  warning: jobs ask Slurm for no memory, so each gets the cluster's "
                    f"default, which can be as little as 500 MB. Set it with: qcw targets set "
@@ -242,6 +249,11 @@ def _print_settings(s: dict) -> None:
                        for k, v in s["approval"].items() if v not in (None, []))
     typer.echo(f"approval limits for command-line submissions: {limits or 'none'} "
                "(changed in the workbench window)")
+    typer.echo(f"script jobs: {'on' if s.get('script_jobs', True) else 'off'} (switched on only "
+               "in the workbench window)")
+    typer.echo("scripts that agents submit wait for approval: "
+               f"{'yes' if s.get('agent_script_approval', True) else 'no'} (turned off only in "
+               "the workbench window; the administrator's policy file can require it)")
 
 
 @settings_app.command("show", help="Show the settings. Example: qcw settings show --json")
@@ -402,6 +414,51 @@ def email_off(actor: ActorOption = None, as_json: JsonOption = False) -> None:
          lambda: _print_settings(settings))
 
 
+AGENT_APPROVAL_OFF_HERE = (
+    "only the workbench window can turn off the approval of scripts that agents submit; open it "
+    "with qcw open and turn it off in Settings")
+
+
+SCRIPT_JOBS_ON_HERE = ("only the workbench window can switch script jobs on; open it with qcw "
+                       "open and switch them on in Settings")
+
+
+@settings_app.command("script-jobs", help="Switch script jobs off: script submissions are "
+                      "refused and queued script jobs wait. Only the workbench window switches "
+                      "them on. Example: qcw settings script-jobs off")
+def script_jobs(
+    state: Annotated[str, typer.Argument(help="off (on is refused here: only the workbench "
+                                              "window switches script jobs on)")],
+    actor: ActorOption = None, as_json: JsonOption = False) -> None:
+    if state not in ("on", "off"):
+        fail(f"expected on or off, not {state!r}", EXIT_INPUT, as_json)
+    if state == "on":
+        fail(SCRIPT_JOBS_ON_HERE, EXIT_INPUT, as_json)
+    client = common.service(actor, as_json)
+    api(as_json, lambda: client.put("/settings/script-jobs", {"enabled": False}))
+    settings = api(as_json, lambda: client.get("/settings"))
+    emit(document("qcw.settings.v1", settings=settings), as_json,
+         lambda: typer.echo("script jobs are switched off"))
+
+
+@settings_app.command("agent-script-approval", help="Turn on the approval of scripts that "
+                      "agents submit, so each waits for the researcher. Only the workbench "
+                      "window turns it off. Example: qcw settings agent-script-approval on")
+def agent_script_approval(
+    state: Annotated[str, typer.Argument(help="on (off is refused here: only the workbench "
+                                              "window turns it off)")],
+    actor: ActorOption = None, as_json: JsonOption = False) -> None:
+    if state not in ("on", "off"):
+        fail(f"expected on or off, not {state!r}", EXIT_INPUT, as_json)
+    if state == "off":
+        fail(AGENT_APPROVAL_OFF_HERE, EXIT_INPUT, as_json)
+    client = common.service(actor, as_json)
+    api(as_json, lambda: client.put("/settings/agent-script-approval", {"enabled": True}))
+    settings = api(as_json, lambda: client.get("/settings"))
+    emit(document("qcw.settings.v1", settings=settings), as_json,
+         lambda: typer.echo("scripts that agents submit wait for your approval"))
+
+
 @settings_app.command("email-password", help="Store the SMTP password in the operating system's "
                       "keyring, read from an environment variable so that it never appears on "
                       "the command line. Example: qcw settings email-password --from-env "
@@ -476,6 +533,7 @@ def open_window(
     print_url: Annotated[bool, typer.Option("--print-url", help="Print the sign-in page's file "
                          "URL instead of opening a browser, for a browser started another way")
                          ] = False,
+    actor: ActorOption = None,
     as_json: JsonOption = False,
 ) -> None:
     # A service that is not running is started in the background through the same path as
@@ -485,7 +543,9 @@ def open_window(
     from .service_cmds import restart_in_background, stop_warning
     from .stale import offer_restart
 
-    client = common.service(None, as_json)
+    # The actor label goes with the request for the sign-in code, so the service refuses an
+    # agent's request (POST /auth/browser-code): the window is the researcher's own.
+    client = common.service(actor, as_json)
     started = bool(getattr(client, "started", False))
     if not started:
         service = api(as_json, lambda: client.get("/service"))
@@ -560,6 +620,11 @@ NoSshConfigOption = Annotated[bool, typer.Option("--no-ssh-config",
                                                  help="Do not read ~/.ssh/config")]
 StubOption = Annotated[bool, typer.Option("--stub", help="Run the stand-in engine, which needs "
                                                          "no image (demonstrations)")]
+ImageVariantOption = Annotated[str, typer.Option(
+    "--image-variant", help="The engine image: auto (chosen from the host's architecture and "
+                            "GPUs), cpu, gpu, or cpu-full or gpu-full with the QM/MM and "
+                            "Materials add-ons")]
+IMAGE_VARIANTS = ("auto", "cpu", "gpu", "cpu-full", "gpu-full")
 AutoReconnectOption = Annotated[bool, typer.Option(
     "--auto-reconnect", help="Reconnect by itself after a drop. Only for hosts that allow a "
                              "login with the key alone: an automatic attempt never answers a "
@@ -574,10 +639,12 @@ def _refuse_actor(actor: str | None, message: str, as_json: bool) -> None:
 
 
 def _remote(host, port, user, root, key, no_agent, no_ssh_config, modules, image,
-            auto_reconnect, poll_seconds=None, runtime="apptainer", slurm=None) -> dict:
+            auto_reconnect, poll_seconds=None, runtime="apptainer", slurm=None,
+            image_variant="auto") -> dict:
     remote = {"host": host, "port": port, "username": user, "remote_root": root,
               "identity_file": key, "use_agent": not no_agent,
               "use_ssh_config": not no_ssh_config, "modules": modules or [], "image": image,
+              "image_variant": image_variant,
               "auto_reconnect": auto_reconnect, "runtime": runtime, "slurm": slurm}
     if poll_seconds is not None:
         remote["poll_seconds"] = poll_seconds
@@ -634,6 +701,7 @@ def add_slurm(
                                                    "path (enroot) on the cluster; default: the "
                                                    "one qcw targets image build makes")] = None,
     stub: StubOption = False, auto_reconnect: AutoReconnectOption = False,
+    image_variant: ImageVariantOption = "auto",
     poll_seconds: Annotated[float | None, typer.Option(help="Seconds between checks of the "
                                                             "jobs, at least 120")] = None,
     delayed_handover: Annotated[str, typer.Option(
@@ -646,6 +714,8 @@ def add_slurm(
         fail("--delayed-handover is early or at-start", EXIT_INPUT, as_json)
     if runtime not in ("apptainer", "enroot"):
         fail("--runtime is apptainer or enroot", EXIT_INPUT, as_json)
+    if image_variant not in IMAGE_VARIANTS:
+        fail("--image-variant is auto, cpu, gpu, cpu-full or gpu-full", EXIT_INPUT, as_json)
     slurm = {"partition": partition, "account": account, "time_limit": time_limit,
              "mem_per_job": None if no_mem else mem, "gpus_per_job": gpus, "gpu_type": gpu_type,
              "extra_directives": directive or [],
@@ -655,7 +725,7 @@ def add_slurm(
             "cpus_per_job": cpus_per_job, "max_concurrent": max_concurrent,
             "remote": _remote(host, port, user, root, key, no_agent, no_ssh_config, module,
                               image, auto_reconnect, poll_seconds, runtime=runtime,
-                              slurm=slurm)}
+                              slurm=slurm, image_variant=image_variant)}
     _created(actor, as_json, body)
 
 
@@ -674,14 +744,18 @@ def add_ssh(
                                                      "for several")] = None,
     max_concurrent: Annotated[int, typer.Option(help="Jobs at once")] = 1,
     stub: StubOption = False, auto_reconnect: AutoReconnectOption = False,
+    image_variant: ImageVariantOption = "auto",
     as_json: JsonOption = False, actor: ActorOption = None,
 ) -> None:
     if runtime not in ("docker", "apptainer"):
         fail("--runtime is docker or apptainer", EXIT_INPUT, as_json)
+    if image_variant not in IMAGE_VARIANTS:
+        fail("--image-variant is auto, cpu, gpu, cpu-full or gpu-full", EXIT_INPUT, as_json)
     body = {"name": name, "kind": "ssh", "engine": "stub" if stub else "real",
             "max_concurrent": max_concurrent,
             "remote": _remote(host, port, user, root, key, no_agent, no_ssh_config, module,
-                              image, auto_reconnect, runtime=runtime)}
+                              image, auto_reconnect, runtime=runtime,
+                              image_variant=image_variant)}
     _created(actor, as_json, body)
 
 
@@ -819,17 +893,25 @@ def automation_check(name: Annotated[str, typer.Argument(help="Target name")],
     emit(document("qcw.target.v1", target=target), as_json, lambda: _print_target(target))
 
 
-@image_app.command("build", help="Put the local engine image on a remote target over your "
-                   "login, in the background; qcw targets show follows it. On a cluster the "
-                   "build (apptainer build, or mksquashfs for enroot) runs as a Slurm job. "
-                   "Example: qcw targets image build hpc")
+@image_app.command("build", help="Put the engine image on a remote target over your login, "
+                   "in the background; qcw targets show follows it. The target downloads the "
+                   "published image for its architecture from GHCR where it can; otherwise the "
+                   "local image is uploaded. On a cluster the build (apptainer, or mksquashfs "
+                   "for enroot) runs as a Slurm job. Example: qcw targets image build hpc")
 def image_build(name: Annotated[str, typer.Argument(help="Target name")],
                 image: Annotated[str | None, typer.Option(
-                    help="Local engine image; default: the `engine_image` setting")] = None,
+                    help="Local engine image to upload when the target cannot download the "
+                         "published one; default: the `engine_image` setting")] = None,
+                variant: Annotated[str, typer.Option(
+                    help="The image variant: auto (the target's image_variant setting, or "
+                         "chosen from its architecture and GPUs), cpu, gpu, or cpu-full or "
+                         "gpu-full with the QM/MM and Materials add-ons")] = "auto",
                 as_json: JsonOption = False, actor: ActorOption = None) -> None:
+    if variant not in IMAGE_VARIANTS:
+        fail("--variant is auto, cpu, gpu, cpu-full or gpu-full", EXIT_INPUT, as_json)
     client = common.service(actor, as_json)
     target = api(as_json, lambda: client.post(f"/targets/{quote(name, safe='')}/image",
-                                              {"image": image}))
+                                              {"image": image, "variant": variant}))
     emit(document("qcw.target.v1", target=target), as_json,
          lambda: typer.echo(target["image"]["message"]))
 

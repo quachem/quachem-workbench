@@ -1,17 +1,47 @@
 #!/bin/bash
 # A stand-in for `apptainer run` on the test cluster, which has no Apptainer and no engine
 # image (docs/decisions.md, "The containerised Slurm test cluster"). It checks that the job
-# script calls it as remote/jobscript.py writes the call, records the arguments in the job's
+# script calls it as remote/jobscript.py writes the call (for a script job, with the job folder
+# bound read-only and its output folder bound over it), records the arguments in the job's
 # output/apptainer-argv.txt, sleeps for the seconds that the image file names in a line
 # "sleep=<n>" (none when it names none), and exits with the status that it names in a line
-# "exit=<n>" (0 when it names none).
+# "exit=<n>" (0 when it names none). For a script job it also writes output/files/out.txt
+# holding "abc", as a script would, so that the tests can check the copy-back of a script's
+# files.
+#
+# For image builds (remote/images.py) it also takes `build --force <sif> docker-archive://<tar>`,
+# which writes a stand-in SIF naming the archive, and `pull --disable-cache <sif> docker://<ref>`,
+# which fails with the network error Apptainer prints on a node without internet access, as the
+# test cluster's nodes stand for.
 set -u
-if [ "${1:-}" != "run" ]; then echo "apptainer-shim: only 'run' is supported" >&2; exit 64; fi
+case "${1:-}" in
+  build)
+    if [ "${2:-}" != --force ] || [ $# -ne 4 ] || [ "${4#docker-archive://}" = "$4" ]; then
+      echo "apptainer-shim: expected build --force <sif> docker-archive://<tar>" >&2; exit 64
+    fi
+    tar="${4#docker-archive://}"
+    [ -f "$tar" ] || { echo "apptainer-shim: archive $tar not found" >&2; exit 65; }
+    echo "stand-in SIF built from $tar" > "$3"
+    exit 0;;
+  pull)
+    if [ "${2:-}" != --disable-cache ] || [ $# -ne 4 ] || [ "${4#docker://}" = "$4" ]; then
+      echo "apptainer-shim: expected pull --disable-cache <sif> docker://<ref>" >&2; exit 64
+    fi
+    echo "FATAL: While making image from oci registry: failed to get checksum for ${4}: dial tcp: lookup ghcr.io: no such host" >&2
+    exit 255;;
+esac
+if [ "${1:-}" != "run" ]; then echo "apptainer-shim: only run, build and pull are supported" >&2; exit 64; fi
 shift
-bundle="" image="" args=("$@")
+bundle="" output="" image="" args=("$@")
 while [ $# -gt 0 ]; do
   case "$1" in
-    --bind) case "$2" in *:/bundle) bundle="${2%:/bundle}";; esac; shift 2;;
+    --bind) case "$2" in
+              *:/bundle) bundle="${2%:/bundle}";;
+              *:/bundle:ro) bundle="${2%:/bundle:ro}";;
+              *:/bundle/output) output="${2%:/bundle/output}";;
+              *:/cache) ;;
+              *) echo "apptainer-shim: unexpected bind $2" >&2; exit 64;;
+            esac; shift 2;;
     --env|--network) shift 2;;
     --containall|--cleanenv|--net|--nv) shift;;
     -*) echo "apptainer-shim: unknown option $1" >&2; exit 64;;
@@ -19,9 +49,14 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ -n "$bundle" ] && [ -d "$bundle" ] || { echo "apptainer-shim: no --bind <job folder>:/bundle" >&2; exit 64; }
+# A script job binds the job folder read-only and its output folder writable over it.
+[ -z "$output" ] || [ "$output" = "$bundle/output" ] || { echo "apptainer-shim: the output bind is not <job folder>/output" >&2; exit 64; }
 [ -f "$image" ] || { echo "apptainer-shim: image $image not found" >&2; exit 65; }
 mkdir -p "$bundle/output"
 printf '%s\n' "${args[@]}" > "$bundle/output/apptainer-argv.txt"
+if [ -n "$output" ]; then
+  mkdir -p "$output/files" && printf 'abc' > "$output/files/out.txt"
+fi
 seconds=$(sed -n 's/^sleep=\([0-9]\{1,5\}\)$/\1/p' "$image" | head -n 1)
 [ -z "$seconds" ] || sleep "$seconds"
 code=$(sed -n 's/^exit=\([0-9]\{1,3\}\)$/\1/p' "$image" | head -n 1)

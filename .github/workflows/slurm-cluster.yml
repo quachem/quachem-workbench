@@ -42,7 +42,9 @@ jobs:
     needs: scope
     if: needs.scope.outputs.tested != 'true' && needs.scope.outputs.slurm == 'true'
     runs-on: ubuntu-26.04
-    timeout-minutes: 30
+    # An image build while the Ubuntu snapshot service fails can take over 20 minutes
+    # (container/slurm-test/install-debs.sh).
+    timeout-minutes: 60
     env:
       QCW_SLURM_CLUSTER: ${{ github.workspace }}/container/slurm-test/.state/cluster.json
       QCW_SLURM_CLUSTER_REQUIRED: "1"

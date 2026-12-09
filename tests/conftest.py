@@ -295,6 +295,24 @@ class FakeExecutor(ExecutorDefaults):
         self.containers.pop(f"qcw-{job_id}", None)
 
 
+def script_request(project_id: str, name: str, text: str, *, inputs=None, molecules=None,
+                   device: str = "cpu", **fields):
+    """A submission of the script `name` with `inputs` (name -> bytes): one job for each of
+    `molecules`, or one job without a molecule when none is given."""
+    from qchem_workbench.core.script import ScriptRequest, resolve_script
+    from qchem_workbench.jobs.manager import NewJob, SubmissionRequest
+
+    inputs = dict(inputs or {})
+    script = resolve_script(ScriptRequest(file=name, inputs=list(inputs), device=device), text,
+                            inputs)
+    fields.setdefault("route", "cli")
+    jobs = (tuple(NewJob(name=m.name or f"molecule-{i + 1}", molecule=m)
+                  for i, m in enumerate(molecules)) if molecules
+            else (NewJob(name=name.removesuffix(".py"), molecule=None),))
+    return SubmissionRequest(project_id=project_id, calculation=None, script=script,
+                             script_inputs=inputs, molecules=jobs, **fields)
+
+
 @dataclass
 class ManagerEnv:
     storage: Any
@@ -321,6 +339,14 @@ class ManagerEnv:
         molecules = tuple(NewJob(name=f"water-{i + 1}", molecule=self.water) for i in range(n))
         return SubmissionRequest(project_id=self.project_id, calculation=calc,
                                  molecules=molecules, **fields)
+
+    def script_request(self, name: str, text: str, **options):
+        """A submission of the script `name` (script_request below)."""
+        return script_request(self.project_id, name, text, **options)
+
+    def submit_script(self, name: str, text: str, *, manager=None, **options):
+        """Submit a script job (script_request) and return the first job's view."""
+        return (manager or self.manager()).submit(self.script_request(name, text, **options))[0]
 
     def tick(self, manager, seconds: float = 5) -> None:
         self.clock.advance(seconds=seconds)
@@ -378,11 +404,13 @@ class ApiEnv:
             headers["X-QCW-Actor"] = actor
         return headers
 
-    def browser(self):
+    def browser(self, issued_by_actor: str | None = None):
+        """A browser session; issued_by_actor names the actor label of the request whose
+        sign-in code made it."""
         from fastapi.testclient import TestClient
 
         creds = self.ctx.credentials
-        session = creds.redeem_code(creds.issue_code())
+        session = creds.redeem_code(creds.issue_code(issued_by_actor=issued_by_actor))
         # The same server-error setting as the command-line client, so a test that expects the
         # service's catch-all 500 sees it from either credential.
         browser = TestClient(self.client.app, base_url="http://127.0.0.1:8765",
@@ -450,6 +478,7 @@ def _make_api_env(tmp_path, targets=None, executors=None, raise_server_exception
                      inhibitor=StubStatus("sleep is allowed: no job is queued or running"),
                      notifier=StubStatus("desktop notifications are on"),
                      sign_in_files=SignInFiles(tmp_path / "signin", port=8765))
+    manager.script_rules = ctx.script_rules
     publish_jobs(ctx)
     client = TestClient(create_app(ctx), base_url="http://127.0.0.1:8765",
                         raise_server_exceptions=raise_server_exceptions)
@@ -696,6 +725,25 @@ def make_bundle(directory, job_id=JOB_A, actor=None, target="hpc", device="cpu")
     return directory
 
 
+def make_script_bundle(directory, job_id=JOB_A, target="hpc", inputs=None):
+    """A script job's bundle as the job manager writes it: bundle.json, the script, its inputs
+    and the molecule's structure files."""
+    from qchem_workbench.core.bundle import write_bundle_files
+    from qchem_workbench.core.script import ScriptRequest, resolve_script
+
+    inputs = {"a.csv": b"x,y\n1,2\n"} if inputs is None else inputs
+    script = resolve_script(ScriptRequest(file="run.py", inputs=sorted(inputs), device="cpu"),
+                            "print(1)\n", inputs)
+    bundle = JobBundle(
+        job_id=job_id, created_at=FIXED_TIME, molecule=Molecule.from_xyz("H 0 0 0\nH 0 0 0.74"),
+        calculation=None, script=script,
+        image=EngineImage(reference="qcw-stub-engine", digest="sha256:" + "0" * 64),
+        target=target, route="cli", actor=None)
+    bundle.write(directory)
+    write_bundle_files(directory, bundle.files(inputs))
+    return directory
+
+
 @pytest.fixture
 def remote_world(manager_env, tmp_path):
     """A fake cluster and a hub that share manager_env's clock, for manager-level tests."""
@@ -784,21 +832,32 @@ ENROOT_ENVIRONMENT = ("PATH=/opt/venv/bin:/usr/local/cuda/bin:/usr/bin:/bin\n"
 
 
 def local_docker(archive: bytes, saved: list | None = None, size: int | None = None,
-                 save_waits=None, env: list | None = None):
+                 save_waits=None, env: list | None = None, variant: str | None = None,
+                 arch: str = "amd64", registry: dict | None = None):
     """A stand-in for the local docker CLI: `image inspect` gives IMAGE_ID for --format
-    {{.Id}}, the image's size for --format {{.Size}} (len(archive) unless size is given) and
-    `env` (ENGINE_ENV by default) for --format {{json .Config.Env}}. `save -o FILE` and `export
+    {{.Id}}, the image's size for --format {{.Size}} (len(archive) unless size is given),
+    `env` (ENGINE_ENV by default) for --format {{json .Config.Env}} and `variant` (no value by
+    default) for the variant label. `save -o FILE` and `export
     -o FILE CONTAINER` write `archive` to FILE, as docker save and docker export do; `create`
     prints a container ID and `rm` succeeds. `saved` collects the archive paths and `calls` on
     the returned function every command. `run.popen` stands in for subprocess.Popen, which runs
     docker save and docker export: with save_waits (a threading.Event) the command goes on
-    until the event is set or the process is killed."""
+    until the event is set or the process is killed. The local image is for `arch`. `pull
+    --platform P REF` (through popen) gets registry[REF], an (image ID, architecture, variant)
+    triple, and fails for any other REF; `tag` gives an image a second name, and `image inspect`
+    of a pulled or tagged name reports that image."""
     import json
     import subprocess
+
+    from qchem_workbench.executors.arch import VARIANT_FORMAT
 
     class Popen:
         def __init__(self, args, **kwargs):
             run.calls.append(list(args))
+            self.args = list(args)
+            if args[1] == "pull":
+                self.path, self.returncode, self.killed = None, None, False
+                return
             assert args[1:3] in (["save", "-o"], ["export", "-o"])
             self.path, self.returncode, self.killed = Path(args[3]), None, False
 
@@ -809,6 +868,14 @@ def local_docker(archive: bytes, saved: list | None = None, size: int | None = N
             if self.killed:
                 self.returncode = -9
                 return "", "killed"
+            if self.path is None:  # docker pull
+                reference = self.args[-1]
+                if reference not in (registry or {}):
+                    self.returncode = 1
+                    return "", "Error response from daemon: manifest unknown"
+                images[reference] = registry[reference]
+                self.returncode = 0
+                return "", ""
             self.path.write_bytes(archive)
             if saved is not None:
                 saved.append(self.path)
@@ -818,16 +885,30 @@ def local_docker(archive: bytes, saved: list | None = None, size: int | None = N
         def kill(self):
             self.killed = True
 
+    images: dict[str, tuple[str, str, str | None]] = {}
+
     def run(args, **kwargs):
         run.calls.append(list(args))
+        if args[1:3] == ["image", "inspect"] and args[5] in images:
+            image_id, image_arch, image_variant = images[args[5]]
+            out = {"{{.Id}}": image_id, "{{.Architecture}}": image_arch,
+                   "{{.Id}} {{.Architecture}}": f"{image_id} {image_arch}",
+                   VARIANT_FORMAT: image_variant or "<no value>",
+                   "{{json .Config.Env}}": json.dumps(ENGINE_ENV if env is None else env),
+                   }.get(args[4], str(len(archive) if size is None else size))
+            return subprocess.CompletedProcess(args, 0, stdout=out + "\n", stderr="")
         if args[1:3] == ["image", "inspect"]:
-            out = {"{{.Id}}": IMAGE_ID,
-                   "{{json .Config.Env}}": json.dumps(ENGINE_ENV if env is None else env)
+            out = {"{{.Id}}": IMAGE_ID, "{{.Architecture}}": arch,
+                   "{{json .Config.Env}}": json.dumps(ENGINE_ENV if env is None else env),
+                   VARIANT_FORMAT: variant or "<no value>",
                    }.get(args[4], str(len(archive) if size is None else size))
             return subprocess.CompletedProcess(args, 0, stdout=out + "\n", stderr="")
         if args[1] == "create":
             return subprocess.CompletedProcess(args, 0, stdout="f" * 64 + "\n", stderr="")
         if args[1] == "rm":
+            return subprocess.CompletedProcess(args, 0, stdout="", stderr="")
+        if args[1] == "tag":
+            images[args[3]] = images.get(args[2], (IMAGE_ID, arch, variant))
             return subprocess.CompletedProcess(args, 0, stdout="", stderr="")
         assert args[1:3] == ["save", "-o"]
         Path(args[3]).write_bytes(archive)
