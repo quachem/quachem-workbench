@@ -12,7 +12,6 @@ from qchem_workbench.validation import __main__ as cli
 from qchem_workbench.validation.report import (
     render_report,
     report_problems,
-    scale_factor_blockers,
     scale_factor_document,
     write_report,
 )
@@ -543,15 +542,15 @@ def test_the_report_lists_the_compute_target_and_every_gpu():
     assert "- GPU: NVIDIA A100 (compute capability 8.0), launch mode normal." in lines
 
 
-def test_results_from_a_target_other_than_local_are_an_error_and_the_report_drops_its_claim():
-    results = _broken(**{"environment/target": "cluster1"})
+def test_results_from_a_cluster_target_are_no_error_and_the_report_names_the_targets():
+    results = _broken(**{"environment/target": "cluster1, local"})
     errors, _ = report_problems(results)
-    assert any("compute target cluster1, not local" in e for e in errors)
+    assert not any("cluster1" in e for e in errors)
     report = render_report(results)
-    assert "- Compute target: cluster1." in report.splitlines()
-    assert "its local executor in the pinned engine image" not in report
-    assert "ran on the compute target cluster1, not on the local executor" in report
-    assert scale_factor_blockers(results)
+    assert "- Compute target: cluster1, local." in report.splitlines()
+    assert ("Every workbench value below was computed through the workbench service on the "
+            "compute targets cluster1, local in the pinned engine image, as each job's "
+            "provenance records.") in report
 
 
 def test_results_that_do_not_record_a_target_make_no_claim_about_how_they_were_computed():

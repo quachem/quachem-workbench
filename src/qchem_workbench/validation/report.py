@@ -135,10 +135,6 @@ def report_problems(results: dict) -> tuple[list[str], list[str]]:
     """
     errors: list[str] = []
     findings: list[str] = []
-    target = results.get("environment", {}).get("target")
-    if target and target != "local":
-        errors.append(f"Run: the jobs ran on the compute target {target}, not local; the "
-                      "report's claims assume the workbench service's local executor")
     names = {"a0": "Tier A0", "gmtkn": "Tier A1/B", "c": "Tier C", "uv-vis": "UV-Vis"}
     for key, section in results["tiers"].items():
         tier = names.get(key, f"Tier {key}")
@@ -781,9 +777,13 @@ def _provenance_sentence(results: dict) -> str:
                 "its local executor in the pinned engine image, as each job's provenance "
                 "records.")
     if target:
-        return (f"The jobs behind the values below ran on the compute target {target}, not on "
-                "the local executor, so this report does not support its usual claim for the "
-                "workbench service and its local executor.")
+        # run --target: the suite refuses any job whose provenance names another image, so a
+        # result from a cluster is computed in the same pinned image as a local one.
+        targets = target.split(", ")
+        named = (f"the compute target {targets[0]}" if len(targets) == 1
+                 else "the compute targets " + ", ".join(targets))
+        return ("Every workbench value below was computed through the workbench service on "
+                f"{named} in the pinned engine image, as each job's provenance records.")
     return ("The results do not record the compute target of their jobs, so this report does "
             "not state how the values were computed.")
 
