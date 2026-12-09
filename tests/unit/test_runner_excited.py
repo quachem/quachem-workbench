@@ -119,16 +119,15 @@ def _step(**uv_vis):
 
 def test_an_unconverged_reported_state_fails_the_step_and_the_partial_block_keeps_exactly_the_converged_states(  # noqa: E501
         monkeypatch, water):
-    # 5 states and 3 extra roots; states 2 and 4 did not converge.
-    excited = _fake_step(monkeypatch, lambda n: [True, False, True, False, True, True, True,
-                                                 True])
+    # 5 states and 3 extra roots; states 2 and 4 do not converge in any run.
+    excited = _fake_step(monkeypatch, lambda n: [True, False, True, False] + [True] * (n - 4))
     with pytest.raises(CalculationFailed) as caught:
         excited.excited_states(water, _step(states=5), "cpu", "cpu", None, None, None)
     assert caught.value.reason == "excited_states_not_converged"
     assert caught.value.message.startswith("2 of the 5 requested excited states")
     assert [s.index for s in caught.value.partial_excited_states.states] == [1, 3, 5]
-    # Λ is computed for the 3 converged reported states only
-    assert excited.lambda_calls == [3]
+    # Λ is computed for the 3 converged reported states only, in the first run and each retry
+    assert excited.lambda_calls == [3, 3, 3]
 
 
 def test_unconverged_states_have_no_lambda_and_converged_ones_have_one(monkeypatch, water):
@@ -551,3 +550,94 @@ def test_the_engines_space_increment_is_restored_after_a_failed_td_solve(monkeyp
     with pytest.raises(RuntimeError, match="out of memory"):
         _run_with(monkeypatch, _FakeTd(module), module)
     assert module.MAX_SPACE_INC == 7
+
+
+# Retrying unconverged excited states ----------------------------------------------------------
+
+def _settling_step(monkeypatch, settles):
+    """Like _fake_step, but whether state 2 converges depends on the run's settings:
+    settles(max_cycle, nstates) says whether it does. excited.run_calls records the spin, the
+    state count and max_cycle of each TD run."""
+    excited = _fake_step(monkeypatch, lambda n: [True] * n)
+
+    def run(mf, step, *, spin, nstates, device):
+        cycles = step["max_cycle"].value
+        excited.run_calls.append((spin, nstates, cycles))
+        e = np.array([0.1 + 0.05 * k for k in range(nstates)])
+        x = np.array([[0.0, 0.0], [1.0, 0.0]])
+        conv = [True] * nstates
+        conv[1] = settles(cycles, nstates)
+        return (e, np.full(nstates, 0.1), np.zeros((nstates, 3)), [(x, None)] * nstates,
+                np.array(conv), None)
+
+    monkeypatch.setattr(excited, "run_excitations", run)
+    return excited
+
+
+def test_a_state_that_settles_in_300_iterations_is_retried_once_and_reported(monkeypatch, water):
+    excited = _settling_step(monkeypatch, lambda cycles, n: cycles >= 300)
+    block = excited.excited_states(water, _step(states=5), "cpu", "cpu", None, None, None)
+    assert excited.run_calls == [("singlet", 8, 100), ("singlet", 8, 300)]
+    assert [s.converged for s in block.states] == [True] * 5
+    assert [r.model_dump() for r in block.retries] == [
+        {"spin": "singlet", "max_cycle": 300, "states_computed": 8, "unconverged_states": 0,
+         "converged": True}]
+
+
+def test_a_state_that_needs_more_roots_is_retried_twice_and_only_the_requested_states_reported(
+    monkeypatch, water,
+):
+    excited = _settling_step(monkeypatch, lambda cycles, n: n >= 13)
+    block = excited.excited_states(water, _step(states=5), "cpu", "cpu", None, None, None)
+    assert excited.run_calls == [("singlet", 8, 100), ("singlet", 8, 300), ("singlet", 13, 300)]
+    assert len(block.states) == 5
+    assert [(r.max_cycle, r.states_computed, r.converged) for r in block.retries] == [
+        (300, 8, False), (300, 13, True)]
+
+
+def test_a_state_that_never_settles_fails_naming_the_retry_and_keeps_the_retries(
+    monkeypatch, water,
+):
+    excited = _settling_step(monkeypatch, lambda cycles, n: False)
+    with pytest.raises(CalculationFailed) as caught:
+        excited.excited_states(water, _step(states=5), "cpu", "cpu", None, None, None)
+    assert caught.value.message == (
+        "1 of the 5 requested excited states did not converge in 100 iterations, nor when the "
+        "workbench ran them again with 300 iterations and 13 roots.")
+    partial = caught.value.partial_excited_states
+    assert [s.index for s in partial.states] == [1, 3, 4, 5]
+    assert [r.converged for r in partial.retries] == [False, False]
+
+
+def test_a_retry_runs_three_times_the_jobs_own_max_cycle(monkeypatch, water):
+    excited = _settling_step(monkeypatch, lambda cycles, n: cycles >= 600)
+    excited.excited_states(water, _step(states=5, max_cycle=200), "cpu", "cpu", None, None, None)
+    assert [c for _, _, c in excited.run_calls] == [200, 600]
+
+
+def test_with_both_spins_only_the_spin_with_an_unconverged_state_is_retried(monkeypatch, water):
+    excited = _fake_step(monkeypatch, lambda n: [True] * n)
+
+    def run(mf, step, *, spin, nstates, device):
+        excited.run_calls.append((spin, step["max_cycle"].value))
+        conv = [True] * nstates
+        conv[0] = spin == "singlet" or step["max_cycle"].value >= 300
+        e = np.array([0.1 + 0.05 * k for k in range(nstates)])
+        x = np.array([[0.0, 0.0], [1.0, 0.0]])
+        return (e, np.full(nstates, 0.1), np.zeros((nstates, 3)), [(x, None)] * nstates,
+                np.array(conv), None)
+
+    monkeypatch.setattr(excited, "run_excitations", run)
+    block = excited.excited_states(water, _step(states=2, spin="both"), "cpu", "cpu", None,
+                                   None, None)
+    assert excited.run_calls == [("singlet", 100), ("triplet", 100), ("triplet", 300)]
+    assert [r.spin for r in block.retries] == ["triplet"]
+
+
+def test_a_step_whose_states_converge_at_once_records_no_retry_and_its_json_has_none(
+    monkeypatch, water,
+):
+    excited = _fake_step(monkeypatch, lambda n: [True] * n)
+    block = excited.excited_states(water, _step(states=5), "cpu", "cpu", None, None, None)
+    assert block.retries == ()
+    assert "retries" not in block.model_dump(mode="json")

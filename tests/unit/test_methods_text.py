@@ -520,3 +520,30 @@ def test_a_set_member_without_a_saved_display_uses_the_default_width(uv_result_c
 
     assert set_methods_paragraph([("water", uv_result_cam, None)]) == set_methods_paragraph(
         [("water", uv_result_cam, UvVisDisplay())])
+
+
+def _retried(result: Result, *runs) -> Result:
+    from qchem_workbench.core.result import ExcitedStatesRetry
+
+    retries = tuple(ExcitedStatesRetry(spin="singlet", max_cycle=c, states_computed=n,
+                                       unconverged_states=bad, converged=bad == 0)
+                    for c, n, bad in runs)
+    block = result.excited_states.model_copy(update={"retries": retries})
+    return result.model_copy(update={"excited_states": block})
+
+
+def test_a_step_retried_once_says_so_in_plain_words(uv_result_cam):
+    result = _retried(uv_result_cam, (300, 8, 0))
+    assert ("The singlet excited states did not all converge within 100 iterations, so the "
+            "workbench ran them again with 300 iterations and 8 roots, and every requested "
+            "state converged.") in uv_vis_warnings(result)
+
+
+def test_a_step_retried_twice_names_both_runs(uv_result_cam):
+    result = _retried(uv_result_cam, (300, 8, 1), (300, 13, 0))
+    [note] = [w for w in uv_vis_warnings(result) if "ran them again" in w]
+    assert "with 300 iterations and 8 roots and then with 300 iterations and 13 roots" in note
+
+
+def test_a_step_that_was_not_retried_has_no_retry_note(uv_result_cam):
+    assert not [w for w in uv_vis_warnings(uv_result_cam) if "ran them again" in w]
