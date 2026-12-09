@@ -58,14 +58,21 @@ NO_A1_DATA = "no reference data: the run has no tier A1 cases"
 # State matching of tier A1. A reference state that names its irreducible representation
 # (``irrep``) with index k is matched to the k-th computed singlet of that representation, in
 # energy order and in Mulliken's axis convention (validation/symmetry_labels.py); the job then
-# asks the UV-Vis step for state labels (validation_symmetry). A reference state without one
-# is matched to the k-th computed singlet of any representation.
+# asks the UV-Vis step for state labels (validation_symmetry). The index is QUESTDB's position
+# of the state. When the method itself places a state of the same representation and another
+# character below it, which neither QUESTDB nor the reference lists, the data file gives the
+# state's position in that method's own order (``tddft_index``) with the reason, from the
+# orbital character of the states. A reference state without a representation is matched to
+# the k-th computed singlet of any representation.
 MATCHING_NOTE = ("A reference state that names its irreducible representation is matched to "
                  "the computed singlet state of the same representation and the same position "
-                 "in energy order within it. A reference state without a representation is "
-                 "matched to the computed singlet state of the same position in energy order, "
-                 "so a state that the workbench orders differently from the reference shows "
-                 "as a difference.")
+                 "in energy order within it. The position is QUESTDB's, unless the method "
+                 "places a state of the same representation and another character below it "
+                 "that the reference does not list; the data file then gives the position in "
+                 "the method's own order with the reason, and the state's table says so. A "
+                 "reference state without a representation is matched to the computed singlet "
+                 "state of the same position in energy order, so a state that the workbench "
+                 "orders differently from the reference shows as a difference.")
 # What PySCF 2.15.1 and GPU4PySCF 1.9.2 offer: PySCF's TD classes take a frozen-orbitals
 # argument (pyscf/tdscf/__init__.py, TDDFT(mf, frozen=None)), and GPU4PySCF 1.9.2's tdscf
 # package has none. The engine's UV-Vis step (runner/excited.py) passes none and runs on both
@@ -96,6 +103,15 @@ class ReferenceState:
     energy_ev: float
     oscillator_strength: float
     irrep: str | None = None  # in PySCF's spelling and Mulliken's frame, for example "A2"
+    # The position within ``irrep`` in this method's own energy order, when it differs from
+    # QUESTDB's ``index``, and the reason (MATCHING_NOTE).
+    tddft_index: int | None = None
+    tddft_index_note: str | None = None
+
+    @property
+    def position(self) -> int:
+        """The position the state is matched at (MATCHING_NOTE)."""
+        return self.tddft_index if self.tddft_index is not None else self.index
 
 
 @dataclass(frozen=True)
@@ -147,11 +163,15 @@ def read_a1_cases(entries: list[dict], sources: dict[str, Source],
         molecule = Molecule.from_xyz(file(sources[entry["source"]]).read_text(encoding="utf-8"),
                                      name=entry["id"])
         states = tuple(ReferenceState(s["method"], s["index"], s["label"], s["energy_ev"],
-                                      s["oscillator_strength"], s.get("irrep"))
+                                      s["oscillator_strength"], s.get("irrep"),
+                                      s.get("tddft_index"), s.get("tddft_index_note"))
                        for s in entry["state"])
         for s in states:
             if s.method not in UV_VIS_METHODS:
                 raise ValueError(f"{entry['id']}: unknown UV-Vis method {s.method!r}")
+            if s.tddft_index is not None and (s.irrep is None or not s.tddft_index_note):
+                raise ValueError(f"{entry['id']}: {s.method} {s.label} gives tddft_index "
+                                 "without an irrep and a tddft_index_note")
         cases.append(A1Case(entry["id"], molecule, entry["source"],
                             entry.get("basis", A1_BASIS), states))
     return cases
@@ -268,10 +288,10 @@ def _a1_partner(ref: ReferenceState, computed: list[ExcitedState]) -> ExcitedSta
                     f"state: {len(computed)} were computed")
         return computed[ref.index - 1]
     same = [c for c in computed if c.symmetry == ref.irrep]
-    if ref.index > len(same):
+    if ref.position > len(same):
         return (f"the reference state {ref.index} {ref.irrep} ({ref.label}) has no computed "
                 f"singlet state: {len(same)} {ref.irrep} states were computed")
-    partner = same[ref.index - 1]
+    partner = same[ref.position - 1]
     if any(c.symmetry is None and c.energy_ev <= partner.energy_ev for c in computed):
         return (f"the reference state {ref.index} {ref.irrep} ({ref.label}) cannot be matched: "
                 f"a computed singlet without a label lies at or below {partner.energy_ev:.3f} eV")
@@ -287,7 +307,7 @@ def a1_states_requested(reference: list[ReferenceState]) -> int:
     by_irrep: dict[str, int] = {}
     for s in reference:
         if s.irrep is not None:
-            by_irrep[s.irrep] = max(by_irrep.get(s.irrep, 0), s.index)
+            by_irrep[s.irrep] = max(by_irrep.get(s.irrep, 0), s.position)
     return min(50, max(max(by_order, default=0), 2 * sum(by_irrep.values())))
 
 
@@ -304,6 +324,8 @@ def compare_reference(reference: list[ReferenceState], block: ExcitedStates) -> 
         f_diff = abs(c.oscillator_strength - ref.oscillator_strength)
         states.append({
             "index": ref.index, "label": ref.label, "irrep": ref.irrep,
+            **({"tddft_index": ref.tddft_index, "tddft_index_note": ref.tddft_index_note}
+               if ref.tddft_index is not None else {}),
             "reference_ev": ref.energy_ev, "computed_ev": c.energy_ev,
             "energy_difference_ev": e_diff,
             "reference_oscillator_strength": ref.oscillator_strength,
