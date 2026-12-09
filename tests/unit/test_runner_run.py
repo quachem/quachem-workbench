@@ -120,6 +120,23 @@ def test_the_result_records_the_engine_patches_the_image_installed(bundle_dir, m
     assert read_result(bundle_dir / OUTPUT_DIR / RESULT_FILE).provenance.engine_patches == (patch,)
 
 
+def test_the_result_records_the_variant_the_image_names(bundle_dir, tmp_path, monkeypatch):
+    variant = tmp_path / "variant"
+    variant.write_text("gpu-full\n", encoding="utf-8")
+    monkeypatch.setattr(run, "probe_gpu_detailed", lambda: GpuProbe(None, "no GPU in test"))
+    monkeypatch.setattr(run, "VARIANT_FILE", variant)
+    run.run_bundle(bundle_dir)
+    result = read_result(bundle_dir / OUTPUT_DIR / RESULT_FILE)
+    assert result.provenance.engine_variant == "gpu-full"
+
+
+def test_an_image_without_a_variant_file_records_no_variant(bundle_dir, tmp_path, monkeypatch):
+    monkeypatch.setattr(run, "probe_gpu_detailed", lambda: GpuProbe(None, "no GPU in test"))
+    monkeypatch.setattr(run, "VARIANT_FILE", tmp_path / "absent")
+    run.run_bundle(bundle_dir)
+    assert read_result(bundle_dir / OUTPUT_DIR / RESULT_FILE).provenance.engine_variant is None
+
+
 def run_bundle_for(tmp_path, molecule, **request):
     """Write a bundle for molecule, run it with the image variables set and read its result."""
     directory = tmp_path / "job"

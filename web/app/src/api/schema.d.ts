@@ -3717,6 +3717,8 @@ export interface components {
              * @default []
              */
             engine_patches: components["schemas"]["EnginePatch"][];
+            /** Engine Variant */
+            engine_variant?: string | null;
             /** Engine Versions */
             engine_versions: {
                 [key: string]: string;

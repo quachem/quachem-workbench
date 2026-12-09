@@ -114,10 +114,12 @@ def test_freq_on_distorted_water_is_flagged_and_never_claimed_as_a_minimum(tmp_p
     assert result.thermochemistry is None
 
 
-def test_result_records_the_image_from_the_environment(make_bundle, water):
+def test_result_records_the_image_from_the_environment_and_its_variant(make_bundle, water):
     directory = make_bundle(water, task="single-point")
     assert run_bundle(directory) == 0
-    image = result_of(directory).provenance.image
+    provenance = result_of(directory).provenance
+    image = provenance.image
+    assert provenance.engine_variant in ("cpu", "gpu", "cpu-full", "gpu-full")
     assert image.reference == os.environ["QCW_IMAGE_REFERENCE"]
     assert image.digest == os.environ["QCW_IMAGE_DIGEST"]
     assert image.digest.startswith("sha256:")
