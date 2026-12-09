@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# Write the lists of Ubuntu .deb files that the engine image's operating-system step installs
+# (container/engine/os-packages.sh): every package that apt would install for the pins in
+# container/engine/apt-packages.txt, with its pool path and SHA-256, for each base the image
+# starts from.
+# Usage: bash scripts/apt-debs.sh 20261124T000000Z
+#
+# The amd64 lists come from apt's own install plan in each pinned base image (the plain Ubuntu
+# base for the cpu images, the CUDA base for the gpu images), so each list is exactly the set
+# missing from that base. The arm64 list takes the same package versions as the amd64 cpu list
+# and reads their arm64 files from the same snapshot through apt multiarch
+# (dpkg --add-architecture arm64), so it runs on an x86-64 machine with no emulation; it fails
+# when a version has no arm64 file. The SHA-256 of each file comes from the snapshot's package
+# indexes, which apt checks against the archive's signed InRelease.
+# The snapshot service often answers 500, 502 or 503 for a while, so the index update is
+# retried for up to an hour.
+set -euo pipefail
+snapshot="$1"
+cd "$(dirname "$0")/.."
+engine=container/engine
+# ubuntu:24.04, the amd64 manifest of the index in the Dockerfile.
+cpu_base="ubuntu@sha256:b7521181b30c566b297c6b60a0a59124213353c05552c67c76285ffef2866486"
+gpu_base="nvidia/cuda:12.6.3-devel-ubuntu24.04@sha256:392c0df7b577ecae17a17f6ba7f2009c217bb4422f8431c053ae9af61a8c148a"
+
+# The script run inside a container of a base. Its first argument is closure or arm64.
+# closure: print "<pool path> <sha256> <name>=<version>" for every package apt installs for the
+#          pins (read from stdin), in apt's order.
+# arm64:   read a closure list from stdin and print the arm64 file of each of its packages.
+inner='
+set -euo pipefail
+mode="$1"
+input="$(cat)"
+rm -f /etc/apt/sources.list.d/cuda*.list
+printf "Acquire::https::snapshot.ubuntu.com::Verify-Peer \"false\";\nAcquire::Retries \"5\";\n" > /etc/apt/apt.conf.d/99-qcw
+printf "Types: deb\nURIs: https://snapshot.ubuntu.com/ubuntu/%s\nSuites: noble noble-updates noble-security\nComponents: main universe\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n" "$SNAPSHOT" > /etc/apt/sources.list.d/ubuntu.sources
+if [ "$mode" = arm64 ]; then dpkg --add-architecture arm64; fi
+attempt=1
+until apt-get update -qq >/dev/null 2>&1; do
+  if [ "$attempt" -ge 60 ]; then echo "the snapshot did not serve its indexes" >&2; exit 1; fi
+  echo "apt-get update failed (attempt $attempt); retrying in 60 s" >&2
+  attempt=$((attempt + 1)); sleep 60
+done
+# Filename and SHA-256 of one package version from the indexes, or nothing.
+file() { apt-cache show "$1" 2>/dev/null | awk "/^Filename:/ {f=\$2} /^SHA256:/ {s=\$2} /^$/ {if (f) exit} END {if (f && s) print f, s}"; }
+if [ "$mode" = closure ]; then
+  pins="$(printf "%s\n" "$input" | grep -v "^#" | grep .)"
+  plan="$(apt-get install -s -y --no-install-recommends $pins | sed -n "s/^Inst \([^ ]*\) \(\[[^]]*\] \)\?(\([^ ]*\) .*\[\([^]]*\)\])$/\1 \3 \4/p")"
+  [ -n "$plan" ] || { echo "apt plans no packages" >&2; exit 1; }
+  printf "%s\n" "$plan" | while read -r name version arch; do
+    found="$(file "$name:$arch=$version")"
+    [ -n "$found" ] || found="$(file "$name=$version")"
+    [ -n "$found" ] || { echo "no index entry for $name=$version ($arch)" >&2; exit 1; }
+    echo "$found $name=$version"
+  done
+  for pin in $pins; do
+    printf "%s\n" "$plan" | awk -v p="$pin" "\$1\"=\"\$2 == p {ok=1} END {exit !ok}" \
+      || dpkg-query -W -f="\${Package}=\${Version}\n" "${pin%%=*}" 2>/dev/null | grep -qx "$pin" \
+      || { echo "$pin is neither installed nor planned" >&2; exit 1; }
+  done
+else
+  printf "%s\n" "$input" | grep -v "^#" | while read -r path sha pin; do
+    case "$path" in
+      *_all.deb) echo "$path $sha $pin" ;;
+      *) found="$(file "${pin%%=*}:arm64=${pin#*=}")"
+         [ -n "$found" ] || { echo "no arm64 file for $pin" >&2; exit 1; }
+         echo "$found $pin" ;;
+    esac
+  done
+fi
+'
+
+header() {
+  echo "# The Ubuntu .deb files that container/engine/os-packages.sh installs on $1,"
+  echo "# from snapshot $snapshot of https://snapshot.ubuntu.com/ubuntu, in apt's install order:"
+  echo "# <pool path> <sha256> <package>=<version>. Written by scripts/apt-debs.sh from apt-packages.txt."
+}
+run() {  # run <base> <mode> < input
+  MSYS_NO_PATHCONV=1 docker run --rm -i --platform linux/amd64 --entrypoint "" \
+    -e SNAPSHOT="$snapshot" "$1" bash -c "$inner" inner "$2"
+}
+
+cpu="$(run "$cpu_base" closure < "$engine/apt-packages.txt")"
+gpu="$(run "$gpu_base" closure < "$engine/apt-packages.txt")"
+arm="$(printf '%s\n' "$cpu" | run "$cpu_base" arm64)"
+{ header "the plain Ubuntu base for amd64 (engine-cpu)"; printf '%s\n' "$cpu"; } > "$engine/apt-debs-cpu-amd64.txt"
+{ header "the CUDA base for amd64 (engine-gpu)"; printf '%s\n' "$gpu"; } > "$engine/apt-debs-gpu-amd64.txt"
+{ header "the plain Ubuntu base for arm64 (engine-cpu)"; printf '%s\n' "$arm"; } > "$engine/apt-debs-cpu-arm64.txt"
+wc -l "$engine"/apt-debs-*.txt

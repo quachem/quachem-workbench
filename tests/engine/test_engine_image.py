@@ -27,9 +27,11 @@ LOCKS = [ENGINE / name for name in ("build.lock", "requirements.lock", "test.loc
                                     *(f"{add_on}.lock" for add_on in ADD_ONS))]
 # The packages of the add-on layers that a job imports.
 ADD_ON_MODULES = ("openmm", "pdbfixer", "propka", "openforcefields", "ase", "spglib", "matplotlib")
-# The pinned Ubuntu packages of this machine's image (scripts/apt-versions.sh).
-APT = ENGINE / {"x86_64": "apt-packages.txt",
-                "aarch64": "apt-packages-arm64.txt"}[platform.machine()]
+# The pinned Ubuntu packages, and the .deb files that this image's base and architecture install
+# for them (scripts/apt-debs.sh).
+APT = ENGINE / "apt-packages.txt"
+ARCH = {"x86_64": "amd64", "aarch64": "arm64"}[platform.machine()]
+DEBS = ENGINE / f"apt-debs-{BASE}-{ARCH}.txt"
 PROPERTIES_COMMIT = "4eee5a430fb47eca5962f36fdcaf75c2b87e7ede"
 
 
@@ -143,14 +145,26 @@ def test_pyscf_properties_is_installed_from_the_pinned_commit_archive():
     assert direct["archive_info"]["hashes"]["sha256"]
 
 
+def _installed_deb_version(name: str) -> str:
+    return subprocess.run(["dpkg-query", "-W", "-f=${Version}", name],
+                          capture_output=True, text=True, check=True).stdout
+
+
 def test_installed_ubuntu_packages_match_the_pinned_versions():
     for line in APT.read_text(encoding="utf-8").splitlines():
         if not line.strip() or line.startswith("#"):
             continue
         name, pinned = line.strip().split("=", 1)
-        installed = subprocess.run(["dpkg-query", "-W", "-f=${Version}", name],
-                                   capture_output=True, text=True, check=True).stdout
-        assert installed == pinned, name
+        assert _installed_deb_version(name) == pinned, name
+
+
+def test_every_deb_file_listed_for_this_base_is_installed_at_its_version():
+    pins = [line.split()[2] for line in DEBS.read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.startswith("#")]
+    assert pins
+    for pin in pins:
+        name, listed = pin.split("=", 1)
+        assert _installed_deb_version(name) == listed, name
 
 
 def test_pip_is_the_version_from_the_pinned_ubuntu_wheel_package():

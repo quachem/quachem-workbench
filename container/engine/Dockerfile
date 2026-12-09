@@ -124,22 +124,22 @@ FROM gpu-unsupported AS cuda-arm64
 FROM cuda-${TARGETARCH} AS cuda
 
 # Both bases run the same operating-system step (container/engine/os-packages.sh): the pinned
-# Ubuntu packages, the qcw user and the runner's folders.
+# Ubuntu .deb files of that base (apt-debs-<base>-<arch>.txt), the qcw user and the runner's
+# folders.
 FROM ubuntu AS os-cpu
 ARG TARGETARCH
 ARG UBUNTU_SNAPSHOT
 RUN --mount=type=bind,source=container/engine/os-packages.sh,target=/tmp/os/os-packages.sh \
-    --mount=type=bind,source=container/engine/apt-packages.txt,target=/tmp/os/apt-packages.txt \
-    --mount=type=bind,source=container/engine/apt-packages-arm64.txt,target=/tmp/os/apt-packages-arm64.txt \
-    sh /tmp/os/os-packages.sh "${TARGETARCH}" /tmp/os "${UBUNTU_SNAPSHOT}"
+    --mount=type=bind,source=container/engine/apt-debs-cpu-amd64.txt,target=/tmp/os/apt-debs-cpu-amd64.txt \
+    --mount=type=bind,source=container/engine/apt-debs-cpu-arm64.txt,target=/tmp/os/apt-debs-cpu-arm64.txt \
+    sh /tmp/os/os-packages.sh cpu "${TARGETARCH}" /tmp/os "${UBUNTU_SNAPSHOT}"
 
 FROM cuda AS os-gpu
 ARG TARGETARCH
 ARG UBUNTU_SNAPSHOT
 RUN --mount=type=bind,source=container/engine/os-packages.sh,target=/tmp/os/os-packages.sh \
-    --mount=type=bind,source=container/engine/apt-packages.txt,target=/tmp/os/apt-packages.txt \
-    --mount=type=bind,source=container/engine/apt-packages-arm64.txt,target=/tmp/os/apt-packages-arm64.txt \
-    sh /tmp/os/os-packages.sh "${TARGETARCH}" /tmp/os "${UBUNTU_SNAPSHOT}"
+    --mount=type=bind,source=container/engine/apt-debs-gpu-amd64.txt,target=/tmp/os/apt-debs-gpu-amd64.txt \
+    sh /tmp/os/os-packages.sh gpu "${TARGETARCH}" /tmp/os "${UBUNTU_SNAPSHOT}"
 
 # The core packages. Every Python package is installed from a hashed lock without dependency
 # resolution, so pip installs exactly the listed files and nothing else. pip check confirms the

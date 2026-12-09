@@ -36,7 +36,21 @@ ca-certificates=20260816ubuntu0.24.04.2   (Architecture: all)
 
 These are the same versions as `container/engine/apt-packages.txt` for amd64.
 
-The snapshot service redirects HTTP to HTTPS. The plain Ubuntu base image has no CA certificates, so apt cannot verify the server's TLS certificate until `ca-certificates` is installed ("No system certificates available"). The image's apt configuration turns off TLS peer verification for `snapshot.ubuntu.com` only, for the one install step, and removes that setting afterwards. apt still checks the archive's signature on `InRelease` with the Ubuntu archive keyring and each package's SHA-256 from the signed indexes, which is the same integrity check apt makes over plain HTTP.
+The snapshot service redirects HTTP to HTTPS, and the plain Ubuntu base image has no CA certificates until `ca-certificates` is installed ("No system certificates available").
+
+On 9 December 2026 the snapshot service answered 500, 502 or 503 to most requests for hours, and CI failed on both architectures even with apt retrying each file eight times and the index update five times. A sample from this machine:
+
+```text
+$ for i in 1 2 3 4 5; do curl -sS -o /dev/null -w "%{http_code} " .../dists/noble/InRelease; curl -sS -o /dev/null -w "%{http_code}
+" .../dists/noble-updates/main/binary-amd64/Packages.gz; done
+500 502
+200 503
+200 502
+200 502
+200 500
+```
+
+The build therefore reads no package index. `scripts/apt-debs.sh` writes the exact `.deb` files of each base's install with their SHA-256 from the snapshot's signed indexes (`container/engine/apt-debs-*.txt`), and `container/engine/os-packages.sh` downloads each file from the snapshot's pool, Launchpad (`https://launchpad.net/ubuntu/+archive/primary/+files/<file>`, which serves both amd64 and arm64 files) or the live archive's pool, and `apt-helper` refuses any file whose SHA-256 differs. TLS peer verification is off for the snapshot and Launchpad hosts during that step only, and the pinned SHA-256 carries the integrity check.
 
 ## Python packages for aarch64
 
