@@ -128,3 +128,24 @@ def test_unconverged_states_fail_the_job_and_keep_the_converged_ones():
     # tests/unit/test_runner_excited.py checks a block that keeps some states.
     assert caught.value.partial_excited_states.states == ()
     assert any("max_cycle" in t or "TDA" in t for t in caught.value.suggestions)
+
+
+# Retrying unconverged states (runner/excited.py, retry_steps). The default step of
+# formaldehyde needs more than 6 Davidson iterations; with max_cycle 6 it converges on the
+# first retry (18 iterations), and with max_cycle 5 only on the second (15 iterations and 13
+# roots). Measured on the CPU, PySCF 2.15.1, 2026-12-09.
+
+def test_a_step_that_does_not_converge_in_6_iterations_converges_when_retried_with_18(cam_tddft):
+    r = excited_states(FORMALDEHYDE, step(max_cycle=6), "cpu", "cpu", None, None, None)
+    assert [(x.max_cycle, x.states_computed, x.converged) for x in r.retries] == [(18, 8, True)]
+    assert [s.energy_ev for s in r.states] == pytest.approx(
+        [s.energy_ev for s in cam_tddft.states], abs=1e-4)
+
+
+def test_a_step_that_needs_more_roots_converges_on_the_second_retry_and_reports_five(cam_tddft):
+    r = excited_states(FORMALDEHYDE, step(max_cycle=5), "cpu", "cpu", None, None, None)
+    assert [(x.max_cycle, x.states_computed, x.converged) for x in r.retries] == [
+        (15, 8, False), (15, 13, True)]
+    assert len(r.states) == 5
+    assert [s.energy_ev for s in r.states] == pytest.approx(
+        [s.energy_ev for s in cam_tddft.states], abs=1e-4)

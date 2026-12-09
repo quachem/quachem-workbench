@@ -19,6 +19,10 @@
 #                      assume that each listed state is the lowest of its representation not
 #                      listed before it, as in QUESTDB; a TD-DFT calculation that orders them
 #                      differently shows as a difference (validation/uvvis.py, MATCHING_NOTE).
+# tddft_index          The state's position within its representation in the method's own
+#                      order, when the method places a state of another character that the
+#                      reference does not list below it; tddft_index_note gives the orbital
+#                      character that shows it (cyclopropene 1B1 with B3LYP and PBE0).
 # label                QUESTDB's state, its excitation type and its valence or Rydberg nature.
 # source               The QUESTDB XYZ file of the case's structure. The coordinates in SI
 #                      section S7 (CC3(full)/aug-cc-pVTZ, bohr) agree with these files to 1.3e-6
@@ -41,6 +45,11 @@
 #   CAM-B3LYP (6.885) for the same state, so it is taken as a misprint and left out.
 # - Ethylene 1B1u with PBE0: Table S6 prints 5.507 eV, 1.9 eV below B3LYP (7.385) and CAM-B3LYP
 #   (7.462), so it is taken as a misprint and left out.
+# - Diazirine 2A1 n-3p with PBE0: Table S6 prints 7.723 eV and Table S12 f = 0.110. The workbench's
+#   A1 state (HOMO to LUMO+3, f = 0.1095) is at 7.754 eV, and its dark A2 n-3p state (HOMO to
+#   LUMO+2) at 7.7231 eV; a frozen core and the (99, 590) grid move both by 0.0003 eV or less,
+#   and the B3LYP and CAM-B3LYP 2A1 values agree to 0.0005 eV. Table S6's value is taken as the
+#   A2 state's energy and left out (docs/evidence/2026-12-09-uv-vis-davidson-space).
 
 [[case]]
 id = "formaldehyde"
@@ -440,13 +449,8 @@ label = "1B2 n-3s (Rydberg)"
 energy_ev = 7.005
 oscillator_strength = 0.002
 
-[[case.state]]
-method = "pbe0"
-irrep = 'A1'
-index = 1
-label = "2A1 n-3p (Rydberg)"
-energy_ev = 7.723
-oscillator_strength = 0.110
+# pbe0 2A1 n-3p (Rydberg): left out, Table S6 prints 7.723 eV, the energy of the dark A2 n-3p
+# state (see header)
 
 [[case.state]]
 method = "cam-b3lyp"
@@ -568,6 +572,8 @@ source = "quest/xyz/cyclopropene.xyz"
 method = "b3lyp"
 irrep = 'B1'
 index = 1
+tddft_index = 2
+tddft_index_note = "B3LYP places a pi-3s Rydberg B1 state (HOMO to LUMO+1, a diffuse virtual orbital) below the sigma-pi* state (HOMO-1 to LUMO, the compact pi* orbital); QUESTDB and the reference list only the sigma-pi* state, so it is the second B1 state of this method (docs/evidence/2026-12-09-uv-vis-davidson-space)"
 label = "1B1 sigma-pi* (valence)"
 energy_ev = 6.363
 oscillator_strength = 0.004
@@ -584,6 +590,8 @@ oscillator_strength = 0.064
 method = "pbe0"
 irrep = 'B1'
 index = 1
+tddft_index = 2
+tddft_index_note = "PBE0 places a pi-3s Rydberg B1 state (HOMO to LUMO+1, a diffuse virtual orbital) below the sigma-pi* state (HOMO-1 to LUMO, the compact pi* orbital); QUESTDB and the reference list only the sigma-pi* state, so it is the second B1 state of this method (docs/evidence/2026-12-09-uv-vis-davidson-space)"
 label = "1B1 sigma-pi* (valence)"
 energy_ev = 6.462
 oscillator_strength = 0.004

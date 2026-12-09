@@ -2445,6 +2445,11 @@ export interface components {
             method: string;
             /** Molecule Hash */
             molecule_hash: string;
+            /**
+             * Retries
+             * @default []
+             */
+            retries: components["schemas"]["ExcitedStatesRetry"][];
             /** @description None: gas phase. */
             solvation: components["schemas"]["Solvation"] | null;
             /** States */
@@ -2461,6 +2466,38 @@ export interface components {
              * @description Extra states that did not converge and were dropped.
              */
             unconverged_extra_states: number;
+        };
+        /**
+         * ExcitedStatesRetry
+         * @description One more run of a spin's excited states after a reported state did not converge
+         *     (runner/excited.py; docs/decisions.md, "Retrying unconverged excited states").
+         */
+        ExcitedStatesRetry: {
+            /**
+             * Converged
+             * @description True when every reported state converged.
+             */
+            converged: boolean;
+            /**
+             * Max Cycle
+             * @description The Davidson iterations this run allowed.
+             */
+            max_cycle: number;
+            /**
+             * Spin
+             * @enum {string}
+             */
+            spin: "singlet" | "triplet";
+            /**
+             * States Computed
+             * @description The roots this run computed.
+             */
+            states_computed: number;
+            /**
+             * Unconverged States
+             * @description Reported states that still did not converge in this run.
+             */
+            unconverged_states: number;
         };
         /** ExportOut */
         ExportOut: {
