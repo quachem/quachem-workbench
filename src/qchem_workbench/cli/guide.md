@@ -67,8 +67,7 @@ mf = scf.RHF(mol).run()
 qcw.report_energy(mf.e_tot, label="SCF energy", method="HF/def2-SVP")
 qcw.report_value("SCF converged", bool(mf.converged))
 with open("energy.txt", "w", encoding="utf-8") as out:  # an output file of the job
-    out.write(f"{mf.e_tot:.10f}
-")
+    out.write(f"{mf.e_tot:.10f}\n")
 ```
 
 The job file, job.toml, names the script and the structure. A script that needs no structure leaves out the [[molecule]] table, and other files the script reads go in inputs, which it opens with qcw.input_path(name):
@@ -93,7 +92,7 @@ qcw scripts templates --write single-point --out single_point.py --json
 qcw run job.toml --out results/water --json
 ```
 
-Every script an agent submits waits for the researcher's approval while the approval of agent scripts is on, which is the default; only the researcher can turn it off, in the workbench window. The researcher reads the whole script and its input files before approving it. So `qcw run` stops at once with exit code 9 and the `approval` block that the section "Approval" describes. Tell the researcher, then follow the job and read its result:
+Set your actor label with QCW_ACTOR or --actor, as for any job, so the researcher sees which agent submitted the script. Every script an agent submits waits for the researcher's approval while the approval of agent scripts is on, which is the default; only the researcher can turn it off, in the workbench window. The researcher reads the whole script and its input files before approving it. So `qcw run` stops at once with exit code 9 and the `approval` block that the section "Approval" describes. Tell the researcher, then follow the job and read its result:
 
 ```
 qcw jobs wait JOB_ID --wait-for-approval --timeout 3600 --json

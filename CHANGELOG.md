@@ -2,6 +2,22 @@
 
 Each release has one entry, newest first, written from its GitHub release notes. The steps for a release are in [RELEASING.md](RELEASING.md).
 
+## Unreleased
+
+### What changed
+
+- You can run your own PySCF script as a job from the New job form (a CodeMirror editor with four starter templates), a job file's `[script]` table or `POST /submissions`. The script runs in the engine image with no network, a read-only job folder and a time limit, reports energies, structures and values through the `qcw_script` helper, and its result lists its output files and records the script's SHA-256 and every installed package. Every script result carries the label "Computed by your script" and the note "Your own scripts are unvalidated. Please check your work." Guide: `docs/guides/script-jobs.md`. Tests: `tests/unit/test_runner_script.py`, `tests/unit/test_api_scripts.py`, `tests/unit/test_cli_scripts.py`, `tests/unit/test_jobscript.py` and `tests/invariants/test_invariants.py`.
+- Every script an agent submits waits for your approval, and the approval shows the whole script. You can turn that off in Settings or with "Don't ask again for scripts from my agents" beside Approve; no agent can turn it off. Settings can also switch script jobs off, and an administrator's policy file can switch them off or require the approval. Tests: `tests/unit/test_script_approval.py`, `tests/unit/test_script_switch.py` and `web/app/src/screens/ApprovalsScreen.test.tsx`.
+- `qcw jobs result`, `qcw jobs files`, `qcw jobs script` and `qcw scripts templates` read a script job's values, files and script and the templates, each with `--json`.
+
+### Behaviour changes
+
+- In non-interactive mode, `qcw run` and `qcw jobs wait` now exit 9 once every job they follow waits for approval, with an `approval` block in the JSON document, where they waited before. Give `--wait-for-approval` to keep waiting. Tests: `tests/unit/test_cli_run.py`.
+
+### Upgrading
+
+- Run `qcw engine build`, because the engine image now includes the `qcw_script` helper and the script runner (`tests/invariants/test_engine_version.py`).
+
 ## 0.5.0 (early preview)
 
 Quachem Workbench 0.5.0 gives the app its name, logo and a new design, runs Slurm jobs on clusters that use Pyxis and enroot, adds zoom and pan to the spectrum charts, and fixes slow cluster sign-ins and job memory on Slurm. It needs a new engine image: run `qcw engine build`. [Release notes on GitHub](https://github.com/quachem/quachem-workbench/releases/tag/v0.5.0).

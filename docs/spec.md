@@ -25,6 +25,8 @@ The first version supports four jobs:
 3. **Geometry and properties for a paper.** A chemist optimises a molecule and exports the coordinates, the energy, the dipole moment and the frontier orbital energies, together with a generated methods paragraph that states the engine version, method, basis set and settings.
 4. **Scripted batch runs.** A computational chemist runs one declarative input over a set of molecules from the command line and gets machine-readable results, each with full provenance.
 
+A researcher, or an agent working for them, can also run their own PySCF script as a job, with the same queues, approvals, targets and provenance as a preset calculation (design: `docs/superpowers/specs/2026-12-03-custom-script-jobs-design.md`; decisions: `docs/decisions.md`, "Script jobs").
+
 ## 3. Delivery and compute
 
 The workbench is a local web app: a Python package that a researcher installs on their own computer, which serves a browser interface on a local address. Molecules and results stay on the researcher's machine and their own compute accounts.
@@ -163,7 +165,7 @@ The workbench is one Python package plus one container image.
 | Component | Runs in | Responsibility |
 |---|---|---|
 | `core` | app and container | Data models, the declarative input format and its validation, and the defaults resolver that expands every unspecified setting into an explicit value. |
-| `runner` | container only | Executes one job bundle with PySCF or GPU4PySCF and writes the result and raw engine output to the bundle's output folder. It makes no network calls. |
+| `runner` | container only | Executes one job bundle with PySCF or GPU4PySCF, or runs a script job's script as a child process, and writes the result and raw engine output to the bundle's output folder. It makes no network calls. |
 | `executors` | app | Local, SSH and Slurm-over-SSH executors behind one interface (submit, status, cancel, stage-in, stage-out). |
 | `jobs` | app | The job state machine, queues, schedules, run windows and dependencies, polling, and reconciliation after reconnecting. |
 | `service` | app | The background service that hosts `jobs` and `api`, runs without the browser open, starts with the computer, prevents sleep while jobs are queued or running, and sends notifications. |
@@ -190,7 +192,7 @@ The command line is built so an agent can use it reliably:
 Agents get the same safeguards as people:
 
 - **Authentication stays with the researcher.** Password and Duo prompts appear in the workbench window and as a desktop notification, and never on the command line. A command that is waiting for authentication reports that it is waiting and what for.
-- **Approval for compute.** Jobs submitted from the command line wait for the researcher's approval in the interface when they exceed limits the researcher sets in settings, such as cluster jobs or estimated run time. This protects against mistakes. An agent with full shell access could change those settings itself, which is a documented limit.
+- **Approval for compute.** Jobs submitted from the command line wait for the researcher's approval in the interface when they exceed limits the researcher sets in settings, such as cluster jobs or estimated run time. This protects against mistakes. An agent with full shell access could change those settings itself, which is a documented limit. Every script job that an agent submits waits for approval while the setting for agent scripts is on, its default; only the researcher's browser session can turn that setting off, and an administrator's policy file can require it.
 - **Recorded actor.** Every edit and job records which route made it (interface or command line) and, when the caller supplies one, an actor label such as the agent's name. The methods paragraph and the export state when an agent submitted the work.
 - **Same chemistry checks.** Command-line output includes the same warnings, provisional-default labels and "not a minimum" markings as the interface.
 - **Data handling notice.** The agent guide states that a cloud-hosted agent sends the molecules and results it reads to its model provider, so researchers with unpublished or restricted work can choose a local model.
@@ -202,13 +204,14 @@ All records are versioned JSON validated by schemas generated from the Python mo
 - **Project:** a named folder that holds molecules, jobs, job sets and results.
 - **Molecule:** an immutable structure (elements, 3D coordinates, charge, spin multiplicity and optional bonds) with a content hash. Editing a molecule creates a new molecule that records its parent, so a result always points at the exact structure it used.
 - **Calculation:** the method, basis set, task (single point, optimisation, frequencies, or optimisation then frequencies) and settings. The declarative input file states a calculation and one or more molecules.
-- **Job:** one calculation on one molecule, sent to one compute target. It holds its state history, each entry timestamped, and its state only moves forward.
+- **Script job:** the researcher's own PySCF script with its name, text and SHA-256, its input files with their sizes and SHA-256, the device and a time limit. The job record carries the script text, and the input files are written once into the job folder.
+- **Job:** one calculation on one molecule, or one script job with at most one molecule, sent to one compute target. It holds its state history, each entry timestamped, and its state only moves forward.
 - **Job set:** a named group of jobs, such as the isomers of job 2 or the molecules of a batch run, with the comparison it produces.
-- **Result:** the outputs of one job (energies, geometry, frequencies and intensities, dipole moment about the centre of mass, orbital energies, thermochemistry, convergence information) plus its provenance. A result is never modified after it is written.
+- **Result:** the outputs of one job (energies, geometry, frequencies and intensities, dipole moment about the centre of mass, orbital energies, thermochemistry, convergence information) plus its provenance. A script job's result is a separate record with `kind = "script"`: the script's exit code, the energies, structures and values it reported through `qcw_script`, the files it wrote with their sizes and SHA-256, and warnings for reports the runner could not read. A result is never modified after it is written.
 
 ### Provenance
 
-Every result records enough to reproduce it: the workbench version; the PySCF, GPU4PySCF, Libxc and other engine package versions; the container image digest; whether it ran on GPU or CPU, with the GPU model and driver version; the fully resolved settings, including every default that was applied; the hash of the input molecule; the compute target's name (never credentials); and start and end times. A result of an optimisation also lists each optimisation step with its energy and gradient norms, whether or not the optimisation converged; nothing in the result depends on the progress file `output/progress.jsonl`. The generated methods paragraph and the citation list are built from these fields and from whether the result includes thermochemistry, so the paragraph states thermochemical corrections only for a result that has them.
+Every result records enough to reproduce it: the workbench version; the PySCF, GPU4PySCF, Libxc and other engine package versions; the container image digest; whether it ran on GPU or CPU, with the GPU model and driver version; the fully resolved settings, including every default that was applied; the hash of the input molecule; the compute target's name (never credentials); and start and end times. A result of an optimisation also lists each optimisation step with its energy and gradient norms, whether or not the optimisation converged; nothing in the result depends on the progress file `output/progress.jsonl`. The generated methods paragraph and the citation list are built from these fields and from whether the result includes thermochemistry, so the paragraph states thermochemical corrections only for a result that has them. A script result records instead the SHA-256 of the script and of each input file, every Python package installed in the image with its version, the Python version, the time limit and that the job had no network, beside the image, engine versions, patches, device, target, route, actor and times; it carries the label "Computed by your script", and its methods sentence names the script and its hash, never a workbench method.
 
 ### Chemistry defaults
 
@@ -242,7 +245,7 @@ The runner and the job manager handle the failures that real use will meet:
 
 Version 1 includes the four jobs in section 2, the full molecule input and 3D editing in section 4, and the three executors in section 3, for closed-shell organic molecules in the gas phase with the methods in section 4's defaults table.
 
-Version 1.0 also includes UV-Vis spectra, NMR chemical shifts and transition-state searches (the design is in `docs/superpowers/specs/2026-11-28-spectroscopy-and-transition-states-design.md`). UV-Vis spectra are built; NMR and transition-state searches are not built yet. Each ships when it works, with its validation tier queued, and the workbench marks its results as unvalidated until that tier's report is published (section 6, "Validation status"). Version 1 leaves out open-shell systems. It accepts closed-shell molecules with metals and marks them as unvalidated. Molecular dynamics, docking and proteins come after version 1.0.
+Version 1.0 also includes UV-Vis spectra, NMR chemical shifts and transition-state searches (the design is in `docs/superpowers/specs/2026-11-28-spectroscopy-and-transition-states-design.md`). Version 1.0 also runs the researcher's own PySCF scripts as jobs. UV-Vis spectra and script jobs are built; NMR and transition-state searches are not built yet. Each ships when it works, with its validation tier queued, and the workbench marks its results as unvalidated until that tier's report is published (section 6, "Validation status"). Version 1 leaves out open-shell systems. It accepts closed-shell molecules with metals and marks them as unvalidated. Molecular dynamics, docking and proteins come after version 1.0.
 
 Ground-state solvent models are planned for version 1.1. The UV-Vis step can already use IEF-PCM, which is marked as unvalidated. Version 1 computes every ground-state result in the gas phase, and the interface, exported results and generated methods paragraph label each result as a gas-phase value. This matters most for job 2, because the relative stability of tautomers can change between the gas phase and solution.
 
@@ -332,6 +335,12 @@ The invariants suite holds one test per guarantee, named in plain English:
 - Every edit and job records the route that made it.
 - A job with an agent actor label never runs through an automation host.
 - The app runs only whitelisted commands on an automation host.
+- A script submitted with an actor label never starts before the researcher approves it.
+- An agent can never switch off the approval of its own scripts.
+- While script jobs are switched off, no script job is accepted or started.
+- A script job's download serves only the files its result lists and never follows a link.
+- A script result is always shown with the label Computed by your script.
+- A script job's energies never appear in a job set's energy ranking.
 
 ## 8. Licences
 
