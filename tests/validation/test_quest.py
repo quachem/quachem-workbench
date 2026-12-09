@@ -127,8 +127,9 @@ def fake_run_quest(make_result):
                 return JobOutcome(spec, "failed", Path("failed-job"), None,
                                   {"reason": "ground_state_unstable", "message": "Unstable."})
             states = [_state(k, spin, label, e) for k, (label, e) in enumerate(given[spin], 1)]
-            block = excited_block(spec.molecule, states).model_copy(update={"device": "gpu"})
-            result = make_result(-114.0, method="hf", basis="def2-svp", device="gpu",
+            device = dict(spec.calculation)["device"]
+            block = excited_block(spec.molecule, states).model_copy(update={"device": device})
+            result = make_result(-114.0, method="hf", basis="def2-svp", device=device,
                                  molecule=spec.molecule)
             return JobOutcome(spec, "completed", Path("completed-job"),
                               result.model_copy(update={"excited_states": block}), None)
@@ -431,3 +432,24 @@ def test_the_report_states_tier_b_deviations_by_kind_and_lists_every_state(fake_
     assert "Left out: ethylene (D2h). Its labels use another frame." in text
     assert "Outside the tier, because their point groups are not abelian" in text
     assert "| formaldehyde | ^1A_1 | valence singlets | 9.000 | 9.300 | +0.300 | not safe |" in text
+
+
+def test_tier_b_runs_on_the_gpu_by_default_and_records_the_device_its_jobs_ran_on(
+        fake_run_quest):
+    section = _run(fake_run_quest(singlet=[("A2", 4.2)], triplet=[("A2", 3.4)]))
+    assert section["device"] == "gpu"
+    assert section["plans"][0]["devices_used"] == ["gpu"]
+
+
+def test_tier_b_with_device_cpu_runs_every_job_on_the_cpu_under_labels_that_name_it(
+        fake_run_quest):
+    specs = []
+    run = fake_run_quest(singlet=[("A2", 4.2)], triplet=[("A2", 3.4)])
+    section = _run(lambda spec: specs.append(spec) or run(spec), device="cpu")
+    on_gpu = _run(run)
+    assert [s.label for s in specs] == ["formaldehyde cam-b3lyp def2-tzvp singlet cpu",
+                                        "formaldehyde cam-b3lyp def2-tzvp triplet cpu"]
+    assert {dict(s.calculation)["device"] for s in specs} == {"cpu"}
+    assert section["device"] == "cpu"
+    assert section["plans"][0]["devices_used"] == ["cpu"]
+    assert section["plans"][0]["stats"] == on_gpu["plans"][0]["stats"]

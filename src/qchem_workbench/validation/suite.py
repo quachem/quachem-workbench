@@ -230,12 +230,14 @@ def _run_c(profile, fetcher, runner, molecules) -> dict:
 
 
 def _run_uvvis(profile, fetcher, runner, sources, a0_entries, a1_entries, b_entries,
-               c_entries) -> dict:
+               c_entries, device: str | None = None) -> dict:
     """The UV-Vis tier: A0 (CPU against GPU), A1 (Sarkar et al. 2021), B (QUESTDB) and C
     (measured band maxima, Jacquemin et al. 2009). A section that fails to load or run keeps its
-    error and the other sections still run. Tier C runs when the profile names its molecules
-    (None or a list), and says so when the data file has none yet."""
+    error and the other sections still run. ``device`` (run --uv-vis-device) runs tiers A1, B
+    and C on that device; tier A0 always runs on both. Tier C runs when the profile names its
+    molecules (None or a list), and says so when the data file has none yet."""
     section: dict = {}
+    pinned = {} if device is None else {"device": device}
     methods = (list(UV_VIS_METHODS) if profile.uv_vis_a0_methods is None
                else list(profile.uv_vis_a0_methods))
     try:
@@ -252,11 +254,12 @@ def _run_uvvis(profile, fetcher, runner, sources, a0_entries, a1_entries, b_entr
                          "error": _failed(error)["error"]}
     try:
         if a1_entries is None:
-            section["a1"] = run_uvvis_a1(runner.run, None)
+            section["a1"] = run_uvvis_a1(runner.run, None, **pinned)
             section["a1"]["skipped_cases"] = list(profile.uv_vis_a1_cases or [])
         else:
             section["a1"] = run_uvvis_a1(runner.run,
-                                         read_a1_cases(a1_entries, sources, fetcher.file))
+                                         read_a1_cases(a1_entries, sources, fetcher.file),
+                                         **pinned)
     except (FetchError, ChecksumMismatch, JobRunError):
         raise
     except Exception as error:
@@ -271,14 +274,15 @@ def _run_uvvis(profile, fetcher, runner, sources, a0_entries, a1_entries, b_entr
             included = [e for e in b_entries if e.id not in data.excluded]
             section["b"] = run_uvvis_b(
                 runner.run, read_quest_molecules(included, sources, fetcher.file), methods,
-                bases, data, left_out=[e for e in b_entries if e.id in data.excluded])
+                bases, data, left_out=[e for e in b_entries if e.id in data.excluded],
+                **pinned)
     except (FetchError, ChecksumMismatch, JobRunError):
         raise
     except Exception as error:
         section["b"] = {"plans": [], "error": _failed(error)["error"]}
     try:
         if profile.uv_vis_c != ():
-            section["c"] = run_uvvis_c(runner.run, c_entries)
+            section["c"] = run_uvvis_c(runner.run, c_entries, device=device)
     except (FetchError, ChecksumMismatch, JobRunError):
         raise
     except Exception as error:
@@ -308,11 +312,12 @@ def _compute(job_times: dict, job_names: dict | None = None) -> dict | None:
 
 def run_profile(profile: Profile, fetcher: Fetcher, runner: QcwRunner,
                 tiers: tuple[str, ...], parallel: int = 1,
-                log=print) -> dict:
+                log=print, uv_vis_device: str | None = None) -> dict:
     """Run the tiers in order. A profile that names unknown molecules or cases is rejected
     before any job runs. A tier that fails to load or run becomes a section with ``failed``
     and its reason; the other tiers still run. With ``parallel`` above 1 the jobs run that many
-    at a time, in waves (validation/parallel.py), and the results are the same."""
+    at a time, in waves (validation/parallel.py), and the results are the same.
+    ``uv_vis_device`` runs UV-Vis tiers A1, B and C on that device instead of their default."""
     sources = load_sources()
     datasets = load_datasets()
     a0_molecules = a0_cases = c_molecules = uv_a0 = uv_a1 = uv_b = uv_c = None
@@ -351,7 +356,7 @@ def run_profile(profile: Profile, fetcher: Fetcher, runner: QcwRunner,
         if "uv-vis" in tiers:
             sections["uv-vis"] = _guarded(
                 lambda: _run_uvvis(profile, fetcher, runner, sources, uv_a0, uv_a1, uv_b,
-                                   uv_c), _failed)
+                                   uv_c, uv_vis_device), _failed)
         return sections
 
     results["tiers"] = run_in_waves(compute, runner, parallel, log=log)

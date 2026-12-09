@@ -369,11 +369,26 @@ def _a0(section: dict) -> list[str]:
     return lines
 
 
+_DEVICE_NAMES = {"cpu": "the CPU", "gpu": "the GPU"}
+
+
+def _device_sentence(tier: str, section: dict) -> list[str]:
+    """Which device a UV-Vis tier's jobs ran on, from their provenance (run --uv-vis-device
+    moves tiers A1, B and C to the CPU)."""
+    used = section.get("devices_used")
+    if not used:  # no job ran, or results written before the tiers recorded it
+        return []
+    names = " and ".join(_DEVICE_NAMES.get(d, d) for d in used)
+    return [f"{tier} ran on {names}, as each job's provenance records.", ""]
+
+
 def _uvvis(section: dict, pilot: dict | None = None) -> list[str]:
     lines = []
     a0 = section.get("a0") or {}
     tol = a0.get("tolerances", {})
-    lines += ["## UV-Vis, tier A0: CPU against GPU", ""]
+    lines += ["## UV-Vis, tier A0: CPU against GPU", "",
+              "Tier A0 runs every job on the CPU and on the GPU and compares them. It is the "
+              "evidence that a tier run on either device gives the same states.", ""]
     if "tolerance_source" in a0:
         lines += [f"Tolerances ({a0['tolerance_source']}): {tol['energy_ev']:g} eV per state "
                   f"energy and {tol['oscillator_strength']:g} per oscillator strength between "
@@ -407,6 +422,7 @@ def _uvvis(section: dict, pilot: dict | None = None) -> list[str]:
                   f"version: {s['reason']}.", ""]
     a1 = section.get("a1") or {}
     lines += ["## UV-Vis, tier A1: published TDDFT excitations", ""]
+    lines += _device_sentence("Tier A1", a1)
     if "tolerance_source" in a1:
         tol = a1["tolerances"]
         lines += ["The reference is Sarkar et al., J. Chem. Theory Comput. 2021, 17, 1117-1132: "
@@ -468,6 +484,7 @@ def _uvvis_c(c: dict) -> list[str]:
     lines = ["## UV-Vis, tier C: measured band maxima in solution", ""]
     if "error" in c:
         return lines + [f"The section failed: {c['error']}", ""]
+    lines += _device_sentence("Tier C", c)
     lines += ["The reference values are the measured band maxima of the experimental set of "
               "Jacquemin et al., J. Chem. Theory Comput. 2009, 5, 2420, each with its primary "
               "reference; the paper's TD-DFT values are not used. The tier reports deviations "
@@ -513,6 +530,9 @@ def _uvvis_b(b: dict | None, pilot: dict | None = None) -> list[str]:
         return lines + ["No tier B molecule ran in this profile.", ""]
     if "error" in b:
         return lines + [f"The section failed: {b['error']}", ""]
+    used = sorted({d for plan in b["plans"] for d in plan.get("devices_used", [])})
+    if "device" in b:
+        lines += _device_sentence("Tier B", {"devices_used": used or b.get("devices_used", [])})
     lines += ["The reference is QUESTDB's theoretical best estimate in aug-cc-pVTZ (TBE/AVTZ) at "
               "QUESTDB's CC3/aug-cc-pVTZ structures. The tier reports deviations by kind of "
               "state and has no pass or fail.", "", b["matching_note"], "", b["category_note"],
