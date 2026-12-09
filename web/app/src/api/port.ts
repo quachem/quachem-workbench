@@ -332,4 +332,5 @@ export const NOT_USED: Record<string, string> = {
   "get /api/v1/jobs/{job_id}/files": "Task 20 of the script jobs plan adds this call to the interface's API port",
   "get /api/v1/jobs/{job_id}/files/{path}": "Task 20 of the script jobs plan adds this call to the interface's API port",
   "get /api/v1/jobs/{job_id}/script": "Task 20 of the script jobs plan adds this call to the interface's API port",
+  "get /api/v1/script-templates": "Task 20 of the script jobs plan adds this call to the interface's API port",
 };

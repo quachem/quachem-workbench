@@ -21,6 +21,7 @@ CLI_FOR = {
     "GET /api/v1/jobs/{job_id}/files": "qcw jobs files",
     "GET /api/v1/jobs/{job_id}/files/{path}": "qcw jobs files",
     "GET /api/v1/jobs/{job_id}/script": "qcw jobs script",
+    "GET /api/v1/script-templates": "qcw scripts templates",
     "GET /api/v1/jobs/{job_id}/scale-factors": "qcw jobs scale-factors",
     "GET /api/v1/jobs/{job_id}/ir-annotations": "qcw jobs result",
     "PUT /api/v1/jobs/{job_id}/ir-annotations": "qcw jobs peaks",

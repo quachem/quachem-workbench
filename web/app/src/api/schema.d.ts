@@ -1100,6 +1100,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/script-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Script Templates
+         * @description The starter templates for a script job, in the order of the presets: single point,
+         *     optimisation, optimisation with frequencies and UV-Vis. Each is a PySCF script that reads
+         *     the job's structure and reports through qcw_script; its method and basis set are
+         *     examples.
+         */
+        get: operations["script_templates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/service": {
         parameters: {
             query?: never;
@@ -4633,6 +4656,35 @@ export interface components {
              * @enum {string}
              */
             script_jobs: "on" | "off" | "off_by_policy";
+        };
+        /**
+         * ScriptTemplateOut
+         * @description A starter template for a script job, made from a preset (script_templates/).
+         */
+        ScriptTemplateOut: {
+            /** Description */
+            description: string;
+            /**
+             * Device
+             * @enum {string}
+             */
+            device: "cpu" | "gpu";
+            /**
+             * File Name
+             * @description The name the template is saved under, such as single_point.py.
+             */
+            file_name: string;
+            /** Id */
+            id: string;
+            /**
+             * Needs Structure
+             * @description True when the script reads the job's structure, so the job needs a molecule.
+             */
+            needs_structure: boolean;
+            /** Text */
+            text: string;
+            /** Title */
+            title: string;
         };
         /** ServiceOut */
         ServiceOut: {
@@ -11080,6 +11132,76 @@ export interface operations {
             };
             /** @description The operation is not possible in the current state, or the project already exists. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    script_templates: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScriptTemplateOut"][];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

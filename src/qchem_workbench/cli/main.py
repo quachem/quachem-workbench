@@ -62,6 +62,7 @@ from . import (
     job_cmds,
     molecule_cmds,
     project_cmds,
+    script_cmds,
     service_cmds,
     start_cmd,
 )
@@ -179,6 +180,7 @@ molecule_cmds.register(app)
 job_cmds.register(app)
 admin_cmds.register(app)
 edit_cmds.register(app)
+script_cmds.register(app)
 
 
 def make_executor(image: str):

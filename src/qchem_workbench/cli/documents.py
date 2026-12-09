@@ -23,6 +23,7 @@ from ..api.models import (
     ProjectOut,
     ScaleFactorOut,
     ScriptOut,
+    ScriptTemplateOut,
     ServiceOut,
     SetOut,
     SpectrumMatchRow,
@@ -135,6 +136,9 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
     _document("qcw.files.v1", job_id=(str, ...), folder=(str, ...),
               files=(list[OutputFileOut], ...)),
     _document("qcw.script.v1", script=(ScriptOut, ...)),
+    # The starter templates; with --write, written names the file the chosen one went to.
+    _document("qcw.templates.v1", templates=(list[ScriptTemplateOut], ...),
+              written=(str | None, None)),
     _document("qcw.ir-annotations.v1", job_id=(str, ...), annotations=(IrAnnotations, ...)),
     _document("qcw.uv-vis-annotations.v1", job_id=(str, ...),
               annotations=(UvVisAnnotations, ...)),

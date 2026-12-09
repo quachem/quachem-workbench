@@ -98,6 +98,7 @@ ROUTES = {
     "GET /api/v1/jobs/{job_id}/files": NO_INPUT | {404, 409},
     "GET /api/v1/jobs/{job_id}/files/{path}": NO_INPUT | {404, 409},
     "GET /api/v1/jobs/{job_id}/script": NO_INPUT | {404, 409},
+    "GET /api/v1/script-templates": NO_INPUT,
     "GET /api/v1/jobs/{job_id}/scale-factors": NO_INPUT | {404, 409},
     "GET /api/v1/jobs/{job_id}/ir-annotations": NO_INPUT | {404},
     "PUT /api/v1/jobs/{job_id}/ir-annotations": WITH_BODY | {404, 409, 507},

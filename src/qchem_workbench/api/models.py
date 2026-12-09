@@ -811,6 +811,20 @@ class ScriptFilesOut(BaseModel):
         "each."))
 
 
+class ScriptTemplateOut(BaseModel):
+    """A starter template for a script job, made from a preset (script_templates/)."""
+
+    id: str
+    title: str
+    description: str
+    file_name: str = Field(description="The name the template is saved under, such as "
+                                       "single_point.py.")
+    text: str
+    needs_structure: bool = Field(description="True when the script reads the job's structure, "
+                                              "so the job needs a molecule.")
+    device: Literal["cpu", "gpu"]
+
+
 class ScriptOut(BaseModel):
     """A script job's script, with its input files by size and SHA-256."""
 

@@ -17,10 +17,11 @@ from fastapi.responses import StreamingResponse
 
 from ..core.bundle import FILES_DIR, OUTPUT_DIR, SCRIPT_LOG
 from ..jobs.manager import InvalidOperation
+from ..script_templates import list_templates
 from ..storage.base import NotFound
 from .app import Ctx, Who, _checked_id, errors, finished_script_result
 from .downloads import attachment
-from .models import OutputFileOut, ScriptFilesOut, ScriptOut
+from .models import OutputFileOut, ScriptFilesOut, ScriptOut, ScriptTemplateOut
 
 router = APIRouter(prefix="/api/v1")
 
@@ -162,3 +163,16 @@ def job_script(job_id: str, ctx: Ctx, who: Who) -> ScriptOut:
                      device=script.device,
                      time_limit_minutes=script.time_limit_minutes.value,
                      inputs=list(script.inputs))
+
+
+@router.get("/script-templates", response_model=list[ScriptTemplateOut],
+            responses=errors(validates=False))
+def script_templates(ctx: Ctx, who: Who) -> list[ScriptTemplateOut]:
+    """The starter templates for a script job, in the order of the presets: single point,
+    optimisation, optimisation with frequencies and UV-Vis. Each is a PySCF script that reads
+    the job's structure and reports through qcw_script; its method and basis set are
+    examples."""
+    return [ScriptTemplateOut(id=t.id, title=t.title, description=t.description,
+                              file_name=t.file_name, text=t.text,
+                              needs_structure=t.needs_structure, device=t.device)
+            for t in list_templates()]

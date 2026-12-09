@@ -409,6 +409,22 @@
         "--write"
       ]
     },
+    "qcw scripts": {
+      "options": [
+        "--actor",
+        "--no-input"
+      ]
+    },
+    "qcw scripts templates": {
+      "options": [
+        "--actor",
+        "--force",
+        "--json",
+        "--no-input",
+        "--out",
+        "--write"
+      ]
+    },
     "qcw service": {
       "options": [
         "--actor",
