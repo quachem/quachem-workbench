@@ -30,6 +30,7 @@ folder (cli/stale.py). Every command accepts --actor and --no-input, before or a
 
 import json
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -38,6 +39,7 @@ import traceback
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import asdict
+from enum import StrEnum
 from pathlib import Path
 from typing import Annotated
 
@@ -45,15 +47,26 @@ import typer
 from typer.core import TyperGroup
 from typer.exceptions import Abort
 
-from .. import DEFAULT_IMAGE
+from .. import DEFAULT_IMAGE, ENGINE_VERSION, __version__
 from ..core.calculation import DEVICES
 from ..core.defaults import DEFAULTS, setting_label
 from ..core.gpu import cuda_version_text, gpu_is_usable, launch_mode, no_gpu_reason
 from ..core.methods import METHODS
 from ..core.minimum import not_minimum_label
+from ..core.processes import hidden_window_options
 from ..core.setting_labels import plain_setting_label, uv_vis_setting_label
+from ..executors.arch import GPU_ARCHITECTURES_FROM_SOURCE, choose_variant, normalise_arch
 from ..executors.base import EngineUnavailable
 from ..executors.local import LocalDockerExecutor
+from ..executors.release_images import (
+    PULLED_FORMAT,
+    VARIANTS,
+    ReleaseRecordError,
+    check_pulled,
+    check_record,
+    download_record,
+    find_image,
+)
 from . import (
     admin_cmds,
     common,
@@ -499,19 +512,29 @@ def methods(as_json: Annotated[bool, typer.Option("--json", help="Print JSON (sc
                "--json lists them with their dielectric constants.")
 
 
-@engine_app.command("build", help="Build the engine image from this source checkout. "
-                    "Docker's build output goes to stderr.")
-def engine_build(
-    tag: Annotated[str, typer.Option()] = DEFAULT_IMAGE,
-    as_json: Annotated[bool, typer.Option("--json", help="Print JSON (schema "
-                                          "qcw.engine-build.v1)")] = False,
-) -> None:
-    dockerfile = REPO_ROOT / "container" / "engine" / "Dockerfile"
-    if not dockerfile.is_file():
-        _fail("engine build needs a source checkout of Quachem Workbench", EXIT_ENGINE, as_json)
-    command = ["docker", "build", "-f", str(dockerfile), "--target", "engine", "-t", tag,
-               str(REPO_ROOT)]
-    step = "starting the build"
+VariantChoiceOption = StrEnum("VariantChoiceOption", {v.upper().replace("-", "_"): v
+                                                      for v in VARIANTS})
+
+
+def _docker_text(args: list[str], as_json: bool, failure: str) -> str:
+    """Run a short Docker command and return its output; a missing Docker or a failed command
+    stops qcw with exit code 4, the failure text naming what went wrong."""
+    try:
+        proc = subprocess.run(["docker", *args], capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", **hidden_window_options())
+    except FileNotFoundError:
+        _fail("Docker was not found. Install Docker Desktop and retry.", EXIT_ENGINE, as_json)
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout or "").strip()
+        _fail(f"{failure}: {detail or f'exit code {proc.returncode}'}", EXIT_ENGINE, as_json)
+    return (proc.stdout or "").strip()
+
+
+def _stream_docker(command: list[str], as_json: bool) -> None:
+    """Run docker pull or docker build with its output on stderr, so that stdout keeps only
+    the command's own result. A build that fails names the step it stopped at."""
+    action = command[1]
+    step = "starting the build" if action == "build" else None
     try:
         proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 text=True, encoding="utf-8", errors="replace")
@@ -520,23 +543,109 @@ def engine_build(
     try:
         for line in proc.stdout:
             typer.echo(line.rstrip("\n"), err=True)
-            if re.match(r"#\d+ \[", line):
+            if action == "build" and re.match(r"#\d+ \[", line):
                 step = line.strip()
         code = proc.wait()
     except KeyboardInterrupt:
         proc.terminate()
-        _fail("The engine build was interrupted.", EXIT_INTERRUPTED, as_json)
+        _fail(f"The engine {'build' if action == 'build' else 'download'} was interrupted.",
+              EXIT_INTERRUPTED, as_json)
     if code != 0:
-        _fail(f"docker build failed with exit code {code} at step: {step}", EXIT_ENGINE, as_json)
+        _fail(f"docker {action} failed with exit code {code}"
+              + (f" at step: {step}" if step else ""), EXIT_ENGINE, as_json)
+
+
+def _pull_engine(record: dict, arch: str, variant: str, tag: str, as_json: bool) -> str:
+    """Pull the image of `variant` for `arch` by the manifest digest that the release record
+    gives, check its image ID and architecture against the record, and tag it `tag`. Returns
+    the pull reference."""
+    try:
+        image = find_image(record, arch, variant)
+    except ReleaseRecordError as exc:
+        _fail(str(exc), EXIT_ENGINE, as_json)
+    reference = image.pull_reference
+    typer.echo(f"downloading the {variant} image for {arch}: {image.tag_reference} "
+               f"({image.manifest_digest})", err=True)
+    _stream_docker(["docker", "pull", "--platform", image.platform, reference], as_json)
+    pulled = _docker_text(["image", "inspect", "--format", PULLED_FORMAT, reference], as_json,
+                          f"docker image inspect {reference} failed")
+    try:
+        check_pulled(image, pulled, tag)
+    except ReleaseRecordError as exc:
+        _fail(str(exc), EXIT_ENGINE, as_json)
+    _docker_text(["tag", reference, tag], as_json, f"docker tag {tag} failed")
+    return reference
+
+
+def _build_engine(arch: str, variant: str, tag: str, jobs: int, as_json: bool) -> None:
+    dockerfile = REPO_ROOT / "container" / "engine" / "Dockerfile"
+    if not dockerfile.is_file():
+        _fail("qcw engine build --from-source needs a source checkout of Quachem Workbench. "
+              "Download the published image with: qcw engine build", EXIT_ENGINE, as_json)
+    if variant.startswith("gpu") and arch not in GPU_ARCHITECTURES_FROM_SOURCE:
+        _fail(f"The {variant} image builds for x86-64 only; GPU support on {arch} is not added "
+              "yet. Build the cpu image with: qcw engine build --from-source --variant cpu",
+              EXIT_ENGINE, as_json)
+    typer.echo(f"building the {variant} image for {arch}", err=True)
+    _stream_docker(["docker", "build", "-f", str(dockerfile), "--target", f"engine-{variant}",
+                    "-t", tag, "--build-arg", f"BUILD_JOBS={jobs}",
+                    "--build-arg", f"ENGINE_VERSION={ENGINE_VERSION}", str(REPO_ROOT)], as_json)
+
+
+@engine_app.command("build", help="Get the engine image for this computer: download the image "
+                    "this release publishes, pulled by digest and checked against the release "
+                    "record, or build it from this source checkout with --from-source. The gpu "
+                    "image is chosen on a computer with an NVIDIA GPU where one exists for its "
+                    "architecture, and the cpu image otherwise. Docker's output goes to stderr.")
+def engine_build(
+    tag: Annotated[str, typer.Option()] = DEFAULT_IMAGE,
+    as_json: Annotated[bool, typer.Option("--json", help="Print JSON (schema "
+                                          "qcw.engine-build.v1)")] = False,
+    variant: Annotated[VariantChoiceOption | None, typer.Option(
+        help="The image variant; -full adds the QM/MM and Materials add-ons. Chosen from this "
+             "computer's architecture and GPU when not given.")] = None,
+    from_source: Annotated[bool, typer.Option("--from-source", help="Build the image from "
+                                              "this source checkout instead of downloading "
+                                              "it.")] = False,
+    jobs: Annotated[int, typer.Option(min=1, help="With --from-source: parallel compile jobs "
+                                      "for the stages that compile code. Each job can use "
+                                      "several GB of memory, so 2 suits a machine with "
+                                      "16 GB.")] = 2,
+) -> None:
+    server_arch = _docker_text(["version", "--format", "{{.Server.Arch}}"], as_json,
+                               "Docker is not running or cannot be reached")
+    try:
+        arch = normalise_arch(server_arch)
+    except ValueError as exc:
+        _fail(str(exc), EXIT_ENGINE, as_json)
+    setting = variant.value if variant is not None else "auto"
+    has_gpu = shutil.which("nvidia-smi") is not None
+    if from_source:
+        choice = choose_variant(arch, has_gpu, setting)
+    else:
+        try:
+            record = check_record(download_record(__version__), engine_version=ENGINE_VERSION)
+        except ReleaseRecordError as exc:
+            _fail(str(exc), EXIT_ENGINE, as_json)
+        choice = choose_variant(arch, has_gpu, setting, record=record)
+    if choice.note:
+        typer.echo(choice.note, err=True)
+    if from_source:
+        _build_engine(arch, choice.variant, tag, jobs, as_json)
+        source = "from-source"
+    else:
+        source = _pull_engine(record, arch, choice.variant, tag, as_json)
     try:
         ref = make_executor(tag).image_reference()
     except EngineUnavailable as exc:
         _fail(str(exc), EXIT_ENGINE, as_json)
     if as_json:
         typer.echo(json.dumps({"schema": "qcw.engine-build.v1", "image": ref.reference,
-                               "digest": ref.digest}))
+                               "digest": ref.digest, "source": source, "architecture": arch,
+                               "variant": choice.variant}))
     else:
-        typer.echo(f"built {ref.reference} {ref.digest}")
+        typer.echo(f"{'built' if from_source else 'downloaded'} {ref.reference} {ref.digest} "
+                   f"({choice.variant} image for {arch})")
 
 
 @engine_app.command("info", help="Show the engine image this version uses, whether it is built, "

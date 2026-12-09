@@ -7,7 +7,14 @@ The engine container image built from container/engine/Dockerfile contains third
 software under its own licences, including PySCF and GPU4PySCF (Apache-2.0), Libxc and XCFun
 (MPL-2.0), dftd4, simple-dftd3 and gCP (LGPL-3.0), geomeTRIC (BSD 3-clause Non-AI License),
 basis-set-exchange (BSD-3-Clause), and NVIDIA CUDA components under NVIDIA's licence terms.
-See docs/decisions.md for the licence record.
+The full images add OpenMM (MIT and LGPL-3.0), PDBFixer (MIT), the Open Force Field
+Initiative's force fields (CC-BY-4.0), ASE (LGPL-2.1), spglib (BSD-3-Clause) and matplotlib.
+See docs/decisions.md for the licence record. Each image keeps the licence files of its layers
+in /opt/qcw/licenses, and /opt/qcw/licenses/SOURCES.md names the source of every component under
+the GPL, the LGPL or the MPL.
+
+Portions of the full images are copyright © The FreeType Project (https://freetype.org).
+All rights reserved.
 
 The engine image's Libxc is a modified version of Libxc 7.1.2 (MPL-2.0). It is built from
 Libxc's tag 7.1.2, commit f1eb21e8d6743ed5ba519b8950c1ae02c3f5acd9

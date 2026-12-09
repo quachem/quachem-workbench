@@ -60,7 +60,7 @@ const CALLS: Record<Operation, (api: WorkbenchApi) => Promise<unknown>> = {
   automationKey: (a) => a.automationKey("ws", { host: "robot.example.org", port: 22,
     source_addresses: ["203.0.113.*"], address_family: "any", regenerate: false }),
   installGuard: (a) => a.installGuard("ws"), checkAutomation: (a) => a.checkAutomation("ws"),
-  buildImage: (a) => a.buildImage("ws", { image: null }), cancelImageBuild: (a) => a.cancelImageBuild("ws"),
+  buildImage: (a) => a.buildImage("ws", { image: null, variant: "auto" }), cancelImageBuild: (a) => a.cancelImageBuild("ws"),
 };
 
 function streaming(text: string, status = 200) {

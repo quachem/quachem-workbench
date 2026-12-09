@@ -193,7 +193,7 @@ describe("the mock API answers as the contract says", () => {
       await api.createTarget({ name: "cluster-real", kind: "slurm", engine: "real", max_concurrent: 2,
         cpus_per_job: 8, gpu_devices: null, run_windows: [], min_free_disk_mb: 1024,
         remote: remoteSettings("cluster.example.org", "alex", slurmSettings()) });
-      return api.buildImage("cluster-real", { image: null });
+      return api.buildImage("cluster-real", { image: null, variant: "auto" });
     },
     cancelImageBuild: () => api.cancelImageBuild("cluster-real"),
     settings: () => api.settings(),

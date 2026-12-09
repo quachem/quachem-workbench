@@ -57,6 +57,18 @@ def _image_from_environment() -> EngineImage:
     return EngineImage(reference=reference, digest=digest)
 
 
+# The image's variant name, which container/engine/Dockerfile writes in the metadata layer.
+VARIANT_FILE = Path("/opt/qcw/variant")
+
+
+def _image_variant() -> str | None:
+    """The engine image's variant, or None for an image without the file."""
+    try:
+        return VARIANT_FILE.read_text(encoding="utf-8").strip() or None
+    except FileNotFoundError:
+        return None
+
+
 @contextmanager
 def _output_to(log_path: Path):
     """Send stdout and stderr to the engine log, at both the Python and the file-descriptor
@@ -271,7 +283,8 @@ def _run(bundle: JobBundle, image: EngineImage, out: Path) -> int:
     try:
         provenance = Provenance(
             workbench_version=__version__, engine_versions=_engine_versions(), image=image,
-            task=bundle.calculation.task, settings=bundle.calculation.settings,
+            engine_variant=_image_variant(), task=bundle.calculation.task,
+            settings=bundle.calculation.settings,
             settings_uv_vis=bundle.calculation.uv_vis,
             device=devices.ground.device if devices else None,
             gpu=devices.ground.gpu if devices else None,

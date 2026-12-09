@@ -860,3 +860,21 @@ def test_a_new_target_is_reported_unreachable_at_once_and_reachable_right_after_
     finally:
         stop.set()
         prober.join()
+
+
+def test_a_connected_target_reports_its_architecture_ghcr_access_and_image_variant(api_remote):
+    env, cluster = api_remote
+    cluster.probe_extra += ["arch=aarch64", "registry=401"]
+    body = hpc_body(cluster, engine="real")
+    body["remote"]["slurm"]["gpus_per_job"] = 1
+    env.client.post("/api/v1/targets", json=body, headers=env.auth())
+    env.client.post("/api/v1/targets/hpc/connect", headers=env.auth())
+    browser_login(env.browser(), "hpc")
+    target = _target(env)
+    facts = target["connection"]["facts"]
+    assert (facts["arch"], facts["registry_reachable"]) == ("aarch64", True)
+    assert target["config"]["remote"]["image_variant"] == "auto"
+    assert target["image"]["variant"] == "cpu"
+    assert target["image"]["variant_note"] == (
+        "The GPU engine image is not published for arm64 yet, so jobs run on the CPU with the "
+        "cpu image.")

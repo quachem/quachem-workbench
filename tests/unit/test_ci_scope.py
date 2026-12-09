@@ -73,3 +73,23 @@ def _scope(tmp_path, changed: str) -> dict[str, str]:
 def test_a_change_runs_the_jobs_that_can_be_affected_by_it(tmp_path, changed, expected):
     out = _scope(tmp_path, changed)
     assert ({k: out[k] for k in expected}, out["tested"]) == (expected, "false")
+
+
+@needs_bash
+@pytest.mark.parametrize(("changed", "engine"), [
+    ("container/engine/Dockerfile", "true"),
+    ("src/qchem_workbench/runner/run.py", "true"),
+    ("src/qchem_workbench/core/result.py", "true"),
+    ("tests/engine/test_engine_image.py", "true"),
+    ("scripts/engine-tests.sh", "true"),
+    ("scripts/check_engine_layers.py", "true"),
+    ("scripts/engine_sources.py", "true"),
+    (".github/workflows/engine-image.yml", "true"),
+    (".github/scripts/free-disk.sh", "true"),
+    ("web/app/src/App.tsx", "false"),
+    ("docs/spec.md", "false"),
+    ("src/qchem_workbench/remote/slurm.py", "false"),
+])
+def test_a_change_runs_the_engine_image_tests_only_when_it_can_change_the_engine(
+        tmp_path, changed, engine):
+    assert _scope(tmp_path, changed)["engine"] == engine

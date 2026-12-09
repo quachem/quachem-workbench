@@ -32,7 +32,7 @@ from ..core.bundle import BUNDLE_FILE, EngineImage, JobBundle
 from ..core.gpu import job_wants_gpu
 from ..remote import commands as rc
 from ..remote.hub import ConnectionHub, NotConnected
-from ..remote.images import engine_image
+from ..remote.images import check_layers, engine_image
 from ..remote.jobscript import NOT_IN_IMAGE_EXIT, RunSpec, slurm_script
 from ..remote.slurm import (
     SlurmRecord,
@@ -47,6 +47,7 @@ from ..remote.slurm import (
 )
 from ..remote.transfer import pack_stage_in
 from ..storage.folders import utc_now
+from .arch import job_kind, required_layers
 from .base import (
     Allocation,
     Capacity,
@@ -212,6 +213,8 @@ class SlurmExecutor(RemoteJobFolders, ExecutorDefaults):
         gpus = slurm.gpus_per_job if wants else 0
         cpus = allocation.cpus if allocation is not None else config.cpus_per_job
         image = self.image_reference() if config.engine == "real" else None
+        if image is not None:
+            check_layers(self.hub, self.name, image, required_layers(job_kind(bundle)))
         spec = RunSpec(job_id=bundle.job_id, root=remote.remote_root, cpus=cpus, image=image,
                        engine=config.engine, runtime=remote.runtime, modules=remote.modules,
                        isolate_network=remote.isolate_network, gpu="all" if gpus else None,

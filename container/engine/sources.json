@@ -1,0 +1,102 @@
+{
+  "schema": "qcw.engine-sources.v2",
+  "about": "The source of every component of the engine images that is under the GPL, the LGPL or the MPL, and of PDBFixer, which the image builds from its source distribution, as links at fixed versions. The Ubuntu packages are listed in source-debs.txt. scripts/engine_sources.py writes the section 'Source links' of licenses/SOURCES-index.md from both files; each id is the name that a layer's SOURCES.md gives after 'Source link:'. A link to a file carries its SHA-256; a link to a repository names a commit.",
+  "components": [
+    {
+      "id": "unidecode", "name": "Unidecode 1.4.0", "licence": "GPL-2.0-or-later", "layer": "core",
+      "links": [
+        {"label": "source distribution", "sha256": "ce35985008338b676573023acc382d62c264f307c8f7963733405add37ea2b23",
+         "url": "https://files.pythonhosted.org/packages/94/7d/a8a765761bbc0c836e397a2e48d498305a865b70a8600fd7a942e85dcf63/Unidecode-1.4.0.tar.gz"}
+      ]
+    },
+    {
+      "id": "pathspec", "name": "pathspec 1.1.1", "licence": "MPL-2.0", "layer": "core",
+      "links": [
+        {"label": "source distribution", "sha256": "17db5ecd524104a120e173814c90367a96a98d07c45b2e10c2f3919fff91bf5a",
+         "url": "https://files.pythonhosted.org/packages/5a/82/42f767fc1c1143d6fd36efb827202a2d997a375e160a71eb2888a925aac1/pathspec-1.1.1.tar.gz"}
+      ]
+    },
+    {
+      "id": "dftd4", "name": "dftd4 4.3.1 (libdftd4.so in pyscf-dispersion 1.7.0)", "licence": "LGPL-3.0-or-later", "layer": "core",
+      "links": [
+        {"label": "repository at tag v4.3.1", "url": "https://github.com/dftd4/dftd4/tree/1107ea7c7c2131719e306fd57a5f4a1579e2577e"}
+      ]
+    },
+    {
+      "id": "simple-dftd3", "name": "simple-dftd3 1.7.0 with gCP (libs-dftd3.so in pyscf-dispersion 1.7.0)", "licence": "LGPL-3.0-or-later", "layer": "core",
+      "links": [
+        {"label": "repository at tag v1.7.0", "url": "https://github.com/dftd3/simple-dftd3/tree/84cb7cddd8d6669c4ecd59b06d53e0d373656239"}
+      ]
+    },
+    {
+      "id": "libxc", "name": "Libxc 7.1.2 (libxc.so in PySCF 2.15.1)", "licence": "MPL-2.0", "layer": "core",
+      "links": [
+        {"label": "repository at tag 7.1.2", "url": "https://gitlab.com/libxc/libxc/-/tree/f1eb21e8d6743ed5ba519b8950c1ae02c3f5acd9"}
+      ]
+    },
+    {
+      "id": "xcfun", "name": "XCFun (libxcfun_itrf.so in PySCF 2.15.1)", "licence": "MPL-2.0", "layer": "core",
+      "links": [
+        {"label": "repository at the commit that PySCF 2.15.1's build fetches", "url": "https://github.com/dftlibs/xcfun/tree/a89b783497d4fe146b477ac7a053303ce4189e9a"}
+      ]
+    },
+    {
+      "id": "gcc-4.8.5-el7", "name": "GCC 4.8.5-44.el7 of CentOS 7: libgfortran 3, libgomp and libquadmath bundled in the PySCF, pyscf-dispersion, NumPy, SciPy and GPU4PySCF wheels", "licence": "GPL-3.0-or-later WITH GCC-exception-3.1, LGPL-2.1-or-later (libquadmath)", "layer": "core",
+      "links": [
+        {"label": "source RPM gcc 4.8.5-44.el7", "sha256": "642c4085f6af9565e39583e54a9d7a5d9e6b93dd8c8e9474aec8a892d6c7aa36",
+         "url": "https://vault.centos.org/7.9.2009/os/Source/SPackages/gcc-4.8.5-44.el7.src.rpm"}
+      ]
+    },
+    {
+      "id": "gcc-libraries-8.3.1-el7", "name": "gcc-libraries 8.3.1-2.1.1.el7 of CentOS 7: libgfortran 5 bundled in the PySCF, pyscf-dispersion, NumPy, SciPy and GPU4PySCF wheels", "licence": "GPL-3.0-or-later WITH GCC-exception-3.1", "layer": "core",
+      "links": [
+        {"label": "source RPM gcc-libraries 8.3.1-2.1.1.el7", "sha256": "cf2a1d2c2e5a56eb2e495c2638e64769b73db07555e1f7ce34cbd9feff6891f5",
+         "url": "https://vault.centos.org/7.9.2009/os/Source/SPackages/gcc-libraries-8.3.1-2.1.1.el7.src.rpm"}
+      ]
+    },
+    {
+      "id": "gcc-8.5.0-el8", "name": "GCC 8.5.0-28.el8_10.alma.1 of AlmaLinux 8: libgfortran 5 and libquadmath bundled in the SciPy wheel", "licence": "GPL-3.0-or-later WITH GCC-exception-3.1, LGPL-2.1-or-later (libquadmath)", "layer": "core",
+      "links": [
+        {"label": "source RPM gcc 8.5.0-28.el8_10.alma.1", "sha256": "c94dbbd2cd6d5d01a5a6822ea18f8ce34942c25a80e17b4682d547d5e652dbd0",
+         "url": "https://vault.almalinux.org/8.10/BaseOS/Source/Packages/gcc-8.5.0-28.el8_10.alma.1.src.rpm"}
+      ]
+    },
+    {
+      "id": "libxc-gpu", "name": "The gpu images' Libxc 7.1.2 (gpu4pyscf/lib/deps/lib/libxc.so), built with GPU4PySCF's prune patch and the workbench's host-memory patch", "licence": "MPL-2.0", "layer": "gpu",
+      "links": [
+        {"label": "Libxc repository at tag 7.1.2", "url": "https://gitlab.com/libxc/libxc/-/tree/f1eb21e8d6743ed5ba519b8950c1ae02c3f5acd9"},
+        {"label": "GPU4PySCF's prune patch", "sha256": "e99235ecd9c6fb19d8de9d105de7dfc588135441d637e5eb9210fe15d838feda",
+         "url": "https://raw.githubusercontent.com/pyscf/gpu4pyscf/ec51bd32dcac670abf01a41001239c6b968d6381/gpu4pyscf/lib/libxc_prune.patch"},
+        {"label": "the host-memory patch, in https://github.com/quachem/quachem-workbench at the image's revision", "sha256": "65d5a04d0f356d508fdbcbbcb60c1e927db15aec14e60229d1d61e81198ee225",
+         "path": "container/engine/patches/libxc-host-memory-7.1.2.patch"}
+      ]
+    },
+    {
+      "id": "openmm", "name": "OpenMM 8.6.1, whose OpenCL platform plugins are under the LGPL", "licence": "LGPL-3.0 (OpenCL platform), MIT (the rest)", "layer": "qmmm",
+      "links": [
+        {"label": "repository at tag 8.6.1", "url": "https://github.com/openmm/openmm/tree/b399af4725573963b46d6c1083fdcf7a37615857"}
+      ]
+    },
+    {
+      "id": "propka", "name": "PROPKA 3.5.1", "licence": "LGPL-2.1", "layer": "qmmm",
+      "links": [
+        {"label": "source distribution", "sha256": "d8083b58d8c4c553ff8704c706190fe37ff82253adcd6e53b31d8ad7d6d52257",
+         "url": "https://files.pythonhosted.org/packages/76/6e/b409bfd37fbbcbaf41e485d2c6117027394cee12b7d6128b4e01b29c4843/propka-3.5.1.tar.gz"}
+      ]
+    },
+    {
+      "id": "pdbfixer", "name": "PDBFixer 1.12.0, which the image builds from this source distribution", "licence": "MIT", "layer": "qmmm",
+      "links": [
+        {"label": "source distribution", "sha256": "82e54074b33eb00270e9a439c8633fcf82cd3ab7a36561b01425a260c0fc4143",
+         "url": "https://files.pythonhosted.org/packages/da/bd/394c3185e4b9fbacf803651a374e99e597d3411d316784f8ea6d8fc17af5/pdbfixer-1.12.0.tar.gz"}
+      ]
+    },
+    {
+      "id": "ase", "name": "ASE 3.30.0", "licence": "LGPL-2.1-or-later", "layer": "materials",
+      "links": [
+        {"label": "source distribution", "sha256": "59e1b1e5aa208775a6eb845d4d163450015fa7390851f3e7b73dee020cd830ff",
+         "url": "https://files.pythonhosted.org/packages/a4/39/16ec32472c121d801aa079b0cf9bd7ab770c131d708680c6d99ce2ab5a5e/ase-3.30.0.tar.gz"}
+      ]
+    }
+  ]
+}

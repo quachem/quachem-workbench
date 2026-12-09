@@ -1,171 +1,24 @@
 annotated-types==0.8.0 \
     --hash=sha256:13b2beaad985e05e2d6407ee4c4f35590b11f8d693a258a561055cac8f64cab7 \
     --hash=sha256:f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0
-    # via
-    #   -r container/engine/requirements.lock
-    #   pydantic
+    # via pydantic
 argcomplete==3.8.0 \
     --hash=sha256:0114d634013e11ac92cc329b3a7d886c3506e98ddc7bb23c99b1782aacc8b8bd \
     --hash=sha256:1fcc7b143e22a22b04629773a40751fb78976bc9cc0912f1fef6c70b51b48ef9
-    # via
-    #   -r container/engine/requirements.lock
-    #   basis-set-exchange
+    # via basis-set-exchange
 attrs==26.1.0 \
     --hash=sha256:c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309 \
     --hash=sha256:d03ceb89cb322a8fd706d4fb91940737b6642aa36998fe130a9bc96c985eff32
     # via
-    #   -r container/engine/requirements.lock
     #   jsonschema
     #   referencing
 basis-set-exchange==0.12 \
     --hash=sha256:8d20ea9075fa100bff28f7562333c1fc75c9723215ba4d498e05e6fa8e1594a8 \
     --hash=sha256:bb26ef560cea0ac5631b66bfb46eb3accd5a2ac943738be5d7854c70cc8c2393
-    # via -r container/engine/requirements.lock
-cupy-cuda12x==13.4.1 \
-    --hash=sha256:02c68c237cc92f1255879a54049e701f0b04020b6e3606397afda8945bd2efb6 \
-    --hash=sha256:06103dd2dc2ff7f36c67d2d01cb658befd68da350fae78a0e113fbab6895755f \
-    --hash=sha256:081f543178a118d08f00e7f9caea77839e37912cbfc6542ecc4245fe6580c4ce \
-    --hash=sha256:113a4f6b5e89d8e3f0cb150708fa8586fde5f682d2d5bf4703ad8dde66063a5e \
-    --hash=sha256:238bd20bc1b33e170949f5541795a2617c10f6deb39a758fd5c71c186774df0f \
-    --hash=sha256:43f97bedd6e2385f61b939ee37faadff0e1fa701d35f2a328cdc13d5b1b74b48 \
-    --hash=sha256:4ca400146ab1c5f65dad180bc2562b58b91e239b322d33689fafed7b6399e229 \
-    --hash=sha256:5ecb45b8fc5816214390267a0e0c989b8c7a9ffa8ff5712958aa9b066334abfc \
-    --hash=sha256:73d40816d0c6a3b4b10314b98c87972c655200e7368c3b5b2d8cc9444ea9541e \
-    --hash=sha256:7d73a32b3b49311cf384f2dd9c686cc9244435b2288d628568af6a77262964ad \
-    --hash=sha256:829bdb8fc72c107e1df2b045a1c7dcc892e40e59f3dac60c8b0cffd9b60376ff \
-    --hash=sha256:a714db3dae534b9d869951366ae2431f3e72036b07827927ffccd24076507ca8 \
-    --hash=sha256:aaa81533a0367fd42fa5af30ba60e604d9f0bed5f75ae388df0ff6b906627ab1 \
-    --hash=sha256:d0d153ac5b24ad183a7bcbe83693a6df06840355bf94b30c1606c519added468 \
-    --hash=sha256:fabe024270f1d0b3f3db48a58d8def81bf4bd108e211354571a65546183a8085
-    # via
-    #   -r container/engine/requirements.lock
-    #   gpu4pyscf-cuda12x
-cutensor-cu12==2.2.0 \
-    --hash=sha256:3b4faf4a036b8b178cb15305e37f9e3263339fc3272c117c568805ce04d39f3e \
-    --hash=sha256:445464d39e25d1e67761694a676c21694c37b668a3e7e23df760150957318f91 \
-    --hash=sha256:ecec61eac87a903e74b069dc86e53a273c60f496fd6b7c2203fbc110c8b4819d
-    # via -r container/engine/requirements.lock
-fastrlock==0.8.4 \
-    --hash=sha256:03b59a9c7b7360cae9b1f3a2c95b5c37e9daaf0f81467afa6f56865aaa07ec61 \
-    --hash=sha256:03cee3fd46524aae2c40ab53955c8f85b04a52aeb3f86883155ab8b1d0a4322c \
-    --hash=sha256:0571887e5df15d7181847eb61c86e8f64d16caf3dbd145dc2b08e593a3738fe9 \
-    --hash=sha256:061fa90d6c9b8b97d400182e7e5ea105ed44af88ef44fce887dd601a0fea5658 \
-    --hash=sha256:0d0965454e1d59442b1b61f124ba7bc7649f68f0c182b9bfea91943e8102ca10 \
-    --hash=sha256:10df7b18ee0d18f631bfacc889b7eaf5fa2e2c2f42b18ed3447bcf5060488b90 \
-    --hash=sha256:11c1b9f4023bf2f5efb89af11173531afdcf503b357bb331b422add25b221635 \
-    --hash=sha256:14735bcac0b34bb105ee69af20f28d6894649fdea4af6e48231e0969631f491a \
-    --hash=sha256:14ac0a166a0f5e63662bdaea3f147021edbbcd7c33db197e76506023488e330a \
-    --hash=sha256:172d92d5f00ae8b981ef151aca6c91a57e064056797beb5f8565c06fc8f2bd2d \
-    --hash=sha256:174b549e3d493f13ba1647948a837ed7b5d6ffe5808ab6ac2fa183e41ea206f9 \
-    --hash=sha256:182d09ed93466c311a368ce1550c9d24bd00523e507e1effab428ba412560c0a \
-    --hash=sha256:1859996dc573f5be8e70be72f0766ca26b288a9093e6efe576a8ee5f47fe6f54 \
-    --hash=sha256:1a6406dcb04d82952e8e32d447a116a94403e8e54b4e007f7556dacc0eab1388 \
-    --hash=sha256:1a67aaa0234734c5735a91dd45cee9e3cd16c1cc08a5f2a8964447065d0c1ac0 \
-    --hash=sha256:1bf0cfc9b8fc6d7e30747dd0e11272ba74a18b94aefc4986cf06da6a17eb19db \
-    --hash=sha256:297dd479ab9e272b8d0408783d78c660dc22ae94f601e776b5e4f416a37ef46a \
-    --hash=sha256:2aa18c901119f8543ada8c577c3d080be9a80fec06176eceecba2623a8cb09fe \
-    --hash=sha256:33920349c03574ec198047182980831e305da7479564b26e37c211ae0a693b84 \
-    --hash=sha256:354c1b6586a7c3ccb64d9ec690895e4bb69ae5ca666aa9ad37b457905dfc98fe \
-    --hash=sha256:365fc42b26894e28d838fcf5db2dbdfb971dd4ab10e1bff069048cc458dcbcb6 \
-    --hash=sha256:3794fcb377c2d2712877899fd5c579b6a69664a6390f4be9b344a1e811fcce44 \
-    --hash=sha256:3909bf6292e314d370c62aa012c21600d255d3ab94738b335996f58da2de1dad \
-    --hash=sha256:3a06345636cab24076d7dd81539a5bb431579e34fec3e4b5e9c5208376031237 \
-    --hash=sha256:3b5c253f007d1d255c771c9a21f955d0c550bee217a74efee65bb33a8a22b3ec \
-    --hash=sha256:443c2349ca9bb4fb5cc60845a7461ebd9000f722837521c2a4ea0e25d50f2e97 \
-    --hash=sha256:47914740a0c7a0488ab7f7ee82447b37a3ec47c03651be5c94d5ae7e74667271 \
-    --hash=sha256:49a78abaafce3ed67018b49bf0ac458ec48d1dae985aee2e931fe1869ded2b45 \
-    --hash=sha256:4a9f8544ec48c74a2ea69abf54e7c41266899ecf782ad768849781ece4363723 \
-    --hash=sha256:539ba48f92617bb18a958287ba19dc36d4da9152cc7be962cccf7c203f06496c \
-    --hash=sha256:5607599565066566f3e5d249516c84c457311996ea347edfd0442fe82781041f \
-    --hash=sha256:56f5f4a95fc0d2353ede73b96792e03ef5f64a016123fd607e05758a36b44f65 \
-    --hash=sha256:589a30bd98219c39c81c9394add13aa7b620e1ed9f610796554baac456908512 \
-    --hash=sha256:599afec7ff21a9559b60fae902412b551084b57cc4b18ae403cae5e511aeef2c \
-    --hash=sha256:5ae3766f0477af8ee211e1054c2fdc304375498609eca10724ae9522c4225f7d \
-    --hash=sha256:60273f82753f59440c3ae55bdf89adeee028535cf700183b317feab708b38686 \
-    --hash=sha256:60d24820db475097c4469d22d438c1cdc34b8f06b25c9836eced90d937a71cfa \
-    --hash=sha256:656c7eefdb69ee9bae54032eaae1db9913a42ccd797eb73de3288a3ea6b21826 \
-    --hash=sha256:657394005eec273d04fee70fcc32667f751fa36d56fe04d4a0c7e8235f6f9d4c \
-    --hash=sha256:67f6836f9467209c55d826697024d4c76ca9bc9a88702881a3129275e4456416 \
-    --hash=sha256:6857633c6ebca9eb079958bc39d0d952abda51d8f497c6f404928b2b0163e277 \
-    --hash=sha256:68ff57365ff3ca4dd0e05036797bee8fb3532e7cbddfe58c040ec733370c91a6 \
-    --hash=sha256:6d98048369ca4b758ecf59f96467d7196e83be4228ca661a34471e08b85d5c66 \
-    --hash=sha256:71035c2bd57848564c9a86471fb3f9ece7d4a7ba909733a07210aae6ed3a3530 \
-    --hash=sha256:733f76348459ec841c9c5285d882f5f99d857c661a68645691a45367a5ba2611 \
-    --hash=sha256:7a0b6f70297ffa803624119ffbe24d4226b4259d2a33740ef70362d33caaddba \
-    --hash=sha256:7a39ccd93881e9b92c163158dee16510ce92c9fd1266273e1a6964cb52a32891 \
-    --hash=sha256:7bc9078e7626556096306133f5080d84c54ce0d97bb013c8e05cd6eeb3144648 \
-    --hash=sha256:7e08afe00aa2adeb24dd285acaaddf2857d72a58cfe0bc9b826373a10c12d29f \
-    --hash=sha256:84c44db7c38b13b1be496f509fb899a73d3b60aef733ac50c3c29417f41ef426 \
-    --hash=sha256:858d79547fe7a4248f7bbc38ee5e3e7f369120f2be3e254d52882da6f8625a67 \
-    --hash=sha256:8618ba8c203d2122616b01d3433c39dae40f605be5dd81f95d5933d9d583bfd4 \
-    --hash=sha256:888af9606b924499495e8d3064b5b19e4ee56b81b7b02272cd31bdc12d6501be \
-    --hash=sha256:8dc721ec8a4011e0efd99df137cb0857e24307c31ab04cf11737cad7f32e3b5d \
-    --hash=sha256:8e7fa05ddca06722d361b6916c01651c6c80e5452a7fdaa31a27375e3a10c0e9 \
-    --hash=sha256:914f3ca2904ba7297c70ca0949481c82906ddcef408709445060f62981bd9977 \
-    --hash=sha256:91afda5f106bbb8a3bfaae1c919061c4158064bb0305866011d5a091d61f034b \
-    --hash=sha256:97d6acf88f1846c64672dfd107b19cd9eaee3b9a7d3139c8ddc18f0f2562b146 \
-    --hash=sha256:9aa95b3f064dc71d4c40c18d7759c81703f4cfb79e237c9bc13f0b42ff56c18d \
-    --hash=sha256:9c75926e8919a21c436b9d19c03b8137908193a5788c48954b9d19880597bbaf \
-    --hash=sha256:a65810f63620e867e0991b11f69666009f4622f0dec785218a940e3fd988e20a \
-    --hash=sha256:a8c629d855d709e72dc84a23d6fa030ec40815d24e56be249d822679fdb65942 \
-    --hash=sha256:a9fbaa27f639fde564fe030fcfb304f52296be386dedcfb1104138f6512684d3 \
-    --hash=sha256:ac7f729294bdee76651b864e6b311ca8834f7f6b24ae6c3fcea5c83d49c5ccb3 \
-    --hash=sha256:ae7c971148b7017235056f9fbe11b5b578b0d9a11c4589e7e7eaf4501a6afdd4 \
-    --hash=sha256:b02682a08c87a759fcc3feaa8b871c8ff5b9d3e83f8a2f360a2586296dd79c41 \
-    --hash=sha256:b28466feb1bf2f2de8a664ebb84c734bb2f191133f5b0a78ef42e2b87f83bb50 \
-    --hash=sha256:b61cef46a0c77800fb13407c9c9cd0b739ad0a03eee74027f88469a7d4f80f9e \
-    --hash=sha256:ba0bbafcc0ece15c6e231bdf0cb01849e400592112996dc085d7777a37ce09e5 \
-    --hash=sha256:ba50c84f50b4e936266fac7fd4a3d94015dcca182f860b892c531fb6716bc021 \
-    --hash=sha256:bbb2ab1ac065faf5870c5c5987506cec78afdddfa4491ba5d95010b6ee22f166 \
-    --hash=sha256:bbc61f6fbe4f0d5b1d958f32617f61a0d205c97a45ee53b2e9d31e4e8185d4cd \
-    --hash=sha256:c14fc3e0cf2c9667992e7a3b5bf8ef73d109721c2d3356a383f2bad1d6226797 \
-    --hash=sha256:c2680752aa3cd1ad2a4b1feb746efab116609a08ba245878b8c8d949d81d5ba4 \
-    --hash=sha256:c516fe2ac4f5110052270d4df2c6a6425ccd5b2409ee657320f71bc59f93387f \
-    --hash=sha256:c9ca7fa617a7df0108753a80fd5b7af9c018b59eb0efb4dfefec4f712e23d660 \
-    --hash=sha256:cd9d0c9a30155a3e1531934b2167f70da3f55e69265f5ac9b987d84a6fc2993b \
-    --hash=sha256:cf8aaa4a9368675c68e7522d0dcd74c891e84ddbd3b9cb1823290095eca0ad10 \
-    --hash=sha256:d0a970d2ae2509efc7f9343ca0bcb6a152f95d736ca68fe511a961ccaab74de2 \
-    --hash=sha256:d1e4673fc89ccc21d222f37edc3ad2f1666b2a124e7d9b3c24b0a30bccb54de3 \
-    --hash=sha256:d36ecedf52d5da7594fb2a63ca12732b33eaf38e24020570a0584bb1251dcca3 \
-    --hash=sha256:d398911c0efeef0e87cfac68523a832a23225a517cb3bc8327fa821849934b7a \
-    --hash=sha256:d546bb38d5873f1c0ec648b96d1972f12f76df315e8184e5c7390189178be39f \
-    --hash=sha256:d669e48fe9ec89a185f3a3c96db1bd71a9acdb261f72ba0ae4125e25644ecff9 \
-    --hash=sha256:da94df8cbaa44eb8747b745da0001a9ade72cfc8d4267ae8ce549bdf9892b58b \
-    --hash=sha256:db8ef623381fc5cbe468f8366488246365a902ec3ebb69dc2abecba5437f11bb \
-    --hash=sha256:dc83b367dcf0ed30911aed2a99422ad808390446ef56ebff5ddaacc1731c9bfd \
-    --hash=sha256:dca169b48857e9ca55d188eda293c117a0a1787d1ca7e5d5812a37b4db502205 \
-    --hash=sha256:de125ae84db61db0df7d771df7036e93effd99f774ab008569950ca96233a4e2 \
-    --hash=sha256:df25ca1f1b094342c353f031790bb2b10ca3b1e6f3f416e73c47a72270405589 \
-    --hash=sha256:e33cb9570106a67bb8085644a13ea127701b08f36bcb7e7f47c5fd188b2a495d \
-    --hash=sha256:e8c2f5474b116fdce40a6d814fb4d344159d9af6abafeb884a7e3b57063acabb \
-    --hash=sha256:e9519d0d43acb26018653e6231f78274879a425ed9a5cf82a32a5b3a6766da66 \
-    --hash=sha256:e9d16c8ea49041cafc22bccf7c5418c4207ee14003608c19d6230e2cca54f703 \
-    --hash=sha256:ebff7b3a4a0dccf617dfe5edd988e1eff21160e77a980b8a1acee3146b053af4 \
-    --hash=sha256:f302053402934eb6d06e020da024d1677361e6d95810f1385d0abc16b8dc6055 \
-    --hash=sha256:f44d4446ee4ae6b9181e08b10001ed0cbd0dc2e0b83a03da8690567aee8e1b5e \
-    --hash=sha256:f570829451f4ede3c871c10f65196fb70e9f49a9f648244216199344acbd2898 \
-    --hash=sha256:f5e46acfbeb427aa892f33cce783ad74cfa5c2c4c3533b72804eb8817713a0d1 \
-    --hash=sha256:f67c122b69258f12ea884daf4d7d499523543ba5f6c586ff4e0b3dc51739b5d9 \
-    --hash=sha256:f6d025fa47760c4d2b0ef96c531607ecc21c3937759e3aa77cfa548b1b17772f \
-    --hash=sha256:fab249cb94bea3dedc739029c63e1525f9b516079a3da14c28592d2ca6f59038 \
-    --hash=sha256:fdf2b851f168762bf8ce34177970f41d0e71108db6b8ae93e81e6572a8ead8a5 \
-    --hash=sha256:fdf2f16a87e225f26f71aadad240cb5c356833f289dfe3fb2aaa5cb0ead5c04c
-    # via
-    #   -r container/engine/requirements.lock
-    #   cupy-cuda12x
+    # via -r container/engine/requirements.txt
 geometric==1.1.1 \
     --hash=sha256:c712c4102bb9db4afab4c7a482289a13d04989735cc1430c89ebb73d587d1d8b
-    # via
-    #   -r container/engine/requirements.lock
-    #   gpu4pyscf-cuda12x
-gpu4pyscf-cuda12x==1.9.2 \
-    --hash=sha256:519d78d412392ffa7ba73683742e01716ac2be303462c6b420b8712e003880fd
-    # via -r container/engine/requirements.lock
-gpu4pyscf-libxc-cuda12x==0.9.0 \
-    --hash=sha256:23936ac9b9ac1214d3ef015e607f8a14e85119f565a6588e68a27e7e8a560880
-    # via
-    #   -r container/engine/requirements.lock
-    #   gpu4pyscf-cuda12x
+    # via -r container/engine/requirements.txt
 h5py==3.16.0 \
     --hash=sha256:099f2525c9dcf28de366970a5fb34879aab20491589fa89ce2863a84218bb524 \
     --hash=sha256:0f456f556e4e2cebeebd9d66adf8dc321770a42593494a0b6f0af54a7567b242 \
@@ -215,27 +68,19 @@ h5py==3.16.0 \
     --hash=sha256:fb1720028d99040792bb2fb31facb8da44a6f29df7697e0b84f0d79aff2e9bd3 \
     --hash=sha256:ff24039e2573297787c3063df64b60aab0591980ac898329a08b0320e0cf2527 \
     --hash=sha256:ffbab2fedd6581f6aa31cf1639ca2cb86e02779de525667892ebf4cc9fd26434
-    # via
-    #   -r container/engine/requirements.lock
-    #   pyscf
+    # via pyscf
 jsonschema==4.26.0 \
     --hash=sha256:0c26707e2efad8aa1bfc5b7ce170f3fccc2e4918ff85989ba9ffa9facb2be326 \
     --hash=sha256:d489f15263b8d200f8387e64b4c3a75f06629559fb73deb8fdfb525f2dab50ce
-    # via
-    #   -r container/engine/requirements.lock
-    #   basis-set-exchange
+    # via basis-set-exchange
 jsonschema-specifications==2025.9.1 \
     --hash=sha256:98802fee3a11ee76ecaca44429fda8a41bff98b00a0f2838151b113f210cc6fe \
     --hash=sha256:b540987f239e745613c7a9176f3edb72b832a4ac465cf02712288397832b5e8d
-    # via
-    #   -r container/engine/requirements.lock
-    #   jsonschema
+    # via jsonschema
 networkx==3.7 \
     --hash=sha256:e3fd2c13a7814cee3746340d8d7f8598a67f16a58bf47fb7f8793fab6efca1b0 \
     --hash=sha256:fd77a511bd90f39f3d016351345b52cf5319b813bdca01de3f755d3cca62e96a
-    # via
-    #   -r container/engine/requirements.lock
-    #   geometric
+    # via geometric
 numpy==2.2.6 \
     --hash=sha256:038613e9fb8c72b0a41f025a7e4c3f0b7a1b5d768ece4796b674c8f3fe13efff \
     --hash=sha256:0678000bb9ac1475cd454c6b8c799206af8107e310843532b04d49649c717a47 \
@@ -293,23 +138,38 @@ numpy==2.2.6 \
     --hash=sha256:fe27749d33bb772c80dcd84ae7e8df2adc920ae8297400dabec45f0dedb3f6de \
     --hash=sha256:fee4236c876c4e8369388054d02d0e9bb84821feb1a64dd59e137e6511a551f8
     # via
-    #   -r container/engine/requirements.lock
-    #   cupy-cuda12x
     #   geometric
     #   h5py
     #   pyscf
     #   pyscf-properties
     #   scipy
-packaging==26.4 \
-    --hash=sha256:81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2 \
-    --hash=sha256:c4b671c41ddb9bf26e543c37723610d28fb6bf7affc4da17cf048d419d2c062a
-    # via
-    #   -r container/engine/requirements.lock
-    #   gpu4pyscf-cuda12x
+psutil==7.2.2 ; sys_platform == 'win32' \
+    --hash=sha256:0746f5f8d406af344fd547f1c8daa5f5c33dbc293bb8d6a16d80b4bb88f59372 \
+    --hash=sha256:076a2d2f923fd4821644f5ba89f059523da90dc9014e85f8e45a5774ca5bc6f9 \
+    --hash=sha256:11fe5a4f613759764e79c65cf11ebdf26e33d6dd34336f8a337aa2996d71c841 \
+    --hash=sha256:1a571f2330c966c62aeda00dd24620425d4b0cc86881c89861fbc04549e5dc63 \
+    --hash=sha256:1a7b04c10f32cc88ab39cbf606e117fd74721c831c98a27dc04578deb0c16979 \
+    --hash=sha256:1fa4ecf83bcdf6e6c8f4449aff98eefb5d0604bf88cb883d7da3d8d2d909546a \
+    --hash=sha256:2edccc433cbfa046b980b0df0171cd25bcaeb3a68fe9022db0979e7aa74a826b \
+    --hash=sha256:7b6d09433a10592ce39b13d7be5a54fbac1d1228ed29abc880fb23df7cb694c9 \
+    --hash=sha256:8c233660f575a5a89e6d4cb65d9f938126312bca76d8fe087b947b3a1aaac9ee \
+    --hash=sha256:917e891983ca3c1887b4ef36447b1e0873e70c933afc831c6b6da078ba474312 \
+    --hash=sha256:ab486563df44c17f5173621c7b198955bd6b613fb87c71c161f827d3fb149a9b \
+    --hash=sha256:ae0aefdd8796a7737eccea863f80f81e468a1e4cf14d926bd9b6f5f2d5f90ca9 \
+    --hash=sha256:b0726cecd84f9474419d67252add4ac0cd9811b04d61123054b9fb6f57df6e9e \
+    --hash=sha256:b58fabe35e80b264a4e3bb23e6b96f9e45a3df7fb7eed419ac0e5947c61e47cc \
+    --hash=sha256:c7663d4e37f13e884d13994247449e9f8f574bc4655d509c3b95e9ec9e2b9dc1 \
+    --hash=sha256:e452c464a02e7dc7822a05d25db4cde564444a67e58539a00f929c51eddda0cf \
+    --hash=sha256:e78c8603dcd9a04c7364f1a3e670cea95d51ee865e4efb3556a3a63adef958ea \
+    --hash=sha256:eb7e81434c8d223ec4a219b5fc1c47d0417b12be7ea866e24fb5ad6e84b3d988 \
+    --hash=sha256:ed0cace939114f62738d808fdcecd4c869222507e266e574799e9c0faa17d486 \
+    --hash=sha256:eed63d3b4d62449571547b60578c5b2c4bcccc5387148db46e0c2313dad0ee00 \
+    --hash=sha256:fd04ef36b4a6d599bbdb225dd1d3f51e00105f6d48a28f006da7f9822f2606d8
+    # via pyscf
 pydantic==2.14.4 \
     --hash=sha256:653a2ad9f6d8858529c77c72717d0ea991d6c6837fe683246b2f4b2bbfc3fadc \
     --hash=sha256:7c19f1d46f8accf55a4617a6116e1ade64840870f397b846a2c53fb9019414ba
-    # via -r container/engine/requirements.lock
+    # via -r container/engine/requirements.txt
 pydantic-core==2.50.5 \
     --hash=sha256:004c784d4642bd1112a9fa9a022543aa17793fd32004f7e903ee97df2086bad4 \
     --hash=sha256:00598ae680c6e4a17cda01910e49c0da8ce15610505e6c57cec3f15d83daef88 \
@@ -451,9 +311,7 @@ pydantic-core==2.50.5 \
     --hash=sha256:f8fd7e9c44bb4c9214d41c3bef79cba5a513b29c3bcbfdaaf0440ca6f5fb65ea \
     --hash=sha256:fa66340c6d3e08a276803812e7665312dfc75dd24eedfa8e09f18a0f8e3e0e8f \
     --hash=sha256:feb8c87dbc4684777ddafbf37c922d9e2748272ba61e362ebf85db73ebda6234
-    # via
-    #   -r container/engine/requirements.lock
-    #   pydantic
+    # via pydantic
 pyscf==2.15.1 \
     --hash=sha256:2201f2f7282bfc4eba30e7159d5423ade0f5d35d73b498e83801c6efdf065183 \
     --hash=sha256:29503e09014b2e71770ccefec33d7d558fe71b5d4fb1a2ab745c7e534857d5e4 \
@@ -461,22 +319,20 @@ pyscf==2.15.1 \
     --hash=sha256:6d8950c0f4c1860f96d9fd1c3c908fcb590c6e1ba07720b0a2b8c7c3cd3a6a3b \
     --hash=sha256:93d91204c206960d7c4846e9d265b348089a3adbb3e27ae77ea828b7e3509c1b
     # via
-    #   -r container/engine/requirements.lock
-    #   gpu4pyscf-cuda12x
+    #   -r container/engine/requirements.txt
     #   pyscf-dispersion
     #   pyscf-properties
 pyscf-dispersion==1.7.0 \
     --hash=sha256:1ca34d219b0663c6371469132cff4ded63d9e702cb8862ae7198e21a609056e9 \
     --hash=sha256:97e5a2d69823a9262997ff02cf7599133bf56a631c8a5ecdc0bf901739ab3f91
-    # via -r container/engine/requirements.lock
+    # via -r container/engine/requirements.txt
 pyscf-properties @ https://github.com/pyscf/properties/archive/4eee5a430fb47eca5962f36fdcaf75c2b87e7ede.tar.gz \
     --hash=sha256:0106780ae1acdc34aeb5c6cc65c98224c55b3b3f4880cc95c40ae5e3dfb4f76b
-    # via -r container/engine/requirements.lock
+    # via -r container/engine/requirements.txt
 referencing==0.37.0 \
     --hash=sha256:381329a9f99628c9069361716891d34ad94af76e461dcb0335825aecc7692231 \
     --hash=sha256:44aefc3142c5b842538163acb373e24cce6632bd54bdb01b21ad5863489f50d8
     # via
-    #   -r container/engine/requirements.lock
     #   jsonschema
     #   jsonschema-specifications
 regex==2026.11.19 \
@@ -594,9 +450,7 @@ regex==2026.11.19 \
     --hash=sha256:f51c01f3b4ae5d92356494250d3387cc1939bff249494c19745cd4c372aba595 \
     --hash=sha256:f6f87e7e8278dc9b8d72471f913a7f37df12b61c0b357b9569d026d248106d16 \
     --hash=sha256:fa4a76d563c0ec6b97210ceb8a3e50e8aecc0b78164aafee9da94e50b9c6b4d5
-    # via
-    #   -r container/engine/requirements.lock
-    #   basis-set-exchange
+    # via basis-set-exchange
 rpds-py==2026.9.1 \
     --hash=sha256:00ba2d8c7dd4ee537978ddf4b3fbd712bef2d8751603f7f3146b3f4287768e25 \
     --hash=sha256:01445c8d194aa032a08e944f16567672da1c62dbdbefd8b6d0693032e290cf68 \
@@ -727,7 +581,6 @@ rpds-py==2026.9.1 \
     --hash=sha256:fdcd198979b4ecffcc1beba366a7fbcf4eb41243691a82fe52ceb0b902f09c12 \
     --hash=sha256:fe5ad0664ec772b02c45859041aa17655709cced7a31005817fbbbd988c25567
     # via
-    #   -r container/engine/requirements.lock
     #   jsonschema
     #   referencing
 scipy==1.18.1 \
@@ -793,26 +646,20 @@ scipy==1.18.1 \
     --hash=sha256:f55fa87b6c612ecd6b058f167c53231b1d14e412efe361d3d6e38b3631c73218 \
     --hash=sha256:fdaf5ea890a6183d0565f51a61799d67081bd5b1cf03c5f4b3fd3732108625c9
     # via
-    #   -r container/engine/requirements.lock
     #   geometric
     #   pyscf
 setuptools==84.2.1 \
     --hash=sha256:3ff8b3b5492a0aa66960f4419365a86b84e013070d4313e4d4a6894f5d64d6bc \
     --hash=sha256:ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2
-    # via
-    #   -r container/engine/requirements.lock
-    #   pyscf
+    # via pyscf
 six==1.17.0 \
     --hash=sha256:4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274 \
     --hash=sha256:ff70335d468e7eb6ec65b95b99d3a2836546063f63acc5171de367e834932a81
-    # via
-    #   -r container/engine/requirements.lock
-    #   geometric
+    # via geometric
 typing-extensions==4.16.0 \
     --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8 \
     --hash=sha256:dc983d19a509c94dba722ee6abd33940f7c05a89e243c47e907eb4db6f1a43e5
     # via
-    #   -r container/engine/requirements.lock
     #   pydantic
     #   pydantic-core
     #   referencing
@@ -820,12 +667,8 @@ typing-extensions==4.16.0 \
 typing-inspection==0.4.5 \
     --hash=sha256:7f16c411e7930dc79596d42ab44672a3fe5f60eb34b781a1647e7872363120c7 \
     --hash=sha256:bc210535442b39e1bf2805e0c7a17dfd6a4ace760c84c7f7d16245d23a6b1c39
-    # via
-    #   -r container/engine/requirements.lock
-    #   pydantic
+    # via pydantic
 unidecode==1.4.0 \
     --hash=sha256:c3c7606c27503ad8d501270406e345ddb480a7b5f38827eafe4fa82a137f0021 \
     --hash=sha256:ce35985008338b676573023acc382d62c264f307c8f7963733405add37ea2b23
-    # via
-    #   -r container/engine/requirements.lock
-    #   basis-set-exchange
+    # via basis-set-exchange

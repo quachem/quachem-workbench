@@ -768,3 +768,447 @@ def test_the_enroot_build_script_removes_its_work_when_slurm_stops_it_mid_build(
     assert code == "143", proc.stderr
     assert sorted(p.name for p in images.iterdir()) == ["build.sh"]
     assert list(scratch.iterdir()) == []
+
+
+def _facts(arch, gpus=()):
+    from qchem_workbench.remote.commands import RemoteFacts
+
+    return RemoteFacts(user="u", cpus=8, tools=frozenset(), gpus=gpus, arch=arch)
+
+
+def test_an_automatic_variant_follows_the_workstations_architecture_and_gpus(workstation):
+    from qchem_workbench.remote.images import target_variant
+
+    config = ssh_target(workstation)
+    assert target_variant(config, _facts("x86_64", ("0",))).variant == "gpu"
+    assert target_variant(config, _facts("x86_64")).variant == "cpu"
+    arm = target_variant(config, _facts("aarch64", ("0",)))
+    assert arm.variant == "cpu" and "not published for arm64" in arm.note
+
+
+def test_an_automatic_variant_on_a_cluster_follows_whether_its_jobs_ask_for_gpus(cluster):
+    from qchem_workbench.jobs.targets import SlurmConfig
+    from qchem_workbench.remote.images import target_variant
+
+    gpus = slurm_target(cluster, remote_fields={"slurm": SlurmConfig(gpus_per_job=2)})
+    assert target_variant(gpus, _facts("x86_64")).variant == "gpu"
+    assert target_variant(slurm_target(cluster), _facts("x86_64")).variant == "cpu"
+
+
+def test_a_named_variant_is_kept_and_an_automatic_one_waits_for_the_probe(workstation):
+    from qchem_workbench.remote.images import target_variant
+
+    named = ssh_target(workstation, remote_fields={"image_variant": "cpu-full"})
+    assert target_variant(named, None).variant == "cpu-full"
+    assert target_variant(ssh_target(workstation), None) is None
+    assert target_variant(ssh_target(workstation), _facts(None)) is None
+
+
+# Engine images from GHCR (docs/decisions.md, "Engine images on remote targets") --------------
+
+AMD64_MANIFEST, AMD64_IMAGE_ID = "sha256:" + "a" * 64, "sha256:" + "b" * 64
+ARM64_MANIFEST, ARM64_IMAGE_ID = "sha256:" + "1" * 64, "sha256:" + "2" * 64
+GPU_MANIFEST, GPU_IMAGE_ID = "sha256:" + "e" * 64, "sha256:" + "f" * 64
+GHCR = "ghcr.io/quachem/engine"
+
+
+def _record():
+    from qchem_workbench import ENGINE_VERSION
+
+    def entry(variant, arch, manifest, image_id):
+        return {"variant": variant, "arch": arch, "tag": f"{ENGINE_VERSION}-{variant}",
+                "gpu": variant.startswith("gpu"), "manifest_digest": manifest,
+                "image_id": image_id, "index_digest": None}
+    return {"schema": "qcw.engine-images.v1", "workbench_version": "0.6.0",
+            "engine_version": ENGINE_VERSION, "repository": GHCR,
+            "images": [entry("cpu", "amd64", AMD64_MANIFEST, AMD64_IMAGE_ID),
+                       entry("cpu", "arm64", ARM64_MANIFEST, ARM64_IMAGE_ID),
+                       entry("gpu", "amd64", GPU_MANIFEST, GPU_IMAGE_ID)]}
+
+
+def _no_record():
+    from qchem_workbench.executors.release_images import ReleaseRecordError
+
+    raise ReleaseRecordError("The release record of version 0.6.0 could not be downloaded "
+                             "from GitHub: offline")
+
+
+def _ghcr_workstation(hub, workstation, arch="x86_64", registry="200"):
+    """A Docker workstation whose probe reports its architecture and GHCR's answer; it has two
+    GPUs, so its automatic variant is gpu where one is published."""
+    workstation.probe_extra = [f"arch={arch}", f"registry={registry}"]
+    hub.set_config(ssh_target(workstation))
+    login(hub, "ws", {"Password: ": PASSWORD})
+
+
+def _history(provisioner, hub, name):
+    states = []
+    provisioner.listeners.append(lambda n: states.append(build_state(hub, n)))
+    return states
+
+
+def test_a_docker_workstation_that_reaches_ghcr_pulls_the_image_by_digest(hub, workstation):
+    from qchem_workbench import ENGINE_VERSION
+    from qchem_workbench.remote.images import image_variant
+
+    _ghcr_workstation(hub, workstation)
+    workstation.registry[f"{GHCR}@{GPU_MANIFEST}"] = (GPU_IMAGE_ID, "amd64")
+    docker, ready = _local_docker(b"unused"), []
+    provisioner = ImageProvisioner(hub, run=docker, popen=docker.popen, check_seconds=0,
+                                   record=_record, on_ready=lambda n, ref: ready.append(ref))
+    state = provisioner.start("ws", "qcw-engine:0.1.0", background=False)
+    tag = f"qcw-engine:{ENGINE_VERSION}-gpu-amd64"
+    assert (state.state, state.reference, state.digest) == ("ready", tag, GPU_IMAGE_ID)
+    assert f"docker pull --platform linux/amd64 {GHCR}@{GPU_MANIFEST}" in workstation.commands()
+    assert f"docker tag {GHCR}@{GPU_MANIFEST} {tag}" in workstation.commands()
+    assert not any(c[1] in ("save", "export") for c in docker.calls)
+    assert ready == [tag] and image_variant(hub, "ws", GPU_IMAGE_ID) == "gpu"
+
+
+def test_a_docker_workstation_whose_pull_fails_gets_the_upload_instead(hub, workstation):
+    _ghcr_workstation(hub, workstation)
+    workstation.pull_error = ("Error response from daemon: Get \"https://ghcr.io/v2/\": dial "
+                              "tcp: lookup ghcr.io: no such host\n")
+    docker = _local_docker(f"qcw-engine:0.1.0|{IMAGE_ID}|layers".encode(), variant="gpu")
+    provisioner = ImageProvisioner(hub, run=docker, popen=docker.popen, check_seconds=0,
+                                   record=_record)
+    history = _history(provisioner, hub, "ws")
+    state = provisioner.start("ws", "qcw-engine:0.1.0", background=False)
+    assert (state.state, state.reference, state.digest) == ("ready", "qcw-engine:0.1.0",
+                                                            IMAGE_ID)
+    assert history[-2].message == (
+        "The target could not pull the image from GHCR (Error response from daemon: Get "
+        "\"https://ghcr.io/v2/\": dial tcp: lookup ghcr.io: no such host); uploading it from "
+        "this computer instead.")
+    assert any(c[1] == "save" for c in docker.calls)
+
+
+def test_a_pulled_image_whose_id_differs_from_the_record_fails_the_build(hub, workstation):
+    _ghcr_workstation(hub, workstation)
+    workstation.registry[f"{GHCR}@{GPU_MANIFEST}"] = ("sha256:" + "d" * 64, "amd64")
+    docker = _local_docker(b"unused")
+    state = ImageProvisioner(hub, run=docker, popen=docker.popen, record=_record).start(
+        "ws", "qcw-engine:0.1.0", background=False)
+    assert state.state == "failed"
+    assert state.message == (
+        f"The image that 127.0.0.1 pulled has the ID sha256:{'d' * 64}, which differs from the "
+        f"image the release records ({GPU_IMAGE_ID}). Build the image again.")
+    assert not any(c[1] in ("save", "export") for c in docker.calls)
+
+
+def test_an_upload_to_a_target_of_another_architecture_sends_the_published_image_for_it(
+        hub, workstation):
+    from qchem_workbench import ENGINE_VERSION
+
+    _ghcr_workstation(hub, workstation, arch="aarch64", registry="000")
+    tag = f"qcw-engine:{ENGINE_VERSION}-cpu-arm64"
+    docker = _local_docker(f"{tag}|{ARM64_IMAGE_ID}|layers".encode(), variant="gpu",
+                           registry={f"{GHCR}@{ARM64_MANIFEST}": (ARM64_IMAGE_ID, "arm64",
+                                                                  "cpu")})
+    state = ImageProvisioner(hub, run=docker, popen=docker.popen, check_seconds=0,
+                             record=_record).start("ws", "qcw-engine:0.1.0", background=False)
+    assert (state.state, state.reference, state.digest) == ("ready", tag, ARM64_IMAGE_ID)
+    assert ["docker", "pull", "--platform", "linux/arm64", f"{GHCR}@{ARM64_MANIFEST}"] in \
+        docker.calls
+    assert ["docker", "tag", f"{GHCR}@{ARM64_MANIFEST}", tag] in docker.calls
+    assert [c[-1] for c in docker.calls if c[1] == "save"] == [tag]
+    assert not any(c.startswith("docker pull") for c in workstation.commands())
+
+
+def test_an_upload_of_a_local_image_for_another_architecture_without_a_record_is_refused(
+        hub, workstation):
+    _ghcr_workstation(hub, workstation, arch="aarch64", registry="000")
+    docker = _local_docker(b"unused")
+    state = ImageProvisioner(hub, run=docker, popen=docker.popen, record=_no_record).start(
+        "ws", "qcw-engine:0.1.0", background=False)
+    assert (state.state, state.message) == ("failed", (
+        "The local engine image qcw-engine:0.1.0 is for amd64, and 127.0.0.1 runs arm64 "
+        "images. The release record of version 0.6.0 could not be downloaded from GitHub: "
+        "offline"))
+    assert not any(c[1] in ("save", "export") for c in docker.calls)
+
+
+def test_a_variant_named_for_the_build_is_pulled_instead_of_the_automatic_one(hub, workstation):
+    _ghcr_workstation(hub, workstation)
+    workstation.registry[f"{GHCR}@{AMD64_MANIFEST}"] = (AMD64_IMAGE_ID, "amd64")
+    docker = _local_docker(b"unused")
+    state = ImageProvisioner(hub, run=docker, popen=docker.popen, record=_record).start(
+        "ws", "qcw-engine:0.1.0", variant="cpu", background=False)
+    assert (state.state, state.digest) == ("ready", AMD64_IMAGE_ID)
+
+
+AMD64_SIF = f"{ROOT}/images/qcw-engine-bbbbbbbbbbbb.sif"
+
+
+def test_an_apptainer_build_job_pulls_the_sif_by_manifest_digest():
+    from qchem_workbench.remote.images import RegistrySource, _build_script
+
+    script = _build_script(ROOT, "bbbbbbbbbbbb-abcd1234", AMD64_IMAGE_ID, None, AMD64_SIF, None,
+                           (), source=RegistrySource(AMD64_MANIFEST, AMD64_IMAGE_ID))
+    assert (f"apptainer pull --disable-cache {AMD64_SIF}.partial "
+            f"docker://{GHCR}@{AMD64_MANIFEST}") in script
+    assert "curl -s -o /dev/null --max-time 10 https://ghcr.io/v2/" in script
+    assert "docker-archive" not in script
+
+
+def _registry_cluster(hub, cluster, registry: str | None = "200", runtime="apptainer"):
+    """A Slurm cluster whose probe reports x86_64 and GHCR's answer (none without curl)."""
+    cluster.probe_extra = ["arch=x86_64"] + ([] if registry is None else
+                                             [f"registry={registry}"])
+    hub.set_config(slurm_target(cluster, remote_fields={"runtime": runtime}))
+    login(hub, "hpc")
+
+
+def _builds(cluster):
+    return [j for j in cluster.jobs.values() if j.name.startswith("qcw-image-")]
+
+
+def test_a_registry_build_that_exits_75_is_restarted_as_an_upload(hub, cluster):
+    _registry_cluster(hub, cluster)
+    docker = _local_docker(b"docker archive bytes")
+
+    def finish(seconds):  # the registry build finds no network; the upload's build succeeds
+        if len(_builds(cluster)) == 1:
+            cluster.complete_image_build(AMD64_SIF, AMD64_IMAGE_ID, rc=75)
+        else:
+            cluster.complete_image_build(SIF, IMAGE_ID)
+    provisioner = ImageProvisioner(hub, run=docker, popen=docker.popen, check_seconds=0,
+                                   wait=_later(cluster, finish), record=_record)
+    history = _history(provisioner, hub, "hpc")
+    state = provisioner.start("hpc", "qcw-engine:0.1.0", background=False)
+    assert (state.state, state.reference, state.digest) == ("ready", SIF, IMAGE_ID)
+    assert history[0].message == "Preparing the engine image for 127.0.0.1."
+    states = [s.state for s in history[1:]]
+    assert [s for i, s in enumerate(states) if i == 0 or s != states[i - 1]] == [
+        "building", "uploading", "building", "ready"]
+    first = cluster.path(_builds(cluster)[0].script).read_text(encoding="utf-8")
+    assert f"apptainer pull --disable-cache {AMD64_SIF}.partial" in first
+    fallback = next(s for s in history[1:] if s.state == "uploading")
+    assert fallback.message == ("The build job on 127.0.0.1 could not download the image from "
+                                "GHCR; uploading it from this computer instead.")
+    assert [c[1] for c in docker.calls if c[1] == "save"] == ["save"]
+
+
+def test_a_registry_build_is_recorded_by_the_image_id_the_release_records(hub, cluster):
+    from qchem_workbench.remote.images import image_variant
+
+    _registry_cluster(hub, cluster, registry=None)  # no curl on the login node: unknown
+    docker = _local_docker(b"unused")
+    provisioner = ImageProvisioner(
+        hub, run=docker, popen=docker.popen, check_seconds=0, record=_record,
+        wait=_later(cluster, lambda s: cluster.complete_image_build(AMD64_SIF, AMD64_IMAGE_ID)))
+    state = provisioner.start("hpc", "qcw-engine:0.1.0", background=False)
+    assert (state.state, state.reference, state.digest) == ("ready", AMD64_SIF, AMD64_IMAGE_ID)
+    assert not any(c[1] in ("save", "export") for c in docker.calls)
+    assert not any(".tar.partial" in c for c in cluster.commands())
+    assert image_variant(hub, "hpc", AMD64_IMAGE_ID) == "cpu"
+    assert engine_image(hub, "hpc").digest == AMD64_IMAGE_ID
+
+
+def test_a_cluster_whose_login_node_cannot_reach_ghcr_gets_the_upload_at_once(hub, cluster):
+    _registry_cluster(hub, cluster, registry="000")
+    state = _provisioner(hub, cluster, record=_record).start("hpc", "qcw-engine:0.1.0",
+                                                            background=False)
+    assert (state.state, state.reference) == ("ready", SIF)
+    assert len(_builds(cluster)) == 1
+
+
+def test_after_a_restart_a_registry_build_that_exits_75_asks_for_a_new_build(hub, cluster):
+    _registry_cluster(hub, cluster)
+    stop = _ServiceStopped()
+
+    def stop_once_building(seconds):
+        raise stop
+    first = ImageProvisioner(hub, **_docker(b"unused"), check_seconds=0,
+                             wait=stop_once_building, record=_record)
+    with pytest.raises(_ServiceStopped):
+        first.start("hpc", "qcw-engine:0.1.0", background=False)
+    cluster.complete_image_build(AMD64_SIF, AMD64_IMAGE_ID, rc=75)
+    second = ImageProvisioner(hub, **_docker(b"unused"), check_seconds=0,
+                              wait=_later(cluster), record=_record)
+    second.resume()
+    state = _until(lambda: (s := build_state(hub, "hpc")).state == "failed" and s,
+                   "the resumed build to end")
+    assert state.message == (
+        "The build job on 127.0.0.1 could not download the image from GHCR. Build the image "
+        "again: the workbench then uploads it from this computer when the cluster still "
+        "cannot reach GHCR.")
+
+
+APPTAINER_TOOLS = ("rm", "mv", "cat", "grep")
+APPTAINER_POSIX = SH is not None and all(shutil.which(tool) for tool in APPTAINER_TOOLS)
+
+
+def _registry_build(tmp_path, curl: str, apptainer: str):
+    """Run the real Apptainer registry build script with sh, with stand-ins for curl and
+    apptainer: each is a shell body; apptainer pull gets the SIF path as $3."""
+    from qchem_workbench.remote.images import RegistrySource, _build_script
+
+    root = _posix(tmp_path / "qcw")
+    images = tmp_path / "qcw" / "images"
+    images.mkdir(parents=True)
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for tool in APPTAINER_TOOLS:
+        (bin_dir / tool).write_text(f'#!/bin/sh\nexec "{_posix(shutil.which(tool))}" "$@"\n',
+                                    encoding="utf-8", newline="\n")
+    for tool, body in (("curl", curl), ("apptainer", apptainer)):
+        (bin_dir / tool).write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8", newline="\n")
+    for script in bin_dir.iterdir():
+        script.chmod(0o755)
+    token = "bbbbbbbbbbbb-abcd1234"
+    sif = f"{root}/images/qcw-engine-bbbbbbbbbbbb.sif"
+    script = _build_script(root, token, AMD64_IMAGE_ID, None, sif, None, (),
+                           source=RegistrySource(AMD64_MANIFEST, AMD64_IMAGE_ID))
+    (images / "build.sh").write_text(script, encoding="utf-8", newline="\n")
+    proc = subprocess.run([SH, str(images / "build.sh")], capture_output=True, text=True,
+                          env={"PATH": _posix(bin_dir)})
+    code = (images / f"build-{token}.exit").read_text(encoding="utf-8").strip()
+    return proc, images, code
+
+
+@pytest.mark.skipif(not APPTAINER_POSIX, reason="needs a POSIX sh and its tools")
+def test_the_registry_build_script_writes_the_sif_and_the_records_image_id(tmp_path):
+    proc, images, code = _registry_build(tmp_path, "exit 0", 'echo SIF > "$3"')
+    assert code == "0", proc.stdout + proc.stderr
+    assert (images / "qcw-engine-bbbbbbbbbbbb.sif").read_text() == "SIF\n"
+    assert (images / "qcw-engine-bbbbbbbbbbbb.sif.digest").read_text() == AMD64_IMAGE_ID + "\n"
+    assert sorted(p.name for p in images.iterdir()) == [
+        "build-bbbbbbbbbbbb-abcd1234.exit", "build.sh", "qcw-engine-bbbbbbbbbbbb.sif",
+        "qcw-engine-bbbbbbbbbbbb.sif.digest"]
+
+
+@pytest.mark.skipif(not APPTAINER_POSIX, reason="needs a POSIX sh and its tools")
+def test_the_registry_build_script_exits_75_when_ghcr_does_not_answer(tmp_path):
+    proc, images, code = _registry_build(tmp_path, "exit 28", "exit 99")
+    assert (proc.returncode, code) == (75, "75")
+    assert "cannot reach ghcr.io" in proc.stderr
+
+
+@pytest.mark.skipif(not APPTAINER_POSIX, reason="needs a POSIX sh and its tools")
+def test_the_registry_build_script_exits_75_when_the_pull_fails_on_the_network(tmp_path):
+    proc, images, code = _registry_build(
+        tmp_path, "exit 0",
+        'echo "FATAL: dial tcp: lookup pkg-containers.githubusercontent.com: no such host" >&2; '
+        "exit 255")
+    assert code == "75"
+    assert not (images / "qcw-engine-bbbbbbbbbbbb.sif").exists()
+
+
+@pytest.mark.skipif(not APPTAINER_POSIX, reason="needs a POSIX sh and its tools")
+def test_a_registry_build_that_fails_for_another_reason_keeps_its_exit_code(tmp_path):
+    proc, images, code = _registry_build(tmp_path, "exit 0",
+                                         'echo "FATAL: no space left on device" >&2; exit 255')
+    assert code == "255" and "no space left on device" in proc.stdout + proc.stderr
+
+
+AMD64_SQSH = f"{ROOT}/images/qcw-engine-bbbbbbbbbbbb.sqsh"
+
+
+def test_an_enroot_registry_build_job_runs_the_fetch_script_it_was_sent_with(hub, cluster):
+    from qchem_workbench.remote.images import fetch_script, image_variant
+
+    _registry_cluster(hub, cluster, runtime="enroot")
+    docker = _local_docker(b"unused")
+    seen = {}
+
+    def finish(seconds):
+        job = _builds(cluster)[0]
+        token = job.script.rsplit("/build-", 1)[1].removesuffix(".sh")
+        seen["fetch"] = cluster.path(f"{ROOT}/images/fetch-{token}.sh").read_text(
+            encoding="utf-8")
+        seen["script"] = cluster.path(job.script).read_text(encoding="utf-8")
+        cluster.complete_image_build(AMD64_SQSH, AMD64_IMAGE_ID)
+    state = ImageProvisioner(hub, run=docker, popen=docker.popen, check_seconds=0,
+                             wait=_later(cluster, finish), record=_record).start(
+        "hpc", "qcw-engine:0.1.0", background=False)
+    assert (state.state, state.reference, state.digest) == ("ready", AMD64_SQSH,
+                                                            AMD64_IMAGE_ID), state.message
+    assert seen["fetch"] == fetch_script()
+    assert (f"https://ghcr.io quachem/engine {AMD64_MANIFEST} {AMD64_IMAGE_ID} "
+            '"$ROOTFS" "$ROOTFS.env"') in seen["script"]
+    assert not any(c[1] in ("save", "export", "create") for c in docker.calls)
+    assert image_variant(hub, "hpc", AMD64_IMAGE_ID) == "cpu"
+
+
+def test_an_enroot_registry_build_that_exits_75_is_restarted_as_an_upload(hub, cluster):
+    _registry_cluster(hub, cluster, runtime="enroot")
+    docker = _local_docker(b"flat root filesystem")
+
+    def finish(seconds):
+        if len(_builds(cluster)) == 1:
+            cluster.complete_image_build(AMD64_SQSH, AMD64_IMAGE_ID, rc=75)
+        else:
+            cluster.complete_image_build(SQSH, IMAGE_ID)
+    state = ImageProvisioner(hub, run=docker, popen=docker.popen, check_seconds=0,
+                             wait=_later(cluster, finish), record=_record).start(
+        "hpc", "qcw-engine:0.1.0", background=False)
+    assert (state.state, state.reference, state.digest) == ("ready", SQSH, IMAGE_ID)
+    assert [c[1] for c in docker.calls if c[1] in ("create", "export")] == ["create", "export"]
+
+
+def _enroot_registry_build(tmp_path, fetch_body: str):
+    """Run the real enroot registry build script with sh, with a stand-in fetch script (the real
+    one is tested in test_fetch_image_script.py) and a stand-in mksquashfs that writes the
+    listing of the root and the files the build prepared."""
+    from qchem_workbench.remote.images import RegistrySource
+
+    root = _posix(tmp_path / "qcw")
+    images = tmp_path / "qcw" / "images"
+    images.mkdir(parents=True)
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for tool in BUILD_TOOLS + ("sh",):
+        (bin_dir / tool).write_text(f'#!/bin/sh\nexec "{_posix(shutil.which(tool))}" "$@"\n',
+                                    encoding="utf-8", newline="\n")
+    (bin_dir / "mksquashfs").write_text(
+        '#!/bin/sh\n{ cd "$1" && for d in */; do echo "$d"; done; '
+        'cat etc/fstab etc/environment qcw-image; } > "$2"\n', encoding="utf-8", newline="\n")
+    for script in bin_dir.iterdir():
+        script.chmod(0o755)
+    token = "bbbbbbbbbbbb-abcd1234"
+    (images / f"fetch-{token}.sh").write_text(f"#!/bin/sh\n{fetch_body}\n", encoding="utf-8",
+                                              newline="\n")
+    sqsh = f"{root}/images/qcw-engine-bbbbbbbbbbbb.sqsh"
+    script = _enroot_build_script(root, token, AMD64_IMAGE_ID, None, None, sqsh, None, (),
+                                  source=RegistrySource(AMD64_MANIFEST, AMD64_IMAGE_ID))
+    (images / "build.sh").write_text(script, encoding="utf-8", newline="\n")
+    scratch = tmp_path / "node-tmp"
+    scratch.mkdir()
+    proc = subprocess.run([SH, str(images / "build.sh")], capture_output=True, text=True,
+                          env={"PATH": _posix(bin_dir), "SLURM_TMPDIR": _posix(scratch)})
+    code = (images / f"build-{token}.exit").read_text(encoding="utf-8").strip()
+    return proc, images, scratch, code
+
+
+# The stand-in fetch: $5 is the root and $6 the environment file.
+FETCHED = ('mkdir -p "$5/etc" "$5/opt" && echo "/dev/cdrom /media auto ro 0 0" > "$5/etc/fstab" '
+           '&& printf "PATH=/opt/venv/bin:/usr/bin\nHOME=/tmp\n" > "$6"')
+
+
+@pytest.mark.skipif(not POSIX_TOOLS, reason="needs a POSIX sh and its tools")
+def test_the_enroot_registry_build_packs_the_fetched_root_and_cleans_up(tmp_path):
+    proc, images, scratch, code = _enroot_registry_build(tmp_path, FETCHED)
+    assert (proc.returncode, code) == (0, "0"), proc.stderr
+    assert (images / "qcw-engine-bbbbbbbbbbbb.sqsh").read_text(encoding="utf-8") == (
+        f"bundle/\ncache/\netc/\nopt/\nPATH=/opt/venv/bin:/usr/bin\nHOME=/tmp\n{AMD64_IMAGE_ID}\n")
+    assert sorted(p.name for p in images.iterdir()) == [
+        "build-bbbbbbbbbbbb-abcd1234.exit", "build.sh", "qcw-engine-bbbbbbbbbbbb.sqsh",
+        "qcw-engine-bbbbbbbbbbbb.sqsh.digest"]
+    assert list(scratch.iterdir()) == []
+
+
+@pytest.mark.skipif(not POSIX_TOOLS, reason="needs a POSIX sh and its tools")
+def test_the_enroot_registry_build_passes_on_the_fetch_scripts_75(tmp_path):
+    proc, images, scratch, code = _enroot_registry_build(tmp_path, "exit 75")
+    assert (proc.returncode, code) == (75, "75")
+    assert sorted(p.name for p in images.iterdir()) == ["build-bbbbbbbbbbbb-abcd1234.exit",
+                                                        "build.sh"]
+
+
+@pytest.mark.skipif(not POSIX_TOOLS, reason="needs a POSIX sh and its tools")
+def test_the_enroot_registry_build_refuses_a_fetched_environment_with_a_shell_line(tmp_path):
+    proc, images, scratch, code = _enroot_registry_build(
+        tmp_path, 'mkdir -p "$5/etc" && echo "A=$(id)x" > "$6" && echo \'B=$(id)\' >> "$6"')
+    assert code == "95"
+    assert not (images / "qcw-engine-bbbbbbbbbbbb.sqsh").exists()

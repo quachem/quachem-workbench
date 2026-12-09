@@ -218,6 +218,9 @@ class Provenance(BaseModel):
     workbench_version: str
     engine_versions: dict[str, str]
     image: EngineImage
+    # The engine image's variant (cpu, gpu, cpu-full or gpu-full), from its /opt/qcw/variant.
+    # None: the image has no such file, because it predates the variants.
+    engine_variant: str | None = None
     task: Task
     settings: dict[str, ResolvedSetting]
     device: Literal["cpu", "gpu"] | None  # None: the job was refused before any device ran it

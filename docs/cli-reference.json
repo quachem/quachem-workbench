@@ -78,9 +78,12 @@
     "qcw engine build": {
       "options": [
         "--actor",
+        "--from-source",
+        "--jobs",
         "--json",
         "--no-input",
-        "--tag"
+        "--tag",
+        "--variant"
       ]
     },
     "qcw engine info": {
@@ -662,6 +665,7 @@
         "--gpus",
         "--host",
         "--image",
+        "--image-variant",
         "--json",
         "--key",
         "--mail",
@@ -689,6 +693,7 @@
         "--auto-reconnect",
         "--host",
         "--image",
+        "--image-variant",
         "--json",
         "--key",
         "--max-concurrent",
@@ -763,7 +768,8 @@
         "--actor",
         "--image",
         "--json",
-        "--no-input"
+        "--no-input",
+        "--variant"
       ]
     },
     "qcw targets image cancel": {

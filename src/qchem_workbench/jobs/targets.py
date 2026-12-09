@@ -187,6 +187,16 @@ class RemoteConfig(BaseModel):
     # (Docker) on the remote host. None: the image that `qcw targets image build` puts under
     # <remote_root>/images.
     image: str | None = Field(default=None, pattern=IMAGE_PATTERN)
+    # The engine image variant for this target. auto chooses gpu for a workstation with NVIDIA
+    # GPUs or a cluster whose jobs ask for GPUs, where a gpu image exists for the target's
+    # architecture, and cpu otherwise (executors/arch.py, choose_variant); -full adds the QM/MM
+    # and Materials add-ons.
+    image_variant: Literal["auto", "cpu", "gpu", "cpu-full", "gpu-full"] = Field(
+        default="auto", description=(
+            "The engine image variant: auto chooses gpu for a workstation with NVIDIA GPUs or "
+            "a cluster whose jobs ask for GPUs, where a gpu image exists for the target's "
+            "architecture, and cpu otherwise; cpu-full and gpu-full add the QM/MM and "
+            "Materials add-ons."))
     modules: tuple[str, ...] = Field(default=(), max_length=10)  # `module load` before the run
     # apptainer --net --network none, or srun --container-unshare=net with enroot
     isolate_network: bool = True
