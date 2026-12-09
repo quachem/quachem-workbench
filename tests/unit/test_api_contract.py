@@ -620,7 +620,7 @@ EXAMPLES = [
                                 "qchem-workbench automation",
         "guard_path": "/home/clg_x/qcw/bin/qcw-remote-guard", "guard_installed": False,
         "guard_version": None}),
-    ("ImageBuildIn", {"image": None}),
+    ("ImageBuildIn", {"image": None, "variant": "auto"}),
     ("Settings", SETTINGS),
     ("SettingsPatch", {"port": 48211, "engine_image": None, "projects_root": "/data/qcw",
                        "notifications": SETTINGS["notifications"], "start_mode": "login",

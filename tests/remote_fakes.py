@@ -174,6 +174,11 @@ class FakeCluster:
         self.jobs: dict[str, FakeJob] = {}
         self.ws_jobs: dict[str, str] = {}  # remote job folder -> "running" or "cancelled"
         self.docker_images: dict[str, str] = {}  # reference -> image ID
+        self.docker_archs: dict[str, str] = {}  # reference -> architecture, for pulled images
+        # What `docker pull --platform P REF` gets: REF -> (image ID, architecture); a pull of
+        # any other reference fails, and every pull fails with pull_error when it is set.
+        self.registry: dict[str, tuple[str, str]] = {}
+        self.pull_error: str | None = None
         self.image_builds: list[str] = []  # the nohup commands of workstation image builds
         self.ws_slow_start = False  # the helper's start gives up (exit 70); the job starts late
         self.probe_extra: list[str] = []
@@ -583,6 +588,27 @@ class FakeCluster:
                 if reference not in self.docker_images:
                     return b"", f"Error: No such image: {reference}\n", 1
                 return f"{self.docker_images[reference]}\n".encode(), "", 0
+            case ["docker", "image", "inspect", "--format", "{{.Id}} {{.Architecture}}",
+                  reference]:
+                if reference not in self.docker_images:
+                    return b"", f"Error: No such image: {reference}\n", 1
+                return (f"{self.docker_images[reference]} "
+                        f"{self.docker_archs.get(reference, 'amd64')}\n").encode(), "", 0
+            case ["docker", "pull", "--platform", _platform, reference]:
+                if self.pull_error is not None:
+                    return b"", self.pull_error, 1
+                if reference not in self.registry:
+                    return b"", "Error response from daemon: manifest unknown\n", 1
+                self.docker_images[reference], self.docker_archs[reference] = (
+                    self.registry[reference])
+                return f"Status: Downloaded newer image for {reference}\n".encode(), "", 0
+            case ["docker", "tag", source, target]:
+                if source not in self.docker_images:
+                    return b"", f"Error response from daemon: No such image: {source}\n", 1
+                self.docker_images[target] = self.docker_images[source]
+                if source in self.docker_archs:
+                    self.docker_archs[target] = self.docker_archs[source]
+                return b"", "", 0
         return b"", f"bash: {argv[0] if argv else ''}: command not found\n", 127
 
     def _update(self, slurm_id: str, change: str) -> tuple[bytes, str, int]:

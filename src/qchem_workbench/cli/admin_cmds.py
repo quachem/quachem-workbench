@@ -840,17 +840,25 @@ def automation_check(name: Annotated[str, typer.Argument(help="Target name")],
     emit(document("qcw.target.v1", target=target), as_json, lambda: _print_target(target))
 
 
-@image_app.command("build", help="Put the local engine image on a remote target over your "
-                   "login, in the background; qcw targets show follows it. On a cluster the "
-                   "build (apptainer build, or mksquashfs for enroot) runs as a Slurm job. "
-                   "Example: qcw targets image build hpc")
+@image_app.command("build", help="Put the engine image on a remote target over your login, "
+                   "in the background; qcw targets show follows it. The target downloads the "
+                   "published image for its architecture from GHCR where it can; otherwise the "
+                   "local image is uploaded. On a cluster the build (apptainer, or mksquashfs "
+                   "for enroot) runs as a Slurm job. Example: qcw targets image build hpc")
 def image_build(name: Annotated[str, typer.Argument(help="Target name")],
                 image: Annotated[str | None, typer.Option(
-                    help="Local engine image; default: the `engine_image` setting")] = None,
+                    help="Local engine image to upload when the target cannot download the "
+                         "published one; default: the `engine_image` setting")] = None,
+                variant: Annotated[str, typer.Option(
+                    help="The image variant: auto (the target's image_variant setting, or "
+                         "chosen from its architecture and GPUs), cpu, gpu, or cpu-full or "
+                         "gpu-full with the QM/MM and Materials add-ons")] = "auto",
                 as_json: JsonOption = False, actor: ActorOption = None) -> None:
+    if variant not in IMAGE_VARIANTS:
+        fail("--variant is auto, cpu, gpu, cpu-full or gpu-full", EXIT_INPUT, as_json)
     client = common.service(actor, as_json)
     target = api(as_json, lambda: client.post(f"/targets/{quote(name, safe='')}/image",
-                                              {"image": image}))
+                                              {"image": image, "variant": variant}))
     emit(document("qcw.target.v1", target=target), as_json,
          lambda: typer.echo(target["image"]["message"]))
 

@@ -280,7 +280,7 @@ export function RemotePanel({ t }: { t: TargetOut }) {
           <Button type="button" variant="outline" onClick={() => act.mutate(() => api.forgetHostKey(t.name))}>Remove the trusted host key</Button>)}
         {t.config.engine === "real" && (building
           ? <Button type="button" variant="outline" onClick={() => act.mutate(() => api.cancelImageBuild(t.name))}>Cancel the image build</Button>
-          : <Button type="button" variant="outline" onClick={() => act.mutate(() => api.buildImage(t.name, { image: null }))}>
+          : <Button type="button" variant="outline" onClick={() => act.mutate(() => api.buildImage(t.name, { image: null, variant: "auto" }))}>
               {image?.state === "failed" || image?.state === "cancelled" ? "Build the image again" : "Put the engine image on this target"}</Button>)}
         <Button type="button" variant="destructive" onClick={() => act.mutate(() => api.deleteTarget(t.name))}>Remove target</Button>
       </div>

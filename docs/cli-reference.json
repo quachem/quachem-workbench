@@ -720,7 +720,8 @@
         "--actor",
         "--image",
         "--json",
-        "--no-input"
+        "--no-input",
+        "--variant"
       ]
     },
     "qcw targets image cancel": {

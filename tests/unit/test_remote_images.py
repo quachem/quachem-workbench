@@ -802,3 +802,136 @@ def test_a_named_variant_is_kept_and_an_automatic_one_waits_for_the_probe(workst
     assert target_variant(named, None).variant == "cpu-full"
     assert target_variant(ssh_target(workstation), None) is None
     assert target_variant(ssh_target(workstation), _facts(None)) is None
+
+
+# Engine images from GHCR (docs/decisions.md, "Engine images on remote targets") --------------
+
+AMD64_MANIFEST, AMD64_IMAGE_ID = "sha256:" + "a" * 64, "sha256:" + "b" * 64
+ARM64_MANIFEST, ARM64_IMAGE_ID = "sha256:" + "1" * 64, "sha256:" + "2" * 64
+GPU_MANIFEST, GPU_IMAGE_ID = "sha256:" + "e" * 64, "sha256:" + "f" * 64
+GHCR = "ghcr.io/quachem/engine"
+
+
+def _record():
+    from qchem_workbench import ENGINE_VERSION
+
+    def entry(variant, arch, manifest, image_id):
+        return {"variant": variant, "arch": arch, "tag": f"{ENGINE_VERSION}-{variant}",
+                "gpu": variant.startswith("gpu"), "manifest_digest": manifest,
+                "image_id": image_id, "index_digest": None}
+    return {"schema": "qcw.engine-images.v1", "workbench_version": "0.6.0",
+            "engine_version": ENGINE_VERSION, "repository": GHCR,
+            "images": [entry("cpu", "amd64", AMD64_MANIFEST, AMD64_IMAGE_ID),
+                       entry("cpu", "arm64", ARM64_MANIFEST, ARM64_IMAGE_ID),
+                       entry("gpu", "amd64", GPU_MANIFEST, GPU_IMAGE_ID)]}
+
+
+def _no_record():
+    from qchem_workbench.executors.release_images import ReleaseRecordError
+
+    raise ReleaseRecordError("The release record of version 0.6.0 could not be downloaded "
+                             "from GitHub: offline")
+
+
+def _ghcr_workstation(hub, workstation, arch="x86_64", registry="200"):
+    """A Docker workstation whose probe reports its architecture and GHCR's answer; it has two
+    GPUs, so its automatic variant is gpu where one is published."""
+    workstation.probe_extra = [f"arch={arch}", f"registry={registry}"]
+    hub.set_config(ssh_target(workstation))
+    login(hub, "ws", {"Password: ": PASSWORD})
+
+
+def _history(provisioner, hub, name):
+    states = []
+    provisioner.listeners.append(lambda n: states.append(build_state(hub, n)))
+    return states
+
+
+def test_a_docker_workstation_that_reaches_ghcr_pulls_the_image_by_digest(hub, workstation):
+    from qchem_workbench import ENGINE_VERSION
+    from qchem_workbench.remote.images import image_variant
+
+    _ghcr_workstation(hub, workstation)
+    workstation.registry[f"{GHCR}@{GPU_MANIFEST}"] = (GPU_IMAGE_ID, "amd64")
+    docker, ready = _local_docker(b"unused"), []
+    provisioner = ImageProvisioner(hub, run=docker, popen=docker.popen, check_seconds=0,
+                                   record=_record, on_ready=lambda n, ref: ready.append(ref))
+    state = provisioner.start("ws", "qcw-engine:0.1.0", background=False)
+    tag = f"qcw-engine:{ENGINE_VERSION}-gpu-amd64"
+    assert (state.state, state.reference, state.digest) == ("ready", tag, GPU_IMAGE_ID)
+    assert f"docker pull --platform linux/amd64 {GHCR}@{GPU_MANIFEST}" in workstation.commands()
+    assert f"docker tag {GHCR}@{GPU_MANIFEST} {tag}" in workstation.commands()
+    assert not any(c[1] in ("save", "export") for c in docker.calls)
+    assert ready == [tag] and image_variant(hub, "ws", GPU_IMAGE_ID) == "gpu"
+
+
+def test_a_docker_workstation_whose_pull_fails_gets_the_upload_instead(hub, workstation):
+    _ghcr_workstation(hub, workstation)
+    workstation.pull_error = ("Error response from daemon: Get \"https://ghcr.io/v2/\": dial "
+                              "tcp: lookup ghcr.io: no such host\n")
+    docker = _local_docker(f"qcw-engine:0.1.0|{IMAGE_ID}|layers".encode(), variant="gpu")
+    provisioner = ImageProvisioner(hub, run=docker, popen=docker.popen, check_seconds=0,
+                                   record=_record)
+    history = _history(provisioner, hub, "ws")
+    state = provisioner.start("ws", "qcw-engine:0.1.0", background=False)
+    assert (state.state, state.reference, state.digest) == ("ready", "qcw-engine:0.1.0",
+                                                            IMAGE_ID)
+    assert history[-2].message == (
+        "The target could not pull the image from GHCR (Error response from daemon: Get "
+        "\"https://ghcr.io/v2/\": dial tcp: lookup ghcr.io: no such host); uploading it from "
+        "this computer instead.")
+    assert any(c[1] == "save" for c in docker.calls)
+
+
+def test_a_pulled_image_whose_id_differs_from_the_record_fails_the_build(hub, workstation):
+    _ghcr_workstation(hub, workstation)
+    workstation.registry[f"{GHCR}@{GPU_MANIFEST}"] = ("sha256:" + "d" * 64, "amd64")
+    docker = _local_docker(b"unused")
+    state = ImageProvisioner(hub, run=docker, popen=docker.popen, record=_record).start(
+        "ws", "qcw-engine:0.1.0", background=False)
+    assert state.state == "failed"
+    assert state.message == (
+        f"The image that 127.0.0.1 pulled has the ID sha256:{'d' * 64}, which differs from the "
+        f"image the release records ({GPU_IMAGE_ID}). Build the image again.")
+    assert not any(c[1] in ("save", "export") for c in docker.calls)
+
+
+def test_an_upload_to_a_target_of_another_architecture_sends_the_published_image_for_it(
+        hub, workstation):
+    from qchem_workbench import ENGINE_VERSION
+
+    _ghcr_workstation(hub, workstation, arch="aarch64", registry="000")
+    tag = f"qcw-engine:{ENGINE_VERSION}-cpu-arm64"
+    docker = _local_docker(f"{tag}|{ARM64_IMAGE_ID}|layers".encode(), variant="gpu",
+                           registry={f"{GHCR}@{ARM64_MANIFEST}": (ARM64_IMAGE_ID, "arm64",
+                                                                  "cpu")})
+    state = ImageProvisioner(hub, run=docker, popen=docker.popen, check_seconds=0,
+                             record=_record).start("ws", "qcw-engine:0.1.0", background=False)
+    assert (state.state, state.reference, state.digest) == ("ready", tag, ARM64_IMAGE_ID)
+    assert ["docker", "pull", "--platform", "linux/arm64", f"{GHCR}@{ARM64_MANIFEST}"] in \
+        docker.calls
+    assert ["docker", "tag", f"{GHCR}@{ARM64_MANIFEST}", tag] in docker.calls
+    assert [c[-1] for c in docker.calls if c[1] == "save"] == [tag]
+    assert not any(c.startswith("docker pull") for c in workstation.commands())
+
+
+def test_an_upload_of_a_local_image_for_another_architecture_without_a_record_is_refused(
+        hub, workstation):
+    _ghcr_workstation(hub, workstation, arch="aarch64", registry="000")
+    docker = _local_docker(b"unused")
+    state = ImageProvisioner(hub, run=docker, popen=docker.popen, record=_no_record).start(
+        "ws", "qcw-engine:0.1.0", background=False)
+    assert (state.state, state.message) == ("failed", (
+        "The local engine image qcw-engine:0.1.0 is for amd64, and 127.0.0.1 runs arm64 "
+        "images. The release record of version 0.6.0 could not be downloaded from GitHub: "
+        "offline"))
+    assert not any(c[1] in ("save", "export") for c in docker.calls)
+
+
+def test_a_variant_named_for_the_build_is_pulled_instead_of_the_automatic_one(hub, workstation):
+    _ghcr_workstation(hub, workstation)
+    workstation.registry[f"{GHCR}@{AMD64_MANIFEST}"] = (AMD64_IMAGE_ID, "amd64")
+    docker = _local_docker(b"unused")
+    state = ImageProvisioner(hub, run=docker, popen=docker.popen, record=_record).start(
+        "ws", "qcw-engine:0.1.0", variant="cpu", background=False)
+    assert (state.state, state.digest) == ("ready", AMD64_IMAGE_ID)

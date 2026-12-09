@@ -2601,6 +2601,13 @@ export interface components {
              * @description The local engine image, a Docker reference that starts with a letter or digit; default: the engine_image setting
              */
             image?: string | null;
+            /**
+             * Variant
+             * @description The engine image variant to put on the target; auto uses the target's image_variant setting, or chooses from its architecture and GPUs. The target fetches the published image of this variant for its architecture from GHCR where it can, and otherwise the workbench uploads it from this computer.
+             * @default auto
+             * @enum {string}
+             */
+            variant: "auto" | "cpu" | "gpu" | "cpu-full" | "gpu-full";
         };
         /**
          * ImageStateOut

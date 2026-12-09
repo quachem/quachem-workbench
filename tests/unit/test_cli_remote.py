@@ -447,3 +447,17 @@ def test_targets_show_reports_the_last_automation_check_in_words(capsys):
     assert capsys.readouterr().out.splitlines()[-1] == (
         "  last check of the automation host: the automation host robot.hpc.example did not "
         "answer: The key was refused.")
+
+
+def test_image_build_asks_for_the_variant_given_with_variant(cli_remote, monkeypatch):
+    env, cluster = cli_remote
+    code, _ = _invoke("targets", "add-slurm", "hpc", "--host", "127.0.0.1", "--port",
+                      str(cluster.port), "--user", "clg_test", "--root", ROOT, "--no-agent",
+                      "--no-ssh-config", "--partition", "compute")
+    assert code == 0
+    asked = []
+    monkeypatch.setattr(env.ctx.remote.images, "start",
+                        lambda name, image, variant="auto": asked.append((name, variant)))
+    assert _invoke("targets", "image", "build", "hpc", "--variant", "cpu-full")[0] == 0
+    assert _invoke("targets", "image", "build", "hpc")[0] == 0
+    assert asked == [("hpc", "cpu-full"), ("hpc", "auto")]

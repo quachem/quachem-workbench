@@ -1246,13 +1246,13 @@ def build_image(name: str, body: ImageBuildIn, ctx: Ctx, who: Who) -> TargetOut:
             raise InvalidOperation(f"target {name} runs the stub engine, which needs no image")
         image = body.image or ctx.settings.load().engine_image
         try:
-            ctx.remote.images.start(name, image)
+            ctx.remote.images.start(name, image, variant=body.variant)
         except BuildRunning as exc:
             raise InvalidOperation(str(exc)) from None
         except ValueError as exc:  # the engine_image setting is not a plain reference
             raise InputError(str(exc)) from None
     record_change(ctx.home.changes, route=who.route, actor=who.actor, kind="target",
-                  data={"name": name, "image_build": image})
+                  data={"name": name, "image_build": image, "variant": body.variant})
     return _target_out(ctx, name)
 
 

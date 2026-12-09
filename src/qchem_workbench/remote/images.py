@@ -10,16 +10,25 @@ reference, and its digest is the image ID that `docker image inspect` reports th
 Over the automation host the workbench cannot run sha256sum, so it uses the digest it last
 recorded; a target never checked over the interactive login has none.
 
-ImageProvisioner puts the local engine image on a remote target, over the interactive login
-only. `docker save` writes the image to a file on this computer, which is streamed to the host
-and never held in memory. A Docker workstation loads it with `docker load`, and the workbench
-checks that the image ID there is the local one. For Apptainer the file is uploaded to
-`<root>/images/qcw-engine-<12 hex>.tar.partial`, its SHA-256 is checked on the host against the
-local file's, and only then is it renamed and built into a SIF file by `apptainer build`, inside
-a Slurm job on a cluster (BUILD_CPUS, BUILD_MEMORY, BUILD_TIME, provisional) or detached on a
-workstation. The build writes `<sif>.partial` and renames it only when it succeeded, and the
-target uses the SIF only while image-build.json records the build as ready, together with the
-SIF's own SHA-256, size and modification time; engine_image() checks them before a job uses it.
+ImageProvisioner puts the engine image on a remote target, over the interactive login only: the
+published image (executors/release_images.py) of the target's architecture and variant (the
+build's variant, or target_variant()). A Docker workstation whose probe reached GHCR pulls it by
+manifest digest itself; the workbench checks the pulled image's ID and architecture against the
+release record and tags it variant_tag(). A failed pull falls back to the upload below. The
+upload sends the local image when its architecture and variant match the target's, and
+otherwise the published image, pulled to this computer first and tagged variant_tag(). A target
+whose probe reported no architecture gets the local image, as before these checks.
+
+The upload works as follows. `docker save` writes the image to a file on this computer, which is
+streamed to the host and never held in memory. A Docker workstation loads it with `docker load`,
+and the workbench checks that the image ID there is the local one. For Apptainer the file is
+uploaded to `<root>/images/qcw-engine-<12 hex>.tar.partial`, its SHA-256 is checked on the host
+against the local file's, and only then is it renamed and built into a SIF file by `apptainer
+build`, inside a Slurm job on a cluster (BUILD_CPUS, BUILD_MEMORY, BUILD_TIME, provisional) or
+detached on a workstation. The build writes `<sif>.partial` and renames it only when it
+succeeded, and the target uses the SIF only while image-build.json records the build as ready,
+together with the SIF's own SHA-256, size and modification time; engine_image() checks them
+before a job uses it.
 
 Before `docker save`, the provisioner checks that the disk holding the target's folder has
 about the image's size free plus DISK_MARGIN_BYTES (provisional), and refuses the build with a
@@ -70,7 +79,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
-from .. import DEFAULT_IMAGE
+from .. import DEFAULT_IMAGE, ENGINE_VERSION
 from ..core.bundle import DIGEST_PATTERN, EngineImage
 from ..core.ids import new_id
 from ..core.processes import hidden_window_options
@@ -85,6 +94,14 @@ from ..executors.arch import (
     variant_layers,
 )
 from ..executors.base import EngineUnavailable, ExecutionState, SubmissionFailed
+from ..executors.release_images import (
+    PULLED_FORMAT,
+    ReleaseImage,
+    ReleaseRecordError,
+    check_pulled,
+    find_image,
+    this_release_record,
+)
 from ..jobs.targets import LOCAL_IMAGE_PATTERN
 from ..storage.files import replace_text
 from ..storage.folders import utc_now
@@ -116,6 +133,8 @@ PROGRESS_EVERY_BYTES = 32 << 20
 DISK_MARGIN_BYTES = 1 << 30
 # Provisional: the longest docker save the workbench waits for before it stops it.
 SAVE_TIMEOUT_SECONDS = 3600.0
+# Provisional: the longest docker pull of a published image, here or on a Docker workstation.
+PULL_TIMEOUT_SECONDS = 3600.0
 READY_STATE = "image-ready.json"
 VARIANTS_FILE = "image-variants.json"
 # The environment of an enroot image, written to its /etc/environment. Each value must be in
@@ -161,6 +180,27 @@ class BuildCancelled(Exception):
     """The researcher cancelled the build; the message says what was stopped."""
 
 
+class _Once:
+    """Calls a function once and keeps its result or its exception for later calls."""
+
+    def __init__(self, function: Callable[[], dict]):
+        self._function, self._result, self._error = function, None, None
+
+    def __call__(self) -> dict:
+        if self._result is None and self._error is None:
+            try:
+                self._result = self._function()
+            except Exception as exc:
+                self._error = exc
+        if self._error is not None:
+            raise self._error
+        return self._result
+
+
+class PullFailed(Exception):
+    """A Docker workstation could not pull the published image; the message says why."""
+
+
 class BuildRunning(Exception):
     """A build of the target's image is already uploading or building."""
 
@@ -176,6 +216,11 @@ def _gb(size: int) -> str:
 
 def _free_bytes(path: Path) -> int:
     return shutil.disk_usage(path).free
+
+
+def variant_tag(variant: str, arch: str) -> str:
+    """The local name of an engine image of one variant and architecture."""
+    return f"qcw-engine:{ENGINE_VERSION}-{variant}-{arch}"
 
 
 def managed_sif(root: str, image_id: str) -> str:
@@ -579,13 +624,16 @@ class ImageProvisioner:
                  clock: Callable[[], datetime] = utc_now, check_seconds: float = 120.0,
                  wait: Callable[[float], None] | None = None,
                  on_ready: Callable[[str, str], None] | None = None,
-                 free_bytes: Callable[[Path], int] = _free_bytes):
+                 free_bytes: Callable[[Path], int] = _free_bytes,
+                 record: Callable[[], dict] = this_release_record):
         """wait(seconds) runs between two checks of a running build; by default the
-        provisioner waits check_seconds, or less when the build is cancelled meanwhile."""
+        provisioner waits check_seconds, or less when the build is cancelled meanwhile.
+        record() gives this version's release record (executors/release_images.py)."""
         self.hub, self._run_local, self._popen, self._docker = hub, run, popen, docker
         self._clock, self._check, self._wait = clock, check_seconds, wait
         self._on_ready = on_ready
         self._free_bytes = free_bytes
+        self._record = record
         self.listeners: list[Callable[[str], None]] = []
         self._lock = threading.Lock()
         self._active: set[str] = set()
@@ -624,10 +672,13 @@ class ImageProvisioner:
             self._cancels.pop(name, None)
             self._cancelling.discard(name)
 
-    def start(self, name: str, local_image: str, *, background: bool = True) -> ImageState:
-        """Start putting local_image on target name. While a build of it is uploading or
-        building, here or as image-build.json records it, this raises BuildRunning: that build
-        ends or is cancelled first, so two builds never write the same files."""
+    def start(self, name: str, local_image: str, *, variant: str = "auto",
+              background: bool = True) -> ImageState:
+        """Start putting the engine image on target name: the published image of `variant`
+        (auto: target_variant()) for the target's architecture, or local_image when the
+        target cannot fetch that. While a build of it is uploading or building, here or as
+        image-build.json records it, this raises BuildRunning: that build ends or is cancelled
+        first, so two builds never write the same files."""
         if not re.fullmatch(LOCAL_IMAGE_PATTERN, local_image):
             raise ValueError(f"{local_image!r} is not a local Docker image reference such as "
                              + DEFAULT_IMAGE)
@@ -641,20 +692,20 @@ class ImageProvisioner:
             self._release(name)
             raise busy
         try:
-            state = self._set(name, "uploading", f"Uploading {local_image} to "
+            state = self._set(name, "uploading", "Preparing the engine image for "
                                                  f"{self.hub.config(name).remote.host}.")
         except Exception:
             self._release(name)
             raise
         if background:
-            threading.Thread(target=self._provision, args=(name, local_image), daemon=True,
-                             name=f"qcw-image-{name}").start()
+            threading.Thread(target=self._provision, args=(name, local_image, variant),
+                             daemon=True, name=f"qcw-image-{name}").start()
             return state
-        return self._provision(name, local_image)
+        return self._provision(name, local_image, variant)
 
-    def _provision(self, name: str, local_image: str) -> ImageState:
+    def _provision(self, name: str, local_image: str, variant: str) -> ImageState:
         try:
-            return self._provision_or_raise(name, local_image)
+            return self._provision_or_raise(name, local_image, variant)
         except BuildCancelled as exc:
             return self._set(name, "cancelled", str(exc))
         except Exception as exc:  # every failure ends as a recorded "failed" state
@@ -828,31 +879,41 @@ class ImageProvisioner:
         """Run docker save or docker export, which writes archive. A cancel stops it, and so
         does SAVE_TIMEOUT_SECONDS (provisional); either removes the partial file."""
         archive.unlink(missing_ok=True)
+        try:
+            code, stderr = self._run_stoppable(name, command, f"{step} {local_image}",
+                                               f"{step} wrote {local_image}",
+                                               SAVE_TIMEOUT_SECONDS)
+        except BaseException:
+            archive.unlink(missing_ok=True)
+            raise
+        if code != 0 or not archive.is_file():
+            archive.unlink(missing_ok=True)
+            raise RuntimeError(f"{step} {local_image} failed: {stderr.strip()}")
+        return archive
+
+    def _run_stoppable(self, name: str, command: list[str], step: str, doing: str,
+                       seconds: float) -> tuple[int, str]:
+        """Run a long local docker command and return its exit code and error output. A
+        cancel stops it, and so does the time limit `seconds`; step names the command and
+        doing what it was doing, in the messages."""
         proc = self._popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
                            text=True, **hidden_window_options())
-        deadline = time.monotonic() + SAVE_TIMEOUT_SECONDS
+        deadline = time.monotonic() + seconds
         while True:
             try:
                 _, stderr = proc.communicate(timeout=0.5)
-                break
+                return proc.returncode, stderr or ""
             except subprocess.TimeoutExpired:
                 stop = None
                 if self._cancelled(name):
-                    stop = BuildCancelled(f"You cancelled the image build while {step} "
-                                          f"wrote {local_image}.")
+                    stop = BuildCancelled(f"You cancelled the image build while {doing}.")
                 elif time.monotonic() >= deadline:
-                    stop = RuntimeError(f"{step} {local_image} did not finish within "
-                                        f"{SAVE_TIMEOUT_SECONDS:g} s, so the workbench "
-                                        "stopped it. Build the image again.")
+                    stop = RuntimeError(f"{step} did not finish within {seconds:g} s, "
+                                        "so the workbench stopped it. Build the image again.")
                 if stop is not None:
                     proc.kill()
                     proc.communicate()
-                    archive.unlink(missing_ok=True)
                     raise stop from None
-        if proc.returncode != 0 or not archive.is_file():
-            archive.unlink(missing_ok=True)
-            raise RuntimeError(f"{step} {local_image} failed: {(stderr or '').strip()}")
-        return archive
 
     def _send(self, name: str, command, archive: Path, local_image: str, host: str):
         """Stream archive from disk to command over the interactive login. Returns the result
@@ -888,16 +949,153 @@ class ImageProvisioner:
                 pass
         return result, "sha256:" + digest.hexdigest()
 
-    def _provision_or_raise(self, name: str, local_image: str) -> ImageState:
+    def _provision_or_raise(self, name: str, local_image: str, setting: str) -> ImageState:
         from .hub import NotConnected
 
         config = self.hub.config(name)
         remote = config.remote
-        host, root = remote.host, remote.remote_root
+        host = remote.host
         if not self.hub.interactive_open(name):
             raise NotConnected(f"Not connected to {host}. Putting the engine image on it needs "
                                f"your interactive login to {host}, never the automation host; "
                                "connect from the workbench window.")
+        facts = self.hub.facts(name)
+        arch, variant = self._wanted(config, facts, setting)
+        record = _Once(self._record)
+        if arch is not None and variant is not None:
+            reachable = facts.registry_reachable
+            if remote.runtime == "docker" and reachable is True:
+                try:
+                    return self._pull_on_docker(name, find_image(record(), arch, variant),
+                                                host)
+                except ReleaseRecordError:
+                    pass  # no published image to pull; _image_for says why when it matters
+                except PullFailed as exc:
+                    self._set(name, "uploading", f"The target could not pull the image from "
+                                                 f"GHCR ({exc}); uploading it from this "
+                                                 "computer instead.")
+            local_image = self._image_for(name, local_image, arch, variant, record, host)
+        return self._upload(name, config, local_image)
+
+    def _wanted(self, config, facts, setting: str) -> tuple[str | None, str | None]:
+        """The target's architecture and the image variant it gets, (None, None) before a
+        probe has reported the architecture."""
+        if facts is None or facts.arch is None:
+            return None, None
+        try:
+            arch = normalise_arch(facts.arch)
+        except ValueError as exc:
+            raise RuntimeError(str(exc)) from None
+        if setting != "auto":
+            return arch, setting
+        choice = target_variant(config, facts)
+        return arch, None if choice is None else choice.variant
+
+    def _image_for(self, name: str, local_image: str, arch: str, variant: str, record,
+                   host: str) -> str:
+        """The local image to upload to a target of architecture `arch` that gets `variant`:
+        local_image when it is that image (an image without a variant label counts as any
+        variant), otherwise the published one, pulled to this computer as variant_tag(). When
+        the release record cannot be had, local_image of the right architecture is used."""
+        local_arch = self._local_arch(local_image)
+        local_variant = self._local_variant(local_image)
+        if local_arch == arch and local_variant in (variant, None):
+            return local_image
+        try:
+            image = find_image(record(), arch, variant)
+        except ReleaseRecordError as exc:
+            if local_arch != arch:
+                raise RuntimeError(f"The local engine image {local_image} is for {local_arch}, "
+                                   f"and {host} runs {arch} images. {exc}") from None
+            self._set(name, "uploading", f"The {variant} image could not be downloaded "
+                                         f"({str(exc).rstrip('.')}); uploading {local_image}, "
+                                         f"the {local_variant} image, instead.")
+            return local_image
+        tag = variant_tag(variant, arch)
+        self._set(name, "uploading", f"Downloading the {variant} image for {arch} to this "
+                                     f"computer: {image.tag_reference}.")
+        self._pull_local(name, image, tag)
+        return tag
+
+    def _local_arch(self, local_image: str) -> str:
+        inspect = self._run_local([self._docker, "image", "inspect", "--format",
+                                   "{{.Architecture}}", local_image], capture_output=True,
+                                  text=True, **hidden_window_options())
+        text = (inspect.stdout or "").strip()
+        if inspect.returncode != 0:
+            raise RuntimeError(f"The local engine image {local_image} was not found. Build it "
+                               "with: qcw engine build")
+        try:
+            return normalise_arch(text)
+        except ValueError:
+            return text or "an unknown architecture"
+
+    def _pull_local(self, name: str, image: ReleaseImage, tag: str) -> None:
+        """Pull a published image to this computer by its manifest digest, check it against
+        the release record and tag it `tag`."""
+        reference = image.pull_reference
+        code, stderr = self._run_stoppable(
+            name, [self._docker, "pull", "--platform", image.platform, reference],
+            f"docker pull {reference}", f"docker pull downloaded {image.tag_reference}",
+            PULL_TIMEOUT_SECONDS)
+        if code != 0:
+            raise RuntimeError(f"docker pull {reference} failed: {stderr.strip()}")
+        inspect = self._run_local([self._docker, "image", "inspect", "--format",
+                                   PULLED_FORMAT, reference], capture_output=True, text=True,
+                                  **hidden_window_options())
+        try:
+            check_pulled(image, inspect.stdout or "", tag)
+        except ReleaseRecordError as exc:
+            raise RuntimeError(str(exc)) from None
+        tagged = self._run_local([self._docker, "tag", reference, tag], capture_output=True,
+                                 text=True, **hidden_window_options())
+        if tagged.returncode != 0:
+            raise RuntimeError(f"docker tag {tag} failed: {(tagged.stderr or '').strip()}")
+
+    def _pull_on_docker(self, name: str, image: ReleaseImage, host: str) -> ImageState:
+        """Have a Docker workstation pull the published image by its manifest digest, check its
+        image ID and architecture against the release record and tag it variant_tag(). Raises
+        PullFailed when the pull itself fails, so the caller uploads the image instead."""
+        reference, tag = image.pull_reference, variant_tag(image.variant, image.arch)
+        self._set(name, "building", f"{host} is downloading the {image.variant} image for "
+                                    f"{image.arch} from GHCR: {image.tag_reference}.")
+        try:
+            pulled = self.hub.run(name, ["docker", "pull", "--platform", image.platform,
+                                         reference], agent=False, interactive_only=True,
+                                  timeout=PULL_TIMEOUT_SECONDS)
+        except EngineUnavailable as exc:
+            raise PullFailed(str(exc).rstrip(".")) from None
+        if self._cancelled(name):
+            raise BuildCancelled(f"You cancelled the image build while {host} downloaded it.")
+        if pulled.exit_status != 0:
+            lines = pulled.stderr.strip().splitlines()
+            raise PullFailed(lines[-1] if lines else
+                             f"docker pull exited with code {pulled.exit_status}")
+        # The format holds a space, so this command is a shell string, quoted word by word.
+        inspect = self.hub.run(name, f"docker image inspect --format {shlex.quote(PULLED_FORMAT)} "
+                                     f"{shlex.quote(reference)}", agent=False,
+                               interactive_only=True)
+        pulled_id, _, pulled_arch = inspect.text.strip().partition(" ")
+        if inspect.exit_status != 0 or pulled_id != image.image_id:
+            raise RuntimeError(f"The image that {host} pulled has the ID {pulled_id or 'none'}, "
+                               "which differs from the image the release records "
+                               f"({image.image_id}). Build the image again.")
+        if pulled_arch != image.arch:
+            raise RuntimeError(f"The image that {host} pulled is for {pulled_arch or 'an '
+                               'unknown architecture'}, not {image.arch}. Build the image "
+                               "again.")
+        self._command(name, ["docker", "tag", reference, tag], host)
+        record_variant(self.hub, name, image.image_id, image.variant)
+        if self._on_ready is not None:
+            self._on_ready(name, tag)
+        return self._set(name, "ready", f"{tag} was pulled from GHCR on {host}.",
+                         reference=tag, digest=image.image_id)
+
+    def _upload(self, name: str, config, local_image: str) -> ImageState:
+        """Put local_image on the target from this computer: docker load on a Docker
+        workstation, otherwise an upload and a build job."""
+        remote = config.remote
+        host, root = remote.host, remote.remote_root
         image_id = self._local_image_id(local_image)
         variant = self._local_variant(local_image)
         if variant is not None:
