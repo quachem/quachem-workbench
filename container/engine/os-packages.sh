@@ -26,10 +26,21 @@ case "$arch" in
 esac
 rm -f /etc/apt/sources.list.d/cuda*.list
 printf 'Acquire::https::snapshot.ubuntu.com::Verify-Peer "false";\n' > /etc/apt/apt.conf.d/99-qcw-snapshot
+# The snapshot service often answers 500, 502 or 503 for a while (seen in CI on 2026-12-09), so
+# apt retries each download with a growing delay, and the index update runs up to five times.
+printf 'Acquire::Retries "8";\n' >/etc/apt/apt.conf.d/99-qcw-retries
 printf 'Types: deb\nURIs: https://snapshot.ubuntu.com/ubuntu/%s\nSuites: noble noble-updates noble-security\nComponents: main universe\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' "$snapshot" > /etc/apt/sources.list.d/ubuntu.sources
-apt-get update
+attempt=1
+until apt-get update; do
+  if [ "$attempt" -ge 5 ]; then
+    echo "The Ubuntu snapshot service did not serve the package indexes after $attempt attempts." >&2
+    exit 1
+  fi
+  attempt=$((attempt + 1))
+  sleep 60
+done
 grep -v '^#' "$list" | xargs apt-get install -y --no-install-recommends
-rm -f /etc/apt/apt.conf.d/99-qcw-snapshot
+rm -f /etc/apt/apt.conf.d/99-qcw-snapshot /etc/apt/apt.conf.d/99-qcw-retries
 rm -rf /var/lib/apt/lists/*
 
 # The engine runs as an unprivileged user. HOME and the CuPy kernel cache are writable by any
