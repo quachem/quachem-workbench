@@ -34,6 +34,10 @@ openmm==8.6.1 \
 pdbfixer==1.12.0 \
     --hash=sha256:82e54074b33eb00270e9a439c8633fcf82cd3ab7a36561b01425a260c0fc4143
     # via -r container/engine/qmmm.txt
+propka==3.5.1 \
+    --hash=sha256:2df2d81adc9205113a0e6f9d96b06b46e29716bc3a71223075dd396e0eefdfc3 \
+    --hash=sha256:d8083b58d8c4c553ff8704c706190fe37ff82253adcd6e53b31d8ad7d6d52257
+    # via -r container/engine/qmmm.txt
 
 # The following packages were excluded from the output:
 # numpy

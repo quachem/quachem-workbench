@@ -26,7 +26,7 @@ LOCKS = [ENGINE / name for name in ("build.lock", "requirements.lock", "test.loc
                                     *(["gpu.lock"] if BASE == "gpu" else []),
                                     *(f"{add_on}.lock" for add_on in ADD_ONS))]
 # The packages of the add-on layers that a job imports.
-ADD_ON_MODULES = ("openmm", "pdbfixer", "openforcefields", "ase", "spglib", "matplotlib")
+ADD_ON_MODULES = ("openmm", "pdbfixer", "propka", "openforcefields", "ase", "spglib", "matplotlib")
 # The pinned Ubuntu packages of this machine's image (scripts/apt-versions.sh).
 APT = ENGINE / {"x86_64": "apt-packages.txt",
                 "aarch64": "apt-packages-arm64.txt"}[platform.machine()]
@@ -92,7 +92,7 @@ def test_a_full_image_imports_the_add_ons_and_openmm_lists_its_cpu_platform():
     for module in ADD_ON_MODULES:
         assert importlib.util.find_spec(module) is not None, module
     found = subprocess.run(
-        [sys.executable, "-c", "import ase, pdbfixer, spglib; from openmm import Platform; "
+        [sys.executable, "-c", "import ase, pdbfixer, propka, spglib; from openmm import Platform; "
          "print(*(Platform.getPlatform(i).getName() for i in range(Platform.getNumPlatforms())))"],
         capture_output=True, text=True)
     assert found.returncode == 0, found.stderr

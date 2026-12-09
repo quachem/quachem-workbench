@@ -59,7 +59,7 @@ def test_every_add_on_package_installs_on_both_architectures():
 
 
 def test_the_add_on_locks_hold_their_approved_packages_and_the_dependencies_the_core_lacks():
-    assert set(_requirements("qmmm.lock")) == {"openmm", "pdbfixer", "openff-forcefields",
+    assert set(_requirements("qmmm.lock")) == {"openmm", "pdbfixer", "propka", "openff-forcefields",
                                                "legacy-cgi"}
     assert set(_requirements("materials.lock")) == {
         "ase", "spglib", "matplotlib", "contourpy", "cycler", "fonttools", "kiwisolver", "pillow",
