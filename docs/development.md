@@ -11,9 +11,9 @@ These are the commands for developing and testing Quachem Workbench. The setup i
 
 ## Engine image
 
-- Build the engine image with `uv run qcw engine build`. It builds the gpu image (`engine-gpu` in `container/engine/Dockerfile`) on an x86-64 computer with an NVIDIA GPU and the cpu image (`engine-cpu`) otherwise.
+- `uv run qcw engine build` downloads the image that the release record (`engine-images.json` on the GitHub release of this version) lists for this computer, pulls it by digest, checks its image ID and tags it `qcw-engine:<ENGINE_VERSION>`. Build it from the checkout with `uv run qcw engine build --from-source`, which builds the gpu image (`engine-gpu` in `container/engine/Dockerfile`) on an x86-64 computer with an NVIDIA GPU and the cpu image (`engine-cpu`) otherwise. `--variant` names the image (`cpu`, `gpu`, `cpu-full` or `gpu-full`) for either.
 - The engine image builds its own Libxc: Libxc 7.1.2 with gpu4pyscf's prune patch and the workbench's host-memory patch (`container/engine/patches/`), so GPU jobs under WSL2 run without synchronous kernel launches (docs/decisions.md, "The engine image builds Libxc with the host-memory patch").
-- The first gpu image build compiles Libxc for five CUDA architectures and takes about half an hour; later builds reuse the cached stage.
+- The first gpu image build from source compiles Libxc for five CUDA architectures and takes about half an hour; later builds reuse the cached stage.
 - `uv run qcw engine info` shows the GPU, the launch mode and the patches the image records. On a machine that runs the engine image directly (a cloud GPU host, for example), `docker run --rm --gpus all <image> engine-info` prints the same GPU fields as one JSON document, because the image holds the runner and not the command line.
 - Run the engine tests inside the container with `bash scripts/engine-tests.sh`. It tests the gpu image on amd64 and the cpu image on arm64; set `QCW_ENGINE_TARGET=engine-cpu` to test the cpu image on amd64, with `-m "not gpu"`, or `engine-cpu-full` or `engine-gpu-full` to test a full image with the QM/MM and Materials layers.
 - Run the Docker integration test against the production image with `QCW_DOCKER_TESTS=1 uv run pytest tests/docker -v`.

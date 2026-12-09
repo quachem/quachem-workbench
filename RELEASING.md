@@ -12,7 +12,7 @@ This checklist applies to every release. Replace X.Y.Z with the new version. The
    - `python -m uv run --extra app qcw schemas --write docs/schemas` for the JSON schemas, one of which holds the engine image default.
    - `python -m uv run --extra app python scripts/cli_reference.py docs/cli-reference.json` for the list of commands and options that the website's docs check reads.
    - `npm run gen:api --workspace @qcw/app` and `npm run gen:api --workspace @qcw/editor` in `web`, after the OpenAPI document, for the web API types in `src/api/schema.d.ts`, which hold the engine image default.
-4. Add the X.Y.Z entry at the top of `CHANGELOG.md`, and write the GitHub release notes in the same words. State a capability only when a test or benchmark shows it, and name which one. Say whether the release needs `qcw engine build`: it does only when `ENGINE_VERSION` changed since the last release.
+4. Add the X.Y.Z entry at the top of `CHANGELOG.md`, and write the GitHub release notes in the same words. State a capability only when a test or benchmark shows it, and name which one. Say whether the release needs `qcw engine build`, which downloads the published engine image: it does only when `ENGINE_VERSION` changed since the last release.
 5. Retake the screenshots when a screen changed since the last release: run `npm run screens` in `web/app` for the app's screens, and retake the website's images in `src/assets/screens` of the website repository from the demo service (`qcw start --demo`) with the `stub` target.
 6. Update the website docs for everything new or changed in the release, under `src/content/docs/docs/` and in the landing and roadmap pages. Describe the current release without its number, and link to the latest release where a page needs one.
 7. Run `python -m uv run --extra app pytest -q` and `python -m uv run --extra app ruff check` in the app repository, commit the release changes on a branch with a message that names the version, push it, and merge it into `main` through a pull request, because `main` is protected.
@@ -23,8 +23,8 @@ This checklist applies to every release. Replace X.Y.Z with the new version. The
 
 ## The engine version
 
-`ENGINE_VERSION` in `src/qchem_workbench/__init__.py` versions the engine image separately from the workbench, and the default image is `qcw-engine:<ENGINE_VERSION>`. `qcw engine build` tags that image, and remote targets name their copies by image ID, so an image built for an earlier release stays valid on every target.
+`ENGINE_VERSION` in `src/qchem_workbench/__init__.py` versions the engine image separately from the workbench, and the default image is `qcw-engine:<ENGINE_VERSION>`. `qcw engine build` downloads the image of this computer's architecture and tags it, and remote targets name their copies by image ID, so an image built for an earlier release stays valid on every target.
 
 - The engine's build inputs are everything under `container/engine/` and the Python modules that the job runner imports, with the data files beside them. `ENGINE_INPUTS_SHA256` records their hash, and `tests/invariants/test_engine_version.py` says how it is computed.
 - When those inputs change, the test `test_the_engine_version_changes_whenever_the_engine_build_inputs_change` fails and prints the new hash. Bump `ENGINE_VERSION` if the current one has shipped in a release; if no release has shipped it yet, keep it and update only the hash. Either way, set `ENGINE_INPUTS_SHA256` to the printed hash. When the version changes, set the `ENGINE_VERSION` constant in `web/app/src/api/mock/mockApi.ts` to match. Regenerate the published files by step 3, because the engine image default changes in them.
-- A release whose engine inputs are unchanged keeps `ENGINE_VERSION`, and researchers need no `qcw engine build` for it, which saves about half an hour.
+- A release whose engine inputs are unchanged keeps `ENGINE_VERSION`, and researchers need no `qcw engine build` for it.

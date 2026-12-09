@@ -1,6 +1,14 @@
 {
   "additionalProperties": false,
   "properties": {
+    "architecture": {
+      "enum": [
+        "amd64",
+        "arm64"
+      ],
+      "title": "Architecture",
+      "type": "string"
+    },
     "digest": {
       "title": "Digest",
       "type": "string"
@@ -13,12 +21,29 @@
       "const": "qcw.engine-build.v1",
       "title": "Schema",
       "type": "string"
+    },
+    "source": {
+      "title": "Source",
+      "type": "string"
+    },
+    "variant": {
+      "enum": [
+        "cpu",
+        "gpu",
+        "cpu-full",
+        "gpu-full"
+      ],
+      "title": "Variant",
+      "type": "string"
     }
   },
   "required": [
     "schema",
     "image",
-    "digest"
+    "digest",
+    "source",
+    "architecture",
+    "variant"
   ],
   "title": "EngineBuildDocument",
   "type": "object"

@@ -78,10 +78,12 @@
     "qcw engine build": {
       "options": [
         "--actor",
+        "--from-source",
         "--jobs",
         "--json",
         "--no-input",
-        "--tag"
+        "--tag",
+        "--variant"
       ]
     },
     "qcw engine info": {
