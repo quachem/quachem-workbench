@@ -97,6 +97,19 @@ def _parse_xyz(text: str, source: str) -> Structure:
                      multiplicity=multiplicity)
 
 
+def _job_structure(xyz: Path) -> Structure:
+    """In a job, the structure from structure.json beside the job's XYZ file, which holds the
+    charge and multiplicity whatever the molecule's name is; the XYZ file without it."""
+    record = xyz.with_name("structure.json")
+    if not record.is_file():
+        return _parse_xyz(xyz.read_text(encoding="utf-8"), str(xyz))
+    data = json.loads(record.read_text(encoding="utf-8"))
+    return Structure(name=data.get("name"), elements=tuple(data["elements"]),
+                     coordinates_angstrom=tuple(tuple(float(c) for c in row)
+                                                for row in data["coordinates_angstrom"]),
+                     charge=int(data["charge"]), multiplicity=int(data["multiplicity"]))
+
+
 def structure() -> Structure:
     """The job's structure. Outside the workbench, the structure in structure.xyz in the
     working folder, with charge 0 and multiplicity 1 unless its comment line gives
@@ -107,7 +120,7 @@ def structure() -> Structure:
             raise FileNotFoundError(
                 "This job has no molecule. Add a molecule to the job in the New job form or "
                 "the job file, or read your structure from an input file with input_path().")
-        return _parse_xyz(Path(path).read_text(encoding="utf-8"), path)
+        return _job_structure(Path(path))
     path = Path(STRUCTURE_FILE)
     if not path.is_file():
         raise FileNotFoundError(

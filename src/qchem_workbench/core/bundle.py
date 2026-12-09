@@ -9,7 +9,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .calculation import ResolvedCalculation
-from .molecule import Molecule
+from .molecule import Molecule, format_xyz
 from .script import ScriptJob, sha256_hex
 
 BUNDLE_FILE = "bundle.json"
@@ -37,12 +37,16 @@ def check_job_contents(molecule: Molecule | None, calculation: ResolvedCalculati
 
 
 def structure_files(molecule: Molecule) -> dict[str, bytes]:
-    """The molecule as XYZ text, with its name on the comment line, and as JSON."""
+    """The molecule as XYZ text, with its name, charge and multiplicity on the comment line
+    (qcw_script reads them there outside the workbench), and as JSON."""
     data = {"elements": list(molecule.elements),
             "coordinates_angstrom": [list(row) for row in molecule.coordinates_angstrom],
             "charge": molecule.charge, "multiplicity": molecule.multiplicity,
             "name": molecule.name}
-    return {STRUCTURE_XYZ: molecule.to_xyz().encode("utf-8"),
+    comment = " ".join(filter(None, [
+        molecule.name, f"charge={molecule.charge}", f"multiplicity={molecule.multiplicity}"]))
+    xyz = format_xyz(comment, molecule.elements, molecule.coordinates_angstrom)
+    return {STRUCTURE_XYZ: xyz.encode("utf-8"),
             STRUCTURE_JSON: (json.dumps(data, indent=2) + "\n").encode("utf-8")}
 
 

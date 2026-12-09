@@ -123,3 +123,15 @@ def test_the_helper_imports_only_the_standard_library():
     names |= {n.module.split(".")[0] for n in ast.walk(tree)
               if isinstance(n, ast.ImportFrom) and n.module}
     assert names <= set(sys.stdlib_module_names) | {"__future__"}
+
+
+def test_in_a_job_structure_reads_the_charge_and_multiplicity_from_structure_json(
+        tmp_path, monkeypatch):
+    (tmp_path / "structure.xyz").write_text("2\nhydroxide\nO 0 0 0\nH 0 0 0.97\n")
+    (tmp_path / "structure.json").write_text(json.dumps({
+        "elements": ["O", "H"], "coordinates_angstrom": [[0, 0, 0], [0, 0, 0.97]],
+        "charge": -1, "multiplicity": 1, "name": "hydroxide"}))
+    monkeypatch.setenv("QCW_SCRIPT_STRUCTURE", str(tmp_path / "structure.xyz"))
+    s = qcw.structure()
+    assert (s.name, s.elements, s.charge, s.spin, s.atom[1]) == (
+        "hydroxide", ("O", "H"), -1, 0, ("H", (0.0, 0.0, 0.97)))

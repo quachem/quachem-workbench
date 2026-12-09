@@ -42,9 +42,9 @@ def test_the_structure_json_holds_the_elements_coordinates_charge_multiplicity_a
                                "name"], ["O", "H", "H"], 0, 1, "water")
 
 
-def test_the_structure_xyz_names_the_molecule_on_its_comment_line(water):
+def test_the_structure_xyz_names_the_molecule_and_its_charge_on_its_comment_line(water):
     xyz = _bundle(water).files({"a.csv": b"x"})["structure/structure.xyz"].decode()
-    assert xyz.splitlines()[:2] == ["3", "water"]
+    assert xyz.splitlines()[:2] == ["3", "water charge=0 multiplicity=1"]
 
 
 def test_a_script_bundle_without_a_molecule_has_no_structure_folder():
@@ -204,3 +204,13 @@ def test_a_script_job_records_the_custom_script_note_at_submission(manager_env):
     spec = job.spec
     assert spec.unvalidated == custom_script_capabilities()
     assert spec.unvalidated[0].note.endswith("Please check your work.")
+
+
+def test_the_structure_file_of_an_ion_carries_its_charge_and_multiplicity_on_its_comment_line():
+    from qchem_workbench.core.bundle import structure_files
+    from qchem_workbench.core.molecule import Molecule
+    ion = Molecule(name="hydroxide", elements=("O", "H"),
+                   coordinates_angstrom=((0.0, 0.0, 0.0), (0.0, 0.0, 0.97)), charge=-1,
+                   multiplicity=1)
+    xyz = structure_files(ion)["structure.xyz"].decode()
+    assert xyz.splitlines()[1] == "hydroxide charge=-1 multiplicity=1"
