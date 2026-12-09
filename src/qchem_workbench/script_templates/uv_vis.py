@@ -5,8 +5,8 @@ Needs a structure: yes
 
 This script runs a CAM-B3LYP ground-state calculation on the job's structure with PySCF, then
 time-dependent DFT (TDDFT) for the 10 lowest singlet excited states. It reports the ground-state
-energy, and the wavelength and oscillator strength of each state, and writes the states as a
-CSV file.
+energy, and the excitation energy, wavelength and oscillator strength of each state, and
+writes the states as a CSV file.
 
 The method and basis set are examples: change them to the ones your work needs. The structure
 should already be optimised. The workbench's preset UV-Vis job adds checks this script leaves
@@ -49,6 +49,7 @@ with open("excited-states.csv", "w", encoding="utf-8") as out:
     for i, (energy, strength) in enumerate(zip(td.e, strengths, strict=True), start=1):
         ev = float(energy) * HARTREE_TO_EV
         nm = EV_NM / ev
+        qcw.report_value(f"State {i} energy", ev, unit="eV")
         qcw.report_value(f"State {i} wavelength", round(nm, 2), unit="nm")
         qcw.report_value(f"State {i} oscillator strength", round(float(strength), 5))
         out.write(f"{i},{ev:.5f},{nm:.2f},{float(strength):.5f},{bool(td.converged[i - 1])}\n")

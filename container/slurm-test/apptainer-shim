@@ -5,7 +5,9 @@
 # bound read-only and its output folder bound over it), records the arguments in the job's
 # output/apptainer-argv.txt, sleeps for the seconds that the image file names in a line
 # "sleep=<n>" (none when it names none), and exits with the status that it names in a line
-# "exit=<n>" (0 when it names none).
+# "exit=<n>" (0 when it names none). For a script job it also writes output/files/out.txt
+# holding "abc", as a script would, so that the tests can check the copy-back of a script's
+# files.
 set -u
 if [ "${1:-}" != "run" ]; then echo "apptainer-shim: only 'run' is supported" >&2; exit 64; fi
 shift
@@ -31,6 +33,9 @@ done
 [ -f "$image" ] || { echo "apptainer-shim: image $image not found" >&2; exit 65; }
 mkdir -p "$bundle/output"
 printf '%s\n' "${args[@]}" > "$bundle/output/apptainer-argv.txt"
+if [ -n "$output" ]; then
+  mkdir -p "$output/files" && printf 'abc' > "$output/files/out.txt"
+fi
 seconds=$(sed -n 's/^sleep=\([0-9]\{1,5\}\)$/\1/p' "$image" | head -n 1)
 [ -z "$seconds" ] || sleep "$seconds"
 code=$(sed -n 's/^exit=\([0-9]\{1,3\}\)$/\1/p' "$image" | head -n 1)

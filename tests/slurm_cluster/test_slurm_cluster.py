@@ -228,6 +228,23 @@ def test_a_script_job_runs_apptainer_with_the_bundle_read_only_and_its_files_upl
     assert listed.split() == ["x,y", "1,2", "run.py", "structure.json", "structure.xyz"]
 
 
+@pytest.mark.parametrize("engine_world", [{}], indirect=True)
+def test_a_script_jobs_output_files_come_back_and_its_bundle_on_the_cluster_is_unchanged(
+        engine_world):
+    # The apptainer shim writes output/files/out.txt for a script job, as a script would.
+    local = engine_world.bundles
+    submission = submit_script(engine_world)
+    folder = f"{engine_world.root}/jobs/{submission.job_id}"
+    sums = "sha256sum bundle.json inputs/a.csv script/run.py"
+    before = engine_world.shell(f"cd {folder} && {sums}")
+    assert engine_world.poll_until(submission, FINAL) == ExecutionState.COMPLETED
+    engine_world.executor.stage_out(submission, local / submission.job_id)
+    argv = (local / submission.job_id / OUTPUT_DIR / "apptainer-argv.txt").read_text()
+    assert f"--bind\n{folder}:/bundle:ro\n--bind\n{folder}/output:/bundle/output\n" in argv
+    assert (local / submission.job_id / OUTPUT_DIR / "files" / "out.txt").read_bytes() == b"abc"
+    assert engine_world.shell(f"cd {folder} && {sums}") == before
+
+
 @pytest.mark.parametrize("engine_world", [{"runtime": "enroot"}], indirect=True)
 def test_a_script_job_runs_srun_with_the_bundle_mounted_read_only(engine_world):
     submission = submit_script(engine_world)
