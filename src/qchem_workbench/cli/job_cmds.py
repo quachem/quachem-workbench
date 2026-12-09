@@ -32,6 +32,7 @@ from ..core.units import HARTREE_TO_EV
 from . import common
 from .client import ApiError, ServiceClient, ServiceUnavailable, parse_events
 from .common import (
+    EXIT_APPROVAL,
     EXIT_FAILED,
     EXIT_INPUT,
     EXIT_OK,
@@ -48,6 +49,7 @@ from .common import (
     fetch_page,
 )
 from .documents import document
+from .interaction import interactive
 
 # Without the event stream, and while jobs wait on an unreachable target, the jobs are read
 # at most once in this many seconds; with the stream, a listing every RESYNC_SECONDS catches
@@ -283,11 +285,20 @@ def _newer(update: dict, current: dict | None) -> bool:
     return current is None or len(update["history"]) >= len(current["history"])
 
 
+def awaits_approval(job: dict) -> bool:
+    """Whether a job waits for the researcher's approval. A job's approval is "pending" from
+    its submission on, while its holds list awaiting_approval only after the next scheduler
+    pass, so the approval field decides."""
+    return job["state"] not in TERMINAL and job.get("approval") == "pending"
+
+
 def wait_for(client: ServiceClient, ids: list[str], *, timeout: float | None = None,
-             stop_when_unavailable: bool = False) -> tuple[list[dict], str]:
-    """Follow the jobs until every one has ended ("done"), the timeout passes ("timeout"), or,
+             stop_when_unavailable: bool = False,
+             stop_when_awaiting_approval: bool = False) -> tuple[list[dict], str]:
+    """Follow the jobs until every one has ended ("done"), the timeout passes ("timeout"),
     with stop_when_unavailable, every unfinished job has waited UNAVAILABLE_GRACE seconds on an
-    unreachable target ("engine_unavailable").
+    unreachable target ("engine_unavailable"), or, with stop_when_awaiting_approval, every
+    unfinished job waits for the researcher's approval ("awaiting_approval").
 
     The jobs are followed on the service's event stream where the client can hold it open,
     with a listing every RESYNC_SECONDS in case an event was missed, and every POLL_SECONDS
@@ -323,6 +334,8 @@ def wait_for(client: ServiceClient, ids: list[str], *, timeout: float | None = N
             ordered = [jobs[i] for i in ids]
             if not unfinished:
                 return ordered, "done"
+            if stop_when_awaiting_approval and all(awaits_approval(j) for j in unfinished):
+                return ordered, "awaiting_approval"
             blocked = stop_when_unavailable and all(
                 j["state"] == "queued" and any(h["code"] == "target_unavailable"
                                                for h in j["holds"]) for j in unfinished)
@@ -361,14 +374,42 @@ def wait_for(client: ServiceClient, ids: list[str], *, timeout: float | None = N
             listener.close()
 
 
+def _script_entry(entry: dict[str, Any], body: dict) -> dict[str, Any]:
+    """A qcw.run.v1 entry for a finished script job from its result (GET /jobs/{job_id}/result
+    with kind "script"): no calculation values, and the script's reports in "script"."""
+    result = body["result"]
+    failure = result["failure"]
+    entry.update(
+        status=result["status"], energy_hartree=None, is_minimum=None, imaginary_count=None,
+        warnings=[*result["warnings"], *body["unvalidated_notes"]],
+        device=result["provenance"]["device"], thermochemistry=None, methods_paragraph=None,
+        citations=[], stand_in=body["stand_in"], ground_state_kept=False,
+        failure=None if failure is None else {
+            "reason": failure["reason"], "message": failure["message"], "suggestions": [],
+            "last_energy_hartree": None, "log_tail": failure["log_tail"]},
+        script={"name": result["provenance"]["script"]["name"],
+                "exit_code": result["exit_code"], "trust_label": body["trust_label"],
+                "reported": result["reported"], "files": result["files"],
+                "unvalidated_notes": body["unvalidated_notes"]})
+    return entry
+
+
 def run_entry(client: ServiceClient, job: dict) -> dict:
-    """One qcw.run.v1 entry, with the same fields as Plan 1's."""
+    """One qcw.run.v1 entry, with the same fields as Plan 1's; a script job's entry has kind
+    "script", no phase, and its reports in "script"."""
+    is_script = job.get("kind") == "script"
     entry: dict[str, Any] = {"job_id": job["job_id"], "molecule": job["name"],
-                             "directory": job["bundle_dir"], "phase": "gas",
+                             "directory": job["bundle_dir"],
+                             "phase": None if is_script else "gas",
                              "provisional_defaults": job["provisional_defaults"]}
+    if is_script:
+        entry["kind"] = "script"
     if job["state"] == "finished":
         try:
-            entry.update(client.get(_url("jobs", job["job_id"], "result"))["summary"])
+            body = client.get(_url("jobs", job["job_id"], "result"))
+            if body.get("kind") == "script":
+                return _script_entry(entry, body)
+            entry.update(body["summary"])
             return entry
         except ApiError as exc:
             status, reason, message = "failed", "result_unreadable", exc.message
@@ -379,6 +420,10 @@ def run_entry(client: ServiceClient, job: dict) -> dict:
         status = "failed"
         reason = "engine_error" if failure["reason"] == "submission_failed" else failure["reason"]
         message = failure["message"]
+    elif awaits_approval(job):
+        status, reason = "awaiting_approval", "awaiting_approval"
+        message = ("waiting for the researcher's approval in the workbench window: "
+                   + "; ".join((*job["submission_reasons"], *job["approval_reasons"])))
     else:
         status, reason = "waiting", "waiting"
         message = "; ".join(h["message"] for h in job["holds"]) or f"the job is {job['state']}"
@@ -388,6 +433,59 @@ def run_entry(client: ServiceClient, job: dict) -> dict:
                  failure={"reason": reason, "message": message, "suggestions": [],
                           "last_energy_hartree": None})
     return entry
+
+
+AGENT_APPROVAL_TEXT = {
+    "on": ("Scripts that agents submit wait for the researcher's approval; only the researcher "
+           "can turn that off, in the workbench window."),
+    "off": "The researcher turned off the approval of scripts that agents submit.",
+    "forced_by_policy": ("The administrator's policy file requires the approval of scripts that "
+                         "agents submit."),
+}
+
+WaitForApprovalOption = Annotated[bool, typer.Option(
+    "--wait-for-approval", help="Keep waiting while jobs wait for the researcher's approval. "
+    "Without it, a non-interactive command (an actor label, --no-input, --json, or no console) "
+    "stops with exit code 9 once every unfinished job waits for approval, and the jobs stay "
+    "queued")]
+
+
+def stops_for_approval(wait_for_approval: bool, as_json: bool) -> bool:
+    """Whether a command that follows jobs stops (exit code 9) once every unfinished job waits
+    for the researcher's approval: in non-interactive mode, unless --wait-for-approval is given.
+    A person at a console sees the message and can approve in the workbench window while the
+    command waits."""
+    return not wait_for_approval and not interactive(as_json=as_json)
+
+
+def approval_wait(client: ServiceClient, jobs: list[dict]) -> dict:
+    """The qcw.run.v1 and qcw.wait.v1 "approval" block for jobs that wait for the researcher's
+    approval: which jobs, why, whether the approval of agent scripts is on, what to tell the
+    researcher, and the commands that check the jobs."""
+    waiting = [j for j in jobs if awaits_approval(j)]
+    ids = [j["job_id"] for j in waiting]
+    reasons = list(dict.fromkeys(r for j in waiting
+                                 for r in (*j["submission_reasons"], *j["approval_reasons"])))
+    try:
+        state = client.get("/service")["scripts"]["agent_script_approval"]
+    except (ApiError, ServiceUnavailable, KeyError, TypeError):
+        state = None
+    joined = " ".join(ids)
+    check = [f"qcw jobs show {ids[0]} --json", "qcw approvals list --json",
+             f"qcw jobs wait {joined} --wait-for-approval --json"]
+    one = len(ids) == 1
+    message = (f"{'1 job waits' if one else f'{len(ids)} jobs wait'} for the researcher's "
+               "approval in the workbench window (qcw open)"
+               + (f": {'; '.join(reasons)}" if reasons else "")
+               + f". Ask the researcher to approve {'it' if one else 'them'} there; the "
+               f"command line cannot approve jobs. {'It stays' if one else 'They stay'} queued "
+               f"and {'starts' if one else 'start'} once approved. Check with qcw jobs show "
+               f"{ids[0]}, or follow to the end with qcw jobs wait {joined} "
+               "--wait-for-approval.")
+    if state in AGENT_APPROVAL_TEXT and any(j.get("kind") == "script" for j in waiting):
+        message += " " + AGENT_APPROVAL_TEXT[state]
+    return {"job_ids": ids, "reasons": reasons, "agent_script_approval": state,
+            "message": message, "check": check}
 
 
 # A result that failed with gpu_unavailable (runner/run.py): CUDA refused the GPU before the
@@ -623,17 +721,31 @@ def show(job_id: Annotated[str, typer.Argument(help="Job ID")],
 
 
 @jobs_app.command("wait", help="Wait until every named job has ended. Exits 0 when all "
-                  "completed, 3 when one failed or was cancelled, 6 on --timeout. Example: qcw "
-                  "jobs wait ID1 ID2 --timeout 3600 --json")
+                  "completed, 3 when one failed or was cancelled, 6 on --timeout. In "
+                  "non-interactive mode it exits 9 once every unfinished job waits for the "
+                  "researcher's approval in the workbench window, unless --wait-for-approval is "
+                  "given. Example: qcw jobs wait ID1 ID2 --timeout 3600 --json")
 def wait(job_ids: Annotated[list[str], typer.Argument(help="Job IDs")],
          timeout: Annotated[float | None, typer.Option(help="Give up after this many "
                                                             "seconds")] = None,
+         wait_for_approval: WaitForApprovalOption = False,
          as_json: JsonOption = False) -> None:
     client = common.service(None, as_json)
     if timeout is not None:  # also bounds a wait for a service that is not ready
         client.deadline = time.monotonic() + timeout
-    jobs, outcome = api(as_json, lambda: wait_for(client, job_ids, timeout=timeout))
+    stop = stops_for_approval(wait_for_approval, as_json)
+    jobs, outcome = api(as_json, lambda: wait_for(client, job_ids, timeout=timeout,
+                                                  stop_when_awaiting_approval=stop))
     timed_out = outcome == "timeout"
+    if outcome == "awaiting_approval":
+        approval = approval_wait(client, jobs)
+
+        def text() -> None:
+            _print_jobs(jobs)
+            typer.echo(f"qcw: {approval['message']}", err=True)
+        emit(document("qcw.wait.v1", jobs=jobs, timed_out=False, approval=approval), as_json,
+             text)
+        raise typer.Exit(EXIT_APPROVAL)
     emit(document("qcw.wait.v1", jobs=jobs, timed_out=timed_out), as_json,
          lambda: _print_jobs(jobs))
     if timed_out:
@@ -824,8 +936,9 @@ def files(job_id: Annotated[str, typer.Argument(help="Job ID")], out: FilesOutOp
         for item in listing["files"]:
             typer.echo(f"wrote {folder / item['path']} ({item['bytes']} bytes)")
         typer.echo(listing["trust_label"])
-    emit(document("qcw.files.v1", job_id=job_id, folder=str(folder), files=listing["files"]),
-         as_json, text)
+    emit(document("qcw.files.v1", job_id=job_id, folder=str(folder), files=listing["files"],
+                  trust_label=listing["trust_label"],
+                  unvalidated_notes=listing["unvalidated_notes"]), as_json, text)
 
 
 @jobs_app.command("script", help="Print a script job's script as the job runs it; its device, "

@@ -27,11 +27,13 @@ from .interaction import record_no_input, resolve_actor
 
 EXIT_OK, EXIT_INTERNAL, EXIT_INPUT, EXIT_FAILED, EXIT_ENGINE = 0, 1, 2, 3, 4
 EXIT_SERVICE, EXIT_TIMEOUT, EXIT_STORAGE_FULL, EXIT_SETUP = 5, 6, 7, 8
+EXIT_APPROVAL = 9
 EXIT_INTERRUPTED = 130
 EXIT_HELP = ("Exit codes: 0 success, 1 internal error (please report), 2 input or usage error, "
              "3 a job failed, 4 engine unavailable, 5 workbench service unavailable, 6 timed "
              "out, 7 a disk is full, 8 the settings file or the system keyring needs "
-             "attention, 130 interrupted.")
+             "attention, 9 the jobs wait for the researcher's approval in the workbench "
+             "window, 130 interrupted.")
 # Exit codes by cause. A 503 or 507 names its cause in ErrorOut.reason, so an unusable
 # settings file or a missing keyring never reads as an unavailable engine. 500 is the service's
 # own failure (a stored file at fault); it keeps EXIT_INTERNAL, as does any status not listed.

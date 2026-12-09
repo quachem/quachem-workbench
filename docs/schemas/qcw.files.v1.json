@@ -46,13 +46,27 @@
       "const": "qcw.files.v1",
       "title": "Schema",
       "type": "string"
+    },
+    "trust_label": {
+      "const": "Computed by your script",
+      "title": "Trust Label",
+      "type": "string"
+    },
+    "unvalidated_notes": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Unvalidated Notes",
+      "type": "array"
     }
   },
   "required": [
     "schema",
     "job_id",
     "folder",
-    "files"
+    "files",
+    "trust_label",
+    "unvalidated_notes"
   ],
   "title": "FilesDocument",
   "type": "object"

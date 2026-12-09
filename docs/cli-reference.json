@@ -272,7 +272,8 @@
         "--actor",
         "--json",
         "--no-input",
-        "--timeout"
+        "--timeout",
+        "--wait-for-approval"
       ]
     },
     "qcw methods": {
@@ -398,7 +399,8 @@
         "--out",
         "--project",
         "--target",
-        "--timeout"
+        "--timeout",
+        "--wait-for-approval"
       ]
     },
     "qcw schemas": {

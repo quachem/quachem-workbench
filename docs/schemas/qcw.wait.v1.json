@@ -1,5 +1,62 @@
 {
   "$defs": {
+    "ApprovalWait": {
+      "additionalProperties": false,
+      "description": "Why `qcw run` or `qcw jobs wait` stopped with exit code 9: each job it still follows\nwaits for the researcher's approval in the workbench window. The jobs stay queued.",
+      "properties": {
+        "agent_script_approval": {
+          "anyOf": [
+            {
+              "enum": [
+                "on",
+                "off",
+                "forced_by_policy"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Whether a script that a request with an actor label submits waits for approval: on, off (the researcher turned it off in the workbench window) or forced_by_policy; null when the service did not say.",
+          "title": "Agent Script Approval"
+        },
+        "check": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Check",
+          "type": "array"
+        },
+        "job_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Job Ids",
+          "type": "array"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "reasons": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Reasons",
+          "type": "array"
+        }
+      },
+      "required": [
+        "job_ids",
+        "reasons",
+        "agent_script_approval",
+        "message",
+        "check"
+      ],
+      "title": "ApprovalWait",
+      "type": "object"
+    },
     "HoldOut": {
       "properties": {
         "code": {
@@ -921,6 +978,17 @@
   },
   "additionalProperties": false,
   "properties": {
+    "approval": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ApprovalWait"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "jobs": {
       "items": {
         "$ref": "#/$defs/JobOut"

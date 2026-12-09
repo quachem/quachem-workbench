@@ -1,0 +1,15 @@
+# Run your own PySCF script as a job: single_point.py computes one Hartree-Fock energy of water.
+# Run it with: qcw run examples/script-single-point/job.toml --out results --json
+[script]
+file = "single_point.py"
+device = "cpu"
+
+[[molecule]]
+name = "water"
+xyz = """
+3
+water
+O 0.0000 0.0000 0.1173
+H 0.0000 0.7572 -0.4692
+H 0.0000 -0.7572 -0.4692
+"""

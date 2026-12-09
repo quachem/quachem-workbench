@@ -293,6 +293,7 @@ The workbench builds its own executors on asyncssh, which runs on all three syst
 - Every child process starts with `hidden_window_options()` (`CREATE_NO_WINDOW`, without `DETACHED_PROCESS`, beside which Windows ignores it), or each docker call opens a console window.
 - `qcw` writes UTF-8, because Windows writes pipes in cp1252.
 - A command never asks a question when an actor label, `--no-input`, `QCW_NO_INPUT` or `--json` is set, or a stream is not a console, because agents cannot answer. Windows checks `GetConsoleMode`, because `isatty()` is true for the null device.
+- In that same non-interactive mode, `qcw run` and `qcw jobs wait` exit 9 once every job they follow waits for the researcher's approval, and the jobs stay queued. Every script an agent submits waits for approval by default, and an agent's tool call that blocked until a person approved would run into the agent's own time limit. `--wait-for-approval` keeps waiting; a person at a console sees the message and the command waits.
 - After a release, removing, renaming or narrowing a field of a published schema raises its version.
 - Result schema version 2 marks results that 0.1.0 and 0.2.x readers refuse because of their new fields (the model forbids unknown fields), such as `excited_states`; the reader accepts versions 1 and 2.
 
