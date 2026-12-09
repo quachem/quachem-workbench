@@ -169,3 +169,46 @@ describe("an agent's script waiting for approval on its job page", () => {
       "Ran without approval: you turned off approval of agent scripts");
   });
 });
+
+describe("don't ask again for scripts from my agents, on the job page", () => {
+  it("approves the agent's script and turns the approval of agent scripts off", async () => {
+    const mock = new MockWorkbench({ clock: { now: () => NINE } });
+    const approve = vi.spyOn(mock, "approve");
+    const { jobs: [job] } = mock.submitScriptFromCommandLine("claude-code");
+    jobPage(job!.job_id, mock);
+    const section = (await screen.findByRole("heading", { name: "Read the script before you approve it" })).closest("section")!;
+    const user = userEvent.setup();
+    await user.click(await within(section).findByRole("checkbox", { name: "Don't ask again for scripts from my agents" }));
+    const button = within(section).getByRole("button", { name: `Approve ${job!.name}` });
+    await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+    await user.click(button);
+    await waitFor(() => expect(approve).toHaveBeenCalledWith(job!.job_id, { stop_asking_for_agent_scripts: true }));
+    expect((await mock.service()).scripts.agent_script_approval).toBe("off");
+  });
+
+  it("shows the refusal when the administrator requires the approval", async () => {
+    const mock = new MockWorkbench({ clock: { now: () => NINE } });
+    const { jobs: [job] } = mock.submitScriptFromCommandLine("claude-code");
+    jobPage(job!.job_id, mock);
+    const section = (await screen.findByRole("heading", { name: "Read the script before you approve it" })).closest("section")!;
+    const user = userEvent.setup();
+    await user.click(await within(section).findByRole("checkbox", { name: "Don't ask again for scripts from my agents" }));
+    mock.policyForcesAgentApproval = true;
+    const button = within(section).getByRole("button", { name: `Approve ${job!.name}` });
+    await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+    await user.click(button);
+    expect((await within(section).findByRole("alert")).textContent).toContain("cannot be turned off");
+    expect((await mock.job(job!.job_id)).approval).toBe("pending");
+  });
+
+  it("is not offered once the approval of agent scripts is off and the script waits as a command-line script", async () => {
+    const mock = new MockWorkbench({ clock: { now: () => NINE } });
+    await mock.setAgentScriptApproval(false);
+    await mock.setApprovalLimits({ max_jobs_per_submission: 10, max_atoms: 50, targets_requiring_approval: [], scripts_from_cli: true });
+    const { jobs: [job] } = mock.submitScriptFromCommandLine("claude-code");
+    jobPage(job!.job_id, mock);
+    await screen.findByLabelText("The script agent_check.py");
+    expect(screen.getByRole("button", { name: `Approve ${job!.name}` })).toBeTruthy();
+    expect(screen.queryByRole("checkbox", { name: "Don't ask again for scripts from my agents" })).toBeNull();
+  });
+});

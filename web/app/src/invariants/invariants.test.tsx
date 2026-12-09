@@ -1,7 +1,7 @@
 // The interface's guarantees, one test each, named in plain English (spec section 7).
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRoute, createRootRoute, createRouter, Outlet, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -29,6 +29,9 @@ import { ApiProvider } from "../app/api-context";
 import { emptyMolecule } from "../submit/draft";
 import { MoleculeSources } from "../submit/MoleculeSources";
 import { SubmitScreen } from "../screens/SubmitScreen";
+import { JobPage } from "../screens/JobScreen";
+import { SetScreen } from "../screens/SetScreen";
+import { ScriptResultView } from "../results/ScriptResultView";
 
 const RESULTS = results as unknown as Record<string, ResultOut>;
 const job = (id: string) => ({ job_id: id, name: id, task: "opt-freq", method: "r2scan-3c",
@@ -374,5 +377,64 @@ describe("invariants: UV-Vis spectrum", () => {
     gas.unmount();
     renderUvVis(mockUvVisJob({ solvent: "ethanol" }));
     expect(await screen.findByText(/continuum model of ethanol/)).toBeTruthy();
+  });
+});
+
+describe("invariants: script jobs", () => {
+  /** A finished set of two script jobs on the stub target, as the New job form submits it. */
+  async function scriptSet() {
+    const c = clock();
+    const api = new MockWorkbench({ clock: c });
+    const { set_id } = await api.submit({ project: "prj-teaching", input_toml: '[script]\nfile = "s.py"\n\n' +
+      '[[molecule]]\nname = "a"\nsmiles = "C"\n\n[[molecule]]\nname = "b"\nsmiles = "O"\n', script_files: { "s.py": btoa("print(1)\n") },
+    files: {}, target: "stub", device: null, not_before: null, after: [], priority: 0, set_name: "scripts" });
+    for (let i = 0; i < 4; i++) { c.t += 200_000; api.tick(); }
+    return { api, setId: set_id! };
+  }
+
+  /** The job page or the set page at `path`, with the routes their links lead to. */
+  function page(api: WorkbenchApi, path: string, element: () => React.ReactNode) {
+    const root = createRootRoute({ component: Outlet });
+    const routes = ["/jobs/$jobId", "/sets/$setId", "/projects/$projectId", "/projects", "/submit"].map((p) =>
+      createRoute({ getParentRoute: () => root, path: p, component: path.startsWith(p.slice(0, 5)) ? element : () => null }));
+    const router = createRouter({ routeTree: root.addChildren(routes), history: createMemoryHistory({ initialEntries: [path] }) });
+    render(<ApiProvider api={api}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <LiveProvider api={api}><RouterProvider router={router} /></LiveProvider></QueryClientProvider></ApiProvider>);
+  }
+
+  it("A script result is always shown with the label Computed by your script", async () => {
+    const { api, setId } = await scriptSet();
+    const { jobs } = await api.set(setId);
+    for (const job of [...jobs, await api.job("job-script-scan")]) {
+      expect((await api.scriptResult(job.job_id)).trust_label).toBe("Computed by your script");
+    }
+    const job = await api.job("job-script-scan");
+    const out = await api.scriptResult("job-script-scan");
+    const view = render(<ApiProvider api={api}><QueryClientProvider client={new QueryClient()}><LiveProvider api={api}>
+      <RouterProvider router={createRouter({ routeTree: createRootRoute({ component: () =>
+        <ScriptResultView job={job} out={out} /> }), history: createMemoryHistory({ initialEntries: ["/"] }) })} />
+    </LiveProvider></QueryClientProvider></ApiProvider>);
+    expect((await screen.findByTestId("trust-label")).textContent).toBe("Computed by your script");
+    view.unmount();
+    page(api, "/jobs/job-script-scan", function Route() { return <JobPage jobId="job-script-scan" />; });
+    await screen.findByRole("tab", { name: "Reported values" });
+    expect(screen.getByTestId("trust-label").textContent).toBe("Computed by your script");
+    cleanup();
+    page(api, `/sets/${setId}`, function Route() { return <SetScreen setId={setId} />; });
+    await screen.findByRole("table", { name: "Reported values of the set's scripts" });
+    expect(screen.getByTestId("trust-label").textContent).toBe("Computed by your script");
+  });
+
+  it("A script job's energies never appear in a job set's energy ranking", async () => {
+    const { api, setId } = await scriptSet();
+    await expect(api.setComparison(setId)).rejects.toThrow("whose results have no energy comparison");
+    const comparison = vi.spyOn(api, "setComparison");
+    page(api, `/sets/${setId}`, function Route() { return <SetScreen setId={setId} />; });
+    const table = await screen.findByRole("table", { name: "Reported values of the set's scripts" });
+    await waitFor(() => expect(table.textContent).toContain("-1.1700000000"));
+    expect(screen.queryByRole("region", { name: /^Ranking/ })).toBeNull();
+    expect(screen.queryByText("Which isomer is most stable?")).toBeNull();
+    expect(screen.queryByText("Relative energies")).toBeNull();
+    expect(comparison).not.toHaveBeenCalled();
   });
 });

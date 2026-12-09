@@ -97,3 +97,20 @@ describe("an agent's script in the bell", () => {
     await waitFor(async () => expect((await api.job(job!.job_id)).approval).toBe("approved"));
   });
 });
+
+describe("don't ask again for scripts from my agents, in the bell", () => {
+  it("approves the agent's script and turns the approval of agent scripts off", async () => {
+    const api = mock();
+    const approve = vi.spyOn(api, "approve");
+    const { jobs: [job] } = api.submitScriptFromCommandLine("claude-code");
+    show(api);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "2 items wait for you" }));
+    const list = screen.getByRole("dialog", { name: "Waiting for you" });
+    await within(list).findByLabelText("The script agent_check.py");
+    await user.click(await within(list).findByRole("checkbox", { name: "Don't ask again for scripts from my agents" }));
+    await user.click(within(list).getByRole("button", { name: `Approve ${job!.name}` }));
+    await waitFor(() => expect(approve).toHaveBeenCalledWith(job!.job_id, { stop_asking_for_agent_scripts: true }));
+    expect((await api.service()).scripts.agent_script_approval).toBe("off");
+  });
+});
