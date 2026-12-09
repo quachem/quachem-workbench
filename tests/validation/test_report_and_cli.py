@@ -700,6 +700,31 @@ def test_uv_vis_a_only_leaves_out_tiers_b_and_c_and_keeps_the_a_tiers_of_the_wor
     assert profile.pilot is False
 
 
+def test_uv_vis_tiers_keeps_only_the_named_uv_vis_tiers_under_a_name_that_lists_them():
+    args = cli.argparse.Namespace(profile="workstation", uv_vis_b_only=None,
+                                  uv_vis_tiers=("a1", "b"), uv_vis_c_molecules=None)
+    profile = cli._selected_profile(args)
+    assert profile.name == "workstation-a1-b"
+    assert profile.uv_vis_a0_molecules == () and profile.uv_vis_c == ()
+    assert profile.uv_vis_a1_cases is None and profile.uv_vis_b is None
+    assert profile.pilot is False
+
+
+def test_uv_vis_c_molecules_restricts_tier_c_to_the_named_molecules():
+    args = cli.argparse.Namespace(profile="workstation", uv_vis_b_only=None,
+                                  uv_vis_tiers=("c",), uv_vis_c_molecules=("co_h", "ab_h"))
+    profile = cli._selected_profile(args)
+    assert profile.name == "workstation-c-subset"
+    assert profile.uv_vis_c == ("co_h", "ab_h")
+    assert profile.uv_vis_b == () and profile.uv_vis_a1_cases == ()
+
+
+def test_uv_vis_tiers_names_only_known_tiers():
+    assert cli._uv_vis_tiers("a1, b") == ("a1", "b")
+    with pytest.raises(cli.argparse.ArgumentTypeError):
+        cli._uv_vis_tiers("a1,z")
+
+
 def test_without_uv_vis_b_only_the_named_profile_is_used_unchanged():
     from qchem_workbench.validation.profiles import PROFILES
     args = cli.argparse.Namespace(profile="smoke", uv_vis_b_only=None)

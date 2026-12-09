@@ -120,12 +120,37 @@ def _molecule_ids(text: str) -> tuple[str, ...]:
     return ids
 
 
+UV_VIS_TIERS = ("a0", "a1", "b", "c")
+# The profile fields that hold each UV-Vis tier's molecules or cases; () runs none.
+_UV_VIS_FIELDS = {"a0": ("uv_vis_a0_molecules", "uv_vis_a0_methods"), "a1": ("uv_vis_a1_cases",),
+                  "b": ("uv_vis_b",), "c": ("uv_vis_c",)}
+
+
+def _uv_vis_tiers(text: str) -> tuple[str, ...]:
+    tiers = tuple(t.strip() for t in text.split(",") if t.strip())
+    unknown = [t for t in tiers if t not in UV_VIS_TIERS]
+    if not tiers or unknown:
+        raise argparse.ArgumentTypeError(f"name UV-Vis tiers from {UV_VIS_TIERS}, not {text!r}")
+    return tiers
+
+
 def _selected_profile(args: argparse.Namespace):
     """The named profile, or with --uv-vis-b-only the profile's UV-Vis tier B restricted to
     those molecules (its methods and bases unchanged) and its other UV-Vis tiers emptied, under
     the name ``<profile>-b-only`` and marked as a pilot, so a timing run never passes for a full
-    profile."""
+    profile. --uv-vis-tiers keeps only the named UV-Vis tiers (``<profile>-a1-b``), and
+    --uv-vis-c-molecules restricts tier C to the named molecules (``<profile>-c-subset``)."""
     profile = PROFILES[args.profile]
+    tiers = getattr(args, "uv_vis_tiers", None)
+    c_molecules = getattr(args, "uv_vis_c_molecules", None)
+    if tiers or c_molecules:
+        kept = tiers or UV_VIS_TIERS
+        emptied = {f: () for t in UV_VIS_TIERS if t not in kept for f in _UV_VIS_FIELDS[t]}
+        name = (f"{profile.name}-c-subset" if c_molecules
+                else f"{profile.name}-{'-'.join(kept)}")
+        if c_molecules:
+            emptied["uv_vis_c"] = c_molecules
+        return replace(profile, name=name, **emptied)
     if getattr(args, "uv_vis_a_only", False):
         return replace(profile, name=f"{profile.name}-a-only", uv_vis_b=(), uv_vis_c=())
     if args.uv_vis_b_only is None:
@@ -140,6 +165,14 @@ def _add_b_only(parser: argparse.ArgumentParser) -> None:
                         help="comma-separated tier B molecule ids (data/uvvis_quest.toml): run "
                              "only UV-Vis tier B for them, with the profile's methods and "
                              "bases, for example to time a pilot subset")
+    parser.add_argument("--uv-vis-tiers", type=_uv_vis_tiers, default=None, metavar="LIST",
+                        help="run only these UV-Vis tiers (a0, a1, b, c; with --tiers uv-vis), "
+                             "with the profile's molecules and methods; the results are named "
+                             "<profile>-<tiers>")
+    parser.add_argument("--uv-vis-c-molecules", type=_molecule_ids, default=None, metavar="IDS",
+                        help="comma-separated tier C molecule ids (data/uvvis_experiment.toml): "
+                             "run tier C only for them, for example to check a sample on a new "
+                             "engine image; the results are named <profile>-c-subset")
     parser.add_argument("--uv-vis-a-only", action="store_true",
                         help="run only UV-Vis tiers A0 and A1 (with --tiers uv-vis), leaving out "
                              "tiers B and C; the results are named <profile>-a-only")
