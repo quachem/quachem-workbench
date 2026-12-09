@@ -255,3 +255,73 @@ def test_the_image_records_the_patches_of_the_layers_it_holds():
 
 def test_the_gpu_image_is_built_for_x86_64_only():
     assert BASE == "cpu" or platform.machine() == "x86_64"
+
+
+# The licence files of each layer, kept inside the layer in /opt/qcw/licenses/<layer>, so that a
+# shared layer stays byte-identical in every image that holds it. Licence texts that the core
+# layer already holds (the GPL, LGPL and MPL texts and the GCC Runtime Library Exception) are not
+# repeated in the other layers; their SOURCES.md points to ../core.
+LICENCES = Path("/opt/qcw/licenses")
+LAYERS = ["core", *(["gpu"] if BASE == "gpu" else []), *ADD_ONS]
+LAYER_LICENCE_FILES = {
+    "core": {"SOURCES.md", "LICENSE", "NOTICE", "geomeTRIC-LICENSE", "GPL-2.0.txt",
+             "GPL-3.0.txt", "LGPL-2.1.txt", "LGPL-3.0.txt", "MPL-2.0.txt",
+             "GCC-RUNTIME-LIBRARY-EXCEPTION.txt"},
+    "gpu": {"SOURCES.md", "NVIDIA-Deep-Learning-Container-License.txt", "CUTLASS-LICENSE.txt",
+            "CCCL-LICENSE.txt"},
+    "qmmm": {"SOURCES.md", "OpenMM-Licenses.txt", "openff-forcefields-LICENSE"},
+    # matplotlib's wheel leaves out the licences of the fonts and code it bundles, apart from
+    # DejaVu and STIX, so the layer carries them from matplotlib's LICENSE folder.
+    "materials": {"SOURCES.md", *(f"matplotlib-LICENSE_{name}" for name in (
+        "AMSFONTS", "BAKOMA", "COLORBREWER", "COURIERTEN", "FREETYPE", "HARFBUZZ",
+        "JSXTOOLS_RESIZE_OBSERVER", "LAST_RESORT_FONT", "LIBRAQM", "QT4_EDITOR", "SHEENBIDI",
+        "SOLARIZED", "YORICK"))},
+}
+
+
+def test_the_image_holds_a_licence_folder_for_each_of_its_layers_and_no_other():
+    assert {p.name for p in LICENCES.iterdir() if p.is_dir()} == set(LAYERS)
+
+
+def test_each_layer_carries_its_licence_files_readable_by_the_qcw_user():
+    for layer in LAYERS:
+        folder = LICENCES / layer
+        assert {p.name for p in folder.iterdir()} == LAYER_LICENCE_FILES[layer], layer
+        for path in folder.iterdir():
+            assert path.read_bytes(), path
+
+
+def test_the_licence_texts_are_the_ones_their_names_say():
+    core = LICENCES / "core"
+    assert "Version 2, June 1991" in (core / "GPL-2.0.txt").read_text("utf-8")
+    assert "Version 3, 29 June 2007" in (core / "GPL-3.0.txt").read_text("utf-8")
+    lgpl3 = (core / "LGPL-3.0.txt").read_text("utf-8")
+    assert "GNU LESSER GENERAL PUBLIC LICENSE" in lgpl3 and "Version 3, 29 June 2007" in lgpl3
+    assert "Version 2.1, February 1999" in (core / "LGPL-2.1.txt").read_text("utf-8")
+    assert "Mozilla Public License Version 2.0" in (core / "MPL-2.0.txt").read_text("utf-8")
+    assert "GCC RUNTIME LIBRARY EXCEPTION" in (
+        core / "GCC-RUNTIME-LIBRARY-EXCEPTION.txt").read_text("utf-8")
+    assert "Apache License" in (core / "LICENSE").read_text("utf-8")
+    geometric = Path(distribution("geometric").locate_file("")) / (
+        "geometric-1.1.1.dist-info/licenses/LICENSE")
+    assert (core / "geomeTRIC-LICENSE").read_bytes() == geometric.read_bytes()
+
+
+def test_a_gpu_image_carries_nvidia_s_container_licence_from_its_cuda_base():
+    if BASE != "gpu":
+        pytest.skip("gpu and gpu-full images only")
+    assert (LICENCES / "gpu" / "NVIDIA-Deep-Learning-Container-License.txt").read_bytes() == (
+        Path("/NGC-DL-CONTAINER-LICENSE").read_bytes())
+
+
+def test_the_sources_index_holds_the_sources_of_every_layer_the_image_holds():
+    index = (LICENCES / "SOURCES.md").read_text("utf-8")
+    assert "org.opencontainers.image.revision" in index
+    # Unidecode (GPL-2.0-or-later) in the core layer: its source distribution and SHA-256.
+    assert "Unidecode-1.4.0.tar.gz" in index
+    assert "ce35985008338b676573023acc382d62c264f307c8f7963733405add37ea2b23" in index
+    for layer in LAYER_LICENCE_FILES:
+        fragment = (ENGINE / "licenses" / layer / "SOURCES.md").read_text("utf-8")
+        assert (fragment in index) == (layer in LAYERS), layer
+        if layer in LAYERS:
+            assert (LICENCES / layer / "SOURCES.md").read_text("utf-8") == fragment, layer

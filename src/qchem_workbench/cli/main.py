@@ -535,7 +535,8 @@ def _build_engine(arch: str, variant: str, tag: str, jobs: int, as_json: bool) -
               EXIT_ENGINE, as_json)
     typer.echo(f"building the {variant} image for {arch}", err=True)
     _stream_docker(["docker", "build", "-f", str(dockerfile), "--target", f"engine-{variant}",
-                    "-t", tag, "--build-arg", f"BUILD_JOBS={jobs}", str(REPO_ROOT)], as_json)
+                    "-t", tag, "--build-arg", f"BUILD_JOBS={jobs}",
+                    "--build-arg", f"ENGINE_VERSION={ENGINE_VERSION}", str(REPO_ROOT)], as_json)
 
 
 @engine_app.command("build", help="Get the engine image for this computer: download the image "

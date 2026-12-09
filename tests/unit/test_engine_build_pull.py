@@ -185,6 +185,7 @@ def test_engine_build_from_source_runs_docker_build_with_the_jobs_setting(fake_d
     assert result.exit_code == 0, result.output
     builds = [c for c in fake_docker.commands if c[:2] == ["docker", "build"]]
     assert len(builds) == 1 and "BUILD_JOBS=1" in builds[0]
+    assert f"ENGINE_VERSION={cli.ENGINE_VERSION}" in builds[0]
     assert builds[0][builds[0].index("--target") + 1] == "engine-cpu"
     assert not any(c[1] == "pull" for c in fake_docker.commands)
     assert json.loads(result.stdout) == {

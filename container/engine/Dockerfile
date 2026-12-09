@@ -8,17 +8,27 @@
 #   engine-cpu-full, engine-gpu-full  the layers of engine-cpu or engine-gpu, then the QM/MM and
 #               Materials add-on layers and their own metadata layer
 # The core layer is /opt/venv, built once on os-cpu with PySCF, its patch and the job runner, and
-# copied into each image with COPY --link, so it is the same layer in every image of one
-# architecture. The copy takes the whole /opt of the core stage, which holds only the venv, so
-# that the layer's /opt entry comes from the core stage too; a copy of /opt/venv alone gives /opt
-# the time of the export in Docker's own image store, and the layers then differ. The GPU layer holds GPU4PySCF, its Libxc wheel with the patched libxc.so, CuPy
-# and cuTENSOR, installed into an empty folder and copied into the core's site-packages. The
-# QM/MM layer holds OpenMM, PDBFixer and the OpenFF force fields, and the Materials layer ASE,
-# spglib and matplotlib; each is installed into an empty folder laid out as the image's root, so
-# that its copy holds the add-on's site-packages and its commands in /opt/venv/bin and every
-# folder entry of the layer comes from the add-on's stage. The metadata layer holds /opt/qcw: the
-# variant name (cpu, gpu, cpu-full or gpu-full), the merged patch record and the sources the
-# licences ask for. engine-test adds the test runner to the image ENGINE_TARGET names.
+# its licence files in /opt/qcw/licenses/core. It is copied into each image with COPY --link, so
+# it is the same layer in every image of one architecture. The copy takes the whole /opt of the
+# core stage, which holds only those two folders, so that the layer's /opt entry comes from the
+# core stage too; a copy of /opt/venv alone gives /opt the time of the export in Docker's own
+# image store, and the layers then differ. The GPU layer holds GPU4PySCF, its Libxc wheel with
+# the patched libxc.so, CuPy and cuTENSOR. The QM/MM layer holds OpenMM, PDBFixer and the OpenFF
+# force fields, and the Materials layer ASE, spglib and matplotlib. The GPU, QM/MM and Materials
+# layers are each installed into an empty folder laid out as the image's root, so that its copy
+# holds the layer's site-packages, its commands in /opt/venv/bin and its licence files in
+# /opt/qcw/licenses/<layer>, and every folder entry of the layer comes from the layer's stage.
+# Each layer carries its own licence files, so a shared layer stays the same in every image
+# (container/engine/licenses; docs/decisions.md, "Dependency licences"). The metadata layer holds
+# the rest of /opt/qcw: the variant name (cpu, gpu, cpu-full or gpu-full), the merged patch
+# record, the sources the licences ask for and /opt/qcw/licenses/SOURCES.md, which joins the
+# SOURCES.md of the image's layers. engine-test adds the test runner to the image ENGINE_TARGET
+# names.
+#
+# ENGINE_VERSION and REVISION, which the release workflow passes, set the OCI labels
+# org.opencontainers.image.version and org.opencontainers.image.revision; the labels are empty in
+# a build without them. LICENSES_* are the SPDX expressions of each layer's licences, which the
+# images join in org.opencontainers.image.licenses.
 #
 # BUILD_JOBS sets the parallel jobs of every compile, so a build on a 16 GB machine predicts the
 # CI build. SOURCE_DATE_EPOCH, when CI passes it, fixes the timestamps of the files that pip
@@ -45,6 +55,11 @@ ARG LIBXC_WHEEL_LIBRARY_SHA256=b0aa4652dc95243e4192f73e42c5359f2f16dfc0c307acfd7
 ARG UBUNTU_SNAPSHOT=20261124T000000Z
 ARG PYSCF_COMMIT=643c127ea6f86811de060a7845184bf51235e5be
 ARG PYSCF_KRYLOV_PATCH_SHA256=7402df14f6a10b039773a73a943d41f31c5a7ce1891860bb5f9b5173daf86531
+ARG ENGINE_VERSION=
+ARG REVISION=
+ARG LICENSES_CORE="Apache-2.0 AND BSD-3-Clause AND MIT AND PSF-2.0 AND MPL-2.0 AND LGPL-3.0-or-later AND LGPL-2.1-or-later AND GPL-2.0-or-later AND GPL-3.0-or-later WITH GCC-exception-3.1 AND LicenseRef-geomeTRIC-BSD-3-Clause-Non-AI"
+ARG LICENSES_GPU="LicenseRef-NVIDIA-Deep-Learning-Container-License AND LicenseRef-NVIDIA-CUDA-EULA AND LicenseRef-NVIDIA-cuTENSOR"
+ARG LICENSES_ADD_ONS="CC-BY-4.0 AND CC-BY-3.0 AND OFL-1.1 AND FTL AND LicenseRef-Matplotlib"
 
 # Base images pinned by digest (spec section 9). The cpu image starts from plain Ubuntu 24.04
 # (the index digest, whose arm64 manifest docs/evidence/2026-12-04-arm64-inputs records). The gpu
@@ -106,6 +121,7 @@ FROM libxc-${TARGETARCH} AS libxc
 
 FROM nvidia/cuda:12.6.3-devel-ubuntu24.04@sha256:392c0df7b577ecae17a17f6ba7f2009c217bb4422f8431c053ae9af61a8c148a AS cuda-amd64
 FROM gpu-unsupported AS cuda-arm64
+FROM cuda-${TARGETARCH} AS cuda
 
 # Both bases run the same operating-system step (container/engine/os-packages.sh): the pinned
 # Ubuntu packages, the qcw user and the runner's folders.
@@ -117,7 +133,7 @@ RUN --mount=type=bind,source=container/engine/os-packages.sh,target=/tmp/os/os-p
     --mount=type=bind,source=container/engine/apt-packages-arm64.txt,target=/tmp/os/apt-packages-arm64.txt \
     sh /tmp/os/os-packages.sh "${TARGETARCH}" /tmp/os "${UBUNTU_SNAPSHOT}"
 
-FROM cuda-${TARGETARCH} AS os-gpu
+FROM cuda AS os-gpu
 ARG TARGETARCH
 ARG UBUNTU_SNAPSHOT
 RUN --mount=type=bind,source=container/engine/os-packages.sh,target=/tmp/os/os-packages.sh \
@@ -173,36 +189,62 @@ record = {"schema": "qcw.engine-patches.v1", "patches": [{"name": "pyscf-krylov-
   "library_sha256": e["PYSCF_LINALG_HELPER_PATCHED_SHA256"]}]}; \
 open("/core-records/engine-patches.json", "w").write(json.dumps(record) + "\n")'
 
-# The core layer: the core packages and the job runner. The image runs only the job runner,
-# never the service, so the wheel leaves out the interface bundle (web/app/dist), which
-# hatch_build.py otherwise requires.
+# The core layer: the core packages, the job runner and the core's licence files. The image runs
+# only the job runner, never the service, so the wheel leaves out the interface bundle
+# (web/app/dist), which hatch_build.py otherwise requires. The licence folder holds the files in
+# container/engine/licenses/core, the workbench's LICENSE and NOTICE, geomeTRIC's licence and
+# Ubuntu's texts of the GNU licences and the MPL 2.0, which the other layers' SOURCES.md also
+# point to.
 FROM core-packages AS core
 COPY pyproject.toml README.md LICENSE NOTICE hatch_build.py /src/
 COPY src /src/src
 RUN QCW_BUILD_WITHOUT_INTERFACE=1 pip install --no-cache-dir --no-deps --no-build-isolation /src
+RUN --mount=type=bind,source=container/engine/licenses/core,target=/tmp/licenses \
+    dir=/opt/qcw/licenses/core \
+ && mkdir -p "$dir" \
+ && cp /tmp/licenses/* /src/LICENSE /src/NOTICE "$dir"/ \
+ && cp /opt/venv/lib/python3.12/site-packages/geometric-1.1.1.dist-info/licenses/LICENSE \
+      "$dir"/geomeTRIC-LICENSE \
+ && cp /usr/share/common-licenses/GPL-2 "$dir"/GPL-2.0.txt \
+ && cp /usr/share/common-licenses/GPL-3 "$dir"/GPL-3.0.txt \
+ && cp /usr/share/common-licenses/LGPL-2.1 "$dir"/LGPL-2.1.txt \
+ && cp /usr/share/common-licenses/LGPL-3 "$dir"/LGPL-3.0.txt \
+ && cp /usr/share/common-licenses/MPL-2.0 "$dir"/MPL-2.0.txt \
+ && chmod 755 /opt/qcw /opt/qcw/licenses "$dir" && chmod 644 "$dir"/*
 
-# The GPU layer: gpu.lock installed into the empty folder /gpu, which the gpu image copies into
-# the core's site-packages. gpu.lock holds no package the core installs
-# (tests/invariants/test_engine_lock_platforms.py), and pip check runs with the core packages
-# beside it. The patched Libxc replaces the wheel's libxc.so, but only the libxc.so of the wheel
-# it was built from: the build stops if the lock installed another gpu4pyscf-libxc-cuda12x
-# version or a different library. runner/patches.py reads the record to choose the launch mode
-# and checks the installed library against it.
+# The GPU layer: gpu.lock installed into the empty folder /gpu as the files of /opt/venv, which
+# the gpu image copies into the image's root, and the layer's licence files: those in
+# container/engine/licenses/gpu and NVIDIA's licence of the CUDA base. gpu.lock holds no package
+# the core installs (tests/invariants/test_engine_lock_platforms.py), and pip check runs with the
+# core packages beside it. The patched Libxc replaces the wheel's libxc.so, but only the libxc.so
+# of the wheel it was built from: the build stops if the lock installed another
+# gpu4pyscf-libxc-cuda12x version or a different library. runner/patches.py reads the record to
+# choose the launch mode and checks the installed library against it.
 FROM core-packages AS gpu-layer
 ARG LIBXC_WHEEL_VERSION
 ARG LIBXC_WHEEL_LIBRARY_SHA256
 RUN --mount=type=bind,source=container/engine/gpu.lock,target=/tmp/locks/gpu.lock \
     --mount=type=bind,from=libxc,source=/out,target=/libxc \
-    pip install --no-cache-dir --require-hashes --no-deps --target /gpu -r /tmp/locks/gpu.lock \
- && test "$(PYTHONPATH=/gpu python -c 'from importlib.metadata import version; print(version("gpu4pyscf-libxc-cuda12x"))')" = "${LIBXC_WHEEL_VERSION}" \
- && echo "${LIBXC_WHEEL_LIBRARY_SHA256}  /gpu/gpu4pyscf/lib/deps/lib/libxc.so" | sha256sum -c - \
- && cp /libxc/libxc.so /gpu/gpu4pyscf/lib/deps/lib/libxc.so \
- && PYTHONPATH=/gpu pip check
+    --mount=type=bind,source=container/engine/licenses/gpu,target=/tmp/licenses \
+    --mount=type=bind,from=cuda,source=/NGC-DL-CONTAINER-LICENSE,target=/tmp/NGC-DL-CONTAINER-LICENSE \
+    site=/gpu/opt/venv/lib/python3.12/site-packages \
+ && pip install --no-cache-dir --require-hashes --no-deps --target "$site" -r /tmp/locks/gpu.lock \
+ && test "$(PYTHONPATH="$site" python -c 'from importlib.metadata import version; print(version("gpu4pyscf-libxc-cuda12x"))')" = "${LIBXC_WHEEL_VERSION}" \
+ && echo "${LIBXC_WHEEL_LIBRARY_SHA256}  $site/gpu4pyscf/lib/deps/lib/libxc.so" | sha256sum -c - \
+ && cp /libxc/libxc.so "$site/gpu4pyscf/lib/deps/lib/libxc.so" \
+ && PYTHONPATH="$site" pip check \
+ && mkdir -p /gpu/opt/qcw/licenses/gpu \
+ && cp /tmp/licenses/* /gpu/opt/qcw/licenses/gpu/ \
+ && cp /tmp/NGC-DL-CONTAINER-LICENSE \
+      /gpu/opt/qcw/licenses/gpu/NVIDIA-Deep-Learning-Container-License.txt \
+ && chmod 755 /gpu/opt/qcw /gpu/opt/qcw/licenses /gpu/opt/qcw/licenses/gpu && chmod 644 /gpu/opt/qcw/licenses/gpu/*
 
 # The add-on layers of the full images: qmmm.lock and materials.lock, each installed into the
-# empty folder /addon as the files of /opt/venv. pip --target puts the commands in the target's
-# bin folder, which moves to /opt/venv/bin; their #! lines name /opt/venv/bin/python3, the
-# images' Python. The add-on locks hold no package that the core or GPU locks install
+# empty folder /addon as the files of /opt/venv, with the layer's licence files from
+# container/engine/licenses/<layer> in /addon/opt/qcw/licenses/<layer>. The QM/MM layer adds the
+# force fields' CC-BY-4.0 licence from their dist-info. pip --target puts the commands in the
+# target's bin folder, which moves to /opt/venv/bin; their #! lines name /opt/venv/bin/python3,
+# the images' Python. The add-on locks hold no package that the core or GPU locks install
 # (tests/invariants/test_engine_lock_platforms.py), and pip check runs with the core packages
 # beside each add-on. PDBFixer is published only as an sdist, which pip builds with the core's
 # setuptools from build.lock. OpenMM is installed without its CUDA plugin extra, so it has its
@@ -211,35 +253,51 @@ RUN --mount=type=bind,source=container/engine/gpu.lock,target=/tmp/locks/gpu.loc
 FROM core-packages AS qmmm-layer
 ARG SOURCE_DATE_EPOCH
 RUN --mount=type=bind,source=container/engine/qmmm.lock,target=/tmp/locks/qmmm.lock \
+    --mount=type=bind,source=container/engine/licenses/qmmm,target=/tmp/licenses \
     site=/addon/opt/venv/lib/python3.12/site-packages \
  && pip install --no-cache-dir --require-hashes --no-deps --no-build-isolation --target "$site" \
       -r /tmp/locks/qmmm.lock \
  && mv "$site/bin" /addon/opt/venv/bin \
- && PYTHONPATH="$site" pip check
+ && PYTHONPATH="$site" pip check \
+ && mkdir -p /addon/opt/qcw/licenses/qmmm \
+ && cp /tmp/licenses/* /addon/opt/qcw/licenses/qmmm/ \
+ && cp "$site"/openff_forcefields-2026.11.0.post1.dist-info/licenses/LICENSE \
+      /addon/opt/qcw/licenses/qmmm/openff-forcefields-LICENSE \
+ && chmod 755 /addon/opt/qcw /addon/opt/qcw/licenses /addon/opt/qcw/licenses/qmmm && chmod 644 /addon/opt/qcw/licenses/qmmm/*
 
 FROM core-packages AS materials-layer
 ARG SOURCE_DATE_EPOCH
 RUN --mount=type=bind,source=container/engine/materials.lock,target=/tmp/locks/materials.lock \
+    --mount=type=bind,source=container/engine/licenses/materials,target=/tmp/licenses \
     site=/addon/opt/venv/lib/python3.12/site-packages \
  && pip install --no-cache-dir --require-hashes --no-deps --target "$site" \
       -r /tmp/locks/materials.lock \
  && mv "$site/bin" /addon/opt/venv/bin \
- && PYTHONPATH="$site" pip check
+ && PYTHONPATH="$site" pip check \
+ && mkdir -p /addon/opt/qcw/licenses/materials \
+ && cp /tmp/licenses/* /addon/opt/qcw/licenses/materials/ \
+ && chmod 755 /addon/opt/qcw /addon/opt/qcw/licenses /addon/opt/qcw/licenses/materials && chmod 644 /addon/opt/qcw/licenses/materials/*
 
-# The metadata layer of each image, which becomes /opt/qcw: the variant name, the patch record
-# of the layers the image holds and the sources kept beside them. Libxc's source, its patches and
+# The metadata layer of each image, which is copied into /opt/qcw: the variant name, the patch
+# record of the layers the image holds, the sources kept beside them and licenses/SOURCES.md,
+# which joins container/engine/licenses/SOURCES-index.md and the SOURCES.md of each layer the
+# image holds. Libxc's source, its patches and
 # its licence are kept in the gpu image, because Libxc is under the MPL 2.0 (docs/decisions.md).
 # ADD from a URL leaves the prune patch readable only by root, so everything is made readable.
 FROM core-packages AS records-cpu
-RUN mkdir -p /out \
+RUN --mount=type=bind,source=container/engine/licenses,target=/tmp/licenses \
+    mkdir -p /out/licenses \
  && cp -r /core-records/. /out/ \
+ && cd /tmp/licenses && cat SOURCES-index.md core/SOURCES.md > /out/licenses/SOURCES.md \
  && echo cpu > /out/variant \
  && chmod -R a+rX /out
 
 FROM core-packages AS records-gpu
 RUN --mount=type=bind,from=libxc,source=/out,target=/libxc \
-    mkdir -p /out/sources \
+    --mount=type=bind,source=container/engine/licenses,target=/tmp/licenses \
+    mkdir -p /out/sources /out/licenses \
  && cp -r /core-records/sources/. /libxc/sources/. /out/sources/ \
+ && cd /tmp/licenses && cat SOURCES-index.md core/SOURCES.md gpu/SOURCES.md > /out/licenses/SOURCES.md \
  && python -c 'import json; load = lambda p: json.load(open(p)); \
 record = load("/libxc/engine-patches.json"); \
 record["patches"] += load("/core-records/engine-patches.json")["patches"]; \
@@ -247,20 +305,35 @@ open("/out/engine-patches.json", "w").write(json.dumps(record) + "\n")' \
  && echo gpu > /out/variant \
  && chmod -R a+rX /out
 
-# The full images' metadata: the plain image's records with the full variant name. The add-ons
-# carry no patches.
+# The full images' metadata: the plain image's records with the full variant name and the
+# add-ons' SOURCES.md. The add-ons carry no patches.
 FROM records-cpu AS records-cpu-full
-RUN echo cpu-full > /out/variant
+RUN --mount=type=bind,source=container/engine/licenses,target=/tmp/licenses \
+    cd /tmp/licenses \
+ && cat SOURCES-index.md core/SOURCES.md qmmm/SOURCES.md materials/SOURCES.md \
+      > /out/licenses/SOURCES.md \
+ && echo cpu-full > /out/variant
 
 FROM records-gpu AS records-gpu-full
-RUN echo gpu-full > /out/variant
+RUN --mount=type=bind,source=container/engine/licenses,target=/tmp/licenses \
+    cd /tmp/licenses \
+ && cat SOURCES-index.md core/SOURCES.md gpu/SOURCES.md qmmm/SOURCES.md materials/SOURCES.md \
+      > /out/licenses/SOURCES.md \
+ && echo gpu-full > /out/variant
 
 FROM os-cpu AS engine-cpu
 COPY --link --from=core /opt /opt
 COPY --link --from=records-cpu /out /opt/qcw
 ARG PYSCF_COMMIT
 ARG PYSCF_KRYLOV_PATCH_SHA256
+ARG ENGINE_VERSION
+ARG REVISION
+ARG LICENSES_CORE
 LABEL org.quachem.engine.variant="cpu" \
+      org.opencontainers.image.source="https://github.com/quachem/quachem-workbench" \
+      org.opencontainers.image.revision="${REVISION}" \
+      org.opencontainers.image.version="${ENGINE_VERSION}" \
+      org.opencontainers.image.licenses="${LICENSES_CORE}" \
       org.qchem-workbench.pyscf-patch.name="pyscf-krylov-per-rhs-lindep" \
       org.qchem-workbench.pyscf-patch.sha256="${PYSCF_KRYLOV_PATCH_SHA256}" \
       org.qchem-workbench.pyscf-patch.source-commit="${PYSCF_COMMIT}"
@@ -276,14 +349,22 @@ CMD ["/bundle"]
 
 FROM os-gpu AS engine-gpu
 COPY --link --from=core /opt /opt
-COPY --link --from=gpu-layer /gpu /opt/venv/lib/python3.12/site-packages/
+COPY --link --from=gpu-layer /gpu/ /
 COPY --link --from=records-gpu /out /opt/qcw
 ARG LIBXC_HOST_MEMORY_PATCH_SHA256
 ARG GPU4PYSCF_COMMIT
 ARG LIBXC_COMMIT
 ARG PYSCF_COMMIT
 ARG PYSCF_KRYLOV_PATCH_SHA256
+ARG ENGINE_VERSION
+ARG REVISION
+ARG LICENSES_CORE
+ARG LICENSES_GPU
 LABEL org.quachem.engine.variant="gpu" \
+      org.opencontainers.image.source="https://github.com/quachem/quachem-workbench" \
+      org.opencontainers.image.revision="${REVISION}" \
+      org.opencontainers.image.version="${ENGINE_VERSION}" \
+      org.opencontainers.image.licenses="${LICENSES_CORE} AND ${LICENSES_GPU}" \
       org.qchem-workbench.libxc-patch.name="libxc-host-memory" \
       org.qchem-workbench.libxc-patch.sha256="${LIBXC_HOST_MEMORY_PATCH_SHA256}" \
       org.qchem-workbench.libxc-patch.source-commit="${GPU4PYSCF_COMMIT}" \
@@ -310,7 +391,15 @@ COPY --link --from=materials-layer /addon/ /
 COPY --link --from=records-cpu-full /out /opt/qcw
 ARG PYSCF_COMMIT
 ARG PYSCF_KRYLOV_PATCH_SHA256
+ARG ENGINE_VERSION
+ARG REVISION
+ARG LICENSES_CORE
+ARG LICENSES_ADD_ONS
 LABEL org.quachem.engine.variant="cpu-full" \
+      org.opencontainers.image.source="https://github.com/quachem/quachem-workbench" \
+      org.opencontainers.image.revision="${REVISION}" \
+      org.opencontainers.image.version="${ENGINE_VERSION}" \
+      org.opencontainers.image.licenses="${LICENSES_CORE} AND ${LICENSES_ADD_ONS}" \
       org.qchem-workbench.pyscf-patch.name="pyscf-krylov-per-rhs-lindep" \
       org.qchem-workbench.pyscf-patch.sha256="${PYSCF_KRYLOV_PATCH_SHA256}" \
       org.qchem-workbench.pyscf-patch.source-commit="${PYSCF_COMMIT}"
@@ -326,7 +415,7 @@ CMD ["/bundle"]
 
 FROM os-gpu AS engine-gpu-full
 COPY --link --from=core /opt /opt
-COPY --link --from=gpu-layer /gpu /opt/venv/lib/python3.12/site-packages/
+COPY --link --from=gpu-layer /gpu/ /
 COPY --link --from=qmmm-layer /addon/ /
 COPY --link --from=materials-layer /addon/ /
 COPY --link --from=records-gpu-full /out /opt/qcw
@@ -335,7 +424,16 @@ ARG GPU4PYSCF_COMMIT
 ARG LIBXC_COMMIT
 ARG PYSCF_COMMIT
 ARG PYSCF_KRYLOV_PATCH_SHA256
+ARG ENGINE_VERSION
+ARG REVISION
+ARG LICENSES_CORE
+ARG LICENSES_GPU
+ARG LICENSES_ADD_ONS
 LABEL org.quachem.engine.variant="gpu-full" \
+      org.opencontainers.image.source="https://github.com/quachem/quachem-workbench" \
+      org.opencontainers.image.revision="${REVISION}" \
+      org.opencontainers.image.version="${ENGINE_VERSION}" \
+      org.opencontainers.image.licenses="${LICENSES_CORE} AND ${LICENSES_GPU} AND ${LICENSES_ADD_ONS}" \
       org.qchem-workbench.libxc-patch.name="libxc-host-memory" \
       org.qchem-workbench.libxc-patch.sha256="${LIBXC_HOST_MEMORY_PATCH_SHA256}" \
       org.qchem-workbench.libxc-patch.source-commit="${GPU4PYSCF_COMMIT}" \
