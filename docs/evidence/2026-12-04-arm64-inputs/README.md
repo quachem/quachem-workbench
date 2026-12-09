@@ -74,3 +74,11 @@ sha256:0441d7a15b4d567b3e581c598cea45bd2f38cb2834c3b706550c8bebf075064f {'archit
 ```
 
 The index `ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391` has an arm64 manifest, built 2026-11-20 from `https://git.launchpad.net/cloud-images/+oci/ubuntu-base` at revision `0816ddea57d8625393c41dbcb72a88bd8531c752`. Its licence terms are recorded in `docs/decisions.md`, "Dependency licences".
+
+## The first arm64 engine test runs in CI
+
+The `engine image` workflow builds the cpu and cpu-full images on GitHub's `ubuntu-26.04-arm` runner and runs the engine tests that need no GPU.
+
+- The first run that built ([run 48264911524](https://github.com/quachem/quachem-workbench/actions/runs/48264911524)) gave 243 passed and 2 failed. Both failures were tests that expected GPU4PySCF, which the cpu images leave out: the engine-versions check and the solvent-table comparison with GPU4PySCF's own table. No numerical test failed, so no tolerance changed.
+- With those tests made variant-aware, [run 48283689302](https://github.com/quachem/quachem-workbench/actions/runs/48283689302) passed on 9 December 2026: 245 passed, 9 skipped, 1 xfailed (the known one) on the cpu image, 25 passed and 7 skipped in the image tests of the cpu-full image, and the layer check found the core and add-on layers identical in both images. The job took 19 minutes with 115 GB free for Docker after freeing disk.
+- In the same run the amd64 job passed in 38 minutes: 251 passed, 3 skipped, 1 xfailed on the gpu image without a GPU, the image tests of cpu-full (25 passed) and gpu-full (30 passed), and the layer check across cpu, gpu, cpu-full and gpu-full.
