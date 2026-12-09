@@ -1,0 +1,57 @@
+"""Architectures and engine image variants.
+
+Docker names architectures amd64 and arm64; uname and Windows report x86_64, AMD64, aarch64 or
+ARM64. The engine is published as four variants: cpu, gpu, cpu-full and gpu-full, where -full adds
+the QM/MM and Materials add-on layers."""
+
+from collections.abc import Collection
+from typing import NamedTuple
+
+from .release_images import VARIANTS, has_image
+
+SETTINGS = ("auto", *VARIANTS)
+_ARCH_NAMES = {"x86_64": "amd64", "amd64": "amd64", "x64": "amd64",
+               "aarch64": "arm64", "arm64": "arm64"}
+# The architectures whose gpu image the Dockerfile builds; the gpu stages stop on arm64 until
+# GH200 support is added.
+GPU_ARCHITECTURES_FROM_SOURCE = ("amd64",)
+
+
+class VariantChoice(NamedTuple):
+    variant: str
+    # A sentence for the researcher when the choice differs from what the hardware could use.
+    note: str | None = None
+
+
+def normalise_arch(name: str) -> str:
+    """Docker's name (amd64 or arm64) for an architecture name from uname, Windows or Docker."""
+    arch = _ARCH_NAMES.get(name.strip().lower())
+    if arch is None:
+        raise ValueError(f"The engine runs on x86-64 and arm64 computers; this one reports the "
+                         f"architecture {name!r}.")
+    return arch
+
+
+def choose_variant(arch: str, has_nvidia_gpu: bool, setting: str = "auto",
+                   addons: Collection[str] = (), *, record: dict | None = None) -> VariantChoice:
+    """The image variant for a computer of architecture `arch`.
+
+    A named setting (cpu, gpu, cpu-full, gpu-full) is kept. With "auto", a computer with an
+    NVIDIA GPU gets the gpu image when one exists for its architecture: in `record` when a
+    release record is given, otherwise when the Dockerfile builds it. Every other computer gets
+    the cpu image. Add-ons give the -full image of the chosen device."""
+    if setting not in SETTINGS:
+        raise ValueError(f"The image variant {setting!r} is not one of "
+                         "auto, cpu, gpu, cpu-full or gpu-full.")
+    note = None
+    if setting == "auto":
+        gpu_available = (has_image(record, arch, "gpu") if record is not None
+                         else arch in GPU_ARCHITECTURES_FROM_SOURCE)
+        device = "gpu" if has_nvidia_gpu and gpu_available else "cpu"
+        if has_nvidia_gpu and not gpu_available:
+            note = (f"The GPU engine image is not published for {arch} yet, so jobs run on the "
+                    "CPU with the cpu image.")
+    else:
+        device = setting.removesuffix("-full")
+    full = setting.endswith("-full") or bool(addons)
+    return VariantChoice(f"{device}-full" if full else device, note)
