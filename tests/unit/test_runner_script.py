@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 from helpers import NO_GPU_PROBE, SCRIPT_IMAGE, SCRIPT_SHA, script_bundle
 
+from qchem_workbench.core.result import EngineMemory
 from qchem_workbench.core.script_result import read_job_result
 from qchem_workbench.runner import script as runner_script
 from qchem_workbench.runner.script import (
@@ -291,11 +292,14 @@ def test_links_in_the_files_folder_are_never_followed_or_listed(tmp_path):
         "output/files/passwd is a symbolic link; it was not listed")
 
 
-def test_the_script_runs_in_output_files_with_the_documented_environment(tmp_path):
+def test_the_script_runs_in_output_files_with_the_documented_environment(tmp_path, monkeypatch):
+    # The job's memory as the runner reads it in the engine image; a macOS host has no cgroup.
+    monkeypatch.setattr(runner_script, "job_engine_memory",
+                        lambda: EngineMemory(max_memory_mb=3000, limit_mb=4000, source="slurm"))
     code, result = run(tmp_path, (
         "import os\nprint(os.getcwd().endswith('output/files'), os.environ['HOME'],\n"
-        "      os.environ['CUPY_CACHE_DIR'], 'PYSCF_MAX_MEMORY' in os.environ)\n"))
-    assert (tmp_path / "output" / "script.log").read_text() == "True /tmp /tmp/qcw-cupy True\n"
+        "      os.environ['CUPY_CACHE_DIR'], os.environ['PYSCF_MAX_MEMORY'])\n"))
+    assert (tmp_path / "output" / "script.log").read_text() == "True /tmp /tmp/qcw-cupy 3000\n"
 
 
 def test_the_script_reads_its_structure_through_qcw_script(tmp_path, water):
