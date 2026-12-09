@@ -211,7 +211,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker buildx create --name "$BUILDX_BUILDER" --driver docker-container --bootstrap
+          # BuildKit v0.35.1, pinned by digest (docs/decisions.md, "Dependency licences").
+          docker buildx create --name "$BUILDX_BUILDER" --driver docker-container --bootstrap             --driver-opt image=moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
       - name: CPU engine tests
         env:
           QCW_ENGINE_TEST_TAG: qcw-engine-test:publish

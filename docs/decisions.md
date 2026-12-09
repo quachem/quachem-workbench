@@ -51,6 +51,7 @@ Each licence was read from the project's repository or the package metadata (`do
 | squashfs-tools | GPL-2.0, [COPYING](https://github.com/plougher/squashfs-tools/blob/401c5785a8a7c0e5dddcb8ac31ae15304c3edf33/COPYING), read 2026-12-03 | Runs on remote targets, and in the Slurm test cluster's image (test infrastructure only, never distributed). |
 | CUTLASS v3.6.0 | BSD-3-Clause, [LICENSE.txt](https://github.com/NVIDIA/cutlass/blob/bf9da7b76c766d7ee7d536afc77880a4ef1f1156/LICENSE.txt), read 2026-12-04 | Header code compiled into GPU4PySCF: in the x86-64 wheel, and in the arm64 image's own build in Phase 2 of the arm64 plan. The GPU layer ships its licence text. |
 | Docker buildx | Apache-2.0, [LICENSE](https://github.com/docker/buildx/blob/c50d72e5c7474323ce579173263956fafa6921de/LICENSE), read 2026-12-04 | Preinstalled on GitHub's runners and used only in CI to build and publish the engine image, never distributed. |
+| BuildKit v0.35.1 (`moby/buildkit`) | Apache-2.0, [LICENSE](https://github.com/moby/buildkit/blob/a8968b7a0ed010b1db5a65e09f1b1990c205cbe3/LICENSE), read 2026-12-09 | The release workflow's image builder, pinned by digest; used only in CI, never distributed. |
 
 **Unidecode.** basis-set-exchange imports Unidecode whenever it loads, so r2SCAN-3c and ωB97X-3c jobs load a GPL module they never call. Its pull request [#386](https://github.com/MolSSI-BSE/basis_set_exchange/pull/386) drops Unidecode; move the pin to the first release that includes it.
 
