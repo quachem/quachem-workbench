@@ -115,8 +115,8 @@ const FAILED: ScriptResultOut = { job_id: "job-f", kind: "script", trust_label: 
       structures: [{ label: "Triplet methylene", elements: ["C", "H", "H"], charge: 0, multiplicity: 3,
         coordinates_angstrom: [[0, 0, 0], [1, 0, 0], [0, 1, 0]] }] },
     files: [],
-    provenance: { workbench_version: "0.5.0", engine_versions: {}, python_packages: {}, python_version: "3.12.8",
-      image: { reference: "qcw-engine:0.5.0", digest: "sha256:0" }, device: "cpu", gpu: null, gpu_mode: null, memory: null,
+    provenance: { workbench_version: "0.6.0", engine_versions: {}, python_packages: {}, python_version: "3.12.8",
+      image: { reference: "qcw-engine:0.6.0", digest: "sha256:0" }, device: "cpu", gpu: null, gpu_mode: null, memory: null,
       script: { name: "bad.py", bytes: 10, sha256: "0" }, inputs: [], molecule_hash: null, time_limit_minutes: 60,
       target: "local", route: "interface", actor: null, network: "none", engine_patches: [],
       started_at: "2026-11-24T08:00:00Z", finished_at: "2026-11-24T08:01:00Z" } } };

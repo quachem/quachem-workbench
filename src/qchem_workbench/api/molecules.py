@@ -408,6 +408,7 @@ def check_unvalidated(body: UnvalidatedCheckIn, ctx: Ctx, who: Who) -> Unvalidat
     calculation = resolve(job.calculation)
     elements: set[str] = set()
     charges: set[int] = set()
+    atom_counts: set[int] = set()
     if not _PREPARING.acquire(timeout=WAIT_FOR_TURN_S):
         raise Busy("the service is checking other structures; try again in a moment")
     try:
@@ -416,10 +417,11 @@ def check_unvalidated(body: UnvalidatedCheckIn, ctx: Ctx, who: Who) -> Unvalidat
             if read is not None:
                 elements.update(read[0])
                 charges.add(read[1])
+                atom_counts.add(len(read[0]))
     finally:
         _PREPARING.release()
     return UnvalidatedCheckOut(
-        unvalidated=list(unvalidated_capabilities(calculation, elements, charges)))
+        unvalidated=list(unvalidated_capabilities(calculation, elements, charges, atom_counts)))
 
 
 @router.post("/molecules/depict", response_model=DepictOut, responses={

@@ -52,6 +52,8 @@ _NONMETALS = frozenset({"H", "He", "B", "C", "N", "O", "F", "Ne", "Si", "P", "S"
 # Every element that is neither a nonmetal nor a metalloid above: the alkali and alkaline-earth
 # metals, the d block, the lanthanides and the post-transition metals.
 METALS: frozenset[str] = frozenset(ELEMENTS) - _NONMETALS
+# The largest molecule the published tiers computed: GMTKN55 Amino20x4 reaches 36 atoms.
+LARGEST_VALIDATED_ATOMS = 36
 
 
 @dataclass(frozen=True)
@@ -61,7 +63,8 @@ class Capability:
     `plan` says which run will validate it."""
 
     key: str
-    kind: Literal["method", "property", "spectrum", "solvent", "elements", "charge", "job type"]
+    kind: Literal["method", "property", "spectrum", "solvent", "elements", "charge", "size",
+                  "job type"]
     subject: str
     plural: bool
     status: Status
@@ -127,6 +130,16 @@ _REGISTRY: tuple[Capability, ...] = (
         reference="GMTKN55 PA26 proton affinities (closed-shell cations)",
         plan="Add PA26 to tier B"),
     Capability(
+        key="size:large", kind="size",
+        subject=f"Molecules of more than {LARGEST_VALIDATED_ATOMS} atoms", plural=True,
+        status="queued", tier="B",
+        reference="GMTKN55 PCONF21 (37 to 43 atoms) and MCONF (33 atoms); L7 large "
+                  "non-covalent complexes, 48 to 112 atoms (Sedlak et al., J. Chem. Theory "
+                  "Comput. 2013, 9, 3364); S30L host-guest complexes, 69 to 205 atoms (Sure and "
+                  "Grimme, J. Chem. Theory Comput. 2015, 11, 3785)",
+        plan="Run tier B on PCONF21, MCONF, L7 and S30L on a data-centre GPU "
+             "(validation/large.py)"),
+    Capability(
         key="property:thermochemistry", kind="property", subject="Thermochemistry",
         plural=False, status="queued", tier="C",
         reference="NIST CCCBDB experimental entropies and heat capacities",
@@ -185,9 +198,10 @@ def method_capability(method: str, basis: str, task: Task) -> Capability:
 
 
 def unvalidated_capabilities(calculation: ResolvedCalculation, elements: Iterable[str],
-                             charges: Iterable[int] = ()) -> tuple[UnvalidatedCapability, ...]:
-    """Every capability a job of this calculation on molecules of these elements and charges
-    uses that is not validated, in the order the registry lists them."""
+                             charges: Iterable[int] = (), atom_counts: Iterable[int] = ()
+                             ) -> tuple[UnvalidatedCapability, ...]:
+    """Every capability a job of this calculation on molecules of these elements, charges and
+    numbers of atoms uses that is not validated, in the order the registry lists them."""
     found: list[UnvalidatedCapability] = []
     method, basis = calculation.value("method"), calculation.value("basis")
     entry = method_capability(method, basis, calculation.task)
@@ -202,6 +216,8 @@ def unvalidated_capabilities(calculation: ResolvedCalculation, elements: Iterabl
         found.append(_flag("elements:other", f"Molecules with {', '.join(others)}"))
     if any(c != 0 for c in charges):
         found.append(_flag("charge:ions"))
+    if any(n > LARGEST_VALIDATED_ATOMS for n in atom_counts):
+        found.append(_flag("size:large"))
     if calculation.task in _HESSIAN_TASKS:
         found.append(_flag("property:thermochemistry"))
         found.append(_flag("property:ir-intensities"))
@@ -245,7 +261,8 @@ def render_page() -> str:
         f"\"<Feature> is unvalidated. {NOTE_END}\" on the New job form, the approval screen, "
         "the job page, the result's warnings and the command line (`docs/principles.md`, "
         "\"Claims and evidence\"). The validated entries cover gas-phase closed-shell molecules "
-        "computed with the default numerical settings.",
+        "computed with the default numerical settings. So far, they cover molecules of up to "
+        f"{LARGEST_VALIDATED_ATOMS} atoms.",
         "",
         "| Capability | Status | Tier | Reference data | Evidence or plan "
         "| Note while unvalidated |",

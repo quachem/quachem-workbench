@@ -72,6 +72,24 @@ def test_an_ion_carries_the_charged_molecules_note():
     assert notes == ["Charged molecules are unvalidated. Please check your work."]
 
 
+def test_large_molecules_are_queued_with_l7_s30l_pconf21_and_mconf_named():
+    entry = lookup("size:large")
+    assert entry.status == "queued"
+    for name in ("PCONF21", "MCONF", "L7", "S30L", "Sedlak et al.", "Sure and Grimme"):
+        assert name in entry.reference
+
+
+def test_a_molecule_of_37_atoms_carries_the_large_molecules_note():
+    request = resolve(CalculationRequest(task=Task.SINGLE_POINT))
+    notes = [u.note for u in unvalidated_capabilities(request, WATER, (0,), (37,))]
+    assert notes == ["Molecules of more than 36 atoms are unvalidated. Please check your work."]
+
+
+def test_a_molecule_of_36_atoms_carries_no_size_note():
+    request = resolve(CalculationRequest(task=Task.SINGLE_POINT))
+    assert unvalidated_capabilities(request, WATER, (0,), (36,)) == ()
+
+
 def test_a_basis_set_other_than_the_methods_default_is_named_in_its_note():
     request = CalculationRequest(task=Task.SINGLE_POINT, method="hf", basis="def2-svp")
     assert _notes(request) == ["HF/def2-SVP is unvalidated. Please check your work."]

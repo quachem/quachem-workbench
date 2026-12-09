@@ -16,7 +16,39 @@ Each release has one entry, newest first, written from its GitHub release notes.
 
 ### Upgrading
 
-- Run `qcw engine build`, because the engine image now includes the `qcw_script` helper and the script runner (`tests/invariants/test_engine_version.py`).
+- Run `qcw engine build`. The engine image changes from 0.5.0 to 0.6.0, because it now includes the `qcw_script` helper and the script runner (`tests/invariants/test_engine_version.py`).
+
+## 0.6.0 (early preview)
+
+Quachem Workbench 0.6.0 runs every feature that the validation suite has not yet checked with a note that says so, accepts closed-shell molecules with transition metals, and publishes a GPU benchmark. It needs a new engine image: run `qcw engine build`. [Release notes on GitHub](https://github.com/quachem/quachem-workbench/releases/tag/v0.6.0).
+
+### What changed
+
+- A job that uses a capability the validation suite has not yet checked, such as UV-Vis spectra, thermochemistry, an ion or a basis set other than the method's default, carries the note "<Feature> is unvalidated. Please check your work." The note appears on the New job form, the approval screen, the job page, the result's warnings, the paper summary and the command line, and `docs/validation-status.md` lists every capability with its status. Tests: `tests/unit/test_validation_status.py`, `tests/unit/test_api_contract.py`, `web/app/src/submit/unvalidated.test.ts` and `web/app/src/api/mock/mockApi.test.ts`.
+- `qcw unvalidated <job file>` lists the notes of a job input without submitting it, and `POST /validation-status/check` does the same through the API. Tests: `tests/unit/test_validation_status.py`.
+- Closed-shell molecules with transition metals or lanthanides are accepted, with the note "Metals are unvalidated. Please check your work." Open-shell molecules are still refused. Tests: `tests/unit/test_molecule.py` and `tests/unit/test_validation_status.py`.
+- The validation suite has a queued tier for molecules of 33 to 205 atoms (GMTKN55 PCONF21 and MCONF, L7 and S30L), which no profile runs yet, and a job on a molecule of more than 36 atoms carries a note. Tests: `tests/unit/test_validation_large.py`, `tests/unit/test_validation_status.py` and `tests/validation/test_sources_and_fetch.py`.
+- A GPU benchmark ran six pyridine UV-Vis jobs in 1082.8 s on an RTX 3070, 387.1 s on a rented A100 and 308.5 s on a rented H100, and valinomycin (168 atoms, ωB97X-3c) in 438 s with 3 GB of GPU memory on the H100. Evidence: `docs/evidence/2026-12-08-gpu-benchmarks/`.
+- The chemistry review in `docs/chemist-review.md` is a short list of 48 checks, which you can answer through the form at quachem.org/check or the chemistry review issue form, which now asks which checks you are answering.
+
+### Fixes
+
+- On Windows, `qcw project create --path`, `qcw project register` and `qcw settings set --projects-root` refuse a folder with no drive letter, such as `/qcw/projects`, instead of placing it at the root of the current drive. Tests: `tests/unit/test_cli_service.py`.
+- A host test of cluster reconnection that failed now and then on Linux now waits until the reconnect has finished. The product code was not at fault. Tests: `tests/unit/test_hub.py`, which passed 400 runs on Linux and 200 on Windows.
+
+### Upgrading
+
+- Run `qcw engine build`. The engine image changes from 0.4.0 to 0.5.0 because its inputs changed: the molecule checks no longer refuse transition metals (`tests/invariants/test_engine_version.py`). The build takes about half an hour.
+
+### What is not in this release
+
+- The UV-Vis results are not yet validated against published reference data, and the chemistry defaults stay provisional until a chemist has reviewed them.
+
+### How it was tested
+
+- CI passed on Ubuntu, Windows and macOS for each merged pull request (#35 to #45).
+- The full host suite passes on Windows: 4040 passed and 61 skipped (the skips need a Slurm test cluster, Docker, a Linux shell, POSIX permission bits, symbolic links or the validation extra).
+- The web suites pass: 1125 tests in the interface and 81 in the 3D editor, and the interface passes its typecheck.
 
 ## 0.5.0 (early preview)
 

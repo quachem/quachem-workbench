@@ -99,9 +99,9 @@ const MOCK_CHECKS: Record<string, CheckOut> = {
     fix: "Look the name up, or type the SMILES string; water is O.", position: 0 }] },
 };
 
-const VERSION = "0.5.0";
+const VERSION = "0.6.0";
 // The engine image's own version (ENGINE_VERSION in src/qchem_workbench/__init__.py).
-const ENGINE_VERSION = "0.5.0";
+const ENGINE_VERSION = "0.6.0";
 /** The service's own wording for each start mode, as it gives it on Linux (api/admin.py). */
 const START_MODE_HELP: Record<string, string> = {
   none: "The service starts when a command or the workbench window needs it, and stops when the computer restarts.",
@@ -266,7 +266,8 @@ export function readSubmittedInput(text: string, script = false): { task: Task; 
 function inputNotes(input: ReturnType<typeof readSubmittedInput>, molecules: readonly SubmittedMolecule[]): UnvalidatedCapability[] {
   const read = molecules.map((m) => roughElements(m));
   return mockUnvalidated({ task: input.task, method: input.method, basis: input.basis, uvVis: input.uvVis, solvent: input.solvent,
-    elements: read.flatMap((r) => r.elements), charges: read.map((r, i) => molecules[i]!.charge ?? r.charge) });
+    elements: read.flatMap((r) => r.elements), charges: read.map((r, i) => molecules[i]!.charge ?? r.charge),
+    atomCounts: read.map((r) => r.elements.length) });
 }
 
 /** The fields of a script job's JobOut (api/models.py, job_out): no task, method or basis, the script's summary,
