@@ -50,10 +50,6 @@ def release_notes(record: dict) -> str:
         "The `full` images add the QM/MM and Materials layers to `cpu` or `gpu`. The workbench "
         "downloads them when a job needs those layers, and Docker downloads only the layers a "
         "computer does not have yet.",
-        "",
-        "The source of the images' GPL, LGPL and MPL components and of their Ubuntu packages is "
-        f"attached to this release as `engine-sources-{version}.tar.gz`. Its `README.md` lists "
-        "each component, its licence and the images that hold it.",
     ]
     return "\n".join(lines) + "\n"
 

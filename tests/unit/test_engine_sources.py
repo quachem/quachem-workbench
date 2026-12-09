@@ -1,17 +1,14 @@
-"""The engine's source bundle (scripts/engine_sources.py) holds the source of every Ubuntu package
-and every GPL, LGPL or MPL component of the engine images. Each release publishes it as
-engine-sources-<ENGINE_VERSION>.tar.gz. The fixtures are a small engine folder with literal
-package lists, and the downloads come from a fake fetcher or from file:// URLs."""
+"""The engine's source links (scripts/engine_sources.py): the section "Source links" of
+SOURCES-index.md, written from the manifests, the offline check of the manifests and the online
+check of every link. The fixtures are a small engine folder with literal package lists, and the
+online check gets its HTTP statuses from a fake."""
 
-import gzip
-import hashlib
 import importlib.util
-import tarfile
 from pathlib import Path
 
-import pytest
-
 ROOT = Path(__file__).parents[2]
+SHA_A, SHA_B, SHA_C, SHA_D = ("a" * 64, "b" * 64, "c" * 64, "d" * 64)
+SNAPSHOT = "https://snapshot.ubuntu.com/ubuntu/20261124T000000Z"
 
 
 def _script():
@@ -22,170 +19,87 @@ def _script():
     return module
 
 
-def _sha(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
-
-
-PATCH_DSC = b"Source: patch\n"
-PATCH_ORIG = b"patch orig tarball"
-PY_DSC = b"Source: python3-defaults\n"
-UNIDECODE = b"unidecode sdist"
-LOCAL_PATCH = b"--- a/x\n+++ b/x\n"
-
 APT_CPU = (
     "# a comment\n"
     f"pool/main/p/patch/patch_2.7.6-7build3_amd64.deb {'1' * 64} patch=2.7.6-7build3\n"
     f"pool/main/p/python3-defaults/python3_3.12.3-0ubuntu2.1_amd64.deb {'2' * 64} "
     "python3=3.12.3-0ubuntu2.1\n")
-APT_GPU = f"""pool/main/p/patch/patch_2.7.6-7build3_amd64.deb {"1" * 64} patch=2.7.6-7build3
-"""
-SOURCE_DEBS = f"""# header
-binary patch=2.7.6-7build3 patch=2.7.6-7build3
-binary python3=3.12.3-0ubuntu2.1 python3-defaults=3.12.3-0ubuntu2.1
-pool/main/p/patch/patch_2.7.6-7build3.dsc {_sha(PATCH_DSC)} patch=2.7.6-7build3
-pool/main/p/patch/patch_2.7.6.orig.tar.xz {_sha(PATCH_ORIG)} patch=2.7.6-7build3
-pool/main/p/python3-defaults/python3-defaults_3.12.3-0ubuntu2.1.dsc {_sha(PY_DSC)} {{py}}
-""".replace("{py}", "python3-defaults=3.12.3-0ubuntu2.1")
-SOURCES_JSON = f"""{{"schema": "qcw.engine-sources.v1", "components": [
+APT_GPU = f"pool/main/p/patch/patch_2.7.6-7build3_amd64.deb {'1' * 64} patch=2.7.6-7build3\n"
+SOURCE_DEBS = (
+    "# header\n"
+    "binary patch=2.7.6-7build3 patch=2.7.6-7build3\n"
+    "binary python3=3.12.3-0ubuntu2.1 python3-defaults=3.12.3-0ubuntu2.1\n"
+    f"pool/main/p/patch/patch_2.7.6-7build3.dsc {SHA_A} patch=2.7.6-7build3\n"
+    f"pool/main/p/patch/patch_2.7.6.orig.tar.xz {SHA_B} patch=2.7.6-7build3\n"
+    f"pool/main/p/python3-defaults/python3-defaults_3.12.3-0ubuntu2.1.dsc {SHA_C} "
+    "python3-defaults=3.12.3-0ubuntu2.1\n")
+SOURCES_JSON = f"""{{"schema": "qcw.engine-sources.v2", "components": [
   {{"id": "unidecode", "name": "Unidecode 1.4.0", "licence": "GPL-2.0-or-later", "layer": "core",
-    "files": [{{"name": "Unidecode-1.4.0.tar.gz", "sha256": "{_sha(UNIDECODE)}",
-               "urls": ["https://example.org/Unidecode-1.4.0.tar.gz"]}}]}},
-  {{"id": "libxc-gpu", "name": "Libxc patches", "licence": "MPL-2.0", "layer": "gpu",
-    "files": [{{"name": "host.patch", "sha256": "{_sha(LOCAL_PATCH)}",
-               "path": "container/engine/patches/host.patch"}}]}}
+    "links": [{{"label": "source distribution", "sha256": "{SHA_D}",
+               "url": "https://example.org/Unidecode-1.4.0.tar.gz"}}]}},
+  {{"id": "openmm", "name": "OpenMM 8.6.1", "licence": "LGPL-3.0", "layer": "qmmm",
+    "links": [{{"label": "repository at tag 8.6.1",
+               "url": "https://example.org/openmm/tree/{"b399af47" * 5}"}}]}}
 ]}}
 """
-CONTENT = {
-    "https://snapshot.ubuntu.com/ubuntu/20261124T000000Z/pool/main/p/patch/patch_2.7.6-7build3.dsc":
-        PATCH_DSC,
-    "https://snapshot.ubuntu.com/ubuntu/20261124T000000Z/pool/main/p/patch/patch_2.7.6.orig.tar.xz":
-        PATCH_ORIG,
-    "https://snapshot.ubuntu.com/ubuntu/20261124T000000Z/pool/main/p/python3-defaults/"
-    "python3-defaults_3.12.3-0ubuntu2.1.dsc": PY_DSC,
-    "https://example.org/Unidecode-1.4.0.tar.gz": UNIDECODE,
-}
+INDEX_HEAD = "# Sources and licences of this engine image\n\nIntroduction.\n"
 
 
 def _engine(tmp_path: Path) -> Path:
     engine = tmp_path / "container" / "engine"
-    (engine / "patches").mkdir(parents=True)
+    (engine / "licenses").mkdir(parents=True)
     (engine / "Dockerfile").write_text("ARG UBUNTU_SNAPSHOT=20261124T000000Z\n", encoding="utf-8")
     (engine / "apt-debs-cpu-amd64.txt").write_text(APT_CPU, encoding="utf-8")
     (engine / "apt-debs-gpu-amd64.txt").write_text(APT_GPU, encoding="utf-8")
     (engine / "source-debs.txt").write_text(SOURCE_DEBS, encoding="utf-8")
     (engine / "sources.json").write_text(SOURCES_JSON, encoding="utf-8")
-    (engine / "patches" / "host.patch").write_bytes(LOCAL_PATCH)
+    (engine / "licenses" / "SOURCES-index.md").write_text(INDEX_HEAD, encoding="utf-8")
+    assert _script().main(["index", "--root", str(tmp_path)]) == 0
     return tmp_path
 
 
-def _fake_fetch(urls, sha256, dest):
-    dest.write_bytes(CONTENT[urls[0]])
+def _index(root: Path) -> str:
+    return (root / "container" / "engine" / "licenses" / "SOURCES-index.md").read_text("utf-8")
 
 
-def _members(path: Path) -> dict[str, tarfile.TarInfo]:
-    with tarfile.open(path, "r:gz") as tar:
-        return {member.name: member for member in tar.getmembers()}
+def test_the_index_links_each_ubuntu_source_dsc_at_the_snapshot_with_the_packages_it_builds(
+        tmp_path):
+    text = _index(_engine(tmp_path))
+    assert text.startswith(INDEX_HEAD + "\n## Source links\n")
+    assert ("- `patch` 2.7.6-7build3, the source of patch=2.7.6-7build3, in cpu, cpu-full "
+            f"(amd64); gpu, gpu-full (amd64): {SNAPSHOT}/pool/main/p/patch/"
+            "patch_2.7.6-7build3.dsc\n") in text
+    assert ("- `python3-defaults` 3.12.3-0ubuntu2.1, the source of python3=3.12.3-0ubuntu2.1, "
+            f"in cpu, cpu-full (amd64): {SNAPSHOT}/pool/main/p/python3-defaults/"
+            "python3-defaults_3.12.3-0ubuntu2.1.dsc\n") in text
 
 
-def _read(path: Path, name: str) -> bytes:
-    with tarfile.open(path, "r:gz") as tar:
-        return tar.extractfile(name).read()
+def test_the_index_links_each_other_component_with_its_sha256_or_commit(tmp_path):
+    text = _index(_engine(tmp_path))
+    assert ("- `unidecode`: Unidecode 1.4.0. GPL-2.0-or-later; core layer, in cpu, gpu, "
+            "cpu-full, gpu-full.\n  - source distribution: "
+            f"https://example.org/Unidecode-1.4.0.tar.gz, SHA-256 {SHA_D}\n") in text
+    assert f"  - repository at tag 8.6.1: https://example.org/openmm/tree/{'b399af47' * 5}\n" \
+        in text
 
 
-def test_the_bundle_holds_every_ubuntu_source_file_and_upstream_file_under_one_folder(tmp_path):
+def test_writing_the_index_twice_gives_the_same_text(tmp_path):
     root = _engine(tmp_path)
-    out = tmp_path / "engine-sources-0.6.0.tar.gz"
-    _script().bundle(root, out, "0.6.0", fetch=_fake_fetch)
-    files = {name for name, member in _members(out).items() if member.isfile()}
-    assert files == {
-        "engine-sources-0.6.0/README.md",
-        "engine-sources-0.6.0/SHA256SUMS",
-        "engine-sources-0.6.0/ubuntu/patch_2.7.6-7build3/patch_2.7.6-7build3.dsc",
-        "engine-sources-0.6.0/ubuntu/patch_2.7.6-7build3/patch_2.7.6.orig.tar.xz",
-        "engine-sources-0.6.0/ubuntu/python3-defaults_3.12.3-0ubuntu2.1/"
-        "python3-defaults_3.12.3-0ubuntu2.1.dsc",
-        "engine-sources-0.6.0/upstream/unidecode/Unidecode-1.4.0.tar.gz",
-        "engine-sources-0.6.0/upstream/libxc-gpu/host.patch",
-    }
-    assert _read(out, "engine-sources-0.6.0/upstream/libxc-gpu/host.patch") == LOCAL_PATCH
+    first = _index(root)
+    assert _script().main(["index", "--root", str(root)]) == 0
+    assert _index(root) == first
 
 
-def test_building_the_bundle_twice_gives_the_same_bytes(tmp_path):
-    root = _engine(tmp_path)
-    first, second = tmp_path / "first.tar.gz", tmp_path / "second.tar.gz"
-    _script().bundle(root, first, "0.6.0", fetch=_fake_fetch)
-    _script().bundle(root, second, "0.6.0", fetch=_fake_fetch)
-    assert first.read_bytes() == second.read_bytes()
-    with gzip.open(first) as stream:
-        assert stream.read(1)  # a valid gzip stream
-    for member in _members(first).values():
-        owner = (member.mtime, member.uid, member.gid, member.uname, member.gname)
-        assert owner == (0, 0, 0, "", "")
-
-
-def test_sha256sums_lists_every_file_of_the_bundle_with_its_hash(tmp_path):
-    root = _engine(tmp_path)
-    out = tmp_path / "bundle.tar.gz"
-    _script().bundle(root, out, "0.6.0", fetch=_fake_fetch)
-    sums = _read(out, "engine-sources-0.6.0/SHA256SUMS").decode()
-    assert f"{_sha(UNIDECODE)}  upstream/unidecode/Unidecode-1.4.0.tar.gz" in sums
-    assert f"{_sha(PATCH_DSC)}  ubuntu/patch_2.7.6-7build3/patch_2.7.6-7build3.dsc" in sums
-    assert f"{_sha(_read(out, 'engine-sources-0.6.0/README.md'))}  README.md" in sums
-    assert len(sums.splitlines()) == 6
-
-
-def test_the_readme_names_each_component_its_licence_and_the_images_that_hold_it(tmp_path):
-    root = _engine(tmp_path)
-    out = tmp_path / "bundle.tar.gz"
-    _script().bundle(root, out, "0.6.0", fetch=_fake_fetch)
-    readme = _read(out, "engine-sources-0.6.0/README.md").decode()
-    assert readme.startswith("# Sources of the Quachem engine images 0.6.0\n")
-    assert ("| `upstream/unidecode` | Unidecode 1.4.0 | GPL-2.0-or-later | core "
-            "| cpu, gpu, cpu-full, gpu-full |") in readme
-    assert "| `upstream/libxc-gpu` | Libxc patches | MPL-2.0 | gpu | gpu, gpu-full |" in readme
-    assert ("| `ubuntu/patch_2.7.6-7build3` | patch=2.7.6-7build3 "
-            "| cpu, cpu-full (amd64); gpu, gpu-full (amd64) |") in readme
-    assert ("| `ubuntu/python3-defaults_3.12.3-0ubuntu2.1` | python3=3.12.3-0ubuntu2.1 "
-            "| cpu, cpu-full (amd64) |") in readme
-
-
-def test_an_ubuntu_file_is_fetched_from_the_snapshot_then_launchpad_then_the_live_archive():
-    urls = _script().ubuntu_urls("pool/main/p/patch/patch_2.7.6.orig.tar.xz", "20261124T000000Z")
-    assert urls == [
-        "https://snapshot.ubuntu.com/ubuntu/20261124T000000Z/pool/main/p/patch/patch_2.7.6.orig.tar.xz",
-        "https://launchpad.net/ubuntu/+archive/primary/+files/patch_2.7.6.orig.tar.xz",
-        "http://archive.ubuntu.com/ubuntu/pool/main/p/patch/patch_2.7.6.orig.tar.xz",
+def test_the_links_are_every_dsc_and_upstream_url(tmp_path):
+    assert _script().links(_engine(tmp_path)) == [
+        f"{SNAPSHOT}/pool/main/p/patch/patch_2.7.6-7build3.dsc",
+        f"{SNAPSHOT}/pool/main/p/python3-defaults/python3-defaults_3.12.3-0ubuntu2.1.dsc",
+        "https://example.org/Unidecode-1.4.0.tar.gz",
+        f"https://example.org/openmm/tree/{'b399af47' * 5}",
     ]
 
 
-def test_fetch_skips_a_source_whose_file_has_the_wrong_sha256(tmp_path):
-    wrong, right = tmp_path / "wrong", tmp_path / "right"
-    wrong.write_bytes(b"tampered")
-    right.write_bytes(UNIDECODE)
-    dest = tmp_path / "out" / "Unidecode-1.4.0.tar.gz"
-    dest.parent.mkdir()
-    _script().fetch([wrong.as_uri(), right.as_uri()], _sha(UNIDECODE), dest, waits=(0,))
-    assert dest.read_bytes() == UNIDECODE
-
-
-def test_fetch_fails_when_no_source_serves_the_pinned_file(tmp_path):
-    wrong = tmp_path / "wrong"
-    wrong.write_bytes(b"tampered")
-    dest = tmp_path / "file"
-    with pytest.raises(RuntimeError, match="No source served file"):
-        _script().fetch([wrong.as_uri(), (tmp_path / "missing").as_uri()], _sha(UNIDECODE), dest,
-                        waits=(0, 0))
-    assert not dest.exists()
-
-
-def test_the_bundle_refuses_a_repository_file_that_differs_from_its_pin(tmp_path):
-    root = _engine(tmp_path)
-    (root / "container" / "engine" / "patches" / "host.patch").write_bytes(b"edited")
-    with pytest.raises(RuntimeError, match="host.patch"):
-        _script().bundle(root, tmp_path / "bundle.tar.gz", "0.6.0", fetch=_fake_fetch)
-
-
-def test_check_finds_no_problem_in_a_complete_manifest(tmp_path):
+def test_check_finds_no_problem_in_complete_manifests(tmp_path):
     assert _script().problems(_engine(tmp_path)) == []
 
 
@@ -208,30 +122,53 @@ def test_check_reports_a_source_package_without_a_dsc(tmp_path):
         "source-debs.txt: python3-defaults=3.12.3-0ubuntu2.1 has no .dsc file"]
 
 
-def test_check_reports_an_upstream_file_without_a_sha256_or_a_source(tmp_path):
+def test_check_reports_a_repository_link_that_names_no_commit(tmp_path):
     root = _engine(tmp_path)
     path = root / "container" / "engine" / "sources.json"
-    url = '"urls": ["https://example.org/Unidecode-1.4.0.tar.gz"]'
-    path.write_text(SOURCES_JSON.replace(f'"sha256": "{_sha(UNIDECODE)}",', '"sha256": "",')
-                    .replace(url, '"urls": []'), encoding="utf-8")
+    path.write_text(SOURCES_JSON.replace(f"tree/{'b399af47' * 5}", "tree/main"), encoding="utf-8")
     assert _script().problems(root) == [
-        "sources.json: unidecode/Unidecode-1.4.0.tar.gz has no SHA-256",
-        "sources.json: unidecode/Unidecode-1.4.0.tar.gz has no URL or repository path",
-    ]
+        "sources.json: openmm: repository at tag 8.6.1 names no commit and no SHA-256"]
 
 
-def test_main_check_exits_zero_on_a_complete_manifest(tmp_path, capsys):
-    assert _script().main(["check", "--root", str(_engine(tmp_path))]) == 0
-    assert "2 source packages, 2 upstream components" in capsys.readouterr().out
-
-
-def test_the_bundle_needs_no_download_for_a_file_already_in_the_cache(tmp_path):
+def test_check_reports_an_index_that_differs_from_the_manifests(tmp_path):
     root = _engine(tmp_path)
-    cache = tmp_path / "cache"
-    _script().bundle(root, tmp_path / "a.tar.gz", "0.6.0", cache=cache, fetch=_fake_fetch)
+    path = root / "container" / "engine" / "licenses" / "SOURCES-index.md"
+    path.write_text(_index(root).replace("patch_2.7.6-7build3.dsc", "patch_2.7.6-7.dsc"),
+                    encoding="utf-8")
+    assert _script().problems(root) == [
+        "container/engine/licenses/SOURCES-index.md differs from the manifests; "
+        "run python scripts/engine_sources.py index"]
 
-    def no_fetch(urls, sha256, dest):
-        raise AssertionError(f"downloaded {urls[0]}")
 
-    _script().bundle(root, tmp_path / "b.tar.gz", "0.6.0", cache=cache, fetch=no_fetch)
-    assert (tmp_path / "a.tar.gz").read_bytes() == (tmp_path / "b.tar.gz").read_bytes()
+def test_a_link_that_answers_404_fails_the_online_check():
+    failures, warnings = _script().check_links(
+        ["https://example.org/gone", "https://example.org/here"],
+        status={"https://example.org/gone": 404, "https://example.org/here": 200}.get,
+        waits=(0,))
+    assert (failures, warnings) == (["https://example.org/gone: HTTP 404"], [])
+
+
+def test_a_link_whose_server_keeps_answering_503_gives_a_warning_and_no_failure():
+    calls = []
+
+    def status(url):
+        calls.append(url)
+        return 503
+
+    failures, warnings = _script().check_links(["https://example.org/busy"], status,
+                                               waits=(0, 0, 0))
+    assert (failures, warnings) == ([], ["https://example.org/busy: HTTP 503 after retries"])
+    assert len(calls) == 3
+
+
+def test_a_link_that_answers_after_a_503_passes_the_online_check():
+    answers = iter([503, 200])
+    failures, warnings = _script().check_links(["https://example.org/x"],
+                                               lambda url: next(answers), waits=(0, 0, 0))
+    assert (failures, warnings) == ([], [])
+
+
+def test_a_server_that_does_not_answer_gives_a_warning():
+    failures, warnings = _script().check_links(["https://example.org/x"], lambda url: None,
+                                               waits=(0,))
+    assert (failures, warnings) == ([], ["https://example.org/x: no answer after retries"])

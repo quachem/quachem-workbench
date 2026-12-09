@@ -12,7 +12,7 @@
 #             package of every binary package in them (apt-cache show, the Source field) and the
 #             files of each source package (.dsc, original and Debian tarballs) with their pool
 #             path and SHA-256 from the snapshot's signed Sources indexes. scripts/engine_sources.py
-#             downloads them into the source bundle published with each release.
+#             index then writes the images' source links from it.
 # slurm-test: container/slurm-test/apt-debs-amd64.txt, which container/slurm-test/install-debs.sh
 #             installs.
 #
