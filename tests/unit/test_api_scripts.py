@@ -346,6 +346,41 @@ def test_a_listed_file_that_was_removed_is_refused_with_409(api_env, finished_sc
     assert _get(api_env, f"/jobs/{finished_script_job}/files/out.txt").status_code == 409
 
 
+# The download for a paper ---------------------------------------------------------------------
+
+def test_a_script_jobs_download_for_a_paper_holds_its_script_inputs_files_log_and_readme(api_env):
+    import io
+    import zipfile
+
+    job_id = _submit(api_env, inputs={"a.csv": b"1,2\n"})
+    _finish(api_env, job_id)
+    r = _get(api_env, f"/jobs/{job_id}/paper")
+    assert r.status_code == 200, r.text
+    archive = zipfile.ZipFile(io.BytesIO(r.content))
+    assert sorted(archive.namelist()) == [
+        "run/README.txt", "run/files/out.txt", "run/inputs/a.csv", "run/result.json",
+        "run/script.log", "run/script/run.py"]
+    readme = archive.read("run/README.txt").decode()
+    assert "Computed by your script." in readme and f"Warning: {CUSTOM_NOTE}" in readme
+
+
+def test_a_script_jobs_download_for_a_paper_is_refused_when_a_listed_file_changed(
+        api_env, finished_script_job):
+    out = api_env.executor.bundles[finished_script_job] / OUTPUT_DIR
+    (out / "files" / "out.txt").write_bytes(b"abd")
+    r = _get(api_env, f"/jobs/{finished_script_job}/paper")
+    assert r.status_code == 409 and "out.txt" in r.json()["detail"]
+
+
+def test_a_failed_script_job_has_no_download_for_a_paper(api_env):
+    from qchem_workbench.core.script_result import ScriptFailure
+
+    job_id = _submit(api_env)
+    _finish(api_env, job_id, script_result(status="failed", exit_code=1, failure=ScriptFailure(
+        reason="script_exited_with_error", message="the script exited with code 1")))
+    assert _get(api_env, f"/jobs/{job_id}/paper").status_code == 409
+
+
 # The script ----------------------------------------------------------------------------------
 
 def test_a_calculation_job_has_no_script(api_env):

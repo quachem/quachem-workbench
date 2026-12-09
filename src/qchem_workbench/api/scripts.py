@@ -6,79 +6,28 @@ that is a symbolic link, so a link the script left in output/files is never foll
 request can name no file outside that folder. A listed file is served only while its size and
 SHA-256 match the result's record."""
 
-import hashlib
 import os
-import stat
 from collections.abc import Iterator
 from pathlib import Path
 
 from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
 
-from ..core.bundle import FILES_DIR, OUTPUT_DIR, SCRIPT_LOG
+from ..core.bundle import OUTPUT_DIR, SCRIPT_LOG
 from ..jobs.manager import InvalidOperation
 from ..script_templates import list_templates
 from ..storage.base import NotFound
+from ..storage.output_files import CHUNK, OutputFileRefused, file_digest, open_inside, open_listed
 from .app import Ctx, Who, _checked_id, errors, finished_script_result
 from .downloads import attachment
 from .models import OutputFileOut, ScriptFilesOut, ScriptOut, ScriptTemplateOut
 
 router = APIRouter(prefix="/api/v1")
 
-_CHUNK = 256 * 1024
-# O_NOFOLLOW where the system has it; elsewhere the lstat of every part stands alone.
-_OPEN_FLAGS = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
-
-
-class _Refused(Exception):
-    """The file cannot be served: the message says why."""
-
-
-def _open_inside(base: Path, parts: list[str]) -> tuple[int, int]:
-    """Open base/parts... for reading, refusing a part that is a symbolic link, a folder that is
-    not a folder, and a last part that is not a regular file. `base` itself must be a real
-    folder. Returns the open descriptor and the file's size."""
-    current = base
-    for index, part in enumerate(["", *parts]):
-        current = current / part if part else current
-        try:
-            info = os.lstat(current)
-        except FileNotFoundError:
-            raise _Refused("is missing") from None
-        except OSError as exc:
-            raise _Refused(f"cannot be read ({exc.strerror or exc})") from None
-        if stat.S_ISLNK(info.st_mode) or getattr(info, "st_reparse_tag", 0):
-            raise _Refused("is reached through a link, which the service does not follow")
-        last = index == len(parts)
-        if not last and not stat.S_ISDIR(info.st_mode):
-            raise _Refused("is reached through a part that is not a folder")
-        if last and not stat.S_ISREG(info.st_mode):
-            raise _Refused("is not a regular file")
-    try:
-        fd = os.open(current, _OPEN_FLAGS)
-    except OSError as exc:  # ELOOP: a link put in place after the check
-        raise _Refused(f"cannot be opened ({exc.strerror or exc})") from None
-    opened = os.fstat(fd)
-    if not stat.S_ISREG(opened.st_mode) or (
-            info.st_ino and opened.st_ino and (info.st_ino, info.st_dev)
-            != (opened.st_ino, opened.st_dev)):
-        os.close(fd)
-        raise _Refused("changed while it was opened")
-    return fd, opened.st_size
-
-
-def _digest(fd: int) -> str:
-    sha = hashlib.sha256()
-    os.lseek(fd, 0, os.SEEK_SET)
-    while chunk := os.read(fd, _CHUNK):
-        sha.update(chunk)
-    os.lseek(fd, 0, os.SEEK_SET)
-    return sha.hexdigest()
-
 
 def _stream(fd: int) -> Iterator[bytes]:
     try:
-        while chunk := os.read(fd, _CHUNK):
+        while chunk := os.read(fd, CHUNK):
             yield chunk
     finally:
         os.close(fd)
@@ -87,11 +36,11 @@ def _stream(fd: int) -> Iterator[bytes]:
 def _log_entry(output: Path) -> OutputFileOut | None:
     """script.log by its size and SHA-256, or None when it is missing or cannot be served."""
     try:
-        fd, size = _open_inside(output, [SCRIPT_LOG])
-    except _Refused:
+        fd, size = open_inside(output, [SCRIPT_LOG])
+    except OutputFileRefused:
         return None
     try:
-        return OutputFileOut(path=SCRIPT_LOG, bytes=size, sha256=_digest(fd))
+        return OutputFileOut(path=SCRIPT_LOG, bytes=size, sha256=file_digest(fd))
     finally:
         os.close(fd)
 
@@ -126,25 +75,14 @@ def job_file(job_id: str, path: str, ctx: Ctx, who: Who) -> StreamingResponse:
     result = finished_script_result(ctx, _checked_id(job_id, "job"))
     output = ctx.storage.bundle_dir(job_id) / OUTPUT_DIR
     listed = {f.path: f for f in result.files}
-    if path in listed:
-        record, parts = listed[path], [FILES_DIR, *path.split("/")]
-    elif path == SCRIPT_LOG:
-        record, parts = None, [SCRIPT_LOG]
-    else:
+    if path not in listed and path != SCRIPT_LOG:
         raise NotFound(f"job {job_id} has no output file {path!r}; GET /jobs/{job_id}/files "
                        "lists its files")
     try:
-        fd, size = _open_inside(output, parts)
-    except _Refused as exc:
+        fd, size = (open_listed(output, listed[path]) if path in listed
+                    else open_inside(output, [SCRIPT_LOG]))
+    except OutputFileRefused as exc:
         raise InvalidOperation(f"the output file {path} of job {job_id} {exc}") from None
-    try:
-        if record is not None and (size != record.bytes or _digest(fd) != record.sha256):
-            raise InvalidOperation(f"the output file {path} of job {job_id} has changed since "
-                                   "the job finished: its size or SHA-256 differs from the "
-                                   "result's record")
-    except BaseException:
-        os.close(fd)
-        raise
     return StreamingResponse(_stream(fd), media_type="application/octet-stream",
                              headers={"Content-Disposition": attachment(path.split("/")[-1]),
                                       "Content-Length": str(size)})

@@ -250,6 +250,8 @@ The starting factor is the one saved with the job, else the workbench's fitted f
 
 `spectra.csv` (`storage/paper.py`) uses one factor and line width per level of theory, so it never mixes scaled and unscaled curves at one level.
 
+A script job's download holds its script, input files, structure, log, result and the output files its result lists, with a `README.txt` that carries the label "Computed by your script", the job's notes, the methods sentence and a `docker run` line for the engine image's ID. The download and the project archive read an output file only while its size and SHA-256 match the result's record, and never through a link (`storage/output_files.py`). A job set of script jobs has no download for a paper.
+
 ### UV-Vis display defaults
 
 The UV-Vis curve broadens each computed excitation with a Gaussian of 0.3 eV FWHM on the energy axis, shows 190 to 800 nm, pairs a measured band with a state only when the state's oscillator strength is at least 0.01, lists an orbital pair when its weight in the state is at least 0.1, and applies no energy shift unless you set one. A pair's weight is its positive X² − Y² term divided by the sum of the state's positive terms (X² for TDA), because X² − Y² terms can be negative and normalising them as they are can give a single pair a weight above 1. Each value is a workbench display choice, provisional until the chemist collaborator reviews it (design section 2.5, `docs/superpowers/specs/2026-11-28-spectroscopy-and-transition-states-design.md`). The arithmetic is in `core/spectrum.py`, with its constant sourced from Hilborn, Am. J. Phys. 1982, 50, 982, and tested against `tests/fixtures/uvvis-spectrum.json`.

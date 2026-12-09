@@ -1,5 +1,6 @@
 import re
 from collections.abc import Sequence
+from typing import TYPE_CHECKING
 
 from .basis import display_name, pyscf_key
 from .calculation import Task
@@ -8,6 +9,9 @@ from .elements import ATOMIC_NUMBER
 from .methods import BASIS_DISPLAY, METHODS, UV_VIS_METHODS
 from .result import ExcitedState, ExcitedStates, Result, is_stub
 from .spectrum import UvVisDisplay
+
+if TYPE_CHECKING:
+    from .script_result import ScriptResult
 
 _TOKEN = re.compile(r"\{cite:([a-z0-9-]+)\}")
 _RUN = re.compile(r"\{cite:[a-z0-9-]+\}(?:\s+\{cite:[a-z0-9-]+\})*")
@@ -274,8 +278,7 @@ def methods_paragraph(result: Result, uv_vis_display: UvVisDisplay | None = None
     thermochemistry, so it never states corrections that were not computed. A stub-engine
     result gets a notice instead, because no calculation was run."""
     if is_stub(result):
-        return ("These are stand-in values from the workbench's stub engine. No calculation "
-                "was run, so they must not be reported as results.")
+        return STAND_IN_PARAGRAPH
     text = _template(result, uv_vis_display)
     return _RUN.sub(_group, text)
 
@@ -288,6 +291,48 @@ def citations_for(result: Result, uv_vis_display: UvVisDisplay | None = None) ->
         if key not in seen:
             seen.append(key)
     return [CITATIONS[k] for k in seen]
+
+
+# A script job's methods sentence. The workbench knows the script, the engine image and the
+# programs in it, and nothing of the method the script chose, so the sentence names only those.
+
+STAND_IN_PARAGRAPH = ("These are stand-in values from the workbench's stub engine. No "
+                      "calculation was run, so they must not be reported as results.")
+
+
+def _package(result: "ScriptResult", key: str, package: str) -> str:
+    prov = result.provenance
+    return prov.engine_versions.get(key) or prov.python_packages.get(package) or "(version unknown)"
+
+
+def _script_template(result: "ScriptResult") -> str:
+    prov = result.provenance
+    engine = f"PySCF {_package(result, 'pyscf', 'pyscf')} {{cite:pyscf}}"
+    if prov.device == "gpu":
+        version = _package(result, "gpu4pyscf-cuda12x", "gpu4pyscf-cuda12x")
+        engine += f" and GPU4PySCF {version} {{cite:gpu4pyscf-2024a}} {{cite:gpu4pyscf-2024b}}"
+        engine += f" on an {prov.gpu.name} GPU" if prov.gpu is not None else " on a GPU"
+    return (f"The calculation was run with a researcher-supplied Python script "
+            f"({prov.script.name}, SHA-256 {prov.script.sha256[:12]}) in the engine image of "
+            f"Quachem Workbench {prov.workbench_version} (image {prov.image.digest}), with "
+            f"{engine}. The method, basis set and settings are those the script sets.")
+
+
+def script_methods_paragraph(result: "ScriptResult") -> str:
+    """The methods sentence of a script job's result: the script by name and the first 12
+    hexadecimal digits of its SHA-256, the workbench version and the engine image's digest,
+    and the PySCF version, with GPU4PySCF and the GPU for a GPU run. A stub-engine result gets
+    the stand-in notice instead."""
+    if is_stub(result):
+        return STAND_IN_PARAGRAPH
+    return _RUN.sub(_group, _script_template(result))
+
+
+def script_citations(result: "ScriptResult") -> list[Citation]:
+    """The references script_methods_paragraph cites: PySCF, and GPU4PySCF for a GPU run."""
+    if is_stub(result):
+        return []
+    return [CITATIONS[k] for k in dict.fromkeys(_TOKEN.findall(_script_template(result)))]
 
 
 # A job set's methods text: one paragraph per level of theory, each naming its molecules.

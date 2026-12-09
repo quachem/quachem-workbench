@@ -469,7 +469,8 @@ def test_a_plan_reports_the_files_left_out_before_anything_is_written(tmp_path):
     methods = zipfile.ZipFile(out).read("thesis-chapter-3/METHODS.md").decode()
     assert ("## Files left out\n\nThese files are not in the archive because they are not plain "
             "files, can be reached under a second name (hard links), or were swapped for another "
-            "file while the archive was planned:\n\n"
+            "file while the archive was planned, or are in a script job's output/files folder "
+            "without being a file its result lists with a matching size and SHA-256:\n\n"
             "- jobs/job-2/linked.txt\n") in methods
 
 
@@ -618,3 +619,83 @@ def test_the_methods_document_of_a_failed_uv_vis_step_says_so_and_keeps_its_meth
     assert report.results == 2
     assert ("## water again (job job-2)\n\nThe UV-Vis step of this job failed; the ground-state "
             "results are complete and are included.\n\nAll calculations are gas-phase") in methods
+
+
+# A script job in the project archive ---------------------------------------------------------
+
+CUSTOM_NOTE = "Your own scripts are unvalidated. Please check your work."
+
+
+def _script_project(tmp_path, files=None):
+    """The project of _project with a finished script job job-3 ("scan"), which ran run.py with
+    the input a.csv and whose result lists out.txt ("abc"); `files` replaces what its
+    output/files folder holds."""
+    from helpers import script_result
+
+    root = _project(tmp_path)
+    job = root / "jobs" / "job-3"
+    (job / "bundle" / "output" / "files").mkdir(parents=True)
+    (job / "job.json").write_text(json.dumps({"name": "scan"}))
+    (job / "events.jsonl").write_text('{"seq": 0}\n')
+    (job / "script-inputs").mkdir()
+    (job / "script-inputs" / "a.csv").write_bytes(b"1,2\n")
+    (job / "bundle" / "output" / "script.log").write_bytes(b"finished\n")
+    for path, data in (files if files is not None else {"out.txt": b"abc"}).items():
+        (job / "bundle" / "output" / "files" / path).write_bytes(data)
+    write_result(job / "bundle" / "output" / "result.json", script_result(job_id="job-3"))
+    return root
+
+
+def _job_3(archive):
+    return sorted(n.removeprefix("thesis-chapter-3/jobs/job-3/") for n in archive.namelist()
+                  if "/job-3/" in n)
+
+
+def test_the_archive_holds_a_script_jobs_inputs_log_and_the_output_files_its_result_lists(
+        tmp_path):
+    report, archive = _export(_script_project(tmp_path, {"out.txt": b"abc", "stray.txt": b"x"}))
+    assert _job_3(archive) == [
+        "bundle/output/files/out.txt", "bundle/output/result.json", "bundle/output/script.log",
+        "events.jsonl", "job.json", "script-inputs/a.csv"]
+    assert (report.results, report.skipped) == (2, 1)
+    assert "- jobs/job-3/bundle/output/files/stray.txt" in archive.read(
+        "thesis-chapter-3/METHODS.md").decode()
+
+
+def test_a_listed_output_file_that_no_longer_matches_its_record_is_left_out_of_the_archive(
+        tmp_path):
+    _, archive = _export(_script_project(tmp_path, {"out.txt": b"abd"}))
+    assert "bundle/output/files/out.txt" not in _job_3(archive)
+
+
+def test_a_symlink_in_place_of_a_listed_output_file_is_not_followed_by_the_archive(tmp_path):
+    root = _script_project(tmp_path, {})
+    secret = tmp_path / "secret.txt"
+    secret.write_bytes(b"abc")  # the size and SHA-256 the result records for out.txt
+    try:
+        (root / "jobs" / "job-3" / "bundle" / "output" / "files" / "out.txt").symlink_to(secret)
+    except OSError:
+        pytest.skip("this system does not allow symbolic links here")
+    _, archive = _export(root)
+    assert "bundle/output/files/out.txt" not in _job_3(archive)
+
+
+def test_a_listed_output_file_rewritten_after_the_plan_stops_the_archive(tmp_path):
+    root = _script_project(tmp_path)
+    plan = plan_export(root)
+    (root / "jobs" / "job-3" / "bundle" / "output" / "files" / "out.txt").write_bytes(b"abd")
+    with pytest.raises(ArchiveChanged, match="out.txt"):
+        write_export(plan, io.BytesIO())
+
+
+def test_the_methods_document_labels_a_script_result_with_its_notes_and_methods_sentence(
+        tmp_path):
+    _, archive = _export(_script_project(tmp_path))
+    methods = archive.read("thesis-chapter-3/METHODS.md").decode()
+    assert methods.startswith(
+        "# Methods\n\nAll results of preset calculations are gas-phase values. Script results "
+        "are labelled \"Computed by your script\": the workbench checks no method, basis set "
+        "or number in a script.\n")
+    assert ("## scan (job job-3)\n\nComputed by your script.\nWarning: " + CUSTOM_NOTE + "\n\n"
+            "The calculation was run with a researcher-supplied Python script (run.py, SHA-256 "
+            "cc42155088fc)") in methods

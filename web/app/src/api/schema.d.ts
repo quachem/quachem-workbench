@@ -677,8 +677,13 @@ export interface paths {
          *     peaks saved with it (JSON), the UV-Vis spectrum broadened with the saved width and shift and
          *     the excited states (CSV, when the UV-Vis step finished with states), the measured UV-Vis bands
          *     saved with it (JSON), METHODS.md with the methods paragraph and its numbered references, and
-         *     README.txt, which says what each file holds. 409 for a job without a completed result or a
-         *     ZIP above 200 MB.
+         *     README.txt, which says what each file holds. For a script job the ZIP holds one folder with
+         *     the script, its input files, its structure, the output files its result lists, its log, its
+         *     result (JSON) and README.txt with the label "Computed by your script", the job's notes, the
+         *     methods sentence and a docker run line for the same engine image; an output file is read
+         *     only while its size and SHA-256 match the result's record, and never through a link. 409 for
+         *     a job without a completed result, an output file that is missing or changed, or a ZIP above
+         *     200 MB.
          */
         get: operations["job_paper"];
         put?: never;

@@ -520,3 +520,56 @@ def test_a_set_member_without_a_saved_display_uses_the_default_width(uv_result_c
 
     assert set_methods_paragraph([("water", uv_result_cam, None)]) == set_methods_paragraph(
         [("water", uv_result_cam, UvVisDisplay())])
+
+
+# A script job's methods sentence ---------------------------------------------------------------
+
+def test_a_script_jobs_methods_sentence_names_the_script_its_hash_and_the_engine_image():
+    from helpers import script_result
+
+    from qchem_workbench.core.methods_text import script_methods_paragraph
+
+    assert script_methods_paragraph(script_result()) == (
+        "The calculation was run with a researcher-supplied Python script (run.py, SHA-256 "
+        "cc42155088fc) in the engine image of Quachem Workbench 0.6.0 (image sha256:"
+        + "a" * 64 + "), with PySCF 2.15.1 (Sun et al., 2020). The method, basis set and "
+        "settings are those the script sets.")
+
+
+def test_a_script_run_on_a_gpu_names_gpu4pyscf_and_the_gpu_in_its_methods_sentence():
+    from helpers import script_result
+
+    from qchem_workbench.core.methods_text import script_citations, script_methods_paragraph
+
+    plain = script_result()
+    gpu = GpuInfo(name="NVIDIA GeForce RTX 3070", compute_capability="8.6",
+                  total_memory_bytes=8 * 1024**3, concurrent_managed_access=True,
+                  driver_version=12040, runtime_version=12040)
+    result = plain.model_copy(update={"provenance": plain.provenance.model_copy(update={
+        "device": "gpu", "gpu": gpu, "gpu_mode": "normal",
+        "engine_versions": {"pyscf": "2.15.1", "gpu4pyscf-cuda12x": "1.9.2"}})})
+    assert ("with PySCF 2.15.1 (Sun et al., 2020) and GPU4PySCF 1.9.2 (Wu et al., 2024; Li et "
+            "al., 2024) on an NVIDIA GeForce RTX 3070 GPU.") in script_methods_paragraph(result)
+    assert [c.key for c in script_citations(result)] == [
+        "pyscf", "gpu4pyscf-2024a", "gpu4pyscf-2024b"]
+
+
+def test_a_script_run_on_the_cpu_cites_only_pyscf():
+    from helpers import script_result
+
+    from qchem_workbench.core.methods_text import script_citations
+
+    assert [c.key for c in script_citations(script_result())] == ["pyscf"]
+
+
+def test_a_stand_in_script_result_gets_the_stand_in_notice_and_no_citations():
+    from helpers import script_result
+
+    from qchem_workbench.core.methods_text import script_citations, script_methods_paragraph
+    from qchem_workbench.core.result import STUB_ENGINE_KEY
+
+    plain = script_result()
+    stub = plain.model_copy(update={"provenance": plain.provenance.model_copy(update={
+        "engine_versions": {STUB_ENGINE_KEY: "stand-in"}})})
+    assert script_methods_paragraph(stub).startswith("These are stand-in values")
+    assert script_citations(stub) == []
