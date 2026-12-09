@@ -767,6 +767,13 @@
         "--json",
         "--no-input"
       ]
+    },
+    "qcw unvalidated": {
+      "options": [
+        "--actor",
+        "--json",
+        "--no-input"
+      ]
     }
   },
   "schema_version": 1

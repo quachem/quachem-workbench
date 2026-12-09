@@ -18,6 +18,7 @@ import { SpectrumView } from "../results/SpectrumView";
 import { UvVisView } from "../results/UvVisView";
 import { ErrorNote, HoldList, LastChecked, Marking, ProvisionalNote, StateBadge, StateConfirmation, StubNotice } from "../ui/Badges";
 import { ApprovalActions, awaitsApproval } from "../ui/ApprovalActions";
+import { UnvalidatedNotes } from "../ui/UnvalidatedNotes";
 import { ConfirmDialog } from "../ui/Dialog";
 import { ProgressPanel } from "../ui/Progress";
 import { useNow } from "../ui/useNow";
@@ -163,6 +164,7 @@ export function JobScreen({ jobId }: { jobId: string }) {
           <dt>Job folder</dt><dd className="mono break-all">{j.bundle_dir}</dd>
           {j.remote_folder && <><dt>Job folder on {remoteHost(j.target, targets.data)}</dt><dd className="mono break-all">{j.remote_folder}</dd></>}
         </Facts>
+        <UnvalidatedNotes notes={j.unvalidated} />
         <ProvisionalNote keys={j.provisional_defaults} onOpenProvenance={tabs.some((t) => t.id === "provenance") ? () => setTab("provenance") : undefined} />
         {j.state === "queued" && <JobSchedule job={j} />}
         <ErrorNote error={cancel.error ?? rerun.error} />

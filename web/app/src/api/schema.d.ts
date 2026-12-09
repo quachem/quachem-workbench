@@ -1599,6 +1599,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/validation-status/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Unvalidated
+         * @description The notes the jobs of a job input would carry for unvalidated capabilities, as the New
+         *     job form shows them before the researcher submits (docs/validation-status.md). Molecules
+         *     that cannot be read are left out; the input's own mistakes are refused as POST /submissions
+         *     refuses them.
+         */
+        post: operations["check_unvalidated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3015,6 +3038,11 @@ export interface components {
             /** Unconfirmed Reason */
             unconfirmed_reason: string | null;
             /**
+             * Unvalidated
+             * @description The capabilities the job uses that the validation suite has not yet shown correct, each with the note the job carries, such as "UV-Vis spectra are unvalidated. Please check your work." The list is recorded when the job is submitted; docs/validation-status.md lists every capability. The result's summary repeats the notes among its warnings.
+             */
+            unvalidated: components["schemas"]["UnvalidatedCapability"][];
+            /**
              * Uv Vis Display
              * @description A short description of the job's UV-Vis step, such as "UV-Vis, 10 singlet states, CAM-B3LYP/def2-TZVP, in ethanol (IEF-PCM)": the number and spin of the states, the step's own method and basis set, and the solvent model when the step is solvated. Null for a job without a UV-Vis step.
              */
@@ -4230,7 +4258,7 @@ export interface components {
             approval: components["schemas"]["ApprovalLimits"];
             /**
              * Engine Image
-             * @default qcw-engine:0.5.0
+             * @default qcw-engine:0.6.0
              */
             engine_image: string;
             /**
@@ -4910,6 +4938,40 @@ export interface components {
             x: number[];
             /** Y */
             y: number[];
+        };
+        /**
+         * UnvalidatedCapability
+         * @description A capability a job uses that the validation suite has not yet shown correct, and the note
+         *     the job carries for it.
+         */
+        UnvalidatedCapability: {
+            /** Key */
+            key: string;
+            /** Note */
+            note: string;
+        };
+        /** UnvalidatedCheckIn */
+        UnvalidatedCheckIn: {
+            /**
+             * Files
+             * @description The XYZ files the job input names, each keyed by the relative path its xyz_file gives, such as geoms/water.xyz: names of at most 255 characters joined by '/', without '.' or '..', an empty part, a leading '/', a drive letter, a ':' or a backslash.
+             */
+            files?: {
+                [key: string]: string;
+            };
+            /**
+             * Input Toml
+             * @description The job input as POST /submissions takes it.
+             */
+            input_toml: string;
+        };
+        /** UnvalidatedCheckOut */
+        UnvalidatedCheckOut: {
+            /**
+             * Unvalidated
+             * @description The capabilities the jobs of this input would use that the validation suite has not yet shown correct, each once, with the note each job would carry.
+             */
+            unvalidated: components["schemas"]["UnvalidatedCapability"][];
         };
         /**
          * UvVisAnnotations
@@ -13139,6 +13201,98 @@ export interface operations {
             };
             /** @description The storage holding the project is full. */
             507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    check_unvalidated: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnvalidatedCheckIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnvalidatedCheckOut"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request is refused: a browser change without this service's Origin, or an operation the credential may not perform. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request, its job input, a structure or a setting is not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

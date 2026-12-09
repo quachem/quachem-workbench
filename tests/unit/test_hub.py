@@ -195,10 +195,9 @@ def test_auto_reconnect_tries_again_after_the_next_wait_while_the_host_cannot_be
         time.sleep(0.01)
     assert cluster.refused_connections >= 2
     cluster.refuse_connections = False
-    for _ in range(1000):
-        if hub.interactive_open("hpc"):
-            break
-        time.sleep(0.01)
+    # Wait for the whole reconnect, its probe included: the fake records a login only after it
+    # has sent the success message, so the client can read as open before the record is made.
+    assert hub.wait_until_settled("hpc", 10).interactive == "open"
     assert cluster.logins == ["interactive", "interactive"]
 
 

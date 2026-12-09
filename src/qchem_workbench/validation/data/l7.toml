@@ -1,0 +1,88 @@
+# L7: seven large dispersion-bound complexes, 48 to 112 atoms.
+# R. Sedlak, T. Janowski, M. Pitoňák, J. Řezáč, P. Pulay and P. Hobza, J. Chem. Theory Comput.
+# 2013, 9, 3364-3374, https://doi.org/10.1021/ct400036b. Data from BEGDB, dataset 40
+# (http://www.begdb.org/index.php?action=oneDataset&id=40), read on 2026-12-08.
+#
+# BEGDB builds the structures archive when it is requested, so the archive's own checksum
+# changes with its file dates. The suite caches the archive and checks the SHA-256 of each XYZ
+# member against the value below instead.
+#
+# reference_kcal_per_mol is the counterpoise-corrected interaction energy BEGDB lists for the
+# complex: QCISD(T)/CBS, and CCSD(T)/CBS for GCGC, as the paper defines its reference level.
+# Each complex is split into two fragments: fragment A is the first fragment_a_atoms atoms of the
+# XYZ file and fragment B the rest. BEGDB does not list fragments; these splits match the
+# fragment files of a public compilation of benchmark sets atom for atom, and are provisional
+# until the chemist's review. All systems are neutral singlets. Transcribed with this
+# citation; BEGDB states the data may be redistributed with full reference to the source.
+
+archive_url = "http://www.begdb.org/moldown.php?id=40"
+
+[[system]]
+key = "CBH"
+name = "octadecane dimer"
+member = "4106_octadecanedimer.xyz"
+sha256 = "f2535ef0fa27f3023281dd2e52b357e3daedbd69cc00f2b2c3f50cc7ff830a47"
+atoms = 112
+fragment_a_atoms = 56
+reference_kcal_per_mol = -11.06
+reference_method = "QCISD(T)/CBS"
+
+[[system]]
+key = "GGG"
+name = "guanine trimer"
+member = "4107_guaninetrimer.xyz"
+sha256 = "0522da060335947c60fde79d812bd9b6bb82227fc94c9e867ab0dae3481e7a4f"
+atoms = 48
+fragment_a_atoms = 16
+reference_kcal_per_mol = -2.40
+reference_method = "QCISD(T)/CBS"
+
+[[system]]
+key = "C3A"
+name = "circumcoronene and adenine"
+member = "4108_circumcoroneneadenine.xyz"
+sha256 = "ae9a40b87fc5acedda5e569edff2b8d68a8ac8523112f8b2c617df8d6040a379"
+atoms = 87
+fragment_a_atoms = 15
+reference_kcal_per_mol = -18.19
+reference_method = "QCISD(T)/CBS"
+
+[[system]]
+key = "C3GC"
+name = "circumcoronene and the GC base pair"
+member = "4109_circumcoroneneGCbasepair.xyz"
+sha256 = "b6c4854ee1266e11fb06c1b2080f9b44c1414fadf010fe415e871065d5ff2c62"
+atoms = 101
+fragment_a_atoms = 29
+reference_kcal_per_mol = -31.25
+reference_method = "QCISD(T)/CBS"
+
+[[system]]
+key = "PHE"
+name = "phenylalanine residues trimer"
+member = "4110_phenylalanineresiduestrimer.xyz"
+sha256 = "191a99ff83d01133418d1e815c2faf0304df4b08dc778465a5886c53a6a88421"
+atoms = 87
+fragment_a_atoms = 29
+reference_kcal_per_mol = -25.76
+reference_method = "QCISD(T)/CBS"
+
+[[system]]
+key = "C2C2PD"
+name = "coronene dimer"
+member = "4111_coronenedimer.xyz"
+sha256 = "7140597dcc5684dc9d5a370f9971d7c26036714a76f036a954b3cc834248f8ba"
+atoms = 72
+fragment_a_atoms = 36
+reference_kcal_per_mol = -24.36
+reference_method = "QCISD(T)/CBS"
+
+[[system]]
+key = "GCGC"
+name = "GCGC base pair stack"
+member = "4112_GCGCbasepairstack.xyz"
+sha256 = "8612e03966652b5be9d3d5aa856f2b7dae2117c437439129f284ef4841378c47"
+atoms = 58
+fragment_a_atoms = 29
+reference_kcal_per_mol = -14.37
+reference_method = "CCSD(T)/CBS"

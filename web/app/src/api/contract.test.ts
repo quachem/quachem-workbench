@@ -11,6 +11,13 @@ import { MockWorkbench, remoteSettings, slurmSettings } from "./mock/mockApi";
 import { NOT_USED, OPERATIONS, type LiveEvent, type Operation } from "./port";
 import { REQUIRED_SCHEMAS } from "./types";
 
+const CHECK_INPUT = `[calculation]
+task = "opt-freq"
+[[molecule]]
+name = "w"
+smiles = "O"
+`;
+
 const OPENAPI_PATH = fileURLToPath(new URL("../../../../docs/api/openapi.json", import.meta.url));
 const document = JSON.parse(readFileSync(OPENAPI_PATH, "utf8")) as {
   paths: Record<string, Record<string, { responses: Record<string, {
@@ -99,6 +106,7 @@ describe("the mock API answers as the contract says", () => {
     basisSets: () => api.basisSets("def2"),
     checkBasis: () => api.checkBasis("def2-tzvp", ["C", "H"]),
     checkSmiles: () => api.checkSmiles("CCO"),
+    checkUnvalidated: () => api.checkUnvalidated({ input_toml: CHECK_INPUT, files: {} }),
     depict: () => api.depict({ format: "smiles", text: "CCO", theme: "light" }),
     depictMolblock: () => api.depictMolblock({ format: "smiles", text: "CCO", theme: "light" }),
     startMode: () => api.startMode(),

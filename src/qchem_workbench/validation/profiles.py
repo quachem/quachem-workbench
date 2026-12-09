@@ -6,6 +6,9 @@ subset with the two 3c methods, and tier B with the four def2-TZVP methods on th
 atoms or fewer. ``full`` adds Amino20x4 (up to 36 atoms) for the def2-TZVP methods and the
 PBE0-D3(BJ)/def2-QZVP reproduction on every subset; it runs locally over several nights, or on
 a cluster once the Slurm executor (Plan 3) exists. Workbench choices, provisional.
+
+``QUEUED_LARGE`` defines tier B on larger molecules (validation/large.py): the GMTKN55 subsets
+PCONF21 and MCONF, L7 and S30L. No profile runs it yet; it is sized for a data-centre GPU.
 """
 
 from dataclasses import dataclass
@@ -87,3 +90,15 @@ PROFILES: dict[str, Profile] = {
         c_methods=ALL_METHODS,
     ),
 }
+
+
+# Tier B on larger molecules, defined and queued. The suite can fetch and read these sets
+# (validation/large.py), and the validation-status registry lists them for "size:large"; no
+# profile runs them until a data-centre GPU run is approved. Workbench choices, provisional.
+LARGE_GMTKN_SUBSETS = ("PCONF21", "MCONF")
+LARGE_SETS = ("L7", "S30L")
+LARGE_METHODS = ("r2scan-3c", "wb97x-3c")
+QUEUED_LARGE: tuple[GmtknPlan, ...] = (
+    GmtknPlan("r2scan-3c", None, LARGE_GMTKN_SUBSETS, **_R2SCAN_A1),
+    GmtknPlan("wb97x-3c", None, LARGE_GMTKN_SUBSETS),
+)

@@ -29,6 +29,7 @@ from ..core.ids import new_id
 from ..core.molecule import Molecule
 from ..core.progress import ProgressRecord, ProgressTrail
 from ..core.result import read_result
+from ..core.validation_status import unvalidated_capabilities
 from ..executors.base import (
     Allocation,
     EditUnsupported,
@@ -630,7 +631,10 @@ class JobManager:
                              approval_reasons=request.approval_reasons + item.approval_reasons,
                              submission_id=submission_id,
                              submission_reasons=request.submission_reasons,
-                             rerun_of=request.rerun_of, edit=item.edit)
+                             rerun_of=request.rerun_of, edit=item.edit,
+                             unvalidated=unvalidated_capabilities(
+                                 request.calculation, item.molecule.elements,
+                                 (item.molecule.charge,), (len(item.molecule.elements),)))
                      for index, item in enumerate(request.molecules)]
             job_set = None
             if set_id is not None:

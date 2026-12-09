@@ -1,0 +1,4 @@
+26
+NVIDIA H100 80GB HBM3, 81559 MiB, 570.148.08
+Model name:                           Intel(R) Xeon(R) Platinum 8480+
+Mem:             221           0         218           0           1         218

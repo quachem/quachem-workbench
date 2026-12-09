@@ -42,6 +42,7 @@ from ..core.progress import (
 from ..core.result import Failure, FailureReason, Result, Thermochemistry, read_result
 from ..core.spectrum import DEFAULT_FWHM_EV
 from ..core.spectrum_files import uv_vis_description
+from ..core.validation_status import UnvalidatedCapability
 from ..jobs.approval import ApprovalLimits as ApprovalLimits  # re-exported for the contract tests
 from ..jobs.manager import Confirmation, JobView
 from ..jobs.model import Approval, JobFailure, JobState, LateStart, Outcome, Route, StateEntry
@@ -321,6 +322,12 @@ class JobOut(BaseModel):
         "after a service start until the first status check reads it. While the job's target "
         "cannot be reached the last known progress stays, with the job's last_confirmed_at. "
         "Each new reading is also sent as a \"progress\" event on GET /events."))
+    unvalidated: list[UnvalidatedCapability] = Field(description=(
+        "The capabilities the job uses that the validation suite has not yet shown correct, "
+        "each with the note the job carries, such as \"UV-Vis spectra are unvalidated. Please "
+        "check your work.\" The list is recorded when the job is submitted; "
+        "docs/validation-status.md lists every capability. The result's summary repeats the "
+        "notes among its warnings."))
 
 
 @functools.lru_cache(maxsize=4096)
@@ -421,6 +428,7 @@ def job_out(view: JobView, storage: FolderStorage,
         imaginary_count=imaginary_count,
         outcome_reason=_outcome_reason(status, result_file),
         progress=view_progress(view),
+        unvalidated=list(spec.unvalidated_notes()),
     )
 
 
