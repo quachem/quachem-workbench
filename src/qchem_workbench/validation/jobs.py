@@ -32,8 +32,12 @@ RUN_DOCUMENT = "qcw-run.json"
 INPUT_FILE = "input.toml"
 # The folder of the one project that holds every validation job in the suite's service home.
 PROJECT_FOLDER = "validation-jobs"
-# qcw run exit codes: 0 every job completed, 3 a job failed. Both leave a result.
+# qcw run exit codes: 0 every job completed, 3 a job failed. Both leave a result. qcw jobs wait
+# exits with the same codes.
 _FINISHED_CODES = (0, 3)
+# The states of a job an earlier session submitted that a resumed session follows instead of
+# submitting the job again.
+_FOLLOWED_STATES = ("queued", "submitted", "running", "finished", "failed")
 # The failure reason of a job that a run with --devices left for another run.
 NOT_RUN = "not-run"
 # Tier B jobs can run for hours, so a job is cut off only after two days by default.
@@ -281,6 +285,9 @@ class QcwRunner:
         self.job_names: dict[str, str] = {}
         # The keys of the jobs this session ran, which are never run twice in one session.
         self._ran: set[str] = set()
+        # The service's jobs that earlier sessions submitted to this runs folder, by name; read
+        # once, at the first job this session would submit (_earlier_job).
+        self._earlier: dict[str, dict] | None = None
         self._lock = threading.RLock()
 
     def folder(self, spec: JobSpec) -> Path:
@@ -324,30 +331,26 @@ class QcwRunner:
         return self.devices is None or spec.device is None or spec.device in self.devices
 
     def execute(self, spec: JobSpec) -> JobOutcome:
-        """Run the job with qcw run and save its document, whatever was saved before."""
+        """Run the job with qcw run and save its document, whatever was saved before. A job
+        that an earlier session submitted and did not save, because it was stopped while the
+        job ran, is followed with qcw jobs wait instead of being submitted again."""
         folder = self.folder(spec)
         document_path = folder / RUN_DOCUMENT
         folder.mkdir(parents=True, exist_ok=True)
         (folder / INPUT_FILE).write_text(spec.input_toml(), encoding="utf-8")
-        self.log(f"running {spec.tier} {spec.label}")
-        args = [sys.executable, "-m", "qchem_workbench.cli.main", "run",
-                str(folder / INPUT_FILE), "--out", str(self.runs_dir / PROJECT_FOLDER),
-                "--target", self.target, "--actor", ACTOR, "--no-approval-wait", "--json"]
-        try:
-            proc = self.command(args)
-        except subprocess.TimeoutExpired as error:
-            raise JobRunError(f"the job run for {spec.label} passed its timeout of "
-                              f"{self.timeout_s:g} s and was stopped") from error
-        if proc.returncode == 130:
-            raise KeyboardInterrupt
-        if proc.returncode not in _FINISHED_CODES:
-            raise JobRunError(f"the job run exited with code {proc.returncode} for "
-                              f"{spec.label}: {proc.stdout.strip() or proc.stderr.strip()}")
-        try:
-            document = json.loads(proc.stdout)
-        except json.JSONDecodeError as error:
-            raise JobRunError(f"the job run output for {spec.label} is not valid JSON: "
-                              f"{error}") from error
+        earlier = self._earlier_job(spec)
+        if earlier is not None and earlier["state"] in ("finished", "failed"):
+            self.log(f"using {spec.tier} {spec.label}, which an earlier session submitted")
+            document = self._document_of(earlier)
+        elif earlier is not None:
+            self.log(f"following {spec.tier} {spec.label}, which an earlier session submitted")
+            waited = self._qcw_json(spec, ["jobs", "wait", earlier["job_id"], "--json"])
+            document = self._document_of(waited["jobs"][0])
+        else:
+            self.log(f"running {spec.tier} {spec.label}")
+            document = self._qcw_json(spec, [
+                "run", str(folder / INPUT_FILE), "--out", str(self.runs_dir / PROJECT_FOLDER),
+                "--target", self.target, "--actor", ACTOR, "--no-approval-wait", "--json"])
         if not self._well_formed(document):
             raise JobRunError(f"the job run printed an unexpected document for {spec.label}")
         job = document["jobs"][0]
@@ -363,6 +366,60 @@ class QcwRunner:
             self._ran.add(spec.key(self.image_digest))
             self.jobs_run += 1
         return outcome
+
+    def _qcw_json(self, spec: JobSpec, words: list[str]) -> dict:
+        """The JSON document a qcw command printed for the job; a JobRunError when it did not
+        finish the job (exit codes other than 0 and 3) or printed no JSON."""
+        args = [sys.executable, "-m", "qchem_workbench.cli.main", *words]
+        try:
+            proc = self.command(args)
+        except subprocess.TimeoutExpired as error:
+            raise JobRunError(f"the job run for {spec.label} passed its timeout of "
+                              f"{self.timeout_s:g} s and was stopped") from error
+        if proc.returncode == 130:
+            raise KeyboardInterrupt
+        if proc.returncode not in _FINISHED_CODES:
+            raise JobRunError(f"the job run exited with code {proc.returncode} for "
+                              f"{spec.label}: {proc.stdout.strip() or proc.stderr.strip()}")
+        try:
+            return json.loads(proc.stdout)
+        except json.JSONDecodeError as error:
+            raise JobRunError(f"the job run output for {spec.label} is not valid JSON: "
+                              f"{error}") from error
+
+    def _earlier_job(self, spec: JobSpec) -> dict | None:
+        """The newest job named like the spec that an earlier session submitted to this runs
+        folder's project and that was not cancelled, or None. The image its result names is
+        checked as for any job (_check_image)."""
+        with self._lock:
+            if self._earlier is None:
+                self._earlier = {}
+                project = (self.runs_dir / PROJECT_FOLDER).resolve()
+                listed = self._qcw_json(spec, ["jobs", "list", "--all", "--json"])
+                for job in listed.get("jobs", []):  # newest first
+                    try:
+                        inside = Path(job["bundle_dir"]).resolve().is_relative_to(project)
+                    except (KeyError, TypeError, OSError):
+                        inside = False
+                    if (inside and job.get("actor") == ACTOR
+                            and job.get("state") in _FOLLOWED_STATES):
+                        self._earlier.setdefault(job["name"], job)
+            job = self._earlier.pop(spec.label, None)
+        if job is not None and job["state"] == "failed" and self.retry_failed:
+            return None
+        return job
+
+    @staticmethod
+    def _document_of(job: dict) -> dict:
+        """A qcw.run.v1 document for a job the service lists, as qcw run would print it."""
+        completed = job.get("state") == "finished" and job.get("outcome") == "completed"
+        failure = job.get("failure") or (None if completed else {
+            "reason": job.get("outcome_reason") or job.get("outcome") or job.get("state"),
+            "message": f"the job ended as {job.get('outcome') or job.get('state')}"})
+        return {"schema": "qcw.run.v1", "jobs": [{
+            "job_id": job.get("job_id"), "molecule": job.get("name"),
+            "directory": job["bundle_dir"], "status": "completed" if completed else "failed",
+            "failure": failure}]}
 
     @staticmethod
     def _well_formed(document: object) -> bool:

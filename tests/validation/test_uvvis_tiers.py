@@ -441,6 +441,23 @@ def test_the_smoke_profile_runs_its_uv_vis_a0_jobs_and_the_a1_formaldehyde_case(
         "cam-b3lyp", "def2-tzvp", ["formaldehyde"])
 
 
+def test_uv_vis_device_cpu_moves_tiers_a1_and_b_to_the_cpu_and_leaves_a0_on_both_devices(
+        tmp_path, fake_run_uv):
+    specs = []
+    runner = _runner(_recording(fake_run_uv(cpu=[(4.0, 0.0), (8.0, 0.1)]), specs))
+    results = run_profile(PROFILES["smoke"], _TextFetcher(tmp_path), runner, ("uv-vis",),
+                          uv_vis_device="cpu")
+    devices = {}
+    for spec in specs:
+        # Tier A0 computes in def2-SVP; tier A1 in aug-cc-pVTZ and tier B in def2-TZVP.
+        kind = "a0" if dict(spec.uv_vis).get("basis") == "def2-svp" else "other"
+        devices.setdefault(kind, set()).add(dict(spec.calculation)["device"])
+    assert devices == {"a0": {"cpu", "gpu"}, "other": {"cpu"}}
+    section = results["tiers"]["uv-vis"]
+    assert (section["a1"]["device"], section["b"]["device"]) == ("cpu", "cpu")
+    assert all(r["passed"] for r in section["a0"]["rows"])
+
+
 def test_a_profile_that_names_an_unknown_uv_vis_molecule_is_rejected(tmp_path, fake_run_uv):
     runner = _runner(fake_run_uv(cpu=[4.0]))
     profile = Profile("test", (), (), (), (), (), (), uv_vis_a0_molecules=("unobtainium",))
@@ -839,3 +856,57 @@ def test_the_committed_cyclopropene_sigma_pi_star_state_is_the_second_b1_for_b3l
     states = {s["method"]: s.get("tddft_index") for s in _committed_a1()["cyclopropene"]["state"]
               if s["irrep"] == "B1"}
     assert states == {"b3lyp": 2, "pbe0": 2, "cam-b3lyp": None}
+
+
+def test_uv_vis_a1_with_device_cpu_runs_its_jobs_on_the_cpu_and_records_it(fake_run_uv):
+    specs = []
+    section = run_uvvis_a1(_recording(fake_run_uv([4.0]), specs),
+                           [_case(_ref(1, 4.0, 0.1))], device="cpu")
+    assert [s.label for s in specs] == ["formaldehyde cam-b3lyp aug-cc-pvtz cpu"]
+    assert dict(specs[0].calculation)["device"] == "cpu"
+    assert (section["device"], section["devices_used"]) == ("cpu", ["cpu"])
+    assert section["rows"][0]["passed"] is True
+
+
+def test_uv_vis_a1_runs_on_the_gpu_by_default_and_records_it(fake_run_uv):
+    section = run_uvvis_a1(fake_run_uv([4.0]), [_case(_ref(1, 4.0, 0.1))])
+    assert (section["device"], section["devices_used"]) == ("gpu", ["gpu"])
+
+
+def test_uv_vis_c_with_device_cpu_runs_the_structure_and_uv_vis_jobs_on_the_cpu(make_result):
+    from qchem_workbench.validation.uvvis import run_uvvis_c
+    specs = []
+    states = {"a gas cpu": [(3.1, 0.4)], "a solvent cpu": [(3.0, 0.4)]}
+    section = run_uvvis_c(_recording(_c_run(make_result, states), specs),
+                          [_c_entry("a", 400.0)], device="cpu")
+    assert [s.label for s in specs] == ["a structure cpu", "a gas cpu", "a solvent cpu"]
+    assert {dict(s.calculation)["device"] for s in specs} == {"cpu"}
+    assert section["device"] == "cpu"
+
+
+def test_uv_vis_c_by_default_names_no_device_and_records_the_devices_its_jobs_ran_on(
+        make_result):
+    from qchem_workbench.validation.uvvis import run_uvvis_c
+    specs = []
+    states = {"a gas": [(3.1, 0.4)], "a solvent": [(3.0, 0.4)]}
+    section = run_uvvis_c(_recording(_c_run(make_result, states), specs),
+                          [_c_entry("a", 400.0)])
+    assert all("device" not in dict(s.calculation) for s in specs)
+    assert section["device"] is None
+    assert section["devices_used"] == ["cpu"]
+
+
+def test_the_report_says_which_device_each_uv_vis_tier_ran_on(make_result):
+    from qchem_workbench.validation.report import _uvvis
+    lines = _uvvis({"a0": {"rows": []},
+                    "a1": {"rows": [], "device": "cpu", "devices_used": ["cpu"]},
+                    "b": {"plans": [], "device": "cpu", "devices_used": ["cpu"],
+                          "categories": [], "matching_note": "m", "category_note": "c",
+                          "skipped": [], "left_out_molecules": [], "outside": []},
+                    "c": {"rows": [], "device": None, "devices_used": ["gpu"],
+                          "bright_source": "b", "note": "n", "no_reference_data": "none"}})
+    text = "\n".join(lines)
+    assert "Tier A0 runs every job on the CPU and on the GPU and compares them." in text
+    assert "Tier A1 ran on the CPU, as each job's provenance records." in text
+    assert "Tier B ran on the CPU, as each job's provenance records." in text
+    assert "Tier C ran on the GPU, as each job's provenance records." in text

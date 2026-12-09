@@ -575,7 +575,7 @@ def test_the_run_command_hands_parallel_to_the_service_session_and_the_suite(mon
 
     seen = []
 
-    def stop(profile, fetcher, runner, tiers, parallel=1):
+    def stop(profile, fetcher, runner, tiers, parallel=1, uv_vis_device=None):
         seen.append(parallel)
         return {"profile": "smoke", "tiers": {}}
 
@@ -601,7 +601,7 @@ def test_the_run_command_passes_retry_failed_to_the_runner(monkeypatch, tmp_path
 
     seen = []
 
-    def stop(profile, fetcher, runner, tiers, parallel=1):
+    def stop(profile, fetcher, runner, tiers, parallel=1, uv_vis_device=None):
         seen.append(runner.retry_failed)
         return {"profile": "smoke", "tiers": {}}
 
@@ -628,7 +628,7 @@ def test_the_run_command_hands_target_and_devices_to_the_service_session_and_the
 
     seen = []
 
-    def stop(profile, fetcher, runner, tiers, parallel=1):
+    def stop(profile, fetcher, runner, tiers, parallel=1, uv_vis_device=None):
         seen.append((runner.target, runner.devices, parallel))
         return {"profile": "smoke", "tiers": {}}
 
@@ -642,6 +642,32 @@ def test_the_run_command_hands_target_and_devices_to_the_service_session_and_the
     assert cli.main([*base, "--target", "cluster", "--devices", "cpu", "--parallel", "40"]) == 0
     assert seen == ["local", ("local", None, 1),
                     "cluster", ("cluster", frozenset({"cpu"}), 40)]
+
+
+def test_the_run_command_hands_uv_vis_device_to_the_suite(monkeypatch, tmp_path):
+    from qchem_workbench.executors.stub import StubExecutor
+
+    class DockerThere:
+        def __init__(self, image):
+            pass
+
+        def image_reference(self):
+            return StubExecutor().image_reference()
+
+    seen = []
+
+    def stop(profile, fetcher, runner, tiers, parallel=1, uv_vis_device=None):
+        seen.append(uv_vis_device)
+        return {"profile": "smoke", "tiers": {}}
+
+    monkeypatch.setattr("qchem_workbench.executors.local.LocalDockerExecutor", DockerThere)
+    monkeypatch.setattr(cli.ServiceSession, "start", lambda self: None)
+    monkeypatch.setattr(cli.ServiceSession, "stop", lambda self: None)
+    monkeypatch.setattr(cli, "run_profile", stop)
+    monkeypatch.setattr(cli, "write_results", lambda results, runs: tmp_path / "r.json")
+    base = ["run", "--profile", "smoke", "--runs", str(tmp_path)]
+    assert cli.main(base) == 0 and cli.main([*base, "--uv-vis-device", "cpu"]) == 0
+    assert seen == [None, "cpu"]
 
 
 def test_parallel_above_16_without_a_target_is_an_input_error(monkeypatch, tmp_path):

@@ -45,6 +45,9 @@ PROVISIONAL_CHOICES = (
     "count as equilibrium structures.",
     "UV-Vis tier A0 and A1 tolerances are those of design 2026-11-28 section 2.8, provisional "
     "until a pilot run and a chemist's review.",
+    "UV-Vis tier B counts the triplet states of a molecule as not computed, and not as an "
+    "error, when its triplet job stops because the restricted ground state (RHF or RKS) is "
+    "unstable toward triplets, for any method; the report lists these molecules by method.",
     "UV-Vis tier B asks for one and a half times as many states of each spin as it pairs with "
     "QUESTDB, plus two, and for more when needed to reach 1.5 eV above the highest QUESTDB "
     "estimate, leaves genuine double excitations unpaired, counts PD states as a kind of their "
@@ -369,11 +372,26 @@ def _a0(section: dict) -> list[str]:
     return lines
 
 
+_DEVICE_NAMES = {"cpu": "the CPU", "gpu": "the GPU"}
+
+
+def _device_sentence(tier: str, section: dict) -> list[str]:
+    """Which device a UV-Vis tier's jobs ran on, from their provenance (run --uv-vis-device
+    moves tiers A1, B and C to the CPU)."""
+    used = section.get("devices_used")
+    if not used:  # no job ran, or results written before the tiers recorded it
+        return []
+    names = " and ".join(_DEVICE_NAMES.get(d, d) for d in used)
+    return [f"{tier} ran on {names}, as each job's provenance records.", ""]
+
+
 def _uvvis(section: dict, pilot: dict | None = None) -> list[str]:
     lines = []
     a0 = section.get("a0") or {}
     tol = a0.get("tolerances", {})
-    lines += ["## UV-Vis, tier A0: CPU against GPU", ""]
+    lines += ["## UV-Vis, tier A0: CPU against GPU", "",
+              "Tier A0 runs every job on the CPU and on the GPU and compares them. It is the "
+              "evidence that a tier run on either device gives the same states.", ""]
     if "tolerance_source" in a0:
         lines += [f"Tolerances ({a0['tolerance_source']}): {tol['energy_ev']:g} eV per state "
                   f"energy and {tol['oscillator_strength']:g} per oscillator strength between "
@@ -407,6 +425,7 @@ def _uvvis(section: dict, pilot: dict | None = None) -> list[str]:
                   f"version: {s['reason']}.", ""]
     a1 = section.get("a1") or {}
     lines += ["## UV-Vis, tier A1: published TDDFT excitations", ""]
+    lines += _device_sentence("Tier A1", a1)
     if "tolerance_source" in a1:
         tol = a1["tolerances"]
         lines += ["The reference is Sarkar et al., J. Chem. Theory Comput. 2021, 17, 1117-1132: "
@@ -472,6 +491,7 @@ def _uvvis_c(c: dict) -> list[str]:
     lines = ["## UV-Vis, tier C: measured band maxima in solution", ""]
     if "error" in c:
         return lines + [f"The section failed: {c['error']}", ""]
+    lines += _device_sentence("Tier C", c)
     lines += ["The reference values are the measured band maxima of the experimental set of "
               "Jacquemin et al., J. Chem. Theory Comput. 2009, 5, 2420, each with its primary "
               "reference; the paper's TD-DFT values are not used. The tier reports deviations "
@@ -517,6 +537,9 @@ def _uvvis_b(b: dict | None, pilot: dict | None = None) -> list[str]:
         return lines + ["No tier B molecule ran in this profile.", ""]
     if "error" in b:
         return lines + [f"The section failed: {b['error']}", ""]
+    used = sorted({d for plan in b["plans"] for d in plan.get("devices_used", [])})
+    if "device" in b:
+        lines += _device_sentence("Tier B", {"devices_used": used or b.get("devices_used", [])})
     lines += ["The reference is QUESTDB's theoretical best estimate in aug-cc-pVTZ (TBE/AVTZ) at "
               "QUESTDB's CC3/aug-cc-pVTZ structures. The tier reports deviations by kind of "
               "state and has no pass or fail.", "", b["matching_note"], "", b["category_note"],
@@ -539,11 +562,12 @@ def _uvvis_b(b: dict | None, pilot: dict | None = None) -> list[str]:
                   f"{plan.get('not_reached', 0)} not reached; {plan['not_paired']} not "
                   f"paired by rule; {plan['failed_molecules']} molecules with a failed job.", ""]
         if plan.get("not_computed_molecules"):
+            names = sorted(r["molecule"] for r in plan["rows"] if r.get("not_computed"))
             lines += [f"{plan['method']}/{plan['basis']}: {plan['not_computed_states']} triplet "
-                      f"states of {plan['not_computed_molecules']} molecules not computed: "
-                      "the Hartree-Fock reference is unstable for triplets, which is a result "
-                      "of the method. They are left out of the statistics and are not errors.",
-                      ""]
+                      "states not computed, because the restricted ground state is unstable "
+                      "for triplets with this method, which is a result of the method and not "
+                      f"of the run: {', '.join(names)}. They are left out of the statistics "
+                      "and are not errors.", ""]
     for s in b["skipped"]:
         lines += [f"{s['method']} is not compared. The workbench records that it does not run "
                   f"on the GPU in this engine version: {s['reason']}.", ""]

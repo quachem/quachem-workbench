@@ -34,6 +34,9 @@ class ThreadSafeQcw:
         self.lock = threading.Lock()
 
     def __call__(self, args):
+        if args[3:5] == ["jobs", "list"]:  # no job of an earlier session to follow
+            return subprocess.CompletedProcess(args, 0, stdout=json.dumps(
+                {"schema": "qcw.jobs.v1", "jobs": []}), stderr="")
         source = Path(args[args.index("run") + 1])
         label = tomllib.loads(source.read_text(encoding="utf-8"))["molecule"][0]["name"]
         with self.lock:

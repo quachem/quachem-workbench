@@ -1,3 +1,4 @@
+import subprocess
 import sys
 from pathlib import Path
 
@@ -86,6 +87,8 @@ def test_every_validation_job_runs_through_qcw_run(tmp_path, water):
 
     def command(args):
         calls.append(args)
+        if args[3:5] == ["jobs", "list"]:  # the service has no job of an earlier session
+            return subprocess.CompletedProcess(args, 0, stdout='{"jobs": []}', stderr="")
         raise RuntimeError("stop after recording the command")
 
     runner = QcwRunner(tmp_path, "qcw-engine:test", "sha256:" + "a" * 64, command=command,
@@ -93,8 +96,8 @@ def test_every_validation_job_runs_through_qcw_run(tmp_path, water):
     with pytest.raises(RuntimeError):
         runner.run(JobSpec.make("a0", "water hf cpu", water, task="freq", method="hf",
                                 device="cpu"))
-    assert calls[0][:4] == [sys.executable, "-m", "qchem_workbench.cli.main", "run"]
-    assert "--image" not in calls[0]
+    assert calls[-1][:4] == [sys.executable, "-m", "qchem_workbench.cli.main", "run"]
+    assert "--image" not in calls[-1]
 
 
 def test_every_published_scale_factor_names_its_source():

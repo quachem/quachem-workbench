@@ -179,6 +179,12 @@ def main(argv: list[str] | None = None) -> int:
                           "With --target, submit N jobs at once to that target (at most "
                           f"{MAX_TARGET_PARALLEL}); the target's own limit on jobs at once "
                           "decides how many of them run, and the rest wait in its queue")
+    run.add_argument("--uv-vis-device", choices=DEVICES, default=None,
+                     help="run UV-Vis tiers A1, B and C on this device instead of their "
+                          "default (the GPU for A1 and B, the target's default for C), for "
+                          "example cpu on a cluster without a supported GPU. Tier A0 still "
+                          "runs every job on both devices and is the evidence that they agree; "
+                          "each section and the report record the device its jobs ran on")
     run.add_argument("--target", default="local", metavar="NAME",
                      help="send the jobs to this target, already configured in the service's "
                           "data folder (--service-home), for example a Slurm cluster. Its own "
@@ -244,7 +250,8 @@ def main(argv: list[str] | None = None) -> int:
                                        retry_failed=args.retry_failed, target=args.target,
                                        devices=args.devices)
                     results = run_profile(_selected_profile(args), Fetcher(args.cache), runner,
-                                          args.tiers, parallel=args.parallel)
+                                          args.tiers, parallel=args.parallel,
+                                          uv_vis_device=args.uv_vis_device)
             except ServiceError as exc:
                 print(f"error: {exc}", file=sys.stderr)
                 return 4
