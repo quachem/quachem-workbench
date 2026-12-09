@@ -11,6 +11,10 @@
 # QM/MM and Materials layers, engine-cpu-full and engine-gpu-full. QCW_ENGINE_PLATFORM (for example
 # linux/arm64) builds and runs the image for that platform; without it Docker uses this
 # machine's. QCW_ENGINE_BUILD_JOBS (2) sets the parallel compile jobs of the build.
+# QCW_ENGINE_CACHE_FROM, when set, goes to docker build --cache-from (for example
+# type=registry,ref=ghcr.io/quachem/engine:buildcache-amd64). When the script cannot read that
+# registry cache, for example before the first release publishes it, it says so and builds
+# without the cache.
 # Runs from all worktrees on this machine take turns through one lock, because they share the
 # GPU and its memory. The lock is a directory under the system temporary folder; a run that
 # finds it held waits, and it reports which process holds it.
@@ -34,8 +38,17 @@ case "${QCW_ENGINE_PLATFORM:-$(docker version --format '{{.Server.Arch}}')}" in
   *arm64*|*aarch64*) target="${QCW_ENGINE_TARGET:-engine-cpu}" ;;
   *) target="${QCW_ENGINE_TARGET:-engine-gpu}" ;;
 esac
+cache_args=()
+if [ -n "${QCW_ENGINE_CACHE_FROM:-}" ]; then
+  cache_ref="$(printf '%s' "$QCW_ENGINE_CACHE_FROM" | sed -n 's/.*type=registry.*ref=\([^,]*\).*/\1/p')"
+  if [ -n "$cache_ref" ] && ! docker buildx imagetools inspect "$cache_ref" >/dev/null 2>&1; then
+    echo "engine-tests: the build cache $cache_ref cannot be read; building without it" >&2
+  else
+    cache_args=(--cache-from "$QCW_ENGINE_CACHE_FROM")
+  fi
+fi
 docker build -f container/engine/Dockerfile --target engine-test -t "$tag" "${platform_args[@]}" \
-  --build-arg ENGINE_TARGET="$target" \
+  "${cache_args[@]}" --build-arg ENGINE_TARGET="$target" \
   --build-arg BUILD_JOBS="${QCW_ENGINE_BUILD_JOBS:-2}" .
 gpu_args=()
 if command -v nvidia-smi >/dev/null 2>&1; then gpu_args=(--gpus all); fi

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Decides which test jobs a run needs, and writes code=, web= and tested= to $GITHUB_OUTPUT.
+# Decides which test jobs a run needs, and writes tested=, code=, web=, slurm= and engine= to
+# $GITHUB_OUTPUT.
 #
 # tested=true: this push to main is the merge of a pull request whose head has the same tree as
 # the merge, and this workflow already passed on that head as a pull_request run. The code on main
@@ -14,6 +15,9 @@
 # slurm= says whether the change can affect the Slurm cluster tests: the app packages they load
 # (SLURM_PACKAGES, which tests/unit/test_ci_scope.py keeps in step with tests/slurm_cluster), the
 # tests and the test cluster themselves, the dependencies and CI.
+#
+# engine= says whether the change can affect the engine image: its build files, the runner and
+# core packages it installs, the engine tests and the scripts and workflow that build and check it.
 #
 # Usage: ci-scope.sh WORKFLOW_FILE BASE_SHA. GH_TOKEN must be set for the GitHub API.
 set -euo pipefail
@@ -38,9 +42,10 @@ fi
 echo "tested=$tested" >> "$out"
 
 if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-  echo "code=true" >> "$out"; echo "web=true" >> "$out"; echo "slurm=true" >> "$out"; exit 0
+  echo "code=true" >> "$out"; echo "web=true" >> "$out"; echo "slurm=true" >> "$out"
+  echo "engine=true" >> "$out"; exit 0
 fi
-code=false; web=false; slurm=false
+code=false; web=false; slurm=false; engine=false
 while IFS= read -r f; do
   [ -z "$f" ] && continue
   echo "changed: $f"
@@ -51,6 +56,11 @@ while IFS= read -r f; do
       case " $SLURM_PACKAGES " in *" $pkg "*) slurm=true ;; esac ;;
   esac
   case "$f" in
+    container/engine/*|src/qchem_workbench/runner/*|src/qchem_workbench/core/*|tests/engine/*) engine=true ;;
+    scripts/engine-tests.sh|scripts/check_engine_layers.py) engine=true ;;
+    .github/workflows/engine-image.yml|.github/scripts/free-disk.sh) engine=true ;;
+  esac
+  case "$f" in
     web/*) web=true; code=true ;;  # the Python tests read some interface files
     .github/*) code=true; web=true ;;
     docs/api/*|docs/schemas/*|docs/cli-reference.json) code=true ;;
@@ -59,3 +69,4 @@ while IFS= read -r f; do
   esac
 done <<< "$(git diff --name-only "$base" HEAD)"
 echo "code=$code" >> "$out"; echo "web=$web" >> "$out"; echo "slurm=$slurm" >> "$out"
+echo "engine=$engine" >> "$out"

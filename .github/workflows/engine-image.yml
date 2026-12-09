@@ -1,0 +1,94 @@
+name: engine image
+
+# The engine image on both architectures, for pull requests that can change it
+# (.github/scripts/ci-scope.sh, engine=). Each job builds on the runner's own Docker with its
+# default builder, so every image of a job comes from one build cache, and runs the engine tests
+# that need no GPU (the runners have none):
+#   amd64  the engine tests on the gpu image, the image tests on the full images, and the layer
+#          check (scripts/check_engine_layers.py) on cpu, gpu, cpu-full and gpu-full
+#   arm64  the engine tests on the cpu image, the image tests on cpu-full, and the layer check on
+#          cpu and cpu-full (arm64 has no gpu image until GH200 support is added)
+# Pull requests read the release build cache when it exists and never write it.
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: engine-image-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scope:
+    runs-on: ubuntu-26.04
+    outputs:
+      engine: ${{ steps.scope.outputs.engine }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/ci-scope.sh engine-image.yml "${{ github.event.pull_request.base.sha }}"
+
+  test:
+    needs: scope
+    if: needs.scope.outputs.engine == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # disk: the gigabytes free that the job needs. The amd64 job holds the CUDA devel base,
+          # the Libxc build stage and the GPU layer as well as the CPU images.
+          - arch: amd64
+            runner: ubuntu-26.04
+            target: engine-gpu
+            variants: cpu gpu cpu-full gpu-full
+            full: engine-cpu-full engine-gpu-full
+            disk: 40
+          - arch: arm64
+            runner: ubuntu-26.04-arm
+            target: engine-cpu
+            variants: cpu cpu-full
+            full: engine-cpu-full
+            disk: 25
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 300
+    env:
+      QCW_ENGINE_PLATFORM: linux/${{ matrix.arch }}
+      QCW_ENGINE_BUILD_JOBS: "2"  # the Apple silicon Mac's setting, so a Mac build predicts CI
+      QCW_ENGINE_CACHE_FROM: type=registry,ref=ghcr.io/quachem/engine:buildcache-${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Free disk
+        run: bash .github/scripts/free-disk.sh ${{ matrix.disk }}
+      - name: CPU engine tests
+        env:
+          QCW_ENGINE_TEST_TAG: qcw-engine-test:ci
+          QCW_ENGINE_TARGET: ${{ matrix.target }}
+        run: bash scripts/engine-tests.sh tests/engine -m "not gpu" -q -rfEs
+      - name: Image tests on the full images
+        run: |
+          for target in ${{ matrix.full }}; do
+            QCW_ENGINE_TEST_TAG="qcw-engine-test:ci-${target#engine-}" QCW_ENGINE_TARGET="$target" \
+              bash scripts/engine-tests.sh tests/engine/test_engine_image.py -m "not gpu" -q -rfEs
+          done
+      - name: Check that the images share the core and add-on layers
+        run: |
+          images=()
+          for variant in ${{ matrix.variants }}; do
+            docker build -f container/engine/Dockerfile --target "engine-$variant" \
+              --platform "$QCW_ENGINE_PLATFORM" --build-arg BUILD_JOBS="$QCW_ENGINE_BUILD_JOBS" \
+              -t "qcw-engine:ci-$variant" .
+            images+=("qcw-engine:ci-$variant")
+          done
+          docker image inspect "${images[@]}" > "$RUNNER_TEMP/engine-images.json"
+          python3 scripts/check_engine_layers.py "$RUNNER_TEMP/engine-images.json"
+      - name: Disk used
+        if: always()
+        run: |
+          df -h /
+          docker system df

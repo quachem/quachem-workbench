@@ -7,7 +7,7 @@ These are the commands for developing and testing Quachem Workbench. The setup i
 - The commands below call `uv`. When `uv` was installed with `python -m pip install uv` and its Scripts folder is not on the path, `uv` is not found; run each command as `python -m uv` instead, for example `python -m uv sync --extra app` and `python -m uv run qcw start`.
 - Install the app and its development tools with `uv sync --extra app`. `.python-version` pins Python 3.12, the oldest version the project supports and the one continuous integration uses, so local runs match it.
 - Run the host tests with `uv run pytest tests/unit tests/invariants`.
-- Continuous integration runs the host tests and lint on Windows, macOS and Linux for every push and pull request (`.github/workflows/host-tests.yml`), and the Slurm and SSH workstation executors' tests against the containerised Slurm cluster on Linux for pushes to main and pull requests (`.github/workflows/slurm-cluster.yml`).
+- Continuous integration runs the host tests and lint on Windows, macOS and Linux for every push and pull request (`.github/workflows/host-tests.yml`), and the Slurm and SSH workstation executors' tests against the containerised Slurm cluster on Linux for pushes to main and pull requests (`.github/workflows/slurm-cluster.yml`). Pull requests that can change the engine image build it on amd64 and arm64 runners, run the engine tests that need no GPU, and check that the images of each architecture share the same core and add-on layers (`.github/workflows/engine-image.yml`).
 
 ## Engine image
 
