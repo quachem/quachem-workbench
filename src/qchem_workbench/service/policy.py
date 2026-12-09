@@ -9,9 +9,7 @@ the reason is written to the service log and given in GET /service.
 """
 
 import json
-import os
 import sys
-from collections.abc import Mapping
 from pathlib import Path
 from typing import Literal
 
@@ -46,11 +44,50 @@ class Policy(BaseModel):
 STRICTEST = Policy(script_jobs=False, agent_script_approval=True)
 
 
-def policy_path(platform: str = sys.platform, environ: Mapping[str, str] = os.environ) -> Path:
+# FOLDERID_ProgramData (KnownFolders.h): {62AB5D82-FDC1-4DC3-A9DD-070D1D495D97}.
+_FOLDERID_PROGRAM_DATA = (0x62AB5D82, 0xFDC1, 0x4DC3,
+                          (0xA9, 0xDD, 0x07, 0x0D, 0x1D, 0x49, 0x5D, 0x97))
+_WINDOWS_FALLBACK = r"C:\ProgramData"
+
+
+def known_program_data() -> str | None:
+    """The ProgramData folder from the Windows known-folder API (SHGetKnownFolderPath), which a
+    caller cannot change through the environment as it can %ProgramData%. None where the API is
+    not available or fails."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class GUID(ctypes.Structure):
+            _fields_ = [("Data1", wintypes.DWORD), ("Data2", wintypes.WORD),
+                        ("Data3", wintypes.WORD), ("Data4", ctypes.c_ubyte * 8)]
+
+        d1, d2, d3, d4 = _FOLDERID_PROGRAM_DATA
+        folder_id = GUID(d1, d2, d3, (ctypes.c_ubyte * 8)(*d4))
+        shell32 = ctypes.windll.shell32  # type: ignore[attr-defined]
+        ole32 = ctypes.windll.ole32  # type: ignore[attr-defined]
+        shell32.SHGetKnownFolderPath.argtypes = [ctypes.POINTER(GUID), wintypes.DWORD,
+                                                 wintypes.HANDLE,
+                                                 ctypes.POINTER(ctypes.c_wchar_p)]
+        shell32.SHGetKnownFolderPath.restype = ctypes.c_long
+        found = ctypes.c_wchar_p()
+        if shell32.SHGetKnownFolderPath(ctypes.byref(folder_id), 0, None,
+                                        ctypes.byref(found)) != 0:
+            return None
+        try:
+            return found.value or None
+        finally:
+            ole32.CoTaskMemFree(found)
+    except (AttributeError, OSError, ImportError):
+        return None
+
+
+def policy_path(platform: str = sys.platform) -> Path:
     """The policy file's path on this platform; any platform other than Windows and macOS uses
-    the Linux path. On Windows the path follows the ProgramData environment variable."""
+    the Linux path. On Windows the ProgramData folder comes from the known-folder API, and
+    C:\\ProgramData only when the API is not available, never from the environment."""
     if platform == "win32":
-        root = environ.get("ProgramData") or r"C:\ProgramData"
+        root = known_program_data() or _WINDOWS_FALLBACK
         return Path(root) / "Quachem" / "policy.json"
     return Path(POLICY_PATHS.get(platform, POLICY_PATHS["linux"]))
 

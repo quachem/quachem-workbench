@@ -100,7 +100,13 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Browser Code */
+        /**
+         * Browser Code
+         * @description Write a one-time sign-in page for the browser and return its path. 403 for a request
+         *     with an actor label, because a browser session is the researcher's own: an agent that
+         *     holds the token never signs a browser in. A session keeps the actor label of the session
+         *     that asked for its code (SessionGrant), so a label is never lost on the way.
+         */
         post: operations["browser_code"];
         delete?: never;
         options?: never;

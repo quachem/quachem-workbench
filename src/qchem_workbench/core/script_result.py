@@ -13,11 +13,20 @@ from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from .bundle import EngineImage
 from .molecule import Molecule, v1_problems
-from .result import EngineMemory, EnginePatch, GpuInfo, Result
+from .result import (
+    EngineMemory,
+    EnginePatch,
+    GpuInfo,
+    Result,
+    ResultUnreadable,
+    field_names,
+    result_text,
+    unreadable,
+)
 from .script import ScriptInput
 
 TRUST_LABEL = "Computed by your script"
@@ -192,15 +201,21 @@ AnyResult = Result | ScriptResult
 
 def parse_job_result(text: str) -> AnyResult:
     """A job's result from its JSON text: a ScriptResult when its "kind" is "script", and a
-    preset Result when it has no "kind"."""
-    data = json.loads(text)
-    if isinstance(data, dict) and "kind" in data:
-        if data["kind"] != "script":
-            raise ValueError(f"the result's kind {data['kind']!r} is not known")
-        return ScriptResult.model_validate_json(text)
-    return Result.model_validate_json(text)
+    preset Result when it has no "kind". ResultUnreadable otherwise, with a message that never
+    repeats the text (core/result.py, unreadable)."""
+    known = field_names(Result) | field_names(ScriptResult)
+    try:
+        data = json.loads(text)
+        if isinstance(data, dict) and "kind" in data:
+            if data["kind"] != "script":
+                raise ResultUnreadable("the result's kind is not known")
+            return ScriptResult.model_validate_json(text)
+        return Result.model_validate_json(text)
+    except (json.JSONDecodeError, ValidationError) as exc:
+        raise unreadable(exc, known) from None
 
 
 def read_job_result(path: Path) -> AnyResult:
-    """The result file of a job, of either kind (parse_job_result)."""
-    return parse_job_result(Path(path).read_text(encoding="utf-8"))
+    """The result file of a job, of either kind (parse_job_result), read without following a
+    link, never from a special file and under the size limit (core/safe_files.py)."""
+    return parse_job_result(result_text(path))

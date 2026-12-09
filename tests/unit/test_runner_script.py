@@ -350,3 +350,34 @@ def test_the_environment_names_the_report_progress_inputs_and_structure_paths():
         "QCW_SCRIPT_INPUTS": "/bundle/inputs",
         "QCW_SCRIPT_STRUCTURE": "/bundle/structure/structure.xyz",
     }
+
+
+# A script that writes result.json and then stops the runner: the runner removes any result it
+# did not write itself, on every way out.
+
+KILL_RUNNER = "import os, signal, time\nos.kill(os.getppid(), signal.SIGTERM)\ntime.sleep(600)\n"
+
+
+def test_a_result_the_script_wrote_before_signalling_the_runner_is_removed(tmp_path):
+    bundle = script_bundle(tmp_path, "open('../result.json','w').write('{}')\n" + KILL_RUNNER)
+    assert run_script_bundle(bundle, SCRIPT_IMAGE, tmp_path) == 1
+    assert not os.path.lexists(tmp_path / "output" / "result.json")
+
+
+def test_a_result_link_the_script_made_before_signalling_the_runner_is_removed(tmp_path):
+    bundle = script_bundle(tmp_path, "import os\nos.symlink('/etc/passwd', '../result.json')\n"
+                           + KILL_RUNNER)
+    assert run_script_bundle(bundle, SCRIPT_IMAGE, tmp_path) == 1
+    assert not os.path.lexists(tmp_path / "output" / "result.json")
+
+
+def test_a_result_the_script_wrote_is_removed_when_the_runner_fails_with_an_error(
+        tmp_path, monkeypatch):
+    def broken(*args, **kwargs):
+        raise RuntimeError("the check broke")
+
+    monkeypatch.setattr(runner_script, "_changed_reserved", broken)
+    bundle = script_bundle(tmp_path, "open('../result.json','w').write('{}')\n")
+    with pytest.raises(RuntimeError):
+        run_script_bundle(bundle, SCRIPT_IMAGE, tmp_path)
+    assert not os.path.lexists(tmp_path / "output" / "result.json")

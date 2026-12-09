@@ -403,6 +403,7 @@ rc=$?
 SCRIPT_DOCKER = (f"\ndocker run --rm --name qcw-{JOB} --label qcw.job_id={JOB} "
                  "--label qcw.kind=script --network none --user \"$(id -u):$(id -g)\" "
                  "--read-only --tmpfs /tmp:rw,exec,size=8g "
+                 "--pids-limit 4096 --cap-drop ALL --security-opt no-new-privileges "
                  f"-v {ROOT}/jobs/{JOB}:/bundle:ro -v {ROOT}/jobs/{JOB}/output:/bundle/output "
                  "--cpus 8 -e OMP_NUM_THREADS=8 -e HOME=/tmp -e CUPY_CACHE_DIR=/tmp/qcw-cupy "
                  "-e QCW_IMAGE_REFERENCE=qcw-engine:0.1.0 "

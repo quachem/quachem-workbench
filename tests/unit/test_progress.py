@@ -2,6 +2,8 @@
 them, and how the service reads them back while the job runs."""
 
 import json
+import os
+import threading
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -262,3 +264,25 @@ def test_outside_the_workbench_helper_progress_is_printed(capsys, monkeypatch):
     monkeypatch.setattr(qcw, "_last_progress", None)
     qcw.progress("conformer 1 of 10")
     assert capsys.readouterr().out == "qcw_script: progress conformer 1 of 10\n"
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="FIFOs are POSIX only")
+def test_a_progress_file_that_is_a_fifo_gives_no_records_without_blocking(tmp_path):
+    os.mkfifo(tmp_path / "progress.jsonl")
+    box = {}
+    thread = threading.Thread(
+        target=lambda: box.update(read=read_progress_file(tmp_path / "progress.jsonl", 0)),
+        daemon=True)
+    thread.start()
+    thread.join(10)
+    assert not thread.is_alive(), "the read blocked"
+    assert box["read"] == ([], 0)
+
+
+def test_a_progress_file_reached_through_a_link_is_not_read(tmp_path):
+    (tmp_path / "elsewhere.jsonl").write_bytes(line(step(1, -76.0)))
+    try:
+        os.symlink(tmp_path / "elsewhere.jsonl", tmp_path / "progress.jsonl")
+    except (OSError, NotImplementedError):
+        pytest.skip("this account cannot create symbolic links")
+    assert read_progress_file(tmp_path / "progress.jsonl", 0) == ([], 0)

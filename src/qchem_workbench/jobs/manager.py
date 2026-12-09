@@ -11,6 +11,7 @@ events are queued while the lock is held and delivered, in order, once it is rel
 
 import dataclasses
 import logging
+import os
 import shutil
 import threading
 from collections import deque
@@ -1352,13 +1353,21 @@ class JobManager:
         output = self.storage.bundle_dir(spec.job_id) / OUTPUT_DIR
         result_path = output / RESULT_FILE
         if status.cancel_requested or state == ExecutionState.CANCELLED:
-            self._settle_cancelled(spec, status, result_path)
+            self._settle_cancelled(spec, status, result_path, state)
             return
-        if result_path.is_file():
+        if os.path.lexists(result_path) and not self._result_trusted(spec, state):
+            message = (f"The script job's runner stopped without finishing (the target reports "
+                       f"{state.value}), so the workbench did not accept the result file in "
+                       f"{output}, which the script could have written.")
+            if failure is not None:
+                message += " " + failure.message
+            self._fail(spec.job_id, failure.reason if failure else "engine_crashed", message)
+            return
+        if os.path.lexists(result_path):
             try:
                 result = read_job_result(result_path)
                 if result.job_id != spec.job_id:
-                    raise ValueError(f"the result names job {result.job_id}")
+                    raise ValueError("the result names another job")
             except Exception as exc:
                 self._fail(spec.job_id, "result_unreadable",
                            f"The result file {result_path} could not be read "
@@ -1388,12 +1397,23 @@ class JobManager:
                        f"The engine stopped without writing a result; see "
                        f"{output / 'container.log'}.")
 
-    def _settle_cancelled(self, spec: JobSpec, status: JobStatus, result_path: Path) -> None:
+    @staticmethod
+    def _result_trusted(spec: JobSpec, state: ExecutionState) -> bool:
+        """Whether a result file may be read for a job the target reports in `state`. A
+        script job's own code runs beside its runner and can write output/result.json and
+        then kill the runner, so its result counts only when the target saw the runner exit 0
+        or 2 (COMPLETED), or cannot say how it ended (GONE). A preset job runs only the
+        workbench's code, and its result is read whatever the target reports."""
+        return spec.script is None or state in (ExecutionState.COMPLETED, ExecutionState.GONE)
+
+    def _settle_cancelled(self, spec: JobSpec, status: JobStatus, result_path: Path,
+                          state: ExecutionState) -> None:
         """A job whose cancel was asked for settles from its result when the runner finished
         before the cancel was asked for (the cancel could not reach the target in time), and
         as cancelled otherwise."""
         asked = status.cancel_requested_at
-        if asked is not None and result_path.is_file():
+        if (asked is not None and self._result_trusted(spec, state)
+                and os.path.lexists(result_path)):
             try:
                 result = read_job_result(result_path)
             except Exception:

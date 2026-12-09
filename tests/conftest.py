@@ -404,11 +404,13 @@ class ApiEnv:
             headers["X-QCW-Actor"] = actor
         return headers
 
-    def browser(self):
+    def browser(self, issued_by_actor: str | None = None):
+        """A browser session; issued_by_actor names the actor label of the request whose
+        sign-in code made it."""
         from fastapi.testclient import TestClient
 
         creds = self.ctx.credentials
-        session = creds.redeem_code(creds.issue_code())
+        session = creds.redeem_code(creds.issue_code(issued_by_actor=issued_by_actor))
         # The same server-error setting as the command-line client, so a test that expects the
         # service's catch-all 500 sees it from either credential.
         browser = TestClient(self.client.app, base_url="http://127.0.0.1:8765",

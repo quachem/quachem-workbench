@@ -910,9 +910,14 @@ def test_qcw_open_at_a_console_in_non_interactive_mode_prints_the_restart_comman
         monkeypatch.setenv(name, value)
     monkeypatch.setattr(admin_cmds.webbrowser, "open", lambda url: True)
     result = runner.invoke(cli.app, args, input="y\n")
-    assert result.exit_code == 0, result.output
-    assert result.stdout.splitlines() == [_mismatch(other), *HINTS,
-                                          "opened the workbench window"]
+    if "claude-code" in args or "QCW_ACTOR" in env:
+        # The service refuses a sign-in code to a request with an actor label.
+        assert result.exit_code != 0 and "actor label" in result.stderr, result.output
+        assert result.stdout.splitlines() == [_mismatch(other), *HINTS]
+    else:
+        assert result.exit_code == 0, result.output
+        assert result.stdout.splitlines() == [_mismatch(other), *HINTS,
+                                              "opened the workbench window"]
 
 
 def test_qcw_open_at_a_console_asks_when_no_condition_for_non_interactive_mode_holds(

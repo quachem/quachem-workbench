@@ -18,7 +18,10 @@ from ..core.script_result import OutputFile
 
 CHUNK = 256 * 1024
 # O_NOFOLLOW where the system has it; elsewhere the lstat of every part stands alone.
-_OPEN_FLAGS = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
+# O_NONBLOCK, so a FIFO put in place after the lstat never blocks the open (the fstat check
+# below then refuses it).
+_OPEN_FLAGS = (os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+               | getattr(os, "O_BINARY", 0))
 CHANGED = ("has changed since the job finished: its size or SHA-256 differs from the result's "
            "record")
 

@@ -648,14 +648,25 @@ def service_stop(ctx: Ctx, who: Who) -> StopOut:
     return StopOut(stopping=True)
 
 
+BROWSER_CODE_WITH_ACTOR = ("A request with an actor label cannot sign a browser in, because the "
+                           "workbench window is the researcher's own. Run qcw open without an "
+                           "actor label (unset QCW_ACTOR).")
+
+
 @router.post("/auth/browser-code", response_model=BrowserCodeOut,
              responses=errors(403, 409, 507))
 def browser_code(ctx: Ctx, who: Who,
                  next_path: Annotated[str, Query(alias="next", max_length=2048,
                                                  pattern=r"^/([^/\\].*)?$")] = "/",
                  ) -> BrowserCodeOut:
+    """Write a one-time sign-in page for the browser and return its path. 403 for a request
+    with an actor label, because a browser session is the researcher's own: an agent that
+    holds the token never signs a browser in. A session keeps the actor label of the session
+    that asked for its code (SessionGrant), so a label is never lost on the way."""
+    if who.actor is not None:
+        raise HTTPException(403, BROWSER_CODE_WITH_ACTOR)
     try:
-        code = ctx.credentials.issue_code()
+        code = ctx.credentials.issue_code(issued_by_actor=who.session_issued_by_actor)
     except TooManyCodes as error:
         raise HTTPException(409, str(error)) from None
     try:
@@ -1425,10 +1436,12 @@ AGENT_APPROVAL_FORCED = ("The administrator of this computer requires the approv
 
 def _check_agent_approval_off(ctx: ApiContext, who: Caller) -> None:
     """Refuse to turn the approval of agent scripts off for any request but the researcher's
-    own in the workbench window: 403 for the token and for a request with an actor label, so an
-    agent never turns off the approval of its own scripts, and 409 while the policy file
+    own in the workbench window: 403 for the token, for a request with an actor label and for a
+    session signed in through a labelled request, so an agent-labelled request never turns off
+    the approval of scripts, and 409 while the policy file
     requires the approval."""
-    if who.scope != "browser" or who.actor is not None:
+    if (who.scope != "browser" or who.actor is not None
+            or who.session_issued_by_actor is not None):
         raise HTTPException(403, AGENT_APPROVAL_OFF_REFUSED)
     if ctx.policy.agent_script_approval:
         raise StateConflict(AGENT_APPROVAL_FORCED, "agent_script_approval_forced_by_policy")

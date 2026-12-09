@@ -526,6 +526,7 @@ def open_window(
     print_url: Annotated[bool, typer.Option("--print-url", help="Print the sign-in page's file "
                          "URL instead of opening a browser, for a browser started another way")
                          ] = False,
+    actor: ActorOption = None,
     as_json: JsonOption = False,
 ) -> None:
     # A service that is not running is started in the background through the same path as
@@ -535,7 +536,9 @@ def open_window(
     from .service_cmds import restart_in_background, stop_warning
     from .stale import offer_restart
 
-    client = common.service(None, as_json)
+    # The actor label goes with the request for the sign-in code, so the service refuses an
+    # agent's request (POST /auth/browser-code): the window is the researcher's own.
+    client = common.service(actor, as_json)
     started = bool(getattr(client, "started", False))
     if not started:
         service = api(as_json, lambda: client.get("/service"))

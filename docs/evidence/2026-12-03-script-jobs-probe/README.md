@@ -21,6 +21,14 @@ This probe checks the container behaviours that the script-job design relies on 
 
 Every check matched the expected outcome. The file that the container wrote to `output/` appeared in the host folder. The image contains an empty directory `/cache/cupy`; with no volume mounted, the read-only root makes it unwritable, and the script job sets `CUPY_CACHE_DIR` to `/tmp/qcw-cupy` so CuPy writes its kernels to the private tmpfs.
 
+## Hardening flags (2026-12-08)
+
+Script containers on Docker gained `--pids-limit 4096 --cap-drop ALL --security-opt no-new-privileges`. On this host (RTX 3070, `qcw-engine:0.4.0`), the following command compiled and ran a CuPy kernel and printed `45` with exit code 0, so a GPU script still works with these flags:
+
+```
+docker run --rm --gpus all --network none --read-only --tmpfs /tmp:rw,exec,size=8g --pids-limit 4096 --cap-drop ALL --security-opt no-new-privileges -e HOME=/tmp -e CUPY_CACHE_DIR=/tmp/qcw-cupy --entrypoint python qcw-engine:0.4.0 -c "import cupy; print(cupy.arange(10).sum())"
+```
+
 ## Apptainer and enroot
 
 The Slurm test cluster image (`qcw-slurmtest-node:23.11.4`, built from `container/slurm-test/Dockerfile`) has no Apptainer; `/usr/local/bin/apptainer` is a shim that records its arguments. The Apptainer and enroot checks are covered by command-string tests in Task 11 and Task 17. Task 11 taught the `apptainer` and `srun` shims the read-only bundle bind and the second `output` bind of a script job.

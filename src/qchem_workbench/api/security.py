@@ -34,6 +34,8 @@ class Caller:
     route: Literal["cli", "interface"]
     actor: str | None
     scope: Literal["cli", "browser"]
+    # For a browser session: the actor label of the request whose sign-in code made it.
+    session_issued_by_actor: str | None = None
 
 
 def _actor(request: Request) -> str | None:
@@ -54,11 +56,13 @@ def caller(request: Request) -> Caller:
         return Caller(route="cli", actor=actor, scope="cli")
     session = request.cookies.get(SESSION_COOKIE)
     key = request.headers.get(SESSION_KEY_HEADER)
-    if session and key and credentials.check_session(session, key):
+    grant = credentials.check_session_grant(session, key) if session and key else None
+    if grant is not None:
         if request.method not in SAFE_METHODS and request.headers.get("origin") is None:
             raise HTTPException(403, "a browser request that changes something must carry an "
                                      "Origin header")
-        return Caller(route="interface", actor=actor, scope="browser")
+        return Caller(route="interface", actor=actor, scope="browser",
+                      session_issued_by_actor=grant.issued_by_actor)
     raise HTTPException(401, "this request carries no valid credential; the command line reads "
                              "the token from the workbench's data folder, and the browser signs "
                              "in through qcw open and sends both the session cookie and the "

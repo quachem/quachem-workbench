@@ -337,7 +337,8 @@ The invariants suite holds one test per guarantee, named in plain English:
 - A job with an agent actor label never runs through an automation host.
 - The app runs only whitelisted commands on an automation host.
 - A script submitted with an actor label never starts before the researcher approves it.
-- An agent can never switch off the approval of its own scripts.
+- An agent-labelled request can never switch off the approval of scripts.
+- An agent-labelled request can never sign in a browser session.
 - While script jobs are switched off, no script job is accepted or started.
 - A script job's download serves only the files its result lists and never follows a link.
 - A script result is always shown with the label Computed by your script.

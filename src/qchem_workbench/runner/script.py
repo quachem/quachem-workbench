@@ -526,12 +526,27 @@ def run_script_bundle(bundle: JobBundle, image: EngineImage, bundle_dir: Path,
         return 1
     out.mkdir(exist_ok=True)
     _prepare_output(out)
+    written: list[tuple[int, int, int] | None] = []
     with _cancel_flag() as cancelled, _output_to(out / LOG_FILE):
-        return _run_script(bundle, image, bundle_dir, out, clock, cancelled)
+        try:
+            return _run_script(bundle, image, bundle_dir, out, clock, cancelled, written)
+        finally:
+            _remove_foreign_result(out, written)
+
+
+def _remove_foreign_result(out: Path, written: list[tuple[int, int, int] | None]) -> None:
+    """Remove output/result.json unless it is the file the runner wrote (its identity is in
+    `written`). Runs on every way out of the runner, a cancel and an error included, so a
+    result the script wrote before it stopped the runner is never left for the service."""
+    found = _identity(out / RESULT_FILE)
+    if found is not None and (not written or found != written[0]):
+        print("[qcw] removing output/result.json, which the runner did not write")
+        _remove(out / RESULT_FILE)
 
 
 def _run_script(bundle: JobBundle, image: EngineImage, bundle_dir: Path, out: Path,
-                clock: Callable[[], float], cancelled: threading.Event) -> int:
+                clock: Callable[[], float], cancelled: threading.Event,
+                written: list[tuple[int, int, int] | None]) -> int:
     script = bundle.script
     assert script is not None
     started = datetime.now(UTC)
@@ -613,6 +628,7 @@ def _run_script(bundle: JobBundle, image: EngineImage, bundle_dir: Path, out: Pa
             provenance=provenance,
         )
         write_result(out / RESULT_FILE, result)
+        written.append(_identity(out / RESULT_FILE))
     except Exception:
         traceback.print_exc()
         return 1

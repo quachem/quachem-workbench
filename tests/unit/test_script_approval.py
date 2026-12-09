@@ -4,8 +4,10 @@ policy file can force it on. These tests submit through the job manager that the
 context holds, which applies the script rules on every route; test_api_scripts.py checks the
 same rules through POST /submissions and the re-run route."""
 
-from pathlib import Path
+import sys
+from pathlib import Path, PureWindowsPath
 
+import pytest
 from conftest import script_request
 
 from qchem_workbench.jobs.approval import ApprovalLimits
@@ -162,11 +164,37 @@ def test_an_unreadable_policy_file_forces_approval_and_says_why(tmp_path):
 
 
 def test_the_policy_path_on_each_platform():
-    assert policy_path("win32", {"ProgramData": r"D:\Data"}) == Path(
-        r"D:\Data\Quachem\policy.json")
-    assert policy_path("darwin", {}) == Path("/Library/Application Support/Quachem/policy.json")
-    assert policy_path("linux", {}) == Path("/etc/quachem/policy.json")
-    assert policy_path("freebsd14", {}) == Path("/etc/quachem/policy.json")
+    assert policy_path("darwin") == Path("/Library/Application Support/Quachem/policy.json")
+    assert policy_path("linux") == Path("/etc/quachem/policy.json")
+    assert policy_path("freebsd14") == Path("/etc/quachem/policy.json")
+
+
+def test_the_windows_policy_path_comes_from_the_known_folder_and_ignores_the_environment(
+        monkeypatch):
+    from qchem_workbench.service import policy as policy_module
+
+    monkeypatch.setenv("ProgramData", r"D:\Elsewhere")
+    monkeypatch.setattr(policy_module, "known_program_data", lambda: r"E:\ProgramData")
+    assert PureWindowsPath(policy_path("win32")) == PureWindowsPath(
+        r"E:\ProgramData\Quachem\policy.json")
+
+
+def test_the_windows_policy_path_falls_back_to_c_programdata_without_the_known_folder_api(
+        monkeypatch):
+    from qchem_workbench.service import policy as policy_module
+
+    monkeypatch.setenv("ProgramData", r"D:\Elsewhere")
+    monkeypatch.setattr(policy_module, "known_program_data", lambda: None)
+    assert PureWindowsPath(policy_path("win32")) == PureWindowsPath(
+        r"C:\ProgramData\Quachem\policy.json")
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the known-folder API is Windows only")
+def test_the_known_folder_api_names_programdata_on_windows(monkeypatch):
+    from qchem_workbench.service.policy import known_program_data
+
+    monkeypatch.setenv("ProgramData", r"D:\Elsewhere")
+    assert known_program_data().lower().endswith("programdata")
 
 
 def test_the_service_reports_a_policy_file_it_could_not_use(api_env):

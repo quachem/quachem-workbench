@@ -920,6 +920,7 @@ def test_a_script_job_runs_with_a_read_only_bundle_a_writable_output_and_no_cach
         "--label", "qcw.gpu_device=none",
         "--label", "qcw.kind=script",
         "--read-only", "--tmpfs", "/tmp:rw,exec,size=8g",
+        "--pids-limit", "4096", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
         "-v", f"{tmp_path.resolve()}:/bundle:ro",
         "-v", f"{(tmp_path / 'output').resolve()}:/bundle/output",
         "--cpus", "8",

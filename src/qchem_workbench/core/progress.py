@@ -12,6 +12,7 @@ service share it.
 """
 
 import math
+import os
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -20,6 +21,8 @@ from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+
+from .safe_files import FileRefused, open_regular
 
 PROGRESS_FILE = "progress.jsonl"
 # The most a single read takes from the file. A job writes a few hundred bytes per step, so this
@@ -234,16 +237,21 @@ def read_progress_file(path: Path, offset: int,
     """The complete records after byte `offset` of a progress file, and the offset after the
     last complete line read. A last line without its newline is still being written and is
     left for the next read; a complete line that is not a valid record is skipped. A missing
-    file gives no records; a file shorter than the offset is read again from the start."""
+    file gives no records; a file shorter than the offset is read again from the start. A
+    script job can put anything at the file's name, so a link, a FIFO or another special file
+    gives no records and the read never blocks (core/safe_files.py)."""
     try:
-        with open(path, "rb") as fh:
-            size = fh.seek(0, 2)
-            if size < offset:
-                offset = 0
-            fh.seek(offset)
-            data = fh.read(max_bytes)
-    except FileNotFoundError:
+        fd = open_regular(Path(path))
+    except (FileNotFoundError, FileRefused):
         return [], 0
+    try:
+        size = os.fstat(fd).st_size
+        if size < offset:
+            offset = 0
+        os.lseek(fd, offset, os.SEEK_SET)
+        data = os.read(fd, max_bytes)
+    finally:
+        os.close(fd)
     return parse_progress(data, offset)
 
 
