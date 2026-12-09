@@ -59,8 +59,10 @@ from ..executors.arch import GPU_ARCHITECTURES_FROM_SOURCE, choose_variant, norm
 from ..executors.base import EngineUnavailable
 from ..executors.local import LocalDockerExecutor
 from ..executors.release_images import (
+    PULLED_FORMAT,
     VARIANTS,
     ReleaseRecordError,
+    check_pulled,
     check_record,
     download_record,
     find_image,
@@ -509,17 +511,12 @@ def _pull_engine(record: dict, arch: str, variant: str, tag: str, as_json: bool)
     typer.echo(f"downloading the {variant} image for {arch}: {image.tag_reference} "
                f"({image.manifest_digest})", err=True)
     _stream_docker(["docker", "pull", "--platform", image.platform, reference], as_json)
-    pulled = _docker_text(["image", "inspect", "--format", "{{.Id}} {{.Architecture}}",
-                           reference], as_json, f"docker image inspect {reference} failed")
-    image_id, _, pulled_arch = pulled.partition(" ")
-    if image_id != image.image_id:
-        _fail(f"The downloaded image's ID {image_id} differs from the image the release records "
-              f"({image.image_id}), so it was not tagged {tag}. Retry the download, or build "
-              "from source with: qcw engine build --from-source", EXIT_ENGINE, as_json)
-    if pulled_arch != arch:
-        _fail(f"The downloaded image is for {pulled_arch or 'an unknown architecture'}, and "
-              f"Docker on this computer runs {arch} images, so it was not tagged {tag}.",
-              EXIT_ENGINE, as_json)
+    pulled = _docker_text(["image", "inspect", "--format", PULLED_FORMAT, reference], as_json,
+                          f"docker image inspect {reference} failed")
+    try:
+        check_pulled(image, pulled, tag)
+    except ReleaseRecordError as exc:
+        _fail(str(exc), EXIT_ENGINE, as_json)
     _docker_text(["tag", reference, tag], as_json, f"docker tag {tag} failed")
     return reference
 

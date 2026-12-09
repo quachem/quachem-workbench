@@ -784,10 +784,11 @@ ENROOT_ENVIRONMENT = ("PATH=/opt/venv/bin:/usr/local/cuda/bin:/usr/bin:/bin\n"
 
 
 def local_docker(archive: bytes, saved: list | None = None, size: int | None = None,
-                 save_waits=None, env: list | None = None):
+                 save_waits=None, env: list | None = None, variant: str | None = None):
     """A stand-in for the local docker CLI: `image inspect` gives IMAGE_ID for --format
-    {{.Id}}, the image's size for --format {{.Size}} (len(archive) unless size is given) and
-    `env` (ENGINE_ENV by default) for --format {{json .Config.Env}}. `save -o FILE` and `export
+    {{.Id}}, the image's size for --format {{.Size}} (len(archive) unless size is given),
+    `env` (ENGINE_ENV by default) for --format {{json .Config.Env}} and `variant` (no value by
+    default) for the variant label. `save -o FILE` and `export
     -o FILE CONTAINER` write `archive` to FILE, as docker save and docker export do; `create`
     prints a container ID and `rm` succeeds. `saved` collects the archive paths and `calls` on
     the returned function every command. `run.popen` stands in for subprocess.Popen, which runs
@@ -795,6 +796,8 @@ def local_docker(archive: bytes, saved: list | None = None, size: int | None = N
     until the event is set or the process is killed."""
     import json
     import subprocess
+
+    from qchem_workbench.executors.arch import VARIANT_FORMAT
 
     class Popen:
         def __init__(self, args, **kwargs):
@@ -822,7 +825,8 @@ def local_docker(archive: bytes, saved: list | None = None, size: int | None = N
         run.calls.append(list(args))
         if args[1:3] == ["image", "inspect"]:
             out = {"{{.Id}}": IMAGE_ID,
-                   "{{json .Config.Env}}": json.dumps(ENGINE_ENV if env is None else env)
+                   "{{json .Config.Env}}": json.dumps(ENGINE_ENV if env is None else env),
+                   VARIANT_FORMAT: variant or "<no value>",
                    }.get(args[4], str(len(archive) if size is None else size))
             return subprocess.CompletedProcess(args, 0, stdout=out + "\n", stderr="")
         if args[1] == "create":

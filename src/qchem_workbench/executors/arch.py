@@ -55,3 +55,50 @@ def choose_variant(arch: str, has_nvidia_gpu: bool, setting: str = "auto",
         device = setting.removesuffix("-full")
     full = setting.endswith("-full") or bool(addons)
     return VariantChoice(f"{device}-full" if full else device, note)
+
+
+# The label every engine image carries with its variant, and the docker image inspect format
+# that reads it (an image without the label gives "<no value>").
+VARIANT_LABEL = "org.quachem.engine.variant"
+VARIANT_FORMAT = f'{{{{index .Config.Labels "{VARIANT_LABEL}"}}}}'
+# The add-on layers of the -full images, with their names in messages.
+ADDON_NAMES = {"qmmm": "QM/MM", "materials": "Materials"}
+# The add-on layers each job kind needs. Every current kind needs none; the QM/MM and Materials
+# job types add their entries when they land.
+JOB_LAYERS: dict[str, frozenset[str]] = {}
+
+
+def job_kind(bundle) -> str:
+    """The kind of job a bundle holds, which names its add-on needs in JOB_LAYERS."""
+    return str(bundle.calculation.task)
+
+
+def required_layers(kind: str) -> frozenset[str]:
+    """The add-on layers (qmmm, materials) a job of this kind needs."""
+    return JOB_LAYERS.get(kind, frozenset())
+
+
+def read_variant(text: str | None) -> str | None:
+    """The variant a label value names, or None for an image without the label."""
+    value = (text or "").strip()
+    return value if value in VARIANTS else None
+
+
+def variant_layers(variant: str) -> frozenset[str]:
+    return frozenset(ADDON_NAMES) if variant.endswith("-full") else frozenset()
+
+
+def full_variant(variant: str) -> str:
+    """The image of the same device with the add-on layers."""
+    return f"{variant.removesuffix('-full')}-full"
+
+
+def layers_message(layers: frozenset[str] | set[str], variant: str, whose: str) -> str:
+    """The start of the message for a job whose image lacks `layers`: "This job needs the QM/MM
+    layer, which <whose> engine image (cpu) does not have"."""
+    names = [ADDON_NAMES[layer] for layer in sorted(layers, key=list(ADDON_NAMES).index)]
+    if len(names) == 1:
+        return (f"This job needs the {names[0]} layer, which {whose} engine image ({variant}) "
+                "does not have")
+    return (f"This job needs the {' and '.join(names)} layers, which {whose} engine image "
+            f"({variant}) does not have")

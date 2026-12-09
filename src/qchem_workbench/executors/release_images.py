@@ -129,6 +129,26 @@ def find_image(record: dict, arch: str, variant: str) -> ReleaseImage:
         f"release publishes {listed}.")
 
 
+# The docker image inspect format whose output check_pulled reads.
+PULLED_FORMAT = "{{.Id}} {{.Architecture}}"
+
+
+def check_pulled(image: ReleaseImage, inspected: str, tag: str) -> None:
+    """Raise ReleaseRecordError unless a pulled image, as `docker image inspect --format
+    PULLED_FORMAT` reports it, has the ID and architecture the release records; `tag` is the
+    name it was to get."""
+    image_id, _, pulled_arch = inspected.strip().partition(" ")
+    if image_id != image.image_id:
+        raise ReleaseRecordError(
+            f"The downloaded image's ID {image_id} differs from the image the release records "
+            f"({image.image_id}), so it was not tagged {tag}. Retry the download, or build "
+            "from source with: qcw engine build --from-source")
+    if pulled_arch != image.arch:
+        raise ReleaseRecordError(
+            f"The downloaded image is for {pulled_arch or 'an unknown architecture'}, and "
+            f"Docker on this computer runs {image.arch} images, so it was not tagged {tag}.")
+
+
 def default_cache() -> Path:
     from ..service.home import resolve_home
 
@@ -171,3 +191,10 @@ def download_record(version: str, *, cache: Path | None = None,
     partial.write_text(json.dumps(record, indent=1), encoding="utf-8")
     os.replace(partial, cached)
     return record
+
+
+def this_release_record() -> dict:
+    """The release record of this workbench version, checked against its engine version."""
+    from .. import ENGINE_VERSION, __version__
+
+    return check_record(download_record(__version__), engine_version=ENGINE_VERSION)

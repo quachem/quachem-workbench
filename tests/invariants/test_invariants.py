@@ -1591,6 +1591,7 @@ def test_on_windows_no_child_process_of_the_service_opens_a_console_window():
                      ("remote/images.py", "_export_local"),
                      ("remote/images.py", "_image_environment"),
                      ("remote/images.py", "_local_image_id"),
+                     ("remote/images.py", "_local_variant"),
                      ("remote/images.py", "_write_local"),
                      ("runner/device.py", "probe_gpu_detailed"),
                      ("service/autostart.py", "apply_plan"),

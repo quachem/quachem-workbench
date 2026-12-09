@@ -41,6 +41,12 @@ write the image's root filesystem as one flat tar, which is uploaded as
 build job unpacks the tar on the node's local disk, empties etc/fstab, writes the environment to
 etc/environment and the image ID to /qcw-image, and packs it with mksquashfs.
 
+The variant of each image the provisioner puts on a target (its label
+org.quachem.engine.variant: cpu, gpu, cpu-full or gpu-full) is recorded by image ID in
+image-variants.json in the target's folder. Before a job is submitted, check_layers() refuses a
+job that needs add-on layers (QM/MM, Materials) the target's image lacks; an image whose variant
+is not recorded counts as the plain image of the target's device.
+
 A rebuild leaves the verified image in use: image-ready.json records the last SIF that a build
 recorded and checked, and jobs keep using it while a new build runs and after one fails, until
 a new build is recorded in its place. cancel() stops a build during its upload, cancels
@@ -68,7 +74,14 @@ from .. import DEFAULT_IMAGE
 from ..core.bundle import DIGEST_PATTERN, EngineImage
 from ..core.ids import new_id
 from ..core.processes import hidden_window_options
-from ..executors.base import EngineUnavailable, ExecutionState
+from ..executors.arch import (
+    VARIANT_FORMAT,
+    full_variant,
+    layers_message,
+    read_variant,
+    variant_layers,
+)
+from ..executors.base import EngineUnavailable, ExecutionState, SubmissionFailed
 from ..jobs.targets import LOCAL_IMAGE_PATTERN
 from ..storage.files import replace_text
 from ..storage.folders import utc_now
@@ -101,6 +114,7 @@ DISK_MARGIN_BYTES = 1 << 30
 # Provisional: the longest docker save the workbench waits for before it stops it.
 SAVE_TIMEOUT_SECONDS = 3600.0
 READY_STATE = "image-ready.json"
+VARIANTS_FILE = "image-variants.json"
 # The environment of an enroot image, written to its /etc/environment. Each value must be in
 # the plain word set, so nothing in it can be expanded; ENV_LINE_ERE is the same rule for grep -E
 # in the build job, which refuses the file again before using it.
@@ -259,6 +273,50 @@ def _load(hub, name) -> dict:
 
 def _save(hub, name, data: dict) -> None:
     _write(_cache_path(hub, name), json.dumps(data, indent=2))
+
+
+def _variants(hub, name: str) -> dict:
+    try:
+        data = json.loads(_read(hub.target_dir(name) / VARIANTS_FILE))
+    except (FileNotFoundError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def record_variant(hub, name: str, image_id: str, variant: str) -> None:
+    """Record the variant of the image with this ID, which the provisioner put on target name."""
+    with _FILES_LOCK:
+        _write(hub.target_dir(name) / VARIANTS_FILE,
+               json.dumps({**_variants(hub, name), image_id: variant}, indent=2))
+
+
+def image_variant(hub, name: str, image_id: str) -> str | None:
+    """The recorded variant of the image with this ID on target name, or None when the
+    workbench did not put it there or it has no variant label."""
+    return read_variant(_variants(hub, name).get(image_id))
+
+
+def _target_device(hub, name: str) -> str:
+    """gpu for a cluster whose jobs ask for GPUs or a workstation with GPUs, cpu otherwise."""
+    remote = hub.config(name).remote
+    if remote.slurm is not None:
+        return "gpu" if remote.slurm.gpus_per_job > 0 else "cpu"
+    facts = hub.facts(name)
+    return "gpu" if facts is not None and facts.gpus else "cpu"
+
+
+def check_layers(hub, name: str, image: EngineImage, layers: frozenset[str]) -> None:
+    """Raise SubmissionFailed, before anything reaches the target, when its engine image lacks
+    add-on layers a job needs."""
+    if not layers:
+        return
+    variant = image_variant(hub, name, image.digest) or _target_device(hub, name)
+    if layers <= variant_layers(variant):
+        return
+    lacking = layers_message(layers, variant, "the target's")
+    raise SubmissionFailed(f"{lacking}. "
+                           f"Get it with: qcw targets image build {name} "
+                           f"--variant {full_variant(variant)}")
 
 
 # One lock per target folder: the target-check thread and a scheduler pass may both ask for a
@@ -678,6 +736,12 @@ class ImageProvisioner:
                 f"{_gb(DISK_MARGIN_BYTES)} more free. The disk has {_gb(free)} free. Free some "
                 "space there and build the image again.")
 
+    def _local_variant(self, local_image: str) -> str | None:
+        inspect = self._run_local([self._docker, "image", "inspect", "--format", VARIANT_FORMAT,
+                                   local_image], capture_output=True, text=True,
+                                  **hidden_window_options())
+        return read_variant(inspect.stdout) if inspect.returncode == 0 else None
+
     def _local_image_id(self, local_image: str) -> str:
         inspect = self._run_local([self._docker, "image", "inspect", "--format", "{{.Id}}",
                                    local_image], capture_output=True, text=True,
@@ -809,6 +873,9 @@ class ImageProvisioner:
                                f"your interactive login to {host}, never the automation host; "
                                "connect from the workbench window.")
         image_id = self._local_image_id(local_image)
+        variant = self._local_variant(local_image)
+        if variant is not None:
+            record_variant(self.hub, name, image_id, variant)
         stem = image_id.removeprefix("sha256:")[:12]
         # Names this build's script, log, exit file and local export container.
         token = f"{stem}-{new_id().replace('-', '')[:8]}"
