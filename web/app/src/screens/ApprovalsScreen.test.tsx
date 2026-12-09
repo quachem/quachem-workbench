@@ -63,3 +63,18 @@ describe("a submission over the limits", () => {
     expect(jobs.map((j) => j.approval)).toEqual(["approved", "approved", "approved"]);
   });
 });
+
+describe("an agent's script waiting for approval", () => {
+  it("shows the whole script and its inputs above the job's row, and approves it", async () => {
+    const api = setup();
+    const { jobs: [job] } = api.submitScriptFromCommandLine("claude-code");
+    const text = await screen.findByLabelText("The script agent_check.py", {}, { timeout: 3000 });
+    expect(text.textContent).toContain('qcw.report_value("Answer", 42)');
+    expect(screen.getByTestId("script-review").textContent).toContain("Input filesNone");
+    const row = screen.getByText(job!.name, { selector: "a" }).closest("tr")!;
+    expect(screen.getByText(/1 job from one submission/).textContent).toContain("a script submitted by 'claude-code' always needs your approval");
+    const approve = within(row).getByRole("button", { name: `Approve ${job!.name}` });
+    await userEvent.setup().click(approve);
+    expect((await api.job(job!.job_id)).approval).toBe("approved");
+  });
+});

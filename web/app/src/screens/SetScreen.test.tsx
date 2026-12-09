@@ -118,3 +118,37 @@ describe("a job set's Export section", () => {
     expect(setPaper).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("a set of script jobs", () => {
+  it("shows one row per job and one column per reported label, with the trust label and no energy ranking", async () => {
+    const clock = { t: Date.parse("2026-11-24T09:00:00Z"), now() { return this.t; } };
+    const mock = new MockWorkbench({ clock });
+    const text = 'import qcw_script as qcw\n';
+    const { set_id } = await mock.submit({ project: "prj-teaching", input_toml: '[script]\nfile = "s.py"\n\n' +
+      '[[molecule]]\nname = "a"\nsmiles = "C"\n\n[[molecule]]\nname = "b"\nsmiles = "O"\n', script_files: { "s.py": btoa(text) },
+    files: {}, target: "stub", device: null, not_before: null, after: [], priority: 0, set_name: "two scripts" });
+    for (let i = 0; i < 4; i++) {
+      clock.t += 200_000;
+      mock.tick();
+    }
+    expect((await mock.set(set_id!)).jobs.map((j) => [j.state, j.kind])).toEqual([["finished", "script"], ["finished", "script"]]);
+    const comparison = vi.spyOn(mock, "setComparison");
+    const root = createRootRoute({ component: Outlet });
+    const page = createRoute({ getParentRoute: () => root, path: "/sets/$setId",
+      component: function Route() { return <SetScreen setId={page.useParams().setId} />; } });
+    const others = ["/jobs/$jobId", "/projects/$projectId", "/projects"].map((path) =>
+      createRoute({ getParentRoute: () => root, path, component: () => null }));
+    const router = createRouter({ routeTree: root.addChildren([page, ...others]),
+      history: createMemoryHistory({ initialEntries: [`/sets/${set_id}`] }) });
+    render(<ApiProvider api={mock}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <LiveProvider api={mock}><RouterProvider router={router} /></LiveProvider></QueryClientProvider></ApiProvider>);
+    const table = await screen.findByRole("table", { name: "Reported values of the set's scripts" });
+    await waitFor(() => expect(within(table).getAllByRole("columnheader").map((h) => h.textContent))
+      .toEqual(["Job", "State", "Stand-in energy (hartree)"]));
+    await waitFor(() => expect(within(table).getAllByRole("row").slice(1).map((r) => within(r).getAllByRole("cell")[2]!.textContent))
+      .toEqual(["-1.1700000000", "-1.1700000000"]));
+    expect(screen.getByTestId("trust-label").textContent).toBe("Computed by your script");
+    expect(screen.queryByRole("table", { name: /ranking/i })).toBeNull();
+    expect(comparison).not.toHaveBeenCalled();
+  });
+});

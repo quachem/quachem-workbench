@@ -1,4 +1,5 @@
-// A job set and, when its jobs are isomers, which of them is most stable (spec section 2, job 2).
+// A job set and, when its jobs are isomers, which of them is most stable (spec section 2, job 2). A set of
+// script jobs shows what its scripts reported in one table instead, and has no energy ranking.
 import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Download, Plus } from "lucide-react";
@@ -15,6 +16,8 @@ import type { EnergyUnit } from "../chem/units";
 import { Ranking, type RankBy } from "../sets/Ranking";
 import { SetSpectra, type SetResult } from "../sets/SetSpectra";
 import { SideBySide } from "../sets/SideBySide";
+import { ScriptSetTable } from "../sets/ScriptSetTable";
+import { TrustLabel } from "../results/ScriptResultView";
 import { GAS_PHASE } from "../format/labels";
 import { ErrorNote, StateBadge, StubNotice } from "../ui/Badges";
 import { ConfirmDialog } from "../ui/Dialog";
@@ -34,7 +37,11 @@ export function SetScreen({ setId }: { setId: string }) {
   useRememberProject(projectId);
   // The comparison is the service's (GET /sets/{set_id}/comparison); its key starts with "set", so
   // the live events that refresh the set refresh it too.
-  const comparison = useQuery({ queryKey: ["set", setId, "comparison"], queryFn: () => api.setComparison(setId) });
+  const isScripts = set.data?.kind === "script";
+  const comparison = useQuery({ queryKey: ["set", setId, "comparison"], queryFn: () => api.setComparison(setId),
+    enabled: set.data?.kind === "calculation" });
+  const scriptOuts = useQueries({ queries: jobs.map((j) => ({ queryKey: ["result", j.job_id, "script"],
+    queryFn: () => api.scriptResult(j.job_id), enabled: j.state === "finished" && j.result_available && j.kind === "script" })) });
   const outs = useQueries({ queries: jobs.map((j) => ({ queryKey: ["result", j.job_id],
     queryFn: () => api.result(j.job_id), enabled: j.state === "finished" && j.result_available && j.kind === "calculation" })) });
   const cancel = useMutation({ mutationFn: () => api.cancelSet(setId) });
@@ -58,15 +65,20 @@ export function SetScreen({ setId }: { setId: string }) {
       <PanelHead>
         <h1 id="set-title">{set.data?.name ?? "Job set"}</h1>
         <PanelActions>
-          <label className="flex items-center gap-2">Units <span className="w-32"><SelectBox value={unit} onValueChange={(value) => setUnit(value as EnergyUnit)}>
-            <SelectBoxItem value="kJ/mol">kJ/mol</SelectBoxItem><SelectBoxItem value="kcal/mol">kcal/mol</SelectBoxItem><SelectBoxItem value="eV">eV</SelectBoxItem></SelectBox></span></label>
+          {!isScripts && <label className="flex items-center gap-2">Units <span className="w-32"><SelectBox value={unit} onValueChange={(value) => setUnit(value as EnergyUnit)}>
+            <SelectBoxItem value="kJ/mol">kJ/mol</SelectBoxItem><SelectBoxItem value="kcal/mol">kcal/mol</SelectBoxItem><SelectBoxItem value="eV">eV</SelectBoxItem></SelectBox></span></label>}
           {projectId && <Button asChild variant="outline"><Link to="/submit" search={{ project: projectId }}><Plus />New job in this project</Link></Button>}
         </PanelActions>
       </PanelHead>
       {standIn && <StubNotice />}
       <ErrorNote error={comparison.error} />
-      <Hint>{GAS_PHASE} Relative energies of tautomers can change between the gas phase and solution.</Hint>
+      {isScripts ? <>
+        <TrustLabel notes={[...new Set(scriptOuts.flatMap((q) => q.data?.unvalidated_notes ?? []))]} />
+        {scriptOuts.some((q) => q.data?.stand_in) && <StubNotice />}
+        <ScriptSetTable jobs={jobs} results={scriptOuts.map((q) => q.data)} />
+      </> : <Hint>{GAS_PHASE} Relative energies of tautomers can change between the gas phase and solution.</Hint>}
     </Panel>
+    {!isScripts && <>
     {groups.map((g) => <Ranking key={g.level} group={g} unit={unit} by={by} onBy={setBy} />)}
     <SideBySide results={results} groups={groups} unit={unit} />
     <SetSpectra setId={setId} results={results} />
@@ -103,6 +115,7 @@ export function SetScreen({ setId }: { setId: string }) {
         <Button type="button" variant="outline" onClick={() => downloadText(`${name}-energies.csv`, csv(), "text/csv")}><Download />Download the energy table (CSV)</Button>
       </div>
     </Panel>
+    </>}
     <Panel aria-labelledby="set-jobs-title">
       <h2 id="set-jobs-title" className="mb-2">Jobs</h2>
       <ul className="my-2 flex flex-col gap-1.5">{jobs.map((j) => <li key={j.job_id} className="flex items-center gap-2"><Link to="/jobs/$jobId" params={{ jobId: j.job_id }}>{j.name}</Link> <StateBadge job={j} /></li>)}</ul>

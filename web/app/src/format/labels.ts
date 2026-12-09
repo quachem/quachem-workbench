@@ -146,10 +146,16 @@ export const TASK_LABEL: Record<NonNullable<JobOut["task"]>, string> = {
 export function jobCalculation(job: Pick<JobOut, "task" | "method_display" | "uv_vis_display">
   & Partial<Pick<JobOut, "script">>): string {
   // A script job has no task or method; it is named by its script.
-  if (job.task === null || job.method_display === null) return job.script ? `Script ${job.script.name}` : "Script";
+  if (job.task === null || job.method_display === null) return job.script ? `Script: ${job.script.name}` : "Script";
   const ground = `${TASK_LABEL[job.task]}, ${job.method_display}`;
   return job.uv_vis_display ? `${ground}; then ${job.uv_vis_display}` : ground;
 }
+
+/** What a job that started without the researcher's approval of its agent's script says about it
+ *  (JobOut.approval_skipped), on the job page and in the Jobs list. */
+export const APPROVAL_SKIPPED_TEXT: Record<NonNullable<JobOut["approval_skipped"]>, string> = {
+  agent_script_approval_off: "Ran without approval: you turned off approval of agent scripts",
+};
 
 /** True for a finished job whose result is not a minimum: it is never shown as plainly finished
  *  (spec section 4, "Error handling", and the section 7 invariant). */

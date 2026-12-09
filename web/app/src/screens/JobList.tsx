@@ -8,7 +8,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useApi } from "../app/api-context";
 import type { JobEntry, JobOut, SetSummaryOut } from "../api/types";
-import { jobCalculation, setStateText, submittedFrom } from "../format/labels";
+import { APPROVAL_SKIPPED_TEXT, jobCalculation, setStateText, submittedFrom } from "../format/labels";
 import { formatLocal } from "../format/time";
 import { LastChecked, StateBadge, StatusBadge, type StatusTone } from "../ui/Badges";
 import { ApprovalActions, awaitsApproval } from "../ui/ApprovalActions";
@@ -78,6 +78,7 @@ export function JobList({ entries, label, empty, expandFirst = false }: {
     { header: "State", cell: (r) => (r.kind === "set"
       ? <StatusBadge tone={setTone(r.set)} data-testid="set-state">{setStateText(r.set)}</StatusBadge>
       : <><StateBadge job={r.job} /><ProgressLine job={r.job} />
+        {r.job.approval_skipped && <span className="mt-1 block text-xs whitespace-normal text-muted-foreground">{APPROVAL_SKIPPED_TEXT[r.job.approval_skipped]}</span>}
         {awaitsApproval(r.job) && <ApprovalActions job={r.job} className="mt-1.5" />}</>) },
     { header: "Last checked", cell: (r) => (r.kind === "set" ? null : <LastChecked job={r.job} now={now} />) },
     { header: "Target", cell: (r) => (r.kind === "set" ? r.set.targets.join(", ") : r.job.target) },
