@@ -19,8 +19,8 @@ from .result import EnginePatch, GpuInfo
 # (pyscf/gpu4pyscf .github/workflows/pypi_wheel.yml, read 2026-11-23).
 MIN_COMPUTE_CAPABILITY = (7, 0)
 
-# The start of the probe's reason when the engine image was built without GPU4PySCF (the arm64
-# CPU image); no_gpu_reason() passes such a reason through unchanged.
+# The start of the probe's reason when the engine image has no GPU4PySCF (the cpu image);
+# no_gpu_reason() passes such a reason through unchanged.
 NO_GPU_SUPPORT = "this engine image has no GPU support"
 
 

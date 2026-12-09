@@ -1,18 +1,25 @@
 import json
 import sys
 
+import pytest
+
 from qchem_workbench.core.gpu import no_gpu_reason
 
-NO_GPU4PYSCF = "this engine image has no GPU support for aarch64; the GH200 image has"
+NO_GPU4PYSCF = "this engine image has no GPU support; GPU jobs need the gpu image"
 
 
-def test_the_probe_reports_no_gpu_with_the_reason_when_gpu4pyscf_is_missing(monkeypatch, capsys):
+@pytest.mark.parametrize(("machine", "reason"), [
+    ("x86_64", NO_GPU4PYSCF),
+    ("aarch64", NO_GPU4PYSCF + ", which is not published for arm64 yet"),
+])
+def test_the_probe_reports_no_gpu_and_names_the_gpu_image_when_gpu4pyscf_is_missing(
+        monkeypatch, capsys, machine, reason):
     from qchem_workbench.runner import gpuprobe
 
     monkeypatch.setitem(sys.modules, "gpu4pyscf", None)
-    monkeypatch.setattr(gpuprobe.platform, "machine", lambda: "aarch64")
+    monkeypatch.setattr(gpuprobe.platform, "machine", lambda: machine)
     gpuprobe.main()
-    assert json.loads(capsys.readouterr().out) == {"available": False, "reason": NO_GPU4PYSCF}
+    assert json.loads(capsys.readouterr().out) == {"available": False, "reason": reason}
 
 
 def test_the_reason_for_an_image_without_gpu4pyscf_is_passed_through_unchanged():

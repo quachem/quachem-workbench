@@ -2,8 +2,10 @@ import importlib.util
 import json
 import os
 import platform
+import re
 import subprocess
-from importlib.metadata import distribution, version
+import sys
+from importlib.metadata import PackageNotFoundError, distribution, version
 from pathlib import Path
 
 import pytest
@@ -12,8 +14,12 @@ from packaging.markers import Marker
 from .elf_calls import x86_64_calls_to
 
 ENGINE = Path(__file__).parents[2] / "container" / "engine"
-PINS = ENGINE / "requirements.txt"
-LOCK = ENGINE / "requirements.lock"
+# The image's variant (cpu or gpu), which the Dockerfile writes.
+VARIANT = Path("/opt/qcw/variant").read_text(encoding="utf-8").strip()
+# The pins and hashed locks of the layers this image holds; the engine-test image adds test.lock.
+PINS = [ENGINE / "requirements.txt", *([ENGINE / "gpu.txt"] if VARIANT == "gpu" else [])]
+LOCKS = [ENGINE / name for name in ("build.lock", "requirements.lock", "test.lock",
+                                    *(["gpu.lock"] if VARIANT == "gpu" else []))]
 # The pinned Ubuntu packages of this machine's image (scripts/apt-versions.sh).
 APT = ENGINE / {"x86_64": "apt-packages.txt",
                 "aarch64": "apt-packages-arm64.txt"}[platform.machine()]
@@ -42,24 +48,47 @@ def _locked(path: Path) -> dict[str, str]:
 
 
 def test_installed_engine_packages_match_the_pinned_versions():
-    for line in PINS.read_text().splitlines():
-        if found := _requirement(line):
-            name, pinned = found
-            assert version(name) == pinned, name
+    for pins in PINS:
+        for line in pins.read_text().splitlines():
+            if found := _requirement(line):
+                name, pinned = found
+                assert version(name) == pinned, name
 
 
-def test_installed_engine_packages_match_the_hashed_lock():
-    pins = _locked(LOCK)
-    assert len(pins) >= 20  # 24 on aarch64, which leaves out the GPU packages
+def test_installed_engine_packages_match_every_hashed_lock_of_the_image():
+    pins = {}
+    for lock in LOCKS:
+        pins.update(_locked(lock))
+    # The build, core and test locks name 32 packages for Linux; the gpu lock adds 5.
+    assert len(pins) == {"cpu": 32, "gpu": 37}[VARIANT]
     for name, locked in pins.items():
         assert version(name) == locked, name
 
 
-def test_every_requirement_in_the_engine_lock_carries_a_sha256_hash():
-    joined = LOCK.read_text(encoding="utf-8").replace("\\\n", " ")
+def test_the_cpu_image_installs_no_package_of_the_gpu_lock():
+    if VARIANT != "cpu":
+        pytest.skip("cpu image only")
+    lock = (ENGINE / "gpu.lock").read_text(encoding="utf-8")
+    names = re.findall(r"^([A-Za-z0-9_.-]+)==", lock, flags=re.MULTILINE)
+    assert len(names) == 5
+    for name in names:
+        with pytest.raises(PackageNotFoundError):
+            version(name)
+    for module in ("gpu4pyscf", "cupy"):
+        assert importlib.util.find_spec(module) is None, module
+
+
+def test_pip_check_finds_every_dependency_of_the_installed_packages():
+    found = subprocess.run([sys.executable, "-m", "pip", "check"], capture_output=True, text=True)
+    assert found.returncode == 0, found.stdout + found.stderr
+
+
+@pytest.mark.parametrize("lock", ["build.lock", "requirements.lock", "gpu.lock", "test.lock"])
+def test_every_requirement_in_an_engine_lock_carries_a_sha256_hash(lock):
+    joined = (ENGINE / lock).read_text(encoding="utf-8").replace("\\\n", " ")
     requirements = [line.strip() for line in joined.splitlines()
                     if line.strip() and not line.strip().startswith("#")]
-    assert len(requirements) >= 25
+    assert len(requirements) >= 5
     for line in requirements:
         assert "--hash=sha256:" in line, line
 
@@ -111,16 +140,14 @@ def test_home_and_the_cupy_cache_directory_are_writable():
 
 PATCH = ENGINE / "patches" / "libxc-host-memory-7.1.2.patch"
 RECORD = Path("/opt/qcw/engine-patches.json")
-# The image's variant (amd64-default or arm64-default), which the Dockerfile writes.
-VARIANT = Path("/opt/qcw/variant").read_text(encoding="utf-8").strip()
-has_libxc = pytest.mark.skipif(VARIANT == "arm64-default",
-                               reason="the arm64 CPU image has no GPU4PySCF and no Libxc")
+NO_LIBXC = "the cpu image has no GPU4PySCF and no Libxc"
+has_libxc = pytest.mark.skipif(VARIANT == "cpu", reason=NO_LIBXC)
 
 
 @pytest.fixture
 def libxc_so() -> Path:
-    if VARIANT == "arm64-default":
-        pytest.skip("the arm64 CPU image has no GPU4PySCF and no Libxc")
+    if VARIANT == "cpu":
+        pytest.skip(NO_LIBXC)
     return Path(distribution("pyscf").locate_file("")) / "gpu4pyscf/lib/deps/lib/libxc.so"
 
 
@@ -177,12 +204,12 @@ def test_the_image_keeps_libxc_licence_and_the_patches_applied_to_its_sources():
         "e99235ecd9c6fb19d8de9d105de7dfc588135441d637e5eb9210fe15d838feda")
 
 
-@pytest.mark.skipif(VARIANT != "arm64-default", reason="arm64 CPU image only")
-def test_the_arm64_cpu_image_has_no_gpu_packages_and_records_only_the_pyscf_patch():
-    for module in ("gpu4pyscf", "cupy"):
-        assert importlib.util.find_spec(module) is None, module
-    assert [e["name"] for e in _record()["patches"]] == ["pyscf-krylov-per-rhs-lindep"]
+def test_the_image_records_the_patches_of_the_layers_it_holds():
+    assert [e["name"] for e in _record()["patches"]] == {
+        "cpu": ["pyscf-krylov-per-rhs-lindep"],
+        "gpu": ["libxc-host-memory", "pyscf-krylov-per-rhs-lindep"],
+    }[VARIANT]
 
 
-def test_the_image_variant_matches_the_machine():
-    assert VARIANT.split("-")[0] == {"x86_64": "amd64", "aarch64": "arm64"}[platform.machine()]
+def test_the_gpu_image_is_built_for_x86_64_only():
+    assert VARIANT == "cpu" or platform.machine() == "x86_64"

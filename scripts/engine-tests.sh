@@ -6,9 +6,10 @@
 #
 # QCW_ENGINE_TEST_TAG names the image (default qcw-engine-test:dev). Give each worktree its own
 # tag so parallel worktrees never test each other's image.
-# QCW_ENGINE_PLATFORM (for example linux/arm64) builds and runs the image for that platform;
-# without it Docker uses this machine's. QCW_ENGINE_VARIANT (default) and QCW_ENGINE_BUILD_JOBS
-# (2, the parallel compile jobs) are passed to the build as ENGINE_VARIANT and BUILD_JOBS.
+# QCW_ENGINE_TARGET chooses the image under test: engine-gpu (the default on amd64) or
+# engine-cpu (the default on arm64, which has no gpu image yet). QCW_ENGINE_PLATFORM (for example
+# linux/arm64) builds and runs the image for that platform; without it Docker uses this
+# machine's. QCW_ENGINE_BUILD_JOBS (2) sets the parallel compile jobs of the build.
 # Runs from all worktrees on this machine take turns through one lock, because they share the
 # GPU and its memory. The lock is a directory under the system temporary folder; a run that
 # finds it held waits, and it reports which process holds it.
@@ -28,8 +29,12 @@ trap 'rm -rf "$lock"' EXIT
 
 platform_args=()
 if [ -n "${QCW_ENGINE_PLATFORM:-}" ]; then platform_args=(--platform "$QCW_ENGINE_PLATFORM"); fi
+case "${QCW_ENGINE_PLATFORM:-$(docker version --format '{{.Server.Arch}}')}" in
+  *arm64*|*aarch64*) target="${QCW_ENGINE_TARGET:-engine-cpu}" ;;
+  *) target="${QCW_ENGINE_TARGET:-engine-gpu}" ;;
+esac
 docker build -f container/engine/Dockerfile --target engine-test -t "$tag" "${platform_args[@]}" \
-  --build-arg ENGINE_VARIANT="${QCW_ENGINE_VARIANT:-default}" \
+  --build-arg ENGINE_TARGET="$target" \
   --build-arg BUILD_JOBS="${QCW_ENGINE_BUILD_JOBS:-2}" .
 gpu_args=()
 if command -v nvidia-smi >/dev/null 2>&1; then gpu_args=(--gpus all); fi

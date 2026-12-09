@@ -29,7 +29,9 @@ folder (cli/stale.py). Every command accepts --actor and --no-input, before or a
 """
 
 import json
+import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -443,8 +445,26 @@ def methods(as_json: Annotated[bool, typer.Option("--json", help="Print JSON (sc
                "--json lists them with their dielectric constants.")
 
 
-@engine_app.command("build", help="Build the engine image from this source checkout. "
-                    "Docker's build output goes to stderr.")
+def _machine() -> str:
+    """This computer's architecture, read the way platform.machine() reads it, without the
+    subprocess that platform.uname() can start on Windows."""
+    if sys.platform == "win32":
+        return (os.environ.get("PROCESSOR_ARCHITEW6432")
+                or os.environ.get("PROCESSOR_ARCHITECTURE", ""))
+    return os.uname().machine
+
+
+def _engine_build_target() -> str:
+    """The image this computer can use: the gpu image on x86-64 with an NVIDIA GPU (found, as the
+    local executor finds it, by nvidia-smi), and the cpu image otherwise, because the gpu image
+    is built for x86-64 only."""
+    x86_64 = _machine().lower() in ("x86_64", "amd64")
+    return "engine-gpu" if x86_64 and shutil.which("nvidia-smi") else "engine-cpu"
+
+
+@engine_app.command("build", help="Build the engine image from this source checkout: the gpu "
+                    "image on an x86-64 computer with an NVIDIA GPU, and the cpu image "
+                    "otherwise. Docker's build output goes to stderr.")
 def engine_build(
     tag: Annotated[str, typer.Option()] = DEFAULT_IMAGE,
     as_json: Annotated[bool, typer.Option("--json", help="Print JSON (schema "
@@ -456,7 +476,9 @@ def engine_build(
     dockerfile = REPO_ROOT / "container" / "engine" / "Dockerfile"
     if not dockerfile.is_file():
         _fail("engine build needs a source checkout of Quachem Workbench", EXIT_ENGINE, as_json)
-    command = ["docker", "build", "-f", str(dockerfile), "--target", "engine", "-t", tag,
+    target = _engine_build_target()
+    typer.echo(f"building the {target.removeprefix('engine-')} image", err=True)
+    command = ["docker", "build", "-f", str(dockerfile), "--target", target, "-t", tag,
                "--build-arg", f"BUILD_JOBS={jobs}", str(REPO_ROOT)]
     step = "starting the build"
     try:

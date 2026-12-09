@@ -35,7 +35,7 @@ You can, and it will write a PySCF input or an sbatch script in seconds. Quachem
 The workbench is an early preview that installs from source, and [Getting started](https://quachem.org/docs/getting-started/) gives the steps. The verified setup is Windows 11 with Git Bash, Docker Desktop (WSL2 backend) and an NVIDIA GPU; the host needs no C compiler, because all engine work runs in the engine container.
 
 - Install the app with `uv sync --extra app`; if `uv` is not on the path, run each command as `python -m uv` instead.
-- Build the engine image with `uv run qcw engine build`. The first build compiles Libxc and takes about half an hour, and later builds reuse the cached stage.
+- Build the engine image with `uv run qcw engine build`. On an x86-64 computer with an NVIDIA GPU it builds the gpu image, whose first build compiles Libxc and takes about half an hour; later builds reuse the cached stage. Other computers get the cpu image.
 - Start the workbench with `uv run qcw start`, which runs the service in the terminal and opens the browser signed in. Ctrl+C stops it.
 - Try the app without the engine with `uv run qcw start --demo`, whose `stub` target writes labelled stand-in results and runs no calculation.
 - Run the example job from the command line with `uv run qcw run examples/water-opt-freq.toml`, and add `--json` for machine-readable output.

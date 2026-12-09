@@ -21,12 +21,13 @@ def _patches() -> dict:
 
 
 def main() -> None:
-    # An image without GPU4PySCF (the arm64 CPU image) cannot run GPU jobs whatever GPU the
-    # machine has. find_spec looks for the package without importing it, because the import
-    # starts CUDA.
+    # The cpu image has no GPU4PySCF, so it cannot run GPU jobs whatever GPU the machine has.
+    # find_spec looks for the package without importing it, because the import starts CUDA.
     if importlib.util.find_spec("gpu4pyscf") is None:
-        print(json.dumps({"available": False, "reason": f"{NO_GPU_SUPPORT} for "
-                          f"{platform.machine()}; the GH200 image has"}))
+        reason = f"{NO_GPU_SUPPORT}; GPU jobs need the gpu image"
+        if platform.machine() == "aarch64":
+            reason += ", which is not published for arm64 yet"
+        print(json.dumps({"available": False, "reason": reason}))
         return
     try:
         import cupy as cp

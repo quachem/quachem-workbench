@@ -242,6 +242,27 @@ def test_the_engine_build_passes_the_compile_jobs_to_docker(monkeypatch, fake, a
     assert commands[0][at - 1] == "--build-arg"
 
 
+@pytest.mark.parametrize(("machine", "nvidia_smi", "target"), [
+    ("x86_64", "/usr/bin/nvidia-smi", "engine-gpu"),
+    ("AMD64", "C:/Windows/System32/nvidia-smi.exe", "engine-gpu"),
+    ("x86_64", None, "engine-cpu"),
+    ("aarch64", "/usr/bin/nvidia-smi", "engine-cpu"),
+    ("arm64", None, "engine-cpu"),
+])
+def test_the_engine_build_chooses_the_gpu_image_only_on_x86_64_with_an_nvidia_gpu(
+        monkeypatch, fake, machine, nvidia_smi, target):
+    commands = []
+
+    def popen(command, *a, **k):
+        commands.append(command)
+        return _FakeBuild([], 0)
+    monkeypatch.setattr(cli.subprocess, "Popen", popen)
+    monkeypatch.setattr(cli, "_machine", lambda: machine)
+    monkeypatch.setattr(cli.shutil, "which", lambda name: nvidia_smi)
+    assert runner.invoke(cli.app, ["engine", "build", "--json"]).exit_code == 0
+    assert commands[0][commands[0].index("--target") + 1] == target
+
+
 def test_the_engine_build_refuses_fewer_than_one_compile_job():
     assert runner.invoke(cli.app, ["engine", "build", "--jobs", "0"]).exit_code == 2
 

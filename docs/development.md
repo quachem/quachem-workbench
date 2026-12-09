@@ -11,13 +11,13 @@ These are the commands for developing and testing Quachem Workbench. The setup i
 
 ## Engine image
 
-- Build the engine image with `uv run qcw engine build`.
+- Build the engine image with `uv run qcw engine build`. It builds the gpu image (`engine-gpu` in `container/engine/Dockerfile`) on an x86-64 computer with an NVIDIA GPU and the cpu image (`engine-cpu`) otherwise.
 - The engine image builds its own Libxc: Libxc 7.1.2 with gpu4pyscf's prune patch and the workbench's host-memory patch (`container/engine/patches/`), so GPU jobs under WSL2 run without synchronous kernel launches (docs/decisions.md, "The engine image builds Libxc with the host-memory patch").
-- The first engine build compiles Libxc for five CUDA architectures and takes about half an hour; later builds reuse the cached stage.
+- The first gpu image build compiles Libxc for five CUDA architectures and takes about half an hour; later builds reuse the cached stage.
 - `uv run qcw engine info` shows the GPU, the launch mode and the patches the image records. On a machine that runs the engine image directly (a cloud GPU host, for example), `docker run --rm --gpus all <image> engine-info` prints the same GPU fields as one JSON document, because the image holds the runner and not the command line.
-- Run the engine tests inside the container with `bash scripts/engine-tests.sh`.
+- Run the engine tests inside the container with `bash scripts/engine-tests.sh`. It tests the gpu image on amd64 and the cpu image on arm64; set `QCW_ENGINE_TARGET=engine-cpu` to test the cpu image on amd64, with `-m "not gpu"`.
 - Run the Docker integration test against the production image with `QCW_DOCKER_TESTS=1 uv run pytest tests/docker -v`.
-- After a change to `container/engine/requirements.txt`, recompile the engine lock for x86-64 and aarch64 with `python -m uv pip compile container/engine/requirements.txt --universal --generate-hashes --python-version 3.12 --no-header -o container/engine/requirements.lock`. The GPU packages carry the marker `platform_machine == "x86_64"`, and `tests/invariants/test_engine_lock_platforms.py` checks that only they are left out of the aarch64 install.
+- After a change to `container/engine/requirements.txt` or `gpu.txt`, recompile the core and GPU locks for x86-64 and aarch64 with `bash scripts/engine-locks.sh`. The GPU lock leaves out every package the core installs, because the GPU layer is copied into the core's site-packages, and `tests/invariants/test_engine_lock_platforms.py` checks that the core lock installs on both architectures and that the GPU packages carry the marker `platform_machine == "x86_64"`.
 - Regenerate the basis-set coverage file after any change to the engine pins with `bash scripts/basis-coverage.sh`.
 
 ## Running jobs and the service
