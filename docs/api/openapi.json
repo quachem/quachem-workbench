@@ -1890,6 +1890,14 @@
             "title": "Molecule Hash",
             "type": "string"
           },
+          "retries": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ExcitedStatesRetry"
+            },
+            "title": "Retries",
+            "type": "array"
+          },
           "solvation": {
             "anyOf": [
               {
@@ -1940,6 +1948,52 @@
           "gpu_mode"
         ],
         "title": "ExcitedStates",
+        "type": "object"
+      },
+      "ExcitedStatesRetry": {
+        "additionalProperties": false,
+        "description": "One more run of a spin's excited states after a reported state did not converge\n(runner/excited.py; docs/decisions.md, \"Retrying unconverged excited states\").",
+        "properties": {
+          "converged": {
+            "description": "True when every reported state converged.",
+            "title": "Converged",
+            "type": "boolean"
+          },
+          "max_cycle": {
+            "description": "The Davidson iterations this run allowed.",
+            "minimum": 1.0,
+            "title": "Max Cycle",
+            "type": "integer"
+          },
+          "spin": {
+            "enum": [
+              "singlet",
+              "triplet"
+            ],
+            "title": "Spin",
+            "type": "string"
+          },
+          "states_computed": {
+            "description": "The roots this run computed.",
+            "minimum": 1.0,
+            "title": "States Computed",
+            "type": "integer"
+          },
+          "unconverged_states": {
+            "description": "Reported states that still did not converge in this run.",
+            "minimum": 0.0,
+            "title": "Unconverged States",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "spin",
+          "max_cycle",
+          "states_computed",
+          "unconverged_states",
+          "converged"
+        ],
+        "title": "ExcitedStatesRetry",
         "type": "object"
       },
       "ExportOut": {

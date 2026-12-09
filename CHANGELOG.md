@@ -13,6 +13,7 @@ Each release has one entry, newest first, written from its GitHub release notes.
 - A compute target can let several GPU jobs share one GPU: `qcw targets set local --jobs-per-gpu 3`, or "GPU jobs per GPU" on the targets page. Small molecules leave a large GPU mostly idle, so this runs more of them at once. Tests: `tests/unit/test_scheduler.py`, `tests/unit/test_manager_tick.py` and `tests/invariants/test_invariants.py`.
 - `python -m qchem_workbench.validation run --parallel N` runs N validation jobs at once on one computer, with the CPU threads divided among them, and gives the same results as a run one job at a time. The results record each job's time and the wall-clock time. Tests: `tests/validation/test_parallel.py` and `tests/validation/test_service.py`.
 - The time and GPU memory of the UV-Vis step for molecules of 10, 21 and 34 atoms on the RTX 3070 and on the CPU are recorded in `docs/evidence/2026-11-28-uv-vis-benchmark`.
+- When a UV-Vis state does not converge within the step's Davidson iterations, the step runs that spin again with three times the iterations (300 by default) and, if a state still does not converge, with five more roots as well, and reports only the requested states. The result records each retry, and its warnings say in plain words that the step ran again and how it ended, on the job page, in `qcw jobs result` and in the download for a paper. Tests: `tests/unit/test_runner_excited.py` and `tests/unit/test_methods_text.py`.
 
 ### Fixes
 

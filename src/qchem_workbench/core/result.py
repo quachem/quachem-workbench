@@ -293,6 +293,20 @@ class Solvation(BaseModel):
     equilibrium: Literal["non-equilibrium"]
 
 
+class ExcitedStatesRetry(BaseModel):
+    """One more run of a spin's excited states after a reported state did not converge
+    (runner/excited.py; docs/decisions.md, "Retrying unconverged excited states")."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    spin: Literal["singlet", "triplet"]
+    max_cycle: int = Field(ge=1, description="The Davidson iterations this run allowed.")
+    states_computed: int = Field(ge=1, description="The roots this run computed.")
+    unconverged_states: int = Field(ge=0, description=(
+        "Reported states that still did not converge in this run."))
+    converged: bool = Field(description="True when every reported state converged.")
+
+
 class ExcitedStates(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -313,6 +327,9 @@ class ExcitedStates(BaseModel):
     device_reason: str
     gpu: GpuInfo | None
     gpu_mode: Literal["normal", "synchronous"] | None
+    # The extra runs after a reported state did not converge, in order; () when the first run
+    # converged. Left out of result.json when empty, so such results keep their earlier form.
+    retries: tuple[ExcitedStatesRetry, ...] = Field(default=(), exclude_if=lambda v: not v)
 
 
 UV_VIS_FAILED_LINE = ("The UV-Vis step of this job failed; the ground-state results are complete "
