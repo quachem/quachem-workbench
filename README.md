@@ -32,14 +32,49 @@ You can, and it will write a PySCF input or an sbatch script in seconds. Quachem
 
 ## Install and run
 
-The workbench is an early preview that installs from source, and [Getting started](https://quachem.org/docs/getting-started/) gives the steps. It runs on Windows, Linux and Macs with an Intel or Apple silicon processor, with the engine in Docker, and the host needs no C compiler, because all engine work runs in the engine container. GPU jobs need an NVIDIA GPU on an x86-64 computer, and the verified GPU setup is Windows 11 with Git Bash, Docker Desktop (WSL2 backend) and an RTX 3070. On arm64 computers, such as Apple silicon Macs, jobs run on the CPU until GPU support for arm64 (NVIDIA GH200) is added. Continuous integration runs the host tests on Windows, macOS and Linux, and builds the engine images and runs the engine tests that need no GPU on amd64 and arm64 Linux runners (`.github/workflows/engine-image.yml`). A real job on an Apple silicon Mac is listed in docs/evidence/arm64-engine-manual-checks.md and has not run yet.
+The workbench is an early preview. You install the app from its source code, and one command downloads the ready-built calculation engine for your computer, so you don't build the engine yourself. [Getting started](https://quachem.org/docs/getting-started/) has the full steps.
 
-- Install the app with `uv sync --extra app`; if `uv` is not on the path, run each command as `python -m uv` instead.
-- Get the engine image with `uv run qcw engine build`, which downloads the image that the release publishes on the GitHub Container Registry for this computer and checks its image ID against the release record: the gpu image on an x86-64 computer with an NVIDIA GPU, and the cpu image otherwise. When a job needs the QM/MM or Materials add-ons, the workbench downloads the cpu-full or gpu-full image by itself. A version without published images, such as a checkout between releases, builds the image with `uv run qcw engine build --from-source`, whose first gpu build compiles Libxc.
-- Start the workbench with `uv run qcw start`, which runs the service in the terminal and opens the browser signed in. Ctrl+C stops it.
-- Try the app without the engine with `uv run qcw start --demo`, whose `stub` target writes labelled stand-in results and runs no calculation.
-- Run the example job from the command line with `uv run qcw run examples/water-opt-freq.toml`, and add `--json` for machine-readable output.
-- Agents and scripts start with `uv run qcw guide`, which covers the workflows, JSON output, exit codes, approvals and actor labels.
+### What you need
+
+- [Git](https://git-scm.com/), Python 3.12 or later with [uv](https://docs.astral.sh/uv/), and [Node.js](https://nodejs.org/) 24 or later.
+- [Docker](https://www.docker.com/), which runs the engine. On Windows this is Docker Desktop with the WSL2 backend, and you run the commands below in Git Bash.
+- An NVIDIA GPU on an Intel or AMD computer is optional. Without one, and on arm64 computers such as Apple silicon Macs, jobs run on the CPU.
+
+You don't need a C compiler, because all compiled engine code runs inside the engine container.
+
+### Install
+
+```sh
+git clone https://github.com/quachem/quachem-workbench.git
+cd quachem-workbench
+git checkout "$(git describe --tags --abbrev=0)"   # the latest release
+uv sync --extra app                                  # the app and its Python packages
+(cd web && npm ci && npm run build)                  # the browser interface
+uv run qcw engine build                              # download the engine image
+```
+
+- `qcw engine build` downloads the engine image that the release publishes on the GitHub Container Registry (`ghcr.io/quachem/engine`): the gpu image on an Intel or AMD computer with an NVIDIA GPU, and the cpu image otherwise. It checks the image ID against the release record, and `uv run qcw engine info` shows the image and the GPU the engine can use.
+- When a job needs the QM/MM or Materials add-ons, the workbench downloads the larger cpu-full or gpu-full image by itself.
+- If your shell can't find `uv`, run each command as `python -m uv` instead.
+- A checkout between releases has no published image, and `uv run qcw engine build --from-source` builds one, which takes about half an hour the first time.
+
+### Run
+
+- `uv run qcw start` starts the workbench and opens it in your browser, signed in. Leave the terminal open, and press Ctrl+C there to stop it. `uv run qcw open` reopens a closed tab.
+- `uv run qcw start --demo` adds a `stub` target that returns labelled stand-in results without running a calculation, so you can learn the screens before the engine image is downloaded.
+- Each GPU job uses at most a share of the GPU's memory, 6 GB on an 8 GB card by default, so the desktop stays usable. `uv run qcw targets set local --gpu-memory 4` changes the share (in GB).
+
+### Use
+
+- **In the browser:** on the New job form, draw, paste or look up a molecule, choose a calculation and a method, choose where it runs, and submit. The Jobs page shows the queue, and each result page has the energies, spectra, structure, a methods paragraph and the provenance. [Your first calculation](https://quachem.org/docs/first-calculation/) walks through one job.
+- **From the command line:** `uv run qcw run examples/water-opt-freq.toml` submits the example job, waits for it and prints the results, and `--json` gives machine-readable output. `uv run qcw jobs list` and `uv run qcw jobs result JOB_ID` read jobs afterwards.
+- **Your own PySCF script:** `uv run qcw run examples/script-single-point/job.toml` runs a short script as a job, and [Your own PySCF scripts](https://quachem.org/docs/script-jobs/) explains the format.
+- **On a workstation or cluster:** `uv run qcw targets add-ssh` and `uv run qcw targets add-slurm` add a remote target, and docs/guides/remote-targets.md covers the setup.
+- **For agents and scripts:** `uv run qcw guide` covers the workflows, JSON output, exit codes, approvals and actor labels.
+
+### Platforms
+
+The project has verified these steps on Windows 11 with Docker Desktop and an RTX 3070. Continuous integration runs the host tests on Windows, macOS and Linux, and builds the engine images and runs the engine tests that need no GPU on amd64 and arm64 Linux. Nobody has yet followed the steps by hand on Linux or macOS, and a real job on an Apple silicon Mac is listed in docs/evidence/arm64-engine-manual-checks.md and has not run yet.
 
 ## What works today
 
