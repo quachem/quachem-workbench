@@ -365,7 +365,7 @@ def head_status(url: str) -> int | None:
         request = urllib.request.Request(url, method=method,
                                          headers={"User-Agent": "engine-sources-check"})
         try:
-            with urllib.request.urlopen(request, timeout=60) as response:
+            with urllib.request.urlopen(request, timeout=30) as response:
                 return response.status
         except urllib.error.HTTPError as error:
             if error.code != 405 or method == "GET":  # 405: the server refuses HEAD
@@ -376,10 +376,13 @@ def head_status(url: str) -> int | None:
 
 
 def check_links(urls: list[str], status: Callable[[str], int | None] = head_status,
-                waits=WAITS) -> tuple[list[str], list[str]]:
-    """(failures, warnings): a 4xx fails, a 5xx or no answer after the retries warns."""
-    failures, warnings = [], []
-    for url in urls:
+                waits=WAITS, workers: int = 16) -> tuple[list[str], list[str]]:
+    """(failures, warnings): a 4xx fails, a 5xx or no answer after the retries warns. The links
+    are checked in parallel, because each one that the snapshot service answers with 5xx waits
+    through every retry, and one at a time that took hours in CI."""
+
+    def check(url: str) -> tuple[str | None, str | None]:
+        code = None
         for wait in waits:
             code = status(url)
             if code is not None and code < 500:
@@ -387,11 +390,14 @@ def check_links(urls: list[str], status: Callable[[str], int | None] = head_stat
             if wait:
                 time.sleep(wait)
         if code is not None and 400 <= code < 500:
-            failures.append(f"{url}: HTTP {code}")
-        elif code is None or code >= 500:
-            warnings.append(f"{url}: {'no answer' if code is None else f'HTTP {code}'} "
-                            "after retries")
-    return failures, warnings
+            return f"{url}: HTTP {code}", None
+        if code is None or code >= 500:
+            return None, f"{url}: {'no answer' if code is None else f'HTTP {code}'} after retries"
+        return None, None
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        results = list(pool.map(check, urls))
+    return ([f for f, _ in results if f], [w for _, w in results if w])
 
 
 Package = tuple[str, str, str, str, str]  # name, version, source, source version, maintainer

@@ -457,3 +457,10 @@ def test_writing_the_base_lists_keeps_each_known_dsc_and_reports_the_ones_still_
     assert all("/pam/" in url for url in asked)
     assert "source-debs-base.txt: gpu-amd64 libpam0g=1.5.3-5ubuntu5.1build1 has no .dsc for " \
         "pam=1.5.3-5ubuntu5.1" in script.problems(root)
+
+
+def test_the_online_check_reports_results_in_the_order_of_the_links_when_run_in_parallel():
+    codes = {f"https://example.org/{i}": (404 if i % 3 == 0 else 200) for i in range(20)}
+    failures, warnings = _script().check_links(list(codes), codes.get, waits=(0,), workers=8)
+    assert failures == [f"https://example.org/{i}: HTTP 404" for i in range(0, 20, 3)]
+    assert warnings == []
