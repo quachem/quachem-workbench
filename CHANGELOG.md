@@ -2,34 +2,44 @@
 
 Each release has one entry, newest first, written from its GitHub release notes. The steps for a release are in [RELEASING.md](RELEASING.md).
 
-## Unreleased
+## 0.7.0 (early preview)
+
+Quachem Workbench 0.7.0 runs your own PySCF scripts as jobs, runs r2SCAN-3c on the GPU, limits each GPU job to a share of the GPU's memory, and publishes the engine images for x86-64 and arm64 on the GitHub Container Registry. It needs a new engine image: run `qcw engine build`. [Release notes on GitHub](https://github.com/quachem/quachem-workbench/releases/tag/v0.7.0).
 
 ### What changed
 
-- You can run your own PySCF script as a job from the New job form (a CodeMirror editor with four starter templates), a job file's `[script]` table or `POST /submissions`. The script runs in the engine image with no network, a read-only job folder and a time limit, reports energies, structures and values through the `qcw_script` helper, and its result lists its output files and records the script's SHA-256 and every installed package. Every script result carries the label "Computed by your script" and the note "Your own scripts are unvalidated. Please check your work." Guide: `docs/guides/script-jobs.md`. Tests: `tests/unit/test_runner_script.py`, `tests/unit/test_api_scripts.py`, `tests/unit/test_cli_scripts.py`, `tests/unit/test_jobscript.py` and `tests/invariants/test_invariants.py`.
-- Every script an agent submits waits for your approval, and the approval shows the whole script. You can turn that off in Settings or with "Don't ask again for scripts from my agents" beside Approve; a request with an actor label cannot turn it off. Settings can also switch script jobs off, and an administrator's policy file can switch them off or require the approval. Tests: `tests/unit/test_script_approval.py`, `tests/unit/test_script_switch.py` and `web/app/src/screens/ApprovalsScreen.test.tsx`.
-- `qcw jobs result`, `qcw jobs files`, `qcw jobs script` and `qcw scripts templates` read a script job's values, files and script and the templates, each with `--json`.
-- The engine image builds for arm64 as well as x86-64, so the workbench runs jobs on the CPU on arm64 computers such as Apple silicon Macs. GPU jobs still need an NVIDIA GPU on x86-64. Tests: the CPU engine tests on GitHub's amd64 and arm64 runners (`.github/workflows/engine-image.yml`).
-- The engine is built as four layered images: cpu, gpu, and cpu-full and gpu-full with the QM/MM and Materials add-ons. Every image of one architecture shares the same core layer with PySCF. Tests: `tests/engine/test_engine_image.py` and the shared-layer check in `.github/workflows/engine-image.yml`.
-- Each release publishes the engine images on the GitHub Container Registry and attaches their record, `engine-images.json`. `qcw engine build` downloads the image for this computer by digest and checks its image ID, and `qcw engine build --from-source` builds it from a checkout. Tests: `tests/unit/test_release_images.py` and `tests/unit/test_engine_build_pull.py`.
-- Remote targets download the engine image from the registry where they can (Docker pull, Apptainer pull, or an enroot build job that downloads the layers), and fall back to the upload from this computer. `--image-variant` on `qcw targets add-ssh` and `add-slurm`, and `--variant` on `qcw targets image build`, choose the image. Tests: `tests/unit/test_remote_images.py`.
-- Each result records the variant of the engine image that computed it, and a job that needs an add-on layer its image lacks gets the -full image or stops before it is submitted. Tests: `tests/unit/test_runner_run.py` and `tests/unit/test_job_layers.py`.
-- r2SCAN-3c, the default method, runs on the GPU. The engine image backports GPU4PySCF's r2SCAN-3c support (pyscf/gpu4pyscf#1032), which adds its D4 dispersion and gCP correction. On water and aspirin, the GPU and CPU energies agree to 2e-11 hartree and the gradients to 3e-6 hartree/bohr. It needs a new engine image: run `qcw engine build`. Tests: `tests/engine/test_engine_r2scan3c_gpu.py` and `docs/evidence/2026-12-08-r2scan3c-gpu/`.
-- Each GPU job uses at most its share of the GPU's memory. On the local target the default leaves the larger of 2 GB and a quarter of the GPU's memory for the desktop, so a job on an 8 GB card uses at most 6 GB; on other targets a job gets 90% of the GPU's memory. `qcw targets set <target> --gpu-memory <GB>` or the targets page sets the share, and each result records it. A job that needs more than its share fails with `gpu_out_of_memory` and a message that names the share. Tests: `tests/unit/test_gpu_memory.py` and `tests/engine/test_engine_gpu_memory.py`, where an ethanol frequency job at 3 GB and at 1 GB stays inside its share and gives the same energy and frequencies as the default share. Evidence: `docs/evidence/2026-12-09-gpu-memory-cap/`.
+- You can run your own PySCF script as a job from the New job form, a job file's `[script]` table or `POST /submissions`. It runs with no network, a read-only job folder and a time limit, and its result carries the note "Your own scripts are unvalidated. Please check your work." Guide: `docs/guides/script-jobs.md`. Tests: `tests/unit/test_runner_script.py`, `tests/unit/test_api_scripts.py` and `tests/unit/test_cli_scripts.py`.
+- Every script an agent submits waits for your approval, which shows the whole script, and Settings or an administrator's policy file can change that or switch script jobs off. Tests: `tests/unit/test_script_approval.py` and `tests/unit/test_script_switch.py`.
+- `qcw jobs result`, `qcw jobs files`, `qcw jobs script` and `qcw scripts templates` read a script job's values, files and script, and the starter templates.
+- r2SCAN-3c, the default method, runs on the GPU, and its GPU and CPU energies agree to 2e-11 hartree on water and aspirin. Tests: `tests/engine/test_engine_r2scan3c_gpu.py`.
+- Each GPU job uses at most a share of the GPU's memory, by default 6 GB of an 8 GB card on the local target, and you can set the share with `qcw targets set NAME --gpu-memory GB` or on the targets page. Tests: `tests/unit/test_gpu_memory.py` and `tests/engine/test_engine_gpu_memory.py`.
+- The engine runs on arm64 as well as x86-64, so Apple silicon Macs run jobs on the CPU. GPU jobs still need an NVIDIA GPU on x86-64. Tests: the CPU engine tests on GitHub's amd64 and arm64 runners.
+- The engine comes as four layered images (cpu, gpu, cpu-full and gpu-full), and each result records which one computed it. Tests: `tests/engine/test_engine_image.py` and `tests/unit/test_job_layers.py`.
+- Each release publishes the engine images on the GitHub Container Registry, and `qcw engine build` downloads the one for this computer by digest (`--from-source` builds it locally). Tests: `tests/unit/test_release_images.py` and `tests/unit/test_engine_build_pull.py`.
+- Remote targets download the engine image from the registry where they can, and upload it from this computer where they cannot. Tests: `tests/unit/test_remote_images.py`.
+- Every package in the engine images, base-image packages included, has a pinned source link, listed in `container/engine/licenses/SOURCES-index.md`. Tests: `tests/unit/test_engine_sources.py` and the installed-package check in `.github/workflows/engine-image.yml`.
 
 ### Behaviour changes
 
-- In non-interactive mode, `qcw run` and `qcw jobs wait` now exit 9 once every job they follow waits for approval, with an `approval` block in the JSON document, where they waited before. Give `--wait-for-approval` to keep waiting. Tests: `tests/unit/test_cli_run.py`.
-- `qcw open` and `POST /auth/browser-code` now refuse a request with an actor label (`QCW_ACTOR` or `--actor`), because the workbench window is the researcher's own. Tests: `tests/unit/test_pages.py`, `tests/unit/test_cli_admin.py`.
+- In non-interactive mode, `qcw run` and `qcw jobs wait` exit 9 when every job they follow waits for approval, and `--wait-for-approval` keeps waiting. Tests: `tests/unit/test_cli_run.py`.
+- `qcw open` and `POST /auth/browser-code` refuse a request with an actor label, because the workbench window is the researcher's own. Tests: `tests/unit/test_pages.py` and `tests/unit/test_cli_admin.py`.
 
 ### Fixes
 
-- An automatic-device job that its target gave a GPU but that ran on the CPU now carries a warning with the reason on its result, in the interface and in `qcw jobs result`. Tests: `tests/unit/test_device.py`, `tests/unit/test_runner_run.py` and `tests/unit/test_summary.py`.
-- A settings file written by an early version named the default engine image of its day, such as `qcw-engine:0.1.0.dev0`, so an upgraded workbench kept running the old engine. A stored image of the form `qcw-engine:<version>` now means the current default, and the settings file no longer stores the default. Tests: `tests/unit/test_settings.py`.
+- A job that its target gave a GPU but that ran on the CPU carries a warning with the reason. Tests: `tests/unit/test_device.py` and `tests/unit/test_runner_run.py`.
+- An upgraded workbench no longer keeps running the old engine image that an early settings file named. Tests: `tests/unit/test_settings.py`.
 
 ### Upgrading
 
-- Run `qcw engine build`. The engine image changes from 0.5.0 to 0.6.0, because it now includes the `qcw_script` helper and the script runner, backports GPU4PySCF's r2SCAN-3c support and is built as layered images for x86-64 and arm64 (`tests/invariants/test_engine_version.py`).
+- Run `qcw engine build`, which downloads engine image 0.6.0; release 0.6.0 used engine image 0.5.0 (`tests/invariants/test_engine_version.py`).
+
+### What is not in this release
+
+- The UV-Vis fixes and validation in progress are on the `uv-vis` branch and are not part of this release. UV-Vis results stay unvalidated, and the chemistry defaults stay provisional until a chemist has reviewed them.
+
+### How it was tested
+
+- CI passed on Ubuntu, Windows and macOS for each merged pull request (#46, #50, #51, #53 and #54).
 
 ## 0.6.0 (early preview)
 
