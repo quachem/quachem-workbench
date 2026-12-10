@@ -8,8 +8,11 @@ name: engine image
 #          check (scripts/check_engine_layers.py) on cpu, gpu, cpu-full and gpu-full
 #   arm64  the engine tests on the cpu image, the image tests on cpu-full, and the layer check on
 #          cpu and cpu-full (arm64 has no gpu image until GH200 support is added)
-# The amd64 job also requests every source link that the images name (scripts/engine_sources.py
-# check-links), so a source that disappears fails the pull request before a release ships it.
+# Each job also lists the installed packages of every image it builds with dpkg-query and fails
+# when one has neither a source link nor an entry in the list of non-Ubuntu packages
+# (scripts/engine_sources.py check-installed). The amd64 job also requests every source link that
+# the images name (scripts/engine_sources.py check-links), so a source that disappears fails the
+# pull request before a release ships it.
 # Pull requests read the release build cache when it exists and never write it.
 #
 # A release tag (v*), or a manual run naming one, publishes the images of the tag's
@@ -90,6 +93,16 @@ jobs:
       - uses: actions/checkout@v5
       - name: Free disk
         run: bash .github/scripts/free-disk.sh ${{ matrix.disk }}
+      # The pinned Ubuntu .deb files, kept in the cache by the lists' hash, so the image build
+      # needs no Ubuntu server, which often stops answering for minutes (scripts/fetch_debs.py).
+      - uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/debs
+          key: engine-debs-${{ matrix.arch }}-${{ hashFiles('container/engine/apt-debs-*.txt') }}
+      - name: Fetch the pinned Ubuntu packages
+        run: |
+          python3 scripts/fetch_debs.py "$RUNNER_TEMP/debs" container/engine/apt-debs-*-${{ matrix.arch }}.txt
+          echo "QCW_ENGINE_DEBS_DIR=$RUNNER_TEMP/debs" >> "$GITHUB_ENV"
       - name: CPU engine tests
         env:
           QCW_ENGINE_TEST_TAG: qcw-engine-test:ci
@@ -107,11 +120,26 @@ jobs:
           for variant in ${{ matrix.variants }}; do
             docker build -f container/engine/Dockerfile --target "engine-$variant" \
               --platform "$QCW_ENGINE_PLATFORM" --build-arg BUILD_JOBS="$QCW_ENGINE_BUILD_JOBS" \
+              --build-context "debs=$QCW_ENGINE_DEBS_DIR" \
               -t "qcw-engine:ci-$variant" .
             images+=("qcw-engine:ci-$variant")
           done
           docker image inspect "${images[@]}" > "$RUNNER_TEMP/engine-images.json"
           python3 scripts/check_engine_layers.py "$RUNNER_TEMP/engine-images.json"
+      - name: Check that every installed package has a source link or a non-Ubuntu entry
+        # dpkg-query lists the packages that each image really holds, base image included, so a
+        # changed base image or a new package fails here until the lists are written again
+        # (python scripts/engine_sources.py base; docs/development.md).
+        run: |
+          failed=0
+          for variant in ${{ matrix.variants }}; do
+            docker run --rm --entrypoint dpkg-query "qcw-engine:ci-$variant" -W \
+              -f '${db:Status-Status}\t${Package}\t${Version}\t${source:Package}\t${source:Version}\t${Maintainer}\n' \
+              > "$RUNNER_TEMP/dpkg-$variant.tsv"
+            python3 scripts/engine_sources.py check-installed "${variant%-full}-${{ matrix.arch }}" \
+              "$RUNNER_TEMP/dpkg-$variant.tsv" || failed=1
+          done
+          exit "$failed"
       - name: Check that every source link resolves
         if: matrix.arch == 'amd64'
         # A 404 or another 4xx fails the job. A 5xx or no answer that remains after the retries
@@ -214,6 +242,16 @@ jobs:
           ref: ${{ needs.plan.outputs.tag }}
       - name: Free disk
         run: bash .github/scripts/free-disk.sh ${{ matrix.disk }}
+      # The pinned Ubuntu .deb files, kept in the cache by the lists' hash, so the image build
+      # needs no Ubuntu server, which often stops answering for minutes (scripts/fetch_debs.py).
+      - uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/debs
+          key: engine-debs-${{ matrix.arch }}-${{ hashFiles('container/engine/apt-debs-*.txt') }}
+      - name: Fetch the pinned Ubuntu packages
+        run: |
+          python3 scripts/fetch_debs.py "$RUNNER_TEMP/debs" container/engine/apt-debs-*-${{ matrix.arch }}.txt
+          echo "QCW_ENGINE_DEBS_DIR=$RUNNER_TEMP/debs" >> "$GITHUB_ENV"
       - name: Log in to ghcr.io and create the builder
         env:
           GH_TOKEN: ${{ github.token }}
@@ -241,6 +279,7 @@ jobs:
             if [ "$variant" = "$last" ]; then cache_to=(--cache-to "$CACHE,mode=max"); fi
             docker buildx build --platform "linux/$ARCH" -f container/engine/Dockerfile \
               --target "engine-$variant" --build-arg BUILD_JOBS=2 \
+              --build-context "debs=$QCW_ENGINE_DEBS_DIR" \
               --build-arg ENGINE_VERSION="$ENGINE_VERSION" --build-arg REVISION="$revision" \
               --cache-from "$CACHE" "${cache_to[@]}" --provenance=false --sbom=false \
               --output "type=image,name=$REPOSITORY,push-by-digest=true,name-canonical=true,push=true" \

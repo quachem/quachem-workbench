@@ -123,6 +123,11 @@ FROM nvidia/cuda:12.6.3-devel-ubuntu24.04@sha256:392c0df7b577ecae17a17f6ba7f2009
 FROM gpu-unsupported AS cuda-arm64
 FROM cuda-${TARGETARCH} AS cuda
 
+# A folder of already-downloaded .deb files, empty unless the build passes one with
+# `--build-context debs=<folder>` (scripts/fetch_debs.py fills it; CI keeps it in its cache). The
+# operating-system step takes a file from it only when the file's SHA-256 matches the pinned list.
+FROM scratch AS debs
+
 # Both bases run the same operating-system step (container/engine/os-packages.sh): the pinned
 # Ubuntu .deb files of that base (apt-debs-<base>-<arch>.txt), the qcw user and the runner's
 # folders.
@@ -132,6 +137,7 @@ ARG UBUNTU_SNAPSHOT
 RUN --mount=type=bind,source=container/engine/os-packages.sh,target=/tmp/os/os-packages.sh \
     --mount=type=bind,source=container/engine/apt-debs-cpu-amd64.txt,target=/tmp/os/apt-debs-cpu-amd64.txt \
     --mount=type=bind,source=container/engine/apt-debs-cpu-arm64.txt,target=/tmp/os/apt-debs-cpu-arm64.txt \
+    --mount=type=bind,from=debs,target=/tmp/os/debs \
     sh /tmp/os/os-packages.sh cpu "${TARGETARCH}" /tmp/os "${UBUNTU_SNAPSHOT}"
 
 FROM cuda AS os-gpu
@@ -139,6 +145,7 @@ ARG TARGETARCH
 ARG UBUNTU_SNAPSHOT
 RUN --mount=type=bind,source=container/engine/os-packages.sh,target=/tmp/os/os-packages.sh \
     --mount=type=bind,source=container/engine/apt-debs-gpu-amd64.txt,target=/tmp/os/apt-debs-gpu-amd64.txt \
+    --mount=type=bind,from=debs,target=/tmp/os/debs \
     sh /tmp/os/os-packages.sh gpu "${TARGETARCH}" /tmp/os "${UBUNTU_SNAPSHOT}"
 
 # The core packages. Every Python package is installed from a hashed lock without dependency

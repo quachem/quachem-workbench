@@ -1,10 +1,12 @@
 """Every engine image names the exact source of its GPL, LGPL and MPL components in
 /opt/qcw/licenses/SOURCES.md, whose first part is container/engine/licenses/SOURCES-index.md.
-Its section "Source links" is written by scripts/engine_sources.py from two manifests:
-container/engine/source-debs.txt, the source package of every pinned Ubuntu package, and
-container/engine/sources.json, the source of every other component. These tests keep the links
-complete and the section in step with the manifests. The pull-request engine job
-(.github/workflows/engine-image.yml) also sends a request to every link."""
+Its section "Source links" is written by scripts/engine_sources.py from the manifests:
+container/engine/source-debs.txt, the source package of every pinned Ubuntu package that the
+build installs, container/engine/source-debs-base.txt and base-packages-nonubuntu.txt, the
+packages that come with the base images, and container/engine/sources.json, the source of every
+other component. These tests keep the links complete and the section in step with the
+manifests. The pull-request engine job (.github/workflows/engine-image.yml) also sends a request
+to every link and checks the packages installed in each image it builds against the links."""
 
 import hashlib
 import importlib.util
@@ -142,3 +144,41 @@ def test_the_gpu_images_libxc_patches_in_the_source_links_are_the_ones_the_docke
 
 def test_the_offline_source_check_finds_no_problem():
     assert _script().problems(ROOT) == []
+
+
+def test_every_base_image_has_its_ubuntu_packages_listed_for_each_architecture():
+    binaries, _ = _script().read_base_debs(ROOT)
+    assert sorted(binaries) == ["cpu-amd64", "cpu-arm64", "gpu-amd64"]
+    assert all(len(pins) > 50 for pins in binaries.values())
+
+
+def test_every_base_ubuntu_package_has_a_dsc_link_at_a_pinned_snapshot_with_its_source_version():
+    binaries, dscs = _script().read_base_debs(ROOT)
+    index = _index()
+    for name, pins in binaries.items():
+        for pin, source in pins.items():
+            assert (name, source) in dscs, f"{name} {pin}: no .dsc for {source}"
+            when, path = dscs[(name, source)]
+            package, version = source.split("=", 1)
+            url = f"https://snapshot.ubuntu.com/ubuntu/{when}/{path}"
+            assert re.fullmatch(
+                r"https://snapshot\.ubuntu\.com/ubuntu/\d{8}T\d{6}Z/pool/"
+                rf"(main|universe|restricted|multiverse)/[a-z0-9]+/{re.escape(package)}/"
+                rf"{re.escape(package)}_{re.escape(version.split(':', 1)[-1])}\.dsc", url), url
+            assert any(line.startswith(f"- `{package}` {version}, ") and line.endswith(url)
+                       and re.search(rf"[ ,]{re.escape(pin)}[ ,]", line)
+                       for line in index.splitlines()), f"{pin}: no line with {url}"
+
+
+def test_every_non_ubuntu_base_package_has_a_licence_and_a_source_statement_in_the_index():
+    binaries, notes = _script().read_nonubuntu(ROOT)
+    assert binaries, "the CUDA base holds NVIDIA's packages"
+    index = _index()
+    for name, pins in binaries.items():
+        for pin, source in pins.items():
+            licence, statement = notes[(name, source)]
+            assert licence and statement, f"{name} {source}"
+            package, version = source.split("=", 1)
+            assert any(line.startswith(f"- `{package}` {version}, ") and pin in line
+                       and f"Licence: {licence}. Source: {statement}." in line
+                       for line in index.splitlines()), pin
