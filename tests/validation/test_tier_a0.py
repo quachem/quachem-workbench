@@ -65,10 +65,21 @@ def test_methods_are_compared_with_the_task_their_cpu_engine_supports(make_resul
     rows, skipped = run_device_comparison(runner.run, [A0Molecule("water", "O")],
                                           ("r2scan-3c", "wb97x-v", "hf"))
     assert [(r["method"], r["task"], r["passed"]) for r in rows] == [
-        ("wb97x-v", "single-point", True), ("hf", "freq", True)]
-    assert skipped[0]["method"] == "r2scan-3c"
-    assert "GPU4PySCF 1.9.2" in skipped[0]["reason"]
-    assert [dict(s.calculation)["device"] for s in runner.specs] == ["cpu", "gpu"] * 2
+        ("r2scan-3c", "freq", True), ("wb97x-v", "single-point", True), ("hf", "freq", True)]
+    assert skipped == []
+    assert [dict(s.calculation)["device"] for s in runner.specs] == ["cpu", "gpu"] * 3
+
+
+def test_a_method_without_a_gpu_path_is_skipped_with_its_reason(make_result, fake_runner,
+                                                                 monkeypatch):
+    monkeypatch.setitem(METHODS, "wb97x-v", replace(METHODS["wb97x-v"], gpu_enabled=False,
+                                                    gpu_source="no GPU path in this test"))
+    runner = fake_runner(lambda spec: make_result(-1.0, method="hf",
+                                                  device=dict(spec.calculation)["device"]))
+    rows, skipped = run_device_comparison(runner.run, [A0Molecule("water", "O")],
+                                          ("wb97x-v", "hf"))
+    assert [r["method"] for r in rows] == ["hf"]
+    assert skipped == [{"method": "wb97x-v", "reason": "no GPU path in this test"}]
 
 
 def test_a_gpu_job_that_ran_on_the_cpu_is_reported_as_a_failure(make_result, fake_runner):
