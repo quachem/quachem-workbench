@@ -198,3 +198,41 @@ def test_ensure_restricts_only_the_folders_it_creates(monkeypatch, tmp_path):
     calls.clear()
     Home(tmp_path / "fresh").ensure()
     assert calls == [(tmp_path / "fresh", 0o700), (tmp_path / "fresh" / "logs", 0o700)]
+
+
+# Settings saved by earlier versions name the default engine image of their day ------------
+
+def test_a_settings_file_pinned_to_an_early_default_image_runs_the_current_default(tmp_path):
+    # Written by 0.1.0.dev0, which saved every setting, the engine image included.
+    path = tmp_path / "settings.json"
+    path.write_text('{"schema_version": 1, "port": 48211, '
+                    '"engine_image": "qcw-engine:0.1.0.dev0"}', encoding="utf-8")
+    settings = SettingsStore(path).load()
+    assert settings.engine_image == f"qcw-engine:{ENGINE_VERSION}"
+    assert settings.port == 48211
+
+
+def test_a_settings_file_pinned_to_a_released_default_image_runs_the_current_default(tmp_path):
+    path = tmp_path / "settings.json"
+    path.write_text('{"engine_image": "qcw-engine:0.5.0"}', encoding="utf-8")
+    assert SettingsStore(path).load().engine_image == f"qcw-engine:{ENGINE_VERSION}"
+
+
+def test_an_engine_image_the_researcher_named_is_kept(tmp_path):
+    path = tmp_path / "settings.json"
+    path.write_text('{"engine_image": "qcw-engine:my-patched-build"}', encoding="utf-8")
+    assert SettingsStore(path).load().engine_image == "qcw-engine:my-patched-build"
+
+
+def test_saved_settings_leave_out_the_default_engine_image_so_an_upgrade_uses_its_own(tmp_path):
+    path = tmp_path / "settings.json"
+    path.write_text('{"engine_image": "qcw-engine:0.1.0.dev0"}', encoding="utf-8")
+    SettingsStore(path).update(port=48211)
+    assert "engine_image" not in path.read_text(encoding="utf-8")
+
+
+def test_saved_settings_keep_an_engine_image_the_researcher_named(tmp_path):
+    store = SettingsStore(tmp_path / "settings.json")
+    store.update(engine_image="registry.example.org/qcw-engine:lab")
+    assert '"engine_image": "registry.example.org/qcw-engine:lab"' in (
+        tmp_path / "settings.json").read_text(encoding="utf-8")

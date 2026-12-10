@@ -2,7 +2,7 @@ import os
 import subprocess
 import sys
 from dataclasses import dataclass, replace
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from ..core.calculation import ResolvedCalculation, Task
 from ..core.gpu import (  # noqa: F401  (MIN_COMPUTE_CAPABILITY and GpuProbe are re-exported)
@@ -18,6 +18,10 @@ from ..core.methods import METHODS, UV_VIS_METHODS, MethodSpec, UvVisMethod
 from ..core.processes import hidden_window_options
 from ..core.result import EnginePatch, GpuInfo
 from .errors import DeviceUnavailable, GpuUnavailable
+
+if TYPE_CHECKING:
+    from ..core.gpu_memory import GpuMemoryRequest
+    from .gpu_memory import GpuMemoryCap
 
 
 @dataclass(frozen=True)
@@ -265,17 +269,21 @@ def _cuda_error(exc: BaseException) -> BaseException | None:
     return None
 
 
-def start_gpu() -> None:
+def start_gpu(request: "GpuMemoryRequest") -> "GpuMemoryCap":
     """Import GPU4PySCF and ask CUDA for the device's free memory, which creates the CUDA
-    context, before the calculation starts. GPU4PySCF calls cudaMemGetInfo when it is imported
+    context, before the calculation starts, then hold the job to its share of the GPU's memory
+    (runner/gpu_memory.py). GPU4PySCF calls cudaMemGetInfo when it is imported
     (gpu4pyscf/__config__.py), so a GPU that CUDA refuses at this point fails here. A CUDA error
     raises GpuUnavailable; any other error propagates unchanged. It must run after
     apply_gpu_mode, because CUDA reads CUDA_LAUNCH_BLOCKING when it creates the context."""
+    from .gpu_memory import apply_gpu_memory
+
     try:
         import cupy
         import gpu4pyscf  # noqa: F401
 
         cupy.cuda.runtime.memGetInfo()
+        return apply_gpu_memory(request)
     except Exception as exc:
         cuda = _cuda_error(exc)
         if cuda is None:

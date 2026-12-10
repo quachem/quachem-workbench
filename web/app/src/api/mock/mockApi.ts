@@ -398,7 +398,7 @@ export class MockWorkbench implements WorkbenchApi {
     this.startedAt = this.clock.now();
     for (const name of ["local", "stub"]) this.checkedAt.set(name, this.startedAt);
     this.targetConfigs.set("local", { name: "local", kind: "local-docker", max_concurrent: 1,
-      cpus_per_job: null, gpu_devices: null, run_windows: [], min_free_disk_mb: 1024,
+      cpus_per_job: null, gpu_devices: null, gpu_memory_gb: null, run_windows: [], min_free_disk_mb: 1024,
       engine: "real", remote: null });
     // The service's demonstration target: the stub engine, which writes stand-in results.
     this.targetConfigs.set("stub", { name: "stub", kind: "stub", max_concurrent: 4,
@@ -1237,6 +1237,12 @@ export class MockWorkbench implements WorkbenchApi {
     if (body.gpu_devices != null) next.gpu_devices = body.gpu_devices;
     if (body.run_windows != null) next.run_windows = body.run_windows;
     if (body.min_free_disk_mb != null) next.min_free_disk_mb = body.min_free_disk_mb;
+    if (body.gpu_memory_gb != null) {
+      if (body.gpu_memory_gb < 0.25 || body.gpu_memory_gb > 1024) {
+        throw new ApiError(422, "gpu_memory_gb: Input should be from 0.25 to 1024");
+      }
+      next.gpu_memory_gb = body.gpu_memory_gb;
+    }
     for (const key of body.clear ?? []) next[key] = null;
     this.targetConfigs.set(name, next);
     this.tick();

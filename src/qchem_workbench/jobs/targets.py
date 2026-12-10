@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from ..core.gpu_memory import MAX_LIMIT_GB, MIN_LIMIT_GB, GpuMemoryRequest
 from ..storage.files import replace_text
 from .windows import RunWindow, parse_window
 
@@ -262,6 +263,10 @@ class TargetConfig(BaseModel):
     cpus_per_job: int | None = Field(default=None, ge=1)
     # None: every GPU the executor finds. Not allowed for a Slurm target.
     gpu_devices: tuple[str, ...] | None = None
+    # Each GPU job's share of its GPU's memory, in GB. None: the default, which leaves room for
+    # the desktop on a local target (core/gpu_memory.py; docs/decisions.md, "GPU memory per
+    # job").
+    gpu_memory_gb: float | None = Field(default=None, ge=MIN_LIMIT_GB, le=MAX_LIMIT_GB)
     run_windows: tuple[str, ...] = ()
     min_free_disk_mb: int = Field(default=1024, ge=0)
     remote: RemoteConfig | None = None
@@ -307,6 +312,12 @@ class TargetConfig(BaseModel):
 
     def windows(self) -> tuple[RunWindow, ...]:
         return tuple(parse_window(text) for text in self.run_windows)
+
+    def gpu_memory_request(self) -> GpuMemoryRequest:
+        """What a GPU job on this target asks of its GPU's memory. A local target's GPU usually
+        drives the desktop as well, so its default leaves room for it."""
+        return GpuMemoryRequest(limit_gb=self.gpu_memory_gb,
+                                desktop=self.kind == "local-docker")
 
 
 class TargetsFileError(Exception):

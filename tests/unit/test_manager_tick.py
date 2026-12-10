@@ -1,10 +1,15 @@
 from datetime import timedelta
 
 from qchem_workbench.core.bundle import JobBundle
+from qchem_workbench.core.gpu_memory import GpuMemoryRequest
 from qchem_workbench.core.result import Failure
 from qchem_workbench.executors.base import Allocation, ExecutionState
 from qchem_workbench.jobs.model import JobState
 from qchem_workbench.storage.eventlog import read_events
+
+# What a job on the local target asks of its GPU's memory: the default, with room for the
+# desktop.
+LOCAL_GPU_MEMORY = GpuMemoryRequest(desktop=True)
 
 
 def _one(env, manager, **fields):
@@ -20,7 +25,7 @@ def test_a_tick_starts_a_queued_job_with_every_cpu_of_the_target_and_writes_its_
     manager_env.tick(manager)
     status = manager.view(job_id).status
     assert status.state == JobState.SUBMITTED and status.handle == f"qcw-{job_id}"
-    assert manager_env.executor.submitted == [(job_id, Allocation(cpus=8, gpu_device=None))]
+    assert manager_env.executor.submitted == [(job_id, Allocation(8, None, LOCAL_GPU_MEMORY))]
     bundle = JobBundle.read(manager_env.storage.bundle_dir(job_id))
     assert bundle.image.digest == "sha256:" + "f" * 64
     assert (bundle.route, bundle.actor) == ("cli", "agent-1")
@@ -455,7 +460,7 @@ def test_a_gpu_job_waits_when_the_configured_gpus_cannot_be_listed(manager_env):
     manager_env.executor.gpu_devices = ("0",)
     manager_env.tick(manager)
     assert manager_env.executor.submitted == [(view.spec.job_id,
-                                               Allocation(cpus=8, gpu_device="0"))]
+                                               Allocation(8, "0", LOCAL_GPU_MEMORY))]
 
 
 def test_a_job_running_with_every_gpu_keeps_another_gpu_job_waiting(manager_env):
@@ -508,7 +513,7 @@ def test_a_tick_called_while_another_tick_runs_returns_at_once(manager_env):
     manager_env.executor.capacity = capacity
     manager_env.tick(manager)
     assert inner == [True]
-    assert manager_env.executor.submitted == [(job_id, Allocation(cpus=8, gpu_device=None))]
+    assert manager_env.executor.submitted == [(job_id, Allocation(8, None, LOCAL_GPU_MEMORY))]
 
 
 def test_the_first_tick_reconciles_when_startup_reconciliation_has_not_run(manager_env):
@@ -627,7 +632,7 @@ def test_an_adopted_container_keeps_the_gpu_its_labels_name_and_the_scheduler_co
     manager_env.tick(restarted)
     assert seen == [{"1"}]
     assert manager_env.executor.submitted == [(waiting.spec.job_id,
-                                               Allocation(cpus=4, gpu_device="0"))]
+                                               Allocation(4, "0", LOCAL_GPU_MEMORY))]
 
 
 def test_an_adopted_gpu_job_whose_device_is_unknown_counts_as_using_every_gpu(

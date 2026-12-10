@@ -32,6 +32,7 @@ from pydantic import (
 from ..core.bundle import OUTPUT_DIR, RESULT_FILE
 from ..core.calculation import Device, Task
 from ..core.citations import Citation
+from ..core.gpu_memory import MAX_LIMIT_GB, MIN_LIMIT_GB
 from ..core.ids import ID_PATTERN
 from ..core.isomers import IsomerGroup
 from ..core.methods import method_display
@@ -1085,12 +1086,14 @@ class TargetPatch(BaseModel):
     run_windows: list[Annotated[str, Field(min_length=1, max_length=MAX_WINDOW_CHARS)]] | None = (
         Field(default=None, max_length=MAX_TARGET_LIST_ITEMS))
     min_free_disk_mb: int | None = Field(default=None, ge=0)
+    # Each GPU job's share of its GPU's memory, in GB; clear it for the default.
+    gpu_memory_gb: float | None = Field(default=None, ge=MIN_LIMIT_GB, le=MAX_LIMIT_GB)
     engine: Literal["real", "stub"] | None = None
     # The whole remote settings of an SSH or Slurm target; the kind cannot change.
     remote: RemoteConfig | None = None
-    # Settings to return to their defaults (every CPU, every GPU).
-    clear: list[Literal["cpus_per_job", "gpu_devices"]] = Field(default_factory=list,
-                                                                 max_length=2)
+    # Settings to return to their defaults (every CPU, every GPU, the default GPU memory share).
+    clear: list[Literal["cpus_per_job", "gpu_devices", "gpu_memory_gb"]] = Field(
+        default_factory=list, max_length=3)
 
 
 class SettingsPatch(BaseModel):

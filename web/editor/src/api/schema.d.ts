@@ -2725,6 +2725,49 @@ export interface components {
             /** Total Memory Bytes */
             total_memory_bytes: number;
         };
+        /**
+         * GpuMemoryUse
+         * @description The job's share of its GPU's memory and how much of it CuPy's pool used
+         *     (runner/gpu_memory.py; docs/decisions.md, "GPU memory per job").
+         */
+        GpuMemoryUse: {
+            /**
+             * Budget Bytes
+             * @description The job's share of the GPU's memory, CuPy's pool and the memory outside it together.
+             */
+            budget_bytes: number;
+            /**
+             * Card Bytes
+             * @description The GPU's memory.
+             */
+            card_bytes: number;
+            /**
+             * Desktop
+             * @description True when the default left room for a desktop on the same GPU (a local target).
+             */
+            desktop: boolean;
+            /**
+             * Jobs Per Gpu
+             * @description The jobs the target lets share one GPU.
+             */
+            jobs_per_gpu: number;
+            /**
+             * Largest Pool Bytes
+             * @description The largest size of CuPy's pool that the runner saw while the job ran.
+             */
+            largest_pool_bytes: number;
+            /**
+             * Pool Limit Bytes
+             * @description The limit set on CuPy's memory pool.
+             */
+            pool_limit_bytes: number;
+            /**
+             * Source
+             * @description Where the share comes from: the target's GPU memory setting, or the default.
+             * @enum {string}
+             */
+            source: "target" | "automatic";
+        };
         /** HealthOut */
         HealthOut: {
             /**
@@ -3958,6 +4001,7 @@ export interface components {
              */
             finished_at: string;
             gpu: components["schemas"]["GpuInfo"] | null;
+            gpu_memory?: components["schemas"]["GpuMemoryUse"] | null;
             /** Gpu Mode */
             gpu_mode: ("normal" | "synchronous") | null;
             image: components["schemas"]["EngineImage"];
@@ -5433,6 +5477,8 @@ export interface components {
             engine: "real" | "stub";
             /** Gpu Devices */
             gpu_devices?: string[] | null;
+            /** Gpu Memory Gb */
+            gpu_memory_gb?: number | null;
             /**
              * Kind
              * @default local-docker
@@ -5514,13 +5560,15 @@ export interface components {
         /** TargetPatch */
         TargetPatch: {
             /** Clear */
-            clear?: ("cpus_per_job" | "gpu_devices")[];
+            clear?: ("cpus_per_job" | "gpu_devices" | "gpu_memory_gb")[];
             /** Cpus Per Job */
             cpus_per_job?: number | null;
             /** Engine */
             engine?: ("real" | "stub") | null;
             /** Gpu Devices */
             gpu_devices?: string[] | null;
+            /** Gpu Memory Gb */
+            gpu_memory_gb?: number | null;
             /** Max Concurrent */
             max_concurrent?: number | null;
             /** Min Free Disk Mb */

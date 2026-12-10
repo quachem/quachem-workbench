@@ -236,7 +236,7 @@ The runner and the job manager handle the failures that real use will meet:
 - **SCF or optimisation fails to converge:** the job fails with the reason, the last energies, and suggested next steps; partial output is kept.
 - **An optimisation ends at a structure with imaginary frequencies:** the result is marked "not a minimum" and the interface explains what that means. It is never shown as a normal optimised structure.
 - **A frequency job runs at a structure that is not a stationary point:** the result records the residual gradient, carries a warning that the frequencies may be unreliable, is not marked a minimum, and has no thermochemistry (see the chemistry defaults table).
-- **The GPU runs out of memory:** the job fails with a clear message and offers to re-run on the CPU or on another target.
+- **The GPU runs out of memory:** the job fails with a clear message that names the job's share of the GPU's memory, and offers to raise the share, re-run on the CPU or use another target.
 - **The GPU lacks a required capability:** before running DFT on a GPU, the runner checks the GPU's capabilities and uses a safe mode or the CPU, recording the choice in provenance. See section 9 for the capability this check covers.
 - **The connection to a target drops, or the app restarts:** jobs keep running and their state is reconciled when the app reconnects or restarts.
 - **A cluster job is killed by the scheduler (time or memory limit):** the job fails with the scheduler's reason, read from `sacct`.

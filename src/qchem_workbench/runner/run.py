@@ -23,6 +23,7 @@ from .device import (
     start_gpu,
 )
 from .errors import CalculationFailed, DeviceUnavailable, GpuUnavailable
+from .gpu_memory import describe, request_from_environment
 from .memory import job_engine_memory
 from .patches import installed_patches
 
@@ -203,6 +204,7 @@ def _run(bundle: JobBundle, image: EngineImage, out: Path) -> int:
     failure: Failure | None = None
     ground_completed = False  # the ground-state task finished; only the UV-Vis step may follow
     progress = ProgressWriter(out / PROGRESS_FILE)
+    gpu_memory = None  # the job's share of the GPU's memory, once a GPU has started
     try:
         try:
             patches = installed_patches()
@@ -230,7 +232,8 @@ def _run(bundle: JobBundle, image: EngineImage, out: Path) -> int:
                   f"({memory.source})")
         apply_gpu_mode(devices.first_gpu)
         if devices.first_gpu is not None:
-            start_gpu()
+            gpu_memory = start_gpu(request_from_environment())
+            print(f"[qcw] {describe(gpu_memory.use())}")
         _execute(bundle, devices, fields, progress)
         ground_completed = True
         if bundle.calculation.uv_vis is not None:
@@ -261,10 +264,16 @@ def _run(bundle: JobBundle, image: EngineImage, out: Path) -> int:
         traceback.print_exc()
         # Matched by class name so the CPU path never imports CuPy to name cupy's error.
         if type(exc).__name__ == "OutOfMemoryError":
-            failure = Failure(reason="gpu_out_of_memory",
-                              message="The GPU ran out of memory.",
-                              suggestions=("Re-run with device = \"cpu\".",
-                                           "Run on a target with a larger GPU."))
+            share = gpu_memory.use() if gpu_memory is not None else None
+            failure = Failure(
+                reason="gpu_out_of_memory",
+                message="The GPU ran out of memory." + (
+                    f" The job could use {share.budget_bytes / 1024**3:.3g} GB of the GPU's "
+                    f"{share.card_bytes / 1024**3:.3g} GB." if share is not None else ""),
+                suggestions=(f"If the GPU has room, give each job more GPU memory with qcw "
+                             f"targets set {bundle.target} --gpu-memory <GB>.",
+                             "Re-run with device = \"cpu\".",
+                             "Run on a target with a larger GPU."))
         else:
             failure = Failure(reason="engine_error", message=f"{type(exc).__name__}: {exc}",
                               suggestions=("See output/engine.log for the traceback.",))
@@ -301,6 +310,7 @@ def _run(bundle: JobBundle, image: EngineImage, out: Path) -> int:
             ) if devices else None,
             engine_patches=patches,
             ecp=fields.pop("ecp", None), memory=job_engine_memory(),
+            gpu_memory=gpu_memory.use() if gpu_memory is not None else None,
             molecule_hash=bundle.molecule.content_hash, target=bundle.target,
             route=bundle.route, actor=bundle.actor, started_at=started,
             finished_at=datetime.now(UTC),

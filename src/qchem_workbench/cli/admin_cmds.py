@@ -69,9 +69,11 @@ def _print_target(t: dict) -> None:
     else:
         gpus = "every GPU"
     typer.echo(f"{t['name']} ({c['kind']}): {target_state(t)}")
+    gpu_memory = (f"{c['gpu_memory_gb']:g} GB of GPU memory per job"
+                  if c.get("gpu_memory_gb") else "GPU memory per job by default")
     typer.echo(f"  {t['running']} running, {t['queued']} queued; at most {c['max_concurrent']} "
-               f"at once; {cpus}; GPUs: {gpus}; starts {windows}; holds new jobs below "
-               f"{c['min_free_disk_mb']} MB free")
+               f"at once; {cpus}; GPUs: {gpus}; {gpu_memory}; starts {windows}; holds new jobs "
+               f"below {c['min_free_disk_mb']} MB free")
     connection = t.get("connection")
     if connection:
         # The prompts themselves appear only in the workbench window (spec section 4); the
@@ -150,6 +152,11 @@ def set_target(
                                                          "0,1")] = None,
     all_gpus: Annotated[bool, typer.Option("--all-gpus", help="Use every GPU (the default)")
                         ] = False,
+    gpu_memory: Annotated[float | None, typer.Option(
+        "--gpu-memory", help="GPU memory each GPU job may use, in GB, for example 4. The "
+                             "default leaves room for the desktop on the local target")] = None,
+    default_gpu_memory: Annotated[bool, typer.Option(
+        "--default-gpu-memory", help="Return to the default GPU memory per job")] = False,
     window: Annotated[list[str] | None, typer.Option("--window", help="A run window such as "
                       "'mon-fri 20:00-07:00'; repeat for several")] = None,
     no_windows: Annotated[bool, typer.Option("--no-windows", help="Allow starts at any time")
@@ -174,6 +181,8 @@ def set_target(
         fail("give --cpus-per-job or --all-cpus, not both", EXIT_INPUT, as_json)
     if gpu_devices is not None and all_gpus:
         fail("give --gpu-devices or --all-gpus, not both", EXIT_INPUT, as_json)
+    if gpu_memory is not None and default_gpu_memory:
+        fail("give --gpu-memory or --default-gpu-memory, not both", EXIT_INPUT, as_json)
     if window and no_windows:
         fail("give --window or --no-windows, not both", EXIT_INPUT, as_json)
     if mem is not None and no_mem:
@@ -191,6 +200,10 @@ def set_target(
         body["gpu_devices"] = [d.strip() for d in gpu_devices.split(",") if d.strip()]
     if all_gpus:
         body["clear"].append("gpu_devices")
+    if gpu_memory is not None:
+        body["gpu_memory_gb"] = gpu_memory
+    if default_gpu_memory:
+        body["clear"].append("gpu_memory_gb")
     if window:
         body["run_windows"] = window
     if no_windows:
