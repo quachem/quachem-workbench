@@ -15,6 +15,8 @@
 # type=registry,ref=ghcr.io/quachem/engine:buildcache-amd64). When the script cannot read that
 # registry cache, for example before the first release publishes it, it says so and builds
 # without the cache.
+# QCW_ENGINE_DEBS_DIR, when set, names a folder of pinned Ubuntu .deb files
+# (scripts/fetch_debs.py) that the build takes instead of downloading them.
 # The image is loaded into Docker (--load), so the script also works with a buildx builder in a
 # container (BUILDX_BUILDER), which the release workflow uses.
 # Runs from all worktrees on this machine take turns through one lock, because they share the
@@ -49,8 +51,10 @@ if [ -n "${QCW_ENGINE_CACHE_FROM:-}" ]; then
     cache_args=(--cache-from "$QCW_ENGINE_CACHE_FROM")
   fi
 fi
+debs_args=()
+if [ -n "${QCW_ENGINE_DEBS_DIR:-}" ]; then debs_args=(--build-context "debs=$QCW_ENGINE_DEBS_DIR"); fi
 docker build -f container/engine/Dockerfile --target engine-test -t "$tag" "${platform_args[@]}" \
-  --load "${cache_args[@]}" --build-arg ENGINE_TARGET="$target" \
+  --load "${cache_args[@]}" "${debs_args[@]}" --build-arg ENGINE_TARGET="$target" \
   --build-arg BUILD_JOBS="${QCW_ENGINE_BUILD_JOBS:-2}" .
 gpu_args=()
 if command -v nvidia-smi >/dev/null 2>&1; then gpu_args=(--gpus all); fi

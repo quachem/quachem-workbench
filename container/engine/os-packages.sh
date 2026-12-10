@@ -50,6 +50,13 @@ helper() {
 # once, and a round that finds no source waits longer before the next.
 fetch() {
   name="${1##*/}"
+  # A file in the build's .deb folder (the debs stage in the Dockerfile) is used when its
+  # SHA-256 matches, so a download that CI keeps in its cache needs no network.
+  if [ -f "$lists/debs/$name" ] && echo "$2  $lists/debs/$name" | sha256sum -c - >/dev/null 2>&1; then
+    cp "$lists/debs/$name" "$debs/$name"
+    echo "$name from the build's .deb folder"
+    return 0
+  fi
   for wait in 10 30 60 120 0; do
     for url in "https://snapshot.ubuntu.com/ubuntu/$snapshot/$1" \
                "https://launchpad.net/ubuntu/+archive/primary/+files/$name" \

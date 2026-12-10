@@ -93,6 +93,16 @@ jobs:
       - uses: actions/checkout@v5
       - name: Free disk
         run: bash .github/scripts/free-disk.sh ${{ matrix.disk }}
+      # The pinned Ubuntu .deb files, kept in the cache by the lists' hash, so the image build
+      # needs no Ubuntu server, which often stops answering for minutes (scripts/fetch_debs.py).
+      - uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/debs
+          key: engine-debs-${{ matrix.arch }}-${{ hashFiles('container/engine/apt-debs-*.txt') }}
+      - name: Fetch the pinned Ubuntu packages
+        run: |
+          python3 scripts/fetch_debs.py "$RUNNER_TEMP/debs" container/engine/apt-debs-*-${{ matrix.arch }}.txt
+          echo "QCW_ENGINE_DEBS_DIR=$RUNNER_TEMP/debs" >> "$GITHUB_ENV"
       - name: CPU engine tests
         env:
           QCW_ENGINE_TEST_TAG: qcw-engine-test:ci
@@ -110,6 +120,7 @@ jobs:
           for variant in ${{ matrix.variants }}; do
             docker build -f container/engine/Dockerfile --target "engine-$variant" \
               --platform "$QCW_ENGINE_PLATFORM" --build-arg BUILD_JOBS="$QCW_ENGINE_BUILD_JOBS" \
+              --build-context "debs=$QCW_ENGINE_DEBS_DIR" \
               -t "qcw-engine:ci-$variant" .
             images+=("qcw-engine:ci-$variant")
           done
@@ -231,6 +242,16 @@ jobs:
           ref: ${{ needs.plan.outputs.tag }}
       - name: Free disk
         run: bash .github/scripts/free-disk.sh ${{ matrix.disk }}
+      # The pinned Ubuntu .deb files, kept in the cache by the lists' hash, so the image build
+      # needs no Ubuntu server, which often stops answering for minutes (scripts/fetch_debs.py).
+      - uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/debs
+          key: engine-debs-${{ matrix.arch }}-${{ hashFiles('container/engine/apt-debs-*.txt') }}
+      - name: Fetch the pinned Ubuntu packages
+        run: |
+          python3 scripts/fetch_debs.py "$RUNNER_TEMP/debs" container/engine/apt-debs-*-${{ matrix.arch }}.txt
+          echo "QCW_ENGINE_DEBS_DIR=$RUNNER_TEMP/debs" >> "$GITHUB_ENV"
       - name: Log in to ghcr.io and create the builder
         env:
           GH_TOKEN: ${{ github.token }}
@@ -258,6 +279,7 @@ jobs:
             if [ "$variant" = "$last" ]; then cache_to=(--cache-to "$CACHE,mode=max"); fi
             docker buildx build --platform "linux/$ARCH" -f container/engine/Dockerfile \
               --target "engine-$variant" --build-arg BUILD_JOBS=2 \
+              --build-context "debs=$QCW_ENGINE_DEBS_DIR" \
               --build-arg ENGINE_VERSION="$ENGINE_VERSION" --build-arg REVISION="$revision" \
               --cache-from "$CACHE" "${cache_to[@]}" --provenance=false --sbom=false \
               --output "type=image,name=$REPOSITORY,push-by-digest=true,name-canonical=true,push=true" \
