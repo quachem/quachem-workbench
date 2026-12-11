@@ -25,6 +25,28 @@ The 60 CPU jobs of UV-Vis tier A0 (six molecules, five methods and HF, gas phase
 - `job-times.txt` lists each job's time. The longest was benzene with ωB97X-3c in ethanol at 628 s. Pyridine with CAM-B3LYP took 305 s in the gas phase and 389 s in ethanol. Formaldehyde, ethylene and water jobs took 4 to 49 s.
 - On 3 December the same pyridine CAM-B3LYP CPU job had not finished after 13 minutes on the local workstation's 12 threads, which put tier A0 at about 10 hours there. On the cluster, the CPU half took 23 minutes.
 
+## Tiers B and C on the CPU, image 1b1ab36f (9 to 11 December 2026)
+
+Tiers A1, B and C then ran on the cluster's CPUs with `--uv-vis-device cpu --devices cpu`, on the same image, `qcw-engine:0.4.0` (`sha256:1b1ab36f…`). This image predates the UV-Vis Davidson fix (#52, #55), so the results below are the results for that image only. The published tier B result will come from the rerun on the fixed image, `qcw-engine:0.4.1`, which has started. The tier A1 jobs of this run are not reported, because the A1 reference data changed after they ran; the rerun replaces them.
+
+- 750 jobs ran from 9 December at 01:58 UTC, first 16, then 32, then at most 16 jobs at once with 8 CPUs each: 128 of the partition's 160 CPUs. The jobs' own times add up to 924 hours, and the span from the first job's start to the last job's end was 65 hours.
+- Tier B's 600 jobs took a mean of 521 s each with 4 CPUs, and the longest took 7992 s. Tier C's structure optimisations took 15 to 105 minutes each. Its 60 UV-Vis jobs on the dyes took 5.0 to 23.7 hours each. Twelve anthraquinone jobs reached the 24-hour Slurm time limit with 4 CPUs and completed when they were run again with 8 CPUs and a 72-hour limit (`--retry-failed scheduler_time_limit`).
+- Tier B: 10 jobs stopped with `excited_states_not_converged`, where 1 or 2 states did not converge in 100 iterations. Four were DFT jobs: diazirine CAM-B3LYP singlets, tetrazine PBE0 triplets, and cyclopentadienethione B3LYP and HF singlets. Six were HF jobs: acetone, formaldehyde, isobutene and oxalyl fluoride triplets, and pyrazine and tetrazine singlets. Tier B reports them as errors. The fixed image retries unconverged states.
+- Tier B: 45 triplet jobs stopped because the restricted reference is unstable toward triplets. 34 of them are HF jobs; the others are ccl2, criegee_intermediate, nitroxyl, nitrosomethane and diazirine with one or more functionals. The tier counts their states as not computed (docs/decisions.md).
+- Tier B deviations from the QUESTDB TBE/AVTZ, mean signed (MSD) and mean absolute (MAD), in eV:
+
+| Method | Valence singlets MSD / MAD (n) | Valence triplets MSD / MAD (n) | Rydberg MSD / MAD (n) |
+|---|---|---|---|
+| CAM-B3LYP/def2-TZVP | +0.147 / 0.298 (145) | −0.462 / 0.468 (127) | +0.856 / 0.888 (151) |
+| PBE0/def2-TZVP | +0.047 / 0.296 (147) | −0.535 / 0.535 (118) | +0.719 / 0.753 (152) |
+| B3LYP/def2-TZVP | −0.042 / 0.294 (143) | −0.486 / 0.486 (128) | +0.500 / 0.573 (151) |
+| ωB97X-3c/vDZP | +0.235 / 0.314 (147) | −0.312 / 0.342 (129) | +0.760 / 0.787 (152) |
+| HF/def2-TZVP | +0.789 / 0.883 (126) | −0.826 / 1.155 (31) | +1.680 / 1.691 (124) |
+
+  The Rydberg states lie too high because def2-TZVP has no diffuse functions, which Rydberg states need. This is expected for the step's default basis.
+- Tier C: all 30 dyes completed in the gas phase and in the solvent of the measurement. Against the measured band maxima, the gas phase gives MSD +0.645 eV and MAD 0.648 eV, and IEF-PCM gives MSD +0.330 eV and MAD 0.374 eV (n = 30 each).
+
 ## Still to run
 
-- Tier A0's 60 GPU jobs and tier A1's 30 GPU jobs, on a computer with a GPU that GPU4PySCF supports, with `--devices gpu` (or no `--devices`) and the same `--runs` folder. That run reuses these CPU jobs and writes the A0 comparison.
+- Tiers A1 and B again on the fixed image, `qcw-engine:0.4.1`. These become the published tier B results.
+- Ten tier C jobs again on the fixed image, compared job by job with the results above. If every state agrees within 1e-4 eV and 1e-4 in oscillator strength, the tier C results above carry over to the fixed image. Otherwise tier C runs again in full.
