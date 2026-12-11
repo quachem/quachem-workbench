@@ -1,6 +1,6 @@
 # UV-Vis tiers A0 and A1: GPU jobs on the local RTX 3070, 2026-12-09
 
-The 60 GPU jobs of tier A0 and the 30 jobs of tier A1 ran through the workbench on a local RTX 3070 (8 GB) with `python -m qchem_workbench.validation run --profile workstation --tiers uv-vis --uv-vis-a-only --devices gpu --parallel 2` in a copy of the runs folder that already held tier A0's 60 CPU jobs from the university Slurm cluster (see `2026-12-08-eureka-uv-vis`). The engine image was `qcw-engine:0.4.0`, `sha256:1b1ab36f63fa462d221d043df6cb87ac4ac80870158e37289288c00cae23a010`, the digest the CPU jobs used. The 90 jobs took 3016 s (50 minutes). The GPU was shared with another engine container, which held about 3.3 GB of its memory.
+The 60 GPU jobs of tier A0 and the 30 jobs of tier A1 ran through the workbench on a local RTX 3070 (8 GB) with `python -m qchem_workbench.validation run --profile workstation --tiers uv-vis --uv-vis-a-only --devices gpu --parallel 2` in a copy of the runs folder that already held tier A0's 60 CPU jobs from the university Slurm cluster (see `2026-12-08-cluster-uv-vis`). The engine image was `qcw-engine:0.4.0`, `sha256:1b1ab36f63fa462d221d043df6cb87ac4ac80870158e37289288c00cae23a010`, the digest the CPU jobs used. The 90 jobs took 3016 s (50 minutes). The GPU was shared with another engine container, which held about 3.3 GB of its memory.
 
 `report.md` and `results.json` are the suite's report. The cluster's name is replaced by `<cluster>`. No tolerance was changed.
 
