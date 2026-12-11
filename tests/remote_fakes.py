@@ -568,6 +568,11 @@ class FakeCluster:
                 if not local.is_file():
                     return b"", f"tail: cannot open '{path}' for reading: No such file\n", 1
                 return local.read_bytes()[int(start[1:]) - 1:], "", 0
+            case ["tail", "-c", count, path]:  # the last count bytes
+                local = self.path(path)
+                if not local.is_file():
+                    return b"", f"tail: cannot open '{path}' for reading: No such file\n", 1
+                return local.read_bytes()[-int(count):], "", 0
             case ["cat", path]:
                 local = self.path(path)
                 if not local.is_file():

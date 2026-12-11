@@ -5,6 +5,8 @@ Commands:
   check-shimanouchi  check the Shimanouchi transcription against the PDF's text layer
   run                run a profile's jobs through the workbench service and write
                      results-<profile>.json; --parallel N runs N jobs at once
+  (run --target NAME sends the jobs to a target configured in --service-home, such as a Slurm
+   cluster, and --devices cpu runs only the CPU jobs, leaving the others for a later run)
   (fetch and run take --uv-vis-b-only IDS: only UV-Vis tier B, for those molecules, to time a pilot,
    and --uv-vis-a-only: only UV-Vis tiers A0 and A1, with the profile's molecules and methods)
   report             write the report and results into docs/evidence/<date>-validation-<profile>/;
@@ -78,14 +80,37 @@ def _tiers(text: str) -> tuple[str, ...]:
     return tiers
 
 
+# The most jobs run --parallel runs at once on this computer, and the most it submits at once to
+# a target named with --target, whose own limit on jobs at once decides how many of them run.
+MAX_LOCAL_PARALLEL = 16
+MAX_TARGET_PARALLEL = 64
+DEVICES = ("cpu", "gpu")
+
+
 def _positive(text: str) -> int:
     try:
         value = int(text)
     except ValueError:
         value = 0
-    if not 1 <= value <= 16:
-        raise argparse.ArgumentTypeError(f"give a whole number from 1 to 16, not {text!r}")
+    if not 1 <= value <= MAX_TARGET_PARALLEL:
+        raise argparse.ArgumentTypeError(
+            f"give a whole number from 1 to {MAX_TARGET_PARALLEL}, not {text!r}")
     return value
+
+
+def _reasons(text: str) -> frozenset[str]:
+    reasons = frozenset(r.strip() for r in text.split(",") if r.strip())
+    if not reasons:
+        raise argparse.ArgumentTypeError("name at least one failure reason")
+    return reasons
+
+
+def _devices(text: str) -> frozenset[str]:
+    devices = frozenset(d.strip() for d in text.split(",") if d.strip())
+    unknown = sorted(devices - set(DEVICES))
+    if not devices or unknown:
+        raise argparse.ArgumentTypeError(f"name devices from {DEVICES}, not {text!r}")
+    return devices
 
 
 def _molecule_ids(text: str) -> tuple[str, ...]:
@@ -95,12 +120,37 @@ def _molecule_ids(text: str) -> tuple[str, ...]:
     return ids
 
 
+UV_VIS_TIERS = ("a0", "a1", "b", "c")
+# The profile fields that hold each UV-Vis tier's molecules or cases; () runs none.
+_UV_VIS_FIELDS = {"a0": ("uv_vis_a0_molecules", "uv_vis_a0_methods"), "a1": ("uv_vis_a1_cases",),
+                  "b": ("uv_vis_b",), "c": ("uv_vis_c",)}
+
+
+def _uv_vis_tiers(text: str) -> tuple[str, ...]:
+    tiers = tuple(t.strip() for t in text.split(",") if t.strip())
+    unknown = [t for t in tiers if t not in UV_VIS_TIERS]
+    if not tiers or unknown:
+        raise argparse.ArgumentTypeError(f"name UV-Vis tiers from {UV_VIS_TIERS}, not {text!r}")
+    return tiers
+
+
 def _selected_profile(args: argparse.Namespace):
     """The named profile, or with --uv-vis-b-only the profile's UV-Vis tier B restricted to
     those molecules (its methods and bases unchanged) and its other UV-Vis tiers emptied, under
     the name ``<profile>-b-only`` and marked as a pilot, so a timing run never passes for a full
-    profile."""
+    profile. --uv-vis-tiers keeps only the named UV-Vis tiers (``<profile>-a1-b``), and
+    --uv-vis-c-molecules restricts tier C to the named molecules (``<profile>-c-subset``)."""
     profile = PROFILES[args.profile]
+    tiers = getattr(args, "uv_vis_tiers", None)
+    c_molecules = getattr(args, "uv_vis_c_molecules", None)
+    if tiers or c_molecules:
+        kept = tiers or UV_VIS_TIERS
+        emptied = {f: () for t in UV_VIS_TIERS if t not in kept for f in _UV_VIS_FIELDS[t]}
+        name = (f"{profile.name}-c-subset" if c_molecules
+                else f"{profile.name}-{'-'.join(kept)}")
+        if c_molecules:
+            emptied["uv_vis_c"] = c_molecules
+        return replace(profile, name=name, **emptied)
     if getattr(args, "uv_vis_a_only", False):
         return replace(profile, name=f"{profile.name}-a-only", uv_vis_b=(), uv_vis_c=())
     if args.uv_vis_b_only is None:
@@ -115,6 +165,14 @@ def _add_b_only(parser: argparse.ArgumentParser) -> None:
                         help="comma-separated tier B molecule ids (data/uvvis_quest.toml): run "
                              "only UV-Vis tier B for them, with the profile's methods and "
                              "bases, for example to time a pilot subset")
+    parser.add_argument("--uv-vis-tiers", type=_uv_vis_tiers, default=None, metavar="LIST",
+                        help="run only these UV-Vis tiers (a0, a1, b, c; with --tiers uv-vis), "
+                             "with the profile's molecules and methods; the results are named "
+                             "<profile>-<tiers>")
+    parser.add_argument("--uv-vis-c-molecules", type=_molecule_ids, default=None, metavar="IDS",
+                        help="comma-separated tier C molecule ids (data/uvvis_experiment.toml): "
+                             "run tier C only for them, for example to check a sample on a new "
+                             "engine image; the results are named <profile>-c-subset")
     parser.add_argument("--uv-vis-a-only", action="store_true",
                         help="run only UV-Vis tiers A0 and A1 (with --tiers uv-vis), leaving out "
                              "tiers B and C; the results are named <profile>-a-only")
@@ -150,13 +208,38 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--cache", type=Path, default=DEFAULT_CACHE)
     run.add_argument("--runs", type=Path, default=DEFAULT_RUNS)
     _add_b_only(run)
-    run.add_argument("--retry-failed", action="store_true",
+    run.add_argument("--retry-failed", nargs="?", const=True, default=False,
+                     type=_reasons, metavar="REASONS",
                      help="run again the jobs an earlier session saved as failed (by default "
-                          "a saved failed job is reused, as a finished one is)")
+                          "a saved failed job is reused, as a finished one is); with "
+                          "comma-separated failure reasons, only the jobs that failed for "
+                          "them, for example scheduler_time_limit")
     run.add_argument("--parallel", type=_positive, default=1, metavar="N",
-                     help="run N jobs at once on this computer (default 1, one at a time). The "
+                     help="run N jobs at once on this computer (default 1, one at a time, at "
+                          f"most {MAX_LOCAL_PARALLEL}). The "
                           "service runs N jobs at once with N jobs per GPU and gives each job "
-                          "the CPU threads divided by N; the results are the same as with 1")
+                          "the CPU threads divided by N; the results are the same as with 1. "
+                          "With --target, submit N jobs at once to that target (at most "
+                          f"{MAX_TARGET_PARALLEL}); the target's own limit on jobs at once "
+                          "decides how many of them run, and the rest wait in its queue")
+    run.add_argument("--uv-vis-device", choices=DEVICES, default=None,
+                     help="run UV-Vis tiers A1, B and C on this device instead of their "
+                          "default (the GPU for A1 and B, the target's default for C), for "
+                          "example cpu on a cluster without a supported GPU. Tier A0 still "
+                          "runs every job on both devices and is the evidence that they agree; "
+                          "each section and the report record the device its jobs ran on")
+    run.add_argument("--target", default="local", metavar="NAME",
+                     help="send the jobs to this target, already configured in the service's "
+                          "data folder (--service-home), for example a Slurm cluster. Its own "
+                          "limits, polling and approval rules apply, and the session changes "
+                          "nothing about it; a job that needs approval there is cancelled and "
+                          "stops the run, so turn approval off for it first (default: local)")
+    run.add_argument("--devices", type=_devices, default=None, metavar="LIST",
+                     help="run only the jobs that ask for these devices (cpu, gpu, or both), "
+                          "for example --devices cpu on a target without a GPU. The other jobs "
+                          "are left for a later run in the same --runs folder, which reuses "
+                          "these; until then they read as failed and the results list them "
+                          "under not_run")
     run.add_argument("--service-home", type=Path, default=None,
                      help="data folder of the workbench service the jobs run through (default: "
                           "service-home inside --runs); a service already running there is used "
@@ -192,6 +275,11 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "run":
             from ..executors.local import LocalDockerExecutor
 
+            if args.target == "local" and args.parallel > MAX_LOCAL_PARALLEL:
+                print(f"error: --parallel above {MAX_LOCAL_PARALLEL} needs --target: this "
+                      "computer runs at most that many jobs at once", file=sys.stderr)
+                return 2
+
             try:
                 digest = LocalDockerExecutor(args.image).image_reference().digest
             except EngineUnavailable as exc:
@@ -199,15 +287,23 @@ def main(argv: list[str] | None = None) -> int:
                 return 4
             home = args.service_home or args.runs / "service-home"
             try:
-                with ServiceSession(home, args.image, parallel=args.parallel) as session:
+                with ServiceSession(home, args.image, parallel=args.parallel,
+                                    target=args.target) as session:
                     runner = QcwRunner(args.runs, args.image, digest, env=session.env,
-                                       retry_failed=args.retry_failed)
+                                       retry_failed=args.retry_failed, target=args.target,
+                                       devices=args.devices)
                     results = run_profile(_selected_profile(args), Fetcher(args.cache), runner,
-                                          args.tiers, parallel=args.parallel)
+                                          args.tiers, parallel=args.parallel,
+                                          uv_vis_device=args.uv_vis_device)
             except ServiceError as exc:
                 print(f"error: {exc}", file=sys.stderr)
                 return 4
             print(f"wrote {write_results(results, args.runs)}")
+            if results.get("not_run"):
+                print(f"{len(results['not_run'])} jobs for other devices than "
+                      f"{', '.join(sorted(args.devices))} were left for another run in "
+                      f"{args.runs}; until it runs them their sections read as failed",
+                      file=sys.stderr)
             return _exit_for(results)
         elif args.command == "report":
             results = read_results(args.results)

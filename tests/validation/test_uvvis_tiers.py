@@ -237,6 +237,55 @@ def test_uv_vis_a1_does_not_match_by_irrep_above_an_unlabelled_computed_singlet(
         "lies at or below 8.000 eV")
 
 
+def test_uv_vis_a1_matches_a_state_with_a_tddft_index_at_that_position_within_its_irrep(
+        make_result):
+    # The method places a B1 Rydberg state (6.148 eV) below the B1 valence state that the
+    # reference lists as QUESTDB's 1B1 (cyclopropene with B3LYP).
+    run = _labelled_run(make_result, [("B1", 6.148, 0.0036), ("B2", 6.150, 0.064),
+                                      ("B1", 6.362, 0.0042)])
+    ref = ReferenceState("cam-b3lyp", 1, "1B1 sigma-pi*", 6.363, 0.004, "B1", 2, "reason")
+    section = run_uvvis_a1(run, [_case(ref)])
+    [state] = section["rows"][0]["states"]
+    assert (state["index"], state["tddft_index"], state["computed_ev"]) == (1, 2, 6.362)
+    assert state["tddft_index_note"] == "reason"
+    assert section["rows"][0]["passed"] is True
+
+
+def test_uv_vis_a1_asks_for_twice_the_tddft_index_of_a_state_that_gives_one(make_result):
+    specs = []
+    run = _recording(_labelled_run(make_result, [("B1", 6.1, 0.0), ("B1", 6.4, 0.0)]), specs)
+    ref = ReferenceState("cam-b3lyp", 1, "1B1", 6.4, 0.0, "B1", 2, "reason")
+    run_uvvis_a1(run, [_case(ref)])
+    assert dict(specs[0].uv_vis)["states"] == 4
+
+
+def test_uv_vis_a1_data_needs_an_irrep_and_a_note_for_a_tddft_index(tmp_path):
+    path = tmp_path / "f.xyz"
+    path.write_text(FORMALDEHYDE_XYZ, encoding="utf-8")
+    state = {"method": "b3lyp", "index": 1, "label": "1B1", "energy_ev": 6.4,
+             "oscillator_strength": 0.0, "irrep": "B1", "tddft_index": 2}
+    entries = [{"id": "x", "source": "quest/xyz/water.xyz", "state": [state]}]
+    with pytest.raises(ValueError, match="tddft_index without an irrep and a tddft_index_note"):
+        read_a1_cases(entries, load_sources(), lambda source: path)
+    state["tddft_index_note"] = "reason"
+    [case] = read_a1_cases(entries, load_sources(), lambda source: path)
+    assert (case.states[0].tddft_index, case.states[0].position) == (2, 2)
+
+
+def test_the_report_names_the_tddft_index_and_its_reason_under_the_state_table(make_result):
+    run = _labelled_run(make_result, [("B1", 6.148, 0.0036), ("B1", 6.362, 0.0042)])
+    ref = ReferenceState("cam-b3lyp", 1, "1B1 sigma-pi*", 6.363, 0.004, "B1", 2,
+                         "the method places a pi-3s B1 state below it")
+    section = {"a0": {"tolerances": UV_VIS_A0_TOLERANCES, "tolerance_source": "s", "rows": [],
+                      "skipped": []},
+               "a1": run_uvvis_a1(run, [_case(ref)])}
+    text = render_report({"schema": RESULTS_SCHEMA, "profile": "p", "image_digest": "d",
+                          "started_at": "t", "datasets": {}, "environment": {"target": "local"},
+                          "tiers": {"uv-vis": section}})
+    assert ("1B1 sigma-pi* is matched to computed B1 state 2: the method places a pi-3s B1 "
+            "state below it") in text
+
+
 def _labelled_run(make_result, states):
     """A run(spec) that answers every job with these (label, energy, f) singlets on the GPU."""
     from pathlib import Path
@@ -392,6 +441,23 @@ def test_the_smoke_profile_runs_its_uv_vis_a0_jobs_and_the_a1_formaldehyde_case(
         "cam-b3lyp", "def2-tzvp", ["formaldehyde"])
 
 
+def test_uv_vis_device_cpu_moves_tiers_a1_and_b_to_the_cpu_and_leaves_a0_on_both_devices(
+        tmp_path, fake_run_uv):
+    specs = []
+    runner = _runner(_recording(fake_run_uv(cpu=[(4.0, 0.0), (8.0, 0.1)]), specs))
+    results = run_profile(PROFILES["smoke"], _TextFetcher(tmp_path), runner, ("uv-vis",),
+                          uv_vis_device="cpu")
+    devices = {}
+    for spec in specs:
+        # Tier A0 computes in def2-SVP; tier A1 in aug-cc-pVTZ and tier B in def2-TZVP.
+        kind = "a0" if dict(spec.uv_vis).get("basis") == "def2-svp" else "other"
+        devices.setdefault(kind, set()).add(dict(spec.calculation)["device"])
+    assert devices == {"a0": {"cpu", "gpu"}, "other": {"cpu"}}
+    section = results["tiers"]["uv-vis"]
+    assert (section["a1"]["device"], section["b"]["device"]) == ("cpu", "cpu")
+    assert all(r["passed"] for r in section["a0"]["rows"])
+
+
 def test_a_profile_that_names_an_unknown_uv_vis_molecule_is_rejected(tmp_path, fake_run_uv):
     runner = _runner(fake_run_uv(cpu=[4.0]))
     profile = Profile("test", (), (), (), (), (), (), uv_vis_a0_molecules=("unobtainium",))
@@ -428,7 +494,7 @@ def test_the_committed_uv_vis_a1_data_holds_ten_cases_whose_geometries_are_cited
     cases = _committed_a1()
     assert list(cases) == ["formaldehyde", "ethylene", "ketene", "diazomethane", "diazirine",
                            "cf2", "silylidene", "cyclopropene", "thioformaldehyde", "hcf"]
-    assert sum(len(c["state"]) for c in cases.values()) == 79
+    assert sum(len(c["state"]) for c in cases.values()) == 78
     sources = load_sources()
     assert all(sources[c["source"]].dataset == "quest" for c in cases.values())
     assert {s["method"] for c in cases.values() for s in c["state"]} == {
@@ -448,6 +514,12 @@ def test_the_committed_uv_vis_a1_data_leaves_out_the_two_misprinted_values():
     ethylene = {(s["method"], s["irrep"]) for s in cases["ethylene"]["state"]}
     assert ("b3lyp", "B2", 1) not in formaldehyde and ("pbe0", "B2", 1) in formaldehyde
     assert ("pbe0", "B1u") not in ethylene and ("b3lyp", "B1u") in ethylene
+
+
+def test_the_committed_uv_vis_a1_data_leaves_out_the_pbe0_diazirine_2a1_energy_of_the_a2_state():
+    diazirine = {(s["method"], s["irrep"]) for s in _committed_a1()["diazirine"]["state"]}
+    assert ("pbe0", "A1") not in diazirine
+    assert ("b3lyp", "A1") in diazirine and ("cam-b3lyp", "A1") in diazirine
 
 
 def test_the_committed_uv_vis_a1_thioformaldehyde_rydberg_state_is_named_b2_as_in_questdb():
@@ -778,3 +850,63 @@ def test_a_b_only_profile_records_in_its_results_that_it_is_a_pilot(tmp_path, fa
     results = run_profile(profile, _TextFetcher(tmp_path), runner, ("uv-vis",))
     assert results["pilot"] == {"uv_vis_b": ["formaldehyde"]}
     assert "pilot" not in _smoke_results(tmp_path, fake_run_uv)
+
+
+def test_the_committed_cyclopropene_sigma_pi_star_state_is_the_second_b1_for_b3lyp_and_pbe0():
+    states = {s["method"]: s.get("tddft_index") for s in _committed_a1()["cyclopropene"]["state"]
+              if s["irrep"] == "B1"}
+    assert states == {"b3lyp": 2, "pbe0": 2, "cam-b3lyp": None}
+
+
+def test_uv_vis_a1_with_device_cpu_runs_its_jobs_on_the_cpu_and_records_it(fake_run_uv):
+    specs = []
+    section = run_uvvis_a1(_recording(fake_run_uv([4.0]), specs),
+                           [_case(_ref(1, 4.0, 0.1))], device="cpu")
+    assert [s.label for s in specs] == ["formaldehyde cam-b3lyp aug-cc-pvtz cpu"]
+    assert dict(specs[0].calculation)["device"] == "cpu"
+    assert (section["device"], section["devices_used"]) == ("cpu", ["cpu"])
+    assert section["rows"][0]["passed"] is True
+
+
+def test_uv_vis_a1_runs_on_the_gpu_by_default_and_records_it(fake_run_uv):
+    section = run_uvvis_a1(fake_run_uv([4.0]), [_case(_ref(1, 4.0, 0.1))])
+    assert (section["device"], section["devices_used"]) == ("gpu", ["gpu"])
+
+
+def test_uv_vis_c_with_device_cpu_runs_the_structure_and_uv_vis_jobs_on_the_cpu(make_result):
+    from qchem_workbench.validation.uvvis import run_uvvis_c
+    specs = []
+    states = {"a gas cpu": [(3.1, 0.4)], "a solvent cpu": [(3.0, 0.4)]}
+    section = run_uvvis_c(_recording(_c_run(make_result, states), specs),
+                          [_c_entry("a", 400.0)], device="cpu")
+    assert [s.label for s in specs] == ["a structure cpu", "a gas cpu", "a solvent cpu"]
+    assert {dict(s.calculation)["device"] for s in specs} == {"cpu"}
+    assert section["device"] == "cpu"
+
+
+def test_uv_vis_c_by_default_names_no_device_and_records_the_devices_its_jobs_ran_on(
+        make_result):
+    from qchem_workbench.validation.uvvis import run_uvvis_c
+    specs = []
+    states = {"a gas": [(3.1, 0.4)], "a solvent": [(3.0, 0.4)]}
+    section = run_uvvis_c(_recording(_c_run(make_result, states), specs),
+                          [_c_entry("a", 400.0)])
+    assert all("device" not in dict(s.calculation) for s in specs)
+    assert section["device"] is None
+    assert section["devices_used"] == ["cpu"]
+
+
+def test_the_report_says_which_device_each_uv_vis_tier_ran_on(make_result):
+    from qchem_workbench.validation.report import _uvvis
+    lines = _uvvis({"a0": {"rows": []},
+                    "a1": {"rows": [], "device": "cpu", "devices_used": ["cpu"]},
+                    "b": {"plans": [], "device": "cpu", "devices_used": ["cpu"],
+                          "categories": [], "matching_note": "m", "category_note": "c",
+                          "skipped": [], "left_out_molecules": [], "outside": []},
+                    "c": {"rows": [], "device": None, "devices_used": ["gpu"],
+                          "bright_source": "b", "note": "n", "no_reference_data": "none"}})
+    text = "\n".join(lines)
+    assert "Tier A0 runs every job on the CPU and on the GPU and compares them." in text
+    assert "Tier A1 ran on the CPU, as each job's provenance records." in text
+    assert "Tier B ran on the CPU, as each job's provenance records." in text
+    assert "Tier C ran on the GPU, as each job's provenance records." in text

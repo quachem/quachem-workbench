@@ -20,7 +20,7 @@ set -euo pipefail
 workflow="$1"
 base="${2:-}"
 out="${GITHUB_OUTPUT:-/dev/stdout}"
-SLURM_PACKAGES="core executors jobs remote storage"
+SLURM_PACKAGES="core executors jobs remote storage validation"
 
 tested=false
 if [ "${GITHUB_EVENT_NAME:-}" = "push" ]; then

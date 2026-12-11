@@ -34,6 +34,9 @@ class ThreadSafeQcw:
         self.lock = threading.Lock()
 
     def __call__(self, args):
+        if args[3:5] == ["jobs", "list"]:  # no job of an earlier session to follow
+            return subprocess.CompletedProcess(args, 0, stdout=json.dumps(
+                {"schema": "qcw.jobs.v1", "jobs": []}), stderr="")
         source = Path(args[args.index("run") + 1])
         label = tomllib.loads(source.read_text(encoding="utf-8"))["molecule"][0]["name"]
         with self.lock:
@@ -187,3 +190,19 @@ def test_stopping_the_children_interrupts_every_running_qcw_run(tmp_path):
         thread.join(timeout=15)
     assert codes == [130, 130]
     assert time.monotonic() - started < 10
+
+
+def test_waves_run_only_the_jobs_for_the_chosen_devices_and_end(tmp_path, make_result):
+    qcw = ThreadSafeQcw(make_result)
+    runner = _runner(tmp_path, qcw, devices=frozenset({"cpu"}))
+    specs = [JobSpec.make("a0", f"m{i} {d}", "O", task="single-point", method="hf", device=d)
+             for i in range(3) for d in ("cpu", "gpu")]
+
+    def compute(r):
+        return {s.label: r.run(s).status for s in specs}
+
+    statuses = run_in_waves(compute, runner, parallel=3, log=lambda m: None)
+    assert sorted(qcw.calls) == ["m0 cpu", "m1 cpu", "m2 cpu"]
+    assert statuses == {"m0 cpu": "completed", "m0 gpu": "failed", "m1 cpu": "completed",
+                        "m1 gpu": "failed", "m2 cpu": "completed", "m2 gpu": "failed"}
+    assert runner.not_run == {"a0 m0 gpu", "a0 m1 gpu", "a0 m2 gpu"}

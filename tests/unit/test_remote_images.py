@@ -72,7 +72,7 @@ def test_a_cluster_image_is_uploaded_built_in_a_slurm_job_and_recorded_by_image_
     build = next(j for j in cluster.jobs.values() if j.name == "qcw-image-cccccccccccc")
     assert (build.directives["--cpus-per-task"], build.directives["--mem"],
             build.directives["--time"], build.directives["--partition"]) == (
-        "4", "8G", "2:00:00", "compute")
+        "4", "16G", "2:00:00", "compute")
     script = cluster.path(build.script).read_text(encoding="utf-8")
     assert f"apptainer build --force {SIF}.partial docker-archive://{TAR}" in script
     image = engine_image(hub, "hpc")  # the provisioner probed again when the build ended
@@ -542,7 +542,7 @@ def test_an_enroot_image_is_exported_uploaded_with_its_environment_and_built_wit
     script = cluster.path(build.script).read_text(encoding="utf-8")
     assert f"tar -xf {ROOTFS_TAR} -C \"$ROOTFS\"" in script
     assert (f'mksquashfs "$ROOTFS" {SQSH}.partial -noappend -all-root -comp zstd '
-            "-processors 4") in script
+            "-processors 4 -mem 4G") in script
     assert hub.image_path("hpc") == SQSH
     image = engine_image(hub, "hpc")
     assert (image.reference, image.digest) == (SQSH, IMAGE_ID)
@@ -734,7 +734,7 @@ def test_the_enroot_build_script_prepares_the_root_filesystem_packs_it_and_clean
     work = f"{_posix(scratch)}/qcw-image-cccccccccccc-abcd1234"
     sqsh = images / "qcw-engine-cccccccccccc.sqsh"
     assert sqsh.read_text(encoding="utf-8") == (
-        f"{work} {_posix(sqsh)}.partial -noappend -all-root -comp zstd -processors 4\n"
+        f"{work} {_posix(sqsh)}.partial -noappend -all-root -comp zstd -processors 4 -mem 4G\n"
         "bundle/\ncache/\netc/\nopt/\nusr/\nopt/venv/\nusr/share/\nopt/venv/bin/\n"
         f"usr/share/locked/\nPATH=/opt/venv/bin:/usr/bin\nHOME=/home/qcw\n{IMAGE_ID}\n")
     assert (images / "qcw-engine-cccccccccccc.sqsh.digest").read_text() == IMAGE_ID + "\n"
@@ -768,3 +768,60 @@ def test_the_enroot_build_script_removes_its_work_when_slurm_stops_it_mid_build(
     assert code == "143", proc.stderr
     assert sorted(p.name for p in images.iterdir()) == ["build.sh"]
     assert list(scratch.iterdir()) == []
+
+
+def _log_then(cluster, then):
+    """Before `then`, write the build job's output where its #SBATCH --output names it."""
+    def wait(seconds):
+        build = _build_job(cluster)
+        script = cluster.path(build.script).read_text(encoding="utf-8")
+        output = next(line.split("=", 1)[1] for line in script.splitlines()
+                      if line.startswith("#SBATCH --output="))
+        cluster.path(output).write_text("Parallel mksquashfs: Using 4 processors\nKilled\n",
+                                        encoding="utf-8")
+        then(seconds)
+    return wait
+
+
+def test_a_failed_enroot_build_copies_the_end_of_its_output_into_the_targets_folder(
+        hub, cluster):
+    _enroot_cluster(hub, cluster)
+    docker = _local_docker(b"archive")
+    state = ImageProvisioner(hub, run=docker, popen=docker.popen, check_seconds=0,
+                             wait=_later(cluster, _log_then(cluster, lambda s: (
+                                 cluster.complete_image_build(SQSH, IMAGE_ID, rc=137))))).start(
+        "hpc", "qcw-engine:0.1.0", background=False)
+    copies = list(hub.target_dir("hpc").glob("image-build-*.out"))
+    assert len(copies) == 1
+    assert copies[0].read_text(encoding="utf-8") == (
+        "Parallel mksquashfs: Using 4 processors\nKilled\n")
+    assert state.state == "failed"
+    assert state.message.startswith(
+        "The enroot image build exited with code 137 on 127.0.0.1. Code 137 means it was "
+        "killed, which Slurm does when a job uses more than its memory (16G for an image "
+        "build). Its output is in ")
+    assert state.message.endswith(f" The workbench copied the end of that output to {copies[0]}.")
+
+
+def test_a_build_job_slurm_ended_out_of_memory_says_so_and_copies_its_output(hub, cluster):
+    _cluster(hub, cluster)
+
+    def out_of_memory(seconds):
+        _build_job(cluster).state = "OUT_OF_MEMORY"
+    state = ImageProvisioner(hub, **_docker(b"archive"), check_seconds=0,
+                             wait=_later(cluster, _log_then(cluster, out_of_memory))).start(
+        "hpc", "qcw-engine:0.1.0", background=False)
+    copy = next(hub.target_dir("hpc").glob("image-build-*.out"))
+    assert state.state == "failed"
+    assert state.message.startswith("The image build job 4242 on 127.0.0.1 ended as "
+                                    "OUT_OF_MEMORY before the build finished (it asks Slurm "
+                                    "for 16G of memory).")
+    assert state.message.endswith(f" The workbench copied the end of that output to {copy}.")
+
+
+def test_a_failed_build_whose_output_is_missing_still_fails_with_the_remote_path(hub, cluster):
+    _cluster(hub, cluster)
+    state = _provisioner(hub, cluster, rc=255).start("hpc", "qcw-engine:0.1.0",
+                                                     background=False)
+    assert state.message.endswith(".out.")
+    assert not list(hub.target_dir("hpc").glob("image-build-*.out"))

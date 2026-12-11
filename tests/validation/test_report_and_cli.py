@@ -12,7 +12,6 @@ from qchem_workbench.validation import __main__ as cli
 from qchem_workbench.validation.report import (
     render_report,
     report_problems,
-    scale_factor_blockers,
     scale_factor_document,
     write_report,
 )
@@ -543,15 +542,15 @@ def test_the_report_lists_the_compute_target_and_every_gpu():
     assert "- GPU: NVIDIA A100 (compute capability 8.0), launch mode normal." in lines
 
 
-def test_results_from_a_target_other_than_local_are_an_error_and_the_report_drops_its_claim():
-    results = _broken(**{"environment/target": "cluster1"})
+def test_results_from_a_cluster_target_are_no_error_and_the_report_names_the_targets():
+    results = _broken(**{"environment/target": "cluster1, local"})
     errors, _ = report_problems(results)
-    assert any("compute target cluster1, not local" in e for e in errors)
+    assert not any("cluster1" in e for e in errors)
     report = render_report(results)
-    assert "- Compute target: cluster1." in report.splitlines()
-    assert "its local executor in the pinned engine image" not in report
-    assert "ran on the compute target cluster1, not on the local executor" in report
-    assert scale_factor_blockers(results)
+    assert "- Compute target: cluster1, local." in report.splitlines()
+    assert ("Every workbench value below was computed through the workbench service on the "
+            "compute targets cluster1, local in the pinned engine image, as each job's "
+            "provenance records.") in report
 
 
 def test_results_that_do_not_record_a_target_make_no_claim_about_how_they_were_computed():
@@ -576,7 +575,7 @@ def test_the_run_command_hands_parallel_to_the_service_session_and_the_suite(mon
 
     seen = []
 
-    def stop(profile, fetcher, runner, tiers, parallel=1):
+    def stop(profile, fetcher, runner, tiers, parallel=1, uv_vis_device=None):
         seen.append(parallel)
         return {"profile": "smoke", "tiers": {}}
 
@@ -602,7 +601,7 @@ def test_the_run_command_passes_retry_failed_to_the_runner(monkeypatch, tmp_path
 
     seen = []
 
-    def stop(profile, fetcher, runner, tiers, parallel=1):
+    def stop(profile, fetcher, runner, tiers, parallel=1, uv_vis_device=None):
         seen.append(runner.retry_failed)
         return {"profile": "smoke", "tiers": {}}
 
@@ -613,7 +612,73 @@ def test_the_run_command_passes_retry_failed_to_the_runner(monkeypatch, tmp_path
     monkeypatch.setattr(cli, "write_results", lambda results, runs: tmp_path / "r.json")
     base = ["run", "--profile", "smoke", "--runs", str(tmp_path)]
     assert cli.main(base) == 0 and cli.main([*base, "--retry-failed"]) == 0
-    assert seen == [False, True]
+    assert cli.main([*base, "--retry-failed", "scheduler_time_limit,scheduler_out_of_memory"]) == 0
+    assert seen == [False, True, frozenset({"scheduler_time_limit", "scheduler_out_of_memory"})]
+
+
+def test_the_run_command_hands_target_and_devices_to_the_service_session_and_the_runner(
+        monkeypatch, tmp_path):
+    from qchem_workbench.executors.stub import StubExecutor
+
+    class DockerThere:
+        def __init__(self, image):
+            pass
+
+        def image_reference(self):
+            return StubExecutor().image_reference()
+
+    seen = []
+
+    def stop(profile, fetcher, runner, tiers, parallel=1, uv_vis_device=None):
+        seen.append((runner.target, runner.devices, parallel))
+        return {"profile": "smoke", "tiers": {}}
+
+    monkeypatch.setattr("qchem_workbench.executors.local.LocalDockerExecutor", DockerThere)
+    monkeypatch.setattr(cli.ServiceSession, "start", lambda self: seen.append(self.target))
+    monkeypatch.setattr(cli.ServiceSession, "stop", lambda self: None)
+    monkeypatch.setattr(cli, "run_profile", stop)
+    monkeypatch.setattr(cli, "write_results", lambda results, runs: tmp_path / "r.json")
+    base = ["run", "--profile", "smoke", "--runs", str(tmp_path)]
+    assert cli.main(base) == 0
+    assert cli.main([*base, "--target", "cluster", "--devices", "cpu", "--parallel", "40"]) == 0
+    assert seen == ["local", ("local", None, 1),
+                    "cluster", ("cluster", frozenset({"cpu"}), 40)]
+
+
+def test_the_run_command_hands_uv_vis_device_to_the_suite(monkeypatch, tmp_path):
+    from qchem_workbench.executors.stub import StubExecutor
+
+    class DockerThere:
+        def __init__(self, image):
+            pass
+
+        def image_reference(self):
+            return StubExecutor().image_reference()
+
+    seen = []
+
+    def stop(profile, fetcher, runner, tiers, parallel=1, uv_vis_device=None):
+        seen.append(uv_vis_device)
+        return {"profile": "smoke", "tiers": {}}
+
+    monkeypatch.setattr("qchem_workbench.executors.local.LocalDockerExecutor", DockerThere)
+    monkeypatch.setattr(cli.ServiceSession, "start", lambda self: None)
+    monkeypatch.setattr(cli.ServiceSession, "stop", lambda self: None)
+    monkeypatch.setattr(cli, "run_profile", stop)
+    monkeypatch.setattr(cli, "write_results", lambda results, runs: tmp_path / "r.json")
+    base = ["run", "--profile", "smoke", "--runs", str(tmp_path)]
+    assert cli.main(base) == 0 and cli.main([*base, "--uv-vis-device", "cpu"]) == 0
+    assert seen == [None, "cpu"]
+
+
+def test_parallel_above_16_without_a_target_is_an_input_error(monkeypatch, tmp_path):
+    assert cli.main(["run", "--profile", "smoke", "--runs", str(tmp_path),
+                     "--parallel", "17"]) == 2
+
+
+def test_devices_names_only_cpu_and_gpu():
+    with pytest.raises(SystemExit):
+        cli.main(["run", "--profile", "smoke", "--devices", "tpu"])
 
 
 def test_uv_vis_b_only_restricts_the_workstation_profile_to_tier_b_for_the_named_molecules():
@@ -633,6 +698,31 @@ def test_uv_vis_a_only_leaves_out_tiers_b_and_c_and_keeps_the_a_tiers_of_the_wor
     assert profile.uv_vis_b == () and profile.uv_vis_c == ()
     assert profile.uv_vis_a0_molecules is None and profile.uv_vis_a1_cases is None
     assert profile.pilot is False
+
+
+def test_uv_vis_tiers_keeps_only_the_named_uv_vis_tiers_under_a_name_that_lists_them():
+    args = cli.argparse.Namespace(profile="workstation", uv_vis_b_only=None,
+                                  uv_vis_tiers=("a1", "b"), uv_vis_c_molecules=None)
+    profile = cli._selected_profile(args)
+    assert profile.name == "workstation-a1-b"
+    assert profile.uv_vis_a0_molecules == () and profile.uv_vis_c == ()
+    assert profile.uv_vis_a1_cases is None and profile.uv_vis_b is None
+    assert profile.pilot is False
+
+
+def test_uv_vis_c_molecules_restricts_tier_c_to_the_named_molecules():
+    args = cli.argparse.Namespace(profile="workstation", uv_vis_b_only=None,
+                                  uv_vis_tiers=("c",), uv_vis_c_molecules=("co_h", "ab_h"))
+    profile = cli._selected_profile(args)
+    assert profile.name == "workstation-c-subset"
+    assert profile.uv_vis_c == ("co_h", "ab_h")
+    assert profile.uv_vis_b == () and profile.uv_vis_a1_cases == ()
+
+
+def test_uv_vis_tiers_names_only_known_tiers():
+    assert cli._uv_vis_tiers("a1, b") == ("a1", "b")
+    with pytest.raises(cli.argparse.ArgumentTypeError):
+        cli._uv_vis_tiers("a1,z")
 
 
 def test_without_uv_vis_b_only_the_named_profile_is_used_unchanged():

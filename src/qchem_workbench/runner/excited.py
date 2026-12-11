@@ -16,7 +16,13 @@ import numpy as np
 
 from ..core.methods import UV_VIS_METHODS
 from ..core.molecule import Molecule
-from ..core.result import ExcitedState, ExcitedStates, OrbitalPair, Solvation
+from ..core.result import (
+    ExcitedState,
+    ExcitedStates,
+    ExcitedStatesRetry,
+    OrbitalPair,
+    Solvation,
+)
 from ..core.setting import ResolvedSetting
 from ..core.spectrum import ev_to_nm, nm_to_ev
 from ..core.units import HARTREE_TO_EV
@@ -109,14 +115,45 @@ _CHECK_GROUND_STATE = "Check the ground state: the structure, the charge and the
 
 
 def lr_eig_module(device: str):
-    """The engine module whose full-response solver (real_eig) calls
-    TDDFT_subspace_eigen_solver through its module-global name (PySCF 2.15.1
-    pyscf/tdscf/_lr_eig.py; GPU4PySCF 1.9.2 gpu4pyscf/tdscf/_lr_eig.py)."""
+    """The engine module of the TD Davidson solvers (eigh for TDA, real_eig for full response),
+    which read MAX_SPACE_INC and, in real_eig, TDDFT_subspace_eigen_solver through their
+    module-global names (PySCF 2.15.1 pyscf/tdscf/_lr_eig.py; GPU4PySCF 1.9.2
+    gpu4pyscf/tdscf/_lr_eig.py)."""
     if device == "cpu":
         from pyscf.tdscf import _lr_eig
     else:
         from gpu4pyscf.tdscf import _lr_eig
     return _lr_eig
+
+
+# The fewest Ritz vectors the Davidson solve of a TD calculation follows and expands in each
+# iteration: PySCF 2.15.1's MAX_SPACE_INC (pyscf/tdscf/_lr_eig.py), which the workbench applies
+# on both engines (davidson_space_inc).
+MIN_SPACE_INC = 20
+
+
+def davidson_space_inc(nstates: int) -> int:
+    """The MAX_SPACE_INC the step gives the engine's Davidson solver for nstates roots: twice the
+    roots, and at least MIN_SPACE_INC. Both engines' solvers follow max(nstates,
+    min(MAX_SPACE_INC, half the vector length)) Ritz vectors (eigh and real_eig in
+    pyscf/tdscf/_lr_eig.py and gpu4pyscf/tdscf/_lr_eig.py). GPU4PySCF 1.9.2 sets MAX_SPACE_INC
+    to None (pyscf/gpu4pyscf pull request 704), so its solver followed only the requested roots,
+    and a root whose Ritz value started above them was never expanded: benzene's bright E1u pair
+    was missing from GPU spectra (docs/evidence/2026-12-09-uv-vis-davidson-space). Twice the
+    roots is a workbench choice, provisional; at ten roots or fewer the value is PySCF's own."""
+    return max(MIN_SPACE_INC, 2 * nstates)
+
+
+@contextmanager
+def davidson_space(module, nstates: int):
+    """Sets `module.MAX_SPACE_INC` to davidson_space_inc(nstates) while the block runs, and
+    restores the engine's value afterwards, also after an error."""
+    original = module.MAX_SPACE_INC
+    module.MAX_SPACE_INC = davidson_space_inc(nstates)
+    try:
+        yield
+    finally:
+        module.MAX_SPACE_INC = original
 
 
 @dataclass
@@ -268,10 +305,12 @@ def run_excitations(mf, step: dict[str, ResolvedSetting], *, spin: Spin, nstates
     A − B, also when the engine then raised an error or ended without one."""
     td = _td(mf, step, spin)
     td.nstates = nstates
+    module = lr_eig_module(device)
     if step["approximation"].value == "tda":
-        td.kernel()
+        with davidson_space(module, nstates):
+            td.kernel()
     else:
-        with watch_subspace_solver(lr_eig_module(device)) as record:
+        with davidson_space(module, nstates), watch_subspace_solver(module) as record:
             try:
                 td.kernel()
             except Exception as exc:
@@ -445,6 +484,36 @@ def _spin_states(mf, step, spin: Spin, device: str) -> tuple[list[ExcitedState],
     return reported, [bool(c) for c in conv[n - extra:]], n, eps
 
 
+# Provisional: when a reported state does not converge within the step's max_cycle Davidson
+# iterations, the step runs that spin again with RETRY_CYCLE_FACTOR times as many iterations
+# (300 for the default of 100), and if a state still does not converge, once more with
+# RETRY_EXTRA_STATES more roots as well, because a root that will not settle is often close to
+# one just above the computed window. Only the requested states are reported (docs/decisions.md,
+# "Retrying unconverged excited states").
+RETRY_CYCLE_FACTOR = 3
+RETRY_EXTRA_STATES = 5
+_RETRY_SOURCE = ("Workbench retry after a reported state did not converge (runner/excited.py, "
+                 "RETRY_CYCLE_FACTOR and RETRY_EXTRA_STATES)")
+
+
+def retry_steps(step: dict[str, ResolvedSetting]) -> list[dict[str, ResolvedSetting]]:
+    """The step's settings for each retry, in order: more iterations, then more iterations and
+    more roots."""
+    def changed(**values) -> dict[str, ResolvedSetting]:
+        return {**step, **{key: ResolvedSetting(value=value, origin="default",
+                                                source=_RETRY_SOURCE, provisional=True)
+                           for key, value in values.items()}}
+
+    cycles = RETRY_CYCLE_FACTOR * step["max_cycle"].value
+    return [changed(max_cycle=cycles),
+            changed(max_cycle=cycles,
+                    extra_states=step["extra_states"].value + RETRY_EXTRA_STATES)]
+
+
+def _unconverged(states: list[ExcitedState]) -> int:
+    return sum(not s.converged for s in states)
+
+
 def _ran(engine_value: float | None, setting: ResolvedSetting, name: str) -> float:
     """The dielectric constant the engine used, after checking that it is the resolved one,
     so the recorded block states what ran."""
@@ -458,8 +527,11 @@ def excited_states(molecule: Molecule, step: dict[str, ResolvedSetting], device:
                    choice_reason: str, gpu, gpu_mode, progress) -> ExcitedStates:
     """Runs the step for each requested spin, fails it with ground_state_unstable when the
     reference is unstable for that spin and approximation, raises the state count for
-    min_wavelength_nm, checks convergence of every reported state and raises CalculationFailed
-    ("excited_states_not_converged") with the converged states attached.
+    min_wavelength_nm, and checks convergence of every reported state. A spin with an
+    unconverged reported state runs again with the settings of retry_steps() until its states
+    converge or the retries run out, and the block records each retry. A state that still has
+    not converged raises CalculationFailed ("excited_states_not_converged") with the converged
+    states attached.
 
     Each spin's states are numbered from 1 in order of energy.
     With min_wavelength_nm, the step reports at least the requested number of states."""
@@ -473,8 +545,20 @@ def excited_states(molecule: Molecule, step: dict[str, ResolvedSetting], device:
     extra_converged: list[bool] = []
     computed = 0
     optical: list[float | None] = []
+    retries: list[ExcitedStatesRetry] = []
     for s in spins:
         states, extras, n, eps = _spin_states(mf, step, s, device)
+        for again in retry_steps(step):
+            if not _unconverged(states):
+                break
+            print(f"[qcw] {_unconverged(states)} {s} excited states did not converge; running "
+                  f"them again with {again['max_cycle'].value} iterations and "
+                  f"{again['extra_states'].value} extra roots")
+            states, extras, n, eps = _spin_states(mf, again, s, device)
+            bad = _unconverged(states)
+            retries.append(ExcitedStatesRetry(spin=s, max_cycle=again["max_cycle"].value,
+                                              states_computed=n, unconverged_states=bad,
+                                              converged=bad == 0))
         reported += states
         extra_converged += extras
         computed = max(computed, n)
@@ -497,16 +581,22 @@ def excited_states(molecule: Molecule, step: dict[str, ResolvedSetting], device:
             states_computed=computed,
             unconverged_extra_states=sum(not c for c in extra_converged),
             ground_state_energy_hartree=ground, molecule_hash=molecule.content_hash,
-            device=device, device_reason=choice_reason, gpu=gpu, gpu_mode=gpu_mode)
+            device=device, device_reason=choice_reason, gpu=gpu, gpu_mode=gpu_mode,
+            retries=tuple(retries))
 
-    n_bad = sum(not s.converged for s in reported)
+    n_bad = _unconverged(reported)
     if n_bad:
+        last = retries[-1] if retries else None
+        message = (f"{n_bad} of the {len(reported)} requested excited states did not converge "
+                   f"in {step['max_cycle'].value} iterations")
+        if last is not None:
+            message += (f", nor when the workbench ran them again with {last.max_cycle} "
+                        f"iterations and {last.states_computed} roots")
         raise CalculationFailed(
-            "excited_states_not_converged",
-            f"{n_bad} of the {len(reported)} requested excited states did not converge in "
-            f"{step['max_cycle'].value} iterations.",
-            suggestions=["Increase max_cycle in the [calculation.uv_vis] section.",
-                         'Set approximation = "tda" in the [calculation.uv_vis] section; the '
-                         "Tamm-Dancoff approximation is more robust."],
+            "excited_states_not_converged", message + ".",
+            suggestions=['Set approximation = "tda" in the [calculation.uv_vis] section; the '
+                         "Tamm-Dancoff approximation is more robust.",
+                         "Set a larger max_cycle in the [calculation.uv_vis] section, or ask "
+                         "for fewer states."],
             partial_excited_states=block([s for s in reported if s.converged]))
     return block(reported)

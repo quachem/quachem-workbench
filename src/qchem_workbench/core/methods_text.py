@@ -206,6 +206,27 @@ def _uv_vis_sentences(result: Result, display: UvVisDisplay,
     return parts
 
 
+def retry_notes(result: Result) -> list[str]:
+    """One sentence per spin that the UV-Vis step ran again because a reported state did not
+    converge (runner/excited.py, retry_steps), in plain words."""
+    block = result.excited_states
+    if block is None or not block.retries:
+        return []
+    first = result.provenance.settings_uv_vis["max_cycle"].value
+    notes = []
+    for spin in ("singlet", "triplet"):
+        runs = [r for r in block.retries if r.spin == spin]
+        if not runs:
+            continue
+        again = " and then ".join(f"with {r.max_cycle} iterations and {r.states_computed} roots"
+                                  for r in runs)
+        outcome = ("every requested state converged" if runs[-1].converged else
+                   f"{runs[-1].unconverged_states} still did not converge")
+        notes.append(f"The {spin} excited states did not all converge within {first} "
+                     f"iterations, so the workbench ran them again {again}, and {outcome}.")
+    return notes
+
+
 def uv_vis_warnings(result: Result) -> list[str]:
     """The warnings that go with a UV-Vis spectrum, in plain words; empty for a result without
     finished excited states."""
@@ -218,6 +239,7 @@ def uv_vis_warnings(result: Result) -> list[str]:
            f"charge-transfer character. {method.display} underestimates the energy of such "
            "states; CAM-B3LYP is more reliable for them."
            for st in _low_lambda_states(result)]
+    out += retry_notes(result)
     singlets = [st for st in block.states if st.spin == "singlet"]
     if singlets:
         highest = min(st.wavelength_nm for st in singlets)

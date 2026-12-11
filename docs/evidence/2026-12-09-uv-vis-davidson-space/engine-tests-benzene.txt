@@ -1,0 +1,785 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0 -- /opt/venv/bin/python
+rootdir: /repo
+configfile: pyproject.toml
+collecting ... collected 121 items / 117 deselected / 4 selected
+
+tests/engine/test_engine_excited_gpu.py::test_benzene_b3lyp_tddft_finds_the_bright_degenerate_e1u_pair_on_each_device[cpu] #INFO: **** input file is /opt/venv/lib/python3.12/site-packages/pytest/__main__.py ****
+"""The pytest entry point."""
+
+from __future__ import annotations
+
+from _pytest.config import _console_main
+
+
+if __name__ == "__main__":
+    raise SystemExit(_console_main())
+#INFO: ******************** input file end ********************
+
+
+System: uname_result(system='Linux', node='c829714db202', release='6.6.87.2-microsoft-standard-WSL2', version='#1 SMP PREEMPT_DYNAMIC Thu Jun  5 18:30:46 UTC 2025', machine='x86_64')  Threads 8
+Python 3.12.3 (main, Aug 31 2026, 10:18:26) [GCC 13.3.0]
+numpy 2.2.6  scipy 1.18.1  h5py 3.16.0
+Date: Wed Dec  9 05:56:51 2026
+PySCF version 2.15.1
+PySCF path  /opt/venv/lib/python3.12/site-packages/pyscf
+
+[CONFIG] conf_file None
+[INPUT] verbose = 4
+[INPUT] num. atoms = 12
+[INPUT] num. electrons = 42
+[INPUT] charge = 0
+[INPUT] spin (= nelec alpha-beta = 2S) = 0
+[INPUT] symmetry False subgroup None
+[INPUT] Mole.unit = Angstrom
+[INPUT] Symbol           X                Y                Z      unit          X                Y                Z       unit  Magmom
+[INPUT]  1 C      0.000000000000   1.392502630000   0.000000000000 AA    0.000000000000   2.631448598437   0.000000000000 Bohr   0.0
+[INPUT]  2 C     -1.205942660000   0.696251320000   0.000000000000 AA   -2.278901349329   1.315724308667   0.000000000000 Bohr   0.0
+[INPUT]  3 C     -1.205942660000  -0.696251320000   0.000000000000 AA   -2.278901349329  -1.315724308667   0.000000000000 Bohr   0.0
+[INPUT]  4 C      0.000000000000  -1.392502630000   0.000000000000 AA    0.000000000000  -2.631448598437   0.000000000000 Bohr   0.0
+[INPUT]  5 C      1.205942660000  -0.696251320000   0.000000000000 AA    2.278901349329  -1.315724308667   0.000000000000 Bohr   0.0
+[INPUT]  6 C      1.205942660000   0.696251320000   0.000000000000 AA    2.278901349329   1.315724308667   0.000000000000 Bohr   0.0
+[INPUT]  7 H     -2.141715920000   1.236520260000   0.000000000000 AA   -4.047256525421   2.336684638876   0.000000000000 Bohr   0.0
+[INPUT]  8 H     -2.141715920000  -1.236520260000   0.000000000000 AA   -4.047256525421  -2.336684638876   0.000000000000 Bohr   0.0
+[INPUT]  9 H      0.000000000000  -2.473040530000   0.000000000000 AA    0.000000000000  -4.673369296649   0.000000000000 Bohr   0.0
+[INPUT] 10 H      2.141715920000  -1.236520260000   0.000000000000 AA    4.047256525421  -2.336684638876   0.000000000000 Bohr   0.0
+[INPUT] 11 H      2.141715920000   1.236520260000   0.000000000000 AA    4.047256525421   2.336684638876   0.000000000000 Bohr   0.0
+[INPUT] 12 H      0.000000000000   2.473040530000   0.000000000000 AA    0.000000000000   4.673369296649   0.000000000000 Bohr   0.0
+
+nuclear repulsion = 203.879899883828
+number of shells = 54
+number of NR pGTOs = 186
+number of NR cGTOs = 114
+basis = def2-SVP
+ecp = {}
+CPU time:         4.01
+
+
+******** <class 'pyscf.dft.rks.RKS'> ********
+method = RKS
+initial guess = minao
+damping factor = 0
+level_shift factor = 0
+DIIS = <class 'pyscf.scf.diis.CDIIS'>
+diis_start_cycle = 1
+diis_space = 8
+diis_damp = 0
+SCF conv_tol = 1e-09
+SCF conv_tol_grad = None
+SCF max_cycles = 100
+direct_scf = True
+direct_scf_tol = 1e-13
+chkfile to save SCF result = /tmp/tmp18b4dywf
+max_memory 32892 MB (current use 129 MB)
+XC library pyscf.dft.libxc version 7.1.2
+    S. Lehtola, C. Steigemann, M. J. T. Oliveira, and M. A. L. Marques,  SoftwareX 7, 1–5 (2018)
+XC functionals = b3lyp
+    P. J. Stephens, F. J. Devlin, C. F. Chabalowski, and M. J. Frisch,  J. Phys. Chem. 98, 11623 (1994)
+radial grids: 
+    Treutler-Ahlrichs [JCP 102, 346 (1995); DOI:10.1063/1.469408] (M4) radial grids
+    
+becke partition: Becke, JCP 88, 2547 (1988); DOI:10.1063/1.454033
+pruning grids: <function nwchem_prune at 0x76016a49ab60>
+grids dens level: 3
+symmetrized grids: False
+atomic radii adjust function: <function treutler_atomic_radii_adjust at 0x76016a49b100>
+small_rho_cutoff = 0
+Set gradient conv threshold to 3.16228e-05
+Initial guess from minao.
+tot grids = 143560
+init E= -232.888448760839
+  HOMO = -0.306253407434591  LUMO = -0.0932658009937692  gap/eV = 5.79569
+cycle= 1 E= -232.049325548726  delta_E= 0.839  |g|= 0.334  |ddm|= 4.68
+  HOMO = -0.199967802968059  LUMO = 0.0442635813813963  gap/eV = 6.64587
+cycle= 2 E= -232.04720303065  delta_E= 0.00212  |g|= 0.362  |ddm|= 1.07
+  HOMO = -0.256245474091094  LUMO = -0.00694666241683743  gap/eV = 6.78377
+cycle= 3 E= -232.083789398062  delta_E= -0.0366  |g|= 0.018  |ddm|= 0.462
+  HOMO = -0.256828989826621  LUMO = -0.00800950554130547  gap/eV = 6.77072
+cycle= 4 E= -232.083854533431  delta_E= -6.51e-05  |g|= 0.00468  |ddm|= 0.0426
+  HOMO = -0.256493113333581  LUMO = -0.00757316761522173  gap/eV = 6.77346
+cycle= 5 E= -232.083859972881  delta_E= -5.44e-06  |g|= 7.51e-05  |ddm|= 0.00659
+  HOMO = -0.256478068693419  LUMO = -0.00756026692527165  gap/eV = 6.77340
+cycle= 6 E= -232.083859974633  delta_E= -1.75e-09  |g|= 5.2e-06  |ddm|= 0.000196
+  HOMO = -0.25647756223455  LUMO = -0.00755984347999024  gap/eV = 6.77340
+cycle= 7 E= -232.083859974643  delta_E= -9.89e-12  |g|= 8.85e-07  |ddm|= 1.6e-05
+  HOMO = -0.256477398993634  LUMO = -0.0075598485786141  gap/eV = 6.77339
+Extra cycle  E= -232.083859974642  delta_E= 7.96e-13  |g|= 1.23e-06  |ddm|= 2e-06
+converged SCF energy = -232.083859974642
+
+
+******** <class 'pyscf.tdscf.rks.TDDFT'> for <class 'pyscf.dft.rks.RKS'> ********
+nstates = 8 singlet
+deg_eia_thresh = 1.000e-03
+wfnsym = None
+conv_tol = 1e-05
+eigh lindep = 1e-12
+eigh level_shift = 0
+eigh max_cycle = 100
+chkfile = /tmp/tmp18b4dywf
+max_memory 32892 MB (current use 345 MB)
+
+
+Excitation energies (eV)
+[5.52471585 6.26971235 7.33246892 7.33246944 7.58571606 7.58574199
+ 7.76689669 7.87074357]
+tot grids = 143560
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_benzene_b3lyp_tddft_finds_the_bright_degenerate_e1u_pair_on_each_device[gpu] #INFO: **** input file is /opt/venv/lib/python3.12/site-packages/pytest/__main__.py ****
+"""The pytest entry point."""
+
+from __future__ import annotations
+
+from _pytest.config import _console_main
+
+
+if __name__ == "__main__":
+    raise SystemExit(_console_main())
+#INFO: ******************** input file end ********************
+
+
+System: uname_result(system='Linux', node='c829714db202', release='6.6.87.2-microsoft-standard-WSL2', version='#1 SMP PREEMPT_DYNAMIC Thu Jun  5 18:30:46 UTC 2025', machine='x86_64')  Threads 8
+Python 3.12.3 (main, Aug 31 2026, 10:18:26) [GCC 13.3.0]
+numpy 2.2.6  scipy 1.18.1  h5py 3.16.0
+Date: Wed Dec  9 06:00:10 2026
+PySCF version 2.15.1
+PySCF path  /opt/venv/lib/python3.12/site-packages/pyscf
+
+[CONFIG] conf_file None
+[INPUT] verbose = 4
+[INPUT] num. atoms = 12
+[INPUT] num. electrons = 42
+[INPUT] charge = 0
+[INPUT] spin (= nelec alpha-beta = 2S) = 0
+[INPUT] symmetry False subgroup None
+[INPUT] Mole.unit = Angstrom
+[INPUT] Symbol           X                Y                Z      unit          X                Y                Z       unit  Magmom
+[INPUT]  1 C      0.000000000000   1.392502630000   0.000000000000 AA    0.000000000000   2.631448598437   0.000000000000 Bohr   0.0
+[INPUT]  2 C     -1.205942660000   0.696251320000   0.000000000000 AA   -2.278901349329   1.315724308667   0.000000000000 Bohr   0.0
+[INPUT]  3 C     -1.205942660000  -0.696251320000   0.000000000000 AA   -2.278901349329  -1.315724308667   0.000000000000 Bohr   0.0
+[INPUT]  4 C      0.000000000000  -1.392502630000   0.000000000000 AA    0.000000000000  -2.631448598437   0.000000000000 Bohr   0.0
+[INPUT]  5 C      1.205942660000  -0.696251320000   0.000000000000 AA    2.278901349329  -1.315724308667   0.000000000000 Bohr   0.0
+[INPUT]  6 C      1.205942660000   0.696251320000   0.000000000000 AA    2.278901349329   1.315724308667   0.000000000000 Bohr   0.0
+[INPUT]  7 H     -2.141715920000   1.236520260000   0.000000000000 AA   -4.047256525421   2.336684638876   0.000000000000 Bohr   0.0
+[INPUT]  8 H     -2.141715920000  -1.236520260000   0.000000000000 AA   -4.047256525421  -2.336684638876   0.000000000000 Bohr   0.0
+[INPUT]  9 H      0.000000000000  -2.473040530000   0.000000000000 AA    0.000000000000  -4.673369296649   0.000000000000 Bohr   0.0
+[INPUT] 10 H      2.141715920000  -1.236520260000   0.000000000000 AA    4.047256525421  -2.336684638876   0.000000000000 Bohr   0.0
+[INPUT] 11 H      2.141715920000   1.236520260000   0.000000000000 AA    4.047256525421   2.336684638876   0.000000000000 Bohr   0.0
+[INPUT] 12 H      0.000000000000   2.473040530000   0.000000000000 AA    0.000000000000   4.673369296649   0.000000000000 Bohr   0.0
+
+nuclear repulsion = 203.879899883828
+number of shells = 54
+number of NR pGTOs = 186
+number of NR cGTOs = 114
+basis = def2-SVP
+ecp = {}
+CPU time:      1509.89
+
+
+******** <class 'gpu4pyscf.dft.rks.RKS'> ********
+method = RKS
+initial guess = minao
+damping factor = None
+level_shift factor = None
+DIIS = <class 'gpu4pyscf.scf.diis.CDIIS'>
+diis_start_cycle = 1
+diis_space = 8
+diis_damp = 0
+SCF conv_tol = 1e-09
+SCF conv_tol_grad = None
+SCF max_cycles = 100
+direct_scf = True
+direct_scf_tol = 1e-13
+XC library gpu4pyscf.dft.libxc version 7.1.2 (CUDA)
+    unable to decode the reference due to https://github.com/NVIDIA/cuda-python/issues/29
+XC functionals = b3lyp
+radial grids: 
+    Treutler-Ahlrichs [JCP 102, 346 (1995); DOI:10.1063/1.469408] (M4) radial grids
+    
+becke partition: Becke, JCP 88, 2547 (1988); DOI:10.1063/1.454033
+pruning grids: <function nwchem_prune at 0x76014c748360>
+grids dens level: 3
+symmetrized grids: False
+atomic radii adjust function: <function treutler_atomic_radii_adjust at 0x76014c748860>
+small_rho_cutoff = 0
+Set gradient conv threshold to 3.16228e-05
+Initial guess from minao
+tot grids = 143616
+init E= -232.919308657447
+  HOMO = -0.306794533724066  LUMO = -0.0938369741488657  gap/eV = 5.79487
+cycle= 1 E= -232.049318687068  delta_E= 0.87  |g|= 0.334  |ddm|= 4.77
+  HOMO = -0.199833673306044  LUMO = 0.0444191756455306  gap/eV = 6.64646
+cycle= 2 E= -232.047187286922  delta_E= 0.00213  |g|= 0.362  |ddm|= 1.05
+  HOMO = -0.256155290229318  LUMO = -0.00685212591767714  gap/eV = 6.78388
+cycle= 3 E= -232.083788293057  delta_E= -0.0366  |g|= 0.0181  |ddm|= 0.462
+  HOMO = -0.256806665227888  LUMO = -0.00798637222949336  gap/eV = 6.77075
+cycle= 4 E= -232.083854756608  delta_E= -6.65e-05  |g|= 0.00458  |ddm|= 0.0425
+  HOMO = -0.256493324777535  LUMO = -0.00757357410700184  gap/eV = 6.77345
+cycle= 5 E= -232.083859972772  delta_E= -5.22e-06  |g|= 7.67e-05  |ddm|= 0.00646
+  HOMO = -0.256478274001265  LUMO = -0.00756042207807566  gap/eV = 6.77340
+cycle= 6 E= -232.083859974606  delta_E= -1.83e-09  |g|= 6.35e-06  |ddm|= 0.000193
+  HOMO = -0.256477569257052  LUMO = -0.00755985149961717  gap/eV = 6.77340
+cycle= 7 E= -232.08385997461  delta_E= -4.55e-12  |g|= 8.58e-07  |ddm|= 1.93e-05
+converged SCF energy = -232.08385997461
+
+
+******** <class 'gpu4pyscf.tdscf.rks.TDDFT'> for <class 'gpu4pyscf.dft.rks.RKS'> ********
+nstates = 8 singlet
+deg_eia_thresh = 1.000e-03
+wfnsym = None
+conv_tol = 1e-05
+eigh lindep = 1e-12
+eigh level_shift = 0
+eigh max_cycle = 100
+chkfile = None
+max_memory 32892 MB (current use 1042 MB)
+
+
+Excitation energies (eV)
+[5.52471583 6.2697124  7.33246891 7.3324695  7.58571876 7.58573954
+ 7.76689713 7.87074411]
+tot grids = 143560
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_of_benzene_agree_in_the_gas_phase[tddft] #INFO: **** input file is /opt/venv/lib/python3.12/site-packages/pytest/__main__.py ****
+"""The pytest entry point."""
+
+from __future__ import annotations
+
+from _pytest.config import _console_main
+
+
+if __name__ == "__main__":
+    raise SystemExit(_console_main())
+#INFO: ******************** input file end ********************
+
+
+System: uname_result(system='Linux', node='c829714db202', release='6.6.87.2-microsoft-standard-WSL2', version='#1 SMP PREEMPT_DYNAMIC Thu Jun  5 18:30:46 UTC 2025', machine='x86_64')  Threads 8
+Python 3.12.3 (main, Aug 31 2026, 10:18:26) [GCC 13.3.0]
+numpy 2.2.6  scipy 1.18.1  h5py 3.16.0
+Date: Wed Dec  9 06:01:23 2026
+PySCF version 2.15.1
+PySCF path  /opt/venv/lib/python3.12/site-packages/pyscf/__init__.py
+CUDA Environment
+    CuPy 13.4.1
+    CUDA Path /usr/local/cuda
+    CUDA Build Version 12080
+    CUDA Driver Version 13030
+    CUDA Runtime Version 12080
+CUDA toolkit
+    cuSolver (11, 7, 1)
+    cuBLAS 120604
+    cuTENSOR 20200
+Device info
+    Device name b'NVIDIA GeForce RTX 3070'
+    Device global memory 8.00 GB
+    CuPy memory fraction 0.9
+    Num. Devices 1
+GPU4PySCF 1.9.2
+GPU4PySCF path  /opt/venv/lib/python3.12/site-packages/gpu4pyscf
+
+[CONFIG] conf_file None
+[INPUT] verbose = 4
+[INPUT] num. atoms = 12
+[INPUT] num. electrons = 42
+[INPUT] charge = 0
+[INPUT] spin (= nelec alpha-beta = 2S) = 0
+[INPUT] symmetry False subgroup None
+[INPUT] Mole.unit = Angstrom
+[INPUT] Symbol           X                Y                Z      unit          X                Y                Z       unit  Magmom
+[INPUT]  1 C      0.000000000000   1.392502630000   0.000000000000 AA    0.000000000000   2.631448598437   0.000000000000 Bohr   0.0
+[INPUT]  2 C     -1.205942660000   0.696251320000   0.000000000000 AA   -2.278901349329   1.315724308667   0.000000000000 Bohr   0.0
+[INPUT]  3 C     -1.205942660000  -0.696251320000   0.000000000000 AA   -2.278901349329  -1.315724308667   0.000000000000 Bohr   0.0
+[INPUT]  4 C      0.000000000000  -1.392502630000   0.000000000000 AA    0.000000000000  -2.631448598437   0.000000000000 Bohr   0.0
+[INPUT]  5 C      1.205942660000  -0.696251320000   0.000000000000 AA    2.278901349329  -1.315724308667   0.000000000000 Bohr   0.0
+[INPUT]  6 C      1.205942660000   0.696251320000   0.000000000000 AA    2.278901349329   1.315724308667   0.000000000000 Bohr   0.0
+[INPUT]  7 H     -2.141715920000   1.236520260000   0.000000000000 AA   -4.047256525421   2.336684638876   0.000000000000 Bohr   0.0
+[INPUT]  8 H     -2.141715920000  -1.236520260000   0.000000000000 AA   -4.047256525421  -2.336684638876   0.000000000000 Bohr   0.0
+[INPUT]  9 H      0.000000000000  -2.473040530000   0.000000000000 AA    0.000000000000  -4.673369296649   0.000000000000 Bohr   0.0
+[INPUT] 10 H      2.141715920000  -1.236520260000   0.000000000000 AA    4.047256525421  -2.336684638876   0.000000000000 Bohr   0.0
+[INPUT] 11 H      2.141715920000   1.236520260000   0.000000000000 AA    4.047256525421   2.336684638876   0.000000000000 Bohr   0.0
+[INPUT] 12 H      0.000000000000   2.473040530000   0.000000000000 AA    0.000000000000   4.673369296649   0.000000000000 Bohr   0.0
+
+nuclear repulsion = 203.879899883828
+number of shells = 54
+number of NR pGTOs = 186
+number of NR cGTOs = 114
+basis = def2-SVP
+ecp = {}
+CPU time:      1587.97
+
+
+******** <class 'pyscf.dft.rks.RKS'> ********
+method = RKS
+initial guess = minao
+damping factor = 0
+level_shift factor = 0
+DIIS = <class 'pyscf.scf.diis.CDIIS'>
+diis_start_cycle = 1
+diis_space = 8
+diis_damp = 0
+SCF conv_tol = 1e-09
+SCF conv_tol_grad = None
+SCF max_cycles = 100
+direct_scf = True
+direct_scf_tol = 1e-13
+chkfile to save SCF result = /tmp/tmpmpazhrse
+max_memory 32892 MB (current use 1614 MB)
+XC library pyscf.dft.libxc version 7.1.2
+    S. Lehtola, C. Steigemann, M. J. T. Oliveira, and M. A. L. Marques,  SoftwareX 7, 1–5 (2018)
+XC functionals = b3lyp
+    P. J. Stephens, F. J. Devlin, C. F. Chabalowski, and M. J. Frisch,  J. Phys. Chem. 98, 11623 (1994)
+radial grids: 
+    Treutler-Ahlrichs [JCP 102, 346 (1995); DOI:10.1063/1.469408] (M4) radial grids
+    
+becke partition: Becke, JCP 88, 2547 (1988); DOI:10.1063/1.454033
+pruning grids: <function nwchem_prune at 0x76016a49ab60>
+grids dens level: 3
+symmetrized grids: False
+atomic radii adjust function: <function treutler_atomic_radii_adjust at 0x76016a49b100>
+small_rho_cutoff = 0
+Set gradient conv threshold to 3.16228e-05
+Initial guess from minao.
+tot grids = 143560
+init E= -232.888448760839
+  HOMO = -0.306253407434596  LUMO = -0.0932658009937745  gap/eV = 5.79569
+cycle= 1 E= -232.049325548727  delta_E= 0.839  |g|= 0.334  |ddm|= 4.68
+  HOMO = -0.199967802968059  LUMO = 0.0442635813814002  gap/eV = 6.64587
+cycle= 2 E= -232.047203030649  delta_E= 0.00212  |g|= 0.362  |ddm|= 1.07
+  HOMO = -0.25624547409109  LUMO = -0.00694666241683826  gap/eV = 6.78377
+cycle= 3 E= -232.083789398062  delta_E= -0.0366  |g|= 0.018  |ddm|= 0.462
+  HOMO = -0.256828989826619  LUMO = -0.00800950554130525  gap/eV = 6.77072
+cycle= 4 E= -232.083854533431  delta_E= -6.51e-05  |g|= 0.00468  |ddm|= 0.0426
+  HOMO = -0.256493113333585  LUMO = -0.00757316761523599  gap/eV = 6.77346
+cycle= 5 E= -232.083859972881  delta_E= -5.44e-06  |g|= 7.51e-05  |ddm|= 0.00659
+  HOMO = -0.256478068693419  LUMO = -0.00756026692527679  gap/eV = 6.77340
+cycle= 6 E= -232.083859974634  delta_E= -1.75e-09  |g|= 5.2e-06  |ddm|= 0.000196
+  HOMO = -0.256477562234556  LUMO = -0.00755984347998222  gap/eV = 6.77340
+cycle= 7 E= -232.083859974641  delta_E= -7.05e-12  |g|= 8.85e-07  |ddm|= 1.6e-05
+  HOMO = -0.256477398993618  LUMO = -0.00755984857862008  gap/eV = 6.77339
+Extra cycle  E= -232.083859974641  delta_E= -6.82e-13  |g|= 1.23e-06  |ddm|= 2e-06
+converged SCF energy = -232.083859974641
+
+
+******** <class 'pyscf.tdscf.rks.TDDFT'> for <class 'pyscf.dft.rks.RKS'> ********
+nstates = 8 singlet
+deg_eia_thresh = 1.000e-03
+wfnsym = None
+conv_tol = 1e-05
+eigh lindep = 1e-12
+eigh level_shift = 0
+eigh max_cycle = 100
+chkfile = /tmp/tmpmpazhrse
+max_memory 32892 MB (current use 1824 MB)
+
+
+Excitation energies (eV)
+[5.52471585 6.26971235 7.33246892 7.33246944 7.58571606 7.58574199
+ 7.76689669 7.87074357]
+tot grids = 143560
+#INFO: **** input file is /opt/venv/lib/python3.12/site-packages/pytest/__main__.py ****
+"""The pytest entry point."""
+
+from __future__ import annotations
+
+from _pytest.config import _console_main
+
+
+if __name__ == "__main__":
+    raise SystemExit(_console_main())
+#INFO: ******************** input file end ********************
+
+
+System: uname_result(system='Linux', node='c829714db202', release='6.6.87.2-microsoft-standard-WSL2', version='#1 SMP PREEMPT_DYNAMIC Thu Jun  5 18:30:46 UTC 2025', machine='x86_64')  Threads 8
+Python 3.12.3 (main, Aug 31 2026, 10:18:26) [GCC 13.3.0]
+numpy 2.2.6  scipy 1.18.1  h5py 3.16.0
+Date: Wed Dec  9 06:03:41 2026
+PySCF version 2.15.1
+PySCF path  /opt/venv/lib/python3.12/site-packages/pyscf/__init__.py
+CUDA Environment
+    CuPy 13.4.1
+    CUDA Path /usr/local/cuda
+    CUDA Build Version 12080
+    CUDA Driver Version 13030
+    CUDA Runtime Version 12080
+CUDA toolkit
+    cuSolver (11, 7, 1)
+    cuBLAS 120604
+    cuTENSOR 20200
+Device info
+    Device name b'NVIDIA GeForce RTX 3070'
+    Device global memory 8.00 GB
+    CuPy memory fraction 0.9
+    Num. Devices 1
+GPU4PySCF 1.9.2
+GPU4PySCF path  /opt/venv/lib/python3.12/site-packages/gpu4pyscf
+
+[CONFIG] conf_file None
+[INPUT] verbose = 4
+[INPUT] num. atoms = 12
+[INPUT] num. electrons = 42
+[INPUT] charge = 0
+[INPUT] spin (= nelec alpha-beta = 2S) = 0
+[INPUT] symmetry False subgroup None
+[INPUT] Mole.unit = Angstrom
+[INPUT] Symbol           X                Y                Z      unit          X                Y                Z       unit  Magmom
+[INPUT]  1 C      0.000000000000   1.392502630000   0.000000000000 AA    0.000000000000   2.631448598437   0.000000000000 Bohr   0.0
+[INPUT]  2 C     -1.205942660000   0.696251320000   0.000000000000 AA   -2.278901349329   1.315724308667   0.000000000000 Bohr   0.0
+[INPUT]  3 C     -1.205942660000  -0.696251320000   0.000000000000 AA   -2.278901349329  -1.315724308667   0.000000000000 Bohr   0.0
+[INPUT]  4 C      0.000000000000  -1.392502630000   0.000000000000 AA    0.000000000000  -2.631448598437   0.000000000000 Bohr   0.0
+[INPUT]  5 C      1.205942660000  -0.696251320000   0.000000000000 AA    2.278901349329  -1.315724308667   0.000000000000 Bohr   0.0
+[INPUT]  6 C      1.205942660000   0.696251320000   0.000000000000 AA    2.278901349329   1.315724308667   0.000000000000 Bohr   0.0
+[INPUT]  7 H     -2.141715920000   1.236520260000   0.000000000000 AA   -4.047256525421   2.336684638876   0.000000000000 Bohr   0.0
+[INPUT]  8 H     -2.141715920000  -1.236520260000   0.000000000000 AA   -4.047256525421  -2.336684638876   0.000000000000 Bohr   0.0
+[INPUT]  9 H      0.000000000000  -2.473040530000   0.000000000000 AA    0.000000000000  -4.673369296649   0.000000000000 Bohr   0.0
+[INPUT] 10 H      2.141715920000  -1.236520260000   0.000000000000 AA    4.047256525421  -2.336684638876   0.000000000000 Bohr   0.0
+[INPUT] 11 H      2.141715920000   1.236520260000   0.000000000000 AA    4.047256525421   2.336684638876   0.000000000000 Bohr   0.0
+[INPUT] 12 H      0.000000000000   2.473040530000   0.000000000000 AA    0.000000000000   4.673369296649   0.000000000000 Bohr   0.0
+
+nuclear repulsion = 203.879899883828
+number of shells = 54
+number of NR pGTOs = 186
+number of NR cGTOs = 114
+basis = def2-SVP
+ecp = {}
+CPU time:      2708.74
+
+
+******** <class 'gpu4pyscf.dft.rks.RKS'> ********
+method = RKS
+initial guess = minao
+damping factor = None
+level_shift factor = None
+DIIS = <class 'gpu4pyscf.scf.diis.CDIIS'>
+diis_start_cycle = 1
+diis_space = 8
+diis_damp = 0
+SCF conv_tol = 1e-09
+SCF conv_tol_grad = None
+SCF max_cycles = 100
+direct_scf = True
+direct_scf_tol = 1e-13
+XC library gpu4pyscf.dft.libxc version 7.1.2 (CUDA)
+    unable to decode the reference due to https://github.com/NVIDIA/cuda-python/issues/29
+XC functionals = b3lyp
+radial grids: 
+    Treutler-Ahlrichs [JCP 102, 346 (1995); DOI:10.1063/1.469408] (M4) radial grids
+    
+becke partition: Becke, JCP 88, 2547 (1988); DOI:10.1063/1.454033
+pruning grids: <function nwchem_prune at 0x76014c748360>
+grids dens level: 3
+symmetrized grids: False
+atomic radii adjust function: <function treutler_atomic_radii_adjust at 0x76014c748860>
+small_rho_cutoff = 0
+Set gradient conv threshold to 3.16228e-05
+Initial guess from minao
+tot grids = 143616
+init E= -232.919308657447
+  HOMO = -0.306794533724066  LUMO = -0.0938369741488653  gap/eV = 5.79487
+cycle= 1 E= -232.049318687068  delta_E= 0.87  |g|= 0.334  |ddm|= 4.77
+  HOMO = -0.199833673306039  LUMO = 0.0444191756455337  gap/eV = 6.64646
+cycle= 2 E= -232.047187286922  delta_E= 0.00213  |g|= 0.362  |ddm|= 1.05
+  HOMO = -0.256155290229317  LUMO = -0.00685212591767579  gap/eV = 6.78388
+cycle= 3 E= -232.083788293057  delta_E= -0.0366  |g|= 0.0181  |ddm|= 0.462
+  HOMO = -0.256806665227885  LUMO = -0.00798637222949159  gap/eV = 6.77075
+cycle= 4 E= -232.083854756608  delta_E= -6.65e-05  |g|= 0.00458  |ddm|= 0.0425
+  HOMO = -0.256493324777531  LUMO = -0.00757357410699768  gap/eV = 6.77345
+cycle= 5 E= -232.083859972772  delta_E= -5.22e-06  |g|= 7.67e-05  |ddm|= 0.00646
+  HOMO = -0.256478274001264  LUMO = -0.0075604220780769  gap/eV = 6.77340
+cycle= 6 E= -232.083859974606  delta_E= -1.83e-09  |g|= 6.35e-06  |ddm|= 0.000193
+  HOMO = -0.256477569257047  LUMO = -0.00755985149961363  gap/eV = 6.77340
+cycle= 7 E= -232.08385997461  delta_E= -4.21e-12  |g|= 8.58e-07  |ddm|= 1.93e-05
+converged SCF energy = -232.08385997461
+
+
+******** <class 'gpu4pyscf.tdscf.rks.TDDFT'> for <class 'gpu4pyscf.dft.rks.RKS'> ********
+nstates = 8 singlet
+deg_eia_thresh = 1.000e-03
+wfnsym = None
+conv_tol = 1e-05
+eigh lindep = 1e-12
+eigh level_shift = 0
+eigh max_cycle = 100
+chkfile = None
+max_memory 32892 MB (current use 1613 MB)
+
+
+Excitation energies (eV)
+[5.52471583 6.2697124  7.33246891 7.3324695  7.58571876 7.58573954
+ 7.76689713 7.87074411]
+tot grids = 143560
+
+MAXDIFF gas benzene b3lyp tddft dE=2.71e-06 eV df=1.36e-07 cpu=[5.52472, 6.26971, 7.33247, 7.33247, 7.58572] gpu=[5.52472, 6.26971, 7.33247, 7.33247, 7.58572]
+PASSED
+tests/engine/test_engine_excited_gpu.py::test_gpu_and_cpu_excitations_of_benzene_agree_in_the_gas_phase[tda] #INFO: **** input file is /opt/venv/lib/python3.12/site-packages/pytest/__main__.py ****
+"""The pytest entry point."""
+
+from __future__ import annotations
+
+from _pytest.config import _console_main
+
+
+if __name__ == "__main__":
+    raise SystemExit(_console_main())
+#INFO: ******************** input file end ********************
+
+
+System: uname_result(system='Linux', node='c829714db202', release='6.6.87.2-microsoft-standard-WSL2', version='#1 SMP PREEMPT_DYNAMIC Thu Jun  5 18:30:46 UTC 2025', machine='x86_64')  Threads 8
+Python 3.12.3 (main, Aug 31 2026, 10:18:26) [GCC 13.3.0]
+numpy 2.2.6  scipy 1.18.1  h5py 3.16.0
+Date: Wed Dec  9 06:03:57 2026
+PySCF version 2.15.1
+PySCF path  /opt/venv/lib/python3.12/site-packages/pyscf/__init__.py
+CUDA Environment
+    CuPy 13.4.1
+    CUDA Path /usr/local/cuda
+    CUDA Build Version 12080
+    CUDA Driver Version 13030
+    CUDA Runtime Version 12080
+CUDA toolkit
+    cuSolver (11, 7, 1)
+    cuBLAS 120604
+    cuTENSOR 20200
+Device info
+    Device name b'NVIDIA GeForce RTX 3070'
+    Device global memory 8.00 GB
+    CuPy memory fraction 0.9
+    Num. Devices 1
+GPU4PySCF 1.9.2
+GPU4PySCF path  /opt/venv/lib/python3.12/site-packages/gpu4pyscf
+
+[CONFIG] conf_file None
+[INPUT] verbose = 4
+[INPUT] num. atoms = 12
+[INPUT] num. electrons = 42
+[INPUT] charge = 0
+[INPUT] spin (= nelec alpha-beta = 2S) = 0
+[INPUT] symmetry False subgroup None
+[INPUT] Mole.unit = Angstrom
+[INPUT] Symbol           X                Y                Z      unit          X                Y                Z       unit  Magmom
+[INPUT]  1 C      0.000000000000   1.392502630000   0.000000000000 AA    0.000000000000   2.631448598437   0.000000000000 Bohr   0.0
+[INPUT]  2 C     -1.205942660000   0.696251320000   0.000000000000 AA   -2.278901349329   1.315724308667   0.000000000000 Bohr   0.0
+[INPUT]  3 C     -1.205942660000  -0.696251320000   0.000000000000 AA   -2.278901349329  -1.315724308667   0.000000000000 Bohr   0.0
+[INPUT]  4 C      0.000000000000  -1.392502630000   0.000000000000 AA    0.000000000000  -2.631448598437   0.000000000000 Bohr   0.0
+[INPUT]  5 C      1.205942660000  -0.696251320000   0.000000000000 AA    2.278901349329  -1.315724308667   0.000000000000 Bohr   0.0
+[INPUT]  6 C      1.205942660000   0.696251320000   0.000000000000 AA    2.278901349329   1.315724308667   0.000000000000 Bohr   0.0
+[INPUT]  7 H     -2.141715920000   1.236520260000   0.000000000000 AA   -4.047256525421   2.336684638876   0.000000000000 Bohr   0.0
+[INPUT]  8 H     -2.141715920000  -1.236520260000   0.000000000000 AA   -4.047256525421  -2.336684638876   0.000000000000 Bohr   0.0
+[INPUT]  9 H      0.000000000000  -2.473040530000   0.000000000000 AA    0.000000000000  -4.673369296649   0.000000000000 Bohr   0.0
+[INPUT] 10 H      2.141715920000  -1.236520260000   0.000000000000 AA    4.047256525421  -2.336684638876   0.000000000000 Bohr   0.0
+[INPUT] 11 H      2.141715920000   1.236520260000   0.000000000000 AA    4.047256525421   2.336684638876   0.000000000000 Bohr   0.0
+[INPUT] 12 H      0.000000000000   2.473040530000   0.000000000000 AA    0.000000000000   4.673369296649   0.000000000000 Bohr   0.0
+
+nuclear repulsion = 203.879899883828
+number of shells = 54
+number of NR pGTOs = 186
+number of NR cGTOs = 114
+basis = def2-SVP
+ecp = {}
+CPU time:      2732.28
+
+
+******** <class 'pyscf.dft.rks.RKS'> ********
+method = RKS
+initial guess = minao
+damping factor = 0
+level_shift factor = 0
+DIIS = <class 'pyscf.scf.diis.CDIIS'>
+diis_start_cycle = 1
+diis_space = 8
+diis_damp = 0
+SCF conv_tol = 1e-09
+SCF conv_tol_grad = None
+SCF max_cycles = 100
+direct_scf = True
+direct_scf_tol = 1e-13
+chkfile to save SCF result = /tmp/tmp4v0fuwc_
+max_memory 32892 MB (current use 1613 MB)
+XC library pyscf.dft.libxc version 7.1.2
+    S. Lehtola, C. Steigemann, M. J. T. Oliveira, and M. A. L. Marques,  SoftwareX 7, 1–5 (2018)
+XC functionals = b3lyp
+    P. J. Stephens, F. J. Devlin, C. F. Chabalowski, and M. J. Frisch,  J. Phys. Chem. 98, 11623 (1994)
+radial grids: 
+    Treutler-Ahlrichs [JCP 102, 346 (1995); DOI:10.1063/1.469408] (M4) radial grids
+    
+becke partition: Becke, JCP 88, 2547 (1988); DOI:10.1063/1.454033
+pruning grids: <function nwchem_prune at 0x76016a49ab60>
+grids dens level: 3
+symmetrized grids: False
+atomic radii adjust function: <function treutler_atomic_radii_adjust at 0x76016a49b100>
+small_rho_cutoff = 0
+Set gradient conv threshold to 3.16228e-05
+Initial guess from minao.
+tot grids = 143560
+init E= -232.888448760839
+  HOMO = -0.306253407434593  LUMO = -0.0932658009937694  gap/eV = 5.79569
+cycle= 1 E= -232.049325548727  delta_E= 0.839  |g|= 0.334  |ddm|= 4.68
+  HOMO = -0.199967802968071  LUMO = 0.044263581381383  gap/eV = 6.64587
+cycle= 2 E= -232.04720303065  delta_E= 0.00212  |g|= 0.362  |ddm|= 1.07
+  HOMO = -0.256245474091087  LUMO = -0.00694666241683724  gap/eV = 6.78377
+cycle= 3 E= -232.083789398061  delta_E= -0.0366  |g|= 0.018  |ddm|= 0.462
+  HOMO = -0.256828989826621  LUMO = -0.00800950554129479  gap/eV = 6.77072
+cycle= 4 E= -232.083854533431  delta_E= -6.51e-05  |g|= 0.00468  |ddm|= 0.0426
+  HOMO = -0.256493113333581  LUMO = -0.00757316761522748  gap/eV = 6.77346
+cycle= 5 E= -232.083859972881  delta_E= -5.44e-06  |g|= 7.51e-05  |ddm|= 0.00659
+  HOMO = -0.256478068693431  LUMO = -0.0075602669252763  gap/eV = 6.77340
+cycle= 6 E= -232.083859974633  delta_E= -1.75e-09  |g|= 5.2e-06  |ddm|= 0.000196
+  HOMO = -0.256477562234541  LUMO = -0.00755984347999193  gap/eV = 6.77340
+cycle= 7 E= -232.083859974642  delta_E= -9.32e-12  |g|= 8.85e-07  |ddm|= 1.6e-05
+  HOMO = -0.256477398993637  LUMO = -0.00755984857860274  gap/eV = 6.77339
+Extra cycle  E= -232.083859974642  delta_E=    0  |g|= 1.23e-06  |ddm|= 2e-06
+converged SCF energy = -232.083859974642
+
+
+******** <class 'pyscf.tdscf.rks.TDA'> for <class 'pyscf.dft.rks.RKS'> ********
+nstates = 8 singlet
+deg_eia_thresh = 1.000e-03
+wfnsym = None
+conv_tol = 1e-05
+eigh lindep = 1e-12
+eigh level_shift = 0
+eigh max_cycle = 100
+chkfile = /tmp/tmp4v0fuwc_
+Overwritten attributes  positive_eig_threshold  of <class 'pyscf.tdscf.rks.TDA'>
+max_memory 32892 MB (current use 1824 MB)
+
+
+Excitation energies (eV)
+[5.55010527 6.52013286 7.59016609 7.59019224 7.77240456 7.8826188
+ 7.8826217  7.89422157]
+tot grids = 143560
+#INFO: **** input file is /opt/venv/lib/python3.12/site-packages/pytest/__main__.py ****
+"""The pytest entry point."""
+
+from __future__ import annotations
+
+from _pytest.config import _console_main
+
+
+if __name__ == "__main__":
+    raise SystemExit(_console_main())
+#INFO: ******************** input file end ********************
+
+
+System: uname_result(system='Linux', node='c829714db202', release='6.6.87.2-microsoft-standard-WSL2', version='#1 SMP PREEMPT_DYNAMIC Thu Jun  5 18:30:46 UTC 2025', machine='x86_64')  Threads 8
+Python 3.12.3 (main, Aug 31 2026, 10:18:26) [GCC 13.3.0]
+numpy 2.2.6  scipy 1.18.1  h5py 3.16.0
+Date: Wed Dec  9 06:04:42 2026
+PySCF version 2.15.1
+PySCF path  /opt/venv/lib/python3.12/site-packages/pyscf/__init__.py
+CUDA Environment
+    CuPy 13.4.1
+    CUDA Path /usr/local/cuda
+    CUDA Build Version 12080
+    CUDA Driver Version 13030
+    CUDA Runtime Version 12080
+CUDA toolkit
+    cuSolver (11, 7, 1)
+    cuBLAS 120604
+    cuTENSOR 20200
+Device info
+    Device name b'NVIDIA GeForce RTX 3070'
+    Device global memory 8.00 GB
+    CuPy memory fraction 0.9
+    Num. Devices 1
+GPU4PySCF 1.9.2
+GPU4PySCF path  /opt/venv/lib/python3.12/site-packages/gpu4pyscf
+
+[CONFIG] conf_file None
+[INPUT] verbose = 4
+[INPUT] num. atoms = 12
+[INPUT] num. electrons = 42
+[INPUT] charge = 0
+[INPUT] spin (= nelec alpha-beta = 2S) = 0
+[INPUT] symmetry False subgroup None
+[INPUT] Mole.unit = Angstrom
+[INPUT] Symbol           X                Y                Z      unit          X                Y                Z       unit  Magmom
+[INPUT]  1 C      0.000000000000   1.392502630000   0.000000000000 AA    0.000000000000   2.631448598437   0.000000000000 Bohr   0.0
+[INPUT]  2 C     -1.205942660000   0.696251320000   0.000000000000 AA   -2.278901349329   1.315724308667   0.000000000000 Bohr   0.0
+[INPUT]  3 C     -1.205942660000  -0.696251320000   0.000000000000 AA   -2.278901349329  -1.315724308667   0.000000000000 Bohr   0.0
+[INPUT]  4 C      0.000000000000  -1.392502630000   0.000000000000 AA    0.000000000000  -2.631448598437   0.000000000000 Bohr   0.0
+[INPUT]  5 C      1.205942660000  -0.696251320000   0.000000000000 AA    2.278901349329  -1.315724308667   0.000000000000 Bohr   0.0
+[INPUT]  6 C      1.205942660000   0.696251320000   0.000000000000 AA    2.278901349329   1.315724308667   0.000000000000 Bohr   0.0
+[INPUT]  7 H     -2.141715920000   1.236520260000   0.000000000000 AA   -4.047256525421   2.336684638876   0.000000000000 Bohr   0.0
+[INPUT]  8 H     -2.141715920000  -1.236520260000   0.000000000000 AA   -4.047256525421  -2.336684638876   0.000000000000 Bohr   0.0
+[INPUT]  9 H      0.000000000000  -2.473040530000   0.000000000000 AA    0.000000000000  -4.673369296649   0.000000000000 Bohr   0.0
+[INPUT] 10 H      2.141715920000  -1.236520260000   0.000000000000 AA    4.047256525421  -2.336684638876   0.000000000000 Bohr   0.0
+[INPUT] 11 H      2.141715920000   1.236520260000   0.000000000000 AA    4.047256525421   2.336684638876   0.000000000000 Bohr   0.0
+[INPUT] 12 H      0.000000000000   2.473040530000   0.000000000000 AA    0.000000000000   4.673369296649   0.000000000000 Bohr   0.0
+
+nuclear repulsion = 203.879899883828
+number of shells = 54
+number of NR pGTOs = 186
+number of NR cGTOs = 114
+basis = def2-SVP
+ecp = {}
+CPU time:      3098.49
+
+
+******** <class 'gpu4pyscf.dft.rks.RKS'> ********
+method = RKS
+initial guess = minao
+damping factor = None
+level_shift factor = None
+DIIS = <class 'gpu4pyscf.scf.diis.CDIIS'>
+diis_start_cycle = 1
+diis_space = 8
+diis_damp = 0
+SCF conv_tol = 1e-09
+SCF conv_tol_grad = None
+SCF max_cycles = 100
+direct_scf = True
+direct_scf_tol = 1e-13
+XC library gpu4pyscf.dft.libxc version 7.1.2 (CUDA)
+    unable to decode the reference due to https://github.com/NVIDIA/cuda-python/issues/29
+XC functionals = b3lyp
+radial grids: 
+    Treutler-Ahlrichs [JCP 102, 346 (1995); DOI:10.1063/1.469408] (M4) radial grids
+    
+becke partition: Becke, JCP 88, 2547 (1988); DOI:10.1063/1.454033
+pruning grids: <function nwchem_prune at 0x76014c748360>
+grids dens level: 3
+symmetrized grids: False
+atomic radii adjust function: <function treutler_atomic_radii_adjust at 0x76014c748860>
+small_rho_cutoff = 0
+Set gradient conv threshold to 3.16228e-05
+Initial guess from minao
+tot grids = 143616
+init E= -232.919308657447
+  HOMO = -0.306794533724065  LUMO = -0.0938369741488641  gap/eV = 5.79487
+cycle= 1 E= -232.049318687068  delta_E= 0.87  |g|= 0.334  |ddm|= 4.77
+  HOMO = -0.19983367330604  LUMO = 0.0444191756455344  gap/eV = 6.64646
+cycle= 2 E= -232.047187286922  delta_E= 0.00213  |g|= 0.362  |ddm|= 1.05
+  HOMO = -0.256155290229317  LUMO = -0.00685212591767679  gap/eV = 6.78388
+cycle= 3 E= -232.083788293057  delta_E= -0.0366  |g|= 0.0181  |ddm|= 0.462
+  HOMO = -0.256806665227885  LUMO = -0.00798637222949136  gap/eV = 6.77075
+cycle= 4 E= -232.083854756608  delta_E= -6.65e-05  |g|= 0.00458  |ddm|= 0.0425
+  HOMO = -0.256493324777536  LUMO = -0.00757357410700334  gap/eV = 6.77345
+cycle= 5 E= -232.083859972772  delta_E= -5.22e-06  |g|= 7.67e-05  |ddm|= 0.00646
+  HOMO = -0.256478274001261  LUMO = -0.00756042207807056  gap/eV = 6.77340
+cycle= 6 E= -232.083859974606  delta_E= -1.83e-09  |g|= 6.35e-06  |ddm|= 0.000193
+  HOMO = -0.256477569257051  LUMO = -0.00755985149961756  gap/eV = 6.77340
+cycle= 7 E= -232.08385997461  delta_E= -4.38e-12  |g|= 8.58e-07  |ddm|= 1.93e-05
+converged SCF energy = -232.08385997461
+Overwritten attributes  positive_eig_threshold  of <class 'gpu4pyscf.tdscf.rks.TDA'>
+
+
+******** <class 'gpu4pyscf.tdscf.rks.TDA'> for <class 'gpu4pyscf.dft.rks.RKS'> ********
+nstates = 8 singlet
+deg_eia_thresh = 1.000e-03
+wfnsym = None
+conv_tol = 1e-05
+eigh lindep = 1e-12
+eigh level_shift = 0
+eigh max_cycle = 100
+chkfile = None
+max_memory 32892 MB (current use 1652 MB)
+
+
+Excitation energies (eV)
+[5.55010526 6.52013294 7.5901688  7.59018979 7.772405   7.88261933
+ 7.88262208 7.89422204]
+tot grids = 143560
+
+MAXDIFF gas benzene b3lyp tda dE=2.71e-06 eV df=3.19e-11 cpu=[5.55011, 6.52013, 7.59017, 7.59019, 7.7724] gpu=[5.55011, 6.52013, 7.59017, 7.59019, 7.77241]
+PASSED
+
+================ 4 passed, 117 deselected in 490.66s (0:08:10) =================

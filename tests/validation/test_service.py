@@ -157,3 +157,40 @@ def test_a_job_runs_through_a_real_demo_service_and_the_service_is_stopped_after
          "service", "status", "--json"], capture_output=True, text=True, env=session.env,
         timeout=60)
     assert json.loads(status.stdout)["running"] is False
+
+
+class FakeQcwWithTarget(FakeQcwCommands):
+    """Also answers `qcw targets show` for the targets in ``targets``, and fails for others."""
+
+    def __init__(self, targets=("cluster",), **kw):
+        super().__init__(**kw)
+        self.targets = targets
+
+    def __call__(self, args, env):
+        words = args[3:-1]
+        if words[:2] == ["targets", "show"]:
+            self.calls.append((words, env))
+            if words[2] not in self.targets:
+                return subprocess.CompletedProcess(args, 2, stdout=json.dumps(
+                    {"schema": "qcw.error.v1", "error": f"no target named {words[2]!r}",
+                     "code": 2}), stderr="")
+            return self._done({"schema": "qcw.target.v1", "target": {"config": {
+                "name": words[2], "kind": "slurm", "max_concurrent": 16}}})
+        return super().__call__(args, env)
+
+
+def test_a_named_target_is_checked_and_its_settings_and_the_local_target_are_left_alone(
+        tmp_path):
+    commands = FakeQcwWithTarget()
+    with _session(tmp_path, commands, parallel=40, target="cluster"):
+        pass
+    assert ["targets", "show", "cluster"] in commands.words
+    assert not any(w[:2] == ["targets", "set"] for w in commands.words)
+
+
+def test_a_target_that_is_not_configured_stops_the_session_with_a_service_error(tmp_path):
+    commands = FakeQcwWithTarget()
+    with pytest.raises(ServiceError, match="the target 'elsewhere' cannot be used"):
+        with _session(tmp_path, commands, target="elsewhere"):
+            pass
+    assert ["service", "stop"] in commands.words

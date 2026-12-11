@@ -67,6 +67,12 @@ def test_the_job_key_depends_on_the_input_and_the_image_digest(water):
     assert spec.key(DIGEST) != other.key(DIGEST)
 
 
+def no_earlier_jobs(args):
+    """`qcw jobs list --json` for a service with no job of an earlier session."""
+    return subprocess.CompletedProcess(args, 0, stdout=json.dumps(
+        {"schema": "qcw.jobs.v1", "jobs": []}), stderr="")
+
+
 class FakeQcw:
     """Stands in for `qcw run --json`: writes a result into a new job folder and prints
     qcw.run.v1, or exits with a given code."""
@@ -75,6 +81,8 @@ class FakeQcw:
         self.result, self.code, self.calls = result, code, []
 
     def __call__(self, args):
+        if args[3:5] == ["jobs", "list"]:  # no job of an earlier session to follow
+            return no_earlier_jobs(args)
         self.calls.append(args)
         out = Path(args[args.index("--out") + 1])
         directory = out / "job-0001"
@@ -250,7 +258,8 @@ def test_output_that_is_not_json_stops_the_run_and_caches_nothing(tmp_path, wate
     class Garbled(FakeQcw):
         def __call__(self, args):
             proc = super().__call__(args)
-            proc.stdout = "not json {"
+            if args[3] == "run":
+                proc.stdout = "not json {"
             return proc
 
     runner = QcwRunner(tmp_path, "img", DIGEST, command=Garbled(None, code=0),
@@ -357,6 +366,17 @@ def test_a_failed_outcome_is_reused_unless_retry_failed_is_set(tmp_path, water):
     assert len(qcw.calls) == 2
 
 
+def test_retry_failed_with_reasons_runs_again_only_the_jobs_that_failed_for_them(tmp_path,
+                                                                                 water):
+    qcw = FakeQcw(None, code=3)  # fails with scf_not_converged
+    _runner(tmp_path, qcw).run(_spec(water))
+    other = _runner(tmp_path, qcw, retry_failed=frozenset({"scheduler_time_limit"}))
+    assert other.run(_spec(water)).failure["reason"] == "scf_not_converged"
+    assert len(qcw.calls) == 1
+    _runner(tmp_path, qcw, retry_failed=frozenset({"scf_not_converged"})).run(_spec(water))
+    assert len(qcw.calls) == 2
+
+
 def test_a_different_image_digest_runs_the_job_again(tmp_path, water, make_result):
     result = make_result(-76.4)
     other = result.provenance.model_copy(update={"image": result.provenance.image.model_copy(
@@ -438,3 +458,157 @@ def test_a_job_that_passes_its_timeout_is_a_run_error_naming_the_job(tmp_path, w
                        timeout_s=1)
     with pytest.raises(JobRunError, match="ACONF/B_T r2scan-3c.*timeout of 1 s"):
         runner.run(_spec(water))
+
+
+def _device_spec(water, device):
+    return JobSpec.make("uv-vis-a0", f"water b3lyp gas {device}", water, task="single-point",
+                        method="b3lyp", device=device)
+
+
+def test_the_runner_submits_to_the_target_it_was_given(tmp_path, water, make_result):
+    qcw = FakeQcw(make_result(-76.4))
+    QcwRunner(tmp_path, "img", DIGEST, command=qcw, log=lambda m: None,
+              target="cluster").run(_spec(water))
+    assert qcw.calls[0][qcw.calls[0].index("--target") + 1] == "cluster"
+
+
+def test_with_devices_cpu_a_gpu_job_is_not_run_and_reads_as_failed_with_reason_not_run(
+        tmp_path, water, make_result):
+    qcw = FakeQcw(make_result(-76.4))
+    runner = QcwRunner(tmp_path, "img", DIGEST, command=qcw, log=lambda m: None,
+                       devices=frozenset({"cpu"}))
+    gpu = runner.run(_device_spec(water, "gpu"))
+    cpu = runner.run(_device_spec(water, "cpu"))
+    assert [c[c.index("run") + 1] for c in qcw.calls] == [
+        str(runner.folder(_device_spec(water, "cpu")) / "input.toml")]
+    assert gpu.status == "failed" and gpu.result is None
+    assert gpu.failure["reason"] == "not-run"
+    assert cpu.status == "completed"
+    assert runner.not_run == {"uv-vis-a0 water b3lyp gas gpu"}
+    assert (runner.jobs_run, runner.jobs_reused) == (1, 0)
+    assert not runner.folder(_device_spec(water, "gpu")).exists()
+
+
+def test_with_devices_cpu_a_saved_gpu_outcome_from_an_earlier_run_is_still_used(
+        tmp_path, water, make_result):
+    QcwRunner(tmp_path, "img", DIGEST, command=FakeQcw(make_result(-76.4)),
+              log=lambda m: None).run(_device_spec(water, "gpu"))
+    qcw = FakeQcw(make_result(-1.0))
+    runner = QcwRunner(tmp_path, "img", DIGEST, command=qcw, log=lambda m: None,
+                       devices=frozenset({"cpu"}))
+    outcome = runner.run(_device_spec(water, "gpu"))
+    assert outcome.status == "completed" and outcome.result.energy_hartree == -76.4
+    assert qcw.calls == [] and runner.not_run == set()
+
+
+def test_with_devices_cpu_a_job_that_names_no_device_runs(tmp_path, water, make_result):
+    qcw = FakeQcw(make_result(-76.4))
+    spec = JobSpec.make("a0", "water hf", water, task="single-point", method="hf")
+    outcome = QcwRunner(tmp_path, "img", DIGEST, command=qcw, log=lambda m: None,
+                        devices=frozenset({"cpu"})).run(spec)
+    assert outcome.status == "completed" and len(qcw.calls) == 1
+
+
+class FakeService:
+    """Stands in for `qcw jobs list`, `qcw jobs wait` and `qcw run`: ``jobs`` are the service's
+    jobs, and `jobs wait` ends each named one as finished with ``result`` in its folder."""
+
+    def __init__(self, tmp_path, jobs, result):
+        self.tmp_path, self.jobs, self.result, self.calls = tmp_path, jobs, result, []
+
+    def __call__(self, args):
+        words = args[3:]
+        self.calls.append(words[:2])
+        if words[:2] == ["jobs", "list"]:
+            return subprocess.CompletedProcess(args, 0, stdout=json.dumps(
+                {"schema": "qcw.jobs.v1", "jobs": self.jobs}), stderr="")
+        if words[:2] == ["jobs", "wait"]:
+            job = next(j for j in self.jobs if j["job_id"] == words[2])
+            self._finish(job)
+            return subprocess.CompletedProcess(args, 0, stdout=json.dumps(
+                {"schema": "qcw.wait.v1", "jobs": [job], "timed_out": False}), stderr="")
+        raise AssertionError(f"unexpected qcw {words[:2]}")
+
+    def _finish(self, job):
+        out = Path(job["bundle_dir"]) / OUTPUT_DIR
+        out.mkdir(parents=True, exist_ok=True)
+        write_result(out / RESULT_FILE, self.result)
+        job.update(state="finished", outcome="completed")
+
+
+def _service_job(runs, label, state, job_id="j1", folder="validation-jobs", digest=None):
+    bundle = runs.resolve() / folder / "jobs" / job_id / "bundle"
+    bundle.mkdir(parents=True, exist_ok=True)
+    if digest is not None:
+        (bundle / "bundle.json").write_text(json.dumps(
+            {"image": {"reference": "img", "digest": digest}}), encoding="utf-8")
+    return {"job_id": job_id, "name": label, "state": state, "outcome": None,
+            "actor": "validation-suite", "bundle_dir": str(bundle), "failure": None}
+
+
+def test_a_job_an_earlier_session_left_running_is_followed_and_not_submitted_again(
+        tmp_path, water, make_result):
+    spec = _spec(water)
+    service = FakeService(tmp_path, [_service_job(tmp_path, spec.label, "running")],
+                          make_result(-76.4))
+    runner = QcwRunner(tmp_path, "img", DIGEST, command=service, log=lambda m: None)
+    outcome = runner.run(spec)
+    assert service.calls == [["jobs", "list"], ["jobs", "wait"]]
+    assert outcome.status == "completed" and outcome.result.energy_hartree == -76.4
+    assert runner.run(spec).result.energy_hartree == -76.4  # saved, so reused
+    assert service.calls == [["jobs", "list"], ["jobs", "wait"]]
+
+
+def test_a_job_an_earlier_session_saw_finish_but_did_not_save_is_used_without_running(
+        tmp_path, water, make_result):
+    spec = _spec(water)
+    job = _service_job(tmp_path, spec.label, "running")
+    service = FakeService(tmp_path, [job], make_result(-76.4))
+    service._finish(job)
+    outcome = QcwRunner(tmp_path, "img", DIGEST, command=service,
+                        log=lambda m: None).run(spec)
+    assert service.calls == [["jobs", "list"]]
+    assert outcome.status == "completed"
+
+
+@pytest.mark.parametrize("state,folder", [("cancelled", "validation-jobs"),
+                                          ("running", "another-project")])
+def test_a_cancelled_job_or_one_of_another_runs_folder_is_not_followed(
+        tmp_path, water, make_result, state, folder):
+    spec = _spec(water)
+    service = FakeService(tmp_path, [_service_job(tmp_path, spec.label, state, folder=folder)],
+                          make_result(-1.0))
+    submitted = FakeQcw(make_result(-76.4))
+
+    def command(args):
+        if args[3] == "run":
+            return submitted(args)
+        return service(args)
+    outcome = QcwRunner(tmp_path, "img", DIGEST, command=command, log=lambda m: None).run(spec)
+    assert len(submitted.calls) == 1 and outcome.result.energy_hartree == -76.4
+
+
+def test_a_job_of_an_earlier_session_on_another_engine_image_is_not_followed(
+        tmp_path, water, make_result):
+    spec = _spec(water)
+    other_image = _service_job(tmp_path, spec.label, "finished", digest="sha256:" + "c" * 64)
+    service = FakeService(tmp_path, [other_image], make_result(-1.0))
+    submitted = FakeQcw(make_result(-76.4))
+
+    def command(args):
+        if args[3] == "run":
+            return submitted(args)
+        return service(args)
+    outcome = QcwRunner(tmp_path, "img", DIGEST, command=command, log=lambda m: None).run(spec)
+    assert len(submitted.calls) == 1 and outcome.result.energy_hartree == -76.4
+
+
+def test_a_job_whose_result_names_another_image_is_never_saved(tmp_path, water, make_result):
+    result = make_result(-76.4)
+    other = result.provenance.model_copy(update={"image": result.provenance.image.model_copy(
+        update={"digest": "sha256:" + "c" * 64})})
+    runner = QcwRunner(tmp_path, "img", DIGEST, command=FakeQcw(result.model_copy(
+        update={"provenance": other})), log=lambda m: None)
+    with pytest.raises(JobRunError, match="not the pinned"):
+        runner.run(_spec(water))
+    assert not (runner.folder(_spec(water)) / "qcw-run.json").exists()
