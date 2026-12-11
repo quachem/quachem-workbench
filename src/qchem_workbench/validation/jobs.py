@@ -360,10 +360,12 @@ class QcwRunner:
             job["directory"] = Path(job["directory"]).relative_to(self.runs_dir).as_posix()
         except ValueError:
             pass  # outside the runs folder: keep the path as printed
-        _write_atomically(document_path, json.dumps(document, indent=2))
+        # Read the outcome before saving the document, so a job that ran on another image
+        # (_check_image) or left no readable result is never saved as this job's outcome.
         outcome = self._outcome(spec, document)
         if outcome is None:
             raise JobRunError(f"the job run for {spec.label} left no readable job folder or result")
+        _write_atomically(document_path, json.dumps(document, indent=2))
         with self._lock:
             self._ran.add(spec.key(self.image_digest))
             self.jobs_run += 1
@@ -404,7 +406,8 @@ class QcwRunner:
                     except (KeyError, TypeError, OSError):
                         inside = False
                     if (inside and job.get("actor") == ACTOR
-                            and job.get("state") in _FOLLOWED_STATES):
+                            and job.get("state") in _FOLLOWED_STATES
+                            and self._same_image(job)):
                         self._earlier.setdefault(job["name"], job)
             job = self._earlier.pop(spec.label, None)
         if job is not None and job["state"] == "failed" and self._retries(job.get("failure")):
@@ -417,6 +420,18 @@ class QcwRunner:
         if isinstance(self.retry_failed, frozenset):
             return (failure or {}).get("reason") in self.retry_failed
         return bool(self.retry_failed)
+
+    def _same_image(self, job: dict) -> bool:
+        """False when the job's bundle names another engine image than the pinned one: a job
+        of the same name from a run on an earlier image is a different job. A bundle that does
+        not name its image yet (a queued job) is followed, and its result is checked."""
+        try:
+            bundle = json.loads((Path(job["bundle_dir"]) / "bundle.json").read_text(
+                encoding="utf-8"))
+            digest = bundle["image"]["digest"]
+        except (OSError, ValueError, KeyError, TypeError):
+            return True
+        return digest == self.image_digest
 
     @staticmethod
     def _document_of(job: dict) -> dict:

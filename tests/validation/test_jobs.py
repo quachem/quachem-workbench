@@ -536,9 +536,12 @@ class FakeService:
         job.update(state="finished", outcome="completed")
 
 
-def _service_job(runs, label, state, job_id="j1", folder="validation-jobs"):
+def _service_job(runs, label, state, job_id="j1", folder="validation-jobs", digest=None):
     bundle = runs.resolve() / folder / "jobs" / job_id / "bundle"
     bundle.mkdir(parents=True, exist_ok=True)
+    if digest is not None:
+        (bundle / "bundle.json").write_text(json.dumps(
+            {"image": {"reference": "img", "digest": digest}}), encoding="utf-8")
     return {"job_id": job_id, "name": label, "state": state, "outcome": None,
             "actor": "validation-suite", "bundle_dir": str(bundle), "failure": None}
 
@@ -583,3 +586,29 @@ def test_a_cancelled_job_or_one_of_another_runs_folder_is_not_followed(
         return service(args)
     outcome = QcwRunner(tmp_path, "img", DIGEST, command=command, log=lambda m: None).run(spec)
     assert len(submitted.calls) == 1 and outcome.result.energy_hartree == -76.4
+
+
+def test_a_job_of_an_earlier_session_on_another_engine_image_is_not_followed(
+        tmp_path, water, make_result):
+    spec = _spec(water)
+    other_image = _service_job(tmp_path, spec.label, "finished", digest="sha256:" + "c" * 64)
+    service = FakeService(tmp_path, [other_image], make_result(-1.0))
+    submitted = FakeQcw(make_result(-76.4))
+
+    def command(args):
+        if args[3] == "run":
+            return submitted(args)
+        return service(args)
+    outcome = QcwRunner(tmp_path, "img", DIGEST, command=command, log=lambda m: None).run(spec)
+    assert len(submitted.calls) == 1 and outcome.result.energy_hartree == -76.4
+
+
+def test_a_job_whose_result_names_another_image_is_never_saved(tmp_path, water, make_result):
+    result = make_result(-76.4)
+    other = result.provenance.model_copy(update={"image": result.provenance.image.model_copy(
+        update={"digest": "sha256:" + "c" * 64})})
+    runner = QcwRunner(tmp_path, "img", DIGEST, command=FakeQcw(result.model_copy(
+        update={"provenance": other})), log=lambda m: None)
+    with pytest.raises(JobRunError, match="not the pinned"):
+        runner.run(_spec(water))
+    assert not (runner.folder(_spec(water)) / "qcw-run.json").exists()
