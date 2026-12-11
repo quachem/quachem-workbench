@@ -94,7 +94,7 @@ BUILD_CPUS, BUILD_MEMORY, BUILD_TIME = 4, "16G", "2:00:00"
 # The most memory mksquashfs may use for its caches and queues (its -mem option). Without it,
 # mksquashfs 4.6 plans for a quarter of the node's physical memory, not the job's, and Slurm
 # killed a 6.4 GB engine image's build at its 8 GB limit on a node with 128 GB
-# (docs/evidence/2026-12-08-eureka-uv-vis). Provisional.
+# (docs/evidence/2026-12-08-cluster-uv-vis). Provisional.
 MKSQUASHFS_MEMORY = "4G"
 # How much of a failed build job's output the workbench copies back into the target's folder.
 LOG_TAIL_BYTES = 64 << 10

@@ -6,7 +6,7 @@ This folder holds the evidence for the UV-Vis validation tiers A0, A1, B and C (
 
 | Tier | What it compares | Status |
 |---|---|---|
-| A0 | GPU against CPU, six QUESTDB geometries, every UV-Vis method, gas phase and ethanol | Smoke run passed for formaldehyde with CAM-B3LYP. The 60 CPU jobs ran on a university Slurm cluster in 23 minutes on 9 December 2026 (`../2026-12-08-eureka-uv-vis`); the 60 GPU jobs and the comparison are pending. |
+| A0 | GPU against CPU, six QUESTDB geometries, every UV-Vis method, gas phase and ethanol | Smoke run passed for formaldehyde with CAM-B3LYP. The 60 CPU jobs ran on a university Slurm cluster in 23 minutes on 9 December 2026 (`../2026-12-08-cluster-uv-vis`); the 60 GPU jobs and the comparison are pending. |
 | A1 | Sarkar et al. 2021 TD-DFT values for B3LYP, PBE0 and CAM-B3LYP in aug-cc-pVTZ | Reference data transcribed from SI Tables S6 and S12 (10 molecules, 79 state values, `validation/data/uvvis_sarkar_a1.toml`); not yet run. |
 | B | QUESTDB theoretical best estimates for 64 molecules, the five UV-Vis methods in def2-TZVP (ωB97X-3c in vDZP), singlets and triplets | Smoke run and a timed pilot of four molecules; the full run (600 jobs, about 17 hours on the local RTX 3070) is pending. |
 | C | Measured band maxima in solution from Jacquemin et al. 2009, gas phase and IEF-PCM | Reference data transcribed from the SI's Experiment columns (30 dyes, eight solvents, `validation/data/uvvis_experiment.toml`); not yet run. |
