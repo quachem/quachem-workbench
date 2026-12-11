@@ -536,9 +536,17 @@ class FakeService:
         job.update(state="finished", outcome="completed")
 
 
-def _service_job(runs, label, state, job_id="j1", folder="validation-jobs", digest=None):
+def _service_job(runs, label, state, job_id="j1", folder="validation-jobs", digest=None,
+                 calculation=None):
+    """A job the service lists; its record holds ``calculation``, by default the resolved
+    input of _spec."""
+    if calculation is None:
+        calculation = _resolved(task="single-point", method="r2scan-3c", device="auto")
     bundle = runs.resolve() / folder / "jobs" / job_id / "bundle"
     bundle.mkdir(parents=True, exist_ok=True)
+    if calculation:
+        (bundle.parent / "job.json").write_text(json.dumps({"calculation": calculation}),
+                                                encoding="utf-8")
     if digest is not None:
         (bundle / "bundle.json").write_text(json.dumps(
             {"image": {"reference": "img", "digest": digest}}), encoding="utf-8")
@@ -612,3 +620,37 @@ def test_a_job_whose_result_names_another_image_is_never_saved(tmp_path, water, 
     with pytest.raises(JobRunError, match="not the pinned"):
         runner.run(_spec(water))
     assert not (runner.folder(_spec(water)) / "qcw-run.json").exists()
+
+
+def _resolved(**settings):
+    """A job record's resolved calculation, as the service writes it in job.json."""
+    task = settings.pop("task")
+    return {"task": task, "settings": {k: {"value": v, "origin": "user"}
+                                       for k, v in settings.items()}}
+
+
+def test_an_earlier_job_of_the_same_name_but_another_input_is_not_followed(
+        tmp_path, water, make_result):
+    spec = _spec(water)  # r2scan-3c single point on device auto
+    other = _service_job(tmp_path, spec.label, "finished", calculation=_resolved(
+        task="single-point", method="b3lyp-d3bj", device="auto"))
+    service = FakeService(tmp_path, [other], make_result(-1.0))
+    submitted = FakeQcw(make_result(-76.4))
+
+    def command(args):
+        if args[3] == "run":
+            return submitted(args)
+        return service(args)
+    outcome = QcwRunner(tmp_path, "img", DIGEST, command=command, log=lambda m: None).run(spec)
+    assert len(submitted.calls) == 1 and outcome.result.energy_hartree == -76.4
+
+
+def test_an_earlier_job_whose_recorded_input_matches_is_followed(tmp_path, water, make_result):
+    spec = _spec(water)
+    same = _service_job(tmp_path, spec.label, "running", calculation=_resolved(
+        task="single-point", method="r2scan-3c", device="auto"))
+    service = FakeService(tmp_path, [same], make_result(-76.4))
+    outcome = QcwRunner(tmp_path, "img", DIGEST, command=service,
+                        log=lambda m: None).run(spec)
+    assert service.calls == [["jobs", "list"], ["jobs", "wait"]]
+    assert outcome.status == "completed"

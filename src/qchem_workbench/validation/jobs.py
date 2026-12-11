@@ -408,8 +408,9 @@ class QcwRunner:
                     if (inside and job.get("actor") == ACTOR
                             and job.get("state") in _FOLLOWED_STATES
                             and self._same_image(job)):
-                        self._earlier.setdefault(job["name"], job)
-            job = self._earlier.pop(spec.label, None)
+                        self._earlier.setdefault(job["name"], []).append(job)
+            candidates = self._earlier.pop(spec.label, [])
+        job = next((j for j in candidates if self._same_input(j, spec)), None)
         if job is not None and job["state"] == "failed" and self._retries(job.get("failure")):
             return None
         return job
@@ -420,6 +421,27 @@ class QcwRunner:
         if isinstance(self.retry_failed, frozenset):
             return (failure or {}).get("reason") in self.retry_failed
         return bool(self.retry_failed)
+
+    @staticmethod
+    def _same_input(job: dict, spec: JobSpec) -> bool:
+        """True when the job's record (job.json) holds every setting the spec's input file
+        sets, with the same value: a job of the same name from a run whose input differed
+        (for example another number of states) is a different job. A record that cannot be
+        read is not followed."""
+        try:
+            record = json.loads((Path(job["bundle_dir"]).parent / "job.json").read_text(
+                encoding="utf-8"))["calculation"]
+            settings = record["settings"]
+            for key, value in spec.calculation:
+                recorded = record["task"] if key == "task" else settings[key]["value"]
+                if recorded != value:
+                    return False
+            for key, value in spec.uv_vis or ():
+                if record["uv_vis"][key]["value"] != value:
+                    return False
+        except (OSError, ValueError, KeyError, TypeError):
+            return False
+        return True
 
     def _same_image(self, job: dict) -> bool:
         """False when the job's bundle names another engine image than the pinned one: a job
