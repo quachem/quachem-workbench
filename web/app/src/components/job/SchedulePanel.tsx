@@ -80,7 +80,7 @@ function SaveNote({ text }: { text: string }) {
   return <p className="m-0 min-h-5 text-xs text-muted-foreground" role="status" aria-live="polite">{text}</p>;
 }
 
-/** Where the job waits in its target's queue: "3rd of 5 waiting on eureka", from GET /jobs?order=queue. */
+/** Where the job waits in its target's queue: "3rd of 5 waiting on hpc", from GET /jobs?order=queue. */
 function useQueuePlace(job: JobOut): string | null {
   const api = useApi();
   const queue = useQuery({ queryKey: ["jobs", { target: job.target, state: "queued", order: "queue", place: true }],
