@@ -50,3 +50,26 @@ Tiers A1, B and C then ran on the cluster's CPUs with `--uv-vis-device cpu --dev
 
 - Tiers A1 and B again on the fixed image, `qcw-engine:0.4.1`. These become the published tier B results.
 - Ten tier C jobs again on the fixed image, compared job by job with the results above. If every state agrees within 1e-4 eV and 1e-4 in oscillator strength, the tier C results above carry over to the fixed image. Otherwise tier C runs again in full.
+
+## Six tier B jobs on engine 0.4.3, run locally (12 December 2026)
+
+Six tier B jobs of the rerun on the fixed image (`qcw-engine:0.4.1`) did not give a result on the cluster:
+- Three HF triplet jobs (cyclopropene, hydrogen_peroxide, isobutene) wrote a valid result, but the workbench service of that run was older than the result format and could not read it (`result_unreadable`).
+- Three singlet jobs (diazirine B3LYP, diazirine HF, tetrazine HF) stopped as `ground_state_unstable`. Those references are internally stable (`mf.stability`), and plain PySCF gives their roots. The step's check had read zero modes of a linearly dependent Davidson space as an instability.
+
+Engine 0.4.2 (#66) counts a dropped root as an instability only when the projected A + B has a negative direction. Engine 0.4.3 (#67) returns every root a symmetry sector asks for when a zero mode is lost, and fails the step if a placeholder would reach the reported states. All six jobs then ran again on the local CPU with `qcw-engine:0.4.3` (`sha256:98fe1b63…`), through `qcw run` with the same inputs, one at a time on 6 cores, with no GPU. No new engine image went to the cluster.
+
+| Job (def2-TZVP, CPU) | Outcome | Time | Retries | Ground state (Eh) |
+|---|---|---|---|---|
+| cyclopropene HF triplets | completed | 45 s | 0 | −115.867216017 |
+| diazirine B3LYP singlets | completed | 392 s | 0 | −148.777869918 |
+| diazirine HF singlets | completed | 261 s | 1 | −147.889637924 |
+| hydrogen_peroxide HF triplets | completed | 31 s | 0 | −150.840583191 |
+| isobutene HF triplets | completed | 2139 s | 2 | −156.170158208 |
+| tetrazine HF singlets | completed | 448 s | 0 | −294.698930017 |
+
+The ground-state energies equal those of the cluster jobs. The suite's own tier B code paired each job's states with QUESTDB, with the molecule's other spin taken from the 0.4.1 run. Every row now pairs without a problem:
+- diazirine B3LYP: 8 safe states, MSD −0.228 eV and MAD 0.441 eV.
+- The HF rows pair 3 to 9 safe states each. Their triplets are not computed where the RHF reference is unstable for triplets: diazirine (4 states) and tetrazine (7 states).
+
+With these six results, tier B has no remaining errors: 594 jobs ran on `qcw-engine:0.4.1` on the cluster, and these six on `qcw-engine:0.4.3` locally. The 0.4.3 engine differs from 0.4.1 only in how the step reads a dropped root, and the six ground-state energies agree to 1e-9 Eh.
