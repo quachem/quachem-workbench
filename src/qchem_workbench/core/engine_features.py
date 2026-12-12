@@ -50,8 +50,10 @@ def _version(text: str | None) -> tuple[int, ...]:
 
 
 def missing_features(versions: dict[str, str]) -> list[FeatureFloor]:
-    """The features the installed versions lack."""
-    return [f for f in FLOORS if _version(versions.get(f.package)) < _version(f.version)]
+    """The features the installed versions lack. A package that is not installed lacks none
+    here; the environment check reports it (runner/envcheck.py)."""
+    return [f for f in FLOORS if versions.get(f.package)
+            and _version(versions[f.package]) < _version(f.version)]
 
 
 def calculation_needs(calc: ResolvedCalculation) -> list[FeatureFloor]:

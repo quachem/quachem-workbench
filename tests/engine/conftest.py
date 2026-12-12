@@ -84,6 +84,8 @@ NEEDS_PYSCF_2_15 = {
         "test_cis_triplets_of_ethylene_still_run_and_start_at_the_lowest_eigenvalue_of_a",
         "test_the_pcm_block_records_the_dielectric_constants_the_engine_used",
         "test_pcm_ethanol_energies_of_formaldehyde_match_a_direct_non_equilibrium_pyscf_call",
+        "test_an_opt_job_with_a_uv_vis_step_writes_states_at_its_optimised_structure",
+        "test_each_template_gives_the_preset_jobs_energy_for_water[uv-vis]",
     },
     "These tests check the engine image's own pins: the basis coverage file made with PySCF "
     "2.15.1, pyscf-properties, which only the image installs, and the image's PySCF version": {

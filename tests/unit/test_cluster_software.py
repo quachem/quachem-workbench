@@ -611,3 +611,10 @@ def test_a_submission_the_targets_software_cannot_run_is_refused_with_the_reason
         _refuse_unsupported(ctx, _slurm_target(), calc)
     _refuse_unsupported(ctx, _slurm_target(),
                         resolve(CalculationRequest(task=Task.OPT_FREQ, method="b3lyp-d3bj")))
+
+
+def test_a_calculation_is_not_refused_for_a_pyscf_the_runner_cannot_find():
+    from qchem_workbench.core.engine_features import refusal
+
+    calc = resolve(CalculationRequest(task=Task.SINGLE_POINT, method="r2scan-3c"))
+    assert refusal(calc, {}) is None
