@@ -46,10 +46,21 @@ Tiers A1, B and C then ran on the cluster's CPUs with `--uv-vis-device cpu --dev
   The Rydberg states lie too high because def2-TZVP has no diffuse functions, which Rydberg states need. This is expected for the step's default basis.
 - Tier C: all 30 dyes completed in the gas phase and in the solvent of the measurement. Against the measured band maxima, the gas phase gives MSD +0.645 eV and MAD 0.648 eV, and IEF-PCM gives MSD +0.330 eV and MAD 0.374 eV (n = 30 each).
 
-## Still to run
+## Tiers A1 and B on the fixed image (11 December 2026)
 
-- Tiers A1 and B again on the fixed image, `qcw-engine:0.4.1`. These become the published tier B results.
-- Ten tier C jobs again on the fixed image, compared job by job with the results above. If every state agrees within 1e-4 eV and 1e-4 in oscillator strength, the tier C results above carry over to the fixed image. Otherwise tier C runs again in full.
+Tiers A1 and B ran again on the cluster's CPUs on `qcw-engine:0.4.1`, the image with the Davidson fix (`--uv-vis-tiers a1,b --uv-vis-device cpu`): 630 jobs in 17.3 hours, 65 hours of job time. All 30 tier A1 rows pass against Sarkar et al. 2021. Every tier B job that did not converge on the pre-fix image converges on this one. Six tier B jobs gave no result there and ran again locally (next section).
+
+Tier B deviations from the QUESTDB TBE/AVTZ on this image, mean signed (MSD) and mean absolute (MAD), in eV:
+
+| Method | Valence singlets MSD / MAD (n) | Valence triplets MSD / MAD (n) | Rydberg MSD / MAD (n) |
+|---|---|---|---|
+| CAM-B3LYP/def2-TZVP | +0.143 / 0.295 (147) | −0.456 / 0.462 (122) | +0.853 / 0.884 (150) |
+| PBE0/def2-TZVP | +0.047 / 0.296 (147) | −0.530 / 0.530 (115) | +0.725 / 0.757 (151) |
+| B3LYP/def2-TZVP | −0.048 / 0.296 (145) | −0.489 / 0.489 (131) | +0.499 / 0.571 (150) |
+| ωB97X-3c/vDZP | +0.235 / 0.314 (147) | −0.312 / 0.342 (129) | +0.760 / 0.787 (152) |
+| HF/def2-TZVP | +0.849 / 0.941 (137) | −0.861 / 1.146 (35) | +1.767 / 1.777 (128) |
+
+These statistics leave out the six jobs of the next section, which completed later and pair without a problem.
 
 ## Six tier B jobs on engine 0.4.3, run locally (12 December 2026)
 
@@ -73,3 +84,24 @@ The ground-state energies equal those of the cluster jobs. The suite's own tier 
 - The HF rows pair 3 to 9 safe states each. Their triplets are not computed where the RHF reference is unstable for triplets: diazirine (4 states) and tetrazine (7 states).
 
 With these six results, tier B has no remaining errors: 594 jobs ran on `qcw-engine:0.4.1` on the cluster, and these six on `qcw-engine:0.4.3` locally. The 0.4.3 engine differs from 0.4.1 only in how the step reads a dropped root, and the six ground-state energies agree to 1e-9 Eh.
+
+## Tier C carry-over check on the fixed image (11 December 2026)
+
+Ten tier C jobs ran again on the cluster with `qcw-engine:0.4.1` (`sha256:68463596…`): five dyes, gas phase and solvent, each with its structure optimised again on that image. The dyes span the set from small to large: co_h, co_7_oh, ab_h, ab_4_no2 and aq_2_oh. The suite compared each job's ten singlet states, in energy order, with the same job on the pre-fix image (`sha256:1b1ab36f…`):
+
+| Job | States | Largest energy difference (eV) | Largest oscillator strength difference |
+|---|---|---|---|
+| co_h gas | 10 | 4.68e-10 | 1.15e-07 |
+| co_h solvent | 10 | 3.73e-10 | 5.19e-08 |
+| co_7_oh gas | 10 | 4.97e-10 | 4.70e-08 |
+| co_7_oh solvent | 10 | 2.15e-09 | 8.66e-08 |
+| ab_h gas | 10 | 3.34e-10 | 9.01e-08 |
+| ab_h solvent | 10 | 3.24e-10 | 5.51e-08 |
+| ab_4_no2 gas | 10 | 3.51e-10 | 4.87e-08 |
+| ab_4_no2 solvent | 10 | 3.57e-10 | 6.44e-08 |
+| aq_2_oh gas | 10 | 2.31e-08 | 2.11e-07 |
+| aq_2_oh solvent | 10 | 1.80e-10 | 1.88e-07 |
+
+Every state agrees within 2.3e-8 eV and 2.2e-7 in oscillator strength, far inside the agreed 1e-4 eV and 1e-4. So the tier C results above, on the pre-fix image, carry over to the fixed engine.
+
+The workbench had copied back seven of the ten results. The cluster login closed before it could copy the other three, and those three jobs had completed in Slurm (exit code 0). Their states were read from the job folders on the cluster over a separate read-only login.
