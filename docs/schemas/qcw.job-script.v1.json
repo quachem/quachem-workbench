@@ -1,0 +1,40 @@
+{
+  "$defs": {
+    "JobScriptOut": {
+      "description": "The batch or launch script the workbench wrote for a remote job.",
+      "properties": {
+        "job_id": {
+          "title": "Job Id",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "job_id",
+        "text"
+      ],
+      "title": "JobScriptOut",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "job_script": {
+      "$ref": "#/$defs/JobScriptOut"
+    },
+    "schema": {
+      "const": "qcw.job-script.v1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "job_script"
+  ],
+  "title": "JobScriptDocument",
+  "type": "object"
+}

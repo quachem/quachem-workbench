@@ -61,6 +61,8 @@ const CALLS: Record<Operation, (api: WorkbenchApi) => Promise<unknown>> = {
     source_addresses: ["203.0.113.*"], address_family: "any", regenerate: false }),
   installGuard: (a) => a.installGuard("ws"), checkAutomation: (a) => a.checkAutomation("ws"),
   buildImage: (a) => a.buildImage("ws", { image: null, variant: "auto" }), cancelImageBuild: (a) => a.cancelImageBuild("ws"),
+  checkEnvironment: (a) => a.checkEnvironment("ws"), setupEnvironment: (a) => a.setupEnvironment("ws"),
+  remoteJobScript: (a) => a.remoteJobScript("j"),
 };
 
 function streaming(text: string, status = 200) {

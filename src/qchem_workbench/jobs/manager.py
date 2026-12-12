@@ -22,7 +22,14 @@ from datetime import datetime, timedelta, tzinfo
 from pathlib import Path
 from typing import Literal
 
-from ..core.bundle import BUNDLE_FILE, OUTPUT_DIR, RESULT_FILE, JobBundle, write_bundle_files
+from ..core.bundle import (
+    BUNDLE_FILE,
+    OUTPUT_DIR,
+    RESULT_FILE,
+    JobBundle,
+    runs_in,
+    write_bundle_files,
+)
 from ..core.calculation import ResolvedCalculation
 from ..core.edit_history import EditHistory
 from ..core.gpu import job_wants_gpu
@@ -1723,7 +1730,7 @@ class JobManager:
                 return
             bundle = JobBundle(job_id=spec.job_id, created_at=self._clock(),
                                molecule=spec.molecule, calculation=spec.calculation,
-                               script=spec.script, image=image, target=spec.target,
+                               script=spec.script, **runs_in(image), target=spec.target,
                                route=spec.route, actor=spec.actor)
             try:
                 # A script job's script, inputs and structure files, each input checked
@@ -1734,7 +1741,8 @@ class JobManager:
                            f"The job could not be started: {exc}")
                 return
             bundle_dir.mkdir(parents=True, exist_ok=True)
-            # The bundle is rewritten on each attempt so that it names the image that runs.
+            # The bundle is rewritten on each attempt so that it names the image or the
+            # environment that runs it.
             replace_text(bundle_dir / BUNDLE_FILE, bundle.model_dump_json(indent=2))
             if spec.script is not None:
                 write_bundle_files(bundle_dir, files)

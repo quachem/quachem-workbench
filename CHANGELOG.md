@@ -2,6 +2,22 @@
 
 Each release has one entry, newest first, written from its GitHub release notes. The steps for a release are in [RELEASING.md](RELEASING.md).
 
+## Unreleased
+
+### What changed
+
+- Clusters no longer need the engine image. A Slurm target runs jobs with the cluster's own Python and PySCF modules as ordinary sbatch jobs, and this is the default for new Slurm targets; the image is opt-in. The workbench checks the cluster after you connect, proposes the commands that set up `~/quachem/env` from the site's wheel collection or PyPI, and runs them over your login if you say yes (the targets page, or `qcw targets setup-env`). Guide: `docs/guides/cluster-software.md`. Tests: `tests/unit/test_cluster_software.py`, `tests/unit/test_cluster_software_executor.py` and `tests/slurm_cluster/test_cluster_software.py`.
+- Results from the cluster's own software record the modules, the environment, the Python version and every package version, and carry the note "Results from the cluster's PySCF <version> are unvalidated. Please check your work."
+- The job page has "View job script" for jobs on SSH and Slurm targets, and `qcw jobs job-script` prints it.
+- The runner applies its PySCF Krylov fix at run time, so the same fix runs in the engine image and on a cluster's PySCF 2.15.1. Tests: `tests/engine/test_engine_pyscf_patch.py`.
+- The runner works with PySCF 2.14.0 and the other versions a university Slurm cluster provides, which a new CI job checks by running the CPU engine tests outside the image (`scripts/venv-engine-tests.sh`).
+
+### Behaviour changes
+
+- `qcw targets add-slurm` defaults to `--runtime cluster`; pass `--runtime apptainer` or `--runtime enroot` for the engine image.
+- r2SCAN-3c runs on the GPU only where GPU4PySCF carries the engine image's gcp patch; elsewhere it runs on the CPU with the reason in its result.
+- On a cluster whose PySCF is older than 2.15, r2SCAN-3c, ωB97X-3c and UV-Vis spectra are refused when you submit, with the reason, because PySCF 2.14 lacks the 3c methods and gives different UV-Vis triplet energies. Choose B3LYP-D3(BJ), PBE0-D3(BJ), ωB97X-V or Hartree-Fock there.
+
 ## 0.7.0 (early preview)
 
 Quachem Workbench 0.7.0 runs your own PySCF scripts as jobs, runs r2SCAN-3c on the GPU, limits each GPU job to a share of the GPU's memory, and publishes the engine images for x86-64 and arm64 on the GitHub Container Registry. It needs a new engine image: run `qcw engine build`. [Release notes on GitHub](https://github.com/quachem/quachem-workbench/releases/tag/v0.7.0).

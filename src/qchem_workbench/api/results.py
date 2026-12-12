@@ -13,7 +13,7 @@ from fastapi.responses import Response
 from pydantic import ValidationError
 
 from ..core import scale_factors
-from ..core.bundle import OUTPUT_DIR, STRUCTURE_XYZ, structure_files
+from ..core.bundle import OUTPUT_DIR, STRUCTURE_XYZ, engine_key, structure_files
 from ..core.errors import InputError
 from ..core.result import Result
 from ..core.spectrum_files import (
@@ -24,6 +24,7 @@ from ..core.spectrum_files import (
     uv_vis_csv,
     uv_vis_jcamp,
 )
+from ..core.validation_status import result_notes
 from ..jobs.manager import InvalidOperation
 from ..storage.annotations import (
     IrAnnotations,
@@ -79,7 +80,7 @@ def job_scale_factors(job_id: str, ctx: Ctx, who: Who) -> ScaleFactorsOut:
     calculation = ctx.storage.spec(job_id).calculation
     found = scale_factors.factors_for_job(calculation.value("method"),
                                           calculation.value("basis"),
-                                          result.provenance.image.digest)
+                                          engine_key(result.provenance))
     return ScaleFactorsOut(
         fitted=ScaleFactorOut(**dataclasses.asdict(found.fitted)) if found.fitted else None,
         fitted_note=found.fitted_note,
@@ -180,7 +181,7 @@ def spectrum_text(ctx, job_id: str, kind: Literal["uv-vis", "ir"],
         calc = spec.calculation
         saved = _store(ctx, job_id).load()
         offers = (scale_factors.factors_for_job(calc.value("method"), calc.value("basis"),
-                                                result.provenance.image.digest)
+                                                engine_key(result.provenance))
                   if result.vibrations is not None else None)
         factor = scale_factors.starting_factor(saved.scale_factor if saved else None, offers)
         fwhm = (saved.fwhm if saved is not None and saved.fwhm is not None
@@ -236,13 +237,14 @@ def paper_entry(ctx, job_id: str, result: Result | None) -> PaperEntry:
                     exc)
     method, basis = calc.value("method"), calc.value("basis")
     # The factors the IR tab offers, so the frequencies are scaled as the IR tab starts.
-    offers = (scale_factors.factors_for_job(method, basis, result.provenance.image.digest)
+    offers = (scale_factors.factors_for_job(method, basis, engine_key(result.provenance))
               if result is not None and result.vibrations is not None else None)
     return PaperEntry(job_id=job_id, name=spec.name, task=calc.task.value,
                       method=method, basis=basis, result=result,
                       provisional_defaults=tuple(calc.provisional_defaults()),
                       annotations=annotations, offers=offers, uv_vis=uv_vis,
-                      unvalidated=tuple(u.note for u in spec.unvalidated_notes()))
+                      unvalidated=tuple(result_notes(
+                          (u.note for u in spec.unvalidated_notes()), result)))
 
 
 def paper_download(stem: str, archive: PaperArchive) -> ZipDownload:
@@ -269,7 +271,7 @@ def script_paper_download(ctx, job_id: str) -> ZipDownload:
         structure_xyz=(structure_files(spec.molecule)[STRUCTURE_XYZ]
                        if spec.molecule is not None else None),
         output=ctx.storage.bundle_dir(job_id) / OUTPUT_DIR,
-        unvalidated=tuple(u.note for u in spec.unvalidated_notes()))
+        unvalidated=tuple(result_notes((u.note for u in spec.unvalidated_notes()), result)))
     try:
         archive = script_paper_zip(entry)
     except OutputFileRefused as exc:

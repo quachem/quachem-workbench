@@ -251,11 +251,11 @@ def test_provenance_records_the_pyscf_patch_with_a_null_libxc_commit():
                          "libxc_commit": None}
 
 
-def test_the_repository_pyscf_patch_has_the_sha256_the_dockerfile_pins():
-    dockerfile = (ENGINE / "Dockerfile").read_text(encoding="utf-8")
-    pinned = re.search(r"ARG PYSCF_KRYLOV_PATCH_SHA256=([0-9a-f]{64})", dockerfile).group(1)
+def test_the_repository_pyscf_patch_has_the_sha256_the_runtime_patch_records():
+    from qchem_workbench.runner.runtime_patches import PATCH_SHA256
+
     patch = ENGINE / "patches" / "pyscf-krylov-per-rhs-lindep-2.15.1.patch"
-    assert hashlib.sha256(patch.read_bytes()).hexdigest() == pinned
+    assert hashlib.sha256(patch.read_bytes()).hexdigest() == PATCH_SHA256
 
 
 # The GPU4PySCF patch's entry, as container/engine/Dockerfile writes it: it changes several

@@ -952,6 +952,17 @@ def script(job_id: Annotated[str, typer.Argument(help="Job ID")],
          lambda: typer.echo(body["text"], nl=False))
 
 
+@jobs_app.command("job-script", help="Print the batch script (Slurm) or launch script (SSH "
+                  "workstation) the workbench wrote for a remote job. Example: qcw jobs "
+                  "job-script ID")
+def job_script(job_id: Annotated[str, typer.Argument(help="Job ID")],
+               as_json: JsonOption = False) -> None:
+    client = common.service(None, as_json)
+    body = api(as_json, lambda: client.get(_url("jobs", job_id, "job-script")))
+    emit(document("qcw.job-script.v1", job_script=body), as_json,
+         lambda: typer.echo(body["text"], nl=False))
+
+
 def _finished_states(summary: dict, result: dict) -> dict | None:
     """The excited-states block when the UV-Vis step finished with states, as the service's
     exports read it (core/methods_text.py, finished_excited_states); None otherwise."""

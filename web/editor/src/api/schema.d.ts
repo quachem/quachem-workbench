@@ -652,6 +652,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/job-script": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Remote Job Script
+         * @description The batch script (Slurm) or launch script (SSH workstation) the workbench wrote for a
+         *     remote job, as it was sent. 404 for a job that has not been sent to a remote target, and
+         *     for a job sent before the workbench kept its script.
+         */
+        get: operations["remote_job_script"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/move": {
         parameters: {
             query?: never;
@@ -1684,6 +1706,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/targets/{name}/environment/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Target Environment
+         * @description Check the cluster's Python and PySCF again over the interactive login: the module
+         *     system, the python modules, the site's wheel collection and the target's environment with
+         *     its package versions (remote/environment.py). It waits for the check, which takes a few
+         *     seconds. 503 while the login is closed; 409 for a target without runtime cluster.
+         */
+        post: operations["check_target_environment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/targets/{name}/environment/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Setup Target Environment
+         * @description Run the proposed setup commands (environment.setup_commands) over the interactive login
+         *     in the background; environment.setup.output grows as they print, and a "target" event
+         *     follows each change. Afterwards the target's modules are the ones the setup loaded, and
+         *     its environment is ~/quachem/env. 409 when a setup of the target is running, when the
+         *     target names its own environment, or when no commands can be proposed; 403 for a request
+         *     with an actor label; 503 while the login is closed.
+         */
+        post: operations["setup_target_environment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/targets/{name}/host-key": {
         parameters: {
             query?: never;
@@ -2470,6 +2540,43 @@ export interface components {
             /** Enabled */
             enabled: boolean;
         };
+        /**
+         * EngineEnvironment
+         * @description The host's own Python environment, which runs a job on a target with runtime "cluster"
+         *     in place of the engine image (docs/decisions.md, "Cluster software on Slurm"). The bundle
+         *     names the modules and the environment the job script loads; the runner adds the
+         *     interpreter, the Python version and every installed package with its version, which the
+         *     result records.
+         */
+        EngineEnvironment: {
+            /**
+             * Kind
+             * @default venv
+             * @enum {string}
+             */
+            kind: "venv" | "conda";
+            /**
+             * Modules
+             * @default []
+             */
+            modules: string[];
+            /** Packages */
+            packages?: {
+                [key: string]: string;
+            };
+            /**
+             * Path
+             * @description The venv or conda environment, an absolute path on the host.
+             */
+            path: string;
+            /**
+             * Python
+             * @description The interpreter that ran the job.
+             */
+            python?: string | null;
+            /** Python Version */
+            python_version?: string | null;
+        };
         /** EngineImage */
         EngineImage: {
             /** Digest */
@@ -2542,6 +2649,86 @@ export interface components {
             offset: number;
             /** Total */
             total: number;
+        };
+        /**
+         * EnvironmentOut
+         * @description The cluster's own Python and PySCF on a target with runtime "cluster"
+         *     (remote/environment.py). POST /api/v1/targets/{name}/environment/check checks it again, and
+         *     POST /api/v1/targets/{name}/environment/setup runs the proposed commands.
+         */
+        EnvironmentOut: {
+            /** Checked At */
+            checked_at: string | null;
+            /**
+             * Environment
+             * @description The environment jobs activate, an absolute path; null before the first check.
+             */
+            environment: string | null;
+            /** Home */
+            home: string | null;
+            /**
+             * Limits
+             * @description What the environment's package versions cannot run, in plain sentences, for a ready environment; for example UV-Vis with a solvent below PySCF 2.15.
+             */
+            limits: string[];
+            /** Message */
+            message: string;
+            /** Module System */
+            module_system: ("lmod" | "environment-modules") | null;
+            /** Packages */
+            packages: {
+                [key: string]: string;
+            };
+            /** Python Modules */
+            python_modules: string[];
+            /** Python Version */
+            python_version: string | null;
+            setup: components["schemas"]["EnvironmentSetupOut"];
+            /**
+             * Setup Commands
+             * @description The commands that set up ~/quachem/env, for a target that uses it; empty for a target with its own environment or when setup_problem says why none can be proposed.
+             */
+            setup_commands: string[];
+            /** Setup Modules */
+            setup_modules: string[];
+            /** Setup Problem */
+            setup_problem: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "unchecked" | "ready" | "not_set_up" | "problem";
+            /**
+             * Wheelhouse
+             * @description Whether pip on the cluster is set up for a site wheel collection.
+             */
+            wheelhouse: boolean;
+        };
+        /**
+         * EnvironmentSetupOut
+         * @description The last setup of the target's environment that this service ran, with its output.
+         */
+        EnvironmentSetupOut: {
+            /** Commands */
+            commands: string[];
+            /** Exit Status */
+            exit_status: number | null;
+            /** Finished At */
+            finished_at: string | null;
+            /** Message */
+            message: string;
+            /**
+             * Output
+             * @description The setup's output so far, its last 400 lines.
+             */
+            output: string[];
+            /** Started At */
+            started_at: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "idle" | "running" | "succeeded" | "failed";
         };
         /**
          * ErrorOut
@@ -2680,7 +2867,7 @@ export interface components {
              * Reason
              * @enum {string}
              */
-            reason: "scf_not_converged" | "optimisation_not_converged" | "gpu_out_of_memory" | "device_unavailable" | "gpu_unavailable" | "engine_error" | "engine_crashed" | "engine_patch_record_invalid" | "excited_states_not_converged" | "ground_state_unstable";
+            reason: "scf_not_converged" | "optimisation_not_converged" | "gpu_out_of_memory" | "device_unavailable" | "gpu_unavailable" | "engine_error" | "engine_crashed" | "engine_patch_record_invalid" | "excited_states_not_converged" | "ground_state_unstable" | "engine_version_unsupported";
             /**
              * Suggestions
              * @default []
@@ -3120,7 +3307,7 @@ export interface components {
              * Reason
              * @enum {string}
              */
-            reason: "submission_failed" | "engine_crashed" | "container_vanished" | "result_unreadable" | "dependency_failed" | "disk_full" | "scheduler_time_limit" | "scheduler_out_of_memory" | "scheduler_node_failure" | "scheduler_preempted" | "scheduler_deadline" | "scheduler_failed" | "remote_record_missing" | "remote_process_vanished";
+            reason: "submission_failed" | "engine_crashed" | "container_vanished" | "result_unreadable" | "dependency_failed" | "disk_full" | "scheduler_time_limit" | "scheduler_out_of_memory" | "scheduler_node_failure" | "scheduler_preempted" | "scheduler_deadline" | "scheduler_failed" | "remote_record_missing" | "remote_process_vanished" | "environment_module_missing" | "environment_missing" | "runner_files_damaged" | "environment_packages_missing" | "environment_too_old";
         };
         /**
          * JobMessage
@@ -3235,7 +3422,7 @@ export interface components {
              * Outcome Reason
              * @description For a finished job whose outcome is "failed": the reason in the result's own failure, for example gpu_unavailable when CUDA refused the GPU before the calculation started, or script_exited_with_error for a script job. Null otherwise, and when the result cannot be read.
              */
-            outcome_reason?: ("scf_not_converged" | "optimisation_not_converged" | "gpu_out_of_memory" | "device_unavailable" | "gpu_unavailable" | "engine_error" | "engine_crashed" | "engine_patch_record_invalid" | "excited_states_not_converged" | "ground_state_unstable") | ("script_exited_with_error" | "script_time_limit" | "script_wrote_reserved_file" | "script_not_started" | "device_unavailable" | "gpu_unavailable" | "engine_patch_record_invalid") | null;
+            outcome_reason?: ("scf_not_converged" | "optimisation_not_converged" | "gpu_out_of_memory" | "device_unavailable" | "gpu_unavailable" | "engine_error" | "engine_crashed" | "engine_patch_record_invalid" | "excited_states_not_converged" | "ground_state_unstable" | "engine_version_unsupported") | ("script_exited_with_error" | "script_time_limit" | "script_wrote_reserved_file" | "script_not_started" | "device_unavailable" | "gpu_unavailable" | "engine_patch_record_invalid") | null;
             /** Position */
             position: number;
             /** Priority */
@@ -3318,6 +3505,16 @@ export interface components {
             offset: number;
             /** Total */
             total: number;
+        };
+        /**
+         * JobScriptOut
+         * @description The batch or launch script the workbench wrote for a remote job.
+         */
+        JobScriptOut: {
+            /** Job Id */
+            job_id: string;
+            /** Text */
+            text: string;
         };
         /**
          * JobState
@@ -3995,6 +4192,7 @@ export interface components {
             engine_versions: {
                 [key: string]: string;
             };
+            environment?: components["schemas"]["EngineEnvironment"] | null;
             /**
              * Finished At
              * Format: date-time
@@ -4004,7 +4202,7 @@ export interface components {
             gpu_memory?: components["schemas"]["GpuMemoryUse"] | null;
             /** Gpu Mode */
             gpu_mode: ("normal" | "synchronous") | null;
-            image: components["schemas"]["EngineImage"];
+            image?: components["schemas"]["EngineImage"] | null;
             memory?: components["schemas"]["EngineMemory"] | null;
             /** Molecule Hash */
             molecule_hash: string;
@@ -4061,6 +4259,14 @@ export interface components {
              * @default 60
              */
             command_timeout_seconds: number;
+            /** Environment */
+            environment?: string | null;
+            /**
+             * Environment Kind
+             * @default venv
+             * @enum {string}
+             */
+            environment_kind: "venv" | "conda";
             /** Host */
             host: string;
             /** Identity File */
@@ -4111,7 +4317,7 @@ export interface components {
              * @default apptainer
              * @enum {string}
              */
-            runtime: "apptainer" | "docker" | "enroot";
+            runtime: "apptainer" | "docker" | "enroot" | "cluster";
             slurm?: components["schemas"]["SlurmConfig"] | null;
             /**
              * Use Agent
@@ -4577,6 +4783,7 @@ export interface components {
             engine_versions: {
                 [key: string]: string;
             };
+            environment?: components["schemas"]["EngineEnvironment"] | null;
             /**
              * Finished At
              * Format: date-time
@@ -4585,7 +4792,7 @@ export interface components {
             gpu: components["schemas"]["GpuInfo"] | null;
             /** Gpu Mode */
             gpu_mode: ("normal" | "synchronous") | null;
-            image: components["schemas"]["EngineImage"];
+            image?: components["schemas"]["EngineImage"] | null;
             /**
              * Inputs
              * @default []
@@ -4597,9 +4804,9 @@ export interface components {
             /**
              * Network
              * @default none
-             * @constant
+             * @enum {string}
              */
-            network: "none";
+            network: "none" | "host";
             /** Python Packages */
             python_packages: {
                 [key: string]: string;
@@ -4962,7 +5169,7 @@ export interface components {
             approval: components["schemas"]["ApprovalLimits"];
             /**
              * Engine Image
-             * @default qcw-engine:0.6.0
+             * @default qcw-engine:0.7.0
              */
             engine_image: string;
             /**
@@ -5546,6 +5753,8 @@ export interface components {
             config: components["schemas"]["TargetConfig"];
             /** @description None for a local target */
             connection: components["schemas"]["ConnectionOut"] | null;
+            /** @description The cluster's own Python and PySCF, for a target with runtime cluster; null for any other target. */
+            environment?: components["schemas"]["EnvironmentOut"] | null;
             /** @description None for a local target */
             image: components["schemas"]["ImageStateOut"] | null;
             /** Name */
@@ -8870,6 +9079,87 @@ export interface operations {
             };
             /** @description The storage holding the project is full. */
             507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    remote_job_script: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobScriptOut"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description A project, job, job set, target or editor session named in the request does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -14126,6 +14416,204 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TargetOut"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request is refused: a browser change without this service's Origin, or an operation the credential may not perform. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description A project, job, job set, target or editor session named in the request does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The operation is not possible in the current state, or the project already exists. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    check_target_environment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TargetOut"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request is refused: a browser change without this service's Origin, or an operation the credential may not perform. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description A project, job, job set, target or editor session named in the request does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The operation is not possible in the current state, or the project already exists. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    setup_target_environment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };

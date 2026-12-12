@@ -80,6 +80,9 @@ CLI_FOR = {
     "POST /api/v1/targets/{name}/automation/check": "qcw targets automation check",
     "POST /api/v1/targets/{name}/image": "qcw targets image build",
     "POST /api/v1/targets/{name}/image/cancel": "qcw targets image cancel",
+    "POST /api/v1/targets/{name}/environment/check": "qcw targets check-env",
+    "POST /api/v1/targets/{name}/environment/setup": "qcw targets setup-env",
+    "GET /api/v1/jobs/{job_id}/job-script": "qcw jobs job-script",
 }
 
 # Spec section 4: jobs above the approval limits wait for the researcher's approval in the

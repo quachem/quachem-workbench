@@ -49,6 +49,12 @@ def _ecp_sentences(ecp: dict[str, str]) -> list[str]:
     return sentences
 
 
+def gpu4pyscf_version(versions: dict[str, str]) -> str:
+    """GPU4PySCF's version under the name it was installed with: gpu4pyscf-cuda12x from PyPI
+    (the engine image) or gpu4pyscf from a cluster's wheel collection."""
+    return versions.get("gpu4pyscf-cuda12x") or versions.get("gpu4pyscf") or "(version unknown)"
+
+
 def _engine(result: Result, patched: bool | None = None, whose: str = "the job's") -> str:
     """The programs and their versions. When the engine image patched any of them (its record
     is in Provenance.engine_patches; docs/decisions.md, "The engine image patches PySCF's
@@ -58,7 +64,7 @@ def _engine(result: Result, patched: bool | None = None, whose: str = "the job's
     v = prov.engine_versions
     engine = f"PySCF {v['pyscf']} {{cite:pyscf}}"
     if prov.device == "gpu":
-        engine += (f" and GPU4PySCF {v['gpu4pyscf-cuda12x']} "
+        engine += (f" and GPU4PySCF {gpu4pyscf_version(v)} "
                    "{cite:gpu4pyscf-2024a} {cite:gpu4pyscf-2024b}")
     if patched if patched is not None else bool(prov.engine_patches):
         engine += f", with the workbench's patches listed in {whose} provenance"
@@ -182,7 +188,7 @@ def _uv_vis_sentences(result: Result, display: UvVisDisplay,
     v = result.provenance.engine_versions
     engine = f"PySCF {v['pyscf']} {{cite:pyscf}}"
     if block.device == "gpu":
-        engine += (f" and GPU4PySCF {v['gpu4pyscf-cuda12x']} {{cite:gpu4pyscf-2024a}} "
+        engine += (f" and GPU4PySCF {gpu4pyscf_version(v)} {{cite:gpu4pyscf-2024a}} "
                    "{cite:gpu4pyscf-2024b}")
     parts = [f"Vertical excitation energies and oscillator strengths of the lowest "
              f"{block.states_requested} {spin} states were computed with "
@@ -309,12 +315,17 @@ def _script_template(result: "ScriptResult") -> str:
     prov = result.provenance
     engine = f"PySCF {_package(result, 'pyscf', 'pyscf')} {{cite:pyscf}}"
     if prov.device == "gpu":
-        version = _package(result, "gpu4pyscf-cuda12x", "gpu4pyscf-cuda12x")
+        version = gpu4pyscf_version({**prov.python_packages, **prov.engine_versions})
         engine += f" and GPU4PySCF {version} {{cite:gpu4pyscf-2024a}} {{cite:gpu4pyscf-2024b}}"
         engine += f" on an {prov.gpu.name} GPU" if prov.gpu is not None else " on a GPU"
+    if prov.image is not None:
+        where = (f"in the engine image of Quachem Workbench {prov.workbench_version} (image "
+                 f"{prov.image.digest})")
+    else:
+        where = (f"by the runner of Quachem Workbench {prov.workbench_version} in "
+                 f"{prov.environment.describe()}")
     return (f"The calculation was run with a researcher-supplied Python script "
-            f"({prov.script.name}, SHA-256 {prov.script.sha256[:12]}) in the engine image of "
-            f"Quachem Workbench {prov.workbench_version} (image {prov.image.digest}), with "
+            f"({prov.script.name}, SHA-256 {prov.script.sha256[:12]}) {where}, with "
             f"{engine}. The method, basis set and settings are those the script sets.")
 
 

@@ -14,7 +14,7 @@ import type {
   ApprovalLimits, ApproveIn, ScriptSwitchesOut, ArchiveLinkOut, PaperLinkOut, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut, ProjectIn, ProjectPatch,
   ProjectOut, RebuildOut, RegisterIn, ResultOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, UvVisAnnotations, UvVisAnnotationsIn, StartMode, StartModeOut, ServiceOut, SetOut, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, SetPage, Settings, SettingsPatch, SubmissionIn, SubmissionOut, TargetOut,
   ProgressOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn, TargetConfig, UnvalidatedCheckIn, UnvalidatedCheckOut,
-  ScriptFilesOut, ScriptOut, ScriptResultOut, ScriptTemplateOut,
+  ScriptFilesOut, ScriptOut, ScriptResultOut, ScriptTemplateOut, JobScriptOut,
 } from "./types";
 
 export const SESSION_KEY_STORAGE = "qcwSessionKey";
@@ -169,6 +169,9 @@ export class HttpWorkbench implements WorkbenchApi {
   jobScript(job_id: string): Promise<ScriptOut> {
     return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/script", { params: { path: { job_id } } }));
   }
+  remoteJobScript(job_id: string): Promise<JobScriptOut> {
+    return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/job-script", { params: { path: { job_id } } }));
+  }
   scriptTemplates(): Promise<ScriptTemplateOut[]> {
     return this.call(() => this.client.GET("/api/v1/script-templates"));
   }
@@ -269,6 +272,12 @@ export class HttpWorkbench implements WorkbenchApi {
   }
   cancelImageBuild(name: string): Promise<TargetOut> {
     return this.call(() => this.client.POST("/api/v1/targets/{name}/image/cancel", { params: { path: { name } } }));
+  }
+  checkEnvironment(name: string): Promise<TargetOut> {
+    return this.call(() => this.client.POST("/api/v1/targets/{name}/environment/check", { params: { path: { name } } }));
+  }
+  setupEnvironment(name: string): Promise<TargetOut> {
+    return this.call(() => this.client.POST("/api/v1/targets/{name}/environment/setup", { params: { path: { name } } }));
   }
   settings(): Promise<Settings> { return this.call(() => this.client.GET("/api/v1/settings")); }
   patchSettings(body: SettingsPatch): Promise<Settings> {

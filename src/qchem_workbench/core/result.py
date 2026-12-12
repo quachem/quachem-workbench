@@ -17,7 +17,7 @@ from pydantic import (
     model_validator,
 )
 
-from .bundle import EngineImage
+from .bundle import EngineEnvironment, EngineImage, check_runs_in
 from .calculation import ResolvedSetting, Task
 from .edit_history import EditHistory
 from .methods import METHODS
@@ -31,6 +31,9 @@ FailureReason = Literal[
     "scf_not_converged", "optimisation_not_converged", "gpu_out_of_memory",
     "device_unavailable", "gpu_unavailable", "engine_error", "engine_crashed",
     "engine_patch_record_invalid", "excited_states_not_converged", "ground_state_unstable",
+    # A cluster's own environment lacks a package version the calculation needs
+    # (core/engine_features.py).
+    "engine_version_unsupported",
 ]
 
 
@@ -236,7 +239,10 @@ class Provenance(BaseModel):
 
     workbench_version: str
     engine_versions: dict[str, str]
-    image: EngineImage
+    # Where the job ran: the engine image, or the host's own environment (runtime "cluster");
+    # exactly one is set.
+    image: EngineImage | None = None
+    environment: EngineEnvironment | None = None
     # The engine image's variant (cpu, gpu, cpu-full or gpu-full), from its /opt/qcw/variant.
     # None: the image has no such file, because it predates the variants.
     engine_variant: str | None = None
@@ -279,6 +285,11 @@ class Provenance(BaseModel):
     # the service adds it from the job's record when it serves or exports the result, and the
     # result file stays as the engine wrote it. None when the molecule was not edited there.
     edit: EditHistory | None = None
+
+    @model_validator(mode="after")
+    def _runs_in(self) -> "Provenance":
+        check_runs_in(self.image, self.environment)
+        return self
 
 
 class OptimisationStep(BaseModel):

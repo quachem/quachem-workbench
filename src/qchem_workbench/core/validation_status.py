@@ -301,3 +301,32 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+# The cluster environments (by their PySCF and GPU4PySCF versions) on which the validation suite
+# has run. A result computed in any other cluster environment carries environment_note().
+VALIDATED_ENVIRONMENTS: frozenset[tuple[str | None, str | None]] = frozenset()
+
+
+def environment_note(provenance) -> str | None:
+    """The note of a result computed with a cluster's own PySCF that the validation suite has
+    not run on, or None for a result from the engine image (docs/decisions.md, "Cluster
+    software on Slurm")."""
+    env = getattr(provenance, "environment", None)
+    if env is None:
+        return None
+    packages = env.packages
+    key = (packages.get("pyscf"),
+           packages.get("gpu4pyscf") or packages.get("gpu4pyscf-cuda12x"))
+    if key in VALIDATED_ENVIRONMENTS:
+        return None
+    version = packages.get("pyscf") or "of unknown version"
+    return f"Results from the cluster's PySCF {version} are unvalidated. {NOTE_END}"
+
+
+def result_notes(spec_notes, result) -> list[str]:
+    """The job's notes, with the cluster-environment note of its result after them."""
+    notes = list(spec_notes)
+    extra = environment_note(result.provenance) if result is not None else None
+    return notes + [extra] if extra and extra not in notes else notes
+

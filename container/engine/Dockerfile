@@ -7,7 +7,7 @@
 #               layer; built for amd64 only until arm64 GH200 support is added
 #   engine-cpu-full, engine-gpu-full  the layers of engine-cpu or engine-gpu, then the QM/MM and
 #               Materials add-on layers and their own metadata layer
-# The core layer is /opt/venv, built once on os-cpu with PySCF, its patch and the job runner, and
+# The core layer is /opt/venv, built once on os-cpu with PySCF and the job runner, and
 # its licence files in /opt/qcw/licenses/core. It is copied into each image with COPY --link, so
 # it is the same layer in every image of one architecture. The copy takes the whole /opt of the
 # core stage, which holds only those two folders, so that the layer's /opt entry comes from the
@@ -53,8 +53,6 @@ ARG LIBXC_COMMIT=f1eb21e8d6743ed5ba519b8950c1ae02c3f5acd9
 ARG LIBXC_WHEEL_VERSION=0.9.0
 ARG LIBXC_WHEEL_LIBRARY_SHA256=b0aa4652dc95243e4192f73e42c5359f2f16dfc0c307acfd764c89c5478976a9
 ARG UBUNTU_SNAPSHOT=20261124T000000Z
-ARG PYSCF_COMMIT=643c127ea6f86811de060a7845184bf51235e5be
-ARG PYSCF_KRYLOV_PATCH_SHA256=7402df14f6a10b039773a73a943d41f31c5a7ce1891860bb5f9b5173daf86531
 ARG ENGINE_VERSION=
 ARG REVISION=
 ARG LICENSES_CORE="Apache-2.0 AND BSD-3-Clause AND MIT AND PSF-2.0 AND MPL-2.0 AND LGPL-3.0-or-later AND LGPL-2.1-or-later AND GPL-2.0-or-later AND GPL-3.0-or-later WITH GCC-exception-3.1 AND LicenseRef-geomeTRIC-BSD-3-Clause-Non-AI"
@@ -164,37 +162,12 @@ RUN --mount=type=bind,source=container/engine/build.lock,target=/tmp/locks/build
       -r /tmp/locks/requirements.lock \
  && pip check
 
-# PySCF's per-root Krylov fallback, patched so that it solves each root's projected system in
-# the eigenvectors of its overlap above lindep (container/engine/patches/; docs/decisions.md,
-# "The engine image patches PySCF's per-root Krylov fallback"). The build stops unless the lock
-# installed pyscf 2.15.1 with the linalg_helper.py that the patch was made against, and unless
-# the patch applies and gives the pinned result. The step writes the core's patch record and
-# keeps the patch file in /core-records, outside /opt, so that /opt of the core stage holds only
-# the venv; the records stages copy them into the images.
-ARG PYSCF_VERSION=2.15.1
-ARG PYSCF_COMMIT
-ARG PYSCF_KRYLOV_PATCH_SHA256
-ARG PYSCF_LINALG_HELPER_SHA256=ea94c37c7e03b19d07cbfd05da56550f72befb9c11e88bed6773dff3d21adc69
-ARG PYSCF_LINALG_HELPER_PATCHED_SHA256=04aa4de34688ea41beb5d849b1d0bf112b591d1ede695f2dde7b30186f764b1b
-COPY container/engine/patches/pyscf-krylov-per-rhs-lindep-2.15.1.patch /core-records/sources/
-RUN cd /opt/venv/lib/python3.12/site-packages \
- && echo "${PYSCF_KRYLOV_PATCH_SHA256}  /core-records/sources/pyscf-krylov-per-rhs-lindep-2.15.1.patch" | sha256sum -c - \
- && test "$(python -c 'from importlib.metadata import version; print(version("pyscf"))')" = "${PYSCF_VERSION}" \
- && echo "${PYSCF_LINALG_HELPER_SHA256}  pyscf/lib/linalg_helper.py" | sha256sum -c - \
- && patch -p1 --batch --forward --no-backup-if-mismatch -i /core-records/sources/pyscf-krylov-per-rhs-lindep-2.15.1.patch \
- && echo "${PYSCF_LINALG_HELPER_PATCHED_SHA256}  pyscf/lib/linalg_helper.py" | sha256sum -c - \
- && rm -f pyscf/lib/__pycache__/linalg_helper.*.pyc \
- && python -m compileall -q pyscf/lib/linalg_helper.py \
- && python -c 'import json, os; e = os.environ; \
-record = {"schema": "qcw.engine-patches.v1", "patches": [{"name": "pyscf-krylov-per-rhs-lindep", \
-  "file": "pyscf-krylov-per-rhs-lindep-2.15.1.patch", "sha256": e["PYSCF_KRYLOV_PATCH_SHA256"], \
-  "source_commit": e["PYSCF_COMMIT"], \
-  "pyscf_source": "https://github.com/pyscf/pyscf (tag v" + e["PYSCF_VERSION"] + ")", \
-  "replaces_wheel": "pyscf==" + e["PYSCF_VERSION"], \
-  "replaces_library_sha256": e["PYSCF_LINALG_HELPER_SHA256"], \
-  "library": "pyscf/lib/linalg_helper.py", \
-  "library_sha256": e["PYSCF_LINALG_HELPER_PATCHED_SHA256"]}]}; \
-open("/core-records/engine-patches.json", "w").write(json.dumps(record) + "\n")'
+# The core layer applies no build-time patch. PySCF's per-root Krylov fix is applied by the
+# job runner when a job starts (runner/runtime_patches.py; docs/decisions.md, "The engine image
+# patches PySCF's per-root Krylov fallback"), the same way in the image and on a cluster's own
+# PySCF. The core's patch record is empty, and the records stages join it with the GPU layer's.
+RUN mkdir -p /core-records/sources \
+ && echo '{"schema": "qcw.engine-patches.v1", "patches": []}' > /core-records/engine-patches.json
 
 # The core layer: the core packages, the job runner and the core's licence files. The image runs
 # only the job runner, never the service, so the wheel leaves out the interface bundle
@@ -369,8 +342,6 @@ RUN --mount=type=bind,source=container/engine/licenses,target=/tmp/licenses \
 FROM os-cpu AS engine-cpu
 COPY --link --from=core /opt /opt
 COPY --link --from=records-cpu /out /opt/qcw
-ARG PYSCF_COMMIT
-ARG PYSCF_KRYLOV_PATCH_SHA256
 ARG ENGINE_VERSION
 ARG REVISION
 ARG LICENSES_CORE
@@ -378,10 +349,7 @@ LABEL org.quachem.engine.variant="cpu" \
       org.opencontainers.image.source="https://github.com/quachem/quachem-workbench" \
       org.opencontainers.image.revision="${REVISION}" \
       org.opencontainers.image.version="${ENGINE_VERSION}" \
-      org.opencontainers.image.licenses="${LICENSES_CORE}" \
-      org.qchem-workbench.pyscf-patch.name="pyscf-krylov-per-rhs-lindep" \
-      org.qchem-workbench.pyscf-patch.sha256="${PYSCF_KRYLOV_PATCH_SHA256}" \
-      org.qchem-workbench.pyscf-patch.source-commit="${PYSCF_COMMIT}"
+      org.opencontainers.image.licenses="${LICENSES_CORE}"
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -399,8 +367,6 @@ COPY --link --from=records-gpu /out /opt/qcw
 ARG LIBXC_HOST_MEMORY_PATCH_SHA256
 ARG GPU4PYSCF_COMMIT
 ARG LIBXC_COMMIT
-ARG PYSCF_COMMIT
-ARG PYSCF_KRYLOV_PATCH_SHA256
 ARG ENGINE_VERSION
 ARG REVISION
 ARG LICENSES_CORE
@@ -413,10 +379,7 @@ LABEL org.quachem.engine.variant="gpu" \
       org.qchem-workbench.libxc-patch.name="libxc-host-memory" \
       org.qchem-workbench.libxc-patch.sha256="${LIBXC_HOST_MEMORY_PATCH_SHA256}" \
       org.qchem-workbench.libxc-patch.source-commit="${GPU4PYSCF_COMMIT}" \
-      org.qchem-workbench.libxc-patch.libxc-commit="${LIBXC_COMMIT}" \
-      org.qchem-workbench.pyscf-patch.name="pyscf-krylov-per-rhs-lindep" \
-      org.qchem-workbench.pyscf-patch.sha256="${PYSCF_KRYLOV_PATCH_SHA256}" \
-      org.qchem-workbench.pyscf-patch.source-commit="${PYSCF_COMMIT}"
+      org.qchem-workbench.libxc-patch.libxc-commit="${LIBXC_COMMIT}"
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -434,8 +397,6 @@ COPY --link --from=core /opt /opt
 COPY --link --from=qmmm-layer /addon/ /
 COPY --link --from=materials-layer /addon/ /
 COPY --link --from=records-cpu-full /out /opt/qcw
-ARG PYSCF_COMMIT
-ARG PYSCF_KRYLOV_PATCH_SHA256
 ARG ENGINE_VERSION
 ARG REVISION
 ARG LICENSES_CORE
@@ -444,10 +405,7 @@ LABEL org.quachem.engine.variant="cpu-full" \
       org.opencontainers.image.source="https://github.com/quachem/quachem-workbench" \
       org.opencontainers.image.revision="${REVISION}" \
       org.opencontainers.image.version="${ENGINE_VERSION}" \
-      org.opencontainers.image.licenses="${LICENSES_CORE} AND ${LICENSES_ADD_ONS}" \
-      org.qchem-workbench.pyscf-patch.name="pyscf-krylov-per-rhs-lindep" \
-      org.qchem-workbench.pyscf-patch.sha256="${PYSCF_KRYLOV_PATCH_SHA256}" \
-      org.qchem-workbench.pyscf-patch.source-commit="${PYSCF_COMMIT}"
+      org.opencontainers.image.licenses="${LICENSES_CORE} AND ${LICENSES_ADD_ONS}"
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -467,8 +425,6 @@ COPY --link --from=records-gpu-full /out /opt/qcw
 ARG LIBXC_HOST_MEMORY_PATCH_SHA256
 ARG GPU4PYSCF_COMMIT
 ARG LIBXC_COMMIT
-ARG PYSCF_COMMIT
-ARG PYSCF_KRYLOV_PATCH_SHA256
 ARG ENGINE_VERSION
 ARG REVISION
 ARG LICENSES_CORE
@@ -482,10 +438,7 @@ LABEL org.quachem.engine.variant="gpu-full" \
       org.qchem-workbench.libxc-patch.name="libxc-host-memory" \
       org.qchem-workbench.libxc-patch.sha256="${LIBXC_HOST_MEMORY_PATCH_SHA256}" \
       org.qchem-workbench.libxc-patch.source-commit="${GPU4PYSCF_COMMIT}" \
-      org.qchem-workbench.libxc-patch.libxc-commit="${LIBXC_COMMIT}" \
-      org.qchem-workbench.pyscf-patch.name="pyscf-krylov-per-rhs-lindep" \
-      org.qchem-workbench.pyscf-patch.sha256="${PYSCF_KRYLOV_PATCH_SHA256}" \
-      org.qchem-workbench.pyscf-patch.source-commit="${PYSCF_COMMIT}"
+      org.qchem-workbench.libxc-patch.libxc-commit="${LIBXC_COMMIT}"
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

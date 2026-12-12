@@ -1,6 +1,7 @@
 """The SSH workstation executor (spec section 3: "a remote workstation reached over SSH").
 
-The workstation is a Linux machine with Docker or Apptainer. submit() copies the bundle, the
+The workstation is a Linux machine with Docker or Apptainer, or with its own Python and PySCF
+(runtime "cluster", remote/environment.py). submit() copies the bundle, the
 launch script and the helper qcw-ws.sh into the job's folder and starts the job detached with
 setsid nohup, so it keeps running when the connection drops. The helper decides whether the job
 is alive from the state files the job wrote itself (its process ID, the boot ID and the process
@@ -23,12 +24,14 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from .. import __version__
-from ..core.bundle import BUNDLE_FILE, EngineImage, JobBundle
+from ..core.bundle import BUNDLE_FILE, EngineEnvironment, EngineImage, JobBundle
 from ..core.gpu import job_wants_gpu
 from ..remote import commands as rc
+from ..remote.environment import environment_reference, remote_home
 from ..remote.hub import ConnectionHub, NotConnected
 from ..remote.images import check_layers, engine_image
-from ..remote.jobscript import RunSpec, workstation_script, ws_helper
+from ..remote.jobscript import RunSpec, environment_failure, workstation_script, ws_helper
+from ..remote.runner_files import ensure_runner
 from ..remote.transfer import pack_stage_in
 from ..storage.folders import utc_now
 from .arch import job_kind, required_layers
@@ -107,8 +110,10 @@ class SshWorkstationExecutor(RemoteJobFolders, ExecutorDefaults):
 
     # Protocol: target ---------------------------------------------------------------------
 
-    def image_reference(self) -> EngineImage:
+    def image_reference(self) -> EngineImage | EngineEnvironment:
         self.hub.require_reachable(self.name)
+        if self.config.engine == "real" and self.config.remote.runtime == "cluster":
+            return environment_reference(self.hub, self.name)
         return engine_image(self.hub, self.name)
 
     def login_wait(self) -> str | None:
@@ -138,21 +143,30 @@ class SshWorkstationExecutor(RemoteJobFolders, ExecutorDefaults):
         remote = config.remote
         cpus = allocation.cpus if allocation is not None else self.capacity().cpus
         gpu = None
-        if job_wants_gpu(bundle.calculation, bundle.script):
+        cluster = config.engine == "real" and remote.runtime == "cluster"
+        if job_wants_gpu(bundle.calculation, bundle.script, frozenset() if cluster else None):
             gpu = (allocation.gpu_device if allocation is not None
                    and allocation.gpu_device is not None else "all")
-        image = self.image_reference() if config.engine == "real" else None
-        if image is not None:
+        image, environment, runner = None, None, None
+        if cluster:
+            environment = bundle.environment or self.image_reference()
+            runner = ensure_runner(self.hub, self.name, remote_home(self.hub, self.name))
+        elif config.engine == "real":
+            image = self.image_reference()
             check_layers(self.hub, self.name, image, required_layers(job_kind(bundle)))
         spec = RunSpec(job_id=bundle.job_id, root=remote.remote_root, cpus=cpus, image=image,
                        engine=config.engine, runtime=remote.runtime, modules=remote.modules,
                        isolate_network=remote.isolate_network, gpu=gpu,
                        script=bundle.script is not None,
-                       gpu_memory=allocation.gpu_memory if allocation is not None else None)
+                       gpu_memory=allocation.gpu_memory if allocation is not None else None,
+                       environment=environment, runner_dir=runner)
+        script = workstation_script(spec, version=__version__)
+        # Kept beside the bundle, so the job page can show the script that ran.
+        (bundle_dir / rc.JOB_SCRIPT).write_bytes(script.encode("utf-8"))
         archive = pack_stage_in({
             BUNDLE_FILE: ((bundle_dir / BUNDLE_FILE).read_bytes(), 0o644),
             **script_stage_in(bundle, bundle_dir),
-            rc.JOB_SCRIPT: (workstation_script(spec, version=__version__).encode(), 0o755),
+            rc.JOB_SCRIPT: (script.encode(), 0o755),
             rc.WS_HELPER: (ws_helper().encode(), 0o755)})
         directory = self._dir(bundle.job_id)
         steps = ((rc.mkdir(directory), None), (rc.untar_into(directory), archive),
@@ -267,6 +281,9 @@ class SshWorkstationExecutor(RemoteJobFolders, ExecutorDefaults):
             return TargetFailure("remote_record_missing",
                                  f"The job's folder on {host} no longer exists. Re-run the job.")
         if seen.word == "exited" and seen.value not in ("0", "2"):
+            found = environment_failure(seen.value, self._bundle_dir_of(submission.job_id))
+            if found is not None:
+                return TargetFailure(*found)
             return TargetFailure(
                 "engine_crashed",
                 f"The engine on {host} exited with code {seen.value} without a result. Its "

@@ -1,14 +1,24 @@
 import os
+import platform
 import sys
 import traceback
 from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from datetime import UTC, datetime
-from importlib.metadata import PackageNotFoundError, version
+from importlib.metadata import PackageNotFoundError, distributions, version
 from pathlib import Path
 
 from .. import __version__
-from ..core.bundle import LOG_FILE, OUTPUT_DIR, RESULT_FILE, EngineImage, JobBundle
+from ..core.bundle import (
+    LOG_FILE,
+    OUTPUT_DIR,
+    RESULT_FILE,
+    EngineEnvironment,
+    EngineImage,
+    JobBundle,
+    runs_in,
+)
 from ..core.calculation import Task
+from ..core.engine_features import refusal as engine_refusal
 from ..core.gpu import job_wants_gpu
 from ..core.ids import new_id
 from ..core.progress import PROGRESS_FILE, ProgressWriter
@@ -26,14 +36,29 @@ from .errors import CalculationFailed, DeviceUnavailable, GpuUnavailable
 from .gpu_memory import describe, request_from_environment
 from .memory import job_engine_memory
 from .patches import installed_patches
+from .runtime_patches import apply_runtime_patches
+
+
+def merge_patches(recorded, applied):
+    """The image's recorded patches, then the runtime patches it does not already list."""
+    names = {p.name for p in recorded}
+    return tuple(recorded) + tuple(p for p in applied if p.name not in names)
+
 
 IMAGE_REFERENCE_VAR = "QCW_IMAGE_REFERENCE"
 IMAGE_DIGEST_VAR = "QCW_IMAGE_DIGEST"
+# Set by the job script of a target with runtime "cluster" (remote/jobscript.py): the venv or
+# conda environment it activated, its kind and the modules it loaded, separated by spaces.
+ENVIRONMENT_PATH_VAR = "QCW_ENVIRONMENT_PATH"
+ENVIRONMENT_KIND_VAR = "QCW_ENVIRONMENT_KIND"
+ENVIRONMENT_MODULES_VAR = "QCW_ENVIRONMENT_MODULES"
 
+# The engine image installs GPU4PySCF and CuPy as gpu4pyscf-cuda12x and cupy-cuda12x from
+# PyPI; a cluster's wheel collection names them gpu4pyscf and cupy.
 ENGINE_PACKAGES = (
-    "pyscf", "gpu4pyscf-cuda12x", "gpu4pyscf-libxc-cuda12x", "cupy-cuda12x", "cutensor-cu12",
-    "pyscf-dispersion", "basis-set-exchange", "geometric", "pyscf-properties", "numpy",
-    "scipy",
+    "pyscf", "gpu4pyscf-cuda12x", "gpu4pyscf", "gpu4pyscf-libxc-cuda12x", "cupy-cuda12x",
+    "cupy", "cutensor-cu12", "pyscf-dispersion", "dftd4", "basis-set-exchange", "geometric",
+    "pyscf-properties", "numpy", "scipy",
 )
 
 
@@ -58,6 +83,40 @@ def _image_from_environment() -> EngineImage:
         raise ValueError(f"{' and '.join(missing)} must be set for the runner to record the "
                          "engine image in the result")
     return EngineImage(reference=reference, digest=digest)
+
+
+def installed_packages() -> dict[str, str]:
+    """Every installed Python distribution, by its lower-case name, sorted by name."""
+    found: dict[str, str] = {}
+    for dist in distributions():
+        name = dist.metadata["Name"]
+        if name:
+            found.setdefault(name.lower(), dist.version)
+    return dict(sorted(found.items()))
+
+
+def runs_in_from_environment() -> EngineImage | EngineEnvironment:
+    """Where this runner runs: the engine image its container names, or the host environment
+    that the job script of a cluster-software target activated, with this interpreter, its
+    Python version and every installed package. The environment variables are the only
+    source, so the result never copies a stale reference from the bundle."""
+    if os.environ.get(IMAGE_REFERENCE_VAR) or os.environ.get(IMAGE_DIGEST_VAR):
+        return _image_from_environment()
+    path = os.environ.get(ENVIRONMENT_PATH_VAR)
+    if not path:
+        raise ValueError(f"{IMAGE_REFERENCE_VAR} and {IMAGE_DIGEST_VAR}, or "
+                         f"{ENVIRONMENT_PATH_VAR}, must be set for the runner to record where "
+                         "the job ran")
+    kind = os.environ.get(ENVIRONMENT_KIND_VAR) or "venv"
+    return EngineEnvironment(
+        modules=tuple(os.environ.get(ENVIRONMENT_MODULES_VAR, "").split()), path=path,
+        kind=kind, python=sys.executable, python_version=platform.python_version(),
+        packages=installed_packages())
+
+
+def runs_in_fields(where: EngineImage | EngineEnvironment) -> dict:
+    """The provenance fields that say where the job ran."""
+    return runs_in(where)
 
 
 # The image's variant name, which container/engine/Dockerfile writes in the metadata layer.
@@ -152,9 +211,9 @@ def run_bundle(bundle_dir: Path) -> int:
         print(f"cannot read the job bundle in {bundle_dir}: {exc}", file=sys.stderr)
         return 1
     try:
-        image = _image_from_environment()
+        image = runs_in_from_environment()
     except ValueError as exc:
-        print(f"cannot identify the engine image: {exc}", file=sys.stderr)
+        print(f"cannot identify the engine image or environment: {exc}", file=sys.stderr)
         return 1
     if bundle.script is not None:
         from .script import run_script_bundle  # script.py imports this module
@@ -195,7 +254,7 @@ class PatchRecordInvalid(Exception):
     """The image's patch record is damaged or names a library that is not installed."""
 
 
-def _run(bundle: JobBundle, image: EngineImage, out: Path) -> int:
+def _run(bundle: JobBundle, image: EngineImage | EngineEnvironment, out: Path) -> int:
     started = datetime.now(UTC)
     requested = bundle.calculation.value("device")
     devices: JobDevices | None = None  # stays None when the job is refused before a device runs it
@@ -210,6 +269,14 @@ def _run(bundle: JobBundle, image: EngineImage, out: Path) -> int:
             patches = installed_patches()
         except ValueError as exc:
             raise PatchRecordInvalid(str(exc)) from exc
+        runtime_patches = apply_runtime_patches()
+        patches = merge_patches(patches, runtime_patches)
+        unsupported = engine_refusal(bundle.calculation, _engine_versions())
+        if unsupported is not None:
+            raise CalculationFailed(
+                "engine_version_unsupported", unsupported,
+                suggestions=("Run the job on a target with the engine image.",
+                             "Update the package in the cluster's environment."))
         probe = probe_gpu_detailed() if _needs_probe(bundle) else None
         # Both choices are made before either part runs, so a refused step refuses the job
         # before any calculation, and the one launch mode is applied before CuPy starts.
@@ -224,9 +291,14 @@ def _run(bundle: JobBundle, image: EngineImage, out: Path) -> int:
                                         gpu_assigned=os.environ.get(GPU_ASSIGNED_VAR) == "1")
         if fallback is not None:
             print(f"[qcw] warning: {fallback}")
-        if image.digest != bundle.image.digest:
+        if (isinstance(image, EngineImage) and bundle.image is not None
+                and image.digest != bundle.image.digest):
             print(f"[qcw] note: the bundle names image {bundle.image.digest} but this runner "
                   f"is in {image.digest}; the result records the running image")
+        if isinstance(image, EngineEnvironment):
+            print(f"[qcw] environment: {image.describe()}, PySCF {image.pyscf_version}")
+        for patch in runtime_patches:
+            print(f"[qcw] runtime patch: {patch.name}")
         if (memory := job_engine_memory()) is not None:
             print(f"[qcw] memory: max_memory {memory.max_memory_mb} MB of {memory.limit_mb} MB "
                   f"({memory.source})")
@@ -297,8 +369,10 @@ def _run(bundle: JobBundle, image: EngineImage, out: Path) -> int:
         fields["optimisation_steps"] = len(fields["optimisation_trajectory"])
     try:
         provenance = Provenance(
-            workbench_version=__version__, engine_versions=_engine_versions(), image=image,
-            engine_variant=_image_variant(), task=bundle.calculation.task,
+            workbench_version=__version__, engine_versions=_engine_versions(),
+            **runs_in_fields(image),
+            engine_variant=_image_variant() if isinstance(image, EngineImage) else None,
+            task=bundle.calculation.task,
             settings=bundle.calculation.settings,
             settings_uv_vis=bundle.calculation.uv_vis,
             device=devices.ground.device if devices else None,

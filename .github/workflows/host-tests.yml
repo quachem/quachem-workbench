@@ -77,6 +77,21 @@ jobs:
       - run: python -m uv run --extra app pytest tests/unit tests/invariants -q -rfEs
       - run: python -m uv run ruff check .
 
+  venv-engine:
+    # The runner's CPU engine tests in a plain Python environment, outside the engine image, with
+    # the oldest package versions the runner supports (tests/engine/floor-requirements.txt): the
+    # way a target with runtime cluster runs the runner (scripts/venv-engine-tests.sh).
+    needs: scope
+    if: needs.scope.outputs.tested != 'true' && needs.scope.outputs.code == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: bash scripts/venv-engine-tests.sh -q -rfEs
+
   web:
     needs: scope
     if: needs.scope.outputs.tested != 'true' && needs.scope.outputs.web == 'true'
@@ -109,7 +124,7 @@ jobs:
     name: host tests result
     # The one check that branch protection requires: it passes when every job above passed or was
     # skipped because the change could not affect it, and fails otherwise.
-    needs: [scope, docs, host, web]
+    needs: [scope, docs, host, venv-engine, web]
     if: always()
     runs-on: ubuntu-26.04
     steps:

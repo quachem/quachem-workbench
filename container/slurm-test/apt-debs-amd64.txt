@@ -1,13 +1,25 @@
 # The Ubuntu .deb files that container/slurm-test/install-debs.sh installs on the Ubuntu base for amd64,
 # from snapshot 20261125T000000Z of https://snapshot.ubuntu.com/ubuntu, in apt's install order:
 # <pool path> <sha256> <package>=<version>. Written by scripts/apt-debs.sh from apt-packages.txt.
+pool/main/p/python3.12/libpython3.12-minimal_3.12.3-1ubuntu0.17_amd64.deb d646ad7112b5adec21ba0e1af015f04ae8ca7f5efdc619622547dd6673c4c14b libpython3.12-minimal=3.12.3-1ubuntu0.17
+pool/main/e/expat/libexpat1_2.6.1-2ubuntu0.6_amd64.deb 494b8e672f722130c6bca6a7bc4cc31a43ca891a31d60d868bfdd699a3c20b13 libexpat1=2.6.1-2ubuntu0.6
+pool/main/p/python3.12/python3.12-minimal_3.12.3-1ubuntu0.17_amd64.deb d452689b9660845345a4c3e05e4ad82c082d5474e04031b7aa47f1a6d5610a6e python3.12-minimal=3.12.3-1ubuntu0.17
+pool/main/p/python3-defaults/python3-minimal_3.12.3-0ubuntu2.1_amd64.deb 9ba5dd55cdcf6121c147dc5cb87403169b5933e3a56da0de57774f2ce819cf06 python3-minimal=3.12.3-0ubuntu2.1
+pool/main/m/media-types/media-types_10.1.0_all.deb 31bfb7eec55ab6d34a50ba995150e1498d4cb897714085d8025e330d3b529747 media-types=10.1.0
+pool/main/n/netbase/netbase_6.4_all.deb 8cdbc9c3dca01e660759bf9d840f72e45ac72faf5d19ca1faecacaf6a60c1a87 netbase=6.4
+pool/main/t/tzdata/tzdata_2026f-0ubuntu0.24.04.1_all.deb 9e6592d18ebbe2ac04f931089bb1d01836fc9702eb2514e3ad4a65eac5b50ca3 tzdata=2026f-0ubuntu0.24.04.1
+pool/main/r/readline/readline-common_8.2-4build1_all.deb 879bfd7f8a9bc4c0f7cdc777cdd8bc6de5f8c4a2ac80c060322a1b22f13504bb readline-common=8.2-4build1
+pool/main/r/readline/libreadline8t64_8.2-4build1_amd64.deb 563977a16df03b611f5239cc1e9a0426e86479fcc616b5c9e200ea32063119e5 libreadline8t64=8.2-4build1
+pool/main/s/sqlite3/libsqlite3-0_3.45.1-1ubuntu2.11_amd64.deb 5e7d8882716a8751fb19475b6a30e30d39f403e4da21799a6ab3d4ab360b174b libsqlite3-0=3.45.1-1ubuntu2.11
+pool/main/p/python3.12/libpython3.12-stdlib_3.12.3-1ubuntu0.17_amd64.deb 45d3f530ba1f9d6e879ad46b92046fabab13fe50a82450e4f65557a3bbad1489 libpython3.12-stdlib=3.12.3-1ubuntu0.17
+pool/main/p/python3.12/python3.12_3.12.3-1ubuntu0.17_amd64.deb 6745c9463432e619d7402b117ad4ac86c31dcd3999ba20daa9e395f6f9909d86 python3.12=3.12.3-1ubuntu0.17
+pool/main/p/python3-defaults/libpython3-stdlib_3.12.3-0ubuntu2.1_amd64.deb 57ebb378c59d2f9ef479bee0abc933c560878cc10e2c3af8e05d6fdb2ed63da4 libpython3-stdlib=3.12.3-0ubuntu2.1
+pool/main/p/python3-defaults/python3_3.12.3-0ubuntu2.1_amd64.deb e691b9cc40841c41bbdc50bd794c876cb1b1801306ea27b06e9a1458180df1e9 python3=3.12.3-0ubuntu2.1
 pool/main/p/popt/libpopt0_1.19+dfsg-1build1_amd64.deb b3e7ea5192e57c847b77c527d51f5b8d4bce47988d2ba326a5c3193f6d173ded libpopt0=1.19+dfsg-1build1
 pool/main/r/rsync/rsync_3.2.7-1ubuntu1.5_amd64.deb 8f952895697d19a6f1caa71f17c7d4e8c1f1fb485eb824ffe3e4c77dd587b338 rsync=3.2.7-1ubuntu1.5
 pool/main/a/adduser/adduser_3.137ubuntu1_all.deb 542aff2395eb912a56833e11a78076342779689d8fede7adcf08d1d6b0d0cd8b adduser=3.137ubuntu1
 pool/universe/g/galera-4/galera-4_26.4.16-2build4_amd64.deb ed3865d816a42318f12f77b1917c4480f7d21f770d144752f08560683e786f3a galera-4=26.4.16-2build4
 pool/main/m/mpfr4/libmpfr6_4.2.1-1build1.1_amd64.deb aebc1c8b69a1f98bb43dfc268daecd181116dbf40b13ee4e822eb4bdd52b493a libmpfr6=4.2.1-1build1.1
-pool/main/r/readline/readline-common_8.2-4build1_all.deb 879bfd7f8a9bc4c0f7cdc777cdd8bc6de5f8c4a2ac80c060322a1b22f13504bb readline-common=8.2-4build1
-pool/main/r/readline/libreadline8t64_8.2-4build1_amd64.deb 563977a16df03b611f5239cc1e9a0426e86479fcc616b5c9e200ea32063119e5 libreadline8t64=8.2-4build1
 pool/main/libs/libsigsegv/libsigsegv2_2.14-1ubuntu2_amd64.deb 889f338bea4ebfd999939d946da4ac0a45668264a5aae78e023feeb0529505b8 libsigsegv2=2.14-1ubuntu2
 pool/main/g/gawk/gawk_5.2.1-2ubuntu0.1_amd64.deb baaf6853bea746485bff4ae0e506599b3c5093ebe6ec9b9584e4272f94f75b93 gawk=1:5.2.1-2ubuntu0.1
 pool/main/m/mysql-defaults/mysql-common_5.8+1.1.0build1_all.deb 2a9ed286f4a78849bb0231b11a9ababf8c8694667caf986cd2563a6b67f939bc mysql-common=5.8+1.1.0build1
@@ -72,4 +84,8 @@ pool/universe/s/slurm-wlm/slurmdbd_23.11.4-1.2ubuntu5_amd64.deb 0c012109f4a663a7
 pool/main/o/openssl/openssl_3.0.13-0ubuntu3.16_amd64.deb 675b84971ffd4467707008c25ef7520f90ea7c23ef27b7a76b0dccf1d7c4dc3f openssl=3.0.13-0ubuntu3.16
 pool/main/c/ca-certificates/ca-certificates_20260816ubuntu0.24.04.2_all.deb f9fbacd417b515450b831032cc39d18059e9874e67525679a43c16071dabf9a0 ca-certificates=20260816ubuntu0.24.04.2
 pool/main/l/lzo2/liblzo2-2_2.10-2build4_amd64.deb e0d13be155013138b8db4cfe68212b866080af661c78302c2eab0d2f9d0d454e liblzo2-2=2.10-2build4
+pool/universe/p/python-pip/python3-pip-whl_24.0+dfsg-1ubuntu1.3_all.deb 4b7c50db8f261b208c1d9cde8db148c1f682cc516957b986ada5088cfcee1359 python3-pip-whl=24.0+dfsg-1ubuntu1.3
+pool/universe/s/setuptools/python3-setuptools-whl_68.1.2-2ubuntu1.2_all.deb edfa94cc1f6a33af99cfaf6ebfe35dbcd9c4bdd8555b90c0d8e78479faf5c8f0 python3-setuptools-whl=68.1.2-2ubuntu1.2
+pool/universe/p/python3.12/python3.12-venv_3.12.3-1ubuntu0.17_amd64.deb b8d4bfea3df63945b6a202bd0773caf7727dde86d2df91df6e88a8ccf7c18b7e python3.12-venv=3.12.3-1ubuntu0.17
+pool/universe/p/python3-defaults/python3-venv_3.12.3-0ubuntu2.1_amd64.deb 16d50387b7656796b79e2c059d06774dfe9fe3f42808d8d50b332ceb780f508a python3-venv=3.12.3-0ubuntu2.1
 pool/main/s/squashfs-tools/squashfs-tools_4.6.1-1build1_amd64.deb 87fae263846bab255d4a51ad9fc623685497ad830db60758dde39589c9fdadcb squashfs-tools=1:4.6.1-1build1

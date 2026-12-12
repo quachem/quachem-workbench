@@ -49,6 +49,72 @@
       "title": "EditHistory",
       "type": "object"
     },
+    "EngineEnvironment": {
+      "additionalProperties": false,
+      "description": "The host's own Python environment, which runs a job on a target with runtime \"cluster\"\nin place of the engine image (docs/decisions.md, \"Cluster software on Slurm\"). The bundle\nnames the modules and the environment the job script loads; the runner adds the\ninterpreter, the Python version and every installed package with its version, which the\nresult records.",
+      "properties": {
+        "kind": {
+          "default": "venv",
+          "enum": [
+            "venv",
+            "conda"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "modules": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Modules",
+          "type": "array"
+        },
+        "packages": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Packages",
+          "type": "object"
+        },
+        "path": {
+          "description": "The venv or conda environment, an absolute path on the host.",
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        },
+        "python": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The interpreter that ran the job.",
+          "title": "Python"
+        },
+        "python_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Python Version"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "title": "EngineEnvironment",
+      "type": "object"
+    },
     "EngineImage": {
       "properties": {
         "digest": {
@@ -385,7 +451,8 @@
             "engine_crashed",
             "engine_patch_record_invalid",
             "excited_states_not_converged",
-            "ground_state_unstable"
+            "ground_state_unstable",
+            "engine_version_unsupported"
           ],
           "title": "Reason",
           "type": "string"
@@ -807,6 +874,17 @@
           "title": "Engine Versions",
           "type": "object"
         },
+        "environment": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EngineEnvironment"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "finished_at": {
           "format": "date-time",
           "title": "Finished At",
@@ -849,7 +927,15 @@
           "title": "Gpu Mode"
         },
         "image": {
-          "$ref": "#/$defs/EngineImage"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EngineImage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "memory": {
           "anyOf": [
@@ -916,7 +1002,6 @@
       "required": [
         "workbench_version",
         "engine_versions",
-        "image",
         "task",
         "settings",
         "device",

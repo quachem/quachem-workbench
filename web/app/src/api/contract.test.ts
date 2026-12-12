@@ -196,6 +196,21 @@ describe("the mock API answers as the contract says", () => {
       return api.buildImage("cluster-real", { image: null, variant: "auto" });
     },
     cancelImageBuild: () => api.cancelImageBuild("cluster-real"),
+    checkEnvironment: async () => {
+      await api.connectTarget("cluster-real");
+      for (const answer of [{ accept_host_key: true }, { responses: ["demo"] }, { responses: ["1"] }]) {
+        const [prompt] = await api.authPrompts();
+        if (prompt) await api.answerPrompt(prompt.prompt_id, answer);
+      }
+      return api.checkEnvironment("cluster-real");
+    },
+    setupEnvironment: () => api.setupEnvironment("cluster-real"),
+    remoteJobScript: async () => {
+      const out = await api.submit({ project: "prj-thesis", input_toml:
+        '[calculation]\ntask = "single-point"\n\n[[molecule]]\nname = "water"\nsmiles = "O"\n',
+        files: {}, target: "hpc", device: null, not_before: null, after: [], priority: 0, set_name: null });
+      return api.remoteJobScript(out.jobs[0]!.job_id);
+    },
     settings: () => api.settings(),
     patchSettings: () => api.patchSettings({ engine_image: "qcw-engine:0.1.0" }),
     setApprovalLimits: () => api.setApprovalLimits({ max_jobs_per_submission: 10, max_atoms: 80,

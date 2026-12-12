@@ -15,7 +15,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from .bundle import EngineImage
+from .bundle import EngineEnvironment, EngineImage, check_runs_in
 from .molecule import Molecule, v1_problems
 from .result import (
     EngineMemory,
@@ -147,7 +147,9 @@ class ScriptProvenance(BaseModel):
     # Every installed Python distribution in the image, lower-case name -> version.
     python_packages: dict[str, str]
     python_version: str
-    image: EngineImage
+    # Where the script ran: the engine image, or the host's own environment; exactly one is set.
+    image: EngineImage | None = None
+    environment: EngineEnvironment | None = None
     engine_patches: tuple[EnginePatch, ...] = ()
     device: Literal["cpu", "gpu"] | None  # None: the job was refused before any device ran it
     gpu: GpuInfo | None
@@ -157,12 +159,19 @@ class ScriptProvenance(BaseModel):
     inputs: tuple[ScriptInput, ...] = ()
     molecule_hash: str | None  # None: the job had no molecule
     time_limit_minutes: int = Field(ge=1)
-    network: Literal["none"] = "none"
+    # "none": the engine image ran the script with no network. "host": the script ran in the
+    # host's own environment, where the workbench cannot cut it off from the network.
+    network: Literal["none", "host"] = "none"
     target: str
     route: Literal["cli", "interface"]
     actor: str | None
     started_at: datetime
     finished_at: datetime
+
+    @model_validator(mode="after")
+    def _runs_in(self) -> "ScriptProvenance":
+        check_runs_in(self.image, self.environment)
+        return self
 
 
 class ScriptResult(BaseModel):

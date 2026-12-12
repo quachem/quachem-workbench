@@ -21,6 +21,7 @@ import { downloadBlob } from "../ui/download";
 import { ScriptReview, timeLimitText } from "../ui/ScriptReview";
 import { Tabs } from "../ui/Tabs";
 import { UnvalidatedNotes } from "../ui/UnvalidatedNotes";
+import { RunsIn } from "./ResultPanels";
 
 export const TRUST_LABEL: ScriptResultOut["trust_label"] = "Computed by your script";
 
@@ -178,7 +179,8 @@ function ProvenanceView({ out }: { out: ScriptResultOut }) {
   return (
     <Facts>
       <dt>Workbench</dt><dd>{p.workbench_version}</dd>
-      <dt>Engine image</dt><dd className="mono break-all">{p.image.reference} ({p.image.digest})</dd>
+      <RunsIn p={{ image: p.image, environment: p.environment, engine_variant: null }} />
+      {p.network === "host" && <><dt>Network</dt><dd>Ran as an ordinary cluster job, with the cluster's network.</dd></>}
       <dt>Engine</dt><dd>{Object.entries(p.engine_versions).map(([k, v]) => `${k} ${v}`).join(", ") || "not recorded"}</dd>
       <dt>Python</dt><dd>{p.python_version || "not recorded"}</dd>
       <dt>Python packages</dt>

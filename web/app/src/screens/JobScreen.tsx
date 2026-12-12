@@ -24,6 +24,7 @@ import { UnvalidatedNotes } from "../ui/UnvalidatedNotes";
 import { ConfirmDialog } from "../ui/Dialog";
 import { ProgressPanel } from "../ui/Progress";
 import { useNow } from "../ui/useNow";
+import { CopyBlock } from "../ui/CopyBlock";
 import { useSettingLabels } from "../ui/useSettingLabels";
 import { Tabs } from "../ui/Tabs";
 
@@ -67,6 +68,24 @@ function History({ job }: { job: JobOut }) {
  */
 export function JobPage({ jobId }: { jobId: string }) {
   return <JobScreen key={jobId} jobId={jobId} />;
+}
+
+/** "View job script": the batch or launch script the workbench wrote for a remote job, read when the researcher opens it. */
+function JobScriptView({ jobId }: { jobId: string }) {
+  const api = useApi();
+  const [open, setOpen] = useState(false);
+  const script = useQuery({ queryKey: ["job-script", jobId], queryFn: () => api.remoteJobScript(jobId), enabled: open });
+  return (
+    <details className="mt-2" onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
+      <summary className="cursor-pointer font-medium">View job script</summary>
+      {script.data && (
+        <CopyBlock as="pre" label="job script" text={script.data.text}
+          className="mt-1 max-h-96 overflow-auto rounded-md bg-head p-2 text-xs whitespace-pre-wrap break-all">{script.data.text}</CopyBlock>
+      )}
+      {!script.data && open && !script.error && <p>Loading the job script...</p>}
+      <ErrorNote error={script.error} />
+    </details>
+  );
 }
 
 export function JobScreen({ jobId }: { jobId: string }) {
@@ -150,6 +169,7 @@ export function JobScreen({ jobId }: { jobId: string }) {
           <dt>Job folder</dt><dd className="mono break-all">{j.bundle_dir}</dd>
           {j.remote_folder && <><dt>Job folder on {remoteHost(j.target, targets.data)}</dt><dd className="mono break-all">{j.remote_folder}</dd></>}
         </Facts>
+        {j.remote_folder && <JobScriptView jobId={j.job_id} />}
         {!isScript && <UnvalidatedNotes notes={j.unvalidated} />}
         <ProvisionalNote keys={j.provisional_defaults} onOpenProvenance={tabs.some((t) => t.id === "provenance") ? () => setTab("provenance") : undefined} />
         {j.state === "queued" && <JobSchedule job={j} />}

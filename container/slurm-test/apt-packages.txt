@@ -9,3 +9,5 @@ mariadb-server=1:10.11.14-0ubuntu0.24.04.1
 openssh-server=1:9.6p1-3ubuntu13.20
 openssh-client=1:9.6p1-3ubuntu13.20
 squashfs-tools=1:4.6.1-1build1
+python3=3.12.3-0ubuntu2.1
+python3-venv=3.12.3-0ubuntu2.1

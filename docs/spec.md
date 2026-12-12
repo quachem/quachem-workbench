@@ -35,7 +35,7 @@ Every calculation is a self-contained job bundle, made up of the declarative inp
 
 - **Local:** the researcher's own machine, using an NVIDIA GPU when one is available and the CPU otherwise.
 - **SSH:** a remote workstation reached over SSH.
-- **Slurm over SSH:** a cluster where the workbench writes a batch script, submits it with `sbatch`, polls the job and copies the results back. Clusters run the container with Apptainer, or with Pyxis and enroot (`srun --container-image`) where the site offers no Apptainer.
+- **Slurm over SSH:** a cluster where the workbench writes a batch script, submits it with `sbatch`, polls the job and copies the results back. By default the job runs with the cluster's own Python and PySCF modules and no container: the workbench sets up `~/quachem/env` with the researcher's consent and copies its runner as plain files to `~/quachem/runner/<version>/` (docs/decisions.md, "Cluster software on Slurm"). Where the researcher chooses the engine image, clusters run it with Apptainer, or with Pyxis and enroot (`srun --container-image`) where the site offers no Apptainer.
 
 The app contains no code specific to one site. A later version can be packaged as an Open OnDemand app for clusters that host it.
 
@@ -211,7 +211,7 @@ All records are versioned JSON validated by schemas generated from the Python mo
 
 ### Provenance
 
-Every result records enough to reproduce it: the workbench version; the PySCF, GPU4PySCF, Libxc and other engine package versions; the container image digest; whether it ran on GPU or CPU, with the GPU model and driver version; the fully resolved settings, including every default that was applied; the hash of the input molecule; the compute target's name (never credentials); and start and end times. A result of an optimisation also lists each optimisation step with its energy and gradient norms, whether or not the optimisation converged; nothing in the result depends on the progress file `output/progress.jsonl`. The generated methods paragraph and the citation list are built from these fields and from whether the result includes thermochemistry, so the paragraph states thermochemical corrections only for a result that has them. A script result records instead the SHA-256 of the script and of each input file, every Python package installed in the image with its version, the Python version, the time limit and that the job had no network, beside the image, engine versions, patches, device, target, route, actor and times; it carries the label "Computed by your script", and its methods sentence names the script and its hash, never a workbench method.
+Every result records enough to reproduce it: the workbench version; the PySCF, GPU4PySCF, Libxc and other engine package versions; the container image digest, or for a job on a cluster's own software the environment record (the modules, the environment, the interpreter, the Python version and every installed package with its version); whether it ran on GPU or CPU, with the GPU model and driver version; the fully resolved settings, including every default that was applied; the hash of the input molecule; the compute target's name (never credentials); and start and end times. A result of an optimisation also lists each optimisation step with its energy and gradient norms, whether or not the optimisation converged; nothing in the result depends on the progress file `output/progress.jsonl`. The generated methods paragraph and the citation list are built from these fields and from whether the result includes thermochemistry, so the paragraph states thermochemical corrections only for a result that has them. A script result records instead the SHA-256 of the script and of each input file, every Python package installed in the image with its version, the Python version, the time limit and that the job had no network, beside the image, engine versions, patches, device, target, route, actor and times; it carries the label "Computed by your script", and its methods sentence names the script and its hash, never a workbench method.
 
 ### Chemistry defaults
 
@@ -306,7 +306,7 @@ Page layout and wording are checked by eye.
 The invariants suite holds one test per guarantee, named in plain English:
 
 - A result is never modified after it is written.
-- Every result records the container image digest, the engine versions and every resolved setting.
+- Every result records the image digest or the environment record, the engine versions and every resolved setting.
 - The same job bundle run twice on the same image produces the same energy to 1e-8 hartree.
 - A job's state only moves forward.
 - A dropped connection never marks a job as failed.

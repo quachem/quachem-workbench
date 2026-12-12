@@ -158,6 +158,13 @@
         "--state"
       ]
     },
+    "qcw jobs job-script": {
+      "options": [
+        "--actor",
+        "--json",
+        "--no-input"
+      ]
+    },
     "qcw jobs list": {
       "options": [
         "--actor",
@@ -661,6 +668,8 @@
         "--cpus-per-job",
         "--delayed-handover",
         "--directive",
+        "--environment",
+        "--environment-kind",
         "--gpu-type",
         "--gpus",
         "--host",
@@ -691,6 +700,8 @@
       "options": [
         "--actor",
         "--auto-reconnect",
+        "--environment",
+        "--environment-kind",
         "--host",
         "--image",
         "--image-variant",
@@ -740,6 +751,13 @@
         "--regenerate",
         "--source",
         "--user"
+      ]
+    },
+    "qcw targets check-env": {
+      "options": [
+        "--actor",
+        "--json",
+        "--no-input"
       ]
     },
     "qcw targets connect": {
@@ -801,17 +819,32 @@
         "--cpus-per-job",
         "--default-gpu-memory",
         "--engine",
+        "--environment",
+        "--environment-kind",
         "--gpu-devices",
         "--gpu-memory",
         "--json",
+        "--managed-environment",
         "--max-concurrent",
         "--mem",
         "--min-free-disk-mb",
+        "--module",
         "--no-input",
         "--no-mem",
+        "--no-modules",
         "--no-windows",
         "--remote-file",
+        "--runtime",
         "--window"
+      ]
+    },
+    "qcw targets setup-env": {
+      "options": [
+        "--actor",
+        "--json",
+        "--no-input",
+        "--show",
+        "--yes"
       ]
     },
     "qcw targets show": {

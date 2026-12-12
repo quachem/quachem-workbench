@@ -11,6 +11,7 @@ import type {
   ProgressOut, SubmissionOut, TargetConfig, TargetOut, TargetPatch, Task, AuthAnswerIn, AuthPromptOut, AutomationKeyIn,
   AutomationSetupOut, ConnectionOut, ImageBuildIn, ImageStateOut, RemoteConfig, SlurmConfig, UnvalidatedCapability,
   UnvalidatedCheckIn, UnvalidatedCheckOut, ScriptFilesOut, ScriptOut, ScriptResultOut, ScriptTemplateOut,
+  EnvironmentOut, EnvironmentSetupOut, JobScriptOut,
 } from "../types";
 import { CUSTOM_SCRIPT_NOTE, demoFinishedScript, demoRunningScript, type MockScript, readScriptTable, SCRIPT_TEMPLATES,
   scriptFromSubmission, scriptProgress, sha256Hex, standInScriptResult } from "./scripts";
@@ -101,7 +102,7 @@ const MOCK_CHECKS: Record<string, CheckOut> = {
 
 const VERSION = "0.7.0";
 // The engine image's own version (ENGINE_VERSION in src/qchem_workbench/__init__.py).
-const ENGINE_VERSION = "0.6.0";
+const ENGINE_VERSION = "0.7.0";
 /** The service's own wording for each start mode, as it gives it on Linux (api/admin.py). */
 const START_MODE_HELP: Record<string, string> = {
   none: "The service starts when a command or the workbench window needs it, and stops when the computer restarts.",
@@ -160,7 +161,17 @@ interface MockRemote {
   capacity: DemoPodCapacity;
   pod: ConnectionOut["login_pod"];
   automationCheck: ConnectionOut["automation_check"];
+  /** The cluster's own software (runtime cluster): checked once connected, ready after the setup. */
+  env: { checked: boolean; ready: boolean; setup: EnvironmentSetupOut };
 }
+
+/** The demonstration cluster's setup commands, as remote/environment.py proposes them on a cluster with a wheel collection. */
+export const DEMO_SETUP_COMMANDS = [
+  "module load python/3.12.4 scipy-stack",
+  "python3 -m venv /home/clg_demo/quachem/env",
+  "source /home/clg_demo/quachem/env/bin/activate",
+  "pip install --no-index pyscf geometric pyscf-dispersion pydantic basis-set-exchange dftd4",
+];
 
 export function slurmSettings(): SlurmConfig {
   return { partition: "compute", account: null, time_limit: "24:00:00", mem_per_job: "16G",
@@ -169,8 +180,8 @@ export function slurmSettings(): SlurmConfig {
 
 export function remoteSettings(host: string, username: string, slurm: SlurmConfig | null): RemoteConfig {
   return { host, port: 22, username, identity_file: null, use_agent: true, use_ssh_config: true,
-    remote_root: `/home/${username}/scratch/qcw`, runtime: slurm ? "apptainer" : "docker",
-    image: null, image_variant: "auto", modules: [], isolate_network: true, auto_reconnect: false, poll_seconds: 120,
+    remote_root: `/home/${username}/scratch/qcw`, runtime: slurm ? "cluster" : "docker",
+    image: null, image_variant: "auto", modules: [], environment: null, environment_kind: "venv", isolate_network: true, auto_reconnect: false, poll_seconds: 120,
     max_poll_seconds: 600, command_timeout_seconds: 60, max_output_mb: 512, slurm, automation: null };
 }
 
@@ -2033,7 +2044,75 @@ export class MockWorkbench implements WorkbenchApi {
     return { interactive: "closed", automation: "not_configured", steps: [], prompt: null,
       trusted: false, connectedSince: null, lastChecked: null, lastError: null,
       image: this.newImage(config),
-      flow: "password", capacity: "granted", pod: null, automationCheck: null };
+      flow: "password", capacity: "granted", pod: null, automationCheck: null,
+      env: { checked: false, ready: false, setup: { state: "idle", commands: [], output: [], started_at: null,
+        finished_at: null, exit_status: null, message: "" } } };
+  }
+
+  private environmentOut(name: string): EnvironmentOut | null {
+    const config = this.config(name);
+    const r = this.remotes.get(name);
+    if (!r || !config.remote || config.remote.runtime !== "cluster" || config.engine !== "real") return null;
+    const home = `/home/${config.remote.username}`;
+    const environment = config.remote.environment ?? `${home}/quachem/env`;
+    const own = config.remote.environment !== null;
+    const state = !r.env.checked ? "unchecked" : r.env.ready ? "ready" : "not_set_up";
+    const message = state === "unchecked" ? "The workbench checks the cluster's Python and PySCF when you connect."
+      : state === "ready" ? "Ready: cluster software, PySCF 2.14.0." : `${environment} does not exist yet.`;
+    return { state, message, checked_at: r.env.checked ? iso(this.clock.now()) : null, home: r.env.checked ? home : null,
+      environment: r.env.checked || own ? environment : null, module_system: r.env.checked ? "lmod" : null,
+      python_modules: r.env.checked ? ["python/3.10.13", "python/3.11.5", "python/3.12.4"] : [],
+      wheelhouse: r.env.checked, python_version: r.env.ready ? "3.12.4" : null,
+      packages: r.env.ready ? { pyscf: "2.14.0", geometric: "1.1", pydantic: "2.14.4" } : {},
+      setup_commands: r.env.checked && !own ? [...DEMO_SETUP_COMMANDS] : [],
+      setup_modules: r.env.checked && !own ? ["python/3.12.4", "scipy-stack"] : [], setup_problem: null,
+      limits: r.env.ready ? ["UV-Vis spectra with a solvent need PySCF 2.15 or later, which sets the solvent's dielectric constants by name and has the optical one that non-equilibrium excitations use; this environment has pyscf 2.14.0."] : [],
+      setup: structuredClone(r.env.setup) };
+  }
+
+  private requireLogin(name: string): MockRemote {
+    const r = this.remote(name);
+    if (r.interactive !== "open") {
+      throw new ApiError(503, `This operation needs your interactive login to ${this.config(name).remote!.host}. Connect from the workbench window.`);
+    }
+    return r;
+  }
+
+  async checkEnvironment(name: string): Promise<TargetOut> {
+    const r = this.requireLogin(name);
+    if (this.config(name).remote!.runtime !== "cluster" || this.config(name).engine !== "real") throw new ApiError(409, `target ${name} does not run the cluster's own software (runtime cluster)`);
+    r.env.checked = true;
+    this.emitTarget(name);
+    return this.targetOut(name);
+  }
+
+  async setupEnvironment(name: string): Promise<TargetOut> {
+    const r = this.requireLogin(name);
+    const config = this.config(name);
+    if (config.remote!.runtime !== "cluster" || config.engine !== "real") throw new ApiError(409, `target ${name} does not run the cluster's own software (runtime cluster)`);
+    if (config.remote!.environment !== null) throw new ApiError(409, `target ${name} uses its own environment ${config.remote!.environment}; the workbench sets up only ~/quachem/env`);
+    const now = iso(this.clock.now());
+    r.env.checked = true;
+    r.env.ready = true;
+    r.env.setup = { state: "succeeded", commands: [...DEMO_SETUP_COMMANDS],
+      output: DEMO_SETUP_COMMANDS.flatMap((c) => [`$ ${c}`]).concat(["Demonstration: nothing was installed."]),
+      started_at: now, finished_at: now, exit_status: 0, message: "Ready: cluster software, PySCF 2.14.0." };
+    this.targetConfigs.set(name, { ...config, remote: { ...config.remote!, modules: ["python/3.12.4", "scipy-stack"] } });
+    this.emitTarget(name);
+    return this.targetOut(name);
+  }
+
+  async remoteJobScript(jobId: string): Promise<JobScriptOut> {
+    this.ready();
+    const job = this.findJob(jobId);
+    const config = this.targetConfigs.get(job.out.target);
+    if (!config?.remote) throw new ApiError(404, `job ${jobId} has no job script; only jobs sent to an SSH or Slurm target have one`);
+    const folder = `${config.remote.remote_root}/jobs/${jobId}`;
+    const text = ["#!/bin/bash", `#SBATCH --job-name=qcw-${jobId}`, `#SBATCH --chdir=${folder}`,
+      `# Written by Quachem Workbench ${VERSION} for job ${jobId} (demonstration).`, `JOB=${folder}`,
+      "module load python/3.12.4 scipy-stack", "source /home/clg_demo/quachem/env/bin/activate",
+      'python -m qchem_workbench.runner "$JOB"', ""].join("\n");
+    return { job_id: jobId, text };
   }
 
   private config(name: string): TargetConfig {
@@ -2138,7 +2217,8 @@ export class MockWorkbench implements WorkbenchApi {
       queued: jobs.filter((j) => j.out.state === "queued").length,
       checked_at: iso(this.checkedAt.get(name) ?? this.startedAt), checking: this.checking.has(name),
       connection: this.connectionOut(name), automation_guard: null,
-      image: this.remotes.has(name) ? this.imageOut(name) : null };
+      image: this.remotes.has(name) ? this.imageOut(name) : null,
+      environment: this.remotes.has(name) ? this.environmentOut(name) : null };
   }
 }
 

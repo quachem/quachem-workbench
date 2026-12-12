@@ -14,7 +14,14 @@ from ..core.gpu import (  # noqa: F401  (MIN_COMPUTE_CAPABILITY and GpuProbe are
     parse_probe_output,
     uv_vis_gpu_enabled,
 )
-from ..core.methods import METHODS, UV_VIS_METHODS, MethodSpec, UvVisMethod
+from ..core.methods import (
+    METHODS,
+    UV_VIS_METHODS,
+    MethodSpec,
+    UvVisMethod,
+    gpu_enabled_with,
+    gpu_patch_missing,
+)
 from ..core.processes import hidden_window_options
 from ..core.result import EnginePatch, GpuInfo
 from .errors import DeviceUnavailable, GpuUnavailable
@@ -93,8 +100,12 @@ def choose_device(requested: str, method: MethodSpec, gpu: GpuInfo | None,
                   task: Task, *, probe_reason: str | None = None,
                   patches: tuple[EnginePatch, ...] = ()) -> DeviceChoice:
     """patches: the image's patch record (runner/patches.py), which decides the launch mode on
-    a GPU without concurrent managed access."""
+    a GPU without concurrent managed access, and whether a method that needs a patch on the
+    GPU (MethodSpec.gpu_patch) runs there."""
     usable = gpu_is_usable(gpu)
+    enabled = gpu_enabled_with(method, {p.name for p in patches})
+    why_not = (f"{method.display} is not enabled on the GPU: {method.gpu_source}"
+               if not method.gpu_enabled else gpu_patch_missing(method))
     if requested == "cpu":
         if cpu_cannot_run(method, task):
             raise _cpu_request_error(method, gpu, usable, probe_reason)
@@ -105,23 +116,25 @@ def choose_device(requested: str, method: MethodSpec, gpu: GpuInfo | None,
                 f"the GPU was requested but {no_gpu_reason(gpu, probe_reason)}",
                 suggestions=(_USE_AUTO_OR_CPU,),
             )
-        if not method.gpu_enabled:
+        if not enabled:
             raise DeviceUnavailable(
                 f"{method.display} is not enabled on the GPU for the pinned engine: "
-                f"{method.gpu_source}",
+                f"{method.gpu_source}" if not method.gpu_enabled else
+                f"the GPU was requested, but {gpu_patch_missing(method)}",
                 suggestions=(_USE_AUTO_OR_CPU,),
             )
         return _gpu(gpu, "the GPU was requested", patches)
     # An auto job for a method not enabled on the GPU runs on the CPU whatever the GPU is, so
     # the runner does not probe for it (run.py, _needs_probe) and the reason names the method.
     if not method.gpu_enabled and not cpu_cannot_run(method, task):
-        return DeviceChoice(
-            "cpu", None, None, f"{method.display} is not enabled on the GPU: {method.gpu_source}"
-        )
+        return DeviceChoice("cpu", None, None, why_not)
     if not usable:
         if cpu_cannot_run(method, task):
             raise _needs_gpu_error(method, gpu, probe_reason)
         return DeviceChoice("cpu", None, None, no_gpu_reason(gpu, probe_reason))
+    # A usable GPU, but the method needs an engine patch there that this engine lacks.
+    if not enabled and not cpu_cannot_run(method, task):
+        return DeviceChoice("cpu", None, None, why_not)
     return _gpu(gpu, "a usable GPU is present and the method is enabled on it", patches)
 
 

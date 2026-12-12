@@ -86,12 +86,25 @@ def test_a_result_cannot_be_created_without_an_image_digest(completed_result, di
         Result.model_validate(data)
 
 
+def test_a_result_names_exactly_one_of_the_image_and_the_environment_record(completed_result):
+    data = completed_result.model_dump()
+    data["provenance"]["image"] = None
+    with pytest.raises(ValidationError, match="either the engine image or the host's"):
+        Result.model_validate(data)
+    data["provenance"]["environment"] = {"modules": ["python/3.12.4"],
+                                         "path": "/home/u/quachem/env",
+                                         "python": "/home/u/quachem/env/bin/python",
+                                         "python_version": "3.12.4",
+                                         "packages": {"pyscf": "2.14.0"}}
+    assert Result.model_validate(data).provenance.environment.packages == {"pyscf": "2.14.0"}
+
+
 def test_every_ground_state_result_is_labelled_as_a_gas_phase_value(completed_result):
     assert completed_result.phase == "gas"
     assert '"phase": "gas"' in completed_result.model_dump_json(indent=2)
 
 
-def test_every_result_records_the_image_engine_versions_and_every_resolved_setting(
+def test_every_result_records_the_image_or_environment_engine_versions_and_every_setting(
     completed_result,
 ):
     prov = completed_result.provenance
