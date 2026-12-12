@@ -290,6 +290,19 @@ def test_a_dropped_root_of_a_dependent_trial_space_is_not_an_instability():
     assert (record.calls, record.dropped, record.zero_modes, record.failure) == (1, 0, 1, None)
 
 
+def test_a_dropped_zero_mode_in_a_symmetry_sector_returns_every_root_the_sector_asked_for():
+    # real_eig solves each symmetry sector for all of its roots (nroots = the sector's size) and
+    # stores them in a slice of that size. The zero mode comes back last, above every positive
+    # root, with zero vectors, so the solver never follows it.
+    module = _FakeLrEig(omega2=(0.0, 0.04, 0.09, 0.16))
+    with watch_subspace_solver(module) as record:
+        omega, x, y = module.TDDFT_subspace_eigen_solver(SUBSPACE, B_ZERO_PLUS, None, None, 4)
+    assert omega.shape == (4,) and x.shape == (4, 4) and y.shape == (4, 4)
+    assert np.allclose(omega[:3], [0.2, 0.3, 0.4]) and omega[3] > omega[2]
+    assert not np.any(x[:, 3]) and not np.any(y[:, 3])
+    assert record.zero_modes == 1
+
+
 def test_a_dropped_root_with_a_plus_b_just_inside_the_tolerance_is_not_an_instability():
     module = _FakeLrEig(omega2=(-1e-12, 0.04, 0.09, 0.16))
     b = np.diag([-1.0 - 0.5 * A_PLUS_B_TOLERANCE, 0.0, 0.0, 0.0])

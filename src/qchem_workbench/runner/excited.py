@@ -8,6 +8,7 @@ PCM object, which takes the optical dielectric constant n² for the response (th
 """
 
 import math
+import sys
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Literal
@@ -213,6 +214,23 @@ def failed_operation(exc: Exception) -> str:
     return "linear-algebra operation"
 
 
+def _padded(omega, x, y, nroots: int):
+    """The first nroots roots, with the roots a dependent trial space lost put back last.
+    real_eig asks each symmetry sector for all of its roots and stores them in a slice of
+    that size (PySCF 2.15.1 and GPU4PySCF 1.9.2 pyscf/tdscf/_lr_eig.py, real_eig), so a short
+    answer would not fit. A lost root comes back above every kept one, with zero vectors, and
+    the solver, which follows the lowest roots, never expands it."""
+    missing = nroots - len(omega)
+    if missing <= 0:
+        return omega[:nroots], x[:, :nroots], y[:, :nroots]
+    xp = sys.modules["cupy"] if type(omega).__module__.startswith("cupy") else np
+    top = float(omega.max()) if len(omega) else 1.0
+    fill = xp.asarray([2 * top + 1] * missing, dtype=omega.dtype)
+    zeros = xp.zeros((x.shape[0], missing), dtype=x.dtype)
+    return (xp.concatenate([omega, fill]), xp.concatenate([x, zeros], axis=1),
+            xp.concatenate([y, zeros], axis=1))
+
+
 @contextmanager
 def watch_subspace_solver(module):
     """Replaces `module.TDDFT_subspace_eigen_solver` while the block runs, and restores it
@@ -274,7 +292,7 @@ def watch_subspace_solver(module):
                 # No negative direction of A + B: the dropped roots are zero modes of a
                 # linearly dependent trial space, and the positive roots stand.
                 record.zero_modes += m - len(omega)
-                return omega[:nroots], x[:, :nroots], y[:, :nroots]
+                return _padded(omega, x, y, nroots)
             record.dropped = max(record.dropped, m - len(omega))
             raise UnstableReference(f"the subspace solve dropped {m - len(omega)} root(s)")
         return omega[:nroots], x[:, :nroots], y[:, :nroots]
