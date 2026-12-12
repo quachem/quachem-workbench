@@ -164,6 +164,9 @@ class SubspaceRecord:
     calls: int = 0
     dropped: int = 0
     failure: str | None = None
+    # Roots the engine dropped while the projected A + B had no eigenvalue below
+    # -A_PLUS_B_TOLERANCE: zero modes of a linearly dependent trial space, not an instability.
+    zero_modes: int = 0
 
 
 class UnstableReference(Exception):
@@ -177,14 +180,21 @@ class UnstableReference(Exception):
 # above the rounding error of an m × m matrix of hartree-sized entries (about 1e-12) and
 # below the -1e-4 at which GPU4PySCF 1.9.2 itself raises for the same matrix.
 A_MINUS_B_TOLERANCE = 1e-5
+# A root that the engine dropped (omega² ≤ 0) shows an instability only when the projected
+# A + B has an eigenvalue below -1e-5 hartree. A trial space that has become linearly dependent
+# gives A + B eigenvalues of about +1e-15 and drops their roots without any negative direction
+# (docs/evidence/2026-12-08-cluster-uv-vis, diazirine B3LYP/def2-TZVP singlets at 4 threads).
+# The same fixed 1e-5 hartree as A_MINUS_B_TOLERANCE, a workbench choice, provisional.
+A_PLUS_B_TOLERANCE = 1e-5
 
 
-def lowest_a_minus_b(a, b) -> float | None:
-    """The lowest eigenvalue of the projected A − B, or None when it cannot be computed. A
-    matrix with NaN or inf entries gives None: eigvalsh raises no error for one and may return
-    NaN or a finite but meaningless value, and diverged vectors are an engine error."""
+def lowest_a_minus_b(a, b, sign: int = -1) -> float | None:
+    """The lowest eigenvalue of the projected A − B (or of A + B with sign=+1), or None when it
+    cannot be computed. A matrix with NaN or inf entries gives None: eigvalsh raises no error
+    for one and may return NaN or a finite but meaningless value, and diverged vectors are an
+    engine error."""
     try:
-        m = to_numpy(a) - to_numpy(b)
+        m = to_numpy(a) + sign * to_numpy(b)
         if not np.all(np.isfinite(m)):
             return None
         lowest = float(np.linalg.eigvalsh(m)[0])
@@ -259,6 +269,12 @@ def watch_subspace_solver(module):
             complex_instability(a, b, "the subspace solve returned non-finite roots", None)
             raise RuntimeError("the subspace solve returned non-finite excitation energies")
         if len(omega) < m:
+            lowest = lowest_a_minus_b(a, b, sign=1)
+            if lowest is not None and lowest >= -A_PLUS_B_TOLERANCE:
+                # No negative direction of A + B: the dropped roots are zero modes of a
+                # linearly dependent trial space, and the positive roots stand.
+                record.zero_modes += m - len(omega)
+                return omega[:nroots], x[:, :nroots], y[:, :nroots]
             record.dropped = max(record.dropped, m - len(omega))
             raise UnstableReference(f"the subspace solve dropped {m - len(omega)} root(s)")
         return omega[:nroots], x[:, :nroots], y[:, :nroots]

@@ -3,6 +3,7 @@ import pytest
 
 from qchem_workbench.runner.errors import CalculationFailed
 from qchem_workbench.runner.excited import (
+    A_PLUS_B_TOLERANCE,
     SubspaceRecord,
     UnstableReference,
     build_states,
@@ -266,11 +267,43 @@ def test_the_watched_solver_asks_for_every_root_and_returns_the_roots_the_engine
     assert (record.calls, record.dropped, record.failure) == (1, 0, None)
 
 
-def test_a_root_with_zero_or_negative_omega_squared_is_recorded_and_stops_the_calculation():
+# a + b with the eigenvalue -1 (a negative direction of A + B) and with a zero eigenvalue (the
+# zero mode of a linearly dependent trial space): a = I, b = diag(-2, 0, 0, 0) or diag(-1, 0..).
+B_NEGATIVE_PLUS = np.diag([-2.0, 0.0, 0.0, 0.0])
+B_ZERO_PLUS = np.diag([-1.0, 0.0, 0.0, 0.0])
+
+
+def test_a_dropped_root_with_a_negative_a_plus_b_is_recorded_and_stops_the_calculation():
     module = _FakeLrEig(omega2=(-0.001, 0.04, 0.09, 0.16))
     with watch_subspace_solver(module) as record, pytest.raises(UnstableReference):
-        solve_watched(module)
+        solve_watched(module, B_NEGATIVE_PLUS)
     assert (record.calls, record.dropped, record.failure) == (1, 1, None)
+
+
+def test_a_dropped_root_of_a_dependent_trial_space_is_not_an_instability():
+    # a + b has a zero eigenvalue and none below it: the dropped root is a zero mode of a
+    # linearly dependent subspace, and the positive roots are returned as the engine gave them.
+    module = _FakeLrEig(omega2=(0.0, 0.04, 0.09, 0.16))
+    with watch_subspace_solver(module) as record:
+        omega, x, y = solve_watched(module, B_ZERO_PLUS)
+    assert np.allclose(omega, [0.2, 0.3])
+    assert (record.calls, record.dropped, record.zero_modes, record.failure) == (1, 0, 1, None)
+
+
+def test_a_dropped_root_with_a_plus_b_just_inside_the_tolerance_is_not_an_instability():
+    module = _FakeLrEig(omega2=(-1e-12, 0.04, 0.09, 0.16))
+    b = np.diag([-1.0 - 0.5 * A_PLUS_B_TOLERANCE, 0.0, 0.0, 0.0])
+    with watch_subspace_solver(module) as record:
+        solve_watched(module, b)
+    assert (record.dropped, record.zero_modes) == (0, 1)
+
+
+def test_a_dropped_root_with_a_plus_b_just_below_the_tolerance_is_an_instability():
+    module = _FakeLrEig(omega2=(-1e-12, 0.04, 0.09, 0.16))
+    b = np.diag([-1.0 - 2 * A_PLUS_B_TOLERANCE, 0.0, 0.0, 0.0])
+    with watch_subspace_solver(module) as record, pytest.raises(UnstableReference):
+        solve_watched(module, b)
+    assert record.dropped == 1
 
 
 def test_a_cholesky_failure_with_a_negative_a_minus_b_is_recorded_as_a_complex_instability():
@@ -437,14 +470,15 @@ def _unstable_run(monkeypatch, module, spin="singlet", **td):
 def test_a_dropped_triplet_root_fails_tdhf_as_an_unstable_ground_state_and_suggests_tda_first(
         monkeypatch):
     failure = _unstable_run(monkeypatch, _FakeLrEig(omega2=(-0.001, 0.04, 0.09, 0.16)),
-                            spin="triplet")
+                            spin="triplet", b=B_NEGATIVE_PLUS)
     assert "toward triplet excitations" in failure.message
     assert "imaginary" not in failure.message
     assert 'approximation = "tda"' in failure.suggestions[0]
 
 
 def test_a_dropped_singlet_root_does_not_suggest_tda(monkeypatch):
-    failure = _unstable_run(monkeypatch, _FakeLrEig(omega2=(-0.001, 0.04, 0.09, 0.16)))
+    failure = _unstable_run(monkeypatch, _FakeLrEig(omega2=(-0.001, 0.04, 0.09, 0.16)),
+                            b=B_NEGATIVE_PLUS)
     assert not any("tda" in s for s in failure.suggestions)
 
 
@@ -486,7 +520,7 @@ def test_a_failing_metric_with_a_positive_definite_a_minus_b_stays_an_engine_err
 
 def test_the_tdhf_solve_stops_at_the_first_dropped_root_and_restores_the_solver(monkeypatch):
     module = _FakeLrEig(omega2=(-0.001, 0.04, 0.09, 0.16))
-    td = _FakeTd(module)
+    td = _FakeTd(module, b=B_NEGATIVE_PLUS)
     kernel = td.kernel
 
     def kernel_with_a_second_call():
