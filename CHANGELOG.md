@@ -2,21 +2,37 @@
 
 Each release has one entry, newest first, written from its GitHub release notes. The steps for a release are in [RELEASING.md](RELEASING.md).
 
-## Unreleased
+## 0.8.0 (early preview)
+
+Quachem Workbench 0.8.0 runs jobs on a Slurm cluster with the cluster's own Python and PySCF, so clusters no longer need our engine image. It needs a new engine image on your own computer: run `qcw engine build`. [Release notes on GitHub](https://github.com/quachem/quachem-workbench/releases/tag/v0.8.0).
 
 ### What changed
 
-- Clusters no longer need the engine image. A Slurm target runs jobs with the cluster's own Python and PySCF modules as ordinary sbatch jobs, and this is the default for new Slurm targets; the image is opt-in. The workbench checks the cluster after you connect, proposes the commands that set up `~/quachem/env` from the site's wheel collection or PyPI, and runs them over your login if you say yes (the targets page, or `qcw targets setup-env`). Guide: `docs/guides/cluster-software.md`. Tests: `tests/unit/test_cluster_software.py`, `tests/unit/test_cluster_software_executor.py` and `tests/slurm_cluster/test_cluster_software.py`.
+- Clusters no longer need the engine image. A Slurm target runs each job as an ordinary sbatch script with the cluster's own Python and PySCF modules, and this is the default for new Slurm targets; the engine image is opt-in. After you connect, the workbench checks the cluster, proposes the commands that set up `~/quachem/env` from the site's wheel collection or PyPI, and runs them over your login if you say yes. You can also run them yourself, or name an environment you already have (the targets page, or `qcw targets setup-env` and `qcw targets check-env`). Guide: `docs/guides/cluster-software.md`. Tests: `tests/unit/test_cluster_software.py`, `tests/unit/test_cluster_software_executor.py` and `tests/slurm_cluster/test_cluster_software.py`.
+- A water optimisation and frequencies on a university cluster's own PySCF 2.14.0 matched the engine image's result to 9e-14 Eh, and the frequencies to 0.04 cm⁻¹ (`docs/evidence/2026-12-12-cluster-software-check`).
 - Results from the cluster's own software record the modules, the environment, the Python version and every package version, and carry the note "Results from the cluster's PySCF <version> are unvalidated. Please check your work."
-- The job page has "View job script" for jobs on SSH and Slurm targets, and `qcw jobs job-script` prints it.
+- The job page has "View job script" for jobs on SSH and Slurm targets, and `qcw jobs job-script` prints the script.
 - The runner applies its PySCF Krylov fix at run time, so the same fix runs in the engine image and on a cluster's PySCF 2.15.1. Tests: `tests/engine/test_engine_pyscf_patch.py`.
-- The runner works with PySCF 2.14.0 and the other versions a university Slurm cluster provides, which a new CI job checks by running the CPU engine tests outside the image (`scripts/venv-engine-tests.sh`).
+- A new CI job runs the CPU engine tests outside the image with PySCF 2.14.0, the oldest version the runner supports (`scripts/venv-engine-tests.sh`).
 
 ### Behaviour changes
 
 - `qcw targets add-slurm` defaults to `--runtime cluster`; pass `--runtime apptainer` or `--runtime enroot` for the engine image.
-- r2SCAN-3c runs on the GPU only where GPU4PySCF carries the engine image's gcp patch; elsewhere it runs on the CPU with the reason in its result.
-- On a cluster whose PySCF is older than 2.15, r2SCAN-3c, ωB97X-3c and UV-Vis spectra are refused when you submit, with the reason, because PySCF 2.14 lacks the 3c methods and gives different UV-Vis triplet energies. Choose B3LYP-D3(BJ), PBE0-D3(BJ), ωB97X-V or Hartree-Fock there.
+- r2SCAN-3c runs on the GPU only where GPU4PySCF carries the engine image's gcp patch; elsewhere it runs on the CPU, and the result says why.
+- On a cluster whose PySCF is older than 2.15, r2SCAN-3c, ωB97X-3c and UV-Vis spectra are refused when you submit, with the reason, because PySCF 2.14 has no 3c methods and gives different UV-Vis triplet energies. Choose B3LYP-D3(BJ), PBE0-D3(BJ), ωB97X-V or Hartree-Fock there. IR intensities on PySCF 2.14 are less precise than on 2.15.1, while the frequencies agree.
+
+### Upgrading
+
+- Run `qcw engine build`, which downloads engine image 0.7.0; release 0.7.0 used engine image 0.6.0 (`tests/invariants/test_engine_version.py`).
+
+### What is not in this release
+
+- The UV-Vis fixes and validation in progress are on the `uv-vis` branch. UV-Vis results stay unvalidated, and the chemistry defaults stay provisional until a chemist has reviewed them.
+
+### How it was tested
+
+- The host tests on Ubuntu, Windows and macOS, the interface tests, the engine tests in the engine images on amd64 and arm64, the CPU engine tests at the PySCF 2.14.0 floor, and the Slurm test cluster, which set up a venv from PyPI and ran a water single point in cluster-software mode.
+- The manual check on a university Slurm cluster: the setup the workbench proposes there, its environment check, the runner's files and a water optimisation and frequencies on the CPU.
 
 ## 0.7.0 (early preview)
 
