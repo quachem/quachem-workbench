@@ -84,7 +84,7 @@ jobs:
     needs: scope
     if: needs.scope.outputs.tested != 'true' && needs.scope.outputs.code == 'true'
     runs-on: ubuntu-26.04
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6

@@ -36,12 +36,13 @@ const assets = join(dist, "assets");
  * that. Plan 3's targets screen and login prompts brought it to 587,476 bytes, and the budget is
  * that rounded up to the next 10 kB plus 20 kB. It still fails a build that pulls the sketcher's
  * 21 MB chunk into the interface page. The Radix Popover, which the select and the notification bell
- * use, brought the page to 528,081 bytes, and the budget is again that rounded up plus 20 kB. The budget counts the JavaScript the page loads before any
+ * use, brought the page to 528,081 bytes, and the budget is again that rounded up plus 20 kB. The cluster-software
+ * routes of the shared API client brought it to 550,181 bytes, and the budget is 580,000. The budget counts the JavaScript the page loads before any
  * screen is opened: all screens except the Jobs list are lazy chunks (src/app/router.tsx) that do
  * not count, so a later screen adds to its own chunk (docs/decisions.md, "Interface
  * styles, components and bundle budgets"). Files the page may load later, such as those chunks, still pass every policy check. The 3D editor demo (web/editor) carries three.js and passes
  * its own budget with --budget. */
-const MAIN_JS_BUDGET = budgetAt >= 0 ? Number(args[budgetAt + 1]) : 550_000;
+const MAIN_JS_BUDGET = budgetAt >= 0 ? Number(args[budgetAt + 1]) : 580_000;
 /** The most JavaScript, in bytes, that only the 3D editor page (editor.html) may load: the editor
  * and three.js. It is the budget the editor's development demo has had since Plan 5a, which the
  * demo meets with React included; the served page shares React with the interface. */

@@ -48,6 +48,7 @@ from ..core.basis import check_basis_covers, check_method_basis_covers
 from ..core.bundle import OUTPUT_DIR, RESULT_FILE
 from ..core.calculation import ResolvedCalculation, resolve
 from ..core.edit_history import EditHistory
+from ..core.engine_features import refusal as engine_refusal
 from ..core.errors import InputError, SettingError
 from ..core.ids import ID_PATTERN, is_plain_id
 from ..core.inputfile import JobInput, parse_job_input, script_payload
@@ -598,6 +599,23 @@ def _automation_out(ctx: ApiContext, name: str, *, guard_installed: bool) -> Aut
         guard_version=GUARD_VERSION if guard_installed else None)
 
 
+def _refuse_unsupported(ctx: ApiContext, config: TargetConfig,
+                        calculation: ResolvedCalculation) -> None:
+    """Refuse a calculation that the target's own software cannot run, by the package versions
+    of its last environment check (core/engine_features.py), so the New job form and the
+    command line say why at once. A target not checked yet is left to the runner's check."""
+    remote = config.remote
+    if (remote is None or remote.runtime != "cluster" or config.engine != "real"
+            or ctx.remote is None or ctx.remote.environments is None):
+        return
+    facts = ctx.remote.environments.facts(config.name)
+    if facts is None or not facts.packages:
+        return
+    reason = engine_refusal(calculation, facts.packages)
+    if reason is not None:
+        raise InputError(f"Target {config.name} cannot run this calculation: {reason}")
+
+
 def _submit(ctx: ApiContext, who: Caller, *, project_id: str,
             calculation: ResolvedCalculation | None, molecules: Sequence[Molecule | None],
             target: str, not_before: datetime | None = None, after: Sequence[str] = (),
@@ -609,7 +627,9 @@ def _submit(ctx: ApiContext, who: Caller, *, project_id: str,
     job's name, in molecule order; by default the molecule's name. A script submission gives
     `script` and its input files in place of a calculation, and the job manager applies the
     script rules (approval and the switch) to it, so a re-run gets them again."""
-    _target_config(ctx, target)
+    config = _target_config(ctx, target)
+    if calculation is not None:
+        _refuse_unsupported(ctx, config, calculation)
     histories = list(edits) + [None] * (len(molecules) - len(edits))
     limits = ctx.settings.load().approval
     approval_reasons(who.route, molecules, target, limits)  # refuses an unknown route

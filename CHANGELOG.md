@@ -16,6 +16,7 @@ Each release has one entry, newest first, written from its GitHub release notes.
 
 - `qcw targets add-slurm` defaults to `--runtime cluster`; pass `--runtime apptainer` or `--runtime enroot` for the engine image.
 - r2SCAN-3c runs on the GPU only where GPU4PySCF carries the engine image's gcp patch; elsewhere it runs on the CPU with the reason in its result.
+- On a cluster whose PySCF is older than 2.15, r2SCAN-3c, ωB97X-3c and UV-Vis spectra are refused when you submit, with the reason, because PySCF 2.14 lacks the 3c methods and gives different UV-Vis triplet energies. Choose B3LYP-D3(BJ), PBE0-D3(BJ), ωB97X-V or Hartree-Fock there.
 
 ## 0.7.0 (early preview)
 

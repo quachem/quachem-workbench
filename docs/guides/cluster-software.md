@@ -21,10 +21,10 @@ If the environment does not exist yet, the targets page shows the commands it pr
 - **Show the commands** lists them. To run them yourself, open a terminal with `ssh you@hpc.example.org`, paste them, and then click **Check again**.
 - **Use an existing environment** takes the modules to load and the path of a venv or conda environment you already have.
 
-On a cluster with a site wheel collection, the commands look like this:
+On a cluster with a site wheel collection, the setup loads the newest `python` module from 3.12 up for which the collection has every package it installs. On a university cluster in December 2026 that was Python 3.13, because the site had no dftd4 wheel for 3.14. The commands look like this:
 
 ```sh
-module load python/3.12.4 scipy-stack
+module load python/3.13.2 scipy-stack
 python3 -m venv ~/quachem/env
 source ~/quachem/env/bin/activate
 pip install --no-index pyscf geometric pyscf-dispersion pydantic basis-set-exchange dftd4
@@ -39,7 +39,9 @@ When the check passes, the target reads, for example, "Ready: cluster software, 
 ## What runs where
 
 - The runner needs Python 3.12 or later, PySCF 2.14.0 or later and, for GPU jobs, GPU4PySCF 1.8.0 or later. The setup picks the newest `python` module from 3.12 up.
-- UV-Vis spectra with a solvent need PySCF 2.15 or later. On an older PySCF the job stops before it runs, with that reason, and the target lists the limit.
+- r2SCAN-3c and ωB97X-3c, the composite 3c methods, need PySCF 2.15 or later. On PySCF 2.14, which a university cluster's wheel collection held in December 2026, choose another method, such as B3LYP-D3(BJ). The workbench refuses such a job when you submit it, with the reason, and the target lists the limit.
+- UV-Vis spectra need PySCF 2.15 or later too: on PySCF 2.14 the triplet excitation energies of the UV-Vis step differ by electronvolts, and PCM cannot set a solvent by name.
+- On PySCF 2.14, IR intensities are less precise: for B3LYP-D3(BJ)/def2-SVP water the dipole derivatives differ from finite differences by 1.9e-4 au, against 2e-5 au on PySCF 2.15.1. The frequencies agree.
 - r2SCAN-3c runs on the GPU only with a patch that the engine image carries, so on the cluster's own GPU4PySCF it runs on the CPU, and the result says why.
 - Results from the cluster's PySCF carry the note "Results from the cluster's PySCF 2.14.0 are unvalidated. Please check your work." until the validation suite has run on that version.
 - Your own scripts run as ordinary cluster jobs under your account. The engine image's limits (no network, a read-only job folder) do not apply here. Scripts that an agent submits still wait for your approval.

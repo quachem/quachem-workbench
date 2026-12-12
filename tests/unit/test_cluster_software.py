@@ -491,15 +491,15 @@ def test_a_per_root_fallback_of_another_version_is_left_alone():
 
 # Features above the floor ------------------------------------------------------------------------
 
-def test_uv_vis_with_a_solvent_is_refused_below_pyscf_2_15_with_the_reason():
+def test_a_uv_vis_step_is_refused_below_pyscf_2_15_with_the_reason():
     from qchem_workbench.core.engine_features import refusal
 
     calc = resolve(CalculationRequest(task=Task.SINGLE_POINT, method="b3lyp-d3bj",
                                       uv_vis={"solvent": "ethanol"}))
     assert refusal(calc, {"pyscf": "2.14.0"}) == (
-        "UV-Vis spectra with a solvent need PySCF 2.15 or later, which sets the solvent's "
-        "dielectric constants by name and has the optical one that non-equilibrium "
-        "excitations use, and this environment has pyscf 2.14.0.")
+        "UV-Vis spectra need PySCF 2.15 or later, on which the workbench's UV-Vis step was "
+        "built and checked; on PySCF 2.14 its triplet excitation energies differ by "
+        "electronvolts, and this environment has pyscf 2.14.0.")
     assert refusal(calc, {"pyscf": "2.15.1"}) is None
 
 
@@ -509,9 +509,15 @@ def test_a_ready_environment_lists_what_its_versions_cannot_run():
         host="h", username="u", remote_root="/home/u/qcw", runtime="cluster",
         slurm=SlurmConfig(gpus_per_job=1)))
     assert status(gpu_target, facts).limits == (
+        "UV-Vis spectra need PySCF 2.15 or later, on which the workbench's UV-Vis step was built "
+        "and checked; on PySCF 2.14 its triplet excitation energies differ by electronvolts; "
+        "this environment has pyscf 2.14.0.",
         "UV-Vis spectra with a solvent need PySCF 2.15 or later, which sets the solvent's "
         "dielectric constants by name and has the optical one that non-equilibrium excitations "
         "use; this environment has pyscf 2.14.0.",
+        "r2SCAN-3c and ωB97X-3c need PySCF 2.15 or later, which added the composite 3c methods; "
+        "choose another method, such as B3LYP-D3(BJ), on this environment; this environment "
+        "has pyscf 2.14.0.",
         "r2SCAN-3c runs on the GPU only with the engine image's GPU4PySCF patch "
         "gpu4pyscf-3c-gcp, which the installed GPU4PySCF lacks, so it runs on the CPU.")
 
@@ -522,19 +528,19 @@ FIXTURES = Path(__file__).parents[1] / "fixtures" / "cluster-environment"
 
 
 def _filtered(program: list[str], name: str, tmp_path: Path) -> str:
-    """The fixture through one of the check's filters, run by bash from a script file as the
-    check runs it (a script file, because Windows command lines change quotes and
-    backslashes)."""
+    """The fixture through one of the check's filters, run by a POSIX sh from a script file (a
+    script file, because Windows command lines change quotes and backslashes; on Windows the
+    workflow puts Git's sh on PATH, where "bash" can be WSL's)."""
     import shlex
     import shutil
     import subprocess
 
-    if shutil.which("bash") is None:
-        pytest.skip("needs bash")
+    if shutil.which("sh") is None:
+        pytest.skip("needs a POSIX sh")
     script = tmp_path / "filter.sh"
     script.write_bytes((" ".join(shlex.quote(w) for w in program) + "\n").encode())
     with open(FIXTURES / name, "rb") as fixture:
-        return subprocess.run(["bash", script.name], stdin=fixture, cwd=tmp_path,
+        return subprocess.run(["sh", script.name], stdin=fixture, cwd=tmp_path,
                               capture_output=True, check=True).stdout.decode("utf-8")
 
 
@@ -577,3 +583,31 @@ def test_the_setup_on_a_university_cluster_chooses_the_newest_python_with_every_
         "pip install --no-index pyscf geometric pyscf-dispersion pydantic basis-set-exchange "
         "dftd4",
     )
+
+
+def test_r2scan3c_is_refused_below_pyscf_2_15_with_the_reason():
+    from qchem_workbench.core.engine_features import refusal
+
+    calc = resolve(CalculationRequest(task=Task.SINGLE_POINT, method="r2scan-3c"))
+    assert refusal(calc, {"pyscf": "2.14.0"}) == (
+        "r2SCAN-3c and ωB97X-3c need PySCF 2.15 or later, which added the composite 3c methods; "
+        "choose another method, such as B3LYP-D3(BJ), on this environment, and this environment "
+        "has pyscf 2.14.0.")
+    hf = resolve(CalculationRequest(task=Task.SINGLE_POINT, method="b3lyp-d3bj"))
+    assert refusal(hf, {"pyscf": "2.14.0"}) is None
+
+
+def test_a_submission_the_targets_software_cannot_run_is_refused_with_the_reason():
+    from types import SimpleNamespace
+
+    from qchem_workbench.api.app import _refuse_unsupported
+    from qchem_workbench.core.errors import InputError
+
+    facts = parse_check(CHECK_OUTPUT, WHEN)
+    ctx = SimpleNamespace(remote=SimpleNamespace(environments=SimpleNamespace(
+        facts=lambda name: facts)))
+    calc = resolve(CalculationRequest(task=Task.OPT_FREQ, method="r2scan-3c"))
+    with pytest.raises(InputError, match="Target hpc cannot run this calculation: r2SCAN-3c"):
+        _refuse_unsupported(ctx, _slurm_target(), calc)
+    _refuse_unsupported(ctx, _slurm_target(),
+                        resolve(CalculationRequest(task=Task.OPT_FREQ, method="b3lyp-d3bj")))

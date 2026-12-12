@@ -16,6 +16,14 @@ class FeatureFloor:
     message: str
 
 
+# The UV-Vis step was built and checked on PySCF 2.15.1. On PySCF 2.14 its triplet TDA and TDHF
+# roots differ from 2.15.1's by electronvolts (the venv-engine job, tests/engine/
+# test_engine_excited_stability.py), so the step needs 2.15.
+UV_VIS = FeatureFloor(
+    "uv-vis", "pyscf", "2.15",
+    "UV-Vis spectra need PySCF 2.15 or later, on which the workbench's UV-Vis step was built and "
+    "checked; on PySCF 2.14 its triplet excitation energies differ by electronvolts")
+
 # PySCF 2.15 added the PCM `solvent` setter that sets eps and eps_optical from its solvent table
 # (pyscf/solvent/pcm.py, _set_solvent) and the optical dielectric constant that non-equilibrium
 # excitations use. Before 2.15, `with_solvent.solvent` sets nothing and every solvent would be
@@ -25,7 +33,14 @@ UV_VIS_SOLVENT = FeatureFloor(
     "UV-Vis spectra with a solvent need PySCF 2.15 or later, which sets the solvent's dielectric "
     "constants by name and has the optical one that non-equilibrium excitations use")
 
-FLOORS = (UV_VIS_SOLVENT,)
+# PySCF 2.15 added the composite 3c methods (pyscf/dft/dft3c.py), which r2SCAN-3c and ωB97X-3c
+# are built on; PySCF 2.14 has no such module.
+COMPOSITE_3C = FeatureFloor(
+    "composite-3c", "pyscf", "2.15",
+    "r2SCAN-3c and ωB97X-3c need PySCF 2.15 or later, which added the composite 3c methods; "
+    "choose another method, such as B3LYP-D3(BJ), on this environment")
+
+FLOORS = (UV_VIS, UV_VIS_SOLVENT, COMPOSITE_3C)
 
 
 def _version(text: str | None) -> tuple[int, ...]:
@@ -41,9 +56,15 @@ def missing_features(versions: dict[str, str]) -> list[FeatureFloor]:
 
 def calculation_needs(calc: ResolvedCalculation) -> list[FeatureFloor]:
     """The features of FLOORS a calculation uses."""
+    from .methods import METHODS
+
     needs = []
-    if calc.uv_vis is not None and calc.uv_vis["solvent"].value is not None:
-        needs.append(UV_VIS_SOLVENT)
+    if METHODS[calc.value("method")].kind == "composite-3c":
+        needs.append(COMPOSITE_3C)
+    if calc.uv_vis is not None:
+        needs.append(UV_VIS)
+        if calc.uv_vis["solvent"].value is not None:
+            needs.append(UV_VIS_SOLVENT)
     return needs
 
 
