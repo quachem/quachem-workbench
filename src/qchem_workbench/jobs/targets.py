@@ -183,7 +183,9 @@ class RemoteConfig(BaseModel):
     use_ssh_config: bool = True  # read ~/.ssh/config, for example for ProxyJump
     remote_root: str = Field(pattern=REMOTE_PATH_PATTERN, max_length=1024)
     # "enroot" runs jobs with Pyxis (srun --container-image) and only on a Slurm target.
-    runtime: Literal["apptainer", "docker", "enroot"] = "apptainer"
+    # "cluster" runs jobs with the host's own Python and PySCF, after `module load` and the
+    # environment's activation, with no image (docs/decisions.md, "Cluster software on Slurm").
+    runtime: Literal["apptainer", "docker", "enroot", "cluster"] = "apptainer"
     # An absolute SIF path (Apptainer), an absolute .sqsh path (enroot) or an image reference
     # (Docker) on the remote host. None: the image that `qcw targets image build` puts under
     # <remote_root>/images.
@@ -199,6 +201,10 @@ class RemoteConfig(BaseModel):
             "architecture, and cpu otherwise; cpu-full and gpu-full add the QM/MM and "
             "Materials add-ons."))
     modules: tuple[str, ...] = Field(default=(), max_length=10)  # `module load` before the run
+    # Runtime "cluster": the venv or conda environment that holds PySCF on the host, as an
+    # absolute path. None: the environment the workbench sets up in ~/quachem/env.
+    environment: str | None = Field(default=None, pattern=REMOTE_PATH_PATTERN, max_length=1024)
+    environment_kind: Literal["venv", "conda"] = "venv"
     # apptainer --net --network none, or srun --container-unshare=net with enroot
     isolate_network: bool = True
     # Reconnect by itself after a drop, never answering a prompt. Off by default: spec section
@@ -233,6 +239,13 @@ class RemoteConfig(BaseModel):
             if not re.fullmatch(MODULE_PATTERN, module):
                 raise ValueError(f"module {module!r} must be a plain module name such as "
                                  "apptainer/1.4.5 or gcc/13")
+        return value
+
+    @field_validator("environment")
+    @classmethod
+    def _environment(cls, value: str | None) -> str | None:
+        if value is not None and any(part in (".", "..") for part in value.split("/")):
+            raise ValueError("environment must not contain '.' or '..' parts")
         return value
 
     @model_validator(mode="after")
@@ -295,14 +308,16 @@ class TargetConfig(BaseModel):
             if self.remote.automation is not None:
                 raise ValueError("only a Slurm target can name an automation host")
             if self.remote.runtime == "enroot":
-                raise ValueError("an ssh target runs the engine with Docker or Apptainer; "
-                                 "Pyxis and enroot run jobs only through Slurm")
+                raise ValueError("an ssh target runs the engine with Docker, Apptainer or the "
+                                 "host's own software; Pyxis and enroot run jobs only through "
+                                 "Slurm")
             return self
         if self.remote.slurm is None:
             raise ValueError("a slurm target needs its Slurm settings")
-        if self.remote.runtime not in ("apptainer", "enroot"):
-            raise ValueError("a slurm target runs the engine with Apptainer or with Pyxis and "
-                             "enroot (runtime apptainer or enroot)")
+        if self.remote.runtime not in ("apptainer", "enroot", "cluster"):
+            raise ValueError("a slurm target runs jobs with the cluster's own software, with "
+                             "Apptainer or with Pyxis and enroot (runtime cluster, apptainer "
+                             "or enroot)")
         if self.cpus_per_job is None:
             raise ValueError("a slurm target must set cpus_per_job, the CPUs each job asks for")
         if self.gpu_devices is not None:

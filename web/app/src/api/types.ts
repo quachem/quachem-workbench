@@ -86,6 +86,10 @@ export type AutomationKeyIn = Schemas["AutomationKeyIn"];
 export type AutomationSetupOut = Schemas["AutomationSetupOut"];
 export type ImageBuildIn = Schemas["ImageBuildIn"];
 export type ImageStateOut = Schemas["ImageStateOut"];
+export type EnvironmentOut = Schemas["EnvironmentOut"];
+export type EnvironmentSetupOut = Schemas["EnvironmentSetupOut"];
+export type JobScriptOut = Schemas["JobScriptOut"];
+export type EngineEnvironment = Schemas["EngineEnvironment"];
 export type RemoteConfig = Schemas["RemoteConfig"];
 export type SlurmConfig = Schemas["SlurmConfig"];
 export type UnvalidatedCapability = Schemas["UnvalidatedCapability"];
@@ -117,5 +121,6 @@ export const REQUIRED_SCHEMAS = [
   "ImageStateOut", "RemoteConfig", "SlurmConfig", "TargetMessage", "ProjectMessage", "UnvalidatedCapability",
   "UnvalidatedCheckIn", "UnvalidatedCheckOut", "ScriptSummaryOut", "ScriptOut", "ScriptInput", "ScriptFilesOut",
   "OutputFileOut", "ScriptTemplateOut", "ScriptResultOut", "ScriptResult", "ScriptProvenance", "ScriptFailure", "Reported",
-  "ReportedEnergy", "ReportedStructure", "ReportedValue",
+  "ReportedEnergy", "ReportedStructure", "ReportedValue", "EnvironmentOut", "EnvironmentSetupOut", "JobScriptOut",
+  "EngineEnvironment",
 ] as const;

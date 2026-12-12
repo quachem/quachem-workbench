@@ -483,7 +483,12 @@
             "scheduler_deadline",
             "scheduler_failed",
             "remote_record_missing",
-            "remote_process_vanished"
+            "remote_process_vanished",
+            "environment_module_missing",
+            "environment_missing",
+            "runner_files_damaged",
+            "environment_packages_missing",
+            "environment_too_old"
           ],
           "title": "Reason",
           "type": "string"
@@ -750,7 +755,8 @@
                 "engine_crashed",
                 "engine_patch_record_invalid",
                 "excited_states_not_converged",
-                "ground_state_unstable"
+                "ground_state_unstable",
+                "engine_version_unsupported"
               ],
               "type": "string"
             },

@@ -86,6 +86,66 @@ class EngineImage(BaseModel):
         return value
 
 
+class EngineEnvironment(BaseModel):
+    """The host's own Python environment, which runs a job on a target with runtime "cluster"
+    in place of the engine image (docs/decisions.md, "Cluster software on Slurm"). The bundle
+    names the modules and the environment the job script loads; the runner adds the
+    interpreter, the Python version and every installed package with its version, which the
+    result records."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    modules: tuple[str, ...] = ()
+    path: str = Field(min_length=1, description="The venv or conda environment, an absolute "
+                      "path on the host.")
+    kind: Literal["venv", "conda"] = "venv"
+    python: str | None = Field(default=None, description="The interpreter that ran the job.")
+    python_version: str | None = None
+    # Every installed Python distribution, lower-case name -> version.
+    packages: dict[str, str] = Field(default_factory=dict)
+
+    @property
+    def pyscf_version(self) -> str | None:
+        return self.packages.get("pyscf")
+
+    def describe(self) -> str:
+        """The environment in one phrase, for messages and the methods paragraph."""
+        modules = f" after module load {' '.join(self.modules)}" if self.modules else ""
+        python = f", Python {self.python_version}" if self.python_version else ""
+        return f"the {self.kind} {self.path}{modules}{python}"
+
+
+def check_runs_in(image: "EngineImage | None", environment: EngineEnvironment | None) -> None:
+    """A job runs in exactly one of the engine image and the host's own environment."""
+    if (image is None) == (environment is None):
+        raise ValueError("a job names either the engine image or the host's environment, and "
+                         "not both")
+
+
+def runs_in(where: "EngineImage | EngineEnvironment") -> dict:
+    """The bundle or provenance fields for an image or an environment."""
+    if isinstance(where, EngineEnvironment):
+        return {"image": None, "environment": where}
+    return {"image": where, "environment": None}
+
+
+def engine_key(provenance) -> str:
+    """The key of the engine a result ran on, which fitted scale factors and validation runs
+    are tied to: the image digest, or for the host's own environment "environment:" and the
+    versions of its packages (docs/decisions.md, "Cluster software on Slurm")."""
+    if provenance.image is not None:
+        return provenance.image.digest
+    packages = provenance.environment.packages
+    return "environment:" + ",".join(f"{k}={v}" for k, v in sorted(packages.items()))
+
+
+def runs_in_text(provenance) -> str:
+    """Where a result ran, in words: the engine image and its digest, or the environment."""
+    if provenance.image is not None:
+        return f"the engine image {provenance.image.reference} ({provenance.image.digest})"
+    return provenance.environment.describe()
+
+
 class JobBundle(BaseModel):
     """Everything the runner needs for one job: one calculation on one molecule, or one script
     with its inputs and an optional molecule (the script's files are in the bundle's folders,
@@ -100,7 +160,10 @@ class JobBundle(BaseModel):
     calculation: ResolvedCalculation | None
     # Left out of bundle.json when None, so a calculation job's bundle keeps its earlier form.
     script: ScriptJob | None = Field(default=None, exclude_if=lambda v: v is None)
-    image: EngineImage
+    # The engine image, or for runtime "cluster" the host's environment; exactly one is set.
+    image: EngineImage | None = None
+    environment: EngineEnvironment | None = Field(default=None,
+                                                  exclude_if=lambda v: v is None)
     target: str = "local"
     route: Literal["cli", "interface"] = "cli"
     actor: str | None = None
@@ -108,6 +171,7 @@ class JobBundle(BaseModel):
     @model_validator(mode="after")
     def _one_kind(self) -> "JobBundle":
         check_job_contents(self.molecule, self.calculation, self.script)
+        check_runs_in(self.image, self.environment)
         return self
 
     def files(self, inputs: Mapping[str, bytes]) -> dict[str, bytes]:

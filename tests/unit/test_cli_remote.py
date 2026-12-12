@@ -130,10 +130,10 @@ def test_add_slurm_records_the_at_start_handover_choice(cli_remote):
     assert body["target"]["config"]["remote"]["slurm"]["delayed_handover"] == "at_start"
 
 
-def test_add_slurm_runs_jobs_with_apptainer_unless_the_runtime_is_enroot(cli_remote):
+def test_add_slurm_runs_jobs_with_the_clusters_own_software_unless_a_runtime_is_given(cli_remote):
     _, cluster = cli_remote
     code, body = _add(cluster)
-    assert (code, body["target"]["config"]["remote"]["runtime"]) == (0, "apptainer")
+    assert (code, body["target"]["config"]["remote"]["runtime"]) == (0, "cluster")
     _invoke("targets", "remove", "hpc")
     code, body = _add(cluster, "--runtime", "enroot")
     assert (code, body["target"]["config"]["remote"]["runtime"]) == (0, "enroot")
@@ -143,7 +143,7 @@ def test_add_slurm_refuses_the_docker_runtime(cli_remote):
     _, cluster = cli_remote
     code, body = _add(cluster, "--runtime", "docker")
     assert (code, body["code"]) == (EXIT_INPUT, EXIT_INPUT)
-    assert body["error"] == "--runtime is apptainer or enroot"
+    assert body["error"] == "--runtime is cluster, apptainer or enroot"
 
 
 def test_add_slurm_refuses_a_handover_choice_it_does_not_know(cli_remote):

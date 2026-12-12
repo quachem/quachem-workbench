@@ -993,6 +993,53 @@ class ImageStateOut(BaseModel):
         "when it is not known."))
 
 
+class EnvironmentSetupOut(BaseModel):
+    """The last setup of the target's environment that this service ran, with its output."""
+
+    state: Literal["idle", "running", "succeeded", "failed"]
+    commands: list[str]
+    output: list[str] = Field(description="The setup's output so far, its last 400 lines.")
+    started_at: datetime | None
+    finished_at: datetime | None
+    exit_status: int | None
+    message: str
+
+
+class EnvironmentOut(BaseModel):
+    """The cluster's own Python and PySCF on a target with runtime "cluster"
+    (remote/environment.py). POST /api/v1/targets/{name}/environment/check checks it again, and
+    POST /api/v1/targets/{name}/environment/setup runs the proposed commands."""
+
+    state: Literal["unchecked", "ready", "not_set_up", "problem"]
+    message: str
+    checked_at: datetime | None
+    home: str | None
+    environment: str | None = Field(description="The environment jobs activate, an absolute "
+                                                "path; null before the first check.")
+    module_system: Literal["lmod", "environment-modules"] | None
+    python_modules: list[str]
+    wheelhouse: bool = Field(description="Whether pip on the cluster is set up for a site wheel "
+                                         "collection.")
+    python_version: str | None
+    packages: dict[str, str]
+    setup_commands: list[str] = Field(description=(
+        "The commands that set up ~/quachem/env, for a target that uses it; empty for a target "
+        "with its own environment or when setup_problem says why none can be proposed."))
+    setup_modules: list[str]
+    setup_problem: str | None
+    limits: list[str] = Field(description=(
+        "What the environment's package versions cannot run, in plain sentences, for a ready "
+        "environment; for example UV-Vis with a solvent below PySCF 2.15."))
+    setup: EnvironmentSetupOut
+
+
+class JobScriptOut(BaseModel):
+    """The batch or launch script the workbench wrote for a remote job."""
+
+    job_id: str
+    text: str
+
+
 class AutomationKeyIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -1073,6 +1120,9 @@ class TargetOut(BaseModel):
         "Set while the automation host's guard is outdated: it refused the progress read or "
         "the sacct that lists job steps. Null otherwise, including for a target without an "
         "automation host."))
+    environment: EnvironmentOut | None = Field(default=None, description=(
+        "The cluster's own Python and PySCF, for a target with runtime cluster; null for any "
+        "other target."))
 
 
 class TargetPatch(BaseModel):

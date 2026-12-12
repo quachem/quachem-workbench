@@ -57,9 +57,10 @@ from ..core.result import Result, is_stub, read_result
 from ..core.script import ScriptJob, resolve_script
 from ..core.script_result import ScriptResult, read_job_result
 from ..core.spectrum import UvVisDisplay
+from ..core.validation_status import result_notes
 from ..editor.errors import EditorError
 from ..editor.sessions import SessionNotFound, SessionsFull
-from ..executors.base import EngineUnavailable
+from ..executors.base import EngineUnavailable, SubmissionFailed
 from ..executors.local import LocalDockerExecutor
 from ..jobs.approval import (
     ApprovalLimits,
@@ -88,7 +89,8 @@ from ..remote.automation import (
     guard_path,
     public_key_line,
 )
-from ..remote.commands import GUARD_VERSION
+from ..remote.commands import GUARD_VERSION, JOB_SCRIPT
+from ..remote.environment import SetupRunning, environment_path
 from ..remote.images import (
     BuildNotRunning,
     BuildRunning,
@@ -97,6 +99,7 @@ from ..remote.images import (
     target_variant,
 )
 from ..remote.loginflow import device_login_url
+from ..remote.runner_files import ensure_runner
 from ..service.audit import record_change
 from ..service.auth import TooManyCodes, UnsafeTokenFile, health_proof
 from ..service.home import default_projects_folder, default_projects_root
@@ -127,6 +130,8 @@ from .models import (
     BrowserCodeOut,
     ConnectionOut,
     EnabledIn,
+    EnvironmentOut,
+    EnvironmentSetupOut,
     ErrorOut,
     EventMessage,
     HealthOut,
@@ -136,6 +141,7 @@ from .models import (
     ImageStateOut,
     JobOut,
     JobPage,
+    JobScriptOut,
     JobState,
     MoveIn,
     PasswordIn,
@@ -439,6 +445,33 @@ def _image_out(ctx: ApiContext, config: TargetConfig) -> ImageStateOut | None:
                                         if state.digest else None))
 
 
+def _environment_out(ctx: ApiContext, config: TargetConfig) -> EnvironmentOut | None:
+    remote = config.remote
+    if (remote is None or remote.runtime != "cluster" or config.engine != "real"
+            or ctx.remote is None or ctx.remote.environments is None):
+        return None
+    service = ctx.remote.environments
+    current = service.status(config.name)
+    facts, plan, run = current.facts, current.plan, service.run_state(config.name)
+    return EnvironmentOut(
+        state=current.state, message=current.message,
+        checked_at=facts.checked_at if facts else None, home=facts.home if facts else None,
+        environment=environment_path(config, facts.home if facts else None),
+        module_system=facts.module_system if facts else None,
+        python_modules=list(facts.python_modules) if facts else [],
+        wheelhouse=facts.wheelhouse if facts else False,
+        python_version=facts.python_version if facts else None,
+        packages=dict(facts.packages) if facts else {},
+        setup_commands=list(plan.commands) if plan else [],
+        setup_modules=list(plan.modules) if plan else [],
+        setup_problem=plan.problem if plan else None,
+        limits=list(current.limits),
+        setup=EnvironmentSetupOut(state=run.state, commands=list(run.commands),
+                                  output=list(run.output), started_at=run.started_at,
+                                  finished_at=run.finished_at, exit_status=run.exit_status,
+                                  message=run.message))
+
+
 def _target_out(ctx: ApiContext, name: str) -> TargetOut:
     config = _target_config(ctx, name)
     state = ctx.manager.target_status(name)
@@ -449,7 +482,8 @@ def _target_out(ctx: ApiContext, name: str) -> TargetOut:
                      running=sum(1 for _, st in rows if st.state in ACTIVE_STATES),
                      queued=sum(1 for _, st in rows if st.state == JobState.QUEUED),
                      connection=_connection_out(ctx, config), image=_image_out(ctx, config),
-                     automation_guard=_guard_out(ctx, config))
+                     automation_guard=_guard_out(ctx, config),
+                     environment=_environment_out(ctx, config))
 
 
 def _guard_out(ctx: ApiContext, config: TargetConfig) -> AutomationGuardOut | None:
@@ -881,9 +915,11 @@ def job_result(job_id: str, ctx: Ctx, who: Who) -> ResultOut | ScriptResultOut:
     notes = [u.note for u in spec.unvalidated_notes()]
     if spec.script is not None:
         script_result = finished_script_result(ctx, job_id)
-        return ScriptResultOut(job_id=job_id, unvalidated_notes=notes,
+        return ScriptResultOut(job_id=job_id, unvalidated_notes=result_notes(notes,
+                                                                              script_result),
                                stand_in=is_stub(script_result), result=script_result)
     result = finished_result(ctx, job_id)
+    notes = result_notes(notes, result)
     return ResultOut(job_id=job_id,
                      summary=result_summary(result, uv_vis_display(ctx, job_id), notes),
                      result=result)
@@ -1003,6 +1039,22 @@ def rerun_job(job_id: str, body: RerunIn, ctx: Ctx, who: Who) -> SubmissionOut:
     return _submit(ctx, who, project_id=spec.project_id, calculation=spec.calculation,
                    molecules=[molecule], target=body.target or spec.target, rerun_of=job_id,
                    edits=[spec.edit])
+
+
+@router.get("/jobs/{job_id}/job-script", response_model=JobScriptOut,
+            responses=errors(404, validates=False))
+def remote_job_script(job_id: str, ctx: Ctx, who: Who) -> JobScriptOut:
+    """The batch script (Slurm) or launch script (SSH workstation) the workbench wrote for a
+    remote job, as it was sent. 404 for a job that has not been sent to a remote target, and
+    for a job sent before the workbench kept its script."""
+    spec = ctx.storage.spec(_checked_id(job_id, "job"))
+    path = ctx.storage.bundle_dir(spec.job_id) / JOB_SCRIPT
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except FileNotFoundError:
+        raise NotFound(f"job {job_id} has no job script; only jobs sent to an SSH or Slurm "
+                       "target have one") from None
+    return JobScriptOut(job_id=spec.job_id, text=text)
 
 
 # Job sets -----------------------------------------------------------------------------------
@@ -1338,6 +1390,63 @@ def automation_check(name: str, ctx: Ctx, who: Who) -> TargetOut:
     if config.remote.automation is None:
         raise InvalidOperation(f"target {name} has no automation host; create its key first")
     hub.check_automation(name, requested_by=who.route)
+    return _target_out(ctx, name)
+
+
+def _cluster_target(ctx: ApiContext, name: str):
+    """A target with runtime cluster and the real engine: 409 for any other target."""
+    config, hub = _remote_target(ctx, name)
+    if config.remote.runtime != "cluster" or config.engine != "real":
+        raise InvalidOperation(f"target {name} does not run the cluster's own software "
+                               "(runtime cluster)")
+    if ctx.remote.environments is None:
+        raise EngineUnavailable("remote targets are not available in this service")
+    return config, hub
+
+
+@router.post("/targets/{name}/environment/check", response_model=TargetOut,
+             responses=errors(403, 404, 409, validates=False))
+def check_target_environment(name: str, ctx: Ctx, who: Who) -> TargetOut:
+    """Check the cluster's Python and PySCF again over the interactive login: the module
+    system, the python modules, the site's wheel collection and the target's environment with
+    its package versions (remote/environment.py). It waits for the check, which takes a few
+    seconds. 503 while the login is closed; 409 for a target without runtime cluster."""
+    _refuse_actor(who, "check a target's environment over the researcher's login")
+    _cluster_target(ctx, name)
+    try:
+        facts = ctx.remote.environments.check(name)
+    except RuntimeError as exc:
+        raise EngineUnavailable(str(exc)) from None
+    if facts.home:
+        try:
+            ensure_runner(ctx.remote.hub, name, facts.home)
+        except SubmissionFailed as exc:
+            raise EngineUnavailable(str(exc)) from None
+    ctx.manager.request_target_check(name)
+    return _target_out(ctx, name)
+
+
+@router.post("/targets/{name}/environment/setup", response_model=TargetOut, status_code=202,
+             responses=errors(403, 404, 409, validates=False))
+def setup_target_environment(name: str, ctx: Ctx, who: Who) -> TargetOut:
+    """Run the proposed setup commands (environment.setup_commands) over the interactive login
+    in the background; environment.setup.output grows as they print, and a "target" event
+    follows each change. Afterwards the target's modules are the ones the setup loaded, and
+    its environment is ~/quachem/env. 409 when a setup of the target is running, when the
+    target names its own environment, or when no commands can be proposed; 403 for a request
+    with an actor label; 503 while the login is closed."""
+    _refuse_actor(who, "install software in the researcher's home folder")
+    config, _ = _cluster_target(ctx, name)
+    if config.remote.environment is not None:
+        raise InvalidOperation(f"target {name} uses its own environment "
+                               f"{config.remote.environment}; the workbench sets up only "
+                               "~/quachem/env")
+    try:
+        ctx.remote.environments.start_setup(name)
+    except (SetupRunning, ValueError) as exc:
+        raise InvalidOperation(str(exc)) from None
+    record_change(ctx.home.changes, route=who.route, actor=who.actor, kind="target",
+                  data={"name": name, "environment_setup": True})
     return _target_out(ctx, name)
 
 
@@ -1826,12 +1935,35 @@ class TargetEvents:
               f"The workbench window asks for your answer to log in to {host}.")
 
 
+def check_environment_after_login(ctx: ApiContext, name: str) -> None:
+    """After a login to a target with runtime "cluster", check its environment and copy the
+    runner there, in a thread of their own (the hub calls its listeners from its loop)."""
+    config = ctx.manager.targets.get(name)
+    if (config is None or config.remote is None or config.remote.runtime != "cluster"
+            or config.engine != "real"):
+        return
+
+    def check() -> None:
+        try:
+            facts = ctx.remote.environments.check(name)
+            if facts.home:
+                ensure_runner(ctx.remote.hub, name, facts.home)
+        except Exception as exc:  # the target's environment state shows the last check
+            log.warning("the environment of target %s could not be checked: %s", name, exc)
+        ctx.manager.request_target_check(name)
+
+    threading.Thread(target=check, daemon=True, name=f"qcw-env-check-{name}").start()
+
+
 def start_target_events(ctx: ApiContext) -> TargetEvents:
     """Publish the target events of ctx's remote services (see TargetEvents)."""
     events = TargetEvents(ctx)
     if ctx.remote is not None:
         ctx.remote.hub.listeners.append(events.notify)
         ctx.remote.hub.connected_listeners.append(ctx.manager.request_target_check)
+        if ctx.remote.environments is not None:
+            ctx.remote.hub.connected_listeners.append(
+                lambda name: check_environment_after_login(ctx, name))
         ctx.remote.images.listeners.append(events.notify)
     ctx.target_events = events
     return events

@@ -30,7 +30,6 @@ import time
 import traceback
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
-from importlib.metadata import distributions
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -46,6 +45,7 @@ from ..core.bundle import (
     SCRIPT_LOG,
     STRUCTURE_DIR,
     STRUCTURE_XYZ,
+    EngineEnvironment,
     EngineImage,
     JobBundle,
 )
@@ -69,7 +69,15 @@ from .device import DeviceChoice, choose_script_device, probe_gpu_detailed
 from .errors import DeviceUnavailable
 from .memory import job_engine_memory
 from .patches import installed_patches
-from .run import PatchRecordInvalid, _engine_versions, _output_to
+from .run import (
+    PatchRecordInvalid,
+    _engine_versions,
+    _output_to,
+    installed_packages,
+    merge_patches,
+    runs_in_fields,
+)
+from .runtime_patches import pending_patches
 
 SCRIPT_REPORT = "script-report.jsonl"
 RESERVED = (RESULT_FILE, PROGRESS_FILE, LOG_FILE, SCRIPT_LOG, SCRIPT_REPORT)
@@ -94,18 +102,21 @@ _PR_GET_CHILD_SUBREAPER = 37
 
 
 def script_environment(bundle_dir: Path, base: Mapping[str, str], *, memory_mb: int | None,
-                       synchronous: bool, has_structure: bool) -> dict[str, str]:
+                       synchronous: bool, has_structure: bool,
+                       private_home: bool = True) -> dict[str, str]:
     """The script's environment: `base` with the job's memory for PySCF, the paths qcw_script
-    reads, a private home and CuPy cache in /tmp, a non-interactive Matplotlib backend, and
-    synchronous CUDA launches when the GPU needs them."""
+    reads, a non-interactive Matplotlib backend, and synchronous CUDA launches when the GPU
+    needs them. In the engine image (private_home) the home and CuPy's cache are in /tmp; on a
+    cluster's own software the script keeps the researcher's home and the CuPy cache the job
+    script set in the job folder."""
     bundle_dir = Path(bundle_dir)
     out = bundle_dir / OUTPUT_DIR
     env = dict(base)
     if memory_mb is not None:
         env["PYSCF_MAX_MEMORY"] = str(memory_mb)
+    if private_home:
+        env.update({"HOME": "/tmp", "CUPY_CACHE_DIR": "/tmp/qcw-cupy"})
     env.update({
-        "HOME": "/tmp",
-        "CUPY_CACHE_DIR": "/tmp/qcw-cupy",
         "MPLBACKEND": "Agg",
         "QCW_SCRIPT_REPORT": (out / SCRIPT_REPORT).as_posix(),
         "QCW_SCRIPT_PROGRESS": (out / PROGRESS_FILE).as_posix(),
@@ -116,16 +127,6 @@ def script_environment(bundle_dir: Path, base: Mapping[str, str], *, memory_mb: 
     if synchronous:
         env["CUDA_LAUNCH_BLOCKING"] = "1"
     return env
-
-
-def installed_packages() -> dict[str, str]:
-    """Every installed Python distribution, by its lower-case name, sorted by name."""
-    found: dict[str, str] = {}
-    for dist in distributions():
-        name = dist.metadata["Name"]
-        if name:
-            found.setdefault(name.lower(), dist.version)
-    return dict(sorted(found.items()))
 
 
 class _Warnings:
@@ -513,7 +514,7 @@ def _exit_message(code: int) -> str:
     return f"The script ended with exit code {code}."
 
 
-def run_script_bundle(bundle: JobBundle, image: EngineImage, bundle_dir: Path,
+def run_script_bundle(bundle: JobBundle, image: EngineImage | EngineEnvironment, bundle_dir: Path,
                       *, clock: Callable[[], float] = time.monotonic) -> int:
     """Run a script job's bundle. Returns 0 for a completed result, 2 for a failed result and 1
     when no result is written: output/ already holds one, the job was cancelled, or the result
@@ -544,7 +545,8 @@ def _remove_foreign_result(out: Path, written: list[tuple[int, int, int] | None]
         _remove(out / RESULT_FILE)
 
 
-def _run_script(bundle: JobBundle, image: EngineImage, bundle_dir: Path, out: Path,
+def _run_script(bundle: JobBundle, image: EngineImage | EngineEnvironment, bundle_dir: Path,
+                out: Path,
                 clock: Callable[[], float], cancelled: threading.Event,
                 written: list[tuple[int, int, int] | None]) -> int:
     script = bundle.script
@@ -563,6 +565,8 @@ def _run_script(bundle: JobBundle, image: EngineImage, bundle_dir: Path, out: Pa
             patches = installed_patches()
         except ValueError as exc:
             raise PatchRecordInvalid(str(exc)) from exc
+        # The script's bootstrap applies these in the script's process (runner/scriptboot.py).
+        patches = merge_patches(patches, pending_patches())
         probe = probe_gpu_detailed() if script.device == "gpu" else None
         choice = choose_script_device(script.device, probe.gpu if probe else None,
                                       probe_reason=probe.reason if probe else None,
@@ -609,7 +613,7 @@ def _run_script(bundle: JobBundle, image: EngineImage, bundle_dir: Path, out: Pa
         provenance = ScriptProvenance(
             workbench_version=__version__, engine_versions=_engine_versions(),
             python_packages=installed_packages(), python_version=platform.python_version(),
-            image=image, engine_patches=patches,
+            **runs_in_fields(image), engine_patches=patches,
             device=choice.device if choice and exit_code is not None else None,
             gpu=choice.gpu if choice and exit_code is not None else None,
             gpu_mode=choice.gpu_mode if choice and exit_code is not None else None,
@@ -618,7 +622,9 @@ def _run_script(bundle: JobBundle, image: EngineImage, bundle_dir: Path, out: Pa
                                sha256=script.sha256),
             inputs=script.inputs,
             molecule_hash=bundle.molecule.content_hash if bundle.molecule else None,
-            time_limit_minutes=limit_minutes, target=bundle.target, route=bundle.route,
+            time_limit_minutes=limit_minutes,
+            network="none" if isinstance(image, EngineImage) else "host",
+            target=bundle.target, route=bundle.route,
             actor=bundle.actor, started_at=started, finished_at=datetime.now(UTC),
         )
         result = ScriptResult(
@@ -653,7 +659,8 @@ def _start_and_wait(bundle: JobBundle, bundle_dir: Path, out: Path, files_dir: P
     env = script_environment(bundle_dir, os.environ,
                              memory_mb=memory.max_memory_mb if memory else None,
                              synchronous=choice.gpu_mode == "synchronous",
-                             has_structure=bundle.molecule is not None)
+                             has_structure=bundle.molecule is not None,
+                             private_home=bundle.environment is None)
     keep = _children()
     earlier_subreaper = _set_subreaper(True)
     if earlier_subreaper is None:
@@ -662,7 +669,8 @@ def _start_and_wait(bundle: JobBundle, bundle_dir: Path, out: Path, files_dir: P
     try:
         try:
             proc = subprocess.Popen(
-                [sys.executable, "-u", str(bundle_dir / SCRIPT_DIR / script.name)],
+                [sys.executable, "-u", "-m", "qchem_workbench.runner.scriptboot",
+                 str(bundle_dir / SCRIPT_DIR / script.name)],
                 cwd=files_dir, env=env, stdin=subprocess.DEVNULL, stdout=log_fd,
                 stderr=subprocess.STDOUT, start_new_session=True, **hidden_window_options())
         except OSError as exc:

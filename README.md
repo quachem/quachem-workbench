@@ -69,7 +69,7 @@ uv run qcw engine build                              # download the engine image
 - **In the browser:** on the New job form, draw, paste or look up a molecule, choose a calculation and a method, choose where it runs, and submit. The Jobs page shows the queue, and each result page has the energies, spectra, structure, a methods paragraph and the provenance. [Your first calculation](https://quachem.org/docs/first-calculation/) walks through one job.
 - **From the command line:** `uv run qcw run examples/water-opt-freq.toml` submits the example job, waits for it and prints the results, and `--json` gives machine-readable output. `uv run qcw jobs list` and `uv run qcw jobs result JOB_ID` read jobs afterwards.
 - **Your own PySCF script:** `uv run qcw run examples/script-single-point/job.toml` runs a short script as a job, and [Your own PySCF scripts](https://quachem.org/docs/script-jobs/) explains the format.
-- **On a workstation or cluster:** `uv run qcw targets add-ssh` and `uv run qcw targets add-slurm` add a remote target, and docs/guides/remote-targets.md covers the setup.
+- **On a workstation or cluster:** `uv run qcw targets add-ssh` and `uv run qcw targets add-slurm` add a remote target, and docs/guides/remote-targets.md covers the setup. A cluster uses its own Python and PySCF modules and needs no container image; docs/guides/cluster-software.md explains how, with a section for cluster administrators.
 - **For agents and scripts:** `uv run qcw guide` covers the workflows, JSON output, exit codes, approvals and actor labels.
 
 ### Platforms
@@ -82,7 +82,7 @@ The project has verified these steps on Windows 11 with Docker Desktop and an RT
 - Optimisations, harmonic frequencies, IR spectra compared with measured peaks, single points, and isomer ranking across a job set, for closed-shell organic molecules in the gas phase.
 - UV-Vis spectra from TDDFT, TDA, TDHF or CIS, in the gas phase or an implicit solvent, compared with measured bands or a measured spectrum. These results are not yet validated against published reference data.
 - Six methods (r2SCAN-3c, B3LYP-D3(BJ), PBE0-D3(BJ), ωB97X-3c, ωB97X-V and Hartree-Fock), with every chemistry default marked provisional until a chemist reviews it.
-- Jobs on this computer's GPU or CPU, on Linux workstations over SSH, and on Slurm clusters with Apptainer, or with Pyxis and enroot, with a queue, approvals and scheduled starts.
+- Jobs on this computer's GPU or CPU, on Linux workstations over SSH, and on Slurm clusters with the cluster's own Python and PySCF modules as ordinary sbatch jobs, or with the engine image through Apptainer or Pyxis and enroot, with a queue, approvals and scheduled starts (docs/guides/cluster-software.md).
 - Your own PySCF scripts as jobs, written in the New job form or named in a job file, on any target with no network and a read-only job folder, with reported values, output files and full provenance. Every script an agent submits waits for your approval unless you turn that off in the workbench window (docs/guides/script-jobs.md).
 - Exports with a generated methods paragraph, and the provenance of every result.
 - A command line with an interactive mode for people and a non-interactive mode (`--actor`, `--no-input` or `--json`) for agents and scripts.

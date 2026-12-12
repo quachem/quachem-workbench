@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Literal
 
 from .. import __version__
-from ..core.bundle import OUTPUT_DIR, RESULT_FILE
+from ..core.bundle import OUTPUT_DIR, RESULT_FILE, engine_key
 from ..core.molecule import Molecule
 from ..core.result import Result, read_result
 
@@ -318,7 +318,7 @@ class QcwRunner:
     def _check_image(self, spec: JobSpec, result: Result) -> None:
         """The job's provenance must name the pinned image; a job that ran on another image
         (a moved tag, a service with another setting) must not enter the results."""
-        used = result.provenance.image.digest
+        used = engine_key(result.provenance)
         if used != self.image_digest:
             raise JobRunError(f"the job for {spec.label} ran on the engine image {used}, not "
                               f"the pinned image {self.image_digest}")

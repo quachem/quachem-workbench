@@ -6,7 +6,7 @@ Login prompts (host key, password, Duo code or device-code sign-in) appear in th
 
 ## Add a workstation
 
-A workstation is a Linux machine with Docker or Apptainer, which runs one detached container per job:
+A workstation is a Linux machine with Docker or Apptainer, which runs one detached container per job, or with its own Python and PySCF (`--runtime cluster`, as on a cluster):
 
 `qcw targets add-ssh ws --host ws.example.org --user alex --root /home/alex/qcw --runtime docker`
 
@@ -18,11 +18,14 @@ A workstation is a Linux machine with Docker or Apptainer, which runs one detach
 
 ## Add a cluster
 
-A cluster target is a Slurm cluster whose jobs run the engine with Apptainer, or with Pyxis and enroot:
+A cluster target is a Slurm cluster. By default its jobs run with the cluster's own Python and PySCF modules, as ordinary sbatch jobs with no container ([How Quachem runs on your cluster](cluster-software.md)):
 
-`qcw targets add-slurm hpc --host hpc.example.org --user clg_x --root /home/clg_x/scratch/qcw --partition compute --module apptainer/1.4.5`
+`qcw targets add-slurm hpc --host hpc.example.org --user clg_x --root /home/clg_x/scratch/qcw --partition compute`
 
-- `--runtime enroot` is for a cluster that runs containers with `srun --container-image` instead of Apptainer, such as one whose `srun --help` lists `--container-image` and whose `apptainer` command is missing. The default is `--runtime apptainer`.
+After you connect, the workbench checks the cluster and proposes the commands that set up `~/quachem/env`; `qcw targets setup-env hpc` runs them, and `--show` prints them.
+
+- `--runtime apptainer` runs the engine image with Apptainer instead, and `--runtime enroot` with Pyxis and enroot, for a cluster that runs containers with `srun --container-image`, such as one whose `srun --help` lists `--container-image` and whose `apptainer` command is missing. Both need the engine image on the cluster (see "The engine image" below).
+- `--environment PATH` names a venv or conda environment of your own (`--environment-kind conda`), in place of `~/quachem/env`.
 - `--module M` loads a module before the job runs; repeat it for several.
 - `--partition P` and `--account A` set the partition and account.
 - `--cpus-per-job N` (default 8) and `--max-concurrent N` (default 4) set each job's CPUs and how many jobs go to Slurm at once.
@@ -59,6 +62,8 @@ A drop never marks a job failed. Each job shows its last known state, when it wa
 
 ## The engine image
 
+This section applies to targets that run the engine image (`--runtime apptainer`, `enroot` or `docker`). A target with `--runtime cluster` needs no image.
+
 `qcw targets image build <target>` puts the engine image on a target over your login. When the target is checked at login, the workbench records its architecture, its GPUs and whether it can reach the GitHub Container Registry (GHCR). The target then gets the published image for its architecture where it can:
 
 - A Docker workstation that reaches GHCR runs `docker pull` by the image's digest, and the workbench checks the pulled image's ID against the release record.
@@ -93,7 +98,8 @@ Each job's folder on the host is `<root>/jobs/<job id>`, with its input, script,
 - An agent that sets no actor label cannot be detected, so its jobs and requests can use the automation host.
 - Run windows set the earliest start, and a busy Slurm cluster may start a job after its window closes.
 - The workbench does not delete remote job folders.
-- Workstations need Docker or Apptainer; Podman is not supported in version 1.
+- Workstations need Docker, Apptainer or their own Python 3.12 and PySCF; Podman is not supported in version 1.
+- The limits of the cluster's own software are in [How Quachem runs on your cluster](cluster-software.md#documented-limits).
 - A host that closes long-held connections needs your approval after each drop, unless `auto_reconnect` is on and the host accepts the key alone.
 - The workbench cannot stop a detached image build on a workstation; cancelling only stops the wait.
 - The real engine ran through Pyxis and enroot on a cluster on 2026-12-03, and its CPU energies matched local runs to 6e-14 Eh ([manual check 10](../evidence/plan-3-manual-checks.md)). Probes on that cluster checked each step ([evidence](../evidence/2026-12-03-pyxis-enroot-probes/README.md)).

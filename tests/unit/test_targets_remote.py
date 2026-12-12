@@ -75,7 +75,7 @@ def test_a_slurm_target_must_set_the_cpus_for_each_job():
 
 
 def test_a_slurm_target_refuses_the_docker_runtime():
-    with pytest.raises(ValidationError, match="runs the engine with Apptainer or with Pyxis"):
+    with pytest.raises(ValidationError, match="own software, with Apptainer or with Pyxis"):
         _slurm(remote=HPC.model_copy(update={"runtime": "docker"}))
 
 

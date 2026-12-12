@@ -3,7 +3,10 @@ import json
 from importlib import metadata, resources
 
 import pytest
-from pyscf.solvent import _solvent_data
+
+# PySCF 2.15 added the solvent table; on older versions the runner refuses UV-Vis with a solvent
+# (core/engine_features.py).
+_solvent_data = pytest.importorskip("pyscf.solvent._solvent_data")
 
 
 def _shipped():

@@ -317,6 +317,241 @@
       "title": "ConnectionOut",
       "type": "object"
     },
+    "EnvironmentOut": {
+      "description": "The cluster's own Python and PySCF on a target with runtime \"cluster\"\n(remote/environment.py). POST /api/v1/targets/{name}/environment/check checks it again, and\nPOST /api/v1/targets/{name}/environment/setup runs the proposed commands.",
+      "properties": {
+        "checked_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Checked At"
+        },
+        "environment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The environment jobs activate, an absolute path; null before the first check.",
+          "title": "Environment"
+        },
+        "home": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Home"
+        },
+        "limits": {
+          "description": "What the environment's package versions cannot run, in plain sentences, for a ready environment; for example UV-Vis with a solvent below PySCF 2.15.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Limits",
+          "type": "array"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "module_system": {
+          "anyOf": [
+            {
+              "enum": [
+                "lmod",
+                "environment-modules"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Module System"
+        },
+        "packages": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Packages",
+          "type": "object"
+        },
+        "python_modules": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Python Modules",
+          "type": "array"
+        },
+        "python_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Python Version"
+        },
+        "setup": {
+          "$ref": "#/$defs/EnvironmentSetupOut"
+        },
+        "setup_commands": {
+          "description": "The commands that set up ~/quachem/env, for a target that uses it; empty for a target with its own environment or when setup_problem says why none can be proposed.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Setup Commands",
+          "type": "array"
+        },
+        "setup_modules": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Setup Modules",
+          "type": "array"
+        },
+        "setup_problem": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Setup Problem"
+        },
+        "state": {
+          "enum": [
+            "unchecked",
+            "ready",
+            "not_set_up",
+            "problem"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "wheelhouse": {
+          "description": "Whether pip on the cluster is set up for a site wheel collection.",
+          "title": "Wheelhouse",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "state",
+        "message",
+        "checked_at",
+        "home",
+        "environment",
+        "module_system",
+        "python_modules",
+        "wheelhouse",
+        "python_version",
+        "packages",
+        "setup_commands",
+        "setup_modules",
+        "setup_problem",
+        "limits",
+        "setup"
+      ],
+      "title": "EnvironmentOut",
+      "type": "object"
+    },
+    "EnvironmentSetupOut": {
+      "description": "The last setup of the target's environment that this service ran, with its output.",
+      "properties": {
+        "commands": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Commands",
+          "type": "array"
+        },
+        "exit_status": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Exit Status"
+        },
+        "finished_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Finished At"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "output": {
+          "description": "The setup's output so far, its last 400 lines.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Output",
+          "type": "array"
+        },
+        "started_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Started At"
+        },
+        "state": {
+          "enum": [
+            "idle",
+            "running",
+            "succeeded",
+            "failed"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "state",
+        "commands",
+        "output",
+        "started_at",
+        "finished_at",
+        "exit_status",
+        "message"
+      ],
+      "title": "EnvironmentSetupOut",
+      "type": "object"
+    },
     "ImageStateOut": {
       "description": "The engine image on a remote target (remote/images.py). A build that is uploading or\nbuilding can be cancelled with POST /api/v1/targets/{name}/image/cancel, and one that\nfailed or was cancelled is started again with POST /api/v1/targets/{name}/image. A target\nwith the stub engine reports \"stand_in\": its jobs run no image.",
       "properties": {
@@ -496,6 +731,29 @@
           "title": "Command Timeout Seconds",
           "type": "number"
         },
+        "environment": {
+          "anyOf": [
+            {
+              "maxLength": 1024,
+              "pattern": "^/(?:[A-Za-z0-9_.+-]+/)*[A-Za-z0-9_.+-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Environment"
+        },
+        "environment_kind": {
+          "default": "venv",
+          "enum": [
+            "venv",
+            "conda"
+          ],
+          "title": "Environment Kind",
+          "type": "string"
+        },
         "host": {
           "pattern": "^(?:[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?|[0-9A-Fa-f:]{2,39})$",
           "title": "Host",
@@ -594,7 +852,8 @@
           "enum": [
             "apptainer",
             "docker",
-            "enroot"
+            "enroot",
+            "cluster"
           ],
           "title": "Runtime",
           "type": "string"
@@ -961,6 +1220,18 @@
             }
           ],
           "description": "None for a local target"
+        },
+        "environment": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EnvironmentOut"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The cluster's own Python and PySCF, for a target with runtime cluster; null for any other target."
         },
         "image": {
           "anyOf": [

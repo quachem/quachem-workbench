@@ -1,6 +1,7 @@
 // Adding and managing SSH and Slurm targets (spec section 3). The form names every problem the
 // service would refuse before anything is sent; the panel connects, disconnects, sets up the
-// automation host, builds the engine image and removes the target. Login prompts are answered
+// automation host, sets up the cluster's own software (ClusterEnvironment) or builds the engine
+// image, and removes the target. Login prompts are answered
 // in the prompt dialog (live/LoginPrompts.tsx); nothing here holds a password.
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent, type ReactNode } from "react";
@@ -13,6 +14,7 @@ import { useApi } from "../app/api-context";
 import { formatLocal } from "../format/time";
 import { ErrorNote, Marking } from "../ui/Badges";
 import { CopyBlock } from "../ui/CopyBlock";
+import { ClusterEnvironment } from "./ClusterEnvironment";
 
 /** The words of DELAYED_HANDOVER_CAVEATS in jobs/targets.py (RemoteTargets.test.tsx). */
 export const DELAYED_HANDOVER_CAVEATS = {
@@ -31,7 +33,7 @@ export interface RemoteForm {
   username: string;
   identity_file: string;
   remote_root: string;
-  runtime: "apptainer" | "docker" | "enroot";
+  runtime: "apptainer" | "docker" | "enroot" | "cluster";
   image: string;
   image_variant: ImageVariant;
   modules: string;
@@ -57,7 +59,7 @@ export const IMAGE_VARIANT_LABELS: Record<ImageVariant, string> = {
 
 export function emptyRemote(kind: "slurm" | "ssh"): RemoteForm {
   return { kind, name: "", host: "", port: 22, username: "", identity_file: "", remote_root: "",
-    runtime: kind === "slurm" ? "apptainer" : "docker", image: "", image_variant: "auto", modules: "", partition: "",
+    runtime: kind === "slurm" ? "cluster" : "docker", image: "", image_variant: "auto", modules: "", partition: "",
     account: "", time_limit: "24:00:00", mem_per_job: DEFAULT_MEM_PER_JOB, cpus_per_job: 8, gpus_per_job: 0,
     max_concurrent: kind === "slurm" ? 4 : 1, mail_user: "", delayed_handover: "early",
     stub: false, auto_reconnect: false, poll_seconds: 120 };
@@ -97,7 +99,7 @@ export function toConfig(f: RemoteForm): TargetConfig {
     remote: { host: f.host, port: f.port, username: f.username, identity_file: blank(f.identity_file),
       use_agent: true, use_ssh_config: true, remote_root: f.remote_root,
       runtime: f.runtime, image: blank(f.image), image_variant: f.image_variant,
-      modules: f.modules.split(/\s+/).filter(Boolean), isolate_network: true,
+      modules: f.modules.split(/\s+/).filter(Boolean), environment: null, environment_kind: "venv", isolate_network: true,
       auto_reconnect: f.auto_reconnect, poll_seconds: f.poll_seconds, max_poll_seconds: Math.max(600, f.poll_seconds),
       command_timeout_seconds: 60, max_output_mb: 512, slurm, automation: null } };
 }
@@ -147,26 +149,34 @@ export function AddRemoteTarget({ initial, onSaved, framed }: {
       {text("username", "Your user name there")}
       {text("remote_root", "The workbench's folder there", "An absolute path, for example /home/you/scratch/qcw. Job folders go in its jobs folder, and the workbench does not delete them.")}
       {text("identity_file", "Key file (optional)", "A private key on this computer. Without one, the workbench uses your SSH agent and your usual keys. Passwords, Duo codes and sign-ins are asked in this window at each login and never stored.")}
-      <Fieldset legend="Container runtime">
-        {f.kind === "ssh" && <Choice name="runtime" checked={f.runtime === "docker"} onChange={() => set("runtime", "docker")}>Docker</Choice>}
-        <Choice name="runtime" checked={f.runtime === "apptainer"} onChange={() => set("runtime", "apptainer")}>Apptainer</Choice>
+      <Fieldset legend="How jobs run">
+        <Choice name="runtime" checked={f.runtime === "cluster"} onChange={() => set("runtime", "cluster")}>
+          {f.kind === "slurm" ? "The cluster's own software (recommended)" : "The workstation's own Python and PySCF"}
+          <Hint as="span" className="block">Jobs load the host's Python and PySCF modules and run as ordinary {f.kind === "slurm" ? "Slurm jobs" : "processes"}. The workbench adds only its runner, in ~/quachem, and offers to set up an environment there after you connect.</Hint></Choice>
+        {f.kind === "ssh" && <Choice name="runtime" checked={f.runtime === "docker"} onChange={() => set("runtime", "docker")}>The Quachem engine image with Docker</Choice>}
+        <Choice name="runtime" checked={f.runtime === "apptainer"} onChange={() => set("runtime", "apptainer")}>
+          {f.kind === "slurm" ? "Use the Quachem engine image (needs Apptainer or enroot), with Apptainer" : "The Quachem engine image with Apptainer"}</Choice>
         {f.kind === "slurm" && (
           <Choice name="runtime" checked={f.runtime === "enroot"} onChange={() => set("runtime", "enroot")}>
-            Pyxis and enroot<Hint as="span" className="block">For a cluster that runs containers with srun --container-image instead of Apptainer.</Hint></Choice>
+            Use the Quachem engine image, with Pyxis and enroot<Hint as="span" className="block">For a cluster that runs containers with srun --container-image instead of Apptainer.</Hint></Choice>
         )}
       </Fieldset>
-      <Fieldset legend="Engine image">
-        {(Object.keys(IMAGE_VARIANT_LABELS) as ImageVariant[]).map((v) => (
-          <Choice key={v} name="image_variant" checked={f.image_variant === v} onChange={() => set("image_variant", v)}>
-            {IMAGE_VARIANT_LABELS[v]}
-            {v === "auto" && <Hint as="span" className="block">The GPU image where the jobs ask for GPUs or the workstation has them and a GPU image exists for its architecture, and the CPU image otherwise.</Hint>}
-            {v === "cpu-full" && <Hint as="span" className="block">The add-ons are the QM/MM and Materials layers.</Hint>}
-          </Choice>
-        ))}
-      </Fieldset>
-      {text("modules", "Modules to load (optional)", f.runtime === "apptainer"
-        ? "For example apptainer/1.4.5; separate several with spaces."
-        : "Modules your site asks you to load before a job runs; separate several with spaces.")}
+      {f.runtime !== "cluster" && (
+        <Fieldset legend="Engine image">
+          {(Object.keys(IMAGE_VARIANT_LABELS) as ImageVariant[]).map((v) => (
+            <Choice key={v} name="image_variant" checked={f.image_variant === v} onChange={() => set("image_variant", v)}>
+              {IMAGE_VARIANT_LABELS[v]}
+              {v === "auto" && <Hint as="span" className="block">The GPU image where the jobs ask for GPUs or the workstation has them and a GPU image exists for its architecture, and the CPU image otherwise.</Hint>}
+              {v === "cpu-full" && <Hint as="span" className="block">The add-ons are the QM/MM and Materials layers.</Hint>}
+            </Choice>
+          ))}
+        </Fieldset>
+      )}
+      {text("modules", "Modules to load (optional)", f.runtime === "cluster"
+        ? "Leave this empty: after you connect, the workbench checks the cluster and proposes the python modules to load."
+        : f.runtime === "apptainer"
+          ? "For example apptainer/1.4.5; separate several with spaces."
+          : "Modules your site asks you to load before a job runs; separate several with spaces.")}
       {f.kind === "slurm" && (
         <>
           {text("partition", "Partition (optional)")}
@@ -235,7 +245,8 @@ export function RemotePanel({ t }: { t: TargetOut }) {
   const act = useMutation({ mutationFn: (f: () => Promise<unknown>) => f(), onSettled: refresh });
   const open = c.interactive === "open";
   const busy = c.interactive === "connecting" || c.interactive === "waiting_for_answer";
-  const image = t.image;
+  const cluster = remote.runtime === "cluster" && t.config.engine === "real";
+  const image = cluster ? null : t.image;
   const building = image?.state === "uploading" || image?.state === "building";
   const slurm = remote.slurm;
   return (
@@ -278,12 +289,13 @@ export function RemotePanel({ t }: { t: TargetOut }) {
               {c.login_pod === "unavailable" ? "Connect again" : "Connect"}</Button>}
         {c.host_key_fingerprints.length > 0 && (
           <Button type="button" variant="outline" onClick={() => act.mutate(() => api.forgetHostKey(t.name))}>Remove the trusted host key</Button>)}
-        {t.config.engine === "real" && (building
+        {t.config.engine === "real" && !cluster && (building
           ? <Button type="button" variant="outline" onClick={() => act.mutate(() => api.cancelImageBuild(t.name))}>Cancel the image build</Button>
           : <Button type="button" variant="outline" onClick={() => act.mutate(() => api.buildImage(t.name, { image: null, variant: "auto" }))}>
               {image?.state === "failed" || image?.state === "cancelled" ? "Build the image again" : "Put the engine image on this target"}</Button>)}
         <Button type="button" variant="destructive" onClick={() => act.mutate(() => api.deleteTarget(t.name))}>Remove target</Button>
       </div>
+      {t.environment && <ClusterEnvironment t={t} />}
       {t.config.kind === "slurm" && <AutomationSection t={t} />}
       <ErrorNote error={act.error} />
     </section>

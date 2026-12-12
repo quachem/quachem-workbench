@@ -6,7 +6,6 @@ The engine-test container itself runs with no network (scripts/engine-tests.sh),
 network test here shows how a script sees a refused connection; tests/docker shows the
 isolation of the container a script job runs in."""
 
-import os
 from datetime import UTC, datetime
 
 import pytest
@@ -14,7 +13,6 @@ import pytest
 from qchem_workbench.core.bundle import (
     OUTPUT_DIR,
     RESULT_FILE,
-    EngineImage,
     JobBundle,
     write_bundle_files,
 )
@@ -27,7 +25,7 @@ from qchem_workbench.runner.patches import installed_patches
 from qchem_workbench.runner.run import run_bundle
 from qchem_workbench.script_templates import find_template
 
-from .conftest import GPU, write_bundle
+from .conftest import GPU, runs_in, write_bundle
 
 HARTREE_TO_EV = 27.211386245988  # CODATA 2018, as the engine and the UV-Vis template use
 
@@ -51,8 +49,7 @@ def run_script(parent, text, *, molecule=None, device="cpu"):
     bundle = JobBundle(
         job_id=new_id(), created_at=datetime.now(UTC), molecule=molecule, calculation=None,
         script=script,
-        image=EngineImage(reference=os.environ["QCW_IMAGE_REFERENCE"],
-                          digest=os.environ["QCW_IMAGE_DIGEST"]),
+        **runs_in(),
     )
     directory = parent / bundle.job_id
     bundle.write(directory)

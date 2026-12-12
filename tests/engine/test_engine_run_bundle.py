@@ -13,7 +13,7 @@ from qchem_workbench.core.result import read_result
 from qchem_workbench.runner.device import gpu_is_usable
 from qchem_workbench.runner.run import ENGINE_PACKAGES, run_bundle
 
-from .conftest import GPU, write_bundle
+from .conftest import GPU, in_image_only, write_bundle
 
 PLANAR_NH3 = Molecule.from_xyz(
     "N 0 0 0\nH 1.0 0 0\nH -0.5 0.8660254 0\nH -0.5 -0.8660254 0", name="planar ammonia"
@@ -119,6 +119,7 @@ def test_freq_on_distorted_water_is_flagged_and_never_claimed_as_a_minimum(tmp_p
     assert result.thermochemistry is None
 
 
+@in_image_only
 def test_result_records_the_image_from_the_environment_and_its_variant(make_bundle, water):
     directory = make_bundle(water, task="single-point")
     assert run_bundle(directory) == 0
@@ -214,6 +215,7 @@ def test_a_second_run_in_the_same_bundle_returns_1_and_keeps_the_first_result(
     assert (directory / OUTPUT_DIR / RESULT_FILE).read_bytes() == first_bytes
 
 
+@in_image_only
 def test_missing_image_variables_return_1_and_write_no_result(
     make_bundle, water, monkeypatch, capsys
 ):
@@ -224,6 +226,7 @@ def test_missing_image_variables_return_1_and_write_no_result(
     assert "QCW_IMAGE_DIGEST" in capsys.readouterr().err
 
 
+@in_image_only
 def test_a_digest_without_the_sha256_prefix_returns_1(make_bundle, water, monkeypatch):
     directory = make_bundle(water, task="single-point")
     monkeypatch.setenv("QCW_IMAGE_DIGEST", "abc123")
@@ -260,9 +263,9 @@ def test_gpu_bundle_records_the_gpu_and_its_launch_mode(make_bundle, water):
     assert prov.device == "gpu" and prov.gpu is not None
     # The engine image carries the Libxc host-memory patch, so it launches normally on any GPU.
     assert prov.gpu_mode == "normal"
-    assert [p.name for p in prov.engine_patches] == ["libxc-host-memory",
-                                                     "pyscf-krylov-per-rhs-lindep",
-                                                     "gpu4pyscf-3c-gcp"]
+    # The image's record, then the Krylov fix the runner applied at run time.
+    assert [p.name for p in prov.engine_patches] == ["libxc-host-memory", "gpu4pyscf-3c-gcp",
+                                                     "pyscf-krylov-per-rhs-lindep"]
 
 
 @pytest.mark.gpu

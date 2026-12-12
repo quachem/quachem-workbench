@@ -154,6 +154,15 @@ class _Server(asyncssh.SSHServer):
         self.cluster.logins.append(self.via)
 
 
+READY_ENVIRONMENT = (
+    "module_system=lmod", "python_module=python/3.10.13", "python_module=python/3.12.4",
+    "stack_module=scipy-stack/2026a", "system_python=3.9.18", "wheelhouse=avail_wheels",
+    "environment=/home/clg_test/quachem/env", "environment_exists=1", "env_python=3.12.4",
+    "package=pyscf=2.14.0", "package=geometric=1.1", "package=pyscf-dispersion=1.3.0",
+    "package=pydantic=2.14.4", "package=basis-set-exchange=0.8.13", "package=numpy=2.2.6",
+    "package=scipy=1.15.3")
+
+
 class FakeCluster:
     def __init__(self, base: Path, clock, *, user: str = "clg_test", kind: str = "slurm",
                  duo: bool = True, accounting: bool = True):
@@ -182,6 +191,12 @@ class FakeCluster:
         self.image_builds: list[str] = []  # the nohup commands of workstation image builds
         self.ws_slow_start = False  # the helper's start gives up (exit 70); the job starts late
         self.probe_extra: list[str] = []
+        # What the environment check of a cluster-software target reports after home=
+        # (remote/environment.py): by default an Lmod cluster with a wheel collection and a
+        # ready ~/quachem/env holding PySCF 2.14.0.
+        self.environment_lines: list[str] = list(READY_ENVIRONMENT)
+        self.setups: list[str] = []  # the setup scripts run
+        self.shipped: list[str] = []  # the runner folders copied
         self.sbatch_error: str | None = None  # set to make sbatch refuse every job
         self.squeue_error: str | None = None  # set to make squeue fail with this message
         # A command prefix: the next command that starts with it sends half its output, then
@@ -401,7 +416,8 @@ class FakeCluster:
             if read is None:
                 return
             stdin = read
-        elif argv[:2] in (["tar", "-xf"], ["sh", "-c"]) or argv[:2] == ["docker", "load"]:
+        elif (argv[:2] in (["tar", "-xf"], ["sh", "-c"]) or argv[:2] == ["docker", "load"]
+              or (argv[:2] == ["bash", "-lc"] and "tar -xzf - -C" in argv[2])):
             stdin = await process.stdin.read()
         if via == "automation" and not self.guard_allows(command):
             self.calls.append(Call(self.clock(), via, "REFUSED " + command))
@@ -544,6 +560,15 @@ class FakeCluster:
                 return self._ws(helper.rsplit("/", 1)[0], verb)
             case ["bash", "-lc", script] if script.startswith("# qcw-probe"):
                 return self._probe(script)
+            case ["bash", "-lc", script] if script.startswith("# qcw-environment"):
+                return (f"home=/home/{self.user}\n"
+                        + "".join(f"{line}\n" for line in self.environment_lines)).encode(), "", 0
+            case ["bash", "-lc", script] if "tar -xzf - -C" in script:
+                return self._ship(script, stdin)
+            case ["bash", "-lc", script] if script.startswith("exec 2>&1"):
+                self.setups.append(script)
+                return (b"$ module load python/3.12.4 scipy-stack\n"
+                        b"Successfully installed pyscf\n"), "", 0
             case ["sha256sum", path]:
                 if not self.path(path).is_file():
                     return b"", f"sha256sum: {path}: No such file or directory\n", 1
@@ -688,6 +713,15 @@ class FakeCluster:
         if self.ws_jobs.get(folder) == "running":
             return b"running 777\n", "", 0
         return b"vanished\n", "", 0
+
+    def _ship(self, script: str, stdin: bytes) -> tuple[bytes, str, int]:
+        target = re.search(r"\nmv (\S+) (\S+)\n", script).group(2)
+        folder = self.path(target)
+        folder.mkdir(parents=True, exist_ok=True)
+        with tarfile.open(fileobj=io.BytesIO(stdin), mode="r:gz") as archive:
+            archive.extractall(folder, filter="data")
+        self.shipped.append(target)
+        return b"copied\n", "", 0
 
     def _probe(self, script: str) -> tuple[bytes, str, int]:
         lines = [f"user={self.user}", "cpus=32"]

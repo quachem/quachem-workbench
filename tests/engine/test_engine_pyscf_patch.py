@@ -1,12 +1,12 @@
-"""The engine image's PySCF patch (container/engine/patches/, file
-pyscf-krylov-per-rhs-lindep-2.15.1.patch; docs/decisions.md, "The engine image patches PySCF's
-per-root Krylov fallback").
+"""The runner's PySCF Krylov fix (runner/runtime_patches.py, made from
+container/engine/patches/pyscf-krylov-per-rhs-lindep-2.15.1.patch; docs/decisions.md, "The runner
+patches PySCF's per-root Krylov fallback at run time").
 
-Evidence: docs/evidence/2026-11-28-pyscf-cphf-patch/.
+Evidence: docs/evidence/2026-11-28-pyscf-cphf-patch/. The fix is for PySCF 2.15.1, so these tests
+run only on it; PySCF 2.14 has no per-root fallback.
 """
 
 import hashlib
-import json
 from importlib.metadata import distribution, version
 from pathlib import Path
 
@@ -17,56 +17,30 @@ from qchem_workbench.core.bundle import LOG_FILE, OUTPUT_DIR, RESULT_FILE
 from qchem_workbench.core.molecule import Molecule
 from qchem_workbench.core.result import read_result
 from qchem_workbench.runner.run import run_bundle
+from qchem_workbench.runner.runtime_patches import apply_runtime_patches, krylov_state
 
 from .conftest import write_bundle
 
-ENGINE = Path(__file__).parents[2] / "container" / "engine"
-PATCH = ENGINE / "patches" / "pyscf-krylov-per-rhs-lindep-2.15.1.patch"
-RECORD = Path("/opt/qcw/engine-patches.json")
+pytestmark = pytest.mark.skipif(version("pyscf") != "2.15.1",
+                                reason="the Krylov fix is for PySCF 2.15.1")
+
 SITE = Path(distribution("pyscf").locate_file(""))
+LINALG_HELPER = SITE / "pyscf" / "lib" / "linalg_helper.py"
 
 
-def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def _pyscf_entry() -> dict:
-    entry, = (e for e in json.loads(RECORD.read_text(encoding="utf-8"))["patches"]
-              if e["name"] == "pyscf-krylov-per-rhs-lindep")
-    return entry
-
-
-# The record ------------------------------------------------------------------------------------
-
-def test_the_image_records_the_pyscf_patch_with_the_sha256_of_the_repository_file():
-    entry = _pyscf_entry()
-    assert entry["sha256"] == _sha256(PATCH)
-    assert entry["source_commit"] == "643c127ea6f86811de060a7845184bf51235e5be"
-
-
-def test_the_pyscf_patch_record_names_the_installed_pyscf_wheel_it_patched():
-    entry = _pyscf_entry()
-    assert entry["replaces_wheel"] == f"pyscf=={version('pyscf')}" == "pyscf==2.15.1"
-    assert entry["replaces_library_sha256"] == (
+def test_the_installed_linalg_helper_is_pyscf_2_15_1s_unpatched_file():
+    assert hashlib.sha256(LINALG_HELPER.read_bytes()).hexdigest() == (
         "ea94c37c7e03b19d07cbfd05da56550f72befb9c11e88bed6773dff3d21adc69")
+    assert krylov_state(LINALG_HELPER.read_text(encoding="utf-8")) == "original"
 
 
-def test_the_installed_linalg_helper_is_the_patched_file_the_record_names():
-    entry = _pyscf_entry()
-    assert entry["library"] == "pyscf/lib/linalg_helper.py"
-    assert _sha256(SITE / entry["library"]) == entry["library_sha256"] == (
-        "04aa4de34688ea41beb5d849b1d0bf112b591d1ede695f2dde7b30186f764b1b")
+def test_the_runtime_patch_replaces_the_loaded_per_root_fallback_and_returns_its_record():
+    from pyscf.lib import linalg_helper
 
-
-def test_the_patched_linalg_helper_carries_a_notice_of_the_change():
-    # Apache License 2.0, section 4(b): a modified file states that it was changed.
-    text = (SITE / "pyscf" / "lib" / "linalg_helper.py").read_text(encoding="utf-8")
-    assert "# Modified by the qchem-workbench engine image (2026-11-28): _per_rhs_refine" in text
-
-
-def test_the_image_keeps_the_pyscf_patch_beside_the_libxc_sources():
-    assert _sha256(Path("/opt/qcw/sources/pyscf-krylov-per-rhs-lindep-2.15.1.patch")) == (
-        _sha256(PATCH))
+    before = linalg_helper._per_rhs_refine
+    patches = apply_runtime_patches()
+    assert [p.name for p in patches] == ["pyscf-krylov-per-rhs-lindep"]
+    assert linalg_helper._per_rhs_refine is not before
 
 
 # The fallback with a repeated trial vector -----------------------------------------------------
@@ -91,6 +65,7 @@ def _aop(x):
 
 
 def _per_rhs_refine():
+    apply_runtime_patches()
     from pyscf.lib.linalg_helper import _per_rhs_refine
 
     g = (np.array(SHARED) @ B[0])[:, None]
@@ -155,6 +130,7 @@ def test_ethylene_wb97x3c_cpu_frequency_job_completes_through_the_per_root_fallb
     assert (code, result.status, result.failure) == (0, "completed", None)
     log = (directory / OUTPUT_DIR / LOG_FILE).read_text(encoding="utf-8")
     assert "Falling back to per-root solve" in log
+    assert "pyscf-krylov-per-rhs-lindep" in [p.name for p in result.provenance.engine_patches]
 
 
 def test_ethylene_wb97x3c_cpu_frequencies_match_the_patched_diagnostic_runs(ethylene_cpu_job):

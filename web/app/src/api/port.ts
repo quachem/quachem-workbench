@@ -5,6 +5,7 @@ import type {
   ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, UvVisAnnotations, UvVisAnnotationsIn, StartMode, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, StartModeOut, ServiceOut, SetOut, SetPage, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn,
   TargetConfig, UnvalidatedCheckIn, UnvalidatedCheckOut, ScriptFilesOut, ScriptOut, ScriptResultOut, ScriptTemplateOut,
+  JobScriptOut,
 } from "./types";
 
 export interface JobQuery {
@@ -124,6 +125,8 @@ export interface WorkbenchApi {
   jobFile(jobId: string, path: string): Promise<Blob>;
   /** A script job's script text, with its hash, device, time limit and input files. */
   jobScript(jobId: string): Promise<ScriptOut>;
+  /** The batch script (Slurm) or launch script (SSH workstation) the workbench wrote for a remote job. */
+  remoteJobScript(jobId: string): Promise<JobScriptOut>;
   /** The starter templates for a script job, in the order of the presets. */
   scriptTemplates(): Promise<ScriptTemplateOut[]>;
   /** The scale factors on offer for a finished job: the workbench's fitted factor when it applies to the result's engine image, and published factors with their sources. */
@@ -178,6 +181,10 @@ export interface WorkbenchApi {
   checkAutomation(name: string): Promise<TargetOut>;
   buildImage(name: string, body: ImageBuildIn): Promise<TargetOut>;
   cancelImageBuild(name: string): Promise<TargetOut>;
+  /** Check the cluster's own Python and PySCF again over the login (a target with runtime cluster). */
+  checkEnvironment(name: string): Promise<TargetOut>;
+  /** Run the proposed setup commands of ~/quachem/env over the login, in the background. */
+  setupEnvironment(name: string): Promise<TargetOut>;
   settings(): Promise<Settings>;
   patchSettings(body: SettingsPatch): Promise<Settings>;
   setApprovalLimits(body: ApprovalLimits): Promise<Settings>;
@@ -268,6 +275,7 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
   jobFiles: { method: "get", path: "/api/v1/jobs/{job_id}/files", status: 200 },
   jobFile: { method: "get", path: "/api/v1/jobs/{job_id}/files/{path}", status: 200 },
   jobScript: { method: "get", path: "/api/v1/jobs/{job_id}/script", status: 200 },
+  remoteJobScript: { method: "get", path: "/api/v1/jobs/{job_id}/job-script", status: 200 },
   scriptTemplates: { method: "get", path: "/api/v1/script-templates", status: 200 },
   scaleFactors: { method: "get", path: "/api/v1/jobs/{job_id}/scale-factors", status: 200 },
   irAnnotations: { method: "get", path: "/api/v1/jobs/{job_id}/ir-annotations", status: 200 },
@@ -300,6 +308,8 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
   checkAutomation: { method: "post", path: "/api/v1/targets/{name}/automation/check", status: 202 },
   buildImage: { method: "post", path: "/api/v1/targets/{name}/image", status: 202 },
   cancelImageBuild: { method: "post", path: "/api/v1/targets/{name}/image/cancel", status: 202 },
+  checkEnvironment: { method: "post", path: "/api/v1/targets/{name}/environment/check", status: 200 },
+  setupEnvironment: { method: "post", path: "/api/v1/targets/{name}/environment/setup", status: 202 },
   settings: { method: "get", path: "/api/v1/settings", status: 200 },
   patchSettings: { method: "patch", path: "/api/v1/settings", status: 200 },
   setApprovalLimits: { method: "put", path: "/api/v1/settings/approval", status: 200 },

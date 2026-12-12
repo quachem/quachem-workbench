@@ -145,6 +145,9 @@ ROUTES = {
     "POST /api/v1/targets/{name}/automation/check": NO_INPUT_CHANGE | {404, 409},
     "POST /api/v1/targets/{name}/image": WITH_BODY | {404, 409, 507},
     "POST /api/v1/targets/{name}/image/cancel": NO_INPUT_CHANGE | {404, 409, 507},
+    "POST /api/v1/targets/{name}/environment/check": NO_INPUT_CHANGE | {403, 404, 409},
+    "POST /api/v1/targets/{name}/environment/setup": NO_INPUT_CHANGE | {403, 404, 409},
+    "GET /api/v1/jobs/{job_id}/job-script": NO_INPUT | {404},
     "GET /api/v1/methods": NO_INPUT,
     "POST /api/v1/molecules/prepare": WITH_BODY,
     "POST /api/v1/molecules/check": WITH_BODY,
@@ -183,6 +186,7 @@ SUCCESS = {"POST /api/v1/service/stop": "202", "POST /api/v1/projects": "201",
            "POST /api/v1/targets/{name}/automation/check": "202",
            "POST /api/v1/targets/{name}/image": "202",
            "POST /api/v1/targets/{name}/image/cancel": "202",
+           "POST /api/v1/targets/{name}/environment/setup": "202",
            "POST /api/v1/editor/sessions": "201",
            "DELETE /api/v1/editor/sessions/{session_id}": "204"}
 
@@ -486,7 +490,8 @@ REMOTE_TARGET = {
                           "identity_file": None, "use_agent": True, "use_ssh_config": True,
                           "remote_root": "/home/clg_x/qcw", "runtime": "apptainer",
                           "image": None, "image_variant": "auto",
-                          "modules": ["apptainer/1.4.5"],
+                          "modules": ["apptainer/1.4.5"], "environment": None,
+                          "environment_kind": "venv",
                           "isolate_network": True, "auto_reconnect": False,
                           "poll_seconds": 120.0, "max_poll_seconds": 600.0,
                           "command_timeout_seconds": 60.0, "max_output_mb": 512,
@@ -519,6 +524,31 @@ REMOTE_TARGET = {
     "automation_guard": {"installed_version": 1, "required_version": 2, "outdated": True,
                          "message": "The automation host robot.hpc.example.org of target "
                                     "hpc refused the workbench's progress read."},
+    "environment": None,
+}
+CLUSTER_ENVIRONMENT = {
+    "state": "not_set_up", "message": "/home/clg_x/quachem/env does not exist yet.",
+    "checked_at": "2026-11-25T10:00:06Z", "home": "/home/clg_x",
+    "environment": "/home/clg_x/quachem/env", "module_system": "lmod",
+    "python_modules": ["python/3.11.5", "python/3.12.4"], "wheelhouse": True,
+    "python_version": None, "packages": {},
+    "setup_commands": ["module load python/3.12.4 scipy-stack",
+                       "python3 -m venv /home/clg_x/quachem/env",
+                       "source /home/clg_x/quachem/env/bin/activate",
+                       "pip install --no-index pyscf geometric pyscf-dispersion pydantic "
+                       "basis-set-exchange dftd4"],
+    "setup_modules": ["python/3.12.4", "scipy-stack"], "setup_problem": None, "limits": [],
+    "setup": {"state": "running", "commands": ["module load python/3.12.4 scipy-stack"],
+              "output": ["$ module load python/3.12.4 scipy-stack"],
+              "started_at": "2026-11-25T10:01:00Z", "finished_at": None, "exit_status": None,
+              "message": ""},
+}
+CLUSTER_TARGET = {
+    **REMOTE_TARGET,
+    "config": {**REMOTE_TARGET["config"],
+               "remote": {**REMOTE_TARGET["config"]["remote"], "runtime": "cluster",
+                          "modules": []}},
+    "image": None, "automation_guard": None, "environment": CLUSTER_ENVIRONMENT,
 }
 SETTINGS = {
     "schema_version": 1, "port": 48211, "engine_image": "registry.example.org/qcw-engine:lab",
@@ -604,8 +634,11 @@ EXAMPLES = [
                    "unavailable_reason": "Docker is not running",
                    "checked_at": "2026-11-25T03:00:05Z", "checking": False, "running": 0,
                    "queued": 3, "connection": None, "image": None,
-                   "automation_guard": None}),
+                   "automation_guard": None, "environment": None}),
     ("TargetOut", REMOTE_TARGET),
+    ("TargetOut", CLUSTER_TARGET),
+    ("JobScriptOut", {"job_id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+                      "text": "#!/bin/bash\nmodule load python/3.12.4\n"}),
     ("TargetPatch", {"max_concurrent": 2, "cpus_per_job": None, "gpu_devices": None,
                      "run_windows": ["daily 20:00-07:00"], "min_free_disk_mb": None,
                      "gpu_memory_gb": 3.0, "engine": None, "remote": None,

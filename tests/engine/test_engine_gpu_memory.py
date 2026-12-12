@@ -18,12 +18,13 @@ from pathlib import Path
 
 import pytest
 
-from qchem_workbench.core.bundle import OUTPUT_DIR, RESULT_FILE, EngineImage, JobBundle
+from qchem_workbench.core.bundle import OUTPUT_DIR, RESULT_FILE, JobBundle
 from qchem_workbench.core.calculation import CalculationRequest, Task, resolve
 from qchem_workbench.core.gpu_memory import GPU_MEMORY_VAR
 from qchem_workbench.core.ids import new_id
 from qchem_workbench.core.molecule import Molecule
 
+from .conftest import runs_in
 from .test_engine_excited_gpu import PYRIDINE
 
 pytestmark = pytest.mark.gpu
@@ -53,8 +54,7 @@ def _run(tmp_path: Path, molecule: Molecule, share: str | None, **request) -> tu
     bundle = JobBundle(
         job_id=new_id(), created_at=datetime.now(UTC), molecule=molecule,
         calculation=resolve(CalculationRequest(device="gpu", **request)),
-        image=EngineImage(reference=os.environ["QCW_IMAGE_REFERENCE"],
-                          digest=os.environ["QCW_IMAGE_DIGEST"]))
+        **runs_in())
     directory = tmp_path / bundle.job_id
     bundle.write(directory)
     env = {k: v for k, v in os.environ.items() if k != GPU_MEMORY_VAR}

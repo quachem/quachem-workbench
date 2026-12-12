@@ -38,6 +38,9 @@ class MethodSpec:
     # result records as dispersion_hartree. Validation tier A0 removes it before comparing with
     # references that lack it, and the engine tests check it is recorded.
     has_dispersion: bool = False
+    # The engine patch (core/patches.py) the method needs on the GPU, or None. Without its
+    # record the method runs on the CPU (gpu_enabled_with).
+    gpu_patch: str | None = None
     has_dispersion_source: str = ""
     # True when methods_template already says which effective core potentials the method uses,
     # so the methods paragraph does not add a sentence about them.
@@ -64,6 +67,7 @@ METHODS: dict[str, MethodSpec] = {
         "(Grimme et al., J. Chem. Phys. 2021, 154, 064103; PySCF dft3c)",
         density_fitting_provisional=False,
         gpu_enabled=True,
+        gpu_patch="gpu4pyscf-3c-gcp",
         gpu_source="GPU4PySCF 1.9.2 raises 'Only wb97x-3c is supported' for r2SCAN-3c "
         f"({PROBE}); the engine image backports pyscf/gpu4pyscf#1032, which adds its D4 "
         "dispersion and gCP correction (docs/decisions.md). On water and aspirin the GPU and "
@@ -387,3 +391,15 @@ def uv_vis_method_name(text: str) -> tuple[str, str | None]:
     raise UnknownMethodError(
         f"unknown UV-Vis method {text!r}; available methods: {', '.join(sorted(UV_VIS_METHODS))}"
     )
+
+
+def gpu_enabled_with(spec: MethodSpec, patch_names) -> bool:
+    """Whether the method runs on the GPU with the engine patches whose names are given: it is
+    enabled on the GPU, and the patch it needs there, if any, is among them."""
+    return spec.gpu_enabled and (spec.gpu_patch is None or spec.gpu_patch in patch_names)
+
+
+def gpu_patch_missing(spec: MethodSpec) -> str:
+    """Why a method that needs an engine patch on the GPU runs on the CPU without it."""
+    return (f"{spec.display} runs on the GPU only with the engine image's GPU4PySCF patch "
+            f"{spec.gpu_patch}, which the installed GPU4PySCF lacks, so it runs on the CPU")

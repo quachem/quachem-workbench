@@ -595,6 +595,18 @@ def docker_line(entry: ScriptPaperEntry, script_file: str) -> str:
             f"--entrypoint python {entry.result.provenance.image.digest} script/{script_file}")
 
 
+def environment_lines(entry: ScriptPaperEntry, script_file: str) -> list[str]:
+    """The commands that run the script again in the cluster environment that ran the job,
+    from the folder of the download on the cluster."""
+    env = entry.result.provenance.environment
+    lines = [f"module load {' '.join(env.modules)}"] if env.modules else []
+    lines.append(f"source {env.path}/bin/activate" if env.kind == "venv"
+                 else f"conda activate {env.path}")
+    inputs = "QCW_SCRIPT_INPUTS=inputs " if entry.inputs else ""
+    lines.append(f"{inputs}python script/{script_file}")
+    return lines
+
+
 def _script_readme(entry: ScriptPaperEntry, described: dict[str, str], log_note: str | None,
                    script_file: str) -> str:
     r = entry.result
@@ -611,16 +623,23 @@ def _script_readme(entry: ScriptPaperEntry, described: dict[str, str], log_note:
     citations = script_citations(r)
     if citations:
         lines += ["", "References", "", _references(citations)]
-    lines += ["", "To run the script again in the same engine image, run this line in this "
-              "folder:", "", docker_line(entry, script_file), "",
-              f"{image.digest} is the ID of the engine image that ran the job ({image.reference})"
-              "; docker run finds the image by that ID when it is on this computer. The script "
-              + ("reads structure.xyz and the files in inputs/ from this folder"
-                 if entry.structure_xyz is not None and entry.inputs else
-                 "reads structure.xyz from this folder" if entry.structure_xyz is not None else
-                 "reads the files in inputs/" if entry.inputs else "runs in this folder")
-              + ", prints the values it reports and writes its files into this folder.",
-              "", "Files:", ""]
+    reads = ("reads structure.xyz and the files in inputs/ from this folder"
+             if entry.structure_xyz is not None and entry.inputs else
+             "reads structure.xyz from this folder" if entry.structure_xyz is not None else
+             "reads the files in inputs/" if entry.inputs else "runs in this folder")
+    if image is not None:
+        lines += ["", "To run the script again in the same engine image, run this line in this "
+                  "folder:", "", docker_line(entry, script_file), "",
+                  f"{image.digest} is the ID of the engine image that ran the job "
+                  f"({image.reference}); docker run finds the image by that ID when it is on this "
+                  f"computer. The script {reads}, prints the values it reports and writes its "
+                  "files into this folder.", "", "Files:", ""]
+    else:
+        lines += ["", "To run the script again in the same environment on the cluster, run these "
+                  "lines in this folder there:", "", *environment_lines(entry, script_file), "",
+                  f"The job ran in {r.provenance.environment.describe()}. The script {reads}, "
+                  "prints the values it reports and writes its files into this folder.", "",
+                  "Files:", ""]
     lines += [f"{name}: {text}" for name, text in sorted(described.items())]
     return "\n".join(lines) + "\n"
 

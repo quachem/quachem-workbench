@@ -49,7 +49,10 @@ JobFailureReason = Literal[
     # Plan 3: remote targets. The scheduler's reasons are read from sacct or scontrol.
     "scheduler_time_limit", "scheduler_out_of_memory", "scheduler_node_failure",
     "scheduler_preempted", "scheduler_deadline", "scheduler_failed",
-    "remote_record_missing", "remote_process_vanished"]
+    "remote_record_missing", "remote_process_vanished",
+    # A target that runs the cluster's own software (remote/jobscript.py, ENV_EXIT_CODES).
+    "environment_module_missing", "environment_missing", "runner_files_damaged",
+    "environment_packages_missing", "environment_too_old"]
 
 
 class JobFailure(BaseModel):

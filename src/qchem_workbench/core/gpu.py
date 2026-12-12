@@ -11,7 +11,7 @@ from typing import Literal
 from pydantic import ValidationError
 
 from .calculation import ResolvedCalculation, Task
-from .methods import METHODS, UV_VIS_METHODS, UvVisMethod
+from .methods import METHODS, UV_VIS_METHODS, UvVisMethod, gpu_enabled_with
 from .patches import has_libxc_host_memory_patch
 from .result import EnginePatch, GpuInfo
 from .script import ScriptJob
@@ -113,20 +113,25 @@ def uv_vis_step_wants_gpu(calc: ResolvedCalculation) -> bool:
     return device == "gpu" or (device == "auto" and uv_vis_gpu_enabled(method, solvated))
 
 
-def calculation_wants_gpu(calc: ResolvedCalculation) -> bool:
+def calculation_wants_gpu(calc: ResolvedCalculation, patch_names=None) -> bool:
     """True when the runner probes or uses the GPU for this calculation (runner/run.py,
     _needs_probe): the GPU was requested (the probe explains a refusal), the device is auto and
     the method is enabled on the GPU, the method has no CPU gradients for the task (the probe
-    explains the refusal), or the UV-Vis step may run on the GPU."""
+    explains the refusal), or the UV-Vis step may run on the GPU. patch_names: the engine
+    patches the target's engine has (None: the engine image's, which has every patch), so an
+    auto job whose method needs a missing patch on the GPU does not ask for one."""
     device, spec = calc.value("device"), METHODS[calc.value("method")]
-    return (device == "gpu" or (device == "auto" and spec.gpu_enabled)
+    enabled = (spec.gpu_enabled if patch_names is None
+               else gpu_enabled_with(spec, patch_names))
+    return (device == "gpu" or (device == "auto" and enabled)
             or (calc.task != Task.SINGLE_POINT and not spec.cpu_gradients)
             or uv_vis_step_wants_gpu(calc))
 
 
-def job_wants_gpu(calculation: ResolvedCalculation | None, script: ScriptJob | None) -> bool:
+def job_wants_gpu(calculation: ResolvedCalculation | None, script: ScriptJob | None,
+                  patch_names=None) -> bool:
     """True when the job uses the GPU: a script job that asked for the GPU, or a calculation by
     calculation_wants_gpu."""
     if script is not None:
         return script.device == "gpu"
-    return calculation is not None and calculation_wants_gpu(calculation)
+    return calculation is not None and calculation_wants_gpu(calculation, patch_names)

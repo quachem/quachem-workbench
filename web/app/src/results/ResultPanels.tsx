@@ -1,7 +1,7 @@
 // The result of one job: its summary with the chemistry markings, the export for a paper
 // (spec section 2, job 3) and its provenance (spec section 4).
 import { Download } from "lucide-react";
-import type { JobOut, ResultOut } from "../api/types";
+import type { JobOut, Provenance, ResultOut } from "../api/types";
 import { Facts, Hint } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
 import { CopyBlock } from "../ui/CopyBlock";
@@ -189,6 +189,29 @@ function EditHistoryFacts({ edit, jobCharge }: { edit: EditHistory; jobCharge: n
   );
 }
 
+/** Where a result ran: the engine image and its digest, or the cluster's own environment. */
+export function RunsIn({ p }: { p: Pick<Provenance, "image" | "environment" | "engine_variant"> }) {
+  if (p.image) {
+    return <><dt>Container image</dt><dd className="mono">{p.image.reference} ({p.image.digest}){p.engine_variant ? `, ${p.engine_variant} variant` : ""}</dd></>;
+  }
+  const env = p.environment;
+  if (!env) return null;
+  return (
+    <>
+      <dt>Cluster software</dt>
+      <dd>
+        <span className="mono break-all">{env.path}</span> ({env.kind}){env.python_version ? `, Python ${env.python_version}` : ""}
+        {env.modules.length > 0 && <span className="block">Modules: <span className="mono">{env.modules.join(" ")}</span></span>}
+        {env.python && <span className="block">Interpreter: <span className="mono break-all">{env.python}</span></span>}
+        {Object.keys(env.packages ?? {}).length > 0 && (
+          <details><summary>{Object.keys(env.packages ?? {}).length} packages</summary>
+            <ul className="mono text-xs">{Object.entries(env.packages ?? {}).map(([k, v]) => <li key={k}>{k} {v}</li>)}</ul></details>
+        )}
+      </dd>
+    </>
+  );
+}
+
 export function ProvenancePanel({ job, out, labels = {} }: { job: JobOut; out: ResultOut; labels?: SettingLabels }) {
   const p = out.result.provenance;
   return (
@@ -196,7 +219,7 @@ export function ProvenancePanel({ job, out, labels = {} }: { job: JobOut; out: R
       <Facts>
         <dt>Workbench</dt><dd>{p.workbench_version}</dd>
         <dt>Engine</dt><dd>{Object.entries(p.engine_versions).map(([k, v]) => `${k} ${v}`).join(", ")}</dd>
-        <dt>Container image</dt><dd className="mono">{p.image.reference} ({p.image.digest}){p.engine_variant ? `, ${p.engine_variant} variant` : ""}</dd>
+        <RunsIn p={p} />
         <dt>Device</dt><dd>{p.device ?? "none"}{p.gpu ? `: ${p.gpu.name}, driver ${p.gpu.driver_version}` : ""}{p.gpu_mode === "synchronous" ? ", synchronous kernel launches" : ""}</dd>
         <dt>Target</dt><dd>{p.target}</dd>
         <dt>Route</dt><dd>{p.route === "cli" ? "command line" : "interface"}{p.actor ? `, actor ${p.actor}` : ""}</dd>

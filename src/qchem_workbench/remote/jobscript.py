@@ -5,6 +5,14 @@ workbench can reconcile a job from its folder when the scheduler no longer knows
 when the runner exits 0 (completed result) or 2 (failed calculation), so Slurm reports a job
 that finished as COMPLETED, as the local executor does.
 
+With the cluster runtime the job runs no container: the script loads the target's modules,
+activates its environment, checks the runner's files against their SHA256SUMS and the
+environment against the runner's version floors (runner/envcheck.py), and runs
+`python -m qchem_workbench.runner "$JOB"` with the shipped runner on PYTHONPATH
+(remote/runner_files.py). Each step that fails writes one plain sentence to
+qcw-state/env_error and exits with its own code (ENV_EXIT_CODES), which executors/slurm.py
+turns into the job's failure reason.
+
 With the enroot runtime the job runs `srun --container-image=<sqsh>` through Pyxis. When the
 container fails to start, Pyxis prints an error and runs the command on the node itself
 (docs/evidence/2026-12-03-pyxis-enroot-probes), so the command first checks that /qcw-image in
@@ -16,7 +24,7 @@ from dataclasses import dataclass
 from importlib import resources
 from typing import Literal
 
-from ..core.bundle import OUTPUT_DIR, EngineImage
+from ..core.bundle import OUTPUT_DIR, EngineEnvironment, EngineImage
 from ..core.gpu_memory import GpuMemoryRequest
 from ..executors.base import KIND_LABEL, SCRIPT_ENV, gpu_memory_env, script_docker_isolation
 from ..jobs.targets import SlurmConfig
@@ -28,6 +36,19 @@ VERSION = re.compile(r"^[A-Za-z0-9_.+-]{1,64}$")
 # The exit code of an enroot job that started outside the engine image (executors/slurm.py
 # reports it as a failure of its own).
 NOT_IN_IMAGE_EXIT = 97
+# The exit codes of a cluster-software job whose environment could not run the runner, with the
+# job's failure reason for each (jobs/model.py). 94 and 95 come from runner/envcheck.py.
+MODULE_EXIT, ENVIRONMENT_EXIT, RUNNER_FILES_EXIT = 91, 92, 93
+PACKAGES_EXIT, VERSION_EXIT = 94, 95
+ENV_EXIT_CODES = {
+    MODULE_EXIT: "environment_module_missing",
+    ENVIRONMENT_EXIT: "environment_missing",
+    RUNNER_FILES_EXIT: "runner_files_damaged",
+    PACKAGES_EXIT: "environment_packages_missing",
+    VERSION_EXIT: "environment_too_old",
+}
+# The file in qcw-state/ that holds the sentence about a failed environment step.
+ENV_ERROR_FILE = "env_error"
 
 
 @dataclass(frozen=True)
@@ -37,7 +58,7 @@ class RunSpec:
     cpus: int
     image: EngineImage | None
     engine: Literal["real", "stub"]
-    runtime: Literal["apptainer", "docker", "enroot"]
+    runtime: Literal["apptainer", "docker", "enroot", "cluster"]
     modules: tuple[str, ...] = ()
     isolate_network: bool = True
     gpu: str | None = None  # None, "all", or a device index
@@ -50,10 +71,44 @@ class RunSpec:
     script: bool = False
     # What a GPU job asks of the GPU's memory; None leaves the runner's default.
     gpu_memory: GpuMemoryRequest | None = None
+    # Runtime "cluster": the environment to activate (its path absolute) and the folder of the
+    # shipped runner (remote/runner_files.py).
+    environment: EngineEnvironment | None = None
+    runner_dir: str | None = None
 
     @property
     def no_network(self) -> bool:
         return self.isolate_network or self.script
+
+
+def environment_failure(exit_code: str, bundle_dir) -> tuple[str, str] | None:
+    """(reason, message) for a cluster-software job whose environment step failed with one of
+    ENV_EXIT_CODES, with the sentence the job script wrote to qcw-state/env_error once the
+    folder has been copied back; None for any other exit code."""
+    from pathlib import Path
+
+    try:
+        reason = ENV_EXIT_CODES[int(exit_code)]
+    except (ValueError, KeyError):
+        return None
+    path = Path(bundle_dir) / STATE_DIR / ENV_ERROR_FILE
+    try:
+        message = path.read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        message = ""
+    return reason, message or _ENV_DEFAULT_MESSAGES[reason]
+
+
+_ENV_DEFAULT_MESSAGES = {
+    "environment_module_missing": "The cluster's PySCF could not be loaded: a module in the "
+                                  "target's settings could not be loaded.",
+    "environment_missing": "The target's environment does not exist or could not be activated.",
+    "runner_files_damaged": "The runner's files on the cluster are missing or changed.",
+    "environment_packages_missing": "The cluster's environment lacks a package the runner "
+                                    "needs.",
+    "environment_too_old": "The cluster's Python or a package in its environment is older than "
+                           "the runner needs.",
+}
 
 
 def _plain(value: object, what: str) -> str:
@@ -81,6 +136,13 @@ def _check(spec: RunSpec, slurm: SlurmConfig | None, version: str) -> None:
     if spec.image is not None:
         _plain(spec.image.reference, "image reference")
         _plain(spec.image.digest, "image digest")
+    if spec.engine == "real" and spec.runtime == "cluster":
+        if spec.environment is None or spec.runner_dir is None:
+            raise UnsafeCommand("a cluster-software job needs its environment and runner folder")
+        _plain(spec.environment.path, "environment")
+        _plain(spec.runner_dir, "runner folder")
+        for module in spec.environment.modules:
+            _plain(module, "module")
     if not VERSION.fullmatch(version):
         raise UnsafeCommand(f"version {version!r} is not a plain version string")
     if slurm is not None:
@@ -159,6 +221,82 @@ def _enroot(spec: RunSpec, directory: str) -> list[str]:
     return [*lines, " ".join(parts)]
 
 
+def _cluster(spec: RunSpec, directory: str) -> list[str]:
+    """The lines that run the runner with the host's own Python and PySCF (runtime "cluster").
+    A function holds the steps, so that each failed step returns its own exit code and the
+    script's tail still records it."""
+    env = spec.environment
+    assert env is not None and spec.runner_dir is not None
+    runner = spec.runner_dir
+    modules = " ".join(env.modules)
+    lines = [
+        "# The cluster's own software: no container.",
+        "qcw_env_error() {",
+        f'  printf "%s\\n" "$2" > "$STATE/{ENV_ERROR_FILE}"',
+        '  printf "%s\\n" "$2" >&2',
+        '  return "$1"',
+        "}",
+        "qcw_run() {",
+    ]
+    if env.modules:
+        # A batch shell may start without the module command; the usual init scripts add it.
+        lines += [
+            "  if ! type module >/dev/null 2>&1; then",
+            "    for f in /etc/profile.d/lmod.sh /etc/profile.d/modules.sh "
+            "/usr/share/lmod/lmod/init/bash; do",
+            '      if [ -f "$f" ]; then . "$f"; fi',
+            "    done",
+            "  fi",
+        ]
+        for module in env.modules:
+            lines.append(
+                f"  module load {module} || {{ qcw_env_error {MODULE_EXIT} \"The cluster's "
+                f"PySCF could not be loaded: module {module} could not be loaded.\"; return; }}")
+    if env.kind == "venv":
+        lines += [
+            f"  if [ ! -f {env.path}/bin/activate ]; then qcw_env_error {ENVIRONMENT_EXIT} "
+            f"\"The environment {env.path} does not exist on this node. Set it up again from "
+            f"the target's page, or with qcw targets setup-env.\"; return; fi",
+            f"  . {env.path}/bin/activate || {{ qcw_env_error {ENVIRONMENT_EXIT} \"The "
+            f"environment {env.path} could not be activated.\"; return; }}",
+        ]
+    else:
+        lines += [
+            "  if ! command -v conda >/dev/null 2>&1; then qcw_env_error "
+            f"{ENVIRONMENT_EXIT} \"conda is not available to activate {env.path}. Add the "
+            "module that provides conda to the target's modules.\"; return; fi",
+            '  eval "$(conda shell.posix hook)"',
+            f"  conda activate {env.path} || {{ qcw_env_error {ENVIRONMENT_EXIT} \"The conda "
+            f"environment {env.path} could not be activated.\"; return; }}",
+        ]
+    lines += [
+        "  if ! command -v python >/dev/null 2>&1; then qcw_env_error "
+        f"{ENVIRONMENT_EXIT} \"The environment {env.path} has no python command.\"; "
+        "return; fi",
+        f"  if ! (cd {runner} && sha256sum -c --quiet --status SHA256SUMS) 2>/dev/null; then "
+        f"qcw_env_error {RUNNER_FILES_EXIT} \"The runner's files in {runner} are missing or "
+        "changed. The workbench copies them again at the next submission.\"; return; fi",
+        f"  export PYTHONPATH={runner}${{PYTHONPATH:+:$PYTHONPATH}}",
+        f"  export QCW_ENVIRONMENT_PATH={env.path} QCW_ENVIRONMENT_KIND={env.kind} "
+        f'QCW_ENVIRONMENT_MODULES="{modules}"',
+        f"  export OMP_NUM_THREADS={spec.cpus} MKL_NUM_THREADS={spec.cpus} "
+        f"OPENBLAS_NUM_THREADS={spec.cpus}",
+        '  export CUPY_CACHE_DIR="$JOB/cupy-cache"',
+    ]
+    if spec.gpu is not None and spec.gpu != "all":
+        lines.append(f"  export CUDA_VISIBLE_DEVICES={spec.gpu}")
+    if spec.gpu is not None:
+        lines.append("  export QCW_GPU_ASSIGNED=1")
+        lines += [f"  export {item}" for item in gpu_memory_env(spec.gpu_memory)]
+    lines += [
+        f'  python -m qchem_workbench.runner.envcheck "$STATE/{ENV_ERROR_FILE}" || return',
+        '  python -m qchem_workbench.runner "$JOB"',
+        "}",
+        "qcw_run",
+    ]
+    return lines
+
+
 def _docker(spec: RunSpec, directory: str) -> str:
     assert spec.image is not None
     parts = ["docker", "run", "--rm", "--name", job_name(spec.job_id),
@@ -192,8 +330,11 @@ def _body(spec: RunSpec, *, slurm: bool) -> list[str]:
         lines.append('echo "${SLURM_JOB_ID:-}" > "$STATE/slurm_job_id"')
     lines.append(f'{STAMP} > "$STATE/started_at"')
     if real:
-        lines += [f"module load {m}" for m in spec.modules]
-        if spec.runtime == "apptainer":
+        if spec.runtime != "cluster":
+            lines += [f"module load {m}" for m in spec.modules]
+        if spec.runtime == "cluster":
+            lines += _cluster(spec, directory)
+        elif spec.runtime == "apptainer":
             lines.append(_apptainer(spec, directory))
         elif spec.runtime == "enroot":
             lines += _enroot(spec, directory)

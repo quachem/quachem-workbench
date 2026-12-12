@@ -49,12 +49,12 @@ describe("the remote-target form", () => {
     expect(DELAYED_HANDOVER_CAVEATS.at_start).toContain("must be on, awake and running the workbench");
   });
 
-  it("builds the target settings the service takes", () => {
+  it("builds the target settings the service takes, with the cluster's own software by default", () => {
     const config = toConfig({ ...emptyRemote("slurm"), name: "hpc", host: "hpc.example.org", username: "clg_x",
-      remote_root: "/home/clg_x/qcw", partition: "compute", modules: "apptainer/1.4.5", delayed_handover: "at_start" });
-    expect([config.kind, config.cpus_per_job, config.remote?.runtime, config.remote?.modules,
+      remote_root: "/home/clg_x/qcw", partition: "compute", modules: "python/3.12.4 scipy-stack", delayed_handover: "at_start" });
+    expect([config.kind, config.cpus_per_job, config.remote?.runtime, config.remote?.modules, config.remote?.environment,
       config.remote?.slurm?.partition, config.remote?.slurm?.delayed_handover]).toEqual(
-      ["slurm", 8, "apptainer", ["apptainer/1.4.5"], "compute", "at_start"]);
+      ["slurm", 8, "cluster", ["python/3.12.4", "scipy-stack"], null, "compute", "at_start"]);
   });
 
   it("asks for 16G per job unless the memory is changed or left empty", () => {
@@ -70,15 +70,19 @@ describe("the remote-target form", () => {
       "Write the memory per job as sbatch --mem does, for example 16G, or leave it empty."]);
   });
 
-  it("offers Apptainer and Pyxis with enroot for a Slurm target and sends the choice", async () => {
+  it("offers the cluster's own software first and the engine image with Apptainer or Pyxis for a Slurm target", async () => {
     const api = new MockWorkbench();
     const create = vi.spyOn(api, "createTarget");
     const user = userEvent.setup();
     render(<ApiProvider api={api}><QueryClientProvider client={new QueryClient()}>
       <AddRemoteTarget framed /></QueryClientProvider></ApiProvider>);
-    const runtime = screen.getByRole("group", { name: "Container runtime" });
-    expect(within(runtime).getAllByRole("radio").map((r) => r.closest("label")?.textContent?.split("For a")[0]))
-      .toEqual(["Apptainer", "Pyxis and enroot"]);
+    const runtime = screen.getByRole("group", { name: "How jobs run" });
+    const radios = within(runtime).getAllByRole("radio");
+    expect(radios.map((r) => r.closest("label")?.textContent?.split(/Jobs load|For a/)[0])).toEqual([
+      "The cluster's own software (recommended)",
+      "Use the Quachem engine image (needs Apptainer or enroot), with Apptainer",
+      "Use the Quachem engine image, with Pyxis and enroot"]);
+    expect((radios[0] as HTMLInputElement).checked).toBe(true);
     await user.click(within(runtime).getByRole("radio", { name: /Pyxis and enroot/ }));
     await user.type(screen.getByLabelText("Name"), "pyxis");
     await user.type(screen.getByLabelText("Host"), "login.example.org");
@@ -95,6 +99,8 @@ describe("the remote-target form", () => {
     const user = userEvent.setup();
     render(<ApiProvider api={api}><QueryClientProvider client={new QueryClient()}>
       <AddRemoteTarget framed /></QueryClientProvider></ApiProvider>);
+    expect(screen.queryByRole("group", { name: "Engine image" })).toBeNull();
+    await user.click(screen.getByRole("radio", { name: /with Apptainer/ }));
     const image = screen.getByRole("group", { name: "Engine image" });
     expect(within(image).getAllByRole("radio").map((r) => (r as HTMLInputElement).checked)).toEqual([true, false, false, false, false]);
     await user.click(within(image).getByRole("radio", { name: /CPU with add-ons/ }));
@@ -107,14 +113,15 @@ describe("the remote-target form", () => {
     expect(create.mock.calls[0]?.[0].remote?.image_variant).toBe("cpu-full");
   });
 
-  it("offers Docker and Apptainer for a workstation", async () => {
+  it("offers the workstation's own software, Docker and Apptainer for a workstation", async () => {
     const user = userEvent.setup();
     render(<ApiProvider api={new MockWorkbench()}><QueryClientProvider client={new QueryClient()}>
       <AddRemoteTarget framed /></QueryClientProvider></ApiProvider>);
     await user.click(screen.getByRole("radio", { name: "Linux workstation over SSH" }));
-    const runtime = screen.getByRole("group", { name: "Container runtime" });
-    expect(within(runtime).getAllByRole("radio").map((r) => r.closest("label")?.textContent))
-      .toEqual(["Docker", "Apptainer"]);
+    const runtime = screen.getByRole("group", { name: "How jobs run" });
+    expect(within(runtime).getAllByRole("radio").map((r) => r.closest("label")?.textContent?.split("Jobs load")[0]))
+      .toEqual(["The workstation's own Python and PySCF", "The Quachem engine image with Docker",
+        "The Quachem engine image with Apptainer"]);
   });
 });
 

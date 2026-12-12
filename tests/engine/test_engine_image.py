@@ -14,6 +14,9 @@ from packaging.markers import Marker
 from .elf_calls import x86_64_calls_to
 
 ENGINE = Path(__file__).parents[2] / "container" / "engine"
+if not Path("/opt/qcw/variant").is_file():
+    pytest.skip("checks the engine image, and these tests run outside it",
+                allow_module_level=True)
 # The image's variant (cpu, gpu, cpu-full or gpu-full), which the Dockerfile writes. A full image
 # is its plain image (BASE) with the QM/MM and Materials add-on layers.
 VARIANT = Path("/opt/qcw/variant").read_text(encoding="utf-8").strip()
@@ -260,10 +263,11 @@ def test_the_image_keeps_libxc_licence_and_the_patches_applied_to_its_sources():
         "e99235ecd9c6fb19d8de9d105de7dfc588135441d637e5eb9210fe15d838feda")
 
 
-def test_the_image_records_the_patches_of_the_layers_it_holds():
+def test_the_image_records_the_build_time_patches_of_the_layers_it_holds():
+    # The PySCF Krylov fix is applied by the runner at run time (runner/runtime_patches.py).
     assert [e["name"] for e in _record()["patches"]] == {
-        "cpu": ["pyscf-krylov-per-rhs-lindep"],
-        "gpu": ["libxc-host-memory", "pyscf-krylov-per-rhs-lindep", "gpu4pyscf-3c-gcp"],
+        "cpu": [],
+        "gpu": ["libxc-host-memory", "gpu4pyscf-3c-gcp"],
     }[BASE]
 
 

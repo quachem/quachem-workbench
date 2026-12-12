@@ -1,5 +1,6 @@
-PySCF per-root Krylov fallback patch, applied by container/engine/Dockerfile to the installed
-pyscf 2.15.1 wheel.
+PySCF per-root Krylov fallback patch. The job runner applies its two hunks inside
+_per_rhs_refine at run time (src/qchem_workbench/runner/runtime_patches.py), in the engine image
+and on a cluster's own PySCF 2.15.1; the file is kept as the reviewed form of the change.
 
 What it fixes: pyscf.lib.krylov falls back to _per_rhs_refine when the shared subspace of a
 multi-root solve leaves a residual above the tolerance. The CPU CPHF solve of every analytic
@@ -23,13 +24,14 @@ pyscf 2.15.1 wheel installs. PySCF master at df3ecc07f1e47677a727a262bded78c18b3
 Reported: https://github.com/pyscf/pyscf/issues/3688, with the fix in
 https://github.com/pyscf/pyscf/pull/3689.
 
-Remove it when: a PySCF release that guards this solve is pinned in
-container/engine/requirements.lock and the engine tests pass without the patch. Then delete
-this file, the PySCF patch step of the Dockerfile and its entry in the patch record.
+Remove it when: a PySCF release that guards this solve is the oldest the runner supports and
+the engine tests pass without the patch. Then delete this file and runner/runtime_patches.py's
+Krylov patch.
 
 Licence: PySCF is under the Apache License 2.0. This patch modifies one of its files and is
-distributed under the same licence. As section 4(b) of the licence requires, the patch adds a
-notice to the modified file that states the change.
+distributed under the same licence. The runner changes only the function in memory and leaves
+the installed file as it is; the notice hunk below applies only when the patch is applied to the
+file itself, as the engine image did before 0.8.0.
 
 --- a/pyscf/lib/linalg_helper.py
 +++ b/pyscf/lib/linalg_helper.py

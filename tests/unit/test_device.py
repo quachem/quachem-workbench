@@ -8,7 +8,7 @@ import pytest
 
 from qchem_workbench.core.calculation import CalculationRequest, Task, resolve
 from qchem_workbench.core.methods import METHODS, UV_VIS_METHODS
-from qchem_workbench.core.result import GpuInfo
+from qchem_workbench.core.result import EnginePatch, GpuInfo
 from qchem_workbench.runner.device import (
     DeviceChoice,
     JobDevices,
@@ -47,13 +47,19 @@ def test_auto_uses_synchronous_launches_without_concurrent_managed_access():
     assert choice.device == "gpu" and choice.gpu_mode == "synchronous"
 
 
-def test_auto_uses_the_gpu_for_r2scan3c():
-    choice = choose_device("auto", METHODS["r2scan-3c"], A100_LINUX, OPT)
+# The engine image's record of its GPU4PySCF 3c patch, which r2SCAN-3c needs on the GPU.
+GCP_PATCH = EnginePatch(name="gpu4pyscf-3c-gcp", sha256="a" * 64, source_commit="c",
+                        libxc_commit=None)
+
+
+def test_auto_uses_the_gpu_for_r2scan3c_with_the_gcp_patch():
+    choice = choose_device("auto", METHODS["r2scan-3c"], A100_LINUX, OPT, patches=(GCP_PATCH,))
     assert choice.device == "gpu" and choice.gpu_mode == "normal"
 
 
-def test_explicit_gpu_request_for_r2scan3c_uses_the_gpu():
-    assert choose_device("gpu", METHODS["r2scan-3c"], A100_LINUX, SP).device == "gpu"
+def test_explicit_gpu_request_for_r2scan3c_uses_the_gpu_with_the_gcp_patch():
+    assert choose_device("gpu", METHODS["r2scan-3c"], A100_LINUX, SP,
+                         patches=(GCP_PATCH,)).device == "gpu"
 
 
 def test_auto_uses_the_cpu_for_a_method_not_enabled_on_the_gpu_and_says_why():
