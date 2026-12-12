@@ -168,6 +168,9 @@ class SubspaceRecord:
     # Roots the engine dropped while the projected A + B had no eigenvalue below
     # -A_PLUS_B_TOLERANCE: zero modes of a linearly dependent trial space, not an instability.
     zero_modes: int = 0
+    # The lowest placeholder energy (hartree) that _padded put in for a lost zero mode, or None.
+    # A reported root at or above it is not a real root (run_excitations).
+    placeholder: float | None = None
 
 
 class UnstableReference(Exception):
@@ -214,6 +217,12 @@ def failed_operation(exc: Exception) -> str:
     return "linear-algebra operation"
 
 
+# The energy (hartree) of a root that a dependent trial space lost and _padded put back: about
+# 27 keV, above any excitation a TD step computes in every symmetry sector, so real_eig, which
+# sorts the roots of all sectors together, places it after every real root.
+PLACEHOLDER_ROOT = 1e3
+
+
 def _padded(omega, x, y, nroots: int):
     """The first nroots roots, with the roots a dependent trial space lost put back last.
     real_eig asks each symmetry sector for all of its roots and stores them in a slice of
@@ -224,8 +233,7 @@ def _padded(omega, x, y, nroots: int):
     if missing <= 0:
         return omega[:nroots], x[:, :nroots], y[:, :nroots]
     xp = sys.modules["cupy"] if type(omega).__module__.startswith("cupy") else np
-    top = float(omega.max()) if len(omega) else 1.0
-    fill = xp.asarray([2 * top + 1] * missing, dtype=omega.dtype)
+    fill = xp.asarray([PLACEHOLDER_ROOT] * missing, dtype=omega.dtype)
     zeros = xp.zeros((x.shape[0], missing), dtype=x.dtype)
     return (xp.concatenate([omega, fill]), xp.concatenate([x, zeros], axis=1),
             xp.concatenate([y, zeros], axis=1))
@@ -292,7 +300,12 @@ def watch_subspace_solver(module):
                 # No negative direction of A + B: the dropped roots are zero modes of a
                 # linearly dependent trial space, and the positive roots stand.
                 record.zero_modes += m - len(omega)
-                return _padded(omega, x, y, nroots)
+                padded = _padded(omega, x, y, nroots)
+                if len(padded[0]) > len(omega):
+                    fill = float(padded[0][len(omega)])
+                    record.placeholder = (fill if record.placeholder is None
+                                          else min(record.placeholder, fill))
+                return padded
             record.dropped = max(record.dropped, m - len(omega))
             raise UnstableReference(f"the subspace solve dropped {m - len(omega)} root(s)")
         return omega[:nroots], x[:, :nroots], y[:, :nroots]
@@ -353,6 +366,12 @@ def run_excitations(mf, step: dict[str, ResolvedSetting], *, spin: Spin, nstates
                 raise _instability(spin, record) from exc
         if record.failure is not None or record.dropped:
             raise _instability(spin, record)
+        if record.placeholder is not None and np.any(to_numpy(td.e) >= record.placeholder):
+            # A placeholder of a lost zero mode reached the reported roots (_padded): the
+            # dependent trial space left fewer real roots than the states requested.
+            raise RuntimeError(f"the {spin} TD calculation found fewer real roots than the "
+                               f"{nstates} states requested: its trial space became linearly "
+                               "dependent")
         if record.calls == 0:
             # GPU4PySCF's CasidaTDDFT, used for functionals without exact exchange, solves
             # for ω² without this function (gpu4pyscf/tdscf/rks.py); no offered method uses it.

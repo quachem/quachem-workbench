@@ -298,7 +298,7 @@ def test_a_dropped_zero_mode_in_a_symmetry_sector_returns_every_root_the_sector_
     with watch_subspace_solver(module) as record:
         omega, x, y = module.TDDFT_subspace_eigen_solver(SUBSPACE, B_ZERO_PLUS, None, None, 4)
     assert omega.shape == (4,) and x.shape == (4, 4) and y.shape == (4, 4)
-    assert np.allclose(omega[:3], [0.2, 0.3, 0.4]) and omega[3] > omega[2]
+    assert np.allclose(omega, [0.2, 0.3, 0.4, 1000.0])
     assert not np.any(x[:, 3]) and not np.any(y[:, 3])
     assert record.zero_modes == 1
 
@@ -470,6 +470,36 @@ def _run_with(monkeypatch, td, module=None, approximation="tddft", spin="singlet
     monkeypatch.setattr(excited, "lr_eig_module", lambda device: module)
     return excited.run_excitations(None, _step(approximation=approximation), spin=spin,
                                    nstates=2, device="cpu")
+
+
+class _SectorTd(_FakeTd):
+    """A TD object whose kernel solves one symmetry sector for all 4 of its roots, as real_eig
+    does with symmetry, while the trial space has a zero mode, and then reports the energies
+    `e` with zero vectors for the states whose energy is a placeholder of the solve."""
+
+    def kernel(self):
+        omega, _, _ = self.module.TDDFT_subspace_eigen_solver(SUBSPACE, B_ZERO_PLUS, None,
+                                                               None, 4)
+        self.placeholders = [w for w in omega[3:]]
+        self.e = np.array(self.energies)
+        self.converged = np.ones(len(self.e), dtype=bool)
+        zero = (np.zeros((2, 2)), np.zeros((2, 2)))
+        self.xy = [zero if e in self.placeholders else (np.ones((2, 2)), np.zeros((2, 2)))
+                   for e in self.e]
+
+
+def test_a_lost_zero_mode_leaves_only_real_roots_in_the_reported_states(monkeypatch):
+    module = _FakeLrEig(omega2=(0.0, 0.04, 0.09, 0.16))
+    e, f, dip, xy, conv, eps = _run_with(monkeypatch, _SectorTd(module, e=(0.2, 0.3)), module)
+    assert np.allclose(e, [0.2, 0.3]) and all(np.any(x) for x, _ in xy)
+
+
+def test_a_placeholder_root_reaching_the_reported_states_is_a_clear_engine_error(monkeypatch):
+    # The zero mode's placeholder is 1000 hartree, above every real root; a solve that reports
+    # it has fewer real roots than the states requested.
+    module = _FakeLrEig(omega2=(0.0, 0.04, 0.09, 0.16))
+    with pytest.raises(RuntimeError, match="fewer real roots than the 2 states requested"):
+        _run_with(monkeypatch, _SectorTd(module, e=(0.4, 1000.0)), module)
 
 
 def _unstable_run(monkeypatch, module, spin="singlet", **td):
