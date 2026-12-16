@@ -197,8 +197,15 @@ def set_target(
                                       "targets setup-env makes")] = False,
     environment_kind: Annotated[str | None, typer.Option(
         "--environment-kind", help="venv or conda, the kind of --environment")] = None,
+    setup: Annotated[str | None, typer.Option(
+        "--setup", help="With runtime cluster: how qcw targets setup-env makes ~/quachem/env. "
+                        "cluster uses the cluster's python module and packages; uv installs "
+                        "uv, its own Python and the engine image's locked packages from the "
+                        "internet")] = None,
     actor: ActorOption = None, as_json: JsonOption = False,
 ) -> None:
+    if setup not in (None, "cluster", "uv"):
+        fail("--setup is cluster or uv", EXIT_INPUT, as_json)
     if module and no_modules:
         fail("give --module or --no-modules, not both", EXIT_INPUT, as_json)
     if environment is not None and managed_environment:
@@ -214,6 +221,8 @@ def set_target(
         remote_changes["environment"] = environment
     if environment_kind is not None:
         remote_changes["environment_kind"] = environment_kind
+    if setup is not None:
+        remote_changes["setup"] = setup
     if cpus_per_job is not None and all_cpus:
         fail("give --cpus-per-job or --all-cpus, not both", EXIT_INPUT, as_json)
     if gpu_devices is not None and all_gpus:
@@ -226,7 +235,7 @@ def set_target(
         fail("give --mem or --no-mem, not both", EXIT_INPUT, as_json)
     if (mem is not None or no_mem or remote_changes) and remote_file is not None:
         fail("give --remote-file alone, or the remote options (--mem, --runtime, --module, "
-             "--environment), not both", EXIT_INPUT, as_json)
+             "--environment, --setup), not both", EXIT_INPUT, as_json)
     body: dict = {"clear": []}
     if max_concurrent is not None:
         body["max_concurrent"] = max_concurrent

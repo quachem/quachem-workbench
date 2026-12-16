@@ -52,6 +52,7 @@ IMAGE_DIGEST_VAR = "QCW_IMAGE_DIGEST"
 ENVIRONMENT_PATH_VAR = "QCW_ENVIRONMENT_PATH"
 ENVIRONMENT_KIND_VAR = "QCW_ENVIRONMENT_KIND"
 ENVIRONMENT_MODULES_VAR = "QCW_ENVIRONMENT_MODULES"
+ENVIRONMENT_SETUP_VAR = "QCW_ENVIRONMENT_SETUP"
 
 # The engine image installs GPU4PySCF and CuPy as gpu4pyscf-cuda12x and cupy-cuda12x from
 # PyPI; a cluster's wheel collection names them gpu4pyscf and cupy.
@@ -110,7 +111,7 @@ def runs_in_from_environment() -> EngineImage | EngineEnvironment:
     kind = os.environ.get(ENVIRONMENT_KIND_VAR) or "venv"
     return EngineEnvironment(
         modules=tuple(os.environ.get(ENVIRONMENT_MODULES_VAR, "").split()), path=path,
-        kind=kind, python=sys.executable, python_version=platform.python_version(),
+        kind=kind, setup=os.environ.get(ENVIRONMENT_SETUP_VAR) or None, python=sys.executable, python_version=platform.python_version(),
         packages=installed_packages())
 
 

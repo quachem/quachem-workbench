@@ -30,19 +30,45 @@ MANIFEST = "SHA256SUMS"
 RUNNER_FOLDER = "quachem/runner"  # relative to the home folder
 SHIP_TIMEOUT_SECONDS = 180.0  # provisional
 _PACKAGES = (("qchem_workbench", "core"), ("qchem_workbench", "runner"), ("qcw_script",))
+# The engine image's core locks, which the uv setup installs with their hashes checked
+# (remote/environment.py). They travel in the runner's folder, under locks/, so SHA256SUMS
+# covers them. A wheel carries them in qchem_workbench/engine_locks (pyproject.toml); a checkout
+# keeps them in container/engine, their one source.
+LOCKS = ("build.lock", "requirements.lock")
+LOCK_FOLDER = "locks"
 
 
 def runner_dir(home: str, version: str = __version__) -> str:
     return f"{home}/{RUNNER_FOLDER}/{version}"
 
 
-def runner_files(src: Path | None = None) -> dict[str, bytes]:
-    """The runner's files by their path relative to the folder on PYTHONPATH."""
-    if src is None:
-        import qchem_workbench
+def lock_path(home: str, lock: str, version: str = __version__) -> str:
+    """Where a lock file is on the target, once the runner is there."""
+    return f"{runner_dir(home, version)}/{LOCK_FOLDER}/{lock}"
 
-        src = Path(qchem_workbench.__file__).resolve().parent.parent
+
+def _source() -> Path:
+    import qchem_workbench
+
+    return Path(qchem_workbench.__file__).resolve().parent.parent
+
+
+def engine_locks(src: Path | None = None) -> dict[str, bytes]:
+    """The engine image's lock files by name, from the wheel or from the checkout."""
+    src = _source() if src is None else src
+    for folder in (src / "qchem_workbench" / "engine_locks", src.parent / "container" / "engine"):
+        if all((folder / name).is_file() for name in LOCKS):
+            return {name: (folder / name).read_bytes() for name in LOCKS}
+    raise FileNotFoundError(f"the engine image's lock files ({', '.join(LOCKS)}) are not in "
+                            "this installation")
+
+
+def runner_files(src: Path | None = None) -> dict[str, bytes]:
+    """The runner's files by their path relative to the folder on PYTHONPATH, with the engine
+    image's lock files under locks/."""
+    src = _source() if src is None else src
     files = {"qchem_workbench/__init__.py": (src / "qchem_workbench" / "__init__.py").read_bytes()}
+    files |= {f"{LOCK_FOLDER}/{name}": data for name, data in engine_locks(src).items()}
     for parts in _PACKAGES:
         folder = src.joinpath(*parts)
         for path in sorted(folder.rglob("*")):

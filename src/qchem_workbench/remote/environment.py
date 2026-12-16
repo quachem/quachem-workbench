@@ -18,6 +18,13 @@ must come as wheels (COMPILED), so nothing is compiled on the cluster; geometric
 basis-set-exchange are pure Python, and pip builds geometric from its source archive.
 EnvironmentService runs those commands over the interactive login in the background and keeps
 their output for the interface and the command line.
+
+A target whose setting setup is "uv" gets other commands (propose_uv_setup): they download a
+pinned uv release and check its SHA-256, let uv put its own Python in ~/quachem/python, and
+install the engine image's core locks (build.lock, requirements.lock, sent with the runner)
+into ~/quachem/env with every hash checked, so the cluster runs the image's PySCF and its
+versions. No module is loaded. The setup needs the login node to reach github.com and
+pypi.org, which the environment check tries, and installs the CPU packages only.
 """
 
 import json
@@ -64,6 +71,22 @@ WHEELS_AWK = 'NR > 2 && NF >= 3 {print "wheel=" $1 "=" $2 "=" $3}'
 DEPENDENCIES = ("numpy", "scipy", "h5py", "pydantic-core")
 # The packages the environment check asks avail_wheels about.
 WHEEL_PACKAGES = CORE_PACKAGES + DEPENDENCIES + WHEELHOUSE_EXTRA + GPU_WHEELHOUSE
+# The uv setup. The release and its SHA-256 per machine, from the release's .sha256 files
+# (https://github.com/astral-sh/uv/releases/tag/0.13.15); uv is MIT or Apache-2.0
+# (docs/decisions.md, "Cluster software on Slurm").
+UV_VERSION = "0.13.15"
+UV_SHA256 = {
+    "x86_64": "0bfe1e1319fcf977189b2cae1e39de6525f9412714a580b5c6d209d03e7dceab",
+    "aarch64": "9c7ffc5ef480251577f6388ef1c09b5d717a61df5b23bdbd03ebf63ee9102767",
+}
+UV_PYTHON = "3.12"  # the engine image's Python; uv picks the newest 3.12 it knows
+QUACHEM_FOLDER = "quachem"  # relative to the home folder
+UV_GLIBC_FLOOR = (2, 17)  # uv's Linux builds, and the manylinux_2_17 wheels of the core lock
+# What the environment check fetches to see whether the login node reaches the uv setup's
+# sources; any HTTP answer counts, so a redirect or a 404 still shows the host is reachable.
+REACH_URLS = {"github": "https://github.com/astral-sh/uv/releases",
+              "pypi": "https://pypi.org/simple/pyscf/"}
+REACH_SECONDS = 8  # provisional
 _PYTHON_MODULE = re.compile(r"^python/(\d+(?:\.\d+)*)$")
 _WORD = re.compile(r"^[A-Za-z0-9_@%+=:,./-]+$")
 
@@ -88,6 +111,16 @@ class EnvironmentFacts:
     packages: dict[str, str] = field(default_factory=dict)
     # Why the environment could not be checked, for example a module that did not load.
     problem: str | None = None
+    # For the uv setup: `uname -m`, the C library's version, the download command (curl or
+    # wget), and whether the login node reached github.com and pypi.org (None: not tried).
+    machine: str | None = None
+    glibc: str | None = None
+    downloader: Literal["curl", "wget"] | None = None
+    reaches_github: bool | None = None
+    reaches_pypi: bool | None = None
+    # The environment's base Python (sys.base_prefix), which shows how ~/quachem/env was made:
+    # under ~/quachem/python by the uv setup, elsewhere from a module or the system's python3.
+    python_base: str | None = None
 
     def to_json(self) -> dict:
         data = asdict(self)
@@ -122,6 +155,27 @@ def _plain(value: str, what: str) -> str:
     return value
 
 
+def _reach_lines() -> list[str]:
+    """The lines that say which download command there is and whether each of REACH_URLS
+    answers, tried at the same time. curl prints 000 when it reaches nothing; wget exits 4 on
+    a network failure and 8 on an HTTP error, which still shows the host answered."""
+    curl = [f"  (printf 'reach_{name}=%s\\n' \"$(curl -s -o /dev/null -w '%{{http_code}}' "
+            f"--max-time {REACH_SECONDS} {url})\") &" for name, url in REACH_URLS.items()]
+    wget = [f"  (wget -q -O /dev/null --timeout={REACH_SECONDS} --tries=1 {url}; "
+            f"printf 'reach_{name}=wget%s\\n' \"$?\") &" for name, url in REACH_URLS.items()]
+    return ["if command -v curl >/dev/null 2>&1; then", "  echo downloader=curl", *curl,
+            "  wait", "elif command -v wget >/dev/null 2>&1; then", "  echo downloader=wget",
+            *wget, "  wait", "fi"]
+
+
+def _reached(value: str | None) -> bool | None:
+    if not value:
+        return None
+    if value.startswith("wget"):
+        return value[4:] in ("0", "8")
+    return value.isdigit() and value != "000"
+
+
 def check_command(config: TargetConfig, home_hint: str | None = None) -> str:
     """The bash login command of the environment check. The environment is the target's
     setting, or ~/quachem/env under the home folder the command finds."""
@@ -135,6 +189,7 @@ def check_command(config: TargetConfig, home_hint: str | None = None) -> str:
     probe = ("import platform, sys\n"
              "from importlib.metadata import PackageNotFoundError, version\n"
              "print('env_python=' + platform.python_version())\n"
+             "print('env_base=' + sys.base_prefix)\n"
              f"for n in '{names}'.split():\n"
              "    try:\n"
              "        print('package=' + n + '=' + version(n))\n"
@@ -156,6 +211,9 @@ def check_command(config: TargetConfig, home_hint: str | None = None) -> str:
         f"awk '{WHEELS_AWK}'; fi",
         "if [ -n \"${PIP_CONFIG_FILE:-}\" ] && grep -qs find-links \"$PIP_CONFIG_FILE\"; then "
         "echo wheelhouse=pip_config; fi",
+        "printf 'machine=%s\\n' \"$(uname -m)\"",
+        "printf 'glibc=%s\\n' \"$(getconf GNU_LIBC_VERSION 2>/dev/null | awk '{print $2}')\"",
+        *_reach_lines(),
         f"printf 'environment=%s\\n' {env_expr}",
         "(",
     ]
@@ -192,7 +250,12 @@ def parse_check(stdout: str, checked_at: datetime) -> EnvironmentFacts:
         if len(parts) == 3 and all(parts):
             wheels.append((parts[0].lower().replace("_", "-"), parts[1], parts[2].lower()))
     system = first("module_system")
+    downloader = first("downloader")
     return EnvironmentFacts(
+        machine=first("machine"), glibc=first("glibc"),
+        downloader=downloader if downloader in ("curl", "wget") else None,
+        reaches_github=_reached(first("reach_github")),
+        reaches_pypi=_reached(first("reach_pypi")), python_base=first("env_base"),
         checked_at=checked_at, home=first("home"),
         module_system=system if system in ("lmod", "environment-modules") else None,
         python_modules=tuple(dict.fromkeys(values.get("python_module", []))),
@@ -254,6 +317,7 @@ class SetupPlan:
     gpu: bool
     # Why no commands can be proposed (no Python 3.12 or later); None otherwise.
     problem: str | None = None
+    setup: Literal["cluster", "uv"] = "cluster"
 
     @property
     def text(self) -> str:
@@ -270,9 +334,11 @@ def wants_gpu(config: TargetConfig, gpus: tuple[str, ...] = ()) -> bool:
 def propose_setup(facts: EnvironmentFacts, config: TargetConfig,
                   gpus: tuple[str, ...] = ()) -> SetupPlan:
     """The setup commands for the target, from the environment check."""
+    gpu = wants_gpu(config, gpus)
+    if config.remote.setup == "uv":
+        return propose_uv_setup(facts, gpu)
     home = facts.home or "$HOME"
     env = managed_environment(home)
-    gpu = wants_gpu(config, gpus)
     modules: tuple[str, ...] = ()
     if facts.module_system is not None and facts.python_modules:
         # The design's setup installs dftd4 from a wheel collection, so the chosen Python must
@@ -317,6 +383,66 @@ def propose_setup(facts: EnvironmentFacts, config: TargetConfig,
     return SetupPlan(modules, env, tuple(commands), facts.wheelhouse, gpu)
 
 
+def propose_uv_setup(facts: EnvironmentFacts, gpu: bool) -> SetupPlan:
+    """The uv setup's commands, or the reason the host cannot take them. The lock files are in
+    the runner's folder, which the workbench copies there before the setup runs."""
+    from .runner_files import lock_path
+
+    home = facts.home or "$HOME"
+    env = managed_environment(home)
+
+    def refused(why: str) -> SetupPlan:
+        return SetupPlan((), env, (), False, gpu, problem=why, setup="uv")
+
+    if gpu:
+        return refused("The uv setup installs the CPU packages only for now. For GPU jobs, use "
+                       "the cluster's packages or an environment of your own.")
+    if facts.machine not in UV_SHA256:
+        return refused(f"The uv setup runs on x86_64 and aarch64 Linux, and this host reports "
+                       f"{facts.machine or 'no machine type'}.")
+    if facts.glibc and version_tuple(facts.glibc)[:2] < UV_GLIBC_FLOOR:
+        return refused(f"The uv setup needs glibc {'.'.join(map(str, UV_GLIBC_FLOOR))} or "
+                       f"later, and this host has {facts.glibc}. Use the cluster's packages.")
+    if facts.downloader is None:
+        return refused("The uv setup downloads uv with curl or wget, and the host has neither.")
+    unreachable = [host for host, reached in (("github.com", facts.reaches_github),
+                                              ("pypi.org", facts.reaches_pypi))
+                   if reached is False]
+    if unreachable:
+        return refused(f"The login node could not reach {' or '.join(unreachable)}, which the "
+                       "uv setup downloads from. Use the cluster's packages, or ask the "
+                       "cluster's support whether the login node can reach them.")
+    folder = f"{home}/{QUACHEM_FOLDER}"
+    archive = f"uv-{facts.machine}-unknown-linux-gnu.tar.gz"
+    url = f"https://github.com/astral-sh/uv/releases/download/{UV_VERSION}/{archive}"
+    fetch = (f"curl -fsSL -o {folder}/bin/{archive} {url}" if facts.downloader == "curl" else
+             f"wget -q -O {folder}/bin/{archive} {url}")
+    uv = f"{folder}/bin/uv"
+    commands = (
+        f"mkdir -p {folder}/bin",
+        fetch,
+        f"echo '{UV_SHA256[facts.machine]}  {folder}/bin/{archive}' | sha256sum -c -",
+        f"tar -xzf {folder}/bin/{archive} -C {folder}/bin --strip-components=1",
+        f"rm {folder}/bin/{archive}",
+        f"export UV_PYTHON_INSTALL_DIR={folder}/python UV_CACHE_DIR={folder}/cache "
+        "UV_NO_CONFIG=1",
+        f"{uv} venv --managed-python --python {UV_PYTHON} --clear {env}",
+        f"{uv} pip install --python {env} --require-hashes --no-deps "
+        f"-r {lock_path(home, 'build.lock')}",
+        f"{uv} pip install --python {env} --require-hashes --no-deps --no-build-isolation "
+        f"-r {lock_path(home, 'requirements.lock')}",
+        f"{uv} cache clean",
+    )
+    return SetupPlan((), env, commands, False, gpu, setup="uv")
+
+
+def made_by_uv(facts: EnvironmentFacts) -> bool:
+    """Whether the checked environment's Python is one the uv setup put in ~/quachem/python."""
+    if not facts.home or not facts.python_base:
+        return False
+    return facts.python_base.startswith(f"{facts.home}/{QUACHEM_FOLDER}/python/")
+
+
 def setup_command(plan: SetupPlan) -> str:
     """The plan's commands as one bash login command that stops at the first failure and
     prints each command before it runs, with standard error in the output."""
@@ -356,13 +482,21 @@ def status(config: TargetConfig, facts: EnvironmentFacts | None,
                                  f"{facts.problem}.", facts, plan)
     if not facts.environment_exists:
         return EnvironmentStatus("not_set_up", f"{env} does not exist yet.", facts, plan)
+    managed = config.remote.environment is None
+    uv = managed and config.remote.setup == "uv"
+    if managed and facts.python_base and made_by_uv(facts) != uv:
+        made, wanted = (("with uv", "the cluster's packages") if not uv else
+                        ("from the cluster's packages", "uv"))
+        return EnvironmentStatus("not_set_up", f"{env} was made {made}. Set it up again to "
+                                 f"use {wanted}.", facts, plan)
     python = version_tuple(facts.python_version or "0")
     lookup = facts.packages.get
     code, message = problems(python=python, lookup=lookup, gpu=wants_gpu(config, gpus))
     if code:
         return EnvironmentStatus("problem", message, facts, plan)
     gpu4pyscf = lookup("gpu4pyscf") or lookup("gpu4pyscf-cuda12x")
-    text = f"Ready: cluster software, PySCF {lookup('pyscf')}"
+    text = (f"Ready: uv environment, Python {facts.python_version}, PySCF {lookup('pyscf')}"
+            if uv else f"Ready: cluster software, PySCF {lookup('pyscf')}")
     if gpu4pyscf:
         text += f", GPU4PySCF {gpu4pyscf}"
     return EnvironmentStatus("ready", text + ".", facts, plan,
@@ -436,7 +570,9 @@ def environment_reference(hub, name: str) -> EngineEnvironment:
         raise EngineUnavailable(current.message + hint)
     return EngineEnvironment(modules=config.remote.modules,
                              path=environment_path(config, facts.home),
-                             kind=config.remote.environment_kind)
+                             kind=config.remote.environment_kind,
+                             setup=("own" if config.remote.environment is not None
+                                    else config.remote.setup))
 
 
 # Running the check and the setup ---------------------------------------------------------
@@ -552,6 +688,11 @@ class EnvironmentService:
     def _setup(self, name: str, plan: SetupPlan) -> None:
         sink = _Lines(lambda lines: self._update(name, output=lines))
         try:
+            if plan.setup == "uv":
+                # The commands install the lock files that travel with the runner.
+                from .runner_files import ensure_runner
+
+                ensure_runner(self.hub, name, remote_home(self.hub, name))
             result = self.hub.stream(name, setup_command(plan), sink, agent=False,
                                      idle_seconds=SETUP_IDLE_SECONDS, max_bytes=64 * 2**20)
             sink.flush()

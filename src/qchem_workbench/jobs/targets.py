@@ -205,6 +205,12 @@ class RemoteConfig(BaseModel):
     # absolute path. None: the environment the workbench sets up in ~/quachem/env.
     environment: str | None = Field(default=None, pattern=REMOTE_PATH_PATTERN, max_length=1024)
     environment_kind: Literal["venv", "conda"] = "venv"
+    # Runtime "cluster", how the workbench sets up ~/quachem/env (remote/environment.py):
+    # "cluster" loads the site's python module and installs from its wheel collection or PyPI;
+    # "uv" installs a pinned uv, uv's own Python and the engine image's locked packages, with
+    # their hashes checked, and loads no module. An environment of your own (environment) is
+    # used as it is, whatever this says.
+    setup: Literal["cluster", "uv"] = "cluster"
     # apptainer --net --network none, or srun --container-unshare=net with enroot
     isolate_network: bool = True
     # Reconnect by itself after a drop, never answering a prompt. Off by default: spec section
