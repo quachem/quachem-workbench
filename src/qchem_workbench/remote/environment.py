@@ -365,7 +365,7 @@ def propose_setup(facts: EnvironmentFacts, config: TargetConfig,
             f"{'.'.join(map(str, PYTHON_FLOOR))} or later; load one with the target's modules "
             "and use an existing environment, or ask the host's support."))
     commands = [f"module load {' '.join(modules)}"] if modules else []
-    commands += [f"python3 -m venv {env}", f"source {env}/bin/activate"]
+    commands += [f"python3 -m venv --clear {env}", f"source {env}/bin/activate"]
     if facts.wheelhouse:
         python_version = _version_of(modules[0]) if modules else ()
         extra = tuple(name for name in WHEELHOUSE_EXTRA

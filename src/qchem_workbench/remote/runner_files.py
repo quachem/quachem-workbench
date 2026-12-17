@@ -100,19 +100,25 @@ def runner_archive(files: dict[str, bytes] | None = None) -> tuple[bytes, str]:
 
 def ship_command(target_dir: str, token: str) -> str:
     """Unpack the archive on standard input into a temporary folder, check it, and move it into
-    place; an existing complete copy is kept."""
+    place; an existing complete copy is kept. The script never calls exit: in a login shell,
+    exit runs ~/.bash_logout, and Ubuntu's default one (clear_console -q with no terminal)
+    turns the status into 1."""
     partial = f"{target_dir}.partial-{token}"
     script = "\n".join([
         "set -e",
         f"if [ -f {target_dir}/{MANIFEST} ] && (cd {target_dir} && sha256sum -c --quiet "
-        f"--status {MANIFEST}); then cat >/dev/null; echo present; exit 0; fi",
-        f"rm -rf {partial}",
-        f"mkdir -p {partial}",
-        f"tar -xzf - -C {partial}",
-        f"(cd {partial} && sha256sum -c --quiet {MANIFEST})",
-        f"rm -rf {target_dir}",
-        f"mv {partial} {target_dir}",
-        "echo copied",
+        f"--status {MANIFEST}); then",
+        "  cat >/dev/null",
+        "  echo present",
+        "else",
+        f"  rm -rf {partial}",
+        f"  mkdir -p {partial}",
+        f"  tar -xzf - -C {partial}",
+        f"  (cd {partial} && sha256sum -c --quiet {MANIFEST})",
+        f"  rm -rf {target_dir}",
+        f"  mv {partial} {target_dir}",
+        "  echo copied",
+        "fi",
     ])
     return "bash -lc " + shlex.quote(script)
 

@@ -102,7 +102,7 @@ const MOCK_CHECKS: Record<string, CheckOut> = {
 
 const VERSION = "0.8.0";
 // The engine image's own version (ENGINE_VERSION in src/qchem_workbench/__init__.py).
-const ENGINE_VERSION = "0.7.0";
+const ENGINE_VERSION = "0.9.0";
 /** The service's own wording for each start mode, as it gives it on Linux (api/admin.py). */
 const START_MODE_HELP: Record<string, string> = {
   none: "The service starts when a command or the workbench window needs it, and stops when the computer restarts.",
@@ -168,7 +168,7 @@ interface MockRemote {
 /** The demonstration cluster's setup commands, as remote/environment.py proposes them on a cluster with a wheel collection. */
 export const DEMO_SETUP_COMMANDS = [
   "module load python/3.12.4 scipy-stack",
-  "python3 -m venv /home/clg_demo/quachem/env",
+  "python3 -m venv --clear /home/clg_demo/quachem/env",
   "source /home/clg_demo/quachem/env/bin/activate",
   "pip install --no-index pyscf geometric pyscf-dispersion pydantic basis-set-exchange dftd4",
 ];

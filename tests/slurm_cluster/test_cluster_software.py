@@ -66,7 +66,19 @@ def test_the_test_clusters_setup_uses_its_python3_and_pypi(software_world):
     assert facts.module_system is None and facts.system_python.startswith("3.12.")
     plan = service.plan(TARGET)
     assert plan.modules == () and plan.wheelhouse is False
-    assert plan.commands[0] == f"python3 -m venv {facts.home}/quachem/env"
+    assert plan.commands[0] == f"python3 -m venv --clear {facts.home}/quachem/env"
+
+
+def test_copying_the_runner_again_to_a_home_that_has_it_succeeds(software_world):
+    # The test cluster's home has Ubuntu's default ~/.bash_logout, whose clear_console fails
+    # without a terminal; a login shell that called exit returned 1 there.
+    from qchem_workbench.remote.runner_files import RECORD_FILE, ensure_runner
+
+    world = software_world
+    home = EnvironmentService(world.hub, clock=world.clock).check(TARGET).home
+    folder = ensure_runner(world.hub, TARGET, home)
+    (world.hub.target_dir(TARGET) / RECORD_FILE).unlink()
+    assert ensure_runner(world.hub, TARGET, home) == folder
 
 
 def test_a_water_single_point_runs_end_to_end_on_the_clusters_own_software(software_world):

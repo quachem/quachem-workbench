@@ -25,7 +25,7 @@ On a cluster with a site wheel collection, the setup loads the newest `python` m
 
 ```sh
 module load python/3.13.2 scipy-stack
-python3 -m venv ~/quachem/env
+python3 -m venv --clear ~/quachem/env
 source ~/quachem/env/bin/activate
 pip install --no-index pyscf geometric pyscf-dispersion pydantic basis-set-exchange dftd4
 ```

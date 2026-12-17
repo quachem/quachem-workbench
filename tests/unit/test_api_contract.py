@@ -534,7 +534,7 @@ CLUSTER_ENVIRONMENT = {
     "python_version": None, "packages": {}, "made_with": None, "machine": "x86_64",
     "reaches_github": True, "reaches_pypi": True,
     "setup_commands": ["module load python/3.12.4 scipy-stack",
-                       "python3 -m venv /home/clg_x/quachem/env",
+                       "python3 -m venv --clear /home/clg_x/quachem/env",
                        "source /home/clg_x/quachem/env/bin/activate",
                        "pip install --no-index pyscf geometric pyscf-dispersion pydantic "
                        "basis-set-exchange dftd4"],

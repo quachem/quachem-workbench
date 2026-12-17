@@ -233,7 +233,7 @@ def test_the_setup_on_a_cluster_with_a_wheel_collection_installs_with_no_index()
     assert plan.modules == ("python/3.15.0", "scipy-stack")
     assert plan.commands == (
         "module load python/3.15.0 scipy-stack",
-        "python3 -m venv /home/u/quachem/env",
+        "python3 -m venv --clear /home/u/quachem/env",
         "source /home/u/quachem/env/bin/activate",
         "pip install --no-index pyscf geometric pyscf-dispersion pydantic basis-set-exchange "
         "dftd4",
@@ -261,7 +261,8 @@ def test_the_setup_on_a_cluster_without_a_wheel_collection_installs_wheels_from_
 def test_the_setup_on_a_host_without_modules_uses_its_python3_from_3_12():
     facts = parse_check("home=/home/u\nsystem_python=3.12.3\n", WHEN)
     plan = propose_setup(facts, _slurm_target())
-    assert plan.modules == () and plan.commands[0] == "python3 -m venv /home/u/quachem/env"
+    assert plan.modules == ()
+    assert plan.commands[0] == "python3 -m venv --clear /home/u/quachem/env"
 
 
 def test_no_setup_is_proposed_when_the_cluster_has_only_python_3_11():
@@ -579,7 +580,7 @@ def test_the_setup_on_a_university_cluster_chooses_the_newest_python_with_every_
     # python/3.14.2 is newer, but the site has no dftd4 wheel for Python 3.14.
     assert plan.commands == (
         "module load python/3.13.2 scipy-stack",
-        "python3 -m venv /home/<user>/quachem/env",
+        "python3 -m venv --clear /home/<user>/quachem/env",
         "source /home/<user>/quachem/env/bin/activate",
         "pip install --no-index pyscf geometric pyscf-dispersion pydantic basis-set-exchange "
         "dftd4",
