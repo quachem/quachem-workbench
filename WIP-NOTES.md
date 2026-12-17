@@ -20,14 +20,18 @@ On Rocky Linux 8 (glibc 2.28, no Python) the exact command sequence in `propose_
 - `core/validation_status.py`: the uv note "Results from PySCF X installed with uv on the cluster are unvalidated."
 - `cli/admin_cmds.py`: `qcw targets set --setup cluster|uv`.
 
+## Done on 2026-12-17
+
+- Tests: `tests/unit/test_uv_setup.py` (commands, refusals, check lines, mismatch status, locks in the runner archive, provenance and note); CLI `--setup`; the export-line test fixed; API examples, CLI reference, OpenAPI, schemas and web types regenerated.
+- API: `EnvironmentOut.made_with`, `machine`, `reaches_github`, `reaches_pypi`; `remote.setup` already comes through `TargetOut.config.remote`.
+- CLI: `qcw targets setup-env --with cluster|uv` (saves the setting, then proposes the commands).
+- CI: `tests/slurm_cluster/test_cluster_software.py` has two uv tests (setup from the locks; water HF end to end with `setup == "uv"`). The test cluster's image needs curl: `curl` added to `container/slurm-test/apt-packages.txt`; `apt-debs-amd64.txt` must be regenerated with `bash scripts/apt-debs.sh 20261125T000000Z slurm-test` (pin curl's version after), then run the cluster tests locally.
+- Docs: decisions.md (uv and python-build-standalone licence rows, "The uv setup" bullet, note text); `docs/guides/cluster-software.md` "Set up with uv instead".
+
 ## Still to do
 
-1. Fix `tests/unit/test_cluster_software.py:85` (the export line now ends with `QCW_ENVIRONMENT_SETUP=`), then run the whole host suite.
-2. Unit tests: the uv commands for x86_64 and aarch64, curl and wget; each refusal; `parse_check` of the new lines (`reach_*=000`, `wget4`, `wget8`); the mismatch status; the lock files in the runner archive; the uv note; `setup` in provenance.
-3. API output: expose `remote.setup` and the reachability facts in the target's environment output (api/app.py near line 466, api/models.py near 1025); regenerate the OpenAPI document and schemas (RELEASING.md lists the commands); update `web/app/src/api/schema.d.ts` and the mock.
-4. UI (`web/app/src/screens/ClusterEnvironment.tsx`): a choice between "Use the cluster's packages" and "Use uv and the engine's packages", saved with PATCH /targets/{name} (whole `remote`). Show Graham the wording before it goes in.
-5. `qcw targets setup-env --with uv|cluster` as a shortcut (PATCH, then the setup).
-6. CI: the Slurm test cluster runs the uv setup end to end (it has internet).
-7. Docs: `docs/decisions.md` ("Cluster software on Slurm": the uv mode, uv's licence MIT or Apache-2.0 from LICENSE-APACHE and LICENSE-MIT in astral-sh/uv, the pinned version and hashes, the download hosts, the login-node step); the website page "How Quachem runs on your cluster"; CHANGELOG.
-8. Eureka, after Graham signs in (one login, kept open): check reachability, run the uv setup, run an r²SCAN-3c water job and compare with the image result. Find out why the earlier agent said PySCF 2.15 needed a source build there.
-9. Later: GPU in uv mode (gpu.lock plus CUDA libraries; test on the local RTX 3070 in Docker); the one-page summary for security teams.
+1. Regenerate the Slurm test image's deb list with curl, pin curl, run `tests/slurm_cluster` locally.
+2. UI choice in `ClusterEnvironment.tsx`: wording shown to Graham on 2026-12-17, waiting for his yes. Then the mock's uv mode.
+3. Website page "How Quachem runs on your cluster" (quachem-website): add the uv section when this ships.
+4. Eureka, after Graham signs in (one login, kept open): reachability, the uv setup, an r2SCAN-3c water job compared with the image; why the earlier agent said PySCF 2.15 needed a source build there. Also list the CPython archive's licence folder.
+5. Later: GPU in uv mode; the one-page summary for security teams.

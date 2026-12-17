@@ -91,7 +91,7 @@ from ..remote.automation import (
     public_key_line,
 )
 from ..remote.commands import GUARD_VERSION, JOB_SCRIPT
-from ..remote.environment import SetupRunning, environment_path
+from ..remote.environment import SetupRunning, environment_path, made_by_uv
 from ..remote.images import (
     BuildNotRunning,
     BuildRunning,
@@ -463,6 +463,11 @@ def _environment_out(ctx: ApiContext, config: TargetConfig) -> EnvironmentOut | 
         wheelhouse=facts.wheelhouse if facts else False,
         python_version=facts.python_version if facts else None,
         packages=dict(facts.packages) if facts else {},
+        made_with=(("uv" if made_by_uv(facts) else "cluster")
+                   if facts and facts.python_base and remote.environment is None else None),
+        machine=facts.machine if facts else None,
+        reaches_github=facts.reaches_github if facts else None,
+        reaches_pypi=facts.reaches_pypi if facts else None,
         setup_commands=list(plan.commands) if plan else [],
         setup_modules=list(plan.modules) if plan else [],
         setup_problem=plan.problem if plan else None,

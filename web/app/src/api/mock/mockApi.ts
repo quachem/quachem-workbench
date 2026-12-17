@@ -181,7 +181,7 @@ export function slurmSettings(): SlurmConfig {
 export function remoteSettings(host: string, username: string, slurm: SlurmConfig | null): RemoteConfig {
   return { host, port: 22, username, identity_file: null, use_agent: true, use_ssh_config: true,
     remote_root: `/home/${username}/scratch/qcw`, runtime: slurm ? "cluster" : "docker",
-    image: null, image_variant: "auto", modules: [], environment: null, environment_kind: "venv", isolate_network: true, auto_reconnect: false, poll_seconds: 120,
+    image: null, image_variant: "auto", modules: [], environment: null, environment_kind: "venv", setup: "cluster", isolate_network: true, auto_reconnect: false, poll_seconds: 120,
     max_poll_seconds: 600, command_timeout_seconds: 60, max_output_mb: 512, slurm, automation: null };
 }
 
@@ -2064,6 +2064,8 @@ export class MockWorkbench implements WorkbenchApi {
       python_modules: r.env.checked ? ["python/3.10.13", "python/3.11.5", "python/3.12.4"] : [],
       wheelhouse: r.env.checked, python_version: r.env.ready ? "3.12.4" : null,
       packages: r.env.ready ? { pyscf: "2.14.0", geometric: "1.1", pydantic: "2.14.4" } : {},
+      made_with: r.env.ready && !own ? "cluster" : null, machine: r.env.checked ? "x86_64" : null,
+      reaches_github: r.env.checked ? true : null, reaches_pypi: r.env.checked ? true : null,
       setup_commands: r.env.checked && !own ? [...DEMO_SETUP_COMMANDS] : [],
       setup_modules: r.env.checked && !own ? ["python/3.12.4", "scipy-stack"] : [], setup_problem: null,
       limits: r.env.ready ? ["UV-Vis spectra with a solvent need PySCF 2.15 or later, which sets the solvent's dielectric constants by name and has the optical one that non-equilibrium excitations use; this environment has pyscf 2.14.0."] : [],

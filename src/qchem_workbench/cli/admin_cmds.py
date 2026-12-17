@@ -1053,21 +1053,34 @@ def check_env(name: Annotated[str, typer.Argument(help="Target name")],
          lambda: _print_target(target))
 
 
-@targets_app.command("setup-env", help="Set up ~/quachem/env on a target with runtime cluster: "
-                     "load the newest python module, make a venv and install PySCF and the "
-                     "packages the runner needs, from the site's wheel collection where there "
-                     "is one. --show prints the commands to run yourself instead. Example: qcw "
-                     "targets setup-env hpc --show")
+@targets_app.command("setup-env", help="Set up ~/quachem/env on a target with runtime cluster. "
+                     "With the target's setup cluster (the default), the commands load the "
+                     "newest python module, make a venv and install PySCF and the packages the "
+                     "runner needs, from the site's wheel collection where there is one. With "
+                     "setup uv, they install uv, its own Python and the engine image's locked "
+                     "packages from the internet. --show prints the commands to run yourself "
+                     "instead. Example: qcw targets setup-env hpc --with uv --show")
 def setup_env(name: Annotated[str, typer.Argument(help="Target name")],
               show: Annotated[bool, typer.Option("--show", help="Print the commands and run "
                                                  "nothing")] = False,
               yes: Annotated[bool, typer.Option("--yes", help="Run the commands without "
                                                 "asking")] = False,
+              with_: Annotated[str | None, typer.Option(
+                  "--with", help="cluster or uv: save this as the target's setup first, as qcw "
+                                 "targets set --setup does")] = None,
               as_json: JsonOption = False, actor: ActorOption = None) -> None:
     from .interaction import ask
 
+    if with_ not in (None, "cluster", "uv"):
+        fail("--with is cluster or uv", EXIT_INPUT, as_json)
     client = common.service(actor, as_json)
     target = _find(client, name, as_json)
+    _environment(target, as_json)
+    remote = target["config"]["remote"]
+    if with_ is not None and remote.get("setup") != with_:
+        target = api(as_json, lambda: client.patch(
+            f"/targets/{quote(name, safe='')}",
+            {"clear": [], "remote": {**remote, "setup": with_}}))
     environment = _environment(target, as_json)
     if environment["setup_problem"]:
         fail(environment["setup_problem"], EXIT_SETUP, as_json)

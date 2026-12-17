@@ -109,6 +109,15 @@ def test_targets_set_changes_and_clears_the_memory_per_job_of_a_slurm_target(cli
     assert (code, body["target"]["config"]["remote"]["slurm"]["mem_per_job"]) == (0, None)
 
 
+def test_targets_set_records_the_uv_setup_and_refuses_another_word(cli_remote):
+    _, cluster = cli_remote
+    _add(cluster)
+    code, body = _invoke("targets", "set", "hpc", "--setup", "uv")
+    assert (code, body["target"]["config"]["remote"]["setup"]) == (0, "uv")
+    code, body = _invoke("targets", "set", "hpc", "--setup", "conda")
+    assert (code, body["error"]) == (EXIT_INPUT, "--setup is cluster or uv")
+
+
 def test_targets_set_refuses_memory_per_job_for_a_target_that_is_not_slurm(cli_remote):
     code, body = _invoke("targets", "set", "local", "--mem", "16G")
     assert (code, body["error"]) == (

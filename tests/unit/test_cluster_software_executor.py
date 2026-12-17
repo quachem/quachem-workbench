@@ -40,10 +40,10 @@ def _bundle(directory, job_id, environment):
     return directory
 
 
-def test_the_checked_environment_is_the_reference_a_new_job_names(cluster_software):
+def test_the_checked_environment_with_its_setup_is_the_reference_a_new_job_names(cluster_software):
     executor, service, _ = cluster_software
     service.check("hpc")
-    assert executor.image_reference() == EngineEnvironment(modules=(), path=ENV)
+    assert executor.image_reference() == EngineEnvironment(modules=(), path=ENV, setup="cluster")
 
 
 def test_an_environment_not_set_up_holds_new_jobs_with_the_setup_command(cluster_software,

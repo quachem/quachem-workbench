@@ -58,6 +58,24 @@
           ],
           "default": null,
           "title": "Python Version"
+        },
+        "setup": {
+          "anyOf": [
+            {
+              "enum": [
+                "cluster",
+                "uv",
+                "own"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "How the environment was made: cluster (the workbench's setup from the cluster's python module and packages), uv (the workbench's setup with uv, its own Python and the engine image's locked packages) or own (an environment the researcher named). None for results from before the workbench recorded it.",
+          "title": "Setup"
         }
       },
       "required": [

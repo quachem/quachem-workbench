@@ -99,7 +99,7 @@ export function toConfig(f: RemoteForm): TargetConfig {
     remote: { host: f.host, port: f.port, username: f.username, identity_file: blank(f.identity_file),
       use_agent: true, use_ssh_config: true, remote_root: f.remote_root,
       runtime: f.runtime, image: blank(f.image), image_variant: f.image_variant,
-      modules: f.modules.split(/\s+/).filter(Boolean), environment: null, environment_kind: "venv", isolate_network: true,
+      modules: f.modules.split(/\s+/).filter(Boolean), environment: null, environment_kind: "venv", setup: "cluster", isolate_network: true,
       auto_reconnect: f.auto_reconnect, poll_seconds: f.poll_seconds, max_poll_seconds: Math.max(600, f.poll_seconds),
       command_timeout_seconds: 60, max_output_mb: 512, slurm, automation: null } };
 }

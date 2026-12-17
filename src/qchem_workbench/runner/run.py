@@ -111,7 +111,8 @@ def runs_in_from_environment() -> EngineImage | EngineEnvironment:
     kind = os.environ.get(ENVIRONMENT_KIND_VAR) or "venv"
     return EngineEnvironment(
         modules=tuple(os.environ.get(ENVIRONMENT_MODULES_VAR, "").split()), path=path,
-        kind=kind, setup=os.environ.get(ENVIRONMENT_SETUP_VAR) or None, python=sys.executable, python_version=platform.python_version(),
+        kind=kind, setup=os.environ.get(ENVIRONMENT_SETUP_VAR) or None,
+        python=sys.executable, python_version=platform.python_version(),
         packages=installed_packages())
 
 

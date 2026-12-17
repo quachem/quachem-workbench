@@ -2576,6 +2576,11 @@ export interface components {
             python?: string | null;
             /** Python Version */
             python_version?: string | null;
+            /**
+             * Setup
+             * @description How the environment was made: cluster (the workbench's setup from the cluster's python module and packages), uv (the workbench's setup with uv, its own Python and the engine image's locked packages) or own (an environment the researcher named). None for results from before the workbench recorded it.
+             */
+            setup?: ("cluster" | "uv" | "own") | null;
         };
         /** EngineImage */
         EngineImage: {
@@ -2671,6 +2676,16 @@ export interface components {
              * @description What the environment's package versions cannot run, in plain sentences, for a ready environment; for example UV-Vis with a solvent below PySCF 2.15.
              */
             limits: string[];
+            /**
+             * Machine
+             * @description The login node's `uname -m`.
+             */
+            machine: string | null;
+            /**
+             * Made With
+             * @description How ~/quachem/env was made, read from its base Python: uv (under ~/quachem/python) or cluster (a module or the system's python3); null when it was not found or the target names its own environment. The target's remote.setup says which way it should be made.
+             */
+            made_with: ("cluster" | "uv") | null;
             /** Message */
             message: string;
             /** Module System */
@@ -2683,6 +2698,16 @@ export interface components {
             python_modules: string[];
             /** Python Version */
             python_version: string | null;
+            /**
+             * Reaches Github
+             * @description Whether the login node reached github.com, which the uv setup downloads uv and Python from; null when it was not tested.
+             */
+            reaches_github: boolean | null;
+            /**
+             * Reaches Pypi
+             * @description Whether the login node reached pypi.org; null when it was not tested.
+             */
+            reaches_pypi: boolean | null;
             setup: components["schemas"]["EnvironmentSetupOut"];
             /**
              * Setup Commands
@@ -4318,6 +4343,12 @@ export interface components {
              * @enum {string}
              */
             runtime: "apptainer" | "docker" | "enroot" | "cluster";
+            /**
+             * Setup
+             * @default cluster
+             * @enum {string}
+             */
+            setup: "cluster" | "uv";
             slurm?: components["schemas"]["SlurmConfig"] | null;
             /**
              * Use Agent

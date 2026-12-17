@@ -1022,6 +1022,16 @@ class EnvironmentOut(BaseModel):
                                          "collection.")
     python_version: str | None
     packages: dict[str, str]
+    made_with: Literal["cluster", "uv"] | None = Field(description=(
+        "How ~/quachem/env was made, read from its base Python: uv (under ~/quachem/python) or "
+        "cluster (a module or the system's python3); null when it was not found or the target "
+        "names its own environment. The target's remote.setup says which way it should be made."))
+    machine: str | None = Field(description="The login node's `uname -m`.")
+    reaches_github: bool | None = Field(description=(
+        "Whether the login node reached github.com, which the uv setup downloads uv and Python "
+        "from; null when it was not tested."))
+    reaches_pypi: bool | None = Field(description=(
+        "Whether the login node reached pypi.org; null when it was not tested."))
     setup_commands: list[str] = Field(description=(
         "The commands that set up ~/quachem/env, for a target that uses it; empty for a target "
         "with its own environment or when setup_problem says why none can be proposed."))

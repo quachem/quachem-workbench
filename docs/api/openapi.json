@@ -1615,6 +1615,23 @@
               }
             ],
             "title": "Python Version"
+          },
+          "setup": {
+            "anyOf": [
+              {
+                "enum": [
+                  "cluster",
+                  "uv",
+                  "own"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How the environment was made: cluster (the workbench's setup from the cluster's python module and packages), uv (the workbench's setup with uv, its own Python and the engine image's locked packages) or own (an environment the researcher named). None for results from before the workbench recorded it.",
+            "title": "Setup"
           }
         },
         "required": [
@@ -1794,6 +1811,34 @@
             "title": "Limits",
             "type": "array"
           },
+          "machine": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The login node's `uname -m`.",
+            "title": "Machine"
+          },
+          "made_with": {
+            "anyOf": [
+              {
+                "enum": [
+                  "cluster",
+                  "uv"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How ~/quachem/env was made, read from its base Python: uv (under ~/quachem/python) or cluster (a module or the system's python3); null when it was not found or the target names its own environment. The target's remote.setup says which way it should be made.",
+            "title": "Made With"
+          },
           "message": {
             "title": "Message",
             "type": "string"
@@ -1837,6 +1882,30 @@
               }
             ],
             "title": "Python Version"
+          },
+          "reaches_github": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether the login node reached github.com, which the uv setup downloads uv and Python from; null when it was not tested.",
+            "title": "Reaches Github"
+          },
+          "reaches_pypi": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether the login node reached pypi.org; null when it was not tested.",
+            "title": "Reaches Pypi"
           },
           "setup": {
             "$ref": "#/components/schemas/EnvironmentSetupOut"
@@ -1894,6 +1963,10 @@
           "wheelhouse",
           "python_version",
           "packages",
+          "made_with",
+          "machine",
+          "reaches_github",
+          "reaches_pypi",
           "setup_commands",
           "setup_modules",
           "setup_problem",
@@ -5909,6 +5982,15 @@
               "cluster"
             ],
             "title": "Runtime",
+            "type": "string"
+          },
+          "setup": {
+            "default": "cluster",
+            "enum": [
+              "cluster",
+              "uv"
+            ],
+            "title": "Setup",
             "type": "string"
           },
           "slurm": {

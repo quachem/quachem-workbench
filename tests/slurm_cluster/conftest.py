@@ -237,7 +237,8 @@ def hub(tmp_path, clock):
 
 def target(info: ClusterInfo, relay: Relay, remote_root: str, *, kind: str = "slurm",
            engine: str = "stub", image: str | None = None,
-           time_limit: str = "00:05:00", runtime: str = "apptainer") -> TargetConfig:
+           time_limit: str = "00:05:00", runtime: str = "apptainer",
+           setup: str = "cluster") -> TargetConfig:
     """A Slurm target on the cluster, or (kind "ssh") a workstation target whose host is the
     login node, which runs the job itself with the apptainer shim. With runtime "enroot" a
     Slurm job runs through the cluster's srun shim."""
@@ -249,7 +250,7 @@ def target(info: ClusterInfo, relay: Relay, remote_root: str, *, kind: str = "sl
     remote = RemoteConfig(host="127.0.0.1", port=relay.port, username=info.username,
                           identity_file=str(info.key_file), use_agent=False,
                           use_ssh_config=False, remote_root=remote_root, image=image,
-                          runtime=runtime, slurm=slurm)
+                          runtime=runtime, slurm=slurm, setup=setup)
     if kind == "slurm":
         return TargetConfig(name=TARGET, kind="slurm", cpus_per_job=1, max_concurrent=4,
                             engine=engine, remote=remote)

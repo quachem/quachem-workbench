@@ -83,7 +83,8 @@ def test_a_cluster_software_job_script_runs_the_shipped_runner_with_threads_and_
     assert "export OMP_NUM_THREADS=8 MKL_NUM_THREADS=8 OPENBLAS_NUM_THREADS=8" in lines
     assert 'export CUPY_CACHE_DIR="$JOB/cupy-cache"' in lines
     assert ('export QCW_ENVIRONMENT_PATH=/home/u/quachem/env QCW_ENVIRONMENT_KIND=venv '
-            'QCW_ENVIRONMENT_MODULES="python/3.12.4 scipy-stack"') in lines
+            'QCW_ENVIRONMENT_MODULES="python/3.12.4 scipy-stack" '
+            'QCW_ENVIRONMENT_SETUP=') in lines
     assert lines.index('python -m qchem_workbench.runner.envcheck "$STATE/env_error" || return') \
         == lines.index('python -m qchem_workbench.runner "$JOB"') - 1
 
