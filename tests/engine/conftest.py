@@ -156,3 +156,30 @@ def make_bundle(tmp_path):
         return write_bundle(tmp_path, molecule, **request)
 
     return _make
+
+
+def run_and_read(directory: Path):
+    """Run a bundle written by write_bundle or make_bundle and read its result."""
+    from qchem_workbench.core.bundle import OUTPUT_DIR, RESULT_FILE
+    from qchem_workbench.core.result import read_result
+    from qchem_workbench.runner.run import run_bundle
+
+    run_bundle(directory)
+    return read_result(directory / OUTPUT_DIR / RESULT_FILE)
+
+
+@pytest.fixture(scope="session")
+def hcn_saddle(tmp_path_factory):
+    """The HF/def2-SVP saddle point of HCN <-> HNC from a ts job without the IRC, its resolved
+    calculation and its Hessian (natm, natm, 3, 3), computed once per session."""
+    from qchem_workbench.runner.engine import build_scf, run_scf, to_numpy
+
+    from .test_engine_ts import GUESS
+
+    directory = write_bundle(tmp_path_factory.mktemp("hcn-saddle"), GUESS, task="ts",
+                             method="hf", basis="def2-svp", device="cpu", ts={"irc": False})
+    result = run_and_read(directory)
+    calc = resolve(CalculationRequest(task="ts", method="hf", basis="def2-svp", device="cpu"))
+    mf = build_scf(result.final_molecule, calc, "cpu")
+    run_scf(mf)
+    return result.final_molecule, calc, to_numpy(mf.Hessian().kernel())

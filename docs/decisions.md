@@ -313,6 +313,37 @@ When the ground-state task finishes and only the UV-Vis step fails, the job is f
 
 The runner sets `ground_state_complete` on the result, and a failed result carries ground-state fields only when it is true, which the result model enforces. The readers show what the failed result kept (`Result.keeps_ground_state`, `ground_state_kept` in the result summary). The job page shows the failure as "The UV-Vis step failed" and lists the kept energies, frequencies and thermochemistry under it, with the IR spectrum, Structure and Export tabs. The job's paper ZIP and the project archive include the kept data with a line that says the UV-Vis step failed and the ground-state results are complete. A job set's spectrum match and its predicted spectra use the kept frequencies. The set comparison never ranks the job, because its energy belongs to a job that did not complete, and its row says so.
 
+### Transition-state searches
+
+A `ts` job searches for a first-order saddle point from the researcher's guess, computes frequencies there, follows the intrinsic reaction coordinate (IRC) in both directions and optimises both ends. A `scan` job runs a relaxed scan of one or two coordinates. The plan is `docs/superpowers/plans/2026-11-28-transition-states.md`; its "Points this plan settles" are in force, and every chemistry default below is provisional until a chemist reviews it.
+
+- **Settings.** `[calculation.ts]` takes `irc` (default true), `irc_max_steps` (300) and `hessian_restarts` (0); `[calculation.scan]` takes one or two coordinates (distance in Å, angle or dihedral in degrees, 1-based atoms, 2 to 51 points each, at most 441 in all). Each setting is resolved with its source in `core/ts_settings.py`. A `ts` job uses the method's Hessian grid level, and a `scan` job the general default, because it computes no Hessian. A property step (`[calculation.uv_vis]`) is refused on both, because it belongs at a minimum.
+- **Classification.** A first-order saddle has exactly one imaginary frequency and a residual gradient below the optimiser's thresholds; more imaginary frequencies make a higher-order saddle; a gradient above the thresholds makes the structure "not stationary" whatever its frequencies (`core/stationary.py`). Every imaginary frequency counts. When the extra ones are all below 50i cm⁻¹, the message suggests a finer grid. Only a first-order saddle is presented as a transition state.
+- **Thermochemistry at a saddle.** A `ts` job at a first-order saddle gets RRHO thermochemistry from its real modes only, and the result records the left-out frequency in `excluded_imaginary_cm1`. Any other job keeps the rule that thermochemistry needs a minimum.
+- **Failures.** A search that does not converge fails the job with `ts_search_not_converged` and keeps its trajectory and last structure. Problems with the IRC or the optimisation of an end never fail the job: the `irc` block records them, and the summary lists them as warnings. A scan fails only when none of its points converged (`scan_not_converged`).
+- **End-point comparison** (`chem/compare.py`). Bonds come from the editor's distance rule. Each structure is split into fragments, and two structures have the same bonding when their fragments' element-labelled graphs (RDKit canonical SMILES of the unsanitised graph with single bonds) are equal as multisets. Each matched fragment also gets a symmetry-aware RMSD, and an RMSD above 0.5 Å gets a note that the end may be another conformation.
+- **Validation.** Transition states are unvalidated until the barrier tiers run (the plan's Tasks 28 and 29), and every `ts` and `scan` job carries the note.
+
+### Transition-state engine routes
+
+Read from geomeTRIC 1.1.1 and PySCF 2.15.1 in the engine image, and checked by the probe in `docs/evidence/2026-11-28-ts-probe` and the engine tests named here.
+
+- **The Hessian file.** PySCF's `geometric_solver.kernel` sends any `hessian` option through `_make_hessian`, which computes the analytic Hessian again and overwrites the file it is given. The runner therefore calls geomeTRIC's `run_optimizer` with PySCF's own `PySCFEngine`, as `kernel` does, and passes `hessian="file:<path>"` unchanged (`runner/geometric_call.py`). The file is the (3N, 3N) Cartesian Hessian in hartree/bohr², the (natm, natm, 3, 3) array with its middle axes swapped, as `_make_hessian` writes it (`runner/hessian_file.py`). So the Hessian is computed once at the guess and once at the saddle point, and the IRC reuses the saddle point's.
+- **The IRC path.** geomeTRIC runs the forward direction first. When it turns to the backward direction it reverses the path it has kept (`Optimizer.reset_irc`) and appends the backward points, and it drops rejected steps. The path it returns, and the path file it writes at each step, therefore runs from the forward end through the saddle point to the backward end. The runner finds the saddle point in that path and splits it there (`runner/irc.py`, `split_directions`). `maxiter` counts each direction on its own, because `reset_irc` sets the iteration count to 0. When the backward direction runs out of steps, geomeTRIC raises `GeomOptNotConvergedError` and returns no path, so the runner reads the path file it wrote. With one molecule geomeTRIC uses DLC coordinates for the IRC in place of TRIC (`optimize.py` line 1291).
+- **The topology step.** With a custom engine, geomeTRIC 1.1.1 does not build the topology of the molecule `get_molecule_engine` returns, and the IRC fails at `optimize.py` line 1291 with `AttributeError: 'super' object has no attribute 'molecules'`. The runner builds the topology first (`runner/irc.py`, `topology_built`). The engine test `test_the_irc_fails_without_the_topology_step_at_geometric_1_1_1` fails once a newer geomeTRIC fixes this, which shows that the step can go.
+- **Normal modes.** `Vibrations.normal_modes` holds PySCF's `norm_mode` from `thermo.harmonic_analysis`: Cartesian displacements, one row per atom, in the order of the frequencies.
+- **Constraints.** A scan point holds its coordinates with a geomeTRIC `$set` constraint file, through PySCF's `kernel(constraints=...)`.
+
+### Reaction sets
+
+The barrier arithmetic (`core/kinetics.py`) uses R = 8.314462618 J mol⁻¹ K⁻¹, k_B = 1.380649e-23 J K⁻¹, h = 6.62607015e-34 J s and c = 299792458 m s⁻¹ (exact in the SI since 2019), and `HARTREE_TO_KJ_PER_MOL` from `core/units.py`. The defaults are provisional until a chemist reviews them:
+
+- **Thermochemistry for barriers.** ΔG‡ in the rigid-rotor harmonic-oscillator approximation, with Grimme's quasi-RRHO entropy beside it (Chem. Eur. J. 2012, 18, 9955; ω₀ = 100 cm⁻¹, α = 4, B_av = 1e-44 kg m²). Quasi-RRHO changes only the entropy.
+- **Standard state.** The gas-phase 1 atm standard state by default, with 1 mol/L offered. One species' Gibbs energy changes by RT ln(c°RT/p), 7.92587 kJ/mol at 298.15 K and 101325 Pa.
+- **Rates.** Eyring with a transmission coefficient of 1, and the Wigner correction κ = 1 + (hc|ν‡|/k_BT)²/24 offered and off by default. Tunnelling beyond Wigner and recrossing are neglected.
+
+The literal values are in `tests/fixtures/barrier-arithmetic.json`.
+
 ## Design choices with non-obvious reasons
 
 ### Executor layer built on asyncssh

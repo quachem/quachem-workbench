@@ -88,7 +88,7 @@ def _local(docker, record=lambda: RECORD):
 def test_no_current_job_kind_needs_an_add_on_layer():
     assert {kind.value: required_layers(kind.value) for kind in Task} == {
         "single-point": frozenset(), "opt": frozenset(), "freq": frozenset(),
-        "opt-freq": frozenset()}
+        "opt-freq": frozenset(), "ts": frozenset(), "scan": frozenset()}
 
 
 def test_a_script_job_needs_no_add_on_layer_and_runs_on_the_plain_image(tmp_path):

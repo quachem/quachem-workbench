@@ -357,3 +357,19 @@ def test_methods_json_lists_the_uv_vis_methods_and_the_refused_ones_with_their_r
         "r2scan-3c": True, "wb97x-v": True}
     assert data["uv_vis_defaults"]["method"]["value"] == "cam-b3lyp"
     assert document("qcw.methods.v1", **{k: v for k, v in data.items() if k != "schema"})
+
+
+SCAN_OH_TO_ATOM_4 = ('task = "scan"\nmethod = "hf"\nbasis = "def2-svp"\n'
+                     '[calculation.scan]\ncoordinates = [{kind = "distance", atoms = [1, 4], '
+                     'start = 0.9, stop = 1.1, points = 3}]')
+
+
+def test_a_scan_naming_an_atom_beyond_the_molecule_exits_2_before_a_bundle_is_written(
+        tmp_path, fake):
+    path = _write_molecules(tmp_path, SCAN_OH_TO_ATOM_4,
+                            {"water": "O 0 0 0.117;H 0 0.757 -0.469;H 0 -0.757 -0.469"})
+    result = runner.invoke(cli.app, ["run", str(path), "--out", str(tmp_path), "--json"])
+    assert result.exit_code == 2
+    error = json.loads(result.output)["error"]
+    assert "molecule 'water': Atom 4 is not in this molecule, which has 3 atoms." in error
+    assert fake.bundles == []

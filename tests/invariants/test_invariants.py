@@ -55,10 +55,13 @@ def test_every_method_grid_level_for_hessians_records_its_source_and_is_provisio
 
 
 def test_a_grid_level_set_in_the_job_input_is_never_replaced_by_a_method_default():
+    scan = {"coordinates": [{"kind": "distance", "atoms": [1, 2], "start": 1.0, "stop": 1.2,
+                             "points": 3}]}
     for name in METHODS:
         for task in Task:
-            grid = resolve(CalculationRequest(task=task, method=name, grid_level=2)).settings[
-                "grid_level"]
+            extra = {"scan": scan} if task is Task.SCAN else {}
+            grid = resolve(CalculationRequest(task=task, method=name, grid_level=2,
+                                              **extra)).settings["grid_level"]
             assert grid.value == 2 and grid.origin == "user", (name, task)
 
 
@@ -2074,3 +2077,11 @@ def test_thermochemistry_at_a_transition_state_leaves_out_the_imaginary_mode():
 
     r = ts_result(frequencies=(-1199.7, 2267.3, 2902.4), thermochemistry=True)
     assert r.thermochemistry.excluded_imaginary_cm1 == r.vibrations.frequencies_cm1[0] < 0
+
+
+def test_a_methods_paragraph_never_says_a_transition_state_connects_a_reactant_and_product_by_itself():  # noqa: E501
+    from helpers import ts_result
+
+    for irc in (False, True):
+        assert "correspond to the reactant and product" not in methods_paragraph(
+            ts_result(frequencies=(-1199.7, 2267.3, 2902.4), irc=irc))

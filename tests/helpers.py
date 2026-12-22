@@ -553,7 +553,7 @@ def _hcn(coords, name="hcn-ts"):
 
 
 def ts_result(frequencies=(-1199.7, 2267.3, 2902.4), *, energy=-92.72140066, task="ts",
-              thermochemistry=False, irc=False, mode_rows=3):
+              thermochemistry=False, irc=False, mode_rows=3, guess_imaginary=1, ts=None):
     """A completed HF/def2-SVP ts job on the HCN <-> HNC saddle point, with literal values."""
     from conftest import _residual_gradient, make_provenance
 
@@ -582,7 +582,7 @@ def ts_result(frequencies=(-1199.7, 2267.3, 2902.4), *, energy=-92.72140066, tas
     irc_block = None
     if task == "ts":
         search = TsSearch(
-            guess_molecule_hash=molecule.content_hash, guess_imaginary_count=1,
+            guess_molecule_hash=molecule.content_hash, guess_imaginary_count=guess_imaginary,
             guess_lowest_frequencies_cm1=(-1077.641, 2201.0, 2890.0), converged=True, restarts=0,
             trajectory=(OptimisationStep(step=1, energy_hartree=-92.7194,
                                          max_gradient_hartree_per_bohr=0.02,
@@ -611,7 +611,8 @@ def ts_result(frequencies=(-1199.7, 2267.3, 2902.4), *, energy=-92.72140066, tas
                   optimisation_converged=True, vibrations=vibrations, thermochemistry=thermo,
                   ts_search=search, irc=irc_block,
                   provenance=make_provenance(molecule, task=Task(task), method="hf",
-                                             basis="def2-svp"))
+                                             basis="def2-svp",
+                                             **({"ts": ts} if ts is not None else {})))
 
 
 def scan_result(values=(0.9, 1.0, 1.1), energies=(-76.0, -76.1, -76.2), guess_point=None):
@@ -638,3 +639,17 @@ def scan_result(values=(0.9, 1.0, 1.1), energies=(-76.0, -76.1, -76.2), guess_po
                   optimisation_converged=True, scan=scan,
                   provenance=make_provenance(water, task=Task.SCAN, method="hf",
                                              basis="def2-svp", scan=request))
+
+
+def ts_search_block(converged=True, steps=2, guess_hash=WATER_HASH):
+    """A literal TsSearch with `steps` steps whose energies fall by 1e-3 hartree each."""
+    from qchem_workbench.core.result import OptimisationStep, TsSearch
+
+    return TsSearch(
+        guess_molecule_hash=guess_hash, guess_imaginary_count=1,
+        guess_lowest_frequencies_cm1=(-1077.641, 2201.0, 2890.0), converged=converged,
+        restarts=0, hessian_route="file",
+        trajectory=tuple(OptimisationStep(step=i, energy_hartree=-92.72 - 1e-3 * i,
+                                          max_gradient_hartree_per_bohr=0.02 / i,
+                                          rms_gradient_hartree_per_bohr=0.015 / i)
+                         for i in range(1, steps + 1)))
