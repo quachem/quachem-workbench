@@ -463,6 +463,8 @@ def test_an_auto_job_asks_for_the_gpu_only_when_its_nmr_method_is_enabled_there(
     calc = resolve(CalculationRequest(task=Task.SINGLE_POINT, method="hf", device="auto",
                                       nmr={"method": "b3lyp"}))
     monkeypatch.setitem(METHODS, "hf", replace(METHODS["hf"], gpu_enabled=False))
+    monkeypatch.setitem(methods.NMR_METHODS, "b3lyp",
+                        replace(NMR_METHODS["b3lyp"], gpu_enabled=False))
     assert not gpu_module.calculation_wants_gpu(calc)
     monkeypatch.setitem(methods.NMR_METHODS, "b3lyp",
                         replace(NMR_METHODS["b3lyp"], gpu_enabled=True))
