@@ -341,6 +341,7 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
 
 /** Operations in the document that the interface does not call, with the reason. */
 export const NOT_USED: Record<string, string> = {
+  "post /api/v1/qmmm/check": "the protein editor's QM/MM selection calls it while the researcher selects the quantum region; that selection is planned (QM/MM plan, Tasks 26 and 27)",
   "post /api/v1/service/stop": "stopping the service is a command-line action (qcw service stop)",
   "post /api/v1/auth/browser-code": "qcw open requests sign-in codes with the command-line token",
   "post /api/v1/submissions/{submission_id}/cancel-waiting": "qcw run --no-approval-wait cancels the jobs that still wait for approval; in the interface the researcher rejects a waiting job on the Approvals page",
