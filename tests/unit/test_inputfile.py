@@ -384,3 +384,18 @@ def test_a_script_that_is_not_utf8_is_refused_with_its_name(tmp_path):
                           script_files={"run.py": b"\xff\xfe"})
     with pytest.raises(InputError, match="run.py is not UTF-8"):
         script_payload(job)
+
+
+@pytest.mark.parametrize("name", ["ts-hcn.toml", "scan-water.toml"])
+def test_the_transition_state_and_scan_examples_parse_and_resolve(name):
+    from qchem_workbench.chem.materialise import build_molecules
+    from qchem_workbench.core.calculation import resolve
+    from qchem_workbench.core.inputfile import load_job_input
+    from qchem_workbench.core.ts_settings import check_scan_atoms
+
+    job = load_job_input(EXAMPLE.parent / name)
+    calc = resolve(job.calculation)
+    [molecule] = build_molecules(job)
+    if calc.scan is not None:
+        check_scan_atoms(molecule, calc.scan)
+    assert calc.task.value == name.split("-")[0]
