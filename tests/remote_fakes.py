@@ -715,7 +715,7 @@ class FakeCluster:
         return b"vanished\n", "", 0
 
     def _ship(self, script: str, stdin: bytes) -> tuple[bytes, str, int]:
-        target = re.search(r"\nmv (\S+) (\S+)\n", script).group(2)
+        target = re.search(r"\n *mv (\S+) (\S+)\n", script).group(2)
         folder = self.path(target)
         folder.mkdir(parents=True, exist_ok=True)
         with tarfile.open(fileobj=io.BytesIO(stdin), mode="r:gz") as archive:

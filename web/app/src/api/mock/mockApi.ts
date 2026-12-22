@@ -102,7 +102,7 @@ const MOCK_CHECKS: Record<string, CheckOut> = {
 
 const VERSION = "0.8.0";
 // The engine image's own version (ENGINE_VERSION in src/qchem_workbench/__init__.py).
-const ENGINE_VERSION = "0.7.0";
+const ENGINE_VERSION = "0.9.0";
 /** The service's own wording for each start mode, as it gives it on Linux (api/admin.py). */
 const START_MODE_HELP: Record<string, string> = {
   none: "The service starts when a command or the workbench window needs it, and stops when the computer restarts.",
@@ -162,15 +162,30 @@ interface MockRemote {
   pod: ConnectionOut["login_pod"];
   automationCheck: ConnectionOut["automation_check"];
   /** The cluster's own software (runtime cluster): checked once connected, ready after the setup. */
-  env: { checked: boolean; ready: boolean; setup: EnvironmentSetupOut };
+  // madeWith: how the demonstration ~/quachem/env was made, as the check reads it from its base Python.
+  env: { checked: boolean; ready: boolean; madeWith: "cluster" | "uv" | null; setup: EnvironmentSetupOut };
 }
 
 /** The demonstration cluster's setup commands, as remote/environment.py proposes them on a cluster with a wheel collection. */
 export const DEMO_SETUP_COMMANDS = [
   "module load python/3.12.4 scipy-stack",
-  "python3 -m venv /home/clg_demo/quachem/env",
+  "python3 -m venv --clear /home/clg_demo/quachem/env",
   "source /home/clg_demo/quachem/env/bin/activate",
   "pip install --no-index pyscf geometric pyscf-dispersion pydantic basis-set-exchange dftd4",
+];
+
+/** The demonstration cluster's uv setup commands, as remote/environment.py proposes them on x86_64 with curl. */
+export const DEMO_UV_SETUP_COMMANDS = [
+  "mkdir -p /home/clg_demo/quachem/bin",
+  "curl -fsSL -o /home/clg_demo/quachem/bin/uv-x86_64-unknown-linux-gnu.tar.gz https://github.com/astral-sh/uv/releases/download/0.13.15/uv-x86_64-unknown-linux-gnu.tar.gz",
+  "echo '0bfe1e1319fcf977189b2cae1e39de6525f9412714a580b5c6d209d03e7dceab  /home/clg_demo/quachem/bin/uv-x86_64-unknown-linux-gnu.tar.gz' | sha256sum -c -",
+  "tar -xzf /home/clg_demo/quachem/bin/uv-x86_64-unknown-linux-gnu.tar.gz -C /home/clg_demo/quachem/bin --strip-components=1",
+  "rm /home/clg_demo/quachem/bin/uv-x86_64-unknown-linux-gnu.tar.gz",
+  "export UV_PYTHON_INSTALL_DIR=/home/clg_demo/quachem/python UV_CACHE_DIR=/home/clg_demo/quachem/cache UV_NO_CONFIG=1",
+  "/home/clg_demo/quachem/bin/uv venv --managed-python --python 3.12 --clear /home/clg_demo/quachem/env",
+  "/home/clg_demo/quachem/bin/uv pip install --python /home/clg_demo/quachem/env --require-hashes --no-deps -r /home/clg_demo/quachem/runner/0.8.0/locks/build.lock",
+  "/home/clg_demo/quachem/bin/uv pip install --python /home/clg_demo/quachem/env --require-hashes --no-deps --no-build-isolation -r /home/clg_demo/quachem/runner/0.8.0/locks/requirements.lock",
+  "/home/clg_demo/quachem/bin/uv cache clean",
 ];
 
 export function slurmSettings(): SlurmConfig {
@@ -181,7 +196,7 @@ export function slurmSettings(): SlurmConfig {
 export function remoteSettings(host: string, username: string, slurm: SlurmConfig | null): RemoteConfig {
   return { host, port: 22, username, identity_file: null, use_agent: true, use_ssh_config: true,
     remote_root: `/home/${username}/scratch/qcw`, runtime: slurm ? "cluster" : "docker",
-    image: null, image_variant: "auto", modules: [], environment: null, environment_kind: "venv", isolate_network: true, auto_reconnect: false, poll_seconds: 120,
+    image: null, image_variant: "auto", modules: [], environment: null, environment_kind: "venv", setup: "cluster", isolate_network: true, auto_reconnect: false, poll_seconds: 120,
     max_poll_seconds: 600, command_timeout_seconds: 60, max_output_mb: 512, slurm, automation: null };
 }
 
@@ -1254,6 +1269,7 @@ export class MockWorkbench implements WorkbenchApi {
       }
       next.gpu_memory_gb = body.gpu_memory_gb;
     }
+    if (body.remote != null && current.remote) next.remote = body.remote;
     for (const key of body.clear ?? []) next[key] = null;
     this.targetConfigs.set(name, next);
     this.tick();
@@ -2045,7 +2061,7 @@ export class MockWorkbench implements WorkbenchApi {
       trusted: false, connectedSince: null, lastChecked: null, lastError: null,
       image: this.newImage(config),
       flow: "password", capacity: "granted", pod: null, automationCheck: null,
-      env: { checked: false, ready: false, setup: { state: "idle", commands: [], output: [], started_at: null,
+      env: { checked: false, ready: false, madeWith: null, setup: { state: "idle", commands: [], output: [], started_at: null,
         finished_at: null, exit_status: null, message: "" } } };
   }
 
@@ -2056,17 +2072,25 @@ export class MockWorkbench implements WorkbenchApi {
     const home = `/home/${config.remote.username}`;
     const environment = config.remote.environment ?? `${home}/quachem/env`;
     const own = config.remote.environment !== null;
-    const state = !r.env.checked ? "unchecked" : r.env.ready ? "ready" : "not_set_up";
+    const uv = !own && config.remote.setup === "uv";
+    const mismatch = !own && r.env.ready && r.env.madeWith !== null && r.env.madeWith !== config.remote.setup;
+    const state = !r.env.checked ? "unchecked" : r.env.ready && !mismatch ? "ready" : "not_set_up";
     const message = state === "unchecked" ? "The workbench checks the cluster's Python and PySCF when you connect."
-      : state === "ready" ? "Ready: cluster software, PySCF 2.14.0." : `${environment} does not exist yet.`;
+      : state === "ready" ? (uv ? "Ready: uv environment, Python 3.12.16, PySCF 2.15.1." : "Ready: cluster software, PySCF 2.14.0.")
+      : mismatch ? `${environment} was made ${uv ? "from the cluster's packages" : "with uv"}. Set it up again to use ${uv ? "uv" : "the cluster's packages"}.`
+      : `${environment} does not exist yet.`;
+    const ready = state === "ready";
     return { state, message, checked_at: r.env.checked ? iso(this.clock.now()) : null, home: r.env.checked ? home : null,
       environment: r.env.checked || own ? environment : null, module_system: r.env.checked ? "lmod" : null,
       python_modules: r.env.checked ? ["python/3.10.13", "python/3.11.5", "python/3.12.4"] : [],
-      wheelhouse: r.env.checked, python_version: r.env.ready ? "3.12.4" : null,
-      packages: r.env.ready ? { pyscf: "2.14.0", geometric: "1.1", pydantic: "2.14.4" } : {},
-      setup_commands: r.env.checked && !own ? [...DEMO_SETUP_COMMANDS] : [],
-      setup_modules: r.env.checked && !own ? ["python/3.12.4", "scipy-stack"] : [], setup_problem: null,
-      limits: r.env.ready ? ["UV-Vis spectra with a solvent need PySCF 2.15 or later, which sets the solvent's dielectric constants by name and has the optical one that non-equilibrium excitations use; this environment has pyscf 2.14.0."] : [],
+      wheelhouse: r.env.checked, python_version: r.env.ready ? (r.env.madeWith === "uv" ? "3.12.16" : "3.12.4") : null,
+      packages: r.env.ready ? (r.env.madeWith === "uv" ? { pyscf: "2.15.1", geometric: "1.1.1", pydantic: "2.14.4" }
+        : { pyscf: "2.14.0", geometric: "1.1", pydantic: "2.14.4" }) : {},
+      made_with: r.env.ready && !own ? r.env.madeWith : null, machine: r.env.checked ? "x86_64" : null,
+      reaches_github: r.env.checked ? true : null, reaches_pypi: r.env.checked ? true : null,
+      setup_commands: r.env.checked && !own ? [...(uv ? DEMO_UV_SETUP_COMMANDS : DEMO_SETUP_COMMANDS)] : [],
+      setup_modules: r.env.checked && !own && !uv ? ["python/3.12.4", "scipy-stack"] : [], setup_problem: null,
+      limits: ready && !uv ? ["UV-Vis spectra with a solvent need PySCF 2.15 or later, which sets the solvent's dielectric constants by name and has the optical one that non-equilibrium excitations use; this environment has pyscf 2.14.0."] : [],
       setup: structuredClone(r.env.setup) };
   }
 
@@ -2093,11 +2117,15 @@ export class MockWorkbench implements WorkbenchApi {
     if (config.remote!.environment !== null) throw new ApiError(409, `target ${name} uses its own environment ${config.remote!.environment}; the workbench sets up only ~/quachem/env`);
     const now = iso(this.clock.now());
     r.env.checked = true;
+    const uv = config.remote!.setup === "uv";
+    const commands = uv ? DEMO_UV_SETUP_COMMANDS : DEMO_SETUP_COMMANDS;
     r.env.ready = true;
-    r.env.setup = { state: "succeeded", commands: [...DEMO_SETUP_COMMANDS],
-      output: DEMO_SETUP_COMMANDS.flatMap((c) => [`$ ${c}`]).concat(["Demonstration: nothing was installed."]),
-      started_at: now, finished_at: now, exit_status: 0, message: "Ready: cluster software, PySCF 2.14.0." };
-    this.targetConfigs.set(name, { ...config, remote: { ...config.remote!, modules: ["python/3.12.4", "scipy-stack"] } });
+    r.env.madeWith = uv ? "uv" : "cluster";
+    r.env.setup = { state: "succeeded", commands: [...commands],
+      output: commands.flatMap((c) => [`$ ${c}`]).concat(["Demonstration: nothing was installed."]),
+      started_at: now, finished_at: now, exit_status: 0,
+      message: uv ? "Ready: uv environment, Python 3.12.16, PySCF 2.15.1." : "Ready: cluster software, PySCF 2.14.0." };
+    this.targetConfigs.set(name, { ...config, remote: { ...config.remote!, modules: uv ? [] : ["python/3.12.4", "scipy-stack"] } });
     this.emitTarget(name);
     return this.targetOut(name);
   }

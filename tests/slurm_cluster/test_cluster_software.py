@@ -2,7 +2,9 @@
 containerised Slurm test cluster: the environment check, the setup of ~/quachem/env from PyPI
 with the system's Python 3.12 (the test cluster has no module system and no wheel collection),
 the runner's copy, and a water single point that runs end to end as an ordinary sbatch job with
-no image (docs/decisions.md, "Cluster software on Slurm"). Skipped unless the cluster is up."""
+no image (docs/decisions.md, "Cluster software on Slurm"); then the same with ~/quachem/env made
+by the uv setup, which downloads uv and its Python from github.com and the engine image's locked
+packages from PyPI. Skipped unless the cluster is up."""
 
 import time
 import uuid
@@ -64,7 +66,19 @@ def test_the_test_clusters_setup_uses_its_python3_and_pypi(software_world):
     assert facts.module_system is None and facts.system_python.startswith("3.12.")
     plan = service.plan(TARGET)
     assert plan.modules == () and plan.wheelhouse is False
-    assert plan.commands[0] == f"python3 -m venv {facts.home}/quachem/env"
+    assert plan.commands[0] == f"python3 -m venv --clear {facts.home}/quachem/env"
+
+
+def test_copying_the_runner_again_to_a_home_that_has_it_succeeds(software_world):
+    # The test cluster's home has Ubuntu's default ~/.bash_logout, whose clear_console fails
+    # without a terminal; a login shell that called exit returned 1 there.
+    from qchem_workbench.remote.runner_files import RECORD_FILE, ensure_runner
+
+    world = software_world
+    home = EnvironmentService(world.hub, clock=world.clock).check(TARGET).home
+    folder = ensure_runner(world.hub, TARGET, home)
+    (world.hub.target_dir(TARGET) / RECORD_FILE).unlink()
+    assert ensure_runner(world.hub, TARGET, home) == folder
 
 
 def test_a_water_single_point_runs_end_to_end_on_the_clusters_own_software(software_world):
@@ -91,4 +105,55 @@ def test_a_water_single_point_runs_end_to_end_on_the_clusters_own_software(softw
     assert environment.python_version.startswith("3.12.")
     assert environment_note(result.provenance) == (
         f"Results from the cluster's PySCF {environment.packages['pyscf']} are unvalidated. "
+        "Please check your work.")
+
+
+# The uv setup (remote.setup "uv"). It runs after the test above, because it makes
+# ~/quachem/env again with uv's own Python and the engine image's locks.
+
+@pytest.fixture
+def uv_world(cluster_info, hub, relay, clock, remote_root, tmp_path):
+    """A connected Slurm target with runtime cluster whose ~/quachem/env is made with uv."""
+    return make_world(cluster_info, hub, relay, clock, remote_root, tmp_path, engine="real",
+                      runtime="cluster", time_limit="00:10:00", setup="uv")
+
+
+def test_the_uv_setup_makes_the_environment_from_the_engine_images_locks(uv_world):
+    world = uv_world
+    service = EnvironmentService(world.hub, clock=world.clock)
+    facts = service.check(TARGET)
+    assert (facts.machine, facts.downloader) == ("x86_64", "curl")
+    assert (facts.reaches_github, facts.reaches_pypi) == (True, True)
+    plan = service.plan(TARGET)
+    assert plan.setup == "uv" and plan.problem is None
+    _ready(service)
+    current = service.status(TARGET)
+    assert current.message.startswith("Ready: uv environment, Python 3.12.")
+    assert current.facts.packages["pyscf"] == "2.15.1"
+    assert current.limits == ()  # r2SCAN-3c, wB97X-3c and UV-Vis are allowed
+
+
+def test_a_water_single_point_runs_end_to_end_in_the_uv_environment(uv_world):
+    world = uv_world
+    service = EnvironmentService(world.hub, clock=world.clock)
+    _ready(service)
+    where = world.executor.image_reference()
+    assert where.setup == "uv"
+    job_id = str(uuid.uuid4())
+    JobBundle(job_id=job_id, created_at=datetime.now(UTC), molecule=WATER,
+              calculation=resolve(CalculationRequest(task=Task.SINGLE_POINT, method="hf",
+                                                     basis="sto-3g", device="cpu")),
+              environment=where, target=TARGET).write(world.bundles / job_id)
+    submission = world.executor.submit(world.bundles / job_id)
+    script = (world.bundles / job_id / "job.sh").read_text(encoding="utf-8")
+    assert "module load" not in script and "QCW_ENVIRONMENT_SETUP=uv" in script
+    assert world.poll_until(submission, FINAL, timeout=600) == ExecutionState.COMPLETED
+    world.executor.stage_out(submission, world.bundles / job_id)
+    result = read_result(world.bundles / job_id / OUTPUT_DIR / RESULT_FILE)
+    assert result.status == "completed"
+    assert result.energy_hartree == pytest.approx(WATER_RHF_STO3G, abs=1e-6)
+    environment = result.provenance.environment
+    assert (environment.setup, environment.packages["pyscf"]) == ("uv", "2.15.1")
+    assert environment_note(result.provenance) == (
+        "Results from PySCF 2.15.1 installed with uv on the cluster are unvalidated. "
         "Please check your work.")

@@ -4,6 +4,6 @@ __version__ = "0.8.0"
 
 # The engine image's own version: it changes only when the engine's build inputs change, which
 # ENGINE_INPUTS_SHA256 records and tests/invariants/test_engine_version.py checks.
-ENGINE_VERSION = "0.7.0"
-ENGINE_INPUTS_SHA256 = "1ecda457ee55ca75dc5ae6fbcafcdefb9215b75118c0b56a65e574cec7acd0b3"
+ENGINE_VERSION = "0.9.0"
+ENGINE_INPUTS_SHA256 = "1d49f902ae8d435d2afb5715dabd1d8ae91785276d35bb0b81b275b405c47268"
 DEFAULT_IMAGE = f"qcw-engine:{ENGINE_VERSION}"

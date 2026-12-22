@@ -835,6 +835,7 @@
         "--no-windows",
         "--remote-file",
         "--runtime",
+        "--setup",
         "--window"
       ]
     },
@@ -844,6 +845,7 @@
         "--json",
         "--no-input",
         "--show",
+        "--with",
         "--yes"
       ]
     },

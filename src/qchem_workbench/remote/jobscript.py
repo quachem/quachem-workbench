@@ -278,7 +278,7 @@ def _cluster(spec: RunSpec, directory: str) -> list[str]:
         "changed. The workbench copies them again at the next submission.\"; return; fi",
         f"  export PYTHONPATH={runner}${{PYTHONPATH:+:$PYTHONPATH}}",
         f"  export QCW_ENVIRONMENT_PATH={env.path} QCW_ENVIRONMENT_KIND={env.kind} "
-        f'QCW_ENVIRONMENT_MODULES="{modules}"',
+        f'QCW_ENVIRONMENT_MODULES="{modules}" QCW_ENVIRONMENT_SETUP={env.setup or ""}',
         f"  export OMP_NUM_THREADS={spec.cpus} MKL_NUM_THREADS={spec.cpus} "
         f"OPENBLAS_NUM_THREADS={spec.cpus}",
         '  export CUPY_CACHE_DIR="$JOB/cupy-cache"',

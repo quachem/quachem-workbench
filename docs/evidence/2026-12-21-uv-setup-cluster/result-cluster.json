@@ -1,0 +1,235 @@
+{
+  "schema_version": 2,
+  "result_id": "2c42a116-7935-4705-a9b6-958e35aa0234",
+  "job_id": "5d1c0a2e-7b3f-4c2a-9a61-3e0f2b8c9d10",
+  "status": "completed",
+  "phase": "gas",
+  "energy_hartree": -76.4188858224656,
+  "nuclear_repulsion_hartree": 9.189533762934902,
+  "dispersion_hartree": -0.0000857439519759362,
+  "final_molecule": {
+    "schema_version": 1,
+    "name": "water",
+    "elements": [
+      "O",
+      "H",
+      "H"
+    ],
+    "coordinates_angstrom": [
+      [
+        0.0,
+        0.0,
+        0.1173
+      ],
+      [
+        0.0,
+        0.7572,
+        -0.4692
+      ],
+      [
+        0.0,
+        -0.7572,
+        -0.4692
+      ]
+    ],
+    "charge": 0,
+    "multiplicity": 1,
+    "bonds": null,
+    "parent_hash": null
+  },
+  "dipole_debye": [
+    -2.51778248320439e-15,
+    -3.809572281249917e-15,
+    -1.853380570732506
+  ],
+  "dipole_origin": "centre_of_mass",
+  "orbitals": {
+    "homo_hartree": -0.27333761368088005,
+    "lumo_hartree": 0.07217010833129933
+  },
+  "vibrations": null,
+  "thermochemistry": null,
+  "thermochemistry_warning": null,
+  "scf_converged": true,
+  "optimisation_converged": null,
+  "optimisation_steps": null,
+  "optimisation_trajectory": null,
+  "excited_states": null,
+  "failure": null,
+  "ground_state_complete": true,
+  "provenance": {
+    "workbench_version": "0.8.0",
+    "engine_versions": {
+      "pyscf": "2.15.1",
+      "pyscf-dispersion": "1.7.0",
+      "basis-set-exchange": "0.12",
+      "geometric": "1.1.1",
+      "pyscf-properties": "0.1.0",
+      "numpy": "2.2.6",
+      "scipy": "1.18.1"
+    },
+    "image": null,
+    "environment": {
+      "modules": [],
+      "path": "/home/user/quachem/env",
+      "kind": "venv",
+      "setup": "uv",
+      "python": "/home/user/quachem/env/bin/python",
+      "python_version": "3.12.16",
+      "packages": {
+        "annotated-types": "0.8.0",
+        "argcomplete": "3.8.0",
+        "attrs": "26.1.0",
+        "basis_set_exchange": "0.12",
+        "geometric": "1.1.1",
+        "h5py": "3.16.0",
+        "hatchling": "1.33.0",
+        "jsonschema": "4.26.0",
+        "jsonschema-specifications": "2025.9.1",
+        "networkx": "3.7",
+        "numpy": "2.2.6",
+        "packaging": "26.4",
+        "pathspec": "1.1.1",
+        "pluggy": "1.7.0",
+        "pydantic": "2.14.4",
+        "pydantic_core": "2.50.5",
+        "pyscf": "2.15.1",
+        "pyscf-dispersion": "1.7.0",
+        "pyscf-properties": "0.1.0",
+        "referencing": "0.37.0",
+        "regex": "2026.11.19",
+        "rpds-py": "2026.9.1",
+        "scipy": "1.18.1",
+        "setuptools": "84.2.1",
+        "six": "1.17.0",
+        "tomlkit": "0.15.3",
+        "trove-classifiers": "2026.9.21.13",
+        "typing-inspection": "0.4.5",
+        "typing_extensions": "4.16.0",
+        "unidecode": "1.4.0"
+      }
+    },
+    "engine_variant": null,
+    "task": "single-point",
+    "settings": {
+      "method": {
+        "value": "r2scan-3c",
+        "origin": "user",
+        "source": "Set in the job input",
+        "provisional": false
+      },
+      "basis": {
+        "value": "def2-mtzvpp",
+        "origin": "method",
+        "source": "Grimme et al., J. Chem. Phys. 2021, 154, 064103; Spec section 4, chemistry defaults table",
+        "provisional": false
+      },
+      "ecp": {
+        "value": "method-defined",
+        "origin": "method",
+        "source": "Grimme et al., J. Chem. Phys. 2021, 154, 064103; Spec section 4, chemistry defaults table",
+        "provisional": false
+      },
+      "density_fitting": {
+        "value": true,
+        "origin": "method",
+        "source": "r2SCAN-3c is defined with RI-J density fitting (Grimme et al., J. Chem. Phys. 2021, 154, 064103; PySCF dft3c)",
+        "provisional": false
+      },
+      "device": {
+        "value": "cpu",
+        "origin": "user",
+        "source": "Set in the job input",
+        "provisional": false
+      },
+      "scf_conv_tol": {
+        "value": 1e-9,
+        "origin": "default",
+        "source": "PySCF 2.15.1 default (scf.hf.SCF.conv_tol)",
+        "provisional": true
+      },
+      "scf_max_cycle": {
+        "value": 100,
+        "origin": "default",
+        "source": "PySCF 2.15.1 allows 50 cycles; the workbench allows 100 before reporting non-convergence",
+        "provisional": true
+      },
+      "grid_level": {
+        "value": 3,
+        "origin": "default",
+        "source": "PySCF 2.15.1 default (dft.gen_grid.Grids.level); a method can set a finer grid for frequency tasks (MethodSpec.hessian_grid_level)",
+        "provisional": true
+      },
+      "opt_max_steps": {
+        "value": 100,
+        "origin": "default",
+        "source": "PySCF 2.15.1 default (geomopt.geometric_solver.kernel maxsteps)",
+        "provisional": true
+      },
+      "temperature_k": {
+        "value": 298.15,
+        "origin": "default",
+        "source": "IUPAC standard ambient temperature",
+        "provisional": true
+      },
+      "pressure_pa": {
+        "value": 101325.0,
+        "origin": "default",
+        "source": "PySCF 2.15.1 default (hessian.thermo.thermo pressure, 1 atm)",
+        "provisional": true
+      },
+      "symmetry_tolerance_bohr": {
+        "value": 0.01,
+        "origin": "default",
+        "source": "NWChem's default atom-equivalence threshold for automatic symmetry detection (geometry directive keyword autosym, default 1d-2; threquiv = 1d-2 in src/geom/geom_input.F, applied to coordinates stored in atomic units); used for the point group and rotational symmetry number of RRHO thermochemistry",
+        "provisional": true
+      },
+      "optimizer": {
+        "value": "geometric",
+        "origin": "default",
+        "source": "geomeTRIC 1.1.1, a required dependency of GPU4PySCF 1.9.2; geomeTRIC against pyberny is an open question for the chemist collaborator",
+        "provisional": true
+      },
+      "opt_convergence": {
+        "value": {
+          "convergence_energy": 1e-6,
+          "convergence_grms": 0.0003,
+          "convergence_gmax": 0.00045,
+          "convergence_drms": 0.0012,
+          "convergence_dmax": 0.0018
+        },
+        "origin": "default",
+        "source": "PySCF 2.15.1 default (geomopt.geometric_solver.kernel docstring; geomeTRIC defaults)",
+        "provisional": true
+      }
+    },
+    "device": "cpu",
+    "gpu": null,
+    "gpu_mode": null,
+    "device_reason": "the CPU was requested",
+    "device_warning": null,
+    "settings_uv_vis": null,
+    "engine_patches": [
+      {
+        "name": "pyscf-krylov-per-rhs-lindep",
+        "sha256": "73887be2c474aaeda9ec579f37381987f97277de3d414ad25bb9fa6b42365d5d",
+        "source_commit": "643c127ea6f86811de060a7845184bf51235e5be",
+        "libxc_commit": null
+      }
+    ],
+    "ecp": {},
+    "memory": {
+      "max_memory_mb": 6144,
+      "limit_mb": 8192,
+      "source": "cgroup"
+    },
+    "gpu_memory": null,
+    "molecule_hash": "sha256:cc6cb0c42a47e7c7dc4cd6557f92b54c9184787e85c2b8b8fa2c09522a1691ac",
+    "target": "cluster",
+    "route": "cli",
+    "actor": null,
+    "started_at": "2026-12-22T05:31:50.510858Z",
+    "finished_at": "2026-12-22T05:32:01.237746Z",
+    "edit": null
+  }
+}
