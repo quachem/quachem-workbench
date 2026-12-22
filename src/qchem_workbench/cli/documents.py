@@ -33,6 +33,7 @@ from ..api.models import (
 from ..api.molecules import FragmentOut
 from ..core.bundle import JobBundle
 from ..core.molecule import Molecule
+from ..core.qmmm_result import QmmmResult
 from ..core.result import Result
 from ..core.script_result import OutputFile, Reported, ScriptResult
 from ..core.validation_status import UnvalidatedCapability
@@ -174,6 +175,11 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
               trust_label=(Literal["Computed by your script"], ...),
               unvalidated_notes=(list[str], ...), stand_in=(bool, ...),
               result=(ScriptResult, ...)),
+    # A QM/MM job's result (GET /jobs/{job_id}/result with kind "qmmm"), with the methods
+    # paragraph the command line writes from it.
+    _document("qcw.qmmm-result.v1", kind=(Literal["qmmm"], ...), job_id=(str, ...),
+              unvalidated_notes=(list[str], ...), result=(QmmmResult, ...),
+              methods_paragraph=(str, ...)),
     # The output files of a script job copied into folder: each as listed by GET
     # /jobs/{job_id}/files, written to folder/path.
     _document("qcw.files.v1", job_id=(str, ...), folder=(str, ...),
@@ -247,7 +253,8 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
 ]}
 
 RECORDS: dict[str, type[BaseModel]] = {
-    "result": Result, "script-result": ScriptResult, "job-bundle": JobBundle,
+    "result": Result, "script-result": ScriptResult, "qmmm-result": QmmmResult,
+    "job-bundle": JobBundle,
     "job-spec": JobSpec, "job-event": JobEvent,
     "project": ProjectRecord, "job-set": JobSetRecord, "molecule": Molecule,
     "ir-annotations": IrAnnotations, "uv-vis-annotations": UvVisAnnotations,
