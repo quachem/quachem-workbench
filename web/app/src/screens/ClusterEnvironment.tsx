@@ -16,6 +16,14 @@ import { CopyBlock } from "../ui/CopyBlock";
 /** The developer's wording for the setup offer (docs/superpowers/specs/2026-12-11-cluster-software-design.md). */
 export const SETUP_QUESTION = "Quachem would like to launch these modules in your home folder on the cluster. Do you want that? You can also run them manually.";
 
+/** The two ways to set up ~/quachem/env (remote.setup), in the wording the developer approved on 2026-12-18. */
+export const SETUP_CHOICES = [
+  { value: "cluster", label: "Use the cluster's packages.",
+    hint: "PySCF comes from the cluster's own modules or wheel collection. Most clusters expect this." },
+  { value: "uv", label: "Use uv and the engine's packages.",
+    hint: "This downloads uv, its own Python and the engine's PySCF 2.15.1 from github.com and pypi.org into ~/quachem. You need it for r²SCAN-3c, ωB97X-3c and UV-Vis when the cluster has PySCF 2.14." },
+] as const;
+
 /** The four steps of "How Quachem runs on your cluster", as the docs page states them. */
 export const HOW_IT_RUNS = [
   "Quachem connects to the cluster over SSH as you, with your normal login.",
@@ -35,6 +43,10 @@ export function ClusterEnvironment({ t }: { t: TargetOut }) {
   const [path, setPath] = useState(remote.environment ?? "");
   const [kind, setKind] = useState<"venv" | "conda">(remote.environment_kind);
   const check = useMutation({ mutationFn: () => api.checkEnvironment(t.name), onSettled: refresh });
+  const choose = useMutation({
+    mutationFn: (setup: "cluster" | "uv") => api.patchTarget(t.name, { remote: { ...remote, setup } }),
+    onSettled: refresh,
+  });
   const setup = useMutation({ mutationFn: () => api.setupEnvironment(t.name), onSettled: refresh });
   const useOwn = useMutation({
     mutationFn: async () => {
@@ -55,6 +67,17 @@ export function ClusterEnvironment({ t }: { t: TargetOut }) {
       </Marking>
       {env.checked_at && <Hint>Last checked {formatLocal(env.checked_at)}{env.environment && <>; environment {env.environment}</>}.</Hint>}
       {env.limits.map((limit) => <Hint key={limit}>{limit}</Hint>)}
+      {remote.environment === null && (
+        <Fieldset legend="How to set up ~/quachem/env">
+          {SETUP_CHOICES.map((choice) => (
+            <label key={choice.value} className="my-1 flex items-start gap-2">
+              <input type="radio" name={`env-setup-${t.name}`} className="mt-1" checked={remote.setup === choice.value}
+                disabled={running || choose.isPending} onChange={() => choose.mutate(choice.value)} />
+              <span><span className="font-medium">{choice.label}</span> {choice.hint}</span>
+            </label>
+          ))}
+        </Fieldset>
+      )}
       {env.setup_problem && <Marking as="p" tone="warning" role="note">{env.setup_problem}</Marking>}
       {!open && <Hint>Connect to check the cluster or to set up the environment.</Hint>}
       {offer && (
@@ -97,7 +120,7 @@ export function ClusterEnvironment({ t }: { t: TargetOut }) {
         <summary className="cursor-pointer font-medium">How Quachem runs on your cluster</summary>
         <ol className="ml-5 list-decimal">{HOW_IT_RUNS.map((step) => <li key={step}>{step}</li>)}</ol>
       </details>
-      <ErrorNote error={check.error ?? setup.error ?? useOwn.error} />
+      <ErrorNote error={check.error ?? setup.error ?? useOwn.error ?? choose.error} />
     </section>
   );
 }

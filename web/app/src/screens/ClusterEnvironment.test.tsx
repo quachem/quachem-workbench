@@ -2,10 +2,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { DEMO_SETUP_COMMANDS, MockWorkbench, remoteSettings, slurmSettings } from "../api/mock/mockApi";
+import { DEMO_SETUP_COMMANDS, DEMO_UV_SETUP_COMMANDS, MockWorkbench, remoteSettings, slurmSettings } from "../api/mock/mockApi";
 import type { TargetOut } from "../api/types";
 import { ApiProvider } from "../app/api-context";
-import { ClusterEnvironment, HOW_IT_RUNS, SETUP_QUESTION } from "./ClusterEnvironment";
+import { ClusterEnvironment, HOW_IT_RUNS, SETUP_CHOICES, SETUP_QUESTION } from "./ClusterEnvironment";
 
 /** A connected real-engine Slurm target with runtime cluster on the mock, checked once. */
 async function connected(): Promise<{ api: MockWorkbench; target: TargetOut }> {
@@ -85,6 +85,34 @@ describe("the cluster software of a target", () => {
     expect(within(screen.getByRole("log", { name: "setup output" })).getByText(/\$ module load python\/3\.12\.4 scipy-stack/)).toBeTruthy();
     expect(screen.getAllByRole("status")[0]!.textContent).toBe("Ready: cluster software, PySCF 2.14.0.");
     expect(screen.queryByRole("button", { name: "Yes" })).toBeNull();
+  });
+
+  it("offers the cluster's packages by default and uv as the second choice, in the developer's words", async () => {
+    const { api, target } = await connected();
+    show(api, target);
+    expect((screen.getByRole("radio", { name: /Use the cluster's packages\./ }) as HTMLInputElement).checked).toBe(true);
+    expect(SETUP_CHOICES[1].hint).toBe("This downloads uv, its own Python and the engine's PySCF 2.15.1 from github.com and pypi.org into ~/quachem. You need it for r²SCAN-3c, ωB97X-3c and UV-Vis when the cluster has PySCF 2.14.");
+  });
+
+  it("saves the uv choice with the rest of the remote settings", async () => {
+    const { api, target } = await connected();
+    const patch = vi.spyOn(api, "patchTarget");
+    show(api, target);
+    await userEvent.setup().click(screen.getByRole("radio", { name: /Use uv and the engine's packages\./ }));
+    await waitFor(() => expect(patch).toHaveBeenCalled());
+    const remote = patch.mock.calls[0]![1].remote!;
+    expect([remote.setup, remote.host, remote.environment]).toEqual(["uv", "cluster.example.org", null]);
+    expect((await api.targets()).find((t) => t.name === "cluster")!.environment!.setup_commands).toEqual(DEMO_UV_SETUP_COMMANDS);
+  });
+
+  it("reads not set up when the environment was made the other way", async () => {
+    const { api, target } = await connected();
+    await api.setupEnvironment("cluster");
+    const switched = await api.patchTarget("cluster", { remote: { ...target.config.remote!, setup: "uv" } });
+    show(api, switched);
+    expect(screen.getAllByRole("status")[0]!.textContent).toBe(
+      "/home/clg_demo/quachem/env was made from the cluster's packages. Set it up again to use uv.");
+    expect(screen.getByText(SETUP_QUESTION)).toBeTruthy();
   });
 
   it("states the four steps of how it runs on the cluster", () => {
