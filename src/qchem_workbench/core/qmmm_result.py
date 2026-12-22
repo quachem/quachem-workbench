@@ -34,6 +34,16 @@ MINIMISED_STRUCTURE_WARNING = (
 SAMPLING_LABEL = "one structure each, no sampling of the environment"
 
 
+def qmmm_warnings(system: ProteinSystem, metal_note: str | None) -> tuple[str, ...]:
+    """The warnings every QM/MM result on this system carries: the metal note when the quantum
+    region holds a metal, and the minimised-structure warning when the workbench prepared the
+    system (its origin names a preparation job)."""
+    found = [metal_note] if metal_note else []
+    if system.origin.preparation_job is not None:
+        found.append(MINIMISED_STRUCTURE_WARNING)
+    return tuple(found)
+
+
 class QmmmEnergies(BaseModel):
     """E = E_QM(embedded) + E_MM, and the parts of E_MM, in hartree."""
 

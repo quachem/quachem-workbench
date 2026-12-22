@@ -31,12 +31,12 @@ from ...core.protein import ProteinSystem
 from ...core.qmmm import check_setup
 from ...core.qmmm_job import QMMM_DIR, SYSTEM_FILE, TOPOLOGY_FILE
 from ...core.qmmm_result import (
-    MINIMISED_STRUCTURE_WARNING,
     ForceFieldFile,
     QmmmEnergies,
     QmmmProvenance,
     QmmmResult,
     partition_hash,
+    qmmm_warnings,
 )
 from ...core.result import Failure, write_result
 from ..errors import CalculationFailed, DeviceUnavailable, GpuUnavailable
@@ -127,9 +127,7 @@ def _run(bundle: JobBundle, image, bundle_dir: Path, out: Path) -> int:
     fields: dict = {"scf_converged": None, "optimisation_converged": None}
     steps: list = []
     model = None
-    warnings = [w for w in (job.metal_note,) if w]
-    if system.origin.preparation_job is not None:
-        warnings.append(MINIMISED_STRUCTURE_WARNING)
+    warnings = qmmm_warnings(system, job.metal_note)
     try:
         patches = installed_patches()
         problems = check_setup(system, setup,
