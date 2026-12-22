@@ -116,7 +116,8 @@ def test_default_r2scan3c_job_on_the_unoptimised_water_fixture_withholds_thermoc
     from qchem_workbench.runner import frequencies
 
     mf, calc, vib, freq_au = r2scan3c_water_analysis
-    monkeypatch.setattr(frequencies, "vibrational_analysis", lambda *args: (vib, freq_au))
+    monkeypatch.setattr(frequencies, "vibrational_analysis",
+                        lambda *args, **kwargs: (vib, freq_au, None))
     assert frequencies.harmonic_analysis_with_ir(mf, calc, "cpu") == (vib, None, None)
 
 
@@ -575,3 +576,13 @@ def test_gpu_wb97x_3c_frequency_job_records_the_cpu_residual_gradient(water):
     cpu = np.asarray(residual_gradient(cpu_mf, calc).gradient_hartree_per_bohr)
     gpu = np.asarray(residual_gradient(gpu_mf, calc).gradient_hartree_per_bohr)
     assert np.abs(gpu - cpu).max() < 2e-6
+
+
+def test_a_water_frequency_job_records_three_normal_modes_of_three_atoms(make_bundle, water):
+    from .conftest import run_and_read
+
+    r = run_and_read(make_bundle(water, task="freq", method="hf", basis="def2-svp",
+                                 device="cpu"))
+    modes = r.vibrations.normal_modes
+    assert len(modes) == 3 and all(len(m) == 3 for m in modes)
+    assert r.vibrations.stationary_point in ("minimum", "not stationary")
