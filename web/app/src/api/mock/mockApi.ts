@@ -112,7 +112,7 @@ const START_MODE_HELP: Record<string, string> = {
 };
 const BOOT_COMMAND = "sudo qcw service install --at-boot";
 /** Seconds a job spends in each phase, by task. */
-const RUN_SECONDS: Record<Task, number> = { "single-point": 20, opt: 45, freq: 60, "opt-freq": 90 };
+const RUN_SECONDS: Record<Task, number> = { "single-point": 20, opt: 45, freq: 60, "opt-freq": 90, ts: 120, scan: 120 };
 const SUBMIT_SECONDS = 3;
 /** How long a mock script job runs before the stand-in engine's result is written. */
 const SCRIPT_RUN_SECONDS = 120;
@@ -326,12 +326,15 @@ const THRESHOLDS = { energy_hartree: 1e-6, rms_gradient_hartree_per_bohr: 3e-4, 
 const STAGE_SUMMARY: Record<ProgressOut["stage"], string> = { scf: "SCF on the starting structure",
   optimisation: "optimisation: SCF and gradient on the starting structure", final_scf: "SCF on the optimised structure",
   hessian: "frequencies (Hessian)", ir_intensities: "IR intensities", excited_states: "UV-Vis excited states",
-  script: "running your script" };
+  script: "running your script", ts_hessian: "Hessian at the transition-state guess",
+  ts_search: "transition-state search", irc: "reaction path (IRC) in both directions",
+  irc_ends: "optimisation of the reaction path's ends", scan: "relaxed scan" };
 const OPT_STEPS = 6;
 
 /** The stages each task runs, in the runner's order (core/progress.py, planned_stages). */
 const PLANNED: Record<Task, ProgressOut["stage"][]> = { "single-point": ["scf"], opt: ["optimisation", "final_scf"],
-  freq: ["scf", "hessian", "ir_intensities"], "opt-freq": ["optimisation", "final_scf", "hessian", "ir_intensities"] };
+  freq: ["scf", "hessian", "ir_intensities"], "opt-freq": ["optimisation", "final_scf", "hessian", "ir_intensities"],
+  ts: ["ts_hessian", "ts_search", "final_scf", "hessian", "ir_intensities", "irc", "irc_ends"], scan: ["scan"] };
 
 /** The stages a job runs: its task's, then "excited_states" when its input has a UV-Vis step. */
 const planned = (task: Task, uvVis: boolean): ProgressOut["stage"][] =>
