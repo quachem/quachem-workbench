@@ -102,6 +102,13 @@ ROUTES = {
     "GET /api/v1/jobs/{job_id}/scale-factors": NO_INPUT | {404, 409},
     "GET /api/v1/jobs/{job_id}/nmr": BASE | {404, 409},
     "POST /api/v1/jobs/{job_id}/nmr/reference": NO_INPUT_CHANGE | {404, 409},
+    "POST /api/v1/sets/nmr": WITH_BODY | {404, 409, 507},
+    "GET /api/v1/sets/{set_id}/nmr": BASE | {404},
+    "GET /api/v1/jobs/{job_id}/nmr-annotations": NO_INPUT | {404},
+    "PUT /api/v1/jobs/{job_id}/nmr-annotations": WITH_BODY | {404, 409, 507},
+    "GET /api/v1/jobs/{job_id}/nmr/export": BASE | {404, 409},
+    "GET /api/v1/sets/{set_id}/nmr-annotations": NO_INPUT | {404},
+    "PUT /api/v1/sets/{set_id}/nmr-annotations": WITH_BODY | {404, 409, 507},
     "GET /api/v1/jobs/{job_id}/ir-annotations": NO_INPUT | {404},
     "PUT /api/v1/jobs/{job_id}/ir-annotations": WITH_BODY | {404, 409, 507},
     "GET /api/v1/jobs/{job_id}/uv-vis-annotations": NO_INPUT | {404},
@@ -180,6 +187,7 @@ ROUTES = {
 }
 
 SUCCESS = {"POST /api/v1/service/stop": "202", "POST /api/v1/projects": "201",
+           "POST /api/v1/sets/nmr": "201",
            "POST /api/v1/submissions": "201", "POST /api/v1/jobs/{job_id}/rerun": "201",
            "PUT /api/v1/settings/email-password": "204", "POST /api/v1/targets": "201",
            "DELETE /api/v1/targets/{name}": "204", "POST /api/v1/targets/{name}/connect": "202",

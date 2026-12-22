@@ -223,3 +223,56 @@ def choose_conversions(result: Result, *, policy: str, tms: TmsConversion | None
         raise ValueError(f"the published regression {published_id!r} was not fitted at this "
                          f"job's levels ({level.label()})")
     return conversions, notes
+
+
+GAS_PHASE_EXPORT_LINE = "Gas-phase values; measured shifts depend on the solvent."
+
+
+def conversion_sentence(shifts: NmrShifts, nucleus: str) -> str:
+    """How the nucleus's shifts were obtained, in one sentence, for exports."""
+    name = "1H" if nucleus == "H" else "13C"
+    conv = shifts.conversions.get(nucleus)
+    if conv is None:
+        return (f"No {name} shifts: no TMS reference or regression at {shifts.level} is "
+                "available yet, so only shieldings are given.")
+    if isinstance(conv, TmsConversion):
+        sigma = conv.sigma_h_ppm if nucleus == "H" else conv.sigma_c_ppm
+        return (f"{name} shifts relative to tetramethylsilane optimised and computed at "
+                f"{shifts.level} (sigma = {sigma:.4f} ppm, job {conv.job_id}).")
+    whose = (f"published by {conv.citation}" if conv.kind == "published"
+             else "fitted by the workbench against DELTA50")
+    return (f"{name} shifts from the linear regression delta = (sigma - {conv.intercept:.4f}) / "
+            f"({conv.slope:.6f}) {whose}, at {shifts.level}.")
+
+
+def _rows(shifts: NmrShifts, nucleus: str) -> list[GroupShift]:
+    rows = [g for g in shifts.groups if g.element == nucleus]
+    return sorted(rows, key=lambda g: (g.shift_ppm is None,
+                                       -(g.shift_ppm if g.shift_ppm is not None
+                                         else -g.shielding_ppm)))
+
+
+def nmr_csv(shifts: NmrShifts, nucleus: str, *, header: Sequence[str] = ()) -> str:
+    """The groups of one nucleus as CSV, highest shift first, with comment lines that state the
+    source, the conversion and the gas phase."""
+    lines = [f"# {h}" for h in header]
+    lines += [f"# {conversion_sentence(shifts, nucleus)}", f"# {GAS_PHASE_EXPORT_LINE}",
+              "group,atoms,element,count,shielding_ppm,shift_ppm"]
+    for g in _rows(shifts, nucleus):
+        shift = "" if g.shift_ppm is None else f"{g.shift_ppm:.4f}"
+        lines.append(f"{g.key},{' '.join(str(a + 1) for a in g.atoms)},{g.element},{g.count},"
+                     f"{g.shielding_ppm:.4f},{shift}")
+    return "\n".join(lines) + "\n"
+
+
+def nmr_jcamp(shifts: NmrShifts, nucleus: str, *, title: str) -> str:
+    """The shifts of one nucleus as a JCAMP-DX 5.01 peak table: shift and number of atoms."""
+    observe = "^1H" if nucleus == "H" else "^13C"
+    lines = [f"##TITLE={title}", "##JCAMP-DX=5.01", "##DATA TYPE=NMR PEAK TABLE",
+             f"##.OBSERVE NUCLEUS={observe}", "##XUNITS=PPM", "##YUNITS=ATOMS",
+             f"##$QCW CONVERSION={conversion_sentence(shifts, nucleus)}", "##$QCW PHASE=gas",
+             "##PEAK TABLE=(XY..XY)"]
+    lines += [f"{g.shift_ppm:.4f},{g.count}" for g in _rows(shifts, nucleus)
+              if g.shift_ppm is not None]
+    lines.append("##END=")
+    return "\n".join(lines) + "\n"

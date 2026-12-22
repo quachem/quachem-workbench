@@ -55,7 +55,7 @@ from ..executors.base import (
 from ..storage.base import NotFound, StorageFull
 from ..storage.files import replace_text
 from ..storage.folders import FolderStorage, utc_now
-from ..storage.records import JobSetRecord
+from ..storage.records import JobSetRecord, NmrSetInfo
 from .approval import ScriptRules, held_reasons, script_reasons
 from .model import ACTIVE_STATES, EventRoute, JobSpec, JobState, JobStatus, Route
 from .notices import NoticeKind
@@ -127,6 +127,9 @@ class SubmissionRequest:
     # A script job's script, and its input files by name, which the job folder keeps.
     script: ScriptJob | None = None
     script_inputs: Mapping[str, bytes] = field(default_factory=dict)
+    # For an NMR set: its candidates and conformers, one member per molecule in order; the
+    # manager fills in each member's job ID (storage/records.py, NmrSetInfo).
+    nmr_set: NmrSetInfo | None = None
 
 
 # Whether a job's state is confirmed: "current"; "checking" while the manager has not yet
@@ -670,7 +673,11 @@ class JobManager:
                 if request.actor is not None and not rules.agent_approval:
                     skipped = "agent_script_approval_off"
             now = self._clock()
-            grouped = request.set_name is not None or len(request.molecules) > 1
+            if request.nmr_set is not None and len(request.nmr_set.members) != len(
+                    request.molecules):
+                raise InvalidOperation("an NMR set names one candidate and conformer per job")
+            grouped = (request.set_name is not None or len(request.molecules) > 1
+                       or request.nmr_set is not None)
             set_id = new_id() if grouped else None
             submission_id = new_id()
             specs = [JobSpec(job_id=new_id(), project_id=request.project_id, set_id=set_id,
@@ -697,10 +704,16 @@ class JobManager:
                      for index, item in enumerate(request.molecules)]
             job_set = None
             if set_id is not None:
+                nmr = None
+                if request.nmr_set is not None:
+                    nmr = request.nmr_set.model_copy(update={"members": tuple(
+                        m.model_copy(update={"job_id": s.job_id})
+                        for m, s in zip(request.nmr_set.members, specs, strict=True))})
                 job_set = JobSetRecord(set_id=set_id, project_id=request.project_id,
                                        name=request.set_name or specs[0].name, created_at=now,
                                        route=request.route, actor=request.actor,
-                                       job_ids=tuple(s.job_id for s in specs))
+                                       job_ids=tuple(s.job_id for s in specs),
+                                       kind="nmr" if nmr is not None else "plain", nmr=nmr)
             statuses = self.storage.create_jobs(specs, job_set, request.script_inputs)
             for spec, status in zip(specs, statuses, strict=True):
                 self._emit(spec, status)

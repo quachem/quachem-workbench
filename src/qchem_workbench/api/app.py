@@ -628,11 +628,14 @@ def _submit(ctx: ApiContext, who: Caller, *, project_id: str,
             priority: int = 0, set_name: str | None = None, rerun_of: str | None = None,
             edits: Sequence[EditHistory | None] = (), names: Sequence[str] = (),
             script: ScriptJob | None = None,
-            script_inputs: Mapping[str, bytes] | None = None) -> SubmissionOut:
+            script_inputs: Mapping[str, bytes] | None = None,
+            nmr_set: Any = None) -> SubmissionOut:
     """edits: each molecule's history in the 3D editor, in molecule order, or none. names: each
     job's name, in molecule order; by default the molecule's name. A script submission gives
     `script` and its input files in place of a calculation, and the job manager applies the
-    script rules (approval and the switch) to it, so a re-run gets them again."""
+    script rules (approval and the switch) to it, so a re-run gets them again. nmr_set: the
+    candidates and conformers of an NMR set, one member per molecule (storage/records.py,
+    NmrSetInfo)."""
     config = _target_config(ctx, target)
     if calculation is not None:
         _refuse_unsupported(ctx, config, calculation)
@@ -658,7 +661,8 @@ def _submit(ctx: ApiContext, who: Caller, *, project_id: str,
             route=who.route, target=target, actor=who.actor, set_name=set_name,
             not_before=_aware(not_before), priority=priority, after=tuple(after),
             submission_reasons=submission_reasons(len(molecules), limits) if held else (),
-            rerun_of=rerun_of, script=script, script_inputs=dict(script_inputs or {})))
+            rerun_of=rerun_of, script=script, script_inputs=dict(script_inputs or {}),
+            nmr_set=nmr_set))
     except ValidationError as exc:  # a job record built from the request's values
         raise _invalid(exc) from exc
     waiting = [v for v in views if v.status.approval == "pending"]

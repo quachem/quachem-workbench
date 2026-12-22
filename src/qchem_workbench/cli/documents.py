@@ -39,7 +39,7 @@ from ..core.validation_status import UnvalidatedCapability
 from ..jobs.model import JobEvent, JobSpec
 from ..service.policy import AgentApprovalState
 from ..service.settings import Settings
-from ..storage.annotations import IrAnnotations, UvVisAnnotations
+from ..storage.annotations import IrAnnotations, NmrAnnotations, NmrSetAnnotations, UvVisAnnotations
 from ..storage.records import JobSetRecord, ProjectRecord
 
 _CONFIG = ConfigDict(extra="forbid", populate_by_name=True)
@@ -252,6 +252,7 @@ RECORDS: dict[str, type[BaseModel]] = {
     "job-spec": JobSpec, "job-event": JobEvent,
     "project": ProjectRecord, "job-set": JobSetRecord, "molecule": Molecule,
     "ir-annotations": IrAnnotations, "uv-vis-annotations": UvVisAnnotations,
+    "nmr-annotations": NmrAnnotations, "nmr-set-annotations": NmrSetAnnotations,
 }
 
 

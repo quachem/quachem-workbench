@@ -2144,3 +2144,13 @@ def test_every_nmr_methods_paragraph_states_the_conversion_of_each_nucleus():
         result, nmr_display=NmrDisplay(conversions={"H": tms, "C": tms}))
     text = methods_paragraph(result, nmr_display=NmrDisplay(conversions={"H": reg, "C": tms}))
     assert "linear regression" in text and "13C chemical shifts were obtained relative to" in text
+
+
+def test_a_conformer_average_never_weights_a_conformer_twice():
+    from test_nmr_sets import GROUPS, TMS_BOTH, two_conformers
+
+    from qchem_workbench.core.nmr_sets import average_candidate
+
+    avg = average_candidate("butanol", two_conformers(0.1, same_structure=True), TMS_BOTH, GROUPS)
+    assert sum(r.weight or 0 for r in avg.conformers) == pytest.approx(1.0)
+    assert sum(1 for r in avg.conformers if r.weight) == 1

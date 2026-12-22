@@ -107,3 +107,61 @@ def test_the_result_routes_methods_paragraph_states_the_conversion_the_nmr_view_
     _finish(env, ref_id, TMS, TMS_ISOS)
     after = env.client.get(f"/api/v1/jobs/{job_id}/result", headers=env.auth()).json()
     assert "relative to tetramethylsilane" in after["summary"]["methods_paragraph"]
+
+
+def test_measured_shifts_saved_with_the_job_are_paired_in_the_nmr_route(nmr_job):
+    env, job_id, ref_id = nmr_job
+    _finish(env, ref_id, TMS, TMS_ISOS)
+    saved = env.client.put(f"/api/v1/jobs/{job_id}/nmr-annotations", headers=env.auth(), json={
+        "measured": {"H": [], "C": [{"value_ppm": 206.0, "atoms": [], "label": ""}]},
+        "reference": "auto", "nucleus_view": "C"})
+    assert saved.status_code == 200
+    match = env.client.get(f"/api/v1/jobs/{job_id}/nmr", headers=env.auth()).json()["match"]
+    assert match["H"] is None
+    [pair] = match["C"]["pairs"]
+    assert (pair["how"], pair["group"], pair["difference_ppm"]) == ("ordered", "C2",
+                                                                   pytest.approx(-22.0))
+
+
+def test_a_saved_merge_joins_two_groups_in_the_nmr_route(nmr_job):
+    env, job_id, _ = nmr_job
+    env.client.put(f"/api/v1/jobs/{job_id}/nmr-annotations", headers=env.auth(),
+                   json={"merges": [[0, 1]]})
+    groups = env.client.get(f"/api/v1/jobs/{job_id}/nmr", headers=env.auth()).json()["groups"]
+    assert [g["atoms"] for g in groups if g["element"] == "C"] == [[0, 1, 2]]
+
+
+def test_a_measured_shift_of_500_ppm_is_refused_with_the_range(nmr_job):
+    env, job_id, _ = nmr_job
+    r = env.client.put(f"/api/v1/jobs/{job_id}/nmr-annotations", headers=env.auth(), json={
+        "measured": {"H": [{"value_ppm": 500.0}], "C": []}})
+    assert r.status_code == 422 and "between -50 and 400 ppm" in r.text
+
+
+def test_a_second_save_based_on_an_old_record_is_refused_with_409(nmr_job):
+    env, job_id, _ = nmr_job
+    url = f"/api/v1/jobs/{job_id}/nmr-annotations"
+    env.client.put(url, headers=env.auth(), json={"reference": "tms"})
+    r = env.client.put(url, headers=env.auth(), json={"reference": "auto"})
+    assert r.status_code == 409
+
+
+def test_the_nmr_csv_export_states_the_conversion_and_the_gas_phase(nmr_job):
+    env, job_id, ref_id = nmr_job
+    _finish(env, ref_id, TMS, TMS_ISOS)
+    lines = env.client.get(f"/api/v1/jobs/{job_id}/nmr/export", headers=env.auth(),
+                           params={"nucleus": "C", "format": "csv"}).text.splitlines()
+    assert lines[0] == "# acetone: computed NMR shifts"
+    assert lines[1].startswith("# 13C shifts relative to tetramethylsilane")
+    assert lines[2] == "# Gas-phase values; measured shifts depend on the solvent."
+    assert lines[3:] == ["group,atoms,element,count,shielding_ppm,shift_ppm",
+                         "C2,2,C,1,0.0000,184.0000", "C1,1 3,C,2,180.0000,4.0000"]
+
+
+def test_every_nmr_jcamp_export_states_its_conversion_and_the_gas_phase(nmr_job):
+    env, job_id, ref_id = nmr_job
+    _finish(env, ref_id, TMS, TMS_ISOS)
+    for nucleus in ("H", "C"):
+        text = env.client.get(f"/api/v1/jobs/{job_id}/nmr/export", headers=env.auth(),
+                              params={"nucleus": nucleus, "format": "jcamp"}).text
+        assert "##$QCW PHASE=gas" in text and "tetramethylsilane" in text
