@@ -60,6 +60,8 @@ ENGINE_PACKAGES = (
     "pyscf", "gpu4pyscf-cuda12x", "gpu4pyscf", "gpu4pyscf-libxc-cuda12x", "cupy-cuda12x",
     "cupy", "cutensor-cu12", "pyscf-dispersion", "dftd4", "basis-set-exchange", "geometric",
     "pyscf-properties", "numpy", "scipy",
+    # The QM/MM layer of the full images.
+    "openmm", "pdbfixer", "propka", "openff-forcefields",
 )
 
 
@@ -221,6 +223,10 @@ def run_bundle(bundle_dir: Path) -> int:
         from .script import run_script_bundle  # script.py imports this module
 
         return run_script_bundle(bundle, image, bundle_dir)
+    if bundle.qmmm is not None:
+        from .qmmm.run import run_qmmm_bundle  # qmmm/run.py imports this module
+
+        return run_qmmm_bundle(bundle, image, bundle_dir)
     out = bundle_dir / OUTPUT_DIR
     if (out / RESULT_FILE).exists():
         print(f"{out / RESULT_FILE} already exists; a result is never overwritten",
