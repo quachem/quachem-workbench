@@ -2085,3 +2085,25 @@ def test_a_methods_paragraph_never_says_a_transition_state_connects_a_reactant_a
     for irc in (False, True):
         assert "correspond to the reactant and product" not in methods_paragraph(
             ts_result(frequencies=(-1199.7, 2267.3, 2902.4), irc=irc))
+
+
+def test_a_barrier_is_computed_only_from_jobs_at_the_same_method_basis_set_and_grid_level():
+    from helpers import hcn_set, minimum_result
+
+    from qchem_workbench.core.reaction_sets import Choices, barrier_table
+
+    for change in ({"method": "b3lyp-d3bj", "basis": "def2-svp"}, {"basis": "def2-tzvp"}):
+        members = hcn_set()
+        members[0] = (members[0][0], minimum_result("HCN", -92.8013889099, **change), "HCN",
+                      "completed")
+        assert barrier_table("s", members, Choices()).rows == ()
+
+
+def test_a_transition_state_is_described_as_connecting_a_reactant_and_a_product_only_after_an_irc_and_an_end_point_comparison():  # noqa: E501
+    from helpers import hcn_set
+
+    from qchem_workbench.core.reaction_sets import Choices, barrier_table
+
+    t = barrier_table("s", hcn_set(irc=False), Choices())
+    assert t.connection.verdict == "not checked"
+    assert "correspond to the reactant and product" not in t.methods_sentences

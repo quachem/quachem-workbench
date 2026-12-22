@@ -344,6 +344,8 @@ The barrier arithmetic (`core/kinetics.py`) uses R = 8.314462618 J mol⁻¹ K⁻
 
 The literal values are in `tests/fixtures/barrier-arithmetic.json`.
 
+A barrier comes only from members at one level of theory: each member's method, basis set, grid level (except between Hartree-Fock jobs, which use no grid) and density fitting must equal the transition state's, and the table names the job and the setting otherwise. The transition state must be a first-order saddle point. The H and G rows appear only when every member has thermochemistry at the same temperature and pressure. A unimolecular direction gives a rate in s⁻¹ with a half-life; a bimolecular direction gives a rate in L mol⁻¹ s⁻¹ only in the 1 mol/L standard state. The table says that the IRC connects the transition state to the reactants and products only when both optimised ends match them by bonding (`core/reaction_sets.py`); without an IRC or a product it says what was not checked.
+
 ## Design choices with non-obvious reasons
 
 ### Executor layer built on asyncssh
