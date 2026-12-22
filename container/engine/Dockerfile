@@ -178,6 +178,7 @@ RUN mkdir -p /core-records/sources \
 FROM core-packages AS core
 COPY pyproject.toml README.md LICENSE NOTICE hatch_build.py /src/
 COPY src /src/src
+COPY container/engine/build.lock container/engine/requirements.lock /src/container/engine/
 RUN QCW_BUILD_WITHOUT_INTERFACE=1 pip install --no-cache-dir --no-deps --no-build-isolation /src
 RUN --mount=type=bind,source=container/engine/licenses/core,target=/tmp/licenses \
     dir=/opt/qcw/licenses/core \
