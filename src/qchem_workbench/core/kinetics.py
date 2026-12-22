@@ -31,8 +31,13 @@ def standard_state_shift_kj_mol(temperature_k: float, pressure_pa: float) -> flo
 
 
 def eyring_rate_per_s(delta_g_kj_mol: float, temperature_k: float, kappa: float = 1.0) -> float:
-    return kappa * K_B * temperature_k / H_PLANCK * math.exp(
-        -delta_g_kj_mol * 1000.0 / (R_J_PER_MOL_K * temperature_k))
+    return (
+        kappa
+        * K_B
+        * temperature_k
+        / H_PLANCK
+        * math.exp(-delta_g_kj_mol * 1000.0 / (R_J_PER_MOL_K * temperature_k))
+    )
 
 
 def half_life_s(rate_per_s: float) -> float:
@@ -51,17 +56,20 @@ def harmonic_entropy_j_mol_k(frequency_cm1: float, temperature_k: float) -> floa
 
 def free_rotor_entropy_j_mol_k(frequency_cm1: float, temperature_k: float) -> float:
     nu = frequency_cm1 * 100.0 * C_LIGHT
-    mu = H_PLANCK / (8.0 * math.pi ** 2 * nu)
+    mu = H_PLANCK / (8.0 * math.pi**2 * nu)
     mu_eff = mu * B_AV_KG_M2 / (mu + B_AV_KG_M2)
-    return R_J_PER_MOL_K * (0.5 + math.log(math.sqrt(
-        8.0 * math.pi ** 3 * mu_eff * K_B * temperature_k / H_PLANCK ** 2)))
+    return R_J_PER_MOL_K * (
+        0.5 + math.log(math.sqrt(8.0 * math.pi**3 * mu_eff * K_B * temperature_k / H_PLANCK**2))
+    )
 
 
 def qrrho_weight(frequency_cm1: float) -> float:
     return 1.0 / (1.0 + (QRRHO_W0_CM1 / frequency_cm1) ** QRRHO_ALPHA)
 
 
-def qrrho_entropy_correction_j_mol_k(frequencies_cm1: Sequence[float], temperature_k: float) -> float:
+def qrrho_entropy_correction_j_mol_k(
+    frequencies_cm1: Sequence[float], temperature_k: float
+) -> float:
     total = 0.0
     for f in frequencies_cm1:
         if f <= 0:

@@ -630,7 +630,7 @@ git commit -m "Add the standard-state, Eyring, Wigner and quasi-RRHO arithmetic 
   - `best_rmsd(mol_a: Molecule, atoms_a, mol_b: Molecule, atoms_b) -> float` (RDKit `rdMolAlign.GetBestRMS` of the two fragments, all atoms).
   - `EndComparison(same_bonding: bool, compared_with: Literal["reactant", "product"], job_ids: tuple[str, ...], rmsd_angstrom: tuple[float, ...], unmatched_end: tuple[str, ...], unmatched_reference: tuple[str, ...], note: str | None)` (a frozen pydantic model, so results and API documents can carry it) and `compare_end(end: Molecule, references: Sequence[tuple[str, Molecule, int]], compared_with) -> EndComparison`, where each reference is `(job_id, molecule, count)`. The end's fragment keys and the references' fragment keys, each repeated `count` times, are compared as multisets; `same_bonding` is their equality; each matched fragment gets an RMSD, in the order of the end's fragments; unmatched fragments are listed by formula; `note` is "The bonding matches, but fragment {formula} differs by an RMSD of {r:.2f} Å, so this end may be another conformation." when any RMSD exceeds `CONFORMATION_NOTE_RMSD_ANGSTROM = 0.5` (provisional).
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```python
 # tests/unit/test_stationary.py
@@ -716,7 +716,7 @@ def test_a_reference_counted_twice_needs_two_matching_fragments():
 
 Read `core/molecule.py` and change the keyword names in `mol()` to the model's own if they differ (the coordinates stay). The second assertion of the HCN case works because both graphs have formula CHN but different canonical keys (C bonded to N and H against N bonded to C and H).
 
-- [ ] **Step 2: Run them (FAIL), Step 3: implement.** `fragments()` builds an `RWMol` with one atom per element (`SetNoImplicit(True)`, `SetNumExplicitHs(0)`), adds single bonds from `perceive_bonds`, splits it with `Chem.GetMolFrags(mol, asMols=False, sanitizeFrags=False)`, and takes `Chem.MolToSmiles(sub, canonical=True)` of each fragment's sub-molecule built the same way (no sanitisation, so unusual valences at a saddle point are kept). `best_rmsd()` builds each fragment's molecule with a conformer from its coordinates and calls `rdMolAlign.GetBestRMS(probe, ref)`. `compare_end()` pairs fragments by key in the end's order, taking each reference fragment once per count. **Step 4: run them (PASS) and commit**
+- [x] **Step 2: Run them (FAIL), Step 3: implement.** `fragments()` builds an `RWMol` with one atom per element (`SetNoImplicit(True)`, `SetNumExplicitHs(0)`), adds single bonds from `perceive_bonds`, splits it with `Chem.GetMolFrags(mol, asMols=False, sanitizeFrags=False)`, and takes `Chem.MolToSmiles(sub, canonical=True)` of each fragment's sub-molecule built the same way (no sanitisation, so unusual valences at a saddle point are kept). `best_rmsd()` builds each fragment's molecule with a conformer from its coordinates and calls `rdMolAlign.GetBestRMS(probe, ref)`. `compare_end()` pairs fragments by key in the end's order, taking each reference fragment once per count. **Step 4: run them (PASS) and commit**
 
 ```bash
 git add src/qchem_workbench/core/stationary.py src/qchem_workbench/chem/compare.py tests/unit/test_stationary.py tests/unit/test_compare.py
