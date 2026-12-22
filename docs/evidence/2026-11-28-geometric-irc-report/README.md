@@ -1,4 +1,4 @@
-# geomeTRIC IRC crash through a custom engine (draft report)
+# geomeTRIC IRC crash through a custom engine
 
 This report was posted on 2026-12-22 as leeping/geomeTRIC#256 (https://github.com/leeping/geomeTRIC/issues/256), shortened and with a link to #224, where a maintainer gives passing a `coords` file as the way round it.
 
