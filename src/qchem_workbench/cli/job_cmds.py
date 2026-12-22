@@ -27,6 +27,7 @@ from ..core.isomers import (
 )
 from ..core.methods import METHODS
 from ..core.minimum import not_minimum_label
+from ..core.molecule import format_xyz
 from ..core.script import resolve_script
 from ..core.ts_settings import check_scan_atoms
 from ..core.units import HARTREE_TO_EV
@@ -1294,6 +1295,180 @@ def spectrum(job_id: Annotated[str, typer.Argument(help="Job ID")],
     emit(document("qcw.spectrum.v1", job_id=job_id, kind=kind, format=fmt, path=None,
                   bytes=len(response.content), text=text), as_json,
          lambda: typer.echo(text, nl=False))
+
+
+def _ts_file(client, route: str, job_id: str, kind: str, fmt: str, out: Path | None,
+             force: bool, as_json: bool) -> None:
+    """Write the file at `route` to `out`, or print it."""
+    if out is not None:
+        out = out.resolve()
+        size, _ = common.write_download(client, route, out, force, as_json)
+        emit(document("qcw.ts-file.v1", job_id=job_id, kind=kind, format=fmt, path=str(out),
+                      bytes=size, text=None), as_json,
+             lambda: typer.echo(f"wrote {out} ({size} bytes)"))
+        return
+    response = api(as_json, lambda: client.request("GET", route, raw=True))
+    text = response.text
+    emit(document("qcw.ts-file.v1", job_id=job_id, kind=kind, format=fmt, path=None,
+                  bytes=len(response.content), text=text), as_json,
+         lambda: typer.echo(text, nl=False))
+
+
+OutFileOption = Annotated[Path | None, typer.Option(
+    "--out", help="The file to write; without it the file is printed")]
+
+
+def _print_ts(out: dict) -> None:
+    point = out["stationary_point"]
+    label = {"first-order saddle": "first-order saddle point (a transition state)",
+             "higher-order saddle": "higher-order saddle point", "minimum": "minimum",
+             "not stationary": "not a stationary point"}.get(point, "no frequencies")
+    typer.echo(f"Structure: {label}")
+    if out["imaginary_cm1"] is not None:
+        typer.echo(f"Imaginary frequency: {-out['imaginary_cm1']:.1f}i cm⁻¹")
+    if out["message"]:
+        typer.echo(out["message"])
+    if out["guess_imaginary_count"] is not None:
+        typer.echo(f"Imaginary frequencies at the guess: {out['guess_imaginary_count']}")
+    typer.echo(f"Search steps: {len(out['trajectory'])}"
+               + ("" if out["converged"] is not False else " (did not converge)"))
+    irc = out["irc"]
+    if irc is None:
+        typer.echo("IRC: not run")
+    else:
+        typer.echo(f"IRC: {len(irc['points'])} points, {irc['evaluations']} evaluations")
+        bond_sets = [{tuple(b) for b in e["bonds"]} for e in irc["ends"]]
+        for end, other in zip(irc["ends"], reversed(bond_sets), strict=True):
+            energy = ("not optimised" if end["relative_kj_mol"] is None
+                      else f"{end['relative_kj_mol']:+.1f} kJ/mol")
+            changed = sorted({tuple(b) for b in end["bonds"]} - other)
+            listed = ", ".join(f"{a + 1}-{b + 1}" for a, b in changed)
+            bonds = f", bonds only at this end: {listed}" if changed else ""
+            typer.echo(f"  {end['direction']} end: {' + '.join(end['fragments'])}, "
+                       f"{energy}{bonds}")
+            if end["problem"]:
+                typer.echo(f"    {end['problem']}")
+        if irc["problem"]:
+            typer.echo(f"  {irc['problem']}")
+    if out["standalone_note"]:
+        typer.echo(out["standalone_note"])
+
+
+@jobs_app.command("ts", help="Show a transition-state search: whether the structure is a "
+                  "first-order saddle point, its imaginary frequency, the search's steps and "
+                  "the ends of the IRC with their energies relative to the saddle point. "
+                  "Example: qcw jobs ts ID")
+def ts(job_id: Annotated[str, typer.Argument(help="Job ID")],
+       as_json: JsonOption = False) -> None:
+    client = common.service(None, as_json)
+    out = api(as_json, lambda: client.get(_url("jobs", job_id, "ts")))
+    emit(document("qcw.ts.v1", job_id=job_id, ts=out), as_json, lambda: _print_ts(out))
+
+
+@jobs_app.command("irc", help="Write a transition-state search's IRC path as CSV (one row per "
+                  "point from the backward end to the forward end, energies relative to the "
+                  "saddle point) or XYZ frames. Example: qcw jobs irc ID --format xyz --out "
+                  "path.xyz")
+def irc(job_id: Annotated[str, typer.Argument(help="Job ID")],
+        fmt: Annotated[Literal["csv", "xyz"], typer.Option("--format", help="csv or xyz")] = "csv",
+        out: OutFileOption = None, force: ForceOption = False,
+        as_json: JsonOption = False) -> None:
+    client = common.service(None, as_json)
+    _ts_file(client, f"{_url('jobs', job_id, 'irc')}?format={fmt}", job_id, "irc", fmt, out,
+             force, as_json)
+
+
+@jobs_app.command("mode", help="Write a normal mode as an XYZ animation for any viewer; mode 0 "
+                  "is the imaginary mode of a transition state. Example: qcw jobs mode ID --out "
+                  "mode.xyz")
+def mode(job_id: Annotated[str, typer.Argument(help="Job ID")],
+         index: Annotated[int, typer.Option("--index", min=0,
+                                            help="0-based mode, in frequency order")] = 0,
+         frames: Annotated[int, typer.Option("--frames", min=2, max=100)] = 20,
+         out: OutFileOption = None, force: ForceOption = False,
+         as_json: JsonOption = False) -> None:
+    client = common.service(None, as_json)
+    _ts_file(client, f"{_url('jobs', job_id, 'mode')}?index={index}&frames={frames}", job_id,
+             "mode", "xyz", out, force, as_json)
+
+
+def _print_scan(out: dict) -> None:
+    units = {"angstrom": "Å", "degree": "°"}
+    for c in out["coordinates"]:
+        typer.echo(f"{c['kind']} {'-'.join(str(a) for a in c['atoms'])} "
+                   f"({units[c['unit']]}): {len(c['values'])} points")
+    for i, p in enumerate(out["points"]):
+        targets = ", ".join(f"{t:.4g}" for t in p["targets"])
+        achieved = (", ".join(f"{a:.4g}" for a in p["achieved"]) if p["achieved"] else "-")
+        energy = "-" if p["relative_kj_mol"] is None else f"{p['relative_kj_mol']:.1f}"
+        mark = " guess" if i == out["guess_point"] else ""
+        typer.echo(f"  {i + 1:>3}  target {targets}  reached {achieved}  ΔE {energy} kJ/mol"
+                   f"{'' if p['converged'] else '  not converged'}{mark}")
+    if out["guess_warning"]:
+        typer.echo(out["guess_warning"])
+    if out["saddle_points"]:
+        typer.echo("Saddle points: " + ", ".join(str(i + 1) for i in out["saddle_points"]))
+
+
+@jobs_app.command("scan", help="Show a relaxed scan's points with their energies relative to the "
+                  "lowest converged point, its guess and its saddle points, or write it as CSV "
+                  "with --csv. Example: qcw jobs scan ID --csv --out scan.csv")
+def scan(job_id: Annotated[str, typer.Argument(help="Job ID")],
+         csv: Annotated[bool, typer.Option("--csv", help="Write the points as CSV")] = False,
+         out: OutFileOption = None, force: ForceOption = False,
+         as_json: JsonOption = False) -> None:
+    client = common.service(None, as_json)
+    if csv:
+        _ts_file(client, _url("jobs", job_id, "scan-csv"), job_id, "scan", "csv", out, force,
+                 as_json)
+        return
+    data = api(as_json, lambda: client.get(_url("jobs", job_id, "scan")))
+    emit(document("qcw.scan.v1", job_id=job_id, scan=data), as_json, lambda: _print_scan(data))
+
+
+@jobs_app.command("scan-guess", help="Write a scan point's structure as XYZ (the scan's guess by "
+                  "default), or with --submit start a transition-state search from it at the "
+                  "scan's method and basis set. Example: qcw jobs scan-guess ID --submit")
+def scan_guess(job_id: Annotated[str, typer.Argument(help="Job ID")],
+               point: Annotated[int | None, typer.Option(
+                   "--point", min=1, help="1-based point; the scan's guess by default")] = None,
+               out: OutFileOption = None, force: ForceOption = False,
+               submit: Annotated[bool, typer.Option(
+                   "--submit", help="Submit a transition-state search from the point")] = False,
+               no_irc: Annotated[bool, typer.Option(
+                   "--no-irc", help="Leave out the IRC of the new search")] = False,
+               target: Annotated[str | None, typer.Option(help="Another compute target")] = None,
+               priority: Annotated[int, typer.Option(help="Queue priority")] = 0,
+               actor: ActorOption = None, as_json: JsonOption = False) -> None:
+    client = common.service(actor, as_json)
+    index = None if point is None else point - 1
+    if submit:
+        sub = api(as_json, lambda: client.post(_url("jobs", job_id, "ts-from-scan"), {
+            "point": index, "irc": not no_irc, "target": target, "priority": priority}))
+        emit(document("qcw.submit.v1", **sub), as_json, lambda: _print_submission(sub))
+        return
+    data = api(as_json, lambda: client.get(_url("jobs", job_id, "result")))
+    block = data["result"].get("scan") if data.get("kind") == "calculation" else None
+    if block is None:
+        fail(f"job {job_id} has no relaxed scan", EXIT_INPUT, as_json)
+    chosen = block["guess_point"] if index is None else index
+    if chosen is None or not 0 <= chosen < len(block["points"]):
+        fail("choose a point of the scan with --point", EXIT_INPUT, as_json)
+    p = block["points"][chosen]
+    if not p["converged"] or p["coordinates_angstrom"] is None:
+        fail(f"Point {chosen + 1} of the scan did not converge, so it cannot be used as a guess.",
+             EXIT_INPUT, as_json)
+    elements = data["result"]["final_molecule"]["elements"]
+    text = format_xyz(f"scan point {chosen + 1}", elements, p["coordinates_angstrom"])
+    if out is not None:
+        out = out.resolve()
+        if out.exists() and not force:
+            fail(f"{out} exists; give --force to replace it", EXIT_INPUT, as_json)
+        out.write_text(text, encoding="utf-8")
+    emit(document("qcw.ts-file.v1", job_id=job_id, kind="scan-point", format="xyz",
+                  path=str(out) if out is not None else None, bytes=len(text.encode("utf-8")),
+                  text=None if out is not None else text), as_json,
+         lambda: typer.echo(f"wrote {out}") if out is not None else typer.echo(text, nl=False))
 
 
 @jobs_app.command("scale-factors", help="List the frequency scale factors on offer for a "

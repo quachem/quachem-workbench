@@ -158,6 +158,16 @@
         "--state"
       ]
     },
+    "qcw jobs irc": {
+      "options": [
+        "--actor",
+        "--force",
+        "--format",
+        "--json",
+        "--no-input",
+        "--out"
+      ]
+    },
     "qcw jobs job-script": {
       "options": [
         "--actor",
@@ -179,6 +189,17 @@
         "--set",
         "--state",
         "--target"
+      ]
+    },
+    "qcw jobs mode": {
+      "options": [
+        "--actor",
+        "--force",
+        "--frames",
+        "--index",
+        "--json",
+        "--no-input",
+        "--out"
       ]
     },
     "qcw jobs move": {
@@ -241,6 +262,30 @@
         "--no-input"
       ]
     },
+    "qcw jobs scan": {
+      "options": [
+        "--actor",
+        "--csv",
+        "--force",
+        "--json",
+        "--no-input",
+        "--out"
+      ]
+    },
+    "qcw jobs scan-guess": {
+      "options": [
+        "--actor",
+        "--force",
+        "--json",
+        "--no-input",
+        "--no-irc",
+        "--out",
+        "--point",
+        "--priority",
+        "--submit",
+        "--target"
+      ]
+    },
     "qcw jobs script": {
       "options": [
         "--actor",
@@ -264,6 +309,13 @@
         "--kind",
         "--no-input",
         "--out"
+      ]
+    },
+    "qcw jobs ts": {
+      "options": [
+        "--actor",
+        "--json",
+        "--no-input"
       ]
     },
     "qcw jobs uv-vis-bands": {
