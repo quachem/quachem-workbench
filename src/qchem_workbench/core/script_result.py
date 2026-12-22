@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 
 from .bundle import EngineEnvironment, EngineImage, check_runs_in
 from .molecule import Molecule, v1_problems
+from .qmmm_result import QmmmResult
 from .result import (
     EngineMemory,
     EnginePatch,
@@ -205,17 +206,19 @@ class ScriptResult(BaseModel):
         return self
 
 
-AnyResult = Result | ScriptResult
+AnyResult = Result | ScriptResult | QmmmResult
 
 
 def parse_job_result(text: str) -> AnyResult:
-    """A job's result from its JSON text: a ScriptResult when its "kind" is "script", and a
-    preset Result when it has no "kind". ResultUnreadable otherwise, with a message that never
-    repeats the text (core/result.py, unreadable)."""
-    known = field_names(Result) | field_names(ScriptResult)
+    """A job's result from its JSON text: a ScriptResult when its "kind" is "script", a
+    QmmmResult when it is "qmmm", and a preset Result when it has no "kind". ResultUnreadable
+    otherwise, with a message that never repeats the text (core/result.py, unreadable)."""
+    known = field_names(Result) | field_names(ScriptResult) | field_names(QmmmResult)
     try:
         data = json.loads(text)
         if isinstance(data, dict) and "kind" in data:
+            if data["kind"] == "qmmm":
+                return QmmmResult.model_validate_json(text)
             if data["kind"] != "script":
                 raise ResultUnreadable("the result's kind is not known")
             return ScriptResult.model_validate_json(text)

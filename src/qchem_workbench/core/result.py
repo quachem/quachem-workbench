@@ -34,6 +34,8 @@ FailureReason = Literal[
     # A cluster's own environment lacks a package version the calculation needs
     # (core/engine_features.py).
     "engine_version_unsupported",
+    # A QM/MM job whose setup its own checks refuse (core/qmmm.py, check_setup).
+    "qmmm_setup_invalid",
 ]
 
 
