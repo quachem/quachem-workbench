@@ -55,7 +55,8 @@ def test_acetone_b3lyp_shieldings_match_a_direct_pyscf_properties_call():
     )
     mf = dft.RKS(mol, xc="b3lyp")
     mf.grids.level = 3
-    mf.conv_tol = 1e-12
+    mf.conv_tol = 1e-10
+    mf.conv_tol_grad = 1e-6
     mf.kernel()
     direct = np.trace(np.asarray(nmr.RKS(mf).kernel()), axis1=1, axis2=2) / 3
     b = nmr_shieldings(ACETONE, step(), "cpu", "cpu", None, None, None)

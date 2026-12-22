@@ -41,6 +41,8 @@ def build_property_scf(
 
 def apply_step_scf_settings(mf, step: dict[str, ResolvedSetting]) -> None:
     mf.conv_tol = step["scf_conv_tol"].value
+    if "scf_conv_tol_grad" in step:  # the NMR step sets the orbital-gradient tolerance too
+        mf.conv_tol_grad = step["scf_conv_tol_grad"].value
     mf.max_cycle = step["scf_max_cycle"].value
     if hasattr(mf, "grids"):
         mf.grids.level = step["grid_level"].value

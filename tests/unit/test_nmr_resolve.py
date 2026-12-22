@@ -89,10 +89,11 @@ def test_a_job_input_whose_nmr_basis_misses_an_element_is_refused_before_submiss
         _check_calculation(job, None)
 
 
-def test_the_nmr_step_converges_its_scf_to_1e_12_hartree_by_default_whatever_the_job_uses():
+def test_the_nmr_step_converges_its_scf_to_1e_10_hartree_and_1e_6_in_gradient_by_default():
     calc = resolve(CalculationRequest(task=Task.OPT, scf_conv_tol=1e-8, nmr={}))
-    assert (calc.value("scf_conv_tol"), calc.nmr["scf_conv_tol"].value) == (1e-8, 1e-12)
-    assert calc.nmr["scf_conv_tol"].provisional
+    assert (calc.value("scf_conv_tol"), calc.nmr["scf_conv_tol"].value,
+            calc.nmr["scf_conv_tol_grad"].value) == (1e-8, 1e-10, 1e-6)
+    assert calc.nmr["scf_conv_tol"].provisional and calc.nmr["scf_conv_tol_grad"].provisional
 
 
 def test_the_nmr_step_takes_its_own_scf_tolerance_from_the_job_file():

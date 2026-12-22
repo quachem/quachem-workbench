@@ -22,6 +22,12 @@ Run on 2026-12-21 and 22 by Claude for the developer, for the NMR plan (`docs/su
 - **Times on the CPU** (busy machine): TMS in B3LYP/pcSseg-2 (355 basis functions) took 434 s for the SCF and 837 s for the shieldings (line 69); CAM-B3LYP took 1947 s for its shieldings (line 81). On the GPU the same B3LYP case took 92 s and 269 s (line 71).
 - **PCM.** pyscf-properties refuses a PCM SCF object with `NotImplementedError: NMR shielding with Solvent` (line 122). GPU4PySCF runs one without an error (line 123) and gives shieldings that differ from the gas phase, but the probe does not show whether it includes the solvent's response in the coupled-perturbed equations. The NMR step therefore runs in the gas phase only.
 
-## SCF tolerance check (2026-12-22)
+## SCF tolerance checks (2026-12-22)
 
-`scf_tolerance.py` repeats acetone in B3LYP/pcSseg-1 on both devices with the SCF converged to 1e-9 and to 1e-12 hartree, and at grid levels 3 and 5 (`scf-tolerance.txt`). At 1e-9 the largest CPU-GPU difference is 1.19e-2 ppm, as in the probe; at 1e-12 it is 5.85e-5 ppm on grid level 3 and 9.6e-7 ppm on level 5. The difference therefore comes from the SCF's convergence, which the shieldings feel more than the energy (the energies differ by 6.2e-11 hartree at 1e-9). The NMR step converges its own SCF to 1e-12 hartree by default (`core/nmr_step.py`, provisional), whatever the job's ground-state tolerance.
+All three scripts use acetone in B3LYP/pcSseg-1 at grid level 3; their output is in `scf-tolerance.txt`.
+
+- `scf_tolerance.py` (both devices): with the SCF energy converged to 1e-9 hartree the largest CPU-GPU difference is 1.19e-2 ppm, as in the probe; with 1e-12 it is 5.85e-5 ppm, and 9.6e-7 ppm at grid level 5. The difference comes from the SCF's convergence, which the shieldings feel more than the energy (the energies differ by 6.2e-11 hartree at 1e-9).
+- `scf_convergence_gpu.py` (GPU): the GPU's SCF energy stops changing at about 1e-10 hartree, so it never reaches 1e-12 within 100 cycles; it converges in 10 or 11 cycles at 1e-10 and 1e-11.
+- `scf_gradient.py` (both devices): an energy tolerance of 1e-10 hartree with an orbital-gradient tolerance of 1e-6 (or 1e-7) converges on both devices, and the shieldings agree to 7.6e-5 ppm.
+
+The NMR step therefore converges its own SCF to 1e-10 hartree in energy and 1e-6 in the orbital gradient by default (`core/nmr_step.py`, provisional), whatever the job's ground-state tolerance. With PySCF's default for a 1e-9 hartree job, the orbital-gradient tolerance is its square root, about 3e-5.

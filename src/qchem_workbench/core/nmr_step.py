@@ -27,7 +27,15 @@ class NmrRequest(BaseModel):
     basis: str | None = Field(default=None, min_length=1)
     grid_level: int | None = Field(default=None, ge=0, le=9)
     scf_conv_tol: float | None = Field(default=None, gt=0)
+    scf_conv_tol_grad: float | None = Field(default=None, gt=0)
 
+
+_SCF_SOURCE = (
+    "Workbench choice: acetone's B3LYP/pcSseg-1 shieldings differed by up to 1.2e-2 ppm between "
+    "the CPU and the GPU with PySCF's default SCF tolerances for the job (energy 1e-9 hartree, "
+    "orbital gradient its square root), and by 7.6e-5 ppm with an energy tolerance of 1e-10 "
+    "hartree and an orbital-gradient tolerance of 1e-6; the GPU does not reach 1e-12 hartree "
+    "(docs/evidence/2026-11-28-nmr-probe, scf-tolerance.txt)")
 
 NMR_DEFAULTS: dict[str, Default] = {
     "method": Default(
@@ -38,10 +46,8 @@ NMR_DEFAULTS: dict[str, Default] = {
         "pcsseg-2", "Jensen, J. Chem. Theory Comput. 2015, 11, 132; design section 3.2"
     ),
     "grid_level": Default(3, "PySCF 2.15.1 default (dft.gen_grid.Grids.level)"),
-    "scf_conv_tol": Default(1e-12,
-        "Workbench choice: acetone's B3LYP/pcSseg-1 shieldings differed by up to 1.2e-2 ppm "
-        "between the CPU and the GPU with the SCF converged to 1e-9 hartree, and by 5.9e-5 ppm "
-        "with 1e-12 (docs/evidence/2026-11-28-nmr-probe, scf-tolerance.txt)"),
+    "scf_conv_tol": Default(1e-10, _SCF_SOURCE),
+    "scf_conv_tol_grad": Default(1e-6, _SCF_SOURCE),
     "gauge": Default(
         "giao",
         "Ditchfield, Mol. Phys. 1974, 27, 789; Wolinski, Hinton and Pulay, J. Am. Chem. Soc. "
@@ -103,6 +109,7 @@ def resolve_nmr(
     take("shift_nuclei", None)
     take("grid_level", request.grid_level)
     take("scf_conv_tol", request.scf_conv_tol)
+    take("scf_conv_tol_grad", request.scf_conv_tol_grad)
     for key in ("scf_max_cycle",):
         settings[key] = ResolvedSetting(
             value=ground[key].value,
