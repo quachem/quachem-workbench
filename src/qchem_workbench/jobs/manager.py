@@ -252,8 +252,12 @@ class JobManager:
                  targets: Mapping[str, TargetConfig], *,
                  clock: Callable[[], datetime] = utc_now, tz: tzinfo | None = None,
                  free_bytes: Callable[[Path], int] = _free_bytes, tick_seconds: float = 5.0,
-                 script_rules: Callable[[], ScriptRules] = ScriptRules):
+                 script_rules: Callable[[], ScriptRules] = ScriptRules,
+                 reference_folder: Callable[[], Path] | None = None):
         self.storage = storage
+        # The folder the "NMR references" project is created in when a job first needs a TMS
+        # reference (jobs/references.py); None: the default projects folder.
+        self.reference_folder = reference_folder
         # The rules for script jobs now (service/policy.py, script_rules): whether they are
         # switched off, and which script submissions wait for approval. The manager applies
         # them to every script submission and every pass, whatever route a job came by.
@@ -715,7 +719,31 @@ class JobManager:
                     + others,
                     request.project_id, tuple(s.job_id for s in held), set_id,
                     names=tuple(s.name for s in held)))
-            return [self._view(s, st) for s, st in zip(specs, statuses, strict=True)]
+            views = [self._view(s, st) for s, st in zip(specs, statuses, strict=True)]
+            self._ensure_reference(request)
+            return views
+
+    def _ensure_reference(self, request: SubmissionRequest) -> None:
+        """Submit the TMS reference job an NMR submission needs, unless one at its level is
+        finished or pending. A failure here never refuses the researcher's own jobs; the shifts
+        view says that the reference is missing and offers to submit it again."""
+        from .references import REFERENCE_FOLDER_NAME, ensure_tms_reference
+
+        if request.calculation is None or request.calculation.nmr is None:
+            return
+
+        def folder() -> Path:
+            if self.reference_folder is not None:
+                return self.reference_folder()
+            from ..service.home import default_projects_root
+
+            return default_projects_root() / REFERENCE_FOLDER_NAME
+
+        try:
+            ensure_tms_reference(self, request, folder)
+        except Exception as exc:  # noqa: BLE001  (logged; the submission itself stands)
+            log.warning("the TMS reference job for an NMR submission could not be submitted: "
+                        "%s: %s", type(exc).__name__, exc)
 
     def _expand_dependencies(self, project_id: str, after: Sequence[str]) -> tuple[str, ...]:
         ids: list[str] = []

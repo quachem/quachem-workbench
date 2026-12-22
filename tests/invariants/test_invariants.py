@@ -2076,3 +2076,14 @@ def test_every_nmr_result_records_the_structure_it_was_computed_at_and_that_is_t
     assert nmr_result_for(water, nmr_block(water, isos)).nmr.molecule_hash == water.content_hash
     with pytest.raises(ValidationError):
         nmr_result_for(water, nmr_block(water, isos, molecule_hash="sha256:" + "b" * 64))
+
+
+def test_a_tms_reference_is_reused_only_at_the_same_level():
+    from qchem_workbench.core.nmr_level import level_of_calculation, same_level
+
+    def level(**nmr):
+        return level_of_calculation(resolve(CalculationRequest(task=Task.OPT, nmr=nmr)))
+
+    assert same_level(level(), level())
+    for change in ({"basis": "pcsseg-1"}, {"method": "pbe0"}, {"grid_level": 4}):
+        assert not same_level(level(), level(**change)), change
