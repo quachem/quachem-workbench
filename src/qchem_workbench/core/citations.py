@@ -145,6 +145,37 @@ _ALL = [
              "A. Najibi, L. Goerigk, The nonlocal kernel in van der Waals density functionals "
              "as an additive correction: An extensive analysis with special emphasis on the "
              "B97M-V and ωB97M-V approaches, J. Chem. Theory Comput. 14, 5725 (2018)."),
+    # QM/MM. Crossref confirmed each DOI on 2026-12-21.
+    Citation("openmm8", "Eastman et al., 2024",
+             "P. Eastman et al., OpenMM 8: Molecular dynamics simulation with machine "
+             "learning potentials, J. Phys. Chem. B 128, 109 (2024)."),
+    Citation("ff14sb", "Maier et al., 2015",
+             "J. A. Maier, C. Martinez, K. Kasavajhala, L. Wickstrom, K. E. Hauser, "
+             "C. Simmerling, ff14SB: Improving the accuracy of protein side chain and backbone "
+             "parameters from ff99SB, J. Chem. Theory Comput. 11, 3696 (2015)."),
+    Citation("ff19sb", "Tian et al., 2020",
+             "C. Tian, K. Kasavajhala, K. A. A. Belfon, L. Raguette, H. Huang, A. N. Migues, "
+             "J. Bickel, Y. Wang, J. Pincay, Q. Wu, C. Simmerling, ff19SB: Amino-acid-specific "
+             "protein backbone parameters trained against quantum mechanics energy surfaces in "
+             "solution, J. Chem. Theory Comput. 16, 528 (2020)."),
+    Citation("tip3p", "Jorgensen et al., 1983",
+             "W. L. Jorgensen, J. Chandrasekhar, J. D. Madura, R. W. Impey, M. L. Klein, "
+             "Comparison of simple potential functions for simulating liquid water, J. Chem. "
+             "Phys. 79, 926 (1983)."),
+    Citation("sage", "Boothroyd et al., 2023",
+             "S. Boothroyd et al., Development and benchmarking of Open Force Field 2.0.0: The "
+             "Sage small molecule force field, J. Chem. Theory Comput. 19, 3251 (2023)."),
+    Citation("propka3", "Olsson et al., 2011",
+             "M. H. M. Olsson, C. R. Søndergaard, M. Rostkowski, J. H. Jensen, PROPKA3: "
+             "Consistent treatment of internal and surface residues in empirical pKa "
+             "predictions, J. Chem. Theory Comput. 7, 525 (2011)."),
+    Citation("lin-truhlar-2005", "Lin and Truhlar, 2005",
+             "H. Lin, D. G. Truhlar, Redistributed charge and dipole schemes for combined "
+             "quantum mechanical and molecular mechanical calculations, J. Phys. Chem. A 109, "
+             "3991 (2005)."),
+    Citation("senn-thiel-2009", "Senn and Thiel, 2009",
+             "H. M. Senn, W. Thiel, QM/MM methods for biomolecular systems, Angew. Chem. Int. "
+             "Ed. 48, 1198 (2009)."),
 ]
 
 # Element -> the citation key of the def2 effective core potential that defines it.
