@@ -31,7 +31,7 @@ On Rocky Linux 8 (glibc 2.28, no Python) the exact command sequence in `propose_
 ## Still to do
 
 1. Regenerate the Slurm test image's deb list with curl, pin curl, run `tests/slurm_cluster` locally.
-2. UI choice in `ClusterEnvironment.tsx`: wording shown to Graham on 2026-12-17, waiting for his yes. Then the mock's uv mode.
+2. DONE: UI choice in `ClusterEnvironment.tsx` (wording approved 2026-12-18) and the mock's uv mode.
 3. Website page "How Quachem runs on your cluster" (quachem-website): add the uv section when this ships.
-4. Eureka, after Graham signs in (one login, kept open): reachability, the uv setup, an r2SCAN-3c water job compared with the image; why the earlier agent said PySCF 2.15 needed a source build there. Also list the CPython archive's licence folder.
+4. DONE 2026-12-21 (docs/evidence/2026-12-21-uv-setup-cluster): Eureka, after Graham signs in (one login, kept open): reachability, the uv setup, an r2SCAN-3c water job compared with the image; why the earlier agent said PySCF 2.15 needed a source build there. Also list the CPython archive's licence folder.
 5. Later: GPU in uv mode; the one-page summary for security teams.
