@@ -286,3 +286,9 @@ def test_a_progress_file_reached_through_a_link_is_not_read(tmp_path):
     except (OSError, NotImplementedError):
         pytest.skip("this account cannot create symbolic links")
     assert read_progress_file(tmp_path / "progress.jsonl", 0) == ([], 0)
+
+
+def test_a_job_with_both_property_steps_plans_the_nmr_stage_after_the_excited_states():
+    assert planned_stages("opt", uv_vis=True, nmr=True) == (
+        "optimisation", "final_scf", "excited_states", "nmr")
+    assert planned_stages("single-point", nmr=True) == ("scf", "nmr")

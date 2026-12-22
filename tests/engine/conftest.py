@@ -87,6 +87,14 @@ NEEDS_PYSCF_2_15 = {
         "test_an_opt_job_with_a_uv_vis_step_writes_states_at_its_optimised_structure",
         "test_each_template_gives_the_preset_jobs_energy_for_water[uv-vis]",
     },
+    "The NMR step needs PySCF 2.15 and pyscf-properties, which only the image installs": {
+        "test_methane_shieldings_in_def2_svp_match_the_probe",
+        "test_acetone_b3lyp_shieldings_match_a_direct_pyscf_properties_call",
+        "test_each_atom_records_a_tensor_whose_trace_is_three_times_its_isotropic_value",
+        "test_the_two_methyl_carbons_of_acetone_have_equal_shieldings_by_symmetry",
+        "test_the_step_records_the_cphf_settings_the_engine_used",
+        "test_an_opt_job_with_an_nmr_step_writes_shieldings_at_its_optimised_structure",
+    },
     "These tests check the engine image's own pins: the basis coverage file made with PySCF "
     "2.15.1, pyscf-properties, which only the image installs, and the image's PySCF version": {
         "test_the_coverage_file_was_made_with_the_pinned_engine",
