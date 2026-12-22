@@ -377,9 +377,10 @@ class NmrMethod:
     gpu_source: str
 
 
-_NMR_GPU_PENDING = ("Not enabled until the GPU-against-CPU engine test of the NMR plan's Task 10 "
-                    "passes; the probe of 2026-11-27 found {d} ppm for methane in def2-SVP "
-                    "(docs/evidence/2026-11-27-spectroscopy-ts-probe)")
+_NMR_GPU_PENDING = ("Not enabled: in the NMR probe of 2026-12-21 the GPU and the CPU differed by "
+                    "up to {d} ppm in acetone's shieldings, above the 1e-3 ppm tolerance "
+                    "(docs/evidence/2026-11-28-nmr-probe), so the shieldings run on the CPU until "
+                    "the GPU-against-CPU engine test passes")
 
 NMR_METHODS: dict[str, NmrMethod] = {m.name: m for m in (
     NmrMethod(
@@ -390,13 +391,13 @@ NMR_METHODS: dict[str, NmrMethod] = {m.name: m for m in (
         notes="This global hybrid is the default because it is the functional most often used "
         "for computed 1H and 13C shifts of organic molecules, so its results compare directly "
         "with published work. The workbench uses the Libxc definition with VWN-RPA correlation.",
-        gpu_supported=True, gpu_enabled=False, gpu_source=_NMR_GPU_PENDING.format(d="1.8e-4"),
+        gpu_supported=True, gpu_enabled=False, gpu_source=_NMR_GPU_PENDING.format(d="1.2e-2"),
     ),
     NmrMethod(
         name="pbe0", display="PBE0", kind="dft", pyscf_xc="pbe0", default_basis="pcsseg-2",
         citations=("pbe0", "libxc"), source="Design 2026-11-28 section 3.2",
         notes="This global hybrid is a common alternative to B3LYP for shieldings.",
-        gpu_supported=True, gpu_enabled=False, gpu_source=_NMR_GPU_PENDING.format(d="2.2e-4"),
+        gpu_supported=True, gpu_enabled=False, gpu_source=_NMR_GPU_PENDING.format(d="2.1e-2"),
     ),
     NmrMethod(
         name="cam-b3lyp", display="CAM-B3LYP", kind="dft", pyscf_xc="camb3lyp",
