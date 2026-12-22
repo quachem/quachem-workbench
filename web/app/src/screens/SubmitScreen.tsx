@@ -197,7 +197,7 @@ export function SubmitScreen({ project }: { project?: string }) {
               <fieldset className="m-0 min-w-0 border-0 p-0">
                 <legend className="mb-1.5 font-medium">Task</legend>
                 <div className="grid gap-2 @min-[640px]:grid-cols-2">
-                  {(Object.keys(TASK_LABEL) as Task[]).map((t) => (
+                  {(Object.keys(TASK_HELP) as Task[]).map((t) => (
                     <OptionCard key={t} name="task" title={TASK_LABEL[t]} description={TASK_HELP[t]}
                       checked={d.task === t} onChange={() => setD({ ...d, task: t })} />
                   ))}
