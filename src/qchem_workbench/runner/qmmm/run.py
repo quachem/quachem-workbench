@@ -6,6 +6,7 @@ output/quantum-region.xyz (the quantum atoms and link atoms).
 """
 
 import hashlib
+import importlib.util
 import os
 import sys
 import traceback
@@ -137,6 +138,10 @@ def _run(bundle: JobBundle, image, bundle_dir: Path, out: Path) -> int:
                                     suggestions=["Select the quantum region again in the 3D "
                                                  "editor."])
         unsupported = engine_refusal(calc, _engine_versions())
+        if unsupported is None and importlib.util.find_spec("openmm") is None:
+            # A cluster's own environment, or an engine image without the QM/MM layer.
+            unsupported = ("QM/MM needs OpenMM, which this environment does not have; the "
+                           "full engine images (cpu-full, gpu-full) carry it.")
         if unsupported is not None:
             raise CalculationFailed("engine_version_unsupported", unsupported)
         probe = probe_gpu_detailed() if _needs_probe(bundle) else None
