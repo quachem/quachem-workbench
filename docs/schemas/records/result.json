@@ -470,7 +470,8 @@
             "engine_patch_record_invalid",
             "excited_states_not_converged",
             "ground_state_unstable",
-            "engine_version_unsupported"
+            "engine_version_unsupported",
+            "qmmm_setup_invalid"
           ],
           "title": "Reason",
           "type": "string"

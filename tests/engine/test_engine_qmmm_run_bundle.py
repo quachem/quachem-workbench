@@ -9,8 +9,12 @@ import pytest
 
 pytest.importorskip("openmm")
 
-from qchem_workbench.core.bundle import OUTPUT_DIR, RESULT_FILE, JobBundle  # noqa: E402
-from qchem_workbench.core.bundle import write_bundle_files  # noqa: E402
+from qchem_workbench.core.bundle import (  # noqa: E402
+    OUTPUT_DIR,
+    RESULT_FILE,
+    JobBundle,
+    write_bundle_files,  # noqa: E402
+)
 from qchem_workbench.core.ids import new_id  # noqa: E402
 from qchem_workbench.core.protein import ProteinSystem  # noqa: E402
 from qchem_workbench.core.qmmm import QmmmRequest, QmmmSetup  # noqa: E402

@@ -45,6 +45,8 @@ from ..core.progress import (
     planned_stages,
     summary,
 )
+from ..core.protein import ProteinSystem
+from ..core.qmmm import QmmmSetup
 from ..core.qmmm_result import QmmmResult
 from ..core.result import Failure, FailureReason, Result, Thermochemistry
 from ..core.script import FILE_NAME, INPUTS_MAX_BYTES, INPUTS_MAX_FILES, ScriptInput, ScriptJob
@@ -801,6 +803,30 @@ class QmmmResultOut(BaseModel):
         "The notes of the job's unvalidated capabilities, such as \"QM/MM is unvalidated. "
         "Please check your work.\" (docs/validation-status.md)."))
     result: QmmmResult
+
+
+class QmmmCheckIn(BaseModel):
+    """A protein system and a QM/MM setup on it, as the 3D editor holds them while the
+    researcher selects the quantum region."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    system: ProteinSystem
+    setup: QmmmSetup
+    movable_radius_angstrom: float | None = Field(default=None, ge=0, le=20, description=(
+        "The movable radius of the job; null takes the QM/MM default."))
+
+
+class QmmmCheckOut(BaseModel):
+    problems: list[str] = Field(description=(
+        "Every reason a QM/MM job would refuse the setup, in plain words; empty when it can "
+        "run."))
+    metal_note: str | None = Field(description=(
+        "\"Metals are unvalidated. Please check your work.\" when the quantum region holds a "
+        "metal; null otherwise."))
+    boundary_bonds: list[tuple[int, int]] = Field(description=(
+        "Each cut bond as (quantum atom, classical atom), by atom index."))
+    movable_atoms: list[int] = Field(description="The atoms an optimisation would move.")
 
 
 AnyResultOut = Annotated[ResultOut | ScriptResultOut | QmmmResultOut,

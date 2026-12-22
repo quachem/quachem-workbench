@@ -47,6 +47,7 @@ from ..chem.materialise import build_molecules
 from ..core.basis import check_basis_covers, check_method_basis_covers
 from ..core.bundle import OUTPUT_DIR, RESULT_FILE
 from ..core.calculation import ResolvedCalculation, resolve
+from ..core.defaults import QMMM_DEFAULTS
 from ..core.edit_history import EditHistory
 from ..core.engine_features import refusal as engine_refusal
 from ..core.errors import InputError, SettingError
@@ -54,7 +55,13 @@ from ..core.ids import ID_PATTERN, is_plain_id
 from ..core.inputfile import JobInput, parse_job_input, qmmm_payload, script_payload
 from ..core.methods import METHODS
 from ..core.molecule import Molecule
-from ..core.qmmm import QmmmRequest
+from ..core.qmmm import (
+    QmmmRequest,
+    boundary_bonds,
+    check_setup,
+    metal_note,
+    movable_atoms,
+)
 from ..core.qmmm_job import QmmmJob, prepare_qmmm_job
 from ..core.qmmm_result import QmmmResult
 from ..core.result import Result, is_stub, read_result
@@ -155,6 +162,8 @@ from .models import (
     ProjectOut,
     ProjectPatch,
     PromptFieldOut,
+    QmmmCheckIn,
+    QmmmCheckOut,
     QmmmResultOut,
     RebuildOut,
     RegisterIn,
@@ -915,6 +924,23 @@ def _submit_qmmm(ctx: ApiContext, who: Caller, body: SubmissionIn, project_id: s
                    molecules=[None] * len(jobs), target=body.target,
                    not_before=body.not_before, after=body.after, priority=body.priority,
                    set_name=body.set_name, names=names, script_inputs=files, qmmm_jobs=jobs)
+
+
+@router.post("/qmmm/check", response_model=QmmmCheckOut, responses=errors(403))
+def qmmm_check(body: QmmmCheckIn, ctx: Ctx, who: Who) -> QmmmCheckOut:
+    """Check a QM/MM setup on its protein system as a QM/MM job would, so the 3D editor can show
+    every problem while the researcher selects. The request changes nothing."""
+    radius = (body.movable_radius_angstrom if body.movable_radius_angstrom is not None
+              else QMMM_DEFAULTS["movable_radius_angstrom"].value)
+    problems = check_setup(body.system, body.setup, movable_radius=radius)
+    in_range = all(0 <= i < len(body.system.atoms) for i in body.setup.quantum_atoms)
+    quantum = set(body.setup.quantum_atoms)
+    return QmmmCheckOut(
+        problems=problems,
+        metal_note=metal_note(body.system, body.setup),
+        boundary_bonds=[(q, m) for q, m, _ in boundary_bonds(body.system, quantum)]
+        if in_range else [],
+        movable_atoms=movable_atoms(body.system, body.setup, radius) if in_range else [])
 
 
 @router.get("/jobs", response_model=JobPage, responses=errors(404))

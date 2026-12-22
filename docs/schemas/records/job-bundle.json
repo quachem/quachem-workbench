@@ -209,6 +209,141 @@
       "title": "Molecule",
       "type": "object"
     },
+    "QmmmFile": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes": {
+          "minimum": 0,
+          "title": "Bytes",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "bytes",
+        "sha256"
+      ],
+      "title": "QmmmFile",
+      "type": "object"
+    },
+    "QmmmJob": {
+      "additionalProperties": false,
+      "description": "The QM/MM part of a job record and bundle.",
+      "properties": {
+        "metal_note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Metal Note"
+        },
+        "settings": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ResolvedSetting"
+          },
+          "title": "Settings",
+          "type": "object"
+        },
+        "setup": {
+          "$ref": "#/$defs/QmmmSetup"
+        },
+        "system": {
+          "$ref": "#/$defs/QmmmFile"
+        },
+        "topology": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/QmmmFile"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "setup",
+        "settings",
+        "system"
+      ],
+      "title": "QmmmJob",
+      "type": "object"
+    },
+    "QmmmSetup": {
+      "additionalProperties": false,
+      "description": "The researcher's selection on one ProteinSystem, named by its content hash.",
+      "properties": {
+        "charge": {
+          "maximum": 100,
+          "minimum": -100,
+          "title": "Charge",
+          "type": "integer"
+        },
+        "movable_atoms": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Movable Atoms"
+        },
+        "multiplicity": {
+          "default": 1,
+          "maximum": 20,
+          "minimum": 1,
+          "title": "Multiplicity",
+          "type": "integer"
+        },
+        "quantum_atoms": {
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 1,
+          "title": "Quantum Atoms",
+          "type": "array"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "system_hash": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "System Hash",
+          "type": "string"
+        }
+      },
+      "required": [
+        "system_hash",
+        "quantum_atoms",
+        "charge"
+      ],
+      "title": "QmmmSetup",
+      "type": "object"
+    },
     "ResolvedCalculation": {
       "description": "Every setting made explicit, with where its value came from.",
       "properties": {
@@ -426,6 +561,17 @@
           "type": "null"
         }
       ]
+    },
+    "qmmm": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/QmmmJob"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "route": {
       "default": "cli",
