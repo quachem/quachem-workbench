@@ -165,3 +165,14 @@ def test_every_nmr_jcamp_export_states_its_conversion_and_the_gas_phase(nmr_job)
         text = env.client.get(f"/api/v1/jobs/{job_id}/nmr/export", headers=env.auth(),
                               params={"nucleus": nucleus, "format": "jcamp"}).text
         assert "##$QCW PHASE=gas" in text and "tetramethylsilane" in text
+
+
+def test_the_download_for_a_paper_holds_the_nmr_shifts_of_each_nucleus(nmr_job):
+    import io
+    import zipfile
+
+    env, job_id, ref_id = nmr_job
+    _finish(env, ref_id, TMS, TMS_ISOS)
+    response = env.client.get(f"/api/v1/jobs/{job_id}/paper", headers=env.auth())
+    names = zipfile.ZipFile(io.BytesIO(response.content)).namelist()
+    assert {n.rsplit("/", 1)[-1] for n in names} >= {"acetone-nmr-1H.csv", "acetone-nmr-13C.csv"}

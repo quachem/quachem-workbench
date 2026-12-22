@@ -123,6 +123,9 @@ class PaperEntry:
     uv_vis: UvVisAnnotations | None = None
     # The notes of the job's unvalidated capabilities (core/validation_status.py).
     unvalidated: tuple[str, ...] = ()
+    # The NMR files of a job with shifts, as (name suffix, text): the shifts of each nucleus
+    # with the conversion the NMR view uses, and the measured shifts saved with the job.
+    nmr_files: tuple[tuple[str, str], ...] = ()
 
     @property
     def uv_vis_display(self) -> UvVisDisplay:
@@ -288,6 +291,8 @@ def _job_files(entry: PaperEntry, stem: str) -> Files:
         files[f"{stem}-uv-vis-states.csv"] = lambda: uv_vis_states_csv(entry.name, r)
     if entry.uv_vis is not None and entry.uv_vis.bands:
         files[f"{stem}-measured-bands.json"] = lambda: _bands_json(entry)
+    for suffix, text in entry.nmr_files:
+        files[f"{stem}{suffix}"] = lambda text=text: text
     return files
 
 
@@ -481,6 +486,11 @@ def _readme(entries: Sequence[PaperEntry], done: Sequence[PaperEntry],
                                        "convergence and orbital pairs"),
                 ("-measured-bands.json", "the measured UV-Vis bands saved with the job, with the "
                                          "broadening width and shift"),
+                ("-nmr-1H.csv", "the computed 1H shifts per group of equivalent atoms, with the "
+                                "conversion the NMR view uses; the file's header states it"),
+                ("-nmr-13C.csv", "the computed 13C shifts per group of equivalent atoms, with "
+                                 "the conversion the NMR view uses; the file's header states it"),
+                ("-nmr-measured.json", "the measured NMR shifts saved with the job"),
                 (".xyz", "the final structure in ångström"))
     for name in sorted(files):
         text = described.get(name)

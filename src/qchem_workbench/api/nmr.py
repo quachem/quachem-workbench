@@ -574,3 +574,30 @@ def nmr_set_sentences(record) -> str:
                 "optimised as described above. Shifts were Boltzmann-averaged over the distinct "
                 "conformers.")
     return ("Shifts were Boltzmann-averaged over conformers provided by the researcher.")
+
+
+def paper_nmr_files(ctx, job_id: str, name: str) -> tuple[tuple[str, str], ...]:
+    """The NMR files of a job's download for a paper: each nucleus's shifts as CSV with the
+    conversion the NMR view uses, and the measured shifts saved with the job. A job whose shifts
+    cannot be computed or whose saved record cannot be read gets none, and the log says why."""
+    import json
+    import logging
+
+    from ..core.nmr_shifts import nmr_csv
+    from ..storage.base import CorruptRecord
+
+    try:
+        shifts = job_shifts(ctx, job_id)
+        saved = _job_store(ctx, job_id).load()
+    except (InputError, NotFound, CorruptRecord) as exc:
+        logging.getLogger(__name__).warning(
+            "the download for a paper leaves out the NMR shifts of job %s: %s", job_id, exc)
+        return ()
+    header = [f"{name}: computed NMR shifts"]
+    files = [("-nmr-1H.csv", nmr_csv(shifts, "H", header=header)),
+             ("-nmr-13C.csv", nmr_csv(shifts, "C", header=header))]
+    if saved is not None and any(saved.measured.values()):
+        files.append(("-nmr-measured.json", json.dumps(
+            {n: [m.model_dump() for m in v] for n, v in saved.measured.items()},
+            indent=1) + "\n"))
+    return tuple(files)

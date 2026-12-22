@@ -239,10 +239,16 @@ def paper_entry(ctx, job_id: str, result: Result | None) -> PaperEntry:
     # The factors the IR tab offers, so the frequencies are scaled as the IR tab starts.
     offers = (scale_factors.factors_for_job(method, basis, engine_key(result.provenance))
               if result is not None and result.vibrations is not None else None)
+    nmr_files: tuple[tuple[str, str], ...] = ()
+    if result is not None and result.nmr is not None:
+        from .nmr import paper_nmr_files
+
+        nmr_files = paper_nmr_files(ctx, job_id, spec.name)
     return PaperEntry(job_id=job_id, name=spec.name, task=calc.task.value,
                       method=method, basis=basis, result=result,
                       provisional_defaults=tuple(calc.provisional_defaults()),
                       annotations=annotations, offers=offers, uv_vis=uv_vis,
+                      nmr_files=nmr_files,
                       unvalidated=tuple(result_notes(
                           (u.note for u in spec.unvalidated_notes()), result)))
 
