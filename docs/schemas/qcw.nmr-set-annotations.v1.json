@@ -1,0 +1,26 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "annotations": {
+      "additionalProperties": true,
+      "title": "Annotations",
+      "type": "object"
+    },
+    "schema": {
+      "const": "qcw.nmr-set-annotations.v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "set_id": {
+      "title": "Set Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "set_id",
+    "annotations"
+  ],
+  "title": "NmrSetAnnotationsDocument",
+  "type": "object"
+}
