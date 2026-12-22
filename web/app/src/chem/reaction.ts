@@ -61,3 +61,21 @@ export function qrrhoEntropyCorrectionJMolK(frequenciesCm1: readonly number[], t
   }
   return total;
 }
+
+/** The largest atom displacement of the imaginary-mode animation, in ångström: the twin of
+ *  MODE_MAX_DISPLACEMENT_ANGSTROM in core/ts_exports.py (a display choice, provisional). */
+export const MODE_MAX_DISPLACEMENT_ANGSTROM = 0.3;
+
+type Vec3 = readonly [number, number, number];
+
+/** Frame k of `frames` of a normal-mode animation: the structure displaced by
+ *  sin(2πk/frames) × s × mode, with s scaling the mode so its largest atom moves
+ *  MODE_MAX_DISPLACEMENT_ANGSTROM, as core/ts_exports.py mode_frames writes it. */
+export function modeFrame(coordinates: readonly Vec3[], mode: readonly Vec3[], k: number, frames: number,
+  maxDisplacement = MODE_MAX_DISPLACEMENT_ANGSTROM): Vec3[] {
+  const largest = Math.max(...mode.map(([x, y, z]) => Math.hypot(x, y, z)));
+  if (largest === 0) return coordinates.map((c) => [...c] as unknown as Vec3);
+  const amplitude = (Math.sin((2 * Math.PI * k) / frames) * maxDisplacement) / largest;
+  return coordinates.map((c, i) => [c[0] + amplitude * mode[i]![0], c[1] + amplitude * mode[i]![1],
+    c[2] + amplitude * mode[i]![2]] as const);
+}

@@ -37,3 +37,15 @@ describe("barrier arithmetic", () => {
     close(qrrhoEntropyCorrectionJMolK(freqs, F.qrrho.temperature_k), F.qrrho.correction_j_mol_k, 1e-10);
   });
 });
+
+describe("the imaginary-mode animation", () => {
+  it("moves the largest atom by 0.3 Å at the peak of a four-frame animation, as the service's XYZ does", async () => {
+    const { modeFrame } = await import("./reaction");
+    const h2 = [[0, 0, 0], [0.74, 0, 0]] as const;
+    const mode = [[0.5, 0, 0], [-0.5, 0, 0]] as const;
+    const peak = modeFrame(h2, mode, 1, 4);
+    expect(peak[0]![0]).toBeCloseTo(0.3, 12);
+    expect(peak[1]![0]).toBeCloseTo(0.44, 12);
+    expect(modeFrame(h2, mode, 3, 4)[1]![0]).toBeCloseTo(1.04, 12);
+  });
+});
