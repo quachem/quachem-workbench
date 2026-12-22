@@ -399,6 +399,20 @@
         "--no-input"
       ]
     },
+    "qcw qmmm": {
+      "options": [
+        "--actor",
+        "--no-input"
+      ]
+    },
+    "qcw qmmm check": {
+      "options": [
+        "--actor",
+        "--json",
+        "--movable-radius",
+        "--no-input"
+      ]
+    },
     "qcw run": {
       "options": [
         "--actor",

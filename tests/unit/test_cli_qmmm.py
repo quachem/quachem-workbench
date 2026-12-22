@@ -28,3 +28,26 @@ def test_the_qmmm_result_document_validates_against_its_schema():
     doc = document("qcw.qmmm-result.v1", **body(), methods_paragraph="methods")
     assert doc["schema"] == "qcw.qmmm-result.v1"
     assert doc["result"]["kind"] == "qmmm"
+
+
+def test_qcw_qmmm_check_prints_every_problem_and_exits_3(api_env, monkeypatch, tmp_path):
+    from pathlib import Path
+
+    from conftest import point_cli_at
+    from typer.testing import CliRunner
+
+    from qchem_workbench.cli import main as cli
+    from qchem_workbench.core.protein import ProteinSystem
+    from qchem_workbench.core.qmmm import QmmmSetup
+
+    point_cli_at(api_env, monkeypatch)
+    fixture = Path(__file__).parents[1] / "fixtures" / "protein" / "ala-dipeptide-water.system.json"
+    system = ProteinSystem.model_validate_json(fixture.read_bytes())
+    setup = tmp_path / "nme.qmmm.json"
+    setup.write_text(QmmmSetup(system_hash=system.content_hash(), quantum_atoms=(14, 15),
+                               charge=0).model_dump_json(), encoding="utf-8")
+    result = CliRunner().invoke(cli.app, ["qmmm", "check", str(fixture), str(setup), "--json"])
+    assert result.exit_code == 3
+    out = json.loads(result.stdout)
+    assert out["schema"] == "qcw.qmmm-check.v1"
+    assert out["problems"][0].startswith("The selection cuts the bond between C of ALA A2")
