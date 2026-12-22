@@ -156,6 +156,12 @@ _REGISTRY: tuple[Capability, ...] = (
         plan="Run the UV-Vis tiers of docs/decisions.md, \"UV-Vis references and their "
              "programs\""),
     Capability(
+        key="spectrum:nmr", kind="spectrum", subject="NMR shifts", plural=True,
+        status="queued", tier="A0 and C",
+        reference="GPU against CPU shieldings; DELTA50 measured shifts (Cohen et al. 2023); "
+                  "Teale et al. 2013 once its full text is read",
+        plan="Run the NMR tiers of docs/decisions.md, \"NMR references and their programs\""),
+    Capability(
         key="solvent:pcm", kind="solvent", subject="Solvent models", plural=True,
         status="queued", tier="C",
         reference="Jacquemin et al. 2009 band maxima measured in solution",
@@ -225,6 +231,8 @@ def unvalidated_capabilities(calculation: ResolvedCalculation, elements: Iterabl
         found.append(_flag("spectrum:uv-vis"))
         if calculation.uv_vis["solvent"].value is not None:
             found.append(_flag("solvent:pcm"))
+    if calculation.nmr is not None:
+        found.append(_flag("spectrum:nmr"))
     return tuple(f for f in found if not REGISTRY[f.key].validated)
 
 
