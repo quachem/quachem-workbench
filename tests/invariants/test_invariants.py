@@ -2087,3 +2087,44 @@ def test_a_tms_reference_is_reused_only_at_the_same_level():
     assert same_level(level(), level())
     for change in ({"basis": "pcsseg-1"}, {"method": "pbe0"}, {"grid_level": 4}):
         assert not same_level(level(), level(**change)), change
+
+
+def _acetone_shifts(tms_level="B3LYP/pcSseg-2 at r2SCAN-3c structures"):
+    from qchem_workbench.chem.nmr_equivalence import equivalence_groups
+    from qchem_workbench.chem.smiles import molecule_from_smiles
+    from qchem_workbench.core.nmr_shifts import TmsConversion, shifts_for
+
+    acetone = molecule_from_smiles("CC(C)=O", name="acetone")
+    result = nmr_result_for(acetone, nmr_block(
+        acetone, [180.0, 0.0, 180.0, -400.0, 29.9, 29.9, 29.9, 29.9, 29.9, 30.2]))
+    tms = TmsConversion(job_id="J-TMS", result_id="R-TMS", level=tms_level, sigma_h_ppm=31.8,
+                        sigma_c_ppm=184.0)
+    return shifts_for(result, {"H": tms, "C": tms}, equivalence_groups(acetone).groups,
+                      job_id="J1")
+
+
+def test_every_chemical_shift_records_the_conversion_that_produced_it():
+    s = _acetone_shifts()
+    for a in s.atoms:
+        if a.shift_ppm is not None:
+            assert a.element in s.conversions
+
+
+def test_a_shift_is_never_computed_from_a_tms_reference_at_a_different_level():
+    with pytest.raises(ValueError):
+        _acetone_shifts("PBE0/pcSseg-2 at r2SCAN-3c structures")
+
+
+def test_every_published_nmr_regression_names_its_source_and_the_program_its_authors_used():
+    import tomllib
+
+    from qchem_workbench.core.nmr_regressions import PUBLISHED_REGRESSIONS_FILE
+
+    rows = tomllib.loads(PUBLISHED_REGRESSIONS_FILE.read_text("utf-8")).get("regression", [])
+    assert all(r["source"].strip() and r["citation"].strip() and r["program"].strip()
+               and "not stated" not in r["program"] for r in rows)
+
+
+def test_every_shift_shown_is_labelled_as_a_gas_phase_value():
+    s = _acetone_shifts()
+    assert s.phase == "gas" and any("gas-phase" in n for n in s.notes)

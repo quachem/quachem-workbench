@@ -9,7 +9,7 @@ The NMR job never waits for its reference: its shifts appear when both have fini
 
 from collections.abc import Callable
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from ..core.calculation import CalculationRequest, ResolvedCalculation, Task, resolve
 from ..core.methods import METHODS
@@ -58,6 +58,31 @@ def tms_references(storage: "FolderStorage", level: NmrLevel, *,
     return found
 
 
+ReferenceState = Literal["finished", "pending", "failed", "missing"]
+
+
+def reference_state(storage: "FolderStorage", level: NmrLevel
+                    ) -> tuple[ReferenceState, JobSpec | None]:
+    """The state of the newest TMS reference at the level: "finished" with a completed result,
+    "pending" while it may still give one, "failed" when the newest ended without one, or
+    "missing" when there is none."""
+    project_id = reference_project_id(storage)
+    if project_id is None:
+        return "missing", None
+    newest = None
+    for spec, status in storage.jobs(project_id=project_id):
+        if (spec.molecule is not None and spec.calculation is not None
+                and spec.calculation.nmr is not None and spec.molecule.formula == TMS_FORMULA
+                and same_level(level_of_calculation(spec.calculation), level)):
+            newest = (spec, status)
+    if newest is None:
+        return "missing", None
+    spec, status = newest
+    if not _counts(status):
+        return "failed", spec
+    return ("finished" if status.state == JobState.FINISHED else "pending"), spec
+
+
 def reference_request(calc: ResolvedCalculation) -> ResolvedCalculation:
     """The TMS reference calculation for a job's calculation: an optimisation with the job's
     ground-state method, basis and grid level and the same NMR step."""
@@ -74,11 +99,12 @@ def reference_request(calc: ResolvedCalculation) -> ResolvedCalculation:
 
 
 def ensure_tms_reference(manager: "JobManager", request: "SubmissionRequest",
-                         folder: Callable[[], Path]) -> str | None:
+                         folder: Callable[[], Path], *, force: bool = False) -> str | None:
     """The job ID of a TMS reference at the level of the request's calculation: a finished or
     pending one when it exists, otherwise a new job in the "NMR references" project (created in
     folder() when absent) on the request's target, route and actor. None for a request without
-    an NMR step, and for a submission into the references project itself."""
+    an NMR step, and for a submission into the references project itself. force submits a new
+    reference even when one exists, for a finished reference that another engine computed."""
     from ..chem.smiles import molecule_from_smiles
     from .manager import NewJob, SubmissionRequest
 
@@ -90,7 +116,7 @@ def ensure_tms_reference(manager: "JobManager", request: "SubmissionRequest",
     if project_id == request.project_id:
         return None
     level = level_of_calculation(calc)
-    existing = tms_references(storage, level, finished_only=False)
+    existing = [] if force else tms_references(storage, level, finished_only=False)
     if existing:
         return existing[-1][0].job_id
     if project_id is None:

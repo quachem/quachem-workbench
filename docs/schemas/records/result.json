@@ -1671,6 +1671,22 @@
       ],
       "default": null
     },
+    "failed_step": {
+      "anyOf": [
+        {
+          "enum": [
+            "uv_vis",
+            "nmr"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Failed Step"
+    },
     "failure": {
       "anyOf": [
         {

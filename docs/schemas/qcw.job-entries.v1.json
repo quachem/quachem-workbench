@@ -795,6 +795,7 @@
             "hessian",
             "ir_intensities",
             "excited_states",
+            "nmr",
             "script"
           ],
           "title": "Stage",

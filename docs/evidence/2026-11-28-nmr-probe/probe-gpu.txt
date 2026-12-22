@@ -1,0 +1,2 @@
+name, driver_version, memory.total [MiB]
+NVIDIA GeForce RTX 3070, 610.88, 8192 MiB

@@ -2074,6 +2074,7 @@ def create_app(ctx: ApiContext | None) -> FastAPI:
     from .admin import router as admin_router
     from .molecules import add_handlers as add_molecule_handlers
     from .molecules import router as molecules_router
+    from .nmr import router as nmr_router
     from .results import router as results_router
     from .scripts import router as scripts_router
     from .sets import router as sets_router
@@ -2083,6 +2084,7 @@ def create_app(ctx: ApiContext | None) -> FastAPI:
     app.include_router(molecules_router)
     app.include_router(sets_router)
     app.include_router(results_router)
+    app.include_router(nmr_router)
     app.include_router(scripts_router)
     app.include_router(admin_router)
     app.include_router(webapp_router)

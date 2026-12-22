@@ -1,0 +1,100 @@
+import pytest
+from conftest import make_provenance
+from helpers import nmr_block, nmr_result_for
+
+from qchem_workbench.chem.smiles import molecule_from_smiles
+from qchem_workbench.core.calculation import CalculationRequest, Task, resolve
+from qchem_workbench.jobs.manager import NewJob, SubmissionRequest
+from qchem_workbench.jobs.references import reference_project_id
+
+ACETONE = molecule_from_smiles("CC(C)=O", name="acetone")
+TMS = molecule_from_smiles("C[Si](C)(C)C", name="TMS")
+# Acetone: C0 C1 C2 O3 H4..H9; TMS: C0 Si1 C2 C3 C4 H5..H16.
+ACETONE_ISOS = [180.0, 0.0, 180.0, -400.0, 29.9, 29.9, 29.9, 29.9, 29.9, 30.2]
+TMS_ISOS = [184.0, 400.0, 184.0, 184.0, 184.0] + [31.8] * 12
+
+
+def _finish(env, job_id, molecule, isos):
+    env.tick()
+    env.executor.finish(job_id, nmr_result_for(molecule, nmr_block(molecule, isos)))
+    env.tick()
+
+
+@pytest.fixture
+def nmr_job(api_env, tmp_path):
+    """api_env with an acetone opt job with an NMR step at the default levels, which submits
+    its TMS reference; the acetone job finishes with literal shieldings. Gives (env, job_id,
+    reference job ID)."""
+    manager = api_env.ctx.manager
+    manager.reference_folder = lambda: tmp_path / "references"
+    [view] = manager.submit(SubmissionRequest(
+        project_id=api_env.project_id,
+        calculation=resolve(CalculationRequest(task=Task.OPT, nmr={})),
+        molecules=(NewJob(name="acetone", molecule=ACETONE),), route="cli",
+        priority=1))  # before its reference: the local target runs one job at a time
+    [(ref, _)] = api_env.ctx.storage.jobs(project_id=reference_project_id(api_env.ctx.storage))
+    _finish(api_env, view.spec.job_id, ACETONE, ACETONE_ISOS)
+    return api_env, view.spec.job_id, ref.job_id
+
+
+def test_the_nmr_route_gives_shifts_against_the_finished_tms_reference(nmr_job):
+    env, job_id, ref_id = nmr_job
+    _finish(env, ref_id, TMS, TMS_ISOS)
+    data = env.client.get(f"/api/v1/jobs/{job_id}/nmr", headers=env.auth()).json()
+    assert data["conversions"]["C"]["kind"] == "tms" and data["reference_state"] == "finished"
+    shifts = {a["atom"]: a["shift_ppm"] for a in data["atoms"]}
+    assert (shifts[1], shifts[0]) == (pytest.approx(184.0), pytest.approx(4.0))
+    assert shifts[3] is None
+    assert "gas-phase shifts" in " ".join(data["notes"])
+
+
+def test_the_nmr_route_shows_shieldings_without_shifts_while_the_reference_is_pending(nmr_job):
+    env, job_id, ref_id = nmr_job
+    data = env.client.get(f"/api/v1/jobs/{job_id}/nmr", headers=env.auth()).json()
+    assert data["reference_state"] == "pending" and data["reference_job_id"] == ref_id
+    assert all(a["shift_ppm"] is None for a in data["atoms"])
+    assert data["atoms"][1]["shielding_ppm"] == 0.0
+    assert any("appear when the TMS reference job" in n for n in data["notes"])
+
+
+def test_the_nmr_route_answers_404_for_a_result_without_an_nmr_block(api_env, completed_result):
+    job_id = api_env.submit(1)["jobs"][0]["job_id"]
+    api_env.tick()
+    api_env.executor.finish(job_id, completed_result)
+    api_env.tick()
+    response = api_env.client.get(f"/api/v1/jobs/{job_id}/nmr", headers=api_env.auth())
+    assert response.status_code == 404
+
+
+def test_a_published_regression_that_does_not_match_the_level_is_refused_with_422(nmr_job):
+    env, job_id, _ = nmr_job
+    response = env.client.get(f"/api/v1/jobs/{job_id}/nmr?reference=published:none",
+                              headers=env.auth())
+    assert response.status_code == 422
+
+
+def test_computing_the_reference_again_replaces_a_failed_one(nmr_job, completed_result):
+    from qchem_workbench.core.result import Failure
+
+    env, job_id, ref_id = nmr_job
+    env.tick()
+    env.executor.finish(ref_id, completed_result.model_copy(update={
+        "status": "failed", "vibrations": None, "thermochemistry": None,
+        "failure": Failure(reason="scf_not_converged", message="no")}))
+    env.tick()
+    assert env.client.get(f"/api/v1/jobs/{job_id}/nmr",
+                          headers=env.auth()).json()["reference_state"] == "failed"
+    new = env.client.post(f"/api/v1/jobs/{job_id}/nmr/reference", headers=env.auth()).json()
+    assert new["reference_job_id"] != ref_id
+    data = env.client.get(f"/api/v1/jobs/{job_id}/nmr", headers=env.auth()).json()
+    assert (data["reference_state"], data["reference_job_id"]) == ("pending",
+                                                                   new["reference_job_id"])
+
+
+def test_computing_the_reference_while_one_is_pending_answers_the_pending_one(nmr_job):
+    env, job_id, ref_id = nmr_job
+    new = env.client.post(f"/api/v1/jobs/{job_id}/nmr/reference", headers=env.auth()).json()
+    assert new["reference_job_id"] == ref_id
+
+
+_ = make_provenance

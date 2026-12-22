@@ -727,10 +727,18 @@ class JobManager:
         """Submit the TMS reference job an NMR submission needs, unless one at its level is
         finished or pending. A failure here never refuses the researcher's own jobs; the shifts
         view says that the reference is missing and offers to submit it again."""
-        from .references import REFERENCE_FOLDER_NAME, ensure_tms_reference
-
         if request.calculation is None or request.calculation.nmr is None:
             return
+        try:
+            self.ensure_reference(request)
+        except Exception as exc:  # noqa: BLE001  (logged; the submission itself stands)
+            log.warning("the TMS reference job for an NMR submission could not be submitted: "
+                        "%s: %s", type(exc).__name__, exc)
+
+    def ensure_reference(self, request: SubmissionRequest, *, force: bool = False) -> str | None:
+        """The job ID of the TMS reference at the level of the request's calculation, submitted
+        when none is finished or pending, or always with force (jobs/references.py)."""
+        from .references import REFERENCE_FOLDER_NAME, ensure_tms_reference
 
         def folder() -> Path:
             if self.reference_folder is not None:
@@ -739,11 +747,7 @@ class JobManager:
 
             return default_projects_root() / REFERENCE_FOLDER_NAME
 
-        try:
-            ensure_tms_reference(self, request, folder)
-        except Exception as exc:  # noqa: BLE001  (logged; the submission itself stands)
-            log.warning("the TMS reference job for an NMR submission could not be submitted: "
-                        "%s: %s", type(exc).__name__, exc)
+        return ensure_tms_reference(self, request, folder, force=force)
 
     def _expand_dependencies(self, project_id: str, after: Sequence[str]) -> tuple[str, ...]:
         ids: list[str] = []
