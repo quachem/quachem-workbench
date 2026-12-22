@@ -341,6 +341,15 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
 
 /** Operations in the document that the interface does not call, with the reason. */
 export const NOT_USED: Record<string, string> = {
+  "get /api/v1/jobs/{job_id}/nmr": "the job page's NMR view is not built yet; the command line uses this route (qcw jobs nmr-shifts)",
+  "post /api/v1/jobs/{job_id}/nmr/reference": "the job page's NMR view is not built yet; the command line uses this route (qcw jobs nmr-reference)",
+  "get /api/v1/jobs/{job_id}/nmr/export": "the job page's NMR view is not built yet; the command line uses this route (qcw jobs nmr-export)",
+  "get /api/v1/jobs/{job_id}/nmr-annotations": "the job page's NMR view is not built yet; the command line uses this route (qcw jobs nmr-measured)",
+  "put /api/v1/jobs/{job_id}/nmr-annotations": "the job page's NMR view is not built yet; the command line uses this route (qcw jobs nmr-measured)",
+  "post /api/v1/sets/nmr": "the NMR set view is not built yet; the command line uses this route (qcw sets nmr-submit)",
+  "get /api/v1/sets/{set_id}/nmr": "the NMR set view is not built yet; the command line uses this route (qcw sets nmr-shifts)",
+  "get /api/v1/sets/{set_id}/nmr-annotations": "the NMR set view is not built yet; the command line uses this route (qcw sets nmr-measured)",
+  "put /api/v1/sets/{set_id}/nmr-annotations": "the NMR set view is not built yet; the command line uses this route (qcw sets nmr-measured)",
   "post /api/v1/service/stop": "stopping the service is a command-line action (qcw service stop)",
   "post /api/v1/auth/browser-code": "qcw open requests sign-in codes with the command-line token",
   "post /api/v1/submissions/{submission_id}/cancel-waiting": "qcw run --no-approval-wait cancels the jobs that still wait for approval; in the interface the researcher rejects a waiting job on the Approvals page",
