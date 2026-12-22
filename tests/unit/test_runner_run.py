@@ -341,3 +341,72 @@ def test_an_auto_job_on_a_target_without_a_gpu_runs_on_the_cpu_without_a_warning
     prov = _auto_bundle(tmp_path, monkeypatch, gpu_assigned=False).provenance
     assert prov.device == "cpu" and prov.device_warning is None
     assert prov.device_reason.startswith("no NVIDIA GPU was found")
+
+
+@pytest.fixture
+def nmr_engine(monkeypatch):
+    """The host's packages lack pyscf-properties, which the engine image installs; these tests
+    replace the NMR step, so the runner's feature check is told the image's versions."""
+    monkeypatch.setattr(run_module, "_engine_versions",
+                        lambda: {"pyscf": "2.15.1", "pyscf-properties": "0.1.0"})
+
+
+def test_a_failed_nmr_step_after_opt_freq_keeps_the_ground_state_and_names_the_step(
+    monkeypatch, tmp_path, water, image_env, completed_result, nmr_engine,
+):
+    def fake_nmr(bundle, devices, fields, progress):
+        raise RuntimeError("the shielding calculation stopped")
+
+    monkeypatch.setattr(run_module, "_execute", _finish_opt_freq(completed_result))
+    monkeypatch.setattr(run_module, "_execute_nmr", fake_nmr)
+    result = run_bundle_for(tmp_path, water, task="opt-freq", device="cpu", nmr={})
+    assert (result.status, result.failure.reason, result.nmr) == ("failed", "engine_error", None)
+    assert (result.failed_step, result.failed_step_name) == ("nmr", "NMR")
+    assert result.vibrations == completed_result.vibrations
+    assert result.final_molecule == completed_result.final_molecule
+
+
+def test_a_failed_nmr_step_keeps_the_finished_uv_vis_states(
+    monkeypatch, tmp_path, water, image_env, completed_result, nmr_engine,
+):
+    from helpers import excited_block, excited_state
+
+    def fake_step(bundle, devices, fields, progress):
+        fields["excited_states"] = excited_block(water, [excited_state(1)])
+
+    def fake_nmr(bundle, devices, fields, progress):
+        raise RuntimeError("the shielding calculation stopped")
+
+    monkeypatch.setattr(run_module, "_execute", _finish_opt_freq(completed_result))
+    monkeypatch.setattr(run_module, "_execute_step", fake_step)
+    monkeypatch.setattr(run_module, "_execute_nmr", fake_nmr)
+    result = run_bundle_for(tmp_path, water, task="opt-freq", device="cpu",
+                            uv_vis={"method": "cam-b3lyp"}, nmr={})
+    assert (result.failed_step, len(result.excited_states.states)) == ("nmr", 1)
+    assert result.uv_vis_finished
+
+
+def test_a_failed_uv_vis_step_never_runs_the_nmr_step_and_names_the_uv_vis_step(
+    monkeypatch, tmp_path, water, image_env, completed_result, nmr_engine,
+):
+    ran = []
+
+    def fake_step(bundle, devices, fields, progress):
+        raise CalculationFailed("ground_state_unstable", "a negative excitation energy")
+
+    monkeypatch.setattr(run_module, "_execute", _finish_opt_freq(completed_result))
+    monkeypatch.setattr(run_module, "_execute_step", fake_step)
+    monkeypatch.setattr(run_module, "_execute_nmr", lambda *a: ran.append(a))
+    result = run_bundle_for(tmp_path, water, task="opt-freq", device="cpu",
+                            uv_vis={"method": "cam-b3lyp"}, nmr={})
+    assert (result.failed_step, ran) == ("uv_vis", [])
+
+
+def test_a_job_with_an_nmr_step_records_the_steps_resolved_settings(
+    monkeypatch, tmp_path, water, image_env, nmr_engine,
+):
+    monkeypatch.setattr(run_module, "_execute", lambda bundle, devices, fields, progress: None)
+    monkeypatch.setattr(run_module, "_execute_nmr", lambda bundle, devices, fields, progress: None)
+    result = run_bundle_for(tmp_path, water, task="single-point", method="hf",
+                            basis="def2-svp", device="cpu", nmr={"method": "hf"})
+    assert result.provenance.settings_nmr["method"].value == "hf"

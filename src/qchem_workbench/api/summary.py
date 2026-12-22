@@ -47,4 +47,5 @@ def result_summary(result: Result, uv_vis_display: UvVisDisplay | None = None,
                       else []),
         "stand_in": is_stub(result),
         "ground_state_kept": result.keeps_ground_state,
+        "failed_step": result.failed_step_name if result.keeps_ground_state else None,
     }

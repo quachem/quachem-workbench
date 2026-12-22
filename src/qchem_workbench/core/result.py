@@ -410,6 +410,15 @@ class NmrShieldings(BaseModel):
 UV_VIS_FAILED_LINE = ("The UV-Vis step of this job failed; the ground-state results are complete "
                       "and are included.")
 
+# The display name of each property step, as failure lines name it.
+STEP_NAMES = {"uv_vis": "UV-Vis", "nmr": "NMR"}
+
+
+def step_failed_line(result: "Result") -> str:
+    """The line that says which property step of a job failed after its ground-state task."""
+    return (f"The {result.failed_step_name} step of this job failed; the ground-state results "
+            "are complete and are included.")
+
 
 class Result(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -454,6 +463,10 @@ class Result(BaseModel):
     # carry a dipole, orbitals, vibrations or thermochemistry only when it is true. A result
     # written before the field existed reads as false, unless it completed.
     ground_state_complete: bool = False
+    # The property step that failed after the ground-state task finished: "uv_vis" or "nmr".
+    # None for a result without such a failure, and for a result written before the NMR step,
+    # whose only property step was the UV-Vis step.
+    failed_step: Literal["uv_vis", "nmr"] | None = None
     provenance: Provenance
 
     @model_validator(mode="before")
@@ -531,6 +544,17 @@ class Result(BaseModel):
         and its energy is never ranked."""
         return self.status == "failed" and self.ground_state_complete
 
+    @property
+    def failed_step_name(self) -> str:
+        """The display name of the property step that failed after the ground-state task."""
+        return STEP_NAMES[self.failed_step or "uv_vis"]
+
+    @property
+    def uv_vis_finished(self) -> bool:
+        """True when the UV-Vis step, if the job has one, finished: the job completed, or only
+        its NMR step failed after it."""
+        return self.status == "completed" or self.failed_step == "nmr"
+
     @model_validator(mode="after")
     def _consistent(self) -> "Result":
         self._check_excited_states()
@@ -539,6 +563,9 @@ class Result(BaseModel):
             raise ValueError("a failed result needs a failure")
         if self.status == "completed" and self.failure is not None:
             raise ValueError("a completed result cannot carry a failure")
+        if self.failed_step is not None and not self.keeps_ground_state:
+            raise ValueError("failed_step names a property step that failed after the "
+                             "ground-state task finished")
         if self.status == "completed" and not self.ground_state_complete:
             raise ValueError("a completed result has a finished ground-state task")
         if self.status == "failed" and not self.ground_state_complete and any(

@@ -156,7 +156,7 @@ def finished_excited_states(result: Result) -> ExcitedStates | None:
     without the step and for one whose step failed, so that no sentence, warning or export
     describes excitations that the result does not hold."""
     block = result.excited_states
-    if result.status != "completed" or block is None or not block.states:
+    if not result.uv_vis_finished or block is None or not block.states:
         return None
     return block
 

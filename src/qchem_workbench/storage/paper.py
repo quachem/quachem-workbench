@@ -48,7 +48,7 @@ from ..core.methods_text import (
 )
 from ..core.minimum import not_minimum_cause, not_minimum_label
 from ..core.molecule import Molecule
-from ..core.result import UV_VIS_FAILED_LINE, Result, is_stub
+from ..core.result import Result, is_stub, step_failed_line
 from ..core.scale_factors import JobScaleFactors, StartingFactor, common_factor, starting_factor
 from ..core.script_result import TRUST_LABEL, ScriptResult
 from ..core.setting_labels import plain_setting_label
@@ -136,8 +136,13 @@ class PaperEntry:
 
     @property
     def step_failed(self) -> bool:
-        """The ground-state task finished and the UV-Vis step failed."""
+        """The ground-state task finished and a property step failed."""
         return self.result is not None and self.result.keeps_ground_state
+
+    @property
+    def failed_step_text(self) -> str:
+        """"the UV-Vis step of <name>" or "the NMR step of <name>"."""
+        return f"the {self.result.failed_step_name} step of {self.name}"
 
 
 def _file_name(name: str) -> str:
@@ -299,11 +304,11 @@ def _methods_document(done: Sequence[PaperEntry], set_name: str | None) -> str:
         pairs = [(e.name, e.result, e.uv_vis_display) for e in done]
         paragraph, citations = set_methods_paragraph(pairs), set_citations(pairs)
     refs = _references(citations)
-    stepped = [e.name for e in done if e.step_failed]
+    stepped = [e for e in done if e.step_failed]
     step = ""
     if stepped:
-        step = ((f"The UV-Vis step of {', '.join(stepped)} failed; the ground-state results are "
-                 "complete and are included.") if set_name else UV_VIS_FAILED_LINE) + "\n\n"
+        step = ((_failed_steps(stepped) + " failed; the ground-state results are complete and "
+                 "are included.") if set_name else step_failed_line(stepped[0].result)) + "\n\n"
     return (f"{title}\n\n{GAS_PHASE}\n\n{step}{paragraph}\n"
             + (f"\n## References\n\n{refs}\n" if refs else ""))
 
@@ -436,13 +441,13 @@ def _readme(entries: Sequence[PaperEntry], done: Sequence[PaperEntry],
         lines += ["", "The results of " + ", ".join(stub) + " are stand-in values from the "
                   "workbench's stub engine: no calculation was run, so they must not be "
                   "reported as results."]
-    stepped = [e.name for e in done if e.step_failed]
+    stepped = [e for e in done if e.step_failed]
     if stepped:
-        lines += ["", "The UV-Vis step of " + ", ".join(stepped) + " failed. The ground-state "
+        lines += ["", _failed_steps(stepped) + " failed. The ground-state "
                   "results are complete and are in this archive, and the energy comparison "
                   "leaves its energy out." if set_name else
-                  "The UV-Vis step of this job failed. The ground-state results are complete "
-                  "and are in this archive."]
+                  f"The {stepped[0].result.failed_step_name} step of this job failed. The "
+                  "ground-state results are complete and are in this archive."]
     missing = [e.name for e in entries if not e.completed]
     if missing:
         lines += ["", "These jobs have no completed result, so the archive holds no files for "
@@ -711,3 +716,9 @@ def _log_chunks(output: Path) -> Iterable[bytes]:
             yield chunk
     finally:
         os.close(fd)
+
+
+def _failed_steps(entries) -> str:
+    """"The UV-Vis step of a, the NMR step of b": each job whose property step failed."""
+    text = ", ".join(e.failed_step_text for e in entries)
+    return text[0].upper() + text[1:]

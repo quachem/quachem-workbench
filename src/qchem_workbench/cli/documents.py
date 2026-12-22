@@ -96,7 +96,8 @@ class RunEntry(BaseModel):
     methods_paragraph: str | None
     citations: list[dict[str, Any]]
     stand_in: bool  # the stub engine wrote the result; no calculation was run
-    ground_state_kept: bool = False  # the UV-Vis step failed after the ground-state task finished
+    ground_state_kept: bool = False  # a property step failed after the ground-state task finished
+    failed_step: Literal["UV-Vis", "NMR"] | None = None  # that step, when ground_state_kept
     script: RunScript | None = None  # a script job's reported values; null for a calculation
 
 

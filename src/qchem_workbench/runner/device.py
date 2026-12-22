@@ -16,8 +16,10 @@ from ..core.gpu import (  # noqa: F401  (MIN_COMPUTE_CAPABILITY and GpuProbe are
 )
 from ..core.methods import (
     METHODS,
+    NMR_METHODS,
     UV_VIS_METHODS,
     MethodSpec,
+    NmrMethod,
     UvVisMethod,
     gpu_enabled_with,
     gpu_patch_missing,
@@ -197,39 +199,87 @@ def choose_step_device(requested: str, method: UvVisMethod, solvated: bool,
 
 
 @dataclass(frozen=True)
+class StepDeviceRule:
+    """Whether a property step's method may run on the GPU, and the evidence either way."""
+
+    display: str
+    gpu_enabled: bool
+    gpu_source: str
+
+
+def nmr_rule(method: NmrMethod) -> StepDeviceRule:
+    """The NMR step's rule: the GPU only for a method with shielding code there whose
+    GPU-against-CPU engine test passed."""
+    return StepDeviceRule(f"{method.display} shieldings",
+                          method.gpu_supported and method.gpu_enabled, method.gpu_source)
+
+
+def choose_rule_device(requested: str, rule: StepDeviceRule, gpu: GpuInfo | None, *,
+                       probe_reason: str | None,
+                       patches: tuple[EnginePatch, ...]) -> DeviceChoice:
+    """A property step's device by its rule, as choose_step_device chooses the UV-Vis step's:
+    "cpu" runs on the CPU, "gpu" is refused unless the GPU is usable and the rule allows it,
+    and "auto" uses the GPU when both hold and otherwise the CPU with the rule's evidence."""
+    if requested == "cpu":
+        return DeviceChoice("cpu", None, None, "the CPU was requested")
+    usable = gpu_is_usable(gpu)
+    why_not = f"{rule.display} are not enabled on the GPU: {rule.gpu_source}"
+    if requested == "gpu":
+        if not usable:
+            raise DeviceUnavailable(
+                f"the GPU was requested but {no_gpu_reason(gpu, probe_reason)}",
+                suggestions=(_USE_AUTO_OR_CPU,),
+            )
+        if not rule.gpu_enabled:
+            raise DeviceUnavailable(f"the GPU was requested, but {why_not}",
+                                    suggestions=(_USE_AUTO_OR_CPU,))
+        return _gpu(gpu, "the GPU was requested", patches)
+    if not rule.gpu_enabled:
+        return DeviceChoice("cpu", None, None, why_not)
+    if not usable:
+        return DeviceChoice("cpu", None, None, no_gpu_reason(gpu, probe_reason))
+    return _gpu(gpu, "a usable GPU is present and the method is enabled on it", patches)
+
+
+@dataclass(frozen=True)
 class JobDevices:
-    """The devices of a job's ground-state task and of its UV-Vis step (None without one)."""
+    """The devices of a job's ground-state task, of its UV-Vis step and of its NMR step (None
+    without one)."""
 
     ground: DeviceChoice
     step: DeviceChoice | None
+    nmr: DeviceChoice | None = None
 
     @property
     def first_gpu(self) -> DeviceChoice | None:
         """The first GPU choice in the order the job runs, whose launch mode the job applies."""
-        return next((c for c in (self.ground, self.step)
+        return next((c for c in (self.ground, self.step, self.nmr)
                      if c is not None and c.device == "gpu"), None)
 
 
 def choose_job_devices(requested: str, calc: ResolvedCalculation, gpu: GpuInfo | None, *,
                        probe_reason: str | None,
                        patches: tuple[EnginePatch, ...]) -> JobDevices:
-    """Both choices of a job, before either part runs. CUDA reads the launch mode once, when
-    CuPy creates its context, so the job applies one mode: when the two GPU choices would
-    need different modes, both use synchronous launches and record it."""
+    """Every choice of a job, before any part runs. CUDA reads the launch mode once, when CuPy
+    creates its context, so the job applies one mode: when the GPU choices would need different
+    modes, every GPU part uses synchronous launches and records it."""
     ground = choose_device(requested, METHODS[calc.value("method")], gpu, calc.task,
                            probe_reason=probe_reason, patches=patches)
-    if calc.uv_vis is None:
-        return JobDevices(ground, None)
-    step = choose_step_device(
+    step = None if calc.uv_vis is None else choose_step_device(
         requested, UV_VIS_METHODS[calc.uv_vis["method"].value],
         calc.uv_vis["solvent"].value is not None, gpu, probe_reason=probe_reason,
         patches=patches,
     )
-    modes = {c.gpu_mode for c in (ground, step) if c.device == "gpu"}
-    if len(modes) > 1:
-        ground = replace(ground, gpu_mode="synchronous")
-        step = replace(step, gpu_mode="synchronous")
-    return JobDevices(ground, step)
+    nmr = None if calc.nmr is None else choose_rule_device(
+        requested, nmr_rule(NMR_METHODS[calc.nmr["method"].value]), gpu,
+        probe_reason=probe_reason, patches=patches,
+    )
+    parts = [c for c in (ground, step, nmr) if c is not None]
+    if len({c.gpu_mode for c in parts if c.device == "gpu"}) > 1:
+        ground, step, nmr = (
+            replace(c, gpu_mode="synchronous") if c is not None and c.device == "gpu" else c
+            for c in (ground, step, nmr))
+    return JobDevices(ground, step, nmr)
 
 
 # The executors set this to "1" in the engine container when they give the job a GPU
@@ -249,7 +299,8 @@ def cpu_fallback_warning(requested: str, devices: JobDevices, *,
     sentences = [f"{what} ran on the CPU although the target gave the job a GPU, because "
                  f"{choice.reason}."
                  for what, choice in (("The calculation", devices.ground),
-                                      ("The UV-Vis step", devices.step))
+                                      ("The UV-Vis step", devices.step),
+                                      ("The NMR step", devices.nmr))
                  if choice is not None and choice.device == "cpu"]
     return " ".join(sentences) or None
 
