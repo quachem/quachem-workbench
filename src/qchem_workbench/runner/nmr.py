@@ -15,6 +15,10 @@ from .property_scf import build_property_scf
 # The coupled-perturbed settings the CPU engine object holds (pyscf-properties at commit
 # 4eee5a43, pyscf/prop/nmr/rhf.py, class NMR).
 _CPU_CPHF_SETTINGS = ("conv_tol", "max_cycle_cphf", "cphf")
+# GPU4PySCF 1.9.2 fixes its coupled-perturbed settings in the code and offers no attribute for
+# them (gpu4pyscf/properties/shielding.py, eval_shielding: cphf.solve(..., max_cycle=20,
+# tol=1e-10)), so the block records these values.
+_GPU_CPHF_SETTINGS = {"conv_tol": 1e-10, "max_cycle_cphf": 20, "cphf": True}
 
 
 def run_shielding(mf, method: NmrMethod, device: str) -> tuple[np.ndarray, bool | None, dict]:
@@ -38,7 +42,7 @@ def run_shielding(mf, method: NmrMethod, device: str) -> tuple[np.ndarray, bool 
 
         d, p = shielding.eval_shielding(mf)
         tensors = to_numpy(d) + to_numpy(p)
-        settings = {}
+        settings = dict(_GPU_CPHF_SETTINGS)
     return tensors, None, settings
 
 
