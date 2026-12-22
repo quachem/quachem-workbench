@@ -58,6 +58,7 @@ from ..core.result import Result, is_stub, read_result
 from ..core.script import ScriptJob, resolve_script
 from ..core.script_result import ScriptResult, read_job_result
 from ..core.spectrum import UvVisDisplay
+from ..core.ts_settings import check_scan_atoms
 from ..core.validation_status import result_notes
 from ..editor.errors import EditorError
 from ..editor.sessions import SessionNotFound, SessionsFull
@@ -856,6 +857,8 @@ def submit(body: SubmissionIn, ctx: Ctx, who: Who) -> SubmissionOut:
                 check_method_basis_covers(method, molecule.elements)
             else:
                 check_basis_covers(calculation.value("basis"), molecule.elements)
+            if calculation.scan is not None:
+                check_scan_atoms(molecule, calculation.scan)
         except SettingError as exc:
             problems.append(f"molecule {molecule.name!r}: {exc}")
     if problems:

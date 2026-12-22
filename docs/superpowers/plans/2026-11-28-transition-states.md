@@ -865,7 +865,7 @@ Rules:
 - `check_scan_atoms` refuses an atom number above the molecule's atom count ("Atom 9 is not in this molecule, which has 3 atoms.").
 - `measure()` takes 1-based atom numbers, as the job file does.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```python
 # tests/unit/test_ts_settings.py
@@ -938,7 +938,7 @@ def test_the_water_o_h_distance_and_angle_are_measured_with_1_based_atoms():
 
 Use the `water` fixture from `tests/conftest.py` (read it; if it has another name, use that). The values were computed with Python's `math` on 2026-11-28 for the coordinates above.
 
-- [ ] **Step 2: Run them (FAIL), Step 3: implement** in the UV-Vis and NMR resolvers' pattern (read `core/uvvis.py` and `core/nmr_step.py` first), add the keys to `provisional_defaults()` with the prefixes `ts.` and `scan.`, move the three geometry functions and run the existing validation geometry tests to show nothing changed, **Step 4: run the host suite (PASS), regenerate `docs/schemas`, and commit**
+- [x] **Step 2: Run them (FAIL), Step 3: implement** in the UV-Vis and NMR resolvers' pattern (read `core/uvvis.py` and `core/nmr_step.py` first), add the keys to `provisional_defaults()` with the prefixes `ts.` and `scan.`, move the three geometry functions and run the existing validation geometry tests to show nothing changed, **Step 4: run the host suite (PASS), regenerate `docs/schemas`, and commit**
 
 ```bash
 git add src/qchem_workbench/core src/qchem_workbench/validation/geometry.py src/qchem_workbench/jobs tests docs/schemas

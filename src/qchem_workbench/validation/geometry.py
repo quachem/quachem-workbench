@@ -4,43 +4,11 @@ import math
 from dataclasses import dataclass
 
 from ..core.molecule import Molecule
+from ..core.paths import angle_degrees, cross, dihedral_degrees, distance, dot, sub
 from .cccbdb import ExperimentalGeometry, structure_type
 
 Vector = tuple[float, float, float]
 DUMMY_ATOM_INDEX = 255  # CCCBDB's index for a dummy atom on a symmetry axis
-
-
-def _sub(a: Vector, b: Vector) -> Vector:
-    return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
-
-
-def _dot(a: Vector, b: Vector) -> float:
-    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-
-
-def _cross(a: Vector, b: Vector) -> Vector:
-    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
-
-
-def distance(a: Vector, b: Vector) -> float:
-    return math.dist(a, b)
-
-
-def angle_degrees(a: Vector, b: Vector, c: Vector) -> float:
-    """The angle a-b-c in degrees."""
-    u, v = _sub(a, b), _sub(c, b)
-    cosine = _dot(u, v) / math.sqrt(_dot(u, u) * _dot(v, v))
-    return math.degrees(math.acos(max(-1.0, min(1.0, cosine))))
-
-
-def dihedral_degrees(a: Vector, b: Vector, c: Vector, d: Vector) -> float:
-    """The signed dihedral a-b-c-d in degrees, between -180 and 180."""
-    b0, b1, b2 = _sub(a, b), _sub(c, b), _sub(d, c)
-    norm = math.sqrt(_dot(b1, b1))
-    axis = (b1[0] / norm, b1[1] / norm, b1[2] / norm)
-    v = _sub(b0, tuple(_dot(b0, axis) * x for x in axis))
-    w = _sub(b2, tuple(_dot(b2, axis) * x for x in axis))
-    return math.degrees(math.atan2(_dot(_cross(axis, v), w), _dot(v, w)))
 
 
 @dataclass(frozen=True)
@@ -102,12 +70,12 @@ def is_linear(coordinates: tuple[Vector, ...], tolerance_angstrom: float = 1e-3)
         return True
     origin = coordinates[0]
     far = max(coordinates, key=lambda p: distance(origin, p))
-    axis = _sub(far, origin)
-    length = math.sqrt(_dot(axis, axis))
+    axis = sub(far, origin)
+    length = math.sqrt(dot(axis, axis))
     if length == 0.0:
         return True
     for point in coordinates:
-        offset = _cross(axis, _sub(point, origin))
-        if math.sqrt(_dot(offset, offset)) / length > tolerance_angstrom:
+        offset = cross(axis, sub(point, origin))
+        if math.sqrt(dot(offset, offset)) / length > tolerance_angstrom:
             return False
     return True

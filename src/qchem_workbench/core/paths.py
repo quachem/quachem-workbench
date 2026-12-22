@@ -19,15 +19,15 @@ HIGHEST_AT_END_WARNING = (
 NO_POINT_CONVERGED = "No point of the scan converged."
 
 
-def _sub(a, b) -> Vector:
+def sub(a, b) -> Vector:
     return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
 
 
-def _dot(a, b) -> float:
+def dot(a, b) -> float:
     return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 
 
-def _cross(a, b) -> Vector:
+def cross(a, b) -> Vector:
     return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
 
 
@@ -37,19 +37,19 @@ def distance(a, b) -> float:
 
 def angle_degrees(a, b, c) -> float:
     """The angle a-b-c in degrees."""
-    u, v = _sub(a, b), _sub(c, b)
-    cosine = _dot(u, v) / math.sqrt(_dot(u, u) * _dot(v, v))
+    u, v = sub(a, b), sub(c, b)
+    cosine = dot(u, v) / math.sqrt(dot(u, u) * dot(v, v))
     return math.degrees(math.acos(max(-1.0, min(1.0, cosine))))
 
 
 def dihedral_degrees(a, b, c, d) -> float:
     """The signed dihedral a-b-c-d in degrees, between -180 and 180."""
-    b0, b1, b2 = _sub(a, b), _sub(c, b), _sub(d, c)
-    norm = math.sqrt(_dot(b1, b1))
+    b0, b1, b2 = sub(a, b), sub(c, b), sub(d, c)
+    norm = math.sqrt(dot(b1, b1))
     axis = (b1[0] / norm, b1[1] / norm, b1[2] / norm)
-    v = _sub(b0, tuple(_dot(b0, axis) * x for x in axis))
-    w = _sub(b2, tuple(_dot(b2, axis) * x for x in axis))
-    return math.degrees(math.atan2(_dot(_cross(axis, v), w), _dot(v, w)))
+    v = sub(b0, tuple(dot(b0, axis) * x for x in axis))
+    w = sub(b2, tuple(dot(b2, axis) * x for x in axis))
+    return math.degrees(math.atan2(dot(cross(axis, v), w), dot(v, w)))
 
 
 _MEASURE = {
@@ -71,8 +71,8 @@ def mass_weighted_step(a_bohr, b_bohr, masses_amu: Sequence[float]) -> float:
     """sqrt(sum_i m_i |b_i - a_i|^2), in bohr amu^(1/2)."""
     total = 0.0
     for m, p, q in zip(masses_amu, a_bohr, b_bohr, strict=True):
-        d = _sub(q, p)
-        total += m * _dot(d, d)
+        d = sub(q, p)
+        total += m * dot(d, d)
     return math.sqrt(total)
 
 
