@@ -737,7 +737,7 @@ git commit -m "Classify stationary points with the noise-threshold message, and 
   - `scan_guess_1d(energies: Sequence[float | None]) -> tuple[int | None, str | None]`: the index of the highest energy that is not None, with the warning "The highest point is at the end of the scan range, so the barrier may lie outside it. Extend the range and scan again." when it is the first or last point; `(None, "No point of the scan converged.")` when every energy is None.
   - `scan_saddles_2d(energies: Sequence[Sequence[float | None]]) -> tuple[tuple[int, int], ...]`: interior points whose four neighbours all have energies and that are a maximum along one coordinate and a minimum along the other, lowest first.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```python
 # tests/unit/test_paths.py
@@ -789,7 +789,7 @@ def test_a_grid_with_a_missing_neighbour_has_no_saddle_there():
 
 In the saddle case the centre's column (5, 4, 5) has its minimum at the centre and its row (3, 4, 3) its maximum.
 
-- [ ] **Step 2: Run them (FAIL), Step 3: implement** (pure Python without numpy, so the host and the runner share it), **Step 4: run them (PASS) and commit**
+- [x] **Step 2: Run them (FAIL), Step 3: implement** (pure Python without numpy, so the host and the runner share it), **Step 4: run them (PASS) and commit**
 
 ```bash
 git add src/qchem_workbench/core/paths.py tests/unit/test_paths.py
