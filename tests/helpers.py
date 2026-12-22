@@ -536,3 +536,105 @@ def script_bundle(directory: Path, text: str, *, minutes: int = 1, molecule=None
     (directory / "bundle.json").write_text(bundle.model_dump_json(), encoding="utf-8")
     write_bundle_files(directory, bundle.files({}))
     return bundle
+
+
+# Transition states and scans -------------------------------------------------------------------
+
+# HF/def2-SVP saddle point of HCN <-> HNC (docs/evidence/2026-11-27-spectroscopy-ts-probe,
+# probe-ts-cpu.txt, TRIC search), and the HCN and HNC literals of tests/unit/test_compare.py.
+TS_HCN_COORDS = ((-0.0198, 0.1311, 0.0), (1.1066, -0.1692, 0.0), (0.4931, 1.1684, 0.0))
+HCN_COORDS = ((0.0, 0.0, 0.0), (1.156, 0.0, 0.0), (-1.065, 0.0, 0.0))
+HNC_COORDS = ((1.17, 0.0, 0.0), (0.0, 0.0, 0.0), (-0.995, 0.0, 0.0))
+
+
+def _hcn(coords, name="hcn-ts"):
+    from qchem_workbench.core.molecule import Molecule
+    return Molecule(name=name, elements=("C", "N", "H"), coordinates_angstrom=coords)
+
+
+def ts_result(frequencies=(-1199.7, 2267.3, 2902.4), *, energy=-92.72140066, task="ts",
+              thermochemistry=False, irc=False, mode_rows=3):
+    """A completed HF/def2-SVP ts job on the HCN <-> HNC saddle point, with literal values."""
+    from conftest import _residual_gradient, make_provenance
+
+    from qchem_workbench.core.result import (
+        Irc,
+        IrcEnd,
+        IrcPoint,
+        OptimisationStep,
+        Thermochemistry,
+        TsSearch,
+        Vibrations,
+    )
+    molecule = _hcn(TS_HCN_COORDS)
+    stationary = ((1e-5, 0.0, 0.0), (1e-5, 0.0, 0.0), (1e-5, 0.0, 0.0))
+    mode = tuple((0.1, 0.0, 0.0) for _ in range(mode_rows))
+    vibrations = Vibrations(frequencies_cm1=frequencies, ir_intensities_km_mol=(30.0, 5.0, 60.0),
+                            residual_gradient=_residual_gradient(stationary, grid_level=None),
+                            normal_modes=tuple(mode for _ in frequencies))
+    imaginary = [f for f in frequencies if f < 0]
+    thermo = Thermochemistry(
+        temperature_k=298.15, pressure_pa=101325.0, zpe_hartree=0.0117, enthalpy_hartree=-92.7059,
+        gibbs_hartree=-92.7302, entropy_hartree_per_k=8.15e-5, point_group="Cs",
+        symmetry_number=1,
+        excluded_imaginary_cm1=min(imaginary) if imaginary else None) if thermochemistry else None
+    search = None
+    irc_block = None
+    if task == "ts":
+        search = TsSearch(
+            guess_molecule_hash=molecule.content_hash, guess_imaginary_count=1,
+            guess_lowest_frequencies_cm1=(-1077.641, 2201.0, 2890.0), converged=True, restarts=0,
+            trajectory=(OptimisationStep(step=1, energy_hartree=-92.7194,
+                                         max_gradient_hartree_per_bohr=0.02,
+                                         rms_gradient_hartree_per_bohr=0.015),
+                        OptimisationStep(step=2, energy_hartree=energy,
+                                         max_gradient_hartree_per_bohr=1e-5,
+                                         rms_gradient_hartree_per_bohr=1e-5)),
+            hessian_route="file")
+    if irc:
+        points = tuple(
+            IrcPoint(direction=d, path_bohr_amu=s, energy_hartree=e, coordinates_angstrom=c)
+            for d, s, e, c in (("forward", 0.0, energy, TS_HCN_COORDS),
+                               ("forward", 0.5, -92.7858171779, HNC_COORDS),
+                               ("backward", 0.0, energy, TS_HCN_COORDS),
+                               ("backward", 0.5, -92.8013889099, HCN_COORDS)))
+        ends = (IrcEnd(direction="forward", last_energy_hartree=-92.7858171779,
+                       optimised=_hcn(HNC_COORDS, "hnc"), optimised_energy_hartree=-92.7858171779,
+                       optimisation_converged=True, fragments=("CHN",), bonds=((0, 1), (1, 2))),
+                IrcEnd(direction="backward", last_energy_hartree=-92.8013889099,
+                       optimised=_hcn(HCN_COORDS, "hcn"), optimised_energy_hartree=-92.8013889099,
+                       optimisation_converged=True, fragments=("CHN",), bonds=((0, 1), (0, 2))))
+        irc_block = Irc(points=points, ends=ends, evaluations=63, topology_step=True)
+    return Result(result_id="11111111-1111-4111-8111-111111111111",
+                  job_id="22222222-2222-4222-8222-222222222222", status="completed",
+                  energy_hartree=energy, final_molecule=molecule, scf_converged=True,
+                  optimisation_converged=True, vibrations=vibrations, thermochemistry=thermo,
+                  ts_search=search, irc=irc_block,
+                  provenance=make_provenance(molecule, task=Task(task), method="hf",
+                                             basis="def2-svp"))
+
+
+def scan_result(values=(0.9, 1.0, 1.1), energies=(-76.0, -76.1, -76.2), guess_point=None):
+    """A completed water scan job over the O-H distance (atoms 1 and 2) with literal values."""
+    from conftest import WATER_XYZ, make_provenance
+
+    from qchem_workbench.core.molecule import Molecule
+    from qchem_workbench.core.result import Scan, ScanCoordinate, ScanPoint
+    water = Molecule.from_xyz(WATER_XYZ, name="water")
+    points = tuple(
+        ScanPoint(grid_index=(i,), targets=(values[i],),
+                  achieved=None if e is None else (values[i],),
+                  energy_hartree=e, converged=e is not None, steps=4,
+                  coordinates_angstrom=water.coordinates_angstrom)
+        for i, e in enumerate(energies))
+    scan = Scan(coordinates=(ScanCoordinate(kind="distance", atoms=(1, 2), values=values,
+                                            unit="angstrom"),),
+                points=points, guess_point=guess_point, guess_warning=None)
+    request = {"coordinates": [{"kind": "distance", "atoms": [1, 2], "start": values[0],
+                                "stop": values[-1], "points": len(values)}]}
+    return Result(result_id="11111111-1111-4111-8111-111111111111",
+                  job_id="22222222-2222-4222-8222-222222222222", status="completed",
+                  energy_hartree=-76.2, final_molecule=water, scf_converged=True,
+                  optimisation_converged=True, scan=scan,
+                  provenance=make_provenance(water, task=Task.SCAN, method="hf",
+                                             basis="def2-svp", scan=request))

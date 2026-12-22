@@ -226,7 +226,11 @@ class ProgressOut(BaseModel):
         "without a step, its first SCF and gradient are under way. final_scf: the SCF on the "
         "optimised structure. hessian: the Hessian of a frequency calculation. ir_intensities: "
         "the dipole derivatives that give the IR intensities. excited_states: the UV-Vis "
-        "step's SCF and excited states. script: a script job's script is running."))
+        "step's SCF and excited states. script: a script job's script is running. ts_hessian: "
+        "the Hessian at a transition-state guess. ts_search: the transition-state search, with "
+        "steps like an optimisation. irc: the reaction path from the saddle point in both "
+        "directions. irc_ends: the optimisations of the path's two ends. scan: a relaxed "
+        "scan."))
     step: int | None = Field(description=(
         "The optimisation step reached, counting each energy and gradient evaluation from 1 for "
         "the starting structure; null outside the optimisation."))

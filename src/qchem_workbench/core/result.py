@@ -23,6 +23,7 @@ from .edit_history import EditHistory
 from .methods import METHODS
 from .molecule import Molecule
 from .safe_files import read_result_file
+from .stationary import StationaryPoint, classify_stationary_point
 
 if TYPE_CHECKING:  # core/script_result.py imports this module
     from .script_result import ScriptResult
@@ -34,6 +35,9 @@ FailureReason = Literal[
     # A cluster's own environment lacks a package version the calculation needs
     # (core/engine_features.py).
     "engine_version_unsupported",
+    # A transition-state search that did not reach a saddle point (runner/ts.py), and a relaxed
+    # scan none of whose points converged (runner/scan.py).
+    "ts_search_not_converged", "scan_not_converged",
 ]
 
 
@@ -188,6 +192,11 @@ class Vibrations(BaseModel):
     frequencies_cm1: tuple[float, ...]
     ir_intensities_km_mol: tuple[float, ...]
     residual_gradient: ResidualGradient
+    # Cartesian displacements of each mode, one row per atom, in the order of frequencies_cm1, as
+    # PySCF 2.15.1 thermo.harmonic_analysis returns norm_mode: mass-weighted normal-mode vectors
+    # divided by the square root of each atom's mass (docs/decisions.md, "Transition-state
+    # engine routes"). None in results written before they were recorded.
+    normal_modes: tuple[tuple[tuple[float, float, float], ...], ...] | None = None
 
     @model_validator(mode="after")
     def _lengths(self) -> "Vibrations":
@@ -196,6 +205,13 @@ class Vibrations(BaseModel):
                 f"{len(self.frequencies_cm1)} frequencies but "
                 f"{len(self.ir_intensities_km_mol)} intensities"
             )
+        if self.normal_modes is not None:
+            if len(self.normal_modes) != len(self.frequencies_cm1):
+                raise ValueError(f"{len(self.normal_modes)} normal modes but "
+                                 f"{len(self.frequencies_cm1)} frequencies")
+            atoms = len(self.residual_gradient.gradient_hartree_per_bohr)
+            if any(len(mode) != atoms for mode in self.normal_modes):
+                raise ValueError("each normal mode needs one row per atom")
         return self
 
     @computed_field
@@ -207,6 +223,14 @@ class Vibrations(BaseModel):
     @property
     def is_minimum(self) -> bool:
         return self.imaginary_count == 0 and self.residual_gradient.is_stationary
+
+    @computed_field
+    @property
+    def stationary_point(self) -> StationaryPoint:
+        """Minimum, first-order saddle, higher-order saddle, or not stationary (core/
+        stationary.py). Only a first-order saddle is presented as a transition state."""
+        return classify_stationary_point(self.frequencies_cm1,
+                                         self.residual_gradient.is_stationary)
 
 
 class Thermochemistry(BaseModel):
@@ -232,6 +256,9 @@ class Thermochemistry(BaseModel):
                              "symbol in PySCF's spelling, for example Td, C2v or Dooh).")
     symmetry_number: int = Field(ge=1, description="Rotational symmetry number of point_group "
                                  "that the rotational entropy uses.")
+    excluded_imaginary_cm1: float | None = Field(default=None, description=(
+        "The imaginary frequency (cm^-1, negative) left out of the vibrational terms at a "
+        "first-order saddle point in a ts job; null otherwise."))
 
 
 class Provenance(BaseModel):
@@ -260,6 +287,9 @@ class Provenance(BaseModel):
     device_warning: str | None = None
     # The resolved settings of the UV-Vis step, with their sources; None for a job without one.
     settings_uv_vis: dict[str, ResolvedSetting] | None = None
+    # The resolved [calculation.ts] and [calculation.scan] settings; None for other jobs.
+    settings_ts: dict[str, ResolvedSetting] | None = None
+    settings_scan: dict[str, ResolvedSetting] | None = None
     # The patches the engine image applied to its dependencies, from the image's record.
     # (): no record, either because the image applied none or because the result predates it.
     engine_patches: tuple[EnginePatch, ...] = ()
@@ -366,6 +396,106 @@ class ExcitedStates(BaseModel):
     gpu_mode: Literal["normal", "synchronous"] | None
 
 
+class TsSearch(BaseModel):
+    """A transition-state search: what the analytic Hessian showed at the guess, and the steps
+    geomeTRIC took (transition=True) to the saddle point."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    guess_molecule_hash: str
+    guess_imaginary_count: int = Field(ge=0, description=(
+        "Imaginary frequencies of the projected Hessian at the guess."))
+    guess_lowest_frequencies_cm1: tuple[float, ...] = Field(description=(
+        "The three lowest frequencies at the guess, imaginary ones negative."))
+    converged: bool
+    restarts: int = Field(ge=0, description="Searches restarted with a new analytic Hessian.")
+    trajectory: tuple[OptimisationStep, ...]
+    hessian_route: Literal["file", "pyscf"] = Field(description=(
+        "file: the runner's analytic Hessian at the guess, passed to geomeTRIC as a file; "
+        "pyscf: PySCF computed it for geomeTRIC."))
+    guess_source: Literal["structure", "interpolation"] = "structure"
+
+
+class IrcPoint(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    direction: Literal["forward", "backward"]
+    path_bohr_amu: float = Field(ge=0, description=(
+        "Mass-weighted distance from the saddle point along this direction, in bohr amu^1/2."))
+    energy_hartree: float
+    coordinates_angstrom: tuple[tuple[float, float, float], ...]
+
+
+class IrcEnd(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    direction: Literal["forward", "backward"]
+    last_energy_hartree: float
+    optimised: Molecule | None
+    optimised_energy_hartree: float | None
+    optimisation_converged: bool | None
+    fragments: tuple[str, ...] = Field(description=(
+        "Formulas of the fragments of the optimised end, or of the last IRC point."))
+    bonds: tuple[tuple[int, int], ...] = Field(description="0-based bonds of the same structure.")
+    problem: str | None = None
+
+
+class Irc(BaseModel):
+    """The intrinsic reaction coordinate from the saddle point in both directions (geomeTRIC
+    irc=True), and the optimised structure at each end."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    points: tuple[IrcPoint, ...]
+    ends: tuple[IrcEnd, IrcEnd] = Field(description="The forward end, then the backward end.")
+    evaluations: int = Field(ge=0)
+    topology_step: bool = Field(description=(
+        "True when the runner built the molecule's topology before the IRC, which geomeTRIC "
+        "1.1.1 needs with a custom engine."))
+    problem: str | None = None
+
+    @model_validator(mode="after")
+    def _ends(self) -> "Irc":
+        if (self.ends[0].direction, self.ends[1].direction) != ("forward", "backward"):
+            raise ValueError("an IRC lists its forward end, then its backward end")
+        return self
+
+
+class ScanCoordinate(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    kind: Literal["distance", "angle", "dihedral"]
+    atoms: tuple[int, ...] = Field(description="1-based atom numbers.")
+    values: tuple[float, ...]
+    unit: Literal["angstrom", "degree"]
+
+
+class ScanPoint(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    grid_index: tuple[int, ...]
+    targets: tuple[float, ...]
+    achieved: tuple[float, ...] | None
+    energy_hartree: float | None
+    converged: bool
+    steps: int = Field(ge=0)
+    coordinates_angstrom: tuple[tuple[float, float, float], ...] | None
+
+
+class Scan(BaseModel):
+    """A relaxed scan: one constrained optimisation per grid point, in visiting order."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    coordinates: tuple[ScanCoordinate, ...] = Field(min_length=1, max_length=2)
+    points: tuple[ScanPoint, ...] = Field(description="In visiting (serpentine) order.")
+    guess_point: int | None = Field(description="Index into points of the guess.")
+    guess_warning: str | None
+    saddle_points: tuple[int, ...] = Field(default=(), description=(
+        "Two-coordinate scans: indices into points of the discrete saddle points, lowest "
+        "first."))
+
+
 UV_VIS_FAILED_LINE = ("The UV-Vis step of this job failed; the ground-state results are complete "
                       "and are included.")
 
@@ -374,8 +504,9 @@ class Result(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     # 2 marks a result that 0.1.0 and 0.2.x readers refuse, because the model forbids unknown
-    # fields and excited_states is new; the reader accepts both.
-    schema_version: Literal[1, 2] = 2
+    # fields and excited_states is new; 3 adds the transition-state, IRC and scan blocks. The
+    # reader accepts every version.
+    schema_version: Literal[1, 2, 3] = 3
     result_id: str
     job_id: str
     status: Literal["completed", "failed"]
@@ -406,6 +537,10 @@ class Result(BaseModel):
     optimisation_steps: int | None = Field(default=None, ge=0)
     optimisation_trajectory: tuple[OptimisationStep, ...] | None = None
     excited_states: ExcitedStates | None = None
+    # The transition-state search and the IRC of a ts job, and the relaxed scan of a scan job.
+    ts_search: TsSearch | None = None
+    irc: Irc | None = None
+    scan: Scan | None = None
     failure: Failure | None = None
     # True when the ground-state task finished: always for a completed result, and for a failed
     # one whose only failure is the UV-Vis step after it (runner/run.py). A failed result may
@@ -477,18 +612,10 @@ class Result(BaseModel):
             raise ValueError("optimisation_steps must count the steps of optimisation_trajectory")
         if (self.dipole_debye is None) != (self.dipole_origin is None):
             raise ValueError("a dipole moment needs its origin, and an origin needs a dipole")
-        # RRHO thermochemistry assumes a stationary minimum (provisional;
-        # docs/decisions.md).
-        if self.thermochemistry is not None and not (
-                self.vibrations is not None and self.vibrations.is_minimum):
-            raise ValueError(
-                "thermochemistry is reported only for a structure that is a minimum"
-            )
-        if self.thermochemistry_warning is not None and (
-                self.thermochemistry is not None or self.vibrations is None
-                or not self.vibrations.is_minimum):
-            raise ValueError("a thermochemistry warning explains missing thermochemistry, so "
-                             "it needs a minimum without thermochemistry")
+        # RRHO thermochemistry assumes a stationary minimum, or a first-order saddle in a ts
+        # job with the imaginary mode left out (provisional; docs/decisions.md).
+        self._check_thermochemistry()
+        self._check_ts_blocks()
         if self.vibrations is not None:
             # The gradient must come from the grid the job resolved; Hartree-Fock has none.
             settings = self.provenance.settings
@@ -518,6 +645,72 @@ class Result(BaseModel):
                 != len(self.final_molecule.elements)):
             raise ValueError("the residual gradient needs one row per atom of final_molecule")
         return self
+
+    def _thermo_allowed(self) -> bool:
+        """True when the structure may have thermochemistry: a minimum, or a first-order saddle
+        in a ts job."""
+        v = self.vibrations
+        if v is None:
+            return False
+        return v.is_minimum or (self.provenance.task is Task.TS
+                                and v.stationary_point == "first-order saddle")
+
+    def _check_thermochemistry(self) -> None:
+        thermo, v = self.thermochemistry, self.vibrations
+        if thermo is not None:
+            if not self._thermo_allowed():
+                if self.provenance.task is Task.TS:
+                    raise ValueError("thermochemistry in a ts job is reported only for a minimum "
+                                     "or a first-order saddle")
+                raise ValueError(
+                    "thermochemistry is reported only for a structure that is a minimum")
+            saddle = not v.is_minimum
+            expected = min(v.frequencies_cm1) if saddle else None
+            if thermo.excluded_imaginary_cm1 != expected:
+                raise ValueError("excluded_imaginary_cm1 records the imaginary frequency of a "
+                                 "first-order saddle and is null at a minimum")
+        if self.thermochemistry_warning is not None and (
+                thermo is not None or not self._thermo_allowed()):
+            raise ValueError("a thermochemistry warning explains missing thermochemistry, so "
+                             "it needs a minimum without thermochemistry")
+
+    def _check_ts_blocks(self) -> None:
+        task = self.provenance.task
+        if (self.ts_search is not None or self.irc is not None) and task is not Task.TS:
+            raise ValueError("ts_search and irc belong to a ts job")
+        if self.scan is not None and task is not Task.SCAN:
+            raise ValueError("scan belongs to a scan job")
+        if task in (Task.TS, Task.SCAN) and self.optimisation_trajectory is not None:
+            raise ValueError("a ts or scan job keeps its steps in ts_search or scan, not in "
+                             "optimisation_trajectory")
+        if task is Task.TS and self.status == "completed":
+            if self.ts_search is None or not self.ts_search.converged:
+                raise ValueError("a completed ts job has a converged ts_search")
+            if self.vibrations is None:
+                raise ValueError("a completed ts job has vibrations at its saddle point")
+        if self.irc is not None and (self.vibrations is None
+                                     or self.vibrations.stationary_point != "first-order saddle"):
+            raise ValueError("an IRC starts only at a first-order saddle point")
+        atoms = len(self.final_molecule.elements) if self.final_molecule is not None else None
+        if self.irc is not None and atoms is not None and any(
+                len(p.coordinates_angstrom) != atoms for p in self.irc.points):
+            raise ValueError("each IRC point needs one row per atom of final_molecule")
+        if self.scan is not None:
+            self._check_scan(atoms)
+
+    def _check_scan(self, atoms: int | None) -> None:
+        scan = self.scan
+        expected = math.prod(len(c.values) for c in scan.coordinates)
+        if len(scan.points) != expected:
+            raise ValueError(f"this scan's grid has {expected} points, and the result lists "
+                             f"{len(scan.points)}")
+        for point in scan.points:
+            if (atoms is not None and point.coordinates_angstrom is not None
+                    and len(point.coordinates_angstrom) != atoms):
+                raise ValueError("each scan point needs one row per atom of final_molecule")
+        for index in (() if scan.guess_point is None else (scan.guess_point,)) + scan.saddle_points:
+            if not (0 <= index < len(scan.points)) or not scan.points[index].converged:
+                raise ValueError("a scan's guess and saddle points must be converged points")
 
 
 # The stub engine (executors/stub.py) records this key in Provenance.engine_versions, so every

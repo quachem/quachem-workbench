@@ -1047,7 +1047,7 @@ Validator rules added to `Result._consistent`:
 
 Schema version: apply NMR Task 7's rule (read `CHANGELOG.md` and `git tag`): if a release since the NMR plan published the current version, raise it by one, add `Literal[...]` for the new number to the reader, and add the sentence "Version <n> adds the transition-state, IRC and scan blocks" to the decision record; otherwise keep it. Say which in the commit message.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```python
 # tests/unit/test_result_ts.py
@@ -1116,7 +1116,7 @@ def test_thermochemistry_at_a_transition_state_leaves_out_the_imaginary_mode():
     assert r.thermochemistry.excluded_imaginary_cm1 == r.vibrations.frequencies_cm1[0] < 0
 ```
 
-- [ ] **Step 2: Run them (FAIL), Step 3: implement** the models and rules, **Step 4: regenerate** `docs/schemas` and the OpenAPI document, run the host suite (PASS), and **commit**
+- [x] **Step 2: Run them (FAIL), Step 3: implement** the models and rules, **Step 4: regenerate** `docs/schemas` and the OpenAPI document, run the host suite (PASS), and **commit**
 
 ```bash
 git add src/qchem_workbench/core tests docs/schemas docs/api docs/decisions.md

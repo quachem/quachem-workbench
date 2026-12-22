@@ -212,6 +212,21 @@
     "ResolvedCalculation": {
       "description": "Every setting made explicit, with where its value came from.",
       "properties": {
+        "scan": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/ResolvedSetting"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scan"
+        },
         "settings": {
           "additionalProperties": {
             "$ref": "#/$defs/ResolvedSetting"
@@ -221,6 +236,21 @@
         },
         "task": {
           "$ref": "#/$defs/Task"
+        },
+        "ts": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/ResolvedSetting"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ts"
         },
         "uv_vis": {
           "anyOf": [
@@ -355,7 +385,9 @@
         "single-point",
         "opt",
         "freq",
-        "opt-freq"
+        "opt-freq",
+        "ts",
+        "scan"
       ],
       "title": "Task",
       "type": "string"

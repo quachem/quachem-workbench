@@ -2055,3 +2055,22 @@ def test_no_uv_vis_file_is_written_for_a_result_without_finished_excited_states(
                            basis="def2-svp", result=result)
         archive = paper_zip([entry], set_name=None)
         assert not [n for n in zipfile.ZipFile(archive.file).namelist() if "uv-vis" in n]
+
+
+def test_a_structure_is_presented_as_a_transition_state_only_with_exactly_one_imaginary_frequency_and_a_stationary_gradient():  # noqa: E501
+    from qchem_workbench.core.stationary import classify_stationary_point
+
+    for freqs, stationary, expected in (
+        ((-1199.7, 2267.3), True, True),
+        ((-1199.7, -30.0), True, False),
+        ((-1199.7, 2267.3), False, False),
+        ((2267.3,), True, False),
+    ):
+        assert (classify_stationary_point(freqs, stationary) == "first-order saddle") is expected
+
+
+def test_thermochemistry_at_a_transition_state_leaves_out_the_imaginary_mode():
+    from helpers import ts_result
+
+    r = ts_result(frequencies=(-1199.7, 2267.3, 2902.4), thermochemistry=True)
+    assert r.thermochemistry.excluded_imaginary_cm1 == r.vibrations.frequencies_cm1[0] < 0

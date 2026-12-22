@@ -175,6 +175,9 @@ def test_each_progress_record_reads_as_one_plain_line(record, text):
     ("opt", ("optimisation", "final_scf")),
     ("freq", ("scf", "hessian", "ir_intensities")),
     ("opt-freq", ("optimisation", "final_scf", "hessian", "ir_intensities")),
+    ("ts", ("ts_hessian", "ts_search", "final_scf", "hessian", "ir_intensities", "irc",
+            "irc_ends")),
+    ("scan", ("scan",)),
 ])
 def test_the_planned_stages_follow_the_runners_order(task, stages):
     assert planned_stages(task) == stages
@@ -286,3 +289,10 @@ def test_a_progress_file_reached_through_a_link_is_not_read(tmp_path):
     except (OSError, NotImplementedError):
         pytest.skip("this account cannot create symbolic links")
     assert read_progress_file(tmp_path / "progress.jsonl", 0) == ([], 0)
+
+
+def test_a_transition_state_search_step_reads_as_a_search_step():
+    record = ProgressRecord(at=AT, stage="ts_search", step=3, energy_hartree=-92.7214,
+                            energy_change_hartree=-2e-4, max_gradient_hartree_per_bohr=1.2e-3)
+    assert summary(record) == ("transition-state search step 3: energy -92.7214 hartree, down "
+                               "2.0e-4; max gradient 1.2e-3")

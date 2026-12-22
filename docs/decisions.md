@@ -340,7 +340,7 @@ The workbench builds its own executors on asyncssh, which runs on all three syst
 - A command never asks a question when an actor label, `--no-input`, `QCW_NO_INPUT` or `--json` is set, or a stream is not a console, because agents cannot answer. Windows checks `GetConsoleMode`, because `isatty()` is true for the null device.
 - In that same non-interactive mode, `qcw run` and `qcw jobs wait` exit 9 once every job they follow waits for the researcher's approval, and the jobs stay queued. Every script an agent submits waits for approval by default, and an agent's tool call that blocked until a person approved would run into the agent's own time limit. `--wait-for-approval` keeps waiting; a person at a console sees the message and the command waits.
 - After a release, removing, renaming or narrowing a field of a published schema raises its version.
-- Result schema version 2 marks results that 0.1.0 and 0.2.x readers refuse because of their new fields (the model forbids unknown fields), such as `excited_states`; the reader accepts versions 1 and 2.
+- Result schema version 2 marks results that 0.1.0 and 0.2.x readers refuse because of their new fields (the model forbids unknown fields), such as `excited_states`; the reader accepts versions 1 and 2. Version 3 adds the transition-state, IRC and scan blocks (`ts_search`, `irc`, `scan`), normal modes and `excluded_imaginary_cm1`; the reader accepts versions 1, 2 and 3.
 
 ### The local HTTP API trusts the token file and browser sessions, and checks Host and Origin
 
