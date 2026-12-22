@@ -329,6 +329,18 @@ When the ground-state task finishes and only the UV-Vis step fails, the job is f
 
 The runner sets `ground_state_complete` on the result, and a failed result carries ground-state fields only when it is true, which the result model enforces. The readers show what the failed result kept (`Result.keeps_ground_state`, `ground_state_kept` in the result summary). The job page shows the failure as "The UV-Vis step failed" and lists the kept energies, frequencies and thermochemistry under it, with the IR spectrum, Structure and Export tabs. The job's paper ZIP and the project archive include the kept data with a line that says the UV-Vis step failed and the ground-state results are complete. A job set's spectrum match and its predicted spectra use the kept frequencies. The set comparison never ranks the job, because its energy belongs to a job that did not complete, and its row says so.
 
+### NMR shifts, groups and conformers
+
+Every choice here is provisional until the chemist collaborator reviews it. The arithmetic is in `core/nmr.py` and is tested against `tests/fixtures/nmr-shifts.json`, which the interface's tests read too.
+
+- **Tensors.** The isotropic shielding is a third of the tensor's trace. The anisotropy is σ₃₃ − (σ₁₁ + σ₂₂)/2 and the span is σ₃₃ − σ₁₁, with the eigenvalues of the tensor's symmetric part ordered σ₁₁ ≤ σ₂₂ ≤ σ₃₃.
+- **Conversion to shifts.** δ = σ(TMS) − σ, with TMS optimised and computed at the same geometry and shielding levels as the molecule, or δ = (σ − b)/m from a fit σ = m·δ_exp + b. The workbench never uses a TMS reference computed at another level. Only ¹H and ¹³C get shifts; other nuclei show shieldings.
+- **Equivalent atoms.** Atoms are grouped by topological symmetry, and the three hydrogens of a methyl group are always averaged. Diastereotopic atoms are kept separate by default, through a substitution test with 3D stereochemistry. The researcher can merge or split any group, and the choice is saved with the job.
+- **Conformers.** RDKit ETKDGv3 with a fixed seed embeds 50 conformers for at most 7 rotatable bonds, 200 for 8 to 12 and 300 for more (Ebejer, Morris and Deane 2012; the counts are not yet checked against the full text). Embedding prunes at a heavy-atom RMSD of 0.5 Å. MMFF94 (UFF when MMFF94 has no parameters) optimises each conformer for at most 2000 iterations, conformers more than 25 kJ/mol above the lowest are dropped (about CREST's 6 kcal/mol `ewin`), and at most 20, lowest first, go to the quantum-chemistry optimisation. After it, two conformers count as one when their heavy-atom RMSD is below 0.125 Å and their energies differ by less than 0.2092 kJ/mol (CREST's `rthr` and `ethr`).
+- **Boltzmann weights** use Gibbs energies when every conformer of a candidate has frequencies and is a minimum, and electronic energies otherwise, at the thermochemistry temperature (298.15 K by default), with the gas constant of `core/isomers.py`.
+- **Conversion choice in the view.** "Automatic" uses the workbench's fitted regression when one applies to the job's levels and engine image, and TMS otherwise. The researcher can choose either, and the job saves the choice.
+- **Unassigned measured shifts** pair with computed groups by an order-preserving minimum-cost matching: each shift of the shorter list pairs with one of the longer list, in order of value, so that the sum of absolute differences is smallest. With equal counts this is pairing in sorted order. The view states that this pairing is a reading aid.
+
 ## Design choices with non-obvious reasons
 
 ### Executor layer built on asyncssh
