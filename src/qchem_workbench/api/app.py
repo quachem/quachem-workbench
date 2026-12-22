@@ -54,6 +54,7 @@ from ..core.ids import ID_PATTERN, is_plain_id
 from ..core.inputfile import JobInput, parse_job_input, script_payload
 from ..core.methods import METHODS
 from ..core.molecule import Molecule
+from ..core.nmr_step import check_nmr_basis_covers
 from ..core.result import Result, is_stub, read_result
 from ..core.script import ScriptJob, resolve_script
 from ..core.script_result import ScriptResult, read_job_result
@@ -856,6 +857,8 @@ def submit(body: SubmissionIn, ctx: Ctx, who: Who) -> SubmissionOut:
                 check_method_basis_covers(method, molecule.elements)
             else:
                 check_basis_covers(calculation.value("basis"), molecule.elements)
+            if calculation.nmr is not None:
+                check_nmr_basis_covers(calculation.nmr, molecule.elements)
         except SettingError as exc:
             problems.append(f"molecule {molecule.name!r}: {exc}")
     if problems:
