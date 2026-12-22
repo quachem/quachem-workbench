@@ -42,7 +42,7 @@ _GROUND_STATE_DATA = ("GMTKN55 isomer and conformer subsets (Goerigk et al. 2017
                       "NSRDS-NBS 39 fundamentals; NIST CCCBDB geometries and dipoles; Psi4 test "
                       "suite")
 _ALL_TASKS = frozenset(Task)
-_HESSIAN_TASKS = frozenset({Task.FREQ, Task.OPT_FREQ})
+_HESSIAN_TASKS = frozenset({Task.FREQ, Task.OPT_FREQ, Task.TS})
 
 # The elements of the molecules the published tiers computed: GMTKN55 ISO34, TAUT15, ACONF, SCONF,
 # BUT14DIOL and Amino20x4 (H, C, N, O and S), and the Shimanouchi set (adds F and Cl).
@@ -161,6 +161,20 @@ _REGISTRY: tuple[Capability, ...] = (
         reference="Jacquemin et al. 2009 band maxima measured in solution",
         plan="Compare solvated UV-Vis band maxima in tier C"),
     Capability(
+        key="job-type:transition-state", kind="job type", subject="Transition-state searches",
+        plural=True, status="queued", tier="A1, B and the search tier",
+        reference="GMTKN55 closed-shell barrier heights (BHPERI, BHDIV10, BHROT27, INV24, PX13, "
+                  "WCPT18 and the closed-shell reactions of BH76); success rate of searches "
+                  "from perturbed guesses",
+        plan="Run the transition-state tiers of docs/superpowers/plans/"
+             "2026-11-28-transition-states.md (Tasks 28 and 29)"),
+    Capability(
+        key="job-type:relaxed-scan", kind="job type", subject="Relaxed scans", plural=True,
+        status="queued", tier="the search tier",
+        reference="Guesses from relaxed scans along the reaction coordinate of the barrier "
+                  "subsets",
+        plan="Start searches from scan guesses in the search tier of the transition-state plan"),
+    Capability(
         key="job-type:custom-script", kind="job type", subject="Your own scripts", plural=True,
         status="not planned", tier="none",
         reference="none: the chemistry of a script is the researcher's own",
@@ -221,6 +235,10 @@ def unvalidated_capabilities(calculation: ResolvedCalculation, elements: Iterabl
     if calculation.task in _HESSIAN_TASKS:
         found.append(_flag("property:thermochemistry"))
         found.append(_flag("property:ir-intensities"))
+    if calculation.task is Task.TS:
+        found.append(_flag("job-type:transition-state"))
+    if calculation.task is Task.SCAN:
+        found.append(_flag("job-type:relaxed-scan"))
     if calculation.uv_vis is not None:
         found.append(_flag("spectrum:uv-vis"))
         if calculation.uv_vis["solvent"].value is not None:

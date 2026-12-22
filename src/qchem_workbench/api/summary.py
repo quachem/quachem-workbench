@@ -6,7 +6,12 @@ from collections.abc import Sequence
 from dataclasses import asdict
 from typing import Any
 
-from ..core.methods_text import citations_for, methods_paragraph, uv_vis_warnings
+from ..core.methods_text import (
+    citations_for,
+    methods_paragraph,
+    ts_warnings,
+    uv_vis_warnings,
+)
 from ..core.minimum import not_minimum_cause
 from ..core.result import Result, is_stub
 from ..core.spectrum import UvVisDisplay
@@ -22,6 +27,7 @@ def result_summary(result: Result, uv_vis_display: UvVisDisplay | None = None,
     vib = result.vibrations
     warnings = [w for w in (vib.residual_gradient.warning if vib else None,
                             result.thermochemistry_warning) if w]
+    warnings += ts_warnings(result)
     warnings += uv_vis_warnings(result)
     if result.provenance.device_warning:
         warnings.append(result.provenance.device_warning)
