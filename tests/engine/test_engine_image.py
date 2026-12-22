@@ -104,6 +104,28 @@ def test_a_full_image_imports_the_add_ons_and_openmm_lists_its_cpu_platform():
     assert "CPU" in found.stdout.split()
 
 
+def test_a_full_image_has_openmms_double_precision_reference_platform_for_qmmm():
+    if not FULL:
+        pytest.skip("full images only")
+    from openmm import Platform
+
+    assert Platform.getPlatformByName("Reference").getName() == "Reference"
+
+
+def test_a_full_image_holds_sage_2_3_0_whose_vdw_section_the_workbench_copies_unchanged():
+    if not FULL:
+        pytest.skip("full images only")
+    import openforcefields
+
+    from qchem_workbench.core.sage_vdw import SAGE_VDW_FILE
+
+    folder = Path(openforcefields.get_forcefield_dirs_paths()[0])
+    text = (folder / "openff-2.3.0.offxml").read_text(encoding="utf-8")
+    section = re.search(r"    <vdW .*?</vdW>", text, re.S).group(0)
+    copied = SAGE_VDW_FILE.read_text(encoding="utf-8")
+    assert section in copied
+
+
 def test_a_full_image_runs_the_add_on_commands_with_the_image_python():
     if not FULL:
         pytest.skip("full images only")
