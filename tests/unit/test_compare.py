@@ -53,3 +53,11 @@ def test_a_reference_counted_twice_needs_two_matching_fragments():
     two_h2 = mol("HHHH", [(0, 0, 0), (0.74, 0, 0), (10, 0, 0), (10.74, 0, 0)])
     assert compare_end(two_h2, [("job-h2", H2_A, 2)], "reactant").same_bonding is True
     assert compare_end(two_h2, [("job-h2", H2_A, 1)], "reactant").same_bonding is False
+
+
+def test_the_fragments_of_two_far_apart_molecules_have_their_formulas_without_rdkit():
+    from qchem_workbench.chem.compare import components, fragment_formulas
+
+    far = mol("CNHHH", [(0, 0, 0), (1.156, 0, 0), (-1.065, 0, 0), (10, 0, 0), (10.74, 0, 0)])
+    assert components(far.elements, far.coordinates_angstrom) == ((0, 1, 2), (3, 4))
+    assert fragment_formulas(far.elements, far.coordinates_angstrom) == ("CHN", "H2")

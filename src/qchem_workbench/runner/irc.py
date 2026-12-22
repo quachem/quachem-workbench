@@ -16,7 +16,7 @@ import tempfile
 import traceback
 from collections.abc import Sequence
 
-from ..chem.compare import bond_set, fragments
+from ..chem.compare import bond_set, fragment_formulas
 from ..core.calculation import ResolvedCalculation
 from ..core.molecule import Molecule
 from ..core.paths import cumulative_path
@@ -93,9 +93,9 @@ def saddle_index_of(frames: Sequence[tuple[float, list]], saddle_coords) -> int:
 
 
 def _points(direction: str, frames, masses) -> list[IrcPoint]:
-    from pyscf.lib.param import BOHR  # ångström per bohr, as the engine converts
+    from pyscf.lib import param  # param.BOHR: ångström per bohr, as the engine converts
 
-    bohr = [[[c / BOHR for c in row] for row in coords] for _e, coords in frames]
+    bohr = [[[c / param.BOHR for c in row] for row in coords] for _e, coords in frames]
     lengths = cumulative_path(bohr, masses)
     return [IrcPoint(direction=direction, path_bohr_amu=s, energy_hartree=e,
                      coordinates_angstrom=tuple(tuple(row) for row in coords))
@@ -120,8 +120,7 @@ def _optimise_end(direction: str, last: tuple[float, list], ts_molecule: Molecul
     structure = optimised or start
     return IrcEnd(direction=direction, last_energy_hartree=last[0], optimised=optimised,
                   optimised_energy_hartree=energy, optimisation_converged=converged,
-                  fragments=tuple(f.formula for f in fragments(structure.elements,
-                                                               structure.coordinates_angstrom)),
+                  fragments=fragment_formulas(structure.elements, structure.coordinates_angstrom),
                   bonds=tuple(sorted(bond_set(structure.elements,
                                               structure.coordinates_angstrom))),
                   problem=problem)

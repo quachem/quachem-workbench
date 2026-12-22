@@ -238,7 +238,7 @@ def stub_result(bundle: JobBundle, started_at: datetime) -> Result:
 def _stub_path_blocks(bundle: JobBundle, energy: float, rng: random.Random) -> dict:
     """The stand-in search and IRC of a ts job, or the stand-in scan of a scan job. The
     structures are the job's own structure, because no calculation moves an atom."""
-    from ..chem.compare import bond_set, fragments
+    from ..chem.compare import bond_set, fragment_formulas
     from ..core.paths import scan_guess_1d, scan_saddles_2d, serpentine
     from ..runner.scan import scan_coordinates
 
@@ -254,7 +254,7 @@ def _stub_path_blocks(bundle: JobBundle, energy: float, rng: random.Random) -> d
         if not calc.ts["irc"].value or len(molecule.elements) < 2:
             return {"ts_search": search}
         coords = molecule.coordinates_angstrom
-        names = tuple(f.formula for f in fragments(molecule.elements, coords))
+        names = fragment_formulas(molecule.elements, coords)
         bonds = tuple(sorted(bond_set(molecule.elements, coords)))
         drop = (round(rng.uniform(0.03, 0.06), 6), round(rng.uniform(0.01, 0.03), 6))
         points, ends = [], []

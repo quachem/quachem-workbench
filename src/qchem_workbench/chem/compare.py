@@ -64,26 +64,44 @@ def _sub(elements, coordinates, bonds, atoms: Sequence[int], with_coordinates: b
     return _graph([elements[a] for a in atoms], sub_bonds, coords)
 
 
+def components(elements, coordinates_angstrom) -> tuple[tuple[int, ...], ...]:
+    """The connected components of the perceived bonds as 0-based atom tuples, ordered by their
+    first atom. Pure Python, so the runner uses it in the engine image, which has no RDKit."""
+    elements, coordinates = tuple(elements), tuple(coordinates_angstrom)
+    parent = list(range(len(elements)))
+
+    def root(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for a, b in bond_set(elements, coordinates):
+        parent[root(a)] = root(b)
+    groups: dict[int, list[int]] = {}
+    for i in range(len(elements)):
+        groups.setdefault(root(i), []).append(i)
+    return tuple(sorted(tuple(g) for g in groups.values()))
+
+
+def fragment_formulas(elements, coordinates_angstrom) -> tuple[str, ...]:
+    """The Hill formula of each fragment, in the order of components()."""
+    return tuple(hill_formula(elements[a] for a in atoms)
+                 for atoms in components(elements, coordinates_angstrom))
+
+
 def fragments(elements, coordinates_angstrom) -> tuple[Fragment, ...]:
-    """The connected components of the perceived bonds, ordered by their first atom."""
+    """The connected components of the perceived bonds, ordered by their first atom, each with
+    its RDKit key."""
     from rdkit import Chem
 
     elements, coordinates = tuple(elements), tuple(coordinates_angstrom)
     bonds = bond_set(elements, coordinates)
-    whole = _graph(elements, bonds)
-    groups = sorted(
-        tuple(sorted(g)) for g in Chem.GetMolFrags(whole, asMols=False, sanitizeFrags=False)
-    )
     out = []
-    for atoms in groups:
+    for atoms in components(elements, coordinates):
         sub = _sub(elements, coordinates, bonds, atoms, with_coordinates=False)
-        out.append(
-            Fragment(
-                atoms,
-                Chem.MolToSmiles(sub, canonical=True),
-                hill_formula(elements[a] for a in atoms),
-            )
-        )
+        out.append(Fragment(atoms, Chem.MolToSmiles(sub, canonical=True),
+                            hill_formula(elements[a] for a in atoms)))
     return tuple(out)
 
 
