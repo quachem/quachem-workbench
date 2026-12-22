@@ -7,13 +7,13 @@ from itertools import pairwise
 
 import pytest
 from conftest import MST
-from helpers import excited_block, excited_state, uv_result_for
+from helpers import excited_block, excited_state, nmr_block, nmr_result_for, uv_result_for
 from pydantic import ValidationError
 
 from qchem_workbench.core.calculation import CalculationRequest, Task, resolve
 from qchem_workbench.core.citations import CITATIONS
 from qchem_workbench.core.defaults import DEFAULTS
-from qchem_workbench.core.methods import METHODS, UV_VIS_METHODS
+from qchem_workbench.core.methods import METHODS, NMR_METHODS, UV_VIS_METHODS
 from qchem_workbench.core.methods_text import methods_paragraph
 from qchem_workbench.core.result import Result, Vibrations, write_result
 from qchem_workbench.core.spectrum import UvVisDisplay
@@ -2055,3 +2055,24 @@ def test_no_uv_vis_file_is_written_for_a_result_without_finished_excited_states(
                            basis="def2-svp", result=result)
         archive = paper_zip([entry], set_name=None)
         assert not [n for n in zipfile.ZipFile(archive.file).namelist() if "uv-vis" in n]
+
+
+def test_every_nmr_method_records_its_source_citations_caveats_and_gpu_evidence():
+    for name, m in NMR_METHODS.items():
+        assert m.source.strip() and m.notes.strip() and m.gpu_source.strip(), name
+        assert all(k in CITATIONS for k in m.citations), name
+        assert m.gpu_supported or not m.gpu_enabled, name
+
+
+def test_every_ground_state_method_either_maps_to_an_nmr_method_or_says_why_not():
+    for name, spec in METHODS.items():
+        assert (spec.nmr in NMR_METHODS) != bool(spec.nmr_refusal.strip()), name
+
+
+def test_every_nmr_result_records_the_structure_it_was_computed_at_and_that_is_the_final_structure(
+    water,
+):
+    isos = [330.0, 31.0, 31.0]
+    assert nmr_result_for(water, nmr_block(water, isos)).nmr.molecule_hash == water.content_hash
+    with pytest.raises(ValidationError):
+        nmr_result_for(water, nmr_block(water, isos, molecule_hash="sha256:" + "b" * 64))

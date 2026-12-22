@@ -340,7 +340,8 @@
                 "engine_patch_record_invalid",
                 "excited_states_not_converged",
                 "ground_state_unstable",
-                "engine_version_unsupported"
+                "engine_version_unsupported",
+                "nmr_not_converged"
               ],
               "type": "string"
             },

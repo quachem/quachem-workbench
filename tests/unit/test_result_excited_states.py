@@ -12,7 +12,7 @@ def uv_result(water):
 
 def test_a_result_with_excited_states_at_its_final_structure_validates(uv_result, water):
     r = uv_result(excited_block(water, [excited_state(1, 4.0), excited_state(2, 8.6, 0.15)]))
-    assert r.schema_version == 2 and r.excited_states.states[1].oscillator_strength == 0.15
+    assert r.schema_version == 3 and r.excited_states.states[1].oscillator_strength == 0.15
 
 
 def test_excited_states_at_another_structure_are_refused(uv_result, water):
