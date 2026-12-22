@@ -259,3 +259,16 @@ def apply_overrides(
         current.append(_group(element, [a for g in joined for a in g.atoms], "researcher"))
     current.sort(key=lambda g: g.atoms[0])
     return tuple(current)
+
+
+def rotatable_bonds(molecule: Molecule) -> int:
+    """RDKit's count of rotatable bonds (its strict definition) of the structure without its
+    hydrogens, so the rotation of a methyl or hydroxyl group does not count."""
+    from rdkit import Chem
+    from rdkit.Chem import rdMolDescriptors
+
+    mol, _ = _rdkit_molecule(molecule)
+    heavy = Chem.RemoveHs(mol, sanitize=False)
+    heavy.UpdatePropertyCache(strict=False)
+    Chem.FastFindRings(heavy)
+    return int(rdMolDescriptors.CalcNumRotatableBonds(heavy))

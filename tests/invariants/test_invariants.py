@@ -2128,3 +2128,19 @@ def test_every_published_nmr_regression_names_its_source_and_the_program_its_aut
 def test_every_shift_shown_is_labelled_as_a_gas_phase_value():
     s = _acetone_shifts()
     assert s.phase == "gas" and any("gas-phase" in n for n in s.notes)
+
+
+def test_every_nmr_methods_paragraph_states_the_conversion_of_each_nucleus():
+    from qchem_workbench.chem.smiles import molecule_from_smiles
+    from qchem_workbench.core.nmr_shifts import NmrDisplay, RegressionConversion, TmsConversion
+
+    m = molecule_from_smiles("CC(C)=O", name="acetone")
+    result = nmr_result_for(m, nmr_block(m, [30.0] * len(m.elements)))
+    tms = TmsConversion(job_id="J", result_id="R", level="B3LYP/pcSseg-2 at r2SCAN-3c structures",
+                        sigma_h_ppm=31.8, sigma_c_ppm=184.0)
+    reg = RegressionConversion(kind="regression", nucleus="H", slope=-1.05, intercept=31.9,
+                               rmsd_ppm=0.1, source="fit")
+    assert "tetramethylsilane" in methods_paragraph(
+        result, nmr_display=NmrDisplay(conversions={"H": tms, "C": tms}))
+    text = methods_paragraph(result, nmr_display=NmrDisplay(conversions={"H": reg, "C": tms}))
+    assert "linear regression" in text and "13C chemical shifts were obtained relative to" in text

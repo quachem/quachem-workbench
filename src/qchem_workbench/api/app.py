@@ -946,10 +946,13 @@ def job_result(job_id: str, ctx: Ctx, who: Who) -> ResultOut | ScriptResultOut:
         return ScriptResultOut(job_id=job_id, unvalidated_notes=result_notes(notes,
                                                                               script_result),
                                stand_in=is_stub(script_result), result=script_result)
+    from .nmr import nmr_display  # api/nmr.py imports this module
+
     result = finished_result(ctx, job_id)
     notes = result_notes(notes, result)
     return ResultOut(job_id=job_id,
-                     summary=result_summary(result, uv_vis_display(ctx, job_id), notes),
+                     summary=result_summary(result, uv_vis_display(ctx, job_id), notes,
+                                            nmr_display=nmr_display(ctx, result)),
                      result=result)
 
 

@@ -98,3 +98,12 @@ def test_computing_the_reference_while_one_is_pending_answers_the_pending_one(nm
 
 
 _ = make_provenance
+
+
+def test_the_result_routes_methods_paragraph_states_the_conversion_the_nmr_view_uses(nmr_job):
+    env, job_id, ref_id = nmr_job
+    before = env.client.get(f"/api/v1/jobs/{job_id}/result", headers=env.auth()).json()
+    assert "as stated with the shift table" in before["summary"]["methods_paragraph"]
+    _finish(env, ref_id, TMS, TMS_ISOS)
+    after = env.client.get(f"/api/v1/jobs/{job_id}/result", headers=env.auth()).json()
+    assert "relative to tetramethylsilane" in after["summary"]["methods_paragraph"]

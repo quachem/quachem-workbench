@@ -11,6 +11,7 @@ from ..core.nmr_level import level_of_result, same_level
 from ..core.nmr_regressions import published_regressions
 from ..core.nmr_shifts import (
     SHIFT_NUCLEI,
+    NmrDisplay,
     NmrShifts,
     TmsConversion,
     choose_conversions,
@@ -76,6 +77,21 @@ def _reference(ctx, result: Result) -> tuple[ReferenceState, str | None, TmsConv
             "The TMS reference at this level ran on another engine version, so it is not used. "
             "Choose Compute the TMS reference to submit one with this engine.")
     return state, spec.job_id, tms_conversion(reference, spec.job_id, level), None
+
+
+def nmr_display(ctx, result: Result, policy: str = "auto") -> NmrDisplay | None:
+    """The conversions the job's NMR view uses, for its methods paragraph; None for a result
+    without shieldings. A conversion that cannot be chosen leaves the paragraph's general
+    sentence."""
+    if result.nmr is None:
+        return None
+    try:
+        _, _, tms, _ = _reference(ctx, result)
+        conversions, _ = choose_conversions(result, policy=policy, tms=tms,
+                                            engine=engine_key(result.provenance))
+    except (ValueError, NotFound):
+        return NmrDisplay()
+    return NmrDisplay(conversions=conversions)
 
 
 @router.get("/jobs/{job_id}/nmr", response_model=NmrShiftsOut,
