@@ -249,8 +249,12 @@ class ProteinSystem(BaseModel):
     def content_hash(self) -> str:
         """SHA-256 of the key-sorted compact JSON of the record, with every coordinate rounded to
         9 decimals (as core/molecule.py, content_hash_of), so the order of keys in a file never
-        changes it and any change of an atom, bond, parameter or coordinate does."""
+        changes it and any change of an atom, bond or coordinate does. The ligands' van der
+        Waals parameters are left out: the service derives them from the ligand's own bonds and
+        charges when the job is submitted (core/qmmm_job.py), after the setup named the hash."""
         data = self.model_dump(mode="json")
+        for ligand in data["ligands"]:
+            ligand.pop("vdw", None)
         for atom in data["atoms"]:
             atom["xyz"] = [round(c, HASH_DECIMALS) + 0.0 for c in atom["xyz"]]
         text = json.dumps(data, separators=(",", ":"), sort_keys=True)

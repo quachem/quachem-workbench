@@ -45,6 +45,7 @@ from ..core.progress import (
     planned_stages,
     summary,
 )
+from ..core.qmmm_result import QmmmResult
 from ..core.result import Failure, FailureReason, Result, Thermochemistry
 from ..core.script import FILE_NAME, INPUTS_MAX_BYTES, INPUTS_MAX_FILES, ScriptInput, ScriptJob
 from ..core.script_result import TRUST_LABEL, ScriptFailureReason, ScriptResult, read_job_result
@@ -301,7 +302,7 @@ def view_progress(view: JobView) -> ProgressOut | None:
                         view.viewed_at, uv_vis=calc.uv_vis is not None)
 
 
-JobKind = Literal["calculation", "script"]
+JobKind = Literal["calculation", "script", "qmmm"]
 
 
 class ScriptSummaryOut(BaseModel):
@@ -326,7 +327,8 @@ class JobOut(BaseModel):
     kind: JobKind = Field(description=(
         "calculation: a calculation the workbench sets up (task, method and basis). script: "
         "the researcher's own PySCF script (script), whose task, method, basis and "
-        "method_display are null."))
+        "method_display are null. qmmm: a QM/MM calculation on a protein system, whose task, "
+        "method and basis are its quantum region's and which has no molecule."))
     script: ScriptSummaryOut | None = Field(description=(
         "The script of a script job; null for a calculation."))
     target: str
@@ -789,7 +791,20 @@ class ScriptResultOut(BaseModel):
     result: ScriptResult
 
 
-AnyResultOut = Annotated[ResultOut | ScriptResultOut, Field(discriminator="kind")]
+class QmmmResultOut(BaseModel):
+    """A QM/MM job's result: the energy and its parts, the quantum region's orbitals, the
+    optimisation, the boundary, the partition hash and the provenance."""
+
+    kind: Literal["qmmm"] = "qmmm"
+    job_id: str
+    unvalidated_notes: list[str] = Field(description=(
+        "The notes of the job's unvalidated capabilities, such as \"QM/MM is unvalidated. "
+        "Please check your work.\" (docs/validation-status.md)."))
+    result: QmmmResult
+
+
+AnyResultOut = Annotated[ResultOut | ScriptResultOut | QmmmResultOut,
+                         Field(discriminator="kind")]
 
 
 class OutputFileOut(BaseModel):

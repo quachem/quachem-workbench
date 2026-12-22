@@ -18,7 +18,13 @@ from ..chem.materialise import build_molecules
 from ..core.basis import check_basis_covers, check_method_basis_covers
 from ..core.calculation import resolve
 from ..core.errors import InputError, SettingError
-from ..core.inputfile import JobInput, load_job_input, referenced_files, script_payload
+from ..core.inputfile import (
+    JobInput,
+    load_job_input,
+    qmmm_payload,
+    referenced_files,
+    script_payload,
+)
 from ..core.isomers import (
     Conditions,
     EnergyUnit,
@@ -27,6 +33,8 @@ from ..core.isomers import (
 )
 from ..core.methods import METHODS
 from ..core.minimum import not_minimum_label
+from ..core.qmmm import QmmmRequest
+from ..core.qmmm_job import prepare_qmmm_job
 from ..core.script import resolve_script
 from ..core.units import HARTREE_TO_EV
 from . import common
@@ -94,6 +102,23 @@ def _check_file_name(source: Path, name: str) -> None:
             "letter, a ':' or a backslash")
 
 
+def _qmmm_files(job: JobInput, device: str | None) -> dict[str, str]:
+    """Check each setup of a [qmmm] table as the service will, and return the setup, system and
+    topology files by name as base64 text for the request body."""
+    table = job.qmmm
+    request = QmmmRequest.model_validate(table.model_dump(exclude={"setup", "system",
+                                                                   "topology"}))
+    if device is not None:
+        request = request.model_copy(update={"device": device})
+    setups, system, topology = qmmm_payload(job)
+    for name, setup in setups:
+        prepare_qmmm_job(system, setup, request, topology, source=f"{job.source_path}: {name}")
+    raw = {table.system: system, **({table.topology: topology} if table.topology else {})}
+    for name in table.setup_names():
+        raw[name] = (job.base_dir / name).read_bytes()
+    return {name: base64.b64encode(data).decode("ascii") for name, data in raw.items()}
+
+
 def read_input(path: Path, as_json: bool,
                device: str | None = None) -> tuple[str, dict[str, str], dict[str, str]]:
     """Check a job input and the files it names on this computer, so that errors name the
@@ -120,6 +145,8 @@ def read_input(path: Path, as_json: bool,
             build_molecules(job)
             script_files = {name: base64.b64encode(data).decode("ascii") for name, data in
                             {request.file: text.encode("utf-8"), **inputs}.items()}
+        elif job.qmmm is not None:
+            script_files = _qmmm_files(job, device)
         else:
             _check_calculation(job, device)
         files = {}

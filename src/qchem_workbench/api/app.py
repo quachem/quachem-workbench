@@ -51,9 +51,12 @@ from ..core.edit_history import EditHistory
 from ..core.engine_features import refusal as engine_refusal
 from ..core.errors import InputError, SettingError
 from ..core.ids import ID_PATTERN, is_plain_id
-from ..core.inputfile import JobInput, parse_job_input, script_payload
+from ..core.inputfile import JobInput, parse_job_input, qmmm_payload, script_payload
 from ..core.methods import METHODS
 from ..core.molecule import Molecule
+from ..core.qmmm import QmmmRequest
+from ..core.qmmm_job import QmmmJob, prepare_qmmm_job
+from ..core.qmmm_result import QmmmResult
 from ..core.result import Result, is_stub, read_result
 from ..core.script import ScriptJob, resolve_script
 from ..core.script_result import ScriptResult, read_job_result
@@ -152,6 +155,7 @@ from .models import (
     ProjectOut,
     ProjectPatch,
     PromptFieldOut,
+    QmmmResultOut,
     RebuildOut,
     RegisterIn,
     RemoteFactsOut,
@@ -627,7 +631,8 @@ def _submit(ctx: ApiContext, who: Caller, *, project_id: str,
             priority: int = 0, set_name: str | None = None, rerun_of: str | None = None,
             edits: Sequence[EditHistory | None] = (), names: Sequence[str] = (),
             script: ScriptJob | None = None,
-            script_inputs: Mapping[str, bytes] | None = None) -> SubmissionOut:
+            script_inputs: Mapping[str, bytes] | None = None,
+            qmmm_jobs: Sequence[QmmmJob] = ()) -> SubmissionOut:
     """edits: each molecule's history in the 3D editor, in molecule order, or none. names: each
     job's name, in molecule order; by default the molecule's name. A script submission gives
     `script` and its input files in place of a calculation, and the job manager applies the
@@ -652,7 +657,8 @@ def _submit(ctx: ApiContext, who: Caller, *, project_id: str,
             project_id=project_id, calculation=calculation,
             molecules=tuple(NewJob(name=name(i, m), molecule=m,
                                    approval_reasons=job_reasons(m, target, limits) if held else (),
-                                   edit=histories[i])
+                                   edit=histories[i],
+                                   qmmm=qmmm_jobs[i] if qmmm_jobs else None)
                             for i, m in enumerate(molecules)),
             route=who.route, target=target, actor=who.actor, set_name=set_name,
             not_before=_aware(not_before), priority=priority, after=tuple(after),
@@ -840,9 +846,11 @@ def submit(body: SubmissionIn, ctx: Ctx, who: Who) -> SubmissionOut:
                           script_files=body.script_files)
     if job.script is not None:
         return _submit_script(ctx, who, body, project.record.project_id, job)
+    if job.qmmm is not None:
+        return _submit_qmmm(ctx, who, body, project.record.project_id, job)
     if body.script_files:
         raise InputError("script_files are sent only with a job input that has a [script] "
-                         "table, and this one has [calculation]")
+                         "or [qmmm] table, and this one has [calculation]")
     request = job.calculation
     if body.device is not None:
         request = request.model_copy(update={"device": body.device})
@@ -884,6 +892,29 @@ def _submit_script(ctx: ApiContext, who: Caller, body: SubmissionIn, project_id:
                    priority=body.priority, set_name=body.set_name,
                    edits=[m.edit_history() for m in job.molecules], script=script,
                    script_inputs=inputs)
+
+
+def _submit_qmmm(ctx: ApiContext, who: Caller, body: SubmissionIn, project_id: str,
+                 job: JobInput) -> SubmissionOut:
+    """Submit the [qmmm] table of a job input: one QM/MM job per setup, all on the one system
+    (and topology) that the body's script_files carry, each setup checked as the job would
+    check it (core/qmmm_job.py)."""
+    request = QmmmRequest.model_validate(job.qmmm.model_dump(
+        exclude={"setup", "system", "topology"}))
+    if body.device is not None:
+        request = request.model_copy(update={"device": body.device})
+    setups, system_data, topology = qmmm_payload(job)
+    jobs, files, calculation = [], {}, None
+    for name, setup in setups:
+        resolved, record, _, files = prepare_qmmm_job(system_data, setup, request, topology,
+                                                      source=name)
+        calculation = resolved.calculation
+        jobs.append(record)
+    names = [name.removesuffix(".json").removesuffix(".qmmm") for name, _ in setups]
+    return _submit(ctx, who, project_id=project_id, calculation=calculation,
+                   molecules=[None] * len(jobs), target=body.target,
+                   not_before=body.not_before, after=body.after, priority=body.priority,
+                   set_name=body.set_name, names=names, script_inputs=files, qmmm_jobs=jobs)
 
 
 @router.get("/jobs", response_model=JobPage, responses=errors(404))
@@ -930,14 +961,22 @@ def show_job(job_id: str, ctx: Ctx, who: Who) -> JobOut:
 
 @router.get("/jobs/{job_id}/result", response_model=AnyResultOut,
             responses=errors(404, 409, validates=False))
-def job_result(job_id: str, ctx: Ctx, who: Who) -> ResultOut | ScriptResultOut:
+def job_result(job_id: str, ctx: Ctx, who: Who
+               ) -> ResultOut | ScriptResultOut | QmmmResultOut:
     """A finished job's result, by its kind. A calculation's result (kind calculation) comes
     with its summary, and its provenance carries the molecule's history in the 3D editor from
     the job's record (provenance.edit), which the result file does not hold. A script job's
-    result (kind script) carries the trust label "Computed by your script". 409 before the job
-    has finished."""
+    result (kind script) carries the trust label "Computed by your script". A QM/MM job's result
+    has kind qmmm. 409 before the job has finished."""
     spec = ctx.storage.spec(_checked_id(job_id, "job"))
     notes = [u.note for u in spec.unvalidated_notes()]
+    if spec.qmmm is not None:
+        qmmm_result = _read_finished(ctx, job_id, read_job_result)
+        if not isinstance(qmmm_result, QmmmResult):
+            raise InvalidOperation(f"the result file of job {job_id} is not a QM/MM result, and "
+                                   "the job ran QM/MM")
+        notes = list(dict.fromkeys([*notes, *qmmm_result.warnings]))
+        return QmmmResultOut(job_id=job_id, unvalidated_notes=notes, result=qmmm_result)
     if spec.script is not None:
         script_result = finished_script_result(ctx, job_id)
         return ScriptResultOut(job_id=job_id, unvalidated_notes=result_notes(notes,

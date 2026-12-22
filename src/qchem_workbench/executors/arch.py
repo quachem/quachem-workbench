@@ -63,14 +63,16 @@ VARIANT_LABEL = "org.quachem.engine.variant"
 VARIANT_FORMAT = f'{{{{index .Config.Labels "{VARIANT_LABEL}"}}}}'
 # The add-on layers of the -full images, with their names in messages.
 ADDON_NAMES = {"qmmm": "QM/MM", "materials": "Materials"}
-# The add-on layers each job kind needs. Every current kind needs none; the QM/MM and Materials
-# job types add their entries when they land.
-JOB_LAYERS: dict[str, frozenset[str]] = {}
+# The add-on layers each job kind needs: QM/MM jobs need OpenMM and the force fields. The
+# Materials job types add their entry when they land.
+JOB_LAYERS: dict[str, frozenset[str]] = {"qmmm": frozenset({"qmmm"})}
 
 
 def job_kind(bundle) -> str:
     """The kind of job a bundle holds, which names its add-on needs in JOB_LAYERS. A script job,
-    which has no calculation, is of the kind "script"."""
+    which has no calculation, is of the kind "script", and a QM/MM job of the kind "qmmm"."""
+    if getattr(bundle, "qmmm", None) is not None:
+        return "qmmm"
     if bundle.calculation is None:
         return "script"
     return str(bundle.calculation.task)

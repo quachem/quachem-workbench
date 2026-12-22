@@ -25,6 +25,8 @@ from .edit_history import (
 )
 from .errors import InputError
 from .molecule import MAX_RECORD_ATOMS, StructureRecord, record_problem
+from .qmmm import QmmmRequest, QmmmSetup
+from .qmmm_job import MAX_SYSTEM_BYTES, MAX_TOPOLOGY_BYTES
 from .script import (
     INPUTS_MAX_BYTES,
     SCRIPT_MAX_BYTES,
@@ -115,12 +117,25 @@ def _start_error(problem: str) -> PydanticCustomError:
                                "can open: {problem}", {"problem": problem})
 
 
+class QmmmTable(QmmmRequest):
+    """The [qmmm] table: the setup files (several make a job set), the ProteinSystem file they
+    were made on, the Amber topology when the system uses one, and the QM/MM settings."""
+
+    setup: str | list[str] = Field(min_length=1)
+    system: str
+    topology: str | None = None
+
+    def setup_names(self) -> list[str]:
+        return [self.setup] if isinstance(self.setup, str) else list(self.setup)
+
+
 class JobInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # A job input runs either a preset calculation or the researcher's own script.
+    # A job input runs a preset calculation, the researcher's own script, or a QM/MM calculation.
     calculation: CalculationRequest | None = None
     script: ScriptRequest | None = None
+    qmmm: QmmmTable | None = None
     # A calculation needs at least one molecule; a script may have none.
     molecules: list[MoleculeSpec] = Field(default_factory=list)
     # The folder XYZ files, the script and its inputs are read from; None when the input
@@ -133,6 +148,13 @@ class JobInput(BaseModel):
 
     @model_validator(mode="after")
     def _calculation_or_script(self) -> "JobInput":
+        if self.qmmm is not None:
+            if self.calculation is not None or self.script is not None:
+                raise ValueError("a job input has one of [calculation], [script] and [qmmm]")
+            if self.molecules:
+                raise ValueError("a [qmmm] job takes its structure from its system file, so it "
+                                 "takes no [[molecule]] table")
+            return self
         if (self.calculation is None) == (self.script is None):
             raise ValueError("a job input has either [calculation] or [script]")
         if self.calculation is not None and not self.molecules:
@@ -163,21 +185,25 @@ def parse_job_input(text: str, source: Path, *, base_dir: Path | None = None,
     except tomllib.TOMLDecodeError as exc:
         raise InputError(f"{source} is not valid TOML: {exc}") from exc
     for key in data:
-        if key not in ("calculation", "script", "molecule"):
+        if key not in ("calculation", "script", "molecule", "qmmm"):
             raise InputError(
-                f"{source} has an unknown section [{key}]; a job input has [calculation] or "
-                "[script], and [[molecule]]"
+                f"{source} has an unknown section [{key}]; a job input has [calculation], "
+                "[script] or [qmmm], and [[molecule]]"
             )
-    if "calculation" in data and "script" in data:
-        raise InputError(f"{source} has both [calculation] and [script]; a job input has "
-                         "either [calculation] or [script]")
-    is_script = "script" in data
-    if not is_script and not data.get("molecule"):
+    if sum(k in data for k in ("calculation", "script", "qmmm")) > 1:
+        raise InputError(f"{source} has more than one of [calculation], [script] and [qmmm]; "
+                         "a job input has one of them")
+    is_script, is_qmmm = "script" in data, "qmmm" in data
+    if is_qmmm and data.get("molecule"):
+        raise InputError(f"{source}: a [qmmm] job takes its structure from its system file, so "
+                         "it takes no [[molecule]] table")
+    if not is_script and not is_qmmm and not data.get("molecule"):
         raise InputError(f"{source} needs at least one [[molecule]] entry")
     try:
         return JobInput(
-            calculation=None if is_script else data.get("calculation", {}),
+            calculation=None if is_script or is_qmmm else data.get("calculation", {}),
             script=data["script"] if is_script else None,
+            qmmm=data["qmmm"] if is_qmmm else None,
             molecules=data.get("molecule", []),
             base_dir=base_dir,
             source_path=Path(source),
@@ -230,13 +256,57 @@ def script_payload(job: JobInput) -> tuple[str, dict[str, bytes]]:
     return text, inputs
 
 
-def _read_beside(path: Path, what: str, limit: int, source: Path) -> bytes:
+def qmmm_payload(job: JobInput) -> tuple[list[tuple[str, QmmmSetup]], bytes, bytes | None]:
+    """The setups the [qmmm] table names (each with its file name), the system file's bytes and
+    the topology's, read from the job file's folder or taken from the files sent with the input
+    when it arrived as text."""
+    table, source = job.qmmm, job.source_path
+    if table is None:
+        raise InputError(f"{source} has no [qmmm] table")
+    names = [*table.setup_names(), table.system] + ([table.topology] if table.topology else [])
+    for name in names:
+        if problem := input_name_problem(name):
+            raise InputError(f"{source}: {problem}")
+    limits = {table.system: MAX_SYSTEM_BYTES}
+    if table.topology:
+        limits[table.topology] = MAX_TOPOLOGY_BYTES
+
+    def read(name: str) -> bytes:
+        limit = limits.get(name, MAX_SYSTEM_BYTES)
+        if job.base_dir is None:
+            if name not in job.script_files:
+                raise InputError(f"{source}: the file {name} was not sent with the job input")
+            data = job.script_files[name]
+            if len(data) > limit:
+                raise InputError(f"{source}: the file {name} is {len(data)} bytes, and a QM/MM "
+                                 f"job takes at most {limit} bytes")
+            return data
+        return _read_beside(job.base_dir / name, f"the file {name}", limit, source,
+                            "a QM/MM job")
+
+    if job.base_dir is None:
+        for name in sorted(job.script_files):
+            if name not in names:
+                raise InputError(f"{source}: the file {name} was sent, but the [qmmm] table "
+                                 "does not name it")
+    setups = []
+    for name in table.setup_names():
+        try:
+            setups.append((name, QmmmSetup.model_validate_json(read(name))))
+        except ValidationError as exc:
+            raise InputError(f"{source}: the setup file {name} is not a QmmmSetup record: "
+                             f"{exc.errors()[0]['msg']}") from exc
+    return setups, read(table.system), read(table.topology) if table.topology else None
+
+
+def _read_beside(path: Path, what: str, limit: int, source: Path,
+                 job: str = "a script job") -> bytes:
     """A file in the job file's folder, refused before it is read when it is larger than a
     script job allows (core/script.py), so a mistaken path to a large file is never loaded."""
     try:
         size = path.stat().st_size
         if size > limit:
-            raise InputError(f"{source}: {what} {path} is {size} bytes, and a script job takes "
+            raise InputError(f"{source}: {what} {path} is {size} bytes, and {job} takes "
                              f"at most {limit} bytes")
         return path.read_bytes()
     except OSError as exc:
