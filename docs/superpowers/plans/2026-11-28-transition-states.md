@@ -2591,6 +2591,20 @@ git commit -m "Add the transition-state guide and the transition-state parts of 
 git pull --rebase && git push
 ```
 
+## Deviations recorded during implementation (2026-12-21)
+
+The plan was written before the NMR plan, which has not merged; this branch adapts to `main` as it is.
+
+- **Start condition.** The branch starts from `main` without the NMR plan. Property-step refusal covers `[calculation.uv_vis]` only; `[calculation.nmr]` joins it when NMR merges. Reaction-set records and routes (Task 18) wait for the NMR plan's set machinery, so `ReactionMember` is defined in `core/reaction_sets.py` for now, and `storage/records.py` is unchanged.
+- **Hessian route.** PySCF 2.15.1's `geometric_solver.kernel` recomputes the Hessian and overwrites any `hessian="file:<path>"` it is given (`_make_hessian`). The search and the IRC therefore call geomeTRIC's `run_optimizer` with PySCF's `PySCFEngine` directly (`runner/geometric_call.py`), which is route A without the second Hessian.
+- **IRC path.** Read from geomeTRIC 1.1.1's source before the probe ran: the returned path runs from the forward end through the saddle point to the backward end (`reset_irc` reverses it), rejected steps are dropped, and `maxiter` counts each direction. When the backward direction runs out of steps geomeTRIC raises and returns nothing, so the runner reads the path file it wrote. `split_directions` takes the saddle point's index, found as the frame closest to the saddle structure.
+- **RDKit in the engine.** The engine image has no RDKit, so the runner finds an IRC end's fragments and formulas with a pure-Python component search (`chem/compare.py`, `components`, `fragment_formulas`); the RDKit keys and RMSD run on the host only.
+- **Scan points.** Each point's energy is an SCF at the structure geomeTRIC returns, because the last evaluated energy can belong to a rejected trial step. A two-coordinate scan without an interior saddle point has no guess and says so.
+- **Stub values.** The stand-in ts job draws its imaginary frequency and IRC energies from the job's seeded random values like the other stand-in values, in place of the fixed −1000 cm⁻¹ and ±0.01/0.02 hartree of Task 21.
+- **Routes.** `GET /jobs/{job_id}/scan` serves JSON and `GET /jobs/{job_id}/scan-csv` the CSV, in place of one route with a format parameter, so each route has one response type. `POST /jobs/{job_id}/ts-from-scan` returns a `SubmissionOut`, as `rerun` does. The route models live in `api/ts.py`.
+- **Validation status.** `ts` and `scan` jobs carry the notes "Transition-state searches are unvalidated" and "Relaxed scans are unvalidated" (`core/validation_status.py`) until the tiers of Tasks 28 and 29 run.
+- **Grid level in barrier checks.** Two Hartree-Fock members are not compared by grid level, because Hartree-Fock uses no grid.
+
 ## Self-review notes
 
 - Design section 4 coverage: engines and probe (Tasks 2, 10, 11, 14); guesses from the editor (Task 23), relaxed scans (Tasks 6, 12, 26) and interpolation only as the planned test allows (Tasks 2, 15); the search and its checks with the analytic Hessian, the Hessian update, classification and the 50i cm⁻¹ message (Tasks 5, 9, 10); the IRC in both directions with the topology step, its engine test and the end optimisation (Task 11); end-point comparison by bonding and RMSD against the reactant and product (Tasks 5, 17); settings (Task 7); results (Task 8); barrier heights with RRHO and quasi-RRHO, the standard state, Eyring and Wigner (Tasks 4, 17, 18, 27); GPU and CPU behaviour (Task 14); time and memory (Task 30); methods paragraph (Tasks 16, 17); validation tiers A1, B and the search tier (Tasks 1, 28, 29); tests and invariants (each task). The design's open questions: NEB (Task 15), the upstream report drafted and not posted (Task 3, and Task 15's fails branch). Design section 1 for transition states: the `ts` task (Task 7), `stationary_point` and `normal_modes` (Tasks 8, 9), the validator's thermochemistry rule (Task 8), the provenance keys (Tasks 8, 13), `qcw sets barrier` (Task 20).

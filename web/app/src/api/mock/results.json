@@ -98,6 +98,7 @@
         "schema_version": 1
       },
       "ground_state_complete": true,
+      "irc": null,
       "job_id": "job-acetaldehyde",
       "nuclear_repulsion_hartree": null,
       "optimisation_converged": true,
@@ -111,19 +112,25 @@
       "provenance": {
         "actor": null,
         "device": "cpu",
+        "device_reason": null,
+        "device_warning": null,
         "ecp": null,
         "edit": null,
         "engine_patches": [],
+        "engine_variant": null,
         "engine_versions": {
           "stub-engine": "stand-in values; no calculation was run"
         },
+        "environment": null,
         "finished_at": "2026-11-24T02:00:05Z",
         "gpu": null,
+        "gpu_memory": null,
         "gpu_mode": null,
         "image": {
           "digest": "sha256:cd245e732bdec088ac0fe5aea49ec368cf3688fa704cf0f59210bc0645c25422",
           "reference": "qcw-stub-engine"
         },
+        "memory": null,
         "molecule_hash": "sha256:88b8088144b580a58b8bbb6c8c9282c5171acfd4ac7e990d5836f5faa9778e35",
         "route": "interface",
         "settings": {
@@ -218,19 +225,23 @@
             "value": 298.15
           }
         },
+        "settings_scan": null,
+        "settings_ts": null,
         "settings_uv_vis": null,
         "started_at": "2026-11-24T02:00:00Z",
         "target": "stub",
         "task": "opt-freq",
-        "workbench_version": "0.4.0"
+        "workbench_version": "0.8.0"
       },
       "result_id": "r-job-acetaldehyde",
+      "scan": null,
       "scf_converged": true,
-      "schema_version": 2,
+      "schema_version": 3,
       "status": "completed",
       "thermochemistry": {
         "enthalpy_hartree": -152.88779233507694,
         "entropy_hartree_per_k": 0.00031,
+        "excluded_imaginary_cm1": null,
         "gibbs_hartree": -152.98021883507693,
         "point_group": "C1",
         "pressure_pa": 101325.0,
@@ -239,6 +250,7 @@
         "zpe_hartree": 0.0673839116951
       },
       "thermochemistry_warning": null,
+      "ts_search": null,
       "vibrations": {
         "frequencies_cm1": [
           751.85,
@@ -276,6 +288,7 @@
           3.15
         ],
         "is_minimum": true,
+        "normal_modes": null,
         "residual_gradient": {
           "gradient_hartree_per_bohr": [
             [
@@ -321,7 +334,8 @@
           "rms_hartree_per_bohr": 1.1017557204232305e-05,
           "rms_threshold_hartree_per_bohr": 0.0003,
           "warning": null
-        }
+        },
+        "stationary_point": "minimum"
       }
     },
     "summary": {
@@ -340,6 +354,7 @@
       "thermochemistry": {
         "enthalpy_hartree": -152.88779233507694,
         "entropy_hartree_per_k": 0.00031,
+        "excluded_imaginary_cm1": null,
         "gibbs_hartree": -152.98021883507693,
         "point_group": "C1",
         "pressure_pa": 101325.0,
@@ -816,6 +831,7 @@
         "schema_version": 1
       },
       "ground_state_complete": true,
+      "irc": null,
       "job_id": "job-acetophenone-uvvis",
       "nuclear_repulsion_hartree": null,
       "optimisation_converged": true,
@@ -829,19 +845,25 @@
       "provenance": {
         "actor": null,
         "device": "cpu",
+        "device_reason": null,
+        "device_warning": null,
         "ecp": null,
         "edit": null,
         "engine_patches": [],
+        "engine_variant": null,
         "engine_versions": {
           "stub-engine": "stand-in values; no calculation was run"
         },
+        "environment": null,
         "finished_at": "2026-11-24T02:00:05Z",
         "gpu": null,
+        "gpu_memory": null,
         "gpu_mode": null,
         "image": {
           "digest": "sha256:cd245e732bdec088ac0fe5aea49ec368cf3688fa704cf0f59210bc0645c25422",
           "reference": "qcw-stub-engine"
         },
+        "memory": null,
         "molecule_hash": "sha256:1ea89322980670bfcc0b5e944b66782621ac528598904561ff244013965d49b2",
         "route": "interface",
         "settings": {
@@ -936,6 +958,8 @@
             "value": 298.15
           }
         },
+        "settings_scan": null,
+        "settings_ts": null,
         "settings_uv_vis": {
           "approximation": {
             "origin": "default",
@@ -1079,15 +1103,17 @@
         "started_at": "2026-11-24T02:00:00Z",
         "target": "stub",
         "task": "opt-freq",
-        "workbench_version": "0.4.0"
+        "workbench_version": "0.8.0"
       },
       "result_id": "r-job-acetophenone-uvvis",
+      "scan": null,
       "scf_converged": true,
-      "schema_version": 2,
+      "schema_version": 3,
       "status": "completed",
       "thermochemistry": {
         "enthalpy_hartree": -382.1279576419482,
         "entropy_hartree_per_k": 0.00041,
+        "excluded_imaginary_cm1": null,
         "gibbs_hartree": -382.2501991419482,
         "point_group": "C1",
         "pressure_pa": 101325.0,
@@ -1096,6 +1122,7 @@
         "zpe_hartree": 0.2106308922669
       },
       "thermochemistry_warning": null,
+      "ts_search": null,
       "vibrations": {
         "frequencies_cm1": [
           396.04,
@@ -1193,6 +1220,7 @@
           45.01
         ],
         "is_minimum": true,
+        "normal_modes": null,
         "residual_gradient": {
           "gradient_hartree_per_bohr": [
             [
@@ -1288,7 +1316,8 @@
           "rms_hartree_per_bohr": 9.395813206689247e-06,
           "rms_threshold_hartree_per_bohr": 0.0003,
           "warning": null
-        }
+        },
+        "stationary_point": "minimum"
       }
     },
     "summary": {
@@ -1307,6 +1336,7 @@
       "thermochemistry": {
         "enthalpy_hartree": -382.1279576419482,
         "entropy_hartree_per_k": 0.00041,
+        "excluded_imaginary_cm1": null,
         "gibbs_hartree": -382.2501991419482,
         "point_group": "C1",
         "pressure_pa": 101325.0,
@@ -1363,6 +1393,7 @@
         "schema_version": 1
       },
       "ground_state_complete": true,
+      "irc": null,
       "job_id": "job-not-minimum",
       "nuclear_repulsion_hartree": null,
       "optimisation_converged": null,
@@ -1376,19 +1407,25 @@
       "provenance": {
         "actor": null,
         "device": "cpu",
+        "device_reason": null,
+        "device_warning": null,
         "ecp": null,
         "edit": null,
         "engine_patches": [],
+        "engine_variant": null,
         "engine_versions": {
           "stub-engine": "stand-in values; no calculation was run"
         },
+        "environment": null,
         "finished_at": "2026-11-24T02:00:05Z",
         "gpu": null,
+        "gpu_memory": null,
         "gpu_mode": null,
         "image": {
           "digest": "sha256:cd245e732bdec088ac0fe5aea49ec368cf3688fa704cf0f59210bc0645c25422",
           "reference": "qcw-stub-engine"
         },
+        "memory": null,
         "molecule_hash": "sha256:cc6cb0c42a47e7c7dc4cd6557f92b54c9184787e85c2b8b8fa2c09522a1691ac",
         "route": "interface",
         "settings": {
@@ -1483,18 +1520,22 @@
             "value": 298.15
           }
         },
+        "settings_scan": null,
+        "settings_ts": null,
         "settings_uv_vis": null,
         "started_at": "2026-11-24T02:00:00Z",
         "target": "stub",
         "task": "freq",
-        "workbench_version": "0.4.0"
+        "workbench_version": "0.8.0"
       },
       "result_id": "r-job-not-minimum",
+      "scan": null,
       "scf_converged": true,
-      "schema_version": 2,
+      "schema_version": 3,
       "status": "completed",
       "thermochemistry": null,
       "thermochemistry_warning": null,
+      "ts_search": null,
       "vibrations": {
         "frequencies_cm1": [
           -412.3,
@@ -1508,6 +1549,7 @@
           48.37
         ],
         "is_minimum": false,
+        "normal_modes": null,
         "residual_gradient": {
           "gradient_hartree_per_bohr": [
             [
@@ -1533,7 +1575,8 @@
           "rms_hartree_per_bohr": 9.457504099965043e-06,
           "rms_threshold_hartree_per_bohr": 0.0003,
           "warning": null
-        }
+        },
+        "stationary_point": "first-order saddle"
       }
     },
     "summary": {
@@ -1657,6 +1700,7 @@
         "schema_version": 1
       },
       "ground_state_complete": true,
+      "irc": null,
       "job_id": "job-oxirane",
       "nuclear_repulsion_hartree": null,
       "optimisation_converged": true,
@@ -1670,19 +1714,25 @@
       "provenance": {
         "actor": null,
         "device": "cpu",
+        "device_reason": null,
+        "device_warning": null,
         "ecp": null,
         "edit": null,
         "engine_patches": [],
+        "engine_variant": null,
         "engine_versions": {
           "stub-engine": "stand-in values; no calculation was run"
         },
+        "environment": null,
         "finished_at": "2026-11-24T02:00:05Z",
         "gpu": null,
+        "gpu_memory": null,
         "gpu_mode": null,
         "image": {
           "digest": "sha256:cd245e732bdec088ac0fe5aea49ec368cf3688fa704cf0f59210bc0645c25422",
           "reference": "qcw-stub-engine"
         },
+        "memory": null,
         "molecule_hash": "sha256:df7d355acd7489221586c5672caf695332d4a4343582093d0c5c0592dabc1fcc",
         "route": "interface",
         "settings": {
@@ -1777,19 +1827,23 @@
             "value": 298.15
           }
         },
+        "settings_scan": null,
+        "settings_ts": null,
         "settings_uv_vis": null,
         "started_at": "2026-11-24T02:00:00Z",
         "target": "stub",
         "task": "opt-freq",
-        "workbench_version": "0.4.0"
+        "workbench_version": "0.8.0"
       },
       "result_id": "r-job-oxirane",
+      "scan": null,
       "scf_converged": true,
-      "schema_version": 2,
+      "schema_version": 3,
       "status": "completed",
       "thermochemistry": {
         "enthalpy_hartree": -152.87908934456064,
         "entropy_hartree_per_k": 0.00031,
+        "excluded_imaginary_cm1": null,
         "gibbs_hartree": -152.97151584456063,
         "point_group": "C1",
         "pressure_pa": 101325.0,
@@ -1798,6 +1852,7 @@
         "zpe_hartree": 0.067729805866625
       },
       "thermochemistry_warning": null,
+      "ts_search": null,
       "vibrations": {
         "frequencies_cm1": [
           364.75,
@@ -1835,6 +1890,7 @@
           105.58
         ],
         "is_minimum": true,
+        "normal_modes": null,
         "residual_gradient": {
           "gradient_hartree_per_bohr": [
             [
@@ -1880,7 +1936,8 @@
           "rms_hartree_per_bohr": 1.0559302866015385e-05,
           "rms_threshold_hartree_per_bohr": 0.0003,
           "warning": null
-        }
+        },
+        "stationary_point": "minimum"
       }
     },
     "summary": {
@@ -1899,6 +1956,7 @@
       "thermochemistry": {
         "enthalpy_hartree": -152.87908934456064,
         "entropy_hartree_per_k": 0.00031,
+        "excluded_imaginary_cm1": null,
         "gibbs_hartree": -152.97151584456063,
         "point_group": "C1",
         "pressure_pa": 101325.0,
@@ -1928,6 +1986,7 @@
       },
       "final_molecule": null,
       "ground_state_complete": false,
+      "irc": null,
       "job_id": "job-scf-failed",
       "nuclear_repulsion_hartree": null,
       "optimisation_converged": null,
@@ -1938,19 +1997,25 @@
       "provenance": {
         "actor": "claude-code",
         "device": "cpu",
+        "device_reason": null,
+        "device_warning": null,
         "ecp": null,
         "edit": null,
         "engine_patches": [],
+        "engine_variant": null,
         "engine_versions": {
           "stub-engine": "stand-in values; no calculation was run"
         },
+        "environment": null,
         "finished_at": "2026-11-24T02:00:05Z",
         "gpu": null,
+        "gpu_memory": null,
         "gpu_mode": null,
         "image": {
           "digest": "sha256:cd245e732bdec088ac0fe5aea49ec368cf3688fa704cf0f59210bc0645c25422",
           "reference": "qcw-stub-engine"
         },
+        "memory": null,
         "molecule_hash": "sha256:cc6cb0c42a47e7c7dc4cd6557f92b54c9184787e85c2b8b8fa2c09522a1691ac",
         "route": "cli",
         "settings": {
@@ -2045,18 +2110,22 @@
             "value": 298.15
           }
         },
+        "settings_scan": null,
+        "settings_ts": null,
         "settings_uv_vis": null,
         "started_at": "2026-11-24T02:00:00Z",
         "target": "stub",
         "task": "single-point",
-        "workbench_version": "0.4.0"
+        "workbench_version": "0.8.0"
       },
       "result_id": "r-job-scf-failed",
+      "scan": null,
       "scf_converged": null,
-      "schema_version": 2,
+      "schema_version": 3,
       "status": "failed",
       "thermochemistry": null,
       "thermochemistry_warning": null,
+      "ts_search": null,
       "vibrations": null
     },
     "summary": {
@@ -2135,6 +2204,7 @@
         "schema_version": 1
       },
       "ground_state_complete": true,
+      "irc": null,
       "job_id": "job-uvvis-step-failed",
       "nuclear_repulsion_hartree": null,
       "optimisation_converged": true,
@@ -2148,19 +2218,25 @@
       "provenance": {
         "actor": null,
         "device": "cpu",
+        "device_reason": null,
+        "device_warning": null,
         "ecp": null,
         "edit": null,
         "engine_patches": [],
+        "engine_variant": null,
         "engine_versions": {
           "stub-engine": "stand-in values; no calculation was run"
         },
+        "environment": null,
         "finished_at": "2026-11-24T02:00:05Z",
         "gpu": null,
+        "gpu_memory": null,
         "gpu_mode": null,
         "image": {
           "digest": "sha256:cd245e732bdec088ac0fe5aea49ec368cf3688fa704cf0f59210bc0645c25422",
           "reference": "qcw-stub-engine"
         },
+        "memory": null,
         "molecule_hash": "sha256:cc6cb0c42a47e7c7dc4cd6557f92b54c9184787e85c2b8b8fa2c09522a1691ac",
         "route": "interface",
         "settings": {
@@ -2255,19 +2331,23 @@
             "value": 298.15
           }
         },
+        "settings_scan": null,
+        "settings_ts": null,
         "settings_uv_vis": null,
         "started_at": "2026-11-24T02:00:00Z",
         "target": "stub",
         "task": "opt-freq",
-        "workbench_version": "0.4.0"
+        "workbench_version": "0.8.0"
       },
       "result_id": "r-job-uvvis-step-failed",
+      "scan": null,
       "scf_converged": true,
-      "schema_version": 2,
+      "schema_version": 3,
       "status": "failed",
       "thermochemistry": {
         "enthalpy_hartree": -76.11340891222629,
         "entropy_hartree_per_k": 0.00027,
+        "excluded_imaginary_cm1": null,
         "gibbs_hartree": -76.19390941222629,
         "point_group": "C1",
         "pressure_pa": 101325.0,
@@ -2276,6 +2356,7 @@
         "zpe_hartree": 0.01332249572325
       },
       "thermochemistry_warning": null,
+      "ts_search": null,
       "vibrations": {
         "frequencies_cm1": [
           968.18,
@@ -2289,6 +2370,7 @@
           70.49
         ],
         "is_minimum": true,
+        "normal_modes": null,
         "residual_gradient": {
           "gradient_hartree_per_bohr": [
             [
@@ -2314,7 +2396,8 @@
           "rms_hartree_per_bohr": 8.230256454368437e-06,
           "rms_threshold_hartree_per_bohr": 0.0003,
           "warning": null
-        }
+        },
+        "stationary_point": "minimum"
       }
     },
     "summary": {
@@ -2340,6 +2423,7 @@
       "thermochemistry": {
         "enthalpy_hartree": -76.11340891222629,
         "entropy_hartree_per_k": 0.00027,
+        "excluded_imaginary_cm1": null,
         "gibbs_hartree": -76.19390941222629,
         "point_group": "C1",
         "pressure_pa": 101325.0,
@@ -2449,6 +2533,7 @@
         "schema_version": 1
       },
       "ground_state_complete": true,
+      "irc": null,
       "job_id": "job-vinyl-alcohol",
       "nuclear_repulsion_hartree": null,
       "optimisation_converged": true,
@@ -2462,19 +2547,25 @@
       "provenance": {
         "actor": null,
         "device": "cpu",
+        "device_reason": null,
+        "device_warning": null,
         "ecp": null,
         "edit": null,
         "engine_patches": [],
+        "engine_variant": null,
         "engine_versions": {
           "stub-engine": "stand-in values; no calculation was run"
         },
+        "environment": null,
         "finished_at": "2026-11-24T02:00:05Z",
         "gpu": null,
+        "gpu_memory": null,
         "gpu_mode": null,
         "image": {
           "digest": "sha256:cd245e732bdec088ac0fe5aea49ec368cf3688fa704cf0f59210bc0645c25422",
           "reference": "qcw-stub-engine"
         },
+        "memory": null,
         "molecule_hash": "sha256:db9ca057ff0f740f6b9b981a7d842c14063b4519fa8fb21e66c940a2cb8d88f6",
         "route": "interface",
         "settings": {
@@ -2569,19 +2660,23 @@
             "value": 298.15
           }
         },
+        "settings_scan": null,
+        "settings_ts": null,
         "settings_uv_vis": null,
         "started_at": "2026-11-24T02:00:00Z",
         "target": "stub",
         "task": "opt-freq",
-        "workbench_version": "0.4.0"
+        "workbench_version": "0.8.0"
       },
       "result_id": "r-job-vinyl-alcohol",
+      "scan": null,
       "scf_converged": true,
-      "schema_version": 2,
+      "schema_version": 3,
       "status": "completed",
       "thermochemistry": {
         "enthalpy_hartree": -152.893256731801,
         "entropy_hartree_per_k": 0.00031,
+        "excluded_imaginary_cm1": null,
         "gibbs_hartree": -152.98568323180098,
         "point_group": "C1",
         "pressure_pa": 101325.0,
@@ -2590,6 +2685,7 @@
         "zpe_hartree": 0.0587205874528
       },
       "thermochemistry_warning": null,
+      "ts_search": null,
       "vibrations": {
         "frequencies_cm1": [
           489.45,
@@ -2627,6 +2723,7 @@
           39.71
         ],
         "is_minimum": true,
+        "normal_modes": null,
         "residual_gradient": {
           "gradient_hartree_per_bohr": [
             [
@@ -2672,7 +2769,8 @@
           "rms_hartree_per_bohr": 1.0602522114065293e-05,
           "rms_threshold_hartree_per_bohr": 0.0003,
           "warning": null
-        }
+        },
+        "stationary_point": "minimum"
       }
     },
     "summary": {
@@ -2691,6 +2789,7 @@
       "thermochemistry": {
         "enthalpy_hartree": -152.893256731801,
         "entropy_hartree_per_k": 0.00031,
+        "excluded_imaginary_cm1": null,
         "gibbs_hartree": -152.98568323180098,
         "point_group": "C1",
         "pressure_pa": 101325.0,
@@ -2745,6 +2844,7 @@
         "schema_version": 1
       },
       "ground_state_complete": true,
+      "irc": null,
       "job_id": "job-water",
       "nuclear_repulsion_hartree": null,
       "optimisation_converged": true,
@@ -2777,19 +2877,25 @@
       "provenance": {
         "actor": null,
         "device": "cpu",
+        "device_reason": null,
+        "device_warning": null,
         "ecp": null,
         "edit": null,
         "engine_patches": [],
+        "engine_variant": null,
         "engine_versions": {
           "stub-engine": "stand-in values; no calculation was run"
         },
+        "environment": null,
         "finished_at": "2026-11-24T02:00:05Z",
         "gpu": null,
+        "gpu_memory": null,
         "gpu_mode": null,
         "image": {
           "digest": "sha256:cd245e732bdec088ac0fe5aea49ec368cf3688fa704cf0f59210bc0645c25422",
           "reference": "qcw-stub-engine"
         },
+        "memory": null,
         "molecule_hash": "sha256:cc6cb0c42a47e7c7dc4cd6557f92b54c9184787e85c2b8b8fa2c09522a1691ac",
         "route": "interface",
         "settings": {
@@ -2884,19 +2990,23 @@
             "value": 298.15
           }
         },
+        "settings_scan": null,
+        "settings_ts": null,
         "settings_uv_vis": null,
         "started_at": "2026-11-24T02:00:00Z",
         "target": "stub",
         "task": "opt-freq",
-        "workbench_version": "0.4.0"
+        "workbench_version": "0.8.0"
       },
       "result_id": "r-job-water",
+      "scan": null,
       "scf_converged": true,
-      "schema_version": 2,
+      "schema_version": 3,
       "status": "completed",
       "thermochemistry": {
         "enthalpy_hartree": -76.11340891222629,
         "entropy_hartree_per_k": 0.00027,
+        "excluded_imaginary_cm1": null,
         "gibbs_hartree": -76.19390941222629,
         "point_group": "C1",
         "pressure_pa": 101325.0,
@@ -2905,6 +3015,7 @@
         "zpe_hartree": 0.01332249572325
       },
       "thermochemistry_warning": null,
+      "ts_search": null,
       "vibrations": {
         "frequencies_cm1": [
           968.18,
@@ -2918,6 +3029,7 @@
           70.49
         ],
         "is_minimum": true,
+        "normal_modes": null,
         "residual_gradient": {
           "gradient_hartree_per_bohr": [
             [
@@ -2943,7 +3055,8 @@
           "rms_hartree_per_bohr": 8.230256454368437e-06,
           "rms_threshold_hartree_per_bohr": 0.0003,
           "warning": null
-        }
+        },
+        "stationary_point": "minimum"
       }
     },
     "summary": {
@@ -2962,6 +3075,7 @@
       "thermochemistry": {
         "enthalpy_hartree": -76.11340891222629,
         "entropy_hartree_per_k": 0.00027,
+        "excluded_imaginary_cm1": null,
         "gibbs_hartree": -76.19390941222629,
         "point_group": "C1",
         "pressure_pa": 101325.0,
