@@ -11,3 +11,11 @@ def test_the_uv_vis_reference_datasets_are_cited_with_their_terms():
 
 def test_the_sarkar_citation_gives_the_published_first_page_1117():
     assert "1117" in load_datasets()["sarkar2021"].citation
+
+
+def test_the_nmr_reference_datasets_are_cited_with_their_terms():
+    datasets = load_datasets()
+    for key in ("teale2013", "delta50"):
+        assert datasets[key].citation.strip() and datasets[key].terms.strip()
+    assert "CC BY 4.0" in datasets["delta50"].terms
+    assert "10.1063/1.4773016" in datasets["teale2013"].citation
