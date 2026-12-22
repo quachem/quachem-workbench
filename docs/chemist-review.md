@@ -470,6 +470,45 @@ Tier A1 runs r2SCAN-3c on all six subsets and PBE0-D3(BJ)/def2-QZVP on ACONF, an
 
 The edition changes no conclusion, so it matters only that the app and the report agree, which a test checks.
 
+## QM/MM
+
+### F1. Default quantum method for QM/MM
+- Now: ωB97X-3c
+- Check: QM/MM jobs compute the quantum region with ωB97X-3c unless the researcher chooses another method. Is that a good default for enzyme active sites?
+- Source: Müller et al., J. Chem. Phys. 2023, 158, 014103; it runs on the GPU in GPU4PySCF 1.9.2
+- Set in: `core/defaults.py` (`QMMM_DEFAULTS`)
+- Checked by: nobody yet
+
+### F2. Boundary charges
+- Now: the redistributed charge and dipole scheme (RCD); Z1 offered
+- Check: At a cut bond the charge of the classical atom M1 is redistributed to the midpoints of its bonds to the next classical atoms (RCD). Before that, the fractional charge of the cut residue is added to M1, so the classical region carries an integer charge. Is that a good default?
+- Source: Lin and Truhlar, J. Phys. Chem. A 2005, 109, 3991; Wang and Truhlar, J. Chem. Theory Comput. 2010, 6, 359; Sun and Ryde, J. Chem. Theory Comput. 2025, 21, 7711
+- Set in: `core/boundary.py`; `core/defaults.py` (`QMMM_DEFAULTS`)
+- Checked by: nobody yet
+
+### F3. Link atoms and allowed cuts
+- Now: a hydrogen at 0.714 of the Q1-M1 distance; only single bonds from an sp3 carbon on the quantum side
+- Check: Each cut bond is capped with a hydrogen on the bond, and a cut must start from a carbon with four single bonds. Are the ratio and the rule right?
+- Source: the ff14SB lengths CT-HC 1.090 Å and CT-CT 1.526 Å; Senn and Thiel, Angew. Chem. Int. Ed. 2009, 48, 1198
+- Set in: `core/qmmm.py` (`check_setup`); `core/defaults.py` (`QMMM_DEFAULTS`)
+- Checked by: nobody yet
+
+### F4. Movable shell and size limits
+- Now: whole residues and waters within 5 Å of the quantum region move; at most 150 quantum atoms with link atoms and 500 movable atoms
+- Check: Are these sensible until the size benchmark sets them?
+- Source: Sun and Ryde 2025 relaxed residues within 6 Å; the limits are workbench choices
+- Set in: `core/defaults.py` (`QMMM_DEFAULTS`)
+- Checked by: nobody yet
+
+### F5. Force fields and ligand van der Waals parameters
+- Now: Amber ff14SB with TIP3P (ff19SB with TIP3P offered); ligands in the quantum region take the Sage 2.3.0 van der Waals parameters and no charges
+- Check: Is ff14SB with TIP3P a good default, and are Sage parameters a fair choice for a ligand's contact with the protein?
+- Source: Maier et al., J. Chem. Theory Comput. 2015, 11, 3696; Tian et al., J. Chem. Theory Comput. 2020, 16, 528; Boothroyd et al., J. Chem. Theory Comput. 2023, 19, 3251
+- Set in: `runner/qmmm/mm.py`; `core/sage_vdw.py`
+- Checked by: nobody yet
+
+The classical energy runs on OpenMM's double-precision Reference platform, with every charge and no cutoff.
+
 ## Notes
 
 Paths are under `src/qchem_workbench/` unless they start with `web/`, `tests/` or `docs/`. The E items cover the validation suite (`validation/`, specified in Plan 6) and its reference extracts in `validation/data/`.
