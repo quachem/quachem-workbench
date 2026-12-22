@@ -1,0 +1,31 @@
+{
+  "source": "Literal values from core/kinetics.py and web/app/src/chem/reaction.ts (R = 8.314462618 J/(mol K), kB = 1.380649e-23 J/K, h = 6.62607015e-34 J s, c = 299792458 m/s; quasi-RRHO after Grimme, Chem. Eur. J. 2012, 18, 9955)",
+  "standard_state": [{"temperature_k": 298.15, "pressure_pa": 101325.0, "shift_kj_mol": 7.92587021575574}],
+  "eyring": [
+    {"delta_g_kj_mol": 80.0, "temperature_k": 298.15, "rate_per_s": 0.05996094108818976, "half_life_s": 11.559978345577893},
+    {"delta_g_kj_mol": 100.0, "temperature_k": 298.15, "rate_per_s": 1.8794035111543023e-05, "half_life_s": 36881.23260630839}
+  ],
+  "kbt_over_h_per_s": {"temperature_k": 298.15, "value": 6212437991620.116},
+  "wigner": [
+    {"imaginary_cm1": 1199.7, "temperature_k": 298.15, "kappa": 2.396533467817564},
+    {"imaginary_cm1": 500.0, "temperature_k": 298.15, "kappa": 1.2425749993904183}
+  ],
+  "qrrho": {
+    "temperature_k": 298.15,
+    "modes": [
+      {"frequency_cm1": 50.0, "weight": 0.058823529411764705, "harmonic": 20.155941671479574, "rotor": 14.824481212878633},
+      {"frequency_cm1": 100.0, "weight": 0.5, "harmonic": 14.452864283284777, "rotor": 11.944071287128974},
+      {"frequency_cm1": 500.0, "weight": 0.998402555910543, "harmonic": 2.7535883615500696, "rotor": 5.254196430087629},
+      {"frequency_cm1": 1500.0, "weight": 0.999980247303757, "harmonic": 0.04924095986472451, "rotor": 0.6871661845192417}
+    ],
+    "harmonic_total_j_mol_k": 37.41163527617915,
+    "qrrho_total_j_mol_k": 31.1434008229168,
+    "correction_j_mol_k": -6.268234453262348,
+    "gibbs_change_kj_mol": 1.868874102240169
+  },
+  "barrier_hcn_hnc": {"source": "docs/evidence/2026-11-27-spectroscopy-ts-probe/probe-ts-cpu.txt, HF/def2-SVP",
+    "ts_hartree": -92.72140066, "hcn_hartree": -92.8013889099, "hnc_hartree": -92.7858171779,
+    "forward_kj_mol": 210.00912127500027, "reverse_kj_mol": 169.12554452294205, "reaction_kj_mol": 40.883576752058225},
+  "bimolecular": {"g_a_hartree": -100.0, "g_b_hartree": -50.0, "g_ts_hartree": -149.97,
+    "delta_g_1atm_kj_mol": 78.764989184373, "delta_g_1molar_kj_mol": 70.83911896861726}
+}

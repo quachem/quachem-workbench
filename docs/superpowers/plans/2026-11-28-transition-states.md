@@ -432,7 +432,7 @@ git commit -m "Draft the geomeTRIC report of the IRC crash through a custom engi
   - `wigner_kappa(imaginary_cm1: float, temperature_k: float) -> float` (takes the magnitude).
   - `harmonic_entropy_j_mol_k(frequency_cm1, temperature_k)`, `free_rotor_entropy_j_mol_k(frequency_cm1, temperature_k)`, `qrrho_weight(frequency_cm1)`, and `qrrho_entropy_correction_j_mol_k(frequencies_cm1: Sequence[float], temperature_k: float) -> float` = Σ over real modes of [w S_V + (1 − w) S_R − S_V]; imaginary (negative) frequencies are skipped.
 
-- [ ] **Step 1: Write the fixture.** Every value below was computed on 2026-11-28 with the formulas of this task in Python 3.13 (`math` only).
+- [x] **Step 1: Write the fixture.** Every value below was computed on 2026-11-28 with the formulas of this task in Python 3.13 (`math` only).
 
 ```json
 {
@@ -470,7 +470,7 @@ git commit -m "Draft the geomeTRIC report of the IRC crash through a custom engi
 
 The quasi-RRHO `gibbs_change_kj_mol` is −T × correction / 1000. The bimolecular case uses stand-in energies chosen for a round difference (0.03 hartree), not computed energies; its 1 mol/L value is the 1 atm value plus Δn × 7.92587021575574 with Δn = 1 − 2 = −1.
 
-- [ ] **Step 2: Write the failing tests**
+- [x] **Step 2: Write the failing tests**
 
 ```python
 # tests/unit/test_kinetics.py
@@ -528,8 +528,8 @@ def test_the_hcn_to_hnc_barrier_from_the_probe_is_210_009_kj_mol():
     assert (b["ts_hartree"] - b["hcn_hartree"]) * HARTREE_TO_KJ_PER_MOL == pytest.approx(b["forward_kj_mol"], rel=1e-12)
 ```
 
-- [ ] **Step 3: Run them** (`python -m uv run --extra app pytest tests/unit/test_kinetics.py -q`): FAIL with `ModuleNotFoundError: No module named 'qchem_workbench.core.kinetics'`.
-- [ ] **Step 4: Implement**
+- [x] **Step 3: Run them** (`python -m uv run --extra app pytest tests/unit/test_kinetics.py -q`): FAIL with `ModuleNotFoundError: No module named 'qchem_workbench.core.kinetics'`.
+- [x] **Step 4: Implement**
 
 ```python
 # src/qchem_workbench/core/kinetics.py
@@ -606,7 +606,7 @@ def qrrho_entropy_correction_j_mol_k(frequencies_cm1: Sequence[float], temperatu
     return total
 ```
 
-- [ ] **Step 5: Run them** (PASS) and **commit**
+- [x] **Step 5: Run them** (PASS) and **commit**
 
 ```bash
 git add src/qchem_workbench/core/kinetics.py tests/fixtures/barrier-arithmetic.json tests/unit/test_kinetics.py
