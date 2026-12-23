@@ -5,7 +5,7 @@ import type {
   ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, UvVisAnnotations, UvVisAnnotationsIn, StartMode, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, StartModeOut, ServiceOut, SetOut, SetPage, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn,
   TargetConfig, UnvalidatedCheckIn, UnvalidatedCheckOut, ScriptFilesOut, ScriptOut, ScriptResultOut, ScriptTemplateOut,
-  JobScriptOut, QmmmResultOut, PreparationResultOut, ProteinSystem, QmmmCheckIn, QmmmCheckOut,
+  JobScriptOut, QmmmResultOut, PreparationResultOut, ProteinSystem, QmmmCheckIn, QmmmCheckOut, PeriodicResultOut, PeriodicCheckIn, PeriodicCheckOut,
   NmrShiftsMatchOut, NmrAnnotationsOut, NmrAnnotationsIn, NmrReferenceOut, NmrSetAverage,
   NmrSetAnnotationsOut, NmrSetAnnotationsIn, NmrSetIn, NmrSetSubmissionOut,
   BarrierTable, ReactionAnnotationsIn, ReactionAnnotationsOut, TsFromScanIn,
@@ -127,6 +127,14 @@ export interface WorkbenchApi {
   jobSystem(jobId: string): Promise<ProteinSystem>;
   /** Every problem a QM/MM job would refuse a setup for, the metal note and the cut bonds. */
   checkQmmm(body: QmmmCheckIn): Promise<QmmmCheckOut>;
+  /** A periodic job's result: the energy, the structure, the band edges and the curves, with its labels. */
+  periodicResult(jobId: string): Promise<PeriodicResultOut>;
+  /** The jobs a [periodic] job input would create, with their cells and k-meshes, or why it is refused. */
+  checkPeriodic(body: PeriodicCheckIn): Promise<PeriodicCheckOut>;
+  /** A periodic job's final structure as the text of a file. */
+  jobCrystal(jobId: string, format: "cif" | "poscar" | "extxyz"): Promise<string>;
+  /** A periodic job's band structure or density of states as CSV text. */
+  jobCurve(jobId: string, kind: "bands" | "dos"): Promise<string>;
   /** The files a finished script job wrote, as its result lists them, then its log, script.log. */
   jobFiles(jobId: string): Promise<ScriptFilesOut>;
   /**
@@ -320,6 +328,10 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
   preparationResult: { method: "get", path: "/api/v1/jobs/{job_id}/result", status: 200 },
   jobSystem: { method: "get", path: "/api/v1/jobs/{job_id}/system", status: 200 },
   checkQmmm: { method: "post", path: "/api/v1/qmmm/check", status: 200 },
+  periodicResult: { method: "get", path: "/api/v1/jobs/{job_id}/result", status: 200 },
+  checkPeriodic: { method: "post", path: "/api/v1/periodic/check", status: 200 },
+  jobCrystal: { method: "get", path: "/api/v1/jobs/{job_id}/crystal", status: 200 },
+  jobCurve: { method: "get", path: "/api/v1/jobs/{job_id}/spectrum", status: 200 },
   jobFiles: { method: "get", path: "/api/v1/jobs/{job_id}/files", status: 200 },
   jobFile: { method: "get", path: "/api/v1/jobs/{job_id}/files/{path}", status: 200 },
   jobScript: { method: "get", path: "/api/v1/jobs/{job_id}/script", status: 200 },
@@ -415,7 +427,6 @@ export const NOT_USED: Record<string, string> = {
   "get /api/v1/jobs/{job_id}/scan": "the Scan tab reads the result itself (results/ScanView.tsx); this route serves the command line (qcw jobs scan)",
   "get /api/v1/jobs/{job_id}/scan-csv": "the scan CSV serves the command line (qcw jobs scan --csv)",
   "post /api/v1/sets/reaction": "reaction sets are submitted from a job file with roles (qcw sets reaction-submit); the New job form submits single jobs",
-  "get /api/v1/jobs/{job_id}/spectrum": "the interface writes its spectrum files in the browser from the result and the saved settings (chem/export.ts for the IR spectrum, chem/uvvisExport.ts for the UV-Vis spectrum and states, which tests/fixtures/uvvis-export.json keeps identical to the service's files); this route serves the same spectra to the command line (qcw jobs spectrum)",
   "get /api/v1/downloads/archive": "a browser follows this link itself, with the single-use token the link carries, so no call of the interface reaches it",
   "get /api/v1/events": "subscribe() reads it as Server-Sent Events; its data is a JobOut or, for event: target, a TargetOut, for event: project, a ProjectOut",
   "get /api/v1/editor/vocabulary": "the 3D editor (@qcw/editor) calls the editor routes through its own client",

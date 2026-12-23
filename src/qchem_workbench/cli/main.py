@@ -443,6 +443,10 @@ def _print_job(entry: dict) -> None:
     if entry.get("script") is not None:
         _print_script_entry(entry)
         return
+    if entry.get("summary_lines"):
+        for line in entry["summary_lines"]:
+            typer.echo(f"  {line}")
+        return
     if entry["status"] == "completed":
         _print_ground_state(entry, "completed")
         return

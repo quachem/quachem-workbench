@@ -133,6 +133,11 @@ export function submittedBy(job: Pick<JobOut, "route" | "actor">): string {
   return job.actor ? `Submitted from ${where} by ${job.actor}` : `Submitted from ${where}`;
 }
 
+/** The tasks of a periodic job as the interface names them. */
+export const PERIODIC_TASK_LABEL: Record<NonNullable<JobOut["periodic"]>["task"], string> = {
+  "single-point": "Single point", "relax-atoms": "Relax the atoms", "relax-cell": "Relax the cell",
+};
+
 export const TASK_LABEL: Record<NonNullable<JobOut["task"]>, string> = {
   "single-point": "Single point",
   opt: "Optimisation",
@@ -146,7 +151,11 @@ export const TASK_LABEL: Record<NonNullable<JobOut["task"]>, string> = {
  *  job has one, such as "Optimisation then frequencies, r2SCAN-3c; then UV-Vis, 10 singlet states,
  *  CAM-B3LYP/def2-TZVP". */
 export function jobCalculation(job: Pick<JobOut, "task" | "method_display" | "uv_vis_display">
-  & Partial<Pick<JobOut, "script" | "kind">>): string {
+  & Partial<Pick<JobOut, "script" | "kind" | "periodic">>): string {
+  if (job.periodic) {
+    const p = job.periodic;
+    return `${PERIODIC_TASK_LABEL[p.task]} of a ${p.slab ? "slab" : "crystal"}, ${p.method_display}${p.band_gap_display ? `; then ${p.band_gap_display}` : ""}`;
+  }
   if (job.kind === "prepare-protein") return "Protein preparation";
   // A script job has no task or method; it is named by its script.
   if (job.task === null || job.method_display === null) return job.script ? `Script: ${job.script.name}` : "Script";

@@ -7,7 +7,7 @@ import { RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Molecule } from "../api/types";
 import { contrast, LIGHT } from "../ui/tokens";
-import { covalentRadius, guessBonds, project, rotate, type Vec3 } from "./geometry";
+import { CELL_EDGES, covalentRadius, guessBonds, project, rotate, withCell, type Vec3 } from "./geometry";
 
 const SIZE = 360;
 const FIRST_VIEW = { yaw: 0.6, pitch: 0.35 };
@@ -40,9 +40,11 @@ export const atomName = (elements: readonly string[], i: number) => `${elements[
  * shows its element and 1-based number; `highlight` rings the atoms it holds (0-based) and the
  * caption names them; with `onAtomClick`, each atom is a button that reports its 0-based index.
  */
-export function StructureSlot({ molecule, label, size = SIZE, numbered = false, highlight, onAtomClick }: {
+export function StructureSlot({ molecule, label, size = SIZE, numbered = false, highlight, onAtomClick, lattice }: {
   molecule: Molecule; label: string; size?: number; numbered?: boolean; highlight?: ReadonlySet<number>;
   onAtomClick?: (atom: number) => void;
+  /** The lattice vectors in ångström: the unit cell is drawn as an outline about the atoms. */
+  lattice?: readonly (readonly number[])[] | null;
 }) {
   const thumbnail = size < 240;
   const [view, setView] = useState(FIRST_VIEW);
@@ -52,7 +54,11 @@ export function StructureSlot({ molecule, label, size = SIZE, numbered = false, 
   const bonds = useMemo(() => (molecule.bonds && molecule.bonds.length > 0
     ? molecule.bonds.map((b) => [b[0], b[1]] as [number, number])
     : guessBonds(molecule.elements, xyz)), [molecule, xyz]);
-  const points = project(rotate(xyz, view.yaw, view.pitch), SIZE);
+  // The atoms and the cell's corners share one frame, centred on all of them.
+  const framed = useMemo(() => withCell(xyz, lattice), [xyz, lattice]);
+  const placed = project(rotate(framed, view.yaw, view.pitch), SIZE);
+  const points = placed.slice(0, xyz.length);
+  const corners = placed.slice(xyz.length);
   const order = points.map((_, i) => i).sort((a, b) => points[a]!.depth - points[b]!.depth);
   const turn = (dyaw: number, dpitch: number) => setView((v) => ({ yaw: v.yaw + dyaw, pitch: v.pitch + dpitch }));
   const keys = (e: KeyboardEvent) => {
@@ -77,6 +83,9 @@ export function StructureSlot({ molecule, label, size = SIZE, numbered = false, 
         aria-label={`${label}: ${molecule.elements.length} atoms`} aria-describedby={help}
         onKeyDown={keys} onPointerDown={down} onPointerMove={move} onPointerUp={end}
         onPointerCancel={end} onLostPointerCapture={end}>
+        {corners.length === 8 && CELL_EDGES.map(([a, b]) => (
+          <line key={`cell-${a}-${b}`} className="cell-edge" data-testid="cell-edge" x1={corners[a]!.x} y1={corners[a]!.y} x2={corners[b]!.x} y2={corners[b]!.y} />
+        ))}
         {bonds.map(([a, b]) => (
           <line key={`${a}-${b}`} className="bond" x1={points[a]!.x} y1={points[a]!.y} x2={points[b]!.x} y2={points[b]!.y} />
         ))}

@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Box, PenLine, Upload } from "lucide-react";
 import { ApiError } from "../api/port";
-import type { FragmentOut, NameLookupOut, NameMatch, PrepareIn, PreparedOut } from "../api/types";
+import type { FragmentOut, NameLookupOut, NameMatch, PrepareIn, PreparedOut, StructureRecord } from "../api/types";
 import { useApi } from "../app/api-context";
 import { ErrorNote, Marking } from "../ui/Badges";
 import { ConfirmDialog } from "../ui/Dialog";
@@ -120,13 +120,15 @@ export function LookupNotice({ id }: { id: string }) {
 /** The compounds a lookup found, waiting for a choice; `chosen` is set once the researcher has chosen one. */
 interface PendingMatches { query: string; matches: NameMatch[]; fromField: boolean; chosen: NameMatch | null }
 
-export function MoleculeSources({ m, position = 1, onChange, onReplace, lookupRequest = null, noticeId }: { m: DraftMolecule; onChange: (m: DraftMolecule) => void;
+export function MoleculeSources({ m, position = 1, onChange, onReplace, onCrystal, lookupRequest = null, noticeId }: { m: DraftMolecule; onChange: (m: DraftMolecule) => void;
   /** The id of the PubChem notice when the form shows it once above its molecules; without it each molecule shows its own. */
   noticeId?: string;
   /** The molecule's number in the form, for the question that asks before a structure is replaced. */
   position?: number;
   /** Replaces this molecule by several rows, one for each separate molecule of a structure. */
-  onReplace: (molecules: DraftMolecule[]) => void; lookupRequest?: LookupRequest | null }) {
+  onReplace: (molecules: DraftMolecule[]) => void; lookupRequest?: LookupRequest | null;
+  /** Takes a crystal from the 3D editor, which the form for crystals computes. */
+  onCrystal?: (record: StructureRecord, name: string | null) => void }) {
   const api = useApi();
   const ids = { name: useId(), file: useId(), pdb: useId() };
   const [query, setQuery] = useState("");
@@ -378,6 +380,7 @@ export function MoleculeSources({ m, position = 1, onChange, onReplace, lookupRe
       {editing && (
         <EditorDialog open={editing} onClose={() => setEditing(null)}
           onUse={(edited) => { setEditing(null); clearFile(); onChange(withEditedStructure(m, edited, editedOrigin(edited.log))); }}
+          onUseCrystal={onCrystal && ((record, name) => { setEditing(null); clearFile(); onCrystal(record, name); })}
           onUseAll={(structures) => { setEditing(null); clearFile(); onReplace(sceneMolecules(structures)); }} />
       )}
       {sketching && (

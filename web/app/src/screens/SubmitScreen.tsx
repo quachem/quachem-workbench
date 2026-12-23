@@ -3,7 +3,7 @@
 // builds 3D structures with RDKit. The method list and its caveat notes come from the service.
 import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 import { Field, Hint, Panel } from "@/components/app/layout";
 import { DateTimePicker } from "@/components/ui/date-time-picker";
@@ -29,6 +29,8 @@ import { ScanStep, TsStep } from "../submit/TsScanStep";
 import { DEFAULT_SCAN, DEFAULT_TS } from "../submit/jobInput";
 import { ScriptStep } from "../submit/ScriptStep";
 import { ProteinJobForm } from "../submit/ProteinJobForm";
+import { takeHandedCrystal } from "../submit/crystalHandoff";
+import { crystalFromRecord } from "../submit/periodicInput";
 import { takeHandedSystem } from "../submit/proteinHandoff";
 import { MoleculeList } from "../submit/MoleculeList";
 import { LookupNotice } from "../submit/MoleculeSources";
@@ -38,6 +40,9 @@ import { provisionalTotal, summaryLines, targetLabel } from "../submit/summary";
 import { useUnvalidatedNotes } from "../submit/unvalidated";
 import { UnvalidatedNotes } from "../ui/UnvalidatedNotes";
 import { REASON_MESSAGE } from "../api/port";
+
+// The form for crystals loads when the researcher chooses it, so the form for molecules does not carry it.
+const CrystalJobForm = lazy(() => import("../submit/CrystalJobForm").then((m) => ({ default: m.CrystalJobForm })));
 
 export { targetLabel };
 
@@ -88,7 +93,9 @@ export function SubmitScreen({ project }: { project?: string }) {
   useEffect(() => clearHandedStructure(), []);
   // A prepared protein handed over by a preparation's job page opens the protein form with it.
   const [handedSystem] = useState(() => takeHandedSystem());
-  const [protein, setProtein] = useState(handedSystem !== null);
+  // A crystal handed over by a periodic result, or by the 3D editor when a molecule's structure has a lattice.
+  const [handedCrystal, setHandedCrystal] = useState(() => takeHandedCrystal());
+  const [kind, setKind] = useState<"molecules" | "protein" | "crystal">(handedSystem !== null ? "protein" : handedCrystal !== null ? "crystal" : "molecules");
   const [startText, setStartText] = useState("");
   // One molecule per row, or all the molecules of a job set as a list. Both edit the same draft.
   const [listMode, setListMode] = useState(false);
@@ -158,9 +165,17 @@ export function SubmitScreen({ project }: { project?: string }) {
   const provisional = methods.data ? provisionalTotal(draft, methods.data) : 0;
   const unvalidated = useUnvalidatedNotes(draft);
   const kindSwitch = (
-    <SegmentedControl label="What the job is for" name="job-kind" className="mb-3" value={protein}
-      options={[{ value: false, label: "Molecules" }, { value: true, label: "Protein (QM/MM)" }]} onChange={setProtein} />);
-  if (protein) {
+    <SegmentedControl label="What the job is for" name="job-kind" className="mb-3" value={kind}
+      options={[{ value: "molecules", label: "Molecules" }, { value: "crystal", label: "Crystal or slab" }, { value: "protein", label: "Protein (QM/MM)" }] as const} onChange={setKind} />);
+  if (kind === "crystal") {
+    return (<>
+      <h1 className="mb-3">New job</h1>
+      {kindSwitch}
+      <Suspense fallback={<p>Loading the form for crystals…</p>}>
+        <CrystalJobForm project={chosen} projectName={projects.data?.find((p) => p.project_id === chosen)?.name} handed={handedCrystal} /></Suspense>
+    </>);
+  }
+  if (kind === "protein") {
     return (<>
       <h1 className="mb-3">New job</h1>
       {kindSwitch}
@@ -202,6 +217,7 @@ export function SubmitScreen({ project }: { project?: string }) {
             ) : d.molecules.map((m, i) => (
               <MoleculeRow key={i} m={m} index={i} noticeId="lookup-notice" onChange={(x) => setMolecule(i, x)}
                 problem={refused?.index === i ? refused.reason : undefined}
+                onCrystal={(record, name) => { setHandedCrystal(crystalFromRecord(record, name)); setKind("crystal"); }}
                 onReplace={(ms) => { setD({ ...d, molecules: [...d.molecules.slice(0, i), ...ms, ...d.molecules.slice(i + 1)] }); setFocusRow(i); }}
                 onRemove={d.molecules.length > 1 ? () => setD({ ...d, molecules: d.molecules.filter((_, j) => j !== i) }) : undefined} />
             ))}

@@ -32,12 +32,13 @@ addFormats.default(ajv);
 ajv.addSchema(document as object, "openapi.json");
 
 /** The schema of an operation's success response; null for a response without a body, and "binary" for a
- *  file's bytes (application/octet-stream). */
-function responseSchema(op: Operation): object | null | "binary" {
+ *  file's bytes (application/octet-stream), and "text" for a file the interface reads as text. */
+function responseSchema(op: Operation): object | null | "binary" | "text" {
   const { method, path, status } = OPERATIONS[op];
   const response = document.paths[path]?.[method]?.responses[String(status)];
   if (!response) throw new Error(`docs/api/openapi.json has no ${status} response for ${method} ${path}`);
   if (!response.content) return null;
+  if (response.content["text/plain"] || op === "jobCurve") return "text";
   if (response.content["application/octet-stream"] && !response.content["application/json"]) return "binary";
   if (response.content["text/csv"] && !response.content["application/json"]) return "binary";
   const schema = response.content["application/json"]?.schema;
@@ -50,7 +51,11 @@ function rebase(schema: object): object {
   return JSON.parse(JSON.stringify(schema).replaceAll('"#/components/', '"openapi.json#/components/'));
 }
 
-function expectValid(schema: object | null | "binary", value: unknown, label: string): void {
+function expectValid(schema: object | null | "binary" | "text", value: unknown, label: string): void {
+  if (schema === "text") {
+    expect(typeof value, `${label} answers with text`).toBe("string");
+    return;
+  }
   if (schema === "binary") {
     expect(value, `${label} answers with the file's bytes`).toBeInstanceOf(Blob);
     return;
@@ -113,6 +118,22 @@ async function finishedProteinJob(kind: "qmmm" | "prepare"): Promise<[MockWorkbe
   return [fresh, out.jobs[0]!.job_id];
 }
 
+const PERIODIC_INPUT = { input_toml: '[periodic]\ntask = "relax-cell"\nbands = true\n\n[periodic.band_gap]\nmethod = "hse06"\n\n' +
+  '[[crystal]]\nname = "silicon"\nfile = "crystal-1.cif"\n', script_files: { "crystal-1.cif": btoa("data_si\n") } };
+
+/** A fresh demonstration service with one finished periodic job, and the job's ID. */
+async function finishedPeriodicJob(): Promise<[MockWorkbench, string]> {
+  const own = { t: Date.parse("2026-11-24T09:00:00Z"), now() { return this.t; } };
+  const fresh = new MockWorkbench({ clock: own });
+  const out = await fresh.submit({ project: "prj-thesis", ...PERIODIC_INPUT, target: "local", priority: 0 });
+  // The demonstration target runs one job at a time, so its own jobs finish first.
+  for (const seconds of Array.from({ length: 24 }, () => 600)) {
+    own.t += seconds * 1000;
+    fresh.tick();
+  }
+  return [fresh, out.jobs[0]!.job_id];
+}
+
 describe("the mock API answers as the contract says", () => {
   const clock = { t: Date.parse("2026-11-24T09:00:00Z"), now() { return this.t; } };
   const api = new MockWorkbench({ clock });
@@ -157,6 +178,10 @@ describe("the mock API answers as the contract says", () => {
     jobSystem: async () => { const [m, id] = await finishedProteinJob("prepare"); return m.jobSystem(id); },
     checkQmmm: () => api.checkQmmm({ system: standInSystem(null), setup: { schema_version: 1, system_hash: `sha256:${"0".repeat(64)}`,
       quantum_atoms: [2, 3, 4, 5], charge: 0, multiplicity: 1, movable_atoms: null }, movable_radius_angstrom: null }),
+    periodicResult: async () => { const [m, id] = await finishedPeriodicJob(); return m.periodicResult(id); },
+    checkPeriodic: () => api.checkPeriodic(PERIODIC_INPUT),
+    jobCrystal: async () => { const [m, id] = await finishedPeriodicJob(); return m.jobCrystal(id, "cif"); },
+    jobCurve: async () => { const [m, id] = await finishedPeriodicJob(); return m.jobCurve(id, "bands"); },
     jobFiles: () => api.jobFiles("job-script-scan"),
     jobFile: () => api.jobFile("job-script-scan", "notes/summary.txt"),
     jobScript: () => api.jobScript("job-script-scan"),

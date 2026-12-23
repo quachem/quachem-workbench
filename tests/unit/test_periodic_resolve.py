@@ -1,11 +1,16 @@
 """The [periodic] table and its resolved settings (core/periodic.py)."""
 
+import json
+from pathlib import Path
+
 import pytest
 from periodic_cases import SILICON, cubic, slab
 from pydantic import ValidationError
 
+from qchem_workbench.core.defaults import PERIODIC_DEFAULTS
 from qchem_workbench.core.errors import InputError
-from qchem_workbench.core.periodic import PeriodicRequest, resolve_periodic
+from qchem_workbench.core.gth import BASIS_DISPLAY
+from qchem_workbench.core.periodic import PERIODIC_METHODS, PeriodicRequest, resolve_periodic
 
 
 def resolved(structure=SILICON, **request):
@@ -85,3 +90,15 @@ def test_every_periodic_default_records_a_source():
     r = resolved(task="relax-cell", smearing=True, bands=True, band_gap={})
     every = {**r.settings, **{f"gap.{k}": v for k, v in r.band_gap.items()}}
     assert [k for k, s in every.items() if len(s.source) < 10] == []
+
+
+def test_the_forms_methods_basis_sets_and_defaults_are_the_services():
+    options = json.loads((Path(__file__).parents[2] / "web" / "app" / "src" / "submit"
+                          / "periodicOptions.json").read_text(encoding="utf-8"))
+    assert options["methods"] == [{"name": m.name, "display": m.display, "hybrid": m.hybrid}
+                                  for m in PERIODIC_METHODS.values()]
+    assert options["basisSets"] == [{"name": n, "display": d} for n, d in BASIS_DISPLAY.items()]
+    assert options["defaults"] == {
+        "method": PERIODIC_DEFAULTS["method"].value, "basis": PERIODIC_DEFAULTS["basis"].value,
+        "kpointDensity": PERIODIC_DEFAULTS["kpoint_density_angstrom"].value,
+        "bandGapDensity": PERIODIC_DEFAULTS["band_gap_kpoint_density_angstrom"].value}

@@ -12,7 +12,7 @@ import type {
   AutomationSetupOut, ConnectionOut, ImageBuildIn, ImageStateOut, RemoteConfig, SlurmConfig, UnvalidatedCapability,
   UnvalidatedCheckIn, UnvalidatedCheckOut, ScriptFilesOut, ScriptOut, ScriptResultOut, ScriptTemplateOut,
   EnvironmentOut, EnvironmentSetupOut, JobScriptOut, QmmmResultOut, PreparationResultOut, ProteinSystem, QmmmSetup,
-  QmmmCheckIn, QmmmCheckOut,
+  QmmmCheckIn, QmmmCheckOut, PeriodicCheckIn, PeriodicCheckOut, PeriodicResultOut, PeriodicSummaryOut,
   NmrShiftsMatchOut, NmrAnnotationsOut, NmrAnnotationsIn, NmrReferenceOut, NmrSetAverage, NmrSetAnnotationsOut,
   NmrSetAnnotationsIn, NmrSetIn, NmrSetSubmissionOut,
   BarrierTable, ReactionAnnotationsIn, ReactionAnnotationsOut, TsFromScanIn,
@@ -20,6 +20,7 @@ import type {
 import { CUSTOM_SCRIPT_NOTE, demoFinishedScript, demoRunningScript, type MockScript, readScriptTable, SCRIPT_TEMPLATES,
   scriptFromSubmission, scriptProgress, sha256Hex, standInScriptResult } from "./scripts";
 import { mockUnvalidated, roughElements } from "./unvalidated";
+import { checkPeriodic, periodicComparison, periodicNotes, readPeriodicTable, standInCrystal, standInPeriodicResult, type PeriodicTable } from "./periodic";
 import { checkSetup, METAL_NOTE, QMMM_NOTE, qmmmComparison, readProteinTable, standInPreparationResult, standInQmmmResult, standInSystem,
   type ProteinTable } from "./protein";
 import { nextOpening, parseWindow, windowOpen } from "../../schedule/windows";
@@ -233,6 +234,8 @@ interface MockJob {
   /** A protein preparation or QM/MM job's table, its stand-in result once it finishes, and its system. */
   protein?: { table: ProteinTable; metal: boolean; prepared: boolean;
     result: QmmmResultOut | PreparationResultOut | null; system: ProteinSystem };
+  /** A periodic job's crystal and settings, and its stand-in result once it finishes. */
+  periodic?: { summary: PeriodicSummaryOut; result: PeriodicResultOut | null };
 }
 
 interface MockSet {
@@ -514,6 +517,10 @@ export class MockWorkbench implements WorkbenchApi {
         this.tickProtein(job, now);
         continue;
       }
+      if (job.periodic) {
+        this.tickPeriodic(job, now);
+        continue;
+      }
       const task = o.task;
       if (task === null) continue;
       if (o.state === "submitted" && now - job.phaseSince >= SUBMIT_SECONDS * 1000) {
@@ -729,6 +736,8 @@ export class MockWorkbench implements WorkbenchApi {
   async submit(body: SubmissionIn): Promise<SubmissionOut> {
     this.ready();
     const project = this.findProject(body.project);
+    const periodic = readPeriodicTable(body.input_toml, body.script_files ?? {});
+    if (periodic !== null) return this.submitPeriodic(body, project.project_id, periodic);
     const protein = readProteinTable(body.input_toml);
     if (protein !== null) return this.submitProtein(body, project.project_id, protein);
     const table = readScriptTable(body.input_toml);
@@ -754,6 +763,59 @@ export class MockWorkbench implements WorkbenchApi {
       method: input.method, basis: input.basis, uvVis: input.uvVis, uvVisDisplay: input.uvVisDisplay });
     this.tick();
     return { ...out, jobs: out.jobs.map((j) => structuredClone(this.jobsById.get(j.job_id)!.out)) };
+  }
+
+  /** A [periodic] submission: one job per crystal, or three for an adsorption energy. */
+  private submitPeriodic(body: SubmissionIn, projectId: string, table: PeriodicTable): SubmissionOut {
+    if (!this.targetConfigs.has(body.target ?? "local")) throw new ApiError(404, `there is no compute target named '${body.target}'`);
+    const out = this.create({ project_id: projectId, task: null, route: "interface", actor: null, approval_reasons: [],
+      molecules: table.jobs.map((p) => ({ name: p.name ?? p.reduced_formula, result: "", atoms: p.atoms, unvalidated: periodicNotes })),
+      target: body.target ?? "local", not_before: body.not_before ?? null, after: body.after ?? [], priority: body.priority ?? 0, set_name: body.set_name
+        ?? (table.jobs[0]!.role ? `${table.jobs[0]!.name!.replace(/ with adsorbate$/, "")} adsorption` : table.jobs.length > 1 ? table.jobs[0]!.name : null) });
+    out.jobs.forEach((j, i) => {
+      const job = this.jobsById.get(j.job_id)!;
+      const p = table.jobs[i]!;
+      job.out = { ...job.out, kind: "periodic", periodic: p, method: "pbe-d3bj", basis: "gth-dzvp-molopt-sr", method_display: p.method_display,
+        provisional_defaults: ["periodic.method", "periodic.basis", "periodic.kpoint_density_angstrom"] };
+      job.periodic = { summary: p, result: null };
+      this.emitJob(job.out);
+    });
+    this.tick();
+    return { ...out, jobs: out.jobs.map((j) => structuredClone(this.jobsById.get(j.job_id)!.out)) };
+  }
+
+  /** A periodic job runs like a script job, then finishes with its stand-in result. */
+  private tickPeriodic(job: MockJob, now: number): void {
+    const o = job.out;
+    if (o.state === "submitted" && now - job.phaseSince >= SUBMIT_SECONDS * 1000) {
+      this.moveTo(job, "running", now);
+    } else if (o.state === "running" && now - job.phaseSince >= SCRIPT_RUN_SECONDS * 1000) {
+      job.periodic!.result = standInPeriodicResult(o.job_id, job.periodic!.summary, iso(now), o.target);
+      this.moveTo(job, "finished", now, { outcome: "completed", result_available: true });
+    }
+  }
+
+  async periodicResult(jobId: string): Promise<PeriodicResultOut> {
+    this.ready();
+    const job = this.findJob(jobId);
+    if (!job.periodic) throw new ApiError(409, `job ${jobId} is not a periodic job, so it has no crystal`);
+    if (!job.periodic.result) throw new ApiError(409, `job ${jobId} has no result (it is ${job.out.state})`);
+    return structuredClone(job.periodic.result);
+  }
+
+  async checkPeriodic(body: PeriodicCheckIn): Promise<PeriodicCheckOut> {
+    this.ready();
+    return structuredClone(checkPeriodic(body));
+  }
+
+  async jobCrystal(jobId: string, format: "cif" | "poscar" | "extxyz"): Promise<string> {
+    await this.periodicResult(jobId);
+    return standInCrystal(format);
+  }
+
+  async jobCurve(jobId: string, kind: "bands" | "dos"): Promise<string> {
+    await this.periodicResult(jobId);
+    return standInCrystal(kind);
   }
 
   /** A [prepare] or [qmmm] submission: one job per setup (several make a set), or one preparation. */
@@ -931,7 +993,8 @@ export class MockWorkbench implements WorkbenchApi {
         const filtered = (query.state?.length ?? 0) > 0 || query.q !== undefined;
         entries.push({ kind: "set", job: null, set: {
           set_id: set.set_id, project_id: set.project_id, name: set.name, created_at: set.created_at,
-          route: set.route, actor: set.actor, kind: all.some((j) => j.kind === "script") ? "script" : all.some((j) => j.kind === "qmmm") ? "qmmm" : "calculation",
+          route: set.route, actor: set.actor, kind: all.some((j) => j.kind === "script") ? "script" : all.some((j) => j.kind === "qmmm") ? "qmmm"
+            : all.some((j) => j.kind === "periodic") ? "periodic" : "calculation",
           job_count: all.length, state_counts,
           not_minimum: all.filter((j) => j.state === "finished" && j.outcome === "completed" && j.is_minimum === false).length,
           targets: [...new Set(all.map((j) => j.target))], calculations,
@@ -1350,6 +1413,8 @@ export class MockWorkbench implements WorkbenchApi {
       throw new ApiError(409, `the job set ${set.name} holds script jobs, whose results have no energy comparison`);
     }
     const proteins = set.job_ids.map((id) => this.jobsById.get(id)!);
+    if (proteins.some((j) => j.periodic)) return periodicComparison(proteins.map((j) => ({ name: j.out.name,
+      role: j.periodic?.summary.role ?? null, result: j.periodic?.result ?? null })));
     if (proteins.some((j) => j.out.kind === "qmmm")) return qmmmComparison(proteins.map((j) => ({ name: j.out.name,
       result: j.protein?.result?.kind === "qmmm" ? j.protein.result : null })));
     const results = set.job_ids.map((id) => {
@@ -2142,7 +2207,7 @@ export class MockWorkbench implements WorkbenchApi {
       const own = [...spec.approval_reasons, ...(m.reasons ?? [])];
       const out: JobOut = {
         job_id: this.id("job"), project_id: spec.project_id, project_name: projectName, set_id: setId,
-        set_name: setName, name: m.name, kind: "calculation", script: null,
+        set_name: setName, name: m.name, kind: "calculation", script: null, periodic: null,
         target: spec.target, task: spec.task, method,
         basis: spec.basis ?? (method === "r2scan-3c" ? "def2-mtzvpp" : "def2-tzvp"),
         method_display: methodDisplay(method, spec.basis ?? (method === "r2scan-3c" ? "def2-mtzvpp" : "def2-tzvp")),
@@ -2204,7 +2269,7 @@ export class MockWorkbench implements WorkbenchApi {
       const out: JobOut = {
         job_id: seed.job_id, project_id: seed.project_id, project_name: this.findProject(seed.project_id).name,
         set_id: seed.set_id, set_name: seed.set_id === null ? null : this.setsById.get(seed.set_id)!.name,
-        name: seed.name, kind: "calculation", script: null,
+        name: seed.name, kind: "calculation", script: null, periodic: null,
         target: seed.target, task: seed.task, method: "r2scan-3c", basis: "def2-mtzvpp", method_display: "r2SCAN-3c",
         uv_vis_display: seed.uv_vis_display ?? null,
         route: seed.route, actor: seed.actor, created_at: created, state: seed.state,
@@ -2316,7 +2381,8 @@ export class MockWorkbench implements WorkbenchApi {
     return { set_id: set.set_id, project_id: set.project_id, name: set.name,
       created_at: set.created_at, route: set.route, actor: set.actor,
       kind: set.job_ids.some((id) => this.jobsById.get(id)!.out.kind === "script") ? "script"
-        : set.job_ids.some((id) => this.jobsById.get(id)!.out.kind === "qmmm") ? "qmmm" : "calculation",
+        : set.job_ids.some((id) => this.jobsById.get(id)!.out.kind === "qmmm") ? "qmmm"
+        : set.job_ids.some((id) => this.jobsById.get(id)!.out.kind === "periodic") ? "periodic" : "calculation",
       set_kind: set.set_kind ?? "plain",
       jobs: set.job_ids.map((id) => structuredClone(this.jobsById.get(id)!.out)) };
   }

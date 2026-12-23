@@ -126,3 +126,13 @@ def test_a_written_poscar_marks_the_fixed_atoms():
     lines = write_crystal(fixed, "poscar").splitlines()
     assert lines[7] == "Selective dynamics"
     assert [line[-5:] for line in lines[9:]] == ["T T T", "F F F"]
+
+
+def test_the_example_job_file_relaxes_silicon_with_bands_and_an_hse06_gap():
+    from qchem_workbench.core.inputfile import load_job_input
+
+    [job] = periodic_jobs(load_job_input(Path(__file__).parents[2] / "examples"
+                                         / "silicon.toml"))
+    assert job.structure.content_hash == SILICON.content_hash
+    assert (job.resolved.task, job.resolved.bands, job.resolved.band_gap_method.name) == (
+        "relax-cell", True, "hse06")

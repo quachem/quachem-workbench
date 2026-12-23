@@ -15,7 +15,7 @@ import type {
   ProjectOut, RebuildOut, RegisterIn, ResultOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, UvVisAnnotations, UvVisAnnotationsIn, StartMode, StartModeOut, ServiceOut, SetOut, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, SetPage, Settings, SettingsPatch, SubmissionIn, SubmissionOut, TargetOut,
   ProgressOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn, TargetConfig, UnvalidatedCheckIn, UnvalidatedCheckOut,
   ScriptFilesOut, ScriptOut, ScriptResultOut, ScriptTemplateOut, JobScriptOut,
-  QmmmResultOut, PreparationResultOut, ProteinSystem, QmmmCheckIn, QmmmCheckOut,
+  QmmmResultOut, PreparationResultOut, ProteinSystem, QmmmCheckIn, QmmmCheckOut, PeriodicResultOut, PeriodicCheckIn, PeriodicCheckOut,
   NmrShiftsMatchOut, NmrAnnotationsOut, NmrAnnotationsIn, NmrReferenceOut, NmrSetAverage, NmrSetAnnotationsOut,
   NmrSetAnnotationsIn, NmrSetIn, NmrSetSubmissionOut,
   BarrierTable, ReactionAnnotationsIn, ReactionAnnotationsOut, TsFromScanIn,
@@ -171,7 +171,22 @@ export class HttpWorkbench implements WorkbenchApi {
   checkQmmm(body: QmmmCheckIn): Promise<QmmmCheckOut> {
     return this.call(() => this.client.POST("/api/v1/qmmm/check", { body }));
   }
-  private anyResult(job_id: string): Promise<ResultOut | ScriptResultOut | QmmmResultOut | PreparationResultOut> {
+  async periodicResult(job_id: string): Promise<PeriodicResultOut> {
+    const out = await this.anyResult(job_id);
+    if (out.kind !== "periodic") throw new ApiError(409, `job ${job_id} is not a periodic job`);
+    return out;
+  }
+  checkPeriodic(body: PeriodicCheckIn): Promise<PeriodicCheckOut> {
+    return this.call(() => this.client.POST("/api/v1/periodic/check", { body }));
+  }
+  jobCrystal(job_id: string, format: "cif" | "poscar" | "extxyz"): Promise<string> {
+    return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/crystal", { params: { path: { job_id }, query: { format } }, parseAs: "text" }));
+  }
+  /** The interface writes the IR and UV-Vis files itself (chem/export.ts, chem/uvvisExport.ts); a periodic job's curves come from the service. */
+  jobCurve(job_id: string, kind: "bands" | "dos"): Promise<string> {
+    return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/spectrum", { params: { path: { job_id }, query: { kind, format: "csv" } }, parseAs: "text" }));
+  }
+  private anyResult(job_id: string): Promise<ResultOut | ScriptResultOut | QmmmResultOut | PreparationResultOut | PeriodicResultOut> {
     return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/result", { params: { path: { job_id } } }));
   }
   jobFiles(job_id: string): Promise<ScriptFilesOut> {

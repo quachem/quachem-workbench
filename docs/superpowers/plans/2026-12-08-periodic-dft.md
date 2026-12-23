@@ -14,7 +14,13 @@
 
 A ticked step is done. A step that runs engine tests is ticked only after the tests have passed in the engine image.
 
-On 2026-12-23 the CPU engine tests of a silicon single point ran on a cluster at 1ac4276: 16 passed and 3 failed. A probe explained the failures (`docs/evidence/2026-12-23-periodic-differences`): simple-dftd3's hard pair cutoff, and the plane-wave mesh with the SCF threshold. The three tests now check what the probe supports, and they have not run again. The tests of relaxations, band paths, the band-gap step and the GPU comparison have not run.
+CPU engine tests ran on a cluster on 2026-12-23:
+
+- **Silicon single point, at 1ac4276:** 16 passed and 3 failed. A probe explained the failures (`docs/evidence/2026-12-23-periodic-differences`): simple-dftd3's hard pair cutoff, and the plane-wave mesh with the SCF threshold. The three tests now check what the probe supports, and they have not run again.
+- **Relaxations and band structures, at 2ff02b7:** 6 passed. The four Gaussian density fitting cases (`-k gaussian_fitting`) were left out and have not run.
+- **GPU:** no test has run. The app runs periodic jobs on the CPU and refuses a request for the GPU.
+
+The unit and interface tests of the changed files pass on the developer's computer. The whole host and web suites have not run, so the steps that ask for them are open. The steps that expect a new test to fail first are open where nobody recorded that run. Still to do: the reference files and the GPU tests (Task 11), the validation tiers (Tasks 19 to 22), the benchmarks and the website pages (Task 23).
 
 Where the code differs from the tasks below:
 
@@ -36,6 +42,9 @@ Where the code differs from the tasks below:
 - **Submission (Tasks 5 and 15):** a crystal is always sent as a file or written out in the job input, so the submission has no structure field. `POST /periodic/check` answers what a job input would do, for the New job form and `qcw periodic check`.
 - **Adsorption (Task 14):** `adsorbate_atoms` on one `[[crystal]]` entry gives the three jobs. Each records its role, so a set needs no new kind.
 - **Exports (Task 15):** `qcw jobs export` already writes the ZIP for a paper, which periodic jobs now have too. The structure alone comes from `qcw jobs crystal` and `GET /jobs/{job_id}/crystal`.
+- **`qcw run` (Task 15):** it reports periodic, QM/MM and preparation jobs by their own kind. Before this change it could only describe molecular and script jobs.
+- **Form options (Task 16):** the New job form reads its choices from `web/app/src/submit/periodicOptions.json`, and a unit test compares that file with the service's own lists.
+- **Commits:** Tasks 12 to 18 share a few commits instead of one each.
 - **Files (Tasks 7 to 12):** the runner's modules are a package, `runner/periodic/`, like `runner/qmmm/`.
 
 ## When this plan starts
@@ -94,8 +103,8 @@ Read the merged code first and use its actual names where they differ from this 
 - [x] **Step 3:** Run `bash scripts/engine-tests.sh tests/engine/test_engine_image.py -v`. Expected: FAIL (no module named ase).
 - [x] **Step 4:** Add both packages to the engine requirements, rebuild the lock with hashes, rebuild the image with `python -m uv run qcw engine build`.
 - [ ] **Step 5:** Run the engine image tests. Expected: PASS, and every existing engine test still passes.
-- [ ] **Step 6:** Make the spec edits of design section 13, add every periodic default to `docs/chemist-review.md` with the design's four questions, and add the decision record "Periodic calculations" summarising design decisions 1 to 8 as the developer answered them.
-- [ ] **Step 7:** Commit: "Add ASE and spglib to the engine image, record their licences, and add periodic DFT to the specification".
+- [x] **Step 6:** Make the spec edits of design section 13, add every periodic default to `docs/chemist-review.md` with the design's four questions, and add the decision record "Periodic calculations" summarising design decisions 1 to 8 as the developer answered them.
+- [x] **Step 7:** Commit: "Add ASE and spglib to the engine image, record their licences, and add periodic DFT to the specification".
 
 ### Task 2: The periodic structure record
 
@@ -136,11 +145,11 @@ Read the merged code first and use its actual names where they differ from this 
 - Consumes: `PeriodicStructure` (Task 2); the editor plan's readers (their merged names).
 - Produces: `write_cif(s: PeriodicStructure) -> str` (P1, fractional coordinates to 9 decimals, `_symmetry_space_group_name_H-M 'P 1'`), `write_poscar(s) -> str` (VASP 5 format with element line, `Cartesian`, and `F F F` selective dynamics for fixed atoms), `write_extxyz(s) -> str` (`Lattice="..." Properties=species:S:1:pos:R:3 pbc="T T T"`).
 
-- [ ] **Step 1: Write the failing tests:** `test_silicon_cif_text_matches_the_fixture` (a literal expected string), `test_poscar_marks_fixed_atoms_with_F_F_F`, `test_extxyz_header_lists_the_lattice_and_pbc`, and `test_cif_and_poscar_read_back_to_the_same_content_hash` (through the editor's readers; `xfail` as "When this plan starts" says if they are not merged).
+- [x] **Step 1: Write the failing tests:** `test_silicon_cif_text_matches_the_fixture` (a literal expected string), `test_poscar_marks_fixed_atoms_with_F_F_F`, `test_extxyz_header_lists_the_lattice_and_pbc`, and `test_cif_and_poscar_read_back_to_the_same_content_hash` (through the editor's readers; `xfail` as "When this plan starts" says if they are not merged).
 - [ ] **Step 2:** Run them. Expected: FAIL.
-- [ ] **Step 3:** Implement the three writers.
-- [ ] **Step 4:** Run them. Expected: PASS.
-- [ ] **Step 5:** Commit: "Write crystal structures as P1 CIF, POSCAR and extended XYZ".
+- [x] **Step 3:** Implement the three writers.
+- [x] **Step 4:** Run them. Expected: PASS.
+- [x] **Step 5:** Commit: "Write crystal structures as P1 CIF, POSCAR and extended XYZ".
 
 ### Task 4: The periodic request, methods and resolver
 
@@ -174,11 +183,11 @@ Read the merged code first and use its actual names where they differ from this 
 - Consumes: `PeriodicStructure`, `PeriodicRequest`, `resolve_periodic`.
 - Produces: `JobInput.periodic: PeriodicRequest | None` and `JobInput.crystals: list[CrystalSpec]` (`file` or `lattice` with `atoms`, plus `name` and `fixed_atoms`); `JobBundle.structure: PeriodicStructure | None`, `JobBundle.periodic: ResolvedPeriodic | None`; job kind `"periodic"` in the kind literal; one job per `[[crystal]]`, several making a job set.
 
-- [ ] **Step 1: Write the failing tests:** `test_periodic_table_with_inline_lattice_makes_one_periodic_job`, `test_periodic_and_calculation_tables_together_are_refused`, `test_crystal_without_periodic_table_is_refused`, `test_two_crystals_make_a_job_set`, `test_crystal_file_cif_is_read_through_the_editor_reader` (`xfail` rule as above), `test_bundle_round_trips_a_periodic_job`, `test_index_rebuilt_from_folders_keeps_periodic_kind`.
+- [x] **Step 1: Write the failing tests:** `test_periodic_table_with_inline_lattice_makes_one_periodic_job`, `test_periodic_and_calculation_tables_together_are_refused`, `test_crystal_without_periodic_table_is_refused`, `test_two_crystals_make_a_job_set`, `test_crystal_file_cif_is_read_through_the_editor_reader` (`xfail` rule as above), `test_bundle_round_trips_a_periodic_job`, `test_index_rebuilt_from_folders_keeps_periodic_kind`.
 - [ ] **Step 2:** Run them. Expected: FAIL.
-- [ ] **Step 3:** Implement.
+- [x] **Step 3:** Implement.
 - [ ] **Step 4:** Run the new tests and the whole host suite. Expected: PASS.
-- [ ] **Step 5:** Commit: "Accept periodic jobs from job files and carry them in job records and bundles".
+- [x] **Step 5:** Commit: "Accept periodic jobs from job files and carry them in job records and bundles".
 
 ### Task 6: The periodic result and its provenance
 
@@ -256,7 +265,7 @@ Read the merged code first and use its actual names where they differ from this 
   - `test_space_group_change_adds_a_warning` (a structure with noise of 0.02 Å and `keep_symmetry = false`).
 - [ ] **Step 2:** Run them. Expected: FAIL.
 - [x] **Step 3:** Implement with `BFGS`, `FrechetCellFilter` for `relax-cell` (scalar pressure 0), `FixAtoms`, `FixSymmetry`; convergence when the largest force is below 0.023 eV/Å and the largest stress component below 0.1 GPa (checked by the workbench on the unfiltered atoms after each step, so the criterion does not depend on the filter's scaling).
-- [ ] **Step 4:** Run them. Expected: PASS.
+- [x] **Step 4:** Run them. Expected: PASS.
 - [x] **Step 5:** Commit: "Relax periodic structures through ASE with symmetry and fixed atoms".
 
 ### Task 10: Band edges, density of states, band path and the band-gap step
@@ -305,11 +314,11 @@ Read the merged code first and use its actual names where they differ from this 
 **Interfaces:**
 - Produces: `run_periodic(bundle: JobBundle, output_dir: Path) -> PeriodicResult`, writing `output/result.json` and progress records, with Mulliken charges from `mf.mulliken_pop()` at the final structure; failures keep the last structure, energy and steps; `slab_dipole` check before the SCF for a slab (dipole from the Mulliken charges of a first SCF, provisional).
 
-- [ ] **Step 1: Write the failing tests:** `test_periodic_bundle_for_silicon_writes_a_completed_result_with_band_edges_and_provenance`, `test_failed_relaxation_result_keeps_its_steps`, `test_progress_reports_relaxation_steps`, `test_every_periodic_result_records_pseudopotential_kmesh_pw_mesh_and_density_fitting`.
+- [x] **Step 1: Write the failing tests:** `test_periodic_bundle_for_silicon_writes_a_completed_result_with_band_edges_and_provenance`, `test_failed_relaxation_result_keeps_its_steps`, `test_progress_reports_relaxation_steps`, `test_every_periodic_result_records_pseudopotential_kmesh_pw_mesh_and_density_fitting`.
 - [ ] **Step 2:** Run them. Expected: FAIL.
-- [ ] **Step 3:** Implement.
+- [x] **Step 3:** Implement.
 - [ ] **Step 4:** Run them. Expected: PASS.
-- [ ] **Step 5:** Commit: "Run periodic jobs end to end in the engine and write their results".
+- [x] **Step 5:** Commit: "Run periodic jobs end to end in the engine and write their results".
 
 ### Task 13: Methods paragraph and citations
 
@@ -320,11 +329,11 @@ Read the merged code first and use its actual names where they differ from this 
 **Interfaces:**
 - Produces: `periodic_methods_paragraph(result: PeriodicResult) -> str`; citations for PySCF periodic (Sun et al. 2020; Sun et al. 2017), GPU4PySCF, ASE (Hjorth Larsen et al. 2017), spglib (Togo, Shinohara and Tanaka 2024), PBE, PBEsol, D3(BJ), HSE06 (with the erratum and Krukau et al. 2006), PBE0, GTH (1996, 1998, Krack 2005), MOLOPT (VandeVondele and Hutter 2007), GTH-cc (Ye and Berkelbach 2022), Monkhorst-Pack, Setyawan-Curtarolo.
 
-- [ ] **Step 1: Write the failing tests:** `test_paragraph_for_a_silicon_cell_relaxation_matches_the_fixture` (a literal paragraph naming PBE-D3(BJ), GTH-PBE pseudopotentials, DZVP-MOLOPT-SR, the 7 × 7 × 7 Γ-centred mesh, FFTDF, the thresholds, ASE BFGS with the Fréchet cell filter and the engine versions), `test_paragraph_says_periodic_solid_never_gas_phase`, `test_hybrid_step_sentence_says_pbe_pseudopotentials`.
+- [x] **Step 1: Write the failing tests:** `test_paragraph_for_a_silicon_cell_relaxation_matches_the_fixture` (a literal paragraph naming PBE-D3(BJ), GTH-PBE pseudopotentials, DZVP-MOLOPT-SR, the 7 × 7 × 7 Γ-centred mesh, FFTDF, the thresholds, ASE BFGS with the Fréchet cell filter and the engine versions), `test_paragraph_says_periodic_solid_never_gas_phase`, `test_hybrid_step_sentence_says_pbe_pseudopotentials`.
 - [ ] **Step 2:** Run them. Expected: FAIL.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Run them. Expected: PASS.
-- [ ] **Step 5:** Commit: "Write the methods paragraph and citations for periodic results".
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** Run them. Expected: PASS.
+- [x] **Step 5:** Commit: "Write the methods paragraph and citations for periodic results".
 
 ### Task 14: Polymorph and adsorption job sets
 
@@ -336,11 +345,11 @@ Read the merged code first and use its actual names where they differ from this 
 **Interfaces:**
 - Produces: `polymorph_table(results: list[PeriodicResult]) -> PolymorphTable` (relative kJ/mol per formula unit, lowest 0.0); `adsorption_energy(combined, slab, adsorbate) -> AdsorptionEnergy` (kJ/mol and eV); `comparable(results) -> str | None` (the reason they are not).
 
-- [ ] **Step 1: Write the failing tests** with literal result fixtures: `test_polymorph_energies_per_formula_unit_in_kj_mol` (two cells of SiO₂ with 3 and 6 formula units, energies chosen so the answer is 12.5 kJ/mol), `test_results_with_different_kpoint_density_are_not_compared`, `test_adsorption_energy_is_combined_minus_slab_minus_adsorbate`, `test_gas_phase_molecular_result_in_an_adsorption_set_is_refused`.
+- [x] **Step 1: Write the failing tests** with literal result fixtures: `test_polymorph_energies_per_formula_unit_in_kj_mol` (two cells of SiO₂ with 3 and 6 formula units, energies chosen so the answer is 12.5 kJ/mol), `test_results_with_different_kpoint_density_are_not_compared`, `test_adsorption_energy_is_combined_minus_slab_minus_adsorbate`, `test_gas_phase_molecular_result_in_an_adsorption_set_is_refused`.
 - [ ] **Step 2:** Run them. Expected: FAIL.
-- [ ] **Step 3:** Implement, and have the adsorption set build the adsorbate-in-a-box job from the slab's cell.
-- [ ] **Step 4:** Run them. Expected: PASS.
-- [ ] **Step 5:** Commit: "Compare polymorphs and compute adsorption energies in periodic job sets".
+- [x] **Step 3:** Implement, and have the adsorption set build the adsorbate-in-a-box job from the slab's cell.
+- [x] **Step 4:** Run them. Expected: PASS.
+- [x] **Step 5:** Commit: "Compare polymorphs and compute adsorption energies in periodic job sets".
 
 ### Task 15: HTTP API and command line
 
@@ -351,11 +360,11 @@ Read the merged code first and use its actual names where they differ from this 
 **Interfaces:**
 - Produces: submission accepts `periodic` and `structure: PeriodicStructure`; `PeriodicResultOut` in the result union; `GET /jobs/{id}/export?format=cif|poscar|xyz`; `qcw jobs export --format cif|poscar|xyz`; `qcw jobs spectrum --kind bands|dos --format csv`; `qcw.periodic-result.v1` JSON schema.
 
-- [ ] **Step 1: Write the failing tests:** `test_submit_periodic_job_returns_kind_periodic`, `test_result_route_returns_periodic_result_out_with_labels`, `test_export_cif_of_a_finished_job_matches_write_cif`, `test_cli_jobs_spectrum_bands_writes_csv_with_header_distance_and_band_columns`, `test_periodic_result_json_validates_against_its_schema`.
+- [x] **Step 1: Write the failing tests:** `test_submit_periodic_job_returns_kind_periodic`, `test_result_route_returns_periodic_result_out_with_labels`, `test_export_cif_of_a_finished_job_matches_write_cif`, `test_cli_jobs_spectrum_bands_writes_csv_with_header_distance_and_band_columns`, `test_periodic_result_json_validates_against_its_schema`.
 - [ ] **Step 2:** Run them. Expected: FAIL.
-- [ ] **Step 3:** Implement and regenerate the contract files.
+- [x] **Step 3:** Implement and regenerate the contract files.
 - [ ] **Step 4:** Run the host suite. Expected: PASS.
-- [ ] **Step 5:** Commit: "Serve periodic jobs through the HTTP API and the command line".
+- [x] **Step 5:** Commit: "Serve periodic jobs through the HTTP API and the command line".
 
 ### Task 16: New job form for crystals
 
@@ -367,11 +376,11 @@ Read the merged code first and use its actual names where they differ from this 
 - Consumes: the editor's crystal hand-off (a `PeriodicStructure` in the form state).
 - Produces: the calculation section for crystals (task, method, basis, k-point density with the mesh it gives, smearing, bands, band-gap step, fixed atoms listed).
 
-- [ ] **Step 1: Write the failing test** `submitting a silicon crystal sends task relax-cell, method pbe-d3bj and kpoint_density 25` and `the k-mesh line shows 7 × 7 × 7 for silicon`.
+- [x] **Step 1: Write the failing test** `submitting a silicon crystal sends task relax-cell, method pbe-d3bj and kpoint_density 25` and `the k-mesh line shows 7 × 7 × 7 for silicon`.
 - [ ] **Step 2:** Run `npm test` in `web/app`. Expected: FAIL.
-- [ ] **Step 3:** Implement; layout and wording are checked by eye.
-- [ ] **Step 4:** Run the tests. Expected: PASS.
-- [ ] **Step 5:** Commit: "Offer crystal calculations in the New job form".
+- [x] **Step 3:** Implement; layout and wording are checked by eye.
+- [x] **Step 4:** Run the tests. Expected: PASS.
+- [x] **Step 5:** Commit: "Offer crystal calculations in the New job form".
 
 ### Task 17: Job page for periodic results
 
@@ -383,20 +392,20 @@ Read the merged code first and use its actual names where they differ from this 
 **Interfaces:**
 - Produces: tabs Summary, Structure (the editor's cell view), Bands, Density of states, Relaxation, Provenance.
 
-- [ ] **Step 1: Write the failing tests:** `the bands view places a tick for each special point at its distance`, `the summary shows the label Periodic solid and never gas phase`, `the dos view shifts energies so the valence-band maximum is 0 eV`.
+- [x] **Step 1: Write the failing tests:** `the bands view places a tick for each special point at its distance`, `the summary shows the label Periodic solid and never gas phase`, `the dos view shifts energies so the valence-band maximum is 0 eV`.
 - [ ] **Step 2:** Run them. Expected: FAIL.
-- [ ] **Step 3:** Implement on the chart components the IR and UV-Vis tabs use.
-- [ ] **Step 4:** Run them. Expected: PASS.
-- [ ] **Step 5:** Commit: "Show periodic results: summary, bands, density of states and relaxation".
+- [x] **Step 3:** Implement on the chart components the IR and UV-Vis tabs use.
+- [x] **Step 4:** Run them. Expected: PASS.
+- [x] **Step 5:** Commit: "Show periodic results: summary, bands, density of states and relaxation".
 
 ### Task 18: Invariants
 
 **Files:**
 - Modify: `tests/invariants/test_invariants.py`, `web/app/src/invariants/invariants.test.tsx`
 
-- [ ] **Step 1:** Add the four invariants of design section 12 by their plain-English names, and rename the gas-phase invariant to "Every molecular result exported or shown is labelled as a gas-phase value", each built on fixtures from Tasks 6, 12 and 14.
+- [x] **Step 1:** Add the four invariants of design section 12 by their plain-English names, and rename the gas-phase invariant to "Every molecular result exported or shown is labelled as a gas-phase value", each built on fixtures from Tasks 6, 12 and 14.
 - [ ] **Step 2:** Run `python -m uv run --extra app pytest tests/invariants -v` and `npm test`. Expected: PASS.
-- [ ] **Step 3:** Commit: "Add the invariants for periodic results".
+- [x] **Step 3:** Commit: "Add the invariants for periodic results".
 
 ### Task 19: Validation tier A0 for crystals
 
@@ -455,6 +464,6 @@ Read the merged code first and use its actual names where they differ from this 
 - Modify: `README.md`, `CHANGELOG.md`, `cli/guide.md` (the agent guide), `docs/superpowers/plans/2026-11-23-roadmap.md`
 
 - [ ] **Step 1:** Run silicon (2 atoms), MgO 2 × 2 × 2 conventional (64 atoms), urea (16 atoms) and a 4-layer slab with water (about 40 atoms), single point and `relax-cell` or `relax-atoms`, on the CPU and the RTX 3070; record times and peak memory, and revisit the 200-atom limit and the k-mesh cap with the numbers.
-- [ ] **Step 2:** Write the guide (how to import, relax, read the gap, the strengths and limits of design sections 2 and 10, with every capability tied to its test or benchmark), add a workflow to the agent guide, and add the feature to the README and CHANGELOG.
+- [x] **Step 2:** Write the guide (how to import, relax, read the gap, the strengths and limits of design sections 2 and 10, with every capability tied to its test or benchmark), add a workflow to the agent guide, and add the feature to the README and CHANGELOG.
 - [ ] **Step 3:** Run the host, engine and web suites. Expected: PASS.
 - [ ] **Step 4:** Commit: "Benchmark periodic jobs and document crystals and surfaces". The website's validation and documentation pages are updated in the website repository by a separate pull request.

@@ -46,7 +46,9 @@ const EXPORT_TIMEOUT_MESSAGE = "The 3D editor did not hand the structure over wi
 
 export { editedOrigin, logCommands } from "./editLog";
 
-export function EditorDialog({ open, onUse, onUseAll, onClose }: { open: EditorSessionIn; onUse: (m: EditedStructure) => void;
+export function EditorDialog({ open, onUse, onUseCrystal, onUseAll, onClose }: { open: EditorSessionIn; onUse: (m: EditedStructure) => void;
+  /** Takes a structure with a lattice, which a molecular job cannot run. */
+  onUseCrystal?: (record: StructureRecord, name: string | null) => void;
   /** When given, the dialog offers Use all structures for a scene of several, which hands every structure over. */
   onUseAll?: (structures: SceneStructure[]) => void; onClose: () => void }) {
   const api = useApi();
@@ -156,6 +158,13 @@ export function EditorDialog({ open, onUse, onUseAll, onClose }: { open: EditorS
         setExporting(false);
         setProblem(null);
         onUseAll?.(data.structures);
+      } else if (data.type === "qcw:editor-use-crystal") {
+        if (!exportPending.current) return;
+        exportPending.current = false;
+        stopExportTimer();
+        setExporting(false);
+        setProblem(onUseCrystal ? null : "This structure is a crystal. Open it from New job under Crystal or slab to compute it.");
+        onUseCrystal?.(data.record, data.name);
       } else if (data.type === "qcw:editor-error") {
         exportPending.current = false;
         stopExportTimer();
@@ -173,7 +182,7 @@ export function EditorDialog({ open, onUse, onUseAll, onClose }: { open: EditorS
     };
     window.addEventListener("message", listen);
     return () => window.removeEventListener("message", listen);
-  }, [onUse, onUseAll]);
+  }, [onUse, onUseCrystal, onUseAll]);
   useEffect(() => {
     loadTimer.current = setTimeout(() => {
       loadTimer.current = null;

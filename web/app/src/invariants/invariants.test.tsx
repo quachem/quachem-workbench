@@ -132,7 +132,7 @@ describe("invariants", () => {
     expect(client.getQueryData(["job", "job-tonight"])).toEqual(fresh);
   });
 
-  it("Every result shown or exported is labelled as a gas-phase value", () => {
+  it("Every molecular result shown or exported is labelled as a gas-phase value", () => {
     for (const [id, out] of Object.entries(RESULTS)) {
       if (out.summary.status === "completed") expect(resultSummaryText(job(id), out), id).toContain(GAS_PHASE);
     }

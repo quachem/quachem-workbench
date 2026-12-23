@@ -14,7 +14,7 @@ import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from "r
 import { createRoot } from "react-dom/client";
 import "../styles/tokens.css";
 import "./editorPage.css";
-import { isEditorExportMessage, isEditorOpenMessage, type EditorMessage } from "./protocol";
+import { isEditorExportMessage, isEditorOpenMessage, type EditorMessage, type StructureRecord } from "./protocol";
 import { editorTransport, signedIn } from "./transport";
 
 const framed = window.parent !== window;
@@ -60,6 +60,12 @@ function EditorPage() {
     try {
       const exported = await client.exportSession(current.session_id);
       const active = exported.structures[exported.active];
+      if (active?.lattice) {
+        // A crystal goes to a periodic job as its record, which keeps the lattice and the groups.
+        const file = await client.writeFile(current.session_id, "json");
+        post({ type: "qcw:editor-use-crystal", record: JSON.parse(file.text) as StructureRecord, name: active.name ?? null });
+        return;
+      }
       if (exported.molecule === null || exported.xyz === null) {
         const why = active && active.v1_issues.length > 0 ? active.v1_issues.join("; ") : "the structure has no atoms";
         post({ type: "qcw:editor-error", message: `The workbench cannot use this structure in a job: ${why}.` });

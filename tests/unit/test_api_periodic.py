@@ -211,3 +211,34 @@ def test_qcw_writes_the_poscar_and_the_bands_of_a_periodic_job(finished, monkeyp
     assert out.exit_code == 0, out.output
     assert target.read_text("utf-8") == write_crystal(SILICON, "poscar")
     assert "distance,label,band_1" in run("jobs", "spectrum", job_id, "--kind", "bands").stdout
+
+
+def test_qcw_run_prints_a_periodic_result_and_never_calls_it_a_gas_phase_value(
+        api_env, monkeypatch, tmp_path):
+    from qchem_workbench.cli.documents import document
+    from qchem_workbench.cli.job_cmds import run_entry
+    from qchem_workbench.cli.main import _print_job
+
+    job_id = submit(api_env)["jobs"][0]["job_id"]
+    finish(api_env, job_id, periodic_result())
+
+    class Client:
+        def get(self, path):
+            return get(api_env, path.lstrip("/")).json()
+
+    entry = run_entry(Client(), Client().get(f"/jobs/{job_id}"))
+    assert (entry["kind"], entry["phase"], entry["status"]) == ("periodic", None, "completed")
+    assert entry["energy_hartree"] == -7.84
+    assert "Periodic solid" in entry["summary_lines"]
+    document("qcw.run.v1", jobs=[entry])
+    _print_job(entry)  # it reads no molecular summary
+
+
+def test_an_adsorption_set_is_named_after_its_slab(api_env):
+    lattice = [*BN_LAYER.lattice_vectors_angstrom[:2], (0, 0, 20)]
+    atoms = [("B", *BN_LAYER.coordinates_angstrom[0]), ("N", *BN_LAYER.coordinates_angstrom[1]),
+             ("He", 0.0, 1.4, 9.0)]
+    toml = ('[periodic]\n[[crystal]]\nname = "BN"\nslab = true\nadsorbate_atoms = [2]\n'
+            f"lattice = {json.dumps(lattice)}\natoms = {json.dumps(atoms)}\n")
+    set_id = submit(api_env, toml, script_files={})["set_id"]
+    assert get(api_env, f"sets/{set_id}").json()["name"] == "BN adsorption"

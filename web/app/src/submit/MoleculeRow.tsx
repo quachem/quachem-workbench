@@ -6,15 +6,17 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Textarea } from "@/components/ui/textarea";
+import type { StructureRecord } from "../api/types";
 import { Marking } from "../ui/Badges";
 import { withKind, withTypedName, withTypedText, type DraftMolecule } from "./draft";
 import { MoleculeSources, type LookupRequest } from "./MoleculeSources";
 import { SmilesField } from "./SmilesField";
 
-export function MoleculeRow({ m, index, onChange, onRemove, onReplace, problem, noticeId }: { m: DraftMolecule; index: number;
+export function MoleculeRow({ m, index, onChange, onRemove, onReplace, onCrystal, problem, noticeId }: { m: DraftMolecule; index: number;
   /** The id of the PubChem notice the form shows once above its molecules. */
   noticeId?: string;
   onChange: (m: DraftMolecule) => void; onRemove?: () => void; onReplace: (molecules: DraftMolecule[]) => void;
+  onCrystal?: (record: StructureRecord, name: string | null) => void;
   /** The service's reason for refusing this molecule when the job was submitted. */
   problem?: string }) {
   const noteId = useId();
@@ -41,7 +43,7 @@ export function MoleculeRow({ m, index, onChange, onRemove, onReplace, problem, 
         </>
       )}
       {problem && <Marking as="p" tone="error" role="alert">{problem}</Marking>}
-      <MoleculeSources m={m} position={index + 1} onChange={onChange} onReplace={onReplace} lookupRequest={lookup} noticeId={noticeId} />
+      <MoleculeSources m={m} position={index + 1} onChange={onChange} onReplace={onReplace} onCrystal={onCrystal} lookupRequest={lookup} noticeId={noticeId} />
       <Field label="Charge (optional)">
         <Input value={m.charge} onChange={(e) => onChange({ ...m, charge: e.target.value })} inputMode="numeric" className="w-24" /></Field>
       <Hint>Version 1 runs closed-shell molecules only (spin multiplicity 1).</Hint>

@@ -1,0 +1,66 @@
+# Crystals and surfaces
+
+A periodic job computes a crystal, or a slab with vacuum along c, with DFT in a Gaussian basis: its energy, band gap and density of states, relaxed atoms or cell, band structure and, if you ask, an HSE06 or PBE0 band gap. Periodic DFT is unvalidated: every job and result carries "Periodic DFT is unvalidated. Please check your work."
+
+## Starting a job
+
+In the interface, choose New job, Crystal or slab. Choose CIF, POSCAR or extended XYZ files, or build the crystal in the 3D editor. The form shows the cell and the k-mesh as the service reads them, and says why a crystal cannot run. A crystal opened under Molecules goes to this form when you choose Use this structure in the editor, and "Edit as a new crystal" on a result does the same.
+
+From the command line:
+
+```toml
+[periodic]
+task = "relax-cell"            # single-point (the default), relax-atoms or relax-cell
+method = "pbe-d3bj"            # default; or pbe, pbesol, pbesol-d3bj
+basis = "gth-dzvp-molopt-sr"   # default
+kpoint_density = 25            # Å, the default; or kmesh = [6, 6, 6]
+bands = true                   # the band structure along the standard path
+smearing = false               # true for a metal
+
+[periodic.band_gap]            # optional: a hybrid calculation at the final structure
+method = "hse06"               # default; or pbe0
+
+[[crystal]]
+file = "quartz.cif"            # or POSCAR, .vasp, .extxyz, .json
+# slab = true                  # a slab with its vacuum along c
+# fixed_atoms = [0, 1]         # 0-based, for relax-atoms
+```
+
+`qcw periodic check job.toml` prints the cell and the k-mesh without submitting, and `qcw run job.toml` runs the job. `examples/silicon.toml` writes the lattice and atoms in the job file. `device`, `scf_conv_tol`, `scf_max_cycle`, `smearing_width_ev`, `relax_max_steps`, `force_threshold_ev_per_angstrom`, `stress_threshold_gpa` and `keep_symmetry` are optional.
+
+The target needs the cpu-full or gpu-full engine image. A cluster's own environment needs PySCF 2.15 or later, ASE and spglib.
+
+## Reading the result
+
+The job page has tabs for the summary, the structure with its unit cell, the bands, the density of states, the relaxation, the exports and the provenance. `qcw jobs result` prints the summary, `qcw jobs crystal ID --format cif` writes the final structure (or `poscar`, `extxyz`), and `qcw jobs spectrum ID --kind bands` or `--kind dos` writes a curve as CSV.
+
+- The band gap is the Kohn-Sham gap between the levels on the k-mesh. PBE gaps underestimate measured gaps, and the hybrid step gives a closer estimate.
+- With smearing, the energy is the free energy E − TS.
+- Mulliken charges carry noise of up to about 3e-5 e at the default settings.
+
+## Comparing energies
+
+- **Polymorphs:** several `[[crystal]]` entries make a job set, and its page lists the energies per formula unit relative to the lowest.
+- **Adsorption:** `adsorbate_atoms = [8, 9, 10]` on one slab gives three jobs with the same settings: the slab with its adsorbate, the slab alone, and the adsorbate alone in the same cell. The set's page shows the adsorption energy. In the 3D editor, groups named `fixed` and `adsorbate` fill the form's fields.
+
+The workbench compares energies only when the method, basis set, pseudopotential, k-point density and smearing are the same.
+
+## Where this kind of calculation is strong and weak
+
+A Gaussian basis suits molecular crystals, insulators, semiconductors and slabs, because localised functions describe them compactly and cost little in the vacuum. It suits metals and large dense cells less well than a plane-wave code: metals need dense k-meshes, and diffuse functions become nearly linearly dependent in close-packed solids. Lattice constants and gaps differ slightly from plane-wave results with the same functional.
+
+## Limits
+
+- Cells of at most 200 atoms, neutral, with an even number of electrons and no unpaired spins. A primitive cell with an odd number, such as aluminium's, needs a larger cell.
+- Elements with a GTH pseudopotential and a basis set. PBEsol uses the PBE pseudopotentials, because the engine has a PBEsol one for boron only.
+- A metal needs smearing; without it the job fails and says so. Metals are unvalidated.
+- Hybrid functionals compute a band gap and never relax a structure.
+- `relax-cell` takes no slab and no fixed atoms. A slab with a large dipole across its vacuum is refused, because there is no dipole correction yet.
+- Periodic jobs run on the CPU. The GPU path is built and stays off until its comparison with the CPU has passed.
+- No phonons, elastic constants, spin polarisation, charged cells, spin-orbit coupling or DFT+U.
+
+## What has been tested
+
+The engine tests ran on the CPU with small cells and basis sets: silicon's energy and gap against a direct PySCF call and an earlier probe, forces and stress against finite differences, a metal with and without smearing, silicon relaxed in its cell and with one atom fixed, a band path with an HSE06 gap, and a boron nitride layer (`tests/engine/test_engine_periodic_*.py`). None of this compares results with experiment.
+
+Time: silicon on a 3 × 3 × 3 k-mesh took 208 s for the energy, forces and stress on 8 CPU threads. Scaled linearly, one step on the default 7 × 7 × 7 mesh takes about 44 minutes. That is an estimate. Lower `kpoint_density` for a first look.

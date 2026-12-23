@@ -14,6 +14,8 @@
 //   the structure the log starts from (a molecule record with its bonds, and its charge, as the
 //   service exported them) when the interface sends "qcw:editor-export" because the researcher
 //   chose Use this structure in the dialog, and "qcw:editor-error" when it cannot.
+// - the editor sends "qcw:editor-use-crystal" in place of "qcw:editor-use" when the structure has a
+//   lattice, with its record (lattice, periodic directions and named groups), for a periodic job.
 // The editor page takes a message only from its parent window with the page's own origin, and the
 // interface takes one only from the frame's window with the same origin.
 import type { ExportOut } from "@qcw/editor";
@@ -33,6 +35,7 @@ export type EditorMessage =
   | { type: "qcw:editor-session"; session_id: string }
   | { type: "qcw:editor-use"; molecule: Molecule; xyz: string; log: string; name: string | null; start: StructureRecord; start_charge: number;
       has_metal?: boolean }
+  | { type: "qcw:editor-use-crystal"; record: StructureRecord; name: string | null }
   | { type: "qcw:editor-scene"; count: number }
   | { type: "qcw:editor-use-all"; structures: SceneStructure[] }
   | { type: "qcw:editor-error"; message: string };
@@ -62,6 +65,8 @@ export function isEditorMessage(data: unknown): data is EditorMessage {
       return typeof d.molecule === "object" && d.molecule !== null && typeof d.xyz === "string"
         && typeof d.log === "string" && (d.name === null || typeof d.name === "string")
         && isRecord(d.start) && Number.isInteger(d.start_charge);
+    case "qcw:editor-use-crystal":
+      return isRecord(d.record) && Array.isArray((d.record as Loose & object).lattice) && (d.name === null || typeof d.name === "string");
     case "qcw:editor-error":
       return typeof d.message === "string";
     case "qcw:editor-scene":

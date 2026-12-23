@@ -445,21 +445,44 @@ def _script_entry(entry: dict[str, Any], body: dict) -> dict[str, Any]:
     return entry
 
 
+def _own_kind_entry(entry: dict[str, Any], body: dict) -> dict[str, Any]:
+    """The entry of a finished periodic, QM/MM or preparation job."""
+    result, energy, methods = body["result"], None, None
+    if body["kind"] == "periodic":
+        lines = periodic_lines(body)
+        energy, methods = result["energy_hartree"], body["methods_paragraph"]
+    elif body["kind"] == "qmmm":
+        methods = qmmm_methods_paragraph(QmmmResult.model_validate(result))
+        lines = qmmm_result_lines(body, methods)
+        energy = (result["energies"] or {}).get("total_hartree")
+    else:
+        lines = preparation_result_lines(body)
+    entry.update(status=result["status"], energy_hartree=energy, is_minimum=None,
+                 imaginary_count=None, warnings=list(result["warnings"]),
+                 device=result["provenance"].get("device"), thermochemistry=None,
+                 failure=result["failure"], methods_paragraph=methods,
+                 citations=body.get("citations", []), stand_in=False, summary_lines=lines)
+    return entry
+
+
 def run_entry(client: ServiceClient, job: dict) -> dict:
     """One qcw.run.v1 entry, with the same fields as Plan 1's; a script job's entry has kind
-    "script", no phase, and its reports in "script"."""
-    is_script = job.get("kind") == "script"
+    "script", no phase, and its reports in "script", and a periodic, QM/MM or preparation job's
+    has its kind, no phase and its result in "summary_lines"."""
+    kind = job.get("kind", "calculation")
     entry: dict[str, Any] = {"job_id": job["job_id"], "molecule": job["name"],
                              "directory": job["bundle_dir"],
-                             "phase": None if is_script else "gas",
+                             "phase": "gas" if kind == "calculation" else None,
                              "provisional_defaults": job["provisional_defaults"]}
-    if is_script:
-        entry["kind"] = "script"
+    if kind != "calculation":
+        entry["kind"] = kind
     if job["state"] == "finished":
         try:
             body = client.get(_url("jobs", job["job_id"], "result"))
             if body.get("kind") == "script":
                 return _script_entry(entry, body)
+            if kind != "calculation":
+                return _own_kind_entry(entry, body)
             entry.update(body["summary"])
             return entry
         except ApiError as exc:
@@ -892,9 +915,7 @@ def result(job_id: Annotated[str, typer.Argument(help="Job ID")],
              lambda: [typer.echo(line) for line in preparation_result_lines(body)])
         return
     if body.get("kind") == "periodic":
-        found = PeriodicResult.model_validate(body["result"])
-        lines = [f"job {job_id}", *(f"  {line}" for line in dict.fromkeys(
-            [*body["unvalidated_notes"], *periodic_summary_lines(found)]))]
+        lines = [f"job {job_id}", *(f"  {line}" for line in periodic_lines(body))]
         if body["methods_paragraph"]:
             lines.append(body["methods_paragraph"])
         emit(document("qcw.periodic-result.v1", **body), as_json,
@@ -929,6 +950,13 @@ def result(job_id: Annotated[str, typer.Argument(help="Job ID")],
             typer.echo(f"  Warning: {problem}")
     emit(document("qcw.result.v1", **body, annotations=annotations,
                   annotations_problem=problem), as_json, text)
+
+
+def periodic_lines(body: dict) -> list[str]:
+    """A periodic job's result as `qcw jobs result` prints it, each line once: its notes, then
+    its summary (core/periodic_summary.py)."""
+    found = PeriodicResult.model_validate(body["result"])
+    return list(dict.fromkeys([*body["unvalidated_notes"], *periodic_summary_lines(found)]))
 
 
 def preparation_result_lines(body: dict) -> list[str]:

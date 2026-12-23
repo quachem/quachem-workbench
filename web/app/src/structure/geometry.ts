@@ -25,6 +25,17 @@ export function guessBonds(elements: readonly string[], xyz: readonly Vec3[]): [
   return out;
 }
 
+/** The unit cell's twelve edges, as pairs of the corners withCell adds. */
+export const CELL_EDGES: readonly (readonly [number, number])[] = [[0, 1], [0, 2], [0, 4], [1, 3], [1, 5], [2, 3], [2, 6], [3, 7], [4, 5], [4, 6], [5, 7], [6, 7]];
+
+/** The atoms followed by the eight corners of the unit cell, corner n at a·bit0 + b·bit1 + c·bit2. */
+export function withCell(xyz: readonly Vec3[], lattice?: readonly (readonly number[])[] | null): readonly Vec3[] {
+  if (!lattice) return xyz;
+  const corners = Array.from({ length: 8 }, (_, n) => [0, 1, 2].map((k) =>
+    lattice.reduce((sum, v, axis) => sum + ((n >> axis) & 1) * v[k]!, 0)) as unknown as Vec3);
+  return [...xyz, ...corners];
+}
+
 /** Rotate points about the view's y axis by `yaw` and then its x axis by `pitch` (radians),
  * about their centroid. */
 export function rotate(xyz: readonly Vec3[], yaw: number, pitch: number): Vec3[] {

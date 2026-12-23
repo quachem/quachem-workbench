@@ -25,6 +25,11 @@ Each release has one entry, newest first, written from its GitHub release notes.
 - The viewer draws atoms and bonds as instanced meshes and sends only changed structures, for structures up to the editor's 20,000 atoms. The editor's scale on large structures has not been measured yet.
 - The app fits a phone-width screen. Below 768 px a Sections button opens the section list, the header shows the worst connection state with a count of the others, and the result and set tables scroll sideways inside their own box, so the page keeps the window's width. Tests: `web/app/src/app/Layout.test.tsx`, `web/app/e2e/narrow.spec.ts`.
 - An arm64 gpu engine image for NVIDIA GH200 nodes. The image builds GPU4PySCF 1.9.2 and the patched Libxc from source for compute capability 9.0, with the same pinned sources and patches as amd64, and the workbench chooses it for an arm64 target with NVIDIA GPUs. CI builds it on GitHub's arm64 runner and checks it without a GPU, including that Libxc never calls `cudaMallocManaged`. Tests: `tests/engine/test_engine_image.py`, `tests/unit/test_elf_calls.py`, `tests/unit/test_gpuprobe.py`.
+- Periodic DFT for crystals and slabs. A `[periodic]` job computes the energy, band gap and density of states, relaxes the atoms or the cell with ASE, draws the band structure, and can add an HSE06 or PBE0 band gap. The default is PBE-D3(BJ) with GTH pseudopotentials (provisional). Tests, on the CPU: `tests/engine/test_engine_periodic_scf.py`, `test_engine_periodic_forces.py`, `test_engine_periodic_relax.py`, `test_engine_periodic_bands.py`.
+- Job sets compare polymorphs per formula unit, and one slab with `adsorbate_atoms` gives an adsorption energy. Tests: `tests/unit/test_periodic_sets.py`, `tests/unit/test_api_periodic.py`.
+- The interface: New job has a form for crystals and slabs, which shows the cell and the k-mesh; a crystal in the 3D editor opens in that form; and the job page has tabs for the structure with its cell, the bands, the density of states and the relaxation. Tests: `web/app/src/results/PeriodicResultView.test.tsx`, `web/app/e2e/editor.spec.ts`.
+- Commands: `qcw periodic check`, `qcw jobs crystal`, and `qcw jobs spectrum --kind bands` or `dos`. Guide: `docs/guides/crystals.md`. Example: `examples/silicon.toml`.
+- A project's archive with QM/MM results now writes their methods paragraphs in METHODS.md. Test for periodic results: `tests/unit/test_api_periodic.py`.
 
 ### Behaviour changes
 
@@ -35,6 +40,7 @@ Each release has one entry, newest first, written from its GitHub release notes.
 - The arm64 gpu image has not run a GPU job on a GH200 yet, so GH200 results are unvalidated. Please check your work. On arm64, a GPU below compute capability 9.0 runs jobs on the CPU.
 - NMR shifts are unvalidated. The NMR validation tiers beyond the GPU-against-CPU check are planned.
 - Protonation, quantum-region cuts, cluster models, space groups and slabs in the editor are unvalidated. Please check your work. Building a sketched ligand into an open protein scene is planned.
+- Periodic DFT is unvalidated. Please check your work. Its GPU path is off until the comparison with the CPU passes, and one relaxation step of silicon on the default k-mesh takes an estimated 44 minutes on 8 CPU threads.
 - Transition-state searches, relaxed scans and barriers are unvalidated; the barrier validation tiers are planned. Interpolation between a reactant and a product is not offered, because geomeTRIC's nudged elastic band did not converge in our test (`docs/evidence/2026-11-28-ts-probe`). Open-shell transition states are not supported.
 
 ## 0.8.0 (early preview)

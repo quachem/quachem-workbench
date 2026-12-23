@@ -62,3 +62,26 @@ test("open and close the 3D editor 33 times in a row without a 503 from the serv
   expect(refused).toEqual([]);
   await expect.poll(() => closed).toBeGreaterThanOrEqual(33);
 });
+
+test("open a CIF file in the 3D editor, fix an atom, and hand the crystal to the form for crystals", async ({ page }) => {
+  const cif = ["data_silicon", "_cell_length_a 5.431", "_cell_length_b 5.431", "_cell_length_c 5.431", "_cell_angle_alpha 90", "_cell_angle_beta 90",
+    "_cell_angle_gamma 90", "_symmetry_space_group_name_H-M 'F d -3 m :1'", "loop_", "_atom_site_label", "_atom_site_type_symbol", "_atom_site_fract_x",
+    "_atom_site_fract_y", "_atom_site_fract_z", "Si1 Si 0 0 0", ""].join("\n");
+  await page.goto(signInLink("/#/submit"));
+  await page.getByLabel(/Read a structure file/).setInputFiles({ name: "silicon.cif", mimeType: "text/plain", buffer: Buffer.from(cif) });
+  const editor = page.frameLocator("iframe[title='3D editor']");
+  await expect(editor.getByTestId("status")).toContainText("8 atoms", { timeout: 60_000 });
+  const line = editor.getByTestId("command-input");
+  for (const command of ["primitive", "group fixed, 1"]) {
+    await line.fill(command);
+    await line.press("Enter");
+  }
+  await expect(editor.getByTestId("status")).toContainText("2 atoms");
+  await page.getByRole("dialog", { name: "Edit in 3D" }).getByRole("button", { name: "Use this structure" }).click();
+  await expect(page.getByRole("heading", { name: "Crystals and slabs" })).toBeVisible();
+  // The service read the structure: the k-mesh is its own.
+  await expect(page.getByTestId("kmesh")).toHaveText("k-mesh: 7 × 7 × 7");
+  await page.getByText("Relax the atoms", { exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "Fixed atoms" })).toHaveValue("1");
+  await expect(page.getByTestId("periodic-job")).toContainText("Crystal of 2 atoms (Si2), 1 fixed");
+});

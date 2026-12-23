@@ -21,6 +21,7 @@ import { ScanView } from "../results/ScanView";
 
 // The NMR view loads with its tab, so a job page without shifts does not carry it (NMR plan, interface budget).
 const NmrView = lazy(() => import("../results/NmrView").then((m) => ({ default: m.NmrView })));
+const PeriodicResultView = lazy(() => import("../results/PeriodicResultView").then((m) => ({ default: m.PeriodicResultView })));
 import { ScriptResultView, TrustLabel } from "../results/ScriptResultView";
 import { PreparationResultView, QmmmResultView } from "../results/ProteinResultViews";
 import { ScriptReview } from "../ui/ScriptReview";
@@ -117,6 +118,8 @@ export function JobScreen({ jobId }: { jobId: string }) {
     enabled: j?.state === "finished" && j.result_available && j.kind === "qmmm" });
   const preparation = useQuery({ queryKey: ["result", jobId, "prepare-protein"], queryFn: () => api.preparationResult(jobId),
     enabled: j?.state === "finished" && j.result_available && j.kind === "prepare-protein" });
+  const periodicResult = useQuery({ queryKey: ["result", jobId, "periodic"], queryFn: () => api.periodicResult(jobId),
+    enabled: j?.state === "finished" && j.result_available && j.kind === "periodic" });
   // A transition state in a reaction set has its IRC ends compared on the set's page.
   const set = useQuery({ queryKey: ["set", j?.set_id], queryFn: () => api.set(j!.set_id!),
     enabled: !!j?.set_id && j.task === "ts" });
@@ -200,6 +203,8 @@ export function JobScreen({ jobId }: { jobId: string }) {
       </Panel>
       {isScript && !scriptApproval && <ScriptResultView job={j} out={scriptOut} labelled={false} />}
       {j.kind === "qmmm" && <QmmmResultView job={j} out={qmmmResult.data} />}
+      {j.kind === "periodic" && periodicResult.data && <Suspense fallback={<p>Loading the result…</p>}>
+        <PeriodicResultView job={j} out={periodicResult.data} labels={labels} /></Suspense>}
       {j.kind === "prepare-protein" && <PreparationResultView job={j} out={preparation.data} />}
       {out && (
         <div>
@@ -220,7 +225,7 @@ export function JobScreen({ jobId }: { jobId: string }) {
           </Panel>
         </div>
       )}
-      <ErrorNote error={result.error ?? scriptResult.error ?? qmmmResult.error ?? preparation.error} />
+      <ErrorNote error={result.error ?? scriptResult.error ?? qmmmResult.error ?? preparation.error ?? periodicResult.error} />
     </>
   );
 }

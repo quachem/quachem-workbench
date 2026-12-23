@@ -296,7 +296,7 @@
     },
     "RunEntry": {
       "additionalProperties": false,
-      "description": "One job of `qcw run`. \"waiting\" marks a job still queued or running when the command\nstopped (a timeout), and \"awaiting_approval\" one that waits for the researcher's approval\nin the workbench window when the command stopped. A script job has kind \"script\", no phase\nand no calculation values; its reported values are in script.",
+      "description": "One job of `qcw run`. \"waiting\" marks a job still queued or running when the command\nstopped (a timeout), and \"awaiting_approval\" one that waits for the researcher's approval\nin the workbench window when the command stopped. A script job has kind \"script\", no phase\nand no calculation values; its reported values are in script. A periodic, QM/MM or protein\npreparation job has its own kind, no phase and its result in summary_lines, the lines that\n`qcw jobs result` prints; `qcw jobs result JOB_ID --json` gives the result in full.",
       "properties": {
         "citations": {
           "items": {
@@ -399,7 +399,10 @@
           "default": "calculation",
           "enum": [
             "calculation",
-            "script"
+            "script",
+            "qmmm",
+            "prepare-protein",
+            "periodic"
           ],
           "title": "Kind",
           "type": "string"
@@ -482,6 +485,13 @@
           ],
           "title": "Status",
           "type": "string"
+        },
+        "summary_lines": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Summary Lines",
+          "type": "array"
         },
         "thermochemistry": {
           "anyOf": [

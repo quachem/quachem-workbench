@@ -18,6 +18,7 @@ from ..api.models import (
     AutomationSetupOut,
     ComparisonOut,
     JobEntry,
+    JobKind,
     JobOut,
     JobScriptOut,
     OutputFileOut,
@@ -82,12 +83,14 @@ class RunEntry(BaseModel):
     """One job of `qcw run`. "waiting" marks a job still queued or running when the command
     stopped (a timeout), and "awaiting_approval" one that waits for the researcher's approval
     in the workbench window when the command stopped. A script job has kind "script", no phase
-    and no calculation values; its reported values are in script."""
+    and no calculation values; its reported values are in script. A periodic, QM/MM or protein
+    preparation job has its own kind, no phase and its result in summary_lines, the lines that
+    `qcw jobs result` prints; `qcw jobs result JOB_ID --json` gives the result in full."""
 
     model_config = ConfigDict(extra="forbid")
 
     job_id: str
-    kind: Literal["calculation", "script"] = "calculation"
+    kind: JobKind = "calculation"
     molecule: str | None
     directory: str
     phase: Literal["gas"] | None
@@ -107,6 +110,7 @@ class RunEntry(BaseModel):
     ground_state_kept: bool = False  # a property step failed after the ground-state task finished
     failed_step: Literal["UV-Vis", "NMR"] | None = None  # that step, when ground_state_kept
     script: RunScript | None = None  # a script job's reported values; null for a calculation
+    summary_lines: list[str] = Field(default_factory=list)
 
 
 class ApprovalWait(BaseModel):

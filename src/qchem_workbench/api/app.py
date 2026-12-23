@@ -905,7 +905,9 @@ def submit(body: SubmissionIn, ctx: Ctx, who: Who) -> SubmissionOut:
         return _submit(ctx, who, project_id=project.record.project_id, calculation=None,
                        molecules=[None] * len(jobs), target=body.target,
                        not_before=body.not_before, after=body.after, priority=body.priority,
-                       set_name=body.set_name, periodic=jobs,
+                       set_name=body.set_name or (
+                           f"{jobs[0].structure.name.removesuffix(' with adsorbate')} adsorption"
+                           if jobs[0].role is not None else None), periodic=jobs,
                        names=[p.structure.name or p.structure.reduced_formula for p in jobs])
     if job.prepare is not None:
         data = prepare_payload(job)
