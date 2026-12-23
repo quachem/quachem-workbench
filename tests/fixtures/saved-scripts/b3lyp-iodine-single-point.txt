@@ -29,6 +29,7 @@ def make_scf(atoms):
         basis="def2-TZVP",  # basis set; the workbench's default
         ecp={"I": "def2-tzvp"},  # effective core potentials, from the basis set's definition
         verbose=4,  # print each SCF cycle, as the job's log does
+        dump_input=False,  # leave this file's own text out of the log
     )
     mf = dft.RKS(mol, xc="b3lyp-d3bj")  # B3LYP-D3(BJ) with its dispersion correction
     # No density fitting: exact Coulomb and exchange integrals, the workbench's choice for this

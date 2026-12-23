@@ -75,7 +75,8 @@ def molecule_lines(script: Script, molecule: Molecule, basis: ResolvedSetting | 
         else:
             lines += comment("The basis set defines no effective core potential for these "
                              "elements.", 8)
-    return [*lines, "        verbose=4,  # print each SCF cycle, as the job's log does", "    )"]
+    return [*lines, "        verbose=4,  # print each SCF cycle, as the job's log does",
+            "        dump_input=False,  # leave this file's own text out of the log", "    )"]
 
 
 def scf_lines(kind: str, xc: str | None, device: str, script: Script, *,
@@ -189,33 +190,48 @@ def write_structure(script: Script, molecule: Molecule) -> None:
     script.section("The structure the job started from, in angstrom", f"atoms = [\n{rows}\n]")
 
 
-def convergence_lines(resolved: ResolvedSetting, indent: int) -> list[str]:
-    """geomeTRIC's five thresholds as keyword arguments."""
+def _convergence(resolved: ResolvedSetting) -> str:
+    """geomeTRIC's five thresholds as a dict."""
     meaning = {"convergence_energy": "energy change, hartree",
                "convergence_grms": "RMS gradient, hartree/bohr",
                "convergence_gmax": "largest gradient, hartree/bohr",
                "convergence_drms": "RMS displacement, angstrom",
                "convergence_dmax": "largest displacement, angstrom"}
-    return [line for key, value in resolved.value.items()
-            for line in setting(f"{key}={literal(value)},", resolved, meaning[key], indent)]
+    lines = [line for key, value in resolved.value.items()
+             for line in setting(f"{literal(key)}: {literal(value)},", resolved, meaning[key])]
+    return "\n".join(["# When geomeTRIC takes a structure as converged", "CONVERGENCE = {",
+                      *lines, "}"])
 
 
-def write_optimise(script: Script, settings: dict[str, ResolvedSetting]) -> None:
-    """optimise(atoms), as runner/optimise.py calls PySCF's geomeTRIC interface."""
+def write_optimise(script: Script, settings: dict[str, ResolvedSetting], *,
+                   constrained: bool = False) -> None:
+    """optimise(atoms), as runner/optimise.py calls PySCF's geomeTRIC interface, or
+    optimise(atoms, constraints), as runner/scan.py does."""
     script.imports.add("from pyscf.geomopt import geometric_solver")
     script.need("geometric")
+    script.helper("convergence", _convergence(settings["opt_convergence"]))
     script.helper("atoms_of", ATOMS_OF)
     steps = settings["opt_max_steps"]
+    call = ["converged, mol = geometric_solver.kernel(",
+            "    make_scf(atoms), assert_convergence=True,",
+            *setting(f"maxsteps={literal(steps.value)},", steps, "most optimisation steps", 4),
+            "    **CONVERGENCE,", ")"]
+    if constrained:
+        call[-2] = "    constraints=path, **CONVERGENCE,"
+        lines = ["def optimise(atoms, constraints):",
+                 '    """The atoms optimised by geomeTRIC while it holds the constraints."""',
+                 "    with tempfile.TemporaryDirectory() as folder:",
+                 '        path = os.path.join(folder, "constraints.txt")',
+                 '        with open(path, "w", encoding="utf-8") as file:',
+                 "            file.write(constraints)",
+                 *(" " * 8 + line for line in call)]
+    else:
+        lines = ["def optimise(atoms):",
+                 '    """The atoms optimised by geomeTRIC. An SCF that does not converge stops '
+                 'the script."""',
+                 *(" " * 4 + line for line in call)]
     script.helper("optimise", "\n".join([
-        "def optimise(atoms):",
-        '    """The optimised atoms, by geomeTRIC. An SCF that does not converge stops the '
-        'script."""',
-        "    converged, mol = geometric_solver.kernel(",
-        "        make_scf(atoms), assert_convergence=True,",
-        *setting(f"maxsteps={literal(steps.value)},", steps, "most optimisation steps", 8),
-        *convergence_lines(settings["opt_convergence"], 8),
-        "    )",
-        "    if not converged:",
+        *lines, "    if not converged:",
         '        raise SystemExit("The optimisation did not converge.")',
         "    return atoms_of(mol)"]))
 

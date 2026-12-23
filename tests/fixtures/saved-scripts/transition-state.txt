@@ -1,0 +1,282 @@
+# The job "HCN" of Quachem Workbench as a PySCF script.
+#
+# It runs the same calculation as the job: a transition-state search with HF/def2-TZVP.
+#
+# Job ID: 22222222-2222-4222-8222-222222222222
+# Workbench version: 0.1.0
+# The job ran with: pyscf 2.15.1, geometric 1.1.1, gpu4pyscf-cuda12x 1.9.2
+#
+# Packages: pyscf, geometric.
+#
+# What to know before you compare its numbers with the job's:
+# - The rotational entropy uses the symmetry number 2 (C2v), which the workbench found for the
+#   job's final structure within 0.01 bohr. PySCF looks for symmetry within 1e-5 bohr and can find
+#   less. Change SYMMETRY_NUMBER when you change the molecule.
+
+import os
+import tempfile
+
+import geometric.optimize
+import numpy as np
+import pyscf.grad
+from geometric.errors import GeomOptNotConvergedError
+from pyscf import gto, scf
+from pyscf.data import nist
+from pyscf.geomopt import geometric_solver
+from pyscf.hessian import thermo
+from scipy import constants
+
+
+def run_scf(mf):
+    """The converged SCF energy in hartree."""
+    energy = float(mf.kernel())
+    if not mf.converged:
+        raise SystemExit(f"The SCF did not converge in {mf.max_cycle} cycles.")
+    return energy
+
+
+def make_scf(atoms):
+    """The job's HF/def2-TZVP calculation at these atoms, on the CPU."""
+    mol = gto.M(
+        atom=atoms, unit="Angstrom",
+        charge=0,
+        spin=0,  # unpaired electrons
+        basis="def2-TZVP",  # basis set; the workbench's default
+        # The basis set defines no effective core potential for these elements.
+        verbose=4,  # print each SCF cycle, as the job's log does
+        dump_input=False,  # leave this file's own text out of the log
+    )
+    mf = scf.RHF(mol)  # restricted Hartree-Fock
+    # No density fitting: exact Coulomb and exchange integrals, the workbench's choice for this
+    # method.
+    mf.conv_tol = 1e-09  # SCF energy convergence, hartree; the workbench's default
+    mf.max_cycle = 100  # most SCF cycles; the workbench's default
+    return mf
+
+
+def to_numpy(x):
+    """A NumPy array from a NumPy or a CuPy (GPU) array."""
+    return np.asarray(x.get() if hasattr(x, "get") else x)
+
+
+# When geomeTRIC takes a structure as converged
+CONVERGENCE = {
+    "convergence_energy": 1e-06,  # energy change, hartree; the workbench's default
+    "convergence_grms": 0.0003,  # RMS gradient, hartree/bohr; the workbench's default
+    "convergence_gmax": 0.00045,  # largest gradient, hartree/bohr; the workbench's default
+    "convergence_drms": 0.0012,  # RMS displacement, angstrom; the workbench's default
+    "convergence_dmax": 0.0018,  # largest displacement, angstrom; the workbench's default
+}
+
+
+def atoms_of(mol):
+    """The elements and coordinates (angstrom) of a PySCF molecule."""
+    coordinates = mol.atom_coords(unit="Angstrom").tolist()
+    return [(mol.atom_symbol(i), tuple(xyz)) for i, xyz in enumerate(coordinates)]
+
+
+def optimise(atoms):
+    """The atoms optimised by geomeTRIC. An SCF that does not converge stops the script."""
+    converged, mol = geometric_solver.kernel(
+        make_scf(atoms), assert_convergence=True,
+        maxsteps=100,  # most optimisation steps; the workbench's default
+        **CONVERGENCE,
+    )
+    if not converged:
+        raise SystemExit("The optimisation did not converge.")
+    return atoms_of(mol)
+
+
+SEARCH_STEPS = 100  # most steps of one search; the workbench's default
+HESSIAN_RESTARTS = 1  # new searches with a new Hessian after a failed one; set in the job
+
+
+def run_geometric(atoms, hessian, steps, **options):
+    """Run geomeTRIC from these atoms and this Hessian. PySCF's own interface would compute the
+    Hessian again, so this calls geomeTRIC with PySCF's engine. It returns whether the run
+    converged, the last atoms and geomeTRIC's path."""
+    scanner = make_scf(atoms).nuc_grad_method().as_scanner()
+    engine = geometric_solver.PySCFEngine(scanner)
+    engine.mol = scanner.mol.copy()
+    engine.assert_convergence = True
+    if not os.path.exists(os.path.join(os.path.dirname(geometric.optimize.__file__), "log.ini")):
+        options["logIni"] = os.path.join(os.path.dirname(geometric_solver.__file__), "log.ini")
+    size, path = 3 * len(atoms), None
+    with tempfile.TemporaryDirectory() as folder:
+        hessian_file = os.path.join(folder, "start.hess")
+        np.savetxt(hessian_file, hessian.transpose(0, 2, 1, 3).reshape(size, size))
+        try:
+            path = geometric.optimize.run_optimizer(
+                customengine=engine, input=os.path.join(folder, "run"), maxiter=steps,
+                hessian=f"file:{hessian_file}", **CONVERGENCE, **options)
+        except GeomOptNotConvergedError:
+            pass
+    return path is not None, atoms_of(engine.mol), path
+
+
+def find_saddle(atoms):
+    """The saddle point near these atoms, from the analytic Hessian there."""
+    for _ in range(1 + HESSIAN_RESTARTS):
+        mf = make_scf(atoms)
+        run_scf(mf)
+        hessian = to_numpy(mf.Hessian().kernel())
+        converged, atoms, _ = run_geometric(atoms, hessian, SEARCH_STEPS, transition=True)
+        if converged:
+            return atoms
+    raise SystemExit("The transition-state search did not converge.")
+
+
+def hessian_and_response(mf):
+    """The analytic Hessian, and the response of the orbitals to each nuclear displacement,
+    which PySCF solves for on the way and the IR intensities need."""
+    calculation, responses = mf.Hessian(), []
+    solve_mo1 = calculation.solve_mo1
+
+    def keep_response(*args, **kwargs):
+        solution = solve_mo1(*args, **kwargs)
+        responses.append(solution[0])
+        return solution
+
+    calculation.solve_mo1 = keep_response
+    hessian = to_numpy(calculation.kernel())
+    return hessian, responses[0]
+
+
+def dipole_derivatives(mf, response):
+    """How the dipole moment changes with each nuclear coordinate, indexed [atom, coordinate,
+    dipole component]. From pyscf-properties, infrared/rhf.py (Apache-2.0)."""
+    mol, coefficients, density = mf.mol, mf.mo_coeff, mf.make_rdm1()
+    occupied = coefficients[:, mf.mo_occ > 0]
+    overlap = mf.get_ovlp()
+    dipole = np.einsum("tuv,up,vi->tpi", mol.intor_symmetric("int1e_r"), coefficients, occupied,
+                       optimize=True)
+    moving = mol.intor("int1e_irp").reshape(3, 3, mol.nao, mol.nao).swapaxes(0, 1)
+    result = np.zeros((mol.natm, 3, 3))
+    for atom, (_, _, start, stop) in enumerate(mol.aoslice_by_atom()):
+        basis = np.zeros_like(moving)
+        basis[..., start:stop] = moving[..., start:stop]
+        basis += basis.swapaxes(-1, -2)
+        orbitals = np.einsum("up,uv,xvi->xpi", coefficients, overlap, response[atom],
+                             optimize=True)
+        result[atom] = (mol.atom_charge(atom) * np.eye(3)
+                        + np.einsum("xtuv,uv->xt", basis, density)
+                        - 4 * np.einsum("tpi,xpi->xt", dipole, orbitals))
+    return result
+
+
+def ir_intensities(mf, response, modes):
+    """The IR intensity of each normal mode, in km/mol."""
+    fine_structure = constants.value("fine-structure constant")
+    to_km_mol = (fine_structure**2 * 1e-3 / constants.value("atomic mass constant")
+                 * constants.value("electron mass") * constants.value("Avogadro constant")
+                 * np.pi * constants.value("Bohr radius") / 3)
+    along_mode = np.asarray(modes).reshape(-1, 3 * mf.mol.natm) @ dipole_derivatives(
+        mf, response).reshape(-1, 3)
+    return to_km_mol * (along_mode**2).sum(axis=1)
+
+
+IRC_STEPS = 300  # most steps in each direction; the workbench's default
+
+
+def follow_irc(atoms, hessian):
+    """The reaction path (IRC) in both directions from the saddle point, from the forward end to
+    the backward end."""
+    # geomeTRIC 1.1.1 does not build the molecule's topology for PySCF's engine, and its IRC
+    # stops without it (leeping/geomeTRIC issue 256), so it is built here.
+    get_molecule_engine = geometric.optimize.get_molecule_engine
+
+    def with_topology(**kwargs):
+        molecule, engine = get_molecule_engine(**kwargs)
+        molecule.build_topology()
+        return molecule, engine
+
+    geometric.optimize.get_molecule_engine = with_topology
+    try:
+        converged, _, path = run_geometric(atoms, hessian, IRC_STEPS, irc=True)
+    finally:
+        geometric.optimize.get_molecule_engine = get_molecule_engine
+    if not converged:
+        raise SystemExit("The IRC did not reach a minimum in both directions.")
+    return path
+
+
+# --- The structure the job started from, in angstrom ---
+atoms = [
+    ("C", (0.0, 0.0, 0.0)),
+    ("N", (1.18, 0.0, 0.0)),
+    ("H", (0.4, 1.13, 0.0)),
+]
+
+# --- Transition-state search ---
+atoms = find_saddle(atoms)
+
+# --- Energy at the final structure ---
+mf = make_scf(atoms)
+energy = run_scf(mf)
+# The dipole moment about the centre of mass, in debye
+masses = mf.mol.atom_mass_list(isotope_avg=True)
+centre = masses @ mf.mol.atom_coords() / masses.sum()
+dipole = to_numpy(mf.dip_moment(unit="Debye", origin=centre, verbose=0))
+orbital_energies, occupations = to_numpy(mf.mo_energy), to_numpy(mf.mo_occ)
+homo = orbital_energies[occupations > 0].max()
+virtual = orbital_energies[occupations == 0]
+
+# --- Frequencies and IR intensities ---
+gradient = np.linalg.norm(to_numpy(mf.Gradients().kernel()), axis=1)  # one norm per atom
+hessian, response = hessian_and_response(mf)
+# With imaginary_freq=False, PySCF gives an imaginary frequency as a negative number.
+modes = thermo.harmonic_analysis(mf.mol, hessian, imaginary_freq=False)
+frequencies = np.asarray(modes["freq_wavenumber"], dtype=float)
+intensities = ir_intensities(mf, response, modes["norm_mode"])
+
+# --- Thermochemistry (rigid rotor, harmonic oscillator) ---
+TEMPERATURE = 298.15  # kelvin; the workbench's default
+PRESSURE = 101325.0  # pascal; the workbench's default
+SYMMETRY_NUMBER = 2  # of the point group C2v
+# The imaginary mode of the saddle point is left out.
+real_modes = np.real(modes["freq_au"])
+real_modes = real_modes[real_modes > 0]
+data = thermo.thermo(mf, real_modes, TEMPERATURE, PRESSURE)
+# The entropy with SYMMETRY_NUMBER in place of the number PySCF found
+change = nist.BOLTZMANN / nist.HARTREE2J * np.log(data["sym_number"][0] / SYMMETRY_NUMBER)
+entropy = data["S_tot"][0] + change
+gibbs = data["G_tot"][0] - TEMPERATURE * change
+
+# --- Reaction path (IRC) and its two ends ---
+path = follow_irc(atoms, hessian)
+elements = [element for element, _ in atoms]
+irc_ends = {}
+for direction, coordinates in (("forward", path.xyzs[0]), ("backward", path.xyzs[-1])):
+    end = optimise([(e, tuple(xyz)) for e, xyz in zip(elements, coordinates.tolist())])
+    irc_ends[direction] = run_scf(make_scf(end))
+
+# --- Results ---
+print("\n=== Results ===")
+print(f"Total energy: {energy:.10f} hartree")
+print(f"Dipole moment: {np.linalg.norm(dipole):.5f} debye")
+print(f"HOMO: {homo:.8f} hartree")
+if virtual.size:
+    print(f"LUMO: {virtual.min():.8f} hartree")
+with open("final-structure.xyz", "w", encoding="utf-8") as xyz:
+    xyz.write(f"{len(atoms)}\nfinal structure, energy {energy:.10f} hartree\n")
+    for element, (x, y, z) in atoms:
+        xyz.write(f"{element} {x:.10f} {y:.10f} {z:.10f}\n")
+print("Final structure: final-structure.xyz")
+# A stationary point has gradients below 0.0003 (RMS) and 0.00045 (largest) in the job.
+print(f"RMS gradient: {np.sqrt((gradient**2).mean()):.3e} hartree/bohr")
+print(f"Largest gradient: {gradient.max():.3e} hartree/bohr")
+print(f"Imaginary frequencies: {(frequencies < 0).sum()}")
+for i, (frequency, intensity) in enumerate(zip(frequencies, intensities), 1):
+    print(f"Mode {i}: {frequency:.3f} cm-1, IR intensity {intensity:.4f} km/mol")
+print(f"Zero-point energy: {data['ZPE'][0]:.10f} hartree")
+print(f"Enthalpy: {data['H_tot'][0]:.10f} hartree")
+print(f"Gibbs energy: {gibbs:.10f} hartree")
+print(f"Entropy: {entropy:.12f} hartree/K")
+for direction, end_energy in irc_ends.items():
+    print(f"IRC {direction} end energy: {end_energy:.10f} hartree")
+with open("irc-path.xyz", "w", encoding="utf-8") as xyz:
+    for point_energy, coordinates in zip(path.qm_energies, path.xyzs):
+        xyz.write(f"{len(elements)}\nenergy {point_energy:.10f} hartree\n")
+        for element, (x, y, z) in zip(elements, coordinates):
+            xyz.write(f"{element} {x:.10f} {y:.10f} {z:.10f}\n")
+print("Reaction path: irc-path.xyz")

@@ -14,14 +14,16 @@ from ..core.molecule import Molecule
 from ..core.patches import PYSCF_KRYLOV_PER_RHS_LINDEP
 from ..core.result import Result, is_stub
 from ..core.script import SCRIPT_MAX_BYTES
-from . import ground
+from . import ground, saddle, spectra, vibrations
 from .writer import Script, ScriptRefused, comment, file_stem, one_line
 
 __all__ = ["SavedScript", "ScriptRefused", "save_as_script"]
 
 _TASK_TEXT = {Task.SINGLE_POINT: "a single point", Task.OPT: "an optimisation",
-              Task.FREQ: "frequencies", Task.OPT_FREQ: "an optimisation, then frequencies",
+              Task.FREQ: "frequencies", Task.OPT_FREQ: "an optimisation and frequencies",
               Task.TS: "a transition-state search", Task.SCAN: "a relaxed scan"}
+_MOVES_ATOMS = {Task.OPT, Task.OPT_FREQ, Task.TS}
+_WRITTEN = {Task.SINGLE_POINT, Task.FREQ, *_MOVES_ATOMS}
 # Packages of the full images that no saved script uses.
 _UNRELATED = {"openmm", "pdbfixer", "propka", "openff-forcefields"}
 
@@ -76,9 +78,7 @@ def _header(name: str, result: Result) -> list[str]:
     p = result.provenance
     settings = p.settings
     level = method_display(settings["method"].value, settings["basis"].value)
-    steps = [text for text, block in (("a UV-Vis step", result.excited_states),
-                                      ("an NMR step", result.nmr)) if block is not None]
-    what = " and ".join([f"{_TASK_TEXT[p.task]} with {level}", *steps])
+    what = " and ".join([f"{_TASK_TEXT[p.task]} with {level}", *spectra.step_display(result)])
     versions = ", ".join(f"{k} {v}" for k, v in p.engine_versions.items()
                          if k not in _UNRELATED)
     lines = [*comment(f"The job \"{one_line(name)}\" of Quachem Workbench as a PySCF script."),
@@ -102,16 +102,27 @@ def save_as_script(name: str, molecule: Molecule | None, result: Result) -> Save
     script = Script(synchronous=any(mode == "synchronous" for _, mode in devices))
     _write_patch_notes(script, result, gpu=gpu)
     ground.write_structure(script, molecule)
-    # A new kind of calculation, such as a periodic one, adds its own branch here. Until it has
-    # one, it is refused, so no script leaves out a part of its job.
-    if p.task not in (Task.SINGLE_POINT, Task.OPT):
-        raise ScriptRefused(f"the workbench cannot save {_TASK_TEXT[p.task]} as a script yet")
-    if result.excited_states is not None or result.nmr is not None:
-        raise ScriptRefused("the workbench cannot save a spectrum step as a script yet")
     ground.write_scf(script, molecule, result)
-    if p.task is Task.OPT:
-        ground.write_optimisation(script, p.settings)
-    ground.write_energy(script, moved=p.task is Task.OPT)
+    # A new kind of calculation, such as a periodic one, gets its own branch here. Until it has
+    # one it is refused, so no script leaves out a part of its job.
+    if p.task is Task.SCAN:
+        saddle.write_scan(script, result)
+    elif p.task in _WRITTEN:
+        if p.task in (Task.OPT, Task.OPT_FREQ):
+            ground.write_optimisation(script, p.settings)
+        elif p.task is Task.TS:
+            saddle.write_search(script, result)
+        ground.write_energy(script, moved=p.task in _MOVES_ATOMS)
+        if result.vibrations is not None:
+            vibrations.write_vibrations(script, result)
+        if p.task is Task.TS:
+            saddle.write_irc(script, result)
+    else:
+        raise ScriptRefused(f"the workbench cannot save a {p.task.value} job as a script")
+    if result.excited_states is not None:
+        spectra.write_uv_vis(script, molecule, result)
+    if result.nmr is not None:
+        spectra.write_nmr(script, molecule, result)
     text = script.text(_header(name, result))
     if len(text.encode("utf-8")) > SCRIPT_MAX_BYTES:
         raise ScriptRefused("the script would be larger than the 256 KiB a script job takes")

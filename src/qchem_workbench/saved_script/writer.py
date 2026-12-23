@@ -59,7 +59,10 @@ def explained(code: str, meaning: str, indent: int = 4) -> list[str]:
 
 def setting(code: str, resolved: ResolvedSetting, meaning: str, indent: int = 4) -> list[str]:
     """A line of code that applies a resolved setting, with its meaning and origin."""
-    return explained(code, f"{meaning}; {ORIGIN[resolved.origin]}", indent)
+    origin = ORIGIN[resolved.origin]
+    if resolved.origin == "method" and resolved.provisional:  # not in the method's definition
+        origin = "the workbench's default for this method"
+    return explained(code, f"{meaning}; {origin}", indent)
 
 
 def file_stem(name: str) -> str:

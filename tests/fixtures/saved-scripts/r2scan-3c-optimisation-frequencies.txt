@@ -1,0 +1,197 @@
+# The job "water" of Quachem Workbench as a PySCF script.
+#
+# It runs the same calculation as the job: an optimisation and frequencies with r2SCAN-3c.
+#
+# Job ID: 22222222-2222-4222-8222-222222222222
+# Workbench version: 0.1.0
+# The job ran with: pyscf 2.15.1, geometric 1.1.1, gpu4pyscf-cuda12x 1.9.2
+#
+# Packages: pyscf, pyscf-dispersion, basis-set-exchange, geometric.
+#
+# What to know before you compare its numbers with the job's:
+# - The workbench's engine fixes a fallback in PySCF 2.15.1's solver for the orbital response.
+#   Without the fix, the script can stop with "Singular matrix" for some molecules.
+# - The rotational entropy uses the symmetry number 2 (C2v), which the workbench found for the
+#   job's final structure within 0.01 bohr. PySCF looks for symmetry within 1e-5 bohr and can find
+#   less. Change SYMMETRY_NUMBER when you change the molecule.
+
+import numpy as np
+import pyscf.grad
+from pyscf import dft, gto
+from pyscf.data import nist
+from pyscf.geomopt import geometric_solver
+from pyscf.hessian import thermo
+from scipy import constants
+
+
+def run_scf(mf):
+    """The converged SCF energy in hartree."""
+    energy = float(mf.kernel())
+    if not mf.converged:
+        raise SystemExit(f"The SCF did not converge in {mf.max_cycle} cycles.")
+    return energy
+
+
+def make_scf(atoms):
+    """The job's r2SCAN-3c calculation at these atoms, on the CPU."""
+    mol = gto.M(
+        atom=atoms, unit="Angstrom",
+        charge=0,
+        spin=0,  # unpaired electrons
+        verbose=4,  # print each SCF cycle, as the job's log does
+        dump_input=False,  # leave this file's own text out of the log
+    )
+    # dft3c sets the basis set, the effective core potentials and the corrections that r2SCAN-3c is
+    # defined with.
+    mf = dft.RKS(mol).dft3c("r2scan-3c")
+    mf = mf.density_fit()  # density fitting; part of the method
+    mf.with_df.auxbasis = "def2-mTZVPP-RIJ"  # the Coulomb-fitting basis
+    mf.conv_tol = 1e-09  # SCF energy convergence, hartree; the workbench's default
+    mf.max_cycle = 100  # most SCF cycles; the workbench's default
+    mf.grids.level = 5  # DFT integration grid, 0 to 9; the workbench's default for this method
+    return mf
+
+
+# When geomeTRIC takes a structure as converged
+CONVERGENCE = {
+    "convergence_energy": 1e-06,  # energy change, hartree; the workbench's default
+    "convergence_grms": 0.0003,  # RMS gradient, hartree/bohr; the workbench's default
+    "convergence_gmax": 0.00045,  # largest gradient, hartree/bohr; the workbench's default
+    "convergence_drms": 0.0012,  # RMS displacement, angstrom; the workbench's default
+    "convergence_dmax": 0.0018,  # largest displacement, angstrom; the workbench's default
+}
+
+
+def atoms_of(mol):
+    """The elements and coordinates (angstrom) of a PySCF molecule."""
+    coordinates = mol.atom_coords(unit="Angstrom").tolist()
+    return [(mol.atom_symbol(i), tuple(xyz)) for i, xyz in enumerate(coordinates)]
+
+
+def optimise(atoms):
+    """The atoms optimised by geomeTRIC. An SCF that does not converge stops the script."""
+    converged, mol = geometric_solver.kernel(
+        make_scf(atoms), assert_convergence=True,
+        maxsteps=100,  # most optimisation steps; the workbench's default
+        **CONVERGENCE,
+    )
+    if not converged:
+        raise SystemExit("The optimisation did not converge.")
+    return atoms_of(mol)
+
+
+def to_numpy(x):
+    """A NumPy array from a NumPy or a CuPy (GPU) array."""
+    return np.asarray(x.get() if hasattr(x, "get") else x)
+
+
+def hessian_and_response(mf):
+    """The analytic Hessian, and the response of the orbitals to each nuclear displacement,
+    which PySCF solves for on the way and the IR intensities need."""
+    calculation, responses = mf.Hessian(), []
+    solve_mo1 = calculation.solve_mo1
+
+    def keep_response(*args, **kwargs):
+        solution = solve_mo1(*args, **kwargs)
+        responses.append(solution[0])
+        return solution
+
+    calculation.solve_mo1 = keep_response
+    hessian = to_numpy(calculation.kernel())
+    return hessian, responses[0]
+
+
+def dipole_derivatives(mf, response):
+    """How the dipole moment changes with each nuclear coordinate, indexed [atom, coordinate,
+    dipole component]. From pyscf-properties, infrared/rhf.py (Apache-2.0)."""
+    mol, coefficients, density = mf.mol, mf.mo_coeff, mf.make_rdm1()
+    occupied = coefficients[:, mf.mo_occ > 0]
+    overlap = mf.get_ovlp()
+    dipole = np.einsum("tuv,up,vi->tpi", mol.intor_symmetric("int1e_r"), coefficients, occupied,
+                       optimize=True)
+    moving = mol.intor("int1e_irp").reshape(3, 3, mol.nao, mol.nao).swapaxes(0, 1)
+    result = np.zeros((mol.natm, 3, 3))
+    for atom, (_, _, start, stop) in enumerate(mol.aoslice_by_atom()):
+        basis = np.zeros_like(moving)
+        basis[..., start:stop] = moving[..., start:stop]
+        basis += basis.swapaxes(-1, -2)
+        orbitals = np.einsum("up,uv,xvi->xpi", coefficients, overlap, response[atom],
+                             optimize=True)
+        result[atom] = (mol.atom_charge(atom) * np.eye(3)
+                        + np.einsum("xtuv,uv->xt", basis, density)
+                        - 4 * np.einsum("tpi,xpi->xt", dipole, orbitals))
+    return result
+
+
+def ir_intensities(mf, response, modes):
+    """The IR intensity of each normal mode, in km/mol."""
+    fine_structure = constants.value("fine-structure constant")
+    to_km_mol = (fine_structure**2 * 1e-3 / constants.value("atomic mass constant")
+                 * constants.value("electron mass") * constants.value("Avogadro constant")
+                 * np.pi * constants.value("Bohr radius") / 3)
+    along_mode = np.asarray(modes).reshape(-1, 3 * mf.mol.natm) @ dipole_derivatives(
+        mf, response).reshape(-1, 3)
+    return to_km_mol * (along_mode**2).sum(axis=1)
+
+
+# --- The structure the job started from, in angstrom ---
+atoms = [
+    ("O", (0.0, 0.0, 0.1173)),
+    ("H", (0.0, 0.7572, -0.4692)),
+    ("H", (0.0, -0.7572, -0.4692)),
+]
+
+# --- Optimisation ---
+atoms = optimise(atoms)
+
+# --- Energy at the final structure ---
+mf = make_scf(atoms)
+energy = run_scf(mf)
+# The dipole moment about the centre of mass, in debye
+masses = mf.mol.atom_mass_list(isotope_avg=True)
+centre = masses @ mf.mol.atom_coords() / masses.sum()
+dipole = to_numpy(mf.dip_moment(unit="Debye", origin=centre, verbose=0))
+orbital_energies, occupations = to_numpy(mf.mo_energy), to_numpy(mf.mo_occ)
+homo = orbital_energies[occupations > 0].max()
+virtual = orbital_energies[occupations == 0]
+
+# --- Frequencies and IR intensities ---
+gradient = np.linalg.norm(to_numpy(mf.Gradients().kernel()), axis=1)  # one norm per atom
+hessian, response = hessian_and_response(mf)
+# With imaginary_freq=False, PySCF gives an imaginary frequency as a negative number.
+modes = thermo.harmonic_analysis(mf.mol, hessian, imaginary_freq=False)
+frequencies = np.asarray(modes["freq_wavenumber"], dtype=float)
+intensities = ir_intensities(mf, response, modes["norm_mode"])
+
+# --- Thermochemistry (rigid rotor, harmonic oscillator) ---
+TEMPERATURE = 298.15  # kelvin; the workbench's default
+PRESSURE = 101325.0  # pascal; the workbench's default
+SYMMETRY_NUMBER = 2  # of the point group C2v
+data = thermo.thermo(mf, modes["freq_au"], TEMPERATURE, PRESSURE)
+# The entropy with SYMMETRY_NUMBER in place of the number PySCF found
+change = nist.BOLTZMANN / nist.HARTREE2J * np.log(data["sym_number"][0] / SYMMETRY_NUMBER)
+entropy = data["S_tot"][0] + change
+gibbs = data["G_tot"][0] - TEMPERATURE * change
+
+# --- Results ---
+print("\n=== Results ===")
+print(f"Total energy: {energy:.10f} hartree")
+print(f"Dipole moment: {np.linalg.norm(dipole):.5f} debye")
+print(f"HOMO: {homo:.8f} hartree")
+if virtual.size:
+    print(f"LUMO: {virtual.min():.8f} hartree")
+with open("final-structure.xyz", "w", encoding="utf-8") as xyz:
+    xyz.write(f"{len(atoms)}\nfinal structure, energy {energy:.10f} hartree\n")
+    for element, (x, y, z) in atoms:
+        xyz.write(f"{element} {x:.10f} {y:.10f} {z:.10f}\n")
+print("Final structure: final-structure.xyz")
+# A stationary point has gradients below 0.0003 (RMS) and 0.00045 (largest) in the job.
+print(f"RMS gradient: {np.sqrt((gradient**2).mean()):.3e} hartree/bohr")
+print(f"Largest gradient: {gradient.max():.3e} hartree/bohr")
+print(f"Imaginary frequencies: {(frequencies < 0).sum()}")
+for i, (frequency, intensity) in enumerate(zip(frequencies, intensities), 1):
+    print(f"Mode {i}: {frequency:.3f} cm-1, IR intensity {intensity:.4f} km/mol")
+print(f"Zero-point energy: {data['ZPE'][0]:.10f} hartree")
+print(f"Enthalpy: {data['H_tot'][0]:.10f} hartree")
+print(f"Gibbs energy: {gibbs:.10f} hartree")
+print(f"Entropy: {entropy:.12f} hartree/K")

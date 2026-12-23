@@ -39,6 +39,7 @@ def make_scf(atoms):
         charge=0,
         spin=0,  # unpaired electrons
         verbose=4,  # print each SCF cycle, as the job's log does
+        dump_input=False,  # leave this file's own text out of the log
     )
     # dft3c sets the basis set, the effective core potentials and the corrections that r2SCAN-3c is
     # defined with.
@@ -53,6 +54,16 @@ def make_scf(atoms):
     return mf
 
 
+# When geomeTRIC takes a structure as converged
+CONVERGENCE = {
+    "convergence_energy": 1e-06,  # energy change, hartree; the workbench's default
+    "convergence_grms": 0.0003,  # RMS gradient, hartree/bohr; the workbench's default
+    "convergence_gmax": 0.00045,  # largest gradient, hartree/bohr; the workbench's default
+    "convergence_drms": 0.0012,  # RMS displacement, angstrom; the workbench's default
+    "convergence_dmax": 0.0018,  # largest displacement, angstrom; the workbench's default
+}
+
+
 def atoms_of(mol):
     """The elements and coordinates (angstrom) of a PySCF molecule."""
     coordinates = mol.atom_coords(unit="Angstrom").tolist()
@@ -60,15 +71,11 @@ def atoms_of(mol):
 
 
 def optimise(atoms):
-    """The optimised atoms, by geomeTRIC. An SCF that does not converge stops the script."""
+    """The atoms optimised by geomeTRIC. An SCF that does not converge stops the script."""
     converged, mol = geometric_solver.kernel(
         make_scf(atoms), assert_convergence=True,
         maxsteps=100,  # most optimisation steps; the workbench's default
-        convergence_energy=1e-06,  # energy change, hartree; the workbench's default
-        convergence_grms=0.0003,  # RMS gradient, hartree/bohr; the workbench's default
-        convergence_gmax=0.00045,  # largest gradient, hartree/bohr; the workbench's default
-        convergence_drms=0.0012,  # RMS displacement, angstrom; the workbench's default
-        convergence_dmax=0.0018,  # largest displacement, angstrom; the workbench's default
+        **CONVERGENCE,
     )
     if not converged:
         raise SystemExit("The optimisation did not converge.")
