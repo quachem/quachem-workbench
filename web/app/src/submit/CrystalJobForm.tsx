@@ -48,16 +48,16 @@ export function CrystalJobForm({ project, projectName, handed }: { project: stri
   const change = (part: Partial<PeriodicDraft>) => { submit.reset(); setD((cur) => ({ ...cur, ...part })); };
   const setCrystal = (i: number, part: Partial<DraftCrystal>) => change({ crystals: d.crystals.map((c, j) => (j === i ? { ...c, ...part } : c)) });
 
+  // The stub engine writes no periodic results, so its targets are not offered.
+  const usable = realTargets(targets.data);
+  const chosenTarget = target || defaultRealTarget(targets.data);
   const own = periodicProblems(d);
   const body = own.length === 0 ? periodicSubmission(d) : null;
-  const check = useQuery({ queryKey: ["periodic-check", body], queryFn: () => api.checkPeriodic(body!), enabled: body !== null, retry: false,
+  const check = useQuery({ queryKey: ["periodic-check", body, chosenTarget], queryFn: () => api.checkPeriodic({ ...body!, target: chosenTarget }), enabled: body !== null, retry: false,
     placeholderData: (previous) => previous });
   const jobs = body && check.data ? check.data.jobs : [];
   const refusal = body && !check.isPlaceholderData ? check.data?.problem ?? null : null;
   const problems = [...own, ...(refusal ? [refusal] : [])];
-  // The stub engine writes no periodic results, so its targets are not offered.
-  const usable = realTargets(targets.data);
-  const chosenTarget = target || defaultRealTarget(targets.data);
   const submit = useMutation({
     mutationFn: () => api.submit({ project, ...body!, target: chosenTarget, priority: 0, ...(setName.trim() ? { set_name: setName.trim() } : {}) }),
     onSuccess: (out) => void navigate(out.set_id ? { to: "/sets/$setId", params: { setId: out.set_id } }
@@ -175,6 +175,8 @@ export function CrystalJobForm({ project, projectName, handed }: { project: stri
               <li data-testid="kmesh">k-mesh: {meshText(j.kmesh)}{j.kmesh_capped ? ", limited to 12 along a direction" : ""}</li>
               {j.bands && <li>Band structure</li>}
               {j.band_gap_display && <li>Band gap: {j.band_gap_display}</li>}
+              <li data-testid="pw-mesh">Plane-wave mesh: {meshText(j.size.pw_mesh)}, set by {j.size.set_by}</li>
+              {j.size.warning && <li><Marking as="p" tone="warning" role="note" className="my-1">{j.size.warning}</Marking></li>}
             </ul>))}
           <Marking as="p" tone="warning" role="note">{PERIODIC_NOTE}</Marking>
           {d.smearing && <Marking as="p" tone="warning" role="note">{METALS_NOTE}</Marking>}

@@ -325,6 +325,8 @@ def run(
     if not as_json:
         typer.echo(f"qcw: submitted {len(ids)} job(s) to target {target}; waiting for them to "
                    "finish", err=True)
+        for line in job_cmds.size_warnings(sub["jobs"]):
+            typer.echo(f"qcw: {line}", err=True)
     error: tuple[str, int] | None = None
     if sub["waiting_job_ids"] and no_approval_wait:
         error = _cancel_waiting(client, sub, as_json)

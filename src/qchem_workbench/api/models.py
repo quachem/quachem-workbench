@@ -33,12 +33,14 @@ from ..core.bundle import OUTPUT_DIR, RESULT_FILE
 from ..core.calculation import Device, Task
 from ..core.citations import Citation
 from ..core.crystal import LatticeParameters
+from ..core.gpu import periodic_wants_gpu
 from ..core.gpu_memory import MAX_LIMIT_GB, MIN_LIMIT_GB
 from ..core.gth import BASIS_DISPLAY
 from ..core.ids import ID_PATTERN
 from ..core.isomers import IsomerGroup
 from ..core.methods import method_display
 from ..core.periodic import PeriodicJob, PeriodicTask
+from ..core.periodic_cost import periodic_cost
 from ..core.periodic_result import PeriodicResult
 from ..core.periodic_sets import PeriodicComparison
 from ..core.prepare_result import PreparationResult
@@ -329,6 +331,21 @@ def view_progress(view: JobView) -> ProgressOut | None:
 JobKind = Literal["calculation", "script", "qmmm", "prepare-protein", "periodic"]
 
 
+class PeriodicSizeOut(BaseModel):
+    """The size of a periodic job, which the workbench knows before the job runs."""
+
+    pw_mesh: tuple[int, int, int] = Field(description="The plane-wave mesh of the starting cell.")
+    set_by: str = Field(description=(
+        "The element whose basis functions need the densest mesh, so it sets the cell's."))
+    memory_gb: float = Field(description=(
+        "The least memory the job needs on the CPU, by the workbench's estimate."))
+    scf_hours: float = Field(description=(
+        "A rough time for one SCF on 8 CPU threads, scaled from a measured silicon run."))
+    warning: str | None = Field(description=(
+        "What to consider before the job runs on the CPU: too little memory on the target, or "
+        "many hours. Null for a job that fits, and for one that can run on a GPU."))
+
+
 class PeriodicSummaryOut(BaseModel):
     """What a periodic job computes: its crystal or slab and its resolved settings."""
 
@@ -351,13 +368,18 @@ class PeriodicSummaryOut(BaseModel):
     band_gap_display: str | None = Field(description=(
         "The band-gap step's method and mesh, such as \"HSE06, 4 × 4 × 4 k-mesh\"; null without "
         "the step."))
+    size: PeriodicSizeOut
     settings: dict[str, ResolvedSetting]
     settings_band_gap: dict[str, ResolvedSetting] | None
 
 
-def periodic_summary(job: PeriodicJob) -> PeriodicSummaryOut:
+def periodic_summary(job: PeriodicJob,
+                     target_memory_gb: float | None = None) -> PeriodicSummaryOut:
+    """target_memory_gb: what the job's target gives a job, for the size's warning; None when
+    the caller does not know it."""
     s, r = job.structure, job.resolved
     step = r.band_gap_method
+    cost = periodic_cost(s, r.value("basis"), r.value("kmesh"))
     return PeriodicSummaryOut(
         task=r.task, name=s.name, formula=s.formula, reduced_formula=s.reduced_formula,
         atoms=len(s.elements), slab=s.is_slab, fixed_atoms=len(s.fixed_atoms), role=job.role,
@@ -366,6 +388,10 @@ def periodic_summary(job: PeriodicJob) -> PeriodicSummaryOut:
         kmesh=r.value("kmesh"), kmesh_capped=r.kmesh_capped, bands=r.bands,
         band_gap_display=None if step is None else (
             f"{step.display}, {' × '.join(str(n) for n in r.band_gap['kmesh'].value)} k-mesh"),
+        size=PeriodicSizeOut(
+            pw_mesh=cost.size.pw_mesh, set_by=cost.size.hardest_element,
+            memory_gb=round(cost.memory_gb, 1), scf_hours=round(cost.scf_hours, 2),
+            warning=None if periodic_wants_gpu(job) else cost.warning(target_memory_gb)),
         settings=r.settings, settings_band_gap=r.band_gap)
 
 
@@ -946,6 +972,9 @@ class PeriodicCheckIn(BaseModel):
 
     input_toml: str = Field(min_length=1, max_length=MAX_INPUT_CHARS)
     script_files: ScriptFiles = Field(default_factory=dict, max_length=MAX_SCRIPT_FILES)
+    target: str | None = Field(default=None, max_length=200, description=(
+        "The target the jobs would run on, so that each job's size can be compared with the "
+        "memory it gives a job."))
 
 
 class PeriodicCheckOut(BaseModel):

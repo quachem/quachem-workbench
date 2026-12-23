@@ -3770,7 +3770,7 @@ export interface components {
              * Reason
              * @enum {string}
              */
-            reason: "scf_not_converged" | "optimisation_not_converged" | "gpu_out_of_memory" | "device_unavailable" | "gpu_unavailable" | "engine_error" | "engine_crashed" | "engine_patch_record_invalid" | "excited_states_not_converged" | "ground_state_unstable" | "engine_version_unsupported" | "qmmm_setup_invalid" | "ts_search_not_converged" | "scan_not_converged" | "nmr_not_converged" | "relaxation_not_converged" | "looks_metallic" | "linear_dependence" | "slab_dipole";
+            reason: "scf_not_converged" | "optimisation_not_converged" | "gpu_out_of_memory" | "device_unavailable" | "gpu_unavailable" | "engine_error" | "engine_crashed" | "engine_patch_record_invalid" | "excited_states_not_converged" | "ground_state_unstable" | "engine_version_unsupported" | "qmmm_setup_invalid" | "ts_search_not_converged" | "scan_not_converged" | "nmr_not_converged" | "relaxation_not_converged" | "looks_metallic" | "linear_dependence" | "slab_dipole" | "not_enough_memory";
             /**
              * Suggestions
              * @default []
@@ -4529,7 +4529,7 @@ export interface components {
              * Outcome Reason
              * @description For a finished job whose outcome is "failed": the reason in the result's own failure, for example gpu_unavailable when CUDA refused the GPU before the calculation started, or script_exited_with_error for a script job. Null otherwise, and when the result cannot be read.
              */
-            outcome_reason?: ("scf_not_converged" | "optimisation_not_converged" | "gpu_out_of_memory" | "device_unavailable" | "gpu_unavailable" | "engine_error" | "engine_crashed" | "engine_patch_record_invalid" | "excited_states_not_converged" | "ground_state_unstable" | "engine_version_unsupported" | "qmmm_setup_invalid" | "ts_search_not_converged" | "scan_not_converged" | "nmr_not_converged" | "relaxation_not_converged" | "looks_metallic" | "linear_dependence" | "slab_dipole") | ("script_exited_with_error" | "script_time_limit" | "script_wrote_reserved_file" | "script_not_started" | "device_unavailable" | "gpu_unavailable" | "engine_patch_record_invalid") | null;
+            outcome_reason?: ("scf_not_converged" | "optimisation_not_converged" | "gpu_out_of_memory" | "device_unavailable" | "gpu_unavailable" | "engine_error" | "engine_crashed" | "engine_patch_record_invalid" | "excited_states_not_converged" | "ground_state_unstable" | "engine_version_unsupported" | "qmmm_setup_invalid" | "ts_search_not_converged" | "scan_not_converged" | "nmr_not_converged" | "relaxation_not_converged" | "looks_metallic" | "linear_dependence" | "slab_dipole" | "not_enough_memory") | ("script_exited_with_error" | "script_time_limit" | "script_wrote_reserved_file" | "script_not_started" | "device_unavailable" | "gpu_unavailable" | "engine_patch_record_invalid") | null;
             /** @description The crystal and settings of a periodic job; null for other jobs. */
             periodic?: components["schemas"]["PeriodicSummaryOut"] | null;
             /** Position */
@@ -5465,6 +5465,11 @@ export interface components {
             script_files?: {
                 [key: string]: string;
             };
+            /**
+             * Target
+             * @description The target the jobs would run on, so that each job's size can be compared with the memory it gives a job.
+             */
+            target?: string | null;
         };
         /** PeriodicCheckOut */
         PeriodicCheckOut: {
@@ -5725,6 +5730,41 @@ export interface components {
             unvalidated_notes: string[];
         };
         /**
+         * PeriodicSizeOut
+         * @description The size of a periodic job, which the workbench knows before the job runs.
+         */
+        PeriodicSizeOut: {
+            /**
+             * Memory Gb
+             * @description The least memory the job needs on the CPU, by the workbench's estimate.
+             */
+            memory_gb: number;
+            /**
+             * Pw Mesh
+             * @description The plane-wave mesh of the starting cell.
+             */
+            pw_mesh: [
+                number,
+                number,
+                number
+            ];
+            /**
+             * Scf Hours
+             * @description A rough time for one SCF on 8 CPU threads, scaled from a measured silicon run.
+             */
+            scf_hours: number;
+            /**
+             * Set By
+             * @description The element whose basis functions need the densest mesh, so it sets the cell's.
+             */
+            set_by: string;
+            /**
+             * Warning
+             * @description What to consider before the job runs on the CPU: too little memory on the target, or many hours. Null for a job that fits, and for one that can run on a GPU.
+             */
+            warning: string | null;
+        };
+        /**
          * PeriodicStructure
          * @description An immutable crystal or slab that a periodic job can compute.
          */
@@ -5847,6 +5887,7 @@ export interface components {
             settings_band_gap: {
                 [key: string]: components["schemas"]["ResolvedSetting"];
             } | null;
+            size: components["schemas"]["PeriodicSizeOut"];
             /** Slab */
             slab: boolean;
             task: components["schemas"]["PeriodicTask"];

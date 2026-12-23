@@ -7,6 +7,8 @@ Parts, each its own process; every line of output is a JSON object:
                      cutoff down to a fifth of it, and the energy after a rigid shift of all atoms,
                      which only the mesh can change
   multigrid CRYSTAL  PySCF's multigrid SCF against FFTDF: energy, gap, gradient and times
+  symmetry CRYSTAL   the SCF on the k-points that time reversal, and then the space group too,
+                     leave, against all of them: energy and times
   gradient CRYSTAL   the runner's gradient in blocks against PySCF's own: values, times, memory
   grids silicon      the PBE0 energy and gap with Gaussian density fitting on the uniform mesh and on
                      PySCF's atom-centred grids, against plane-wave fitting
@@ -123,6 +125,31 @@ def multigrid(name: str) -> None:
         two_gradients_seconds=t.seconds)
 
 
+def symmetry(name: str) -> None:
+    from pyscf.pbc import dft
+
+    structure = CRYSTALS[name]
+    resolved = settings(structure, (4, 4, 4))
+    reference = None
+    for label, group in (("none", None), ("time reversal", False), ("space group", True)):
+        cell = build_cell(structure, resolved)
+        kpts = cell.make_kpts([4, 4, 4])
+        if group is not None:
+            if group:
+                cell.space_group_symmetry, cell.symmorphic = True, False
+                cell.build(False, False)
+            kpts = cell.make_kpts([4, 4, 4], space_group_symmetry=group,
+                                  time_reversal_symmetry=True)
+        mf = dft.KRKS(cell, kpts, xc="pbe")
+        mf.conv_tol = 1e-10
+        with Timer() as t:
+            energy = float(mf.kernel())
+        reference = energy if reference is None else reference
+        say(part="symmetry", crystal=name, symmetry=label, mesh=[int(n) for n in cell.mesh],
+            kpoints=len(mf.mo_energy), energy_per_atom_change=(energy - reference)
+            / len(structure.elements), seconds=t.seconds, cycles=int(mf.cycles))
+
+
 def gradient(name: str) -> None:
     from qchem_workbench.runner.periodic.gradient import periodic_gradient
 
@@ -159,5 +186,5 @@ def grids(name: str) -> None:
 
 
 if __name__ == "__main__":
-    {"cutoff": cutoff, "multigrid": multigrid, "gradient": gradient,
-     "grids": grids}[sys.argv[1]](sys.argv[2])
+    {"cutoff": cutoff, "multigrid": multigrid, "symmetry": symmetry,
+     "gradient": gradient, "grids": grids}[sys.argv[1]](sys.argv[2])

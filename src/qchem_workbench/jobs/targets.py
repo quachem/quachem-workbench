@@ -334,6 +334,17 @@ class TargetConfig(BaseModel):
     def windows(self) -> tuple[RunWindow, ...]:
         return tuple(parse_window(text) for text in self.run_windows)
 
+    def job_memory_gb(self) -> float | None:
+        """The memory this target gives each job, in GB, or None when the workbench does not know
+        it: only a Slurm target names it (sbatch --mem, in megabytes without a unit)."""
+        slurm = self.remote.slurm if self.remote is not None else None
+        if slurm is None or slurm.mem_per_job is None:
+            return None
+        text = slurm.mem_per_job
+        unit = text[-1] if text[-1].isalpha() else "M"
+        return int(text.rstrip("KMGT")) * {"K": 1 / 1024**2, "M": 1 / 1024, "G": 1,
+                                           "T": 1024}[unit]
+
     def gpu_memory_request(self) -> GpuMemoryRequest:
         """What a GPU job on this target asks of its GPU's memory. A local target's GPU usually
         drives the desktop as well, so its default leaves room for it."""

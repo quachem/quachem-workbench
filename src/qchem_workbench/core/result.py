@@ -43,9 +43,10 @@ FailureReason = Literal[
     # The coupled-perturbed equations of the NMR shielding calculation did not converge.
     "nmr_not_converged",
     # Periodic jobs (runner/periodic): a relaxation that ran out of steps, a cell without a band
-    # gap that ran without smearing, a basis set too close to linear dependence in the cell, and
-    # a slab with a dipole across its vacuum.
+    # gap that ran without smearing, a basis set too close to linear dependence in the cell, a
+    # slab with a dipole across its vacuum, and a plane-wave mesh too large for the job's memory.
     "relaxation_not_converged", "looks_metallic", "linear_dependence", "slab_dipole",
+    "not_enough_memory",
 ]
 
 

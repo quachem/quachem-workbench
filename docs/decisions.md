@@ -665,6 +665,18 @@ The developer approved the eight decisions of the periodic DFT design on 2026-12
 - Mulliken charges are recorded to four decimals. On PySCF's odd plane-wave mesh, equivalent silicon atoms differ by up to about 3e-5 e at the default settings (`docs/evidence/2026-12-23-periodic-differences`).
 - One silicon geometry on the default 7 × 7 × 7 mesh takes an estimated 44 minutes on 8 CPU threads, scaled linearly from a measured 208 s on 3 × 3 × 3.
 
+### Periodic job size
+
+Provisional. PySCF takes the plane-wave cutoff from the tightest primitive function in the cell's basis sets, so one element sets the mesh. Magnesium needs 2912 hartree in the default basis set, oxygen 1066 and silicon 145, and a magnesium oxide job was killed at 48 GB (`docs/evidence/2026-12-23-periodic-meshes`).
+
+- **Estimate.** `core/periodic_cost.py` computes the mesh as PySCF does, and from it the least memory of the forces and stress and a rough time for one SCF on 8 threads. The memory is counted from the arrays in the code and the time is scaled from one silicon run, so both are rough.
+- **Before submission it is a warning.** The New job form, `qcw periodic check`, `qcw submit` and `qcw run` name the element, the mesh, the memory and the time. The form and the check compare the memory with a Slurm target's memory for each job, the only target whose memory the workbench knows. The app does not refuse the job there, because the estimate is rough and the user can raise the memory.
+- **At the start of the job it is a refusal.** The runner knows the memory the job really has. When the estimate is larger, the job fails at once with `not_enough_memory` and says how much it needs, because it would otherwise run for hours and then be killed.
+- **Gradients in blocks.** `runner/periodic/gradient.py` replaces PySCF's CPU gradient, which holds the basis functions on the whole mesh. Its engine test compares the two.
+- **Hybrids keep the uniform mesh on the CPU,** as GPU4PySCF does, in the place of PySCF's atom-centred grids. Those grids are the likely cause of a systematic error of 9e-5 hartree per atom and 8 meV in silicon's gap. The probe that tests this has not run.
+
+The cutoff itself is PySCF's until the probe shows how low it can go.
+
 ### Periodic dispersion
 
 Provisional. Periodic D3(BJ) keeps simple-dftd3's default pair sum with its hard cutoff of 60 bohr. A strain moves pairs across the cutoff, so the energy jumps, which changed its strain derivative by up to 2e-5 hartree in two layers of h-BN, while the analytic stress is that of a fixed set of pairs. Ewald summation removes the jump, and it differs from the default by 1.44e-5 hartree in energy and at most 0.14 % in the strain derivative, about 0.0035 GPa (`docs/evidence/2026-12-23-periodic-differences`). The hard cutoff stays for three reasons: published D3 values were computed with one; ASE's BFGS follows the forces and the stress and never compares energies, so a relaxation does not see the jump; and the change in stress is far below the 0.1 GPa threshold. An engine test bounds the effect at a tenth of that threshold, and another checks the derivative on the Ewald sum. Energies along a volume curve carry the jump, so a fitted equation of state should be checked against the Ewald sum before validation tier A1 for crystals uses it.

@@ -3,6 +3,7 @@
 density of states and the Mulliken charges of the crystal or slab."""
 
 import importlib.util
+import math
 import os
 import sys
 import traceback
@@ -25,6 +26,7 @@ from ...core.crystal import PeriodicStructure
 from ...core.gpu import periodic_wants_gpu
 from ...core.ids import new_id
 from ...core.periodic import PeriodicMethod, PeriodicTask, ResolvedPeriodic
+from ...core.periodic_cost import periodic_cost
 from ...core.periodic_result import (
     BandGapStep,
     PeriodicProvenance,
@@ -125,6 +127,23 @@ def unsupported_environment(versions: dict[str, str]) -> str | None:
         return (f"Periodic jobs need {' and '.join(missing)}, which this environment does not "
                 "have; the full engine images (cpu-full, gpu-full) carry both.")
     return None
+
+
+def refuse_without_memory(structure: PeriodicStructure, resolved: ResolvedPeriodic,
+                          available_gb: float | None) -> None:
+    """Fail before the first SCF when the job's memory cannot hold the arrays over the plane-wave
+    mesh that its forces and stress need, because the job would otherwise run for hours first."""
+    cost = periodic_cost(structure, resolved.value("basis"), resolved.value("kmesh"))
+    if available_gb is None or cost.memory_gb <= available_gb:
+        return
+    mesh = " × ".join(str(n) for n in cost.size.pw_mesh)
+    raise CalculationFailed(
+        "not_enough_memory",
+        f"{cost.size.hardest_element} needs a plane-wave mesh of {mesh} points in this cell, for "
+        f"which the job needs at least {cost.memory_gb:.0f} GB by the workbench's estimate. This "
+        f"job can use {available_gb:.1f} GB.",
+        suggestions=[f"Give the target's jobs at least {math.ceil(cost.memory_gb)} GB of memory.",
+                     "Use a smaller cell."])
 
 
 def _tensor(values: np.ndarray) -> tuple[tuple[float, ...], ...]:
@@ -327,6 +346,10 @@ def _run(bundle: JobBundle, image: EngineImage | EngineEnvironment, out: Path) -
         apply_gpu_mode(devices.first_gpu)
         if devices.first_gpu is not None:
             gpu_memory = start_gpu(request_from_environment())
+        if devices.main.device == "cpu":
+            memory = job_engine_memory()
+            refuse_without_memory(structure, resolved,
+                                  None if memory is None else memory.limit_mb / 1024)
         _execute(structure, resolved, devices, fields, engine, progress)
     except CalculationFailed as exc:
         failure = Failure(reason=exc.reason, message=exc.message,

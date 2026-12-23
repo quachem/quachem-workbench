@@ -16,13 +16,15 @@ periodic_app = typer.Typer(no_args_is_help=True, help="Check job files for cryst
                       "and print each job it gives with its cell and k-mesh. Exits 3 when the "
                       "file is refused. Example: qcw periodic check silicon.toml")
 def check(input_file: Annotated[Path, typer.Argument(help="The job file")],
+          target: Annotated[str, typer.Option(help="Compare each job's size with the memory "
+                                              "this target gives a job")] = "local",
           as_json: JsonOption = False) -> None:
     from .job_cmds import read_input
 
     text, _, script_files = read_input(input_file, as_json)
     client = common.service(None, as_json)
     out = api(as_json, lambda: client.post("/periodic/check", {
-        "input_toml": text, "script_files": script_files}))
+        "input_toml": text, "script_files": script_files, "target": target}))
 
     def lines() -> None:
         if out["problem"]:
@@ -36,8 +38,13 @@ def check(input_file: Annotated[Path, typer.Argument(help="The job file")],
                        f"{cell['c_angstrom']:.4f} Å, volume {cell['volume_angstrom3']:.2f} Å³")
             typer.echo(f"  {job['method_display']}, {' × '.join(map(str, job['kmesh']))} k-mesh"
                        + (" (limited to 12 along a direction)" if job["kmesh_capped"] else ""))
+            size = job["size"]
+            typer.echo(f"  plane-wave mesh {' × '.join(map(str, size['pw_mesh']))}, set by "
+                       f"{size['set_by']}; at least {size['memory_gb']:g} GB on the CPU")
             if job["band_gap_display"]:
                 typer.echo(f"  band-gap step: {job['band_gap_display']}")
+            if size["warning"]:
+                typer.echo(f"  warning: {size['warning']}")
     emit(document("qcw.periodic-check.v1", **out), as_json, lines)
     if out["problem"]:
         raise typer.Exit(EXIT_FAILED)

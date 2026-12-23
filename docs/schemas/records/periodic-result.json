@@ -430,7 +430,8 @@
             "relaxation_not_converged",
             "looks_metallic",
             "linear_dependence",
-            "slab_dipole"
+            "slab_dipole",
+            "not_enough_memory"
           ],
           "title": "Reason",
           "type": "string"

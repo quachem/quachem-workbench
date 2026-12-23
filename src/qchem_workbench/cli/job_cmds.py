@@ -636,8 +636,16 @@ def unvalidated_text(jobs: list[dict]) -> list[str]:
     return [f"note: {n}" for n in notes]
 
 
+def size_warnings(jobs: list[dict]) -> list[str]:
+    """What to consider before large crystals run on the CPU (core/periodic_cost.py)."""
+    return [f"warning: {job['name']}: {job['periodic']['size']['warning']}" for job in jobs
+            if job.get("periodic") and job["periodic"]["size"]["warning"]]
+
+
 def _print_submission(sub: dict) -> None:
     _print_jobs(sub["jobs"])
+    for line in size_warnings(sub["jobs"]):
+        typer.echo(line)
     for line in unvalidated_text(sub["jobs"]):
         typer.echo(line)
     text = waiting_text(sub)

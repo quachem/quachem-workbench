@@ -61,6 +61,18 @@ def test_the_check_gives_each_job_with_its_k_mesh_and_creates_nothing(api_env):
     assert get(api_env, "jobs").json()["total"] == 0
 
 
+def test_the_check_and_the_submitted_job_give_the_size_and_warn_about_a_large_mesh(api_env):
+    toml = ('[periodic]\nmethod = "pbe"\n[[crystal]]\nname = "MgO"\n'
+            'lattice = [[0, 2.105, 2.105], [2.105, 0, 2.105], [2.105, 2.105, 0]]\n'
+            'atoms = [["Mg", 0, 0, 0], ["O", 2.105, 2.105, 2.105]]\n')
+    r = api_env.client.post("/api/v1/periodic/check", headers=api_env.auth(),
+                            json={"input_toml": toml, "target": "local"})
+    [checked] = r.json()["jobs"]
+    assert checked["size"]["set_by"] == "Mg"
+    assert checked["size"]["warning"].startswith("Mg needs a dense plane-wave mesh")
+    assert submit(api_env, toml)["jobs"][0]["periodic"]["size"] == checked["size"]
+
+
 def test_the_check_answers_the_reason_a_crystal_is_refused(api_env):
     toml = ('[periodic]\n[[crystal]]\nname = "Al"\nlattice = [[4, 0, 0], [0, 4, 0], [0, 0, 4]]\n'
             'atoms = [["Al", 0, 0, 0]]\n')

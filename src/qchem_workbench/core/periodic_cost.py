@@ -80,3 +80,65 @@ def periodic_size(structure: PeriodicStructure, basis: str) -> PeriodicSize:
     cutoff = element_cutoff(basis, element)
     return PeriodicSize(basis_functions(basis, structure.elements), element, cutoff,
                         plane_wave_mesh(structure.lattice_vectors_angstrom, cutoff))
+
+
+# One SCF of silicon on 27 k-points, 68921 plane-wave points and 26 basis functions took 39.6 s on
+# 8 CPU threads (docs/evidence/2026-12-23-periodic-differences). Provisional: the time of other
+# cells is scaled from it by the three numbers, and measured times have been up to twice as long.
+SILICON_SCF_SECONDS = 39.6 / (27 * 68921 * 26)
+ESTIMATE_THREADS = 8
+# Provisional: a silicon SCF, whose mesh is small, used 3.2 GB.
+BASE_MEMORY_GB = 3.0
+# Provisional: a job is worth a warning above these when its target's memory is not known.
+WARN_MEMORY_GB = 8.0
+WARN_SCF_HOURS = 2.0
+
+
+def scf_seconds(size: PeriodicSize, kpoints: int) -> float:
+    return SILICON_SCF_SECONDS * kpoints * size.points * size.basis_functions
+
+
+def memory_gb(size: PeriodicSize, atoms: int) -> float:
+    """The least memory in GB that the forces and the stress need on the CPU: arrays over the
+    whole mesh, counted from the code (docs/evidence/2026-12-23-periodic-meshes), and
+    BASE_MEMORY_GB for everything else. Provisional until a measured job confirms it."""
+    stress = 1300 + 32 * size.basis_functions  # bytes for each point
+    forces = 300 + 24 * atoms
+    return BASE_MEMORY_GB + size.points * max(stress, forces) / 1e9
+
+
+@dataclass(frozen=True)
+class PeriodicCost:
+    size: PeriodicSize
+    memory_gb: float
+    scf_hours: float  # one SCF on ESTIMATE_THREADS CPU threads
+
+    def warning(self, target_memory_gb: float | None = None) -> str | None:
+        """What to tell the user before the job runs on the CPU, or None for a job that fits.
+        target_memory_gb: what the target gives a job, or None when the workbench does not know
+        it."""
+        short = target_memory_gb is not None and self.memory_gb > target_memory_gb
+        large = target_memory_gb is None and self.memory_gb > WARN_MEMORY_GB
+        if not (short or large or self.scf_hours > WARN_SCF_HOURS):
+            return None
+        mesh = " × ".join(str(n) for n in self.size.pw_mesh)
+        text = (f"{self.size.hardest_element} needs a dense plane-wave mesh, {mesh} points in this "
+                f"cell. On the CPU the job needs at least {self.memory_gb:.0f} GB of memory by the "
+                f"workbench's estimate, and each SCF takes roughly {_duration(self.scf_hours)} on "
+                f"{ESTIMATE_THREADS} threads.")
+        if short:
+            text += (f" The target gives a job {target_memory_gb:g} GB, so the job would probably "
+                     "run out of memory.")
+        return text
+
+
+def _duration(hours: float) -> str:
+    if hours < 1:
+        return f"{max(1, round(hours * 60))} minutes"
+    return f"{hours:.0f} hour{'' if round(hours) == 1 else 's'}"
+
+
+def periodic_cost(structure: PeriodicStructure, basis: str, kmesh: Iterable[int]) -> PeriodicCost:
+    size = periodic_size(structure, basis)
+    return PeriodicCost(size, memory_gb(size, len(structure.elements)),
+                        scf_seconds(size, math.prod(kmesh)) / 3600)

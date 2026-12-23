@@ -473,7 +473,8 @@
       "options": [
         "--actor",
         "--json",
-        "--no-input"
+        "--no-input",
+        "--target"
       ]
     },
     "qcw project": {

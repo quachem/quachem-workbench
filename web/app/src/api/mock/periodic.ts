@@ -16,6 +16,11 @@ const value = (text: string, key: string) => new RegExp(`^${key} = (.*)$`, "m").
 /** core/crystal.py, kmesh_for: the density divided by each cell length, rounded up, at most 12. */
 const mesh = (lengths: number[], density: number) => lengths.map((x) => Math.min(12, Math.max(1, Math.ceil(density / x - 1e-9)))) as [number, number, number];
 
+const SMALL: PeriodicSummaryOut["size"] = { pw_mesh: [41, 41, 41], set_by: "Si", memory_gb: 3.1, scf_hours: 0.14, warning: null };
+/** The size of magnesium oxide, which the stand-in gives any crystal named after it. */
+const LARGE: PeriodicSummaryOut["size"] = { pw_mesh: [139, 139, 139], set_by: "Mg", memory_gb: 8.4, scf_hours: 9.79,
+  warning: "Mg needs a dense plane-wave mesh, 139 × 139 × 139 points in this cell. On the CPU the job needs at least 8 GB of memory by the workbench's estimate, and each SCF takes roughly 10 hours on 8 threads." };
+
 /** The jobs of a [periodic] job input, or null when it has no such table. */
 export function readPeriodicTable(text: string, files: Record<string, string>): PeriodicTable | null {
   if (!/^\[periodic\]/m.test(text)) return null;
@@ -32,6 +37,7 @@ export function readPeriodicTable(text: string, files: Record<string, string>): 
       mesh(lengths, Number(value(gap, "kpoint_density") ?? OPTIONS.defaults.bandGapDensity)).join(" × ")} k-mesh`;
     const one: PeriodicSummaryOut = { ...base, task: (value(main, "task") ?? "single-point") as PeriodicSummaryOut["task"], name: value(c, "name") ?? "silicon",
       slab: value(c, "slab") === "true", bands: value(main, "bands") === "true", band_gap_display: hybrid, role: null,
+      size: /^MgO/.test(value(c, "name") ?? "") ? LARGE : SMALL,
       kmesh: mesh(lengths, Number(value(main, "kpoint_density") ?? OPTIONS.defaults.kpointDensity)),
       method_display: `${named(OPTIONS.methods, value(main, "method") ?? OPTIONS.defaults.method)}/${named(OPTIONS.basisSets, value(main, "basis") ?? OPTIONS.defaults.basis)}` };
     if (!value(c, "adsorbate_atoms")) return [one];

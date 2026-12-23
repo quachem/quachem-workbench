@@ -26,7 +26,7 @@ file = "quartz.cif"            # or POSCAR, .vasp, .extxyz, .json
 # fixed_atoms = [0, 1]         # 0-based, for relax-atoms
 ```
 
-`qcw periodic check job.toml` prints the cell and the k-mesh without submitting, and `qcw run job.toml` runs the job. `examples/silicon.toml` writes the lattice and atoms in the job file. `device`, `scf_conv_tol`, `scf_max_cycle`, `smearing_width_ev`, `relax_max_steps`, `force_threshold_ev_per_angstrom`, `stress_threshold_gpa` and `keep_symmetry` are optional.
+`qcw periodic check job.toml` prints the cell, the k-mesh, the plane-wave mesh and the estimated memory without submitting, and `qcw run job.toml` runs the job. `examples/silicon.toml` writes the lattice and atoms in the job file. `device`, `scf_conv_tol`, `scf_max_cycle`, `smearing_width_ev`, `relax_max_steps`, `force_threshold_ev_per_angstrom`, `stress_threshold_gpa` and `keep_symmetry` are optional.
 
 The target needs the cpu-full or gpu-full engine image. A cluster's own environment needs PySCF 2.15 or later, ASE and spglib.
 
@@ -56,6 +56,7 @@ A Gaussian basis suits molecular crystals, insulators, semiconductors and slabs,
 - A metal needs smearing; without it the job fails and says so. Metals are unvalidated.
 - Hybrid functionals compute a band gap and never relax a structure.
 - `relax-cell` takes no slab and no fixed atoms. A slab with a large dipole across its vacuum is refused, because there is no dipole correction yet.
+- The element with the tightest basis function sets the plane-wave mesh of the whole cell. Magnesium, sodium, fluorine, beryllium, nickel and oxygen need far denser meshes than silicon, so an oxide with two atoms can cost more than a larger crystal of carbon or silicon. The New job form and `qcw periodic check` show the mesh, the element that sets it and the estimated memory, and they warn about a job that is too large. A job that starts with too little memory fails at once and says how much it needs.
 - Periodic jobs run on the CPU. The GPU path is built and stays off until its comparison with the CPU has passed.
 - No phonons, elastic constants, spin polarisation, charged cells, spin-orbit coupling or DFT+U.
 

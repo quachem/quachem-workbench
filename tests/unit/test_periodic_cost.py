@@ -5,9 +5,13 @@ import json
 from pathlib import Path
 
 import pytest
-from periodic_cases import HBN, MGO, SILICON
+from periodic_cases import HBN, MGO, SILICON, UREA
 
-from qchem_workbench.core.periodic_cost import element_cutoff, periodic_size
+from qchem_workbench.core.periodic import PeriodicRequest, resolve_periodic
+from qchem_workbench.core.periodic_cost import element_cutoff, periodic_cost, periodic_size
+from qchem_workbench.jobs.targets import RemoteConfig, SlurmConfig, TargetConfig
+from qchem_workbench.runner.errors import CalculationFailed
+from qchem_workbench.runner.periodic.run import refuse_without_memory
 
 DZVP = "gth-dzvp-molopt-sr"
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "periodic"
@@ -32,3 +36,39 @@ def test_magnesium_sets_the_mesh_of_magnesium_oxide():
 
 def test_oxygen_needs_seven_times_the_cutoff_of_silicon():
     assert element_cutoff(DZVP, "O") / element_cutoff(DZVP, "Si") == pytest.approx(7.3, abs=0.1)
+
+
+def test_a_small_crystal_gets_no_warning():
+    assert periodic_cost(SILICON, DZVP, (7, 7, 7)).warning() is None
+
+
+def test_a_job_that_needs_more_memory_than_its_target_gives_says_so_and_names_the_element():
+    cost = periodic_cost(UREA, DZVP, (5, 5, 6))
+    text = cost.warning(target_memory_gb=16)
+    assert text.startswith("O needs a dense plane-wave mesh, ")
+    assert "The target gives a job 16 GB, so the job would probably run out of memory." in text
+    assert "run out of memory" not in cost.warning(target_memory_gb=64)
+
+
+def test_a_crystal_too_large_for_the_jobs_memory_is_refused_before_its_first_scf():
+    resolved = resolve_periodic(PeriodicRequest(), UREA)
+    with pytest.raises(CalculationFailed) as failed:
+        refuse_without_memory(UREA, resolved, available_gb=4.0)
+    assert failed.value.reason == "not_enough_memory"
+    assert "This job can use 4.0 GB." in failed.value.message
+    refuse_without_memory(UREA, resolved, available_gb=200.0)
+    refuse_without_memory(UREA, resolved, available_gb=None)
+
+
+@pytest.mark.parametrize(("setting", "gigabytes"), [
+    ("16G", 16), ("8000M", 7.8125), ("2048", 2), ("1T", 1024), (None, None)])
+def test_a_slurm_targets_memory_per_job_is_read_in_gigabytes(setting, gigabytes):
+    target = TargetConfig(name="hpc", kind="slurm", cpus_per_job=8,
+                          remote=RemoteConfig(host="login.example.org", username="alex",
+                                              remote_root="/scratch/alex/qcw", runtime="cluster",
+                                              slurm=SlurmConfig(mem_per_job=setting)))
+    assert target.job_memory_gb() == gigabytes
+
+
+def test_a_local_targets_memory_is_not_known():
+    assert TargetConfig(name="local").job_memory_gb() is None

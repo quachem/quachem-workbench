@@ -351,7 +351,8 @@
                 "relaxation_not_converged",
                 "looks_metallic",
                 "linear_dependence",
-                "slab_dipole"
+                "slab_dipole",
+                "not_enough_memory"
               ],
               "type": "string"
             },
@@ -722,6 +723,65 @@
       "title": "OptimisationThresholds",
       "type": "object"
     },
+    "PeriodicSizeOut": {
+      "description": "The size of a periodic job, which the workbench knows before the job runs.",
+      "properties": {
+        "memory_gb": {
+          "description": "The least memory the job needs on the CPU, by the workbench's estimate.",
+          "title": "Memory Gb",
+          "type": "number"
+        },
+        "pw_mesh": {
+          "description": "The plane-wave mesh of the starting cell.",
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Pw Mesh",
+          "type": "array"
+        },
+        "scf_hours": {
+          "description": "A rough time for one SCF on 8 CPU threads, scaled from a measured silicon run.",
+          "title": "Scf Hours",
+          "type": "number"
+        },
+        "set_by": {
+          "description": "The element whose basis functions need the densest mesh, so it sets the cell's.",
+          "title": "Set By",
+          "type": "string"
+        },
+        "warning": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What to consider before the job runs on the CPU: too little memory on the target, or many hours. Null for a job that fits, and for one that can run on a GPU.",
+          "title": "Warning"
+        }
+      },
+      "required": [
+        "pw_mesh",
+        "set_by",
+        "memory_gb",
+        "scf_hours",
+        "warning"
+      ],
+      "title": "PeriodicSizeOut",
+      "type": "object"
+    },
     "PeriodicSummaryOut": {
       "description": "What a periodic job computes: its crystal or slab and its resolved settings.",
       "properties": {
@@ -836,6 +896,9 @@
           ],
           "title": "Settings Band Gap"
         },
+        "size": {
+          "$ref": "#/$defs/PeriodicSizeOut"
+        },
         "slab": {
           "title": "Slab",
           "type": "boolean"
@@ -859,6 +922,7 @@
         "kmesh_capped",
         "bands",
         "band_gap_display",
+        "size",
         "settings",
         "settings_band_gap"
       ],
