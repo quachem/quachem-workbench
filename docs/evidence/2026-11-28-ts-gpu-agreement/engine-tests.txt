@@ -1,7 +1,11 @@
-engine-tests: waiting for the GPU lock held by pid 12184 qmmm in /c/Users/djgra/Claude/Projects/quachem-workbench-wt-qmmm (C:\Users\djgra\AppData\Local\Temp/qcw-engine-tests.lock)
-engine-tests: waiting for the GPU lock held by pid 12184 qmmm in /c/Users/djgra/Claude/Projects/quachem-workbench-wt-qmmm (C:\Users\djgra\AppData\Local\Temp/qcw-engine-tests.lock)
-engine-tests: waiting for the GPU lock held by pid 12184 qmmm in /c/Users/djgra/Claude/Projects/quachem-workbench-wt-qmmm (C:\Users\djgra\AppData\Local\Temp/qcw-engine-tests.lock)
-engine-tests: waiting for the GPU lock held by pid 12184 qmmm in /c/Users/djgra/Claude/Projects/quachem-workbench-wt-qmmm (C:\Users\djgra\AppData\Local\Temp/qcw-engine-tests.lock)
-engine-tests: waiting for the GPU lock held by pid 12184 qmmm in /c/Users/djgra/Claude/Projects/quachem-workbench-wt-qmmm (C:\Users\djgra\AppData\Local\Temp/qcw-engine-tests.lock)
-engine-tests: waiting for the GPU lock held by pid 12184 qmmm in /c/Users/djgra/Claude/Projects/quachem-workbench-wt-qmmm (C:\Users\djgra\AppData\Local\Temp/qcw-engine-tests.lock)
-engine-tests: waiting for the GPU lock held by pid 12184 qmmm in /c/Users/djgra/Claude/Projects/quachem-workbench-wt-qmmm (C:\Users\djgra\AppData\Local\Temp/qcw-engine-tests.lock)
+# Run 2026-12-23 on an RTX 3070 (local), image qcw-engine-test:ts with the branch sources at 489a0de mounted; one test at a time, 2 CPU threads, CuPy memory capped at 50%.
+collected: 2
+hf/def2-svp: dE 2.63e-11 hartree, d nu -0.01 cm-1, cpu -92.72140066, nu -1199.7, ends [-92.80138891287773, -92.78581785127908]
+.
+1 passed in 287.79s (0:04:47)
+### tests/engine/test_engine_ts_gpu.py::test_a_gpu_ts_search_and_irc_reach_the_cpu_saddle_point_and_ends[hf-def2-svp] exit=0 seconds=294
+b3lyp-d3bj/def2-svp: dE -2.91e-08 hartree, d nu 0.00 cm-1, cpu -93.27727545, nu -1117.5, ends [-93.35351909781552, -93.331870947477]
+.
+1 passed in 432.08s (0:07:12)
+### tests/engine/test_engine_ts_gpu.py::test_a_gpu_ts_search_and_irc_reach_the_cpu_saddle_point_and_ends[b3lyp-d3bj-def2-svp] exit=0 seconds=440
+### DONE
