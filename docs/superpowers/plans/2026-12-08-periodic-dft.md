@@ -10,6 +10,27 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-08-periodic-dft-design.md` (the design), with `docs/spec.md`, `docs/decisions.md` and `docs/principles.md`.
 
+## Status and deviations
+
+A ticked step is done. A step that runs engine tests is ticked only after the tests have passed in the engine image.
+
+The work stops after a silicon single point (Tasks 2, 4, 6, 7 and 8, and the single-point parts of Tasks 5, 10 and 12) until its engine tests have run on a cluster.
+
+Where the code differs from the tasks below:
+
+- **Task 1:** the engine image's Materials layer already installs ASE and spglib, and `docs/decisions.md` already records their licences. The layer is in the `cpu-full` and `gpu-full` images only, so a periodic job needs one of them.
+- **PBEsol pseudopotentials (Task 4, design decision 3):** PySCF 2.15.1 has a GTH-PBEsol pseudopotential for boron only, as `pbc/gto/pseudo/gth-pbesol.dat` and `GTH_POTENTIALS` show. PBEsol therefore uses the GTH-PBE pseudopotentials, the setting records why. Task 1, step 6 adds the choice to the list for the chemist's review.
+- **Band-gap step (Task 4):** it has its own k-point density, 12.5 Å by default, because the cost of exact exchange grows with the square of the number of k-points. Silicon gets a 4 × 4 × 4 mesh there and 7 × 7 × 7 for its geometry.
+- **Density fitting (Task 4):** it is not a setting. The functional and the device decide it, because the other combinations fail, and the result records it.
+- **Elements (Task 2):** `core/gth_coverage.json` lists the elements each basis set covers for the valence charge that PySCF's default pseudopotential has. `scripts/gth_coverage.py` writes it, and an engine test compares it with the installed PySCF.
+- **Odd electron counts (Task 7):** aluminium's primitive cell has 13 electrons and is refused, so the metal tests use the conventional cell of 4 atoms.
+- **Slabs (Task 4):** `relax-cell` is refused for a slab, because it would shrink the vacuum.
+- **Linear dependence (Task 7):** PySCF 2.15.1 deprecates `remove_linear_dep_` and drops overlap eigenvectors itself. The runner sets that threshold to 1e-7 for the job.
+- **Smearing (Task 7):** the energy of a smeared result is the free energy E − TS, because the engine's forces and stress are its derivatives. The result also records the energy at zero width.
+- **Record (Task 5):** `JobBundle.periodic` and `JobSpec.periodic` hold one `PeriodicJob` with the structure and the resolved settings.
+- **CIF round trip (Task 3):** a CIF stores cell lengths and angles, so a cell read back is turned into the standard orientation and has another content hash. The test compares the cell parameters and the fractional coordinates. `structio/` already has the writers.
+- **Files (Tasks 7 to 12):** the runner's modules are a package, `runner/periodic/`, like `runner/qmmm/`.
+
 ## When this plan starts
 
 This plan starts after three things:
@@ -61,10 +82,10 @@ Read the merged code first and use its actual names where they differ from this 
 **Interfaces:**
 - Produces: the engine image with `ase==3.30.0` and `spglib==2.8.0` and their requirements, locked with hashes. The arm64 engine plan (Task 6B) already installs them in the Materials add-on layer of the `cpu-full` and `gpu-full` images (`container/engine/materials.txt`); periodic jobs declare the `materials` layer in `required_layers()` (`executors/arch.py`).
 
-- [ ] **Step 1:** Read each licence from its repository at the pinned tag (ASE, spglib, Matplotlib, contourpy, cycler, fonttools, kiwisolver, Pillow, pyparsing, python-dateutil) and add one row each to the Dependency licences table, with a link to a commit or tag and the date read.
-- [ ] **Step 2:** Write the failing test `test_engine_image_has_ase_3_30_0_and_spglib_2_8_0` in `tests/engine/test_engine_image.py`, asserting `importlib.metadata.version("ase") == "3.30.0"`, `version("spglib") == "2.8.0"`, and that `from ase.filters import FrechetCellFilter` and `from ase.constraints import FixSymmetry, FixAtoms` import.
-- [ ] **Step 3:** Run `bash scripts/engine-tests.sh tests/engine/test_engine_image.py -v`. Expected: FAIL (no module named ase).
-- [ ] **Step 4:** Add both packages to the engine requirements, rebuild the lock with hashes, rebuild the image with `python -m uv run qcw engine build`.
+- [x] **Step 1:** Read each licence from its repository at the pinned tag (ASE, spglib, Matplotlib, contourpy, cycler, fonttools, kiwisolver, Pillow, pyparsing, python-dateutil) and add one row each to the Dependency licences table, with a link to a commit or tag and the date read.
+- [x] **Step 2:** Write the failing test `test_engine_image_has_ase_3_30_0_and_spglib_2_8_0` in `tests/engine/test_engine_image.py`, asserting `importlib.metadata.version("ase") == "3.30.0"`, `version("spglib") == "2.8.0"`, and that `from ase.filters import FrechetCellFilter` and `from ase.constraints import FixSymmetry, FixAtoms` import.
+- [x] **Step 3:** Run `bash scripts/engine-tests.sh tests/engine/test_engine_image.py -v`. Expected: FAIL (no module named ase).
+- [x] **Step 4:** Add both packages to the engine requirements, rebuild the lock with hashes, rebuild the image with `python -m uv run qcw engine build`.
 - [ ] **Step 5:** Run the engine image tests. Expected: PASS, and every existing engine test still passes.
 - [ ] **Step 6:** Make the spec edits of design section 13, add every periodic default to `docs/chemist-review.md` with the design's four questions, and add the decision record "Periodic calculations" summarising design decisions 1 to 8 as the developer answered them.
 - [ ] **Step 7:** Commit: "Add ASE and spglib to the engine image, record their licences, and add periodic DFT to the specification".
@@ -83,7 +104,7 @@ Read the merged code first and use its actual names where they differ from this 
   - `kmesh_for(structure: PeriodicStructure, density_angstrom: float, cap: int = 12) -> tuple[tuple[int, int, int], bool]` (the mesh and whether the cap applied).
   - `MAX_PERIODIC_ATOMS = 200`, `MIN_ATOM_DISTANCE_ANGSTROM = 0.5`, `MIN_VACUUM_ANGSTROM = 10.0`.
 
-- [ ] **Step 1: Write the failing tests** with a visible silicon fixture (a = 5.431 Å, primitive fcc vectors `[[0, 2.7155, 2.7155], [2.7155, 0, 2.7155], [2.7155, 2.7155, 0]]`, Si at (0, 0, 0) and (1.35775, 1.35775, 1.35775)):
+- [x] **Step 1: Write the failing tests** with a visible silicon fixture (a = 5.431 Å, primitive fcc vectors `[[0, 2.7155, 2.7155], [2.7155, 0, 2.7155], [2.7155, 2.7155, 0]]`, Si at (0, 0, 0) and (1.35775, 1.35775, 1.35775)):
   - `test_silicon_content_hash_is_stable` — the hash equals the literal value the first run prints (record it in the test).
   - `test_hash_ignores_origin_and_name_but_not_fixed_atoms`.
   - `test_kmesh_for_silicon_at_25_angstrom_is_7_7_7` — |a_i| = 3.840 Å, ⌈25/3.840⌉ = 7.
@@ -93,10 +114,10 @@ Read the merged code first and use its actual names where they differ from this 
   - `test_left_handed_lattice_is_refused`, `test_slab_with_vacuum_along_a_is_refused` ("the vacuum direction must be c"), `test_slab_with_9_angstrom_vacuum_is_refused`, `test_transition_metal_is_accepted_with_the_unvalidated_label`, `test_201_atoms_are_refused`, `test_odd_electron_count_is_refused`, `test_charged_cell_is_refused`.
   - `test_wrapped_moves_an_atom_at_fractional_1_25_to_0_25`.
   - `test_lattice_parameters_of_silicon` — a = b = c = 3.8402 Å, α = β = γ = 60.000°, volume 40.05 Å³.
-- [ ] **Step 2:** Run `python -m uv run --extra app pytest tests/unit/test_crystal.py -v`. Expected: FAIL (module missing).
-- [ ] **Step 3:** Implement the module. The minimum-distance check uses the minimum-image distance over the 27 neighbouring cells (enough for cells whose shortest vector exceeds 0.5 Å); the hash follows `content_hash_of`'s rounding to 9 decimals.
-- [ ] **Step 4:** Run the tests. Expected: PASS.
-- [ ] **Step 5:** Commit: "Add the periodic structure record that the editor hands a periodic job".
+- [x] **Step 2:** Run `python -m uv run --extra app pytest tests/unit/test_crystal.py -v`. Expected: FAIL (module missing).
+- [x] **Step 3:** Implement the module. The minimum-distance check uses the minimum-image distance over the 27 neighbouring cells (enough for cells whose shortest vector exceeds 0.5 Å); the hash follows `content_hash_of`'s rounding to 9 decimals.
+- [x] **Step 4:** Run the tests. Expected: PASS.
+- [x] **Step 5:** Commit: "Add the periodic structure record that the editor hands a periodic job".
 
 ### Task 3: CIF, POSCAR and extended XYZ writers
 
@@ -130,11 +151,11 @@ Read the merged code first and use its actual names where they differ from this 
   - `class ResolvedPeriodic(BaseModel)`: `task`, `settings: dict[str, ResolvedSetting]`, `band_gap: dict[str, ResolvedSetting] | None`, `bands: bool`; `value(key)`, `provisional_defaults()`.
   - `resolve_periodic(request: PeriodicRequest, structure: PeriodicStructure) -> ResolvedPeriodic` — resolves `kmesh` from the structure (Task 2) and records whether the cap applied.
 
-- [ ] **Step 1: Write the failing tests:** `test_default_method_is_pbe_d3bj_and_provisional_with_its_source`, `test_pbesol_resolves_the_gth_pbesol_pseudopotential`, `test_hse06_is_refused_for_relax_cell` (message "HSE06 is offered for the band-gap step only"), `test_kmesh_and_kpoint_density_together_are_refused`, `test_silicon_resolves_kmesh_7_7_7`, `test_smearing_on_resolves_fermi_dirac_0_01_hartree`, `test_keep_symmetry_defaults_true_for_relax_cell_and_false_for_relax_atoms`, `test_every_periodic_default_records_a_source`.
-- [ ] **Step 2:** Run them. Expected: FAIL.
-- [ ] **Step 3:** Implement, adding each default to `DEFAULTS` with the source sentence from design section 5.1.
-- [ ] **Step 4:** Run them. Expected: PASS.
-- [ ] **Step 5:** Commit: "Resolve periodic calculations with provisional defaults and their sources".
+- [x] **Step 1: Write the failing tests:** `test_default_method_is_pbe_d3bj_and_provisional_with_its_source`, `test_pbesol_resolves_the_gth_pbesol_pseudopotential`, `test_hse06_is_refused_for_relax_cell` (message "HSE06 is offered for the band-gap step only"), `test_kmesh_and_kpoint_density_together_are_refused`, `test_silicon_resolves_kmesh_7_7_7`, `test_smearing_on_resolves_fermi_dirac_0_01_hartree`, `test_keep_symmetry_defaults_true_for_relax_cell_and_false_for_relax_atoms`, `test_every_periodic_default_records_a_source`.
+- [x] **Step 2:** Run them. Expected: FAIL.
+- [x] **Step 3:** Implement, adding each default to `DEFAULTS` with the source sentence from design section 5.1.
+- [x] **Step 4:** Run them. Expected: PASS.
+- [x] **Step 5:** Commit: "Resolve periodic calculations with provisional defaults and their sources".
 
 ### Task 5: Job file, job record and bundle for periodic jobs
 
@@ -162,11 +183,11 @@ Read the merged code first and use its actual names where they differ from this 
 **Interfaces:**
 - Produces: `class PeriodicResult(BaseModel)` with `kind: Literal["periodic"] = "periodic"`, `schema_version: Literal[1] = 1`, `phase: Literal["periodic-solid", "periodic-slab"]` and the fields of design section 6.1; sub-models `LatticeParameters`, `SpaceGroup` (`symbol`, `number`), `BandEdges` (`vbm_ev`, `vbm_kpoint`, `cbm_ev`, `cbm_kpoint`, `gap_ev`, `direct: bool`), `Dos` (`energies_ev`, `total`, `per_element: dict[str, list[float]]`, `broadening_ev`), `BandPath` (`labels`, `label_positions`, `distances`, `energies_ev`), `BandGapStep`, `RelaxationStep` (`step`, `energy_hartree`, `max_force_ev_per_angstrom`, `max_stress_gpa | None`, `lattice: LatticeParameters`), `PeriodicProvenance` (the molecular provenance fields plus `pseudopotential`, `kmesh`, `pw_mesh`, `density_fitting`, `auxiliary_basis | None`, `smearing | None`, `dropped_basis_functions: int`, `ase_version`, `spglib_version`); `labels(result) -> list[str]` returning the label sentences of the Global Constraints.
 
-- [ ] **Step 1: Write the failing tests:** `test_slab_result_has_phase_periodic_slab`, `test_smeared_result_labels_include_metallic_system`, `test_semilocal_gap_label_suggests_hse06`, `test_hybrid_result_has_no_stress`, `test_read_job_result_returns_a_periodic_result_for_kind_periodic`, `test_completed_result_requires_final_structure_and_band_edges`.
-- [ ] **Step 2:** Run them. Expected: FAIL.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Run them. Expected: PASS.
-- [ ] **Step 5:** Commit: "Add the periodic result, its provenance and its labels".
+- [x] **Step 1: Write the failing tests:** `test_slab_result_has_phase_periodic_slab`, `test_smeared_result_labels_include_metallic_system`, `test_semilocal_gap_label_suggests_hse06`, `test_hybrid_result_has_no_stress`, `test_read_job_result_returns_a_periodic_result_for_kind_periodic`, `test_completed_result_requires_final_structure_and_band_edges`.
+- [x] **Step 2:** Run them. Expected: FAIL.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** Run them. Expected: PASS.
+- [x] **Step 5:** Commit: "Add the periodic result, its provenance and its labels".
 
 ### Task 7: Building the cell and running the SCF
 
@@ -178,7 +199,7 @@ Read the merged code first and use its actual names where they differ from this 
 - Consumes: `PeriodicStructure`, `ResolvedPeriodic`.
 - Produces: `build_cell(structure, settings) -> pyscf.pbc.gto.Cell`; `build_kscf(cell, settings, device: Literal["cpu", "gpu"], *, hybrid_step: bool = False)`; `run_kscf(mf) -> float` raising `CalculationFailed("scf_not_converged" | "looks_metallic" | "linear_dependence")`; `dropped_functions(mf) -> int`.
 
-- [ ] **Step 1: Write the failing engine tests** (CPU, PBE without dispersion, `gth-dzvp`, `gth-pbe`, silicon at a = 5.431 Å):
+- [x] **Step 1: Write the failing engine tests** (CPU, PBE without dispersion, `gth-dzvp`, `gth-pbe`, silicon at a = 5.431 Å):
   - `test_runner_scf_equals_direct_pyscf_for_silicon_k333` — `run_kscf` equals a direct `pyscf.pbc.dft.KRKS(cell, cell.make_kpts([3,3,3]), xc="pbe")` energy to 1e-8 hartree; that energy is −7.84016572 hartree (probe 2026-12-08, FFTDF).
   - `test_silicon_k333_gap_on_mesh_is_0_737_ev` (± 0.001).
   - `test_a_metal_without_smearing_fails_with_looks_metallic` (fcc Al, a = 4.05 Å — Al is in the validated set).
@@ -186,9 +207,9 @@ Read the merged code first and use its actual names where they differ from this 
   - `test_overlap_eigenvectors_below_1e_7_are_dropped_and_counted`.
   - `test_more_than_5_percent_dropped_fails_with_linear_dependence` (silicon with `gth-aug-tzvp` at a compressed a = 4.8 Å, or the smallest cell the implementer finds that crosses 5%; record its count in the test).
 - [ ] **Step 2:** Run `bash scripts/engine-tests.sh tests/engine/test_engine_periodic_scf.py -v`. Expected: FAIL.
-- [ ] **Step 3:** Implement. Wrap coordinates, set `cell.precision = 1e-8`, record `cell.mesh`; FFTDF for semilocal on the CPU, GDF for hybrids; `scf.addons.smearing_` when smearing is on; `remove_linear_dep_` with the 1e-7 threshold.
+- [x] **Step 3:** Implement. Wrap coordinates, set `cell.precision = 1e-8`, record `cell.mesh`; FFTDF for semilocal on the CPU, GDF for hybrids; `scf.addons.smearing_` when smearing is on; `remove_linear_dep_` with the 1e-7 threshold.
 - [ ] **Step 4:** Run the tests. Expected: PASS.
-- [ ] **Step 5:** Commit: "Build periodic cells and run k-point SCF on the CPU".
+- [x] **Step 5:** Commit: "Build periodic cells and run k-point SCF on the CPU".
 
 ### Task 8: Periodic D3(BJ) energy, forces and stress
 
@@ -200,15 +221,15 @@ Read the merged code first and use its actual names where they differ from this 
 - Consumes: `build_cell`, `build_kscf`, `run_kscf`.
 - Produces: `EnergyForcesStress` (dataclass: `energy_hartree`, `dispersion_hartree`, `forces_hartree_per_bohr: np.ndarray (n, 3)`, `stress_hartree_per_bohr3: np.ndarray (3, 3) | None`); `energy_forces_stress(mf, method: PeriodicMethod, *, with_stress: bool) -> EnergyForcesStress` — engine forces from `mf.Gradients()`, stress from `pyscf.pbc.grad.krks_stress` on the CPU (FFTDF) or `Gradients().get_stress()` on the GPU, plus pyscf-dispersion's `DFTD3Dispersion(cell, xc, version="d3bj").get_dispersion(grad=True)` energy, gradient and `virial / volume` with the sign convention checked by the finite-difference tests.
 
-- [ ] **Step 1: Write the failing engine tests** (CPU, `gth-szv` to keep them fast, k-mesh 2×2×2):
+- [x] **Step 1: Write the failing engine tests** (CPU, `gth-szv` to keep them fast, k-mesh 2×2×2):
   - `test_silicon_forces_match_central_differences_to_1e_5` (displace atom 1 by ±1e-3 bohr along x from a distorted structure).
   - `test_silicon_stress_matches_strain_differences_to_1e_6` (±1e-3 strain on each of the six components).
   - `test_d3bj_forces_and_stress_match_differences_for_a_two_layer_hbn_cell`.
   - `test_hybrid_has_no_stress_and_says_why`.
 - [ ] **Step 2:** Run them. Expected: FAIL.
-- [ ] **Step 3:** Implement.
+- [x] **Step 3:** Implement.
 - [ ] **Step 4:** Run them. Expected: PASS.
-- [ ] **Step 5:** Commit: "Add periodic D3(BJ) to energies, forces and stress, checked against finite differences".
+- [x] **Step 5:** Commit: "Add periodic D3(BJ) to energies, forces and stress, checked against finite differences".
 
 ### Task 9: Relaxations through ASE, with symmetry and fixed atoms
 
