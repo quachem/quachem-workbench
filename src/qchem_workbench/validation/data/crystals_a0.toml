@@ -1,0 +1,93 @@
+# The seven solids of validation tier A0 for crystals. The tier compares the workbench with itself
+# and with a direct PySCF call, so the structures only need to be realistic. Provisional.
+
+[[solid]]
+id = "silicon"
+prototype = "diamond"
+elements = ["Si"]
+a = 5.422
+kmesh = [3, 3, 3]
+source = "Zero-point-corrected experimental lattice constant: Hao et al., Phys. Rev. B 2012, 85, 014111, Table III"
+
+[[solid]]
+id = "diamond"
+prototype = "diamond"
+elements = ["C"]
+a = 3.555
+kmesh = [3, 3, 3]
+source = "Zero-point-corrected experimental lattice constant: Hao et al., Phys. Rev. B 2012, 85, 014111, Table III"
+
+[[solid]]
+id = "mgo"
+prototype = "rocksalt"
+elements = ["Mg", "O"]
+a = 4.188
+kmesh = [3, 3, 3]
+source = "Zero-point-corrected experimental lattice constant: Hao et al., Phys. Rev. B 2012, 85, 014111, Table III"
+
+[[solid]]
+id = "nacl"
+prototype = "rocksalt"
+elements = ["Na", "Cl"]
+a = 5.565
+kmesh = [3, 3, 3]
+source = "Zero-point-corrected experimental lattice constant: Hao et al., Phys. Rev. B 2012, 85, 014111, Table III"
+
+[[solid]]
+id = "hbn"
+cell = [2.50399, 2.50399, 6.6612, 90, 90, 120]
+kmesh = [3, 3, 1]
+source = "Wyckoff, Crystal Structures, 2nd ed., 1963, 1, 85; Crystallography Open Database entry 9008997"
+atoms = [
+  ["B", 0.333333, 0.666667, 0.25],
+  ["N", 0.333333, 0.666667, 0.75],
+  ["B", 0.666667, 0.333333, 0.75],
+  ["N", 0.666667, 0.333333, 0.25],
+]
+
+# Ice Ih has disordered protons. This model keeps the measured cell, puts the oxygen atoms on the
+# ideal tetrahedral sites (z = 1/16) and orders the protons by the ice rules in space group Cmc2_1,
+# each 1.00 Å from its oxygen along the O...O line.
+[[solid]]
+id = "ice"
+cell = [4.497479, 4.497479, 7.322382, 90, 90, 120]
+kmesh = [2, 2, 2]
+source = "Cell at 100 K: Fortes et al., J. Chem. Phys. 2004, 120, 11376; Crystallography Open Database entry 9015208. The proton order is a model made for this tier"
+atoms = [
+  ["O", 0.333333, 0.666667, 0.062500],
+  ["O", 0.666667, 0.333333, 0.937500],
+  ["O", 0.666667, 0.333333, 0.562500],
+  ["O", 0.333333, 0.666667, 0.437500],
+  ["H", 0.091192, 0.545596, 0.017099],
+  ["H", 0.454404, 0.545596, 0.017099],
+  ["H", 0.545596, 0.091192, 0.982901],
+  ["H", 0.333333, 0.666667, 0.300932],
+  ["H", 0.666667, 0.333333, 0.800932],
+  ["H", 0.454404, 0.908808, 0.482901],
+  ["H", 0.545596, 0.454404, 0.517099],
+  ["H", 0.908808, 0.454404, 0.517099],
+]
+
+[[solid]]
+id = "urea"
+cell = [5.572, 5.572, 4.686, 90, 90, 90]
+kmesh = [2, 2, 2]
+source = "Neutron diffraction at 60 K: Guth et al., Z. Kristallogr. 1980, 153, 237; Crystallography Open Database entry 1008787"
+atoms = [
+  ["C", 0.0, 0.5, 0.3265],
+  ["C", 0.5, 0.0, 0.6735],
+  ["O", 0.0, 0.5, 0.5949],
+  ["O", 0.5, 0.0, 0.4051],
+  ["N", 0.1455, 0.6455, 0.1770],
+  ["N", 0.3545, 0.1455, 0.8230],
+  ["N", 0.8545, 0.3545, 0.1770],
+  ["N", 0.6455, 0.8545, 0.8230],
+  ["H", 0.2571, 0.7571, 0.2808],
+  ["H", 0.2429, 0.2571, 0.7192],
+  ["H", 0.7429, 0.2429, 0.2808],
+  ["H", 0.7571, 0.7429, 0.7192],
+  ["H", 0.1433, 0.6433, 0.9589],
+  ["H", 0.3567, 0.1433, 0.0411],
+  ["H", 0.8567, 0.3567, 0.9589],
+  ["H", 0.6433, 0.8567, 0.0411],
+]
