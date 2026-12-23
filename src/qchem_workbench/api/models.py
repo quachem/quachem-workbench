@@ -48,6 +48,7 @@ from ..core.progress import (
 )
 from ..core.protein import ProteinSystem
 from ..core.qmmm import QmmmSetup
+from ..core.qmmm_compare import QmmmComparison
 from ..core.qmmm_result import QmmmResult
 from ..core.result import Failure, FailureReason, Result, Thermochemistry
 from ..core.script import FILE_NAME, INPUTS_MAX_BYTES, INPUTS_MAX_FILES, ScriptInput, ScriptJob
@@ -1402,7 +1403,13 @@ class ComparisonOut(BaseModel):
     review (docs/decisions.md, "Job-set comparison (provisional)")."""
 
     groups: list[IsomerGroup]
-    gas_phase: Literal["All results are gas-phase values."]
+    gas_phase: Literal["All results are gas-phase values."] | None = Field(description=(
+        "The phase statement of a gas-phase set; null for a QM/MM set, whose comparison is in "
+        "qmmm."))
+    qmmm: QmmmComparison | None = Field(default=None, description=(
+        "A QM/MM set's comparison: one group per partition hash, each job's total energy "
+        "relative to the lowest of its group in kJ/mol, labelled one structure each; null for "
+        "other sets."))
     stand_in: bool = Field(description="True when the stub engine wrote any of the results: "
                                        "their values are stand-ins and no calculation was run.")
     methods_paragraph: str | None = Field(description=(

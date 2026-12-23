@@ -4,6 +4,8 @@ import base64
 import json
 from pathlib import Path
 
+import pytest
+
 from qchem_workbench.core.protein import ProteinSystem
 from qchem_workbench.core.qmmm import QmmmSetup
 
@@ -52,3 +54,31 @@ def test_a_qmmm_submission_with_a_topology_over_10_mib_is_refused_with_the_limit
     assert r.status_code == 422
     assert "the file a.prmtop is 10485761 bytes, and a QM/MM job takes at most 10485760 bytes" \
         in r.json()["detail"]
+
+
+def test_a_qmmm_set_comparison_gives_kj_per_mol_within_one_partition(api_env):
+    from test_qmmm_comparison import with_total
+
+    files = {"a.qmmm.json": base64.b64encode(json.dumps(setup([10, 11, 12, 13])).encode()
+                                             ).decode(),
+             "b.qmmm.json": base64.b64encode(json.dumps(setup([10, 11, 12, 13])).encode()
+                                             ).decode(),
+             "s.system.json": base64.b64encode(json.dumps(SYSTEM_JSON).encode()).decode()}
+    toml = ('[qmmm]\nsetup = ["a.qmmm.json", "b.qmmm.json"]\nsystem = "s.system.json"\n'
+            'method = "hf"\nbasis = "def2-svp"\n')
+    r = api_env.client.post("/api/v1/submissions", headers=api_env.auth(),
+                            json={"project": api_env.project_id, "input_toml": toml,
+                                  "script_files": files})
+    assert r.status_code == 201, r.text
+    set_id = r.json()["set_id"]
+    for job, total in zip(r.json()["jobs"], (-1000.0, -1000.01), strict=True):
+        api_env.tick()
+        api_env.executor.finish(job["job_id"], with_total(total).model_copy(
+            update={"job_id": job["job_id"]}))
+        api_env.tick()
+    out = api_env.client.get(f"/api/v1/sets/{set_id}/comparison", headers=api_env.auth()).json()
+    assert out["gas_phase"] is None and out["groups"] == []
+    [group] = out["qmmm"]["groups"]
+    assert [row["name"] for row in group["rows"]] == ["b", "a"]
+    assert group["rows"][1]["relative_kj_per_mol"] == pytest.approx(26.255, abs=1e-3)
+    assert out["methods_paragraph"].startswith("The calculation is a QM/MM calculation")

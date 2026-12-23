@@ -14,6 +14,9 @@ from ..core.errors import InputError
 from ..core.isomers import IsomerInput, compare, result_isomer_input
 from ..core.methods import method_display
 from ..core.methods_text import set_citations, set_methods_paragraph
+from ..core.qmmm_compare import compare_qmmm
+from ..core.qmmm_methods import qmmm_citations, qmmm_methods_paragraph
+from ..core.qmmm_result import QmmmResult
 from ..core.result import Result, is_stub
 from ..core.script_result import read_job_result
 from ..core.setting import ResolvedSetting
@@ -138,6 +141,14 @@ def _readable(ctx, job_id: str) -> Result | None:
     return with_job_record(ctx, job_id, result)
 
 
+def _qmmm_result(ctx, job_id: str) -> QmmmResult | None:
+    try:
+        result = read_job_result(ctx.storage.bundle_dir(job_id) / OUTPUT_DIR / RESULT_FILE)
+    except (OSError, ValueError):
+        return None
+    return result if isinstance(result, QmmmResult) else None
+
+
 def isomer_input(job, result: Result | None) -> IsomerInput:
     """One job of a set as the comparison reads it; a job without a completed result has no
     energies, and `pending` says whether one may still come."""
@@ -169,6 +180,16 @@ def set_comparison(set_id: str, ctx: Ctx, who: Who) -> ComparisonOut:
     last. Structures of different charge are not compared; different spin states, integration
     grids and effective core potentials are compared with a warning. 409 for a set of script
     jobs."""
+    found = _set(ctx, set_id)
+    if found.kind == "qmmm":
+        results = [(j.name, _qmmm_result(ctx, j.job_id) if j.state == JobState.FINISHED
+                    else None) for j in found.jobs]
+        done = [r for _, r in results if isinstance(r, QmmmResult) and r.status == "completed"]
+        return ComparisonOut(groups=[], gas_phase=None, qmmm=compare_qmmm(results),
+                             stand_in=False,
+                             methods_paragraph=qmmm_methods_paragraph(done[0]) if done else None,
+                             citations=[dataclasses.asdict(c) for c in
+                                        (qmmm_citations(done[0]) if done else [])])
     pairs = set_results(ctx, set_id, "energy comparison")
     done = [(j.name, r, uv_vis_display(ctx, j.job_id)) for j, r in pairs
             if r is not None and (r.status == "completed" or r.keeps_ground_state)]

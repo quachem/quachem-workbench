@@ -401,7 +401,9 @@ def _set_out(ctx: ApiContext, record: JobSetRecord,
     names = project_names if project_names is not None else ctx.storage.project_names()
     jobs = [job_out(views[j], ctx.storage, paths, names, {record.set_id: record.name})
             for j in record.job_ids if j in views]
-    kind = "script" if any(j.kind == "script" for j in jobs) else "calculation"
+    kinds = {j.kind for j in jobs}
+    kind = ("script" if "script" in kinds else "qmmm" if "qmmm" in kinds
+            else "prepare-protein" if "prepare-protein" in kinds else "calculation")
     return SetOut(set_id=record.set_id, project_id=record.project_id, name=record.name,
                   created_at=record.created_at, route=record.route, actor=record.actor,
                   kind=kind, jobs=jobs)
