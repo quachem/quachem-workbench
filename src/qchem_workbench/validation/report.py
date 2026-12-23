@@ -257,6 +257,8 @@ def _environment(results: dict) -> list[str]:
         lines.append(f"- Started {results['started_at']}, finished "
                      f"{results.get('finished_at', 'n/a')}.")
     lines.append(f"- Engine image digest: `{results['image_digest']}`.")
+    # Jobs planned and run one by one (validation/batch.py) may run in several environments.
+    lines += [f"- Engine `{e['key']}`: {e['where']}." for e in env.get("engines", [])]
     if env.get("workbench_version"):
         lines.append(f"- Workbench version: {env['workbench_version']}.")
     if env.get("engine_versions"):

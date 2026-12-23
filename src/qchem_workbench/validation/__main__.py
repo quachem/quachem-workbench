@@ -5,6 +5,11 @@ Commands:
   check-shimanouchi  check the Shimanouchi transcription against the PDF's text layer
   run                run a profile's jobs through the workbench service and write
                      results-<profile>.json
+  plan               write the jobs a profile still needs into a runs folder, with to-do lists
+                     of CPU and GPU jobs (validation/batch.py)
+  run-jobs           run planned jobs in this Python environment, or through a workbench
+                     service with --engine service; one job or a Slurm array task's share
+  gather             build results-<profile>.json from the planned jobs' outcomes
   report             write the report and results into docs/evidence/<date>-validation-<profile>/;
                      --rescore-a1 scores tier A1 again with the current rule from the results'
                      reaction energies and the reference files in --cache
@@ -86,6 +91,37 @@ def _exit_for(results: dict) -> int:
     return 3
 
 
+def _batch(args) -> int:
+    """The plan, run-jobs and gather commands (validation/batch.py)."""
+    from . import batch
+
+    if args.command == "plan":
+        document = batch.plan(PROFILES[args.profile], Fetcher(args.cache), args.tiers, args.runs)
+        devices = [j["device"] for j in document["to_do"]]
+        print(f"{document['done']} jobs have outcomes; {devices.count('cpu')} CPU jobs are "
+              f"listed in {args.runs / batch.TODO_FILES['cpu']} and {devices.count('gpu')} GPU "
+              f"jobs in {args.runs / batch.TODO_FILES['gpu']}")
+        return 0
+    if args.command == "run-jobs":
+        keys = list(args.keys)
+        if args.list is not None:
+            keys += batch.todo_keys(args.runs, args.list, args.index, args.per_task)
+        if args.engine == "service":
+            try:
+                with batch.ServiceEngine(args.runs, args.image) as engine:
+                    failed = batch.run_jobs(args.runs, keys, engine, args.retry_failed)
+            except (EngineUnavailable, ServiceError) as exc:
+                print(f"error: {exc}", file=sys.stderr)
+                return 4
+        else:
+            failed = batch.run_jobs(args.runs, keys, None, args.retry_failed)
+        return 3 if failed else 0
+    results = batch.gather(PROFILES[args.profile], Fetcher(args.cache), args.tiers, args.runs)
+    print(f"wrote {write_results(results, args.runs)}; {results['batch']['jobs_not_run']} "
+          "jobs have no outcome yet")
+    return _exit_for(results)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m qchem_workbench.validation")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -110,6 +146,30 @@ def main(argv: list[str] | None = None) -> int:
                      help="data folder of the workbench service the jobs run through (default: "
                           "service-home inside --runs); a service already running there is used "
                           "and left running")
+    plan = sub.add_parser("plan", help="write the jobs a profile still needs into --runs")
+    plan.add_argument("--profile", choices=sorted(PROFILES), required=True)
+    plan.add_argument("--tiers", type=_tiers, default=TIERS)
+    plan.add_argument("--cache", type=Path, default=DEFAULT_CACHE)
+    plan.add_argument("--runs", type=Path, required=True)
+    run_jobs = sub.add_parser("run-jobs", help="run planned jobs from a to-do list or by key")
+    run_jobs.add_argument("--runs", type=Path, required=True)
+    run_jobs.add_argument("keys", nargs="*", help="job keys (default: every line of --list)")
+    run_jobs.add_argument("--list", type=Path, default=None,
+                          help="a to-do list written by plan, such as <runs>/todo-cpu.txt")
+    run_jobs.add_argument("--index", type=int, default=None,
+                          help="run only lines index*per-task to (index+1)*per-task-1 of "
+                               "--list (for a Slurm array: $SLURM_ARRAY_TASK_ID)")
+    run_jobs.add_argument("--per-task", type=int, default=1)
+    run_jobs.add_argument("--engine", choices=("host", "service"), default="host",
+                          help="host: this Python environment; service: a workbench service "
+                               "with the engine image (--image), for jobs on the local GPU")
+    run_jobs.add_argument("--image", default=DEFAULT_IMAGE)
+    run_jobs.add_argument("--retry-failed", action="store_true")
+    gather = sub.add_parser("gather", help="build the results file from the planned jobs")
+    gather.add_argument("--profile", choices=sorted(PROFILES), required=True)
+    gather.add_argument("--tiers", type=_tiers, default=TIERS)
+    gather.add_argument("--cache", type=Path, default=DEFAULT_CACHE)
+    gather.add_argument("--runs", type=Path, required=True)
     report = sub.add_parser("report", help="write the report into docs/evidence")
     report.add_argument("--results", type=Path, required=True)
     report.add_argument("--evidence", type=Path, default=Path("docs/evidence"))
@@ -158,6 +218,8 @@ def main(argv: list[str] | None = None) -> int:
                 return 4
             print(f"wrote {write_results(results, args.runs)}")
             return _exit_for(results)
+        elif args.command in ("plan", "run-jobs", "gather"):
+            return _batch(args)
         elif args.command == "report":
             results = read_results(args.results)
             if args.rescore_a1:
