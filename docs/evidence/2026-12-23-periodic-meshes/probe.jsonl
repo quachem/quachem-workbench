@@ -1,0 +1,6 @@
+{"part": "gradient", "crystal": "silicon", "done": "scf", "seconds": 70.0, "peak_memory_mb": 3223}
+{"part": "gradient", "crystal": "silicon", "done": "blocks", "seconds": 25.5, "peak_memory_mb": 7808}
+{"part": "gradient", "crystal": "silicon", "done": "pyscf", "seconds": 136.1, "largest_difference": 1.2351231148954867e-15, "peak_memory_mb": 22636}
+{"part": "grids", "grids": "uniform", "level": null, "energy_per_atom_difference": -1.2512004546216815e-05, "gap_difference_ev": -8.640072289800571e-05, "seconds": 59.9, "peak_memory_mb": 1175}
+{"part": "grids", "grids": "atom-centred", "level": 3, "energy_per_atom_difference": -8.890509179604322e-05, "gap_difference_ev": -0.007389194767706719, "seconds": 55.7, "peak_memory_mb": 1175}
+{"part": "grids", "grids": "atom-centred", "level": 5, "energy_per_atom_difference": -3.092732039711166e-05, "gap_difference_ev": -0.0014538551599541094, "seconds": 69.3, "peak_memory_mb": 1447}

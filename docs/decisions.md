@@ -672,8 +672,9 @@ Provisional. PySCF takes the plane-wave cutoff from the tightest primitive funct
 - **Estimate.** `core/periodic_cost.py` computes the mesh as PySCF does, and from it the least memory of the forces and stress and a rough time for one SCF on 8 threads. The memory is counted from the arrays in the code and the time is scaled from one silicon run, so both are rough.
 - **Before submission it is a warning.** The New job form, `qcw periodic check`, `qcw submit` and `qcw run` name the element, the mesh, the memory and the time. The form and the check compare the memory with a Slurm target's memory for each job, the only target whose memory the workbench knows. The app does not refuse the job there, because the estimate is rough and the user can raise the memory.
 - **At the start of the job it is a refusal.** The runner knows the memory the job really has. When the estimate is larger, the job fails at once with `not_enough_memory` and says how much it needs, because it would otherwise run for hours and then be killed.
-- **Gradients in blocks.** `runner/periodic/gradient.py` replaces PySCF's CPU gradient, which holds the basis functions on the whole mesh. Its engine test compares the two.
-- **Hybrids keep the uniform mesh on the CPU,** as GPU4PySCF does, in the place of PySCF's atom-centred grids. Those grids are the likely cause of a systematic error of 9e-5 hartree per atom and 8 meV in silicon's gap. The probe that tests this has not run.
+- **Gradients in blocks.** `runner/periodic/gradient.py` replaces PySCF's CPU gradient, which holds the basis functions on the whole mesh. The two agree to 1e-15 hartree/bohr for silicon, and the new one took a fifth of the time.
+- **Hybrids keep the uniform mesh on the CPU,** as GPU4PySCF does, in the place of PySCF's atom-centred grids. For PBE0 in silicon that lowers the error of Gaussian density fitting from 8.9e-5 to 1.3e-5 hartree per atom, and from 7.4 to 0.09 meV in the gap.
+- **Half of the k-points.** `runner/periodic/time_reversal.py` computes one of each pair k and -k for semilocal functionals without smearing, whose results are the same for both.
 
 The cutoff itself is PySCF's until the probe shows how low it can go.
 

@@ -1261,7 +1261,7 @@ def test_a_drop_during_any_slurm_submission_command_never_fails_or_duplicates_th
     cluster.drop_during = command
     manager_env.tick(manager)
     assert manager.view(job_id).status.state != JobState.FAILED
-    login(hub, "hpc")
+    assert login(hub, "hpc").interactive == "open"
     name = f"qcw-{job_id}"
     assert _tick_until(manager_env, manager, lambda: any(
         j.name == name for j in cluster.jobs.values())
@@ -1313,7 +1313,7 @@ def test_a_drop_during_any_workstation_submission_command_never_fails_or_duplica
     workstation.drop_during = command
     manager_env.tick(manager)
     assert manager.view(job_id).status.state != JobState.FAILED
-    login(hub, "ws", {"Password: ": PASSWORD})
+    assert login(hub, "ws", {"Password: ": PASSWORD}).interactive == "open"
     assert _tick_until(manager_env, manager,
                        lambda: manager.view(job_id).status.state in (
                            JobState.SUBMITTED, JobState.RUNNING))

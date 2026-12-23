@@ -24,6 +24,7 @@ from ...core.units import HARTREE_TO_EV
 from ..engine import to_numpy
 from ..errors import CalculationFailed
 from ..memory import job_engine_memory
+from .time_reversal import solve_on_half
 
 Device = Literal["cpu", "gpu"]
 CELL_PRECISION = 1e-8
@@ -152,12 +153,22 @@ def mesh_gap_ev(found: Levels) -> float | None:
             - max(e.max() for e in occupied if e.size)) * HARTREE_TO_EV
 
 
+def halves_its_mesh(mf, smeared: bool) -> bool:
+    """True for a semilocal SCF on the CPU without smearing (runner/periodic/time_reversal.py)."""
+    from pyscf.pbc.dft import krks
+    from pyscf.pbc.dft.numint import KNumInt
+
+    return (type(mf) is krks.KRKS and type(mf._numint) is KNumInt and not smeared
+            and not mf._numint.is_hybrid_xc(mf.xc))
+
+
 def run_kscf(mf, resolved: ResolvedPeriodic, dm0: Any = None) -> float:
     """Run the SCF and return its energy per cell in hartree: the total energy, or with smearing
     the free energy E - TS, whose derivatives the engine's forces and stress are. Raises
     CalculationFailed when the basis is too close to linear dependence, the SCF does not
     converge, or the cell has no gap and no smearing."""
     threshold = resolved.value("overlap_threshold")
+    smeared = resolved.value("smearing") is not None
     dropped, functions = dropped_functions(mf, threshold), mf.cell.nao
     if dropped > MAX_DROPPED_FRACTION * functions:
         raise CalculationFailed(
@@ -168,8 +179,10 @@ def run_kscf(mf, resolved: ResolvedPeriodic, dm0: Any = None) -> float:
             suggestions=["Choose a smaller or short-range basis set, such as "
                          "gth-dzvp-molopt-sr or gth-szv-molopt-sr."])
     with overlap_threshold(threshold):
-        energy = float(mf.kernel() if dm0 is None else mf.kernel(dm0=dm0))
-    smeared = resolved.value("smearing") is not None
+        if halves_its_mesh(mf, smeared):
+            energy = solve_on_half(mf, dm0)
+        else:
+            energy = float(mf.kernel() if dm0 is None else mf.kernel(dm0=dm0))
     gap = mesh_gap_ev(levels(mf))
     # Tested before convergence, because a metal without smearing often does not converge.
     if not smeared and gap is not None and gap < METALLIC_GAP_EV:

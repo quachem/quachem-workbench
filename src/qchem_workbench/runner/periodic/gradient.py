@@ -1,4 +1,5 @@
-"""The gradient of a semilocal k-point SCF on the CPU, in blocks of the plane-wave mesh.
+"""The gradient and the stress of a semilocal k-point SCF on the CPU, on half of the k-points
+(time_reversal.py), with the gradient in blocks of the plane-wave mesh.
 
 PySCF 2.15.1 computes the same gradient (pyscf/pbc/grad/krks.py) with the basis functions and their
 derivatives on the whole mesh at once, once more for every atom, and with one more copy of each
@@ -9,12 +10,14 @@ local potential. The terms that do not use the mesh are PySCF's own.
 
 import numpy as np
 
+from .time_reversal import HalfMesh, half_mesh_of
+
 # At most this share of the engine's memory goes to one block of basis functions.
 BLOCK_SHARE = 0.4
 MIN_BLOCK_MB = 500
 
 
-def _blocks(mf, derivative: int):
+def _blocks(mf, kpts, derivative: int):
     """Blocks of the mesh: a slice and each k-point's basis functions with their derivatives, as
     arrays (component, point, function)."""
     from pyscf import lib
@@ -23,23 +26,31 @@ def _blocks(mf, derivative: int):
     cell = mf.cell
     free = mf.max_memory - lib.current_memory()[0]
     start = 0
-    for orbitals, _, _, weight, _ in KNumInt(mf.kpts).block_loop(
-            cell, mf.grids, cell.nao, derivative, mf.kpts,
+    for orbitals, _, _, weight, _ in KNumInt(kpts).block_loop(
+            cell, mf.grids, cell.nao, derivative, kpts,
             max_memory=max(MIN_BLOCK_MB, BLOCK_SHARE * free)):
         yield slice(start, start + len(weight)), orbitals
         start += len(weight)
 
 
-def _density(mf, occupied) -> np.ndarray:
+def _density(mf, kpts, occupied) -> np.ndarray:
     """The electron density and its gradient on the mesh, as (4, points)."""
     rho = np.zeros((4, int(np.prod(mf.cell.mesh))))
-    for block, orbitals in _blocks(mf, 1):
+    for block, orbitals in _blocks(mf, kpts, 1):
         for ao, c in zip(orbitals, occupied, strict=True):
             psi = np.asarray(ao) @ c
             rho[0, block] += (abs(psi[0]) ** 2).sum(axis=1)
             for x in (1, 2, 3):
                 rho[x, block] += 2 * np.einsum("gi,gi->g", psi[0].conj(), psi[x]).real
     return rho / len(occupied)
+
+
+def _matrices(mf, half: HalfMesh) -> tuple[np.ndarray, np.ndarray]:
+    """The density matrices and the energy-weighted ones at the kept k-points, times their
+    weights."""
+    return tuple(np.array([w * np.asarray(m[i]) for w, i in zip(half.weights, half.kept,
+                                                                strict=True)])
+                 for m in (mf.make_rdm1(), mf.Gradients().make_rdm1e()))
 
 
 def periodic_gradient(mf) -> np.ndarray:
@@ -49,17 +60,21 @@ def periodic_gradient(mf) -> np.ndarray:
     from pyscf.pbc.gto.pseudo import pp_int
     from pyscf.pbc.gto.pseudo.pp import get_alphas, get_vlocG
 
-    cell, kpts, mesh = mf.cell, mf.kpts, mf.cell.mesh
+    cell, mesh = mf.cell, mf.cell.mesh
+    half = half_mesh_of(mf)
+    kpts = np.asarray(mf.kpts)[list(half.kept)]
     if mf.grids.coords is None:
         mf.grids.build(with_non0tab=True)
     points, weight = int(np.prod(mesh)), cell.vol / int(np.prod(mesh))
     owner = np.empty(cell.nao, dtype=int)
     for atom, (_, _, first, last) in enumerate(cell.aoslice_by_atom()):
         owner[first:last] = atom
-    occupied = [np.asarray(c)[:, o > 1e-12] * np.sqrt(o[o > 1e-12])
-                for c, o in zip(mf.mo_coeff, map(np.asarray, mf.mo_occ), strict=True)]
+    occupied = []
+    for i, w in zip(half.kept, half.weights, strict=True):
+        c, o = np.asarray(mf.mo_coeff[i]), np.asarray(mf.mo_occ[i])
+        occupied.append(c[:, o > 1e-12] * np.sqrt(w * o[o > 1e-12]))
 
-    rho = _density(mf, occupied)
+    rho = _density(mf, kpts, occupied)
     vxc = np.asarray(mf._numint.eval_xc_eff(mf.xc, rho, deriv=1, xctype="GGA", spin=0)[1])
     rho_g = tools.fft(rho[0], mesh)
     potential = weight * (vxc[0] + tools.ifft(rho_g * tools.get_coulG(cell, mesh=mesh),
@@ -81,7 +96,7 @@ def periodic_gradient(mf) -> np.ndarray:
     # d/dx of each first derivative among the second derivatives xx, xy, xz, yy, yz, zz.
     second = ((4, 5, 6), (5, 7, 8), (6, 8, 9))
     per_function = np.zeros((3, cell.nao))
-    for block, orbitals in _blocks(mf, 2):
+    for block, orbitals in _blocks(mf, kpts, 2):
         v, w = potential[block, None], slope[:, block, None]
         for ao, c in zip(orbitals, occupied, strict=True):
             ao = np.asarray(ao)
@@ -93,7 +108,7 @@ def periodic_gradient(mf) -> np.ndarray:
                     per_function[x] += np.einsum("gi,gi->i", ao[second[x][a]].conj(),
                                                  w[a] * density[0]).real
 
-    dm, weighted = mf.make_rdm1(), mf.Gradients().make_rdm1e()
+    dm, weighted = _matrices(mf, half)
     for one, matrices, sign in (("int1e_ipkin", dm, 1), ("int1e_ipovlp", weighted, -1)):
         for integral, matrix in zip(cell.pbc_intor(one, kpts=kpts), matrices, strict=True):
             per_function += sign * np.einsum("xij,ji->xi", np.asarray(integral), matrix).real
@@ -101,3 +116,33 @@ def periodic_gradient(mf) -> np.ndarray:
         gradient[:, x] -= 2 / len(kpts) * np.bincount(owner, per_function[x], cell.natm)
     gradient += np.asarray(pp_int.vppnl_nuc_grad(cell, dm, kpts)).real / len(kpts)
     return gradient + mf.Gradients().grad_nuc()
+
+
+STRAIN_STEP = 1e-5  # PySCF's
+
+
+def periodic_stress(mf) -> np.ndarray:
+    """(1/V) dE/dε in hartree/bohr³, (3, 3), for the same objects as periodic_gradient. It is
+    PySCF's krks_stress.kernel on the kept k-points."""
+    from pyscf.pbc.grad import krks_stress
+    from pyscf.pbc.grad.rks_stress import _finite_diff_cells, ewald
+
+    cell, half = mf.cell, half_mesh_of(mf)
+    kpts = np.asarray(mf.kpts)[list(half.kept)]
+    scaled = kpts @ cell.lattice_vectors().T
+    dm, weighted = _matrices(mf, half)
+    stress = np.array(ewald(cell))
+    for x in range(3):
+        for y in range(3):
+            for strained, sign in zip(_finite_diff_cells(cell, x, y, STRAIN_STEP), (1, -1),
+                                      strict=True):
+                moved = scaled @ strained.reciprocal_vectors(norm_to=1)
+                kinetic = strained.pbc_intor("int1e_kin", kpts=moved)
+                overlap = strained.pbc_intor("int1e_ovlp", kpts=moved)
+                value = (sum(np.einsum("ij,ji->", a, d).real
+                             for a, d in zip(kinetic, dm, strict=True))
+                         - sum(np.einsum("ij,ji->", a, d).real
+                               for a, d in zip(overlap, weighted, strict=True)))
+                stress[x, y] += sign * value / (2 * STRAIN_STEP * len(kpts))
+    stress += krks_stress.get_vxc(mf.Gradients(), cell, dm, kpts=kpts, with_j=True, with_nuc=True)
+    return stress / cell.vol

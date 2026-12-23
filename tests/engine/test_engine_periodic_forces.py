@@ -164,3 +164,10 @@ def test_the_gradient_in_blocks_equals_pyscfs_own(request_):
 
     mf, _, _ = converged(DISTORTED_SILICON, **request_)
     assert np.allclose(periodic_gradient(mf), mf.Gradients().kernel(), atol=1e-7)
+
+
+def test_the_stress_on_half_of_the_k_points_equals_pyscfs_own():
+    from qchem_workbench.runner.periodic.gradient import periodic_stress
+
+    mf, _, _ = converged(DISTORTED_SILICON, kmesh=(3, 2, 1))
+    assert np.allclose(periodic_stress(mf), mf.Gradients().get_stress(), atol=1e-9)

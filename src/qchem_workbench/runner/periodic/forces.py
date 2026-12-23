@@ -15,7 +15,7 @@ import numpy as np
 from ...core.periodic import PeriodicMethod
 from ...core.units import BOHR_IN_ANGSTROM, HARTREE_TO_EV
 from ..engine import to_numpy
-from .gradient import periodic_gradient
+from .gradient import periodic_gradient, periodic_stress
 
 # 1 hartree/bohr³ in GPa, from CODATA 2022: 4.3597447222060e-18 J / (5.29177210544e-11 m)³.
 HARTREE_PER_BOHR3_TO_GPA = 29421.015
@@ -62,13 +62,14 @@ def energy_forces_stress(mf, energy: float, method: PeriodicMethod, *,
     """The forces, and for a semilocal functional the stress, of the converged SCF `mf` whose
     energy run_kscf returned."""
     gradients = mf.Gradients()
-    if isinstance(gradients, _cpu_gradients()) and not method.hybrid:
+    ours = isinstance(gradients, _cpu_gradients()) and not method.hybrid
+    if ours:
         gradient = periodic_gradient(mf)
     else:
         gradient = to_numpy(gradients.kernel())
     stress = None
     if with_stress and not method.hybrid:
-        stress = to_numpy(gradients.get_stress())
+        stress = periodic_stress(mf) if ours else to_numpy(gradients.get_stress())
         stress = (stress + stress.T) / 2
     d3 = dispersion(mf.cell, method)
     if d3 is not None:

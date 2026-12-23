@@ -21,8 +21,22 @@ This is from reading PySCF's source; nobody has measured it. Two parts of the gr
 - `pyscf/pbc/grad/krhf.py`, `get_hcore`, holds the basis functions and their first derivatives on the whole mesh, which takes at least 112 bytes times the points times the basis functions: 7 GB for magnesium oxide and 53 GB for the urea crystal.
 - `pyscf/pbc/grad/krks.py`, `get_vxc`, holds three copies of each block of basis functions, and the size of the block allows for two. With `max_memory` at 75% of the job's limit, the three copies take about the whole limit, however large it is.
 
-`runner/periodic/gradient.py` computes the same gradient in blocks. It has not run yet.
+`runner/periodic/gradient.py` computes the same gradient in blocks.
 
-## The probe
+## Results of the probe
 
-`probe.py` measures how the energy, forces, stress and gap change with a lower cutoff, compares PySCF's multigrid SCF with plane-wave fitting on the CPU, compares the gradient in blocks with PySCF's, and compares the grids of the hybrid step. It has not run yet.
+`probe.py` ran on a cluster on 2026-12-23 with 8 threads and 32 GB. `probe.jsonl` holds the output so far. Other work was loading the cluster, so the times are rough.
+
+**The gradient in blocks** (silicon, 3 × 3 × 3 k-points, at fb34d6a) equals PySCF's to 1.2e-15 hartree/bohr. It took 25.5 s and PySCF's took 136.1 s. The process had used at most 7.8 GB when the new gradient ended and 22.6 GB when PySCF's ended.
+
+**The grids of the hybrid step** (silicon, PBE0, 2 × 2 × 2 k-points), against plane-wave fitting on the CPU:
+
+| Grid | Energy (hartree/atom) | Gap (meV) |
+|---|---|---|
+| Uniform mesh | -1.3e-5 | -0.09 |
+| Atom-centred, level 3 (PySCF's default) | -8.9e-5 | -7.4 |
+| Atom-centred, level 5 | -3.1e-5 | -1.5 |
+
+The atom-centred grid caused the systematic error of the two silicon references. The runner now keeps the uniform mesh.
+
+**Not run yet:** the cutoff, multigrid and symmetry parts, except for the first rows of the last. PySCF's own time reversal left 36 of 64 k-points and saved 17% of the time, because its density build evaluates the basis functions at all 64 (`nr_rks` in `pyscf/pbc/dft/numint.py`). `runner/periodic/time_reversal.py` uses the reduced set for the density as well. It has not run yet.

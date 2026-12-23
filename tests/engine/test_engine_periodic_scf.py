@@ -162,3 +162,16 @@ def test_the_workbench_predicts_the_plane_wave_mesh_that_pyscf_chooses():
             cell, size = build_cell(structure, resolved), periodic_size(structure, basis_set)
             assert (tuple(cell.mesh), cell.nao) == (size.pw_mesh, size.basis_functions), (
                 structure.name, basis_set)
+
+
+def test_the_scf_on_half_of_the_k_points_equals_pyscfs_scf_on_all_of_them():
+    from pyscf.pbc import dft
+
+    mf, energy, resolved = scf(DISTORTED_SILICON, method="pbe", basis="gth-szv", kmesh=(3, 2, 2),
+                               scf_conv_tol=1e-11)
+    full = dft.KRKS(mf.cell, mf.kpts, xc="pbe")
+    full.conv_tol = 1e-11
+    assert energy == pytest.approx(full.kernel(), abs=1e-9)
+    assert np.allclose(np.array(mf.mo_energy), np.array(full.mo_energy), atol=1e-6)
+    # The orbitals of the whole mesh give the energy again without another SCF cycle.
+    assert mf.energy_tot(dm=mf.make_rdm1()) == pytest.approx(energy, abs=1e-9)
