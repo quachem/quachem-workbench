@@ -632,7 +632,7 @@ EXAMPLES = [
                        "approval_reasons": JOB["submission_reasons"]}),
     ("SetOut", {"set_id": JOB["set_id"], "project_id": JOB["project_id"], "name": "pair",
                 "created_at": "2026-11-24T12:00:00Z", "route": "cli", "actor": "agent-1",
-                "kind": "calculation", "jobs": [JOB, FAILED_JOB]}),
+                "kind": "calculation", "set_kind": "plain", "jobs": [JOB, FAILED_JOB]}),
     ("EntryPage", {"items": [
         {"kind": "job", "job": {**RUNNING_JOB, "set_id": None, "set_name": None, "target": "hpc",
                                 "remote_folder": "/home/clg_x/qcw/jobs/" + JOB["job_id"]},
