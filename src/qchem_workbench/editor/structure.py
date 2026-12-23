@@ -7,16 +7,20 @@ import math
 from dataclasses import dataclass, fields
 from functools import cached_property
 
+from ..core.annotations import Annotations
 from ..core.elements import ATOMIC_NUMBER
 from ..core.molecule import (
     BOND_ORDERS,
     HASH_DECIMALS,
     MAX_COORDINATE_ANGSTROM,
     MAX_RECORD_ATOMS,
+    Lattice,
     Molecule,
+    Periodic,
     StructureRecord,
     content_hash_of,
     format_xyz,
+    lattice_problem,
     v1_problems,
 )
 from .elements import COVALENT_RADIUS
@@ -110,6 +114,13 @@ class Structure:
     # structure. A chosen name is kept when an edit changes the formula; any other name is then
     # replaced by the new formula. Not part of the content hash.
     name_chosen: bool = False
+    # Atom names, residues, B-factors and named groups (record version 2), kept aligned with the
+    # atoms by every edit. Not part of the content hash.
+    annotations: Annotations = Annotations()
+    # The lattice vectors a, b and c in Å, as rows, and which directions are periodic; both None
+    # for a molecule. Part of the content hash when present.
+    lattice: Lattice | None = None
+    pbc: Periodic | None = None
 
     def __post_init__(self) -> None:
         self._check(coordinates=True, bonds=True)
@@ -122,6 +133,19 @@ class Structure:
             raise EditError(f"{len(self.elements)} elements but {len(self.coordinates)} "
                             "coordinate rows")
         object.__setattr__(self, "elements", tuple(self.elements))
+        problem = self.annotations.problem(len(self.elements))
+        if problem is not None:
+            raise EditError(problem)
+        if self.lattice is None:
+            if self.pbc is not None:
+                raise EditError("periodic directions need a lattice")
+        else:
+            lattice = tuple(tuple(float(c) for c in row) for row in self.lattice)
+            problem = lattice_problem(lattice)
+            if problem is not None:
+                raise EditError(problem)
+            object.__setattr__(self, "lattice", lattice)
+            object.__setattr__(self, "pbc", tuple(bool(p) for p in (self.pbc or (True,) * 3)))
         if coordinates:
             rows = _rows(self.coordinates)
             check_coordinates(rows)
@@ -131,7 +155,12 @@ class Structure:
 
     @cached_property
     def content_hash(self) -> str:
-        return content_hash_of(self.elements, self.coordinates, self.charge, self.multiplicity)
+        return content_hash_of(self.elements, self.coordinates, self.charge, self.multiplicity,
+                               lattice=self.lattice, pbc=self.pbc)
+
+    @property
+    def groups(self) -> dict[str, tuple[int, ...]]:
+        return self.annotations.group_map()
 
     @cached_property
     def adjacency(self) -> tuple[tuple[int, ...], ...]:
@@ -150,7 +179,12 @@ class Structure:
     def v1_issues(self) -> list[str]:
         """Why core/molecule.py would refuse this structure, in its own words; empty when a
         calculation can use it."""
-        return v1_problems(self.elements, self.coordinates, self.charge, self.multiplicity)
+        problems = v1_problems(self.elements, self.coordinates, self.charge, self.multiplicity)
+        if self.lattice is not None:
+            problems.append("the structure has a lattice, and a molecular calculation would "
+                            "leave out its periodic images; type cell none to compute it as a "
+                            "molecule")
+        return problems
 
     def derive(self, **changes) -> "Structure":
         """A new structure with some fields replaced, recording this one as its parent. The
@@ -160,6 +194,8 @@ class Structure:
         unknown = set(changes) - {f.name for f in fields(Structure)}
         if unknown:
             raise TypeError(f"Structure has no field {sorted(unknown)[0]!r}")
+        if "elements" in changes and "annotations" not in changes:
+            changes["annotations"] = self._grown_annotations(changes)
         values = {f.name: getattr(self, f.name) for f in fields(Structure)}
         values.update(changes, parent_hash=self.content_hash)
         new = object.__new__(Structure)
@@ -170,6 +206,35 @@ class Structure:
         new._check(coordinates=new.coordinates is not self.coordinates, bonds=not same_bonds)
         if same_bonds and "adjacency" in self.__dict__:
             new.__dict__["adjacency"] = self.__dict__["adjacency"]
+        return new
+
+    def _grown_annotations(self, changes) -> Annotations:
+        """The annotations for an edit that changes the elements without saying how the atoms
+        moved. The same count keeps them; atoms appended at the end join the residue of the
+        atom they bond to (core/annotations.py, Annotations.appended). An edit that removes or
+        reorders atoms passes its own annotations (core/annotations.py, removed, reordered)."""
+        old, new = len(self.elements), len(changes["elements"])
+        if new == old or self.annotations.empty:
+            return self.annotations
+        if new < old:
+            raise TypeError("an edit that removes atoms must pass the annotations it keeps")
+        partner: dict[int, int] = {}
+        for bond in changes.get("bonds", self.bonds):
+            a, b = sorted((bond.a, bond.b))
+            if b >= old and b not in partner:
+                partner[b] = a
+        added = changes["elements"][old:]
+        return self.annotations.appended(added, [partner.get(old + k) for k in range(len(added))])
+
+    def with_annotations(self, annotations: Annotations) -> "Structure":
+        """The same structure with other annotations. They are not part of the content hash, so
+        the structure keeps its parent and its cached values."""
+        problem = annotations.problem(len(self.elements))
+        if problem is not None:
+            raise EditError(problem)
+        new = object.__new__(Structure)
+        new.__dict__.update(self.__dict__)
+        object.__setattr__(new, "annotations", annotations)
         return new
 
     def renamed(self, name: str | None, *, chosen: bool | None = None) -> "Structure":
@@ -185,6 +250,8 @@ class Structure:
 
     def to_molecule(self) -> Molecule:
         """The structure as a core Molecule; raises ValueError with the first v1 issue."""
+        if self.lattice is not None:
+            raise ValueError(self.v1_issues()[-1])
         return Molecule(name=self.name, elements=self.elements,
                         coordinates_angstrom=self.coordinates, charge=self.charge,
                         multiplicity=self.multiplicity,
@@ -194,11 +261,15 @@ class Structure:
     def to_record(self) -> StructureRecord:
         """The structure as a molecule record that keeps its bonds and bond orders and its exact
         coordinates, which the editor opens again as the same structure (editor/files.py)."""
+        a = self.annotations
         return StructureRecord(name=self.name, elements=self.elements,
                                coordinates_angstrom=self.coordinates, charge=self.charge,
                                multiplicity=self.multiplicity,
                                bonds=tuple((b.a, b.b, b.order) for b in self.bonds),
-                               parent_hash=self.parent_hash)
+                               parent_hash=self.parent_hash, atom_names=a.atom_names,
+                               residue_index=a.residue_index, residues=a.residues,
+                               b_factors=a.b_factors, groups=a.group_map() or None,
+                               lattice=self.lattice, pbc=self.pbc)
 
     def to_xyz(self) -> str:
         """The structure as XYZ text with 9 decimals, the precision of the content hash, so the
@@ -208,7 +279,7 @@ class Structure:
         return format_xyz(self.name, self.elements, self.coordinates, decimals=HASH_DECIMALS)
 
 
-def perceive_bonds(elements, coordinates) -> tuple[Bond, ...]:
+def perceive_bonds(elements, coordinates, *, lattice=None, pbc=None) -> tuple[Bond, ...]:
     """Bonds by distance (provisional; see BOND_TOLERANCE_ANGSTROM). Atoms are sorted into a grid
     of cells as wide as the longest possible cutoff, so each atom is compared only with the atoms
     in its own and the neighbouring cells and the cost grows about linearly with the atom count.
@@ -249,3 +320,18 @@ def from_molecule(molecule: Molecule) -> Structure:
     return Structure(elements=molecule.elements, coordinates=molecule.coordinates_angstrom,
                      bonds=bonds, name=molecule.name, charge=molecule.charge,
                      multiplicity=molecule.multiplicity, parent_hash=molecule.parent_hash)
+
+
+def from_record(record: StructureRecord, name: str | None = None) -> Structure:
+    """A molecule record as a structure, with its residues, groups and lattice. Its bonds keep
+    their orders; a record without bonds gets them from the distances. Its name, or else
+    `name`, names the structure."""
+    check_atom_limit(len(record.elements))
+    bonds = (perceive_bonds(record.elements, record.coordinates_angstrom, lattice=record.lattice,
+                            pbc=record.periodic)
+             if record.bonds is None else tuple(Bond(a, b, order) for a, b, order in record.bonds))
+    return Structure(elements=record.elements, coordinates=record.coordinates_angstrom,
+                     bonds=bonds, name=record.name or name, charge=record.charge,
+                     multiplicity=record.multiplicity, parent_hash=record.parent_hash,
+                     annotations=record.annotations(), lattice=record.lattice,
+                     pbc=record.periodic)

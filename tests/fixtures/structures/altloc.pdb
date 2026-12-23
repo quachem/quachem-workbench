@@ -1,0 +1,8 @@
+REMARK   1 HAND-WRITTEN TEST FIXTURE: ALANINE WITH CB IN TWO ALTERNATE LOCATIONS.
+ATOM      1  N   ALA A   1       0.223  -0.145  -0.632  1.00 15.00           N
+ATOM      2  CA  ALA A   1      -1.226  -0.005  -0.579  1.00 16.00           C
+ATOM      3  C   ALA A   1      -1.644   0.255   0.870  1.00 17.00           C
+ATOM      4  O   ALA A   1      -0.973   0.055   1.873  1.00 18.00           O
+ATOM      5  CB AALA A   1      -1.899  -1.268  -1.093  0.40 19.00           C
+ATOM      6  CB BALA A   1      -1.950   1.100  -1.300  0.60 19.00           C
+END

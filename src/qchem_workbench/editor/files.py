@@ -9,7 +9,7 @@ from pydantic import ValidationError
 
 from ..core.molecule import StructureRecord, parse_xyz
 from .errors import FileError
-from .structure import Bond, Structure, check_atom_limit, perceive_bonds
+from .structure import Bond, Structure, check_atom_limit, from_record, perceive_bonds
 
 FILE_SUFFIXES = (".xyz", ".json", ".sdf", ".mol")
 
@@ -37,12 +37,7 @@ def read_record(text: str, name: str | None = None) -> Structure:
         where = ".".join(str(part) for part in error["loc"])
         raise FileError("the file is not a molecule record: "
                         + (f"{where}: {error['msg']}" if where else error["msg"])) from None
-    check_atom_limit(len(record.elements))
-    bonds = (perceive_bonds(record.elements, record.coordinates_angstrom)
-             if record.bonds is None else tuple(Bond(a, b, order) for a, b, order in record.bonds))
-    return Structure(elements=record.elements, coordinates=record.coordinates_angstrom,
-                     bonds=bonds, name=record.name or name, charge=record.charge,
-                     multiplicity=record.multiplicity, parent_hash=record.parent_hash)
+    return from_record(record, name)
 
 
 def _from_rdkit(mol, record: int) -> Structure:
