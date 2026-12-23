@@ -62,6 +62,8 @@ ENGINE_PACKAGES = (
     "pyscf-properties", "numpy", "scipy",
     # The QM/MM layer of the full images.
     "openmm", "pdbfixer", "propka", "openff-forcefields",
+    # The Materials layer of the full images.
+    "ase", "spglib",
 )
 
 
@@ -276,6 +278,10 @@ def run_bundle(bundle_dir: Path) -> int:
         from .qmmm.run import run_qmmm_bundle  # qmmm/run.py imports this module
 
         return run_qmmm_bundle(bundle, image, bundle_dir)
+    if bundle.periodic is not None:
+        from .periodic.run import run_periodic_bundle  # periodic/run.py imports this module
+
+        return run_periodic_bundle(bundle, image, bundle_dir)
     out = bundle_dir / OUTPUT_DIR
     if (out / RESULT_FILE).exists():
         print(f"{out / RESULT_FILE} already exists; a result is never overwritten",
@@ -291,7 +297,7 @@ def _needs_probe(bundle: JobBundle) -> bool:
     refusal), an auto job whose method or UV-Vis step is enabled on the GPU, or a task the CPU
     cannot run (core/gpu.py, calculation_wants_gpu). The executors apply the same rule to
     --gpus."""
-    return job_wants_gpu(bundle.calculation, bundle.script)
+    return job_wants_gpu(bundle.calculation, bundle.script, periodic=bundle.periodic)
 
 
 GPU_UNAVAILABLE_SUGGESTIONS = (

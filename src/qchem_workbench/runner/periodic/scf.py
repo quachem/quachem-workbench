@@ -1,0 +1,185 @@
+"""The cell and the k-point SCF of a periodic job
+(docs/superpowers/specs/2026-12-08-periodic-dft-design.md, sections 5.1 to 5.3).
+
+Density fitting follows from the functional and the device, because only these pairs give an
+energy, forces and stress that agree (docs/evidence/2026-12-08-periodic-probe):
+
+- a semilocal functional on the CPU uses FFTDF: PySCF's gradients with Gaussian density fitting
+  fail, and its stress needs FFTDF;
+- a semilocal functional on the GPU uses GPU4PySCF's multigrid integrator, a plane-wave scheme
+  that gave the CPU FFTDF energy and stress;
+- a hybrid uses Gaussian density fitting (GDF) on both devices.
+"""
+
+from contextlib import contextmanager
+from dataclasses import dataclass
+from typing import Any, Literal
+
+import numpy as np
+
+from ...core.crystal import PeriodicStructure
+from ...core.gth import BASIS_DISPLAY
+from ...core.periodic import PeriodicMethod, ResolvedPeriodic
+from ...core.units import HARTREE_TO_EV
+from ..engine import to_numpy
+from ..errors import CalculationFailed
+from ..memory import job_engine_memory
+
+Device = Literal["cpu", "gpu"]
+CELL_PRECISION = 1e-8
+# Provisional: a cell whose gap on the mesh is smaller than this, without smearing, is metallic.
+METALLIC_GAP_EV = 0.05
+# Provisional: the largest share of the basis functions the SCF may drop at a k-point.
+MAX_DROPPED_FRACTION = 0.05
+# PySCF and GPU4PySCF fill the place of a dropped orbital with a huge energy (1e30 and above 1e5
+# hartree); no real orbital comes near this.
+DROPPED_ORBITAL_HARTREE = 1e4
+FITTING = {("cpu", False): "FFTDF", ("gpu", False): "multigrid", ("cpu", True): "GDF",
+           ("gpu", True): "GDF"}
+
+
+def density_fitting(method: PeriodicMethod, device: Device) -> str:
+    return FITTING[device, method.hybrid]
+
+
+def build_cell(structure: PeriodicStructure, resolved: ResolvedPeriodic):
+    """PySCF's Cell of the structure, with every atom wrapped into it."""
+    from pyscf.pbc import gto
+
+    s = structure.wrapped()
+    cell = gto.Cell()
+    cell.unit = "Angstrom"
+    cell.a = np.array(s.lattice_vectors_angstrom)
+    cell.atom = [(e, xyz) for e, xyz in zip(s.elements, s.coordinates_angstrom, strict=True)]
+    cell.basis = resolved.value("basis")
+    cell.pseudo = resolved.value("pseudopotential")
+    cell.precision = CELL_PRECISION
+    cell.charge, cell.spin = s.charge, 0
+    cell.verbose = 4
+    if (memory := job_engine_memory()) is not None:
+        cell.max_memory = memory.max_memory_mb
+    cell.build()
+    return cell
+
+
+def build_kscf(cell, resolved: ResolvedPeriodic, device: Device, *, hybrid_step: bool = False):
+    """The restricted k-point Kohn-Sham object of the job, or of its band-gap step."""
+    method = resolved.band_gap_method if hybrid_step else resolved.method
+    kmesh = (resolved.band_gap if hybrid_step else resolved.settings)["kmesh"].value
+    kpts = cell.make_kpts(list(kmesh))
+    if device == "cpu":
+        from pyscf.pbc import dft
+    else:
+        from gpu4pyscf.pbc import dft
+    mf = dft.KRKS(cell, kpts, xc=method.xc)
+    if method.hybrid:
+        mf = mf.density_fit()
+    elif device == "gpu":
+        mf = mf.multigrid_numint()
+    if resolved.value("smearing") is not None:
+        mf = mf.smearing(sigma=resolved.value("smearing_width_ev") / HARTREE_TO_EV,
+                         method="fermi")
+    mf.conv_tol = resolved.value("scf_conv_tol")
+    mf.max_cycle = resolved.value("scf_max_cycle")
+    return mf
+
+
+@contextmanager
+def overlap_threshold(value: float):
+    """Both engines drop the overlap eigenvectors below a threshold that is a constant of their
+    module scf.hf; it is this job's threshold inside the block."""
+    import sys
+
+    from pyscf.scf import hf
+
+    modules = [hf] + [m for m in (sys.modules.get("gpu4pyscf.scf.hf"),) if m is not None]
+    saved = [m.overlap_zero_eigenvalue_threshold for m in modules]
+    for m in modules:
+        m.overlap_zero_eigenvalue_threshold = value
+    try:
+        yield
+    finally:
+        for m, old in zip(modules, saved, strict=True):
+            m.overlap_zero_eigenvalue_threshold = old
+
+
+def overlaps(cell, kpts) -> list[np.ndarray]:
+    """The overlap matrix at each k-point, on the CPU."""
+    return [np.asarray(s) for s in cell.pbc_intor("int1e_ovlp", hermi=1,
+                                                  kpts=np.asarray(kpts).reshape(-1, 3))]
+
+
+def dropped_functions(mf, threshold: float) -> int:
+    """The most overlap eigenvectors at or below the threshold at any k-point, which the SCF
+    drops."""
+    return max(int((np.linalg.eigvalsh(s) <= threshold).sum())
+               for s in overlaps(mf.cell, to_numpy(mf.kpts)))
+
+
+@dataclass(frozen=True)
+class Levels:
+    """The orbital energies (hartree) and occupations (0 to 2) of a finished SCF, one array per
+    k-point without the dropped orbitals, and the k-points in fractional coordinates."""
+
+    energies: tuple[np.ndarray, ...]
+    occupations: tuple[np.ndarray, ...]
+    kpoints: np.ndarray
+
+
+def levels(mf) -> Levels:
+    energies, occupations = [], []
+    for e, o in zip(mf.mo_energy, mf.mo_occ, strict=True):
+        e, o = to_numpy(e), to_numpy(o)
+        kept = e < DROPPED_ORBITAL_HARTREE
+        energies.append(e[kept])
+        occupations.append(o[kept])
+    return Levels(tuple(energies), tuple(occupations),
+                  np.asarray(mf.cell.get_scaled_kpts(to_numpy(mf.kpts))).reshape(-1, 3))
+
+
+def mesh_gap_ev(found: Levels) -> float | None:
+    """The gap between the highest occupied and the lowest empty level on the mesh, or None when
+    every level is occupied."""
+    occupied = [e[o > 1] for e, o in zip(found.energies, found.occupations, strict=True)]
+    empty = [e[o <= 1] for e, o in zip(found.energies, found.occupations, strict=True)]
+    if not any(e.size for e in empty):
+        return None
+    return (min(e.min() for e in empty if e.size)
+            - max(e.max() for e in occupied if e.size)) * HARTREE_TO_EV
+
+
+def run_kscf(mf, resolved: ResolvedPeriodic, dm0: Any = None) -> float:
+    """Run the SCF and return its energy per cell in hartree: the total energy, or with smearing
+    the free energy E - TS, whose derivatives the engine's forces and stress are. Raises
+    CalculationFailed when the basis is too close to linear dependence, the SCF does not
+    converge, or the cell has no gap and no smearing."""
+    threshold = resolved.value("overlap_threshold")
+    dropped, functions = dropped_functions(mf, threshold), mf.cell.nao
+    if dropped > MAX_DROPPED_FRACTION * functions:
+        raise CalculationFailed(
+            "linear_dependence",
+            f"The basis set {BASIS_DISPLAY[resolved.value('basis')]} is nearly linearly "
+            f"dependent in this cell: {dropped} of its {functions} functions would be dropped "
+            "at one k-point.",
+            suggestions=["Choose a smaller or short-range basis set, such as "
+                         "gth-dzvp-molopt-sr or gth-szv-molopt-sr."])
+    with overlap_threshold(threshold):
+        energy = float(mf.kernel() if dm0 is None else mf.kernel(dm0=dm0))
+    smeared = resolved.value("smearing") is not None
+    gap = mesh_gap_ev(levels(mf))
+    # Tested before convergence, because a metal without smearing often does not converge.
+    if not smeared and gap is not None and gap < METALLIC_GAP_EV:
+        raise CalculationFailed(
+            "looks_metallic",
+            f"The gap on the k-mesh is {gap:.3f} eV, so this cell looks metallic, and a metal "
+            "needs smearing.",
+            suggestions=["Set smearing = true in the [periodic] table.",
+                         "Use a denser k-mesh (a larger kpoint_density)."],
+            last_energy_hartree=energy)
+    if not mf.converged:
+        raise CalculationFailed(
+            "scf_not_converged", f"The SCF did not converge in {mf.max_cycle} cycles.",
+            suggestions=["Increase scf_max_cycle in the [periodic] table.",
+                         "Check the structure for atoms that are too close."],
+            last_energy_hartree=energy)
+    return float(mf.e_free) if smeared else energy

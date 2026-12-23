@@ -209,6 +209,210 @@
       "title": "Molecule",
       "type": "object"
     },
+    "PeriodicJob": {
+      "additionalProperties": false,
+      "description": "The periodic part of a job record and bundle: the structure and every setting. A\nstructure holds at most 200 atoms, so it is kept in the record itself.",
+      "properties": {
+        "resolved": {
+          "$ref": "#/$defs/ResolvedPeriodic"
+        },
+        "structure": {
+          "$ref": "#/$defs/PeriodicStructure"
+        }
+      },
+      "required": [
+        "structure",
+        "resolved"
+      ],
+      "title": "PeriodicJob",
+      "type": "object"
+    },
+    "PeriodicStructure": {
+      "additionalProperties": false,
+      "description": "An immutable crystal or slab that a periodic job can compute.",
+      "properties": {
+        "charge": {
+          "default": 0,
+          "title": "Charge",
+          "type": "integer"
+        },
+        "coordinates_angstrom": {
+          "items": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Coordinates Angstrom",
+          "type": "array"
+        },
+        "elements": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Elements",
+          "type": "array"
+        },
+        "fixed_atoms": {
+          "default": [],
+          "items": {
+            "type": "integer"
+          },
+          "title": "Fixed Atoms",
+          "type": "array"
+        },
+        "lattice_vectors_angstrom": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            }
+          ],
+          "title": "Lattice Vectors Angstrom",
+          "type": "array"
+        },
+        "multiplicity": {
+          "default": 1,
+          "title": "Multiplicity",
+          "type": "integer"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StructureOrigin"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "parent_hash": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parent Hash"
+        },
+        "periodic": {
+          "default": [
+            true,
+            true,
+            true
+          ],
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "boolean"
+            }
+          ],
+          "title": "Periodic",
+          "type": "array"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "lattice_vectors_angstrom",
+        "elements",
+        "coordinates_angstrom"
+      ],
+      "title": "PeriodicStructure",
+      "type": "object"
+    },
+    "PeriodicTask": {
+      "enum": [
+        "single-point",
+        "relax-atoms",
+        "relax-cell"
+      ],
+      "title": "PeriodicTask",
+      "type": "string"
+    },
     "PrepareJob": {
       "additionalProperties": false,
       "description": "The preparation part of a job record and bundle: the request and the structure file's\nSHA-256; the job folder and the bundle keep the file in prepare/.",
@@ -524,6 +728,53 @@
       "title": "ResolvedCalculation",
       "type": "object"
     },
+    "ResolvedPeriodic": {
+      "additionalProperties": false,
+      "description": "Every setting of a periodic job made explicit, each with where its value came from.",
+      "properties": {
+        "band_gap": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/ResolvedSetting"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Band Gap"
+        },
+        "bands": {
+          "default": false,
+          "title": "Bands",
+          "type": "boolean"
+        },
+        "kmesh_capped": {
+          "default": false,
+          "title": "Kmesh Capped",
+          "type": "boolean"
+        },
+        "settings": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ResolvedSetting"
+          },
+          "title": "Settings",
+          "type": "object"
+        },
+        "task": {
+          "$ref": "#/$defs/PeriodicTask"
+        }
+      },
+      "required": [
+        "task",
+        "settings"
+      ],
+      "title": "ResolvedPeriodic",
+      "type": "object"
+    },
     "ResolvedSetting": {
       "properties": {
         "origin": {
@@ -629,6 +880,142 @@
       "title": "ScriptJob",
       "type": "object"
     },
+    "SlabOrigin": {
+      "additionalProperties": false,
+      "properties": {
+        "layers": {
+          "minimum": 1,
+          "title": "Layers",
+          "type": "integer"
+        },
+        "miller": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Miller",
+          "type": "array"
+        },
+        "vacuum_angstrom": {
+          "minimum": 0,
+          "title": "Vacuum Angstrom",
+          "type": "number"
+        }
+      },
+      "required": [
+        "miller",
+        "layers",
+        "vacuum_angstrom"
+      ],
+      "title": "SlabOrigin",
+      "type": "object"
+    },
+    "StructureOrigin": {
+      "additionalProperties": false,
+      "description": "Where the structure came from. Informational; not part of the content hash.",
+      "properties": {
+        "slab": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SlabOrigin"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "source_format": {
+          "enum": [
+            "cif",
+            "poscar",
+            "extxyz",
+            "built"
+          ],
+          "title": "Source Format",
+          "type": "string"
+        },
+        "source_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Name"
+        },
+        "source_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Sha256"
+        },
+        "source_space_group": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Space Group"
+        },
+        "supercell_matrix": {
+          "anyOf": [
+            {
+              "items": {
+                "maxItems": 3,
+                "minItems": 3,
+                "prefixItems": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ],
+                "type": "array"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Supercell Matrix"
+        }
+      },
+      "required": [
+        "source_format"
+      ],
+      "title": "StructureOrigin",
+      "type": "object"
+    },
     "Task": {
       "enum": [
         "single-point",
@@ -707,6 +1094,17 @@
           "type": "null"
         }
       ]
+    },
+    "periodic": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PeriodicJob"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "prepare": {
       "anyOf": [

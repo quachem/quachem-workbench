@@ -20,6 +20,13 @@ SETTING_LABEL: dict[str, str] = {
     "opt_convergence": "optimisation thresholds", "temperature_k": "temperature",
     "pressure_pa": "pressure", "symmetry_tolerance_bohr": "symmetry tolerance",
     "density_fitting": "density fitting",
+    "kpoint_density_angstrom": "k-point density", "kmesh": "k-mesh",
+    "smearing_width_ev": "smearing width", "relax_max_steps": "most relaxation steps",
+    "force_threshold_ev_per_angstrom": "force threshold",
+    "stress_threshold_gpa": "stress threshold", "keep_symmetry": "keep the symmetry",
+    "dos_broadening_ev": "density of states broadening",
+    "band_points_per_inverse_angstrom": "band path density",
+    "overlap_threshold": "overlap eigenvalue threshold",
 }
 
 
@@ -98,4 +105,55 @@ QMMM_DEFAULTS: dict[str, Default] = {
     "link_ratio": Default(0.714, "The ff14SB equilibrium lengths CT-HC 1.090 Å and CT-CT "
                           "1.526 Å (1.090 / 1.526 = 0.714); Amber ff14SB, Maier et al., J. "
                           "Chem. Theory Comput. 2015, 11, 3696"),
+}
+
+
+# The periodic defaults (docs/superpowers/specs/2026-12-08-periodic-dft-design.md, section 5.1),
+# all provisional until the chemist collaborator reviews them.
+_PERIODIC_DESIGN = "periodic DFT design of 2026-12-08, section 5.1"
+PERIODIC_DEFAULTS: dict[str, Default] = {
+    "method": Default("pbe-d3bj", "PBE: Perdew, Burke and Ernzerhof, Phys. Rev. Lett. 1996, 77, "
+                      "3865; D3(BJ): Grimme, Ehrlich and Goerigk, J. Comput. Chem. 2011, 32, "
+                      "1456, with the PBE parameters of simple-dftd3"),
+    "basis": Default("gth-dzvp-molopt-sr", "VandeVondele and Hutter, J. Chem. Phys. 2007, 127, "
+                     "114105: optimised on molecules for condensed-phase use, with short-range "
+                     "functions that limit linear dependence"),
+    "device": Default("auto", "Spec section 3: the GPU when it is usable and enabled for the "
+                      "method, otherwise the CPU"),
+    "kpoint_density_angstrom": Default(25.0, "Workbench choice for insulators, checked by the "
+                                       "k-convergence test of validation tier A0; Monkhorst and "
+                                       f"Pack, Phys. Rev. B 1976, 13, 5188; {_PERIODIC_DESIGN}"),
+    "scf_conv_tol": Default(1e-8, "Workbench choice, tight enough that forces and stresses stay "
+                            f"smooth; {_PERIODIC_DESIGN}"),
+    "scf_max_cycle": Default(100, "Workbench choice, as for molecules"),
+    "smearing": Default(None, "Off: insulators and semiconductors need none; "
+                        f"{_PERIODIC_DESIGN}"),
+    "smearing_width_ev": Default(0.272114, "0.01 hartree, a workbench choice; "
+                                 f"{_PERIODIC_DESIGN}"),
+    "relax_max_steps": Default(200, f"Workbench choice; {_PERIODIC_DESIGN}"),
+    "force_threshold_ev_per_angstrom": Default(
+        0.023, "The molecular optimiser's maximum-gradient threshold (4.5e-4 hartree/bohr, "
+        "geomeTRIC's default)"),
+    "stress_threshold_gpa": Default(0.1, "Workbench choice: it changes the lattice constant of "
+                                    "silicon (bulk modulus about 98 GPa) by about 0.03%; "
+                                    f"{_PERIODIC_DESIGN}"),
+    "keep_symmetry": Default(True, "Workbench choice: it stops a cell relaxation from drifting "
+                             "into a lower symmetry through numerical noise (ASE FixSymmetry); "
+                             "off for relax-atoms, where an adsorbate breaks the symmetry"),
+    "dos_broadening_ev": Default(0.1, f"Workbench choice for display; {_PERIODIC_DESIGN}"),
+    "band_points_per_inverse_angstrom": Default(
+        40, "Workbench choice, on the special points of Setyawan and Curtarolo, Comput. Mater. "
+        "Sci. 2010, 49, 299"),
+    "overlap_threshold": Default(1e-7, "Workbench choice, below PySCF 2.15.1's 1e-6 "
+                                 "(scf.hf.overlap_zero_eigenvalue_threshold); "
+                                 f"{_PERIODIC_DESIGN}"),
+    "band_gap_method": Default(
+        "hse06", "Heyd, Scuseria and Ernzerhof, J. Chem. Phys. 2003, 118, 8207, erratum 2006, "
+        "124, 219906; Krukau et al., J. Chem. Phys. 2006, 125, 224106. Borlido et al., J. Chem. "
+        "Theory Comput. 2019, 15, 5069 found hybrids among the more accurate functionals for "
+        "band gaps"),
+    "band_gap_kpoint_density_angstrom": Default(
+        12.5, "Workbench choice: half the density of the geometry step, because the cost of "
+        "exact exchange grows with the square of the number of k-points; for the chemist's "
+        "review"),
 }

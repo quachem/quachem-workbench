@@ -403,7 +403,11 @@
                 "qmmm_setup_invalid",
                 "ts_search_not_converged",
                 "scan_not_converged",
-                "nmr_not_converged"
+                "nmr_not_converged",
+                "relaxation_not_converged",
+                "looks_metallic",
+                "linear_dependence",
+                "slab_dipole"
               ],
               "type": "string"
             },

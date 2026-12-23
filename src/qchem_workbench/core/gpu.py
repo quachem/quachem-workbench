@@ -13,6 +13,7 @@ from pydantic import ValidationError
 from .calculation import ResolvedCalculation, Task
 from .methods import METHODS, UV_VIS_METHODS, UvVisMethod, gpu_enabled_with
 from .patches import has_libxc_host_memory_patch
+from .periodic import PeriodicJob
 from .result import EnginePatch, GpuInfo
 from .script import ScriptJob
 
@@ -141,10 +142,22 @@ def calculation_wants_gpu(calc: ResolvedCalculation, patch_names=None) -> bool:
             or uv_vis_step_wants_gpu(calc) or nmr_step_wants_gpu(calc))
 
 
+def periodic_wants_gpu(periodic: PeriodicJob) -> bool:
+    """True when a periodic job may run on the GPU: the GPU was requested (the probe explains a
+    refusal), or the device is auto and the method or the band-gap step's method is enabled on
+    the GPU."""
+    resolved = periodic.resolved
+    device, step = resolved.value("device"), resolved.band_gap_method
+    return device == "gpu" or (device == "auto" and (
+        resolved.method.gpu_enabled or (step is not None and step.gpu_enabled)))
+
+
 def job_wants_gpu(calculation: ResolvedCalculation | None, script: ScriptJob | None,
-                  patch_names=None) -> bool:
-    """True when the job uses the GPU: a script job that asked for the GPU, or a calculation by
-    calculation_wants_gpu."""
+                  patch_names=None, periodic: PeriodicJob | None = None) -> bool:
+    """True when the job uses the GPU: a script job that asked for the GPU, a periodic job by
+    periodic_wants_gpu, or a calculation by calculation_wants_gpu."""
+    if periodic is not None:
+        return periodic_wants_gpu(periodic)
     if script is not None:
         return script.device == "gpu"
     return calculation is not None and calculation_wants_gpu(calculation, patch_names)

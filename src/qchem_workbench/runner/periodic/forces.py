@@ -1,0 +1,64 @@
+"""The energy, forces and stress of a converged periodic SCF, with periodic D3(BJ) added.
+
+Neither engine's periodic SCF adds a dispersion term, so the runner adds simple-dftd3's energy,
+gradient and strain derivative through pyscf-dispersion, which passes it the lattice. The stress
+is (1/V) dE/dε, positive when the cell wants to shrink, as both engines and ASE define it.
+"""
+
+from dataclasses import dataclass
+
+import numpy as np
+
+from ...core.periodic import PeriodicMethod
+from ...core.units import BOHR_IN_ANGSTROM, HARTREE_TO_EV
+from ..engine import to_numpy
+
+# 1 hartree/bohr³ in GPa, from CODATA 2022: 4.3597447222060e-18 J / (5.29177210544e-11 m)³.
+HARTREE_PER_BOHR3_TO_GPA = 29421.015
+HARTREE_PER_BOHR_TO_EV_PER_ANGSTROM = HARTREE_TO_EV / BOHR_IN_ANGSTROM
+
+
+@dataclass(frozen=True)
+class EnergyForcesStress:
+    energy_hartree: float  # with the dispersion term
+    dispersion_hartree: float | None
+    forces_hartree_per_bohr: np.ndarray  # (atoms, 3)
+    stress_hartree_per_bohr3: np.ndarray | None  # (3, 3), None for a hybrid
+
+
+@dataclass(frozen=True)
+class Dispersion:
+    energy: float
+    gradient: np.ndarray
+    strain_derivative: np.ndarray
+
+
+def dispersion(cell, method: PeriodicMethod) -> Dispersion | None:
+    """The periodic D3(BJ) energy per cell with its derivatives, or None for a method without
+    it."""
+    if method.dispersion is None:
+        return None
+    from pyscf.dispersion.dftd3 import DFTD3Dispersion
+
+    found = DFTD3Dispersion(cell, method.xc, version=method.dispersion).get_dispersion(grad=True)
+    return Dispersion(float(found["energy"]), np.array(found["gradient"]),
+                      np.array(found["virial"]))
+
+
+def energy_forces_stress(mf, energy: float, method: PeriodicMethod, *,
+                         with_stress: bool = True) -> EnergyForcesStress:
+    """The forces, and for a semilocal functional the stress, of the converged SCF `mf` whose
+    energy run_kscf returned."""
+    gradients = mf.Gradients()
+    gradient = to_numpy(gradients.kernel())
+    stress = None
+    if with_stress and not method.hybrid:
+        stress = to_numpy(gradients.get_stress())
+        stress = (stress + stress.T) / 2
+    d3 = dispersion(mf.cell, method)
+    if d3 is not None:
+        energy += d3.energy
+        gradient = gradient + d3.gradient
+        if stress is not None:
+            stress = stress + (d3.strain_derivative + d3.strain_derivative.T) / 2 / mf.cell.vol
+    return EnergyForcesStress(energy, None if d3 is None else d3.energy, -gradient, stress)

@@ -1,0 +1,140 @@
+"""What the orbitals of a periodic SCF give: the band edges, the Fermi level, the density of
+states with its share per element, and the Mulliken charges. The functions that take arrays need
+no engine, so the unit tests check them."""
+
+from collections.abc import Mapping, Sequence
+
+import numpy as np
+
+from ...core.periodic_result import BandEdges, Dos
+from ...core.units import HARTREE_TO_EV
+from ..engine import to_numpy
+from ..errors import CalculationFailed
+from .scf import DROPPED_ORBITAL_HARTREE, Levels, levels, overlaps
+
+# Two k-points hold the same band edge when their energies differ by less than this, so a gap
+# counts as direct when any of the equivalent k-points holds both edges.
+SAME_EDGE_EV = 1e-4
+DOS_STEP_EV = 0.01
+# The density of states covers every occupied level and this much above the valence-band maximum.
+DOS_ABOVE_VBM_EV = 15.0
+DOS_TAIL_WIDTHS = 5.0
+
+
+def edges_from_levels(found: Levels) -> BandEdges:
+    """The band edges on the mesh. A level counts as occupied when it holds more than one
+    electron, which also places the edges of a smeared cell."""
+    top = np.array([e[o > 1].max() if (o > 1).any() else -np.inf
+                    for e, o in zip(found.energies, found.occupations, strict=True)])
+    bottom = np.array([e[o <= 1].min() if (o <= 1).any() else np.inf
+                       for e, o in zip(found.energies, found.occupations, strict=True)])
+    if not np.isfinite(bottom).any() or not np.isfinite(top).any():
+        raise CalculationFailed(
+            "engine_error", "The basis set has no empty band in this cell, so there is no band "
+            "gap to report.", suggestions=["Choose a larger basis set."])
+    top, bottom = top * HARTREE_TO_EV, bottom * HARTREE_TO_EV
+    vbm, cbm = float(top.max()), float(bottom.min())
+    both = (top > vbm - SAME_EDGE_EV) & (bottom < cbm + SAME_EDGE_EV)
+    direct = bool(both.any())
+    kv = int(np.argmax(both)) if direct else int(np.argmax(top))
+    kc = kv if direct else int(np.argmin(bottom))
+
+    def kpoint(k: int) -> tuple[float, float, float]:
+        return tuple(round(float(x), 9) + 0.0 for x in found.kpoints[k])
+
+    return BandEdges(vbm_ev=vbm, vbm_kpoint=kpoint(kv), cbm_ev=cbm, cbm_kpoint=kpoint(kc),
+                     gap_ev=cbm - vbm, direct=direct)
+
+
+def band_edges(mf) -> BandEdges:
+    return edges_from_levels(levels(mf))
+
+
+def fermi_level(energies: Sequence[np.ndarray], electrons: float, width: float) -> float:
+    """The Fermi level at which Fermi-Dirac occupations of width `width`, averaged over the
+    k-points, hold `electrons` electrons per cell, in the unit of the energies."""
+    e = np.concatenate([np.asarray(x) for x in energies])
+
+    def held(mu: float) -> float:
+        occupations = 2 / (1 + np.exp(np.clip((e - mu) / width, -500, 500)))
+        return float(occupations.sum()) / len(energies)
+
+    low, high = float(e.min()) - 50 * width, float(e.max()) + 50 * width
+    for _ in range(200):
+        middle = (low + high) / 2
+        low, high = (middle, high) if held(middle) < electrons else (low, middle)
+    return (low + high) / 2
+
+
+def density_of_states(energies_ev: np.ndarray, weights: np.ndarray,
+                      projections: Mapping[str, np.ndarray], broadening_ev: float = 0.1,
+                      step_ev: float = DOS_STEP_EV, top_ev: float | None = None) -> Dos:
+    """The density of states of these levels, each broadened to a Gaussian of standard deviation
+    `broadening_ev` whose area is its weight. projections: each element's share of every level
+    (they add up to 1 for each level). top_ev: the highest energy of the curve."""
+    energies_ev, weights = np.asarray(energies_ev, float), np.asarray(weights, float)
+    tail = DOS_TAIL_WIDTHS * broadening_ev
+    top = float(energies_ev.max()) if top_ev is None else top_ev
+    kept = energies_ev <= top + tail
+    e, w = energies_ev[kept], weights[kept]
+    start = float(np.floor((e.min() - tail) / step_ev)) * step_ev
+    grid = start + step_ev * np.arange(int(np.ceil((top + tail - start) / step_ev)) + 1)
+    curves = np.zeros((1 + len(projections), len(grid)))
+    shares = np.vstack([w] + [np.asarray(p, float)[kept] * w for p in projections.values()])
+    # In blocks, so that a large cell never holds every level times every energy at once.
+    for first in range(0, len(e), 256):
+        block = slice(first, first + 256)
+        x = (grid[None, :] - e[block, None]) / broadening_ev
+        curves += shares[:, block] @ np.exp(-x * x / 2)
+    curves /= broadening_ev * np.sqrt(2 * np.pi)
+
+    def curve(values) -> tuple[float, ...]:
+        return tuple(round(float(v), 6) for v in values)
+
+    return Dos(energies_ev=tuple(round(float(x), 6) for x in grid), total=curve(curves[0]),
+               per_element={name: curve(c) for name, c in
+                            zip(projections, curves[1:], strict=True)},
+               broadening_ev=broadening_ev)
+
+
+def _orbital_elements(cell) -> np.ndarray:
+    """The element of each atomic orbital."""
+    found = np.empty(cell.nao, dtype=object)
+    for atom, (_, _, start, stop) in enumerate(cell.aoslice_by_atom()):
+        found[start:stop] = cell.atom_pure_symbol(atom)
+    return found
+
+
+def scf_dos(mf, broadening_ev: float, vbm_ev: float) -> Dos:
+    """The density of states on the SCF's mesh, in states per eV and cell with both spins, and
+    each element's share by Mulliken projection: Re(C* (S C)) summed over the element's
+    orbitals."""
+    owner = _orbital_elements(mf.cell)
+    names = list(dict.fromkeys(owner))
+    energies, shares = [], {name: [] for name in names}
+    for e, c, s in zip(mf.mo_energy, mf.mo_coeff,
+                       overlaps(mf.cell, to_numpy(mf.kpts)), strict=True):
+        e, c = to_numpy(e), to_numpy(c)
+        kept = e < DROPPED_ORBITAL_HARTREE
+        e, c = e[kept], c[:, kept]
+        population = (c.conj() * (s @ c)).real
+        energies.append(e * HARTREE_TO_EV)
+        for name in names:
+            shares[name].append(population[owner == name].sum(axis=0))
+    levels_ev = np.concatenate(energies)
+    return density_of_states(levels_ev, np.full(len(levels_ev), 2 / len(energies)),
+                             {n: np.concatenate(v) for n, v in shares.items()}, broadening_ev,
+                             top_ev=vbm_ev + DOS_ABOVE_VBM_EV)
+
+
+def mulliken_charges(mf) -> tuple[float, ...]:
+    """Each atom's Mulliken charge: its valence charge in the pseudopotential minus the
+    population of its orbitals, averaged over the k-points."""
+    cell = mf.cell
+    population = np.zeros(cell.nao)
+    density = to_numpy(mf.make_rdm1())
+    for dm, s in zip(density, overlaps(cell, to_numpy(mf.kpts)), strict=True):
+        population += np.einsum("ij,ji->i", dm, s).real / len(density)
+    return tuple(float(z) - float(population[start:stop].sum())
+                 for z, (_, _, start, stop) in zip(cell.atom_charges(), cell.aoslice_by_atom(),
+                                                   strict=True))

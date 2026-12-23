@@ -1,0 +1,297 @@
+"""Run a periodic job bundle (docs/superpowers/specs/2026-12-08-periodic-dft-design.md, section
+5.2) and write its PeriodicResult: the SCF, the forces and the stress, the band edges, the
+density of states and the Mulliken charges of the crystal or slab."""
+
+import importlib.util
+import os
+import sys
+import traceback
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime
+from pathlib import Path
+
+import numpy as np
+
+from ... import __version__
+from ...core.bundle import (
+    LOG_FILE,
+    OUTPUT_DIR,
+    RESULT_FILE,
+    EngineEnvironment,
+    EngineImage,
+    JobBundle,
+)
+from ...core.crystal import PeriodicStructure
+from ...core.gpu import periodic_wants_gpu
+from ...core.ids import new_id
+from ...core.periodic import PeriodicMethod, PeriodicTask, ResolvedPeriodic
+from ...core.periodic_result import PeriodicProvenance, PeriodicResult, phase_of
+from ...core.progress import PROGRESS_FILE, ProgressWriter
+from ...core.result import Failure, write_result
+from ...core.units import HARTREE_TO_EV, HARTREE_TO_KJ_PER_MOL
+from ..device import (
+    GPU_ASSIGNED_VAR,
+    DeviceChoice,
+    StepDeviceRule,
+    apply_gpu_mode,
+    choose_rule_device,
+    probe_gpu_detailed,
+    start_gpu,
+)
+from ..envcheck import version_tuple
+from ..errors import CalculationFailed, DeviceUnavailable, GpuUnavailable
+from ..gpu_memory import request_from_environment
+from ..memory import job_engine_memory
+from ..patches import installed_patches
+
+# The k-point SCF, its gradients and its stress were built and checked on this version.
+PYSCF_FLOOR = "2.15"
+AMU_PER_CUBIC_ANGSTROM_TO_G_PER_CM3 = 1.66053906892  # CODATA 2022, atomic mass constant
+
+
+def run_periodic_bundle(bundle: JobBundle, image: EngineImage | EngineEnvironment,
+                        bundle_dir: Path) -> int:
+    """0 for a completed result, 2 for a failed one, 1 when no result could be written."""
+    from ..run import _output_to
+
+    out = Path(bundle_dir) / OUTPUT_DIR
+    if (out / RESULT_FILE).exists():
+        print(f"{out / RESULT_FILE} already exists; a result is never overwritten",
+              file=sys.stderr)
+        return 1
+    out.mkdir(exist_ok=True)
+    with _output_to(out / LOG_FILE):
+        return _run(bundle, image, out)
+
+
+@dataclass(frozen=True)
+class PeriodicDevices:
+    main: DeviceChoice
+    step: DeviceChoice | None  # the band-gap step's
+
+    @property
+    def first_gpu(self) -> DeviceChoice | None:
+        return next((c for c in (self.main, self.step) if c is not None and c.device == "gpu"),
+                    None)
+
+
+def device_rule(method: PeriodicMethod) -> StepDeviceRule:
+    return StepDeviceRule(f"Periodic {method.display} calculations", method.gpu_enabled,
+                          method.gpu_evidence)
+
+
+def choose_periodic_devices(resolved: ResolvedPeriodic, probe, patches) -> PeriodicDevices:
+    """The device of the job and of its band-gap step, chosen before either runs, with one
+    launch mode for both."""
+    def choose(method: PeriodicMethod) -> DeviceChoice:
+        return choose_rule_device(resolved.value("device"), device_rule(method),
+                                  probe.gpu if probe else None,
+                                  probe_reason=probe.reason if probe else None, patches=patches)
+
+    main = choose(resolved.method)
+    step = None if resolved.band_gap is None else choose(resolved.band_gap_method)
+    if step is not None and main.device == step.device == "gpu" and main.gpu_mode != step.gpu_mode:
+        main, step = (replace(c, gpu_mode="synchronous") for c in (main, step))
+    return PeriodicDevices(main, step)
+
+
+def fallback_warning(requested: str, devices: PeriodicDevices) -> str | None:
+    """The warning for an auto job that its target gave a GPU but that ran on the CPU."""
+    if requested != "auto" or os.environ.get(GPU_ASSIGNED_VAR) != "1":
+        return None
+    sentences = [f"{what} ran on the CPU although the target gave the job a GPU, because "
+                 f"{choice.reason}."
+                 for what, choice in (("The calculation", devices.main),
+                                      ("The band-gap step", devices.step))
+                 if choice is not None and choice.device == "cpu"]
+    return " ".join(sentences) or None
+
+
+def unsupported_environment(versions: dict[str, str]) -> str | None:
+    """Why this engine cannot run periodic jobs, or None. The engine image has everything; a
+    cluster's own environment may not."""
+    if version_tuple(versions.get("pyscf", "0")) < version_tuple(PYSCF_FLOOR):
+        return (f"Periodic jobs need PySCF {PYSCF_FLOOR} or later, on which they were built and "
+                f"checked; this environment has {versions.get('pyscf', 'none')}.")
+    missing = [name for name in ("ase", "spglib") if importlib.util.find_spec(name) is None]
+    if missing:
+        return (f"Periodic jobs need {' and '.join(missing)}, which this environment does not "
+                "have; the full engine images (cpu-full, gpu-full) carry both.")
+    return None
+
+
+def _tensor(values: np.ndarray) -> tuple[tuple[float, ...], ...]:
+    return tuple(tuple(float(x) for x in row) for row in values)
+
+
+def _properties(mf, structure: PeriodicStructure, resolved: ResolvedPeriodic, energy: float,
+                fields: dict) -> None:
+    """Record everything a converged SCF at the final structure gives."""
+    from .bands import band_edges, fermi_level, mulliken_charges, scf_dos
+    from .forces import (
+        HARTREE_PER_BOHR3_TO_GPA,
+        HARTREE_PER_BOHR_TO_EV_PER_ANGSTROM,
+        energy_forces_stress,
+    )
+    from .scf import levels
+    from .slab import check_dipole
+
+    found = levels(mf)
+    fields["kpoints"] = _tensor(np.round(found.kpoints, 9) + 0.0)
+    fields["kpoint_weights"] = (1 / len(found.kpoints),) * len(found.kpoints)
+    charges = mulliken_charges(mf)
+    check_dipole(structure, charges, energy)
+    fields["mulliken_charges"] = charges
+    fields["band_edges"] = edges = band_edges(mf)
+    width = resolved.settings.get("smearing_width_ev")
+    if width is not None:
+        fields["fermi_level_ev"] = fermi_level([e * HARTREE_TO_EV for e in found.energies],
+                                               mf.cell.tot_electrons(), width.value)
+    evaluated = energy_forces_stress(mf, energy, resolved.method)
+    atoms = len(structure.elements)
+    fields["energy_hartree"] = evaluated.energy_hartree
+    fields["energy_per_atom_ev"] = evaluated.energy_hartree * HARTREE_TO_EV / atoms
+    fields["energy_per_formula_unit_kj_mol"] = (
+        evaluated.energy_hartree * HARTREE_TO_KJ_PER_MOL / structure.formula_units)
+    fields["dispersion_hartree"] = evaluated.dispersion_hartree
+    if width is not None:
+        fields["energy_zero_width_hartree"] = (float(mf.e_zero)
+                                               + (evaluated.dispersion_hartree or 0.0))
+    fields["forces_ev_per_angstrom"] = _tensor(
+        evaluated.forces_hartree_per_bohr * HARTREE_PER_BOHR_TO_EV_PER_ANGSTROM)
+    if evaluated.stress_hartree_per_bohr3 is not None:
+        fields["stress_gpa"] = _tensor(evaluated.stress_hartree_per_bohr3
+                                       * HARTREE_PER_BOHR3_TO_GPA)
+    fields["dos"] = scf_dos(mf, resolved.value("dos_broadening_ev"), edges.vbm_ev)
+    fields["lattice"] = lattice = structure.lattice_parameters()
+    fields["density_g_per_cm3"] = (
+        float(mf.cell.atom_mass_list(isotope_avg=True).sum())
+        * AMU_PER_CUBIC_ANGSTROM_TO_G_PER_CM3 / lattice.volume_angstrom3)
+
+
+def _execute(structure: PeriodicStructure, resolved: ResolvedPeriodic, devices: PeriodicDevices,
+             fields: dict, engine: dict, progress: ProgressWriter) -> None:
+    """Run the job, recording each finished part in `fields`, and what the engine used in
+    `engine` for the provenance, so that a later failure still leaves the earlier parts."""
+    from .scf import build_cell, build_kscf, density_fitting, dropped_functions, run_kscf
+    from .symmetry import space_group
+
+    if resolved.task is not PeriodicTask.SINGLE_POINT:
+        raise CalculationFailed("engine_error", f"The task {resolved.task} is not built yet.")
+    if resolved.bands or resolved.band_gap is not None:
+        raise CalculationFailed("engine_error", "The band path and the band-gap step are not "
+                                "built yet.")
+    device = devices.main.device
+    fields["space_group_initial"] = space_group(structure)
+    cell = build_cell(structure, resolved)
+    engine["pw_mesh"] = tuple(int(n) for n in cell.mesh)
+    engine["density_fitting"] = density_fitting(resolved.method, device)
+    progress.stage("scf")
+    mf = build_kscf(cell, resolved, device)
+    engine["dropped_basis_functions"] = dropped_functions(mf, resolved.value("overlap_threshold"))
+    energy = run_kscf(mf, resolved)
+    fields["scf_converged"] = True
+    fields["final_structure"] = structure
+    fields["space_group_final"] = space_group(structure)
+    _properties(mf, structure, resolved, energy, fields)
+
+
+# What a failed job keeps: the structure it reached with its steps, never the properties of a
+# calculation that did not finish.
+KEPT_ON_FAILURE = ("space_group_initial", "final_structure", "lattice", "relaxation_trajectory",
+                   "scf_converged", "relaxation_converged")
+
+
+def _run(bundle: JobBundle, image: EngineImage | EngineEnvironment, out: Path) -> int:
+    from ..run import (
+        GPU_UNAVAILABLE_SUGGESTIONS,
+        _engine_versions,
+        _image_variant,
+        gpu_unavailable_message,
+        merge_patches,
+        runs_in_fields,
+    )
+    from ..runtime_patches import apply_runtime_patches
+
+    started = datetime.now(UTC)
+    structure, resolved = bundle.periodic.structure, bundle.periodic.resolved
+    requested = resolved.value("device")
+    progress = ProgressWriter(out / PROGRESS_FILE)
+    devices: PeriodicDevices | None = None
+    patches = ()
+    gpu_memory = None
+    failure: Failure | None = None
+    fields: dict = {}
+    engine: dict = {}
+    versions = _engine_versions()
+    try:
+        patches = merge_patches(installed_patches(), apply_runtime_patches())
+        if (reason := unsupported_environment(versions)) is not None:
+            raise CalculationFailed("engine_version_unsupported", reason,
+                                    suggestions=["Run the job on a target with the full engine "
+                                                 "image."])
+        probe = probe_gpu_detailed() if periodic_wants_gpu(bundle.periodic) else None
+        devices = choose_periodic_devices(resolved, probe, patches)
+        for part, choice in (("device", devices.main), ("band-gap step device", devices.step)):
+            if choice is not None:
+                print(f"[qcw] {part}: {choice.device} ({choice.reason})")
+        apply_gpu_mode(devices.first_gpu)
+        if devices.first_gpu is not None:
+            gpu_memory = start_gpu(request_from_environment())
+        _execute(structure, resolved, devices, fields, engine, progress)
+    except CalculationFailed as exc:
+        failure = Failure(reason=exc.reason, message=exc.message,
+                          suggestions=tuple(exc.suggestions),
+                          last_energy_hartree=exc.last_energy_hartree)
+        if exc.reason == "scf_not_converged":
+            fields["scf_converged"] = False
+    except DeviceUnavailable as exc:
+        failure = Failure(reason="device_unavailable", message=str(exc),
+                          suggestions=exc.suggestions)
+    except GpuUnavailable as exc:
+        traceback.print_exc()
+        failure = Failure(reason="gpu_unavailable", message=gpu_unavailable_message(str(exc)),
+                          suggestions=GPU_UNAVAILABLE_SUGGESTIONS)
+    except Exception as exc:
+        traceback.print_exc()
+        if type(exc).__name__ == "OutOfMemoryError":
+            failure = Failure(reason="gpu_out_of_memory", message="The GPU ran out of memory.",
+                              suggestions=("Re-run with device = \"cpu\".",
+                                           "Use a smaller k-mesh or a smaller cell.",
+                                           "Run on a target with a larger GPU."))
+        else:
+            failure = Failure(reason="engine_error", message=f"{type(exc).__name__}: {exc}",
+                              suggestions=("See output/engine.log for the traceback.",))
+    if failure is not None:
+        fields = {k: v for k, v in fields.items() if k in KEPT_ON_FAILURE}
+    warnings = []
+    if resolved.kmesh_capped:
+        mesh = " × ".join(str(n) for n in resolved.value("kmesh"))
+        warnings.append(f"The k-mesh was limited to {mesh}: the k-point density asked for more "
+                        "than 12 points along a direction. Set kmesh to use a denser mesh.")
+    try:
+        main = devices.main if devices else None
+        provenance = PeriodicProvenance(
+            workbench_version=__version__, engine_versions=versions, **runs_in_fields(image),
+            engine_variant=_image_variant() if isinstance(image, EngineImage) else None,
+            task=resolved.task, settings=resolved.settings, settings_band_gap=resolved.band_gap,
+            device=main.device if main else None, gpu=main.gpu if main else None,
+            gpu_mode=main.gpu_mode if main else None,
+            device_reason=main.reason if main else None,
+            device_warning=fallback_warning(requested, devices) if devices else None,
+            engine_patches=patches, memory=job_engine_memory(),
+            gpu_memory=gpu_memory.use() if gpu_memory is not None else None,
+            pseudopotential=resolved.value("pseudopotential"), basis=resolved.value("basis"),
+            kmesh=resolved.value("kmesh"), smearing=resolved.value("smearing"), **engine,
+            ase_version=versions.get("ase"), spglib_version=versions.get("spglib"),
+            structure_hash=structure.content_hash, target=bundle.target, route=bundle.route,
+            actor=bundle.actor, started_at=started, finished_at=datetime.now(UTC))
+        result = PeriodicResult(
+            result_id=new_id(), job_id=bundle.job_id,
+            status="failed" if failure else "completed", failure=failure,
+            warnings=tuple(warnings), phase=phase_of(structure), provenance=provenance, **fields)
+        write_result(out / RESULT_FILE, result)
+    except Exception:
+        traceback.print_exc()
+        return 1
+    return 2 if failure else 0
