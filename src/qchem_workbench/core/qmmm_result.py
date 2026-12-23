@@ -159,6 +159,15 @@ class QmmmResult(BaseModel):
         return self
 
 
+def final_system(system: ProteinSystem, result: "QmmmResult") -> ProteinSystem:
+    """The system with the result's movable atoms at their final coordinates."""
+    moved = dict(zip(result.provenance.movable_atoms, result.final_movable_coordinates_angstrom,
+                     strict=True))
+    atoms = tuple(a.model_copy(update={"xyz": moved[i]}) if i in moved else a
+                  for i, a in enumerate(system.atoms))
+    return system.model_copy(update={"atoms": atoms})
+
+
 def partition_hash(system: ProteinSystem, quantum: Sequence[int], scheme: str,
                    movable: Sequence[int]) -> str:
     """SHA-256 of the partition: every atom with its residue and chain, the bonds, the ligands

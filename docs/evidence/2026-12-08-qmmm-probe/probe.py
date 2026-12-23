@@ -36,6 +36,8 @@ def charge_gradient(mf):
     g.verbose = 0
     g_qm = to_np(g.kernel())
     dm = mf.make_rdm1()
+    if dm.ndim == 3:  # an unrestricted SCF: grad_hcore_mm takes the total density
+        dm = dm[0] + dm[1]
     g_mm = to_np(g.grad_hcore_mm(dm)) + to_np(g.grad_nuc_mm())
     return g_qm, g_mm
 

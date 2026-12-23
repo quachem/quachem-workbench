@@ -65,12 +65,15 @@ VARIANT_FORMAT = f'{{{{index .Config.Labels "{VARIANT_LABEL}"}}}}'
 ADDON_NAMES = {"qmmm": "QM/MM", "materials": "Materials"}
 # The add-on layers each job kind needs: QM/MM jobs need OpenMM and the force fields. The
 # Materials job types add their entry when they land.
-JOB_LAYERS: dict[str, frozenset[str]] = {"qmmm": frozenset({"qmmm"})}
+JOB_LAYERS: dict[str, frozenset[str]] = {"qmmm": frozenset({"qmmm"}),
+                                         "prepare-protein": frozenset({"qmmm"})}
 
 
 def job_kind(bundle) -> str:
     """The kind of job a bundle holds, which names its add-on needs in JOB_LAYERS. A script job,
     which has no calculation, is of the kind "script", and a QM/MM job of the kind "qmmm"."""
+    if getattr(bundle, "prepare", None) is not None:
+        return "prepare-protein"
     if getattr(bundle, "qmmm", None) is not None:
         return "qmmm"
     if bundle.calculation is None:

@@ -36,6 +36,7 @@ from ..core.gpu_memory import MAX_LIMIT_GB, MIN_LIMIT_GB
 from ..core.ids import ID_PATTERN
 from ..core.isomers import IsomerGroup
 from ..core.methods import method_display
+from ..core.prepare_result import PreparationResult
 from ..core.progress import (
     TRAIL_ENERGIES,
     OptimisationThresholds,
@@ -304,7 +305,7 @@ def view_progress(view: JobView) -> ProgressOut | None:
                         view.viewed_at, uv_vis=calc.uv_vis is not None)
 
 
-JobKind = Literal["calculation", "script", "qmmm"]
+JobKind = Literal["calculation", "script", "qmmm", "prepare-protein"]
 
 
 class ScriptSummaryOut(BaseModel):
@@ -330,7 +331,8 @@ class JobOut(BaseModel):
         "calculation: a calculation the workbench sets up (task, method and basis). script: "
         "the researcher's own PySCF script (script), whose task, method, basis and "
         "method_display are null. qmmm: a QM/MM calculation on a protein system, whose task, "
-        "method and basis are its quantum region's and which has no molecule."))
+        "method and basis are its quantum region's and which has no molecule. prepare-protein: a "
+        "protein preparation, whose task, method and basis are null."))
     script: ScriptSummaryOut | None = Field(description=(
         "The script of a script job; null for a calculation."))
     target: str
@@ -512,12 +514,13 @@ def job_out(view: JobView, storage: FolderStorage,
                        "method_display": method_display(method, basis),
                        "uv_vis_display": (uv_vis_description(calc.uv_vis)
                                           if calc.uv_vis is not None else None)}
-        provisional = calc.provisional_defaults()
+        provisional = (spec.qmmm.resolved(calc).provisional_defaults()
+                       if spec.qmmm is not None else calc.provisional_defaults())
     else:
         calculation = {"task": None, "method": None, "basis": None, "method_display": None,
                        "uv_vis_display": None}
-        provisional = (["time_limit_minutes"] if script.time_limit_minutes.provisional
-                       else [])
+        provisional = (["time_limit_minutes"] if script is not None
+                       and script.time_limit_minutes.provisional else [])
     return JobOut(
         job_id=spec.job_id, project_id=spec.project_id, project_name=project_name,
         set_id=spec.set_id, set_name=set_name, name=spec.name, kind=spec.kind,
@@ -829,7 +832,17 @@ class QmmmCheckOut(BaseModel):
     movable_atoms: list[int] = Field(description="The atoms an optimisation would move.")
 
 
-AnyResultOut = Annotated[ResultOut | ScriptResultOut | QmmmResultOut,
+class PreparationResultOut(BaseModel):
+    """A protein preparation's result: the pKa values and states, the chain breaks, the removed
+    heterogens and the warnings. GET /jobs/{job_id}/system serves the prepared system."""
+
+    kind: Literal["prepare-protein"] = "prepare-protein"
+    job_id: str
+    unvalidated_notes: list[str]
+    result: PreparationResult
+
+
+AnyResultOut = Annotated[ResultOut | ScriptResultOut | QmmmResultOut | PreparationResultOut,
                          Field(discriminator="kind")]
 
 

@@ -223,6 +223,10 @@ def run_bundle(bundle_dir: Path) -> int:
         from .script import run_script_bundle  # script.py imports this module
 
         return run_script_bundle(bundle, image, bundle_dir)
+    if bundle.prepare is not None:
+        from .prepare_protein import run_prepare_bundle  # it imports this module
+
+        return run_prepare_bundle(bundle, image, bundle_dir)
     if bundle.qmmm is not None:
         from .qmmm.run import run_qmmm_bundle  # qmmm/run.py imports this module
 

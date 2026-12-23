@@ -91,6 +91,7 @@ ROUTES = {
     "PATCH /api/v1/projects/{project}": WITH_BODY | {404, 409, 507},
     "POST /api/v1/submissions": WITH_BODY | {404, 409, 507},
     "POST /api/v1/qmmm/check": WITH_BODY,
+    "GET /api/v1/jobs/{job_id}/system": NO_INPUT | {404, 409},
     "POST /api/v1/submissions/{submission_id}/cancel-waiting": NO_INPUT_CHANGE | {404, 507},
     "GET /api/v1/jobs": BASE | {404},
     "GET /api/v1/job-entries": BASE | {404},

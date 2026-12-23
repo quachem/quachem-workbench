@@ -20,6 +20,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from ..core.ids import is_plain_id, new_id
+from ..core.prepare import PREPARE_DIR
 from ..core.qmmm_job import QMMM_DIR
 from ..core.script import sha256_hex
 from ..jobs.model import EventRoute, JobEvent, JobSpec, JobStatus, Route
@@ -227,7 +228,7 @@ class FolderStorage:
                     write_new_text(tmp / JOB_FILE, spec.model_dump_json(indent=2))
                     if spec.script is not None:
                         self._write_script_inputs(tmp, spec, script_inputs or {})
-                    if spec.qmmm is not None:
+                    if spec.qmmm is not None or spec.prepare is not None:
                         self._write_qmmm_files(tmp, spec, script_inputs or {})
                     created = JobEvent(seq=0, at=spec.created_at, kind="created",
                                        route=spec.route, actor=spec.actor)
@@ -290,9 +291,11 @@ class FolderStorage:
     def _write_qmmm_files(folder: Path, spec: JobSpec, files: Mapping[str, bytes]) -> None:
         """Write a QM/MM job's system and topology in its qmmm folder, after checking each
         against its recorded SHA-256."""
-        target = folder / QMMM_DIR
+        target = folder / (QMMM_DIR if spec.qmmm is not None else PREPARE_DIR)
         target.mkdir()
-        for item in spec.qmmm.recorded_files():
+        items = (spec.qmmm.recorded_files() if spec.qmmm is not None
+                 else (spec.prepare.structure,))
+        for item in items:
             data = item.check(files.get(item.name), spec.job_id)
             with open(target / item.name, "xb") as fh:
                 fh.write(data)
@@ -302,11 +305,13 @@ class FolderStorage:
         job record holds; {} for a calculation job. A file that is missing or changed raises
         ValueError, which names it."""
         spec = self.spec(job_id)
-        if spec.qmmm is not None:
-            # A QM/MM job's system and topology, each checked in the same way.
-            folder = self.job_path(job_id) / QMMM_DIR
+        if spec.qmmm is not None or spec.prepare is not None:
+            # A QM/MM job's system and topology, or a preparation's structure, each checked in
+            # the same way.
+            qmmm = spec.qmmm is not None
+            folder = self.job_path(job_id) / (QMMM_DIR if qmmm else PREPARE_DIR)
             found = {}
-            for item in spec.qmmm.recorded_files():
+            for item in (spec.qmmm.recorded_files() if qmmm else (spec.prepare.structure,)):
                 path = folder / item.name
                 found[item.name] = item.check(path.read_bytes() if path.is_file() else None,
                                               job_id)

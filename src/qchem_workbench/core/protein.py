@@ -27,7 +27,8 @@ SHA256_PATTERN = r"^[0-9a-f]{64}$"
 # takes its charge on one atom, so a quantum region holds the group's charge only when it holds
 # that atom; the charge check (core/qmmm.py) also refuses a region that splits a charged group
 # between the regions, through the cut-bond rules. Termini are recognised by their atoms: an
-# N-terminal amine has H1, H2 and H3 on N, and a C-terminal carboxylate has OXT.
+# N-terminal amine has H2 and H3 on N (OpenMM names its
+# hydrogens H, H2 and H3; PDB files use H1, H2 and H3), and a C-terminal carboxylate has OXT.
 _RESIDUE_CHARGES: dict[str, dict[str, int]] = {
     "ASP": {"OD2": -1}, "GLU": {"OE2": -1}, "LYS": {"NZ": 1}, "ARG": {"NH2": 1},
     "HIP": {"NE2": 1}, "CYM": {"SG": -1},
@@ -46,7 +47,7 @@ def template_formal_charge(residue: str, atom: str, residue_atoms: frozenset[str
     if residue in ION_CHARGES and len(residue_atoms) == 1:
         return ION_CHARGES[residue]
     charge = _RESIDUE_CHARGES.get(residue, {}).get(atom, 0)
-    if atom == "N" and {"H1", "H2", "H3"} <= residue_atoms and residue not in ("ACE", "NME"):
+    if atom == "N" and {"H2", "H3"} <= residue_atoms and residue not in ("ACE", "NME"):
         charge += 1
     if atom == "OXT":
         charge -= 1

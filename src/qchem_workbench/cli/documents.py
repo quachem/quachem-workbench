@@ -33,6 +33,8 @@ from ..api.models import (
 from ..api.molecules import FragmentOut
 from ..core.bundle import JobBundle
 from ..core.molecule import Molecule
+from ..core.prepare_result import PreparationResult
+from ..core.protein import ProteinSystem
 from ..core.qmmm_result import QmmmResult
 from ..core.result import Result
 from ..core.script_result import OutputFile, Reported, ScriptResult
@@ -180,6 +182,10 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
     _document("qcw.qmmm-result.v1", kind=(Literal["qmmm"], ...), job_id=(str, ...),
               unvalidated_notes=(list[str], ...), result=(QmmmResult, ...),
               methods_paragraph=(str, ...)),
+    _document("qcw.preparation-result.v1", kind=(Literal["prepare-protein"], ...),
+              job_id=(str, ...), unvalidated_notes=(list[str], ...),
+              result=(PreparationResult, ...)),
+    _document("qcw.system.v1", system=(ProteinSystem, ...)),
     # POST /qmmm/check: every problem of a QM/MM setup on its system.
     _document("qcw.qmmm-check.v1", problems=(list[str], ...), metal_note=(str | None, ...),
               boundary_bonds=(list[tuple[int, int]], ...), movable_atoms=(list[int], ...)),

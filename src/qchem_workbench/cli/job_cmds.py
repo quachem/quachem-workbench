@@ -1,6 +1,7 @@
 """qcw submit, qcw jobs ... and qcw sets ...: jobs through the workbench service."""
 
 import base64
+import json
 import queue
 import re
 import threading
@@ -21,6 +22,7 @@ from ..core.errors import InputError, SettingError
 from ..core.inputfile import (
     JobInput,
     load_job_input,
+    prepare_payload,
     qmmm_payload,
     referenced_files,
     script_payload,
@@ -149,6 +151,9 @@ def read_input(path: Path, as_json: bool,
                             {request.file: text.encode("utf-8"), **inputs}.items()}
         elif job.qmmm is not None:
             script_files = _qmmm_files(job, device)
+        elif job.prepare is not None:
+            script_files = {job.prepare.structure: base64.b64encode(
+                prepare_payload(job)).decode("ascii")}
         else:
             _check_calculation(job, device)
         files = {}
@@ -865,6 +870,10 @@ def result(job_id: Annotated[str, typer.Argument(help="Job ID")],
         emit(document("qcw.script-result.v1", **body), as_json,
              lambda: _print_script_result(body))
         return
+    if body.get("kind") == "prepare-protein":
+        emit(document("qcw.preparation-result.v1", **body), as_json,
+             lambda: [typer.echo(line) for line in preparation_result_lines(body)])
+        return
     if body.get("kind") == "qmmm":
         result = QmmmResult.model_validate(body["result"])
         methods = qmmm_methods_paragraph(result)
@@ -894,6 +903,23 @@ def result(job_id: Annotated[str, typer.Argument(help="Job ID")],
             typer.echo(f"  Warning: {problem}")
     emit(document("qcw.result.v1", **body, annotations=annotations,
                   annotations_problem=problem), as_json, text)
+
+
+def preparation_result_lines(body: dict) -> list[str]:
+    """A preparation's result as `qcw jobs result` prints it: the status, the size, each
+    titratable residue's pKa and state, the chain breaks and the warnings."""
+    result = body["result"]
+    lines = list(body["unvalidated_notes"]) + [f"status: {result['status']}"]
+    if result["failure"]:
+        lines.append(f"failed: {result['failure']['reason']}: {result['failure']['message']}")
+    if result["atom_count"] is not None:
+        lines.append(f"{result['atom_count']} atoms, {result['water_count']} waters")
+    for entry in result["protonation"]:
+        pka = f"pKa {entry['pka']:.2f}" if entry["pka"] is not None else "no pKa"
+        lines.append(f"{entry['chain']}{entry['residue_number']} {entry['residue']}: {pka}, "
+                     f"{entry['state']} ({entry['source']})")
+    lines.extend(f"warning: {w}" for w in result["warnings"])
+    return lines
 
 
 def qmmm_result_lines(body: dict, methods: str) -> list[str]:
@@ -1014,6 +1040,17 @@ def script(job_id: Annotated[str, typer.Argument(help="Job ID")],
     body = api(as_json, lambda: client.get(_url("jobs", job_id, "script")))
     emit(document("qcw.script.v1", script=body), as_json,
          lambda: typer.echo(body["text"], nl=False))
+
+
+@jobs_app.command("system", help="Print the protein system a finished preparation or QM/MM "
+                  "job made, as ProteinSystem JSON; a QM/MM job's movable atoms are at their "
+                  "final coordinates. Example: qcw jobs system ID > prepared.system.json")
+def system(job_id: Annotated[str, typer.Argument(help="Job ID")],
+           as_json: JsonOption = False) -> None:
+    client = common.service(None, as_json)
+    body = api(as_json, lambda: client.get(_url("jobs", job_id, "system")))
+    emit(document("qcw.system.v1", system=body), as_json,
+         lambda: typer.echo(json.dumps(body, indent=1)))
 
 
 @jobs_app.command("job-script", help="Print the batch script (Slurm) or launch script (SSH "

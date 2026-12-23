@@ -252,6 +252,11 @@ def qmmm_capabilities(calculation: ResolvedCalculation, qmmm) -> tuple[Unvalidat
     return tuple(f for f in found if not REGISTRY[f.key].validated)
 
 
+def preparation_capabilities() -> tuple[UnvalidatedCapability, ...]:
+    """The note a protein preparation carries: QM/MM's, whose structures it prepares."""
+    return (_flag("job-type:qmmm"),)
+
+
 def custom_script_capabilities() -> tuple[UnvalidatedCapability, ...]:
     """The notes a custom script job carries."""
     return (_flag("job-type:custom-script"),)
