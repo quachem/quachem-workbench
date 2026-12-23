@@ -252,9 +252,13 @@ def check8():
 if __name__ == "__main__":
     import sys
 
-    import gpu4pyscf
     import pyscf
-    print(f"PySCF {pyscf.__version__}, GPU4PySCF {gpu4pyscf.__version__}")
+    try:  # the CPU part also runs where GPU4PySCF is not installed
+        import gpu4pyscf
+        gpu4pyscf_version = gpu4pyscf.__version__
+    except ImportError:
+        gpu4pyscf_version = "not installed"
+    print(f"PySCF {pyscf.__version__}, GPU4PySCF {gpu4pyscf_version}")
     # "gpu": the checks that need the GPU; "cpu": the others, with the CPU timing.
     part = sys.argv[1] if len(sys.argv) > 1 else "all"
     checks = {"gpu": (check2, check3, check8, lambda: check6_7(("gpu",))),
