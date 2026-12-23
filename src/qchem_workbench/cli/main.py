@@ -456,6 +456,12 @@ def _print_job(entry: dict) -> None:
         _print_ground_state(entry, "ground state")
 
 
+TS_DEVICES = ("Transition-state searches (task = \"ts\") and relaxed scans (task = \"scan\") use "
+              "each method's gradients and Hessians, so they run on the devices listed above, as "
+              "optimisations and frequencies do. The GPU search is not yet compared with the CPU "
+              "(tests/engine/test_engine_ts_gpu.py).")
+
+
 @app.command(help="List the offered methods, the UV-Vis and NMR methods and the ones each step "
              "refuses with the reason, the chemistry defaults with their sources, and the "
              "solvents a UV-Vis step can name.")
@@ -504,6 +510,8 @@ def methods(as_json: Annotated[bool, typer.Option("--json", help="Print JSON (sc
             devices = "GPU and CPU"
         typer.echo(f"{m['name']:<12} {m['display']:<14} {devices}")
         typer.echo(f"    {m['notes']}")
+    typer.echo("")
+    typer.echo(TS_DEVICES)
     typer.echo("")
     typer.echo("UV-Vis methods ([calculation.uv_vis] method):")
     for m in data["uv_vis_methods"]:

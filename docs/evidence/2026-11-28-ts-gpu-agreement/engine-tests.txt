@@ -1,0 +1,7 @@
+engine-tests: waiting for the GPU lock held by pid 12184 qmmm in /c/Users/djgra/Claude/Projects/quachem-workbench-wt-qmmm (C:\Users\djgra\AppData\Local\Temp/qcw-engine-tests.lock)
+engine-tests: waiting for the GPU lock held by pid 12184 qmmm in /c/Users/djgra/Claude/Projects/quachem-workbench-wt-qmmm (C:\Users\djgra\AppData\Local\Temp/qcw-engine-tests.lock)
+engine-tests: waiting for the GPU lock held by pid 12184 qmmm in /c/Users/djgra/Claude/Projects/quachem-workbench-wt-qmmm (C:\Users\djgra\AppData\Local\Temp/qcw-engine-tests.lock)
+engine-tests: waiting for the GPU lock held by pid 12184 qmmm in /c/Users/djgra/Claude/Projects/quachem-workbench-wt-qmmm (C:\Users\djgra\AppData\Local\Temp/qcw-engine-tests.lock)
+engine-tests: waiting for the GPU lock held by pid 12184 qmmm in /c/Users/djgra/Claude/Projects/quachem-workbench-wt-qmmm (C:\Users\djgra\AppData\Local\Temp/qcw-engine-tests.lock)
+engine-tests: waiting for the GPU lock held by pid 12184 qmmm in /c/Users/djgra/Claude/Projects/quachem-workbench-wt-qmmm (C:\Users\djgra\AppData\Local\Temp/qcw-engine-tests.lock)
+engine-tests: waiting for the GPU lock held by pid 12184 qmmm in /c/Users/djgra/Claude/Projects/quachem-workbench-wt-qmmm (C:\Users\djgra\AppData\Local\Temp/qcw-engine-tests.lock)

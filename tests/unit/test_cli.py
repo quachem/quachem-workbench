@@ -373,3 +373,10 @@ def test_a_scan_naming_an_atom_beyond_the_molecule_exits_2_before_a_bundle_is_wr
     error = json.loads(result.output)["error"]
     assert "molecule 'water': Atom 4 is not in this molecule, which has 3 atoms." in error
     assert fake.bundles == []
+
+
+def test_methods_says_where_transition_state_searches_and_scans_run():
+    result = runner.invoke(cli.app, ["methods"])
+    assert result.exit_code == 0
+    assert "relaxed scans (task = \"scan\") use each method's gradients" in " ".join(
+        result.stdout.split())
