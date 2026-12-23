@@ -4,7 +4,7 @@ an adsorption energy from a slab with its adsorbate, the slab alone and the adso
 
 Two periodic energies are compared only when they come from the same method, basis set,
 pseudopotential, k-point density, plane-wave cutoff and smearing. A gas-phase molecular result never
-enters: its basis set and its core electrons are different. """
+enters: its basis set and its core electrons are different."""
 
 from collections.abc import Sequence
 from typing import Literal

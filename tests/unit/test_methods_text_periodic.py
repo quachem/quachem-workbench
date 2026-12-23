@@ -23,7 +23,8 @@ def test_the_paragraph_of_a_silicon_cell_relaxation():
         "(VandeVondele and Hutter, 2007), on a Γ-centred 7 × 7 × 7 Monkhorst-Pack k-point mesh "
         "(Monkhorst and Pack, 1976), with plane-wave density fitting (FFTDF). The plane-wave "
         "cutoff of the density was 145.3 hartree. The SCF converged to 1e-08 hartree per cell. "
-        "The atoms and the cell were relaxed at zero pressure with the BFGS optimiser of ASE 3.30.0 (Hjorth Larsen et al., 2017) and its Fréchet cell "
+        "The atoms and the cell were relaxed at zero pressure with the BFGS optimiser of ASE "
+        "3.30.0 (Hjorth Larsen et al., 2017) and its Fréchet cell "
         "filter until the largest force was below 0.023 eV/Å and the largest stress component "
         "below 0.1 GPa, keeping the space group. Space groups were found with spglib 2.8.0 "
         "(Togo et al., 2024).")
