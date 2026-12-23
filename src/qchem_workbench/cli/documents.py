@@ -292,6 +292,7 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
               written=(list[str], ...), error=(str | None, None)),
     _document("qcw.edit-commands.v1", commands=(list[CommandInfo], ...),
               selection_keywords=(list[str], ...)),
+    _document("qcw.fetch.v1", file_name=(str, ...), written=(list[str], ...)),
 ]}
 
 RECORDS: dict[str, type[BaseModel]] = {

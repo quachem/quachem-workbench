@@ -175,5 +175,22 @@ def list_commands(as_json: JsonOption = False) -> None:
     emit(doc, as_json, text)
 
 
+@edit_app.command("fetch", help=(
+    "Download an entry of the RCSB Protein Data Bank as mmCIF by its PDB ID, such as 1L2Y, "
+    "and write it to a file that qcw edit run opens. Only the ID is sent, and the download is "
+    "refused while lookups are turned off in the settings. Example: qcw edit fetch 1L2Y "
+    "--out 1l2y.cif"))
+def fetch(pdb_id: Annotated[str, typer.Argument(help="The PDB ID, such as 1L2Y")],
+          out: Annotated[Path | None, typer.Option(
+              help="Where to write the mmCIF file; without it, <ID>.cif in this folder")] = None,
+          actor: ActorOption = None, as_json: JsonOption = False) -> None:
+    client = common.service(actor, as_json)
+    fetched = api(as_json, lambda: client.get("/editor/fetch", pdb_id=pdb_id))
+    path = out or Path(fetched["file_name"])
+    written = _write_outputs({"file": fetched["text"], "xyz": None, "log": ""}, path, None, as_json)
+    doc = document("qcw.fetch.v1", file_name=fetched["file_name"], written=written)
+    emit(doc, as_json, lambda: typer.echo(f"wrote {path}"))
+
+
 def register(app: typer.Typer) -> None:
     app.add_typer(edit_app, name="edit")

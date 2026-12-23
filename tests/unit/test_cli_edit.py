@@ -169,3 +169,21 @@ def test_edit_run_opens_a_molecule_record_with_its_charge_and_bond_orders(cli_cl
     active = json.loads(output)["structures"][0]
     assert (code, active["charge"], active["bonds"]) == (
         0, 1, [[0, 1, 2.0], [0, 2, 1.0], [0, 3, 1.0]])
+
+
+def test_edit_fetch_writes_the_mmcif_the_service_downloads(tmp_path, monkeypatch):
+    from typer.testing import CliRunner
+
+    from qchem_workbench.cli import common
+    from qchem_workbench.cli.main import app
+
+    class Client:
+        def get(self, path, **params):
+            assert (path, params) == ("/editor/fetch", {"pdb_id": "1l2y"})
+            return {"file_name": "1L2Y.cif", "text": "data_1L2Y\n"}
+
+    monkeypatch.setattr(common, "service", lambda actor, as_json: Client())
+    out = tmp_path / "x.cif"
+    result = CliRunner().invoke(app, ["edit", "fetch", "1l2y", "--out", str(out), "--json"])
+    assert result.exit_code == 0, result.output
+    assert out.read_text(encoding="utf-8") == "data_1L2Y\n"

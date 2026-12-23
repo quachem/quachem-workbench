@@ -17,6 +17,12 @@ Each release has one entry, newest first, written from its GitHub release notes.
 - Reaction sets: a reactant, a transition-state guess and a product from one job file, with forward and reverse barriers (E, E+ZPE, H, G in RRHO or quasi-RRHO), the 1 atm or 1 mol/L standard state, Eyring rates with an optional Wigner correction, an energy diagram, and a check that the IRC connects the transition state to the reactant and product. Tests: `tests/unit/test_reaction_sets.py`, `tests/unit/test_api_reaction_sets.py`.
 - The job page has Transition state and Scan tabs, with the imaginary mode animated and the IRC path with a slider; a reaction set's page has its barrier table and diagram; the New job form offers both tasks.
 - Commands: `qcw jobs ts`, `irc`, `mode`, `scan` and `scan-guess`, and `qcw sets reaction-submit`, `barrier` and `reaction-choices`. Examples: `examples/ts-hcn.toml`, `examples/scan-water.toml` and `examples/ts-hcn-isomerisation.toml`.
+- The 3D editor opens proteins and crystals. It reads PDB, mmCIF, crystallographic CIF, POSCAR and extended XYZ with gemmi and its own code, fetches PDB entries by ID, and saves as XYZ, the structure record, SDF, PDB, mmCIF, CIF in P 1, POSCAR or extended XYZ. Tests: `tests/unit/structio/`.
+- Structure record version 2 keeps atom names, residues, B-factors, named groups and a lattice; a record without them keeps its version-1 hash. Tests: `tests/unit/test_record_v2.py`, `tests/invariants/test_editor_record_invariants.py`.
+- Proteins in the editor: residue and class selections, named groups, cartoons, hydrogens and protonation states with PDB2PQR and PROPKA (`protonate`), a quantum region checked by the QM/MM job's own rules and saved as a QM/MM setup (`qmregion`), and an active-site model with capped bonds (`cluster`). Tests: `tests/unit/editor/test_residue_selection.py`, `test_protonate.py`, `test_qmregion.py`.
+- Crystals in the editor: the unit cell and its images, bonds across cell faces, `cell`, `wrap`, `spacegroup` (spglib), `primitive`, `conventional`, `supercell`, `slab` and `kpoints`. Tests: `tests/unit/editor/test_crystal_commands.py`, `tests/unit/structio/test_crystal_files.py`.
+- `conformers` adds RDKit conformers to the scene, and Use all structures submits a scene as a job set. Proteins and crystals chosen in the New job form open in the 3D editor.
+- The viewer draws atoms and bonds as instanced meshes and sends only changed structures, for structures up to the editor's 20,000 atoms. The editor's scale on large structures has not been measured yet.
 
 ### Behaviour changes
 
@@ -25,6 +31,7 @@ Each release has one entry, newest first, written from its GitHub release notes.
 ### What is not in this release
 
 - NMR shifts are unvalidated. The NMR validation tiers beyond the GPU-against-CPU check are planned.
+- Protonation, quantum-region cuts, cluster models, space groups and slabs in the editor are unvalidated. Please check your work. Building a sketched ligand into an open protein scene is planned.
 - Transition-state searches, relaxed scans and barriers are unvalidated; the barrier validation tiers are planned. Interpolation between a reactant and a product is not offered, because geomeTRIC's nudged elastic band did not converge in our test (`docs/evidence/2026-11-28-ts-probe`). Open-shell transition states are not supported.
 
 ## 0.8.0 (early preview)

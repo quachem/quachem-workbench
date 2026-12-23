@@ -55,6 +55,14 @@
         "--no-input"
       ]
     },
+    "qcw edit fetch": {
+      "options": [
+        "--actor",
+        "--json",
+        "--no-input",
+        "--out"
+      ]
+    },
     "qcw edit run": {
       "options": [
         "--actor",

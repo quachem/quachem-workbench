@@ -1,0 +1,28 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "file_name": {
+      "title": "File Name",
+      "type": "string"
+    },
+    "schema": {
+      "const": "qcw.fetch.v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "written": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Written",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "file_name",
+    "written"
+  ],
+  "title": "FetchDocument",
+  "type": "object"
+}
