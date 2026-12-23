@@ -6,7 +6,7 @@
 import { ApiError, JOB_PAGE_SIZE, REASON_MESSAGE, ServiceUnreachable, SET_PAGE_SIZE } from "../port";
 import type { EntryQuery, JobQuery, LinkState, LiveEvent, SetQuery, WorkbenchApi } from "../port";
 import type {
-  ApprovalLimits, ApproveIn, ScriptSwitchesOut, EntryPage, HealthOut, HoldOut, JobEntry, SetSummaryOut, JobOut, JobPage, JobState, ArchiveLinkOut, PaperLinkOut, MethodsOut, BasisListOut, BasisCheckOut, NameLookupOut, NameMatch, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut, SetPage,
+  ApprovalLimits, ApproveIn, ScriptSwitchesOut, EntryPage, HealthOut, HoldOut, JobEntry, SetSummaryOut, JobOut, JobPage, JobState, ArchiveLinkOut, PaperLinkOut, MethodsOut, BasisListOut, BasisCheckOut, NameLookupOut, NameMatch, FetchedFileOut, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut, SetPage,
   MoveIn, ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, ScaleFactorOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, UvVisAnnotations, UvVisAnnotationsIn, StartMode, StartModeOut, ServiceOut, SetOut, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetConfig, TargetOut, TargetPatch, Task, AuthAnswerIn, AuthPromptOut, AutomationKeyIn,
   AutomationSetupOut, ConnectionOut, ImageBuildIn, ImageStateOut, RemoteConfig, SlurmConfig, UnvalidatedCapability,
@@ -1876,6 +1876,23 @@ export class MockWorkbench implements WorkbenchApi {
    * The mock knows two names, the ones PubChem answered for when this was written (2026-11-25);
    * it sends nothing anywhere. Like the service, it answers 409 while name lookup is off.
    */
+  /** The demonstration answers one entry, 1L2Y (a trimmed Trp-cage header), and says it has no other. */
+  async fetchPdbEntry(pdbId: string): Promise<FetchedFileOut> {
+    this.ready();
+    if (!this.currentSettings.name_lookup) {
+      throw new ApiError(409, "lookups are turned off in the settings, so nothing is sent to the RCSB; turn them on, " +
+        "or download the file and open it");
+    }
+    const id = pdbId.trim();
+    // The service's rule (structio/rcsb.py, PDB_ID).
+    if (!/^([0-9][A-Za-z0-9]{3}|pdb_[0-9][A-Za-z0-9]{7})$/i.test(id)) {
+      throw new ApiError(422, `"${id.slice(0, 20)}" is not a PDB ID: four characters starting with a digit, such as 1L2Y, or pdb_ and eight characters`);
+    }
+    const upper = id.length === 4 ? id.toUpperCase() : id.toLowerCase();
+    if (upper !== "1L2Y") throw new ApiError(422, `the RCSB has no entry ${upper}`);
+    return { file_name: "1L2Y.cif", text: "data_1L2Y\n#\n" };
+  }
+
   async lookupName(name: string): Promise<NameLookupOut> {
     this.ready();
     if (!this.currentSettings.name_lookup) {

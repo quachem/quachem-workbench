@@ -129,6 +129,7 @@ describe("the mock API answers as the contract says", () => {
     openEditorSession: () => api.openEditorSession({ structures: [] }),
     closeEditorSession: () => api.closeEditorSession("editor-session-1"),
     lookupName: () => api.lookupName("acetaldehyde"),
+    fetchPdbEntry: () => api.fetchPdbEntry("1L2Y"),
     basisSets: () => api.basisSets("def2"),
     checkBasis: () => api.checkBasis("def2-tzvp", ["C", "H"]),
     checkSmiles: () => api.checkSmiles("CCO"),

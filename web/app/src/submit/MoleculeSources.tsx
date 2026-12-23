@@ -47,6 +47,21 @@ export const LOOKUP_NOTICE = "Looking a name up sends the name you type to PubCh
   "Library of Medicine) over HTTPS, to find its structure. SMILES strings, sketches and " +
   "structure files stay on this computer. You can turn name lookup off in Settings.";
 export const LOOKUP_OFF_NOTICE = "Name lookup is turned off, so no name is sent to PubChem.";
+export const PDB_FETCH_NOTICE = "Fetching sends the PDB ID you type, and only the ID, to the RCSB Protein Data Bank " +
+  "(files.rcsb.org) over HTTPS, and the entry opens in the 3D editor.";
+export const PDB_FETCH_OFF_NOTICE = "Lookups are turned off in Settings, so no PDB ID is sent to the RCSB.";
+/** The service's rule for a PDB ID (structio/rcsb.py, PDB_ID): four characters starting with a digit, or pdb_ and eight. */
+export const PDB_ID = /^([0-9][A-Za-z0-9]{3}|pdb_[0-9][A-Za-z0-9]{7})$/i;
+
+/** What the researcher reads when a fetch fails, in plain words for each answer the service gives. */
+export function fetchProblem(error: unknown): string {
+  if (!(error instanceof ApiError)) {
+    return `The workbench service did not answer, so the entry was not fetched: ${(error as Error).message}`;
+  }
+  if (error.status === 409) return `${PDB_FETCH_OFF_NOTICE} Turn lookups on in Settings to fetch entries.`;
+  const detail = error.detail.charAt(0).toUpperCase() + error.detail.slice(1);
+  return detail.endsWith(".") ? detail : `${detail}.`;
+}
 
 /** The format of a structure file from its name, or null when RDKit cannot read it. */
 export function formatOf(filename: string): PrepareIn["format"] | null {
@@ -113,7 +128,7 @@ export function MoleculeSources({ m, position = 1, onChange, onReplace, lookupRe
   /** Replaces this molecule by several rows, one for each separate molecule of a structure. */
   onReplace: (molecules: DraftMolecule[]) => void; lookupRequest?: LookupRequest | null }) {
   const api = useApi();
-  const ids = { name: useId(), file: useId() };
+  const ids = { name: useId(), file: useId(), pdb: useId() };
   const [query, setQuery] = useState("");
   const [sketching, setSketching] = useState(false);
   // What the 3D editor opens, while it is open: the structure in the field, or an empty one.
@@ -130,6 +145,28 @@ export function MoleculeSources({ m, position = 1, onChange, onReplace, lookupRe
   const settings = useQuery({ queryKey: ["settings"], queryFn: () => api.settings() });
   // Lookup is offered only once the settings say it is on, so no name can be sent on a guess.
   const lookupOn = settings.data?.name_lookup === true;
+  const [pdbId, setPdbId] = useState("");
+  const [pdbProblem, setPdbProblem] = useState<string | null>(null);
+  const [fetching, setFetching] = useState(false);
+  // A PDB entry opens in the 3D editor, as a protein file does; nothing is sent for an ID of the wrong form.
+  const fetchEntry = async () => {
+    const id = pdbId.trim();
+    setPdbProblem(null);
+    if (!PDB_ID.test(id)) {
+      setPdbProblem(`"${id}" is not a PDB ID. A PDB ID has four characters and starts with a digit, such as 1L2Y.`);
+      return;
+    }
+    setFetching(true);
+    try {
+      const entry = await api.fetchPdbEntry(id);
+      clearFile();
+      setEditing({ file: { name: entry.file_name, text: entry.text } });
+    } catch (error) {
+      setPdbProblem(fetchProblem(error));
+    } finally {
+      setFetching(false);
+    }
+  };
   // `name` is the structure's own name (a file's name without its extension), or null for a
   // drawing, which is named by its formula; `from` says where the name came from (draft.ts,
   // withArrivingName, has the rule).
@@ -302,6 +339,17 @@ export function MoleculeSources({ m, position = 1, onChange, onReplace, lookupRe
           aria-busy={lookup.isPending}>{lookup.isPending ? "Looking up..." : "Look up in PubChem"}</Button>
       </div>
       {noticeId === undefined && <LookupNotice id={`${ids.name}-notice`} />}
+      <div className="my-2 flex flex-wrap items-center gap-2">
+        <label htmlFor={ids.pdb} className="font-medium">Fetch a PDB entry</label>
+        <Input id={ids.pdb} value={pdbId} onChange={(e) => setPdbId(e.target.value)} maxLength={12} placeholder="1L2Y" className="w-28"
+          disabled={!lookupOn} aria-describedby={`${ids.pdb}-notice`}
+          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (lookupOn && !fetching) void fetchEntry(); } }} />
+        <Button type="button" variant="outline" disabled={!lookupOn || pdbId.trim() === "" || fetching} onClick={() => void fetchEntry()}
+          aria-busy={fetching}>{fetching ? "Fetching..." : "Fetch from the RCSB"}</Button>
+      </div>
+      <Hint id={`${ids.pdb}-notice`}>
+        {lookupOn ? PDB_FETCH_NOTICE : <>{PDB_FETCH_OFF_NOTICE} <a href="#/settings">Turn lookups on in Settings</a>.</>}</Hint>
+      {pdbProblem && <Marking as="p" tone="error" role="alert">{pdbProblem}</Marking>}
       {m.origin && <Hint>{m.origin}</Hint>}
       {m.credit && <OriginCredit credit={m.credit} />}
       {fileProblem && <Marking as="p" tone="error" role="alert">{fileProblem}</Marking>}

@@ -13,7 +13,6 @@ import type {
   EditorStateOut,
   EditorStateWire,
   ExportOut,
-  FetchedFileOut,
   FileOut,
   InputOut,
   ReplayOut,
@@ -174,10 +173,5 @@ export class EditorClient {
   writeFile(session: string, format: WriteFormat, structure?: number): Promise<FileOut> {
     const query = new URLSearchParams({ format, ...(structure === undefined ? {} : { structure: String(structure) }) });
     return this.send("GET", `/sessions/${session}/file?${query.toString()}`);
-  }
-
-  /** An entry of the RCSB Protein Data Bank as mmCIF text, by its PDB ID. */
-  fetchPdb(pdbId: string): Promise<FetchedFileOut> {
-    return this.send("GET", `/fetch?${new URLSearchParams({ pdb_id: pdbId }).toString()}`);
   }
 }

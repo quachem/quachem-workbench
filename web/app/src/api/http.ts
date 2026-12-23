@@ -11,7 +11,7 @@ import type { EntryQuery, JobQuery, LinkState, SetQuery, LiveEvent, WorkbenchApi
 import type { paths } from "./schema";
 import { readSse } from "./sse";
 import type {
-  ApprovalLimits, ApproveIn, ScriptSwitchesOut, ArchiveLinkOut, PaperLinkOut, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut, ProjectIn, ProjectPatch,
+  ApprovalLimits, ApproveIn, ScriptSwitchesOut, ArchiveLinkOut, PaperLinkOut, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, FetchedFileOut, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut, ProjectIn, ProjectPatch,
   ProjectOut, RebuildOut, RegisterIn, ResultOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, UvVisAnnotations, UvVisAnnotationsIn, StartMode, StartModeOut, ServiceOut, SetOut, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, SetPage, Settings, SettingsPatch, SubmissionIn, SubmissionOut, TargetOut,
   ProgressOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn, TargetConfig, UnvalidatedCheckIn, UnvalidatedCheckOut,
   ScriptFilesOut, ScriptOut, ScriptResultOut, ScriptTemplateOut, JobScriptOut,
@@ -400,6 +400,9 @@ export class HttpWorkbench implements WorkbenchApi {
   }
   lookupName(q: string): Promise<NameLookupOut> {
     return this.call(() => this.client.GET("/api/v1/lookup/name", { params: { query: { q } } }));
+  }
+  fetchPdbEntry(pdb_id: string): Promise<FetchedFileOut> {
+    return this.call(() => this.client.GET("/api/v1/editor/fetch", { params: { query: { pdb_id } } }));
   }
   startMode(): Promise<StartModeOut> { return this.call(() => this.client.GET("/api/v1/service/start-mode")); }
   setStartMode(mode: StartMode): Promise<Settings> {

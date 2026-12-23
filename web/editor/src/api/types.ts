@@ -20,7 +20,6 @@ export type InputOut = Omit<Schemas["InputOut"], "state"> & { state: EditorState
 export type CompleteOut = Schemas["CompleteOut"];
 export type ReplayOut = Omit<Schemas["ReplayOut"], "state"> & { state: EditorStateOut };
 export type FileOut = Schemas["FileOut"];
-export type FetchedFileOut = Schemas["FetchedFileOut"];
 export type WriteFormat = Schemas["FileOut"]["format"];
 export type Residue = Schemas["Residue"];
 export type ExportOut = Schemas["ExportOut"];

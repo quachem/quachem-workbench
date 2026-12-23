@@ -8,7 +8,7 @@ import { ApiError } from "../api/port";
 import type { NameLookupOut } from "../api/types";
 import { ApiProvider } from "../app/api-context";
 import { emptyMolecule, type DraftMolecule } from "./draft";
-import { compoundPage, LOOKUP_NOTICE, LOOKUP_OFF_NOTICE, lookupProblem, MoleculeSources, opensInEditor } from "./MoleculeSources";
+import { compoundPage, LOOKUP_NOTICE, LOOKUP_OFF_NOTICE, lookupProblem, fetchProblem, MoleculeSources, opensInEditor } from "./MoleculeSources";
 
 const ACETALDEHYDE_MATCH = { cid: 177, title: "Acetaldehyde", smiles: "CC=O", formula: "C2H4O", charge: 0,
   url: "https://pubchem.ncbi.nlm.nih.gov/compound/177",
@@ -198,6 +198,67 @@ describe("proteins and crystals", () => {
     expect(opensInEditor("POSCAR", "")).toBe(true);
     expect(opensInEditor("CONTCAR_relaxed", "")).toBe(true);
     expect(opensInEditor("w.xyz", "")).toBe(false);
+  });
+});
+
+describe("fetching a PDB entry", () => {
+  const field = async () => {
+    const input = await screen.findByLabelText("Fetch a PDB entry") as HTMLInputElement;
+    await waitFor(() => expect(input.disabled).toBe(false));
+    return input;
+  };
+
+  it("opens the fetched entry in the 3D editor, sending only the ID", async () => {
+    const { api } = setup();
+    const fetch = vi.spyOn(api, "fetchPdbEntry");
+    const open = vi.spyOn(api, "openEditorSession");
+    const user = userEvent.setup();
+    await user.type(await field(), "1l2y");
+    await user.click(screen.getByRole("button", { name: "Fetch from the RCSB" }));
+    await waitFor(() => expect(open).toHaveBeenCalledWith({ file: { name: "1L2Y.cif", text: "data_1L2Y\n#\n" } }));
+    expect(fetch).toHaveBeenCalledWith("1l2y");
+    expect(await screen.findByTitle("3D editor")).toBeTruthy();
+  });
+
+  it("refuses an ID of the wrong form without sending it", async () => {
+    const { api } = setup();
+    const fetch = vi.spyOn(api, "fetchPdbEntry");
+    const user = userEvent.setup();
+    await user.type(await field(), "L2Y1{Enter}");
+    expect((await screen.findByRole("alert")).textContent).toBe('"L2Y1" is not a PDB ID. A PDB ID has four characters and starts with a digit, such as 1L2Y.');
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("says plainly when the RCSB has no such entry", async () => {
+    setup();
+    const user = userEvent.setup();
+    await user.type(await field(), "9zzz{Enter}");
+    expect((await screen.findByRole("alert")).textContent).toBe("The RCSB has no entry 9ZZZ.");
+  });
+
+  it("says plainly when the network does not answer", async () => {
+    const { api } = setup();
+    vi.spyOn(api, "fetchPdbEntry").mockRejectedValue(
+      new ApiError(422, "the RCSB did not answer (ConnectError); check the network connection and try again"));
+    const user = userEvent.setup();
+    await user.type(await field(), "1l2y{Enter}");
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "The RCSB did not answer (ConnectError); check the network connection and try again.");
+  });
+
+  it("sends nothing while lookups are off, and says where to turn them on", async () => {
+    const { api } = setup({ lookupOn: false });
+    const fetch = vi.spyOn(api, "fetchPdbEntry");
+    const input = await screen.findByLabelText("Fetch a PDB entry") as HTMLInputElement;
+    await waitFor(() => expect(screen.getByText(/no PDB ID is sent to the RCSB/)).toBeTruthy());
+    expect(input.disabled).toBe(true);
+    expect(screen.getByRole("link", { name: "Turn lookups on in Settings" }).getAttribute("href")).toBe("#/settings");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("turns the service's 409 into the settings note", () => {
+    expect(fetchProblem(new ApiError(409, "lookups are turned off"))).toBe(
+      "Lookups are turned off in Settings, so no PDB ID is sent to the RCSB. Turn lookups on in Settings to fetch entries.");
   });
 });
 
